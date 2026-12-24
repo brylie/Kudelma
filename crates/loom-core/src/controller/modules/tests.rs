@@ -13,7 +13,7 @@ fn fresh(id: u32) -> Fresh {
         module: Box::new(Silent),
         id,
         displays: 0,
-        triggers: 0,
+        latches: crate::display::Latches::default(),
         data: Box::default(),
         readout: None,
     }

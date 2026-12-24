@@ -232,6 +232,7 @@ fn dissolving_a_slot_keeps_outer_ids_and_the_surface_overlap() {
         module: 2,
         item: ItemRef::param("cutoff"),
         range: Some((100.0, 400.0)),
+        grid: None,
     });
     let (mut controller, mut hierarchy) = load(&patch);
     let original_cables = cables(&controller);

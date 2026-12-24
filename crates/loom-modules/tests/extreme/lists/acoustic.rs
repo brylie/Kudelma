@@ -28,6 +28,11 @@ const PLUCK_KEEPS: &str = "A pluck reads the velocity. A huge one is held to a f
 const STROKE_RINGS: &str = "A huge gate is a real rising edge, so it really strikes, and the skin rings on for a \
                             second or more, as a real one does.";
 
+/// Why a huge gate, velocity, or pedal leaves a cymbal ringing.
+const PLATES_RING: &str = "A huge gate is a real rising edge and a huge velocity a full stroke, so the stick really \
+                           strikes, and a huge pedal is held to closed, so the plates really clap. The plates ring \
+                           on after it, as real ones do, with a hiss drawn from the next random numbers.";
+
 /// Why a huge gate, velocity, or motion leaves a shaken instrument playing other hits.
 const HITS_MOVE_ON: &str = "A huge gate is a real rising edge, a huge velocity a full stroke, and a huge motion a hard \
                             throw, so the beads or the stick really hit. Each hit draws the next random numbers, so \
@@ -36,8 +41,10 @@ const HITS_MOVE_ON: &str = "A huge gate is a real rising edge, a huge velocity a
 /// Why a huge gate leaves beads settling.
 const BEADS_SETTLE: &str = "A huge gate and a huge motion really throw the beads, which take up to half a second to \
                             settle, and bells ring on after that. The peas of the maracas fall back and bounce \
-                            again: the last of them was measured 363 ms after the throw. They are silent in the \
-                            end, which `a_hard_throw_ends_in_silence` checks in loom-dsp.";
+                            again, the last of them 363 ms after the throw. The shaker also returns. Its output \
+                            matches an ordinary throw sample for sample in \
+                            `the_shaker_settles_like_an_ordinary_throw_after_huge_inputs`. All come to rest, as \
+                            `a_hard_throw_ends_in_silence` checks in loom-dsp.";
 
 /// Why a huge input leaves a bowed string in another part of its swing.
 const BOW_MOVES_ON: &str = "A huge gate or arm really draws the bow, a huge velocity draws it at full speed, and a huge \
@@ -57,13 +64,16 @@ pub(super) const EXCEPTIONS: &[(loom_core::InputKey, &str)] = &[
     (input!(acoustic::BOWED_STRING, "gate"), BOW_MOVES_ON),
     (input!(acoustic::BOWED_STRING, "velocity"), BOW_MOVES_ON),
     (input!(acoustic::BOWED_STRING, "arm"), BOW_MOVES_ON),
+    (input!(acoustic::CYMBAL, "gate"), PLATES_RING),
+    (input!(acoustic::CYMBAL, "velocity"), PLATES_RING),
+    (input!(acoustic::CYMBAL, "pedal"), PLATES_RING),
     (input!(acoustic::DRUM, "gate"), STROKE_RINGS),
     (input!(acoustic::PLUCKED_STRING, "gate"), PLUCK_RINGS),
     (input!(acoustic::PLUCKED_STRING, "pitch"), BEND_KEEPS),
     (input!(acoustic::PLUCKED_STRING, "velocity"), PLUCK_KEEPS),
-    (input!(acoustic::SHAKER_AND_SCRAPER, "gate"), HITS_MOVE_ON),
-    (input!(acoustic::SHAKER_AND_SCRAPER, "velocity"), HITS_MOVE_ON),
-    (input!(acoustic::SHAKER_AND_SCRAPER, "motion"), HITS_MOVE_ON),
+    (input!(acoustic::SHAKER, "gate"), HITS_MOVE_ON),
+    (input!(acoustic::SHAKER, "velocity"), HITS_MOVE_ON),
+    (input!(acoustic::SHAKER, "motion"), HITS_MOVE_ON),
     (input!(acoustic::STRING_SECTION, "pitch"), BOW_MOVES_ON),
     (input!(acoustic::STRING_SECTION, "gate"), BOW_MOVES_ON),
     (input!(acoustic::STRING_SECTION, "arm"), BOW_MOVES_ON),
@@ -84,6 +94,12 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         reason: STRIKE_KEEPS,
     },
     AllInputException {
+        module: acoustic::CYMBAL.id,
+        inputs: Inputs::Busy,
+        settings: &[],
+        reason: PLATES_RING,
+    },
+    AllInputException {
         module: acoustic::DRUM.id,
         inputs: Inputs::Default,
         settings: &[(param!(acoustic::DRUM, "instrument"), 0.0)],
@@ -99,12 +115,6 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         module: acoustic::DRUM.id,
         inputs: Inputs::Default,
         settings: &[(param!(acoustic::DRUM, "instrument"), 2.0)],
-        reason: STROKE_RINGS,
-    },
-    AllInputException {
-        module: acoustic::DRUM.id,
-        inputs: Inputs::Default,
-        settings: &[(param!(acoustic::DRUM, "instrument"), 3.0)],
         reason: STROKE_RINGS,
     },
     AllInputException {
@@ -132,27 +142,33 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         reason: PLUCK_RINGS,
     },
     AllInputException {
-        module: acoustic::SHAKER_AND_SCRAPER.id,
+        module: acoustic::SHAKER.id,
         inputs: Inputs::Busy,
         settings: &[],
         reason: HITS_MOVE_ON,
     },
     AllInputException {
-        module: acoustic::SHAKER_AND_SCRAPER.id,
+        module: acoustic::SHAKER.id,
         inputs: Inputs::Default,
-        settings: &[(param!(acoustic::SHAKER_AND_SCRAPER, "instrument"), 0.0)],
+        settings: &[(param!(acoustic::SHAKER, "instrument"), 0.0)],
         reason: BEADS_SETTLE,
     },
     AllInputException {
-        module: acoustic::SHAKER_AND_SCRAPER.id,
+        module: acoustic::SHAKER.id,
         inputs: Inputs::Default,
-        settings: &[(param!(acoustic::SHAKER_AND_SCRAPER, "instrument"), 2.0)],
+        settings: &[(param!(acoustic::SHAKER, "instrument"), 1.0)],
         reason: BEADS_SETTLE,
     },
     AllInputException {
-        module: acoustic::SHAKER_AND_SCRAPER.id,
+        module: acoustic::SHAKER.id,
         inputs: Inputs::Default,
-        settings: &[(param!(acoustic::SHAKER_AND_SCRAPER, "instrument"), 3.0)],
+        settings: &[(param!(acoustic::SHAKER, "instrument"), 2.0)],
+        reason: BEADS_SETTLE,
+    },
+    AllInputException {
+        module: acoustic::SHAKER.id,
+        inputs: Inputs::Default,
+        settings: &[(param!(acoustic::SHAKER, "instrument"), 3.0)],
         reason: BEADS_SETTLE,
     },
     AllInputException {

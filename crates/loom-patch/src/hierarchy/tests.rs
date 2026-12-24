@@ -150,6 +150,7 @@ mod displays;
 mod editing;
 mod files;
 mod front;
+mod grids;
 mod panels;
 mod ranges;
 mod rename;

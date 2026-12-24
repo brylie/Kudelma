@@ -12,8 +12,8 @@
 
 use loom_core::signal::{WrapDetector, trigger};
 use loom_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget, param_index,
+    BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel,
+    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 
 /// The note lengths, in order from 0, shared by every module that offers one (ADR-0075). Each length comes straight, dotted, and
@@ -146,17 +146,17 @@ pub static CLOCK: ModuleDescriptor = ModuleDescriptor {
         ),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Clock::new())),
-    // One row of knobs and the light under the phase ring (clock.md, Clock
-    // details, Panel).
+    // One row of knobs under the phase ring, and the Fired lamp beside the
+    // Trigger jack (clock.md, Clock details, Panel).
     panel: Panel::new(
         12,
         7,
         &[
             Widget::face(0, 0, 12, 4, &CLOCK_FACE),
             Widget::knob(0, 4, "note").captioned("Note"),
-            Widget::knob(3, 4, "width"),
-            Widget::knob(6, 4, "swing"),
-            Widget::light(9, 4, "fired"),
+            Widget::knob(4, 4, "width"),
+            Widget::knob(8, 4, "swing"),
+            Widget::light(0, 0, "fired").beside("trigger"),
         ],
     ),
     displays: &[DisplaySpec {
@@ -259,7 +259,7 @@ struct Clock {
     /// The gate's level on the last frame.
     gate: bool,
     /// Whether a trigger came since the light last read it.
-    fired: TriggerFlag,
+    fired: BlockFlag,
 }
 
 impl Clock {
@@ -273,7 +273,7 @@ impl Clock {
             swing: SWING_MIN,
             wrap: WrapDetector::new(),
             gate: false,
-            fired: TriggerFlag::default(),
+            fired: BlockFlag::default(),
         }
     }
 

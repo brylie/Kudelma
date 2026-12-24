@@ -47,11 +47,6 @@ pub enum BodyShape {
         /// How many beads are drawn.
         beads: u8,
     },
-    /// A row of notches that a stick runs over.
-    Notches {
-        /// How many notches are drawn.
-        count: u8,
-    },
     /// The part of a string next to its bridge, with the bows that cross it.
     Bowed {
         /// How many bows cross it. None is a string that the hand plucks.
@@ -67,7 +62,7 @@ impl BodyShape {
     /// Whether a hand moves it, so that the overlay draws what moves even at
     /// rest.
     const fn is_moved(self) -> bool {
-        matches!(self, Self::Shell { .. } | Self::Notches { .. })
+        matches!(self, Self::Shell { .. })
     }
 }
 
@@ -118,15 +113,6 @@ const WAY: f32 = 0.98;
 /// How high the beads heap up at rest, and how high the highest flies, as shares of
 /// the shell's height.
 const HEAP: [f32; 2] = [0.16, 0.84];
-
-/// A notched gourd: its sides, top, and foot, and where its notches begin and end
-/// across and down, as shares of the plot's.
-const GOURD: [f32; 4] = [0.02, 0.98, 0.52, 0.96];
-const NOTCHED: [f32; 4] = [0.12, 0.88, 0.58, 0.78];
-
-/// How far a stick leans to the left from the notch it touches, and where it ends
-/// above, as shares of the plot's. It stays below the corner words.
-const STICK: [f32; 2] = [0.1, 0.2];
 
 /// The share of a bowed string that the face draws, from its bridge, where the bow
 /// goes; and how long a bow is, as a share of the plot's height. It stays below the
@@ -237,8 +223,8 @@ fn stations(plot: Rect, shape: BodyShape, place: f32) -> Vec<Station> {
                         share: 0.0,
                     }
                 }
-                // Neither swings, and each is one round box, drawn by itself.
-                BodyShape::Shell { .. } | BodyShape::Notches { .. } => Station {
+                // It does not swing, and is one round box, drawn by itself.
+                BodyShape::Shell { .. } => Station {
                     at: Point::new(plot.x + t * plot.width, plot.y + plot.height * 0.5),
                     out: Vector::new(0.0, 0.0),
                     share: 0.0,
@@ -246,15 +232,6 @@ fn stations(plot: Rect, shape: BodyShape, place: f32) -> Vec<Station> {
             }
         })
         .collect()
-}
-
-/// The notched gourd.
-fn gourd(plot: Rect) -> Rect {
-    let [left, right, top, foot] = GOURD;
-    Rect::new(
-        Point::new(plot.x + left * plot.width, plot.y + top * plot.height),
-        Size::new((right - left) * plot.width, (foot - top) * plot.height),
-    )
 }
 
 /// The shell when the hand is at `place`, from 0 at the left to 1 at the right.
@@ -282,8 +259,8 @@ fn widest(plot: Rect, shape: BodyShape) -> f32 {
         BodyShape::Bowl => plot.height * 0.3,
         // The ring reaches the rim, which the skin's own drawing scales.
         BodyShape::Skin { .. } => plot.height * SKIN[3],
-        // The beads' own drawing scales them, and a stick does not swing.
-        BodyShape::Shell { .. } | BodyShape::Notches { .. } => 0.0,
+        // The beads' own drawing scales them.
+        BodyShape::Shell { .. } => 0.0,
     }
 }
 
@@ -324,33 +301,15 @@ fn rings(layout: &FaceLayout, picture: &BodyPicture, full: bool, style: &Style, 
     let plot = layout.plot;
     let body = &style.faces.body;
     let dim = style.surfaces.text_dim;
-    match picture.shape {
-        // The shell itself moves, so the overlay draws it. Here is its way.
-        BodyShape::Shell { .. } => {
-            let [across, .., way] = SHELL;
-            let end = way + across;
-            let at = |x: f32| Point::new(plot.x + plot.width * x, plot.y + plot.height * WAY);
-            if full {
-                shapes.push(super::chain::segment(at(0.5 - end), at(0.5 + end), body.edge, dim));
-            }
-            return;
+    // The shell itself moves, so the overlay draws it. Here is its way.
+    if let BodyShape::Shell { .. } = picture.shape {
+        let [across, .., way] = SHELL;
+        let end = way + across;
+        let at = |x: f32| Point::new(plot.x + plot.width * x, plot.y + plot.height * WAY);
+        if full {
+            shapes.push(super::chain::segment(at(0.5 - end), at(0.5 + end), body.edge, dim));
         }
-        BodyShape::Notches { count } => {
-            let rect = gourd(plot);
-            let clear = Color::TRANSPARENT;
-            shapes.push(Shape::new(
-                rect,
-                rect.height * 0.5,
-                clear,
-                style.surfaces.text,
-                body.line,
-            ));
-            if full {
-                shapes.extend(notches(plot, count, body.edge, dim));
-            }
-            return;
-        }
-        _ => {}
+        return;
     }
     for pair in stations(plot, picture.shape, picture.place).windows(2) {
         shapes.push(super::chain::segment(
@@ -412,27 +371,8 @@ fn rings(layout: &FaceLayout, picture: &BodyPicture, full: bool, style: &Style, 
             }
         }
         // Drawn above.
-        BodyShape::Shell { .. } | BodyShape::Notches { .. } => {}
+        BodyShape::Shell { .. } => {}
     }
-}
-
-/// Where the stick touches when it is at `place`, from the first notch at 0 to the
-/// last at 1.
-fn touched(plot: Rect, place: f32) -> Point {
-    let [left, right, top, _] = NOTCHED;
-    let x = left + (right - left) * place.clamp(0.0, 1.0);
-    Point::new(plot.x + plot.width * x, plot.y + plot.height * top)
-}
-
-/// `count` notches along the gourd, `width` wide.
-fn notches(plot: Rect, count: u8, width: f32, color: Color) -> impl Iterator<Item = Shape> {
-    let [.., top, foot] = NOTCHED;
-    let last = f32::from(count.max(2) - 1);
-    (0..count).map(move |n| {
-        let from = touched(plot, f32::from(n) / last);
-        let to = Point::new(from.x, from.y + plot.height * (foot - top));
-        super::chain::segment(from, to, width, color)
-    })
 }
 
 /// The beads of a shell at `shell`: heaped on its floor at rest, and each as high as
@@ -453,47 +393,35 @@ fn beads(shell: Rect, count: u8, swing: f32, radius: f32) -> impl Iterator<Item 
     })
 }
 
-/// The overlay's shapes of what a hand moves: the shell with its beads, or the
-/// stick on its notches, with a dot where it knocks.
+/// The overlay's shapes of what a hand moves: the shell with its beads.
 fn moved_marks(plot: Rect, shape: BodyShape, live: &BodyLive, style: &Style) -> Vec<Shape> {
+    let BodyShape::Shell { beads: count } = shape else {
+        return Vec::new();
+    };
     let body = &style.faces.body;
-    let audio = style.signal(SignalRole::Audio);
-    let place = live.moves.unwrap_or(0.5);
     let swing = if live.swing.is_finite() {
         live.swing.clamp(0.0, 1.0)
     } else {
         0.0
     };
-    let mut shapes = Vec::new();
-    match shape {
-        BodyShape::Shell { beads: count } => {
-            let at = shell(plot, place);
-            shapes.push(Shape::new(
-                at,
-                at.height * 0.5,
-                style.surfaces.face_well,
-                style.surfaces.text,
-                body.line,
-            ));
-            // Still beads make no sound, so they are not in its colour.
-            let color = if swing > 0.0 { audio } else { style.surfaces.text_dim };
-            shapes.extend(
-                beads(at, count, swing, body.line)
-                    .map(|bead| super::chain::dot(bead, body.line, color, Color::TRANSPARENT, 0.0)),
-            );
-        }
-        BodyShape::Notches { .. } => {
-            let [leans, top] = STICK;
-            let tip = touched(plot, place);
-            let end = Point::new(tip.x - plot.width * leans, plot.y + plot.height * top);
-            shapes.push(super::chain::segment(end, tip, body.line, style.surfaces.text));
-            if swing > 0.0 {
-                let radius = body.line + body.hold * swing;
-                shapes.push(super::chain::dot(tip, radius, audio, Color::TRANSPARENT, 0.0));
-            }
-        }
-        _ => {}
-    }
+    let at = shell(plot, live.moves.unwrap_or(0.5));
+    let mut shapes = vec![Shape::new(
+        at,
+        at.height * 0.5,
+        style.surfaces.face_well,
+        style.surfaces.text,
+        body.line,
+    )];
+    // Still beads make no sound, so they are not in its colour.
+    let color = if swing > 0.0 {
+        style.signal(SignalRole::Audio)
+    } else {
+        style.surfaces.text_dim
+    };
+    shapes.extend(
+        beads(at, count, swing, body.line)
+            .map(|bead| super::chain::dot(bead, body.line, color, Color::TRANSPARENT, 0.0)),
+    );
     shapes
 }
 
@@ -733,8 +661,7 @@ pub fn handle_place(shape: BodyShape, share: f32, shown: bool) -> HandlePlace {
         | BodyShape::Bowl
         | BodyShape::Tine
         | BodyShape::String
-        | BodyShape::Shell { .. }
-        | BodyShape::Notches { .. } => (share, 0.5),
+        | BodyShape::Shell { .. } => (share, 0.5),
         BodyShape::Bowed { .. } => ((share / BOWING[0]).min(1.0), 0.5),
         BodyShape::Skin { .. } => {
             let [x, y, across, _] = SKIN;

@@ -40,7 +40,7 @@ Logic modules (OR, AND, compare, probability) come from FR-LIB-05 and FR-LIB-22.
 | Inputs | `trigger` (trigger, default 0), `reset` (trigger, default 0) |
 | Outputs | `phase` (phase), `wrap` (trigger) |
 | Parameters | `steps`, 1 to 64, default 4 |
-| Panel | Number `steps`, readout of the step, wrap light |
+| Panel | The bar face across the top ([module faces](module-faces.md#counting-steps)), then a number for `steps` under it, and a lamp beside Wrap ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)) |
 
 - **The phase,** with N for `steps`, is the smallest `f32` that is not below count ÷ N (`loom_dsp::phase::fraction`). *Why rounded up:* rounded to the nearest, a reader with N steps can be one step early. Rounded up, a reader with any number of steps from 1 to 64 is on the right step, and 1/2 is still exactly 1/2 ([why a count is rounded up](../learn/phase-and-cycles.md#a-count-read-back-from-a-phase)).
 - **The first trigger plays step 1.** The first trigger after the start or a reset stays on the first step, and the one after it moves. *Why:* it is the rule of every module a clock moves one step at a time ([clock](clock.md#clock-divide-details)): after a reset, the first clock plays the first step, so a clock on the beat plays step 1 on the downbeat. A patch whose triggers mean "this one is done", such as the ends of loops, makes its start the first clock too (rule 4).
@@ -48,7 +48,7 @@ Logic modules (OR, AND, compare, probability) come from FR-LIB-05 and FR-LIB-22.
 - **Reset and trigger on the same frame.** The reset comes first, so the trigger is the first one after it, and the count is 0. With one step, the count stays 0 and `wrap` does not fire. It is the rule of [Clock Divide](clock.md#clock-divide-details), which fires on that trigger.
 - **Turning `steps` down below the count** shows the last step, and the next trigger wraps. Turning it up again goes on from the count.
 - **At N = 2, neither Phase Trigger nor Phase Scale sees the wrap,** because the phase jumps by exactly half a cycle and a wrap is a jump of more. At N = 1 the phase is always 0. Use `wrap` in both cases.
-- **The readout** counts steps from 1. *Why a readout:* it shows the exact step, which a small drawing of up to 64 steps does not. The Event lanes face ([#951](https://github.com/brylie/LoomDSP/issues/951)) replaces it.
+- **The face** counts steps from 1, as a musician counts: the bar form in rows of 16, with "Step 3" and "of 16" under the cells ([module faces](module-faces.md#counting-steps)). *Why the words stay:* they say the exact step, which a small drawing of up to 64 steps does not.
 - **No latency.** The outputs change on the frame of the trigger.
 
 Acceptance criteria:
@@ -69,7 +69,7 @@ Acceptance criteria:
 | Inputs | `phase` (default bar phase), `enable` (gate, default high) |
 | Outputs | `gate1` to `gate8` (gates) |
 | Parameters | `steps`, 2 to 8, default 4 |
-| Panel | Number `steps`, readout of the step |
+| Panel | Number `steps`, and the lamp column beside the gates ([module faces](module-faces.md#the-lamp-column)) |
 
 - **The step** is floor(phase × steps), from 0, with the phase wrapped to 0 to 1 first. Step 0 is `gate1`. The product is in `f64`, so a phase just below a step does not round up to it.
 - **Exactly one gate is high** while `enable` is high, and none while it is low. `enable` defaults to 1 on the port, so an unpatched Step Select is enabled. *Why on the port:* unpatched means normalled (ADR-0043).
@@ -78,7 +78,8 @@ Acceptance criteria:
 - **A bad phase** (NaN or infinity) holds the last step. A held step past the end, after `steps` is turned down, is the last step. *Why:* the gate that is high must always be one of the steps.
 - **Eight gates, and longer selections chain.** Sixteen steps are two Step Selects on a phase at twice the speed, enabled in turn by a third. *Why not more:* eight gates are a tall tile already, and chaining is the arrangement's own idea.
 - **After Phase Reverse,** a count can read one step low. A count is the smallest phase on its step, and reversing puts it on the top edge of the step below.
-- **The readout** counts steps from 1, and shows 0 while not enabled. *Why a readout:* it shows the exact step, as on the [Counter](#counter-details). The Event lanes face ([#951](https://github.com/brylie/LoomDSP/issues/951)) replaces it.
+- **The lamp column** shows the step: a cell beside each gate up to `steps`, lit for the gate that is high, and none lit while not enabled ([module faces](module-faces.md#the-lamp-column)). The gates draw no names; each keeps its name as hover text. The `step` display, counted from 1 and 0 while not enabled, feeds it. It replaced the step readout. *Why:* the lit cell stands by the gate it names, so a player needs no number to find it.
+- **Spoken:** "Step Select. 4 steps. Gate 3 high." While not enabled: "Step Select. 4 steps. Off: Enable is low."
 - **No latency.** A gate changes on the frame the phase does.
 
 Acceptance criteria:

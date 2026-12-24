@@ -803,14 +803,10 @@ impl Sheet {
             handle: pose.handle,
             cell: pose.cell,
             curve: pose.curve,
-            pointer: pose
-                .hover
-                .and_then(|widget| app.session.scene.module(MODULE)?.widget_bounds(widget))
-                .map(|bounds| bounds.center())
-                .or_else(|| {
-                    pose.hover_handle
-                        .and_then(|(widget, handle)| handle_point(app, widget, handle))
-                }),
+            pointer: pose.hover.and_then(|widget| hover_point(app, widget)).or_else(|| {
+                pose.hover_handle
+                    .and_then(|(widget, handle)| handle_point(app, widget, handle))
+            }),
             hover_text: pose.hover.is_some() || pose.hover_handle.is_some(),
             open: pose.open,
             ..Still::default()
@@ -910,6 +906,29 @@ impl Sheet {
             };
             let focus = handle(case.focus)?;
             let hover = handle(case.hover)?;
+            let control = match case.control {
+                Some(name) => Some(
+                    self.module
+                        .panel
+                        .widgets
+                        .iter()
+                        .position(|w| w.params().any(|p| p == name))
+                        .ok_or_else(|| format!("{}: case \"{}\": no control of {name}", self.module.id, case.label))?,
+                ),
+                None => None,
+            };
+            if let Some(name) = case.armed {
+                let index = self
+                    .module
+                    .params
+                    .iter()
+                    .position(|spec| spec.name == name)
+                    .ok_or_else(|| format!("{}: case \"{}\": no parameter {name}", self.module.id, case.label))?;
+                let app = &mut self.patches[patch];
+                app.session.learn.start();
+                app.session.learn.arm((MODULE, index), None);
+                app.refresh_learn();
+            }
             // As on the focused cells: a face of one handle has no inside.
             let inside = |widget: usize| {
                 self.module.panel.widgets[widget]
@@ -917,8 +936,8 @@ impl Sheet {
                     .is_some_and(|face| face.handles.len() > 1)
             };
             let cell = Cell::new(case.label, patch).posed(Pose {
-                selected: focus.is_some(),
-                widget: focus.map(|(widget, _)| widget),
+                selected: focus.is_some() || control.is_some(),
+                widget: focus.map(|(widget, _)| widget).or(control),
                 handle: focus.and_then(|(widget, handle)| inside(widget).then_some(handle)),
                 hover_handle: hover,
                 ..Pose::default()
@@ -1352,3 +1371,17 @@ fn place(header: Size, cells: &[Size], gap: f32) -> (Vec<Point>, Size) {
 
 #[cfg(test)]
 mod tests;
+
+/// Where the pointer rests to show widget `widget`'s hover text: its
+/// centre, or on a crossing grid the centre of its first cell, the one its
+/// name names.
+fn hover_point(app: &App, widget: usize) -> Option<loom_ui_core::Point> {
+    let tile = app.session.scene.module(MODULE)?;
+    let bounds = tile.widget_bounds(widget)?;
+    match &tile.panel.widgets.get(widget)?.kind {
+        loom_canvas::WidgetViewKind::Crossings(view) => {
+            Some(loom_canvas::crossing_rect(bounds, view, 0, 0, crate::canvas::canvas_style()).center())
+        }
+        _ => Some(bounds.center()),
+    }
+}

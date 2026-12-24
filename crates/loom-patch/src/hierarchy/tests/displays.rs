@@ -290,6 +290,7 @@ fn a_slot_exposes_no_displays() {
         module: 3,
         item: ItemRef::output("low_pass"),
         range: None,
+        grid: None,
     });
     let filter = hierarchy.id_at(&path, 3).unwrap();
     let made = hierarchy
@@ -476,17 +477,19 @@ fn a_deleted_member_leaves_no_stored_value() {
 }
 
 /// A face that stands for a display offers it for exposure: the
-/// Transport's bar face its `beat`, the Envelope's contour its `level`; a
-/// face that stands for none offers nothing (module-faces.md, The bar form
-/// and The contour form).
+/// Transport's bar face its `beat`, the Counter's its `step`, the
+/// Envelope's contour its `level`; a face that stands for none offers
+/// nothing (module-faces.md, The bar form, Counting steps, and The contour
+/// form).
 #[test]
 fn a_face_stands_for_its_display() {
-    use loom_modules::{clock, env, transport};
+    use loom_modules::{clock, env, logic, transport};
     let face = |d: &'static loom_core::ModuleDescriptor| {
         let widget = d.panel.widgets.iter().find(|w| w.face_spec().is_some()).unwrap();
         crate::shown_item(d, widget)
     };
     assert_eq!(face(&transport::TRANSPORT), Some(ItemRef::display("beat")));
+    assert_eq!(face(&logic::COUNTER), Some(ItemRef::display("step")));
     assert_eq!(face(&env::ENVELOPE), Some(ItemRef::display("level")));
     assert_eq!(face(&clock::CLOCK), None);
 }

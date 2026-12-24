@@ -2,7 +2,7 @@
 
 use super::*;
 use loom_core::{input, param};
-use loom_modules::{display, dynamics, env, logic, midi, note, test_modules};
+use loom_modules::{clock, display, dynamics, env, logic, note, test_modules};
 
 /// The Envelope's contour face draws its line in its Out's colour, a
 /// Modulation output (module-faces.md, The contour form, The shape).
@@ -31,23 +31,31 @@ fn meters_and_lights_show_labels_and_descriptions() {
     // layout). Its hover text still names the output.
     assert_eq!(meter.label, "");
     assert_eq!(meter.hover.description, meter_module.outputs[0].description);
-    let light = panel_view(&logic::MEMORY)
+    // A lamp beside a jack has no caption, and its hover text is its
+    // port's, as one output has one name (module-faces.md, A lamp beside one
+    // jack).
+    let lamp = panel_view(&logic::MEMORY)
         .widgets
         .into_iter()
-        .find(|widget| matches!(widget.kind, WidgetViewKind::Light { .. }) && widget.label == "State")
+        .find(|widget| matches!(widget.kind, WidgetViewKind::Light { beside: Some(0), .. }))
         .unwrap();
-    assert!(matches!(light.kind, WidgetViewKind::Light { .. }));
-    assert_eq!(light.label, "State");
-    assert_eq!(
-        light.hover,
-        HoverText::new("State", logic::MEMORY.displays[0].description, "state")
-    );
-    assert_eq!(light.hover.name, None, "`state` reads the same as \"State\"");
-    let gate = &panel_view(&midi::NOTE_IN).widgets.last().cloned().unwrap();
+    assert_eq!(lamp.label, "");
+    let out = &logic::MEMORY.outputs[0];
+    assert_eq!(lamp.hover, HoverText::new("Out", out.description, "out").titled("Out"));
+    // A light on the panel keeps its caption and its display's words.
+    let gate = &panel_view(&note::CHORD)
+        .widgets
+        .into_iter()
+        .find(|widget| matches!(widget.kind, WidgetViewKind::Light { beside: None, .. }))
+        .unwrap();
     assert_eq!(gate.label, "Gate");
-    assert_eq!(gate.hover.description, "Lit while a key is held.");
-    let fired = &panel_view(&logic::DIVIDE).widgets[2];
-    assert_eq!(fired.label, "Fired");
+    assert_eq!(gate.hover.description, "Lit while a note is held.");
+    let waiting = panel_view(&clock::QUANTISE)
+        .widgets
+        .into_iter()
+        .find(|w| matches!(w.kind, WidgetViewKind::Light { beside: None, .. }))
+        .unwrap();
+    assert_eq!(waiting.label, "Waiting");
 }
 
 /// The value line of a light's or meter's hover text. A light whose value
@@ -61,10 +69,36 @@ fn lights_and_meters_say_their_value() {
         .iter()
         .find(|widget| widget.binds("state"))
         .unwrap();
-    assert_eq!(display_text(memory, state, 0.5, None), "State: 0.50");
+    // A lamp beside a jack says its port and whether it is on now.
+    assert_eq!(display_text(memory, state, 1.0, None), "Out: on");
+    assert_eq!(display_text(memory, state, 0.0, None), "Out: off");
+    let counter = &logic::COUNTER;
+    let wrapped = counter
+        .panel
+        .widgets
+        .iter()
+        .find(|widget| widget.binds("wrapped"))
+        .unwrap();
+    assert_eq!(display_text(counter, wrapped, 1.0, None), "Wrap: fired");
+    assert_eq!(display_text(counter, wrapped, 0.0, None), "Wrap: off");
+    // A gate lamp says "on" only while its gate is high, not while it fades.
+    let shaper = &loom_modules::gate::SHAPER;
+    let gate = shaper.panel.widgets.iter().find(|widget| widget.binds("gate")).unwrap();
+    assert_eq!(display_text(shaper, gate, 1.0, None), "Gate: on");
+    assert_eq!(
+        display_text(shaper, gate, crate::lights::GATE_LOW_TOP, None),
+        "Gate: off"
+    );
+    assert_eq!(display_text(shaper, gate, 0.0, None), "Gate: off");
     let divide = &logic::DIVIDE;
-    assert_eq!(display_text(divide, &divide.panel.widgets[2], 0.4, None), "Fired: lit");
-    assert_eq!(display_text(divide, &divide.panel.widgets[2], 0.0, None), "Fired: dark");
+    assert_eq!(
+        display_text(divide, &divide.panel.widgets[2], 0.4, None),
+        "Trigger: fired"
+    );
+    assert_eq!(
+        display_text(divide, &divide.panel.widgets[2], 0.0, None),
+        "Trigger: off"
+    );
     let meter = &display::METER;
     assert_eq!(
         display_text(meter, &meter.panel.widgets[0], 0.8, None),
@@ -494,5 +528,77 @@ fn a_slots_level_meets_the_cap_at_full_scale() {
     assert_eq!(
         crate::scene::slot_place(0.0, 1.0, spec),
         (0.0, false, f32::NEG_INFINITY)
+    );
+}
+
+/// A lamp beside a jack stands between the jack and its label, inside the
+/// tile, on its port's row; every output label on that side moves in by
+/// the same room (module-faces.md, A lamp beside one jack).
+#[test]
+fn a_lamp_stands_beside_its_jack_and_moves_the_labels_in() {
+    for module in [&logic::MEMORY, &logic::COUNTER, &logic::STATE_MACHINE] {
+        let tile = tile_of(module, &[]);
+        let (index, port) = tile
+            .panel
+            .widgets
+            .iter()
+            .enumerate()
+            .find_map(|(index, widget)| match widget.kind {
+                WidgetViewKind::Light { beside: Some(port), .. } => Some((index, port)),
+                _ => None,
+            })
+            .unwrap();
+        let lamp = tile.widget_bounds(index).unwrap();
+        let row = tile.port_row(true, port);
+        let jack = tile.output_position(port);
+        assert_eq!((lamp.y, lamp.height), (row.y, row.height), "{}", module.id);
+        assert!(
+            lamp.x + lamp.width <= jack.x,
+            "{}: the lamp is left of its jack",
+            module.id
+        );
+        let shifted = tile.output_position(port).x - tile.label_start(true, port);
+        assert!(
+            shifted <= lamp.x + lamp.width * 0.5,
+            "{}: the label starts past the lamp",
+            module.id
+        );
+        // Every output label starts on one edge, past the lamp's cell and
+        // the word gap, whatever its jack's shape.
+        let edge = |output| tile.output_position(output).x - tile.label_start(true, output);
+        // The label ends a word gap short of the lamp's cell.
+        let cell_left = lamp.x + (lamp.width - loom_style::DARK.faces.lamp.cell) * 0.5;
+        let gap = cell_left - edge(port);
+        assert!(
+            (gap - loom_style::DARK.chrome.space.gap).abs() < 0.01,
+            "{}: {gap}",
+            module.id
+        );
+        for output in 0..tile.outputs.len() {
+            assert_eq!(edge(output), edge(port), "{} output {output}", module.id);
+        }
+    }
+}
+
+/// State Machine's Changed lamp stands in the same line as its gate lamp
+/// column, and its output column grows by two grid units for it, so
+/// "Changed" is whole at 100% (module-faces.md, A lamp beside one jack).
+#[test]
+fn state_machines_lamps_stand_in_one_line() {
+    let tile = tile_of(&logic::STATE_MACHINE, &[]);
+    let kinds = || tile.panel.widgets.iter().enumerate();
+    let column = kinds()
+        .find(|(_, widget)| matches!(widget.kind, WidgetViewKind::Face(_)))
+        .and_then(|(index, _)| tile.widget_bounds(index))
+        .unwrap();
+    let lamp = kinds()
+        .find(|(_, widget)| matches!(widget.kind, WidgetViewKind::Light { beside: Some(_), .. }))
+        .and_then(|(index, _)| tile.widget_bounds(index))
+        .unwrap();
+    let centre = |rect: loom_ui_core::Rect| rect.x + rect.width * 0.5;
+    assert!((centre(column) - centre(lamp)).abs() < 0.01, "{column:?} {lamp:?}");
+    assert_eq!(
+        tile.output_column(),
+        f32::from(loom_canvas::BESIDE_COLUMNS + 2) * loom_canvas::GRID
     );
 }

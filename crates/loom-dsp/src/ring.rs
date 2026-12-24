@@ -199,6 +199,72 @@ impl<const N: usize> Ring<N> {
     }
 }
 
+impl<const N: usize> Ring<N> {
+    /// The next sample, as [`tick`](Self::tick), for a ring of many modes. It
+    /// adds the modes in sixteen running sums, so the processor can add them side
+    /// by side. A single sum must wait for each add before the next, and with
+    /// hundreds of modes that wait is most of the cost. The order of the adds
+    /// differs from [`tick`](Self::tick), so the last bits of the sound can too.
+    #[inline]
+    pub fn tick_wide(&mut self, push: f32, keep: f32) -> f32 {
+        // Nothing touches the solid most of the time, and a mode that keeps
+        // all of its height needs no multiply for it. Times 1 changes no bit,
+        // so both ways give the same sound.
+        if keep == 1.0 {
+            self.wide::<false>(push, keep)
+        } else {
+            self.wide::<true>(push, keep)
+        }
+    }
+
+    /// [`tick_wide`](Self::tick_wide), with the multiply by `keep` left out
+    /// when `KEPT` is false.
+    #[inline]
+    fn wide<const KEPT: bool>(&mut self, push: f32, keep: f32) -> f32 {
+        const LANES: usize = 16;
+        let mut sums = [0.0; LANES];
+        let whole = N / LANES * LANES;
+        let (re, _) = self.re.as_chunks_mut::<LANES>();
+        let (im, _) = self.im.as_chunks_mut::<LANES>();
+        let (cos, _) = self.cos.as_chunks::<LANES>();
+        let (sin, _) = self.sin.as_chunks::<LANES>();
+        let (takes, _) = self.takes.as_chunks::<LANES>();
+        let (gain, _) = self.gain.as_chunks::<LANES>();
+        for c in 0..whole / LANES {
+            let (re, im) = (&mut re[c], &mut im[c]);
+            let (cos, sin, takes, gain) = (&cos[c], &sin[c], &takes[c], &gain[c]);
+            for j in 0..LANES {
+                let (r, i) = (re[j], im[j]);
+                let next = sin[j] * r + cos[j] * i;
+                let turned = cos[j] * r - sin[j] * i + takes[j] * push;
+                (re[j], im[j]) = if KEPT {
+                    (turned * keep, next * keep)
+                } else {
+                    (turned, next)
+                };
+                sums[j] += next * gain[j];
+            }
+        }
+        for k in whole..N {
+            let re = self.cos[k] * self.re[k] - self.sin[k] * self.im[k] + self.takes[k] * push;
+            let im = self.sin[k] * self.re[k] + self.cos[k] * self.im[k];
+            (self.re[k], self.im[k]) = if KEPT { (re * keep, im * keep) } else { (re, im) };
+            sums[0] += im * self.gain[k];
+        }
+        sums.iter().sum()
+    }
+
+    /// Sets mode `k`'s turn in each sample, as [`turn`] gives it, and leaves
+    /// its pitch's gain and its motion as they are. A caller that changes only
+    /// how fast a mode dies can work the turn out more cheaply than
+    /// [`set`](Self::set) does.
+    #[inline]
+    pub fn set_turn(&mut self, k: usize, (cos, sin): (f32, f32)) {
+        self.cos[k] = cos;
+        self.sin[k] = sin;
+    }
+}
+
 /// How much of a mode at `hz` a push of `seconds` wakes, from 0 to 1: the
 /// spectrum of the push of [`Mallet`].
 #[inline]

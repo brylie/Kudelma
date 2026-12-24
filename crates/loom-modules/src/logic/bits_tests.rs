@@ -119,3 +119,46 @@ fn a_held_value_is_quantised_at_the_current_bits() {
     m.set_param(ToBits::BITS, 2.0);
     assert_eq!(code(to_bits(m.as_mut(), f32::NAN)), 3);
 }
+
+/// The `code` display a module shows now.
+fn code_shown(m: &dyn Module) -> f32 {
+    let mut values = [f32::NAN];
+    m.displays(&mut values);
+    values[0]
+}
+
+/// Number to Bits shows the code it sends, which is the lamps' mask.
+#[test]
+fn number_to_bits_shows_the_code_it_sends() {
+    let mut m = module(&TO_BITS, ToBits::BITS, 3.0);
+    let bits = to_bits(m.as_mut(), 5.0 / 8.0);
+    assert_eq!(code(bits), 5);
+    assert_eq!(code_shown(m.as_ref()), 5.0);
+    m.reset();
+    assert_eq!(code_shown(m.as_ref()), 0.0);
+}
+
+/// Bits to Number shows the code it reads through the gate thresholds: a
+/// bit above the high threshold counts, one below the low threshold does
+/// not, and a bit past Bits never does (ADR-0068).
+#[test]
+fn bits_to_number_shows_the_code_it_reads() {
+    let mut m = module(&FROM_BITS, FromBits::BITS, 3.0);
+    let level = |l: f32| [l];
+    let levels = [
+        level(0.9),
+        level(0.05),
+        level(0.9),
+        level(0.0),
+        level(0.0),
+        level(0.0),
+        level(0.0),
+        level(1.0),
+    ];
+    let inputs: Vec<&[f32]> = levels.iter().map(|l| l.as_slice()).collect();
+    let mut out = [0.0];
+    run(m.as_mut(), RATE, &inputs, &[true; 8], &mut [&mut out], &[]);
+    assert_eq!(code_shown(m.as_ref()), 5.0);
+    m.reset();
+    assert_eq!(code_shown(m.as_ref()), 0.0);
+}

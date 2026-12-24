@@ -19,6 +19,7 @@ pub(crate) mod bar;
 pub(crate) mod body;
 pub(crate) mod chain;
 pub(crate) mod contour;
+pub(crate) mod lamps;
 pub(crate) mod number_line;
 pub(crate) mod phase_ring;
 mod ring;
@@ -109,6 +110,16 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         FaceDraw::Contour(draw) => (loom_canvas::Archetype::Contour { band: draw.band }, 0),
         // Its words stand under the row (module-faces.md, The bar form).
         FaceDraw::Bar(_) => (loom_canvas::Archetype::Bar, 0),
+        // Its area is its ports' rows (module-faces.md, The lamp column).
+        FaceDraw::Lamps(draw) => (
+            loom_canvas::Archetype::Lamps {
+                outputs: draw.outputs,
+                first: u8::try_from(draw.first).unwrap_or(u8::MAX),
+                rows: u8::try_from(lamps::rows(d, &draw)).unwrap_or(u8::MAX),
+                keys: draw.cells == loom_core::LampCells::Keys,
+            },
+            0,
+        ),
         // No readouts: the knobs under it show every value (module-faces.md,
         // The level form).
         FaceDraw::Transfer(draw) => (loom_canvas::Archetype::Transfer { band: draw.band }, 0),
@@ -278,7 +289,13 @@ fn readout_widths(lines: &[String]) -> Vec<f32> {
 /// as "Ladder response curve, 24 dB slope" (module-faces.md, rule 2). Its
 /// values never enter it, so a value that moves never renames the node.
 pub(crate) fn name(d: &ModuleDescriptor, face: &FaceSpec, values: &[f32]) -> String {
-    let base = format!("{} {}", d.name, face.kind.words());
+    // A lamp column drawn as keys is a key column (module-faces.md, The
+    // lamp column, Keys).
+    let kind = match face.draws {
+        FaceDraw::Lamps(draw) if draw.cells == loom_core::LampCells::Keys => "key column",
+        _ => face.kind.words(),
+    };
+    let base = format!("{} {kind}", d.name);
     let mode = face.mode.and_then(|mode| {
         let index = d.param_index(mode)?;
         let spec = &d.params[index];
@@ -400,6 +417,7 @@ pub(crate) fn value(
         FaceDraw::Body { .. } => return body::value(d, face, node),
         FaceDraw::Contour(_) => return contour::value(d, face, node, None),
         FaceDraw::Bar(_) => return bar::value(d, face, node),
+        FaceDraw::Lamps(_) => return lamps::value(d, face, node),
         FaceDraw::Transfer(_) => return transfer::value(d, face, node),
         FaceDraw::Waveform(_) => return wave::value(d, face, node, "", None),
         FaceDraw::TimeTrace(_) => return time_trace::value(d, face, node),
@@ -992,6 +1010,7 @@ impl crate::App {
                 | FaceDraw::Body { .. }
                 | FaceDraw::Contour(_)
                 | FaceDraw::Bar(_)
+                | FaceDraw::Lamps(_)
                 | FaceDraw::Transfer(_)
                 | FaceDraw::Waveform(_) => true,
                 FaceDraw::Taps { edge, .. } => edge.is_some(),
@@ -1276,8 +1295,15 @@ impl crate::App {
             }
             FaceDraw::Bar(_) => {
                 let live = bar::live(id, widget, face, node, &self.face_readings());
-                let beats = loom_modules::transport::settings_of(&node.params).1.numerator as usize;
-                line.push(bar::live_words(&live, beats));
+                line.push(bar::live_words(face, &live, bar::beats(face, node)));
+                return Some(line.join(" "));
+            }
+            FaceDraw::Lamps(_) => {
+                let live = lamps::live(id, widget, face, node, &self.face_readings());
+                line.push(lamps::live_words(d, face, &live));
+                if voices(controller, id) > 1 {
+                    line.push(VOICE_ONE.to_string());
+                }
                 return Some(line.join(" "));
             }
             FaceDraw::Transfer(_) => {

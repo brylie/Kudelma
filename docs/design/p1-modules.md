@@ -112,7 +112,7 @@ Gate inputs go high above 0.2 and low again below 0.1 ([ADR-0068](../adr/0068-ga
 | Inputs | `a`, `b` (default 0) |
 | Output | `out` (gate) |
 | Parameter | `mode`: 0 Set/Reset (default), 1 Toggle, 2 Data |
-| Display value | `state` (a light) |
+| Display value | `state` (a level), drawn as a lamp beside `out` ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)) |
 
 What the inputs mean depends on the mode:
 
@@ -284,7 +284,7 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 | Inputs | `phase` (phase, default **bar phase**), `reset` (gate, default 0, downmixed) |
 | Outputs | `out` (bipolar, −1 to 1 at the default `amount` and `offset`; the Wavetable shape plays its table as stored, which can pass 1), `out90`, `out180`, and `out270` (the same wave a quarter, a half, and three quarters of a cycle ahead; labels "Out +90°", "Out +180°", and "Out +270°"), `phase` (the 0 to 1 phase being used) |
 | Parameters | `sync`: 0 Free (default), 1 Synced. `rate`: 0.01 to 50 Hz, logarithmic, default 1. `cycles`: whole number 1 to 16, default 1. `shape`: 0 Sine (default), 1 Triangle, 2 Ramp up, 3 Ramp down, 4 Square, 5 Wavetable ([wavetables](wavetables.md#the-lfos-wavetable-shape)). With Wavetable come a `table` slot and a `position` knob, 0 to 1, default 0, shown only for this shape. `amount`: −1 to 1, default 1. `offset`: −1 to 1, default 0. `skew`: −100% to +100% (saved −1 to 1), default 0, its arc from 0 |
-| Panel | 15 × 12. A [Waveform face](module-faces.md#the-waveform-face) across the top, 15 × 6, with handles for `offset`, `amount`, and `skew`; under it a select list each for `sync` and `shape`; then one row of value boxes, each with a symbol: `rate` or `cycles`, one of them shown at a time in one place ([panels](panels.md), principle 11), `amount`, `offset`, `skew`, and, with the Wavetable shape only, `position` |
+| Panel | 17 × 12. A [Waveform face](module-faces.md#the-waveform-face) across the top, 17 × 6, with handles for `offset`, `amount`, and `skew`; under it a select list each for `sync` and `shape`; then one row of value boxes, each with a symbol: `rate` or `cycles`, one of them shown at a time in one place ([panels](panels.md), principle 11), `amount`, `offset`, `skew`, and, with the Wavetable shape only, `position`. Rate (or Cycles) and Skew are 4 units wide, so "0.95 Hz" and "+100%" keep their units, and the others 3 (designer, 2026-12-21) |
 
 - **Free:** an internal phase moves at `rate` Hz while `phase` has no cable. **Synced:** the used phase is `fract(phase × cycles)`, so `cycles` is how many waves fit in one input cycle. `rate` is ignored. A whole `cycles` keeps the wave continuous where the input wraps.
 - **A cable in `phase` drives the LFO in either mode** ([ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md)). The used phase is then `fract(phase × cycles)`, as in Synced mode, and `rate` is ignored. The mode picks the source only while `phase` is unplugged: Free runs at `rate`, Synced follows the bar phase. A voice past a narrower cable counts as unplugged. *Why:* a patched jack always does something, as a normalled jack does, so phase follows one rule on every module. The port's default stays the bar phase, because the engine binds defaults when the patch changes, not when a parameter moves ([clock.md](clock.md#default-inputs)).

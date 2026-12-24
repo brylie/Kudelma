@@ -3,9 +3,8 @@
 
 use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
-    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
-    param_index,
+    BlockFlag, Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole,
+    Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use loom_dsp::phase::fraction;
 
@@ -72,13 +71,15 @@ pub static COUNTER: ModuleDescriptor = ModuleDescriptor {
     }
     .integer()],
     role: ModuleRole::Dsp(|_| Box::new(Counter::new())),
+    // The face counts the steps, so the step has no readout; the number of
+    // steps and the wrap light stand under it.
     panel: Panel::new(
-        9,
-        3,
+        12,
+        7,
         &[
-            Widget::number(0, 0, "steps").wide(3),
-            Widget::readout(3, 0, 3, "step"),
-            Widget::light(6, 0, "wrapped"),
+            Widget::face(0, 0, 12, 4, &COUNTER_FACE),
+            Widget::number(4, 4, "steps").wide(4),
+            Widget::light(0, 0, "wrapped").beside("wrap"),
         ],
     ),
     displays: &[
@@ -108,6 +109,19 @@ pub static COUNTER: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
+/// Counter's face: its steps as a bar in rows of 16, the step now filled
+/// (module-faces.md, Counting steps).
+const COUNTER_FACE: loom_core::FaceSpec = loom_core::FaceSpec {
+    kind: loom_core::FaceKind::Bar,
+    handles: &[],
+    reads: &["step"],
+    mode: None,
+    draws: loom_core::FaceDraw::Bar(loom_core::BarDraw::Steps {
+        step: "step",
+        steps: "steps",
+    }),
+};
+
 /// State for `loom.clock.counter`.
 #[derive(Clone)]
 struct Counter {
@@ -124,7 +138,7 @@ struct Counter {
     /// The step the last frame played, for the readout.
     step: u64,
     /// Whether it wrapped since the light last read it.
-    wrapped: TriggerFlag,
+    wrapped: BlockFlag,
 }
 
 impl Counter {
@@ -138,7 +152,7 @@ impl Counter {
             trigger_in: EdgeDetector::new(),
             reset_in: EdgeDetector::new(),
             step: 0,
-            wrapped: TriggerFlag::default(),
+            wrapped: BlockFlag::default(),
         }
     }
 

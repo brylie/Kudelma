@@ -43,6 +43,18 @@ impl ModuleDescriptor {
             .any(|w| self.is_widget_shown(w, values))
     }
 
+    /// True when a light shown for these parameter values stands beside an
+    /// output's jack, which widens an output column beside the panel
+    /// (module-faces.md, A lamp beside one jack). A hidden lamp counts for
+    /// nothing, as the canvas draws no lamp cell for it. Values that are
+    /// missing count as the defaults.
+    pub fn has_port_lamp(&self, values: &[f32]) -> bool {
+        let widgets = self.panel.widgets.iter();
+        widgets
+            .filter(|w| w.beside.is_some())
+            .any(|w| self.is_widget_shown(w, values))
+    }
+
     /// Width and height of the module's panel for these parameter values, in
     /// grid units: the declared size, less the columns only hidden displays
     /// used and, when a control, a step grid, or a curve is hidden, the rows

@@ -8,7 +8,7 @@ pub use loom_style::text::{fit_label, text_width};
 /// Tile geometry is plain arithmetic on the style's tokens, so it lives in
 /// `loom-style`, where code with no GPU can use it too.
 pub use loom_style::tile::{
-    BESIDE_COLUMNS, GRID, HEADER, LABEL_COLUMNS, MIN_COLUMNS, ROW, TILE_WIDTH, tile_size, tile_size_of,
+    BESIDE_COLUMNS, GRID, HEADER, LABEL_COLUMNS, MIN_COLUMNS, ROW, TILE_WIDTH, beside_columns, tile_size, tile_size_of,
 };
 use loom_style::tile::{PANEL_TOP, content_height, grown_size};
 use loom_style::{DARK, SignalRole};
@@ -247,6 +247,10 @@ pub enum WidgetViewKind {
     Light {
         /// The side its name is on.
         name: NameSide,
+        /// The output whose jack it stands beside, as one lamp cell, or
+        /// `None` for a light in its own grid place (module-faces.md, The
+        /// lamp column, A lamp beside one jack).
+        beside: Option<usize>,
     },
     /// A small ring of a cycle that `steps` cells long: its value is the
     /// step playing, from 1, and 0 draws the track alone (panel-widgets.md,
@@ -324,6 +328,9 @@ pub enum WidgetViewKind {
     /// control. Its cells are drawn from [`crate::DataViews`], in a buffer
     /// of their own.
     Grid(Box<crate::GridView>),
+    /// A grid of crossings, each a level and a mute (panel-widgets.md,
+    /// Crossing grid): a control of many parameters, one focus stop.
+    Crossings(Box<crate::CrossingsView>),
     /// A curve on a curve slot (panel-widgets.md, Curve): not a control,
     /// but a focus stop. Its picture is drawn from [`crate::DataViews`], in
     /// the step grids' buffer.
@@ -345,7 +352,10 @@ impl WidgetViewKind {
         name: NameSide::Above,
     };
     /// A light with its name above it.
-    pub const LIGHT: Self = Self::Light { name: NameSide::Above };
+    pub const LIGHT: Self = Self::Light {
+        name: NameSide::Above,
+        beside: None,
+    };
 }
 
 impl WidgetViewKind {
@@ -356,7 +366,7 @@ impl WidgetViewKind {
             | Self::Number { name, .. }
             | Self::Select { name, .. }
             | Self::Range { name, .. }
-            | Self::Light { name } => *name,
+            | Self::Light { name, .. } => *name,
             _ => NameSide::Above,
         }
     }
@@ -369,7 +379,7 @@ impl WidgetViewKind {
         | Self::Number { name, .. }
         | Self::Select { name, .. }
         | Self::Range { name, .. }
-        | Self::Light { name } = &mut self
+        | Self::Light { name, .. } = &mut self
         {
             *name = side;
         }
@@ -541,6 +551,7 @@ impl WidgetView {
             WidgetViewKind::Note { width } => (*width, 1),
             WidgetViewKind::Face(face) => (face.width, face.height),
             WidgetViewKind::Grid(grid) => grid.size(),
+            WidgetViewKind::Crossings(view) => view.size,
             WidgetViewKind::Curve(curve) => curve.size,
         }
     }
@@ -598,6 +609,13 @@ impl WidgetView {
                     | WidgetViewKind::Curve(_)
                     | WidgetViewKind::Keys
             )
+    }
+
+    /// True for a widget that draws live readings, so its tile is reported
+    /// while on screen: every display, and a crossing grid, whose bars and
+    /// turn move with the sound (panel-widgets.md, Crossing grid).
+    pub fn reads_live(&self) -> bool {
+        !self.is_control() || matches!(self.kind, WidgetViewKind::Crossings(_))
     }
 
     /// True for a display that shows a still snapshot while motion is
@@ -813,7 +831,7 @@ impl ModuleView {
             self.inputs.len(),
             self.outputs.len(),
             (self.panel.width, self.panel.height),
-            self.panel.beside_ports,
+            self.beside_columns(),
         )
     }
 
@@ -881,8 +899,8 @@ impl ModuleView {
     /// tile, or [`BESIDE_COLUMNS`] when the panel stands beside the ports, so
     /// no output row meets the panel (panels.md, Beside the ports).
     pub fn output_column(&self) -> f32 {
-        if self.panel.beside_ports {
-            f32::from(BESIDE_COLUMNS) * GRID
+        if let Some(columns) = self.beside_columns() {
+            f32::from(columns) * GRID
         } else {
             self.width() * 0.5
         }
@@ -969,6 +987,9 @@ impl ModuleView {
     /// A meter moved by an edge keeps its declared size in that direction.
     pub fn widget_bounds(&self, index: usize) -> Option<Rect> {
         let widget = self.panel.widgets.get(index).filter(|w| !w.hidden)?;
+        if let Some(bounds) = self.lamp_widget_bounds(&widget.kind) {
+            return bounds;
+        }
         let origin = self.panel_origin();
         let (w, h) = widget.size();
         // The larger view's grid has its exact size: the gaps between its
@@ -1100,7 +1121,9 @@ impl ModuleView {
         } else {
             0.0
         };
-        DARK.label_start(port.shape) + mark
+        self.lamp_label_start()
+            .filter(|_| output)
+            .unwrap_or(DARK.label_start(port.shape) + mark)
     }
 
     /// Room for a port's label, in world units: from its start to the
@@ -1297,6 +1320,9 @@ pub struct ModulationView {
     /// The control on the target's panel bound to the parameter, if it has
     /// one. Without one, the line ends at the target's title.
     pub widget: Option<usize>,
+    /// The cell of a crossing grid whose level or mute the parameter is,
+    /// where the line ends instead of the grid's centre.
+    pub cell: Option<usize>,
     /// Whether the assignment currently affects its target.
     pub enabled: bool,
 }
@@ -1534,41 +1560,6 @@ impl Scene {
         self
     }
 
-    /// Changes one assignment's line state without rebuilding tiles or cables.
-    pub fn set_modulation_enabled(&mut self, id: u32, enabled: bool) {
-        if let Some(view) = self.modulations.iter_mut().find(|m| m.id == id)
-            && view.enabled != enabled
-        {
-            view.enabled = enabled;
-            self.overlay_generation = next_generation();
-        }
-    }
-
-    /// All modulation assignments.
-    pub fn modulations(&self) -> &[ModulationView] {
-        &self.modulations
-    }
-
-    /// Where a modulation line ends: on its control, or at the target's
-    /// title when the parameter has no control on the panel. A knob's
-    /// centre is `style`'s.
-    pub fn modulation_end(&self, modulation: &ModulationView, style: &loom_style::Style) -> Option<Point> {
-        let module = self.module(modulation.to)?;
-        let control = modulation.widget.and_then(|w| {
-            let rect = module.widget_bounds(w)?;
-            Some(match module.panel.widgets[w].kind {
-                WidgetViewKind::Knob { .. } => crate::controls::knob_centre(rect, style),
-                _ => rect.center(),
-            })
-        });
-        Some(control.unwrap_or_else(|| {
-            Point::new(
-                module.position.x + module.width() * 0.5,
-                module.position.y + HEADER * 0.5,
-            )
-        }))
-    }
-
     /// One module by ID.
     pub fn module(&self, id: u32) -> Option<&ModuleView> {
         self.index.get(&id).map(|&i| &self.modules[i])
@@ -1754,7 +1745,8 @@ impl Scene {
             // A port takes a press on its row, or near its jack outside the
             // tile, at every zoom (visual-system.md, Jacks).
             for (p, port) in ports {
-                let on_row = !covered && module.port_row(port.output, port.index).contains(point);
+                let on_row =
+                    !covered && module.port_row(port.output, port.index).contains(point) && !module.on_port_lamp(point);
                 let d = point - p;
                 let dist = d.x * d.x + d.y * d.y;
                 let views = if port.output { &module.outputs } else { &module.inputs };
@@ -1969,6 +1961,7 @@ pub fn snap(point: Point) -> Point {
     Point::new((point.x / GRID).round() * GRID, (point.y / GRID).round() * GRID)
 }
 
+mod modulations;
 mod placement;
 #[cfg(test)]
 pub(crate) mod tests;

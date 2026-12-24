@@ -1597,7 +1597,7 @@
         },
         "1": {
           "$type": "dimension",
-          "$value": { "value": 36, "unit": "px" },
+          "$value": { "value": 27, "unit": "px" },
           "$description": "The room in a select list before its text, and the room its text leaves to the box's far edge for the mark.",
           "$extensions": {
             "org.loomdsp": {
@@ -1708,7 +1708,7 @@
       },
       "symbol_value": {
         "$type": "dimension",
-        "$value": { "value": 45, "unit": "px" },
+        "$value": { "value": 44, "unit": "px" },
         "$description": "From the top of a symbol's cell to the middle of its value.",
         "$extensions": {
           "org.loomdsp": {
@@ -1720,6 +1720,16 @@
         "$type": "dimension",
         "$value": { "value": 3, "unit": "px" },
         "$description": "How far a symbol's focus ring stands inside its cell.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "symbol_clear": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "The least clear space between a symbol's value and the inner edge of its focus ring's stroke, so no letter seems cut by it.",
         "$extensions": {
           "org.loomdsp": {
             "kind": "spacing"
@@ -3218,6 +3228,139 @@
           }
         }
       },
+      "crossing_cell": {
+        "$type": "dimension",
+        "$value": { "value": 40, "unit": "px" },
+        "$description": "The side of a crossing grid's cell, a square (panel-widgets.md, Crossing grid).",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "crossing_gap": {
+        "$type": "dimension",
+        "$value": { "value": 5, "unit": "px" },
+        "$description": "The room between two cells of a crossing grid.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "crossing_line": {
+        "$type": "dimension",
+        "$value": { "value": 2.5, "unit": "px" },
+        "$description": "How thick a crossing's level line is.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "crossing_strip": {
+        "$type": "dimension",
+        "$value": { "value": 14, "unit": "px" },
+        "$description": "How high the strip along a crossing's foot is, which holds its level in whole dB or its \"M\".",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "crossing_inset": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "How far in from each side of a crossing's cell its level line starts and ends.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "crossing_dash": {
+        "$description": "A muted crossing's dashed line: the length of a dash, then of the room after it.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 4, "unit": "px" },
+          "$description": "A muted crossing's dashed line: the length of a dash, then of the room after it.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 3, "unit": "px" },
+          "$description": "A muted crossing's dashed line: the length of a dash, then of the room after it.",
+          "$extensions": {
+            "org.loomdsp": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "crossing_modulation": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The width of the bar in `roles.assignment` up the left edge of a crossing's level area while its level is modulated.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "crossing_modulation_inset": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "How far that bar stands in from the cell's left edge.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "crossing_modulation_mark": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The width of the mark across that bar at the live level, from the bar's left edge, so it reaches past the bar on the right.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "crossing_pass_inset": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "How far the bar of what passes a crossing now stands in from each side of its cell.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "crossing_pass_least": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The least height of that bar while its input reads anything above the meter's floor, so a quiet signal still shows.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
+      "crossing_heading_inset": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "How far a crossing grid's row headings stand in from its left edge, so its focus ring never touches them.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      },
       "playing_width": {
         "$type": "dimension",
         "$value": { "value": 3.25, "unit": "px" },
@@ -3848,6 +3991,16 @@
       "$type": "dimension",
       "$value": { "value": 2, "unit": "px" },
       "$description": "The room between the inner edge of a port row's focus ring and its label's start (visual-system.md, Jacks).",
+      "$extensions": {
+        "org.loomdsp": {
+          "kind": "spacing"
+        }
+      }
+    },
+    "label_overrun": {
+      "$type": "dimension",
+      "$value": { "value": 2, "unit": "px" },
+      "$description": "How far a port's label that does not fit may run on into its column's gap, toward the focus ring's inner edge.",
       "$extensions": {
         "org.loomdsp": {
           "kind": "spacing"
@@ -8508,6 +8661,58 @@
           "org.loomdsp": {
             "kind": "stroke",
             "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      }
+    },
+    "lamp": {
+      "$description": "A lamp column's cells (module-faces.md, The lamp column).",
+      "cell": {
+        "$type": "dimension",
+        "$value": { "value": 20, "unit": "px" },
+        "$description": "A cell's side: a square beside its jack.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
+          }
+        }
+      }
+    },
+    "keys": {
+      "$description": "A key column's keys (module-faces.md, The lamp column, Keys).",
+      "natural": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.3961, 0.4078, 0.4314], "alpha": 1.0000, "hex": "#65686e" },
+        "$description": "A natural note's key: a mid grey, so a lit key differs from it by 3:1 in lightness, not by hue alone, and its light name text passes 4.5:1.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "colour",
+            "use": "mark",
+            "checked_on": [{ "surface": "surfaces.slot", "floor": "mark 3:1", "contrast": 3.21 }],
+            "nearest_role": { "role": "roles.light_off", "delta_e": 8.6, "vision": "tritanopia" }
+          }
+        }
+      },
+      "text": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.0824, 0.0902, 0.1059], "alpha": 1.0000, "hex": "#15171b" },
+        "$description": "The name's text on a lit key: dark, against `roles.light_on`.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "colour",
+            "use": "text",
+            "checked_on": [{ "surface": "roles.light_on", "floor": "text 4.5:1", "contrast": 11.01 }],
+            "nearest_role": { "role": "roles.warning", "delta_e": 44.3, "vision": "protanopia" }
+          }
+        }
+      },
+      "width": {
+        "$type": "dimension",
+        "$value": { "value": 28, "unit": "px" },
+        "$description": "A key's width, so \"C#\" fits with its padding; its height is the lamp cell's.",
+        "$extensions": {
+          "org.loomdsp": {
+            "kind": "size"
           }
         }
       }

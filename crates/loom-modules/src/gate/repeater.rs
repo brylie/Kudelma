@@ -4,8 +4,8 @@
 use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
 use loom_core::signal::{EdgeDetector, GateReader, trigger};
 use loom_core::{
-    DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortIo, ProcessContext, TriggerFlag, Widget, param_index,
+    BlockFlag, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
+    ParamOptions, ParamSpec, PortIo, ProcessContext, Widget, param_index,
 };
 
 /// The index of the default note length, 1/16, in [`NOTE_LENGTHS`].
@@ -140,11 +140,11 @@ pub static REPEATER: ModuleDescriptor = ModuleDescriptor {
 
             // At most one of the pair shows, by its mode (ADR-0030), so both
             // carry the same short caption.
-            Widget::knob(0, 3, "time"),
-            Widget::knob(0, 3, "note").captioned("Time"),
-            Widget::number(4, 3, "count").wide(3),
-            Widget::knob(8, 3, "width"),
-            Widget::light(11, 3, "fired"),
+            Widget::knob(1, 3, "time"),
+            Widget::knob(1, 3, "note").captioned("Time"),
+            Widget::number(5, 3, "count").wide(3),
+            Widget::knob(9, 3, "width"),
+            Widget::light(0, 0, "fired").beside("trigger"),
         ]),
     displays: &[DisplaySpec {
         name: "fired",
@@ -210,7 +210,7 @@ struct Repeater {
     /// The first frame the gate output is low again.
     gate_end: u64,
     /// Whether a repeat fired since the light last read it.
-    lit: TriggerFlag,
+    lit: BlockFlag,
 }
 
 /// The parameter values on one frame.
@@ -247,7 +247,7 @@ impl Repeater {
             reset_in: EdgeDetector::new(),
             run: None,
             gate_end: 0,
-            lit: TriggerFlag::default(),
+            lit: BlockFlag::default(),
         }
     }
 

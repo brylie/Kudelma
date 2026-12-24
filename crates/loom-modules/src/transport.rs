@@ -13,9 +13,9 @@
 
 use loom_core::signal::{EdgeDetector, GateReader, WrapDetector, trigger};
 use loom_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TRANSPORT_MODULE, TimeSignature,
-    TransportRequest, TriggerFlag, Widget, input_index, param_index,
+    BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel,
+    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TRANSPORT_MODULE,
+    TimeSignature, TransportRequest, Widget, input_index, param_index,
 };
 
 /// The beat unit names, in order from 0: powers of two.
@@ -231,7 +231,7 @@ const TRANSPORT_FACE: loom_core::FaceSpec = loom_core::FaceSpec {
     handles: &[],
     reads: &["place", "running"],
     mode: None,
-    draws: loom_core::FaceDraw::Bar(loom_core::BarDraw {
+    draws: loom_core::FaceDraw::Bar(loom_core::BarDraw::Transport {
         place: "place",
         running: "running",
         beat: Some("beat"),
@@ -294,7 +294,7 @@ struct Transport {
     beat: WrapDetector,
     running: bool,
     /// Whether a beat fired since the light last read it.
-    beat_fired: TriggerFlag,
+    beat_fired: BlockFlag,
     /// Where the transport is at the last frame: the bar from 0 plus the
     /// bar phase, for the bar face (clock.md, Transport details).
     place: f32,
@@ -321,7 +321,7 @@ impl Transport {
             bar: WrapDetector::new(),
             beat: WrapDetector::new(),
             running: false,
-            beat_fired: TriggerFlag::default(),
+            beat_fired: BlockFlag::default(),
             place: 0.0,
         }
     }

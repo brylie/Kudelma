@@ -22,17 +22,26 @@ pub use matrix::MATRIX;
 pub use mute::MUTE;
 
 /// One signal input of Selector.
-const fn signal_input(name: &'static str, label: &'static str) -> PortSpec {
+const fn signal_input(name: &'static str, label: &'static str, description: &'static str) -> PortSpec {
     PortSpec {
         name,
         label,
         signal: SignalType::Audio,
-        description: "A signal to pick.",
+        description,
         default: PortDefault::Value(0.0),
         range: loom_core::PortRange::Signal,
         channels: Channels::PerChannel,
     }
 }
+
+/// Selector's lamp column, beside its eight signal inputs.
+const SELECTOR_FACE: loom_core::FaceSpec = picker::face(false, 0, "inputs", "passes");
+
+/// Selector's display values, for its lamp column.
+const SELECTOR_DISPLAYS: [loom_core::DisplaySpec; 3] = picker::displays(
+    "The input in use, counted from 1.",
+    "The input a fade leaves, counted from 1; 0 when no fade runs.",
+);
 
 /// `loom.route.selector` (MT-ROUTE-01): picks one of up to eight inputs.
 pub static SELECTOR: ModuleDescriptor = ModuleDescriptor {
@@ -43,14 +52,14 @@ pub static SELECTOR: ModuleDescriptor = ModuleDescriptor {
     family: loom_core::Family::LevelAndRouting,
     description: "Picks one of up to eight inputs: the next on a trigger, the one a value points at, or one at random.",
     inputs: &[
-        signal_input("in1", "In 1"),
-        signal_input("in2", "In 2"),
-        signal_input("in3", "In 3"),
-        signal_input("in4", "In 4"),
-        signal_input("in5", "In 5"),
-        signal_input("in6", "In 6"),
-        signal_input("in7", "In 7"),
-        signal_input("in8", "In 8"),
+        signal_input("in1", "In 1", "A signal to pick."),
+        signal_input("in2", "In 2", "A signal to pick."),
+        signal_input("in3", "In 3", "A signal to pick. In use while Count is 3 or more."),
+        signal_input("in4", "In 4", "A signal to pick. In use while Count is 4 or more."),
+        signal_input("in5", "In 5", "A signal to pick. In use while Count is 5 or more."),
+        signal_input("in6", "In 6", "A signal to pick. In use while Count is 6 or more."),
+        signal_input("in7", "In 7", "A signal to pick. In use while Count is 7 or more."),
+        signal_input("in8", "In 8", "A signal to pick. In use while Count is 8."),
         // These three downmix, so both sides of a stereo signal make the same
         // picks (ADR-0036).
         PortSpec {
@@ -143,11 +152,12 @@ pub static SELECTOR: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Selector::new(config))),
     panel: Panel::new(12, 3, &[
+            Widget::face(0, 0, 0, 0, &SELECTOR_FACE),
             Widget::select(0, 0, "mode"),
             Widget::number(6, 0, "count").wide(3),
             Widget::knob(9, 0, "fade"),
         ]),
-    displays: &[],
+    displays: &SELECTOR_DISPLAYS,
     data: &[],
     roles: &[],
 };
@@ -226,6 +236,10 @@ impl Module for Selector {
 
     fn set_param(&mut self, index: usize, value: f32) {
         self.picker.set_param(index, value);
+    }
+
+    fn displays(&self, values: &mut [f32]) {
+        self.picker.displays(values);
     }
 
     /// Back to input 1 and the start of the picks.

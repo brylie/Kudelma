@@ -94,15 +94,14 @@ Still open for the whole family: a held note that stands still where a recorded 
 
 The [drum specification](../design/drum.md#strikes-against-recordings) names the other takes used to fit each stroke. The body of a recording includes its room. On 2026-12-20 Brylie heard a separate trial of the frame drum and timpani as "a bell more than a drum" and the hand drum as "a bit more plastic than hitting an organic membrane". The three rows above still describe the earlier voices.
 
-## Shaken and scraped (MT-ACOUS-08)
+## Shaken (MT-ACOUS-08)
 
 | Instrument | State | Compared with | Distance, attack and body | Heard | Open |
 |---|---|---|---|---|---|
 | Maracas | Refined | None. VCSL and Iowa have none. | | 2026-12-18: "sort of sound like maracas", then like "an egg shaker": wanted bigger, with more mass | #1273 |
-| Shaker | Refined | VCSL, a large shaker, one stroke | +0.27, +0.49 | 2026-12-18: "sound basically like toys, like they're miniaturized in plastic" | Which instrument Shaker is, is Brylie's to say. #1273. |
+| Shaker | Accepted | VCSL, large shaker, down and up strokes | +0.02, +0.17 | 2026-12-21: "Shaker is good now." | A few grains lead the main rush. The stroke back spreads further. #1323. |
 | Tambourine | Refined | VCSL, a shake | +0.29, +0.32 | 2026-12-18: "closer", and still "a small child's toy" | The recorded shake takes 33 ms to rise, ours 1 ms. #1273. |
 | Sleigh bells | Refined | VCSL, a shake | −0.25, −0.18 | 2026-12-18: "like a Christmas decoration" | #1273 |
-| Güiro | Compared | VCSL, a medium scrape | +0.09, +0.08 | 2026-12-17: "really interesting". 2026-12-18: "still good". | The recorded scrape is longer than ours |
 
 Brylie has not heard the shaken instruments since #1273.
 
@@ -120,6 +119,7 @@ Brylie has not heard the shaken instruments since #1273.
 | Gongs, cymbals, and steel pans (MT-ACOUS-13) | Idea | Iowa and VCSL |
 | Voices (MT-ACOUS-14) | Idea | None found yet |
 | Electric strings and tines (MT-ACOUS-15) | Idea | None found yet |
+| Scraped (MT-ACOUS-16) | Taken out. A güiro was built, and Brylie asked on 2026-12-24 to remove it before 0.1, as one of the worst sounding models ([what we learned](../research/2026-12-24-guiro-taken-out.md)). | VCSL, a medium scrape. Iowa, scrapes away and towards. |
 
 ## What comes next
 

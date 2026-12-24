@@ -64,19 +64,21 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply. Gate
 | Inputs | `in` (modulation, range 0 to 1, downmixed, default 0) | `bit1` to `bit8` (gates, downmixed, default 0) |
 | Outputs | `bit1` to `bit8` (gates) | `out` (modulation, range 0 to 1) |
 | Parameters | `bits`: 1 to 8, default 8 | `bits`: 1 to 8, default 8 |
-| Panel | A number for `bits` | A number for `bits` |
+| Displays | `code`: the code sent now, 0 to `2ⁿ − 1` | `code`: the code read now, 0 to `2ⁿ − 1` |
+| Panel | The lamp column beside the bit outputs, a number for `bits`, and a readout of `code` under it | The lamp column beside the bit inputs, a number for `bits`, and a readout of `code` under it |
 
 - **The code** of `n` bits is `floor(in × 2ⁿ)`, with `in` clamped to 0 to 1 and the code to `2ⁿ − 1`. `bit1` is the least significant bit. Outputs past `bits` stay at 0. An input that is not finite holds the code.
 - **Back:** `out = code / 2ⁿ`, from the bits that are high. Inputs past `bits` are ignored. So the top code reads `1 − 2⁻ⁿ`, never 1, as the full scale of a binary-weighted converter is never reached (P. Horowitz and W. Hill, *The Art of Electronics*, 3rd ed., 2015, chapter 13; K. C. Pohlmann, *Principles of Digital Audio*, 6th ed., 2011, on quantisation).
 - *Why 0 to 1 and floor:* a Counter's phase and Selector's `select` are the same "which one of N". A Counter of 8 steps into Number to Bits with 3 bits counts 0 to 7 in binary, and a round trip through both modules gives the input back, rounded down to `n` bits.
 - *Why two modules:* each does one job, and its ports read one way ([ADR-0072](../adr/0072-math-modules-are-single-purpose.md)).
-- **Face:** event lanes, a lamp per bit, when that archetype is built.
+- **Face:** the lamp column, lit by a mask ([module faces](module-faces.md#the-lamp-column)). A cell beside each bit port in use, lit while that bit is high: on Number to Bits the bits it sends, on Bits to Number the bits it reads through the gate thresholds (ADR-0068), not a cable's raw level. The bit ports draw no labels; each keeps its name as its hover text. The `code` readout says the same number at once, since a binary picture is quick to see and slow to read. A face's display keeps the module scheduled while nothing is cabled to it ([module faces](module-faces.md), open point 13).
 
 ## Acceptance criteria
 
 - [x] Slope Detector: a rising ramp opens `rising`, a falling one `falling`; exactly one gate is high on every frame; hysteresis stops chatter near the threshold; the first frame is still; `slope` is in units per second. Tests: `env::slope_tests`; reference `slope_detector`.
 - [x] Value Stack: Queue gives the oldest first and Stack the newest; pop then push on one frame is a shift register; a pop on empty holds; a push on full is ignored; lowering `size` loses nothing; `clear` keeps `out`. Tests: `logic::value_stack_tests`; reference `value_stack`.
 - [x] Number to Bits and Bits to Number: a Counter of 8 steps counts in binary; a round trip rounds down to `n` bits; bits past `bits` are 0; the top code reads `1 − 2⁻ⁿ`. Tests: `logic::bits_tests`, `control_modules::a_counter_of_eight_counts_in_binary`; references `to_bits` and `from_bits`.
+- [x] Number to Bits and Bits to Number show their code: Number to Bits the code it sends, Bits to Number the code it reads through the gate thresholds, and 0 after a reset. Tests: `logic::bits_tests::number_to_bits_shows_the_code_it_sends`, `bits_to_number_shows_the_code_it_reads`.
 
 ## Out of scope
 

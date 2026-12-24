@@ -84,18 +84,23 @@ pub struct SurfaceMap {
 impl SurfaceMap {
     /// The map of a surface. A designed panel lists its widgets in focus
     /// order ([`DesignedPanel`]); a surface that lays itself out has one for
-    /// each exposed item, in the order exposed.
+    /// each exposed item, in the order exposed. A whole grid and its members
+    /// have no widget here (sub-patches.md, Exposing a whole crossing grid).
     fn new(exposed: &[Exposed], panel: Option<&DesignedPanel>) -> Self {
+        let drawn = |item: &Exposed| item.grid.is_none() && !item.is_grid();
         let items: Vec<Option<ItemIndex>> = match panel {
             Some(panel) => {
                 let mut names = HashMap::new();
-                for (index, item) in exposed.iter().enumerate() {
+                for (index, item) in exposed.iter().enumerate().filter(|(_, item)| drawn(item)) {
                     names.entry(item.name.as_str()).or_insert(ItemIndex(index));
                 }
                 let bound = |w: &crate::PanelWidget| names.get(w.bind.as_str()).copied();
                 panel.widgets.iter().map(bound).collect()
             }
-            None => (0..exposed.len()).map(|index| Some(ItemIndex(index))).collect(),
+            None => (exposed.iter().enumerate())
+                .filter(|(_, item)| drawn(item))
+                .map(|(index, _)| Some(ItemIndex(index)))
+                .collect(),
         };
         let mut widgets = vec![None; exposed.len()];
         for (widget, item) in items.iter().enumerate() {

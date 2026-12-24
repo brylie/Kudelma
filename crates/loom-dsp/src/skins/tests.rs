@@ -83,7 +83,11 @@ fn the_middle_wakes_only_the_round_modes() {
     for drum in Instrument::ALL {
         let mut skin = Skin::new(RATE, 1);
         skin.become_one(drum);
-        let line = drum.kind().modes.iter().position(|mode| mode.across > 0).unwrap();
+        // The kick drum's measured modes are all round ones: its beater lands
+        // in the middle.
+        let Some(line) = drum.kind().modes.iter().position(|mode| mode.across > 0) else {
+            continue;
+        };
         assert!(skin.takes(line, from_middle(1.0)).abs() < 0.15, "{drum:?}");
         assert!(skin.takes(line, from_middle(0.5)).abs() > 0.4, "{drum:?}");
     }
@@ -315,4 +319,77 @@ fn retuning_during_contact_keeps_the_stroke_in_range() {
             assert!(x.abs() < 1.0, "{drum:?} at {hz} Hz, sample {i}: {x}");
         }
     }
+}
+
+/// Snare wires on the lower skin take its energy, so with them on the skin
+/// dies much sooner than with them off, as in VCSL Snare Drum, Modern 1, v6.
+#[test]
+fn the_wires_damp_the_skin() {
+    let fall = |snares: f32| {
+        let mut skin = Skin::new(RATE, 1);
+        let mut settings = Settings::usual(Instrument::SnareDrum, 183.0);
+        settings.snares = snares;
+        let sound = play(&mut skin, &settings, Some(0.8), (0.3 * RATE) as usize);
+        let at = |from: f32| {
+            let start = (from * RATE) as usize;
+            level_at(RATE, &sound[start..start + (0.05 * RATE) as usize], 183.0)
+        };
+        // Decibels a second, between 20 ms and 120 ms.
+        (at(0.02) - at(0.12)) / 0.1
+    };
+    let (off, on) = (fall(0.0), fall(0.6));
+    assert!(on > 4.0 * off, "wires off {off} dB/s, on {on} dB/s");
+}
+
+/// The power of `sound` in the octave around `hz`, in decibels, from levels
+/// at twelve points across it.
+fn octave_level(sound: &[f32], hz: f32) -> f32 {
+    let power: f32 = (0..12)
+        .map(|k| {
+            let at = hz * 2.0_f32.powf((k as f32 + 0.5) / 12.0 - 0.5);
+            10.0_f32.powf(level_at(RATE, sound, at) / 10.0)
+        })
+        .sum();
+    10.0 * (power / 12.0).log10()
+}
+
+/// A snare stroke at the rim catches the hoop, so it is louder near 1 kHz
+/// than a stroke at the usual place (drum.md, acceptance criteria).
+#[test]
+fn a_rimshot_is_louder_near_1_khz() {
+    let stroke = |place: f32| {
+        let mut skin = Skin::new(RATE, 1);
+        let mut settings = Settings::usual(Instrument::SnareDrum, 183.0);
+        settings.place = place;
+        octave_level(&play(&mut skin, &settings, Some(0.8), (0.3 * RATE) as usize), 1000.0)
+    };
+    let (usual, rim) = (stroke(Instrument::SnareDrum.usual_place()), stroke(0.0));
+    assert!(rim - usual >= 5.0, "usual {usual} dB, rim {rim} dB");
+}
+
+/// The kick drum is short, and a harder beater makes it brighter (drum.md,
+/// acceptance criteria).
+#[test]
+fn the_kick_is_short_and_a_hard_beater_clicks() {
+    let stroke = |hardness: f32| {
+        let mut skin = Skin::new(RATE, 1);
+        let mut settings = Settings::usual(Instrument::KickDrum, 50.0);
+        settings.hardness = hardness;
+        play(&mut skin, &settings, Some(1.0), (0.3 * RATE) as usize)
+    };
+    let usual = stroke(Settings::usual(Instrument::KickDrum, 50.0).hardness);
+    let window = (0.01 * RATE) as usize;
+    let level = |at: usize| {
+        let power: f32 = usual[at..at + window].iter().map(|x| x * x).sum();
+        10.0 * (power / window as f32).log10()
+    };
+    let loudest = (0..usual.len() - window)
+        .step_by(window / 4)
+        .map(level)
+        .fold(f32::MIN, f32::max);
+    let after = level((0.15 * RATE) as usize);
+    assert!(loudest - after >= 20.0, "only {} dB down after 0.15 s", loudest - after);
+    let bright = |sound: &[f32]| octave_level(&sound[..window * 5], 4000.0) - octave_level(&sound[..window * 5], 63.0);
+    let (soft, hard) = (bright(&stroke(0.2)), bright(&stroke(0.9)));
+    assert!(hard > soft + 6.0, "soft {soft} dB, hard {hard} dB");
 }

@@ -1025,7 +1025,8 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             | WidgetKind::Toggle
             | WidgetKind::Select
             | WidgetKind::XyPad { .. }
-            | WidgetKind::Range { .. } => true,
+            | WidgetKind::Range { .. }
+            | WidgetKind::Crossings { .. } => true,
             WidgetKind::Light
             | WidgetKind::Ring { .. }
             | WidgetKind::Readout { .. }
@@ -1427,7 +1428,7 @@ static BAR: FaceSpec = FaceSpec {
     handles: &[],
     reads: &["place", "running"],
     mode: None,
-    draws: FaceDraw::Bar(crate::descriptor::BarDraw {
+    draws: FaceDraw::Bar(crate::descriptor::BarDraw::Transport {
         place: "place",
         running: "running",
         beat: Some("beat"),

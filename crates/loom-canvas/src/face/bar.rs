@@ -1,6 +1,6 @@
 //! A bar face: the beats of one bar as a row of cells, grouped as the time
 //! signature counts them, that fill as the transport plays (module-faces.md,
-//! The bar form). The cells' places are the still picture; the fills, the
+//! The bar form); or a count of steps in rows of 16 (Counting steps). The cells' places are the still picture; the fills, the
 //! white edge, and the words are live, drawn by the overlay and the paint
 //! list, so a playing bar builds no tile again.
 
@@ -11,17 +11,44 @@ use loom_ui_core::{Color, Point, Rect, Size};
 
 /// The still picture: one entry for each beat of the bar, true where a
 /// group of the bar's pulses starts (clock.md, Signals derived from the
-/// transport).
+/// transport); or one for each step of a count.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct BarPicture {
     /// For each beat, whether it starts a group. The first always does.
+    /// In rows, each row groups as the first row does.
     pub starts: Vec<bool>,
+    /// Cells in a row before the next row starts, or 0 for one row.
+    pub row: usize,
+    /// True for a count of steps, whose words are "Step 3" and "of 16"
+    /// rather than the bar and the beat.
+    pub steps: bool,
 }
 
 impl BarPicture {
-    /// How many beats the bar has.
+    /// The most cells in a row of a count: four groups of four.
+    pub const ROW: usize = 16;
+
+    /// A count of `n` steps: rows of 16, a group every 4 cells.
+    pub fn steps(n: usize) -> Self {
+        Self {
+            starts: (0..n).map(|i| i % 4 == 0).collect(),
+            row: Self::ROW,
+            steps: true,
+        }
+    }
+
+    /// How many beats the bar has, or steps the count.
     pub fn beats(&self) -> usize {
         self.starts.len()
+    }
+
+    /// The cells in each row, and how many rows.
+    fn rows(&self) -> (usize, usize) {
+        let n = self.beats();
+        if self.row == 0 || n <= self.row {
+            return (n, 1);
+        }
+        (self.row, n.div_ceil(self.row))
     }
 }
 
@@ -42,21 +69,44 @@ pub struct BarLive {
     /// stands still at its right end, and the row moves only from beat to
     /// beat.
     pub whole: bool,
+    /// For a count, the exact step, from 1, which the words say: past the
+    /// count when modulation raises it, while `beat` stays on the last
+    /// cell. 0 for the transport.
+    pub step: usize,
 }
 
-/// Each cell's place in `layout`'s plot, left to right: `faces.bar.cell`
-/// high at the plot's top, across its width, `faces.bar.gap` apart and
-/// `faces.bar.group_gap` between groups; both tight where the usual gaps
-/// would leave a cell narrower than the gap.
+/// Each cell's place in `layout`'s plot, left to right and then row by
+/// row: `faces.bar.cell` high in all at the plot's top, across its width,
+/// `faces.bar.gap` apart and `faces.bar.group_gap` between groups; both
+/// tight where the usual gaps would leave a cell narrower than the gap.
+/// Rows share that height, `faces.bar.gap` apart, and their cells stand in
+/// the first row's columns.
 pub fn cells(layout: &FaceLayout, picture: &BarPicture, style: &Style) -> Vec<Rect> {
     let bar = &style.faces.bar;
-    let n = picture.beats();
+    let (per, rows) = picture.rows();
+    let plot = layout.plot;
+    let height = bar.cell.min(plot.height);
+    let row_height = ((height - (rows - 1) as f32 * bar.gap) / rows as f32).max(0.0);
+    let columns = columns(plot, &picture.starts[..per], style);
+    (0..picture.beats())
+        .map(|i| {
+            let (x, width) = columns[i % per];
+            let y = plot.y + (i / per) as f32 * (row_height + bar.gap);
+            Rect::new(Point::new(x, y), Size::new(width, row_height))
+        })
+        .collect()
+}
+
+/// Each column's left edge and width across `plot`, for one row whose
+/// groups start where `starts` says.
+fn columns(plot: Rect, starts: &[bool], style: &Style) -> Vec<(f32, f32)> {
+    let bar = &style.faces.bar;
+    let n = starts.len();
     if n == 0 {
         return Vec::new();
     }
-    let groups = picture.starts.iter().skip(1).filter(|&&s| s).count();
+    let groups = starts.iter().skip(1).filter(|&&s| s).count();
     let inner = n - 1 - groups;
-    let plot = layout.plot;
     let width_with =
         |gap: f32, group_gap: f32| (plot.width - inner as f32 * gap - groups as f32 * group_gap) / n as f32;
     let (mut gap, mut group_gap) = (bar.gap, bar.group_gap);
@@ -66,19 +116,17 @@ pub fn cells(layout: &FaceLayout, picture: &BarPicture, style: &Style) -> Vec<Re
         width = width_with(gap, group_gap);
     }
     let width = width.max(0.0);
-    let height = bar.cell.min(plot.height);
     let mut x = plot.x;
-    picture
-        .starts
+    starts
         .iter()
         .enumerate()
         .map(|(i, &starts)| {
             if i > 0 {
                 x += if starts { group_gap } else { gap };
             }
-            let cell = Rect::new(Point::new(x, plot.y), Size::new(width, height));
+            let column = (x, width);
             x += width;
-            cell
+            column
         })
         .collect()
 }
@@ -133,8 +181,8 @@ pub(crate) fn marks(layout: &FaceLayout, picture: &BarPicture, live: &BarLive, s
 }
 
 /// The words under the row: "Bar 12" at the left and "beat 3 of 4" at the
-/// right, each with the point it stands at, on the row's middle line below
-/// the cells.
+/// right, or for a count "Step 3" and "of 16", each with the point it
+/// stands at, on the row's middle line below the cells.
 pub fn words(layout: &FaceLayout, picture: &BarPicture, live: &BarLive, style: &Style) -> [(String, Point); 2] {
     let plot = layout.plot;
     let below = plot.y + style.faces.bar.cell.min(plot.height);
@@ -142,9 +190,14 @@ pub fn words(layout: &FaceLayout, picture: &BarPicture, live: &BarLive, style: &
     let y = below + room * 0.5;
     let beats = picture.beats().max(1);
     let beat = live.beat.min(beats - 1) + 1;
+    let (left, right) = if picture.steps {
+        (format!("Step {}", live.step.max(beat)), format!("of {beats}"))
+    } else {
+        (format!("Bar {}", live.bar), format!("beat {beat} of {beats}"))
+    };
     [
-        (format!("Bar {}", live.bar), Point::new(plot.x, y)),
-        (format!("beat {beat} of {beats}"), Point::new(plot.x + plot.width, y)),
+        (left, Point::new(plot.x, y)),
+        (right, Point::new(plot.x + plot.width, y)),
     ]
 }
 

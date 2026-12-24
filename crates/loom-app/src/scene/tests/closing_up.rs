@@ -379,6 +379,31 @@ fn every_built_in_panel_lays_out_as_before_when_resized() {
         for (kind, id) in kinds.iter().zip(ids) {
             let tile = scene.module(id).unwrap();
             for index in 0..tile.panel.widgets.len() {
+                // A lamp column stands on its ports' rows, not on the panel
+                // grid, so the grid's rule does not place it: it stays a
+                // cell wide, or a key wide, beside its ports
+                // (module-faces.md, The lamp column).
+                let lamps = match &tile.panel.widgets[index].kind {
+                    loom_canvas::WidgetViewKind::Face(face) => match face.archetype {
+                        loom_canvas::Archetype::Lamps { keys, .. } => Some(keys),
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                // A lamp beside a jack stands on its port's row, as wide as
+                // the least pointer target (module-faces.md, A lamp beside
+                // one jack).
+                if let loom_canvas::WidgetViewKind::Light { beside: Some(_), .. } = tile.panel.widgets[index].kind {
+                    let rect = tile.widget_bounds(index).expect("a lamp beside a jack has bounds");
+                    assert_eq!(rect.width, loom_canvas::TARGET, "{kind} at {size:?}");
+                    continue;
+                }
+                if let Some(keys) = lamps {
+                    let rect = tile.widget_bounds(index).expect("a lamp column has bounds");
+                    let width = loom_canvas::lamp_cell_width(keys, &loom_style::DARK);
+                    assert_eq!(rect.width, width, "{kind} at {size:?}");
+                    continue;
+                }
                 assert_eq!(
                     tile.widget_bounds(index),
                     bounds_before_637(tile, index),

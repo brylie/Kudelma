@@ -11,6 +11,51 @@ use loom_core::{InputRef, ModuleId, OutputRef};
 use loom_ui_core::Point;
 
 impl App {
+    /// Puts a control back to its default: both values of an XY pad or a
+    /// range, or a crossing's level and mute together (panel-widgets.md,
+    /// Crossing grid).
+    pub(crate) fn reset_control(&mut self, module: u32, widget: usize, part: ControlPart) {
+        let parts = match part {
+            ControlPart::Both => vec![ControlPart::Main, ControlPart::Second],
+            ControlPart::Level(cell) | ControlPart::Mute(cell) => {
+                vec![ControlPart::Level(cell), ControlPart::Mute(cell)]
+            }
+            part => vec![part],
+        };
+        for part in parts {
+            if let Some(target) = self.control_target(module, crate::surface::WidgetIndex(widget), part) {
+                self.set_param(target.module.0, target.index, target.spec.default);
+            }
+        }
+    }
+
+    /// Sets the parameter of `part` of a control from text typed on it, as
+    /// one undo step. The canvas checked the text before it sent it.
+    fn typed_value(&mut self, module: u32, widget: usize, part: ControlPart, text: &str) {
+        if let Some((target, typed)) = self.typed_part_target(module, widget, part)
+            && let Err(why) = self.apply_typed_value(target.module.0, target.index, &typed, text)
+        {
+            self.alerts.warn(why);
+        }
+    }
+
+    /// A press on a control in learn mode arms its parameter. One press
+    /// cannot say which of two values the player means, or which of a
+    /// crossing grid's, so those are armed in the inspector (midi-learn.md,
+    /// Making a mapping).
+    fn learn_press(&mut self, module: u32, widget: usize) {
+        let index = crate::surface::WidgetIndex(widget);
+        let target = self.control_target(module, index, ControlPart::Main);
+        if target.as_ref().is_some_and(|t| t.kind.is_two_numbers()) {
+            self.alerts
+                .say("This control has two values. Arm each one in the inspector.".to_string());
+        } else if self.control_target(module, index, ControlPart::Level(0)).is_some() {
+            self.alerts.say(loom_canvas::CROSSING_LEARN_HINT.to_string());
+        } else if let Some(target) = target {
+            self.arm((target.module.0, target.index));
+        }
+    }
+
     /// Carries out an event of the canvas.
     pub(crate) fn canvas_event(&mut self, event: CanvasEvent) {
         if event == CanvasEvent::PointerDown {
@@ -128,16 +173,15 @@ impl App {
                 // line back to the keys' hint, also when its words are the
                 // same as before "Let go.", but only from the grid's own
                 // words: a refusal keeps the line.
-                use crate::canvas::access::{LET_GO_SAID, grab_said, grab_words};
+                use crate::canvas::access::{LET_GO_SAID, cell_grab_words, grab_said, grab_words};
                 match grab_said(self.a11y.cell, cell) {
                     Some(said) => self.alerts.announce(said),
                     None => {
                         // With the keys gone from the grid, the words to
                         // take back are those of the view they left.
-                        let shows = cell
-                            .or(self.a11y.cell)
-                            .map_or(loom_canvas::GridAttribute::Value, |cell| cell.shows);
-                        self.alerts.uncover_hint_from(&[LET_GO_SAID, &grab_words(shows)]);
+                        let said = (cell.or(self.a11y.cell))
+                            .map_or_else(|| grab_words(loom_canvas::GridAttribute::Value), cell_grab_words);
+                        self.alerts.uncover_hint_from(&[LET_GO_SAID, &said]);
                     }
                 }
                 self.a11y.cell = cell;
@@ -192,8 +236,8 @@ impl App {
                 // Keys that leave a grid's cell take back the line its grab
                 // or let-go said, in the words of the view they left.
                 if let Some(left) = self.a11y.cell.take() {
-                    use crate::canvas::access::{LET_GO_SAID, grab_words};
-                    self.alerts.uncover_hint_from(&[LET_GO_SAID, &grab_words(left.shows)]);
+                    use crate::canvas::access::{LET_GO_SAID, cell_grab_words};
+                    self.alerts.uncover_hint_from(&[LET_GO_SAID, &cell_grab_words(left)]);
                 }
                 if control.is_some() {
                     self.session.outline.focus_port = None;
@@ -462,13 +506,14 @@ impl App {
                 }
             }
             CanvasEvent::TypedValue { module, widget, text } => {
-                if let Some((target, typed)) = self.typed_target(module, widget) {
-                    // The canvas checked the text before it sent it.
-                    if let Err(why) = self.apply_typed_value(target.module.0, target.index, &typed, &text) {
-                        self.alerts.warn(why);
-                    }
-                }
+                self.typed_value(module, widget, ControlPart::Main, &text)
             }
+            CanvasEvent::TypedPart {
+                module,
+                widget,
+                part,
+                text,
+            } => self.typed_value(module, widget, part, &text),
             CanvasEvent::ButtonPressed { module, widget } => {
                 self.press_button(view, module, widget);
             }
@@ -491,29 +536,8 @@ impl App {
             CanvasEvent::ButtonArrow { module, widget, high } => {
                 self.apply_button(module, widget, |mode, current| mode.arrow(current, high));
             }
-            CanvasEvent::ResetControl { module, widget, part } => {
-                let parts: &[ControlPart] = if part == ControlPart::Both {
-                    &[ControlPart::Main, ControlPart::Second]
-                } else {
-                    std::slice::from_ref(&part)
-                };
-                for &part in parts {
-                    if let Some(target) = self.control_target(module, crate::surface::WidgetIndex(widget), part) {
-                        self.set_param(target.module.0, target.index, target.spec.default);
-                    }
-                }
-            }
-            CanvasEvent::Learn { module, widget } => {
-                // One press cannot say which of two values the player means
-                // (midi-learn.md, Making a mapping).
-                let target = self.control_target(module, crate::surface::WidgetIndex(widget), ControlPart::Main);
-                if target.as_ref().is_some_and(|t| t.kind.is_two_numbers()) {
-                    self.alerts
-                        .say("This control has two values. Arm each one in the inspector.".to_string());
-                } else if let Some(target) = target {
-                    self.arm((target.module.0, target.index));
-                }
-            }
+            CanvasEvent::ResetControl { module, widget, part } => self.reset_control(module, widget, part),
+            CanvasEvent::Learn { module, widget } => self.learn_press(module, widget),
             CanvasEvent::ProbeMenu {
                 output,
                 world,

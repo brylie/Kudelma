@@ -40,7 +40,7 @@ A tone at the pitch from a chaotic system: two maps, Lorenz's flow, or a wanderi
 
 ## Panel
 
-9 by 12 grid units.
+10 by 12 grid units.
 
 - XY scope: the system's own state
 - XY scope: the system's own state

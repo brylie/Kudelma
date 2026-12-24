@@ -49,7 +49,7 @@ Gives each gate a set length, delays it, or both. It also fires when the gate st
 - Knob: **Note length** (`note`)
 - Knob: **Delay** (`delay`)
 - Knob: **Note delay** (`delay_note`)
-- Light: **Gate** (`gate`): Lit while the shaped gate is high, and for a moment after.
+- Light: **Gate** (`gate`): Lit while the shaped gate is high.
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 

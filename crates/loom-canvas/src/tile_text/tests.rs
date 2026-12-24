@@ -612,8 +612,8 @@ fn a_symbols_name_shows_over_it_at_the_focus() {
 /// Under a symbol, whose box is narrow, a value keeps the space before its
 /// unit and gives up decimals first, "50 ms" and "1.0 Hz", down to two
 /// significant figures or to the whole number of a value of 1 or more,
-/// "−6 dB"; below that it closes up, "0.05Hz", so no number
-/// reads as another (panel-widgets.md, Number, Size; designer, 2026-12-20).
+/// "−6 dB", or "+0 dB" for a zero; below that it closes up, "−12dB", so
+/// no number reads as another (panel-widgets.md, Number, Size; designer, 2026-12-20).
 #[test]
 fn a_value_under_a_symbol_keeps_the_space_before_its_unit() {
     const LINES: crate::scene::SymbolLines = crate::scene::SymbolLines {
@@ -633,10 +633,37 @@ fn a_value_under_a_symbol_keeps_the_space_before_its_unit() {
     assert_eq!(short("50.0 ms"), "50 ms");
     assert_eq!(short("1.00 Hz"), "1.0 Hz");
     assert_eq!(short("50 Hz"), "50 Hz");
-    assert_eq!(short("\u{2212}12.4 dB"), "\u{2212}12 dB");
-    // Below that the unit closes up rather than a number reading as another.
-    assert_eq!(short("0.05 Hz"), "0.05Hz");
+    // "−12 dB" closes up in this box, by the same order (designer, 2026-12-21).
+    assert_eq!(short("\u{2212}12.4 dB"), "\u{2212}12dB");
     // A value of 1 or more may drop to its whole number, with the space.
     assert_eq!(short("\u{2212}6.0 dB"), "\u{2212}6 dB");
-    assert_eq!(short("+0.0 dB"), "+0.0dB");
+    // A zero has no figures to lose, so it keeps its unit whole.
+    assert_eq!(short("+0.0 dB"), "+0 dB");
+}
+
+mod number_fit;
+mod widths;
+
+/// A text's box follows its alignment and, for a text that stands in for
+/// it, that text and anchor: a right-aligned caption ends at its anchor,
+/// so a focused value's plate hides it only where the plate meets its
+/// letters (panels.md, Labels use empty space before they are cut).
+#[test]
+fn a_caption_box_follows_its_alignment_and_its_stand_in() {
+    let item = TextItem {
+        kind: TextKind::Caption(0),
+        content: Cow::Borrowed("Sync"),
+        anchor: Point::new(100.0, 50.0),
+        align: Align::Right,
+        size: LABEL_SIZE,
+        width: 200.0,
+    };
+    let own = item.bounds();
+    assert!((own.x + own.width - 100.0).abs() < 1e-4, "{own:?} ends at its anchor");
+    let learned = item.bounds_of("Learned name", Point::new(60.0, 50.0));
+    assert!((learned.x + learned.width - 60.0).abs() < 1e-4, "{learned:?}");
+    assert!(
+        (learned.width - text_width("Learned name", LABEL_SIZE)).abs() < 1e-4,
+        "{learned:?} is the stand-in's width"
+    );
 }

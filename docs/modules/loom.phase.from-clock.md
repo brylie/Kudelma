@@ -30,7 +30,7 @@ None.
 
 ## Panel
 
-11 by 7 grid units.
+11 by 4 grid units.
 
 - Phase ring face
 - Light: **Running** (`running`): Lit while the clock runs.

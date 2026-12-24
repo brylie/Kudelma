@@ -4,9 +4,9 @@
 
 use loom_core::signal::trigger;
 use loom_core::{
-    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor,
+    BlockFlag, Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor,
     ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext,
-    SignalType, TriggerFlag, Widget, param_index,
+    SignalType, Widget, param_index,
 };
 use loom_dsp::systems::escape_time::{EscapeTime as Orbit, Set};
 
@@ -186,11 +186,11 @@ pub static ESCAPE_TIME: ModuleDescriptor = ModuleDescriptor {
         &[
             Widget::xy_scope(0, 0, "orbit_x", "orbit_y").captioned("").wide(9),
             Widget::select(9, 0, "set").wide(7),
-            Widget::readout_text(9, 3, 3, "count", count_text),
-            Widget::light(13, 3, "escape"),
+            Widget::readout_text(9, 3, 7, "count", count_text),
+            Widget::light(0, 0, "escape").beside("escape"),
             Widget::knob(2, 6, "zoom"),
             Widget::knob(6, 6, "rate"),
-            Widget::number(10, 6, "limit").wide(3),
+            Widget::number(10, 6, "limit").wide(4),
         ],
     ),
     displays: &[
@@ -264,7 +264,7 @@ struct EscapeTimeFractal {
     params: [f32; 8],
     sample_rate: f32,
     /// Whether an orbit escaped since the light last read it.
-    escaped: TriggerFlag,
+    escaped: BlockFlag,
     /// The last frame's Count, for the readout.
     count: f32,
 }
@@ -287,7 +287,7 @@ impl EscapeTimeFractal {
             orbit: Orbit::new(),
             params: core::array::from_fn(|i| ESCAPE_TIME.params[i].default),
             sample_rate: config.sample_rate,
-            escaped: TriggerFlag::default(),
+            escaped: BlockFlag::default(),
             count: 0.0,
         }
     }

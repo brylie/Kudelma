@@ -123,6 +123,9 @@ crate::group! {
         /// The room between the inner edge of a port row's focus ring and
         /// its label's start (visual-system.md, Jacks).
         label_inset: Spacing,
+        /// How far a port's label that does not fit may run on into its
+        /// column's gap, toward the focus ring's inner edge.
+        label_overrun: Spacing,
         /// The assignment count badge above an output.
         badge: (Badge),
         /// A cable's width at 100% zoom, and the least it is drawn on
@@ -320,6 +323,9 @@ crate::group! {
         symbol_value: Spacing,
         /// How far a symbol's focus ring stands inside its cell.
         symbol_inset: Spacing,
+        /// The least clear space between a symbol's value and the inner
+        /// edge of its focus ring's stroke, so no letter seems cut by it.
+        symbol_clear: Spacing,
         /// How far a sunk body's inner shade reaches from its top edge.
         well_shade: Size,
         /// The live value's dot.
@@ -620,6 +626,39 @@ crate::group! {
         /// the step as a place to press without an outline
         /// (panel-widgets.md, Step grid, Cells; ADR-0096).
         cell_dot: Size,
+        /// The side of a crossing grid's cell, a square (panel-widgets.md,
+        /// Crossing grid).
+        crossing_cell: Size,
+        /// The room between two cells of a crossing grid.
+        crossing_gap: Size,
+        /// How thick a crossing's level line is.
+        crossing_line: Size,
+        /// How high the strip along a crossing's foot is, which holds its
+        /// level in whole dB or its "M".
+        crossing_strip: Size,
+        /// How far in from each side of a crossing's cell its level line
+        /// starts and ends.
+        crossing_inset: Size,
+        /// A muted crossing's dashed line: the length of a dash, then of
+        /// the room after it.
+        crossing_dash: [Size; 2],
+        /// The width of the bar in `roles.assignment` up the left edge of
+        /// a crossing's level area while its level is modulated.
+        crossing_modulation: Size,
+        /// How far that bar stands in from the cell's left edge.
+        crossing_modulation_inset: Size,
+        /// The width of the mark across that bar at the live level, from
+        /// the bar's left edge, so it reaches past the bar on the right.
+        crossing_modulation_mark: Size,
+        /// How far the bar of what passes a crossing now stands in from
+        /// each side of its cell.
+        crossing_pass_inset: Size,
+        /// The least height of that bar while its input reads anything
+        /// above the meter's floor, so a quiet signal still shows.
+        crossing_pass_least: Size,
+        /// How far a crossing grid's row headings stand in from its left
+        /// edge, so its focus ring never touches them.
+        crossing_heading_inset: Size,
         /// The width on screen of the playing step's outline, in
         /// `roles.light_on`, with a band of tile colour an `edge` wide
         /// inside it: wider than the focus ring and with round corners, so

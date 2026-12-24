@@ -5,8 +5,8 @@
 
 use loom_core::signal::{EdgeDetector, pitch, trigger};
 use loom_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
+    BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole,
+    Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
     input_index, param_index,
 };
 use loom_dsp::sweep::{Curve, Repeat, Sweep as Sweeper};
@@ -144,8 +144,8 @@ pub static SWEEP: ModuleDescriptor = ModuleDescriptor {
         6,
         &[
             Widget::select(0, 0, "curve").wide(7),
-            Widget::select(7, 0, "repeat").wide(5),
-            Widget::light(12, 0, "swept"),
+            Widget::select(7, 0, "repeat").wide(8),
+            Widget::light(0, 0, "swept").beside("done"),
             Widget::symbol(0, 3, "start", crate::symbols::SYMBOL_START).wide(5),
             Widget::symbol(5, 3, "end", crate::symbols::SYMBOL_END).wide(5),
             Widget::symbol(10, 3, "time", crate::symbols::SYMBOL_TIME).wide(5),
@@ -177,7 +177,7 @@ struct Sweep {
     cable: f64,
     sample_rate: f32,
     /// Whether the sweep reached End since the light last read it.
-    swept: TriggerFlag,
+    swept: BlockFlag,
 }
 
 impl Sweep {
@@ -200,7 +200,7 @@ impl Sweep {
             repeat: SWEEP.params[Self::REPEAT].default,
             cable: 0.0,
             sample_rate: config.sample_rate,
-            swept: TriggerFlag::default(),
+            swept: BlockFlag::default(),
         }
     }
 }

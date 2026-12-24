@@ -256,6 +256,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "bow",
     "c",
     "cell",
+    "code",
     "cut",
     "d",
     "damp",

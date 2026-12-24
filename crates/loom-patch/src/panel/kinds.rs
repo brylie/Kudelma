@@ -17,7 +17,7 @@ use crate::hierarchy::MEMBER_LID;
 use crate::level::known_module;
 use crate::modes::{MEMBER_KIND, MEMBER_PARAM};
 use crate::{Exposed, ItemKind, ItemRef, Mode, Patch, PatchModule, SubPatch, shown_item};
-use loom_core::{DisplayKind, MAX_SELECT_VALUES, ModuleDescriptor, ModuleKind, Registry, WidgetKind};
+use loom_core::{MAX_SELECT_VALUES, ModuleDescriptor, ModuleKind, Registry, WidgetKind};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
@@ -30,6 +30,26 @@ const DEEPEST: usize = 64;
 /// words takes when its module's panel shows it in no widget: room for
 /// "1/8 dotted, 375 ms", as the Delay's Echo time readout had.
 const TEXT_READOUT_WIDTH: u8 = 12;
+
+/// The readout an exposed face draws for a place counted from 1: the
+/// size of a module's own number readout.
+const NUMBER_READOUT: WidgetKind = WidgetKind::Readout {
+    width: 3,
+    height: 3,
+    text: None,
+    empty: None,
+    status: None,
+    strip: false,
+};
+
+/// True when `widget` is a face that stands for a place counted from 1,
+/// a lamp column's or a counter's step, not for a level or a trigger.
+fn shows_a_number(widget: &loom_core::Widget) -> bool {
+    matches!(
+        widget.face_spec().map(|face| face.draws),
+        Some(loom_core::FaceDraw::Lamps(_) | loom_core::FaceDraw::Bar(loom_core::BarDraw::Steps { .. }))
+    )
+}
 
 /// What is known about an exposed item, whatever surface it is on.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -57,6 +77,9 @@ impl ItemFacts {
                 ItemKind::Param => WidgetKind::Knob,
                 ItemKind::Display => WidgetKind::Light,
                 ItemKind::Output => WidgetKind::Meter,
+                // Never drawn: a grid's entry and its members are left out
+                // of a surface's widgets.
+                ItemKind::Grid => WidgetKind::Knob,
             },
             item,
             choices: 0,
@@ -93,9 +116,12 @@ impl ItemFacts {
                     .iter()
                     .find(|w| shown_item(descriptor, w).as_ref() == Some(item))
                 {
-                    // A face that stands for a level display draws it as
-                    // a light where it is exposed.
+                    // A face that stands for a level or a trigger draws it
+                    // as a light where it is exposed; one that stands for a
+                    // place counted from 1, a lamp column's or a counter's
+                    // step, as a readout of the number.
                     facts.own = match widget.kind {
+                        WidgetKind::Face { .. } if shows_a_number(widget) => NUMBER_READOUT,
                         WidgetKind::Face { .. } => WidgetKind::Light,
                         kind => kind,
                     };
@@ -122,8 +148,10 @@ impl ItemFacts {
                     && descriptor
                         .displays
                         .iter()
-                        .any(|d| d.name == item.name && d.kind == DisplayKind::Trigger);
+                        .any(|d| d.name == item.name && d.kind.latches());
             }
+            // A grid's entry is never one widget.
+            ItemKind::Grid => {}
         }
         facts
     }
@@ -280,6 +308,7 @@ pub(crate) fn member_entry(members: usize) -> Exposed {
         module: MEMBER_LID,
         item: ItemRef::param(MEMBER_PARAM),
         range: (count > 1.0).then_some((1.0, count)),
+        grid: None,
     }
 }
 

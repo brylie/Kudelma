@@ -169,6 +169,17 @@ repeat for each window of that band. For a group of multiples, the final
 columns give the note in Hz and the first and last multiple. Keep both
 files with the private run.
 
+### Compare with several real instruments
+
+Put the voice, the recording it aims at and up to four other real
+instruments of the same kind in one case of a `--set` file. Read the peak
+above the median, the spread, the falls and the first 35 ms, in that order.
+For a held note read its [motion and waver](#read-the-plots-and-check-a-run) as well.
+The [specification](../design/instrument-lab.md#compare-with-several-real-instruments)
+says how to read them and what they cannot show. The review gives no score.
+[Two tests of a scorecard](../research/2026-12-22-can-a-scorecard-judge-a-voice.md)
+failed, and the snapshot says why.
+
 ## Play a build
 
 Allow several hundred MB per tour. A tour takes about a minute once
@@ -186,7 +197,7 @@ review`, in the same shell. Keep the earlier directory intact.
 review tour --against "$scratch/before" -o "$scratch/after"
 ```
 
-The [tour](../../crates/loom-cli/src/review/tour.rs) renders the 37 choices in
+The [tour](../../crates/loom-cli/src/review/tour.rs) renders the 36 choices in
 the review and the current library patches that name acoustic modules.
 Choose **Dry** or **Library** to hear Current and Previous at linked gain.
 Each matching prior WAV is checked against its hash in `tour.json`.
@@ -201,11 +212,11 @@ without one.
 
 | Set | What to listen for | Where to check |
 |---|---|---|
-| First listen | Six defaults, six sections and six short pairs. Jump to Viola at 19.2 s, default then trial. Try Endless on Six bowed strings and a quieter güiro on Shaken groove. | Reels use per-voice peaks or per-version phrase RMS. Pair trials can change several controls. The two library edits run on temporary copies. Check for skipped edits in the header. |
+| First listen | Six defaults, six sections and six short pairs. Jump to Viola at 19.2 s, default then trial. Try Endless on Six bowed strings and a quieter shaker on Shaken groove. | Reels use per-voice peaks or per-version phrase RMS. Pair trials can change several controls. The two library edits run on temporary copies. Check for skipped edits in the header. |
 | Dry and Second stroke | Soft, loud, repeated, up a fifth, back home. The second gate runs from 700 to 890 ms. Compare with Endless. | `second_minimum` is the quietest complete 10 ms in 760 to 890 ms. Check `turn_frames` separately. A dip can begin before a turn. |
 | Performance | A long viola bow, CC1 against a flat stroke, or two overlapping keys in Legato and Retrigger modes | Loop each turn. Inspect the 200 ms around it for the minimum and largest adjacent sample step. CC1 moves speed, weight and position together. |
 | Ringing | Repeat the same bar, then test jumps of 7 and 12 semitones with Let ring On. | Compare one voice with the sum of two independent strikes. Compare the first alone against the pair minus the second alone at 720 to 920 ms. Retrigger state can change the second attack too. |
-| Dynamics | One note of each of the 37 choices at velocities 20, 40, 60, 80, 100 and 127, a second apart. Does a harder hand change the colour, or only the volume? | `dynamics.csv` has one row for each note: its peak, the level, brightness and noise share of its first 300 ms from the onset, and the brightness of its first 30 ms, where a harder blow shows first. Each note is measured on a render of its own, from rest. `in_sequence_change_db` is how much louder the same 300 ms are inside the take, where the note follows the softer ones: more than 3 dB from 0 either way, the voice carries something from one note to the next, and the case says so. The header of each case gives the change from the softest to the hardest. A level that does not rise, or a brightness that falls, is worth a look. |
+| Dynamics | One note of each of the 36 choices at velocities 20, 40, 60, 80, 100 and 127, a second apart. Does a harder hand change the colour, or only the volume? | `dynamics.csv` has one row for each note: its peak, the level, brightness and noise share of its first 300 ms from the onset, and the brightness of its first 30 ms, where a harder blow shows first. Each note is measured on a render of its own, from rest. `in_sequence_change_db` is how much louder the same 300 ms are inside the take, where the note follows the softer ones: more than 3 dB from 0 either way, the voice carries something from one note to the next, and the case says so. The header of each case gives the change from the softest to the hardest. A level that does not rise, or a brightness that falls, is worth a look. |
 | Controls | **Jump**: one note at five settings of a control, in equal steps of its travel. Is the change spread over the travel, or all in one step? **Moved**: a violin note held while the wheel takes one control over its whole range, against the same note at rest. **Only at the start of a note**: any bowed voice whose held note does not follow the wheel. | `controls.csv` has one row for each setting of each continuous control that the module shows for each choice, and `control-changes.csv` one row for each control. `most_apart_db` is the largest difference of any setting from the lowest, against the sound itself: below −60 the control changes nothing on one note, and the flag is `no change`. A control that the module hides for an instrument, such as the snares of a tom, is not tested, so a `no change` is a control that is shown and does nothing. The flag is `jump` when the level changes by 3 dB or the brightness by a quarter octave, and one step holds three quarters of all the change. The `moved_` columns are the bowed voices' held note against the same note with the wheel at rest: the difference, the change of level and brightness at the end of the move, and the largest sample step while it moves against the largest of the note at rest, in decibels (empty when either has no step). The page's header counts the controls that change nothing. |
 | Against a recording | A recording of the shared folder, then its voice at velocities 40, 80 and 127, matched in level. Bars and plucks get a short gate. Other voices get a gate based on the recording duration. | `references.csv` has the rise time, and the brightness and noise share of the attack and the body, of the recording and of the voice at all six velocities. Only measures that do not depend on level, and that are read before the shortest note ends, are there: a recording's level is not calibrated to ours. A recording is one player and one instrument, so it places one point. The Iowa recordings are fortissimo. VCSL adds selected single takes and named articulations. Their effort, room and microphone are not matched to the model. The note under each case says whether the recording lies inside the voice's own range. |
 | At the recorded pitch | The same recording against a [string played at its measured pitch](#compare-at-the-recorded-pitch). | `pitch.csv` keeps the measured pitches, the bend and the remaining difference in cents. |
@@ -325,10 +336,10 @@ lab fit --gesture -o "$scratch/study"
 
 ### Coverage and gaps
 
-The dry tour covers all 37 solo and section choices. The reference cases are
+The dry tour covers all 36 solo and section choices. The reference cases are
 a smaller starting set. Iowa supplies violin, viola, cello, double bass
-and marimba. VCSL adds bars and bells, plucked strings, drums, shakers and
-scrapers. VCSL room, microphone and processing
+and marimba. VCSL adds bars and bells, plucked strings, drums and
+shakers. VCSL room, microphone and processing
 are not verified, so do not assume an anechoic recording.
 
 The added Iowa strings are loud isolated strokes, not labelled bow changes.
@@ -421,9 +432,9 @@ only measured.
 
 The tour reads and plays the left channel of each reference.
 
-The tour includes 22 selected [VCSL](https://versilian-studios.com/vcsl/)
+The tour includes 21 selected [VCSL](https://versilian-studios.com/vcsl/)
 (CC0) takes. Kalimba, glockenspiel, hard and soft vibraphone mallets,
-harp, güiro, shaker, sleigh bells, tambourine, snare, tom and frame drum
+harp, shaker, sleigh bells, tambourine, snare, tom and frame drum
 have one take each. Bass drum has a damped and an open stroke.
 Xylophone, tubular bells and timpani have a soft and a loud take each.
 The hand drum has a soft and a loud take of a real

@@ -98,7 +98,7 @@ pub fn place(descriptor: &ModuleDescriptor, anchor: Point, tiles: &[Rect]) -> Po
         descriptor.inputs.len(),
         descriptor.outputs.len(),
         (width, height),
-        descriptor.panel.beside_ports,
+        loom_canvas::beside_columns(descriptor.panel.beside_ports, descriptor.has_port_lamp(&[])),
     );
     // The first input's centre, measured from the tile's top, as
     // `ModuleView::input_position` places it.

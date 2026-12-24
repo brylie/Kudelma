@@ -921,6 +921,7 @@ fn a_drawn_widget_is_as_large_as_its_place() {
             WidgetKind::Light,
             WidgetViewKind::Light {
                 name: loom_canvas::NameSide::Above,
+                beside: None,
             },
         ),
         (
@@ -1190,6 +1191,7 @@ fn a_written_out_panel_is_what_was_shown() {
                 module: 1,
                 item: item.clone(),
                 range: None,
+                grid: None,
             });
             let mut patch = Patch::new("P");
             patch.subpatches.insert("one".to_string(), one);
@@ -1228,6 +1230,7 @@ fn check_written_out_panel(registry: &std::sync::Arc<loom_core::Registry>, part:
             module: member,
             item: item.clone(),
             range: None,
+            grid: None,
         });
     }
     let mut patch = Patch::new("P");
@@ -1314,4 +1317,35 @@ fn the_hierarchy_gives_the_size_of_every_library_surface() {
         }
     }
     assert!(designed > 0 && derived > 0, "{designed} designed, {derived} derived");
+}
+
+/// A sub-patch that exposes two of a Matrix's levels and a mute shows a
+/// knob for each level and a toggle for the mute, not the crossing grid
+/// they sit in: the grid's first level included (panel-widgets.md,
+/// Crossing grid).
+#[test]
+fn exposed_matrix_crossings_are_a_knob_and_a_toggle_each() {
+    let (controller, hierarchy, positions) = load(
+        r#"Patch(
+    version: 1,
+    subpatches: {
+        "route": SubPatch(
+            metadata: Metadata(name: "Route"),
+            modules: [PatchModule(id: 1, kind: "loom.route.matrix@1", position: Some((0.0, 0.0)))],
+            exposed: [
+                Exposed(name: "First", module: 1, param: "in1_to_out1"),
+                Exposed(name: "Other", module: 1, param: "in2_to_out3"),
+                Exposed(name: "Hush", module: 1, param: "mute_in2_to_out3"),
+            ],
+        ),
+    },
+    modules: [PatchModule(id: 1, kind: "loom.struct.subpatch@1", subpatch: Some("route"), position: Some((0.0, 0.0)))],
+)"#,
+    );
+    let scene = scene_of(&controller, &hierarchy, &positions, &ModulePath::root());
+    let tile = scene.module(1).expect("the Route tile");
+    let kinds: Vec<&WidgetViewKind> = tile.panel.widgets.iter().map(|w| &w.kind).collect();
+    assert!(matches!(kinds[0], WidgetViewKind::Knob { .. }), "{:?}", kinds[0]);
+    assert!(matches!(kinds[1], WidgetViewKind::Knob { .. }), "{:?}", kinds[1]);
+    assert!(matches!(kinds[2], WidgetViewKind::Toggle { .. }), "{:?}", kinds[2]);
 }

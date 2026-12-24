@@ -86,6 +86,7 @@ Why decisions are kept apart from specifications: a decision record explains *wh
 | [Shaken and scraped instruments, 2026-12-15](research/2026-12-15-shaken-and-scraped.md) | Maracas, shaker, tambourine, sleigh bells, and güiro in the lab: the recipe, the measurements, and how little was published to compare with |
 | [Shaken instruments, thought again from the parts, 2026-12-18](research/2026-12-18-shaken-rethought.md) | Why the shaker, tambourine, and sleigh bells did not sound like the instruments: what a jingle, a pellet bell, and peas in a gourd do, what was published, a first sketch of loose bodies with tones of their own, and what it may cost |
 | [The loose parts in the engine, 2026-12-19](research/2026-12-19-shaken-loose-parts-in-the-engine.md) | The maracas, tambourine, and sleigh bells as loose parts in the engine: what differs from the sketch, the limits, and a comparison with the baseline of the listening review |
+| [The güiro, taken out before 0.1, 2026-12-24](research/2026-12-24-guiro-taken-out.md) | How the first güiro worked, why it buzzed, and what to try when scraped instruments come back |
 | [The viola, 2026-12-16](research/2026-12-16-viola.md) | One good long note in the lab: the bow's weight, length, and arm, friction that lags, and the measurements |
 | [Viola techniques, 2026-12-16](research/2026-12-16-viola-techniques.md) | Joined, hammered, bounced, trembling, harmonic, and plucked notes in the lab, the mute and the hair's noise, and the measurements |
 | [The string family, 2026-12-16](research/2026-12-16-string-family.md) | Violin, viola, cello, and double bass from one model: what sets them apart, the friction's lag, and the measurements |
@@ -98,6 +99,8 @@ Why decisions are kept apart from specifications: a decision record explains *wh
 | [Measuring an instrument in motion, 2026-12-19](research/2026-12-19-measuring-instruments-in-motion.md) | What the review measures past the waveform, how each of the 37 voices answers six velocities, and what to measure next |
 | [Playing a path through timbres, 2026-12-19](research/2026-12-19-playing-a-path-through-timbres.md) | A proposal for turning a path between sounds into a playable gesture |
 | [First player test plan, 2026-12-19](research/2026-12-19-first-player-test-plan.md) | A small test with three musicians and one VoiceOver user: goals, tasks, scripts, consent, a recording sheet, and what blocks installing the test build on another Mac |
+| [Can a scorecard judge a voice?, 2026-12-22](research/2026-12-22-can-a-scorecard-judge-a-voice.md) | Two failed tests of a score for acoustic voices against recordings, why real instruments scored no better, and which readings of the offline review to use instead |
+| [Do the modules tell their story?, 2026-12-24](research/2026-12-24-do-modules-tell-their-story.md) | All 157 modules judged by their pictures: what each shows, what can be dragged, whether it belongs, and names to settle before 0.1 |
 
 ## Benchmarks
 

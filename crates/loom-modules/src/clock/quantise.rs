@@ -6,8 +6,8 @@ use crate::gate::step_follower::{StepFollower, StepFrame, StepSource};
 use crate::gate::{gate_input, gate_output};
 use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget, input_index,
+    BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel,
+    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, input_index,
     param_index,
 };
 
@@ -83,11 +83,11 @@ pub static QUANTISE: ModuleDescriptor = ModuleDescriptor {
         .integer(),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Quantise::new())),
-    panel: Panel::new(16, 3, &[
+    panel: Panel::new(13, 3, &[
             Widget::select(0, 0, "source"),
             Widget::number(6, 0, "steps").wide(4),
             Widget::light(10, 0, "waiting"),
-            Widget::light(13, 0, "fired"),
+            Widget::light(0, 0, "fired").beside("trigger"),
         ]),
     displays: &[
         DisplaySpec {
@@ -130,7 +130,7 @@ struct Quantise {
     input: EdgeDetector,
     clock: EdgeDetector,
     reset: EdgeDetector,
-    fired: TriggerFlag,
+    fired: BlockFlag,
 }
 
 impl Quantise {
@@ -149,7 +149,7 @@ impl Quantise {
             input: EdgeDetector::new(),
             clock: EdgeDetector::new(),
             reset: EdgeDetector::new(),
-            fired: TriggerFlag::default(),
+            fired: BlockFlag::default(),
         }
     }
 }

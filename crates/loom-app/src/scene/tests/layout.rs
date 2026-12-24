@@ -108,7 +108,8 @@ fn widest_number(d: &loom_core::ModuleDescriptor, widget: usize, values: &[f32],
 /// inside it in MIDI learn. The ring may cover a
 /// box's outline. It covers no letter of another control's caption. The text
 /// in a list's or a number's box
-/// stays inside the box's edge.
+/// stays inside the box's edge; a value under a symbol stays clear of the
+/// ring stroke's inner edge.
 #[test]
 fn no_focus_ring_covers_a_letter() {
     let style = &loom_style::DARK;
@@ -167,7 +168,15 @@ fn no_focus_ring_covers_a_letter() {
                 let controls = &style.canvas.controls;
                 // A five-digit number in a cell as wide as a knob, such as
                 // EQ's 10000, may stand a pixel into the gap.
-                let inside = ring.expand(1.0 - (controls.focus_box.gap + controls.body_edge));
+                let mut inside = ring.expand(1.0 - (controls.focus_box.gap + controls.body_edge));
+                // A value under a symbol may run into the gap, but stays a
+                // little clear of the stroke's inner edge (designer,
+                // 2026-12-21).
+                if matches!(kind, loom_canvas::WidgetViewKind::Number { symbol: Some(_), .. }) {
+                    let side = style.chrome.focus.width + controls.symbol_clear;
+                    inside.x = ring.x + side;
+                    inside.width = ring.width - 2.0 * side;
+                }
                 boxed_values += 1;
                 assert!(
                     letter.x >= inside.x
@@ -343,7 +352,7 @@ fn a_box_ring_stays_in_its_cell_and_off_the_tiles_edge() {
 
 /// A focused control shows its value in its caption's place, and every
 /// value it can have shows whole there and meets no other caption, in every
-/// mode of every built-in panel, but those [`VALUES_CUT`] names: no level is
+/// mode of every built-in panel: no level is
 /// cut (panels.md, Panel layout, principle 8).
 #[test]
 fn a_focused_value_shows_whole() {
@@ -367,7 +376,7 @@ fn a_focused_value_shows_whole() {
                 // choice's span, as the widest text is measured.
                 let spec = d.spec_at(param, &values).expect("a control's parameter");
                 for spec in spec.each_db_span() {
-                    checked += check_values(d, &tile, caption.widget, &spec, &captions, &mut cut);
+                    checked += check_values(d, &tile, caption.widget, &spec, &mut cut);
                 }
             }
         }
@@ -376,11 +385,7 @@ fn a_focused_value_shows_whole() {
     // A control hidden at the defaults, and a level.
     let range = param!(dynamics::DYNAMICS, "range");
     assert!(shown.contains(&(range.descriptor().id, range.name())), "{shown:?}");
-    assert_eq!(
-        cut,
-        VALUES_CUT.iter().map(|key| (key.descriptor().id, key.name())).collect(),
-        "controls whose values are cut"
-    );
+    assert!(cut.is_empty(), "controls whose values are cut: {cut:?}");
 }
 
 /// A modulation dot stands clear of the tile's edge and of every caption,
@@ -564,7 +569,7 @@ fn no_built_in_tile_text_is_cut_or_overlaps() {
                 .collect(),
             panel: panel_for(d, &values),
         };
-        let mut boxes: Vec<(String, loom_ui_core::Rect)> = Vec::new();
+        let mut boxes: Vec<(String, loom_ui_core::Rect, bool)> = Vec::new();
         loom_canvas::for_each_tile_text(&module, &loom_style::DARK, |item| {
             if item.content.ends_with('…') {
                 problems.push(format!("{} at {values:?}: {} is cut", d.id, item.content));
@@ -577,7 +582,7 @@ fn no_built_in_tile_text_is_cut_or_overlaps() {
                 width: text.width + 2.0,
                 ..text
             };
-            for (other, b) in &boxes {
+            for (other, b, _) in &boxes {
                 if spaced
                     .intersection(*b)
                     .is_some_and(|i| i.width > 0.01 && i.height > 0.01)
@@ -585,7 +590,8 @@ fn no_built_in_tile_text_is_cut_or_overlaps() {
                     problems.push(format!("{} at {values:?}: {} touches {other}", d.id, item.content));
                 }
             }
-            boxes.push((item.content.to_string(), text));
+            let caption = matches!(item.kind, loom_canvas::TextKind::Caption(_));
+            boxes.push((item.content.to_string(), text, caption));
         });
         loom_canvas::for_each_tile_text(&module, &loom_style::DARK, |mut item| {
             let loom_canvas::TextKind::Caption(index) = item.kind else {
@@ -595,12 +601,13 @@ fn no_built_in_tile_text_is_cut_or_overlaps() {
             if !widget.value_replaces_caption() {
                 return;
             }
-            let caption = item.bounds();
             // An unusually long value exercises the full available width
             // regardless of the parameter's default or a user-defined range.
+            // Its plate may cover the captions beside it while it has the
+            // focus, but no other text (designer, 2026-12-21).
             item.content = item.fit_value(&module, &loom_style::DARK, "100000000000.0 kHz");
-            let value = item.bounds();
-            for (name, bounds) in boxes.iter().filter(|(_, bounds)| *bounds != caption) {
+            let value = item.value_plate(&module, &loom_style::DARK, &item.content);
+            for (name, bounds, _) in boxes.iter().filter(|(_, _, caption)| !caption) {
                 if value
                     .intersection(*bounds)
                     .is_some_and(|i| i.width > 0.01 && i.height > 0.01)
@@ -657,6 +664,21 @@ fn every_pointer_target_is_at_least_24_px() {
             let rows_end = top + rows as f32 * loom_canvas::ROW;
             let column = m.position.x + m.width() - m.output_column();
             for i in 0..m.panel.widgets.len() {
+                // A lamp column stands on its ports' rows, beside their
+                // jacks, and so does a lamp beside one jack (module-faces.md,
+                // The lamp column).
+                let lamps = matches!(
+                    &m.panel.widgets[i].kind,
+                    loom_canvas::WidgetViewKind::Face(face)
+                        if matches!(face.archetype, loom_canvas::Archetype::Lamps { .. })
+                ) || matches!(
+                    m.panel.widgets[i].kind,
+                    loom_canvas::WidgetViewKind::Light { beside: Some(_), .. }
+                );
+                if let Some(rect) = m.widget_bounds(i).filter(|_| lamps) {
+                    assert!(rect.y >= top, "{}: the lamp column under the header", m.title);
+                    continue;
+                }
                 if let Some(rect) = m.widget_bounds(i) {
                     assert!(rect.y >= rows_end, "{}: widget {i} above the port rows", m.title);
                     if m.panel.beside_ports {
@@ -699,31 +721,33 @@ fn every_pointer_target_is_at_least_24_px() {
     assert!(small.is_empty(), "targets under 24 px:\n{}", small.join("\n"));
 }
 
-/// A module's headings are read in place (panel-widgets.md, Label): the
-/// column headings and the first row's heading before the first knob, and
-/// each later row's heading before that row's first knob.
+/// The Matrix's crossing grid heads its rows with its inputs and its
+/// columns with its outputs, and names each cell for its crossing, with no
+/// free labels beside it (panel-widgets.md, Crossing grid).
 #[test]
-fn the_matrix_headings_are_read_before_their_rows() {
+fn the_matrix_grid_names_its_rows_columns_and_cells() {
     let d = &loom_modules::route::MATRIX;
     let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
-    let panel = panel_for(d, &values);
-    let before = |text: &str| panel.labels.iter().find(|l| l.text == text).expect(text).before;
-    let widget = |bind: &str| d.panel.widgets.iter().position(|w| w.bind() == bind).expect(bind);
-    for heading in ["Out 1", "Out 2", "Out 3", "Out 4", "In 1"] {
-        assert_eq!(before(heading), widget("in1_to_out1"), "{heading}");
-    }
-    for row in 2..=4 {
-        assert_eq!(
-            before(&format!("In {row}")),
-            widget(&format!("in{row}_to_out1")),
-            "In {row}"
-        );
-    }
+    let tile = tile_of(d, &values);
+    assert!(tile.panel.labels.is_empty(), "the grid's headings are its own");
+    let view = tile
+        .panel
+        .widgets
+        .iter()
+        .find_map(|w| match &w.kind {
+            loom_canvas::WidgetViewKind::Crossings(view) => Some(view),
+            _ => None,
+        })
+        .expect("a crossing grid");
+    assert_eq!(view.rows, ["In 1", "In 2", "In 3", "In 4"]);
+    assert_eq!(view.columns, ["Out 1", "Out 2", "Out 3", "Out 4"]);
+    assert_eq!(view.names[view.cell(1, 2)], "In 2 to out 3");
 }
 
-/// No value of a built-in number is cut, and none reads at another scale
-/// for want of room: a time keeps its "ms" and a frequency its "k"
-/// (panel-widgets.md, Number, Size).
+/// No value of a built-in number is cut, none reads at another scale for
+/// want of room, a time keeping its "ms" and a frequency its "k", and none
+/// drops its unit, but an octave's "−10 oct" and "+10 oct" at its range's
+/// ends (panel-widgets.md, Number, Size).
 #[test]
 fn no_number_loses_its_scale() {
     let style = &loom_style::DARK;
@@ -749,7 +773,26 @@ fn no_number_loses_its_scale() {
                     let shown = loom_canvas::short_value(&text, item.width, item.size);
                     let scaled = !(text.ends_with("ms") && !shown.ends_with("ms"))
                         && !(text.ends_with("kHz") && !shown.contains('k'));
-                    if !scaled || loom_canvas::text_width(&shown, item.size) > item.width {
+                    // A unit dropped for want of room is the last step:
+                    // none of these does (designer, 2026-12-21).
+                    // An octave at its range's ends, "−10 oct" and "+10
+                    // oct", may show "−10" and "+10": the box's place says
+                    // "lowest" or "highest", and the hover and the inspector
+                    // give the unit (designer, 2026-12-21). No other value
+                    // may.
+                    let allowed = spec.name == "octave" && (text == "\u{2212}10 oct" || text == "+10 oct");
+                    // A value that is not a bare number never shows as one
+                    // ("+100%" as "+100"), and a cut value is never kept:
+                    // "+6…" has lost its unit though it is not a bare
+                    // number. A value with a spaced unit shows it, or "k"
+                    // for "kHz".
+                    let bare = |t: &str| t.trim_start_matches(['+', '\u{2212}']).parse::<f64>().is_ok();
+                    let unit = text.split_once(' ').map(|(_, unit)| unit);
+                    let unit_kept = allowed
+                        || (bare(&text) || !bare(&shown))
+                            && !shown.contains('\u{2026}')
+                            && unit.is_none_or(|unit| shown.ends_with(unit) || unit == "kHz" && shown.ends_with('k'));
+                    if !scaled || !unit_kept || loom_canvas::text_width(&shown, item.size) > item.width {
                         wrong.insert(format!("{} {}: {text} shows as {shown}", d.id, spec.name));
                     }
                     checked += 1;

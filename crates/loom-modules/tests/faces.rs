@@ -213,20 +213,20 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 /// Clock to Phase, Phase Split, Span Phase, Transport, and Euclidean Rhythm; and the taps face on the
 /// Delay Line, the All-Pass, the Delay, and the Reverb (The taps face); the
 /// level form on Dynamics (The level form); the body form on Bars and
-/// Bells, Drum, Plucked String, and Shaker and Scraper; and the time trace
+/// Bells, Drum, Plucked String, and Shaker; and the time trace
 /// on Compare, Slew, Random, and Sample and Hold. Spectrum's face draws its
 /// spectrum, so its panel has no Spectrum widget beside it
 /// (module-faces.md, A face on a tile).
 #[test]
 fn the_built_faces_match_their_archetype() {
     use loom_core::FaceKind::{
-        Bar, Body, Chain, Contour, NumberLine, PhaseRing, ResponseCurve, Taps, TimeTrace, Transfer, Waveform,
+        Bar, Body, Chain, Contour, Lamps, NumberLine, PhaseRing, ResponseCurve, Taps, TimeTrace, Transfer, Waveform,
     };
     let built = [
         (env::ENVELOPE.id, Contour),
         (acoustic::BARS_AND_BELLS.id, Body),
         (acoustic::DRUM.id, Body),
-        (acoustic::SHAKER_AND_SCRAPER.id, Body),
+        (acoustic::SHAKER.id, Body),
         (acoustic::BOWED_STRING.id, Body),
         (acoustic::STRING_SECTION.id, Body),
         (acoustic::PLUCKED_STRING.id, Body),
@@ -257,8 +257,16 @@ fn the_built_faces_match_their_archetype() {
         (phase::SPAN.id, PhaseRing),
         (clock::CLOCK.id, PhaseRing),
         (transport::TRANSPORT.id, Bar),
+        (logic::COUNTER.id, Bar),
         (gate::EUCLID.id, PhaseRing),
         (gate::MARKOV.id, Chain),
+        (logic::STEP_SELECT.id, Lamps),
+        (loom_modules::route::SELECTOR.id, Lamps),
+        (loom_modules::route::DISTRIBUTOR.id, Lamps),
+        (logic::STATE_MACHINE.id, Lamps),
+        (logic::TO_BITS.id, Lamps),
+        (logic::FROM_BITS.id, Lamps),
+        (loom_modules::note::NOTE_VALUES.id, Lamps),
         (time::DELAY.id, Taps),
         (time::ALLPASS.id, Taps),
         (fx::delay::DELAY.id, Taps),

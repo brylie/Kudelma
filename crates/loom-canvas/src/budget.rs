@@ -264,6 +264,8 @@ pub(crate) enum Newest<'a> {
     Contour(&'a crate::ContourLive),
     /// Where a bar face's transport is, drawn in the overlay.
     Bar(&'a crate::BarLive),
+    /// How lit a lamp column's cells are, drawn in the overlay.
+    Lamps(&'a crate::LampsLive),
     /// Where a taps face's running edge is, drawn in the overlay.
     Taps(&'a crate::TapsLive),
     /// Where a transfer face's input lands, drawn in the overlay.
@@ -286,6 +288,8 @@ pub(crate) enum Picture {
     Contour(crate::ContourLive),
     /// Where a bar face's transport is.
     Bar(crate::BarLive),
+    /// How lit a lamp column's cells are.
+    Lamps(crate::LampsLive),
     /// Where a taps face's running edge is.
     Taps(crate::TapsLive),
     /// Where a transfer face's input lands.
@@ -310,6 +314,7 @@ impl Newest<'_> {
             Self::Body(body) => Picture::Body(body.clone()),
             Self::Contour(contour) => Picture::Contour(*contour),
             Self::Bar(bar) => Picture::Bar(*bar),
+            Self::Lamps(lamps) => Picture::Lamps(*lamps),
             Self::Taps(taps) => Picture::Taps(*taps),
             Self::Transfer(transfer) => Picture::Transfer(*transfer),
         }
@@ -324,6 +329,7 @@ impl Newest<'_> {
             (Self::Body(a), Picture::Body(b)) => a == b,
             (Self::Contour(a), Picture::Contour(b)) => a == b,
             (Self::Bar(a), Picture::Bar(b)) => a == b,
+            (Self::Lamps(a), Picture::Lamps(b)) => a == b,
             (Self::Taps(a), Picture::Taps(b)) => a == b,
             (Self::Transfer(a), Picture::Transfer(b)) => a == b,
             _ => false,
@@ -343,6 +349,8 @@ impl Newest<'_> {
             // The cells played, the fill, and its edge: a bar has at most
             // 32 beats.
             Self::Bar(_) => 34,
+            // One fill for each cell lit: a column has at most twelve.
+            Self::Lamps(_) => crate::MAX_LAMPS as u32,
         }
     }
 
@@ -420,6 +428,14 @@ impl MovingFaces {
     pub fn bar(&self, face: (u32, usize)) -> Option<&crate::BarLive> {
         match self.drawn.get(&face) {
             Some((Picture::Bar(bar), _)) => Some(bar),
+            _ => None,
+        }
+    }
+
+    /// How lit `face`'s lamp column's cells are, when the budget holds it.
+    pub fn lamps(&self, face: (u32, usize)) -> Option<&crate::LampsLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::Lamps(lamps), _)) => Some(lamps),
             _ => None,
         }
     }

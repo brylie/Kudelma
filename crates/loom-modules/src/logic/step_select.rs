@@ -58,32 +58,32 @@ pub static STEP_SELECT: ModuleDescriptor = ModuleDescriptor {
         gate_output(
             "gate3",
             "Gate 3",
-            "High while the phase is on step 3. Low when there are fewer steps.",
+            "High while the phase is on step 3. In use while Steps is 3 or more; low otherwise.",
         ),
         gate_output(
             "gate4",
             "Gate 4",
-            "High while the phase is on step 4. Low when there are fewer steps.",
+            "High while the phase is on step 4. In use while Steps is 4 or more; low otherwise.",
         ),
         gate_output(
             "gate5",
             "Gate 5",
-            "High while the phase is on step 5. Low when there are fewer steps.",
+            "High while the phase is on step 5. In use while Steps is 5 or more; low otherwise.",
         ),
         gate_output(
             "gate6",
             "Gate 6",
-            "High while the phase is on step 6. Low when there are fewer steps.",
+            "High while the phase is on step 6. In use while Steps is 6 or more; low otherwise.",
         ),
         gate_output(
             "gate7",
             "Gate 7",
-            "High while the phase is on step 7. Low when there are fewer steps.",
+            "High while the phase is on step 7. In use while Steps is 7 or more; low otherwise.",
         ),
         gate_output(
             "gate8",
             "Gate 8",
-            "High while the phase is on step 8. Low when there are fewer steps.",
+            "High while the phase is on step 8. In use while Steps is 8 or more; low otherwise.",
         ),
     ],
     params: &[ParamSpec {
@@ -99,9 +99,12 @@ pub static STEP_SELECT: ModuleDescriptor = ModuleDescriptor {
     .integer()],
     role: ModuleRole::Dsp(|_| Box::new(StepSelect::new())),
     panel: Panel::new(
-        6,
         3,
-        &[Widget::number(0, 0, "steps").wide(3), Widget::readout(3, 0, 3, "step")],
+        3,
+        &[
+            Widget::face(0, 0, 0, 0, &STEP_SELECT_FACE),
+            Widget::number(0, 0, "steps").wide(3),
+        ],
     )
     .beside_ports(),
     displays: &[DisplaySpec {
@@ -119,6 +122,26 @@ pub static STEP_SELECT: ModuleDescriptor = ModuleDescriptor {
     }],
     data: &[],
     roles: &[],
+};
+
+/// Step Select's face: a lamp beside each gate, lit for the one that is
+/// high (module-faces.md, The lamp column). Its place comes from the gates,
+/// not from the panel grid, so it declares no size there.
+const STEP_SELECT_FACE: loom_core::FaceSpec = loom_core::FaceSpec {
+    kind: loom_core::FaceKind::Lamps,
+    handles: &[],
+    reads: &["step"],
+    mode: None,
+    draws: loom_core::FaceDraw::Lamps(loom_core::LampsDraw {
+        outputs: true,
+        first: 0,
+        cells: loom_core::LampCells::Count("steps"),
+        lit: loom_core::LampLit::Port("step"),
+        fade: None,
+        noun: "steps",
+        words: loom_core::LampWords::Port("high"),
+        off: Some("Off: Enable is low."),
+    }),
 };
 
 /// State for `loom.gate.step-select`.

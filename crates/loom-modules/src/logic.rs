@@ -6,8 +6,9 @@
 
 use loom_core::signal::{EdgeDetector, GateReader, trigger};
 use loom_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamRange, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget, param_index,
+    BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel,
+    ParamOptions, ParamRange, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    param_index,
 };
 use loom_core::{FaceDraw, FaceKind, FaceSpec, TraceDraw, TraceFrom, TraceLine, TraceMark};
 
@@ -95,10 +96,10 @@ pub static DIVIDE: ModuleDescriptor = ModuleDescriptor {
         .integer(),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Divide::new())),
-    panel: Panel::new(9, 3, &[
+    panel: Panel::new(6, 3, &[
             Widget::number(0, 0, "division").wide(3),
             Widget::number(3, 0, "offset").wide(3),
-            Widget::light(6, 0, "fired"),
+            Widget::light(0, 0, "fired").beside("trigger"),
         ]),
     displays: &[DisplaySpec {
         name: "fired",
@@ -122,7 +123,7 @@ struct Divide {
     trigger_in: EdgeDetector,
     reset_in: EdgeDetector,
     /// Whether the output fired since the light last read it.
-    fired: TriggerFlag,
+    fired: BlockFlag,
 }
 
 impl Divide {
@@ -136,7 +137,7 @@ impl Divide {
             count: 0,
             trigger_in: EdgeDetector::new(),
             reset_in: EdgeDetector::new(),
-            fired: TriggerFlag::default(),
+            fired: BlockFlag::default(),
         }
     }
 
@@ -656,7 +657,11 @@ pub static MEMORY: ModuleDescriptor = ModuleDescriptor {
     .integer()
     .choices(&["Set/Reset", "Toggle", "Data"])],
     role: ModuleRole::Dsp(|_| Box::new(Memory::default())),
-    panel: Panel::new(9, 3, &[Widget::select(0, 0, "mode"), Widget::light(6, 0, "state")]),
+    panel: Panel::new(
+        6,
+        3,
+        &[Widget::select(0, 0, "mode"), Widget::light(0, 0, "state").beside("out")],
+    ),
     displays: &[DisplaySpec {
         name: "state",
         label: "State",

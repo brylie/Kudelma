@@ -121,3 +121,22 @@ fn a_touch_wakes_what_its_spectrum_says() {
     }
     assert_eq!(wakes(0.01, 0.001), 1.0);
 }
+
+/// The wide tick plays the same modes as the plain one, apart from the order
+/// of the adds.
+#[test]
+fn the_wide_tick_is_the_same_sound() {
+    let mut plain = Ring::<37>::new(48_000.0);
+    for k in 0..37 {
+        plain.set(k, 200.0 + 150.0 * k as f32, 0.5 + 0.01 * k as f32, 1.0 / (k + 1) as f32);
+    }
+    let mut wide = plain;
+    for i in 0..4800 {
+        let push = if i == 0 { 1.0 } else { 0.0 };
+        // Half the time the solid is untouched, which takes the wide tick's
+        // other way.
+        let keep = if i % 2 == 0 { 0.9999 } else { 1.0 };
+        let (a, b) = (plain.tick(push, keep), wide.tick_wide(push, keep));
+        assert!((a - b).abs() <= 1e-5 * (1.0 + a.abs()), "sample {i}: {a} against {b}");
+    }
+}

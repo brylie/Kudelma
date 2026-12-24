@@ -265,7 +265,7 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "how far a click may wander before it is a drag: hit slop",
     ),
     behaviour(
-        "crates/loom-canvas/src/input/paint.rs",
+        "crates/loom-canvas/src/input/paint/badges.rs",
         "BADGE_REACH",
         "how far past its tile a badge can reach, so an off-screen tile is skipped: a rendering detail",
     ),
@@ -484,5 +484,17 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "crates/loom-canvas/src/face/body.rs",
         "WAY",
         "where the hand's way lies under a shell, as a share of the plot: the picture's own shape, not a size in px",
+    ),
+    // #951: the Matrix crossing grid.
+    behaviour(
+        "crates/loom-canvas/src/input/crossing_input.rs",
+        "TRAVEL",
+        "a crossing level's drag throw for its whole range: a gesture",
+    ),
+    // #951: gate lamps.
+    behaviour(
+        "crates/loom-app/src/lights.rs",
+        "GATE_LOW_TOP",
+        "one brightness level under full, so a gate light's value says whether the gate is high: a reading, not a look",
     ),
 ];

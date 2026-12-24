@@ -189,3 +189,19 @@ fn a_dismissed_text_stays_hidden_until_the_target_changes() {
     assert!(timer.tick(later + HOVER_DELAY));
     assert_eq!(timer.shown(), Some(PORT));
 }
+
+/// `place_below` puts the box under its anchor, and above it only when
+/// there is no room below.
+#[test]
+fn place_below_goes_under_the_anchor_unless_it_runs_out_of_room() {
+    let style = &loom_style::DARK;
+    let gap = style.canvas.hover.gap;
+    let bounds = Rect::new(Point::ORIGIN, Size::new(400.0, 300.0));
+    let size = Size::new(80.0, 40.0);
+    let anchor = Rect::new(Point::new(100.0, 100.0), Size::new(40.0, 40.0));
+    let at = place_below(size, anchor, bounds, style);
+    assert_eq!(at.y, 140.0 + gap, "under it");
+    let low = Rect::new(Point::new(100.0, 250.0), Size::new(40.0, 40.0));
+    let at = place_below(size, low, bounds, style);
+    assert_eq!(at.y, 250.0 - gap - 40.0, "above it, at the bottom");
+}

@@ -62,6 +62,10 @@ crate::group! {
         contour: (FaceContour),
         /// A bar face's beat cells (module-faces.md, The bar form).
         bar: (FaceBar),
+        /// A lamp column's cells (module-faces.md, The lamp column).
+        lamp: (FaceLamp),
+        /// A key column's keys (module-faces.md, The lamp column, Keys).
+        keys: (FaceKeys),
         /// A time trace's lines, lane, and dashed marks (module-faces.md,
         /// The time trace).
         trace: (FaceTrace),
@@ -353,6 +357,35 @@ crate::group! {
         /// The ring in the well's colour round the dot, which keeps it clear
         /// of the line and a handle under it.
         dot_edge: Stroke,
+    }
+}
+
+crate::group! {
+    /// A lamp column's cells (module-faces.md, The lamp column). A lit cell
+    /// is `roles.light_on` and an unlit one `surfaces.slot`: lamps take the
+    /// light colours, never white.
+    pub struct FaceLamp {
+        /// A cell's side: a square beside its jack.
+        cell: Size,
+    }
+}
+
+crate::group! {
+    /// A key column's keys (module-faces.md, The lamp column, Keys): a
+    /// lamp cell drawn as a key, white for a natural note and black for a
+    /// sharp, `surfaces.slot` as an unlit cell is, with the note's name
+    /// inside. A lit key is `roles.light_on`,
+    /// as every lit cell is.
+    pub struct FaceKeys {
+        /// A natural note's key: a mid grey, so a lit key differs from it
+        /// by 3:1 in lightness, not by hue alone, and its light name text
+        /// passes 4.5:1.
+        natural: Colour,
+        /// The name's text on a lit key: dark, against `roles.light_on`.
+        text: Colour,
+        /// A key's width, so "C#" fits with its padding; its height is the
+        /// lamp cell's.
+        width: Size,
     }
 }
 

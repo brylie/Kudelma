@@ -9,11 +9,11 @@ fn report(out: &Path) -> Report {
     Report::new(out.to_path_buf(), "tour", json!({ "commit": "test" }))
 }
 
-/// The tour plays 37 instruments, and the second note of the phrase is the
+/// The tour plays 36 instruments, and the second note of the phrase is the
 /// loud repeat of the home key.
 #[test]
 fn the_tour_plays_every_instrument_one_phrase() {
-    assert_eq!(families().iter().map(|(_, voices)| voices.len()).sum::<usize>(), 37);
+    assert_eq!(families().iter().map(|(_, voices)| voices.len()).sum::<usize>(), 36);
     assert_eq!(phrase(60, true)[1], vec![700, 60, 115, 190]);
     assert_eq!(phrase(60, true)[4][3], 4000);
     assert_eq!(phrase(60, false)[4][3], 420);

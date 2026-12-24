@@ -89,8 +89,10 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(note::VARIATION, "seed"),
             // The noise of a snare drum's wires (drum.md, Controls).
             param!(acoustic::DRUM, "seed"),
-            // The hits of the beads and the stick (shaker-and-scraper.md, Controls).
-            param!(acoustic::SHAKER_AND_SCRAPER, "seed"),
+            // The hiss of the plates (cymbal.md, Controls).
+            param!(acoustic::CYMBAL, "seed"),
+            // The hits of the beads (shaker.md, Controls).
+            param!(acoustic::SHAKER, "seed"),
             // The noise of the hair, and the players (bowed-string.md, Controls).
             param!(acoustic::BOWED_STRING, "seed"),
             param!(acoustic::STRING_SECTION, "seed"),
@@ -284,10 +286,11 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
 
 /// The modules with lights, and the display each light binds (panels.md).
 const LIGHTS: &[(&[&ModuleDescriptor], &[&str])] = &[
-    (
-        &[&midi::NOTE_IN, &voice::ASSIGN, &note::CHORD, &note::ARPEGGIATOR],
-        &["gate"],
-    ),
+    // Gate lamps beside their jacks, of the Gate kind.
+    (&[&midi::NOTE_IN, &voice::ASSIGN, &note::ARPEGGIATOR], &["gate"]),
+    // Chord's light stays on the panel: it names four states, and a lamp
+    // only says on or off.
+    (&[&note::CHORD], &["gate"]),
     (&[&io::AUDIO_IN], &["active"]),
     (&[&midi::KEY_STATE], &["held", "any"]),
     (&[&logic::MEMORY], &["state"]),
@@ -296,7 +299,7 @@ const LIGHTS: &[(&[&ModuleDescriptor], &[&str])] = &[
     // Which phase ring is which; #947 plan, question 12).
     (&[&logic::DIVIDE, &phase::SPAN], &["fired"]),
     (&[&clock::QUANTISE], &["waiting", "fired"]),
-    (&[&clock::START_RESET], &["started", "stopped", "reset"]),
+    (&[&clock::START_RESET], &["run", "started", "stopped", "reset"]),
     (&[&clock::CLOCK], &["fired"]),
     (&[&phase::FROM_CLOCK], &["running"]),
     (&[&logic::COUNTER], &["wrapped"]),
@@ -385,6 +388,10 @@ fn panels_follow_the_spec() {
             // (logic-and-gate-tools.md, State Machine, Panel).
             if descriptor.id == logic::STATE_MACHINE.id && param.name != "states" {
                 assert!(widget.is_none(), "{}.{}", descriptor.id, param.name);
+                continue;
+            }
+            // A crossing grid's cell holds a level and a mute.
+            if matches!(widget.map(|w| w.kind), Some(loom_core::WidgetKind::Crossings { .. })) {
                 continue;
             }
             // Choice controls that stand in for a knob on these modules.
@@ -740,4 +747,24 @@ fn each_symbol_is_the_one_its_parameter_names() {
     let mut wanted = wanted;
     wanted.sort_by_key(key);
     assert_eq!(found, wanted);
+}
+
+/// A row that stands half a unit right never closes up: no widget on the
+/// panel can hide. The app closes up a panel in whole units, so a hidden
+/// widget could leave a half-unit row overlapping its neighbour (panels.md,
+/// Half a unit).
+#[test]
+fn a_half_unit_row_is_on_a_panel_that_never_closes_up() {
+    for d in crate::registry().iter() {
+        if d.panel.half_right.is_empty() {
+            continue;
+        }
+        for w in d.panel.widgets {
+            let hides = w.shown_when.is_some()
+                || d.params
+                    .iter()
+                    .any(|p| p.options.shown_when.is_some() && w.binds(p.name));
+            assert!(!hides, "{}: a widget can hide on a panel with a half-unit row", d.id);
+        }
+    }
 }

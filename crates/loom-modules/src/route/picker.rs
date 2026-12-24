@@ -5,12 +5,75 @@
 
 use super::ramp;
 use crate::rand::{Streams, seed_from};
-use loom_core::Param;
 use loom_core::signal::EdgeDetector;
+use loom_core::{
+    DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, LampCells, LampLit, LampWords,
+    LampsDraw, Param,
+};
 use loom_dsp::random::Rng;
 
 /// The most places a picker chooses between.
 pub(crate) const PLACES: usize = 8;
+
+/// The display values a picker's module shows on its lamp column, with
+/// `places` naming what it picks: "input" or "output" (module-faces.md,
+/// The lamp column).
+pub(crate) const fn displays(picked: &'static str, from: &'static str) -> [DisplaySpec; 3] {
+    const fn place(name: &'static str, label: &'static str, description: &'static str) -> DisplaySpec {
+        DisplaySpec {
+            name,
+            label,
+            description,
+            kind: DisplayKind::Level,
+            range: DisplayRange {
+                min: 0.0,
+                max: PLACES as f32,
+                unit: "",
+                format: DisplayFormat::Number { decimals: 0 },
+            },
+            text: None,
+        }
+    }
+    [
+        place("picked", "Picked", picked),
+        place("fading", "Fading from", from),
+        DisplaySpec {
+            name: "mix",
+            label: "Mix",
+            description: "How far the fade to the one picked has gone, from 0 to 1; 1 when no fade runs.",
+            kind: DisplayKind::Level,
+            range: DisplayRange {
+                min: 0.0,
+                max: 1.0,
+                unit: "",
+                format: DisplayFormat::Number { decimals: 2 },
+            },
+            text: None,
+        },
+    ]
+}
+
+/// The lamp column of a picker's module, beside its `outputs` or its
+/// inputs from `first`: lit for the place picked, and two in part during
+/// a fade (module-faces.md, The lamp column).
+pub(crate) const fn face(outputs: bool, first: usize, noun: &'static str, verb: &'static str) -> FaceSpec {
+    FaceSpec {
+        kind: FaceKind::Lamps,
+        handles: &[],
+        reads: &["picked", "fading", "mix"],
+        mode: Some("mode"),
+        draws: FaceDraw::Lamps(LampsDraw {
+            outputs,
+            first,
+            cells: LampCells::Count("count"),
+            lit: LampLit::Port("picked"),
+            fade: Some(("fading", "mix")),
+            noun,
+            words: LampWords::Port(verb),
+            off: None,
+        }),
+    }
+}
 
 /// How a picker chooses.
 #[derive(Clone, Copy, PartialEq)]
@@ -219,6 +282,25 @@ impl Picker {
             return false;
         }
         true
+    }
+
+    /// Writes the face's three display values: the place in use, the place
+    /// a fade leaves, and how far the fade has gone (module-faces.md, The
+    /// lamp column). The place a fade leaves is the loudest other place
+    /// still sounding, so a new pick in the middle of a fade shows the two
+    /// loudest places.
+    pub(crate) fn displays(&self, values: &mut [f32]) {
+        let total = self.total.max(f32::MIN_POSITIVE);
+        let from = (0..PLACES)
+            .filter(|&place| place != self.current && self.gains[place] > 0.0)
+            .max_by(|&a, &b| self.gains[a].total_cmp(&self.gains[b]));
+        values[0] = (self.current + 1) as f32;
+        values[1] = from.map_or(0.0, |place| (place + 1) as f32);
+        values[2] = if from.is_some() {
+            (self.gains[self.current] / total).clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
     }
 
     /// Back to place 1 and the start of the picks.

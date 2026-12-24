@@ -16,9 +16,9 @@ pub const SITE_WIDTH: f32 = 928.0;
 const UNDER_NAME: f32 = 6.0;
 /// The least space between two names side by side.
 const BETWEEN_NAMES: f32 = 4.0;
-/// How much wider a name may be than its estimate. Whole names in the app's
-/// font are up to a tenth over.
-const WIDER: f32 = 1.1;
+/// How much wider a name may be drawn than the width table says. The table
+/// is measured from the app's font, so a name is never wider.
+const WIDER: f32 = 1.0;
 /// The most lines a name takes.
 const MOST_LINES: usize = 2;
 /// How far under its square a module's line to itself runs.

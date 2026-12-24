@@ -3174,6 +3174,7 @@ fn modulated_scene() -> (Scene, PanelValues) {
         from: (1, 0),
         to: 2,
         widget: Some(0),
+        cell: None,
         enabled: true,
     }]);
     let mut values = PanelValues::new();
@@ -3729,6 +3730,7 @@ fn matrix_line_preserves_pinned_and_hovered_lines() {
             from: (3, 0),
             to: 2,
             widget: Some(0),
+            cell: None,
             enabled: true,
         },
     ]);

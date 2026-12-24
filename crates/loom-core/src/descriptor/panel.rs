@@ -11,12 +11,14 @@ use super::{
 };
 
 mod closing;
+mod crossings;
 mod curve;
 mod face_draws;
 mod grid;
 mod half;
 mod twins;
 pub use closing::{PanelSpan, closed_lines};
+pub use crossings::{Crossing, CrossingSpec, Turns};
 pub use curve::{CURVE_MIN, CURVE_SNAP, CurveSnap, CurveWidget};
 pub use grid::{
     BAR_UNITS, CELL_UNITS, ChordField, GridLane, GridLayout, GridSpec, MAX_ACROSS, MAX_RING_LANES, MAX_RING_STEPS,
@@ -224,6 +226,10 @@ pub struct Widget {
     /// (panel-widgets.md, Joined boxes). The box to its right shows no
     /// caption of its own. Set with [`Widget::joined`].
     pub joined: Option<&'static str>,
+    /// The output whose jack this light stands beside, drawn as a lamp
+    /// cell in place of its own grid place (module-faces.md, The lamp
+    /// column, A lamp beside one jack). Set with [`Widget::beside`].
+    pub beside: Option<&'static str>,
 }
 
 /// The shortest window an XY scope's trail shows, in seconds: the default
@@ -288,6 +294,16 @@ impl Widget {
         self
     }
 
+    /// This light, beside output `port`'s jack: one lamp cell there, in
+    /// place of its own grid place, so it takes no room on the panel. It
+    /// keeps a light's rules and can still be exposed. The registry
+    /// refuses it on another kind, beside a port that is not an output, or
+    /// beside one a lamp column covers (module-faces.md, The lamp column).
+    pub const fn beside(mut self, port: &'static str) -> Self {
+        self.beside = Some(port);
+        self
+    }
+
     /// This number or select list, level with a step grid's row of cells:
     /// it is its box alone, as tall as the row, with no caption row. A
     /// label heads the column of such boxes, and its accessible name stays
@@ -326,14 +342,19 @@ impl Widget {
         {
             return false;
         }
+        if let Some(spec) = self.crossing_spec() {
+            return spec.params().any(|param| param == name);
+        }
         self.bind == name || self.second() == Some(name)
     }
 
-    /// The parameter names of a control: one, or two on an XY pad and a range.
+    /// The parameter names of a control: one, two on an XY pad and a range,
+    /// or every level and mute of a crossing grid.
     /// A button's `mode` and `hold` are left out, as in [`Widget::binds`].
     pub fn params(&self) -> impl Iterator<Item = &'static str> + use<> {
-        let first = self.is_control().then_some(self.bind);
-        first.into_iter().chain(self.second())
+        let crossings = self.crossing_spec().into_iter().flat_map(CrossingSpec::params);
+        let first = (self.is_control() && self.crossing_spec().is_none()).then_some(self.bind);
+        first.into_iter().chain(self.second()).chain(crossings)
     }
 
     /// The same widget with its own tile caption (principle 10).
@@ -381,6 +402,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -409,6 +431,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -510,6 +533,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -529,6 +553,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -551,6 +576,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -581,6 +607,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -598,6 +625,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -615,6 +643,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -636,6 +665,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -669,6 +699,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -687,6 +718,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -712,6 +744,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -729,6 +762,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -746,6 +780,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -765,6 +800,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -791,6 +827,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -818,6 +855,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -899,6 +937,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -917,6 +956,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -950,6 +990,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -985,6 +1026,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -1006,6 +1048,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -1025,6 +1068,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -1046,6 +1090,7 @@ impl Widget {
             letter: None,
             level: false,
             joined: None,
+            beside: None,
         }
     }
 
@@ -1349,6 +1394,13 @@ pub enum WidgetKind {
         /// The lanes it shows and how many steps it draws across.
         spec: &'static GridSpec,
     },
+    /// A grid of crossings, each a level and a mute (panel-widgets.md,
+    /// Crossing grid). A control: its `bind` is the first crossing's level,
+    /// and [`Widget::params`] gives every level and mute.
+    Crossings {
+        /// Its rows, its columns, and their crossings.
+        spec: &'static CrossingSpec,
+    },
     /// The points of a curve data slot (panel-widgets.md, Curve). Not a
     /// control: the widget's `bind` is the slot, which
     /// [`Widget::data_slot`] gives, and [`Widget::binds`] is false for every
@@ -1415,7 +1467,7 @@ impl WidgetKind {
     /// True for a control that takes a dropped output as a modulation
     /// assignment (modulation.md, Making an assignment).
     pub const fn takes_modulation(&self) -> bool {
-        self.is_mapped() || matches!(self, Self::Toggle | Self::Select)
+        self.is_mapped() || matches!(self, Self::Toggle | Self::Select | Self::Crossings { .. })
     }
 
     /// True for a display that takes a resized tile's extra size
@@ -1447,6 +1499,7 @@ impl WidgetKind {
             Self::Shape { width, .. } => (width, 6),
             Self::Face { width, height, .. } => (width, height),
             Self::Grid { spec } => spec.size(),
+            Self::Crossings { spec } => spec.size(),
             Self::Curve { spec } => spec.size(),
             Self::Toggle | Self::Light => (3, 3),
             Self::Ring { .. } => (2, 2),
@@ -1564,6 +1617,7 @@ impl PartialEq for WidgetKind {
                 },
             ) => a == b && aw == bw && ah == bh,
             (Self::Grid { spec: a }, Self::Grid { spec: b }) => a == b,
+            (Self::Crossings { spec: a }, Self::Crossings { spec: b }) => a == b,
             (Self::Curve { spec: a }, Self::Curve { spec: b }) => a == b,
             (Self::GridShow, Self::GridShow) => true,
             (Self::Keys { octave: a }, Self::Keys { octave: b }) => a == b,
@@ -1591,6 +1645,7 @@ impl PartialEq for WidgetKind {
                 | Self::Button { .. }
                 | Self::Keys { .. }
                 | Self::Grid { .. }
+                | Self::Crossings { .. }
                 | Self::Curve { .. }
                 | Self::GridShow
                 | Self::ChordField { .. },
@@ -1711,6 +1766,10 @@ impl ModuleDescriptor {
 
     /// Width and height of `widget` in grid units ([`WidgetKind::size`]).
     pub fn widget_size(&self, widget: &Widget) -> (u8, u8) {
+        // A lamp beside a jack takes no grid place (panel-widgets.md, Light).
+        if widget.beside.is_some() {
+            return (0, 0);
+        }
         let (width, height) = widget.kind.size();
         let height = match widget {
             Widget {
@@ -2065,6 +2124,7 @@ impl ModuleDescriptor {
                 // whole spec, so it is named by what it is.
                 WidgetKind::Face { face, .. } => format!("panel widget `face` ({}): {problem}", face.kind.words()),
                 WidgetKind::Grid { .. } => format!("panel widget `{}` (step grid): {problem}", widget.bind),
+                WidgetKind::Crossings { .. } => format!("panel widget `{}` (crossing grid): {problem}", widget.bind),
                 WidgetKind::Keys { .. } => format!("panel widget `{}` (keys): {problem}", widget.bind),
                 WidgetKind::Curve { .. } => format!("panel widget `{}` (curve): {problem}", widget.bind),
                 WidgetKind::GridShow => format!("panel widget `{}` (attribute picker): {problem}", widget.bind),
@@ -2073,6 +2133,9 @@ impl ModuleDescriptor {
                 }
                 _ => format!("panel widget `{}` ({:?}): {problem}", widget.bind, widget.kind),
             };
+            if let Some(port) = widget.beside {
+                self.check_port_lamp(widget, port).map_err(|problem| name(&problem))?;
+            }
             if widget.level && !matches!(widget.kind, WidgetKind::Number { .. } | WidgetKind::Select) {
                 return Err(name("only a number or a select list stands level with a grid's cells"));
             }
@@ -2121,6 +2184,9 @@ impl ModuleDescriptor {
                     if !gate(&self.params[hold_index]) {
                         return Err(name("hold must be a whole-number parameter from 0 to 1"));
                     }
+                }
+                if let WidgetKind::Crossings { spec } = widget.kind {
+                    self.check_crossings(spec).map_err(&name)?;
                 }
                 let param = &self.params[index];
                 let integer = param.options.integer;
@@ -2171,8 +2237,10 @@ impl ModuleDescriptor {
                     _ => {}
                 }
             } else if let WidgetKind::Face { face, width, height } = widget.kind {
-                if width == 0 || height == 0 {
-                    return Err(name("a face needs a width and a height"));
+                if (width == 0 || height == 0) != matches!(face.draws, FaceDraw::Lamps(_)) {
+                    return Err(name(
+                        "a face needs a width and a height; a lamp column, on its ports' rows, has neither",
+                    ));
                 }
                 self.check_face(i, face).map_err(|problem| name(&problem))?;
             } else if let WidgetKind::Keys { octave } = widget.kind {
@@ -2205,9 +2273,11 @@ impl ModuleDescriptor {
                 if display.is_none() && !self.reads_data(widget) {
                     return Err(name("a readout needs a display value, or its own text and a data slot"));
                 }
-                // Reading a trigger takes it, so only the watcher may.
-                if display.is_some_and(|display| display.kind == DisplayKind::Trigger) {
-                    return Err(name("a readout cannot show a trigger, because reading one takes it"));
+                // Reading a trigger or gate takes its latch, so only the watcher may.
+                if display.is_some_and(|display| display.kind.latches()) {
+                    return Err(name(
+                        "a readout cannot show a trigger or gate, because reading one takes it",
+                    ));
                 }
                 // Text a module forms itself may join several values, so it
                 // may take a wider box (panel-widgets.md, Readout).
@@ -2281,11 +2351,11 @@ impl ModuleDescriptor {
                 return Err(name("each corner of an XY pad names one of the module's outputs"));
             }
             // A ring counts steps from 1 out of a whole-number length, and a
-            // trigger counts nothing (panel-widgets.md, Ring).
+            // trigger or gate counts nothing (panel-widgets.md, Ring).
             if let WidgetKind::Ring { steps } = widget.kind {
                 let counts = self
                     .display_index(widget.bind)
-                    .is_some_and(|index| self.displays[index].kind != crate::DisplayKind::Trigger);
+                    .is_some_and(|index| !self.displays[index].kind.latches());
                 let whole = self
                     .param_index(steps)
                     .is_some_and(|index| self.params[index].options.integer);
@@ -2323,7 +2393,12 @@ impl ModuleDescriptor {
             if x + w > 2 * u16::from(panel.width) || y + h > u16::from(panel.height) {
                 return Err(name("outside the panel"));
             }
-            for other in &panel.widgets[..i] {
+            // A light beside a jack takes no room on the panel, so it
+            // overlaps nothing (module-faces.md, A lamp beside one jack).
+            for other in panel.widgets[..i]
+                .iter()
+                .filter(|other| widget.beside.is_none() && other.beside.is_none())
+            {
                 let (ox, oy, ow, oh) = panel.half_span(other, self.widget_size(other));
                 let apart = x >= ox + ow || ox >= x + w || y >= oy + oh || oy >= y + h;
                 // A control may stand in a face's title band, and
@@ -2357,7 +2432,7 @@ impl ModuleDescriptor {
             if x + w > u16::from(panel.width) || y >= u16::from(panel.height) {
                 return Err(name("outside the panel"));
             }
-            for widget in panel.widgets {
+            for widget in panel.widgets.iter().filter(|widget| widget.beside.is_none()) {
                 let (wx, wy, ww, wh) = panel.half_span(widget, self.widget_size(widget));
                 let (x, w) = (2 * x, 2 * w);
                 let apart = x >= wx + ww || wx >= x + w || y >= wy + wh || wy > y;

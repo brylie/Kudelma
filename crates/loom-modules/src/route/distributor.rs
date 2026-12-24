@@ -12,17 +12,27 @@ use loom_core::{
 };
 
 /// One output of the Distributor.
-const fn output(name: &'static str, label: &'static str) -> PortSpec {
+const fn output(name: &'static str, label: &'static str, description: &'static str) -> PortSpec {
     PortSpec {
         name,
         label,
         signal: SignalType::Audio,
-        description: "The input while this output is picked, faded in and out; 0 otherwise.",
+        description,
         default: PortDefault::Value(0.0),
         range: loom_core::PortRange::Signal,
         channels: Channels::PerChannel,
     }
 }
+
+/// The Distributor's lamp column, beside its eight outputs: Selector's
+/// turned around (routing.md, Distributor).
+const DISTRIBUTOR_FACE: loom_core::FaceSpec = super::picker::face(true, 0, "outputs", "gets the input");
+
+/// The Distributor's display values, for its lamp column.
+const DISTRIBUTOR_DISPLAYS: [loom_core::DisplaySpec; 3] = super::picker::displays(
+    "The output in use, counted from 1.",
+    "The output a fade leaves, counted from 1; 0 when no fade runs.",
+);
 
 /// `loom.route.distributor` (MT-ROUTE-02): sends one input to one of up to
 /// eight outputs.
@@ -74,14 +84,14 @@ pub static DISTRIBUTOR: ModuleDescriptor = ModuleDescriptor {
         },
     ],
     outputs: &[
-        output("out1", "Out 1"),
-        output("out2", "Out 2"),
-        output("out3", "Out 3"),
-        output("out4", "Out 4"),
-        output("out5", "Out 5"),
-        output("out6", "Out 6"),
-        output("out7", "Out 7"),
-        output("out8", "Out 8"),
+        output("out1", "Out 1", "The input while this output is picked, faded in and out; 0 otherwise."),
+        output("out2", "Out 2", "The input while this output is picked, faded in and out; 0 otherwise."),
+        output("out3", "Out 3", "The input while this output is picked, faded in and out; 0 otherwise. In use while Count is 3 or more."),
+        output("out4", "Out 4", "The input while this output is picked, faded in and out; 0 otherwise. In use while Count is 4 or more."),
+        output("out5", "Out 5", "The input while this output is picked, faded in and out; 0 otherwise. In use while Count is 5 or more."),
+        output("out6", "Out 6", "The input while this output is picked, faded in and out; 0 otherwise. In use while Count is 6 or more."),
+        output("out7", "Out 7", "The input while this output is picked, faded in and out; 0 otherwise. In use while Count is 7 or more."),
+        output("out8", "Out 8", "The input while this output is picked, faded in and out; 0 otherwise. In use while Count is 8."),
     ],
     params: &[
         ParamSpec {
@@ -135,12 +145,14 @@ pub static DISTRIBUTOR: ModuleDescriptor = ModuleDescriptor {
         seed_param("Picks the sequence of random picks. The same seed gives the same picks."),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Distributor::new(config))),
-    panel: Panel::new(12, 3, &[
+    panel: Panel::new(6, 6, &[
+            Widget::face(0, 0, 0, 0, &DISTRIBUTOR_FACE),
             Widget::select(0, 0, "mode"),
-            Widget::number(6, 0, "count").wide(3),
-            Widget::knob(9, 0, "fade"),
-        ]),
-    displays: &[],
+            Widget::number(0, 3, "count").wide(3),
+            Widget::knob(3, 3, "fade"),
+        ])
+        .beside_ports(),
+    displays: &DISTRIBUTOR_DISPLAYS,
     data: &[],
     roles: &[],
 };
@@ -227,6 +239,10 @@ impl Module for Distributor {
 
     fn set_param(&mut self, index: usize, value: f32) {
         self.picker.set_param(index, value);
+    }
+
+    fn displays(&self, values: &mut [f32]) {
+        self.picker.displays(values);
     }
 
     /// Back to output 1 and the start of the picks.

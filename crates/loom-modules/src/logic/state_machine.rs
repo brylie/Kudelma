@@ -4,9 +4,9 @@
 
 use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
-    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
-    output_index, param_index,
+    BlockFlag, Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole,
+    Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, output_index,
+    param_index,
 };
 use loom_dsp::phase::fraction;
 
@@ -172,13 +172,14 @@ pub static STATE_MACHINE: ModuleDescriptor = ModuleDescriptor {
         transition("state8_event4", "State 8, event 4", 0.0),
     ],
     role: ModuleRole::Dsp(|_| Box::new(StateMachine::new())),
+    // The lamps beside the gates show the state, so it has no readout.
     panel: Panel::new(
-        9,
+        6,
         3,
         &[
-            Widget::number(0, 0, "states").wide(3),
-            Widget::readout(3, 0, 3, "state"),
-            Widget::light(6, 0, "changed"),
+            Widget::face(0, 0, 0, 0, &STATE_MACHINE_FACE),
+            Widget::number(0, 0, "states").wide(6),
+            Widget::light(0, 0, "changed").beside("changed"),
         ],
     )
     .beside_ports(),
@@ -209,6 +210,26 @@ pub static STATE_MACHINE: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
+/// State Machine's face: a lamp beside each gate, lit for the state it is
+/// in (module-faces.md, The lamp column). Its place comes from the gates,
+/// not from the panel grid, so it declares no size there.
+static STATE_MACHINE_FACE: loom_core::FaceSpec = loom_core::FaceSpec {
+    kind: loom_core::FaceKind::Lamps,
+    handles: &[],
+    reads: &["state"],
+    mode: None,
+    draws: loom_core::FaceDraw::Lamps(loom_core::LampsDraw {
+        outputs: true,
+        first: 0,
+        cells: loom_core::LampCells::Count("states"),
+        lit: loom_core::LampLit::Port("state"),
+        fade: None,
+        noun: "states",
+        words: loom_core::LampWords::Numbered("State"),
+        off: None,
+    }),
+};
+
 /// State for `loom.logic.state-machine`.
 #[derive(Clone)]
 struct StateMachine {
@@ -220,7 +241,7 @@ struct StateMachine {
     events: [EdgeDetector; EVENTS],
     reset_in: EdgeDetector,
     /// Whether the machine moved since the light last read it.
-    moved: TriggerFlag,
+    moved: BlockFlag,
 }
 
 impl StateMachine {
@@ -238,7 +259,7 @@ impl StateMachine {
             moves: std::array::from_fn(|s| std::array::from_fn(|e| params[Self::move_index(s, e)].default)),
             events: std::array::from_fn(|_| EdgeDetector::new()),
             reset_in: EdgeDetector::new(),
-            moved: TriggerFlag::default(),
+            moved: BlockFlag::default(),
         }
     }
 

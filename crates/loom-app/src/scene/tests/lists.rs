@@ -3,32 +3,14 @@
 //! module adds its entries to its own set's file, and its set to a list's parts
 //! here if the set has none yet (CONTRIBUTING.md, Lists Git can merge).
 
-use loom_core::ParamKey;
 use loom_test::lists::{count, join};
 
-mod clock;
 mod env;
 mod filter;
 mod gate;
 mod mix;
-mod note;
 mod pattern;
 mod seq;
-
-/// The controls whose longest values are cut in their caption's place while
-/// they have the focus: a Clock note length's dotted and triplet names, which
-/// Note Hold's and Repeater's note knobs share. The value field and the inspector show them whole. An octave is
-/// a whole number, so its value fits.
-pub(super) const VALUES_CUT: &[ParamKey] = &join::<_, { count(VALUES_CUT_PARTS) }>(VALUES_CUT_PARTS);
-
-/// The sets' parts of [`VALUES_CUT`], one line each.
-const VALUES_CUT_PARTS: &[&[ParamKey]] = &[
-    // keep-sorted start
-    clock::VALUES_CUT,
-    gate::VALUES_CUT,
-    note::VALUES_CUT,
-    // keep-sorted end
-];
 
 /// The rows that are not centred, each with its reason: they keep the columns
 /// of the row over them, or centring would make two captions touch. Module
@@ -40,6 +22,7 @@ const ROWS_OFF_CENTRE_PARTS: &[&[(&str, u8)]] = &[
     // keep-sorted start
     env::ROWS_OFF_CENTRE,
     filter::ROWS_OFF_CENTRE,
+    gate::ROWS_OFF_CENTRE,
     mix::ROWS_OFF_CENTRE,
     pattern::ROWS_OFF_CENTRE,
     seq::ROWS_OFF_CENTRE,

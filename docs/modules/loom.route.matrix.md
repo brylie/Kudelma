@@ -71,48 +71,33 @@ Connects four inputs to four outputs, with a level and a mute at each crossing. 
 
 ## Panel
 
-22 by 13 grid units.
+12 by 10 grid units.
 
-- Knob: **In 1 to out 1** (`in1_to_out1`)
-- Toggle: **Mute in 1 to out 1** (`mute_in1_to_out1`)
-- Knob: **In 1 to out 2** (`in1_to_out2`)
-- Toggle: **Mute in 1 to out 2** (`mute_in1_to_out2`)
-- Knob: **In 1 to out 3** (`in1_to_out3`)
-- Toggle: **Mute in 1 to out 3** (`mute_in1_to_out3`)
-- Knob: **In 1 to out 4** (`in1_to_out4`)
-- Toggle: **Mute in 1 to out 4** (`mute_in1_to_out4`)
-- Knob: **In 2 to out 1** (`in2_to_out1`)
-- Toggle: **Mute in 2 to out 1** (`mute_in2_to_out1`)
-- Knob: **In 2 to out 2** (`in2_to_out2`)
-- Toggle: **Mute in 2 to out 2** (`mute_in2_to_out2`)
-- Knob: **In 2 to out 3** (`in2_to_out3`)
-- Toggle: **Mute in 2 to out 3** (`mute_in2_to_out3`)
-- Knob: **In 2 to out 4** (`in2_to_out4`)
-- Toggle: **Mute in 2 to out 4** (`mute_in2_to_out4`)
-- Knob: **In 3 to out 1** (`in3_to_out1`)
-- Toggle: **Mute in 3 to out 1** (`mute_in3_to_out1`)
-- Knob: **In 3 to out 2** (`in3_to_out2`)
-- Toggle: **Mute in 3 to out 2** (`mute_in3_to_out2`)
-- Knob: **In 3 to out 3** (`in3_to_out3`)
-- Toggle: **Mute in 3 to out 3** (`mute_in3_to_out3`)
-- Knob: **In 3 to out 4** (`in3_to_out4`)
-- Toggle: **Mute in 3 to out 4** (`mute_in3_to_out4`)
-- Knob: **In 4 to out 1** (`in4_to_out1`)
-- Toggle: **Mute in 4 to out 1** (`mute_in4_to_out1`)
-- Knob: **In 4 to out 2** (`in4_to_out2`)
-- Toggle: **Mute in 4 to out 2** (`mute_in4_to_out2`)
-- Knob: **In 4 to out 3** (`in4_to_out3`)
-- Toggle: **Mute in 4 to out 3** (`mute_in4_to_out3`)
-- Knob: **In 4 to out 4** (`in4_to_out4`)
-- Toggle: **Mute in 4 to out 4** (`mute_in4_to_out4`)
+- Crossing grid: a row for each input (**In 1** (`in1`), **In 2** (`in2`), **In 3** (`in3`), **In 4** (`in4`)) and a column for each output (**Out 1** (`out1`), **Out 2** (`out2`), **Out 3** (`out3`), **Out 4** (`out4`)). Each cell is one crossing's level and mute:
+  - Level: **In 1 to out 1** (`in1_to_out1`), mute **Mute in 1 to out 1** (`mute_in1_to_out1`)
+  - Level: **In 1 to out 2** (`in1_to_out2`), mute **Mute in 1 to out 2** (`mute_in1_to_out2`)
+  - Level: **In 1 to out 3** (`in1_to_out3`), mute **Mute in 1 to out 3** (`mute_in1_to_out3`)
+  - Level: **In 1 to out 4** (`in1_to_out4`), mute **Mute in 1 to out 4** (`mute_in1_to_out4`)
+  - Level: **In 2 to out 1** (`in2_to_out1`), mute **Mute in 2 to out 1** (`mute_in2_to_out1`)
+  - Level: **In 2 to out 2** (`in2_to_out2`), mute **Mute in 2 to out 2** (`mute_in2_to_out2`)
+  - Level: **In 2 to out 3** (`in2_to_out3`), mute **Mute in 2 to out 3** (`mute_in2_to_out3`)
+  - Level: **In 2 to out 4** (`in2_to_out4`), mute **Mute in 2 to out 4** (`mute_in2_to_out4`)
+  - Level: **In 3 to out 1** (`in3_to_out1`), mute **Mute in 3 to out 1** (`mute_in3_to_out1`)
+  - Level: **In 3 to out 2** (`in3_to_out2`), mute **Mute in 3 to out 2** (`mute_in3_to_out2`)
+  - Level: **In 3 to out 3** (`in3_to_out3`), mute **Mute in 3 to out 3** (`mute_in3_to_out3`)
+  - Level: **In 3 to out 4** (`in3_to_out4`), mute **Mute in 3 to out 4** (`mute_in3_to_out4`)
+  - Level: **In 4 to out 1** (`in4_to_out1`), mute **Mute in 4 to out 1** (`mute_in4_to_out1`)
+  - Level: **In 4 to out 2** (`in4_to_out2`), mute **Mute in 4 to out 2** (`mute_in4_to_out2`)
+  - Level: **In 4 to out 3** (`in4_to_out3`), mute **Mute in 4 to out 3** (`mute_in4_to_out3`)
+  - Level: **In 4 to out 4** (`in4_to_out4`), mute **Mute in 4 to out 4** (`mute_in4_to_out4`)
 
 <!-- Hand-written notes go below this line. `loom modules --markdown` keeps them. -->
 
 ## When to use it
 
-Use it when several signals must reach several places, and you want to change which goes where while you play. Each knob is one crossing: the row is the input and the column is the output, as the ports run down the tile's sides. A crossing behaves like one strip of a [Mixer](loom.mix.mixer.md): its level, and a mute that fades over 5 ms.
+Use it when several signals must reach several places, and you want to change which goes where while you play. Each cell of the grid is one crossing: the row is the input and the column is the output, as the ports run down the tile's sides. A crossing behaves like one strip of a [Mixer](loom.mix.mixer.md): its level, and a mute that fades over 5 ms. Drag a cell up or down to set its level, click it to mute or unmute it, and double-click it to reset it. From the keyboard, Enter goes inside the grid, the arrows move between cells, Space mutes, and Enter grabs a level so the arrows change it.
 
-A new Matrix passes In 1 to Out 1, In 2 to Out 2, and so on. A trigger on **Rotate** moves every input one output to the right, and Out 4 wraps to Out 1. Each input takes its row of settings with it, so the knobs never move. Four triggers come back to the start, and **Reset** goes back at once. **Fade** is how long a rotation takes; set it to 0 for gates and pitches.
+A new Matrix passes In 1 to Out 1, In 2 to Out 2, and so on. A trigger on **Rotate** moves every input one output to the right, and Out 4 wraps to Out 1. Each input takes its row of settings with it, and the grid moves those settings too, so each cell sits under the output it feeds now. A fade shows both layouts at once. Four triggers come back to the start, and **Reset** goes back at once. **Fade** is how long a rotation takes; set it to 0 for gates and pitches.
 
 Three example patches show its common set-ups:
 

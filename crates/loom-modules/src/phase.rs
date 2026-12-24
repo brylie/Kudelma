@@ -17,9 +17,9 @@ pub(crate) const fn ring_face(handles: &'static [loom_core::Handle], form: RingF
 use crate::own_phase::{OCTAVE_PARAM, PitchedPhase, TUNE_PARAM, shift};
 use loom_core::signal::{EdgeDetector, WrapDetector, trigger};
 use loom_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, LineForm, Module, ModuleConfig,
-    ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext,
-    RingForm, SignalType, TriggerFlag, Widget, input_index, param_index,
+    BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, LineForm, Module,
+    ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
+    ProcessContext, RingForm, SignalType, Widget, input_index, param_index,
 };
 use loom_dsp::phase::wrap;
 use loom_rt::Smoothed;
@@ -80,7 +80,7 @@ pub static PHASE: ModuleDescriptor = ModuleDescriptor {
         7,
         &[
             Widget::face(0, 0, 11, 4, &PHASE_FACE),
-            Widget::number(2, 4, "octave").wide(3),
+            Widget::number(1, 4, "octave").wide(4),
             Widget::knob(6, 4, "tune"),
         ],
     ),
@@ -185,7 +185,7 @@ pub static PHASE_TRIGGER: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| {
         Box::new(PhaseTrigger {
             wrap: WrapDetector::new(),
-            fired: TriggerFlag::default(),
+            fired: BlockFlag::default(),
         })
     }),
     // The face's lamp shows a firing, so the panel has no light of its
@@ -220,7 +220,7 @@ static TRIGGER_FACE: FaceSpec = FaceSpec {
 struct PhaseTrigger {
     wrap: WrapDetector,
     /// Whether the output fired since the light last read it.
-    fired: TriggerFlag,
+    fired: BlockFlag,
 }
 
 impl PhaseTrigger {

@@ -317,6 +317,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     spec,
                     loom_core::ScaleTables::DEFAULT.tuning.count(),
                 ))),
+                WidgetKind::Crossings { spec } => WidgetViewKind::Crossings(Box::new(crate::crossings::view(d, spec))),
                 WidgetKind::Curve { spec } => {
                     WidgetViewKind::Curve(Box::new(crate::data_widgets::curve_view(spec, d.outputs)))
                 }
@@ -335,7 +336,10 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     crate::surface::view_kind(kind, spec.as_ref())
                 }
                 // Light, and any kind this app does not draw yet.
-                _ => WidgetViewKind::Light { name: NameSide::Above },
+                _ => WidgetViewKind::Light {
+                    name: NameSide::Above,
+                    beside: w.beside.and_then(|port| d.output_index(port)),
+                },
             };
             let kind = match (kind, w.letter) {
                 (WidgetViewKind::Toggle { name, .. }, Some(letter)) => WidgetViewKind::Toggle {
@@ -351,15 +355,16 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
             } else {
                 NameSide::Above
             });
-            let (label, hover) = if w.is_control() {
+            let (label, hover) = if matches!(w.kind, WidgetKind::Keys { .. } | WidgetKind::Crossings { .. }) {
+                // No caption and no hover text of the whole: the name on the
+                // C key says where the keys are, and a crossing grid's
+                // headings and cells name its parts (panel-widgets.md).
+                ("", HoverText::default())
+            } else if w.is_control() {
                 let param = d.params.iter().find(|p| p.name == w.bind());
                 param.map_or((w.bind(), HoverText::default()), |p| {
                     (p.label, HoverText::new(p.label, p.description, p.name))
                 })
-            } else if matches!(w.kind, WidgetKind::Keys { .. }) {
-                // No caption and no hover text: the name on the C key says
-                // where the keys are (panel-widgets.md, Keys).
-                ("", HoverText::default())
             } else if let WidgetKind::Shape { label, .. } = w.kind {
                 let output = d.outputs.iter().find(|p| p.name == w.bind());
                 output.map_or((label, HoverText::default()), |p| {
@@ -383,9 +388,17 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 slot.map_or((caption, HoverText::default()), |s| {
                     (caption, HoverText::new(s.label, s.description, s.name).titled(s.label))
                 })
-            } else if let WidgetKind::Ring { .. } = w.kind {
-                // A ring draws no caption, as the row beside it names it;
-                // its caption names its node and titles its hover text
+            } else if let Some(port) = w.beside.and_then(|port| d.outputs.iter().find(|p| p.name == port)) {
+                // A lamp beside a jack draws no caption, and its hover text
+                // is its port's, as one output has one name (module-faces.md,
+                // A lamp beside one jack).
+                (
+                    "",
+                    HoverText::new(port.label, port.description, port.name).titled(port.label),
+                )
+            } else if matches!(w.kind, WidgetKind::Ring { .. }) {
+                // A ring draws no caption, as the row beside it names it; its
+                // caption names its node and titles its hover text
                 // (panel-widgets.md, Ring).
                 let display = d.displays.iter().find(|v| v.name == w.bind());
                 let name = w.caption.or(display.map(|v| v.label)).unwrap_or("");
@@ -462,8 +475,12 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 exposed: false,
                 inert: false,
                 unused: None,
-                given_size: (w.width.is_some() || w.height.is_some() || w.letter.is_some() || w.level)
-                    .then(|| d.widget_size(w)),
+                given_size: (w.width.is_some()
+                    || w.height.is_some()
+                    || w.letter.is_some()
+                    || w.level
+                    || w.beside.is_some())
+                .then(|| d.widget_size(w)),
                 takes_modulation: d.widget_takes_modulation(w),
                 level: w.level,
                 joined: w.joined.map(str::to_string),
@@ -1214,6 +1231,7 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | loom_core::FaceDraw::Body { .. }
                     | loom_core::FaceDraw::Contour(_)
                     | loom_core::FaceDraw::Bar(_)
+                    | loom_core::FaceDraw::Lamps(_)
                     | loom_core::FaceDraw::Transfer(_)
                     | loom_core::FaceDraw::Waveform(_)
                     | loom_core::FaceDraw::TimeTrace(_),
@@ -1446,7 +1464,27 @@ pub fn update_panel_values_dragging(
                 );
                 continue;
             }
-            let value = if let WidgetKind::Shape { sample, .. } = w.kind {
+            let value = if let WidgetKind::Crossings { spec } = w.kind {
+                WidgetValue {
+                    crossings: Some(crate::crossings::value(d, node, spec, &mut |p, gain| {
+                        let all = reaches.get(&(id, p)).map_or(&[][..], Vec::as_slice);
+                        let modulated = all.iter().any(|r| r.enabled);
+                        let reach = match crate::modulation::mark(WidgetKind::Knob, &d.params[p], gain, all) {
+                            loom_canvas::ModulationMark::Range { low, high } => Some((low, high)),
+                            _ => None,
+                        };
+                        let live = modulated.then(|| source.position(controller, id, p)).flatten();
+                        let assignments_off = !all.is_empty() && !modulated;
+                        crate::crossings::Modulation {
+                            modulated,
+                            assignments_off,
+                            reach,
+                            live,
+                        }
+                    })),
+                    ..WidgetValue::default()
+                }
+            } else if let WidgetKind::Shape { sample, .. } = w.kind {
                 let shape = live_shape::samples(sample, &node.params, sample_rate);
                 let moved = (0..node.params.len())
                     .filter(|&p| reaches.get(&(id, p)).is_some_and(|all| all.iter().any(|r| r.enabled)));
@@ -1895,6 +1933,21 @@ fn display_text(d: &ModuleDescriptor, w: &loom_core::Widget, position: f32, righ
     let Some(display) = d.displays.iter().find(|v| v.name == w.bind()) else {
         return String::new();
     };
+    // A lamp beside a jack says its port and whether that output is on now
+    // (module-faces.md, A lamp beside one jack).
+    if let Some(port) = w.beside.and_then(|port| d.outputs.iter().find(|p| p.name == port)) {
+        let word = match display.kind {
+            DisplayKind::Trigger if position > 0.0 => "fired",
+            DisplayKind::Trigger => "off",
+            // A gate's light fades after it, but its value says whether
+            // the gate is high now (lights::GATE_LOW_TOP).
+            DisplayKind::Gate if crate::lights::gate_is_on(position) => "on",
+            DisplayKind::Gate => "off",
+            _ if position >= 0.5 => "on",
+            _ => "off",
+        };
+        return format!("{}: {word}", port.label);
+    }
     match display.kind {
         // A value with names says its name (panels.md, Lights).
         DisplayKind::Level | DisplayKind::Voices
@@ -1905,6 +1958,8 @@ fn display_text(d: &ModuleDescriptor, w: &loom_core::Widget, position: f32, righ
         DisplayKind::Level | DisplayKind::Voices => format!("{}: {position:.2}", display.label),
         DisplayKind::Trigger if position > 0.0 => format!("{}: lit", display.label),
         DisplayKind::Trigger => format!("{}: dark", display.label),
+        DisplayKind::Gate if crate::lights::gate_is_on(position) => format!("{}: on", display.label),
+        DisplayKind::Gate => format!("{}: off", display.label),
     }
 }
 
@@ -2795,11 +2850,13 @@ pub fn build_with_clock(
                 .slot(to)
                 .map_or(shown.target.1.clone(), |slot| slot.own_param(&shown.target.1));
             let widget = crate::surface::find_control(graph, hierarchy, to.0, &name);
+            let cell = widget.and_then(|w| crate::crossings::cell_of(graph.node(to)?.descriptor, w, &name));
             Some(ModulationView {
                 id: id.0,
                 from: (module, port),
                 to: to.0,
                 widget,
+                cell,
                 enabled: a.enabled,
             })
         })

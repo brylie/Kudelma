@@ -5,8 +5,8 @@
 use crate::rand::{Streams, seed_from, seed_param};
 use loom_core::signal::{EdgeDetector, trigger};
 use loom_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget,
+    BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole,
+    Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
     param_index,
 };
 use loom_dsp::systems::bounce::Bounce as Ball;
@@ -93,12 +93,12 @@ pub static BOUNCE: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Bounce::new(config))),
     panel: Panel::new(
-        9,
+        6,
         3,
         &[
             Widget::knob(0, 0, "fall"),
             Widget::knob(3, 0, "keep"),
-            Widget::light(6, 0, "landed"),
+            Widget::light(0, 0, "landed").beside("bounce"),
         ],
     ),
     displays: &[DisplaySpec {
@@ -122,7 +122,7 @@ struct Bounce {
     keep: f32,
     sample_rate: f32,
     /// Whether the ball landed since the light last read it.
-    landed: TriggerFlag,
+    landed: BlockFlag,
 }
 
 impl Bounce {
@@ -137,7 +137,7 @@ impl Bounce {
             fall: BOUNCE.params[Self::FALL].default,
             keep: BOUNCE.params[Self::KEEP].default,
             sample_rate: config.sample_rate,
-            landed: TriggerFlag::default(),
+            landed: BlockFlag::default(),
         }
     }
 }

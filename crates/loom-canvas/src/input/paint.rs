@@ -614,6 +614,15 @@ impl CanvasModel<'_> {
                         self.paint_bar_words(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
                     }
                 }
+                // A key column's note names, each inside its key
+                // (module-faces.md, The lamp column, Keys).
+                crate::face::FacePicture::Lamps(picture) => {
+                    let live = state
+                        .faces
+                        .lamps((module.id, widget))
+                        .or_else(|| values.lamps_live(module.id, widget));
+                    self.paint_key_names(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
+                }
                 crate::face::FacePicture::Response | crate::face::FacePicture::TimeTrace => {}
             }
             // The legend's names, each after its line sample, in its output's
@@ -948,7 +957,15 @@ impl CanvasModel<'_> {
             let active = active
                 .filter(|(id, _)| *id == module.id)
                 .and_then(|(id, index)| values.get(id, index).map(|value| (index, value.text.as_str())));
+            // A focused value is drawn last, on its plate over the
+            // captions beside it (designer, 2026-12-21).
+            let mut plated: Option<(Rect, String, Point, Align, f32)> = None;
+            let plate_area = self.plate_area(module, active);
+            let forms = self.strip_forms(values, module);
             tile_text::for_each(module, self.style, |item| {
+                if self.under_plate(&item, module, active, plate_area) {
+                    return;
+                }
                 let (size, colour, weight) = match item.kind {
                     // A panel alone has no header.
                     TextKind::Title | TextKind::Badge if self.is_panel() => return,
@@ -970,7 +987,10 @@ impl CanvasModel<'_> {
                         let shown = self.box_text(values, module, widget);
                         // The one format for each unit, "50.0 ms", under a
                         // symbol too (module-faces.md, rule 8).
-                        let short = crate::tile_text::short_value(shown, item.width, item.size);
+                        let short = forms.get(&widget).map_or_else(
+                            || crate::tile_text::short_value(shown, item.width, item.size),
+                            |form| form.as_str().into(),
+                        );
                         let shown = crate::scene::fit_label(&short, item.width, item.size);
                         let empty = values.get(module.id, widget).is_some_and(|value| value.empty);
                         painter.text(&one_line(
@@ -1132,6 +1152,15 @@ impl CanvasModel<'_> {
                     _ => (label_px, self.style.surfaces.text_dim, Weight::Regular),
                 };
                 let substitute = item.caption_replacement(module, self.style, active, self.learn);
+                if let (Some(text), TextKind::Caption(index)) = (&substitute, item.kind)
+                    && module.panel.widgets[index].value_replaces_caption()
+                    && crate::input::learned_label(self.learn, module.id, item.kind).is_none()
+                {
+                    let plate = item.value_plate(module, self.style, text);
+                    let anchor = item.replacement_anchor(module, self.style, text);
+                    plated = Some((plate, text.to_string(), anchor, item.align, size));
+                    return;
+                }
                 // A lit button's body is pressed in, so its label moves down
                 // with it and stays centred in the box drawn.
                 let pressed = match item.kind {
@@ -1184,59 +1213,52 @@ impl CanvasModel<'_> {
                     weight,
                 ));
             });
+            if let Some((plate, text, anchor, align, size)) = plated {
+                painter.quad(Quad::filled(
+                    Rect::new(to_screen(plate.position()), plate.size() * zoom),
+                    self.style.surfaces.tile,
+                    0.0,
+                ));
+                painter.text(&one_line(
+                    &text,
+                    size,
+                    plate.width * zoom,
+                    align,
+                    to_screen(anchor),
+                    self.style.surfaces.text,
+                    clip,
+                ));
+            }
             if step != Detail::HeaderAndJacks {
                 self.paint_chord_prompt(module, zoom, label_px, clip, &to_screen, painter);
             }
             // A face's words are part of its Full picture; at Reduced it
             // draws its main mark only (panel-widgets.md, rule 9).
             if step == Detail::Full {
-                self.paint_chord_text(module, zoom, label_px, clip, &to_screen, painter);
-                self.paint_flag_text(module, zoom, label_px, clip, &to_screen, painter);
-                self.paint_axis_text(module, zoom, label_px, clip, &to_screen, painter);
-                self.paint_step_numbers(module, zoom, label_px, clip, &to_screen, painter);
-                self.paint_face_text(state, module, values, zoom, label_px, clip, &to_screen, painter);
-                self.paint_corner_marks(state, module, zoom, label_px, clip, &to_screen, painter);
+                self.paint_full_words(state, (module, values), (zoom, label_px, clip), &to_screen, painter);
             }
         }
 
-        // Badge numbers usually sit outside their tile, so they are checked
-        // against their own bounds, not the tile's, and clip to the canvas.
-        // They show exactly when their tile's port labels do (#249): with
-        // its own threshold, a badge could show as an empty pill beside
-        // labels. Zoomed out further, the pill alone shows.
-        for module in self.scene.modules() {
-            if steps.of(module.id) == Detail::HeaderAndJacks {
-                continue;
-            }
-            // A badge reaches past its tile's right edge by at most this
-            // much: the gap after the port and a pill with several digits.
-            // A culling margin, on the behaviour list.
-            const BADGE_REACH: f32 = 60.0;
-            if !module.bounds().expand(BADGE_REACH).intersects(visible) {
-                continue;
-            }
-            for (index, port) in module.outputs.iter().enumerate() {
-                if let Some(rect) = self
-                    .scene
-                    .badge_bounds(module.id, index)
-                    .filter(|r| r.intersects(visible))
-                {
-                    let label = port.badge.to_string();
-                    painter.text(&weighted(
-                        one_line(
-                            &label,
-                            badge_px,
-                            rect.width * zoom,
-                            Align::Center,
-                            to_screen(rect.center()),
-                            self.style.surfaces.canvas,
-                            bounds,
-                        ),
-                        text.badge_weight,
-                    ));
-                }
-            }
-        }
+        self.paint_badge_numbers(&steps, visible, (badge_px, zoom, bounds), &to_screen, painter);
+    }
+
+    /// Paints the words a tile shows at Full only: its chord lists, flags,
+    /// axes, step numbers, faces, corner marks, and crossing grids.
+    fn paint_full_words(
+        &self,
+        state: &CanvasInput,
+        (module, values): (&crate::scene::ModuleView, &PanelValues),
+        (zoom, label_px, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        self.paint_chord_text(module, zoom, label_px, clip, to_screen, painter);
+        self.paint_flag_text(module, zoom, label_px, clip, to_screen, painter);
+        self.paint_axis_text(module, zoom, label_px, clip, to_screen, painter);
+        self.paint_step_numbers(module, zoom, label_px, clip, to_screen, painter);
+        self.paint_face_text(state, module, values, zoom, label_px, clip, to_screen, painter);
+        self.paint_corner_marks(state, module, zoom, label_px, clip, to_screen, painter);
+        self.paint_crossing_words((module, values), (zoom, clip), to_screen, painter);
     }
 
     /// The text in a widget's box: a select list's choice, or the value text.
@@ -1587,7 +1609,11 @@ impl CanvasModel<'_> {
         );
 
         let anchor = super::hover_text::anchor_on_screen(state, world, bounds);
-        let at = crate::hover::place(size, anchor, bounds, self.style);
+        let at = match self.crossing_hover_place(state, target, bounds) {
+            Some((anchor, true)) => crate::hover::place_below(size, anchor, bounds, self.style),
+            Some((grid, false)) => crate::hover::place(size, grid, bounds, self.style),
+            None => crate::hover::place(size, anchor, bounds, self.style),
+        };
         // The pointer keeps the text by where it is drawn.
         state.hover_text.painted(crate::hover::Painted {
             target,
@@ -1634,8 +1660,11 @@ fn short_readout(number: &str) -> String {
     }
 }
 
+mod badges;
+mod crossing_words;
 mod empty_hint;
 mod face_words;
+mod value_forms;
 
 #[cfg(test)]
 mod tests;

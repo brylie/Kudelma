@@ -4,8 +4,9 @@
 
 use loom_core::signal::{GateReader, trigger};
 use loom_core::{
-    Channels, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
-    ProcessContext, SignalType, Widget, param_index,
+    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, LampCells, LampLit,
+    LampWords, LampsDraw, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
+    PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 
 /// The most bits either module uses.
@@ -38,12 +39,56 @@ const fn bit_port(name: &'static str, label: &'static str, channels: Channels) -
         name,
         label,
         signal: SignalType::Gate,
-        description: "One bit: bit 1 is the least significant.",
+        description: "One bit: bit 1 is the lowest.",
         default: PortDefault::Value(0.0),
         range: loom_core::PortRange::Signal,
         channels,
     }
 }
+
+/// The `code` display both modules have: the code now, whose bits are the
+/// lamps' mask.
+const CODE: [DisplaySpec; 1] = [DisplaySpec {
+    name: "code",
+    label: "Code",
+    description: "The code now, from 0 to 2 to the power of the bits, less 1: bit 1 adds 1, bit 2 adds 2, and so on.",
+    kind: DisplayKind::Level,
+    range: DisplayRange {
+        min: 0.0,
+        max: ((1u32 << MOST_BITS) - 1) as f32,
+        unit: "",
+        format: DisplayFormat::Number { decimals: 0 },
+    },
+    text: None,
+}];
+
+/// The lamp column beside the bit ports, the `outputs` or the inputs: a
+/// cell lit for each bit that is high (module-faces.md, The lamp column).
+/// Its place comes from the ports, so it declares no size on the panel.
+const fn bits_face(outputs: bool) -> FaceSpec {
+    FaceSpec {
+        kind: FaceKind::Lamps,
+        handles: &[],
+        reads: &["code"],
+        mode: None,
+        draws: FaceDraw::Lamps(LampsDraw {
+            outputs,
+            first: 0,
+            cells: LampCells::Count("bits"),
+            lit: LampLit::Mask("code"),
+            fade: None,
+            noun: "bits",
+            words: LampWords::Code,
+            off: None,
+        }),
+    }
+}
+
+/// Number to Bits' lamps, beside its outputs.
+static TO_BITS_FACE: FaceSpec = bits_face(true);
+
+/// Bits to Number's lamps, beside its inputs.
+static FROM_BITS_FACE: FaceSpec = bits_face(false);
 
 /// The eight bit ports, in order.
 macro_rules! bit_ports {
@@ -83,8 +128,19 @@ pub static TO_BITS: ModuleDescriptor = ModuleDescriptor {
         "How many bits are in use, from 1 to 8. Bits past this stay low.",
     )],
     role: ModuleRole::Dsp(|_| Box::new(ToBits::new())),
-    panel: Panel::new(3, 3, &[Widget::number(0, 0, "bits").wide(3)]).beside_ports(),
-    displays: &[],
+    // The lamps stand beside the bits, and the code reads under the number
+    // of bits, below the In jack.
+    panel: Panel::new(
+        3,
+        6,
+        &[
+            Widget::face(0, 0, 0, 0, &TO_BITS_FACE),
+            Widget::number(0, 0, "bits").wide(3),
+            Widget::readout(0, 3, 3, "code"),
+        ],
+    )
+    .beside_ports(),
+    displays: &CODE,
     data: &[],
     roles: &[],
 };
@@ -95,6 +151,8 @@ pub static TO_BITS: ModuleDescriptor = ModuleDescriptor {
 pub(crate) struct ToBits {
     bits: u32,
     value: f32,
+    /// The last frame's code, for the `code` display.
+    code: u32,
 }
 
 impl ToBits {
@@ -105,6 +163,7 @@ impl ToBits {
         Self {
             bits: MOST_BITS as u32,
             value: 0.0,
+            code: 0,
         }
     }
 }
@@ -130,7 +189,12 @@ impl Module for ToBits {
             for (bit, output) in outputs.iter_mut().enumerate() {
                 output[i] = trigger(code >> bit & 1 == 1);
             }
+            self.code = code;
         }
+    }
+
+    fn displays(&self, values: &mut [f32]) {
+        values[0] = self.code as f32;
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -142,6 +206,7 @@ impl Module for ToBits {
     /// All bits low.
     fn reset(&mut self) {
         self.value = 0.0;
+        self.code = 0;
     }
 }
 
@@ -167,8 +232,17 @@ pub static FROM_BITS: ModuleDescriptor = ModuleDescriptor {
         "How many bits are in use, from 1 to 8. Bits past this are ignored.",
     )],
     role: ModuleRole::Dsp(|_| Box::new(FromBits::new())),
-    panel: Panel::new(3, 3, &[Widget::number(0, 0, "bits").wide(3)]),
-    displays: &[],
+    // The lamps stand beside the bits, inside their jacks.
+    panel: Panel::new(
+        3,
+        6,
+        &[
+            Widget::face(0, 0, 0, 0, &FROM_BITS_FACE),
+            Widget::number(0, 0, "bits").wide(3),
+            Widget::readout(0, 3, 3, "code"),
+        ],
+    ),
+    displays: &CODE,
     data: &[],
     roles: &[],
 };
@@ -179,6 +253,8 @@ pub static FROM_BITS: ModuleDescriptor = ModuleDescriptor {
 pub(crate) struct FromBits {
     bits: u32,
     gates: [GateReader; MOST_BITS],
+    /// The last frame's code, for the `code` display.
+    code: u32,
 }
 
 impl FromBits {
@@ -189,6 +265,7 @@ impl FromBits {
         Self {
             bits: MOST_BITS as u32,
             gates: [GateReader::new(); MOST_BITS],
+            code: 0,
         }
     }
 }
@@ -213,7 +290,12 @@ impl Module for FromBits {
                 }
             }
             out[i] = code as f32 / (1u32 << bits) as f32;
+            self.code = code;
         }
+    }
+
+    fn displays(&self, values: &mut [f32]) {
+        values[0] = self.code as f32;
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -225,5 +307,6 @@ impl Module for FromBits {
     /// All bits low.
     fn reset(&mut self) {
         self.gates = [GateReader::new(); MOST_BITS];
+        self.code = 0;
     }
 }

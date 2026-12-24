@@ -369,6 +369,7 @@ impl App {
             | CanvasEvent::GridEdit { .. }
             | CanvasEvent::CurveEdit { .. }
             | CanvasEvent::TypedValue { .. }
+            | CanvasEvent::TypedPart { .. }
             | CanvasEvent::TypedFieldChanged
             | CanvasEvent::ButtonArrow { .. }
             | CanvasEvent::ResetControl { .. }

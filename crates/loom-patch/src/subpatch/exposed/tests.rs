@@ -10,6 +10,7 @@ fn exposed(name: &str, item: ItemRef, range: Option<(f32, f32)>) -> Exposed {
         module: 3,
         item,
         range,
+        grid: None,
     }
 }
 
@@ -46,15 +47,15 @@ fn a_bad_entry_is_refused_by_name() {
     let cases = [
         (
             r#"(name: "Level", module: 3)"#,
-            "exposed item `Level` needs one of `param`, `display`, and `output`",
+            "exposed item `Level` needs one of `param`, `display`, `output`, and `grid`",
         ),
         (
             r#"(name: "Level", module: 3, param: "gain", display: "level")"#,
-            "exposed item `Level` has more than one of `param`, `display`, and `output`",
+            "exposed item `Level` has more than one of `param`, `display`, `output`, and `grid`",
         ),
         (
             r#"(name: "Level", module: 3, display: "level", output: "out")"#,
-            "exposed item `Level` has more than one of `param`, `display`, and `output`",
+            "exposed item `Level` has more than one of `param`, `display`, `output`, and `grid`",
         ),
         (
             r#"(name: "Level", module: 3, display: "level", range: Some((0.0, 1.0)))"#,

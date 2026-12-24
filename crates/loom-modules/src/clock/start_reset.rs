@@ -4,8 +4,8 @@
 
 use loom_core::signal::{EdgeDetector, GateReader, trigger};
 use loom_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TriggerFlag, Widget, param_index,
+    BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel,
+    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 
 /// A gate output of the hub.
@@ -88,16 +88,25 @@ pub static START_RESET: ModuleDescriptor = ModuleDescriptor {
     }
     .time()],
     role: ModuleRole::Dsp(|config| Box::new(Hub::new(config.sample_rate))),
-    panel: Panel::new(14, 3, &[
+    panel: Panel::new(5, 3, &[
             Widget::number(0, 0, "delay"),
-            Widget::light(5, 0, "started"),
-            Widget::light(8, 0, "stopped"),
-            Widget::light(11, 0, "reset"),
+            Widget::light(0, 0, "run").beside("run"),
+            Widget::light(0, 0, "started").beside("start"),
+            Widget::light(0, 0, "stopped").beside("stop"),
+            Widget::light(0, 0, "reset").beside("reset"),
         ]),
     displays: &[
         light("started", "Start", "Flashes on each start."),
         light("stopped", "Stop", "Flashes on each stop."),
         light("reset", "Reset", "Flashes on each reset."),
+        DisplaySpec {
+            name: "run",
+            label: "Run",
+            description: "Lit while the run output is high.",
+            kind: DisplayKind::Level,
+            range: DisplayRange::UNIT,
+            text: None,
+        },
     ],
     data: &[],
     roles: &[],
@@ -118,9 +127,9 @@ struct Hub {
     run: bool,
     run_in: GateReader,
     reset_in: EdgeDetector,
-    started: TriggerFlag,
-    stopped: TriggerFlag,
-    reset: TriggerFlag,
+    started: BlockFlag,
+    stopped: BlockFlag,
+    reset: BlockFlag,
 }
 
 impl Hub {
@@ -137,9 +146,9 @@ impl Hub {
             run: false,
             run_in: GateReader::new(),
             reset_in: EdgeDetector::new(),
-            started: TriggerFlag::default(),
-            stopped: TriggerFlag::default(),
-            reset: TriggerFlag::default(),
+            started: BlockFlag::default(),
+            stopped: BlockFlag::default(),
+            reset: BlockFlag::default(),
         }
     }
 }
@@ -202,6 +211,7 @@ impl Module for Hub {
         values[0] = self.started.take();
         values[1] = self.stopped.take();
         values[2] = self.reset.take();
+        values[3] = trigger(self.run);
     }
 
     fn set_param(&mut self, index: usize, value: f32) {

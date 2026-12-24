@@ -1,4 +1,5 @@
-//! Drums: timpani, tom, bass drum, snare drum, frame drum, and hand drum. One
+//! Drums: timpani, tom, bass drum, snare drum, frame drum, hand drum, and the
+//! kick drum of a drum kit. One
 //! model, with the numbers of each in a `Kind`.
 //!
 //! - **The skin** rings as the modes of a round membrane (P. M. Morse,
@@ -40,17 +41,20 @@ pub enum Instrument {
     FrameDrum,
     /// A goblet or a barrel played with bare hands.
     HandDrum,
+    /// The small, damped bass drum of a drum kit, struck by a pedal's beater.
+    KickDrum,
 }
 
 impl Instrument {
     /// Every drum, in the order of a list.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Timpani,
         Self::Tom,
         Self::BassDrum,
         Self::SnareDrum,
         Self::FrameDrum,
         Self::HandDrum,
+        Self::KickDrum,
     ];
 
     /// Its numbers.
@@ -62,6 +66,7 @@ impl Instrument {
             Self::SnareDrum => &SNARE_DRUM,
             Self::FrameDrum => &FRAME_DRUM,
             Self::HandDrum => &HAND_DRUM,
+            Self::KickDrum => &KICK_DRUM,
         }
     }
 
@@ -396,13 +401,13 @@ const BASS_DRUM: Kind = Kind {
 /// v3, v6 and v9 and HitNS v2 and v6, rr1 (CC0, 2026).
 const SNARE_DRUM: Kind = Kind {
     modes: &[
-        strong(m(0, 1, 1.0, 0.6), 0.85),
+        strong(m(0, 1, 1.0, 0.6), 1.6),
         m(1, 1, 1.5, 0.65),
         strong(m(0, 1, 1.8, 0.4), 0.50),
-        strong(m(1, 1, 1.88, 0.65), 1.4),
-        strong(m(2, 1, 2.21, 0.27), 2.8),
-        strong(m(0, 2, 2.46, 0.24), -1.65),
-        strong(m(0, 2, 3.25, 0.25), 1.3),
+        strong(m(1, 1, 1.88, 0.65), 0.8),
+        strong(m(2, 1, 2.21, 0.27), 1.2),
+        strong(m(0, 2, 2.46, 0.24), -0.8),
+        strong(m(0, 2, 3.25, 0.25), 0.5),
         m(3, 1, 3.6, 0.5),
         m(1, 2, 4.1, 0.35),
         m(4, 1, 4.6, 0.3),
@@ -482,9 +487,89 @@ const HAND_DRUM: Kind = Kind {
     wires: None,
 };
 
+/// The bass drum of a drum kit: 50 to 56 cm across, with a batter skin, a
+/// skin in front, and the air shut between them, and usually something soft
+/// inside that lies on the batter skin. The air couples the two skins, so the
+/// lowest mode splits in two, one with the skins moving together and one with
+/// them moving apart, as on the snare drum and the tom (T. D. Rossing,
+/// *Physics Today*, March 1992). The soft filling takes energy from every
+/// mode, so the partner just above the note dies within 0.1 s and the note
+/// rings on a little. The beater is a felt or plastic head on a pedal, which
+/// touches for a few milliseconds. It wakes the skin's dense high modes, and
+/// the filling stops them within a few milliseconds: the click. The levels
+/// and rings are our own fit to the damped kick of Karoryfer Big Rusty Drums,
+/// velocity layers 10 and 11, rr1 (CC0, 2026): the note is the strongest part,
+/// and the highs fall by 20 dB in 2 to 5 ms. That drum is tuned near 30 Hz;
+/// the note here is higher, and the pitch cable reaches it.
+const KICK_DRUM: Kind = Kind {
+    modes: &[
+        strong(m(0, 1, 1.0, 0.45), 0.8),
+        strong(m(0, 1, 1.06, 0.07), 0.8),
+        strong(m(0, 1, 1.43, 0.08), 0.5),
+        strong(m(0, 1, 1.84, 0.12), 0.25),
+        strong(m(0, 2, 2.88, 0.07), 0.15),
+        strong(m(0, 2, 3.41, 0.06), 0.12),
+        strong(m(0, 2, 4.3, 0.05), 0.1),
+    ],
+    hz: 50.0,
+    top: 8000.0,
+    high_ring: 0.015,
+    falls: [0.3, 0.06],
+    touch: [0.004, 0.00008],
+    usual: [0.6, 0.85],
+    stiffens: HERTZ,
+    drawn: Some(Clusters {
+        level: 1.4,
+        tilt: 0.0,
+        fall: 0.3,
+    }),
+    wires: None,
+};
+
 /// How far a push at the rim may lie, as a share of the way from the middle: at
 /// the rim itself the skin does not move.
 const OUTERMOST: f32 = 0.94;
+
+/// How many tones the hoop and shell of a snare drum ring with.
+const HOOP: usize = 32;
+
+/// Where the stick starts to catch the hoop as well as the skin, as a share
+/// of the way from the rim to the middle.
+const RIM: f32 = 0.12;
+
+/// How strongly the hoop rings for a full rimshot, compared with the skin.
+const HOOP_GAIN: f32 = 0.75;
+
+/// The lowest and highest tone of the hoop and shell, in hertz, and how long
+/// each rings, in seconds for 60 dB. Our own fit to VCSL Snare Drum, Modern 3,
+/// rimshot v2 and v4, rr1, against HitSN v5 (CC0, 2026): a rimshot adds many
+/// close peaks from 360 to 1400 Hz, 11 to 22 dB above their neighbours. The
+/// skin's own fall is longer than the hoop's in the recording, so the rings
+/// are shorter here than the 0.5 to 1.2 s the peaks seem to last.
+const HOOP_TONES: [f32; 2] = [360.0, 1400.0];
+const HOOP_RINGS: [f32; 2] = [0.6, 0.3];
+
+/// How the hoop's tones weaken as they rise: with their pitch to this power,
+/// negated. Our own fit to the same takes: the rimshot's added peaks are
+/// strongest near 400 Hz and 10 to 15 dB weaker by 1 kHz.
+const HOOP_TILT: f32 = 1.5;
+
+/// How much of a stroke at `place`, from 0 at the rim, catches the hoop.
+fn on_the_hoop(place: f32) -> f32 {
+    let off = (1.0 - place / RIM).max(0.0);
+    off * off
+}
+
+/// How much of the skin's motion fully thrown wires take in each sample, at
+/// 48 kHz. Each wire that lands on the lower skin takes some of its energy. Our own fit to VCSL Snare Drum, Modern 1, v6 (CC0,
+/// 2026): with the wires on, 200 to 250 Hz falls about nine times faster than
+/// with them off (about 1,000 dB a second against 110), and the skin's one
+/// clear tone breaks into a cluster of close peaks.
+const WIRES_TAKE: f32 = 0.008;
+
+/// How much of [`WIRES_TAKE`] wires at rest on the skin take: they lie on it
+/// even when no stroke throws them.
+const WIRES_REST: f32 = 0.25;
 
 /// A stick has a width, so the middle is never struck alone.
 const INNERMOST: f32 = 0.06;
@@ -619,6 +704,10 @@ pub struct Skin {
     /// One stream per voice. Only one drum can sound at a time.
     seed: u32,
     rattle: Rattle,
+    /// The hoop and shell of a snare drum, and how much of the stroke
+    /// they took.
+    hoop: Ring<HOOP>,
+    rim: f32,
     wash: Wash,
     /// What is left of another drum that a stroke cut off.
     parting: Parting,
@@ -653,12 +742,27 @@ impl Skin {
             wait: 0,
             seed,
             rattle: Rattle::new(rate),
+            hoop: Ring::new(rate),
+            rim: 0.0,
             wash: Wash::new(),
             parting: Parting::new(rate),
             highest: 0.0,
             swing: 0.0,
             swing_keeps: SWING_KEEPS.powf(48_000.0 / rate),
         };
+        for k in 0..HOOP {
+            // Even steps in pitch, each moved by a share of a step that never
+            // repeats, as for the drawn modes of the skin.
+            let i = k as f32;
+            let way = (i + 0.5 + 0.8 * ((i * 0.618_034).fract() - 0.5)) / HOOP as f32;
+            let [low, high] = HOOP_TONES;
+            let hz = low * (high / low).powf(way);
+            let seconds = HOOP_RINGS[0] + (HOOP_RINGS[1] - HOOP_RINGS[0]) * way;
+            let sign = if k.is_multiple_of(2) { 1.0 } else { -1.0 };
+            // The higher tones of the hoop and shell are weaker.
+            let level = sign * (low / hz).powf(HOOP_TILT) / (HOOP as f32).sqrt();
+            skin.hoop.set(k, hz, seconds, level);
+        }
         skin.become_one(Instrument::Tom);
         skin
     }
@@ -709,6 +813,8 @@ impl Skin {
         self.sharp = 1.0;
         self.eases = (-(LOOK as f32) / (instrument.kind().falls[1] * self.rate)).exp();
         self.rattle.rest();
+        self.hoop.stop();
+        self.rim = 0.0;
         self.wash = Wash::new();
     }
 
@@ -837,6 +943,12 @@ impl Skin {
             self.wash.strike(touch, r, bright, muffled);
         }
         self.pull = (self.pull + velocity * velocity).min(MOST_PULL);
+        // A stick that lands at the rim of a snare drum hits the hoop too.
+        self.rim = if kind.wires.is_some() {
+            HOOP_GAIN * on_the_hoop(place)
+        } else {
+            0.0
+        };
     }
 
     /// Follows the note, the settings, and the stretch of the skin.
@@ -924,7 +1036,18 @@ impl Skin {
         }
         self.wait -= 1;
         let (push, keep) = self.mallet.tick();
-        let mut skin = self.ring.tick(push, keep * self.held);
+        // Thrown wires load the lower skin, so the skin's tone dies sooner and
+        // its lines blur.
+        let loaded = if self.instrument.kind().wires.is_some() && settings.snares > 0.0 && !self.ring.is_still() {
+            let thrown = WIRES_REST + (self.rattle.landing / MOST).min(1.0);
+            1.0 - WIRES_TAKE * (48_000.0 / self.rate) * settings.snares * thrown
+        } else {
+            1.0
+        };
+        let mut skin = self.ring.tick(push, keep * self.held * loaded);
+        if self.rim > 0.0 || !self.hoop.is_still() {
+            skin += self.hoop.tick(push * self.rim, keep);
+        }
         self.highest = self.highest.max(skin.abs());
         if let Some(wires) = &self.instrument.kind().wires {
             skin += self

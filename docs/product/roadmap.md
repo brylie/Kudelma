@@ -12,8 +12,8 @@ Phases are numbered M0 to M4, to match the GitHub milestones, with two short pha
 | M1 | Desktop patcher and live basics | Build and play a synth from primitives, with MIDI controllers |
 | M2 | Encapsulation and polyphony | Sub-patches, polyphony, roles and slots, patch metadata, our own UI layer |
 | M2.5 | Design system | One style definition that CI enforces, applied to the app and the built modules: jacks, tiles, family icons, and the first faces |
-| M3 | Living systems | A module baseline to play and build example patches with, ready for the stage (front panels, performance mode, presets, set lists), then loopers, groups and next actions, counters and logic, scenes, sequencers, note effects, and the rest of the module catalogue |
-| M3.5 | Studio and polish | Studio processing modules (pitch, spectral, convolution, dynamics), readable and findable patches, the measuring that keeps the app fast, and feedback from the first players |
+| M3 | Living systems | A module baseline to play and build example patches with, ready for the stage (front panels and controller mappings), then loopers, groups and next actions, counters and logic, scenes, sequencers, note effects, and the rest of the module catalogue |
+| M3.5 | Studio and polish | Performance mode, presets, and set lists, studio processing modules (pitch, spectral, convolution, dynamics), readable and findable patches, the measuring that keeps the app fast, and feedback from the first players |
 | M4 | Sharing and ecosystem | Self-contained shareable patches, patch library, module SDK, community modules, and higher-order tools built on the module foundation |
 | Later | Not scheduled | Plugin and standalone export (CLAP, VST3), web target. Revisit after M3. |
 
@@ -95,7 +95,7 @@ Exit criteria:
 
 **Goal:** complex instruments stay manageable.
 
-M2 ends with what is built (Brylie's decision, 2026-11-27). The work that makes LoomDSP ready for the stage (front panels, performance mode, presets, and set lists) moved to the top of M3, with the exit criteria that need it. Every scope line below is built.
+M2 ends with what is built (Brylie's decision, 2026-11-27). The work that makes LoomDSP ready for the stage (front panels, performance mode, presets, and set lists) moved to the top of M3, with the exit criteria that need it. Performance mode, presets, and set lists moved on to M3.5 on 2026-12-24. Every scope line below is built.
 
 Scope:
 - Sub-patches, nesting, exposed parameters, and a user library with linked and copied items (FR-ENCAP-01 to 07, [specification](../design/sub-patches.md)).
@@ -153,8 +153,6 @@ Scope:
 - **Ready for the stage** (moved from M2, 2026-11-27). The stage exit criteria below need it.
   - One panel editor for patches and sub-patches. A sub-patch's front panel is its tile, and panels can be embedded (FR-PANEL-01, 03, 05, 08 to 11, [#76](https://github.com/brylie/LoomDSP/issues/76)). A 6-knob front panel for the polysynth example ([#795](https://github.com/brylie/LoomDSP/issues/795)).
   - The rest of the widget set (curve, step grid, waveform, and label), on module data beyond parameters, for patterns and samples (FR-PANEL-02, FR-LIB-19, OQ-17, [#50](https://github.com/brylie/LoomDSP/issues/50), [#281](https://github.com/brylie/LoomDSP/issues/281), [#287](https://github.com/brylie/LoomDSP/issues/287), [#288](https://github.com/brylie/LoomDSP/issues/288)).
-  - Performance mode (FR-PERF-01, [#492](https://github.com/brylie/LoomDSP/issues/492)).
-  - Presets, set lists, and layers (FR-PERF-02, 06, 07, [#667](https://github.com/brylie/LoomDSP/issues/667)).
   - Controller mappings saved per device, and MIDI note and controller output (FR-MIDI-04, 06, [#166](https://github.com/brylie/LoomDSP/issues/166), [#510](https://github.com/brylie/LoomDSP/issues/510)).
 - **Library and editing** (moved from M2, 2026-11-27):
   - Effects and sequencing still to build: reverb, chorus, a waveshaper, and the multi-lane step sequencer (FR-LIB-08, 09, [#307](https://github.com/brylie/LoomDSP/issues/307)).
@@ -182,7 +180,6 @@ Scope:
 Exit criteria:
 - [ ] Manual QA for M2 is done ([#643](https://github.com/brylie/LoomDSP/issues/643)), including the sign-off that the polysynth runs within the CPU budget. Moved from M2.
 - [x] The 8-voice polysynth from M2 has a 6-knob front panel (Detune, Cutoff, Resonance, LFO rate, LFO depth, Release) ([#795](https://github.com/brylie/LoomDSP/issues/795); the CPU budget is the [#643](https://github.com/brylie/LoomDSP/issues/643) box above). Moved from M2.
-- [ ] A 30-minute test set with 4 patches, preset changes, and external MIDI clock runs with zero dropouts. Moved from M2.
 - [ ] One-hour live soak test with edits during playback: zero dropouts, no memory growth. Moved from M2.
 - [ ] First real live performance with LoomDSP. Moved from M2.
 - [ ] A patch plays group A round robin, each loop twice; after two rounds it plays group B the same way, then returns to A, with no manual action (the [worked example](../design/arrangement.md#worked-example)).
@@ -191,11 +188,14 @@ Exit criteria:
 
 ## M3.5. Studio and polish
 
-**Goal:** after the living-systems modules are built and people start playing, add the studio processing modules, make patches readable and findable, and measure what keeps the app fast. Feedback from the first players lands here.
+**Goal:** after the living-systems modules are built and people start playing, finish the tools for playing a set on stage, add the studio processing modules, make patches readable and findable, and measure what keeps the app fast. Feedback from the first players lands here.
 
 A short phase, added on 2026-12-04, so M3 can stay on its module baseline. Issues are in the [M3.5 milestone](https://github.com/brylie/LoomDSP/milestone/7).
 
 Scope:
+- **Ready for the stage, part two** (moved from M3, 2026-12-24). Players can use LoomDSP live before the sharing work of M4 starts.
+  - Performance mode (FR-PERF-01, [#492](https://github.com/brylie/LoomDSP/issues/492)).
+  - Presets, set lists, and layers (FR-PERF-02, 06, 07, [#667](https://github.com/brylie/LoomDSP/issues/667)).
 - **Studio modules** (moved from M3; FR-LIB-10, part of FR-LIB-15):
   - Pitch tracker, tuner, note file player, and style generator ([#1010](https://github.com/brylie/LoomDSP/issues/1010)).
   - Frequency shifter, pitch shifter, harmoniser, pitch correction, varispeed, and freeze ([#1011](https://github.com/brylie/LoomDSP/issues/1011)).
@@ -215,6 +215,7 @@ Scope:
   - Loudness measurement in `loom analyze` and a meter ([#539](https://github.com/brylie/LoomDSP/issues/539)), and `loom render --input` on an audio file ([#540](https://github.com/brylie/LoomDSP/issues/540)).
 
 Exit criteria:
+- [ ] A 30-minute test set with 4 patches, preset changes, and external MIDI clock runs with zero dropouts. Moved from M2 to M3, then here with presets.
 - [ ] Every studio module from [#1010](https://github.com/brylie/LoomDSP/issues/1010) to [#1014](https://github.com/brylie/LoomDSP/issues/1014) passes the module test harness and has a help page.
 - [ ] The measuring issues [#436](https://github.com/brylie/LoomDSP/issues/436), [#439](https://github.com/brylie/LoomDSP/issues/439), and [#584](https://github.com/brylie/LoomDSP/issues/584) each record a number in `docs/benchmarks/`.
 

@@ -1,9 +1,10 @@
 {
   "loom.acoustic.bars-and-bells": "Listen for the shimmer after each vibraphone strike. Raise [Damp] until only the tap remains, then ease it back.",
   "loom.acoustic.bowed-string": "Let the bow change direction a few times. Push [Weight] above 60% to hear the viola bend flat and grow rougher.",
+  "loom.acoustic.cymbal": "Listen to the strokes that ring open and to the close that stops them. Turn [Ring] up for a longer wash, then move [Position] toward the edge for a fuller, duller sound.",
   "loom.acoustic.drum": "Follow the pitch just after the stick hits the drum. Raise [Pitch drop] to exaggerate the downward bend, then shorten [Ring] for a tighter thud.",
   "loom.acoustic.plucked-string": "Raise [Hardness] for a sharper bite at the start of each guitar note. Add [Damp] to soften the bright ringing that follows.",
-  "loom.acoustic.shaker-and-scraper": "Turn [Beads] down until you can pick out individual rattles. Increase [Settling] to hear them spill into the next shake.",
+  "loom.acoustic.shaker": "Turn [Beads] down until you can pick out individual rattles. Increase [Settling] to hear them spill into the next shake.",
   "loom.acoustic.string-section": "Listen as the eight violas start a note together. Raise [Hair] for more scrape, then lower it to bring out the steady pitch.",
   "loom.clock.clock": "Count the evenly spaced bursts, then move [Swing] from 50% toward 67%. Every second hit comes a little late.",
   "loom.clock.counter": "Follow the pitches as they climb and drop back to the start. Lower [Steps] to make that climb repeat sooner.",

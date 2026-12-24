@@ -18,6 +18,7 @@ pub mod additive;
 pub mod automaton;
 pub mod blend;
 pub mod bowed;
+pub mod cymbals;
 pub mod decibels;
 pub mod decimate;
 pub mod delay;

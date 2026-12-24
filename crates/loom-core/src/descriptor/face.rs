@@ -5,8 +5,10 @@
 //! face as a panel widget.
 
 mod contour;
+mod lamps;
 mod trace;
 pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
+pub use lamps::{LampCells, LampLit, LampWords, LampsDraw};
 pub use trace::{
     MAX_TRACE_LINES, MarkLook, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks,
     TraceRange, no_marks,
@@ -43,6 +45,10 @@ pub enum FaceKind {
     /// The Event lanes archetype in its bar form: the beats of one bar as
     /// cells that fill as they play (module-faces.md, The bar form).
     Bar,
+    /// The Event lanes archetype in its lamp column: a lamp beside each
+    /// port of a routed group, lit for the one in use (module-faces.md,
+    /// The lamp column).
+    Lamps,
     /// The Transfer curve archetype in its level form: the input level
     /// across, the output level up, and a dot where the input lands
     /// (module-faces.md, The level form).
@@ -68,6 +74,7 @@ impl FaceKind {
             Self::Body => "body",
             Self::Contour => "contour",
             Self::Bar => "bar",
+            Self::Lamps => "lamp column",
             Self::Transfer => "transfer curve",
             Self::Waveform => "waveform",
             Self::TimeTrace => "time trace",
@@ -586,6 +593,9 @@ pub enum FaceDraw {
     /// The beats of one bar, grouped as the time signature counts them, and
     /// where the transport is in it (module-faces.md, The bar form).
     Bar(BarDraw),
+    /// A lamp beside each port of a routed group, lit for the one in use
+    /// (module-faces.md, The lamp column).
+    Lamps(LampsDraw),
     /// The input level across and the output level up, with a dot where
     /// the input lands (module-faces.md, The level form).
     Transfer(TransferDraw),
@@ -684,18 +694,58 @@ pub struct WaveCapture {
     pub always: fn(&[f32]) -> bool,
 }
 
-/// What a bar face needs from its module (module-faces.md, The bar form).
+/// What a bar face needs from its module (module-faces.md, The bar form):
+/// the transport's place in its bar, or a count of steps.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct BarDraw {
-    /// The display value of where the transport is: the bar from 0 plus
-    /// the bar phase, in one value so the two always agree.
-    pub place: &'static str,
-    /// The display value that is 1 while the transport runs.
-    pub running: &'static str,
-    /// The beat display the face stands for, if any: the face shows the
-    /// beat, so the tile draws no light for it, and a sub-patch can still
-    /// expose it, where it draws as a light.
-    pub beat: Option<&'static str>,
+pub enum BarDraw {
+    /// The beats of one bar, from the Transport.
+    Transport {
+        /// The display value of where the transport is: the bar from 0
+        /// plus the bar phase, in one value so the two always agree.
+        place: &'static str,
+        /// The display value that is 1 while the transport runs.
+        running: &'static str,
+        /// The beat display the face stands for, if any: the face shows
+        /// the beat, so the tile draws no light for it, and a sub-patch can
+        /// still expose it, where it draws as a light.
+        beat: Option<&'static str>,
+    },
+    /// A count of steps in rows of 16, from a step display and a count
+    /// parameter (module-faces.md, Counting steps).
+    Steps {
+        /// The display value of the step now, counted from 1.
+        step: &'static str,
+        /// The whole-number parameter that says how many steps there are.
+        steps: &'static str,
+    },
+}
+
+impl BarDraw {
+    /// The display value of the transport's place, if it draws one.
+    pub const fn place(&self) -> Option<&'static str> {
+        match self {
+            Self::Transport { place, .. } => Some(place),
+            Self::Steps { .. } => None,
+        }
+    }
+
+    /// The trigger display the face stands for, if any.
+    pub const fn beat(&self) -> Option<&'static str> {
+        match self {
+            Self::Transport { beat, .. } => *beat,
+            Self::Steps { .. } => None,
+        }
+    }
+
+    /// The display the face stands for where it is exposed, if any: the
+    /// Transport's beat, drawn as a light, or a counter's step, drawn as a
+    /// readout (module-faces.md, The bar form and Counting steps).
+    pub const fn shown(&self) -> Option<&'static str> {
+        match self {
+            Self::Transport { beat, .. } => *beat,
+            Self::Steps { step, .. } => Some(step),
+        }
+    }
 }
 
 /// What a contour face needs from its module (module-faces.md, The contour
@@ -757,11 +807,6 @@ pub enum BodyShape {
     Shell {
         /// How many beads are drawn. They stand for many more.
         beads: u8,
-    },
-    /// A row of notches that a stick runs over.
-    Notches {
-        /// How many notches are drawn. They stand for more.
-        count: u8,
     },
     /// The part of a string next to its bridge, with the bows that cross it.
     Bowed {
@@ -890,6 +935,7 @@ impl PartialEq for FaceDraw {
             ) => ag == bg && a == b && ar == br && at == bt && am == bm,
             (Self::Contour(a), Self::Contour(b)) => a.parts == b.parts && a.place == b.place,
             (Self::Bar(a), Self::Bar(b)) => a == b,
+            (Self::Lamps(a), Self::Lamps(b)) => a == b,
             (Self::Transfer(a), Self::Transfer(b)) => {
                 a.range_db == b.range_db && a.level == b.level && a.reduction == b.reduction && a.band == b.band
             }
@@ -912,6 +958,7 @@ impl PartialEq for FaceDraw {
                 | Self::Body { .. }
                 | Self::Contour(_)
                 | Self::Bar(_)
+                | Self::Lamps(_)
                 | Self::Transfer(_)
                 | Self::Waveform(_)
                 | Self::TimeTrace(_),
@@ -939,6 +986,7 @@ impl FaceDraw {
             | Self::Chain { .. }
             | Self::Body { .. }
             | Self::Bar(_)
+            | Self::Lamps(_)
             | Self::Waveform(_)
             | Self::TimeTrace(_) => 0,
         }
@@ -958,6 +1006,7 @@ impl FaceSpec {
             | FaceDraw::Body { .. }
             | FaceDraw::Contour(_)
             | FaceDraw::Bar(_)
+            | FaceDraw::Lamps(_)
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_) => None,
@@ -992,6 +1041,7 @@ impl FaceSpec {
             | FaceDraw::Body { .. }
             | FaceDraw::Contour(_)
             | FaceDraw::Bar(_)
+            | FaceDraw::Lamps(_)
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_) => &[],

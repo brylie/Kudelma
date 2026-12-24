@@ -1,0 +1,19 @@
+# The kick drum of a drum kit, soft and loud, alone and in a beat.
+# First from a keyboard alone, soft and loud. Then a random source moves the beater.
+instrument = kick-drum
+seconds = 8.0
+note = 0.0 0.1 61.0 0.3
+note = 0.6 0.1 61.0 0.6
+note = 1.2 0.1 61.0 1.0
+note = 2.0 0.1 61.0 0.9
+note = 2.375 0.1 61.0 0.6
+note = 2.75 0.1 61.0 0.9
+note = 3.5 0.1 61.0 0.8
+instrument = kick-drum
+random = hardness 4 0.3
+note = 4.5 0.1 61.0 0.9
+note = 5.0 0.1 61.0 0.9
+note = 5.375 0.1 61.0 0.6
+note = 5.75 0.1 61.0 0.9
+note = 6.5 0.1 61.0 1.0
+note = 7.0 0.1 61.0 0.5

@@ -92,7 +92,11 @@ fn surface_widget(
         .as_ref()
         .is_some_and(|target| loom_core::control_takes_modulation(&kind, &target.spec));
     let kind = match kind {
-        WidgetKind::Light => WidgetViewKind::Light { name: NameSide::Above },
+        // An exposed light has no jack beside it: it is an ordinary light.
+        WidgetKind::Light => WidgetViewKind::Light {
+            name: NameSide::Above,
+            beside: None,
+        },
         WidgetKind::Readout {
             width,
             height,
@@ -374,5 +378,6 @@ pub fn item_text(descriptor: &ModuleDescriptor, item: &ItemRef) -> Option<(&'sta
             .iter()
             .find(|port| port.name == item.name)
             .map(|port| (port.label, port.description)),
+        ItemKind::Grid => None,
     }
 }
