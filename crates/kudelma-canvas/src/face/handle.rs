@@ -121,11 +121,18 @@ pub(crate) fn marks(layout: &FaceLayout, value: &FaceValue, index: usize, style:
     tie(layout, place, style).into_iter().chain(mark).collect()
 }
 
-/// The glow of handle `index`, whatever the face draws it with. Nothing for
-/// a handle not shown.
-pub(crate) fn glow(layout: &FaceLayout, value: &FaceValue, index: usize, style: &Style) -> Option<Shape> {
-    let place = value.handles.get(index).filter(|place| place.shown)?;
-    Some(outline(layout, value, index, *place, style).glow(style))
+/// The glow of handle `index`, whatever the face draws it with, at `place`:
+/// where its mark is drawn now. Nothing for a handle not shown.
+pub(crate) fn glow(
+    layout: &FaceLayout,
+    value: &FaceValue,
+    index: usize,
+    place: HandlePlace,
+    style: &Style,
+) -> Option<Shape> {
+    place
+        .shown
+        .then(|| outline(layout, value, index, place, style).glow(style))
 }
 
 #[cfg(test)]

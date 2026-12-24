@@ -277,6 +277,13 @@ pub(crate) fn build(layout: &FaceLayout, picture: &RingPicture, full: bool, styl
     }
 }
 
+/// Where Phase Shift's handle is drawn for `live`. A ring can hold its
+/// marks for a while, as with reduced motion, so this can differ from the
+/// handle's newest place.
+pub(crate) fn drawn_handle(live: &RingLive) -> Option<HandlePlace> {
+    live.shift.map(|[_, to]| shift_place(to))
+}
+
 /// The live marks, for the overlay: each ring's arc from 0 to its phase in
 /// its colour, a white hand across it, the step it is on, the lamp, and
 /// Phase Shift's orange arc and its handle. At the Reduced step only the
@@ -351,7 +358,7 @@ pub(crate) fn marks(
             0.0,
         ));
     }
-    if let Some([from, to]) = live.shift {
+    if let Some(([from, to], place)) = live.shift.zip(drawn_handle(live)) {
         let middle = outer * (1.0 + ring.inner) * 0.5;
         let (low, high) = if to >= from { (from, to) } else { (to, from) };
         arc(
@@ -362,7 +369,7 @@ pub(crate) fn marks(
             style.roles.value,
             &mut shapes,
         );
-        shapes.extend(Outline::dot(layout.handle_rect(shift_place(to))).mark(style.surfaces.face_well, style));
+        shapes.extend(Outline::dot(layout.handle_rect(place)).mark(style.surfaces.face_well, style));
     }
     shapes
 }

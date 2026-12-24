@@ -71,3 +71,54 @@ fn a_lifted_handle_is_taken_at_its_dot_with_no_jump() {
     };
     assert!((up - ValueDrag::KNOB.moved(0.5, 1.0, false)).abs() < 1e-6, "{up}");
 }
+
+/// Where a phase ring holds its marks, as between ticks or with motion
+/// reduced, the glow is round the dot as it is drawn, not round the
+/// handle's newest place.
+#[test]
+fn a_rings_glow_stays_round_the_dot_it_draws() {
+    use crate::face::phase_ring::{RingLive, RingPicture, shift_place};
+    let mut module = face_module(vec![handle(1, None)]);
+    if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
+        face.archetype = crate::face::Archetype::PhaseRing(false);
+        face.readout_rows = 0;
+    }
+    let scene = Scene::new(vec![module], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let mut values = values(&[]);
+    let picture = crate::face::FacePicture::PhaseRing(RingPicture {
+        two: true,
+        ..RingPicture::default()
+    });
+    let face = FaceValue {
+        handles: vec![shift_place(0.6)],
+        picture,
+        ..FaceValue::default()
+    };
+    let value = WidgetValue {
+        face: Some(face),
+        ..WidgetValue::default()
+    };
+    values.set(1, 0, value);
+    let live = RingLive {
+        shift: Some([0.1, 0.25]),
+        ..RingLive::default()
+    };
+    values.set_ring_live(1, 0, live, vec![shift_place(0.6)]);
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let state = CanvasInput {
+        hover: Some(Hit::Handle {
+            module: 1,
+            widget: 0,
+            handle: 0,
+        }),
+        ..CanvasInput::default()
+    };
+    let shapes = canvas.overlay(&state, &LinesCache::default()).shapes;
+    let glow = kudelma_ui::paint::packed(DARK.handle_glow());
+    let glow = shapes.iter().find(|s| s.border() == glow).expect("a glow").rect();
+    let (_, layout, _) = canvas.face_parts(1, 0).expect("the face");
+    let dot = layout.handle_centre(shift_place(0.25));
+    assert!((glow[0] + glow[2] * 0.5 - dot.x).abs() < 0.01);
+    assert!((glow[1] + glow[3] * 0.5 - dot.y).abs() < 0.01);
+}

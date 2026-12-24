@@ -94,11 +94,7 @@ impl CanvasModel<'_> {
                 ));
             }
             (crate::face::FacePicture::PhaseRing(picture), Some(values)) => {
-                if let Some(live) = state
-                    .faces
-                    .ring((module, widget))
-                    .or_else(|| values.ring_live(module, widget))
-                {
+                if let Some(live) = Self::ring_shown(state, values, (module, widget)) {
                     shapes.extend(crate::face::phase_ring::marks(layout, picture, live, full, self.style));
                 }
             }
@@ -247,7 +243,7 @@ impl CanvasModel<'_> {
                 if let Some(handle) = hovered {
                     overlay
                         .shapes
-                        .extend(crate::face::handle::glow(&layout, value, handle, self.style));
+                        .extend(self.handle_glow(state, (module.id, widget), &layout, value, handle));
                 }
                 if !(has_focus && state.focus.tab_control().is_some() && self.selection.contains(&module.id)) {
                     continue;

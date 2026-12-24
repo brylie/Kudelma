@@ -59,17 +59,16 @@ fn a_handle_is_solid_with_a_gap_and_no_edge() {
 fn the_glow_lies_outside_the_gap_and_inside_the_face() {
     let handle = &DARK.faces.handle;
     let (layout, value) = (layout(), value(false, false));
-    let glow = glow(&layout, &value, 0, &DARK).expect("a shown handle glows");
+    let glow = glow(&layout, &value, 0, value.handles[0], &DARK).expect("a shown handle glows");
     assert_eq!(glow.border_width(), handle.glow);
     assert_eq!(glow.border(), packed(DARK.handle_glow()));
     assert_eq!(glow.fill()[3], 0.0, "empty inside");
     assert_eq!(glow.rect()[2], handle.size + 2.0 * (handle.gap + handle.glow));
     assert!(handle.size * 0.5 + handle.gap + handle.glow <= DARK.face_handle_margin());
-    let hidden = FaceValue {
-        handles: vec![HandlePlace::default()],
-        ..value
-    };
-    assert!(super::glow(&layout, &hidden, 0, &DARK).is_none());
+    assert!(
+        super::glow(&layout, &value, 0, HandlePlace::default(), &DARK).is_none(),
+        "hidden"
+    );
 }
 
 /// A lifted dot stands a lift away from its point: over it, or beside it
