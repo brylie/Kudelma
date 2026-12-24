@@ -532,12 +532,7 @@ impl App {
                 if self.has_slot(name) {
                     items.push(command("slot", "Controller slot…", Command::Slot));
                 }
-                let grid = self.is_grid_widget(part).then(|| super::remove::GRID_STAYS.to_string());
-                items.push(
-                    command("unexpose", "Unexpose", Command::Unexpose)
-                        .with_key("Delete")
-                        .off(grid),
-                );
+                items.push(command("unexpose", "Unexpose", Command::Unexpose).with_key("Delete"));
             }
             PanelPart::Label(_) => {
                 items.push(command("edit-text", "Edit text…", Command::EditText).with_key("Enter"));

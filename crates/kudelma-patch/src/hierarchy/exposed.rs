@@ -251,10 +251,16 @@ impl Hierarchy {
     /// The instance tile one level up that exposes `item` of the tile
     /// `member` (a module's, or a nested instance's by its exposed name),
     /// and the name it has on that surface. For a tile at the top level it
-    /// is [`FRONT_PANEL`]. `None` when it is not exposed.
+    /// is [`FRONT_PANEL`]. A whole control is found by its key, and its name
+    /// is the control's, not a part's. `None` when it is not exposed.
     pub fn exposure_of(&self, member: ModuleId, item: &ItemRef) -> Option<(ModuleId, String)> {
         let path = self.ids.path_of(member)?;
         let level = path.parent()?;
+        if item.kind == ItemKind::Control {
+            let of = |e: &&Exposed| e.module == path.last() && e.grid.as_ref().is_some_and(|g| g.key == item.name);
+            let grid = self.surface_items(&level).iter().find(of)?.grid.as_ref()?;
+            return Some((self.surface_tile(&level)?, grid.name.clone()));
+        }
         // A slot's part is exposed through the slot, by the role's name.
         let (lid, item) = match item.as_param() {
             Some(param) => {
