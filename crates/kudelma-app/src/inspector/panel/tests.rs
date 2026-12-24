@@ -921,10 +921,9 @@ fn check_column(ui: &mut Ui, at: &str) -> Option<&'static str> {
 /// The example patches, sorted by name.
 fn example_patches() -> Vec<String> {
     let folders = ["../../patch-library/patches", "../../examples/held"].iter();
-    let mut patches: Vec<String> = folders
-        .flat_map(|folder| std::fs::read_dir(folder).expect("the example patches"))
-        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
-        .collect();
+    let files = folders.flat_map(|folder| std::fs::read_dir(folder).expect("the example patches"));
+    let names = files.filter_map(|entry| entry.ok()?.file_name().into_string().ok());
+    let mut patches: Vec<String> = names.collect();
     patches.retain(|name| name.ends_with(".ron"));
     patches.sort();
     patches

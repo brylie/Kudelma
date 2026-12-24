@@ -1463,3 +1463,54 @@ fn a_lit_buttons_letter_moves_down_with_its_body() {
         "lit {lit}, at rest {rest}, drop {drop}"
     );
 }
+
+/// An open list that leaves choices out ticks the chosen option's own row,
+/// not the row with its number, and a list whose rows all show has no bar
+/// (panels.md, Choices held back).
+#[test]
+fn a_list_that_leaves_choices_out_ticks_the_chosen_one() {
+    let options: Vec<String> = ["A", "B", "C", "D"].map(String::from).into();
+    let scene = scene(vec![widget(
+        WidgetViewKind::Select {
+            held: &[0, 1],
+            name: crate::NameSide::Above,
+            app: None,
+            options,
+        },
+        "shape",
+    )]);
+    let selected = BTreeSet::from([1]);
+    for (at, shown) in [
+        (0.0, vec!["✓", "A", "C", "D"]),
+        (2.0, vec!["✓", "C", "D"]),
+        (3.0, vec!["C", "✓", "D"]),
+    ] {
+        let mut values = PanelValues::new();
+        values.set(
+            1,
+            0,
+            WidgetValue {
+                position: at,
+                ..WidgetValue::default()
+            },
+        );
+        let model = CanvasModel::new(&scene, &selected).values(&values);
+        let mut input = still(&model, Still::default());
+        let tile_text = painted(&model, &input).painted.len();
+        let centre = scene.module(1).unwrap().widget_bounds(0).unwrap().center();
+        for event in [
+            PointerEvent::Pressed(PointerButton::Left),
+            PointerEvent::Released(PointerButton::Left),
+        ] {
+            send(&model, &mut input, Event::Pointer(event), centre);
+        }
+        let recorder = painted(&model, &input);
+        let rows: Vec<_> = recorder.painted[tile_text..]
+            .iter()
+            .filter_map(Painted::as_text)
+            .collect();
+        assert_eq!(rows, shown);
+        let drawn = kinds(&recorder, tile_text);
+        assert_eq!(drawn.matches('Q').count(), 2, "the box and the highlight: {drawn}");
+    }
+}

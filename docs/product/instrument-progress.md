@@ -135,7 +135,7 @@ A voice held back is not offered: no list has it, and no library patch uses it. 
 
 The bowed strings are all of Bowed String, so the whole module is held back. String Section offers the same six instruments. Only the tambourine was in the clips of 2026-12-24. The other nine are held back for what Brylie heard before.
 
-Brylie heard and kept these on 2026-12-24: tubular bells, celesta, singing bowl, kalimba, steel guitar, lute, koto, kora, maracas, sleigh bells, and String Section. Of the maracas: "The inner beads are a little bit loose and rubber sounding like they're bouncing around more than sliding".
+Brylie heard and kept these on 2026-12-24: tubular bells, celesta, singing bowl, kalimba, steel guitar, lute, koto, kora, maracas, and sleigh bells. String Section stays too, though the clip was of an older model: "Let's keep the newer model that was previewed recently but that isn't in this rendering". Of the maracas: "The inner beads are a little bit loose and rubber sounding like they're bouncing around more than sliding".
 
 To offer a voice again, take its place out of `held_back`, name it again in the module's descriptions and help page, move its patches from `examples/held` back to `patch-library/patches`, and take its row out of this table.
 

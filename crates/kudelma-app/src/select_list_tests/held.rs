@@ -298,3 +298,36 @@ fn a_module_held_back_still_works_in_a_patch_that_has_it() {
     let help = ui.app().overlays.help.as_ref().expect("its help opens");
     assert_eq!(help.model.id, bowed.id);
 }
+
+/// A patch with a Drum in a sub-patch, whose Instrument is on the surface.
+const EXPOSED: &str = r#"Patch(
+    version: 1,
+    subpatches: {
+        "kit": SubPatch(
+            metadata: Metadata(name: "Kit"),
+            modules: [PatchModule(id: 1, kind: "core.acoustic.drum@1")],
+            exposed: [Exposed(name: "Which", module: 1, param: "instrument")],
+        ),
+    },
+    modules: [PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("kit"), position: Some((0.0, 0.0)))],
+)"#;
+
+/// A list on a sub-patch's surface, and in its inspector, leaves out what the
+/// module's own does.
+#[test]
+fn an_exposed_list_leaves_out_the_choices_held_back() {
+    let mut ui = Ui::with_app(crate::surface::app_tests::app_of(EXPOSED));
+    let _ = ui.redraw();
+    let scene = &ui.app().session.scene;
+    let widget = &scene.module(2).expect("the sub-patch").panel.widgets[0];
+    let kudelma_canvas::WidgetViewKind::Select { options, held, .. } = &widget.kind else {
+        panic!("a list: {:?}", widget.kind);
+    };
+    assert_eq!(options, &DRUMS);
+    assert_eq!(kudelma_canvas::listed_options(DRUMS.len(), held, 1), OFFERED);
+    ui.send(Message::Canvas(kudelma_canvas::CanvasEvent::Select(vec![2])));
+    let _ = ui.redraw();
+    let id = ids::part(&ids::row(2, ids::Kind::Exposed, "Which"), "value");
+    ui.a11y_action(&id, Action::Expand);
+    assert!(ui.text("Kick drum").is_some() && ui.text("Timpani").is_none());
+}

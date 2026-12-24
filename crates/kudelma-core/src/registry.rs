@@ -590,8 +590,14 @@ impl Registry {
     /// The offered modules that fill a role, sorted by name, then id: what a
     /// slot's Swap menu lists.
     pub fn parts_by_name(&self, role_id: &str) -> Vec<&'static ModuleDescriptor> {
+        self.parts_by_name_with(role_id, None)
+    }
+
+    /// As [`Self::parts_by_name`], with `now` in its place by name though it
+    /// is held back: the part a slot has already stays in its menu.
+    pub fn parts_by_name_with(&self, role_id: &str, now: Option<&ModuleDescriptor>) -> Vec<&'static ModuleDescriptor> {
         let mut parts = self.parts_of(role_id);
-        parts.retain(|d| !d.is_held_back());
+        parts.retain(|d| !d.is_held_back() || now.is_some_and(|now| now.id == d.id));
         parts.sort_by_key(|d| (d.name, d.id));
         parts
     }

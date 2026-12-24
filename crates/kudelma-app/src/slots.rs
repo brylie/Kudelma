@@ -86,9 +86,6 @@ impl App {
             .part_of_slot(ModuleId(slot))
             .and_then(|part| graph.node(part))
             .map(|node| node.descriptor);
-        // A part held back is offered only by the slot that has it now
-        // (module-browser.md, Modules held back).
-        let held_part = current.filter(|d| d.is_held_back() && d.fills(state.role.id).is_some());
         let current_kind = current.map(kudelma_core::ModuleDescriptor::kind);
         let current_sub_patch = session.hierarchy.part_of_slot(ModuleId(slot)).and_then(|part| {
             let path = session.hierarchy.path_of(part);
@@ -100,9 +97,8 @@ impl App {
         let mut choices: Vec<SwapChoice> = session
             .controller
             .registry()
-            .parts_by_name(state.role.id)
+            .parts_by_name_with(state.role.id, current)
             .into_iter()
-            .chain(held_part)
             .map(|d| SwapChoice {
                 label: d.name.to_string(),
                 current: current_kind.as_deref() == Some(d.kind().as_str()),

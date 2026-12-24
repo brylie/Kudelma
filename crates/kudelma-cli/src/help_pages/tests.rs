@@ -410,3 +410,26 @@ fn a_module_held_back_has_a_page_and_no_link_to_it() {
         }
     }
 }
+
+/// The example on the page of a module that is offered uses no module and no
+/// choice held back, as no library patch does (patch-library.md, What is
+/// left out).
+#[test]
+fn no_example_uses_anything_held_back() {
+    let registry = kudelma_modules::registry();
+    for d in registry.offered() {
+        let text = std::fs::read_to_string(docs_dir().join(file_name(d))).unwrap();
+        let example = page_example(&text).unwrap_or_else(|why| panic!("{}: {why}", d.id));
+        let patch = kudelma_patch::Patch::from_ron(example).unwrap();
+        let prepared = patch
+            .prepare(kudelma_modules::registry(), Default::default(), None)
+            .unwrap();
+        for (_, node) in prepared.parts.controller.graph().nodes() {
+            assert!(!node.descriptor.is_held_back(), "{}", d.id);
+            for (spec, value) in node.descriptor.params.iter().zip(&node.params) {
+                let place = (value - spec.min).round() as u32;
+                assert!(!spec.options.held_back.contains(&place), "{}: {}", d.id, spec.name);
+            }
+        }
+    }
+}
