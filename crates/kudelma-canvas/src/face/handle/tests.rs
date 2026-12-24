@@ -1,0 +1,137 @@
+use super::*;
+use crate::face::contour::ContourPicture;
+use crate::face::{Archetype, FaceView};
+use kudelma_ui::paint::packed;
+
+/// A contour face's layout, 400 by 160 world units.
+fn layout() -> FaceLayout {
+    let view = FaceView {
+        archetype: Archetype::Contour { band: 0 },
+        width: 20,
+        height: 8,
+        handles: Vec::new(),
+        readout_rows: 0,
+        readout_widths: Vec::new(),
+        legend: Vec::new(),
+        measured: false,
+        name: String::new(),
+    };
+    FaceLayout::new(Rect::new(Point::new(0.0, 0.0), Size::new(400.0, 160.0)), &view)
+}
+
+/// A contour with a dot at the middle and, where `bar`, a level bar instead.
+fn value(bar: bool, lifted: bool) -> FaceValue {
+    FaceValue {
+        handles: vec![HandlePlace {
+            x: 0.5,
+            y: 0.5,
+            shown: true,
+            lifted,
+        }],
+        picture: FacePicture::Contour(ContourPicture {
+            bar: bar.then_some(0),
+            ..ContourPicture::default()
+        }),
+        ..FaceValue::default()
+    }
+}
+
+/// A handle is solid in the value colour with no edge, over a gap in the
+/// well's colour that reaches 2 px past it all round; a bar as a dot.
+#[test]
+fn a_handle_is_solid_with_a_gap_and_no_edge() {
+    let gap = DARK.faces.handle.gap;
+    for (bar, size) in [(false, [DARK.faces.handle.size; 2]), (true, DARK.faces.handle.bar)] {
+        let [under, solid] = marks(&layout(), &value(bar, false), 0, &DARK)[..] else {
+            panic!("a gap and a solid part");
+        };
+        assert_eq!(solid.fill(), packed(DARK.roles.value));
+        assert_eq!(under.fill(), packed(DARK.surfaces.face_well));
+        assert_eq!([solid.border_width(), under.border_width()], [0.0, 0.0], "no edge");
+        assert_eq!(solid.rect()[2..], size);
+        assert_eq!(under.rect()[2..], size.map(|side| side + 2.0 * gap));
+    }
+}
+
+/// The glow lies outside the gap, so it covers neither the handle nor the
+/// gap, and it stays inside the margin a face keeps round its handles.
+#[test]
+fn the_glow_lies_outside_the_gap_and_inside_the_face() {
+    let handle = &DARK.faces.handle;
+    let (layout, value) = (layout(), value(false, false));
+    let glow = glow(&layout, &value, 0, &DARK).expect("a shown handle glows");
+    assert_eq!(glow.border_width(), handle.glow);
+    assert_eq!(glow.border(), packed(DARK.handle_glow()));
+    assert_eq!(glow.fill()[3], 0.0, "empty inside");
+    assert_eq!(glow.rect()[2], handle.size + 2.0 * (handle.gap + handle.glow));
+    assert!(handle.size * 0.5 + handle.gap + handle.glow <= DARK.face_handle_margin());
+    let hidden = FaceValue {
+        handles: vec![HandlePlace::default()],
+        ..value
+    };
+    assert!(super::glow(&layout, &hidden, 0, &DARK).is_none());
+}
+
+/// A lifted dot stands clear of its point, over it, or under it where the
+/// plot has no room above; its press target goes with it, and a line in the
+/// value colour runs from its middle to the point.
+#[test]
+fn a_lifted_handle_is_tied_to_its_point() {
+    let layout = layout();
+    for (y, above) in [(0.5, true), (1.0, false)] {
+        let mut value = value(false, true);
+        value.handles[0].y = y;
+        let place = value.handles[0];
+        let (point, centre) = (layout.handle_point(place), layout.handle_centre(place));
+        assert_eq!(centre.x, point.x);
+        assert_eq!(centre.y < point.y, above);
+        let clear = (centre.y - point.y).abs() - DARK.faces.handle.size * 0.5 - DARK.faces.handle.gap;
+        assert!(clear > 4.0, "the point shows: {clear}");
+        let target = layout.handle_target(place);
+        assert_eq!((target.center_x(), target.center_y()), (centre.x, centre.y));
+        let [tie, _, dot] = marks(&layout, &value, 0, &DARK)[..] else {
+            panic!("a tie, a gap, and a dot");
+        };
+        assert_eq!(tie.fill(), dot.fill());
+        let [left, top, wide, high] = tie.rect();
+        assert_eq!(left + wide * 0.5, point.x);
+        assert!((top.min(top + high) - point.y.min(centre.y)).abs() < 1e-3);
+        assert!((high - DARK.faces.handle.lift).abs() < 1e-3);
+    }
+}
+
+/// Lifted dots stay inside the well with their gap, their glow, and the
+/// focus ring's room, whatever their points: at each edge and corner, on a
+/// low plot, and two near each other, whose centres then stay as far apart
+/// as their points where both stand on one side.
+#[test]
+fn lifted_handles_stay_inside_the_well() {
+    let place = |x, y| HandlePlace {
+        x,
+        y,
+        shown: true,
+        lifted: true,
+    };
+    let full = layout();
+    let low = FaceLayout {
+        area: Rect::new(Point::new(0.0, 0.0), Size::new(400.0, 50.0)),
+        plot: Rect::new(Point::new(14.0, 14.0), Size::new(372.0, 22.0)),
+        ..full
+    };
+    for layout in [full, low] {
+        for x in [0.0, 0.5, 1.0] {
+            for step in 0..=20 {
+                let y = step as f32 / 20.0;
+                let centre = layout.handle_centre(place(x, y));
+                assert!(
+                    layout.plot.expand(0.01).contains(centre),
+                    "({x}, {y}) stands at {centre:?}"
+                );
+            }
+        }
+    }
+    let (a, b) = (place(0.5, 0.5), place(0.51, 0.5));
+    let apart = full.handle_centre(b).x - full.handle_centre(a).x;
+    assert_eq!(full.handle_centre(a).y, full.handle_centre(b).y);
+    assert!((apart - (full.handle_point(b).x - full.handle_point(a).x)).abs() < 1e-3);
+}

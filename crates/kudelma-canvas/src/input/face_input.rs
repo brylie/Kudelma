@@ -402,6 +402,7 @@ impl CanvasModel<'_> {
             Interaction::Handle {
                 module,
                 widget,
+                handle,
                 last: screen,
                 axes,
                 falls,

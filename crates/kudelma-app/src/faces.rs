@@ -477,7 +477,12 @@ pub(crate) fn value(
                     .reduce(f32::max)
                     .unwrap_or(0.5),
             };
-            HandlePlace { x, y, shown }
+            HandlePlace {
+                x,
+                y,
+                shown,
+                lifted: false,
+            }
         })
         .collect();
     let parts = spoken(d, face, node, &curves);

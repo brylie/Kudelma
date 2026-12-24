@@ -4,6 +4,7 @@ use super::*;
 
 pub(super) mod marks;
 pub(super) mod playing;
+mod pointed;
 mod position;
 mod selected;
 mod sounding;
@@ -235,19 +236,18 @@ impl CanvasModel<'_> {
                 // The handle under the pointer, or else the one with the
                 // keys, is drawn again on top of the others (module-faces.md,
                 // Handles that overlap).
-                let hovered = match state.hover {
-                    Some(Hit::Handle {
-                        module: m,
-                        widget: w,
-                        handle,
-                    }) if (m, w) == (module.id, widget) => Some(handle),
-                    _ => None,
-                };
+                let hovered = pointed::handle(state, (module.id, widget));
                 let keyed = state.focus.face_handle().filter(|_| has_focus).map(|face| face.handle);
                 if let Some(handle) = hovered.or(keyed) {
                     overlay
                         .shapes
                         .extend(crate::face::top_handle(&layout, value, handle, self.style));
+                }
+                // The glow: the pointer can take this one, or holds it.
+                if let Some(handle) = hovered {
+                    overlay
+                        .shapes
+                        .extend(crate::face::handle::glow(&layout, value, handle, self.style));
                 }
                 if !(has_focus && state.focus.tab_control().is_some() && self.selection.contains(&module.id)) {
                     continue;
@@ -708,6 +708,7 @@ impl CanvasModel<'_> {
                 overlay.add(self.cell_focus(module, widget, cell, px).unwrap_or_default());
             }
         }
+        overlay.shapes.extend(self.curve_point_glow(state));
         // The selected part of a curve shows after a click too: it is what
         // Delete and the plus key act on (panel-widgets.md, Curve).
         if let (Some((module, widget)), Some(part)) = (state.focus.control(), state.focus.curve_part())

@@ -11,6 +11,7 @@
 //!
 //! A phase runs clockwise from 0 at the top, as a clock's hand does.
 
+use super::handle::Outline;
 use super::{FaceLayout, HandlePlace};
 use kudelma_style::{DARK, FaceRing, Style};
 use kudelma_ui::paint::Shape;
@@ -90,6 +91,7 @@ pub fn shift_place(phase: f32) -> HandlePlace {
         x: phase,
         y: (1.0 + INNER) * 0.5,
         shown: true,
+        lifted: false,
     }
 }
 
@@ -360,14 +362,7 @@ pub(crate) fn marks(
             style.roles.value,
             &mut shapes,
         );
-        let handle = layout.handle_rect(shift_place(to));
-        shapes.push(Shape::new(
-            handle,
-            handle.width * 0.5,
-            style.roles.value,
-            style.canvas.controls.handle_edge,
-            style.canvas.controls.handle_edge_width,
-        ));
+        shapes.extend(Outline::dot(layout.handle_rect(shift_place(to))).mark(style.surfaces.face_well, style));
     }
     shapes
 }

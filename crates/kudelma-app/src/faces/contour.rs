@@ -70,7 +70,12 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, held: Op
         let spec = &d.params[index];
         let shown = d.is_shown(index, params);
         let [x, y] = contour.handle(&axis, part).unwrap_or([0.0, 0.0]);
-        handles.push(HandlePlace { x, y, shown });
+        handles.push(HandlePlace {
+            x,
+            y,
+            shown,
+            lifted: false,
+        });
         // The delay and the hold are said only when they take time, so the
         // usual line stays the four stages a player knows.
         let quiet = matches!(part, ContourPart::Delay | ContourPart::Hold) && params[index] <= 0.0;

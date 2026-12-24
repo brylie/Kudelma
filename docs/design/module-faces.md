@@ -295,6 +295,23 @@ When a module's mode changes, its face's picture changes and its size does not:
 
 Among the response curve's modules: Ladder's Slope (12, 18, or 24 dB) changes how steeply the curve falls, and Crossover with Two bands, where its panel hides High split, draws two bands and no High split handle.
 
+### The look of a handle
+
+**Status:** Agreed (Brylie's decision, 2026-12-24).
+
+Every handle on a face has one look, drawn in one place in the code (`kudelma-canvas`, `face/handle.rs`):
+
+- **A solid orange dot** in `roles.value`, `faces.handle.size` across, with no edge. *Why:* orange already means "you can change this" ([visual system](visual-system.md), rule 8 of the colours), so a grey edge adds nothing. A small open ring would look like a jack.
+- **A thin gap round it,** `faces.handle.gap` (2 px) in the colour of the face's well. *Why:* it keeps the handle clear of the curve it stands on, and of an orange bar or note beside it.
+- **A soft orange glow while the pointer is over it, or drags it.** The glow is a band outside the gap, `faces.handle.glow` wide in `roles.value` at `faces.handle.glow_alpha`. It lies inside the margin a face keeps round its handles. During a drag only the handle that is held glows, also when the pointer has moved off it. The keys give no glow: a focused handle has its focus ring. *Why the glow may be faint:* it is an extra cue, and the pointer's shape and the hover text say the same.
+- **The press target and the focus ring do not depend on the look.** The gap takes the room that the ring already leaves between itself and the handle.
+- **A handle that moves one way only** on a contour or a wave is a short bar, `faces.handle.bar`, with the same colour, gap, and glow.
+- **A hollow mark** ([The taps face](#the-taps-face)) has the same gap and glow round its ring.
+- **A lifted handle** stands `faces.handle.lift` (20 px) over its point, tied to it by a line `faces.handle.tie` (1.5 px) wide in `roles.value`. Where the plot has no room above, it stands under its point. Its press target and its focus ring are round the dot. A face lifts a handle where a dot on the point would hide what the player looks at, such as a short orange note. *Why the line:* it says which point the dot moves.
+- **A point of a curve that a module plays** keeps its own shape, because the shape says what the point is: a square is a corner. It has the same colour, gap, and glow, and no edge ([panel widgets](panel-widgets.md#curve)).
+
+Faders, ranges, and an XY pad's point are controls on the tile, not handles on a face, and keep their own looks.
+
 ### The response curve's handle
 
 **Status:** Implemented ([#946](https://github.com/brylie/LoomDSP/issues/946)).
@@ -595,7 +612,7 @@ A taps face shows when a sound comes back, and how loud. Delays and reverbs work
 - **The Feedback handle moves up and down** (`Handle::level("feedback")`): a drag moves the feedback by the pointer's upward movement through its twin's throw, and a sideways drag changes nothing. So a drag up by 100 px, half the twin's 200 px throw, raises the feedback by 50 points, however tall the plot. Its height is the feedback, one to one with its knob's linear mapping (rule 1, ADR-0055). Its x follows T: the first stem of the second repeat, at `T + T / N`. In Reverse and Shimmer, which draw no second repeat, it is a hollow mark at (2T, feedback): the level the next pass comes back at. Its description is its value, then what its height means: "40%, the height of the second repeat", or on the hollow mark "40%, the level the next pass comes back at".
 - **Only Time's x depends on its own parameter alone.** Feedback's x follows T, and Note's follows the tempo.
 - **Every handle stays inside the plot.** A handle's y is clamped to at least one handle radius inside the plot, top and bottom, so the All-Pass's Time handle at a gain of 0.95 (its first echo is 0.0975 high) and the Feedback handle at 0% stay clear of the axis and its ticks, and the Delay Line's Time handle at 1 stays clear of the top edge. The stems keep their true heights.
-- **The hollow mark** is an orange ring with an empty centre, the same size and ring width as every handle, at 3:1 on the well. A short dashed guide in the face dim token runs from it down to the axis. Its description says "the level the next pass comes back at". Hollow never means two things in one face: only the All-Pass draws hollow stems, and only the Delay draws the hollow mark.
+- **The hollow mark** is an orange ring with an empty centre, the same size as every handle, at 3:1 on the well. A short dashed guide in the face dim token runs from it down to the axis. Its description says "the level the next pass comes back at". Hollow never means two things in one face: only the All-Pass draws hollow stems, and only the Delay draws the hollow mark.
 - **When a mode swaps Time and Note,** the focus moves from the one hidden to the one shown ([A face as a focus stop](#a-face-as-a-focus-stop)).
 - **Handles that meet.** With several taps, Time and Feedback can sit a few pixels apart. A press takes the nearest centre, and a tie goes to the later one in the face's handle order, which Feedback is, after Time ([A face as a focus stop](#a-face-as-a-focus-stop), Handles that overlap). The hovered or focused handle is drawn on top, and its hover text is titled by its parameter, "Time" or "Feedback", as its knob's is; its accessibility node's name is "Time handle" or "Feedback handle", so the word "handle" is in what a screen reader says. The Delay Line and the All-Pass have one handle each, titled the same way: "Time". The keys need no rule: Time and Feedback are two stops, in that order. Their targets may overlap: the SC 2.5.8 exception covers it. Note never shows with Time, but in Notes mode Note and Feedback can meet at the axis end: at 20 BPM in 4/4, 1 bar with 4 taps puts Note at 12 s and Feedback at 10 s, both at the 8 s end at `1 / N`. The same rule holds there: a press on the shared centre takes Feedback, the later in the handle order, and the keys still reach Note, the stop before it.
 
