@@ -298,6 +298,7 @@ fn the_modules_behind_many_items_are_found_by_an_index() {
             module: id,
             item: ItemRef::param("cutoff"),
             range: None,
+            grid: None,
         });
     }
     let mut patch = Patch::new("P");

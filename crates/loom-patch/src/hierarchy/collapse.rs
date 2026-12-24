@@ -203,6 +203,7 @@ impl Hierarchy {
                     module: lid,
                     item: ItemRef::param(param),
                     range: None,
+                    grid: None,
                 };
                 self.expose_on(&key, wanted, tile, stored);
             } else if source_inside && !target_inside && self.level_of(assignment.target) == *level {

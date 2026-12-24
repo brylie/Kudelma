@@ -40,6 +40,8 @@ use std::fmt;
 
 mod control;
 mod displays;
+mod exposed;
+use exposed::exposed_target;
 mod front;
 
 pub(crate) use displays::descriptor_has;
@@ -419,6 +421,9 @@ struct Inner {
     /// Each exposed display, as the level outside names it. It adds nothing
     /// to the flat graph.
     shown: BTreeSet<ItemRef>,
+    /// Each opened grid on this level's surface, by its name: the module's
+    /// parameters behind it, for the level outside to open it again.
+    grids: BTreeMap<String, Vec<String>>,
     /// Flat parameter to the range MIDI sweeps on it. See [`Flat::limits`].
     limits: Limits,
     /// See [`Flat::followers`].
@@ -958,7 +963,9 @@ fn flatten_level(
     // this level's chain holds the inner ranges too and so replaces them.
     let mut surface_limits: Vec<((ModuleId, String), (f32, f32))> = Vec::new();
     if let Some(definition) = definition {
-        for exposed in &definition.exposed {
+        let opened;
+        (opened, inner.grids) = exposed::open_grids(&members, &definition.exposed)?;
+        for exposed in &opened {
             if let Some((min, max)) = exposed.range
                 && !(min.is_finite() && max.is_finite() && min < max)
             {
@@ -1240,8 +1247,8 @@ fn flatten_instance(ctx: &mut Context<'_>, module: &PatchModule, path: &ModulePa
             })?);
             continue;
         }
-        let found = definition.exposed.iter().find(|e| &e.name == name);
-        let Some((exposed, through)) = found.and_then(|e| Some((e, e.param()?))) else {
+        let found = exposed::value_entry(ctx, &definition.modules, &definition.exposed, name);
+        let Some((exposed, through)) = found.as_ref().and_then(|e| Some((e, e.param()?))) else {
             return Err(PatchError::UnknownParam {
                 module: module.id,
                 param: name.clone(),
@@ -2087,57 +2094,6 @@ fn own_name(
     match resolved.descriptor.fills(role.id) {
         Some(fills) => map(fills, name),
         None => name.to_string(),
-    }
-}
-
-/// The flat parameter `param` of the member that `exposed` names. `Ok(None)`
-/// when the member has it and nothing is behind it: an empty slot, or a part
-/// without the optional parameter.
-fn exposed_target(
-    members: &BTreeMap<u32, Member>,
-    exposed: &Exposed,
-    param: &str,
-) -> Result<Option<(ModuleId, String)>, PatchError> {
-    match members.get(&exposed.module) {
-        Some(Member::Module(id, resolved)) => {
-            // A placeholder cannot say whether it has the parameter;
-            // the file says so (unknown-modules.md, rule 1).
-            if resolved.unknown.is_none() && resolved.parameter_index(param).is_none() {
-                return Err(PatchError::BadExposed {
-                    name: exposed.name.clone(),
-                    reason: format!("module {} has no parameter `{}`", exposed.module, param),
-                });
-            }
-            Ok(Some((*id, param.to_string())))
-        }
-        Some(Member::Instance(child)) => match child.exposed.get(param) {
-            Some(target) => Ok(Some(target.clone())),
-            None if child.chains.contains_key(param) => Ok(None),
-            None => Err(PatchError::BadExposed {
-                name: exposed.name.clone(),
-                reason: format!("sub-patch {} exposes no `{}`", exposed.module, param),
-            }),
-        },
-        // A slot's role parameter, routed to its part. Nothing behind
-        // it (an empty slot, or a part without the optional
-        // parameter) makes no entry.
-        Some(Member::Slot(slot)) => {
-            if slot.role.param(param).is_none() {
-                return Err(PatchError::BadExposed {
-                    name: exposed.name.clone(),
-                    reason: format!("slot {} has no role parameter `{}`", exposed.module, param),
-                });
-            }
-            Ok(slot_param(members, slot, param))
-        }
-        Some(Member::Input(_) | Member::Output(_)) => Err(PatchError::BadExposed {
-            name: exposed.name.clone(),
-            reason: format!("module {} is a port and has no parameters", exposed.module),
-        }),
-        None => Err(PatchError::BadExposed {
-            name: exposed.name.clone(),
-            reason: format!("there is no module {}", exposed.module),
-        }),
     }
 }
 

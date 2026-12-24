@@ -1393,6 +1393,7 @@ fn an_edit_that_unlinks_and_outgrows_a_panel_says_both() {
         module: 9,
         item: loom_patch::ItemRef::output("out"),
         range: None,
+        grid: None,
     }];
     voice.panel = Some(
         ron::from_str(r#"Panel(size: (64, 64), widgets: [Widget(kind: Scope, bind: "Scope", size: Some((64, 64)))])"#)

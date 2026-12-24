@@ -145,6 +145,7 @@ fn the_note_of_many_items_is_short() {
             module: 9,
             item: ItemRef::param("cutoff"),
             range: None,
+            grid: None,
         })
         .collect();
     let notes = patch.settle_panels(&loom_modules::registry());
@@ -224,6 +225,7 @@ fn many_items_with_one_name_are_each_named_once() {
             module: id,
             item: ItemRef::param("cutoff"),
             range: None,
+            grid: None,
         })
         .collect();
     assert_eq!(settle(&mut patch).len(), 19_999);

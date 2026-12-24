@@ -325,6 +325,7 @@ impl Hierarchy {
                 module: member,
                 item: item.clone(),
                 range: None,
+                grid: None,
             };
             return Ok(self.expose_at(level, wanted, tile, Stored::default()));
         };
@@ -430,6 +431,7 @@ impl Hierarchy {
             module: member,
             item,
             range: None,
+            grid: None,
         };
         Ok(self.expose_at(level, wanted, tile, stored))
     }
@@ -503,7 +505,7 @@ impl Hierarchy {
                 .find(|d| d.name == item.name)
                 .map(|d| d.label),
             ItemKind::Output => descriptor.outputs.iter().find(|o| o.name == item.name).map(|o| o.label),
-            ItemKind::Param => None,
+            ItemKind::Param | ItemKind::Grid => None,
         };
         match label {
             Some(label) if shown => Ok(label.to_string()),
