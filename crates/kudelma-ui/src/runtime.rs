@@ -1879,6 +1879,11 @@ impl<A: App> Runtime<A> {
                 deadline: None,
             };
         }
+        // A focus moved since the last turn, by a layout or a press, is
+        // the first thing the app hears in this one.
+        if let Some(report) = self.panels().focus_report() {
+            self.pending_focus = Some(report);
+        }
         // 1. The batch: messages already waiting, then the deadline.
         self.drain_queue();
         let mut batch: Vec<A::Message> = self.pending.drain(..).collect();
