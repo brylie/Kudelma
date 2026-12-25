@@ -7828,6 +7828,26 @@
             "kind": "size"
           }
         }
+      },
+      "turn_gap": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "How close a curve's turns may come before they are drawn as one band, as close stems merge: closer lines would alias into a ragged block (module-faces.md, The signal form).",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "turn_alpha": {
+        "$type": "number",
+        "$value": 0.45,
+        "$description": "How strongly that band is filled with the curve's colour.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
       }
     },
     "legend": {

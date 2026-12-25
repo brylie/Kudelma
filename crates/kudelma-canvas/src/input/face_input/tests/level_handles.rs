@@ -69,6 +69,26 @@ fn a_falling_handle_rises_as_the_pointer_moves_down() {
     assert!((down[0].1 - 1.0).abs() < 1e-6, "down raises the value: {down:?}");
 }
 
+/// A sideways handle the face says falls turns its left and right over: a
+/// drag left by 100 px raises the value by half its range, as the Shaper's
+/// Bias handle does (module-faces.md, The signal form).
+#[test]
+fn a_falling_sideways_handle_rises_as_the_pointer_moves_left() {
+    let scene = Scene::new(vec![face_module(vec![handle(1, None)])], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let mut values = values(&[MIDDLE]);
+    let mut face = values.get(1, 0).unwrap().clone();
+    face.face.as_mut().unwrap().falls = vec![true];
+    values.set(1, 0, face);
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let layout = crate::face::FaceLayout::curve(scene.module(1).unwrap().widget_bounds(0).unwrap(), 1);
+    let mut state = CanvasInput::default();
+    let at = state.camera.to_screen(layout.handle_centre(MIDDLE));
+    let left = drag_from(&canvas, &mut state, at, Point::new(at.x - 100.0, at.y));
+    assert_eq!(left.len(), 1, "{left:?}");
+    assert!((left[0].1 - 1.0).abs() < 1e-6, "left raises the value: {left:?}");
+}
+
 /// Where two handles' targets overlap, a press takes the handle whose
 /// centre is nearest, and a tie goes to the later one in the face's order
 /// (module-faces.md, Handles that overlap).

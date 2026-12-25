@@ -44,10 +44,11 @@ fn the_dot_stands_where_the_input_lands() {
     let FaceDraw::Transfer(draw) = face.draws else {
         panic!("a transfer face");
     };
-    let makeup = (draw.makeup)(&node.params);
+    let form = draw.form.level().expect("the level form");
+    let makeup = (form.makeup)(&node.params);
     let [x, y] = live(face, &node, Some([-12.0, -6.0])).dot.expect("a dot");
     assert!((x - 0.8).abs() < 1e-6);
-    assert!((y - place(-18.0 + makeup, draw.range_db)).abs() < 1e-6);
+    assert!((y - place(-18.0 + makeup, draw.range)).abs() < 1e-6);
 }
 
 /// The live words say the input level and what is taken off, or that
@@ -143,12 +144,12 @@ fn duck_draws_the_gain_against_the_sidechain() {
     );
     let last = points[CURVE_POINTS - 1][1];
     assert!(
-        (last - place(-18.0, draw.range_db)).abs() < 1e-6,
+        (last - place(-18.0, draw.range)).abs() < 1e-6,
         "Range off above it: {last}"
     );
     assert!(value.line.contains(GAIN_WORDS) || value.parts.iter().any(|p| p == GAIN_WORDS));
     let [_, y] = live(face, &node, Some([-12.0, -18.0])).dot.expect("a dot");
-    assert!((y - place(-18.0, draw.range_db)).abs() < 1e-6);
+    assert!((y - place(-18.0, draw.range)).abs() < 1e-6);
 }
 
 /// Where the Ratio point would stand closer to the knee point than a
@@ -166,4 +167,32 @@ fn the_handles_keep_apart() {
     for h in [knee, slope] {
         assert!((0.0..=1.0).contains(&h.x) && (0.0..=1.0).contains(&h.y), "{h:?}");
     }
+}
+
+/// `d`'s signal-form face, its node with `params` set, and its value.
+fn signal(d: &'static ModuleDescriptor, params: &[(&str, f32)]) -> (&'static FaceSpec, Node, FaceValue) {
+    let (controller, id) = crate::faces::tests::one(d);
+    let mut node = controller.graph().node(id).unwrap().clone();
+    for &(name, value) in params {
+        let index = d.param_index(name).unwrap();
+        node.params[index] = value;
+    }
+    let (_, face) = d.face().expect("a face");
+    let value = value(d, face, &node);
+    (face, node, value)
+}
+
+/// The live part of the curve runs as far each way as the sound reaches,
+/// never past the plot, and with no sound there is none.
+#[test]
+fn the_reach_follows_the_sound() {
+    use kudelma_modules::distort::drive::DRIVE;
+    let (face, node, _) = signal(&DRIVE, &[]);
+    assert_eq!(live(face, &node, None).reach, None);
+    assert_eq!(live(face, &node, Some([0.0, 0.0])).reach, None);
+    let [low, high] = live(face, &node, Some([0.4, 0.0])).reach.expect("a reach");
+    assert!((low - 0.3).abs() < 1e-6 && (high - 0.7).abs() < 1e-6, "{low} {high}");
+    assert_eq!(live(face, &node, Some([3.0, 0.0])).reach, Some([0.0, 1.0]));
+    assert_eq!(live_words(face, None), "No input.");
+    assert_eq!(live_words(face, Some([0.4, 0.0])), "The input reaches 40%.");
 }

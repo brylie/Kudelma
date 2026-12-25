@@ -36,6 +36,8 @@ pub(crate) const FACES: Faces = Faces {
             dash_dot: [8.0, 3.0, 2.0, 3.0],
         },
         fade: 24.0,
+        turn_gap: 3.0,
+        turn_alpha: 0.45,
     },
     legend: FaceLegend {
         row: 20.0,

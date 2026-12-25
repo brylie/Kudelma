@@ -62,6 +62,10 @@ pub(super) struct Case {
     /// patch, and play the cell close up, for a module that follows the
     /// patch scale.
     pub(super) in_major: bool,
+    /// For a driven case, the level its sound comes in at, in dB of full
+    /// scale, through an Amplifier between the source and the module.
+    /// `None` for full scale.
+    pub(super) level_db: Option<f32>,
 }
 
 impl Case {
@@ -81,6 +85,7 @@ impl Case {
             companions: &[],
             driven: false,
             in_major: false,
+            level_db: None,
         }
     }
 
@@ -93,6 +98,14 @@ impl Case {
     /// The case played as the Driven cell is, its sources cabled in.
     const fn driven(mut self) -> Self {
         self.driven = true;
+        self
+    }
+
+    /// The case driven by its sound at `db` of full scale, so a face shows
+    /// a part of its range in use.
+    const fn driven_at(mut self, db: f32) -> Self {
+        self.driven = true;
+        self.level_db = Some(db);
         self
     }
 
@@ -598,10 +611,14 @@ const HOLD: &[Case] = &[
 ];
 
 /// Drive's cases: a knob armed for MIDI learn, to set beside a symbol cell
-/// armed on Envelope's sheet.
-const DRIVE: &[Case] = &[Case::of("Tone armed for MIDI learn and focused", &[])
-    .armed("tone")
-    .control("tone")];
+/// armed on Envelope's sheet; and played below full scale, so the white
+/// part of the curve stops part way (module-faces.md, The signal form).
+const DRIVE: &[Case] = &[
+    Case::of("Tone armed for MIDI learn and focused", &[])
+        .armed("tone")
+        .control("tone"),
+    Case::of("Driven at \u{2212}12 dBFS", &[]).driven_at(-12.0),
+];
 
 /// Mute's cases: a cable in the gate decides, against the button's own value
 /// both times, so the picture shows that the button shows what sounds.

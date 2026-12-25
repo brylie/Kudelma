@@ -270,6 +270,7 @@ fn the_built_faces_match_their_archetype() {
         (fx::delay::DELAY.id, Taps),
         (fx::reverb::REVERB.id, Taps),
         (kudelma_modules::dynamics::DYNAMICS.id, Transfer),
+        (kudelma_modules::distort::drive::DRIVE.id, Transfer),
         (lfo::LFO.id, Waveform),
         (osc::SINE.id, Waveform),
         (osc::SAW.id, Waveform),

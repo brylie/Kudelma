@@ -329,7 +329,7 @@ Every filter's frequency, Low cut's included, is held at 0.45 of the sample rate
 37. **A change of mode is a crossfade over 10 ms.** Low cut, step 1, is the same in every mode, so the chains share it. Steps 2 to 7 run for each chain during the fade, each with its own `m`, and the fade is linear, as the Shaper's is ([rule 11](#shaper-rules)). The two modules share the code of the fade, `fade.rs`. The incoming chain's filters start from rest, and its memories start at their own first inputs. A change back turns the fade around, and a change to a third mode waits, then fades to the latest mode. The incoming chain's DC blocker starts from rest, so after a change in a mode with a bias it settles over about 32 ms, at worst about -13 dB under the signal (Overdrive to Fuzz). That is chosen, as for the Shaper: the blocker's state belongs to its curve.
 38. **Match has a row per mode,** in the Shaper's table file, built as the Shaper's rows ([rule 12](#shaper-rules)) at the mode's bias, range, and curve, with `f(b)` subtracted, and with the gain of Low cut at its default and the filter before at 1 kHz counted in `g`. Those gains are the filters' analogue response, kept as a constant per mode, so the rows do not depend on a sample rate. The filters after are not counted, so a dark mode is a little quieter. Match is set at 1 kHz: in Overdrive and Distortion the lift before the curve makes a low tone quieter at low drive, by up to 3 dB and 6 dB at 100 Hz, and a high tone is quieter in the dark modes. The research snapshot (finding 8) keeps a 1 kHz sine at -6 dBFS within 0.51 dB in every mode at the defaults.
 39. **Bound:** every mode's curve gives `|f| ≤ 1`, and its bias at most `|f(b)| ≤ 0.3`, so `|w| ≤ 1.3`. The rows' largest `m` is 1.1. The DC blocker gives at most twice its input and Tone 2.5 times, as the Shaper's ([rule 15](#shaper-rules)). The filters after the curve have impulse responses whose absolute values sum to at most 1.2 at 44.1 kHz and above, and to 2.1 at any rate, held at 0.45 of it. So `|wet| ≤ 1.3 × 1.1 × 2 × 2.1 × 2.5`, about 15.
-40. **Spoken line:** "Drive, Overdrive. Drive +12 dB, low cut 30 Hz, mix 100%." With Match off it ends ", match off". The face is "none yet": it takes the Transfer curve archetype, as the Shaper does. The tile's description carries the line after its neighbours. A Drive face, when it is built, resolves Drive's span with `ModuleDescriptor::spec_at`, as rule 41 says.
+40. **Spoken line:** "Drive, Overdrive. Drive +12 dB, low cut 30 Hz, mix 100%." With Match off it ends ", match off". The tile's description carries the line after its neighbours. The face says its own line ([The signal form](module-faces.md#the-signal-form)), and resolves Drive's span with `ModuleDescriptor::spec_at`, as rule 41 says.
 41. **Drive's text follows the Mode.** `drive` declares one span per mode, `DbSpan::PerChoice`, read from `mode`. Every place that shows the value resolves the span from the patch's saved Mode first, through `ModuleDescriptor::spec_at`: the knob, the inspector, typing a value, the Panel pane's Low and High, the assignment and modulation range text, the hover text, the spoken line, and the control channel. `mode` takes modulation, and the fade of rule 37 covers a modulated change. While Mode is modulated, the dB text follows the saved Mode, as every control shows its base value. Where there is no patch, as on the help page, the range reads in the default mode's span, Overdrive's, and the page lists each mode's most drive. The registry refuses a span by choice that names a parameter that is not a named choice, or that has not one span for each choice. *Why:* "+12 dB" means the same push wherever it is read; a single span would say "+12 dB" for Warm's +5 dB.
 
 ### Drive panel
@@ -338,7 +338,7 @@ Every filter's frequency, Low cut's included, is held at 0.45 of the sample rate
 
 | Widget | Kind | Place | Size |
 |---|---|---|---|
-| Shape preview "Curve", bound to `out`; the Shaper's is "Shape", because its select list is named Curve | shape, decoration | (0, 0) | 13 × 5 |
+| [Transfer curve](module-faces.md#the-signal-form) | face | (0, 0) | 15 × 6 |
 | Mode | select list, `.wide(8)` | (1, 6) | 8 × 2 |
 | Match | toggle | (9, 6) | 3 × 2 |
 | Drive | knob | (1, 8) | 3 × 3 |
@@ -349,19 +349,19 @@ Every filter's frequency, Low cut's included, is held at 0.45 of the sample rate
 
 - **Low cut takes Bias's place.** Drive has no Bias knob, because each mode sets its own.
 - **Mix then Output, as the Delay and the Shaper.**
-- **The shape preview** draws the mode's curve as the Shaper's does: `w` with the mode's bias, clipped at ±1. The filters are not drawn, because a transfer curve cannot show a filter.
+- **The face** is the Transfer curve's [signal form](module-faces.md#the-signal-form), with the mode's curve as the Shaper's: `w` with the mode's bias, held at ±1. Its one handle is Drive: there is no cross, because a mode sets its own bias. It reads one display value, `reach`, how far the signal reaches after Low cut. The filters are not drawn, because a transfer curve cannot show a filter.
 
 ## The new-module checklist
 
 The answers to the [checklist for a new module](visual-system.md#checklist-for-a-new-module), for all four:
 
-1. **Anatomy:** header, ports, a shape preview where the module has one, then controls, as each panel table gives them.
-2. **Face:** the Ring Modulator has its [time trace](module-faces.md#the-time-trace). The Shaper and Drive take the Transfer curve, and the Bit Reducer the Time trace, none built yet. The archetype table in [module faces](module-faces.md#the-archetypes) lists all four.
+1. **Anatomy:** header, ports, a face where the module has one, then controls, as each panel table gives them.
+2. **Face:** the Ring Modulator has its [time trace](module-faces.md#the-time-trace). The Shaper and Drive have the [Transfer curve's signal form](module-faces.md#the-signal-form). The Bit Reducer takes the Time trace, not built yet. The archetype table in [module faces](module-faces.md#the-archetypes) lists all four.
 3. **Traits and family:** the catalogue's traits, as the header lists them. The family is Filters and effects, which gives the family icon. The Shaper, the Bit Reducer, and Drive open a new browser category, Distortion; the Ring Modulator joins Effect, with the Delay.
 4. **Spoken line:** written first, in each module's rules, and carried in the tile's description until the face is built.
-5. **Handles:** none until the faces are built.
-6. **Reduced motion:** nothing moves. A shape preview changes only when a parameter changes, so it needs no other form.
-7. **Tokens:** the existing ones only. The audio role's colour for the preview's line, as on Dynamics, and the knob, list, and toggle tokens. No new token.
+5. **Handles:** Drive on the Drive and the Shaper, and Bias on the Shaper. None on the others until their faces are built.
+6. **Reduced motion:** the white part of the Drive's and the Shaper's faces steps every 250 ms.
+7. **Tokens:** the audio role's colour for the face's line, as on Dynamics, and the knob, list, and toggle tokens. Two are new, for the band of close turns: `faces.curve.turn_gap` and `faces.curve.turn_alpha` ([The signal form](module-faces.md#the-signal-form)).
 
 ## Help pages and explainers
 
@@ -386,7 +386,7 @@ The questions raised while this spec was drafted, and what was decided.
 | The curves | Seven built-in curves in the order of the table, each with slope 1 at 0 except Harmonic. |
 | The drive range | 0 to 1, unitless for the role, +36 dB on the Shaper, with value text in dB. |
 | Match | Static, from a checked-in table, on by default, at -6 dBFS, with the promise of [rule 12](#shaper-rules). |
-| Harmonic | Drive stays live in Harmonic; the description and the preview show why one clean harmonic needs Drive at 0 dB. |
+| Harmonic | Drive stays live in Harmonic; the description and the face show why one clean harmonic needs Drive at 0 dB. |
 | Drawn | Not built yet: waits for #281. It is the eighth curve, with its slot. #281 is asked for a bend whose integral has a closed form. |
 | Bit Reducer | Smooth is an on and off toggle; the output is not clipped; jitter and dither seeds mix in the channel and the voice. |
 | Faces | None yet; the archetypes of [the checklist](#the-new-module-checklist). |
@@ -407,7 +407,7 @@ The questions raised while this spec was drafted, and what was decided.
 - [x] Each panel matches its table: every widget at its place and size, and the rows that close up land where the spec says. (registry test on the descriptor)
 - [x] Every curve name, mode name, and value text fits its widget without a cut word, at the widest values, the focused value included: Tone's "Thin 100%" at the panel's edge. (test)
 - [x] Value text: Drive in dB on the Shaper and in each Drive mode, Tone's "Dark", "Flat", and "Thin", Bits in whole bits, and the Ring Modulator's Mix as "Dry", "AM", "Ring", and "70% ring". (unit test)
-- [x] Each spoken line matches its sentence exactly, in each variant this spec gives. The shape preview is not in the accessibility tree, and each tile's description holds its spoken line after its neighbours. (unit test)
+- [x] Each spoken line matches its sentence exactly, in each variant this spec gives. Each tile's description holds its spoken line after its neighbours. (unit test)
 - [x] A parameter hidden in a mode is still listed in the inspector with its reason. (unit test)
 - [x] One reference render per curve and per mode, and one for each of the Bit Reducer and the Ring Modulator, identical at block sizes 1, 77, and 512. (test)
 - [x] `tests/no_alloc.rs`: every module, while every parameter changes, allocates nothing. (test)

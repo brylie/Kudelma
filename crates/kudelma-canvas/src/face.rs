@@ -308,8 +308,9 @@ pub struct FaceValue {
     pub handle_meanings: Vec<&'static str>,
     /// For each handle, in handle order, true when it goes down as its
     /// parameter rises now, as the Dynamics' Ratio handle does with Manual
-    /// make-up: a drag that starts then turns its up and down over, so the
-    /// handle follows the pointer. Its keys stay its twin's. Empty for most
+    /// make-up, or for a handle that moves sideways, left, as the Shaper's
+    /// Bias handle does: a drag that starts then turns that axis over, so
+    /// the handle follows the pointer. Its keys stay its twin's. Empty for most
     /// faces (module-faces.md, The level form).
     pub falls: Vec<bool>,
     /// The handles that give way on a tie, by index: where one stands
@@ -1280,23 +1281,27 @@ pub(crate) fn emphasis(layout: &FaceLayout, value: &FaceValue, curve: &FaceCurve
     };
     curve_pieces(layout, curve, width, style)
         .into_iter()
-        .map(|(from, to)| {
-            let delta = to - from;
-            let length = delta.x.hypot(delta.y) + width;
-            let centre = Point::new((from.x + to.x) * 0.5, (from.y + to.y) * 0.5);
-            Shape::new(
-                Rect::new(
-                    Point::new(centre.x - length * 0.5, centre.y - width * 0.5),
-                    Size::new(length, width),
-                ),
-                width * 0.5,
-                audio,
-                Color::TRANSPARENT,
-                0.0,
-            )
-            .turned(delta.y.atan2(delta.x))
-        })
+        .map(|(from, to)| capsule(from, to, width, audio))
         .collect()
+}
+
+/// A line from `from` to `to` as a shape, for the overlay: a turned capsule
+/// `width` wide, whose round ends reach half its width past them.
+fn capsule(from: Point, to: Point, width: f32, colour: Color) -> Shape {
+    let delta = to - from;
+    let length = delta.x.hypot(delta.y) + width;
+    let centre = Point::new((from.x + to.x) * 0.5, (from.y + to.y) * 0.5);
+    Shape::new(
+        Rect::new(
+            Point::new(centre.x - length * 0.5, centre.y - width * 0.5),
+            Size::new(length, width),
+        ),
+        width * 0.5,
+        colour,
+        Color::TRANSPARENT,
+        0.0,
+    )
+    .turned(delta.y.atan2(delta.x))
 }
 
 /// The orange dashed line through a handle, the face's height, at its

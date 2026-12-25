@@ -27,7 +27,10 @@ fn layout() -> FaceLayout {
 fn the_dot_is_white_and_only_while_input_comes() {
     let layout = layout();
     assert!(marks(&layout, &TransferLive::default(), &DARK).is_empty());
-    let live = TransferLive { dot: Some([0.5, 0.4]) };
+    let live = TransferLive {
+        dot: Some([0.5, 0.4]),
+        reach: None,
+    };
     let shapes = marks(&layout, &live, &DARK);
     assert_eq!(shapes.len(), 1);
     let [x, y, width, height] = shapes[0].rect();
@@ -184,4 +187,99 @@ fn the_ends_clear_a_handle_on_the_floor() {
         "{text_top} {handle_bottom}"
     );
     assert!(text_top + size * crate::face::LINE_HEIGHT <= layout.area.y + layout.area.height + 1e-3);
+}
+
+/// The part of a curve between two places starts and ends on them, on the
+/// line, and a span past the curve draws all of it.
+#[test]
+fn the_reach_is_cut_on_the_curve() {
+    let curve = [[0.0, 0.0], [0.5, 0.5], [1.0, 0.5]];
+    let part = between(&curve, [0.25, 0.75]);
+    assert_eq!(part, [[0.25, 0.25], [0.5, 0.5], [0.75, 0.5]]);
+    assert_eq!(between(&curve, [0.0, 1.0]), curve);
+    assert!(between(&curve, [0.5, 0.5]).is_empty());
+}
+
+/// The part the sound uses is white, with its span on the floor, and the
+/// handle is drawn over it.
+#[test]
+fn the_reach_is_white_and_under_the_handle() {
+    let layout = layout();
+    let value = FaceValue {
+        curves: vec![crate::face::FaceCurve {
+            points: vec![[0.0, 0.0], [0.5, 0.5], [1.0, 1.0]],
+            ..Default::default()
+        }],
+        handles: vec![crate::face::HandlePlace {
+            x: 0.65,
+            y: 0.65,
+            shown: true,
+            lifted: false,
+        }],
+        picture: crate::face::FacePicture::Transfer(TransferPicture::default()),
+        ..FaceValue::default()
+    };
+    let shapes = reach_marks(&layout, &value, [0.25, 0.75], true, &DARK);
+    let white = kudelma_ui::paint::packed(DARK.faces.now);
+    let handle = crate::face::handle_marks(&layout, &value, &DARK);
+    assert_eq!(
+        shapes.len(),
+        3 + handle.len(),
+        "two pieces of curve, the span, and the handle"
+    );
+    assert!(shapes[..3].iter().all(|shape| shape.fill() == white));
+    assert!(
+        shapes[3..].iter().all(|shape| shape.fill() != white),
+        "the handle is drawn over the white"
+    );
+}
+
+/// The module's words take the place of the axis's ends, at the left.
+#[test]
+fn a_signals_words_stand_at_the_left() {
+    let layout = layout();
+    let picture = TransferPicture {
+        words: "Drive +12 dB, Overdrive".to_string(),
+        ..TransferPicture::default()
+    };
+    let labels = labels(&layout, &picture);
+    assert_eq!(labels.len(), 1);
+    assert_eq!(labels[0].0, "Drive +12 dB, Overdrive");
+    assert!(labels[0].1.x < layout.plot.x);
+}
+
+/// Turns closer than the turn gap draw as one band, from the stretch's
+/// lowest to its highest value, with no lines inside it; lines either side
+/// of it stay lines, and a curve with turns far apart is all lines
+/// (module-faces.md, The signal form).
+#[test]
+fn close_turns_are_one_band() {
+    let gap = DARK.faces.curve.turn_gap;
+    let zigzag: Vec<Point> = (0..12)
+        .map(|i| {
+            let x = i as f32 * gap * 0.5;
+            let y = if (2..10).contains(&i) {
+                [10.0, 30.0][i % 2]
+            } else {
+                20.0
+            };
+            Point::new(x, y)
+        })
+        .collect();
+    let pieces = turn_pieces(&zigzag, gap);
+    let bands: Vec<Rect> = pieces
+        .iter()
+        .filter_map(|piece| match piece {
+            Piece::Band(rect) => Some(*rect),
+            Piece::Line(..) => None,
+        })
+        .collect();
+    assert_eq!(bands.len(), 1, "{pieces:?}");
+    assert_eq!((bands[0].y, bands[0].height), (10.0, 20.0));
+    assert!(matches!(pieces.first(), Some(Piece::Line(..))));
+    assert!(matches!(pieces.last(), Some(Piece::Line(..))));
+    let wide: Vec<Point> = zigzag.iter().map(|p| Point::new(p.x * 4.0, p.y)).collect();
+    let lines = turn_pieces(&wide, gap);
+    assert!(lines.iter().all(|piece| matches!(piece, Piece::Line(..))));
+    assert_eq!(lines.len(), wide.len() - 1);
 }

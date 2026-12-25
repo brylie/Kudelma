@@ -140,6 +140,12 @@ crate::group! {
         /// How far in from the plot's right edge a line that runs past it
         /// starts to fade out, so it reads as going on, not as cut off.
         fade: Size,
+        /// How close a curve's turns may come before they are drawn as one
+        /// band, as close stems merge: closer lines would alias into a
+        /// ragged block (module-faces.md, The signal form).
+        turn_gap: Size,
+        /// How strongly that band is filled with the curve's colour.
+        turn_alpha: Ratio,
     }
 }
 
