@@ -205,7 +205,9 @@ fn a_long_run_with_the_pedal_down_plays_every_key() {
             .chain([pedal(900, 0, 0)]);
         let render = play(voices, events);
         for (frame, note) in keys {
-            let frame = frame as usize;
+            // A key that steals a voice drops its gate for one frame first,
+            // as any steal does, so the key sounds from the next frame.
+            let frame = frame as usize + 1;
             let starts = (0..voices).any(|voice| {
                 gate(&render, voice)[frame] == 1.0
                     && render.voice_output(output!(NOTE_IN, "pitch"), voice, 0)[frame]
@@ -291,4 +293,108 @@ fn a_manager_channel_acts_on_its_members() {
             .map(|e| e.from_input(input)),
     );
     assert_eq!(gate(&ended, 0)[100], 0.0, "120 on the manager ends a member's note");
+}
+
+/// With Sustain pedal off, MIDI Note ignores controller 64, as before the
+/// setting.
+#[test]
+fn the_setting_off_ignores_the_pedal() {
+    let render = Harness::new(&NOTE_IN)
+        .frames(FRAMES)
+        .param(param!(NOTE_IN, "voices"), 4.0)
+        .param(param!(NOTE_IN, "sustain"), 0.0)
+        .midi([
+            MidiEvent::note_on(10, 0, 60, 100),
+            pedal(50, 0, 127),
+            MidiEvent::note_off(100, 0, 60),
+        ])
+        .check_block_sizes();
+    assert_eq!(gate(&render, 0)[100], 0.0);
+}
+
+/// Turning Sustain pedal off while notes wait ends them.
+#[test]
+fn turning_the_setting_off_ends_the_waiting_notes() {
+    let render = Harness::new(&NOTE_IN)
+        .frames(FRAMES)
+        .param(param!(NOTE_IN, "voices"), 4.0)
+        .param_at(300.0 / 48_000.0, param!(NOTE_IN, "sustain"), 0.0)
+        .midi([
+            MidiEvent::note_on(10, 0, 60, 100),
+            pedal(50, 0, 127),
+            MidiEvent::note_off(100, 0, 60),
+        ])
+        .check_block_sizes();
+    assert_eq!(gate(&render, 0)[290], 1.0, "the note waits while the setting is on");
+    assert_eq!(gate(&render, 0)[310], 0.0, "it ends once the setting is off");
+}
+
+/// 123 and 121 on an MPE manager channel act on the member channels, as
+/// the manager's pedal does.
+#[test]
+fn notes_off_and_reset_on_a_manager_channel_reach_its_members() {
+    let input = MidiInputId(1);
+    let zone = [
+        MidiEvent::control_change(0, 0, 101, 0),
+        MidiEvent::control_change(0, 0, 100, 6),
+        MidiEvent::control_change(0, 0, 6, 3),
+    ];
+    let notes_off = play(
+        4,
+        zone.into_iter()
+            .chain([
+                MidiEvent::note_on(10, 1, 60, 100),
+                MidiEvent::control_change(100, 0, 123, 0),
+            ])
+            .map(|e| e.from_input(input)),
+    );
+    assert_eq!(
+        gate(&notes_off, 0)[100],
+        0.0,
+        "123 on the manager lets go of a member's key"
+    );
+    let reset = play(
+        4,
+        zone.into_iter()
+            .chain([
+                MidiEvent::note_on(10, 1, 60, 100),
+                pedal(50, 0, 127),
+                MidiEvent::note_off(100, 1, 60),
+                MidiEvent::control_change(200, 0, 121, 0),
+            ])
+            .map(|e| e.from_input(input)),
+    );
+    assert_eq!(gate(&reset, 0)[199], 1.0);
+    assert_eq!(
+        gate(&reset, 0)[200],
+        0.0,
+        "121 on the manager lifts the pedal for its members"
+    );
+}
+
+/// On an MPE member channel, a waiting note stops following the channel
+/// once a new note starts on it, since the channel's bend then belongs to
+/// the new note.
+#[test]
+fn a_waiting_member_note_stops_following_a_new_note_on_its_channel() {
+    let input = MidiInputId(1);
+    let render = play(
+        4,
+        [
+            MidiEvent::control_change(0, 0, 101, 0),
+            MidiEvent::control_change(0, 0, 100, 6),
+            MidiEvent::control_change(0, 0, 6, 3),
+            MidiEvent::note_on(10, 1, 60, 100),
+            pedal(50, 0, 127),
+            MidiEvent::note_off(100, 1, 60),
+            MidiEvent::note_on(200, 1, 64, 100),
+            MidiEvent::pitch_bend(300, 1, 4096),
+        ]
+        .map(|e| e.from_input(input)),
+    );
+    let waiting = render.voice_output(output!(NOTE_IN, "pitch"), 0, 0);
+    let new = render.voice_output(output!(NOTE_IN, "pitch"), 1, 0);
+    assert_eq!(gate(&render, 0)[350], 1.0, "the first note still waits");
+    assert_eq!(waiting[350], waiting[250], "it no longer follows the channel's bend");
+    assert!(new[350] > new[250], "the new note follows it");
 }
