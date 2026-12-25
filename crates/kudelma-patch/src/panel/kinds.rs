@@ -64,6 +64,9 @@ pub struct ItemFacts {
     pub values: usize,
     /// True for a whole number from 0 to 1.
     pub switch: bool,
+    /// True for a whole number with exactly two names, neither held back,
+    /// which a two-way box can show (panel-widgets.md, Two-way box).
+    pub two_way: bool,
     /// True for a display value that holds one-sample triggers.
     pub trigger: bool,
 }
@@ -85,6 +88,7 @@ impl ItemFacts {
             choices: 0,
             values: 0,
             switch: false,
+            two_way: false,
             trigger: false,
         }
     }
@@ -107,6 +111,7 @@ impl ItemFacts {
                 if spec.options.integer {
                     facts.values = spec.value_count();
                     facts.switch = spec.min == 0.0 && spec.max == 1.0;
+                    facts.two_way = facts.values == 2 && facts.choices > 0 && spec.left_out_choices().is_empty();
                 }
             }
             ItemKind::Display | ItemKind::Output => {
@@ -196,6 +201,7 @@ impl ItemFacts {
             },
             PanelKind::Toggle => WidgetKind::Toggle,
             PanelKind::Select => WidgetKind::Select,
+            PanelKind::TwoWay => WidgetKind::TwoWay,
             PanelKind::Button => match self.own {
                 WidgetKind::Button { .. } => self.own,
                 _ => return None,
@@ -235,6 +241,7 @@ impl ItemFacts {
             (ItemKind::Param, WidgetKind::Toggle | WidgetKind::Select | WidgetKind::TwoWay) => match kind {
                 PanelKind::Toggle => self.switch,
                 PanelKind::Select => (1..=MAX_SELECT_VALUES).contains(&self.values),
+                PanelKind::TwoWay => self.two_way,
                 _ => false,
             },
             (ItemKind::Display, _) if self.trigger => kind == PanelKind::Light,
@@ -258,9 +265,8 @@ pub fn kind_of(kind: &WidgetKind) -> PanelKind {
         WidgetKind::Fader { vertical: false, .. } => PanelKind::HorizontalFader,
         WidgetKind::Number { .. } => PanelKind::Number,
         WidgetKind::Toggle => PanelKind::Toggle,
-        // A surface has no two-way box of its own yet, so it shows one as
-        // the select list it was before (panel-widgets.md, Two-way box).
-        WidgetKind::Select | WidgetKind::TwoWay => PanelKind::Select,
+        WidgetKind::Select => PanelKind::Select,
+        WidgetKind::TwoWay => PanelKind::TwoWay,
         WidgetKind::Button { .. } => PanelKind::Button,
         WidgetKind::Light => PanelKind::Light,
         WidgetKind::Readout { .. } => PanelKind::Readout,

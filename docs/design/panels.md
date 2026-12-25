@@ -31,6 +31,7 @@ Every panel uses the same widget set.
 | Fader, horizontal or vertical | Continuous values where a long throw helps. |
 | Toggle | On or off. |
 | Select list | Any named choice, as a menu. |
+| Two-way box | A choice of exactly two names, which a click changes ([two-way box](panel-widgets.md#two-way-box)). |
 | Button | A momentary action or trigger. |
 | XY pad | Two parameters at once. |
 
@@ -361,7 +362,7 @@ Opened by a right-click, Alt+Enter, Shift+F10, the Menu key, or a screen reader'
 - **Every item:** last, **Add to selection**, or **Remove from selection** when it is selected, also when it is the only one. *Why:* a screen reader's Click selects one item alone, and it has no other way to select several. *Why last:* what the item itself can do comes first.
 - **An item in a selection of several** has **Group** and **Delete** for all of them, **Remove from selection** for itself, and nothing more. Group that cannot act is dimmed and says why: "Select a control", or "A frame cannot hold a frame".
 - **A widget:** **Show as**, **Reset clip** on a meter with a clip light, **Caption…**, on the front panel **Controller slot…**, and **Unexpose**.
-  - **Show as** is a group of radio items, one for each widget of the same group ([panel widgets](panel-widgets.md#the-baseline-set)), such as Knob, Fader, Horizontal fader, and Number. For a named choice it offers a select list; for on and off a toggle too. No widget shows every choice at once ([Panel layout](#panel-layout), principle 6). The widget the module itself shows is always offered. The chosen one has the mark. The new widget has its own size, and keeps its corner where there is room, else it goes to the nearest free place. A widget with one choice has no group.
+  - **Show as** is a group of radio items, one for each widget of the same group ([panel widgets](panel-widgets.md#the-baseline-set)), such as Knob, Fader, Horizontal fader, and Number. For a named choice it offers a select list; for on and off a toggle too; for exactly two names, neither held back, a two-way box too. No widget shows every choice at once ([Panel layout](#panel-layout), principle 6). The widget the module itself shows is always offered. The chosen one has the mark. The new widget has its own size, and keeps its corner where there is room, else it goes to the nearest free place. A widget with one choice has no group.
   - **Caption…** and **Controller slot…** go to the inspector's row ([Edit](#edit)). Controller slot… is there where its row is.
 - **A label:** **Edit text…** and **Delete**.
 - **A frame:** **Rename…** and **Ungroup**.
@@ -424,7 +425,7 @@ panel: Some(Panel(
 ```
 
 - `bind` names an exposed item. A panel with no `panel` field gets the derived one ([exposed controls](#exposed-controls-in-a-sub-patch)). Exposing alone never adds the field.
-- `kind` is one of Knob, Fader, HorizontalFader, Number, Toggle, Select, Button, Light, Readout, Meter, Scope, and Crossings, a whole crossing grid ([below](#a-crossing-grid-on-a-designed-panel)). What else a widget needs, such as a button's mode, comes from the item. *Why:* the module says these, and a copy in the file could disagree with it.
+- `kind` is one of Knob, Fader, HorizontalFader, Number, Toggle, Select, TwoWay, Button, Light, Readout, Meter, Scope, and Crossings, a whole crossing grid ([below](#a-crossing-grid-on-a-designed-panel)). What else a widget needs, such as a button's mode, comes from the item. *Why:* the module says these, and a copy in the file could disagree with it.
 - The file lists widgets, labels, and frames each in [reading order](#focus-order). A file in another order is read, and saved in this one, with nothing said: it is not a repair. *Why:* the order in the list is the order the keys and a screen reader go in, so there is one order to keep, and moving a widget and moving it back leaves the file as it was.
 - `at` is the column and row of the top-left corner. `caption` is the text under the widget on this panel, and what a screen reader calls it there. *Why:* the spoken name must hold the words on the screen (WCAG 2.2, 2.5.3). `slot` is the controller slot of a widget on the front panel. On another panel it is kept and does nothing. `size` is written for a meter or a scope that is larger than its own size. A field that is not set is not written.
 - A library file's panel is the panel of the sub-patch it becomes, and opening the file alone keeps it ([sub-patches](sub-patches.md)).

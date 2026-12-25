@@ -128,3 +128,60 @@ fn a_screen_reader_meets_a_button_whose_name_follows_the_choice() {
     assert_eq!(node.name(), Some("Time mode: Notes"));
     assert_eq!(node.description(), Some("Press for Seconds."));
 }
+
+/// A sub-patch whose tile exposes a `test.two-way` module's Time mode.
+const EXPOSED: &str = r#"Patch(
+    version: 1,
+    subpatches: {
+        "timing": SubPatch(
+            metadata: Metadata(name: "Timing"),
+            modules: [
+                PatchModule(id: 1, kind: "core.struct.input@1", label: Some("in")),
+                PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out")),
+                PatchModule(id: 9, kind: "test.two-way@1"),
+            ],
+            cables: [
+                PatchCable(from: (1, "out"), to: (9, "in")),
+                PatchCable(from: (9, "out"), to: (4, "in")),
+            ],
+            exposed: [Exposed(name: "Time mode", module: 9, param: "time_mode")],
+        ),
+    },
+    modules: [
+        PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("timing")),
+    ],
+)"#;
+
+/// On a surface a two-way box is the same control as on its tile: drawn
+/// as one, and a click there changes the choice inside in one undo step
+/// (panel-widgets.md, Two-way box, On a surface).
+#[test]
+fn a_click_on_a_surface_changes_the_choice_as_on_its_tile() {
+    let mut ui = Ui::with_app(crate::surface::app_tests::app_of(EXPOSED));
+    ui.resize(1400.0, 1200.0);
+    let _ = ui.redraw();
+    ui.centre_on(2);
+    let shown = |ui: &Ui| ui.app().session.values.get(2, 0).map(|value| value.position);
+    let kind = &ui.app().session.scene.module(2).expect("the tile").panel.widgets[0].kind;
+    assert!(
+        matches!(kind, kudelma_canvas::WidgetViewKind::TwoWay { .. }),
+        "{kind:?}"
+    );
+    assert_eq!(shown(&ui), Some(0.0), "Seconds");
+    let rect = ui
+        .app()
+        .session
+        .scene
+        .module(2)
+        .and_then(|m| m.widget_bounds(0))
+        .expect("the box");
+    let at = ui.canvas().to_window(rect.center());
+    let _ = ui.move_to(at);
+    let _ = ui.press();
+    let _ = ui.release();
+    let _ = ui.redraw();
+    assert_eq!(shown(&ui), Some(1.0), "Notes");
+    let _ = ui.app_mut().send(Message::Undo);
+    let _ = ui.redraw();
+    assert_eq!(shown(&ui), Some(0.0), "one undo is back to Seconds");
+}

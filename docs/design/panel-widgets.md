@@ -290,7 +290,7 @@ A two-way box is for two equal choices, where neither is "not doing it", such as
 - **Hover text:** its value line says what a click does: "Seconds. Click for Notes."
 - **Screen reader:** a **button** named by its caption and its current choice, "Time mode: Seconds", whose description says what a press does, "Press for Notes." After a press its name is "Time mode: Notes". It has no pressed state. *Why a button:* the APG Button pattern allows a label that changes, and says a button whose label changes needs no pressed state. *Why not a switch:* the APG Switch pattern says a switch is on or off and its label does not change; Seconds and Notes are not on and off. *Why not a radio group:* it would announce two options where the screen shows one box, and its arrows wrap round.
 - **Modulation and MIDI learn:** as on a select list. A dot shows modulation, the box shows the base choice, and a controller sweep moves between the two choices.
-- **On a surface:** an exposed two-way box is shown as a select list, saved as `"select"`, since a surface has no kind of its own for it.
+- **On a surface:** an exposed two-way box is the same control there, saved as `TwoWay`, and a click changes it as on the tile. Show as offers it for any choice of exactly two names, neither held back, and a select list in its place.
 - **Size:** 6 × 3, as a select list, or wider where the panel says so, and never narrower than 5. The text keeps the same gap before the pips as a list's text before its arrow, so a name is cut sooner than in a list of the same width. *Why 5, where a list may be 4:* the two pips are wider than the arrow, and at 4 even "Peak" does not fit.
 
 ### Which choice widget?
@@ -991,5 +991,4 @@ Deferred on purpose, each with the moment it will be decided:
 - **Tunings with more than 64 notes per octave.** Wait until someone asks.
 - **A stereo mode on the spectrum** that shows both sides. For now it shows their mean. Decide when someone needs to compare the sides.
 - **The width of a bar.** At 100% zoom a bar is 13 px wide, under the 24 px of WCAG 2.2, SC 2.5.8. The keys and Set value… reach every bar. Whether a drawing surface counts as the criterion's "essential" exception is Brylie's to accept.
-- **A two-way box's hover look.** A two-way box shows no change on hover, as no canvas control does. A small lift, as a button would have, waits until a canvas control has a hover look of its own to follow.
 - **Polar views** on the XY scope and the XY pad. Decide when the spatialiser (MT-FX-10) is designed.
