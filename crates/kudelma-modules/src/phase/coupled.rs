@@ -144,12 +144,12 @@ pub static COUPLED: ModuleDescriptor = ModuleDescriptor {
     // output, not one set (module-faces.md, A lamp beside one jack).
     panel: Panel::new(
         11,
-        11,
+        12,
         &[
-            Widget::face(0, 0, 11, 8, &COUPLED_FACE),
-            Widget::knob(1, 8, "rate"),
-            Widget::knob(4, 8, "spread"),
-            Widget::knob(7, 8, "pull"),
+            Widget::face(0, 0, 11, 9, &COUPLED_FACE),
+            Widget::knob(1, 9, "rate"),
+            Widget::knob(4, 9, "spread"),
+            Widget::knob(7, 9, "pull"),
             Widget::light(0, 0, "fired1").beside("fire1"),
             Widget::light(0, 0, "fired2").beside("fire2"),
             Widget::light(0, 0, "fired3").beside("fire3"),

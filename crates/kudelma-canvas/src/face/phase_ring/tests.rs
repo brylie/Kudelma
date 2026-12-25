@@ -348,13 +348,13 @@ fn a_ring_of_steps_has_no_arc_over_its_cells() {
     assert!(arcs(Vec::new()) > 0, "a plain ring keeps its arc");
 }
 
-/// Coupled Phases' picture in its face, 11 by 8 grid units.
+/// Coupled Phases' picture in its face, 11 by 9 grid units.
 fn runners() -> (FaceLayout, RingPicture) {
     let picture = RingPicture {
         runners: true,
         ..RingPicture::default()
     };
-    let mut face = sized(false, None, (11, 8));
+    let mut face = sized(false, None, (11, 9));
     face.archetype = Archetype::PhaseRing(false);
     (face, picture)
 }
@@ -439,6 +439,14 @@ fn the_numbers_never_meet_a_dot_or_one_another() {
         let mut named: Vec<usize> = said.iter().flat_map(|(group, _)| group.clone()).collect();
         named.sort_unstable();
         assert_eq!(named, [0, 1, 2, 3], "{phases:?}");
+        // A label names dots near one another, so it still tells them apart
+        // from the rest.
+        for (group, _) in &said {
+            for (&a, &b) in group.iter().flat_map(|a| group.iter().map(move |b| (a, b))) {
+                let apart = (phases[a].unwrap_or(0.0) - phases[b].unwrap_or(0.0)).abs();
+                assert!(apart.min(1.0 - apart) <= 0.27, "{phases:?}: {group:?}");
+            }
+        }
         for (i, (_, room)) in said.iter().enumerate() {
             for x in [room.x, room.x + room.width] {
                 for y in [room.y, room.y + room.height] {

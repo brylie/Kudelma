@@ -126,7 +126,7 @@ Here `f(p) = p (2 - p)`, so `p = 1 - sqrt(1 - x)`, which needs only exact arithm
 | Pull (`pull`) | 0 to 0.5, shown as a percent | 0.1 | How far each firing raises the other states. |
 | Seed (`seed`) | 1 to 65,535 | 1 | Picks each `d_i` and each start. In the inspector. |
 
-The panel is a [phase ring](module-faces.md#the-phase-ring-as-built) with a dot for each phase, 11 by 8 grid units, above the Rate, Spread, and Pull knobs. The display `together` is how many of the phases last fired within 2 ms of one another, 0 before the first.
+The panel is a [phase ring](module-faces.md#the-phase-ring-as-built) with a dot for each phase, 11 by 9 grid units, above the Rate, Spread, and Pull knobs. The display `together` is how many of the phases last fired within 2 ms of one another, 0 before the first.
 
 Rules:
 
