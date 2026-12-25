@@ -272,7 +272,7 @@ fn curve() {
         .check(reference!("curve"));
 }
 
-/// Reference render for `core.mod.segment-envelope` with its default shape:
+/// Reference render for `core.mod.drawn-envelope` with its default shape:
 /// a gate held past the hold point, released, then a retrigger in the
 /// middle of the release.
 #[test]
@@ -293,7 +293,7 @@ fn segment_envelope() {
         .check(reference!("segment_envelope"));
 }
 
-/// Reference render for `core.mod.segment-envelope` with a drawn loop and
+/// Reference render for `core.mod.drawn-envelope` with a drawn loop and
 /// bent segments: it cycles while the gate is high and releases from the
 /// loop's end.
 #[test]
