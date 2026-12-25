@@ -61,7 +61,7 @@ Places a sound in a space: a small room, a large hall, a bright, dense plate, a 
 
 ## When to use it
 
-Use the Reverb to place a sound in a space, from a small room to a wash with no end in sight. On an effects send, set Mix to 1.
+Use the Reverb to place a sound in a space, from a small room to a wash with no end in sight. On an effects send, set Mix to 100%.
 
 Pick a **Mode** first. Your knobs stay where they are, so you can compare two spaces with the same settings:
 
@@ -72,7 +72,7 @@ Pick a **Mode** first. Your knobs stay where they are, so you can compare two sp
 - **Spring:** the bouncing twang of a spring tank in a guitar amplifier.
 - **Shimmer:** a hall whose tail climbs or sinks in pitch.
 
-**Try this:** play short drum hits in Room, with Decay at 0.6 s and Mix at 0.3. The drums move into a room around you. Then choose Hall and turn Decay up to 3 s.
+**Try this:** play short drum hits in Room, with Decay at 0.6 s and Mix at 30%. The drums move into a room around you. Then choose Hall and turn Decay up to 3 s.
 
 ## Example patch
 
