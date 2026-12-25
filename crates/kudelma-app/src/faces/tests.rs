@@ -15,6 +15,7 @@ pub(super) const TEMPO: kudelma_core::Tempo = kudelma_core::Tempo {
 };
 
 mod drag;
+mod modulated_count;
 mod readouts;
 mod snapshot_age;
 
@@ -583,7 +584,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     );
     assert_eq!(faces[6], 1, "the Envelope");
     assert_eq!(faces[7], 3, "the Transport, the Counter, and Clock Divide");
-    assert_eq!(faces[8], 2, "the LFO and the Oscillator");
+    assert_eq!(faces[8], 3, "the LFO, Phase Mirror, and the Oscillator");
     assert_eq!(
         faces[9], 6,
         "Compare, Slew, Sample and Hold, Random, Ring Modulator, and Multiply"
