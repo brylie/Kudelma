@@ -62,7 +62,7 @@ Use the Wave Shaper to make a sound warmer, brighter, or rougher. It bends the w
 - **Hard clip:** a flat top, bright and buzzy.
 - **Fold:** the wave folds back at the edge. More Drive gives a brighter tone that moves.
 - **Rectify:** turns the bottom half up. A sine sounds an octave higher.
-- **Half rectify:** keeps only the top half. Hollow and reedy.
+- **Half rectify:** keeps only the top half. Reedy and full.
 - **Harmonic:** turns a sine into one of its harmonics.
 
 **Try this:** play a sine through Fold. Set Drive to 0 dB, and turn it up slowly. New tones come in above the note. Then send an envelope to Drive, and each note opens and closes.
