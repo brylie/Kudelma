@@ -375,6 +375,7 @@ fn all_lists_every_timer() {
         Timer::AudioPoll => 5,
         Timer::MidiGhosts => 6,
         Timer::DropsDone => 7,
+        Timer::ChoiceWords => 8,
     };
     let mut places: Vec<usize> = Timer::ALL.into_iter().map(place).collect();
     places.sort_unstable();

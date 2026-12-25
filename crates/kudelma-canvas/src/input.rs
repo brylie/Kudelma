@@ -312,7 +312,7 @@ pub struct DrawKey {
     larger: bool,
     panel_edit: Option<PanelEdit>,
     expose_tip: Option<String>,
-    icons: Option<u64>,
+    icons: Option<(u64, u64, u64)>,
 }
 
 /// The view a framing uses in place of fitting the whole scene. See
@@ -756,7 +756,7 @@ impl<'a> CanvasModel<'a> {
             larger: *larger,
             panel_edit: panel_edit.cloned(),
             expose_tip: expose_tip.map(str::to_string),
-            icons: icons.map(|map| map.key),
+            icons: icons.map(|map| (map.key, map.swaps, map.said)),
         }
     }
 

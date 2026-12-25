@@ -95,6 +95,8 @@ fn icon(module: u32, column: f32, row: f32) -> IconTile {
             format!("Module {module}"),
         )],
         title: format!("Module {module}"),
+        choice: None,
+        live: None,
         icon: Some((square, ("M1 1L15 15", ""))),
     }
 }
@@ -103,6 +105,8 @@ fn icon(module: u32, column: f32, row: f32) -> IconTile {
 fn map() -> IconMap {
     IconMap {
         key: 7,
+        swaps: 0,
+        said: 0,
         size: Size::new(320.0, 240.0),
         text_size: 11.0,
         icons: vec![
