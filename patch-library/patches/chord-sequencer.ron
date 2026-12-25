@@ -19,7 +19,7 @@ Patch(
         name: "Chord sequencer",
         description: "A Chord Sequencer plays C, A minor, F, and G7, one chord a bar, voice-led, into an eight-voice saw synth.",
         authors: ["Kudelma contributors"],
-        tags: ["chords", "sequencer", "polyphonic", "voice leading"],
+        tags: ["chords", "sequencer", "polyphonic", "voice-leading"],
         license: "CC0-1.0",
         self_playing: true,
     ),

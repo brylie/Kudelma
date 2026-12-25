@@ -854,11 +854,7 @@ fn sequence_grid(g: &mut Gallery, zoom: f32) -> u32 {
 fn chord_grid(g: &mut Gallery, entries: &[(usize, kudelma_core::ChordEntry)], zoom: f32) -> Recording {
     use kudelma_core::{Pattern, SlotData};
     let app = g.ui.app_mut();
-    let id = app
-        .session
-        .controller
-        .add_module(&note::CHORD_SEQUENCER)
-        .expect("Chord");
+    let id = (app.session.controller.add_module(&note::CHORD_SEQUENCER)).expect("Chord Sequencer");
     // Clear of the patch's transport tile.
     app.session.positions.insert(id.0, (600.0, 0.0));
     app.commit();
