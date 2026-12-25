@@ -50,6 +50,7 @@ Overview first, then the settings, then the theory for those who want it. *Why t
 The app shows the page in this order. In the Markdown file the tables come first, because the generated part is above the marker line.
 
 - **About 250 words by hand,** without code and links, and up to 400 with a reason in the pull request. *Why:* half of the pages are under 200 words already. The longest have about 1,000, which few people read.
+- **No tables in the notes.** The app's help view shows none there (`every_bundled_page_uses_only_helps_markdown`). Use a list.
 - **Say each thing once.** The tables hold ranges and defaults, so the notes do not repeat them.
 - **Nothing is lost.** A line that is cut stands in the spec or an explainer, or moves there first.
 - **History is general and has a source.** It names no product and no maker (ADR-0018).
