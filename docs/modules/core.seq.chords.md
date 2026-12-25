@@ -41,8 +41,8 @@ Plays a row of chords from its own lane, as notes on several voices, and moves e
 | **Division** (`division`) | 1 to 64, whole numbers | 1 | Steps per phase cycle, used in Phase mode or with a phase cable. |
 | **Steps** (`steps`) | 1 to 64, whole numbers | 4 | How many steps the lane plays. |
 | **Octave** (`octave`) | -4 to 4 oct, whole numbers | 0 oct | Moves every chord up or down by this many octaves. |
-| **Inversion** (`inversion`) | 0 to 3, whole numbers | 0 | How many of the lowest notes move up an octave, for steps set to Module setting. With Voice leading on, it reaches only the first chord of the lane. |
-| **Spread** (`spread`) | 0 to 3, whole numbers | 0 | How far the notes open up over the octaves, for steps set to Module setting. |
+| **Invert** (`inversion`) | 0 to 3, whole numbers | 0 | Moves the lowest notes up an octave, for every chord on Auto. With Voice leading on, only the first chord: the others follow it. |
+| **Spread** (`spread`) | 0 to 3, whole numbers | 0 | How far the notes open up over the octaves, for steps with no spread of their own. |
 | **Voice leading** (`voice_leading`) | Off or On | On | On: each chord after the first takes the inversion and octave that move its notes least from the chord before it in the lane. |
 | **Voices** (`voices`) | 1 to 16, whole numbers | 8 | With fewer voices than notes, the oldest note is stolen first, often the 7th. |
 | **Mode** (`mode`) | Oldest, Quietest, Legato, or Retrigger | Oldest | How notes steal voices, or how a single voice articulates notes. |
@@ -63,7 +63,7 @@ Plays a row of chords from its own lane, as notes on several voices, and moves e
 - Number: **Steps** (`steps`)
 - Number: **Voices** (`voices`)
 - Number: **Octave** (`octave`)
-- Number: **Inversion** (`inversion`)
+- Number: **Invert** (`inversion`)
 - Toggle: **Voice leading** (`voice_leading`)
 - Select: **Mode** (`mode`)
 
@@ -79,7 +79,7 @@ Put it in front of a synth in place of MIDI Note, and it plays a row of chords o
 - **Source**: Phase follows the bar when nothing is in the **Phase** input, and **Division** sets the steps per bar. Clock moves one step per clock. Select plays the step the **Select** input points at. A cable in **Phase** drives the lane in every mode.
 - **Gate**: with no cable, it follows play, so stopping the transport releases the chord. With a cable, a rise strikes the chord of the step and a fall releases it.
 - **Voice leading**, on for a new module, picks each chord's inversion so its notes move as little as they can from the chord before it in the lane. Notes two chords share stay, and the others move by small steps, so chords written by name connect smoothly with no inversions worked out by hand. The first chord of the lane keeps its own inversion, and every chord stays within half an octave of it, so a long row does not drift up or down. A step with its own inversion keeps it. Turn Voice leading off to play every chord as written.
-- **Inversion** and **Spread** voice every step that has no voicing of its own; with Voice leading on, Inversion reaches only the first chord. Inversion moves the lowest notes up an octave; Spread, in the inspector, opens the chord over more octaves. **Octave** moves every chord.
+- **Invert** and **Spread** voice every step that has no voicing of its own; with Voice leading on, Invert reaches only the first chord. Invert moves the lowest notes up an octave; Spread, in the inspector, opens the chord over more octaves. **Octave** moves every chord.
 - **Voices** defaults to 8. With fewer voices than notes, a note is stolen by **Mode**. A stolen note stays silent until the next gate, or until it leaves the chord and comes back.
 
 ## Example patch

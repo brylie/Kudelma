@@ -214,8 +214,8 @@ pub static CHORD_SEQUENCER: ModuleDescriptor = ModuleDescriptor {
         .signed(),
         whole(
             "inversion",
-            "Inversion",
-            "How many of the lowest notes move up an octave, for steps set to Module setting. With Voice leading on, it reaches only the first chord of the lane.",
+            "Invert",
+            "Moves the lowest notes up an octave, for every chord on Auto. With Voice leading on, only the first chord: the others follow it.",
             0.0,
             3.0,
             0.0,
@@ -223,7 +223,7 @@ pub static CHORD_SEQUENCER: ModuleDescriptor = ModuleDescriptor {
         whole(
             "spread",
             "Spread",
-            "How far the notes open up over the octaves, for steps set to Module setting.",
+            "How far the notes open up over the octaves, for steps with no spread of their own.",
             0.0,
             3.0,
             0.0,

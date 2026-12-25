@@ -44,6 +44,9 @@ pub(super) const KEYS_NOT_FROM_LABELS: &[AnyKey] = &[
     AnyKey::Param(param!(note::CHORD_SEQUENCER, "read")),
     // The Chord Sequencer's step reader, shared, so it keeps its key.
     AnyKey::Param(param!(note::ARPEGGIATOR, "read")),
+    // Labelled "Invert", not "Inversion", so it does not share a name with
+    // the step's own Inversion list; the key stays, as patch files hold it.
+    AnyKey::Param(param!(note::CHORD_SEQUENCER, "inversion")),
     // A sharp note name: the label writes `#`, which a key cannot hold.
     AnyKey::Output(output!(note::NOTE_VALUES, "c_sharp")),
     AnyKey::Output(output!(note::NOTE_VALUES, "d_sharp")),

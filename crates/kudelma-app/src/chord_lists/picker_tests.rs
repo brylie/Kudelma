@@ -171,7 +171,7 @@ fn the_keys_alone_write_a_minor_first_inversion_at_step_3() {
     pick_by_keys(&mut ui, 1);
     key(&mut ui, Key::Tab);
     assert_eq!(focused(&mut ui), Some(list_id(1, ChordField::Inversion)));
-    // Module setting, root position, first inversion.
+    // Auto, root position, first inversion.
     pick_by_keys(&mut ui, 2);
     let want = chord("A", ChordShape::Minor, Some(1));
     assert_eq!(entry(ui.app(), 1, 2), Some(want));
@@ -448,7 +448,7 @@ fn read_lists(ui: &mut Ui) -> [String; 3] {
 }
 
 /// A screen reader hears each kind of cell through its three lists: a
-/// scale step, a scale shape on a name, "Module setting", Continue, Rest,
+/// scale step, a scale shape on a name, "Auto", Continue, Rest,
 /// and an inert list's reason; and its actions pick as the keys do
 /// (p2-modules.md, The chord picker).
 #[test]
@@ -463,7 +463,7 @@ fn a_screen_reader_reads_each_kind_of_cell_in_the_lists() {
     write(&mut ui, 0, Some(degree), 0);
     assert_eq!(read_lists(&mut ui), ["Scale step 4", "Scale triad", "Root position"]);
     write(&mut ui, 1, Some(chord("D", ChordShape::Scale7, None)), 1);
-    assert_eq!(read_lists(&mut ui), ["D", "Scale seventh", "Module setting"]);
+    assert_eq!(read_lists(&mut ui), ["D", "Scale seventh", "Auto"]);
     write(&mut ui, 2, Some(ChordEntry::Rest), 2);
     assert_eq!(read_lists(&mut ui), ["Rest", NOT_USED, NOT_USED]);
     ui.app_mut().session.grid_cells.moved(1, grid(), 0, 3);
@@ -586,7 +586,7 @@ fn a_lane_edited_by_the_lists_saves_and_loads_unchanged() {
     app.fill_chord_lists();
     pick(&mut app, module, ChordField::Root, root_choice("Bb"));
     pick(&mut app, module, ChordField::Shape, 7);
-    // Module setting, root position, first, then second inversion.
+    // Auto, root position, first, then second inversion.
     pick(&mut app, module, ChordField::Inversion, 3);
     app.session.grid_cells.moved(module, grid(), 0, 3);
     app.fill_chord_lists();
@@ -751,10 +751,7 @@ fn a_closed_list_shows_the_app_s_text() {
     };
     let shown = painted(&mut ui);
     assert_eq!(shown.iter().filter(|text| *text == NOT_USED).count(), 2, "{shown:?}");
-    assert!(
-        !shown.iter().any(|text| text == "Major" || text == "Module setting"),
-        "{shown:?}"
-    );
+    assert!(!shown.iter().any(|text| text == "Major" || text == "Auto"), "{shown:?}");
     write(&mut ui, 0, Some(chord("A#", ChordShape::Major, None)), 0);
     let shown = painted(&mut ui);
     assert!(shown.iter().any(|text| text == "A#"), "{shown:?}");
