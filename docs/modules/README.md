@@ -99,7 +99,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Phase Mirror](core.phase.mirror.md) | `core.phase.mirror` | Runs a phase to its end and back within one cycle. Turn sets where it turns back, and at 0% it only runs backward. |
 | [Phase Ratio](core.phase.ratio.md) | `core.phase.ratio` | Scales a phase: runs it at a ratio of its speed, multiply / divide, locked to the input. With no cable it follows the bar. |
 | [Phase Shift](core.phase.shift.md) | `core.phase.shift` | Moves a phase along its cycle, at the same speed. Trigger then fires at a chosen point of the input's cycle. |
-| [Phase Span](core.phase.span.md) | `core.phase.span` | A phase that runs once across a number of bars, counted from bar 1, so it has the same value at the same place in the song after any stop, jump, or reset. |
+| [Phase Span](core.phase.span.md) | `core.phase.span` | A phase that runs across a number of bars, again and again from bar 1, or once from a trigger. |
 | [Phase Split](core.phase.split.md) | `core.phase.split` | Divides each cycle of a phase into equal parts, and gives each part a phase of its own that runs from 0 to 1 across it. With no cable it splits the bar. |
 | [Phase Warp](core.phase.warp.md) | `core.phase.warp` | Speeds a phase up and slows it down inside its cycle. The cycles still line up. |
 | [Phase Wrap and Fold](core.phase.wrap.md) | `core.phase.wrap` | Brings any signal into the phase range, 0 to 1. Wrap goes round the edge; fold turns back at the edges. |
