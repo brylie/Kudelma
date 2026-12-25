@@ -30,7 +30,7 @@ How the Envelope (`core.mod.envelope`) turns a gate into a level: its modes, its
 | `sustain` | 0 to 1 | 0.7 | ADSR |
 | `release` | 0.0005 to 10 s, logarithmic | 0.3 | ADSR, AR |
 | `mode` | 0 ADSR, 1 AD, 2 AR | ADSR | every mode |
-| `curve` | -1 to 1 | 0 | every mode |
+| `curve` | -1 to 1 | 0.5, a fast start with a slow tail, as a struck or plucked sound fades | every mode |
 | `delay` | 0 to 5 s, linear, with ranges 0 to 0.1 s, 0 to 1 s, and 0 to 5 s | 0 | every mode |
 | `hold` | 0 to 5 s, linear, with ranges 0 to 0.1 s, 0 to 1 s, and 0 to 5 s | 0 | ADSR, AD |
 | `loop` | off or on | off | ADSR, AD |
@@ -177,7 +177,7 @@ The source fixes the order of the six stages, and the meaning of a delay (a wait
 
 ## Acceptance criteria
 
-- [x] With no delay, no hold, and no loop, the envelope gives the same samples as the M1 envelope, bit for bit, through random gates, retriggers, resets, and changes between ADSR and AD, at three curves of 0 and above (`kudelma-dsp` test), and `envelope.wav` does not move. `envelope_ad.wav`, at curve -0.3, moved once, with the new shape below curve 0.
+- [x] With no delay, no hold, and no loop, the envelope gives the same samples as the M1 envelope, bit for bit, through random gates, retriggers, resets, and changes between ADSR and AD, at three curves of 0 and above (`kudelma-dsp` test), and `envelope.wav` does not move. A patch saved with curve 0 plays these same samples. `envelope_ad.wav`, at curve -0.3, moved once, with the new shape below curve 0.
 - [x] A delay and a hold of 0, 1, and 480 frames land the attack's and the decay's first steps on the frames the frame rules give. At 44.1 kHz, 10.4 frames take 10 and 10.6 take 11, and a time set below the frames already spent ends the stage on that frame.
 - [x] A release goes on through a delay sample for sample, also when the gate falls again during the delay. AD's decay goes on through a delay sample for sample, and a level that is not falling holds for the delay's frames.
 - [x] A retrigger during a delay starts it again; the gate falling during a delay releases in ADSR and AR and does nothing in AD; the gate falling during a hold releases in ADSR and does nothing in AD.

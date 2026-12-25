@@ -126,7 +126,9 @@ pub static ENVELOPE: ModuleDescriptor = ModuleDescriptor {
             description: "Bends every stage. 0 is straight, above 0 starts fast with a slow tail, below 0 starts slow.",
             min: -1.0,
             max: 1.0,
-            default: 0.0,
+            // A fast start with a slow tail, as a struck or plucked sound
+            // fades, so a new envelope sounds natural at once.
+            default: 0.5,
             unit: "",
             options: ParamOptions::DEFAULT,
         }

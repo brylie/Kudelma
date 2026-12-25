@@ -34,7 +34,7 @@ A level from 0 to 1 that a gate starts: ADSR and AR follow the gate and AD runs 
 | **Sustain** (`sustain`) | 0 to 1 | 0.7 | The level the decay falls to and holds while the gate stays high, in ADSR. |
 | **Release** (`release`) | 0.0005 to 10 s, logarithmic | 0.3 s | Time to fall to 0 after the gate goes low, in ADSR and AR. |
 | **Mode** (`mode`) | ADSR, AD, or AR | ADSR | ADSR follows the gate; AD rises and falls once; AR rises while the gate is held and falls when it is released. |
-| **Curve** (`curve`) | -1 to 1 | 0 | Bends every stage. 0 is straight, above 0 starts fast with a slow tail, below 0 starts slow. |
+| **Curve** (`curve`) | -1 to 1 | 0.5 | Bends every stage. 0 is straight, above 0 starts fast with a slow tail, below 0 starts slow. |
 | **Delay** (`delay`) | 0 to 5 s. Control ranges 0 to 0.1, 0 to 1, 0 to 5 (default 0 to 1) | 0 s | Time to wait after the gate goes high before the attack starts. |
 | **Hold** (`hold`) | 0 to 5 s. Control ranges 0 to 0.1, 0 to 1, 0 to 5 (default 0 to 1) | 0 s | Time to stay at the top after the attack, before the decay. |
 | **Loop** (`loop`) | Off or On | Off | In ADSR and AD, while the gate is held, the envelope repeats its attack, hold, and decay; turned on during the sustain, it starts with the next note. |

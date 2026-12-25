@@ -194,7 +194,7 @@ const DELAY: &[Case] = &[
         &[("mode", Choice("Shimmer")), ("feedback", Number(0.5))],
     )
     .focused("feedback"),
-    Case::of("Spread 100%", &[("spread", Number(1.0))]),
+    Case::of("Ping-pong Off", &[("spread", Number(0.0))]),
     Case::of("60 BPM", &[]).at(60.0),
     Case::of("180 BPM", &[]).at(180.0),
     Case::of(
