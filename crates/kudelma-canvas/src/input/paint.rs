@@ -885,10 +885,12 @@ impl CanvasModel<'_> {
             if !tile.intersects(visible) {
                 continue;
             }
-            let (Some(name), Some(rect)) = (module.icon, tile_text::header_icon(module, self.style)) else {
+            let Some(rect) = tile_text::header_icon(module, self.style) else {
                 continue;
             };
-            let Some((stroke, fill)) = self.style.icon(name) else {
+            // A choice's icon stands for the family's (ADR-0110).
+            let family = || module.icon.and_then(|name| self.style.icon(name));
+            let Some((stroke, fill)) = module.choice_icon.or_else(family) else {
                 continue;
             };
             let at = state.camera.to_screen(rect.position());

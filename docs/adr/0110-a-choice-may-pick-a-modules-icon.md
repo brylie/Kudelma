@@ -5,7 +5,7 @@
 - **Related requirements:** FR-SHARE-09 (a picture of each library patch), NFR-UX-03 (colour is never the only cue)
 - **Related decisions:** [ADR-0103](0103-one-oscillator-with-a-shape-list.md) (one Oscillator with a Shape list)
 - **Specification:** [Visual system, Module icons](../design/visual-system.md#module-icons), [Zoom to icons](../design/zoom-to-icons.md)
-- **Refines:** [ADR-0088](0088-each-module-has-an-icon-in-a-file-of-its-own.md), point 1: one icon for each module becomes one for each module, or one for each choice where the choice changes what the module does in a patch. Everything else in it still holds.
+- **Refines:** [ADR-0088](0088-each-module-has-an-icon-in-a-file-of-its-own.md), point 1: one icon for each module becomes one for each module, or one for each choice where the choice changes what the module does in a patch. And point 2: tile headers keep the family icon, except on such a module. Everything else in it still holds. The same exception holds for [ADR-0052](0052-signal-colour-and-shape.md), where a header shows an icon for its family.
 - **Decided by:** Brylie, 2026-12-25, for the Oscillator's shapes.
 
 ## Context
@@ -31,10 +31,12 @@ Options 3 and B.
 2. **The icon follows the choice that is set,** and not modulation of it. The picture shows how the patch is built, and an icon that flickers can not be read.
 3. **The plain icon stays,** for a place that has no patch to read.
 4. **Where a picture of a patch shows a choice, the words say it too,** in brackets after the name, as "Oscillator (Saw)": in the hover text, to a screen reader, and in the description of a library picture. The name under the icon stays the module's name. While modulation holds another choice, the hover text and a screen reader say both, as "Oscillator (Saw, now Sine)".
-5. **A test fails for a choice with no icon,** and for a file that names no choice.
+5. **The tile shows the choice's icon too.** Its header has it in place of the family icon, and so has the inspector's title. The list that sets the choice has each one's icon before its word. Every other header keeps its family icon, and every other list has words alone. The words stay, so a screen reader hears no more than before.
+6. **A test fails for a choice with no icon,** and for a file that names no choice.
 
 ## Consequences
 
+- **Such a header does not show its family by an icon.** The hover text and a screen reader still name it.
 - **A new choice in such a list needs a drawing** before it merges.
 - **A renamed parameter or choice renames its files.** The test says so when someone forgets.
 - **A new choice does not work out icons view again.** Only the icon is swapped.

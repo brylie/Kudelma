@@ -740,6 +740,10 @@ pub struct ModuleView {
     /// Top-left corner in world coordinates.
     pub position: Point,
     /// Optional tile dimensions in grid units for growable panels.
+    /// The drawing its header shows in place of [`icon`](Self::icon)'s, for a
+    /// module whose icon follows a choice: the icon of the choice that is
+    /// set (ADR-0110).
+    pub choice_icon: Option<kudelma_style::Icon>,
     pub size: Option<(u8, u8)>,
     /// Whether this tile represents a module missing from this build.
     pub unknown: bool,

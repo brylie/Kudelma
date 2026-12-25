@@ -402,6 +402,11 @@ pub struct ModuleRows {
     /// and the description say the family (visual-system.md, Module
     /// families; round G, G27).
     pub icon: &'static str,
+    /// The drawing in place of [`icon`](Self::icon)'s, as on the tile's
+    /// header: the set choice's, for a module whose icon follows one
+    /// (ADR-0110).
+    #[serde(skip)]
+    pub choice_icon: Option<kudelma_style::Icon>,
     /// The module's kind and ID, under its name.
     pub kind: String,
     pub description: &'static str,
@@ -1747,6 +1752,7 @@ impl App {
             name: names.module(ModuleId(id)),
             icon: d.family.icon(),
             kind: format!("{} #{id}", d.kind()),
+            choice_icon: kudelma_picture::set_choice_icon(node),
             description: d.description,
             displays: self.module_displays(id, &ids::panel(id)),
             grids: self.module_grids(id, &ids::panel(id)),

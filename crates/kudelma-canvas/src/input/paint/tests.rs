@@ -72,6 +72,7 @@ fn scene_with_ports_at(widgets: Vec<WidgetView>, hover: HoverText, position: Poi
             id: 1,
             title: "Osc".into(),
             hover: HoverText::default(),
+            choice_icon: None,
             icon: None,
             position,
             inputs: vec![port("in")],
@@ -594,6 +595,7 @@ fn the_header_icon_shows_before_the_name_down_to_its_edge() {
     scene = Scene::new(
         vec![ModuleView {
             icon: Some("sources"),
+            choice_icon: None,
             ..module
         }],
         Vec::new(),

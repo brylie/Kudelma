@@ -24,6 +24,7 @@ fn module(id: u32, x: f32, y: f32) -> ModuleView {
         id,
         title: format!("Module {id}"),
         hover: crate::scene::HoverText::default(),
+        choice_icon: None,
         icon: None,
         position: Point::new(x, y),
         inputs: vec![port()],
