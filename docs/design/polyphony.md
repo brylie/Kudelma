@@ -327,7 +327,7 @@ How it is built (technical design, 2026-11-14, [#675](https://github.com/brylie/
 |---|---|
 | Inputs | `in` (any type, `PerChannel`, default 0) |
 | Outputs | `out` |
-| Parameters | `amount`: -10 to 10, default 0. `mode`: Even (default), Series, Random. `seed` ([M2 modules](p2-modules.md), rule 1) |
+| Parameters | `amount`: -10 to 10, default 0.0003. `mode`: Even, Series, Random (default). `seed` ([M2 modules](p2-modules.md), rule 1) |
 | Panel | A knob for `amount`, a select list for `mode`. `seed` in the inspector only, and shown only in Random, the one mode that uses it. |
 
 - The module runs once per voice (rule 4) and reads its voice `i`, from 1 to `V`, and the count `V` (rule 17).
@@ -338,7 +338,7 @@ How it is built (technical design, 2026-11-14, [#675](https://github.com/brylie/
 How it is built (technical design, 2026-11-14, [#675](https://github.com/brylie/LoomDSP/issues/675)):
 
 - **Port types.** `in`: `SignalType::Modulation`, `Channels::PerChannel`, default 0. `out`: `SignalType::Modulation`, `Channels::PerChannel`. *Why Modulation:* the module adds an offset to any signal, as Scale does.
-- **`amount`** is smoothed over 5 ms (`.smooth(0.005)`, a `kudelma_rt::Smoothed`) and implements `param_glide`, as Scale's `offset` does. Its [control ranges](control-ranges.md) are -0.01 to 0.01, -0.1 to 0.1, -1 to 1, and -10 to 10, and a new Voice spread starts on -0.1 to 0.1. *Why the finer range:* a detune of 10 cents is about 0.00083, which is 0.4% of a -0.1 to 0.1 knob; on -0.01 to 0.01 a 1% arrow-key step is 2.4 cents, and the Shift fine steps go further: Shift with an arrow key moves 0.1% (0.24 cents), and Shift-drag is 10 times finer than a drag ([panels](panels.md)). *Why -0.1 to 0.1 first:* it is ±1 octave on a pitch cable, so a Spread just added to a pitch path stays safe. The smoother ticks every frame in every mode, so a glide takes the same time at any block size.
+- **`amount`** is smoothed over 5 ms (`.smooth(0.005)`, a `kudelma_rt::Smoothed`) and implements `param_glide`, as Scale's `offset` does. Its [control ranges](control-ranges.md) are -0.01 to 0.01, -0.1 to 0.1, -1 to 1, and -10 to 10, and a new Voice spread starts on -0.01 to 0.01, at 0.0003 in Random mode. *Why the finer range:* a detune of 10 cents is about 0.00083, which is 0.4% of a -0.1 to 0.1 knob; on -0.01 to 0.01 a 1% arrow-key step is 2.4 cents, and the Shift fine steps go further: Shift with an arrow key moves 0.1% (0.24 cents), and Shift-drag is 10 times finer than a drag ([panels](panels.md)). *Why it starts at 0.0003, Random, on -0.01 to 0.01:* at 0 the module does nothing, so adding it teaches nothing. 0.0003 is about ±3.6 cents on a pitch cable, the gentle detune of a polysynth's voices, and too small to hear on other cables. On -0.01 to 0.01 the knob shows it as "+0.0003", a little off the middle, and the range is ±120 cents, so a Spread just added to a pitch path stays safe. The smoother ticks every frame in every mode, so a glide takes the same time at any block size.
 - **`mode`** has three choices, Even (default), Series, and Random, shown as a select list. The module turns its value into a `Mode` with a `match` that has a fallback arm, and never uses it as an array index, so a value out of range cannot panic.
 - **Offsets,** for voice `i` of `V` (`ProcessContext::voice` and `voice_count`). When V is 1, every mode gives 0. Otherwise:
   - Even: `kudelma_dsp::blend::spread_offset(i - 1, V)`, the function the stack's spread uses, so the two agree bit for bit.
