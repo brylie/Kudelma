@@ -232,7 +232,7 @@ impl ItemFacts {
                 kind,
                 PanelKind::Knob | PanelKind::Fader | PanelKind::HorizontalFader | PanelKind::Number
             ),
-            (ItemKind::Param, WidgetKind::Toggle | WidgetKind::Select) => match kind {
+            (ItemKind::Param, WidgetKind::Toggle | WidgetKind::Select | WidgetKind::TwoWay) => match kind {
                 PanelKind::Toggle => self.switch,
                 PanelKind::Select => (1..=MAX_SELECT_VALUES).contains(&self.values),
                 _ => false,
@@ -258,7 +258,9 @@ pub fn kind_of(kind: &WidgetKind) -> PanelKind {
         WidgetKind::Fader { vertical: false, .. } => PanelKind::HorizontalFader,
         WidgetKind::Number { .. } => PanelKind::Number,
         WidgetKind::Toggle => PanelKind::Toggle,
-        WidgetKind::Select => PanelKind::Select,
+        // A surface has no two-way box of its own yet, so it shows one as
+        // the select list it was before (panel-widgets.md, Two-way box).
+        WidgetKind::Select | WidgetKind::TwoWay => PanelKind::Select,
         WidgetKind::Button { .. } => PanelKind::Button,
         WidgetKind::Light => PanelKind::Light,
         WidgetKind::Readout { .. } => PanelKind::Readout,

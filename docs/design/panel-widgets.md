@@ -54,6 +54,7 @@ Widgets are grouped by the **kind of value** they show or edit, not by the modul
 | | Number | A parameter | Yes | M2 |
 | One choice | Toggle | A whole-number parameter, 0 to 1 | Yes | M1 |
 | | Select list | A whole-number parameter | Yes | M2 |
+| | Two-way box | A whole-number parameter with exactly two names | Yes | M3 |
 | Action | Button | A whole-number parameter, 0 to 1, and a mode parameter | Yes | M1 |
 | | Keys | 12 transient holds, one per key, and an octave parameter | No | M3 |
 | Two numbers | XY pad | Two parameters | Yes | M2 |
@@ -273,6 +274,24 @@ An app list is a select list whose choices and current choice come from the app,
 - **A list that changed while open:** when a list's choices, the cell it edits, or whether it is in use change while it is open, as when the cell moves, an undo turns the cell into a Rest, or the scale changes, the open list closes, silently, and the focus stays on the list, so the next Enter opens the new rows. A pick that still carries the old list is dropped. A screen reader's pick from a tree that lags is dropped too, also after the list opens again: an app list's options are named in the tree by its generation as well as their place, so the option it names is gone. Either way a pick never lands on what the player did not see.
 - **No modulation and no MIDI learn.** A cable or an assignment dropped on it does nothing. In MIDI learn mode it picks as usual and arms nothing. *Why:* it binds no parameter, so there is nothing to modulate or to map.
 - *Why one carrier:* every list the app fills goes through the same places as a select list, so a new one needs no new branch in them.
+
+### Two-way box
+
+**Status:** Implemented. `test.two-way` shows it; no built-in panel uses it yet.
+
+A two-way box is for two equal choices, where neither is "not doing it", such as Seconds or Notes, or Peak or RMS. It shows the current name, and a click changes to the other, with no list.
+
+- **Binds to:** a whole-number parameter with exactly two names, neither held back (`WidgetKind::TwoWay`, `Widget::two_way`). The registry refuses any other. *Why none held back:* a click always goes to the other name, so both must always be offered.
+- **Its look:** the same sunk box as a select list, with the same size, text and caption, so a list and a two-way box line up in a row. In place of the list's down mark, at the same place, are **two small pips side by side.** The pip of the current choice is filled, and the other is a ring (`two_way_pip`, `two_way_pip_gap`, `two_way_pip_ring`). *Why:* no down mark says "no list opens here", and the two pips say "one of two, and this is the first" by shape, not by colour (WCAG 2.2, SC 1.4.1). The pips are in `text_dim`, 3:1 or more on the box (SC 1.4.11, test).
+- **Click:** changes to the other choice at once, on release: one undo step, and nothing opens.
+- **Double-click:** two clicks, so two changes, which ends where it began. It does not reset. *Why:* with two choices the default is one click away anyway, and a reset that undoes a change already heard would be confusing. The inspector's reset still sets the default.
+- **Drag:** moves the tile, as on lists and toggles (rule 1).
+- **Keyboard:** Space or Enter changes to the other choice; a held key does not repeat it. Down or Right picks the second choice, and Up or Left the first, stopping at the ends, as on a select list, so a performer sets a known choice without looking. *Source:* the WAI-ARIA Authoring Practices Guide, Button pattern: Space and Enter activate a button.
+- **Hover text:** its value line says what a click does: "Seconds. Click for Notes."
+- **Screen reader:** a **button** named by its caption and its current choice, "Time mode: Seconds", whose description says what a press does, "Press for Notes." After a press its name is "Time mode: Notes". It has no pressed state. *Why a button:* the APG Button pattern allows a label that changes, and says a button whose label changes needs no pressed state. *Why not a switch:* the APG Switch pattern says a switch is on or off and its label does not change; Seconds and Notes are not on and off. *Why not a radio group:* it would announce two options where the screen shows one box, and its arrows wrap round.
+- **Modulation and MIDI learn:** as on a select list. A dot shows modulation, the box shows the base choice, and a controller sweep moves between the two choices.
+- **On a surface:** an exposed two-way box is shown as a select list, saved as `"select"`, since a surface has no kind of its own for it.
+- **Size:** 6 × 3, as a select list, or wider where the panel says so, and never narrower than 5. The text keeps the same gap before the pips as a list's text before its arrow, so a name is cut sooner than in a list of the same width. *Why 5, where a list may be 4:* the two pips are wider than the arrow, and at 4 even "Peak" does not fit.
 
 ### Which choice widget?
 
@@ -972,4 +991,5 @@ Deferred on purpose, each with the moment it will be decided:
 - **Tunings with more than 64 notes per octave.** Wait until someone asks.
 - **A stereo mode on the spectrum** that shows both sides. For now it shows their mean. Decide when someone needs to compare the sides.
 - **The width of a bar.** At 100% zoom a bar is 13 px wide, under the 24 px of WCAG 2.2, SC 2.5.8. The keys and Set value… reach every bar. Whether a drawing surface counts as the criterion's "essential" exception is Brylie's to accept.
+- **A two-way box's hover look.** A two-way box shows no change on hover, as no canvas control does. A small lift, as a button would have, waits until a canvas control has a hover look of its own to follow.
 - **Polar views** on the XY scope and the XY pad. Decide when the spatialiser (MT-FX-10) is designed.
