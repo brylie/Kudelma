@@ -82,7 +82,7 @@ Patch(
 ## Why it works this way
 
 - **The vowel stays the same on every note.** A note moves the harmonics, but the peaks stay where they are. A voice works like this too: the vocal cords make the pitch, and the shape of the mouth makes the vowel.
-- **Spacing is the size of the mouth.** A small Spacing sounds like a small mouth, and a large one like a big, open mouth.
+- **Centre is the size of the speaker, and Spacing is the vowel.** Raise Centre for a smaller speaker, such as a child. Widen Spacing, and an open "ah" closes towards "oo", because the lowest peak moves down.
 - **More Depth can sound quieter.** Close peaks add up and would become very loud. So the module turns itself down until its highest peak is at the level of the input. Depth changes the shape and not the volume. Put an [Amplifier](core.level.amplifier.md) after it to get the level back.
 - **Not every vowel is possible.** The peaks are evenly spaced, which fits "ah" and "oo" well. The "ee" in "heed" needs two peaks close together.
 

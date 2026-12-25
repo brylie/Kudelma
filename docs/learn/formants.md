@@ -45,7 +45,10 @@ Women's formants are about 15% higher than men's, between 2 and 3 semitones, bec
 
 ## Evenly spaced peaks
 
-The Formant module does not set each formant by hand. It places a few peaks evenly in octaves around one centre, with one Spacing between neighbours. Two knobs then move the whole set: Center makes the vowel brighter or darker, and Spacing makes the mouth smaller or larger.
+The Formant module does not set each formant by hand. It places a few peaks evenly in octaves around one centre, with one Spacing between neighbours. Two knobs then move the whole set:
+
+- **Centre** moves every peak by the same number of octaves. That is what the length of the vocal tract does, so a higher Centre sounds like a smaller speaker.
+- **Spacing** moves the lowest peak down and the highest up as it widens. A lower F1 is a more closed mouth, so an open "ah" closes towards "oo". For a full "oo", lower Centre a little too, because F2 is lower there.
 
 Even spacing fits the back vowels well. The defaults, three peaks around 1.4 kHz with 0.85 octave between them, sit at 780 Hz, 1.4 kHz, and 2.5 kHz, within about a semitone of the men's "hod" above. The front vowels fit badly: in "heed" F2 and F3 sit close together far above F1, and one even spacing cannot place both gaps. So the module gives a vowel-like colour, not an exact vowel.
 
