@@ -420,7 +420,7 @@ pub(crate) fn value(
         FaceDraw::Bar(_) => return bar::value(d, face, node),
         FaceDraw::Lamps(_) => return lamps::value(d, face, node),
         FaceDraw::Transfer(_) => return transfer::value(d, face, node),
-        FaceDraw::Waveform(_) => return wave::value(d, face, node, "", None),
+        FaceDraw::Waveform(_) => return wave::value(d, face, node, ("", ""), None),
         FaceDraw::TimeTrace(_) => return time_trace::value(d, face, node),
         FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {}
     }
@@ -1298,7 +1298,12 @@ impl crate::App {
             FaceDraw::Waveform(_) => {
                 let readings = self.face_readings();
                 let words = wave::words(controller, (id, node, widget, face), &readings);
-                return Some(wave::value(d, face, node, &words, None).line);
+                let mut line = vec![wave::value(d, face, node, (&words, ""), None).line];
+                let place = wave::place(controller, (id, node, widget, face), &readings);
+                if !place.is_empty() {
+                    line.push(format!("{place}."));
+                }
+                return Some(line.join(" "));
             }
             FaceDraw::Bar(_) => {
                 let live = bar::live(id, widget, face, node, &self.face_readings());

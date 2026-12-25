@@ -635,9 +635,10 @@ pub struct TransferDraw {
 /// Waveform face).
 #[derive(Debug, Clone, Copy)]
 pub struct WaveformDraw {
-    /// One cycle of the output, by the module's parameters: its value at a
-    /// place from 0 to 1 across the cycle, in time.
-    pub wave: fn(&[f32], f32) -> f32,
+    /// One cycle of the output, by the module's parameters and its data, as
+    /// the LFO's table: its value at a place from 0 to 1 across the cycle,
+    /// in time.
+    pub wave: fn(&[f32], &[crate::SlotData], f32) -> f32,
     /// Where handle `n` stands, by the module's parameters: its place
     /// across the cycle, from 0 to 1, and its height in the output's units.
     pub handle: fn(&[f32], usize) -> [f32; 2],
@@ -661,11 +662,16 @@ pub struct WaveformDraw {
     /// table its Wavetable shape reads; `None` for none, and an empty
     /// string says nothing.
     pub words: Option<super::PanelText>,
+    /// Where the cycle is now, in words at the picture's bottom left and in
+    /// the whole line, for a cycle too slow to see move, as the LFO's in
+    /// Time: "1 h 12 min into 3 h". It reads the phase from the displays.
+    /// `None` for none, and an empty string says nothing.
+    pub place: Option<super::PanelText>,
     /// The parameters its spoken line says, in order, while each shows.
     pub said: &'static [&'static str],
-    /// How the face takes the cycle from the engine when the parameters
-    /// cannot say it, as when a cable bends the phase; `None` draws from
-    /// the parameters always.
+    /// How the face takes the cycle from the engine while a cable bends the
+    /// phase, which the parameters cannot say; `None` draws from the
+    /// parameters always.
     pub capture: Option<WaveCapture>,
 }
 
@@ -680,10 +686,6 @@ pub struct WaveCapture {
     pub phase: &'static str,
     /// The output the face draws.
     pub out: &'static str,
-    /// True, by the module's parameters, when the face captures even with
-    /// no cable in `input`, as the LFO's Wavetable shape, whose table the
-    /// face cannot read.
-    pub always: fn(&[f32]) -> bool,
 }
 
 /// What a bar face needs from its module (module-faces.md, The bar form):

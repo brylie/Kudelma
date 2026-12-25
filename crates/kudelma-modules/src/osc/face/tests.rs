@@ -9,11 +9,11 @@ use kudelma_core::FaceDraw;
 /// the triangle too, and the saw rises from -1 to 1.
 #[test]
 fn the_faces_draw_their_waves() {
-    assert!((sine_cycle(&[], 0.25) - 1.0).abs() < 1e-6);
-    assert!((triangle_cycle(&[], 0.25) - 1.0).abs() < 1e-6);
-    assert!((triangle_cycle(&[], 0.75) + 1.0).abs() < 1e-6);
-    assert!((saw_cycle(&[], 0.0) + 1.0).abs() < 1e-6);
-    assert!((saw_cycle(&[], 1.0) - 1.0).abs() < 1e-6);
+    assert!((sine_cycle(&[], &[], 0.25) - 1.0).abs() < 1e-6);
+    assert!((triangle_cycle(&[], &[], 0.25) - 1.0).abs() < 1e-6);
+    assert!((triangle_cycle(&[], &[], 0.75) + 1.0).abs() < 1e-6);
+    assert!((saw_cycle(&[], &[], 0.0) + 1.0).abs() < 1e-6);
+    assert!((saw_cycle(&[], &[], 1.0) - 1.0).abs() < 1e-6);
 }
 
 /// The pulse is high up to its width and low after, and the Width handle
@@ -21,8 +21,8 @@ fn the_faces_draw_their_waves() {
 #[test]
 fn the_pulse_follows_its_width() {
     let params = [0.0, 0.0, 0.25];
-    assert_eq!(pulse_cycle(&params, 0.2), 1.0);
-    assert_eq!(pulse_cycle(&params, 0.3), -1.0);
+    assert_eq!(pulse_cycle(&params, &[], 0.2), 1.0);
+    assert_eq!(pulse_cycle(&params, &[], 0.3), -1.0);
     assert_eq!(pulse_handle(&params, 0), [0.25, 0.0]);
     // A width past the engine's limit draws where the engine plays it.
     assert_eq!(pulse_handle(&[0.0, 0.0, 1.0], 0), [0.99, 0.0]);

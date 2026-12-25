@@ -10,7 +10,8 @@ impl CanvasModel<'_> {
     /// A waveform face's words: its voices' notes at the right of the row
     /// under the picture, dim, or, for a face with no row, as the LFO's,
     /// its own words at its top left, clear of the Amount handle at the top
-    /// right (module-faces.md, The Waveform face).
+    /// right. Where a slow cycle is now stands at the picture's bottom left
+    /// (module-faces.md, The Waveform face).
     pub(super) fn paint_wave_words(
         &self,
         picture: &crate::face::wave::WavePicture,
@@ -19,6 +20,18 @@ impl CanvasModel<'_> {
         to_screen: &dyn Fn(Point) -> Point,
         painter: &mut dyn TextPainter,
     ) {
+        if !picture.place.is_empty() {
+            let (plot, height) = (layout.plot, kudelma_style::tile::GRID);
+            painter.text(&one_line(
+                &picture.place,
+                label_px,
+                plot.width * zoom,
+                Align::Left,
+                to_screen(Point::new(plot.x, plot.y + plot.height - height * 0.5)),
+                self.style.surfaces.text_dim,
+                clip,
+            ));
+        }
         if picture.notes.is_empty() {
             return;
         }

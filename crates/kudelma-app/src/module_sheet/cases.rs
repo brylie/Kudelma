@@ -248,6 +248,14 @@ const LFO: &[Case] = &[
         "Time, 23 h 59 min",
         &[("rate_mode", Choice("Time")), ("time", Number(86_340.0))],
     ),
+    Case::of(
+        "Time, Wavetable between two frames",
+        &[
+            ("rate_mode", Choice("Time")),
+            ("shape", Choice("Wavetable")),
+            ("position", Number(0.5)),
+        ],
+    ),
     Case::of("0 to 1", &[("amount", Number(0.5)), ("offset", Number(0.5))]),
     Case::of(
         "Upside down, 0 to 1",

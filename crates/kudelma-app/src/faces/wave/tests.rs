@@ -71,7 +71,7 @@ fn the_notes_come_from_the_voice_reads() {
 fn the_oscillator_says_its_notes_and_stands_still() {
     let (widget, face) = face(&SINE);
     let node = node(&SINE, &[]);
-    let value = value(&SINE, face, &node, "C4, E4, G4", None);
+    let value = value(&SINE, face, &node, ("C4, E4, G4", ""), None);
     assert!(value.line.ends_with("C4, E4, G4."), "{}", value.line);
     let FacePicture::Wave(picture) = &value.picture else {
         panic!("not a wave picture");
@@ -86,7 +86,7 @@ fn the_oscillator_says_its_notes_and_stands_still() {
 #[test]
 fn the_picture_is_one_cycle() {
     let (_, face) = face(&SINE);
-    let value = value(&SINE, face, &node(&SINE, &[]), "", None);
+    let value = value(&SINE, face, &node(&SINE, &[]), ("", ""), None);
     let points = &value.curves[0].points;
     assert_eq!(points.len(), POINTS + 1);
     let top = points.iter().max_by(|a, b| a[1].total_cmp(&b[1])).unwrap();
@@ -99,7 +99,7 @@ fn the_picture_is_one_cycle() {
 fn the_pulse_width_is_a_sideways_handle() {
     let (_, face) = face(&PULSE);
     assert_eq!(face.handles, &[Handle::along("width")]);
-    let value = value(&PULSE, face, &node(&PULSE, &[("width", 0.3)]), "", None);
+    let value = value(&PULSE, face, &node(&PULSE, &[("width", 0.3)]), ("", ""), None);
     assert!((value.handles[0].x - 0.3).abs() < 1e-6);
     assert!((value.handles[0].y - 0.5).abs() < 1e-6);
     let FacePicture::Wave(picture) = &value.picture else {
@@ -116,7 +116,7 @@ fn the_pulse_width_is_a_sideways_handle() {
 fn the_lfo_handles_stand_on_offset_amount_and_skew() {
     let (_, face) = face(&LFO);
     let node = node(&LFO, &[("amount", 0.5), ("offset", 0.25), ("skew", 0.5)]);
-    let value = value(&LFO, face, &node, "", None);
+    let value = value(&LFO, face, &node, ("", ""), None);
     let [offset, amount, skew] = [&value.handles[0], &value.handles[1], &value.handles[2]];
     assert_eq!(offset.x, 0.0);
     assert!((offset.y - 0.625).abs() < 1e-6, "{offset:?}");
@@ -155,7 +155,7 @@ fn a_captured_cycle_replaces_the_drawn_one() {
     let (widget, face) = face(&LFO);
     let node = node(&LFO, &[]);
     let captured: Vec<[f32; 2]> = (0..=4).map(|i| [i as f32 / 4.0, 0.5]).collect();
-    let value = value(&LFO, face, &node, "", Some(&captured));
+    let value = value(&LFO, face, &node, ("", ""), Some(&captured));
     assert_eq!(value.curves[0].points, captured);
     let mut readings = FaceReadings::default();
     readings.reads.insert((1, widget, 0), 0.25);
@@ -169,12 +169,12 @@ fn a_captured_cycle_replaces_the_drawn_one() {
 fn the_lines_say_the_settings_then_the_notes() {
     let (_, lfo) = face(&LFO);
     assert_eq!(
-        value(&LFO, lfo, &node(&LFO, &[]), "", None).line,
+        value(&LFO, lfo, &node(&LFO, &[]), ("", ""), None).line,
         "LFO waveform, Sine shape. Rate 1.00 Hz, amount +1.00, offset +0.00, skew +0%."
     );
     let (_, sine) = face(&SINE);
     assert_eq!(
-        value(&SINE, sine, &node(&SINE, &[]), "C4, E4, G4", None).line,
+        value(&SINE, sine, &node(&SINE, &[]), ("C4, E4, G4", ""), None).line,
         "Sine waveform. C4, E4, G4."
     );
 }
@@ -222,31 +222,66 @@ fn on_a_ramp_the_dot_and_the_capture_start_at_the_jump() {
     let dot = live(ModuleId(1), widget, face, &node, &readings, None).dots[0].expect("a dot");
     assert!((dot[0] - 0.5).abs() < 1e-6 && (dot[1] - 0.5).abs() < 1e-3, "{dot:?}");
     let captured: Vec<[f32; 2]> = (0..=4).map(|i| [i as f32 / 4.0, i as f32 / 4.0]).collect();
-    let drawn = value(&LFO, face, &node, "", Some(&captured)).curves[0].points.clone();
+    let drawn = value(&LFO, face, &node, ("", ""), Some(&captured)).curves[0]
+        .points
+        .clone();
     assert_eq!(drawn.first(), Some(&[0.0, 0.5]), "phase 0.5 at the left");
     assert!(drawn.windows(2).all(|p| p[0][0] <= p[1][0]), "left to right: {drawn:?}");
 }
 
-/// The Wavetable shape draws no line, no dot, and no Skew handle until a
-/// cycle is captured: a flat line would say it sends 0.
+/// The Wavetable shape draws its table at once, with its dot and its Skew
+/// handle, and captures nothing: a cycle that lasts days would leave the
+/// face empty.
 #[test]
-fn a_wavetable_draws_nothing_before_its_first_cycle() {
+fn a_wavetable_draws_at_once() {
     let (widget, face) = face(&LFO);
-    let node = node(&LFO, &[("shape", 5.0)]);
-    let drawn = value(&LFO, face, &node, "", None);
-    assert!(drawn.curves[0].points.is_empty());
-    assert!(!drawn.handles[2].shown, "no Skew handle on an empty plot");
-    assert!(
-        drawn.handles[0].shown && drawn.handles[1].shown,
-        "Offset and Amount stay"
-    );
+    let node = node(&LFO, &[("shape", 5.0), ("rate_mode", 1.0), ("time", 604_800.0)]);
+    let drawn = value(&LFO, face, &node, ("", ""), None);
+    // Basic's first frame is a sine.
+    let points = &drawn.curves[0].points;
+    assert!((points[POINTS / 4][1] - 1.0).abs() < 1e-3, "{:?}", points[POINTS / 4]);
+    assert!(drawn.handles.iter().all(|handle| handle.shown));
     let mut readings = FaceReadings::default();
     readings.reads.insert((1, widget, 0), 0.25);
-    assert!(live(ModuleId(1), widget, face, &node, &readings, None).dots[0].is_none());
+    let dot = live(ModuleId(1), widget, face, &node, &readings, None).dots[0].expect("a dot");
+    assert!((dot[1] - 1.0).abs() < 1e-3, "{dot:?}");
+    let mut app = crate::tests::app();
+    let lfo = app.session.controller.add_module(&LFO).unwrap();
+    let shape = LFO.param_index("shape").unwrap();
+    app.session.controller.set_param(lfo, shape, 5.0).unwrap();
+    assert!(crate::wave_capture::wave_sources(&app.session.controller, &[lfo.0]).is_empty());
 }
 
-/// On the Wavetable shape with nothing patched, the LFO captures its own
-/// cycle: the description names the table and does not say it follows the
+/// In Time the face writes how far into the wave it is, once the phase is
+/// read, and the whole line says it. The description, which the reader gets
+/// on focus, leaves it out, since it moves by itself.
+#[test]
+fn a_wave_in_time_says_where_it_is() {
+    let mut app = crate::tests::app();
+    let lfo = app.session.controller.add_module(&LFO).unwrap();
+    for (name, value) in [("rate_mode", 1.0), ("time", 10_800.0)] {
+        let index = LFO.param_index(name).unwrap();
+        app.session.controller.set_param(lfo, index, value).unwrap();
+    }
+    app.commit();
+    let (widget, face) = face(&LFO);
+    let controller = &app.session.controller;
+    let node = controller.graph().node(lfo).unwrap();
+    let mut readings = FaceReadings::default();
+    let of = (lfo, node, widget, face);
+    assert_eq!(place(controller, of, &readings), "", "before the first reading");
+    readings.reads.insert((lfo.0, widget, 0), 0.401);
+    let words = place(controller, of, &readings);
+    assert_eq!(words, "1 h 12 min into 3 h");
+    let drawn = value(&LFO, face, node, ("", &words), None);
+    let FacePicture::Wave(picture) = &drawn.picture else {
+        panic!("not a wave picture");
+    };
+    assert_eq!(picture.place, words);
+    assert!(!drawn.line.contains("into"), "{}", drawn.line);
+}
+
+/// On the Wavetable shape with nothing patched, the description names the table and does not say it follows the
 /// Phase input, and the S line names the table too (module-faces.md, The
 /// Waveform face, The captured cycle; wavetables.md, The panel).
 #[test]
@@ -257,8 +292,6 @@ fn an_unpatched_wavetable_names_its_table_and_follows_no_input() {
     app.session.controller.set_param(lfo, shape, 5.0).unwrap();
     app.commit();
     let (widget, _) = face(&LFO);
-    let cycle: Vec<[f32; 2]> = (0..=4).map(|i| [i as f32 / 4.0, 0.5]).collect();
-    app.session.wave_captures.insert((lfo.0, widget), cycle);
     app.refresh_values();
     let text = app
         .session

@@ -3,8 +3,8 @@
 //! with each voice's note as text, above the Tune and Octave controls.
 
 use kudelma_core::{
-    DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, WaveformDraw, Widget,
-    param_index,
+    DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, SlotData,
+    WaveformDraw, Widget, param_index,
 };
 use kudelma_dsp::oscillator;
 
@@ -30,7 +30,7 @@ pub(super) const NOTE: DisplaySpec = DisplaySpec {
 pub(super) const NOTE_DISPLAYS: &[DisplaySpec] = &[NOTE];
 
 /// A face that shows one still cycle of `wave`, with the notes and no handle.
-const fn still(wave: fn(&[f32], f32) -> f32) -> FaceSpec {
+const fn still(wave: fn(&[f32], &[SlotData], f32) -> f32) -> FaceSpec {
     FaceSpec {
         kind: FaceKind::Waveform,
         handles: &[],
@@ -44,6 +44,7 @@ const fn still(wave: fn(&[f32], f32) -> f32) -> FaceSpec {
             phase: None,
             notes: Some("note"),
             words: None,
+            place: None,
             said: &[],
             capture: None,
         }),
@@ -70,6 +71,7 @@ pub(super) static PULSE_FACE: FaceSpec = FaceSpec {
         phase: None,
         notes: Some("note"),
         words: None,
+        place: None,
         said: &["width"],
         capture: None,
     }),
@@ -115,18 +117,18 @@ fn no_handle(_params: &[f32], _n: usize) -> [f32; 2] {
 }
 
 /// The sine at `t`, as the Sine plays it.
-fn sine_cycle(_params: &[f32], t: f32) -> f32 {
+fn sine_cycle(_params: &[f32], _data: &[SlotData], t: f32) -> f32 {
     oscillator::sine(t.clamp(0.0, 1.0))
 }
 
 /// The saw at `t`, rising from -1 to 1 with its jump at 0, as the Saw plays
 /// it at a low note, without the ripple beside the jump.
-fn saw_cycle(_params: &[f32], t: f32) -> f32 {
+fn saw_cycle(_params: &[f32], _data: &[SlotData], t: f32) -> f32 {
     2.0 * t.clamp(0.0, 1.0) - 1.0
 }
 
 /// The triangle at `t`, as the Triangle plays it at a low note.
-fn triangle_cycle(_params: &[f32], t: f32) -> f32 {
+fn triangle_cycle(_params: &[f32], _data: &[SlotData], t: f32) -> f32 {
     oscillator::triangle(t.clamp(0.0, 1.0), 0.0)
 }
 
@@ -141,7 +143,7 @@ fn width_at(params: &[f32]) -> f32 {
 }
 
 /// The pulse at `t`: high up to the width, then low.
-fn pulse_cycle(params: &[f32], t: f32) -> f32 {
+fn pulse_cycle(params: &[f32], _data: &[SlotData], t: f32) -> f32 {
     if t < width_at(params) { 1.0 } else { -1.0 }
 }
 

@@ -12,10 +12,11 @@ use kudelma_core::signal::{EdgeDetector, pitch};
 use kudelma_core::{
     BufferSpec, Channels, DataDefault, DataKind, DataSlotSpec, DisplayKind, DisplayRange, DisplaySpec, Module,
     ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
-    ProcessContext, SignalType, Widget, data_index, input_index, param_index,
+    ProcessContext, SignalType, Widget, data_index, display_index, input_index, param_index,
 };
 use kudelma_core::{
-    Builtin, FaceDraw, FaceKind, FaceSpec, FillsRole, Handle, PanelRead, WaveCapture, WaveformDraw, roles,
+    Builtin, FaceDraw, FaceKind, FaceSpec, FillsRole, Handle, PanelRead, SlotData, WaveCapture, WaveformDraw, roles,
+    seconds_text,
 };
 use kudelma_dsp::oscillator::{SlowWave, skew_corner, skew_phase};
 use kudelma_dsp::phase::{LAST, Phasor};
@@ -381,12 +382,12 @@ static LFO_FACE: FaceSpec = FaceSpec {
         phase: Some("phase_now"),
         notes: None,
         words: Some(table_text),
+        place: Some(place_text),
         said: &["rate", "time", "note", "cycles", "amount", "offset", "skew"],
         capture: Some(WaveCapture {
             input: "phase",
             phase: "phase",
             out: "out",
-            always: reads_table,
         }),
     }),
 };
@@ -422,16 +423,28 @@ fn lfo_start(params: &[f32]) -> f32 {
 
 /// What Out sends at `t`, from 0 to 1 across the face, at `params`, with
 /// Amount, Offset, and Skew, from the phase [`lfo_start`]. The Wavetable
-/// shape is NaN, which draws no line, until its first cycle is captured:
-/// the face cannot read a table, and a flat line would say it sends 0.
-fn lfo_cycle(params: &[f32], t: f32) -> f32 {
+/// shape reads the table in `data` at Position ([`picture`]), so it shows at
+/// once in every rate mode, however slow the wave.
+fn lfo_cycle(params: &[f32], data: &[SlotData], t: f32) -> f32 {
     let shape = shape_at(params);
     let (amount, offset) = (param_at(params, Lfo::AMOUNT), param_at(params, Lfo::OFFSET));
-    if u32::from(shape) == WAVETABLE_SHAPE {
-        return f32::NAN;
-    }
     let p = (f64::from(t.clamp(0.0, 1.0 - 1e-6)) + f64::from(lfo_start(params))).fract();
-    amount * Lfo::wave(shape, p, face_corner(params)) + offset
+    let corner = face_corner(params);
+    let wave = if u32::from(shape) == WAVETABLE_SHAPE {
+        let at = skew_phase(p, 0.0, corner);
+        picture::at(table_in(data), at, param_at(params, Lfo::POSITION))
+    } else {
+        Lfo::wave(shape, p, corner)
+    };
+    amount * wave + offset
+}
+
+/// The table the LFO's slot holds: Basic where it names none.
+fn table_in(data: &[SlotData]) -> Builtin {
+    match data.get(Lfo::TABLE) {
+        Some(SlotData::Builtin(table)) => *table,
+        _ => Builtin::Basic,
+    }
 }
 
 /// Where the face's handle `n` stands at `params`: Offset on the centre line
@@ -465,13 +478,10 @@ fn lfo_handle(params: &[f32], n: usize) -> [f32; 2] {
 /// others: `Basic · triangle → ramp`, `Harmonics · 24 → 25`. On a frame it
 /// names that one alone.
 fn table_text(read: &PanelRead<'_>) -> String {
-    let table = match read.data.get(Lfo::TABLE) {
-        Some(kudelma_core::SlotData::Builtin(table)) => *table,
-        _ => Builtin::Basic,
-    };
-    if !reads_table(read.params) {
+    if u32::from(shape_at(read.params)) != WAVETABLE_SHAPE {
         return String::new();
     }
+    let table = table_in(read.data);
     // The set position: the face's words change on an edit, not as
     // modulation moves the frame.
     let at = param_at(read.params, Lfo::POSITION).clamp(0.0, 1.0);
@@ -489,10 +499,37 @@ fn table_text(read: &PanelRead<'_>) -> String {
     }
 }
 
-/// True on the Wavetable shape, whose cycle the face always captures.
-fn reads_table(params: &[f32]) -> bool {
-    u32::from(shape_at(params)) == WAVETABLE_SHAPE
+/// Where a wave in Time is now: `1 h 12 min into 3 h`, since its dot moves
+/// too slowly to see. Empty in Hertz and Notes, and while a cable in Phase
+/// says the place, which Time then does not set.
+fn place_text(read: &PanelRead<'_>) -> String {
+    let cabled = read.inputs_cabled >> Lfo::PHASE_IN & 1 == 1;
+    if cabled || RateMode::of(param_at(read.params, Lfo::RATE_MODE)) != RateMode::Time {
+        return String::new();
+    }
+    let time = f64::from(param_at(read.params, Lfo::TIME));
+    let phase = f64::from(read.displays.get(Lfo::PHASE_NOW).copied().unwrap_or(0.0));
+    format!("{} into {}", elapsed_text(phase * time), seconds_text(time, None))
 }
+
+/// A time gone by, rounded down so it never says more than has passed: in
+/// whole seconds below an hour, so the words change at most once a second,
+/// in whole minutes below a day, and in whole hours from there.
+fn elapsed_text(seconds: f64) -> String {
+    let unit = match seconds {
+        s if s < 3_600.0 => 1.0,
+        s if s < 86_400.0 => 60.0,
+        _ => 3_600.0,
+    };
+    let whole = (seconds / unit).floor().max(0.0) * unit;
+    if whole < 60.0 {
+        format!("{whole} s")
+    } else {
+        seconds_text(whole, None)
+    }
+}
+
+mod picture;
 
 #[cfg(test)]
 mod face_tests;
@@ -604,6 +641,7 @@ impl Lfo {
     const POSITION: usize = param_index!(LFO, "position");
     const SKEW: usize = param_index!(LFO, "skew");
     const TABLE: usize = data_index!(LFO, "table");
+    const PHASE_NOW: usize = display_index!(LFO, "phase_now");
     /// Where each output reads the wave, ahead of the phase: `out`, `out90`,
     /// `out180`, and `out270`.
     const OFFSETS: [f64; 4] = [0.0, 0.25, 0.5, 0.75];

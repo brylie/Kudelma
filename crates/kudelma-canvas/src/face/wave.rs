@@ -38,6 +38,9 @@ pub struct WavePicture {
     /// in the readout row under it, or the module's own words, as the
     /// LFO's table, at its top right. Empty for none.
     pub notes: String,
+    /// Where the cycle is now, in words at its bottom left, for one too
+    /// slow to see move: "1 h 12 min into 3 h". Empty for none.
+    pub place: String,
     /// The cycle at the modulated values, dashed over the set one in the
     /// assignment colour, as a contour's; empty while it lies on it.
     pub live: Vec<[f32; 2]>,
@@ -51,6 +54,7 @@ impl Default for WavePicture {
             marks: Vec::new(),
             top: None,
             notes: String::new(),
+            place: String::new(),
             live: Vec::new(),
         }
     }
