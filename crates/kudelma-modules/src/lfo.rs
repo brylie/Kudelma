@@ -6,6 +6,7 @@
 //! The `table` slot holds built-in tables only, until each audio file can
 //! state its rights (module-data.md, Built-in tables only).
 
+use crate::clock::{NOTE_LENGTHS, rate_beats, rate_index};
 use crate::symbols::{SYMBOL_AMOUNT, SYMBOL_OFFSET, SYMBOL_POSITION, SYMBOL_RATE, SYMBOL_SKEW};
 use kudelma_core::signal::{EdgeDetector, pitch};
 use kudelma_core::{
@@ -17,25 +18,27 @@ use kudelma_core::{
     Builtin, FaceDraw, FaceKind, FaceSpec, FillsRole, Handle, PanelRead, WaveCapture, WaveformDraw, roles,
 };
 use kudelma_dsp::oscillator::{SlowWave, skew_corner, skew_phase};
-use kudelma_dsp::phase::Phasor;
+use kudelma_dsp::phase::{LAST, Phasor};
 use kudelma_dsp::wavetable::reader::Reader;
 use kudelma_rt::Smoothed;
 
-/// `core.mod.lfo`: a slow periodic signal, free-running or locked to the
-/// transport.
+/// `core.mod.lfo`: a slow periodic signal, at its own rate, over minutes to
+/// days, or a note length at the tempo.
 pub static LFO: ModuleDescriptor = ModuleDescriptor {
     id: "core.mod.lfo",
     version: 1,
     name: "LFO",
     category: "Modulation source",
     family: kudelma_core::Family::Modulation,
-    description: "A slow wave: Free mode runs at a rate in Hz, Synced mode follows the bar phase, and a phase cable drives it in either mode. \
+    description: "A slow wave, from 50 a second to one in 7 days, or a note length at the tempo, or driven by a phase cable. \
                   Its Wavetable shape reads a table from its list, with Position choosing the frame.",
     inputs: INPUTS,
     outputs: OUTPUTS,
     params: &[
-        SYNC_PARAM,
+        RATE_MODE_PARAM,
         RATE_PARAM,
+        TIME_PARAM,
+        NOTE_PARAM,
         CYCLES_PARAM,
         SHAPE_PARAM,
         AMOUNT_PARAM,
@@ -44,7 +47,7 @@ pub static LFO: ModuleDescriptor = ModuleDescriptor {
         SKEW_PARAM,
     ],
     role: ModuleRole::Dsp(|config| Box::new(Lfo::new(config))),
-    panel: Panel::new(17, 12, WIDGETS),
+    panel: Panel::new(19, 12, WIDGETS),
     displays: &[
         DisplaySpec {
             name: "read_position",
@@ -93,10 +96,10 @@ const INPUTS: &[PortSpec] = &[
         name: "phase",
         label: "Phase",
         signal: SignalType::Phase,
-        description: "The phase to follow. A cable here drives the LFO in either mode. With no cable, synced mode follows the bar phase. \
-                      For a different phase per voice, take a free LFO's Phase through Phase Shift, with \
+        description: "The phase to follow. A cable here drives the LFO in every mode. With nothing patched, the LFO's own phase, by Rate mode. \
+                      For a different phase per voice, take an LFO's Phase through Phase Shift, with \
                       Voice Spread on its Offset.",
-        default: PortDefault::BarPhase,
+        default: PortDefault::OwnPhase,
         range: kudelma_core::PortRange::Signal,
         channels: Channels::Downmix,
     },
@@ -104,7 +107,7 @@ const INPUTS: &[PortSpec] = &[
         name: "reset",
         label: "Reset",
         signal: SignalType::Gate,
-        description: "A rising gate restarts the wave from phase 0. While the LFO follows the bar or a cable, only its own copy restarts, and it goes on at the same speed.",
+        description: "A rising gate restarts the wave from phase 0. While the LFO follows the tempo or a cable, only its own copy restarts, and it goes on at the same speed.",
         default: PortDefault::Value(0.0),
         range: kudelma_core::PortRange::Signal,
         channels: Channels::Downmix,
@@ -161,26 +164,37 @@ const OUTPUTS: &[PortSpec] = &[
     },
 ];
 
-/// `sync`: Free or Synced.
-const SYNC_PARAM: ParamSpec = ParamSpec {
-    name: "sync",
-    label: "Sync",
-    description: "Free: run at the rate while the phase input has no cable. Synced: follow the phase input.",
+/// `rate_mode`: how the wave's speed is set.
+const RATE_MODE_PARAM: ParamSpec = ParamSpec {
+    name: "rate_mode",
+    label: "Rate mode",
+    description: "How the wave's speed is set while the phase input has no cable: waves a second, the time one wave lasts, or a note length at the tempo.",
     min: 0.0,
-    max: 1.0,
+    max: 2.0,
     default: 0.0,
     unit: "",
     options: ParamOptions::DEFAULT,
 }
 .integer()
-.choices(&["Free", "Synced"])
-.unplugged("phase", &["runs at its own rate", ""], &["rate"]);
+.choices(&["Hertz", "Time", "Notes"])
+.unplugged(
+    "phase",
+    &["runs at its own rate", "runs over its own time", "follows the tempo"],
+    &["rate", "time", "note"],
+);
 
-/// `rate`: the rate in free mode.
+/// The choices of `rate_mode` that show each control.
+const HERTZ: &[u32] = &[0];
+/// The wave lasts a time, from a minute to days.
+const TIME: &[u32] = &[1];
+/// The wave follows the transport.
+const NOTES: &[u32] = &[2];
+
+/// `rate`: the rate in Hertz.
 const RATE_PARAM: ParamSpec = ParamSpec {
     name: "rate",
     label: "Rate",
-    description: "How many waves per second in free mode, while the phase input has no cable. An assignment on it speeds the wave up and slows it down.",
+    description: "How many waves a second. An assignment on it speeds the wave up and slows it down.",
     min: 0.01,
     max: 50.0,
     default: 1.0,
@@ -189,13 +203,46 @@ const RATE_PARAM: ParamSpec = ParamSpec {
 }
 .logarithmic()
 .smooth(0.005)
-.shown_when("sync", &[0]);
+.shown_when("rate_mode", HERTZ);
 
-/// `cycles`: waves per cycle of the phase input.
+/// `time`: how long one wave lasts. It is not smoothed: a new time changes
+/// how fast the phase moves, never where it is, so nothing jumps.
+const TIME_PARAM: ParamSpec = ParamSpec {
+    name: "time",
+    label: "Time",
+    description: "How long one wave lasts, from a minute to 7 days. The LFO starts at the beginning of the wave when the patch opens.",
+    min: 60.0,
+    max: 604_800.0,
+    default: 600.0,
+    unit: "s",
+    options: ParamOptions::DEFAULT,
+}
+.logarithmic()
+.shown_when("rate_mode", TIME);
+
+/// `note`: how long `cycles` waves last, at the tempo.
+const NOTE_PARAM: ParamSpec = ParamSpec {
+    name: "note",
+    label: "Note length",
+    description: "How long the wave lasts, as a note at the tempo. Cycles fits more waves into it.",
+    min: 0.0,
+    max: (NOTE_LENGTHS.len() - 1) as f32,
+    default: ONE_BAR,
+    unit: "",
+    options: ParamOptions::DEFAULT,
+}
+.integer()
+.choices(NOTE_LENGTHS)
+.shown_when("rate_mode", NOTES);
+
+/// The place of "1 bar" in [`NOTE_LENGTHS`].
+const ONE_BAR: f32 = 6.0;
+
+/// `cycles`: waves per note length, or per cycle of the phase input.
 const CYCLES_PARAM: ParamSpec = ParamSpec {
     name: "cycles",
     label: "Cycles",
-    description: "How many waves fit in one cycle of the phase input, in synced mode or with a cable in it.",
+    description: "How many waves fit in one note length, or in one cycle of the phase input with a cable in it.",
     min: 1.0,
     max: 16.0,
     default: 1.0,
@@ -203,7 +250,7 @@ const CYCLES_PARAM: ParamSpec = ParamSpec {
     options: ParamOptions::DEFAULT,
 }
 .integer()
-.shown_when("sync", &[1]);
+.shown_when("rate_mode", NOTES);
 
 /// `shape`: the wave, of six.
 const SHAPE_PARAM: ParamSpec = ParamSpec {
@@ -297,23 +344,25 @@ const POSITION_PARAM: ParamSpec = ParamSpec {
 .smooth(0.005)
 .shown_when("shape", &[WAVETABLE_SHAPE]);
 
-/// The panel: the waveform face across the top, the Sync and Shape
-/// selects under it, then one row of value boxes: Rate (or Cycles in
-/// Synced), Amount, Offset, Skew, and Position on the Wavetable shape only
-/// (module-faces.md, The Waveform face).
+/// The panel: the waveform face across the top, then what is set: Rate mode,
+/// Note length in Notes only, and Shape; then what is played: how fast, as
+/// Rate, Time, or Cycles, then Amount, Offset, Skew, and Position on the
+/// Wavetable shape only (module-faces.md, The Waveform face).
 const WIDGETS: &[Widget] = &[
-    Widget::face(0, 0, 17, 6, &LFO_FACE),
-    Widget::select(0, 6, "sync").wide(8),
-    Widget::select(9, 6, "shape").wide(8),
-    // One of these shows, by the sync mode (ADR-0030). Rate and Skew are 4
-    // units wide, so "0.95 Hz" and "+100%" keep their units (designer,
-    // 2026-12-21).
-    Widget::symbol(0, 9, "rate", SYMBOL_RATE).wide(4),
-    Widget::symbol(0, 9, "cycles", SYMBOL_RATE).wide(4),
-    Widget::symbol(4, 9, "amount", SYMBOL_AMOUNT),
-    Widget::symbol(7, 9, "offset", SYMBOL_OFFSET),
-    Widget::symbol(10, 9, "skew", SYMBOL_SKEW).wide(4),
-    Widget::symbol(14, 9, "position", SYMBOL_POSITION),
+    Widget::face(0, 0, 19, 6, &LFO_FACE),
+    Widget::select(0, 6, "rate_mode").wide(5),
+    Widget::select(5, 6, "note").wide(7),
+    Widget::select(12, 6, "shape").wide(7),
+    // One of these shows, by the rate mode (ADR-0030), so the knobs beside
+    // it keep their places. It is 5 units wide, so "23 h 59 min" is not cut,
+    // and Skew 4, so "+100%" keeps its unit (designer, 2026-12-21).
+    Widget::symbol(0, 9, "rate", SYMBOL_RATE).wide(5),
+    Widget::symbol(0, 9, "time", SYMBOL_RATE).wide(5),
+    Widget::symbol(0, 9, "cycles", SYMBOL_RATE).wide(5),
+    Widget::symbol(5, 9, "amount", SYMBOL_AMOUNT),
+    Widget::symbol(8, 9, "offset", SYMBOL_OFFSET),
+    Widget::symbol(11, 9, "skew", SYMBOL_SKEW).wide(4),
+    Widget::symbol(15, 9, "position", SYMBOL_POSITION).wide(4),
 ];
 
 /// The LFO's face: one cycle of what Out sends, in its real range, with
@@ -332,7 +381,7 @@ static LFO_FACE: FaceSpec = FaceSpec {
         phase: Some("phase_now"),
         notes: None,
         words: Some(table_text),
-        said: &["rate", "cycles", "amount", "offset", "skew"],
+        said: &["rate", "time", "note", "cycles", "amount", "offset", "skew"],
         capture: Some(WaveCapture {
             input: "phase",
             phase: "phase",
@@ -348,13 +397,13 @@ fn param_at(params: &[f32], index: usize) -> f32 {
 }
 
 /// The corner of the skew the face draws at `params`, as the engine bends
-/// it with no cable: by the rate in Free mode, at 95% in Synced mode.
+/// it with no cable: by how fast it runs, or at 95% in Notes.
 fn face_corner(params: &[f32]) -> f64 {
     let at = |index| param_at(params, index);
-    let limit = if at(Lfo::SYNC) >= 0.5 {
-        SKEW_DRIVEN
-    } else {
-        skew_limit(f64::from(at(Lfo::RATE)))
+    let limit = match RateMode::of(at(Lfo::RATE_MODE)) {
+        RateMode::Hertz => skew_limit(f64::from(at(Lfo::RATE))),
+        RateMode::Time => skew_limit(time_hz(at(Lfo::TIME))),
+        RateMode::Notes => SKEW_DRIVEN,
     };
     skew_corner(at(Lfo::SKEW), limit)
 }
@@ -448,21 +497,55 @@ fn reads_table(params: &[f32]) -> bool {
 #[cfg(test)]
 mod face_tests;
 
+/// How the speed is set while nothing is patched into `phase`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RateMode {
+    /// At `rate`, in waves a second.
+    Hertz,
+    /// One wave over `time`.
+    Time,
+    /// `cycles` waves over `note`, locked to the transport.
+    Notes,
+}
+
+impl RateMode {
+    /// The mode at a `rate_mode` value. NaN gives Hertz.
+    fn of(value: f32) -> Self {
+        match value {
+            v if v >= 1.5 => Self::Notes,
+            v if v >= 0.5 => Self::Time,
+            _ => Self::Hertz,
+        }
+    }
+}
+
+/// Waves a second of one that lasts `time` seconds, in `f64`: an `f32` rate
+/// would drift by an eighth of a second in a wave of 7 days. A time below
+/// one second, or not a number, counts as one second.
+fn time_hz(time: f32) -> f64 {
+    1.0 / f64::from(time).max(1.0)
+}
+
 /// Where the LFO takes its phase from on a frame (ADR-0066).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Source {
     /// Its own free phase.
     Own,
-    /// The bar phase, in Synced mode with no cable.
-    Bar,
-    /// A cable in `phase`, in either mode.
+    /// The transport, in Notes with no cable, at this place in
+    /// [`NOTE_LENGTHS`].
+    Note(usize),
+    /// A cable in `phase`, in every mode.
     Cable,
 }
 
 #[derive(Clone)]
 struct Lfo {
     sample_rate: f64,
-    synced: bool,
+    mode: RateMode,
+    /// How long one wave lasts in Time, in seconds.
+    time: f32,
+    /// The place of the note length in [`NOTE_LENGTHS`].
+    note: usize,
     cycles: f64,
     shape: u8,
     /// The rate in pitch units, so a glide spends equal time per octave, as the
@@ -503,11 +586,16 @@ struct Lfo {
     /// The phase used last, from 0 to 1: the `phase_now` display value, the
     /// face's dot.
     now: f32,
+    /// Whether this LFO has played a frame. Panic leaves a wave in Time
+    /// where it is, and a new one starts at 0.
+    played: bool,
 }
 
 impl Lfo {
-    const SYNC: usize = param_index!(LFO, "sync");
+    const RATE_MODE: usize = param_index!(LFO, "rate_mode");
     const RATE: usize = param_index!(LFO, "rate");
+    const TIME: usize = param_index!(LFO, "time");
+    const NOTE: usize = param_index!(LFO, "note");
     const CYCLES: usize = param_index!(LFO, "cycles");
     const SHAPE: usize = param_index!(LFO, "shape");
     const AMOUNT: usize = param_index!(LFO, "amount");
@@ -526,7 +614,9 @@ impl Lfo {
         let position = &LFO.params[Self::POSITION];
         Self {
             sample_rate: f64::from(config.sample_rate),
-            synced: false,
+            mode: RateMode::Hertz,
+            time: LFO.params[Self::TIME].default,
+            note: rate_index(LFO.params[Self::NOTE].default),
             cycles: 1.0,
             shape: 0,
             rate: Smoothed::new(
@@ -547,6 +637,7 @@ impl Lfo {
             reading: false,
             read: position.default,
             now: 0.0,
+            played: false,
         }
     }
 
@@ -583,19 +674,23 @@ impl Module for Lfo {
     }
 
     fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let (sync_mod, rate_mod, cycles_mod, shape_mod) = (
-            io.param(Self::SYNC),
+        let (mode_mod, rate_mod, time_mod, note_mod, cycles_mod, shape_mod) = (
+            io.param(Self::RATE_MODE),
             io.param(Self::RATE),
+            io.param(Self::TIME),
+            io.param(Self::NOTE),
             io.param(Self::CYCLES),
             io.param(Self::SHAPE),
         );
         let (amount_mod, offset_mod, skew_mod) = (io.param(Self::AMOUNT), io.param(Self::OFFSET), io.param(Self::SKEW));
-        // A cable in `phase` drives the LFO in either mode (ADR-0066). A
+        // A cable in `phase` drives the LFO in every mode (ADR-0066). A
         // voice past a narrower cable counts as unplugged.
         let cabled = !io.uses_default(Self::PHASE_IN);
+        let transport = ctx.transport();
+        let quarters = transport.quarters_per_bar();
         // A return to bar 1 or a new time signature starts the bar afresh, so
         // an LFO that follows it is in line with it again.
-        if self.source == Source::Bar && ctx.transport().jumped() {
+        if matches!(self.source, Source::Note(_)) && transport.jumped() {
             self.start = 0.0;
         }
         let position_mod = io.param(Self::POSITION);
@@ -605,7 +700,7 @@ impl Module for Lfo {
             let reset = self.reset.rising(reset_in[i]);
             // Modulated values count for this frame only, so removing an
             // assignment returns to the base value in the field.
-            let synced = sync_mod.map_or(i, self.synced, |v| v >= 0.5);
+            let mode = mode_mod.map_or(i, self.mode, RateMode::of);
             let cycles = cycles_mod.map_or(i, self.cycles, |v| f64::from(v.round().max(1.0)));
             let shape = shape_mod
                 .map_or(i, self.shape, |v| v.round().max(0.0) as u8)
@@ -620,22 +715,30 @@ impl Module for Lfo {
             let amount = amount_mod.at_or(i, self.amount.tick());
             let offset = offset_mod.at_or(i, self.offset.tick());
             let skew = skew_mod.at_or(i, self.skew.tick());
-            let source = match (cabled, synced) {
-                (true, _) => Source::Cable,
-                (false, true) => Source::Bar,
-                (false, false) => Source::Own,
+            // How fast its own phase runs, in waves a second.
+            let own_hz = match mode {
+                RateMode::Time => time_hz(time_mod.at_or(i, self.time)),
+                _ => rate,
+            };
+            let source = match mode {
+                _ if cabled => Source::Cable,
+                RateMode::Notes => Source::Note(note_mod.map_or(i, self.note, rate_index)),
+                _ => Source::Own,
             };
             if source != self.source {
                 self.source = source;
                 self.start = 0.0;
             }
             let driven = source != Source::Own;
-            let corner = skew_corner(skew, if driven { SKEW_DRIVEN } else { skew_limit(rate) });
+            let corner = skew_corner(skew, if driven { SKEW_DRIVEN } else { skew_limit(own_hz) });
             let p = if driven {
-                // `cycles` waves per input cycle, from the last reset on. A
-                // whole number keeps the wave continuous where the input
-                // wraps.
-                let phase = f64::from(phase_in[i]);
+                // `cycles` waves per cycle of the source, from the last reset
+                // on. A whole number keeps the wave continuous where the
+                // source wraps.
+                let phase = f64::from(match source {
+                    Source::Note(note) => transport.phase_at(i, rate_beats(note, quarters)),
+                    _ => phase_in[i],
+                });
                 if reset {
                     // Inside one cycle: a huge place would swallow every
                     // later phase in the subtraction below.
@@ -653,7 +756,7 @@ impl Module for Lfo {
                     self.phasor.reset();
                 }
                 let p = self.phasor.phase();
-                self.phasor.advance(rate / self.sample_rate);
+                self.phasor.advance(own_hz / self.sample_rate);
                 p
             };
             // The position glides on every shape, so it is where it would be
@@ -695,14 +798,20 @@ impl Module for Lfo {
             // Nothing is clamped: a cable carries any value (ADR-0007).
             let [at0, at90, at180, at270] = waves.map(|wave| amount * wave + offset);
             (out[i], out90[i], out180[i], out270[i]) = (at0, at90, at180, at270);
-            phase_out[i] = p as f32;
-            self.now = p as f32;
+            // Held below 1: near the end of a wave of a day, the nearest
+            // `f32` is 1 for milliseconds, which is no place in the cycle.
+            let p = (p as f32).min(LAST);
+            phase_out[i] = p;
+            self.now = p;
         }
+        self.played |= !out.is_empty();
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
         match index {
-            Self::SYNC => self.synced = value >= 0.5,
+            Self::RATE_MODE => self.mode = RateMode::of(value),
+            Self::TIME => self.time = value,
+            Self::NOTE => self.note = rate_index(value),
             Self::RATE => {
                 self.rate.set_target(pitch::from_hz(value));
                 self.rate_hz = value;
@@ -730,8 +839,14 @@ impl Module for Lfo {
         }
     }
 
+    /// Clears the module. A wave in Time that plays keeps its place, so
+    /// Panic does not send a wave of a day back to its beginning: an LFO is
+    /// not what makes a player press Panic (p1-modules.md, LFO).
     fn reset(&mut self) {
-        self.phasor.reset();
+        if !(self.played && self.mode == RateMode::Time) {
+            self.phasor.reset();
+            self.now = 0.0;
+        }
         self.reset.reset();
         self.source = Source::Own;
         self.start = 0.0;
@@ -744,7 +859,6 @@ impl Module for Lfo {
         self.readers.iter_mut().for_each(Reader::reset);
         self.reading = false;
         self.read = self.position.target().clamp(0.0, 1.0);
-        self.now = 0.0;
     }
 
     /// The position read now, from 0 to 1, with modulation, and the phase

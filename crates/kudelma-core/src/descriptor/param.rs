@@ -280,7 +280,7 @@ pub struct ShownWhen {
 const MODE_CABLED: &str = "drives the module in every mode";
 
 /// What an input plays with no cable: by the choice of a mode parameter
-/// (ADR-0066), such as an LFO that runs at its rate in Free mode, or set
+/// (ADR-0066), such as an LFO that runs at its rate in Hertz, or set
 /// by a parameter with no choices (ADR-0078), such as the Ring
 /// Modulator's own sine at its Frequency. Build it with
 /// [`ParamSpec::unplugged`] or [`ParamSpec::sets_unplugged`].
@@ -573,7 +573,8 @@ impl ParamSpec {
     /// by that unit, in any case and with or without a space. A `k` after the
     /// number multiplies by 1000, and on a time in seconds `ms` after it
     /// multiplies by 0.001, so a player can type the milliseconds a knob
-    /// shows; a bare number stays in seconds. A comma is read as a decimal
+    /// shows, and so do minutes, hours, and days, "3 h 20 min"; a bare
+    /// number stays in seconds. A comma is read as a decimal
     /// point. The
     /// result is rounded for a whole-number parameter and clamped to this
     /// spec's range, so parse with the descriptor's spec to reach the whole
@@ -627,6 +628,11 @@ impl ParamSpec {
         }
         let text = lower;
         let unit = self.unit.to_lowercase();
+        if unit == "s"
+            && let Some(seconds) = super::read_long_time(&text)
+        {
+            return Ok(seconds as f32);
+        }
         // "ms" ends in "s", so it is looked for first.
         let (number, unit_scale) = match text.strip_suffix("ms") {
             Some(rest) if unit == "s" => (rest.trim_end(), 0.001_f64),

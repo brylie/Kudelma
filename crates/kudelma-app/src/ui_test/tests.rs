@@ -247,13 +247,23 @@ fn an_output_drag_line_snaps_to_a_hovered_input() {
 /// pointer, through the canvas.
 #[test]
 fn a_clock_mark_shows_only_while_the_input_follows_the_transport() {
-    let mut ui = Ui::open("modulation.ron");
-    // The LFO's phase input defaults to the bar phase; its other ports,
-    // and the filter's inputs, follow nothing.
+    // The example patch with Phase Shift in the LFO's place, since its phase
+    // input defaults to the bar phase, and its other ports, and the
+    // filter's inputs, follow nothing.
+    let path = example_copy("modulation.ron");
+    let text = std::fs::read_to_string(&path).expect("the copy");
+    let lfo = r#"kind: "core.mod.lfo@1", params: {"rate": 2.0, "shape": "Sine"}"#;
+    let source = r#"source: (5, "out")"#;
+    assert!(text.contains(lfo) && text.contains(source), "the patch changed");
+    let text = text
+        .replace(lfo, r#"kind: "core.phase.shift@1""#)
+        .replace(source, r#"source: (5, "phase")"#);
+    std::fs::write(&path, text).expect("the changed copy");
+    let mut ui = Ui::with_app(app_at(path));
     let mark = |ui: &Ui| {
         let snapshot = ui.app().ui_snapshot();
-        let lfo = snapshot.tiles.iter().find(|t| t.id == 5).expect("the LFO");
-        lfo.inputs[0].follows_transport
+        let shift = snapshot.tiles.iter().find(|t| t.id == 5).expect("Phase Shift");
+        shift.inputs[0].follows_transport
     };
     let canvas_mark = |ui: &Ui| ui.app().session.scene.module(5).and_then(|m| m.clock_mark_centre(0));
     assert_eq!(mark(&ui), Some("bar_phase"));

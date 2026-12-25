@@ -2080,7 +2080,10 @@ fn a_phase_input_says_what_plays_with_and_without_a_cable() {
         port_said(&mut ui, lfo.0, "phase"),
         (format!("{free}."), format!("Phase input. {free}."), free.to_string())
     );
-    assert_eq!(param_unused(&mut ui, lfo.0, "sync"), (None, "Sync".to_string()));
+    assert_eq!(
+        param_unused(&mut ui, lfo.0, "rate_mode"),
+        (None, "Rate mode".to_string())
+    );
 
     ui.app_mut()
         .session
@@ -2094,7 +2097,7 @@ fn a_phase_input_says_what_plays_with_and_without_a_cable() {
     assert_eq!(hover, format!("Phase input. Connected{drives}."));
     assert!(spoken.ends_with(drives), "{spoken}");
     let unused = "Not used while a phase cable is connected";
-    for param in ["sync", "rate"] {
+    for param in ["rate_mode", "rate", "time", "note"] {
         let (shown, spoken) = param_unused(&mut ui, lfo.0, param);
         assert_eq!(shown.as_deref(), Some(unused), "{param}");
         assert!(spoken.ends_with(&format!(", {unused}")), "{spoken}");
@@ -2115,7 +2118,7 @@ fn a_phase_input_says_what_plays_with_and_without_a_cable() {
         .unwrap();
     ui.app_mut().commit();
     assert_eq!(port_said(&mut ui, lfo.0, "phase").1, format!("Phase input. {free}."));
-    assert_eq!(param_unused(&mut ui, lfo.0, "sync").0, None, "the pull");
+    assert_eq!(param_unused(&mut ui, lfo.0, "rate_mode").0, None, "the pull");
 }
 
 /// The Ring Modulator's Modulator says it plays the own sine while
