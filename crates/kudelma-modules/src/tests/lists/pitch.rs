@@ -15,8 +15,8 @@ pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[
     param!(pitch::SCALE, "root6"),
     param!(pitch::SCALE, "root7"),
     param!(pitch::SCALE, "root8"),
-    // Its scale setting is in the inspector, as Chord's is (p2-modules.md,
-    // Chord, Panel).
+    // Its scale setting is in the inspector, as the Chord Sequencer's is
+    // (p2-modules.md, Chord Sequencer, Panel).
     param!(pitch::MATH, "scale"),
 ];
 
@@ -26,6 +26,10 @@ pub(super) const NON_KNOB: &[ParamKey] = &[
     param!(pitch::SCALE, "mode"),
     param!(pitch::QUANTISE, "mode"),
     param!(pitch::QUANTISE, "scale"),
+    // Chord's named choices are lists (p2-modules.md, Chord).
+    param!(pitch::CHORD, "note"),
+    param!(pitch::CHORD, "shape"),
+    param!(pitch::CHORD, "drop"),
 ];
 
 /// The pitch set's part of [`super::KEYS_NOT_FROM_LABELS`].

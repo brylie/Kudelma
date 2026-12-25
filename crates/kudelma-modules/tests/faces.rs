@@ -11,7 +11,7 @@ use kudelma_core::{
 };
 use kudelma_modules::filter::{CROSSOVER, LADDER, ONEPOLE, SVF};
 use kudelma_modules::{
-    acoustic, clock, display, env, eq, filter, fx, gate, io, level, lfo, logic, math, osc, phase, rand, time,
+    acoustic, clock, display, env, eq, filter, fx, gate, io, level, lfo, logic, math, osc, phase, pitch, rand, time,
     transport, ui,
 };
 
@@ -222,7 +222,8 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 #[test]
 fn the_built_faces_match_their_archetype() {
     use kudelma_core::FaceKind::{
-        Bar, Body, Chain, Contour, Lamps, NumberLine, PhaseRing, ResponseCurve, Taps, TimeTrace, Transfer, Waveform,
+        Bar, Body, Chain, ChordKeys, Contour, Lamps, NumberLine, PhaseRing, ResponseCurve, Taps, TimeTrace, Transfer,
+        Waveform,
     };
     let built = [
         (env::ENVELOPE.id, Contour),
@@ -259,6 +260,7 @@ fn the_built_faces_match_their_archetype() {
         (logic::COUNTER.id, Bar),
         (gate::EUCLID.id, PhaseRing),
         (gate::MARKOV.id, Chain),
+        (pitch::CHORD.id, ChordKeys),
         (logic::STEP_SELECT.id, Lamps),
         (kudelma_modules::route::SELECTOR.id, Lamps),
         (kudelma_modules::route::DISTRIBUTOR.id, Lamps),

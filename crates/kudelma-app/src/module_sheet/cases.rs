@@ -155,8 +155,8 @@ use Set::{Choice, Number};
 use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
-    acoustic, clock, display, distort, dynamics, env, eq, filter, fx, gate, level, lfo, mix, note, osc, route, seq,
-    time, transport,
+    acoustic, clock, display, distort, dynamics, env, eq, filter, fx, gate, level, lfo, mix, note, osc, pitch, route,
+    seq, time, transport,
 };
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
@@ -381,7 +381,8 @@ const LANES: &[Case] = &[Case::of(
 .driven()];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 29] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 30] = [
+    (&pitch::CHORD, CHORD),
     (&level::SCALE, SCALE),
     (&route::MUTE, MUTE),
     (&env::ENVELOPE, ENVELOPE),
@@ -642,6 +643,44 @@ const SCALE: &[Case] = &[
 const MUTE: &[Case] = &[
     Case::of("Gate high over a button that is off", &[("mute", Number(0.0))]).holding("gate", 1.0),
     Case::of("Gate low over a button that is on", &[("mute", Number(1.0))]).holding("gate", 0.0),
+];
+
+/// Chord's cases: the keyboard at its narrowest and widest, a lit black
+/// key, the widest set voicing at reduced zoom, and a modulated spread
+/// (module-faces.md, The chord keyboard).
+const CHORD: &[Case] = &[
+    Case::of(
+        "C major, spread 0",
+        &[("note", Choice("C")), ("shape", Choice("Major"))],
+    ),
+    Case::of(
+        "A major, spread 1: a lit black key",
+        &[
+            ("note", Choice("A")),
+            ("shape", Choice("Major")),
+            ("spread", Number(1.0)),
+        ],
+    ),
+    Case::of(
+        "C major 7, drop 2 and 4, spread 3: six octaves",
+        &[
+            ("note", Choice("C")),
+            ("shape", Choice("Major 7")),
+            ("drop", Choice("Drop 2 and 4")),
+            ("spread", Number(3.0)),
+        ],
+    ),
+    Case::of(
+        "C major 7, drop 2 and 4, spread 3, reduced zoom",
+        &[
+            ("note", Choice("C")),
+            ("shape", Choice("Major 7")),
+            ("drop", Choice("Drop 2 and 4")),
+            ("spread", Number(3.0)),
+        ],
+    )
+    .zoomed(READABLE_ZOOM),
+    Case::of("Spread modulated", &[("shape", Choice("Minor 7"))]).assigned("spread"),
 ];
 
 /// The cases of this module, in sheet order.

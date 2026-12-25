@@ -133,6 +133,30 @@ pub(super) fn fill_chain(
     }
 }
 
+/// A chord keyboard's picture and words from its module's read-out, at the
+/// width and place its tile showed before (module-faces.md, The chord
+/// keyboard).
+pub(super) fn fill_chord_keys(
+    values: &mut PanelValues,
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    (id, node, index, face): (ModuleId, &kudelma_core::Node, usize, &kudelma_core::FaceSpec),
+) {
+    let shown = values.get(id.0, index).and_then(|value| value.face.as_ref());
+    let face_value =
+        crate::faces::chord_keys::now_value(controller, (id, node, face), crate::faces::chord_keys::shown(shown));
+    let text = face_value.parts.iter().skip(1).cloned().collect::<Vec<_>>().join(" ");
+    let value = WidgetValue {
+        face: Some(face_value),
+        ..WidgetValue::default()
+    };
+    let slot = hierarchy.slot_of_part(id);
+    for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
+        values.set_face_text(tile, index, text.clone());
+        values.set(tile, index, value.clone());
+    }
+}
+
 /// A body face's picture, and from its module's display values its words and its
 /// swing, which are live (module-faces.md, The body form).
 pub(super) fn fill_body(
@@ -525,6 +549,10 @@ pub(super) fn fill_any_face(
         }
         kudelma_core::FaceDraw::Chain { .. } => {
             fill_chain(values, controller, hierarchy, (id, node, index, face));
+            return;
+        }
+        kudelma_core::FaceDraw::ChordKeys { .. } => {
+            fill_chord_keys(values, controller, hierarchy, (id, node, index, face));
             return;
         }
         kudelma_core::FaceDraw::Body { .. } => {
