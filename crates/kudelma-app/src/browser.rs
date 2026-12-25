@@ -260,20 +260,30 @@ pub(crate) fn browser_id() -> UiId {
 /// the library folder, each one key (ui-layer.md, section 4). While the
 /// list is `grouped` under headings, a module is in its family's group,
 /// which a screen reader finds by the heading's name.
-fn row_id(entry: Entry, builtins: &[crate::builtin::Builtin], library: &[LibraryItem], grouped: bool) -> UiId {
+///
+/// A UI ID names one element, so a kind that stands in two places of the
+/// list has a second group: `module-mentions` and `builtin-mentions` for
+/// the rows that match only by their description or search words, and
+/// `library-exact` for an item whose whole name is the query. The group
+/// comes from the row and the query alone, so a row keeps its ID, and the
+/// highlight, when the library loads.
+fn row_id(entry: Entry, builtins: &[crate::builtin::Builtin], library: &[LibraryItem], query: &str) -> UiId {
     let list = list_id();
     match entry {
-        Entry::Builtin(i) => list.with("builtin").with(builtins[i].stem),
-        Entry::Module(d) if grouped => list.with(family_key(d.family)).with(d.id),
-        Entry::Module(d) => list.with("module").with(d.id),
+        Entry::Builtin(i) if is_named(builtin_score(&builtins[i], query)) => {
+            list.with("builtin").with(builtins[i].stem)
+        }
+        Entry::Builtin(i) => list.with("builtin-mentions").with(builtins[i].stem),
+        Entry::Module(d) if grouped(query) => list.with(family_key(d.family)).with(d.id),
+        Entry::Module(d) if is_named(module_score(d, query)) => list.with("module").with(d.id),
+        Entry::Module(d) => list.with("module-mentions").with(d.id),
         Entry::Role(r) => list.with("role").with(r.id),
+        Entry::Library(i) if is_exact(&library[i], query) => {
+            list.with("library-exact").with(library[i].library.as_str())
+        }
         Entry::Library(i) => list.with("library").with(library[i].library.as_str()),
     }
 }
-
-/// The key of the group of built-ins listed after the other rows, because only
-/// their description or search words match ([`search_builtins`]).
-const MENTIONS: &str = "builtin-mentions";
 
 /// The key of a family's group in the list: the family's own name in a
 /// patch's words, the same as its icon's (`sources`).
@@ -771,42 +781,70 @@ fn results(
 ) -> Vec<Entry> {
     let modules: Vec<_> = modules.iter().copied().filter(|d| !d.is_held_back()).collect();
     let slots = slot_roles(&modules, roles, library);
-    let (named, described) = search_builtins(builtins, query);
-    named
+    let found = search_builtins(builtins, query);
+    let (built_in, mentioned_built_in): (Vec<_>, Vec<_>) = found
+        .into_iter()
+        .partition(|&i| is_named(builtin_score(&builtins[i], query)));
+    let (named, mentioned): (Vec<_>, Vec<_>) = search(&modules, query)
+        .into_iter()
+        .partition(|d| is_named(module_score(d, query)));
+    let (exact, others): (Vec<_>, Vec<_>) = search_library(library, query)
+        .into_iter()
+        .partition(|&i| is_exact(&library[i], query));
+    built_in
         .into_iter()
         .map(Entry::Builtin)
-        .chain(search(&modules, query).into_iter().map(Entry::Module))
+        .chain(named.into_iter().map(Entry::Module))
+        .chain(exact.into_iter().map(Entry::Library))
+        .chain(mentioned.into_iter().map(Entry::Module))
         .chain(search_roles(&slots, query).into_iter().map(Entry::Role))
-        .chain(search_library(library, query).into_iter().map(Entry::Library))
-        .chain(described.into_iter().map(Entry::Builtin))
+        .chain(others.into_iter().map(Entry::Library))
+        .chain(mentioned_built_in.into_iter().map(Entry::Builtin))
         .collect()
 }
 
-/// The built-in abstractions that match a query, as indices into
-/// `all`, best first, in two lists: those found by their name, `sub-patch`,
-/// or the mark `Built in`, and those that need the description or the
-/// search words. The first go before the modules and the second after every
-/// other row, so a description that says "filter" never pushes the filters,
-/// or the player's own patches, down
-/// (module-browser.md, Groups).
-fn search_builtins(all: &[crate::builtin::Builtin], query: &str) -> (Vec<usize>, Vec<usize>) {
-    let query = query.trim().to_lowercase();
-    if query.is_empty() {
-        return ((0..all.len()).collect(), Vec::new());
-    }
+/// The built-in abstractions that match a query, as indices into `all`,
+/// best first (module-browser.md, Groups).
+fn search_builtins(all: &[crate::builtin::Builtin], query: &str) -> Vec<usize> {
     let mut found: Vec<(Reverse<u8>, usize)> = all
         .iter()
         .enumerate()
-        .filter_map(|(i, b)| {
-            let fields = format!("{} sub-patch {BUILTIN_MARK}", b.name);
-            Some((Reverse(score(b.name, &fields, b.description(), b.words, &query)?), i))
-        })
+        .filter_map(|(i, b)| Some((Reverse(builtin_score(b, query)?), i)))
         .collect();
     found.sort();
-    let named = found.partition_point(|&(Reverse(score), _)| score >= NAMED);
-    let mut indices: Vec<usize> = found.into_iter().map(|(_, i)| i).collect();
-    let described = indices.split_off(named);
-    (indices, described)
+    found.into_iter().map(|(_, i)| i).collect()
+}
+
+/// How well a built-in fits a query ([`score`]). Its fields are its name,
+/// `sub-patch`, and the mark `Built in`.
+fn builtin_score(builtin: &crate::builtin::Builtin, query: &str) -> Option<u8> {
+    let fields = format!("{} sub-patch {BUILTIN_MARK}", builtin.name);
+    score(builtin.name, &fields, builtin.description(), builtin.words, query)
+}
+
+/// How well a module fits a query ([`score`]). Its fields are its name, ID,
+/// category, and family.
+fn module_score(d: &ModuleDescriptor, query: &str) -> Option<u8> {
+    let fields = format!("{} {} {} {}", d.name, d.id, d.category, d.family.label());
+    score(
+        d.name,
+        &fields,
+        d.description,
+        kudelma_modules::search_words(d.id),
+        query,
+    )
+}
+
+/// Whether a [`score`] is a match in the identifying fields alone.
+fn is_named(score: Option<u8>) -> bool {
+    score.is_some_and(|score| score >= NAMED)
+}
+
+/// Whether the query is the item's whole name, ignoring case. Such an item
+/// comes before the modules that match only by a mention, so a player who
+/// types the full name of a patch and presses Enter gets that patch.
+fn is_exact(item: &LibraryItem, query: &str) -> bool {
+    item.name.trim().to_lowercase() == query.trim().to_lowercase()
 }
 
 /// The roles an empty slot can be added for: each of `roles` that a module
@@ -872,18 +910,11 @@ fn rows(
     query: &str,
 ) -> Vec<BrowserRow> {
     let grouped = grouped(query);
-    let (_, mentions) = search_builtins(builtins, query);
     let mut ids = crate::ui_ids::UniqueIds::default();
     results
         .iter()
         .map(|&entry| {
-            let id = match entry {
-                // Two runs of built-ins need two groups: a UI ID names one
-                // element.
-                Entry::Builtin(i) if mentions.contains(&i) => list_id().with(MENTIONS).with(builtins[i].stem),
-                _ => row_id(entry, builtins, library, grouped),
-            };
-            let id = ids.take(id);
+            let id = ids.take(row_id(entry, builtins, library, query));
             let key = id.to_string();
             let mut row = row(entry, id, key, builtins, library);
             if grouped {
@@ -1010,25 +1041,9 @@ fn about(entry: Entry, builtins: &[crate::builtin::Builtin], library: &[LibraryI
 /// Match every query word against the descriptor's text and the module's
 /// hidden search words, ranked by [`score`].
 pub fn search(modules: &[&'static ModuleDescriptor], query: &str) -> Vec<&'static ModuleDescriptor> {
-    let query = query.trim().to_lowercase();
     let mut found: Vec<_> = modules
         .iter()
-        .copied()
-        .filter_map(|d| {
-            let score = if query.is_empty() {
-                0
-            } else {
-                let fields = format!("{} {} {} {}", d.name, d.id, d.category, d.family.label());
-                score(
-                    d.name,
-                    &fields,
-                    d.description,
-                    kudelma_modules::search_words(d.id),
-                    &query,
-                )?
-            };
-            Some((Reverse(score), d))
-        })
+        .filter_map(|&d| Some((Reverse(module_score(d, query)?), d)))
         .collect();
     found.sort_by_key(|(rank, d)| (*rank, d.family, d.name, d.id));
     found.into_iter().map(|(_, d)| d).collect()
@@ -1060,7 +1075,7 @@ pub fn search_library(items: &[LibraryItem], query: &str) -> Vec<usize> {
 /// The lowest [`score`] of a match in the identifying fields alone.
 const NAMED: u8 = 4;
 
-/// How well a row fits a trimmed, lowercase query, best first, or None when
+/// How well a row fits a query, ignoring case, best first, or None when
 /// a word of the query is nowhere in it (module-browser.md, Searching):
 /// [`NAMED`] or more when the short identifying `fields` hold every word,
 /// by [`rank`]; 3 when a search word says the query as whole words, since
@@ -1068,6 +1083,8 @@ const NAMED: u8 = 4;
 /// when the description says it as whole words; 1 when the fields and the
 /// description hold every word; 0 when that also takes the search words.
 fn score(name: &str, fields: &str, description: &str, search_words: &[&str], query: &str) -> Option<u8> {
+    let query = query.trim().to_lowercase();
+    let query = query.as_str();
     let holds = |text: &str| query.split_whitespace().all(|word| text.contains(word));
     let mut text = fields.to_lowercase();
     if holds(&text) {

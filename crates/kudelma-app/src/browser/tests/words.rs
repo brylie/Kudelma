@@ -199,7 +199,8 @@ fn a_built_in_that_only_mentions_a_word_comes_last() {
     runs.dedup();
     let once: std::collections::BTreeSet<_> = runs.iter().collect();
     assert_eq!(once.len(), runs.len(), "each group is one run: {runs:?}");
-    assert_eq!(runs.len(), 3, "built-ins stand before and after the modules: {runs:?}");
+    assert_eq!(runs[0], "browser/list/builtin", "{runs:?}");
+    assert_eq!(*runs.last().unwrap(), "browser/list/builtin-mentions", "{runs:?}");
 }
 
 /// A built-in found by its description keeps its UI ID when the library
@@ -215,4 +216,24 @@ fn a_mentioned_built_in_keeps_its_id_when_the_library_loads() {
         rows(&entries, builtins, &[], "noise").last().unwrap().id.clone()
     };
     assert_eq!(id(&[]), id(&[Entry::Module(&osc::NOISE)]));
+}
+
+/// A library patch whose whole name is the query comes before the modules
+/// that only a hidden word finds, so Enter inserts it; one whose name only
+/// holds the query stays after them, and a module of that name stays first.
+#[test]
+fn a_library_patch_with_the_exact_name_comes_before_mentions() {
+    let item = |name: &str| item_with_roles(name, &[]);
+    let library = [item("Compressor bus"), item("Drone"), item("Saw")];
+    let all = modules();
+    let found = |query: &str| results(&all, &[], &crate::builtin::ALL, &library, query);
+
+    let drone = found("dRONE");
+    assert!(matches!(drone[0], Entry::Library(1)), "{drone:?}");
+    assert!(drone.len() > 1, "a hidden word finds a module for drone too");
+    let saw = found("saw");
+    assert!(matches!(saw[0], Entry::Module(d) if d.id == osc::SAW.id), "{saw:?}");
+    let compressor = found("compressor");
+    assert!(matches!(compressor[0], Entry::Module(_)), "{compressor:?}");
+    assert!(compressor.iter().any(|entry| matches!(entry, Entry::Library(0))));
 }
