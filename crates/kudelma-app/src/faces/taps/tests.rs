@@ -190,8 +190,8 @@ fn the_delay_lines_line_and_band_follow_a_cable_on_time() {
 #[test]
 fn the_delays_face_shows_its_repeats_and_readouts() {
     let (mut controller, id) = one(&fx::delay::DELAY);
-    // Seconds with Spread at 0, the settings this test was written for. A
-    // new Delay starts in Notes with Spread at 100%.
+    // Seconds with Ping-pong Off, the settings this test was written for. A
+    // new Delay starts in Notes with Ping-pong Full.
     controller.set(id, param!(fx::delay::DELAY, "time_mode"), 0.0).unwrap();
     controller.set(id, param!(fx::delay::DELAY, "spread"), 0.0).unwrap();
     let face_value = |controller: &kudelma_core::Controller| {

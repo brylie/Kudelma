@@ -28,8 +28,8 @@ fn impulse(size: f32) -> Signal {
     Signal::from_fn(move |frame| if frame == 0 { size } else { 0.0 })
 }
 
-/// A Delay in Seconds with Spread at 0, the settings these tests were
-/// written for. The module starts in Notes with Spread at 100%.
+/// A Delay in Seconds with Ping-pong Off, the settings these tests were
+/// written for. The module starts in Notes with Ping-pong Full.
 fn seconds_delay() -> Harness {
     Harness::new(&DELAY)
         .param(param!(DELAY, "time_mode"), 0.0)
@@ -392,8 +392,8 @@ fn a_fade_never_clicks() {
     }
 }
 
-/// Spread 100%: an impulse on the left echoes left, right, left, right, each
-/// on one side only and each positive. Spread 50%: from the second repeat on,
+/// Ping-pong Full: an impulse on the left echoes left, right, left, right, each
+/// on one side only and each positive. Ping-pong 50%: from the second repeat on,
 /// the two sides are the same.
 #[test]
 fn spread_bounces_and_centres() {
@@ -456,7 +456,7 @@ fn the_mix_is_equal_power() {
 }
 
 /// A mono cable into `in` reads on both sides, so both sides of `out` are
-/// equal at Spread 0 in Clean. Through a Controller, so the engine feeds
+/// equal at Ping-pong Off in Clean. Through a Controller, so the engine feeds
 /// the Stereo port a mono cable as a patch does.
 #[test]
 fn a_mono_input_gives_equal_sides() {
@@ -476,7 +476,7 @@ fn a_mono_input_gives_equal_sides() {
     c.connect_ports(delay, output!(DELAY, "out"), out, input!(io::AUDIO_OUT, "in"))
         .unwrap();
     c.set(delay, param!(fx::delay::DELAY, "feedback"), 0.6).unwrap();
-    // Spread 0 keeps each side echoing into itself; a new Delay bounces them.
+    // Ping-pong Off keeps each side echoing into itself; a new Delay bounces them.
     c.set(delay, param!(fx::delay::DELAY, "spread"), 0.0).unwrap();
     c.commit().unwrap();
     let note = Note {

@@ -602,3 +602,21 @@ fn a_new_voice_spread_shows_its_amount() {
         "the knob shows the amount off its middle"
     );
 }
+
+/// The Delay's Ping-pong shows "Off", "50%" and "Full" on its tile and in
+/// its field, while its position, the number a screen reader gives, stays
+/// the saved value.
+#[test]
+fn ping_pong_shows_its_words_and_keeps_its_number() {
+    use kudelma_modules::fx::delay::DELAY;
+    let spread = DELAY
+        .params
+        .iter()
+        .find(|p| p.name == "spread")
+        .expect("the Delay has a spread");
+    for (value, text) in [(0.0, "Off"), (0.5, "50%"), (1.0, "Full")] {
+        assert_eq!(format(spread, value), text);
+        assert_eq!(format_exact(spread, value), text);
+        assert_eq!(spread.normalize(value), value);
+    }
+}

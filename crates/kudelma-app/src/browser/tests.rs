@@ -96,6 +96,18 @@ fn every_query_word_must_match() {
     assert_eq!(ids(&found), [osc::NOISE.id]);
 }
 
+/// A player looking for ping-pong finds the Delay, whose Ping-pong knob
+/// bounces the repeats between the sides.
+#[test]
+fn ping_pong_finds_the_delay() {
+    for query in ["ping", "ping-pong", "Ping-pong"] {
+        assert!(
+            ids(&search(&modules(), query)).contains(&fx::delay::DELAY.id),
+            "{query}"
+        );
+    }
+}
+
 #[test]
 fn case_does_not_matter() {
     let found = search(&modules(), "FILTER");
