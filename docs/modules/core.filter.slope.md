@@ -61,7 +61,7 @@ Patch(
     metadata: Metadata(name: "Steep Sweep"),
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1"),
-        PatchModule(id: 2, kind: "core.osc.saw@1"),
+        PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 3, kind: "core.filter.slope@1", params: {"slope": "48 dB/oct", "cutoff": 800}),
         PatchModule(id: 4, kind: "core.mod.lfo@1", params: {"rate": 0.2}),
         PatchModule(id: 5, kind: "core.level.depth-offset@1", params: {"depth": 0.15}),

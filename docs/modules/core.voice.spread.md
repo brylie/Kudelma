@@ -27,8 +27,8 @@ Gives each voice its own offset from one control. On a one-voice cable it does n
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Amount** (`amount`) | -10 to 10. Control ranges -0.01 to 0.01, -0.1 to 0.1, -1 to 1, -10 to 10 (default -0.1 to 0.1) | 0 | How far apart the voices are. Each voice adds its offset times this amount. |
-| **Mode** (`mode`) | Even, Series, or Random | Even | Even spreads the voices from minus to plus the amount, Series steps them from 0 up to the amount, and Random gives each voice a fixed random offset, from minus to plus the amount. |
+| **Amount** (`amount`) | -10 to 10. Control ranges -0.01 to 0.01, -0.1 to 0.1, -1 to 1, -10 to 10 (default -0.01 to 0.01) | 0.0003 | How far apart the voices are. Each voice adds its offset times this amount. |
+| **Mode** (`mode`) | Even, Series, or Random | Random | Even spreads the voices from minus to plus the amount, Series steps them from 0 up to the amount, and Random gives each voice a fixed random offset, from minus to plus the amount. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the offsets in Random mode. The same seed gives the same offsets. |
 
 ## Panel
@@ -70,7 +70,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1", params: {"voices": 4}),
         PatchModule(id: 2, kind: "core.voice.spread@1", params: {"mode": "Random", "amount": 0.0005}, ranges: {"amount": (-0.01, 0.01)}),
-        PatchModule(id: 3, kind: "core.osc.saw@1"),
+        PatchModule(id: 3, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 4, kind: "core.mod.envelope@1", params: {"attack": 0.005, "release": 0.4}),
         PatchModule(id: 5, kind: "core.level.amplifier@1", params: {"gain": 0.2}),
         PatchModule(id: 6, kind: "core.io.audio-out@1"),

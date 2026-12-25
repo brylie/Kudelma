@@ -61,7 +61,7 @@ Patch(
     metadata: Metadata(name: "Resonant Filter"),
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1"),
-        PatchModule(id: 2, kind: "core.osc.saw@1"),
+        PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 3, kind: "core.filter.multimode@2", params: {"cutoff": 600, "resonance": 0.109482}),
         PatchModule(id: 4, kind: "core.io.audio-out@1"),
     ],

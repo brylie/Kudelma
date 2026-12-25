@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-Echoes a sound in time with the music or in seconds, clean, like a tape, smeared into a wash, dark and rough like a chain of storage cells, backward, or moved in pitch, and bounces the repeats between the sides.
+Echoes a sound in time with the music or in seconds, clean, like a tape, smeared into a wash, dark and rough like a chain of storage cells, backward, or moved in pitch, and ping-pongs the repeats.
 
 | | |
 |---|---|
@@ -29,7 +29,7 @@ Echoes a sound in time with the music or in seconds, clean, like a tape, smeared
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Mode** (`mode`) | Clean, Tape, Diffuse, Analog, Reverse, or Shimmer | Clean | What each repeat does to the sound. |
-| **Time mode** (`time_mode`) | Seconds or Notes | Seconds | Whether the time is set in seconds or as a note at the tempo. |
+| **Time mode** (`time_mode`) | Seconds or Notes | Notes | Whether the time is set in seconds or as a note at the tempo. |
 | **Time** (`time`) | 0.001 to 8 s, logarithmic | 0.375 s | How long until the first echo. |
 | **Note length** (`note`) | 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | 1/8 dotted | How long until the first echo, as a note at the tempo. |
 | **Feedback** (`feedback`) | 0 to 1 (shown as 0% to 100%) | 40% | How much of each repeat comes back as the next. |
@@ -39,7 +39,7 @@ Echoes a sound in time with the music or in seconds, clean, like a tape, smeared
 | **Change** (`change`) | Fade or Glide | Fade | How the echoes move to a new time: a crossfade, or a glide that bends the pitch. |
 | **Interval** (`interval`) | Octave up, Fifth up, or Octave down | Octave up | How far each repeat moves in pitch: an octave up, a fifth up, or an octave down. |
 | **Taps** (`taps`) | 1 to 4, whole numbers | 1 | How many echoes each repeat holds, spaced evenly across the time and each quieter than the last. |
-| **Spread** (`spread`) | 0 to 1 (shown as 0% to 100%) | 0% | 0% keeps each side alone; 100% bounces the repeats from side to side. |
+| **Ping-pong** (`spread`) | 0 to 1 (shown as Off to Full) | Full | Sends the repeats from side to side. Full is ping-pong: each repeat on the other side. Off keeps each side echoing into itself. In between, the repeats gather toward the middle. |
 | **Mix** (`mix`) | 0 to 1 | 0.3 | 0 is the sound alone, and 1 is the echoes alone, at equal power. |
 | **Output** (`output`) | 0 to 3.981072 (shown as −∞ to +12.0 dB) | 0.0 dB | The level after the mix. |
 
@@ -59,7 +59,7 @@ Echoes a sound in time with the music or in seconds, clean, like a tape, smeared
 - Knob: **Tone** (`tone`)
 - Knob: **Wobble** (`wobble`)
 - Knob: **Diffusion** (`diffusion`)
-- Knob: **Spread** (`spread`)
+- Knob: **Ping-pong** (`spread`)
 - Knob: **Mix** (`mix`)
 - Knob: **Output** (`output`)
 
@@ -78,7 +78,7 @@ Pick a **Mode** first:
 - **Reverse:** each echo plays backward.
 - **Shimmer:** each repeat moves up or down in pitch.
 
-**Try this:** set Time mode to Notes, Spread to 100%, and Feedback to 50%, then play short notes. The echoes stay on the beat and bounce from side to side, the sound known as ping-pong.
+**Try this:** play short notes into a new Delay. The echoes keep time with the tempo and bounce from side to side, the sound known as ping-pong. Turn Ping-pong to Off, and each side echoes itself.
 
 ## Example patch
 
@@ -90,7 +90,7 @@ Patch(
     metadata: Metadata(name: "Plucked Echo"),
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1"),
-        PatchModule(id: 2, kind: "core.osc.saw@1"),
+        PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"mode": "AD", "decay": 0.2}),
         PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.4}),
         PatchModule(id: 5, kind: "core.fx.delay@2", params: {"mode": "Tape", "time_mode": "Notes", "feedback": 0.5, "spread": 0.7, "mix": 0.4}),
@@ -109,7 +109,8 @@ Patch(
 
 ## Why it works this way
 
-- **Feedback at 100% does not get louder.** Every repeat passes a soft limit. In Clean and Diffuse, with Tone at Flat and Spread at 0% or 100%, the repeats last as long as you like. The other modes lose a little on each pass, so they fade.
+- **Between Off and Full, the echoes gather in the middle.** They cross only part of the way to the other side. So they stay whole on a speaker that plays both sides as one.
+- **Feedback at 100% does not get louder.** Every repeat passes a soft limit. In Clean and Diffuse, with Tone at Flat and Ping-pong at Off or Full, the repeats last as long as you like. The other modes lose a little on each pass, so they fade.
 - **The pitch bends in Tape and Analog when you turn Time.** The echoes slide to the new time, as on a tape machine that changes speed. Clean and Diffuse fade to it instead, unless you set Change to Glide.
 - **Sometimes the time reads "held at" and a number.** Some modes cannot go as short or as long as others, and the tempo can ask for more than 8 s. The Delay then stays at its limit.
 - **Shimmer gets darker as it climbs.** Each repeat moves again by the Interval. Before a move up, a low-pass takes out the highest sounds, which would come back as false tones.
