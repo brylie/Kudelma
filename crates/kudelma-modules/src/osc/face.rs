@@ -43,6 +43,7 @@ const fn still(wave: fn(&[f32], &[SlotData], f32) -> f32) -> FaceSpec {
             range: [-1.0, 1.0],
             phase: None,
             notes: Some("note"),
+            row: always,
             words: None,
             place: None,
             said: &[],
@@ -70,6 +71,7 @@ pub(super) static PULSE_FACE: FaceSpec = FaceSpec {
         range: [-1.0, 1.0],
         phase: None,
         notes: Some("note"),
+        row: always,
         words: None,
         place: None,
         said: &["width"],
@@ -109,6 +111,12 @@ pub(super) static PULSE_WIDGETS: [Widget; 4] = [
 /// An oscillator's face starts at phase 0: the saw's jump is there already.
 fn from_zero(_: &[f32]) -> f32 {
     0.0
+}
+
+/// An oscillator's face always keeps the row for its notes, so the wave
+/// stands still when a note starts.
+fn always(_: &[f32]) -> bool {
+    true
 }
 
 /// No handle: the still faces have none, so this is never asked.

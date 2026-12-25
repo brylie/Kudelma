@@ -304,3 +304,38 @@ fn an_unpatched_wavetable_names_its_table_and_follows_no_input() {
     assert!(line.contains("Basic"), "the table's name: {line}");
     assert!(text.contains("Basic"), "the table's name: {text}");
 }
+
+/// The face has a row of words in Time and on the Wavetable shape only, so
+/// the plot has the well's height at the defaults (module-faces.md, The row
+/// of words).
+#[test]
+fn the_lfo_has_a_row_only_while_it_has_words() {
+    let (_, face) = face(&LFO);
+    let rows = |params: &[(&str, f32)]| crate::faces::view(&LFO, face, 19, 6, &node(&LFO, params).params).readout_rows;
+    assert_eq!(rows(&[]), 0, "Hertz, Sine");
+    assert_eq!(rows(&[("rate_mode", 2.0)]), 0, "Notes");
+    assert_eq!(rows(&[("rate_mode", 1.0)]), 1, "Time");
+    assert_eq!(rows(&[("shape", 5.0)]), 1, "Wavetable");
+}
+
+/// The longest place and the longest table name stand in one row with room
+/// between them, at the label size and at each half size text is drawn in.
+#[test]
+fn the_longest_words_fit_in_the_row() {
+    let place = "23 h 58 min into 23 h 59 min";
+    let names = [
+        "Basic · triangle → ramp",
+        "Harmonics · 62 → 63",
+        "Pulse width · 62 → 63",
+    ];
+    let padding = kudelma_style::DARK.faces.well.padding;
+    let row = 19.0 * kudelma_canvas::GRID - 2.0 * padding;
+    let label = kudelma_style::DARK.canvas.text.label;
+    for zoom in [kudelma_canvas::READABLE_ZOOM, 0.82, 1.0, 1.5, 2.0] {
+        let size = (label * zoom * 2.0).round() / 2.0;
+        for name in names {
+            let used = (kudelma_canvas::text_width(place, size) + kudelma_canvas::text_width(name, size)) / zoom;
+            assert!(used + 2.0 * padding <= row, "{name} at {zoom}: {used} of {row}");
+        }
+    }
+}

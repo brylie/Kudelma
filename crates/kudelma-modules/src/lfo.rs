@@ -381,6 +381,7 @@ static LFO_FACE: FaceSpec = FaceSpec {
         range: [-1.0, 1.0],
         phase: Some("phase_now"),
         notes: None,
+        row: has_words,
         words: Some(table_text),
         place: Some(place_text),
         said: &["rate", "time", "note", "cycles", "amount", "offset", "skew"],
@@ -497,6 +498,13 @@ fn table_text(read: &PanelRead<'_>) -> String {
     } else {
         format!("{} · {} → {}", table.name(), frame(from), frame(to))
     }
+}
+
+/// Whether the face has words to say under the wave: how far in it is, in
+/// Time, or its table, on the Wavetable shape. The other settings, the
+/// defaults among them, leave the wave the whole height.
+fn has_words(params: &[f32]) -> bool {
+    RateMode::of(param_at(params, Lfo::RATE_MODE)) == RateMode::Time || u32::from(shape_at(params)) == WAVETABLE_SHAPE
 }
 
 /// Where a wave in Time is now: `1 h 12 min into 3 h`, since its dot moves

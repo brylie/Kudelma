@@ -7,11 +7,9 @@ use kudelma_ui::paint::{Align, TextPainter};
 use kudelma_ui_core::{Point, Rect};
 
 impl CanvasModel<'_> {
-    /// A waveform face's words: its voices' notes at the right of the row
-    /// under the picture, dim, or, for a face with no row, as the LFO's,
-    /// its own words at its top left, clear of the Amount handle at the top
-    /// right. Where a slow cycle is now stands at the picture's bottom left
-    /// (module-faces.md, The Waveform face).
+    /// A waveform face's words, dim, in the row under the picture: where a
+    /// slow cycle is now at the left, and its voices' notes or its table at
+    /// the right (module-faces.md, The Waveform face, The row of words).
     pub(super) fn paint_wave_words(
         &self,
         picture: &crate::face::wave::WavePicture,
@@ -20,43 +18,29 @@ impl CanvasModel<'_> {
         to_screen: &dyn Fn(Point) -> Point,
         painter: &mut dyn TextPainter,
     ) {
-        if !picture.place.is_empty() {
-            let (plot, height) = (layout.plot, kudelma_style::tile::GRID);
+        let Some(row) = layout.readouts else { return };
+        let mut run = |text: &str, align: Align| {
+            let x = if align == Align::Right {
+                row.x + row.width
+            } else {
+                row.x
+            };
             painter.text(&one_line(
-                &picture.place,
+                text,
                 label_px,
-                plot.width * zoom,
-                Align::Left,
-                to_screen(Point::new(plot.x, plot.y + plot.height - height * 0.5)),
+                row.width * zoom,
+                align,
+                to_screen(Point::new(x, row.center_y())),
                 self.style.surfaces.text_dim,
                 clip,
             ));
-        }
-        if picture.notes.is_empty() {
-            return;
-        }
-        let (row, align) = match layout.readouts {
-            Some(row) => (row, Align::Right),
-            None => {
-                let plot = layout.plot;
-                let size = kudelma_ui_core::Size::new(plot.width, kudelma_style::tile::GRID);
-                (Rect::new(Point::new(plot.x, plot.y), size), Align::Left)
-            }
         };
-        let x = if align == Align::Right {
-            row.x + row.width
-        } else {
-            row.x
-        };
-        painter.text(&one_line(
-            &picture.notes,
-            label_px,
-            row.width * zoom,
-            align,
-            to_screen(Point::new(x, row.center_y())),
-            self.style.surfaces.text_dim,
-            clip,
-        ));
+        if !picture.place.is_empty() {
+            run(&picture.place, Align::Left);
+        }
+        if !picture.notes.is_empty() {
+            run(&picture.notes, Align::Right);
+        }
     }
 
     /// A bar face's words: the bar at the left, and the beat at the right

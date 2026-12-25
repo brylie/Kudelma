@@ -238,6 +238,16 @@ const FORMANT: &[Case] = &[Case::of(
 /// length shows, Time at its longest texts, and Amount and Offset at their main use, upside down, flat, and
 /// pushed past 1, where the preview draws the part past 1 at its edge.
 const LFO: &[Case] = &[
+    Case::of("Hertz, Sine", &[]),
+    Case::of(
+        "Time, Wavetable: a row of words",
+        &[
+            ("rate_mode", Choice("Time")),
+            ("time", Number(86_340.0)),
+            ("shape", Choice("Wavetable")),
+            ("position", Number(0.5)),
+        ],
+    ),
     Case::of("Notes", &[("rate_mode", Choice("Notes"))]),
     Case::of(
         "Notes, 4 bars triplet",
@@ -247,14 +257,6 @@ const LFO: &[Case] = &[
     Case::of(
         "Time, 23 h 59 min",
         &[("rate_mode", Choice("Time")), ("time", Number(86_340.0))],
-    ),
-    Case::of(
-        "Time, Wavetable between two frames",
-        &[
-            ("rate_mode", Choice("Time")),
-            ("shape", Choice("Wavetable")),
-            ("position", Number(0.5)),
-        ],
     ),
     Case::of("0 to 1", &[("amount", Number(0.5)), ("offset", Number(0.5))]),
     Case::of(

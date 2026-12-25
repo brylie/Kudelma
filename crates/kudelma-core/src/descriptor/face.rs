@@ -658,12 +658,16 @@ pub struct WaveformDraw {
     /// The voice display of the pitch each voice sounds, in pitch units
     /// (ADR-0007), which the face writes as note names; `None` for none.
     pub notes: Option<&'static str>,
-    /// Its own words at the corner of its picture, as the LFO names the
-    /// table its Wavetable shape reads; `None` for none, and an empty
-    /// string says nothing.
+    /// True, by the module's parameters, while the face has a row of words
+    /// under its picture. Without one the picture takes the row's height
+    /// (module-faces.md, The Waveform face, The row of words).
+    pub row: fn(&[f32]) -> bool,
+    /// Its own words at the right of the row, as the LFO names the table
+    /// its Wavetable shape reads; `None` for none, and an empty string says
+    /// nothing.
     pub words: Option<super::PanelText>,
-    /// Where the cycle is now, in words at the picture's bottom left and in
-    /// the whole line, for a cycle too slow to see move, as the LFO's in
+    /// Where the cycle is now, in words at the left of the row and in the
+    /// whole line, for a cycle too slow to see move, as the LFO's in
     /// Time: "1 h 12 min into 3 h". It reads the phase from the displays.
     /// `None` for none, and an empty string says nothing.
     pub place: Option<super::PanelText>,
