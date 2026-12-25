@@ -64,6 +64,12 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     },
     AllInputException {
         module: env::ENVELOPE.id,
+        inputs: Inputs::Busy,
+        settings: &[(param!(env::ENVELOPE, "loop"), 1.0)],
+        reason: "With Loop on, a huge gate is a real rising edge, and the loop keeps the envelope cycling from it, so on busy inputs it stays a little out of step with the clean render.",
+    },
+    AllInputException {
+        module: env::ENVELOPE.id,
         inputs: Inputs::Default,
         settings: &[(param!(env::ENVELOPE, "mode"), 2.0)],
         reason: "In AR mode, as in ADSR, a huge gate is a real rising edge, so the envelope really plays; a busy gate releases it again.",
