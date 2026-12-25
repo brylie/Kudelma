@@ -228,6 +228,29 @@ The [rules for M2 modules](p2-modules.md#rules-for-all-modules-here) apply.
   pressure and CC74 update every held voice on that input/channel. Polyphonic
   key pressure updates its note. CC74 remains available for MIDI mappings too.
 
+### The sustain pedal (Agreed)
+
+MIDI Note follows the sustain pedal, controller 64, with no cable and no other module. *Why:* a player plugs in a keyboard and a pedal and expects the pedal to work, as it does on every keyboard instrument. Note Hold does the same for any notes, with a cable, for a pedal that reaches the patch in another way.
+
+- **The setting.** `sustain`, labelled **Sustain pedal**, on by default, shown in the inspector only. Off, MIDI Note ignores controller 64. Turned off while notes wait, the waiting notes end at once. *Why on by default:* a pedal that does nothing is a surprise; a player who uses controller 64 for something else turns it off.
+- **Down and up.** A value of 64 or more puts the pedal down; 63 or less puts it up. This is the controller's meaning in the MIDI 1.0 control change table (Table 3, "≤63 off, ≥64 on"), so a half-pedal value reads as one of the two.
+- **One pedal per channel.** Each MIDI input and channel has its own pedal, as each has its own bend. A pedal on channel 2 does not hold a note on channel 1. MIDI Note tracks the pedal on every channel, whatever its **Channel** setting: the setting decides only which notes start. *Why:* a note that started must always be able to end, as note offs also ignore the setting.
+- **MPE.** In an MPE zone, the manager channel's pedal holds the notes on the zone's member channels too, as the manager's bend adds to theirs. For the same reason, 120, 121 and 123 on the manager channel act on the member channels as well.
+- **A key let go while the pedal is down waits.** Its gate stays high, and its voice keeps its note. When the pedal comes up, the waiting notes end on that frame, in the order their keys were let go. This is Note Hold's rule ([note effects, Note hold](note-effects.md#note-hold-mt-note-06)), and both modules use the same code for it.
+- **A key played again while it waits** starts its voice again, as a repeated note on does now: no second voice, and the note no longer waits.
+- **More keys than MIDI Note remembers.** MIDI Note remembers 16 keys. A new key never waits for room: when the list is full, the note that has waited longest ends and gives its place. If all 16 keys are really down, a new key does what it does without the pedal. *Why:* a player who holds the pedal through a run passes 16 keys in two bars, and every key must sound.
+- **Voice stealing.** A waiting note keeps its voice and counts as held, so the mode steals it as it steals any other note. A stolen note no longer waits: when the pedal comes up later, it does not end the note that took its voice.
+- **One voice.** With one voice in Legato, the pedal joins the notes into one held gate, as overlapping keys do.
+- **What a waiting note follows.** Channel bend still moves it, as a bend after the key is up still bends the sound of a held key. Its pressure and timbre keep the values they had when the key was let go. *Why:* a lifted finger sends pressure 0, which would silence a held note. On an MPE member channel, a waiting note stops following that channel when a new note starts on it, since the channel's expression then belongs to the new note.
+- **All Sound Off (controller 120)** ends every note of that channel at once, the waiting ones too, whatever the pedal does. *Why:* a player sends it to stop all sound now.
+- **All Notes Off (controller 123)** is a note off for every key down on that channel. A pedal that is down keeps those notes, as it keeps the notes of any note off. *Why:* 123 lets go of the keys, not of the pedal; to stop the sound, 120 does that.
+- **Reset All Controllers (controller 121)** puts that channel's pedal up, so its waiting notes end. *Why:* after a reset, nothing should stay held.
+- **Controllers 124 to 127** (the mode messages, which the table marks "+ all notes off") are out of scope: MIDI Note ignores them, as it does today.
+- **A device that goes away** lifts its pedals. The engine sends a pedal up (controller 64 at 0) for each channel of that input whose pedal was down, after its note offs. So its waiting notes end with its keys, and a MIDI Controller on 64 drops to 0 too, as nobody holds that pedal now. The list holds at most one message per channel of an input, made with no allocation.
+- **Panic** lifts every pedal: `reset()` returns MIDI Note to a new module, with no pedal down and no note waiting ([panic](panic.md)).
+- **A pedal already down when the patch opens** counts as up until its first message, since MIDI sends no state and no module can ask a device. When it then comes up, nothing waits, so nothing happens.
+- **What the player sees.** Nothing new on the tile. A waiting note's gate is high, so the gate lamp stays lit while the pedal holds a note, and goes dark when it comes up. Key State shows the keys that are down, not the pedal, so it goes dark when the keys are let go.
+
 ### Voice merge (MT-VOICE-01)
 
 `core.voice.merge`: one signal from a bundle.
@@ -713,6 +736,19 @@ The large reference patch:
 Cost:
 
 - [ ] `patch-library/patches/polysynth.ron`, with 8 notes held, runs within the NFR-PERF-01 budget on the reference machine, and the result is recorded in `docs/benchmarks/` with the machine named (benchmark; manual, on the machine, Manual QA: M2 [#643](https://github.com/brylie/LoomDSP/issues/643)).
+- [ ] Given MIDI Note with the pedal down, when a key is let go, its gate stays high until the pedal comes up, and falls on that frame.
+- [ ] Controller 64 at 63 is up, at 64 down.
+- [ ] A pedal on channel 2 does not hold a note on channel 1; with Channel set to 1, a pedal on channel 2 is still tracked for channel 2's notes.
+- [ ] A manager-channel pedal holds a member channel's note.
+- [ ] A key played again while it waits retriggers the same voice.
+- [ ] 120 ends the waiting notes; 123 with the pedal down keeps them; 121 ends them.
+- [ ] A device that goes away with the pedal down on every channel leaves no gate high, and sends 16 pedal ups (the list full).
+- [ ] Panic with the pedal down leaves no gate high.
+- [ ] Turning Sustain pedal off while notes wait ends them.
+- [ ] Pedal down, 40 short keys: each one starts, and no gate stays high after the pedal comes up, at 1, 4 and 16 voices.
+- [ ] A stolen waiting note: the pedal coming up does not end the note that took its voice.
+- [ ] 120, 121 and 123 on an MPE manager channel act on its member channels.
+- [ ] Note Hold's reference renders do not change.
 - [x] `patch-library/patches/polysynth-large.ron`, with 8 notes held, is measured on the reference machine and the result is recorded in `docs/benchmarks/` with the machine named, the module count, and the module runs per block, whether or not it is within the budget (benchmark; recorded in [`docs/benchmarks/2026-11-16-polysynth-large.md`](../benchmarks/2026-11-16-polysynth-large.md); a person's budget check stays on Manual QA: M2 [#643](https://github.com/brylie/LoomDSP/issues/643)).
 
 ## Out of scope

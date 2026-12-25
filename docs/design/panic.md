@@ -26,7 +26,7 @@ One key, one button, and one MIDI trigger that silence everything and clear stuc
 
 The whole thing takes about 20 ms.
 
-**What panic keeps:** parameter values, cables, modulation assignments, the patch, undo history, the selection, MIDI input connections, MIDI learn mappings, and the **latest values of controllers** (a mod wheel is where the hand left it; that is hardware state, not sound). **The transport keeps running** and keeps its position. *Why:* tempo and position belong to the performance. If the clock should stop, Space stops it. Panic repeated twice in a row is harmless.
+**What panic keeps:** parameter values, cables, modulation assignments, the patch, undo history, the selection, MIDI input connections, MIDI learn mappings, and the **latest values of controllers** (a mod wheel is where the hand left it; that is hardware state, not sound). The one exception is the sustain pedal inside MIDI Note: panic lifts it, so no note waits on it ([polyphony, The sustain pedal](polyphony.md#the-sustain-pedal-agreed)). A MIDI Controller on 64 keeps its value. *Why:* panic always leaves silence. **The transport keeps running** and keeps its position. *Why:* tempo and position belong to the performance. If the clock should stop, Space stops it. Panic repeated twice in a row is harmless.
 
 **What panic does not do:** it is not an edit. It is not an undo step, does not mark the patch as changed, and is not saved.
 
