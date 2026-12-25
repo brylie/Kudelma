@@ -79,7 +79,7 @@ impl ItemFacts {
                 ItemKind::Output => WidgetKind::Meter,
                 // Never drawn: a grid with nothing readable behind it is
                 // held (`ItemFacts::is_held`).
-                ItemKind::Grid => WidgetKind::Knob,
+                ItemKind::Control => WidgetKind::Knob,
             },
             item,
             choices: 0,
@@ -151,7 +151,7 @@ impl ItemFacts {
                         .any(|d| d.name == item.name && d.kind.latches());
             }
             // A whole grid is one widget, the module's own crossing grid.
-            ItemKind::Grid => {
+            ItemKind::Control => {
                 if let Some(spec) = descriptor.crossing_grid(&item.name) {
                     facts.own = WidgetKind::Crossings { spec };
                 }
@@ -164,7 +164,7 @@ impl ItemFacts {
     /// readable is behind it, as on a module this build does not have. Its
     /// widget on a designed panel is kept as it is, and none is added.
     pub fn is_held(&self) -> bool {
-        self.item == ItemKind::Grid && !matches!(self.own, WidgetKind::Crossings { .. })
+        self.item == ItemKind::Control && !matches!(self.own, WidgetKind::Crossings { .. })
     }
 
     /// The widget a saved `kind` stands for on this item, or `None` when it
