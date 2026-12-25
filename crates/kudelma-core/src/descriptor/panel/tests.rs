@@ -760,25 +760,6 @@ fn the_registry_refuses_each_bad_face() {
     };
     static NO_PARAM_PANEL: [Widget; 1] = [Widget::face(0, 0, 8, 4, &NO_PARAM)];
     refused(&WHOLE, &NO_PARAM_PANEL, 4, "no such parameter");
-    // A handle on a whole number is taken with its twin, and refused
-    // without one, as any other handle.
-    static WHOLE_FACE: FaceSpec = FaceSpec {
-        handles: &[Handle::both("cutoff", "steps")],
-        ..FACE
-    };
-    static WHOLE_PANEL: [Widget; 3] = [
-        Widget::face(0, 0, 8, 4, &WHOLE_FACE),
-        Widget::knob(0, 4, "cutoff"),
-        Widget::knob(3, 4, "steps"),
-    ];
-    let whole = ModuleDescriptor {
-        params: &WHOLE,
-        panel: Panel::new(12, 7, &WHOLE_PANEL),
-        ..NAMED
-    };
-    assert_eq!(whole.check_panel(), Ok(()), "a whole number with its twin");
-    static WHOLE_ALONE: [Widget; 2] = [Widget::face(0, 0, 8, 4, &WHOLE_FACE), Widget::knob(0, 4, "cutoff")];
-    refused(&WHOLE, &WHOLE_ALONE, 7, "steps");
     // A handle on a choice, on a face that places none.
     static PICK: [ParamSpec; 3] = [
         GAIN,
@@ -880,11 +861,67 @@ fn the_registry_refuses_each_bad_face() {
         Widget::knob(0, 4, "cutoff"),
     ];
     refused(&WHOLE, &BESIDE, 7, "above or beside the face");
-    // A number line: an input or output it draws that the module lacks,
-    // and a handle with two axes.
-    let line_refused = |widgets: &'static [Widget], expected: &str| {
-        let module = ModuleDescriptor {
+    // A mode that is no choice parameter.
+    static MODE: FaceSpec = FaceSpec {
+        mode: Some("gain"),
+        ..FACE
+    };
+    static MODE_PANEL: [Widget; 3] = [
+        Widget::face(0, 0, 8, 4, &MODE),
+        Widget::knob(0, 4, "cutoff"),
+        Widget::knob(3, 4, "gain"),
+    ];
+    refused(&WHOLE, &MODE_PANEL, 7, "mode `gain`");
+    // No area.
+    static EMPTY: [Widget; 3] = [
+        Widget::face(0, 0, 0, 4, &FACE),
+        Widget::knob(0, 4, "cutoff"),
+        Widget::knob(3, 4, "gain"),
+    ];
+    refused(&WHOLE, &EMPTY, 7, "a width and a height");
+}
+
+/// A face's handle on a whole number is taken with its twin, and refused
+/// without one, as any other handle (module-faces.md, A whole number's
+/// handle).
+#[test]
+fn a_faces_handle_on_a_whole_number_needs_its_twin() {
+    static WHOLE: [ParamSpec; 3] = [GAIN, CUTOFF, param("steps", 0.0, 4.0, 0.0, "").integer()];
+    static STEPPED: FaceSpec = FaceSpec {
+        handles: &[Handle::both("cutoff", "steps")],
+        ..FACE
+    };
+    static TWINNED: [Widget; 3] = [
+        Widget::face(0, 0, 8, 4, &STEPPED),
+        Widget::knob(0, 4, "cutoff"),
+        Widget::knob(3, 4, "steps"),
+    ];
+    static ALONE: [Widget; 2] = [Widget::face(0, 0, 8, 4, &STEPPED), Widget::knob(0, 4, "cutoff")];
+    let check = |widgets: &'static [Widget]| {
+        ModuleDescriptor {
             params: &WHOLE,
+            panel: Panel::new(12, 7, widgets),
+            displays: &[],
+            ..NAMED
+        }
+        .check_panel()
+    };
+    assert_eq!(check(&TWINNED), Ok(()));
+    let error = check(&ALONE).unwrap_err();
+    assert!(
+        error.contains("steps") && error.contains("needs a knob twin"),
+        "{error}"
+    );
+}
+
+/// The registry refuses a number line that draws an input or an output the
+/// module does not have, or has a handle with two axes (module-faces.md,
+/// The registry checks it).
+#[test]
+fn the_registry_refuses_each_bad_number_line() {
+    let refused = |widgets: &'static [Widget], expected: &str| {
+        let module = ModuleDescriptor {
+            params: &[GAIN, CUTOFF],
             panel: Panel::new(15, 7, widgets),
             displays: &[],
             ..NAMED
@@ -906,7 +943,7 @@ fn the_registry_refuses_each_bad_face() {
         },
     };
     static NO_INPUT_PANEL: [Widget; 1] = [Widget::face(0, 0, 8, 4, &NO_INPUT)];
-    line_refused(&NO_INPUT_PANEL, "input `nothing`: no such input");
+    refused(&NO_INPUT_PANEL, "input `nothing`: no such input");
     static NO_OUTPUT: FaceSpec = FaceSpec {
         draws: FaceDraw::NumberLine {
             form: crate::LineForm::Remap {
@@ -917,7 +954,7 @@ fn the_registry_refuses_each_bad_face() {
         ..NO_INPUT
     };
     static NO_OUTPUT_PANEL: [Widget; 1] = [Widget::face(0, 0, 8, 4, &NO_OUTPUT)];
-    line_refused(&NO_OUTPUT_PANEL, "output `nothing`: no such output");
+    refused(&NO_OUTPUT_PANEL, "output `nothing`: no such output");
     static ACROSS: FaceSpec = FaceSpec {
         handles: &[Handle::both("gain", "cutoff")],
         draws: FaceDraw::NumberLine {
@@ -933,25 +970,7 @@ fn the_registry_refuses_each_bad_face() {
         Widget::knob(0, 4, "cutoff"),
         Widget::knob(3, 4, "gain"),
     ];
-    line_refused(&ACROSS_PANEL, "a number line's handles have one axis");
-    // A mode that is no choice parameter.
-    static MODE: FaceSpec = FaceSpec {
-        mode: Some("gain"),
-        ..FACE
-    };
-    static MODE_PANEL: [Widget; 3] = [
-        Widget::face(0, 0, 8, 4, &MODE),
-        Widget::knob(0, 4, "cutoff"),
-        Widget::knob(3, 4, "gain"),
-    ];
-    refused(&WHOLE, &MODE_PANEL, 7, "mode `gain`");
-    // No area.
-    static EMPTY: [Widget; 3] = [
-        Widget::face(0, 0, 0, 4, &FACE),
-        Widget::knob(0, 4, "cutoff"),
-        Widget::knob(3, 4, "gain"),
-    ];
-    refused(&WHOLE, &EMPTY, 7, "a width and a height");
+    refused(&ACROSS_PANEL, "a number line's handles have one axis");
 }
 
 /// The registry refuses a phase ring that names an output or a running gate
