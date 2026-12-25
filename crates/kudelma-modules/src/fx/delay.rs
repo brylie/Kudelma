@@ -184,7 +184,8 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
             "Time mode",
             "Whether the time is set in seconds or as a note at the tempo.",
             &["Seconds", "Notes"],
-            0.0,
+            // Notes, so a new delay echoes in time with the transport.
+            1.0,
         ),
         ParamSpec {
             name: "time",
@@ -273,7 +274,8 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
             "spread",
             "Spread",
             "0% keeps each side alone; 100% bounces the repeats from side to side.",
-            0.0,
+            // Full, so a new delay's repeats bounce from side to side (rule 27).
+            1.0,
             0.01,
         ),
         ParamSpec {

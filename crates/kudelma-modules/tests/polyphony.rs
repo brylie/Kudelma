@@ -641,7 +641,8 @@ fn voice_spread_gives_both_sides_of_a_voice_one_random_offset() {
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
     c.set(source, param!(test_modules::VOICES, "voices"), 8.0).unwrap();
     c.set(spread, param!(voice::SPREAD, "mode"), 2.0).unwrap();
-    c.set(spread, param!(voice::SPREAD, "amount"), 0.05).unwrap();
+    // 0.05 is past the range a new Spread starts on, so widen it first.
+    common::set_wide(c, spread, param!(voice::SPREAD, "amount"), 0.05);
     c.connect_ports(
         source,
         output!(test_modules::VOICES, "out"),
@@ -708,7 +709,8 @@ fn voice_spread_places_its_voices_again_when_the_count_changes() {
         let out = c.add_module(&io::AUDIO_OUT).unwrap();
         c.set(source, param!(test_modules::VOICES, "voices"), 4.0).unwrap();
         c.set(spread, param!(voice::SPREAD, "mode"), mode).unwrap();
-        c.set(spread, param!(voice::SPREAD, "amount"), 0.1).unwrap();
+        // 0.1 is past the range a new Spread starts on, so widen it first.
+        common::set_wide(c, spread, param!(voice::SPREAD, "amount"), 0.1);
         c.set(split, param!(voice::SPLIT, "first"), 2.0).unwrap();
         c.connect_ports(
             source,

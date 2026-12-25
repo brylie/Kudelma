@@ -29,7 +29,7 @@ Echoes a sound in time with the music or in seconds, clean, like a tape, smeared
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Mode** (`mode`) | Clean, Tape, Diffuse, Analog, Reverse, or Shimmer | Clean | What each repeat does to the sound. |
-| **Time mode** (`time_mode`) | Seconds or Notes | Seconds | Whether the time is set in seconds or as a note at the tempo. |
+| **Time mode** (`time_mode`) | Seconds or Notes | Notes | Whether the time is set in seconds or as a note at the tempo. |
 | **Time** (`time`) | 0.001 to 8 s, logarithmic | 0.375 s | How long until the first echo. |
 | **Note length** (`note`) | 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | 1/8 dotted | How long until the first echo, as a note at the tempo. |
 | **Feedback** (`feedback`) | 0 to 1 (shown as 0% to 100%) | 40% | How much of each repeat comes back as the next. |
@@ -39,7 +39,7 @@ Echoes a sound in time with the music or in seconds, clean, like a tape, smeared
 | **Change** (`change`) | Fade or Glide | Fade | How the echoes move to a new time: a crossfade, or a glide that bends the pitch. |
 | **Interval** (`interval`) | Octave up, Fifth up, or Octave down | Octave up | How far each repeat moves in pitch: an octave up, a fifth up, or an octave down. |
 | **Taps** (`taps`) | 1 to 4, whole numbers | 1 | How many echoes each repeat holds, spaced evenly across the time and each quieter than the last. |
-| **Spread** (`spread`) | 0 to 1 (shown as 0% to 100%) | 0% | 0% keeps each side alone; 100% bounces the repeats from side to side. |
+| **Spread** (`spread`) | 0 to 1 (shown as 0% to 100%) | 100% | 0% keeps each side alone; 100% bounces the repeats from side to side. |
 | **Mix** (`mix`) | 0 to 1 | 0.3 | 0 is the sound alone, and 1 is the echoes alone, at equal power. |
 | **Output** (`output`) | 0 to 3.981072 (shown as −∞ to +12.0 dB) | 0.0 dB | The level after the mix. |
 

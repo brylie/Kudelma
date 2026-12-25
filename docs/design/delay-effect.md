@@ -50,7 +50,7 @@ One finished delay module (`MT-DELAY-04`). It echoes a sound in six characters, 
 | Parameter | Label | Range | Default | Mapping and notes | Shown in |
 |---|---|---|---|---|---|
 | `mode` | Mode | the six modes above | Clean | Choice | All |
-| `time_mode` | Time mode | 0 Seconds, 1 Notes | Seconds | Choice | All |
+| `time_mode` | Time mode | 0 Seconds, 1 Notes | Notes | Choice. *Why Notes:* every patch has a transport, and echoes in time with it are what a player expects first | All |
 | `time` | Time | 0.001 to 8 s | 0.375 s | Logarithmic. Not smoothed: rules 9 to 11 move the head | Time mode Seconds |
 | `note` | Note length | the shared note lengths, "4 bars" to "1/32 triplet" | 1/8 dotted | Choice | Time mode Notes |
 | `feedback` | Feedback | 0 to 1, shown as 0 to 100% | 0.4 | Linear, smoothed 5 ms | All |
@@ -60,7 +60,7 @@ One finished delay module (`MT-DELAY-04`). It echoes a sound in six characters, 
 | `change` | Change | 0 Fade, 1 Glide | Fade | Choice. How the echoes move to a new time | Clean, Diffuse |
 | `taps` | Taps | 1 to 4 | 1 | Integer (B3) | Clean, Tape, Diffuse, Analog |
 | `interval` | Interval | 0 Octave up, 1 Fifth up, 2 Octave down | Octave up | Choice (B3) | Shimmer |
-| `spread` | Spread | 0 to 1, shown as 0 to 100% | 0 | Linear, smoothed 10 ms. Its description: "0% keeps each side alone; 100% bounces the repeats from side to side" | All |
+| `spread` | Spread | 0 to 1, shown as 0 to 100% | 1 | Linear, smoothed 10 ms. *Why 100%:* repeats that bounce from side to side make a new delay sound wide at once. At 50% they gather in the centre (rule 27). Its description: "0% keeps each side alone; 100% bounces the repeats from side to side" | All |
 | `mix` | Mix | 0 to 1 | 0.3 | Linear, smoothed 10 ms. Equal power. No unit, as the Effect role's `mix` | All |
 | `output` | Output | 0 to 3.98, shown as −∞ to +12 dB | 1 (0 dB) | Decibel mapping, smoothed 10 ms | All |
 

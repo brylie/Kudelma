@@ -28,10 +28,18 @@ fn impulse(size: f32) -> Signal {
     Signal::from_fn(move |frame| if frame == 0 { size } else { 0.0 })
 }
 
+/// A Delay in Seconds with Spread at 0, the settings these tests were
+/// written for. The module starts in Notes with Spread at 100%.
+fn seconds_delay() -> Harness {
+    Harness::new(&DELAY)
+        .param(param!(DELAY, "time_mode"), 0.0)
+        .param(param!(DELAY, "spread"), 0.0)
+}
+
 /// A Delay with every knob at a plain setting: Clean, no feedback, only the
 /// echoes heard, nothing crossed.
 fn plain(seconds: f64) -> Harness {
-    Harness::new(&DELAY)
+    seconds_delay()
         .sample_rate(RATE)
         .seconds(seconds)
         .param(param!(DELAY, "feedback"), 0.0)
@@ -342,7 +350,7 @@ fn a_fade_never_clicks() {
         let step = 2.0 * core::f32::consts::PI * 220.0 / rate;
         let sine = move || Signal::from_fn(move |frame| amplitude * (frame as f32 * step).sin());
         let render = both(
-            Harness::new(&DELAY)
+            seconds_delay()
                 .sample_rate(rate)
                 .seconds(1.0)
                 .param(param!(DELAY, "feedback"), 0.0)
@@ -367,7 +375,7 @@ fn a_fade_never_clicks() {
         // After the fade the head rests on the new time, to the sample.
         let click = (0.6 * f64::from(rate)) as usize;
         let render = both(
-            Harness::new(&DELAY)
+            seconds_delay()
                 .sample_rate(rate)
                 .seconds(1.0)
                 .param(param!(DELAY, "feedback"), 0.0)
@@ -468,6 +476,8 @@ fn a_mono_input_gives_equal_sides() {
     c.connect_ports(delay, output!(DELAY, "out"), out, input!(io::AUDIO_OUT, "in"))
         .unwrap();
     c.set(delay, param!(fx::delay::DELAY, "feedback"), 0.6).unwrap();
+    // Spread 0 keeps each side echoing into itself; a new Delay bounces them.
+    c.set(delay, param!(fx::delay::DELAY, "spread"), 0.0).unwrap();
     c.commit().unwrap();
     let note = Note {
         note: 60,
@@ -689,7 +699,7 @@ fn every_mode_is_block_size_invariant() {
                 0.0
             }
         });
-        Harness::new(&DELAY)
+        seconds_delay()
             .sample_rate(RATE)
             .seconds(1.0)
             .input(input!(DELAY, "in"), burst)
@@ -726,7 +736,7 @@ fn a_mode_change_keeps_the_echoes() {
         })
     };
     for (from, to) in [(0.0, 1.0), (1.0, 2.0), (2.0, 0.0), (0.0, 2.0)] {
-        let render = Harness::new(&DELAY)
+        let render = seconds_delay()
             .sample_rate(RATE)
             .seconds(1.0)
             .input(input!(DELAY, "in"), sine())
@@ -796,7 +806,7 @@ fn a_mode_change_mid_blend_does_not_step() {
         (0.0, 1.0, 2.0, 0.17, third(0.17)),
     ];
     for (start, first, second, at, most) in cases {
-        let render = Harness::new(&DELAY)
+        let render = seconds_delay()
             .sample_rate(RATE)
             .seconds(0.6)
             .input(input!(DELAY, "in"), sine())
@@ -816,7 +826,7 @@ fn a_mode_change_mid_blend_does_not_step() {
 /// The module resets, copies its state, and recovers from bad samples.
 #[test]
 fn reset_copy_and_recovery() {
-    let harness = Harness::new(&DELAY)
+    let harness = seconds_delay()
         .sample_rate(RATE)
         .seconds(0.5)
         .input(
@@ -935,7 +945,7 @@ fn leaving_a_wobble_with_taps_does_not_step() {
         })
     };
     for (from, to) in [(1.0, 0.0), (1.0, 3.0), (3.0, 1.0), (3.0, 0.0)] {
-        let render = Harness::new(&DELAY)
+        let render = seconds_delay()
             .sample_rate(RATE)
             .seconds(1.4)
             .input(input!(DELAY, "in"), sine())
@@ -1124,7 +1134,7 @@ fn analog_holds_no_dc_at_full_feedback() {
 /// Analog resets, copies its state, and recovers from bad samples.
 #[test]
 fn analog_resets_and_copies() {
-    let harness = Harness::new(&DELAY)
+    let harness = seconds_delay()
         .sample_rate(RATE)
         .seconds(0.6)
         .input(
@@ -1149,7 +1159,7 @@ fn analog_resets_and_copies() {
 #[test]
 fn reverse_and_shimmer_reset_and_copy() {
     for mode in [REVERSE, SHIMMER] {
-        let harness = Harness::new(&DELAY)
+        let harness = seconds_delay()
             .sample_rate(RATE)
             .seconds(0.6)
             .input(

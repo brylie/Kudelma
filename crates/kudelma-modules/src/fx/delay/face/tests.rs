@@ -14,9 +14,12 @@ const TEMPO: Tempo = Tempo {
 /// The sample rate the faces are drawn at.
 const RATE: f64 = 48_000.0;
 
-/// Every parameter at its default, then `changes` set.
+/// Every parameter at its default, but Time mode in Seconds and Spread at
+/// 0, the settings these tests were written for, then `changes` set.
 fn params(changes: &[(usize, f32)]) -> Vec<f32> {
     let mut values: Vec<f32> = DELAY.params.iter().map(|p| p.default).collect();
+    values[Delay::TIME_MODE] = 0.0;
+    values[Delay::SPREAD] = 0.0;
     for &(index, value) in changes {
         values[index] = value;
     }

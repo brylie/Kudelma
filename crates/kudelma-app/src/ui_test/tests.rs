@@ -2504,6 +2504,9 @@ fn a_time_takes_typed_milliseconds() {
     let none = Modifiers::NONE;
     let mut ui = Ui::open("sine.ron");
     let id = select_new(&mut ui, &fx::delay::DELAY);
+    // Time shows in Seconds; a new Delay starts in Notes.
+    ui.app_mut()
+        .set_param(id.0, param!(fx::delay::DELAY, "time_mode").index(), 0.0);
     for (text, value) in [("400 ms", 0.4), ("400ms", 0.4), ("0,5 ms", 0.001)] {
         focus_control(&mut ui, id, "time");
         ui.typewrite(text);
