@@ -85,14 +85,19 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
             kudelma_canvas::Archetype::NumberLine,
             u8::from(matches!(form, kudelma_core::LineForm::Quotient { .. })),
         ),
-        // A ring that can follow a phase has room for both rings, with or
-        // without a cable, so its own ring never moves. A caption takes one
-        // row: the turn, or how many phases are in step.
+        // A ring that can follow a phase has room for both rings. How many
+        // phases fire together takes a row under the ring, and the turn a
+        // place beside it.
         FaceDraw::PhaseRing { form } => {
+            use kudelma_canvas::RingRoom;
             use kudelma_core::RingForm;
-            let two = matches!(form, RingForm::Two { .. } | RingForm::One { follows: Some(_), .. });
-            let caption = matches!(form, RingForm::Ratio { .. } | RingForm::Runners { .. });
-            (kudelma_canvas::Archetype::PhaseRing(two), u8::from(caption))
+            let room = match form {
+                RingForm::Two { .. } | RingForm::One { follows: Some(_), .. } => RingRoom::Two,
+                RingForm::Ratio { .. } => RingRoom::Words,
+                _ => RingRoom::One,
+            };
+            let caption = matches!(form, RingForm::Runners { .. });
+            (kudelma_canvas::Archetype::PhaseRing(room), u8::from(caption))
         }
         FaceDraw::Taps { signed, band, .. } => (
             kudelma_canvas::Archetype::Taps { signed, band },

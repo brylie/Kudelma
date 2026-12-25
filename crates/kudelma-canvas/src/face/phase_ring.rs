@@ -29,6 +29,18 @@ pub const OUTPUT_WIDTH: f32 = DARK.faces.ring.output_width;
 /// Its colour, `track`, is look and comes from the borrowed style.
 const RING: FaceRing = DARK.faces.ring;
 
+/// What a phase ring's face keeps room for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RingRoom {
+    /// One ring, as large as the face allows.
+    One,
+    /// Two rings, the input outside and the output inside.
+    Two,
+    /// One ring at the left, and words that come and go beside it, so the
+    /// ring keeps its size and its place (Phase Ratio).
+    Words,
+}
+
 /// The still part of a phase ring, from the parameters and the patch:
 /// built on change, never per frame.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -40,9 +52,8 @@ pub struct RingPicture {
     pub reads: bool,
     /// Euclidean Rhythm's steps, true for a hit, in order from the top.
     pub steps: Vec<bool>,
-    /// True for a module that can follow a phase, whose own ring is always
-    /// the inner one, so it stays where it is when a cable goes in (Phase
-    /// Generator).
+    /// True for a module that can follow a phase: its own ring is the one
+    /// ring, and with a cable the inner one (Phase Generator).
     pub follows: bool,
     /// How many places round the ring the output starts again, from the
     /// top: a dot on each. 0 for none (Phase Ratio).
@@ -82,7 +93,8 @@ pub struct RingLive {
     pub runners: [Option<f32>; RUNNERS],
     /// Whether each of them has just started a cycle.
     pub fired: [bool; RUNNERS],
-    /// The words under the ring: "turn 1 of 2", "Fire together".
+    /// The words under the ring or beside it: "Fire together", "turn 1 of
+    /// 2".
     pub caption: String,
     /// Its live sentences, after its name and settings: what a face too
     /// small to draw shows as text.
@@ -101,24 +113,33 @@ fn frame(layout: &FaceLayout) -> (Point, f32) {
 
 /// The side of the white ring round a phase that starts a cycle.
 fn fired_side() -> f32 {
-    RING.dot + 4.0 * RING.fired_width
+    RING.phase + 4.0 * RING.fired_width
+}
+
+/// The height of a phase's number: its digits' own, over and under their
+/// middle.
+fn number_height() -> f32 {
+    use kudelma_style::text::{ABOVE_MIDDLE, DIGITS_BELOW_MIDDLE};
+    2.0 * ABOVE_MIDDLE.max(DIGITS_BELOW_MIDDLE) * crate::tile_text::LABEL_SIZE
+}
+
+/// How far from the centre a phase's number starts, outside a ring of
+/// `radius`: clear of the white ring its dot may have, so the number does
+/// not move when one starts.
+fn numbers_from(radius: f32) -> f32 {
+    radius + fired_side() * 0.5 + RING.fired_width
 }
 
 /// The radius of the outer ring as `picture` draws it: the frame's, or less
-/// the room a stack of phases takes outside it, or for a ring of steps the
-/// room its handle takes outside the cells. A module's own ring stays the
-/// inner one with no cable to follow.
+/// the room the phases' numbers take outside it, or for a ring of steps the
+/// room its handle takes outside the cells.
 fn radius(layout: &FaceLayout, picture: &RingPicture) -> f32 {
     let (_, outer) = frame(layout);
     if picture.runners {
-        // Every phase on one spot is a stack outward, and any of them may
-        // have its white ring.
-        let half = outer + OUTPUT_WIDTH * 0.5;
-        let stack = (RUNNERS - 1) as f32 * RING.stack + fired_side() * 0.5;
-        return (half - stack).max(0.0);
-    }
-    if picture.follows && !picture.two {
-        return outer * INNER;
+        // A number at the top or the bottom ends at the well's padding, or
+        // at the row of words, which is as far from the centre.
+        let half = layout.plot.height * 0.5 + super::HANDLE_MARGIN - super::WELL_PADDING;
+        return (half - number_height() - numbers_from(0.0)).max(0.0);
     }
     if picture.steps.is_empty() {
         return outer;
@@ -198,15 +219,22 @@ fn groups(phases: &[Option<f32>; RUNNERS], radius: f32, near: f32) -> Vec<Vec<us
     groups
 }
 
+/// How near two phases' dots stand on a ring of `radius` when they are one
+/// stack: so near that the dots would touch, on the ring or one step in,
+/// where the same angle is a shorter way.
+fn near(radius: f32) -> f32 {
+    RING.phase * radius / (radius - RING.stack).max(RING.phase)
+}
+
 /// Each phase's dot: on the ring, or where dots would touch, one step
-/// outward for each lower number it stands with.
+/// inward for each lower number it stands with.
 fn runner_dots(layout: &FaceLayout, picture: &RingPicture, live: &RingLive) -> Vec<(usize, Point)> {
     let (centre, radius) = (frame(layout).0, radius(layout, picture));
     let mut dots = Vec::new();
-    for group in groups(&live.runners, radius, RING.dot) {
+    for group in groups(&live.runners, radius, near(radius)) {
         for (step, &n) in group.iter().enumerate() {
             if let Some(phase) = live.runners[n] {
-                dots.push((n, polar(centre, radius + step as f32 * RING.stack, phase)));
+                dots.push((n, polar(centre, radius - step as f32 * RING.stack, phase)));
             }
         }
     }
@@ -224,14 +252,11 @@ fn numbers(group: &[usize]) -> String {
     }
 }
 
-/// The room a group's numbers take inside a ring of `radius`, at the group's
-/// middle and as near its dots as they fit: clear of the ring, and of the
-/// white ring a dot may have, so the numbers do not move when one starts.
+/// The room a group's numbers take outside a ring of `radius`, at the
+/// group's middle and as near its dots as they stand clear.
 fn number_room(centre: Point, radius: f32, phases: &[Option<f32>; RUNNERS], group: &[usize]) -> Rect {
-    use kudelma_style::text::{ABOVE_MIDDLE, DIGITS_BELOW_MIDDLE, text_width};
-    let size = crate::tile_text::LABEL_SIZE;
-    let width = text_width(&numbers(group), size);
-    let height = 2.0 * ABOVE_MIDDLE.max(DIGITS_BELOW_MIDDLE) * size;
+    let width = crate::text_width(&numbers(group), crate::tile_text::LABEL_SIZE);
+    let height = number_height();
     // The middle of the group, as a direction, so a group round the top is
     // not said at the bottom.
     let (x, y) = group
@@ -242,11 +267,24 @@ fn number_room(centre: Point, radius: f32, phases: &[Option<f32>; RUNNERS], grou
             (x + angle.sin(), y + angle.cos())
         });
     let angle = f32::atan2(x, y);
-    // The farthest place on that line whose far corner is still inside.
-    let inside = (radius - fired_side() * 0.5).max(0.0);
-    let half = (angle.sin().abs() * width + angle.cos().abs() * height) * 0.5;
-    let spare = inside * inside - (width * width + height * height) * 0.25;
-    let far = ((half * half + spare).max(0.0).sqrt() - half).max(0.0);
+    // The nearest place on that line where the numbers' nearest point is
+    // clear. Farther out is always clearer, so halving finds it.
+    let clear = numbers_from(radius);
+    let (across, up) = (angle.sin().abs(), angle.cos().abs());
+    let away = |far: f32| {
+        let x = (far * across - width * 0.5).max(0.0);
+        let y = (far * up - height * 0.5).max(0.0);
+        x.hypot(y)
+    };
+    let (mut low, mut far) = (clear, clear + (width + height) * 0.5);
+    for _ in 0..12 {
+        let middle = (low + far) * 0.5;
+        if away(middle) < clear {
+            low = middle;
+        } else {
+            far = middle;
+        }
+    }
     let at = polar(centre, far, angle / std::f32::consts::TAU);
     Rect::new(
         Point::new(at.x - width * 0.5, at.y - height * 0.5),
@@ -254,14 +292,14 @@ fn number_room(centre: Point, radius: f32, phases: &[Option<f32>; RUNNERS], grou
     )
 }
 
-/// The numbers inside a ring of `radius`, each with its room: one for each
+/// The numbers round a ring of `radius`, each with its room: one for each
 /// stack of dots, and one for stacks whose numbers would touch.
 fn runner_numbers(centre: Point, radius: f32, phases: &[Option<f32>; RUNNERS]) -> Vec<(Vec<usize>, Rect)> {
     let room = |group: Vec<usize>| {
         let rect = number_room(centre, radius, phases, &group);
         (group, rect)
     };
-    let mut said: Vec<_> = groups(phases, radius, RING.dot).into_iter().map(room).collect();
+    let mut said: Vec<_> = groups(phases, radius, near(radius)).into_iter().map(room).collect();
     // Each turn joins two, so it ends.
     while let Some((a, b)) = (0..said.len())
         .flat_map(|b| (0..b).map(move |a| (a, b)))
@@ -296,7 +334,8 @@ pub(crate) struct RingWords {
 }
 
 /// The words of a ring: in its middle, the ratio or the part that plays;
-/// inside it, each phase's number; and in the row under it, its caption.
+/// outside it, each phase's number; and in the row under it or beside it,
+/// its caption, which a row too short for it leaves to the spoken line.
 pub(crate) fn words(layout: &FaceLayout, picture: &RingPicture, live: &RingLive) -> Vec<RingWords> {
     let (centre, radius) = (frame(layout).0, radius(layout, picture));
     let mut words = Vec::new();
@@ -320,10 +359,21 @@ pub(crate) fn words(layout: &FaceLayout, picture: &RingPicture, live: &RingLive)
             });
         }
     }
-    if let Some(row) = layout.readouts.filter(|_| !live.caption.is_empty()) {
+    let width = crate::text_width(&live.caption, crate::tile_text::LABEL_SIZE);
+    if let Some(row) = layout
+        .readouts
+        .filter(|row| !live.caption.is_empty() && width <= row.width)
+    {
+        // Beside the ring the words start at one place, so a turn's number
+        // that grows a figure does not move the others.
+        let at = if layout.archetype == super::Archetype::PhaseRing(RingRoom::Words) {
+            Point::new(row.x + width * 0.5, row.center_y())
+        } else {
+            row.center()
+        };
         words.push(RingWords {
             text: live.caption.clone(),
-            at: row.center(),
+            at,
             main: false,
         });
     }
@@ -340,6 +390,11 @@ pub(crate) fn words(layout: &FaceLayout, picture: &RingPicture, live: &RingLive)
 /// item 7). `None` when the plot has no room beside the ring.
 pub fn voice_label(layout: &FaceLayout, picture: &RingPicture, live: &RingLive) -> Option<(Point, bool)> {
     let (centre, outer) = frame(layout);
+    if layout.archetype == super::Archetype::PhaseRing(RingRoom::Words) {
+        // Under the words beside the ring.
+        let row = layout.readouts?;
+        return Some((Point::new(row.x, row.y + row.height * 1.5), false));
+    }
     if picture.runners {
         // Its dots may stand anywhere round it, so the corner is free.
         let plot = layout.plot;
@@ -467,7 +522,7 @@ fn places(centre: Point, radius: f32, picture: &RingPicture, style: &Style, shap
     let ring = &RING;
     for n in 0..picture.starts {
         let at = polar(centre, radius, n as f32 / picture.starts as f32);
-        shapes.push(dot(at, ring.dot, style.roles.phase_text, style));
+        shapes.push(dot(at, ring.mark, style.roles.phase_text, style));
     }
     let reach = ring.output_width * 0.5 + ring.part_width;
     for n in 0..picture.parts {
@@ -581,10 +636,7 @@ pub(crate) fn marks(
             0.0
         };
         // Among cells the hand stops short of them, so it never hides one.
-        let to = if picture.follows && !picture.two {
-            // As on the inner of two rings, which this one is.
-            outer + width * 0.5
-        } else if picture.steps.is_empty() {
+        let to = if picture.steps.is_empty() {
             outer + width
         } else {
             (outer - ring.step_now * 0.5 - ring.step_gap).max(0.0)
@@ -627,7 +679,7 @@ pub(crate) fn marks(
                 ));
             }
         }
-        shapes.extend(dots.iter().map(|&(_, at)| dot(at, ring.dot, output, style)));
+        shapes.extend(dots.iter().map(|&(_, at)| dot(at, ring.phase, output, style)));
     }
     if !full {
         return shapes;

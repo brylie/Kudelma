@@ -1222,7 +1222,7 @@ fn a_held_ring_reading_waits_for_the_tick_and_moves_no_draw_key() {
     use crate::input::LinesCache;
     let mut module = face_module(Vec::new());
     if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
-        face.archetype = crate::face::Archetype::PhaseRing(false);
+        face.archetype = crate::face::Archetype::PhaseRing(crate::RingRoom::One);
         face.readout_rows = 0;
     }
     let scene = Scene::new(vec![module], Vec::new());
@@ -1319,7 +1319,7 @@ fn a_ring_with_more_than_one_voice_says_voice_1() {
         let mut module = face_module(Vec::new());
         module.voices = voices;
         if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
-            face.archetype = crate::face::Archetype::PhaseRing(false);
+            face.archetype = crate::face::Archetype::PhaseRing(crate::RingRoom::One);
             face.readout_rows = 0;
             // A ring face's width: 11 grid units.
             face.width = 11;

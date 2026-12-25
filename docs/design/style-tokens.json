@@ -8274,10 +8274,20 @@
           }
         }
       },
-      "dot": {
+      "mark": {
         "$type": "dimension",
         "$value": { "value": 8, "unit": "px" },
-        "$description": "A dot on a ring: where Phase Ratio's output starts again, and each of Coupled Phases' phases: layout.",
+        "$description": "A dot at a fixed place on a ring: where Phase Ratio's output starts again: layout.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "phase": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "A dot for a phase that moves round a ring, as Coupled Phases' four: wider than the ring, so it stands clear of it: layout.",
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
@@ -8286,8 +8296,8 @@
       },
       "stack": {
         "$type": "dimension",
-        "$value": { "value": 7.5, "unit": "px" },
-        "$description": "How far apart the dots of a stack stand, outward from the ring: layout.",
+        "$value": { "value": 11.25, "unit": "px" },
+        "$description": "How far apart the dots of a stack stand, inward from the ring: layout.",
         "$extensions": {
           "org.kudelma": {
             "kind": "size"

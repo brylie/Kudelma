@@ -4,7 +4,7 @@ use crate::face::{Archetype, FaceView};
 /// A phase ring's layout in a face 11 by 5 grid units at 100%.
 fn layout(two: bool) -> FaceLayout {
     let face = FaceView {
-        archetype: Archetype::PhaseRing(two),
+        archetype: Archetype::PhaseRing(if two { RingRoom::Two } else { RingRoom::One }),
         width: 11,
         height: 5,
         handles: Vec::new(),
@@ -21,7 +21,7 @@ fn layout(two: bool) -> FaceLayout {
 /// 100%, or at `size` pixels square when given.
 fn sized(two: bool, size: Option<f32>, (width, height): (u8, u8)) -> FaceLayout {
     let face = FaceView {
-        archetype: Archetype::PhaseRing(two),
+        archetype: Archetype::PhaseRing(if two { RingRoom::Two } else { RingRoom::One }),
         width,
         height,
         handles: Vec::new(),
@@ -348,15 +348,31 @@ fn a_ring_of_steps_has_no_arc_over_its_cells() {
     assert!(arcs(Vec::new()) > 0, "a plain ring keeps its arc");
 }
 
+/// The layout of a ring's face with words, 11 grid units wide and `height`
+/// tall, with `rows` rows under the ring.
+fn worded(room: RingRoom, rows: u8, height: u8) -> FaceLayout {
+    let face = FaceView {
+        archetype: Archetype::PhaseRing(room),
+        width: 11,
+        height,
+        handles: Vec::new(),
+        readout_rows: rows,
+        readout_widths: Vec::new(),
+        legend: Vec::new(),
+        measured: false,
+        name: "Ring".to_string(),
+    };
+    let size = Size::new(11.0 * crate::GRID, f32::from(height) * crate::GRID);
+    FaceLayout::new(Rect::new(Point::ORIGIN, size), &face)
+}
+
 /// Coupled Phases' picture in its face, 11 by 9 grid units.
 fn runners() -> (FaceLayout, RingPicture) {
     let picture = RingPicture {
         runners: true,
         ..RingPicture::default()
     };
-    let mut face = sized(false, None, (11, 9));
-    face.archetype = Archetype::PhaseRing(false);
-    (face, picture)
+    (worded(RingRoom::One, 1, 9), picture)
 }
 
 /// The dots of runners at these phases.
@@ -369,29 +385,22 @@ fn dots_at(phases: [f32; RUNNERS]) -> Vec<(usize, Point)> {
     runner_dots(&layout, &picture, &live)
 }
 
-/// Four phases on one spot stack outward in number order, and the stack
-/// with its white ring stays in the face all the way round; phases apart
-/// stand on the ring.
+/// Four phases on one spot stack inward in number order, and the stack
+/// ends before the centre; phases apart stand on the ring.
 #[test]
-fn dots_that_meet_stack_outward_inside_the_face() {
+fn dots_that_meet_stack_inward() {
     let (layout, picture) = runners();
     let centre = frame(&layout).0;
     let ring = radius(&layout, &picture);
-    assert!(ring > 25.0, "room is left for the ring: {ring}");
+    assert!(ring > 44.0, "the ring is large: {ring}");
+    let last = ring - (RUNNERS - 1) as f32 * RING.stack;
+    assert!(last > fired_side() * 0.5, "a stack ends before the centre: {last}");
     for n in 0..64 {
         let phase = n as f32 / 64.0;
         let dots = dots_at([phase; RUNNERS]);
         assert_eq!(dots.iter().map(|d| d.0).collect::<Vec<_>>(), [0, 1, 2, 3]);
         for (step, (_, at)) in dots.iter().enumerate() {
-            assert!((at.distance(centre) - (ring + step as f32 * RING.stack)).abs() < 0.01);
-            let half = fired_side() * 0.5;
-            assert!(
-                at.x - half >= layout.area.x
-                    && at.y - half >= layout.area.y
-                    && at.x + half <= layout.area.x + layout.area.width
-                    && at.y + half <= layout.plot.y + layout.plot.height + half,
-                "{phase}: dot {step} inside the face"
-            );
+            assert!((at.distance(centre) - (ring - step as f32 * RING.stack)).abs() < 0.01);
         }
     }
     let apart = dots_at([0.0, 0.25, 0.5, 0.75]);
@@ -403,8 +412,8 @@ fn dots_that_meet_stack_outward_inside_the_face() {
 fn dots_meet_across_the_top() {
     let (layout, picture) = runners();
     let ring = radius(&layout, &picture);
-    let near = 2.0 / (std::f32::consts::TAU * ring);
-    let group = groups(&[Some(1.0 - near), Some(0.5), Some(near), None], ring, RING.dot);
+    let close = 2.0 / (std::f32::consts::TAU * ring);
+    let group = groups(&[Some(1.0 - close), Some(0.5), Some(close), None], ring, near(ring));
     assert_eq!(group, [vec![0, 2], vec![1]]);
 }
 
@@ -425,13 +434,15 @@ fn a_group_is_named_once() {
     assert!(said[0].at.y < layout.plot.center().y, "at the top, not the bottom");
 }
 
-/// At any places, the numbers stay inside the ring, clear of the dots and
-/// their white rings, never touch one another, and name each phase once.
+/// At any places, the numbers stay outside the ring, clear of the dots and
+/// their white rings, inside the well and over the row of words; and they
+/// never touch one another, and name each phase once.
 #[test]
 fn the_numbers_never_meet_a_dot_or_one_another() {
     let (layout, picture) = runners();
     let (centre, ring) = (frame(&layout).0, radius(&layout, &picture));
-    let inside = ring - fired_side() * 0.5;
+    let row = layout.readouts.expect("the row of words");
+    let padding = crate::face::WELL_PADDING;
     let place = |n: usize| n as f32 / 24.0;
     for n in 0..24_usize.pow(3) {
         let phases = [0.01, place(n % 24), place(n / 24 % 24), place(n / 576)].map(Some);
@@ -448,12 +459,29 @@ fn the_numbers_never_meet_a_dot_or_one_another() {
             }
         }
         for (i, (_, room)) in said.iter().enumerate() {
-            for x in [room.x, room.x + room.width] {
-                for y in [room.y, room.y + room.height] {
-                    assert!(Point::new(x, y).distance(centre) <= inside + 0.01, "{phases:?}");
-                }
-            }
+            let nearest = Point::new(
+                centre.x.clamp(room.x, room.x + room.width),
+                centre.y.clamp(room.y, room.y + room.height),
+            );
+            assert!(nearest.distance(centre) >= ring + fired_side() * 0.5, "{phases:?}");
+            assert!(
+                room.x >= padding - 0.1
+                    && room.x + room.width <= layout.area.width - padding + 0.1
+                    && room.y >= padding - 0.1
+                    && room.y + room.height <= row.y + 0.1,
+                "{phases:?}: {room:?}"
+            );
             assert!(said[..i].iter().all(|(_, other)| !touch(*room, *other)), "{phases:?}");
+        }
+    }
+    // Two stacks that are not one do not touch one step in either.
+    for n in 0..200 {
+        let other = n as f32 / 200.0;
+        let dots = dots_at([0.0, 0.0, other, other]);
+        for (i, a) in dots.iter().enumerate() {
+            for b in &dots[..i] {
+                assert!(a.1.distance(b.1) >= RING.stack - 0.01, "{other}: {dots:?}");
+            }
         }
     }
     let apart = runner_numbers(centre, ring, &[0.0, 0.25, 0.5, 0.75].map(Some));
@@ -528,10 +556,11 @@ fn a_ring_of_parts_lights_one_and_says_its_number() {
     assert_eq!(words(&layout, &ratio, &RingLive::default())[0].text, "3/2");
 }
 
-/// The ring of a module that can follow a phase keeps its size when a cable
-/// goes in: the phase it follows comes outside it.
+/// The ring of a module that can follow a phase fills the well with no
+/// cable, and with one it is the inner ring: a change seen once, at the
+/// cable (module-faces.md, Which phase ring is which).
 #[test]
-fn a_ring_that_follows_never_moves() {
+fn a_ring_that_follows_fills_the_well_with_no_cable() {
     let layout = sized(true, None, (11, 5));
     let alone = RingPicture {
         follows: true,
@@ -541,5 +570,60 @@ fn a_ring_that_follows_never_moves() {
         two: true,
         ..alone.clone()
     };
-    assert_eq!(radius(&layout, &alone), radius(&layout, &cabled) * RING.inner);
+    assert_eq!(radius(&layout, &alone), frame(&layout).1);
+    assert_eq!(radius(&layout, &cabled), frame(&layout).1);
+    let live = RingLive {
+        outer: Some(0.0),
+        ..RingLive::default()
+    };
+    let shapes = marks(&layout, &alone, &live, true, &kudelma_style::DARK);
+    let hand = shapes.last().expect("a hand").rect();
+    assert!(
+        hand[1] >= layout.area.y && hand[1] + hand[3] <= layout.area.y + layout.area.height,
+        "the hand inside the face"
+    );
+}
+
+/// Phase Ratio's ring has one size and one place, and its longest words
+/// stand beside it on one line, clear of the ring, its hand, and its
+/// handle, at each size text is drawn in (module-faces.md, Which phase ring
+/// is which).
+#[test]
+fn a_ratios_longest_words_stand_beside_its_ring() {
+    let layout = worded(RingRoom::Words, 0, 6);
+    let picture = RingPicture {
+        starts: 15,
+        centre: "15/16".to_string(),
+        ..RingPicture::default()
+    };
+    let (centre, ring) = (frame(&layout).0, radius(&layout, &picture));
+    assert!(ring > 40.0, "the ring is large: {ring}");
+    let row = layout.readouts.expect("a place for the words");
+    let marks = ring + (RING.input_width * 1.5).max(super::super::HANDLE_SIZE * 0.5);
+    assert!(
+        row.x >= centre.x + marks + 4.0 - 0.01,
+        "{} from {}",
+        row.x,
+        centre.x + marks
+    );
+    let text = "turn 16 of 16";
+    let label = crate::tile_text::LABEL_SIZE;
+    for zoom in [crate::READABLE_ZOOM, 0.82, 1.0, 1.5, 2.0] {
+        let size = (label * zoom * 2.0).round() / 2.0;
+        let width = crate::text_width(text, size) / zoom;
+        assert!(width <= row.width, "at {zoom}: {width} of {}", row.width);
+    }
+    let said = |caption: &str| {
+        let live = RingLive {
+            caption: caption.to_string(),
+            ..RingLive::default()
+        };
+        words(&layout, &picture, &live)
+    };
+    assert_eq!(said("").len(), 1, "the ratio alone");
+    let long = said(text);
+    assert_eq!(long[1].text, text);
+    assert_eq!(long[1].at.y, row.center_y(), "at the top");
+    let start = |words: &[RingWords]| words[1].at.x - crate::text_width(&words[1].text, label) * 0.5;
+    assert!((start(&long) - start(&said("turn 1 of 2"))).abs() < 0.01, "one start");
 }
