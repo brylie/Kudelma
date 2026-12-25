@@ -44,6 +44,8 @@ pub(super) struct Case {
     pub(super) focus: Option<&'static str>,
     /// The panel control with the keys, named by its parameter.
     pub(super) control: Option<&'static str>,
+    /// True to open the list of the control with the keys, as after Enter.
+    pub(super) open: bool,
     /// The parameter armed for MIDI learn, with learn mode on.
     pub(super) armed: Option<&'static str>,
     /// The face handle under the pointer, named the same way, with its
@@ -74,6 +76,7 @@ impl Case {
             assigned: None,
             focus: None,
             control: None,
+            open: false,
             armed: None,
             hover: None,
             held: None,
@@ -144,6 +147,14 @@ impl Case {
         self
     }
 
+    /// The case with the keys on the select list of `param`, and its list
+    /// open.
+    const fn opened(mut self, param: &'static str) -> Self {
+        self.control = Some(param);
+        self.open = true;
+        self
+    }
+
     /// The case with learn mode on and `param` armed.
     const fn armed(mut self, param: &'static str) -> Self {
         self.armed = Some(param);
@@ -155,8 +166,8 @@ use Set::{Choice, Number};
 use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
-    acoustic, clock, display, distort, dynamics, env, eq, filter, fx, gate, level, lfo, logic, mix, note, osc, pitch,
-    route, seq, time, transport,
+    acoustic, clock, display, distort, dynamics, env, eq, filter, fx, gate, level, lfo, logic, mix, note, osc, phase,
+    pitch, route, seq, time, transport,
 };
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
@@ -235,6 +246,50 @@ const FORMANT: &[Case] = &[Case::of(
     &[("peaks", Number(3.0)), ("depth", Number(0.0))],
 )];
 
+/// Phase Ratio's cases: a ratio with one turn, with two, and one whose
+/// factors are shared.
+const PHASE_SCALE: &[Case] = &[
+    Case::of("Times 1", &[("multiply", Number(1.0)), ("divide", Number(1.0))]).driven(),
+    Case::of("3 over 2", &[("multiply", Number(3.0)), ("divide", Number(2.0))]).driven(),
+    Case::of("3 over 1", &[("multiply", Number(3.0)), ("divide", Number(1.0))]).driven(),
+    Case::of("4 over 2", &[("multiply", Number(4.0)), ("divide", Number(2.0))]).driven(),
+    Case::of("16 over 15", &[("multiply", Number(16.0)), ("divide", Number(15.0))]).driven(),
+    Case::of("15 over 16", &[("multiply", Number(15.0)), ("divide", Number(16.0))]).driven(),
+];
+
+/// Phase Generator's cases: its own ring alone, and inside the ring of the
+/// phase a cable brings.
+const PHASE: &[Case] = &[Case::of("No cable", &[]), Case::of("A cable in Phase", &[]).driven()];
+
+/// Phase Split's cases: few parts and the most.
+const PHASE_SPLIT: &[Case] = &[
+    Case::of("4 parts", &[("parts", Number(4.0))]).driven(),
+    Case::of("8 parts", &[("parts", Number(8.0))]).driven(),
+];
+
+/// Phase Mirror's cases: a Turn at each end and between.
+const PHASE_MIRROR: &[Case] = &[
+    Case::of("Turn 0%: a falling line", &[("turn", Number(0.0))]).driven(),
+    Case::of("Turn 70%", &[("turn", Number(0.7))]).driven(),
+    Case::of("Turn 100%: a rising line", &[("turn", Number(1.0))]).driven(),
+];
+
+/// Coupled Phases' cases: phases with no pull, and four pulled into step.
+/// Reset is held low, so nothing puts them back at their starts.
+const COUPLED: &[Case] = &[
+    Case::of(
+        "Four dots on one spot",
+        &[("rate", Number(20.0)), ("pull", Number(0.5)), ("spread", Number(0.0))],
+    )
+    .holding("reset", 0.0),
+    Case::of("No pull: apart", &[("pull", Number(0.0)), ("spread", Number(1.0))]).holding("reset", 0.0),
+    Case::of(
+        "Pull 50%, 20 Hz: fire together",
+        &[("rate", Number(20.0)), ("pull", Number(0.5)), ("spread", Number(0.02))],
+    )
+    .holding("reset", 0.0),
+];
+
 /// The LFO's cases: the knob row in Synced mode, where Cycles takes Rate's
 /// place, and Amount and Offset at their main use, upside down, flat, and
 /// pushed past 1, where the preview draws the part past 1 at its edge.
@@ -252,8 +307,10 @@ const LFO: &[Case] = &[
     Case::of("Skew +100% focused", &[("skew", Number(1.0))]).control("skew"),
 ];
 
-/// The Oscillator's cases: Pulse with Width moved, and at its end. The sheet
-/// draws each shape by itself. Width hides on all but Pulse.
+/// The Oscillator's cases: Pulse with Width moved, and at its end; and the
+/// icons of its shapes (ADR-0110), in the open list, beside its longest word
+/// at the default zoom, and with an LFO on Shape, where they stay at the set
+/// one. The sheet draws each shape by itself. Width hides on all but Pulse.
 const OSCILLATOR: &[Case] = &[
     Case::of(
         "Pulse, Width 25%",
@@ -264,6 +321,10 @@ const OSCILLATOR: &[Case] = &[
         &[("shape", Choice("Pulse")), ("width", Number(0.99))],
     )
     .control("width"),
+    Case::of("Shape list open, on Saw", &[("shape", Choice("Saw"))]).opened("shape"),
+    Case::of("Triangle at the default zoom, 82%", &[("shape", Choice("Triangle"))])
+        .zoomed(kudelma_canvas::DEFAULT_ZOOM),
+    Case::of("Saw, with an LFO on Shape", &[("shape", Choice("Saw"))]).assigned("shape"),
 ];
 
 /// The Number's cases: its longest texts, at 100% and at the lowest zoom
@@ -381,7 +442,7 @@ const LANES: &[Case] = &[Case::of(
 .driven()];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 32] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 37] = [
     (&pitch::CHORD, CHORD),
     (&level::SCALE, SCALE),
     (&route::MUTE, MUTE),
@@ -408,6 +469,11 @@ const OWN: [(&ModuleDescriptor, &[Case]); 32] = [
     (&filter::formant::FORMANT, FORMANT),
     (&lfo::LFO, LFO),
     (&osc::OSCILLATOR, OSCILLATOR),
+    (&phase::PHASE, PHASE),
+    (&phase::SCALE, PHASE_SCALE),
+    (&phase::SPLIT, PHASE_SPLIT),
+    (&phase::MIRROR, PHASE_MIRROR),
+    (&phase::COUPLED, COUPLED),
     (&route::SEND, SEND),
     (&route::RECEIVE, RECEIVE),
     (&seq::LANES, LANES),

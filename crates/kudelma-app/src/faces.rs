@@ -86,10 +86,18 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
             kudelma_canvas::Archetype::NumberLine,
             u8::from(matches!(form, kudelma_core::LineForm::Quotient { .. })),
         ),
-        FaceDraw::PhaseRing { form } => (
-            kudelma_canvas::Archetype::PhaseRing(matches!(form, kudelma_core::RingForm::Two { .. })),
-            0,
-        ),
+        // A ring that can follow a phase has room for both rings. How many
+        // phases fire together takes a row under the ring.
+        FaceDraw::PhaseRing { form } => {
+            use kudelma_canvas::RingRoom;
+            use kudelma_core::RingForm;
+            let room = match form {
+                RingForm::Two { .. } | RingForm::One { follows: Some(_), .. } => RingRoom::Two,
+                _ => RingRoom::One,
+            };
+            let caption = matches!(form, RingForm::Runners { .. });
+            (kudelma_canvas::Archetype::PhaseRing(room), u8::from(caption))
+        }
         FaceDraw::Taps { signed, band, .. } => (
             kudelma_canvas::Archetype::Taps { signed, band },
             readout_rows(d, face, width),
@@ -440,7 +448,10 @@ pub(crate) fn value(
             return number_line::value(d, face, &form, node, value_key(d, node, sample_rate, patched));
         }
         FaceDraw::PhaseRing { form } => {
-            return phase_ring::value(d, face, &form, node, value_key(d, node, sample_rate, patched));
+            // With no cable in its phase input: `fill_ring` asks for one
+            // with its cable, and only the picture differs.
+            let key = phase_ring::key(value_key(d, node, sample_rate, patched), false);
+            return phase_ring::value(d, face, &form, node, key, false);
         }
         FaceDraw::Taps { .. } => {
             return taps::value(
@@ -745,6 +756,9 @@ pub(crate) struct FaceReadings {
     /// While motion is reduced, what each phase ring shows, held between
     /// its steps, by (module, widget).
     pub(crate) held_rings: std::collections::BTreeMap<(u32, usize), phase_ring::RingInputs>,
+    /// The starts of each ring of runners' phases, by (module, widget), as
+    /// [`phase_ring::RunnerFires`] keeps them.
+    pub(crate) fired_runners: std::collections::BTreeMap<(u32, usize), phase_ring::Fired>,
     /// The tempo the taps faces draw at, as [`FaceTempo`] steps it; `None`
     /// reads it now.
     pub(crate) tempo: Option<kudelma_core::Tempo>,
@@ -871,6 +885,7 @@ impl crate::App {
             bar,
             reads,
             held_rings: Default::default(),
+            fired_runners: Default::default(),
             tempo: None,
             ramped_from: None,
             held_axes: self.session.gestures.held_axes().clone(),
@@ -919,6 +934,48 @@ impl crate::App {
         }
     }
 
+    /// The phase rings on screen: each one's module, widget, face, and form.
+    fn visible_rings(&self) -> Vec<(ModuleId, usize, &'static FaceSpec, kudelma_core::RingForm)> {
+        let graph = self.session.controller.graph();
+        self.visible_owners()
+            .into_iter()
+            .filter_map(|id| Some((ModuleId(id), graph.node(ModuleId(id))?.descriptor)))
+            .flat_map(|(id, d)| {
+                d.panel.widgets.iter().enumerate().filter_map(move |(widget, w)| {
+                    let face = w.face_spec()?;
+                    match face.draws {
+                        FaceDraw::PhaseRing { form } => Some((id, widget, face, form)),
+                        _ => None,
+                    }
+                })
+            })
+            .collect()
+    }
+
+    /// Notes the starts of the phases of each ring of runners on screen at
+    /// `now`, from the lamps in `reads`, and gives them
+    /// ([`phase_ring::RunnerFires`]).
+    pub(crate) fn note_runner_fires(
+        &mut self,
+        reads: &std::collections::BTreeMap<crate::lights::Light, f32>,
+        reduced: bool,
+        now: std::time::Instant,
+    ) -> std::collections::BTreeMap<(u32, usize), phase_ring::Fired> {
+        let rings = self.visible_rings();
+        let runners = rings
+            .iter()
+            .filter(|(.., form)| matches!(form, kudelma_core::RingForm::Runners { .. }));
+        let fires = &mut self.session.runner_fires;
+        let mut noted = std::collections::BTreeMap::new();
+        for (id, widget, face, form) in runners {
+            let key = (id.0, *widget);
+            let lamps = phase_ring::lamps(form, face, key, reads);
+            noted.insert(key, fires.note(key, lamps, reduced, now));
+        }
+        fires.retain(&noted);
+        noted
+    }
+
     /// Steps the phase rings on screen while motion is reduced, at `now`,
     /// with `boundary` true at a 250 ms boundary, and gives what each
     /// shows (module-faces.md, Reduced motion).
@@ -934,22 +991,7 @@ impl crate::App {
             .and_then(|probe| self.session.meter_levels.get(&probe))
             .map(|level| level.last);
         let controller = &self.session.controller;
-        let rings: Vec<(ModuleId, usize, kudelma_core::RingForm)> = self
-            .visible_owners()
-            .into_iter()
-            .filter_map(|id| Some((ModuleId(id), controller.graph().node(ModuleId(id))?)))
-            .flat_map(|(id, node)| {
-                node.descriptor
-                    .panel
-                    .widgets
-                    .iter()
-                    .enumerate()
-                    .filter_map(move |(widget, w)| match w.face_spec()?.draws {
-                        FaceDraw::PhaseRing { form } => Some((id, widget, form)),
-                        _ => None,
-                    })
-            })
-            .collect();
+        let rings = self.visible_rings();
         let tempo = crate::scene::played_tempo(controller);
         let signature = crate::scene::played_signature(controller);
         self.session
@@ -957,7 +999,7 @@ impl crate::App {
             .set_beat_length(phase_ring::beat_duration(tempo, signature));
         let beat = self.session.ring_steps.beat(beat, now);
         let mut held = std::collections::BTreeMap::new();
-        for (id, widget, form) in &rings {
+        for (id, widget, _, form) in &rings {
             let inputs = phase_ring::inputs_now(controller, *id, *widget, form, readings);
             let driven = phase_ring::is_driven(controller, *id, form);
             let shown = self
@@ -1183,7 +1225,9 @@ impl crate::App {
             FaceDraw::Waveform(_) => {
                 let readings = self.face_readings();
                 let words = wave::words(controller, (id, node, widget, face), &readings);
-                return Some(wave::value(d, face, node, &words, None).line);
+                let line = wave::value(d, face, node, &words, None).line;
+                let now = wave::now_words(id, widget, face, &readings);
+                return Some(line + now.map(|now| format!(" {now}")).as_deref().unwrap_or_default());
             }
             FaceDraw::Bar(_) => {
                 let live = bar::live(id, widget, face, node, &self.face_readings());

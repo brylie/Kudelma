@@ -418,8 +418,6 @@ impl CanvasModel<'_> {
             // A number line's tick labels under its rulers, and its notes,
             // such as Divide's counts. Every digit is one width, so a count
             // that grows keeps its place (module-faces.md, rule 8).
-            // A ring has no text of its own but "voice 1", beside its
-            // output's hand (One voice).
             match &value.picture {
                 // A chain face's words: the note now's name, the chip, the
                 // corner, and an empty face's two lines (module-faces.md,
@@ -467,6 +465,9 @@ impl CanvasModel<'_> {
                         .faces
                         .ring((module.id, widget))
                         .or_else(|| values.ring_live(module.id, widget));
+                    if let Some(live) = live {
+                        self.paint_ring_words(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
+                    }
                     if module.voices > 1
                         && let Some(live) = live
                         && let Some((anchor, left)) = crate::face::phase_ring::voice_label(&layout, picture, live)
@@ -724,10 +725,12 @@ impl CanvasModel<'_> {
             if !tile.intersects(visible) {
                 continue;
             }
-            let (Some(name), Some(rect)) = (module.icon, tile_text::header_icon(module, self.style)) else {
+            let Some(rect) = tile_text::header_icon(module, self.style) else {
                 continue;
             };
-            let Some((stroke, fill)) = self.style.icon(name) else {
+            // A choice's icon stands for the family's (ADR-0110).
+            let family = || module.icon.and_then(|name| self.style.icon(name));
+            let Some((stroke, fill)) = module.choice_icon.or_else(family) else {
                 continue;
             };
             let at = state.camera.to_screen(rect.position());
@@ -845,6 +848,11 @@ impl CanvasModel<'_> {
                             },
                             clip,
                         ));
+                        if let Some(icon) = self.shown_choice_icon(module.id, widget) {
+                            let place = tile_text::list_icon(item.anchor, self.style);
+                            let place = Rect::new(to_screen(place.position()), place.size() * zoom);
+                            painter.icon(&self.choice_icon_run(icon, place, self.style.surfaces.text_dim, clip));
+                        }
                         return;
                     }
                     // A readout's status line: a problem in the warning
@@ -1135,7 +1143,7 @@ impl CanvasModel<'_> {
         let Some(rect) = self.select_popup_bounds(state, Rect::new(Point::ORIGIN, bounds.size())) else {
             return;
         };
-        let Some(WidgetViewKind::Select { options, .. }) = self.widget_kind(module, widget) else {
+        let Some(WidgetViewKind::Select { options, icons, .. }) = self.widget_kind(module, widget) else {
             return;
         };
         let at = Point::new(bounds.x + rect.x, bounds.y + rect.y);
@@ -1196,7 +1204,19 @@ impl CanvasModel<'_> {
                 if chosen {
                     painter.text(&words("✓", left, mark));
                 }
-                painter.text(&words(option.as_str(), left + mark, rect.width - 12.0 - mark));
+                let mut start = left + mark;
+                if let Some(&icon) = icons.get(place) {
+                    start += tile_text::list_icon_room(self.style);
+                    let place = tile_text::list_icon(Point::new(start, middle), self.style);
+                    // On the lit row it is as bright as its word.
+                    let colour = if index == popup.highlight {
+                        self.style.surfaces.text
+                    } else {
+                        self.style.surfaces.text_dim
+                    };
+                    painter.icon(&self.choice_icon_run(icon, place, colour, bounds));
+                }
+                painter.text(&words(option.as_str(), start, at.x + rect.width - 5.0 - start));
             }
             // A longer list has a bar at its right edge. Its length and place
             // show how much is out of view (rule 8: a shape, not a colour).
@@ -1498,6 +1518,7 @@ mod badges;
 mod crossing_words;
 mod empty_hint;
 mod face_words;
+mod list_icons;
 mod readouts;
 mod value_forms;
 

@@ -33,9 +33,10 @@ pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DIS
 pub use face::{
     BarDraw, BodyShape, BodyWords, CHAIN_NOTES, ChainState, ChoicePlace, ChordKeysState, Contour, ContourAxis,
     ContourDraw, ContourPart, ContourStage, FaceDraw, FaceKind, FaceSpec, Handle, LampCells, LampLit, LampWords,
-    LampsDraw, LineForm, LineValue, MAX_TRACE_LINES, Magnitude, MarkLook, ResponsePeaks, RingForm, Ruler, RulerUnit,
-    Stem, StepPattern, TRACE_SECONDS, Tail, TapsPicture, TapsStems, TapsTime, Tempo, TraceDraw, TraceFrom, TraceLine,
-    TraceLook, TraceMark, TraceMarks, TraceRange, TransferDraw, WaveCapture, WaveformDraw, no_marks,
+    LampsDraw, LineForm, LineValue, MAX_TRACE_LINES, Magnitude, MarkLook, PartOf, RUNNERS, ResponsePeaks, RingForm,
+    Ruler, RulerUnit, Stem, StepPattern, TRACE_SECONDS, Tail, TapsPicture, TapsStems, TapsTime, Tempo, TraceDraw,
+    TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks, TraceRange, TransferDraw, WaveCapture, WaveformDraw,
+    no_marks,
 };
 pub use format::{
     CHORD_NAMES, SHARP_NAMES, decibel_text, minus_signs, note_text, note_text_in, number_text, percent_points,

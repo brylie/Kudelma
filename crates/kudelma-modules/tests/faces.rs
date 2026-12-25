@@ -249,11 +249,12 @@ fn the_built_faces_match_their_archetype() {
         (ui::MACRO.id, NumberLine),
         (phase::WRAP.id, NumberLine),
         (phase::PHASE.id, PhaseRing),
-        (phase::MIRROR.id, PhaseRing),
+        (phase::MIRROR.id, Waveform),
         (phase::SCALE.id, PhaseRing),
         (phase::SHIFT.id, PhaseRing),
         (phase::FROM_CLOCK.id, PhaseRing),
         (phase::SPLIT.id, PhaseRing),
+        (phase::COUPLED.id, PhaseRing),
         (phase::SPAN.id, PhaseRing),
         (clock::CLOCK.id, PhaseRing),
         (transport::TRANSPORT.id, Bar),
@@ -497,14 +498,15 @@ fn euclid_publishes_the_step_it_is_on() {
 }
 
 /// Each phase ring has exactly the handles of module-faces.md's table:
-/// Phase Shift's Offset and Euclidean Rhythm's Rotation, each on one axis,
-/// and none on the others.
+/// Phase Shift's Offset, Phase Ratio's Multiply, Phase Split's Parts, and
+/// Euclidean Rhythm's Rotation, each on one axis, and none on the others.
 #[test]
 fn the_phase_rings_have_exactly_their_handles() {
     for (d, handles) in [
         (&phase::PHASE, &[][..]),
-        (&phase::MIRROR, &[]),
-        (&phase::SCALE, &[]),
+        (&phase::SCALE, &[param!(phase::SCALE, "multiply")]),
+        (&phase::SPLIT, &[param!(phase::SPLIT, "parts")]),
+        (&phase::COUPLED, &[]),
         (&phase::SHIFT, &[param!(phase::SHIFT, "offset")]),
         (&phase::FROM_CLOCK, &[]),
         (&clock::CLOCK, &[]),
