@@ -183,7 +183,7 @@ fn signal(d: &'static ModuleDescriptor, params: &[(&str, f32)]) -> (&'static Fac
     (face, node, value)
 }
 
-/// The Shaper's face has its cross and its Bias handle at rest, which tells
+/// The Wave Shaper's face has its cross and its Bias handle at rest, which tells
 /// it from the Drive's, whose picture has neither (module-faces.md, The
 /// signal form).
 #[test]
@@ -259,7 +259,7 @@ fn the_words_say_a_dragged_value_as_its_knob_does() {
 /// Every line a transfer face can write fits its column beside the plot, on
 /// its own panel: each choice of each list, with every handle's parameter
 /// at 21 places over its range, the ends and the default among them. So
-/// the longest words, as the Dynamics' "Threshold −60.0 dB" or the Shaper's
+/// the longest words, as the Dynamics' "Threshold −60.0 dB" or the Wave Shaper's
 /// "Drive +36 dB", are never cut (module-faces.md, rule G8 on a transfer
 /// face).
 #[test]

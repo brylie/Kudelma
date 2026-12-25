@@ -312,7 +312,7 @@ pub struct FaceValue {
     pub handle_meanings: Vec<&'static str>,
     /// For each handle, in handle order, true when it goes down as its
     /// parameter rises now, as the Dynamics' Ratio handle does with Manual
-    /// make-up, or for a handle that moves sideways, left, as the Shaper's
+    /// make-up, or for a handle that moves sideways, left, as the Wave Shaper's
     /// Bias handle does: a drag that starts then turns that axis over, so
     /// the handle follows the pointer. Its keys stay its twin's. Empty for most
     /// faces (module-faces.md, The level form).

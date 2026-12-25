@@ -70,7 +70,7 @@ fn a_falling_handle_rises_as_the_pointer_moves_down() {
 }
 
 /// A sideways handle the face says falls turns its left and right over: a
-/// drag left by 100 px raises the value by half its range, as the Shaper's
+/// drag left by 100 px raises the value by half its range, as the Wave Shaper's
 /// Bias handle does (module-faces.md, The signal form).
 #[test]
 fn a_falling_sideways_handle_rises_as_the_pointer_moves_left() {
@@ -123,7 +123,7 @@ fn handles_that_meet_take_the_nearest_centre_and_the_later_on_a_tie() {
     assert_eq!(hit(Point::new(a.x - 10.0, a.y)), Some(0));
 }
 
-/// On a handle the face says falls, as the Shaper's Bias, the arrows keep
+/// On a handle the face says falls, as the Wave Shaper's Bias, the arrows keep
 /// the slider pattern: Right and Up raise the value and Left and Down
 /// lower it, even though the handle then moves left (module-faces.md, The
 /// signal form).

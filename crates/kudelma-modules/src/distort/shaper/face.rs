@@ -1,4 +1,4 @@
-//! The Shaper's face (module-faces.md, The signal form): the curve at its
+//! The Wave Shaper's face (module-faces.md, The signal form): the curve at its
 //! drive and bias, a handle on its shoulder for Drive, a cross where the
 //! signal rests on it with a handle under it for Bias, and the part the
 //! sound uses.

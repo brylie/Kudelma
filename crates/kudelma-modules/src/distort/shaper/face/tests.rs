@@ -1,4 +1,4 @@
-//! Tests of the Shaper's face.
+//! Tests of the Wave Shaper's face.
 
 use super::*;
 use crate::distort::shaper::SHAPER;
