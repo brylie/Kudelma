@@ -241,3 +241,44 @@ fn a_reconnected_input_does_not_inherit_a_deferred_release() {
         assert_eq!(parts.engine.held_notes(KEYS), Some(1));
     }
 }
+
+/// A note the sustain pedal holds after its key is up ends when its input
+/// goes away: the engine lifts the input's pedals after its note offs
+/// (polyphony.md, The sustain pedal).
+#[test]
+fn removing_an_input_lifts_its_pedal() {
+    let mut parts = gate();
+    parts.controller.open_midi_input(KEYS).unwrap();
+    for event in [
+        MidiEvent::note_on(0, 0, 60, 100),
+        MidiEvent::control_change(1, 0, 64, 127),
+        MidiEvent::note_off(2, 0, 60),
+    ] {
+        assert!(parts.midi.send(event.from_input(KEYS)));
+    }
+    assert_eq!(run(&mut parts), 1.0, "the pedal keeps the note");
+    assert_eq!(parts.engine.held_notes(KEYS), Some(0), "no key is down");
+    parts.controller.release_midi_input(KEYS).unwrap();
+    assert_eq!(run(&mut parts), 0.0, "the pedal came up with the input");
+}
+
+/// An input that goes away with its pedal down on every channel, and a
+/// note waiting on each, sends a pedal up on all 16 channels: no note
+/// stays held.
+#[test]
+fn removing_an_input_lifts_the_pedal_on_every_channel() {
+    let mut parts = gate();
+    parts.controller.open_midi_input(KEYS).unwrap();
+    for channel in 0..16u8 {
+        for event in [
+            MidiEvent::control_change(0, channel, 64, 127),
+            MidiEvent::note_on(1, channel, 60 + channel, 100),
+            MidiEvent::note_off(2, channel, 60 + channel),
+        ] {
+            assert!(parts.midi.send(event.from_input(KEYS)));
+        }
+    }
+    assert_eq!(run(&mut parts), 1.0, "the pedals keep the notes");
+    parts.controller.release_midi_input(KEYS).unwrap();
+    assert_eq!(run(&mut parts), 0.0, "every pedal came up");
+}
