@@ -217,7 +217,7 @@ fn the_reach_is_white_and_under_the_handle() {
             x: 0.65,
             y: 0.65,
             shown: true,
-            lifted: false,
+            lifted: None,
         }],
         picture: crate::face::FacePicture::Transfer(TransferPicture::default()),
         ..FaceValue::default()

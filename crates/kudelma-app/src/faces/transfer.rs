@@ -83,7 +83,11 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
             x: place(input, range),
             y: place(output, range),
             shown,
-            lifted: draw.form.signal().is_some_and(|form| form.lifted == Some(index)),
+            lifted: draw
+                .form
+                .signal()
+                .is_some_and(|form| form.lifted == Some(index))
+                .then_some(kudelma_canvas::Lift::Swing),
         });
         if let Some(p) = param.filter(|_| shown) {
             let spec = &d.params[p];
