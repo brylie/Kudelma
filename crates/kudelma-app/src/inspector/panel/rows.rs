@@ -913,17 +913,11 @@ fn range_select(range: &RangeRow, looks: Looks) -> Element {
 pub(crate) const FULL: &str = "Full";
 
 /// A row's **Set to now** button (`<row>/now`), which copies where the thing
-/// is now into the parameter (p1-modules.md, LFO).
+/// is now into the parameter (p1-modules.md, LFO). The words on it come first
+/// in its name (WCAG 2.2, SC 2.5.3).
 fn set_to_now(label: &str) -> Element {
-    // The words on the button come first in its name (WCAG 2.2, SC 2.5.3).
-    let spoken = format!("Set to now, {label}");
-    Element::text("Set to now", style::SMALL_TEXT)
-        .padding(Padding::all(style::SPACE_HAIR))
-        .looks(ButtonRole::Plain.looks())
-        .key("now")
-        .focusable()
-        .takes_first(ESCAPE)
-        .access(Access::new(Role::Button, spoken).action(Action::Click))
+    let name = format!("Set to now, {label}");
+    button("now", "Set to now", &name, ButtonRole::Secondary)
 }
 
 /// A row's MIDI part (`<row>/midi`): the mapping line, with Learn in learn
