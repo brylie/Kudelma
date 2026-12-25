@@ -165,6 +165,9 @@ struct Held {
     end: Option<u64>,
     /// Its `factor`, read on its rise, for Scaled.
     factor: f64,
+    /// Its end has come, and `hold` or `latch` keeps it: a copy of whether
+    /// `waiting` holds it, so the check each frame reads one bool.
+    waiting: bool,
     /// It is kept by `latch`, not only by `hold`.
     latched: bool,
 }
@@ -388,11 +391,12 @@ impl Module for Hold {
             // The ends due now: a note ends, or waits while hold or latch keeps it.
             for slot in 0..HELD {
                 let Some(held) = self.notes[slot] else { continue };
-                if self.waiting.is_waiting(held.id) || held.end.is_none_or(|end| end > now) {
+                if held.waiting || held.end.is_none_or(|end| end > now) {
                     continue;
                 }
                 if hold || latch_on {
                     self.notes[slot] = Some(Held {
+                        waiting: true,
                         latched: latch_on,
                         ..held
                     });
@@ -456,6 +460,7 @@ impl Module for Hold {
                         rise: now,
                         end: length.map(|length| now + length),
                         factor,
+                        waiting: false,
                         latched: false,
                     });
                     let note = self.note_of(id, voice);

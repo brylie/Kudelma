@@ -736,19 +736,22 @@ The large reference patch:
 Cost:
 
 - [ ] `patch-library/patches/polysynth.ron`, with 8 notes held, runs within the NFR-PERF-01 budget on the reference machine, and the result is recorded in `docs/benchmarks/` with the machine named (benchmark; manual, on the machine, Manual QA: M2 [#643](https://github.com/brylie/LoomDSP/issues/643)).
-- [ ] Given MIDI Note with the pedal down, when a key is let go, its gate stays high until the pedal comes up, and falls on that frame.
-- [ ] Controller 64 at 63 is up, at 64 down.
-- [ ] A pedal on channel 2 does not hold a note on channel 1; with Channel set to 1, a pedal on channel 2 is still tracked for channel 2's notes.
-- [ ] A manager-channel pedal holds a member channel's note.
-- [ ] A key played again while it waits retriggers the same voice.
-- [ ] 120 ends the waiting notes; 123 with the pedal down keeps them; 121 ends them.
-- [ ] A device that goes away with the pedal down on every channel leaves no gate high, and sends 16 pedal ups (the list full).
-- [ ] Panic with the pedal down leaves no gate high.
-- [ ] Turning Sustain pedal off while notes wait ends them.
-- [ ] Pedal down, 40 short keys: each one starts, and no gate stays high after the pedal comes up, at 1, 4 and 16 voices.
-- [ ] A stolen waiting note: the pedal coming up does not end the note that took its voice.
-- [ ] 120, 121 and 123 on an MPE manager channel act on its member channels.
-- [ ] Note Hold's reference renders do not change.
+- [x] Given MIDI Note with the pedal down, when a key is let go, its gate stays high until the pedal comes up, and falls on that frame (`crates/kudelma-modules/tests/sustain_pedal.rs`, `a_key_let_go_waits_until_the_pedal_comes_up`).
+- [x] Controller 64 at 63 is up, at 64 down (`crates/kudelma-modules/tests/sustain_pedal.rs`, `sixty_four_and_up_is_down`).
+- [x] A pedal on channel 2 does not hold a note on channel 1; with Channel set to 1, a pedal on channel 2 is still tracked for channel 2's notes (`crates/kudelma-modules/tests/sustain_pedal.rs`, `each_channel_has_its_own_pedal` and `each_input_has_its_own_pedal`).
+- [x] A manager-channel pedal holds a member channel's note (`crates/kudelma-modules/tests/sustain_pedal.rs`, `a_manager_channel_acts_on_its_members`).
+- [x] A key played again while it waits retriggers the same voice (`crates/kudelma-modules/tests/sustain_pedal.rs`, `a_key_played_again_while_it_waits_retriggers_its_voice`).
+- [x] 120 ends the waiting notes; 123 with the pedal down keeps them; 121 ends them (`crates/kudelma-modules/tests/sustain_pedal.rs`, `all_sound_off_ends_every_note_of_its_channel`, `all_notes_off_lets_go_of_the_keys` and `reset_all_controllers_lifts_the_pedal`).
+- [x] A device that goes away with the pedal down on every channel leaves no gate high, and sends 16 pedal ups (the list full) (`crates/kudelma-modules/tests/midi_inputs.rs`, `removing_an_input_lifts_its_pedal` and `removing_an_input_lifts_the_pedal_on_every_channel`; the full list on the audio thread in `crates/kudelma-modules/tests/no_alloc.rs`).
+- [x] Panic with the pedal down leaves no gate high (`crates/kudelma-modules/src/midi/tests.rs`, `a_reset_lifts_the_pedal`).
+- [x] Turning Sustain pedal off while notes wait ends them (`crates/kudelma-modules/tests/sustain_pedal.rs`, `turning_the_setting_off_ends_the_waiting_notes`; by an edit, `crates/kudelma-modules/tests/midi_inputs.rs`, `turning_the_pedal_off_by_an_edit_ends_the_waiting_note`).
+- [x] Pedal down, 40 short keys: each one starts, and no gate stays high after the pedal comes up, at 1 voice in Legato and Retrigger, at 4 in Oldest and Quietest, and at 16 (`crates/kudelma-modules/tests/sustain_pedal.rs`, `a_long_run_with_the_pedal_down_plays_every_key`).
+- [x] An edit while the pedal holds a note keeps the pedal and the note, and the pedal coming up ends it (`crates/kudelma-modules/tests/midi_inputs.rs`, `an_edit_keeps_the_pedal_and_its_waiting_notes`).
+- [x] A waiting note follows the channel's bend and keeps its pressure; on an MPE member channel it stops following when a new note starts there (`crates/kudelma-modules/tests/sustain_pedal.rs`, `a_waiting_note_follows_bend_and_keeps_its_pressure` and `a_waiting_member_note_stops_following_a_new_note_on_its_channel`).
+- [ ] Played with a real keyboard and sustain pedal: notes wait and end as on a piano (manual).
+- [x] A stolen waiting note: the pedal coming up does not end the note that took its voice (`crates/kudelma-modules/tests/sustain_pedal.rs`, `a_stolen_waiting_note_does_not_end_its_thief`).
+- [x] 120, 121 and 123 on an MPE manager channel act on its member channels (`crates/kudelma-modules/tests/sustain_pedal.rs`, `a_manager_channel_acts_on_its_members` and `notes_off_and_reset_on_a_manager_channel_reach_its_members`).
+- [x] Note Hold's reference renders do not change (`crates/kudelma-modules/tests/reference/note_hold.wav`, unchanged, and `crates/kudelma-modules/tests/note_hold.rs`).
 - [x] `patch-library/patches/polysynth-large.ron`, with 8 notes held, is measured on the reference machine and the result is recorded in `docs/benchmarks/` with the machine named, the module count, and the module runs per block, whether or not it is within the budget (benchmark; recorded in [`docs/benchmarks/2026-11-16-polysynth-large.md`](../benchmarks/2026-11-16-polysynth-large.md); a person's budget check stays on Manual QA: M2 [#643](https://github.com/brylie/LoomDSP/issues/643)).
 
 ## Out of scope

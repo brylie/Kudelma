@@ -66,7 +66,7 @@ Panic is an app action, not a parameter, so [MIDI learn](midi-learn.md) (which m
 - [ ] Given a sound that returns after panic, then it fades in over 10 ms, and a tone at a fixed pitch restarts from phase 0.
 - [ ] Output with panic at frame N is the same at block sizes 1, 77, and 512 (engine test). The `no_alloc` tests cover it.
 - [ ] The key works with a text field focused. The button and the control channel command run it.
-- [ ] Given a MIDI trigger set to CC 123, when a control change of 127 arrives, then panic runs; a value of 0 does nothing; the mapping is in `preferences.ron` and is not in the patch (test with the fake host).
+- [ ] Given a MIDI trigger set to CC 102, a controller with no meaning of its own, when a control change of 127 arrives, then panic runs; a value of 0 does not run it; the mapping is in `preferences.ron` and is not in the patch (test with the fake host).
 - [ ] Manual: a stuck-note and a runaway-feedback patch, on a real device, stop cleanly with the key and with a MIDI pad.
 
 ## Out of scope

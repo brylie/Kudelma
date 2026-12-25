@@ -189,10 +189,13 @@ fn reset_all_controllers_lifts_the_pedal() {
 
 /// A run of 40 short keys with the pedal down, past the 16 keys MIDI Note
 /// remembers: every key starts, and no gate stays high once the pedal
-/// comes up. At 1, 4, and 16 voices.
+/// comes up. At 1 voice in Legato and Retrigger, at 4 in Oldest and
+/// Quietest, and at 16 in Oldest.
 #[test]
 fn a_long_run_with_the_pedal_down_plays_every_key() {
-    for voices in [1, 4, 16] {
+    // The modes' places in MIDI Note's Mode list.
+    let (oldest, quietest, legato, retrigger) = (0.0, 1.0, 2.0, 3.0);
+    for (voices, mode) in [(1, legato), (1, retrigger), (4, oldest), (4, quietest), (16, oldest)] {
         let keys = (0..40u32).map(|k| (20 + k * 20, 40 + k as u8));
         let events = [pedal(5, 0, 127)]
             .into_iter()
@@ -203,19 +206,30 @@ fn a_long_run_with_the_pedal_down_plays_every_key() {
                 ]
             }))
             .chain([pedal(900, 0, 0)]);
-        let render = play(voices, events);
+        let render = Harness::new(&NOTE_IN)
+            .frames(FRAMES)
+            .param(param!(NOTE_IN, "voices"), voices as f32)
+            .param(param!(NOTE_IN, "mode"), mode)
+            .midi(events)
+            .check_block_sizes();
         for (frame, note) in keys {
-            // A key that steals a voice drops its gate for one frame first,
-            // as any steal does, so the key sounds from the next frame.
+            // A key that steals a voice, or retriggers one, drops its gate
+            // for one frame first, so the key sounds from the next frame.
             let frame = frame as usize + 1;
             let starts = (0..voices).any(|voice| {
                 gate(&render, voice)[frame] == 1.0
                     && render.voice_output(output!(NOTE_IN, "pitch"), voice, 0)[frame]
                         == pitch::from_midi_note(f32::from(note))
             });
-            assert!(starts, "{voices} voices: key {note} at frame {frame} sounds");
+            assert!(
+                starts,
+                "{voices} voices, mode {mode}: key {note} at frame {frame} sounds"
+            );
         }
-        assert!(!any_high(&render, voices, 900), "{voices} voices: nothing stays high");
+        assert!(
+            !any_high(&render, voices, 900),
+            "{voices} voices, mode {mode}: nothing stays high"
+        );
     }
 }
 

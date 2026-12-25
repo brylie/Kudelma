@@ -282,3 +282,59 @@ fn removing_an_input_lifts_the_pedal_on_every_channel() {
     parts.controller.release_midi_input(KEYS).unwrap();
     assert_eq!(run(&mut parts), 0.0, "every pedal came up");
 }
+
+/// MIDI Note's gate into Audio Out, as in [`gate`], and MIDI Note's id.
+fn gate_and_note() -> (EngineParts, kudelma_core::ModuleId) {
+    let config = EngineConfig {
+        output_safety: OutputSafety::Off,
+        ..EngineConfig::with_sample_rate(SAMPLE_RATE)
+    };
+    let mut parts = create_engine(kudelma_modules::registry(), config);
+    let c = &mut parts.controller;
+    let note = c.add_module(&midi::NOTE_IN).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(note, output!(midi::NOTE_IN, "gate"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
+    c.commit().unwrap();
+    run(&mut parts);
+    (parts, note)
+}
+
+/// Holds note 60 on the pedal: the key is let go while the pedal is down.
+fn hold_on_the_pedal(parts: &mut EngineParts) {
+    for event in [
+        MidiEvent::note_on(0, 0, 60, 100),
+        MidiEvent::control_change(1, 0, 64, 127),
+        MidiEvent::note_off(2, 0, 60),
+    ] {
+        assert!(parts.midi.send(event));
+    }
+    assert_eq!(run(parts), 1.0, "the pedal keeps the note");
+}
+
+/// An edit while the pedal holds a note swaps in a new schedule, and MIDI
+/// Note hands over its pedal and its waiting notes: the note sounds on,
+/// and the pedal coming up ends it (live-patching.md, rule 1).
+#[test]
+fn an_edit_keeps_the_pedal_and_its_waiting_notes() {
+    let (mut parts, _) = gate_and_note();
+    hold_on_the_pedal(&mut parts);
+    let c = &mut parts.controller;
+    c.add_module(&kudelma_modules::math::CONSTANT).unwrap();
+    c.commit().unwrap();
+    assert_eq!(run(&mut parts), 1.0, "the note sounds on after the swap");
+    assert!(parts.midi.send(MidiEvent::control_change(0, 0, 64, 0)));
+    assert_eq!(run(&mut parts), 0.0, "the pedal coming up ends it");
+}
+
+/// Turning Sustain pedal off by an edit while a note waits ends it.
+#[test]
+fn turning_the_pedal_off_by_an_edit_ends_the_waiting_note() {
+    let (mut parts, note) = gate_and_note();
+    hold_on_the_pedal(&mut parts);
+    parts
+        .controller
+        .set_param(note, kudelma_core::param!(midi::NOTE_IN, "sustain").index(), 0.0)
+        .unwrap();
+    assert_eq!(run(&mut parts), 0.0, "the waiting note ends");
+}
