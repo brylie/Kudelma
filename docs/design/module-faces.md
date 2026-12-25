@@ -588,7 +588,7 @@ A handle exists only where the module has a parameter for it, and only for what 
 |---|---|---|
 | Phase Generator | None: Tune and Octave set its speed, not a place on the ring | |
 | Clock to Phase | None: it has no parameter | |
-| Phase Ratio | One, for Multiply: an orange dot on the ring at the first place after the top where one turn in Multiply equal parts divides, so 1 is the top. It stops at each value ([A whole number's handle](#a-whole-numbers-handle)). Divide has none: it changes how many turns go by, not a place on the ring | The Multiply number |
+| Phase Ratio | One, for Multiply: an orange dot on the ring at the first place after the top where one turn in Multiply equal parts divides, so 1 is the top. It stops at each value ([A whole number's handle](#a-whole-numbers-handle)). The highest values stand close together, about one pixel apart from 15 to 16 at 100% zoom, so there the Multiply number, right under the ring, is the finer control. Divide has none: it changes how many turns go by, not a place on the ring | The Multiply number |
 | Phase Split | One, for Parts: an orange dot on the ring at the end of the first part. It stops at each value | The Parts number |
 | Coupled Phases | None: its settings are speeds and a pull | |
 | Phase Shift | One, for Offset, drawn as the orange arc between the input's hand, outside, and the output's hand, inside: the arc is the shift (the Phase board). The arc runs from the input's hand through the Offset knob's turn. Its far end takes the press, a target at least 24 px across, so an Offset of 0, with no arc, is still grabbed there. A drag turns that end round the ring. With nothing patched into the Offset input, the output's hand sits at that end and turns with it. With a cable into the Offset input, which adds to the knob, the output's hand shows the shift the module uses and the arc stays the knob's, as a knob's value arc does | The Offset knob |
@@ -599,7 +599,7 @@ A handle exists only where the module has a parameter for it, and only for what 
 
 #### A whole number's handle
 
-**Status:** Agreed (Brylie, for the module overhauls, 2026-12-24). Built for Counter, Clock Divide, Euclidean Rhythm, Phase Ratio, and Phase Split.
+**Status:** Agreed (Brylie, 2026-12-24, for Euclidean Rhythm, Phase Split, and Phase Ratio; the navigator, 2026-12-24, for Counter and Clock Divide, and for how a drag stops). Built for Counter, Clock Divide, Euclidean Rhythm, Phase Ratio, and Phase Split.
 
 A handle may twin a whole number, such as a count of steps. Its twin is the number, knob, or fader the panel has for it, and the keys step it by one, as on the twin.
 
