@@ -179,7 +179,7 @@ Patch(
     },
     modules: [
         // The patch's clock: one transport per patch (ADR-0015), 120 BPM.
-        PatchModule(id: 1, kind: "core.clock.transport@1", position: Some((0.0, 1420.0))),
+        PatchModule(id: 1, kind: "core.clock.transport@1", position: Some((0.0, 1580.0))),
         // A slow circle through the view, round the set's edge, once every
         // 20 seconds.
         PatchModule(id: 2, kind: "core.mod.lfo@1", label: Some("Path"), params: {"rate": 0.05, "amount": 0.6}, position: Some((0.0, 0.0))),

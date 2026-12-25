@@ -155,8 +155,8 @@ use Set::{Choice, Number};
 use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
-    acoustic, clock, display, distort, dynamics, env, eq, filter, fx, gate, level, lfo, mix, note, osc, route, seq,
-    time, transport,
+    acoustic, clock, display, distort, dynamics, env, eq, filter, fx, gate, level, lfo, logic, mix, note, osc, route,
+    seq, time, transport,
 };
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
@@ -381,7 +381,7 @@ const LANES: &[Case] = &[Case::of(
 .driven()];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 29] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 31] = [
     (&level::SCALE, SCALE),
     (&route::MUTE, MUTE),
     (&env::ENVELOPE, ENVELOPE),
@@ -397,6 +397,8 @@ const OWN: [(&ModuleDescriptor, &[Case]); 29] = [
     (&acoustic::SHAKER, SHAKER),
     (&acoustic::PLUCKED_STRING, PLUCKED_STRING),
     (&gate::MARKOV, MARKOV),
+    (&logic::COUNTER, COUNTER),
+    (&logic::DIVIDE, DIVIDE),
     (&eq::EQ, EQ),
     (&fx::delay::DELAY, DELAY),
     (&time::DELAY, DELAY_LINE),
@@ -524,6 +526,13 @@ const PLUCKED_STRING: &[Case] = &[
     Case::of("Plucked: no body", &[("body", Number(0.0))]).driven(),
     Case::of("Plucked: the body alone", &[("body", Number(1.0))]).driven(),
 ];
+
+/// Counter with one cell in its second row, so the handle at the row's end
+/// is lifted off the cells above it (module-faces.md, Counting steps).
+const COUNTER: &[Case] = &[Case::of("17 steps: a second row", &[("steps", Number(17.0))]).driven()];
+
+/// Clock Divide at its most cells, with the lifted handle at the last one.
+const DIVIDE: &[Case] = &[Case::of("Divide 64", &[("division", Number(64.0))]).driven()];
 
 /// Melody Chain as a player meets it: in a seven-note scale, not the module
 /// view's twelve notes, so its face shows the register a melody uses.
