@@ -1,5 +1,6 @@
 use super::*;
 
+mod fixed_voices;
 mod pattern_slots;
 mod set_to_now;
 
