@@ -852,3 +852,115 @@ fn assert_steps_apart(ui: &mut crate::ui_test::Ui, ring: u32, from: u64, gap: st
         assert!(gap.contains(&step), "{gap:?} ms apart: {changes:?}");
     }
 }
+
+/// Euclidean Rhythm's handle stands at the step its pattern starts on, a
+/// hit, with a stop for each step at Rotation's position there; a Rotation
+/// past the last step goes round.
+#[test]
+fn euclidean_rhythms_handle_is_its_rotation() {
+    let mut c = controller();
+    let set = [
+        (param!(gate::EUCLID, "steps"), 8.0),
+        (param!(gate::EUCLID, "hits"), 3.0),
+        (param!(gate::EUCLID, "rotation"), 2.0),
+    ];
+    let euclid = add(&mut c, &gate::EUCLID, &set);
+    let rotation = param!(gate::EUCLID, "rotation");
+    let of = |c: &Controller| {
+        let node = c.graph().node(euclid).unwrap();
+        let d = node.descriptor;
+        let face = d.face().unwrap().1;
+        let kudelma_core::FaceDraw::PhaseRing { form } = face.draws else {
+            panic!("a ring");
+        };
+        value(d, face, &form, node, 0)
+    };
+    let shown = of(&c);
+    assert_eq!(shown.handles, [phase_ring::step_place(2, 8)]);
+    let kudelma_canvas::FacePicture::PhaseRing(ring) = &shown.picture else {
+        panic!("a ring picture");
+    };
+    assert!(ring.steps[2], "the pattern starts on a hit");
+    let spec = c.graph().node(euclid).unwrap().control_spec(rotation.index()).unwrap();
+    let values: Vec<f32> = shown.stops[0]
+        .iter()
+        .map(|stop| spec.denormalize(stop.position).round())
+        .collect();
+    assert_eq!(values, [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0]);
+    c.set(euclid, rotation, 11.0).unwrap();
+    assert_eq!(of(&c).handles, [phase_ring::step_place(3, 8)]);
+}
+
+/// A drag on Euclidean Rhythm's handle to the far side of the ring stops at
+/// the step there, and the tile stays (module-faces.md, A whole number's
+/// handle; headless `Ui` test).
+#[test]
+fn a_drag_round_the_ring_stops_at_the_step_under_the_pointer() {
+    use kudelma_ui_core::{Key, Modifiers, Point};
+    /// The Euclidean Rhythm with 8 steps in the example.
+    const TILE: u32 = 10;
+    let mut ui = crate::ui_test::Ui::open("../../examples/dev/phase-rings.ron");
+    let face = |ui: &crate::ui_test::Ui| {
+        let snapshot = ui.app().ui_snapshot();
+        let tile = snapshot.tiles.iter().find(|t| t.id == TILE).expect("the tile");
+        tile.widgets
+            .iter()
+            .find(|w| !w.handles.is_empty())
+            .expect("the face")
+            .clone()
+    };
+    let bounds = face(&ui).bounds.expect("the face's bounds");
+    let middle = Point::new(bounds.x + bounds.width / 2.0, bounds.y + bounds.height / 2.0);
+    let over = crate::faces::tests::on_screen(&mut ui, middle);
+    ui.move_to(over);
+    ui.step(&[crate::ui_test::key_press(
+        Key::Character('0'),
+        Modifiers::platform_shortcut(),
+        Some("0"),
+        false,
+    )]);
+    ui.hold(Modifiers::NONE);
+    let rotation = |ui: &crate::ui_test::Ui| {
+        let node = ui.app().session.controller.graph().node(ModuleId(TILE)).unwrap();
+        node.params[param!(gate::EUCLID, "rotation").index()]
+    };
+    assert_eq!(rotation(&ui), 1.0);
+    let place = ui.app().session.positions[&TILE];
+    let target = face(&ui).handles[0];
+    let from = Point::new(target.x + target.width / 2.0, target.y + target.height / 2.0);
+    // Straight across the ring's centre from step 1 of 8 is step 5.
+    let plot_centre = crate::faces::own_layout(&gate::EUCLID, gate::EUCLID.face().unwrap().1, &[])
+        .map(|layout| layout.plot.center())
+        .expect("the face's layout");
+    let centre = Point::new(bounds.x + plot_centre.x, bounds.y + plot_centre.y);
+    let to = Point::new(2.0 * centre.x - from.x, 2.0 * centre.y - from.y);
+    let (from, to) = (
+        crate::faces::tests::on_screen(&mut ui, from),
+        crate::faces::tests::on_screen(&mut ui, to),
+    );
+    ui.drag(from, to, 8);
+    assert_eq!(rotation(&ui), 5.0);
+    assert_eq!(ui.app().session.positions[&TILE], place, "the tile stays");
+}
+
+/// The hand and the marked step of Euclidean Rhythm come from one reading,
+/// so the hand always stands inside the marked step: from its place up to
+/// the next one's.
+#[test]
+fn the_hand_stands_in_the_marked_step() {
+    let mut c = controller();
+    let id = add(&mut c, &gate::EUCLID, &[]);
+    let node = c.graph().node(id).expect("the module");
+    let form = form_of(&c, id);
+    for n in 0..4_000 {
+        let phase = n as f32 / 4_000.0;
+        let now = RingInputs {
+            input: Some((phase, true)),
+            ..RingInputs::default()
+        };
+        let (shown, _) = live(&form, node, &now);
+        let (hand, step) = (shown.outer.expect("a hand"), shown.step.expect("a step"));
+        assert_eq!(hand, phase);
+        assert_eq!(step, (hand * 16.0) as usize, "phase {phase}");
+    }
+}

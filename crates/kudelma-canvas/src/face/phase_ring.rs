@@ -67,6 +67,29 @@ fn frame(layout: &FaceLayout) -> (Point, f32) {
     (plot.center(), (half - OUTPUT_WIDTH * 0.5).max(0.0))
 }
 
+/// The radius of the outer ring as `picture` draws it: the frame's, or for
+/// a ring of steps less the room its handle takes outside the cells.
+fn radius(layout: &FaceLayout, picture: &RingPicture) -> f32 {
+    let (_, outer) = frame(layout);
+    if picture.steps.is_empty() {
+        return outer;
+    }
+    let room = (RING.step_now + super::HANDLE_SIZE) * 0.5 + RING.step_gap;
+    (outer - room).max(0.0)
+}
+
+/// Where the handle of a ring of steps stands for step `step` of `steps`:
+/// outside its cell (module-faces.md, Handles on the number line and the
+/// phase ring).
+pub fn step_place(step: usize, steps: usize) -> HandlePlace {
+    HandlePlace {
+        x: step as f32 / steps.max(1) as f32,
+        y: 1.0,
+        shown: true,
+        lifted: None,
+    }
+}
+
 /// The point at `phase` round the ring of `radius`: 0 at the top,
 /// clockwise.
 pub fn polar(centre: Point, radius: f32, phase: f32) -> Point {
@@ -161,18 +184,19 @@ fn arc(centre: Point, radius: f32, [from, to]: [f32; 2], width: f32, colour: Col
     }
 }
 
-/// A round mark of side `side` at `at`, filled or with an edge only.
-fn mark(at: Point, side: f32, fill: Color, edge: Color, edge_width: f32) -> Shape {
+/// A step's cell of side `side` at `at`: a small square with a slot's
+/// corners, as the cells of the other pattern faces, with its edge inside.
+fn cell(at: Point, side: f32, fill: Color, edge: Color, edge_width: f32, style: &Style) -> Shape {
     Shape::new(
         Rect::new(Point::new(at.x - side * 0.5, at.y - side * 0.5), Size::new(side, side)),
-        side * 0.5,
+        style.canvas.controls.track_radius.min(side * 0.25),
         fill,
         edge,
         edge_width,
     )
 }
 
-/// The side of a step's mark, and of the step it is on, for `steps` round
+/// The side of a step's cell, and of the step it is on, for `steps` round
 /// a ring of `radius`. Each is the token's, or smaller when the steps would
 /// touch. The step it is on stays at least `step_floor` times the others,
 /// with `step_gap` left to each neighbour, so the others shrink first when
@@ -205,12 +229,12 @@ fn widths(picture: &RingPicture) -> (f32, f32) {
 }
 
 /// The still picture, into the control buffer: each ring's track, and
-/// Euclidean Rhythm's step marks. At the
-/// Reduced step (`full` false) only the main ring's track: the output's,
-/// or the one ring's (rule 7).
+/// Euclidean Rhythm's step cells. At the Reduced step (`full` false) only
+/// the main ring's track: the output's, or the one ring's (rule 7); a ring
+/// of steps keeps its cells there, since they are its main mark.
 pub(crate) fn build(layout: &FaceLayout, picture: &RingPicture, full: bool, style: &Style, shapes: &mut Vec<Shape>) {
     let ring = &RING;
-    let (centre, outer) = frame(layout);
+    let (centre, outer) = (frame(layout).0, radius(layout, picture));
     let (outer_width, inner_width) = widths(picture);
     if full || !picture.two {
         arc(centre, outer, [0.0, 1.0], outer_width, style.faces.ring.track, shapes);
@@ -225,31 +249,16 @@ pub(crate) fn build(layout: &FaceLayout, picture: &RingPicture, full: bool, styl
             shapes,
         );
     }
-    if !full {
-        return;
-    }
     let count = picture.steps.len();
     let (side, _) = step_sides(outer, count);
-    // The hits joined, so a rhythm is a shape at a glance: an even one is a
-    // regular figure, and turning it turns the figure.
-    let hits: Vec<Point> = (0..count)
-        .filter(|&step| picture.steps[step])
-        .map(|step| polar(centre, outer, step as f32 / count as f32))
-        .collect();
-    if hits.len() > 1 {
-        let sides = if hits.len() == 2 { 1 } else { hits.len() };
-        shapes.extend((0..sides).map(|i| {
-            let next = hits[(i + 1) % hits.len()];
-            segment(hits[i], next, ring.shape_width, style.roles.gate)
-        }));
-    }
     for (step, &hit) in picture.steps.iter().enumerate() {
         let at = polar(centre, outer, step as f32 / count as f32);
         shapes.push(if hit {
-            mark(at, side, style.roles.gate, Color::TRANSPARENT, 0.0)
+            cell(at, side, style.roles.gate, Color::TRANSPARENT, 0.0, style)
         } else {
-            // A rest is a small dot: the shape is what plays.
-            mark(at, side * 0.5, style.surfaces.control_edge, Color::TRANSPARENT, 0.0)
+            // A rest is a dark cell with an edge: a place that could play.
+            let edge = ring.rest_edge.min(side * 0.25);
+            cell(at, side, style.surfaces.slot, style.surfaces.control_edge, edge, style)
         });
     }
 }
@@ -273,7 +282,7 @@ pub(crate) fn marks(
     style: &Style,
 ) -> Vec<Shape> {
     let ring = &RING;
-    let (centre, outer) = frame(layout);
+    let (centre, outer) = (frame(layout).0, radius(layout, picture));
     let mut shapes = Vec::new();
     let hand = |shapes: &mut Vec<Shape>, phase: f32, from: f32, to: f32| {
         shapes.push(segment(
@@ -285,46 +294,50 @@ pub(crate) fn marks(
     };
     let input = style.roles.phase_text;
     let output = style.roles.phase;
-    // The outer ring: the input of two rings, or the one ring.
-    let outer_main = !picture.two;
+    // The outer ring: the input of two rings, or the one ring. A ring of
+    // steps has its pattern as its main mark, so the hand drops first.
+    let outer_main = !picture.two && picture.steps.is_empty();
     if let Some(phase) = live.outer.filter(|_| full || outer_main) {
         let (colour, width) = if picture.two || picture.reads {
             (input, ring.input_width)
         } else {
             (output, ring.output_width)
         };
-        arc(centre, outer, [0.0, phase], width, colour, &mut shapes);
+        // An arc would run over the cells it has passed and hide the hits.
+        if picture.steps.is_empty() {
+            arc(centre, outer, [0.0, phase], width, colour, &mut shapes);
+        }
         let from = if picture.two { outer * ring.inner } else { 0.0 };
-        hand(&mut shapes, phase, from, outer + width);
+        // Among cells the hand stops short of them, so it never hides one.
+        let to = if picture.steps.is_empty() {
+            outer + width
+        } else {
+            (outer - ring.step_now * 0.5 - ring.step_gap).max(0.0)
+        };
+        hand(&mut shapes, phase, from, to);
     }
     if let Some(phase) = live.inner.filter(|_| picture.two) {
         let inner = outer * ring.inner;
         arc(centre, inner, [0.0, phase], ring.output_width, output, &mut shapes);
         hand(&mut shapes, phase, 0.0, inner + ring.output_width * 0.5);
     }
-    if !full {
-        return shapes;
-    }
     if let Some(step) = live.step.filter(|&step| step < picture.steps.len()) {
-        // The step it is on in white, keeping its form: a hit white with a
-        // Gate-yellow centre, a rest a white ring round a well-coloured
-        // centre, so colour is never the only cue (WCAG 2.2, SC 1.4.1).
+        // The step it is on is larger with a white edge, and keeps its fill:
+        // yellow for a hit, dark for a rest, so colour is never the only cue
+        // (WCAG 2.2, SC 1.4.1).
         let count = picture.steps.len();
         let (_, side) = step_sides(outer, count);
         let at = polar(centre, outer, step as f32 / count as f32);
-        let middle = side * ring.step_centre;
-        if picture.steps[step] {
-            shapes.push(mark(at, side, style.faces.now, Color::TRANSPARENT, 0.0));
-            shapes.push(mark(at, middle, style.roles.gate, Color::TRANSPARENT, 0.0));
+        let fill = if picture.steps[step] {
+            style.roles.gate
         } else {
-            shapes.push(mark(
-                at,
-                side,
-                style.surfaces.face_well,
-                style.faces.now,
-                (side - middle) * 0.5,
-            ));
-        }
+            style.surfaces.slot
+        };
+        let edge = ring.hand_width.min(side * 0.25);
+        shapes.push(cell(at, side, fill, style.faces.now, edge, style));
+    }
+    if !full {
+        return shapes;
     }
     if let Some(([from, to], place)) = live.shift.zip(drawn_handle(live)) {
         let middle = outer * (1.0 + ring.inner) * 0.5;
