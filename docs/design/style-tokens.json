@@ -8304,6 +8304,58 @@
             "kind": "size"
           }
         }
+      },
+      "mark": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "A dot at a fixed place on a ring: where Phase Ratio's output starts again: layout.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "phase": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "A dot for a phase that moves round a ring, as Coupled Phases' four: wider than the ring, so it stands clear of it: layout.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "stack": {
+        "$type": "dimension",
+        "$value": { "value": 11.25, "unit": "px" },
+        "$description": "How far apart the dots of a stack stand, inward from the ring: layout.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "fired_width": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The width of the white ring round the dot of a phase that starts a cycle.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "part_width": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The width of the line between two parts of Phase Split's ring.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
       }
     },
     "taps": {

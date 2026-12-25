@@ -260,6 +260,20 @@ crate::group! {
         /// The room left between the step it is on and its neighbours:
         /// layout.
         step_gap: Size,
+        /// A dot at a fixed place on a ring: where Phase Ratio's output
+        /// starts again: layout.
+        mark: Size,
+        /// A dot for a phase that moves round a ring, as Coupled Phases'
+        /// four: wider than the ring, so it stands clear of it: layout.
+        phase: Size,
+        /// How far apart the dots of a stack stand, inward from the ring:
+        /// layout.
+        stack: Size,
+        /// The width of the white ring round the dot of a phase that starts
+        /// a cycle.
+        fired_width: Stroke,
+        /// The width of the line between two parts of Phase Split's ring.
+        part_width: Stroke,
     }
 }
 
