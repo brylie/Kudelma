@@ -746,6 +746,54 @@ fn the_handle_stays_over_a_thicker_curve() {
     assert!(curve < handle, "the handle over the curve");
 }
 
+/// While a waveform is drawn thicker, its white dot is drawn over the line
+/// and the handles, as at rest, so the place now never hides
+/// (module-faces.md, The Waveform face).
+#[test]
+fn the_dot_stays_over_a_thicker_curve() {
+    let scene = Scene::new(vec![face_module(vec![handle(1, Some(2))])], Vec::new());
+    let mut values = values(&[MIDDLE]);
+    values.set(
+        1,
+        0,
+        WidgetValue {
+            face: Some(FaceValue {
+                picture: crate::face::FacePicture::Wave(crate::face::wave::WavePicture::default()),
+                curves: vec![crate::face::FaceCurve {
+                    name: String::new(),
+                    output: 0,
+                    points: crate::face::FaceCurve::even(&[0.5; 9]),
+                }],
+                handles: vec![MIDDLE],
+                ..FaceValue::default()
+            }),
+            ..WidgetValue::default()
+        },
+    );
+    let mut live = crate::ContourLive::default();
+    live.dots[0] = Some([0.25, 0.5]);
+    values.set_contour_live(1, 0, live);
+    let selected = BTreeSet::from([1]);
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let state = CanvasInput {
+        focus: FocusState::at(1, 0, true, FocusMode::Browse),
+        ..CanvasInput::default()
+    };
+    let shapes = canvas.overlay(&state, &LinesCache::default()).shapes;
+    let last = |colour| {
+        let fill = kudelma_ui::paint::packed(colour);
+        shapes.iter().rposition(|s| s.fill() == fill)
+    };
+    let signal = crate::face::wave::WavePicture::default().signal;
+    let dot = last(DARK.faces.now).expect("the dot");
+    assert!(last(DARK.signal(signal)).expect("the thicker curve") < dot);
+    assert!(
+        shapes
+            .iter()
+            .any(|s| s.fill() == kudelma_ui::paint::packed(DARK.roles.value))
+    );
+}
+
 /// A press on a handle gives the face the focus with no ring, as a press on
 /// its knob twin does: the canvas rings keyboard focus only
 /// (module-faces.md, A face as a focus stop).

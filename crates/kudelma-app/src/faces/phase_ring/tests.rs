@@ -107,12 +107,12 @@ fn each_phase_ring_says_its_line() {
     );
     let coupled = add(&mut c, &phase::COUPLED, &[]);
     for (together, words) in [
-        (None, "drifting"),
-        (Some(0.0), "drifting"),
-        (Some(1.0), "drifting"),
-        (Some(2.0), "2 in step, 2 apart"),
-        (Some(3.0), "3 in step, 1 apart"),
-        (Some(4.0), "in step"),
+        (None, ", drifting"),
+        (Some(0.0), ", drifting"),
+        (Some(1.0), ", drifting"),
+        (Some(2.0), ", 2 fire together, 2 apart"),
+        (Some(3.0), ", 3 fire together, 1 apart"),
+        (Some(4.0), " fire together"),
     ] {
         let now = RingInputs {
             together,
@@ -120,7 +120,7 @@ fn each_phase_ring_says_its_line() {
         };
         assert_eq!(
             line(&c, coupled, &now),
-            format!("Coupled Phases phase ring. 4 runners, {words}.")
+            format!("Coupled Phases phase ring. 4 runners{words}.")
         );
     }
     let euclid = add(&mut c, &gate::EUCLID, &[(param!(gate::EUCLID, "source"), 1.0)]);
@@ -1172,7 +1172,7 @@ fn phase_split_lights_the_part_under_its_hand() {
 }
 
 /// Coupled Phases reads each of its phases from its own output, and how many
-/// are in step from its display value.
+/// fire together from its display value.
 #[test]
 fn coupled_phases_reads_its_four_phases() {
     let mut c = controller();
@@ -1195,7 +1195,7 @@ fn coupled_phases_reads_its_four_phases() {
     let now = inputs_now(&c, id, 0, &form, &readings);
     let (shown, handles) = live(&form, c.graph().node(id).unwrap(), &now);
     assert_eq!(shown.runners, places.map(Some));
-    assert_eq!((shown.caption.as_str(), handles.len()), ("In step", 0));
+    assert_eq!((shown.caption.as_str(), handles.len()), ("Fire together", 0));
     assert!(!is_driven(&c, id, &form), "they run by themselves");
 }
 

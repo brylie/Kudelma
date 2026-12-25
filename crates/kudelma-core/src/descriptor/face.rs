@@ -464,7 +464,7 @@ pub enum RingForm {
         outputs: [&'static str; RUNNERS],
         /// The trigger display of each, lit when it starts a cycle.
         fired: [&'static str; RUNNERS],
-        /// The display value of how many of them last fired on one frame.
+        /// The display value of how many of them last fired together.
         together: &'static str,
     },
 }

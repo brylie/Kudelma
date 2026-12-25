@@ -165,7 +165,7 @@ pub static COUPLED: ModuleDescriptor = ModuleDescriptor {
         DisplaySpec {
             name: "together",
             label: "Together",
-            description: "How many of the phases last fired together, within 2 ms: 4 is all in step, 1 is all apart, and 0 is before the first.",
+            description: "How many of the phases last fired together, within 0.1 ms: 4 is all of them, 1 is all apart, and 0 is before the first.",
             kind: DisplayKind::Level,
             range: DisplayRange {
                 min: 0.0,
@@ -280,10 +280,11 @@ impl Coupled {
 }
 
 /// How long after the first of a group another phase may start and count as
-/// in step with it, in seconds: too short to hear as two events. Phases that
-/// have only just locked can slip a sample apart for a cycle, and still sound
-/// as one.
-const WINDOW: f32 = 0.002;
+/// in step with it, in seconds. Phases that have only just locked can slip a
+/// sample apart for a cycle, and still sound as one. It is no wider than that
+/// needs, since phases that run free pass one another, and a wide window
+/// would call each pass "together": at 20 Hz, 2 ms either way is 8% of a cycle.
+const WINDOW: f32 = 0.0001;
 
 /// The size of the largest group that last started within `window` frames of
 /// its first, from the frame each phase last started at, or 0 before the

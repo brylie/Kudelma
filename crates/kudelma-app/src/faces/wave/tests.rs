@@ -293,3 +293,23 @@ fn phase_mirror_says_its_phase_in_and_out() {
     let (widget, lfo) = face(&LFO);
     assert_eq!(now_words(ModuleId(1), widget, lfo, &readings), None, "a cycle");
 }
+
+/// With the phase in and out read, what focus says of Phase Mirror is its
+/// Turn alone, so nothing is said again as the phase moves; S says both.
+#[test]
+fn only_s_says_the_phase_in_and_out() {
+    use kudelma_modules::phase::MIRROR;
+    let mut app = crate::tests::app();
+    let id = app.session.controller.add_module(&MIRROR).unwrap();
+    app.commit();
+    let (widget, _) = face(&MIRROR);
+    app.session.lights.insert((id.0, widget, 0), 0.37);
+    app.session.lights.insert((id.0, widget, 1), 0.74);
+    assert_eq!(
+        app.face_line(id.0, widget).as_deref(),
+        Some("Phase Mirror waveform. Turn 50%. Input 0.37, output 0.74.")
+    );
+    app.refresh_values();
+    let text = app.session.values.face_text(id.0, widget).expect("a description");
+    assert!(text.contains("Turn 50%.") && !text.contains("Input"), "{text}");
+}

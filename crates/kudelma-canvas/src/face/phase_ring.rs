@@ -80,7 +80,7 @@ pub struct RingLive {
     pub runners: [Option<f32>; RUNNERS],
     /// Whether each of them has just started a cycle.
     pub fired: [bool; RUNNERS],
-    /// The words under the ring: "turn 1 of 2", "In step".
+    /// The words under the ring: "turn 1 of 2", "Fire together".
     pub caption: String,
     /// Its live sentences, after its name and settings: what a face too
     /// small to draw shows as text.

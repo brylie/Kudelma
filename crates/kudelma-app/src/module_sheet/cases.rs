@@ -262,7 +262,7 @@ const PHASE_MIRROR: &[Case] = &[
 const COUPLED: &[Case] = &[
     Case::of("No pull: apart", &[("pull", Number(0.0)), ("spread", Number(1.0))]).holding("reset", 0.0),
     Case::of(
-        "Pull 50%, 20 Hz: in step",
+        "Pull 50%, 20 Hz: fire together",
         &[("rate", Number(20.0)), ("pull", Number(0.5)), ("spread", Number(0.02))],
     )
     .holding("reset", 0.0),

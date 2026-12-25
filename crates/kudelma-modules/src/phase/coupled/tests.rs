@@ -7,11 +7,16 @@ const RATE: f32 = 48_000.0;
 
 /// Coupled Phases with these parameters set and reset.
 fn coupled(params: &[(ParamKey, f32)]) -> Box<dyn Module> {
+    coupled_at(RATE, params)
+}
+
+/// The same at a sample rate.
+fn coupled_at(sample_rate: f32, params: &[(ParamKey, f32)]) -> Box<dyn Module> {
     let ModuleRole::Dsp(create) = COUPLED.role else {
         unreachable!()
     };
     let mut m = create(&ModuleConfig {
-        sample_rate: RATE,
+        sample_rate,
         max_block: 64,
     });
     for &(key, value) in params {
@@ -189,4 +194,73 @@ fn how_many_are_in_step_is_the_same_at_any_block_size() {
     let one = reads(1);
     assert_eq!(one, reads(32));
     assert_eq!(one, reads(480));
+}
+
+/// Phases with no pull pass one another and never lock, so they seldom count
+/// as in step: under one reading in twenty at the fastest Rate, where a pass
+/// is most likely, and at the defaults, at two sample rates.
+#[test]
+fn free_phases_seldom_count_as_in_step() {
+    for sample_rate in [44_100.0, 96_000.0] {
+        for (rate, spread) in [(20.0, 1.0), (20.0, 0.2), (1.0, 0.2)] {
+            let (mut read, mut hits) = (0, 0);
+            for seed in 1..=8 {
+                let mut m = coupled_at(
+                    sample_rate,
+                    &[
+                        (param!(COUPLED, "rate"), rate),
+                        (param!(COUPLED, "spread"), spread),
+                        (param!(COUPLED, "pull"), 0.0),
+                        (param!(COUPLED, "seed"), seed as f32),
+                    ],
+                );
+                // Twenty readings a second for ten seconds.
+                for _ in 0..200 {
+                    render(m.as_mut(), &vec![0.0; (sample_rate / 20.0) as usize], 64);
+                    let mut values = [0.0; PHASES + 1];
+                    m.displays(&mut values);
+                    read += 1;
+                    hits += usize::from(values[PHASES] > 1.0);
+                }
+            }
+            assert!(
+                hits * 20 < read,
+                "{sample_rate} Hz, rate {rate}, spread {spread}: {hits} of {read}"
+            );
+        }
+    }
+}
+
+/// At the highest Rate, Spread, and Pull, every start is all four on one
+/// frame, so they fire together. Between two starts each runs at its own
+/// rate, up to three times another's. How far apart that takes them depends on
+/// the rates the seed draws, and the widest of these seeds is over 0.6 of a
+/// cycle. So "Fire together" is about when they start, not where they are.
+#[test]
+fn phases_that_fire_together_can_run_far_apart_between_starts() {
+    let mut widest = 0.0_f32;
+    for seed in 1..=8 {
+        let mut m = coupled(&[
+            (param!(COUPLED, "rate"), 20.0),
+            (param!(COUPLED, "spread"), 1.0),
+            (param!(COUPLED, "pull"), 0.5),
+            (param!(COUPLED, "seed"), seed as f32),
+        ]);
+        render(m.as_mut(), &[0.0; 48_000], 64);
+        let outs = render(m.as_mut(), &[0.0; 48_000], 64);
+        let mut starts = 0;
+        for frame in 0..48_000 {
+            let fired = (0..4).filter(|&n| output_high(outs[4 + n][frame])).count();
+            assert!(fired == 0 || fired == 4, "seed {seed}, frame {frame}: {fired} start");
+            starts += usize::from(fired == 4);
+            let at = |n: usize| outs[n][frame];
+            let (low, high) = (0..4).fold((1.0_f32, 0.0_f32), |(l, h), n| (l.min(at(n)), h.max(at(n))));
+            widest = widest.max(high - low);
+        }
+        let mut values = [0.0; PHASES + 1];
+        m.displays(&mut values);
+        assert_eq!(values[PHASES], 4.0, "seed {seed}");
+        assert!(starts > 20, "seed {seed}: {starts} starts");
+    }
+    assert!(widest > 0.6, "{widest} of a cycle apart");
 }

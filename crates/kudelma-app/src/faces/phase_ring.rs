@@ -451,15 +451,15 @@ fn turn(node: &Node, now: &RingInputs) -> Option<String> {
     (turns > 1 && (1..=turns).contains(&turn)).then(|| format!("turn {turn} of {turns}"))
 }
 
-/// How many of Coupled Phases' phases are in step: "In step", "3 in step, 1
-/// apart", or "Drifting", which it is also before the first of them starts a
+/// How many of Coupled Phases' phases fire together: "Fire together", "3 fire
+/// together, 1 apart", or "Drifting", which it is also before the first of them starts a
 /// cycle. `capital` for the words that stand alone.
 fn step_words(together: Option<f32>, capital: bool) -> String {
     let count = together.map_or(0, |count| count.round() as usize).min(RUNNERS);
     match count {
-        RUNNERS => if capital { "In step" } else { "in step" }.to_string(),
+        RUNNERS => if capital { "Fire together" } else { "fire together" }.to_string(),
         0 | 1 => if capital { "Drifting" } else { "drifting" }.to_string(),
-        _ => format!("{count} in step, {} apart", RUNNERS - count),
+        _ => format!("{count} fire together, {} apart", RUNNERS - count),
     }
 }
 
@@ -524,7 +524,12 @@ pub(crate) fn live_words(form: &RingForm, node: &Node, now: &RingInputs) -> Vec<
                 .map(|(input, part)| vec![format!("{input}, part {part} plays.")])
                 .unwrap_or_default()
         }
-        RingForm::Runners { .. } => vec![format!("{RUNNERS} runners, {}.", step_words(now.together, false))],
+        RingForm::Runners { .. } => {
+            let words = step_words(now.together, false);
+            // "4 runners fire together." is a sentence, so it has no comma.
+            let comma = if words.starts_with("fire") { "" } else { "," };
+            vec![format!("{RUNNERS} runners{comma} {words}.")]
+        }
         RingForm::Euclid { pattern, .. } => {
             let (count, bits) = pattern(&node.params);
             let hits = bits.count_ones();

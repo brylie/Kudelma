@@ -114,10 +114,11 @@ pub static SPLIT: ModuleDescriptor = ModuleDescriptor {
     }),
     panel: Panel::new(
         11,
-        8,
+        14,
         &[
-            Widget::face(0, 0, 11, 5, &SPLIT_FACE),
-            Widget::number(4, 5, "parts").wide(3),
+            // The well takes the height the outputs leave free beside them.
+            Widget::face(0, 0, 11, 11, &SPLIT_FACE),
+            Widget::number(4, 11, "parts").wide(3),
             fired_light(),
         ],
     )
