@@ -652,6 +652,12 @@ impl TransferForm {
 /// module's parameter values.
 pub type RestPoint = fn(&[f32]) -> [f32; 2];
 
+/// The words under a signal form's plot, from the parameters and a
+/// function that gives parameter `index`'s value in its knob's own words,
+/// so the face and the knob never read a value two ways (module-faces.md,
+/// rule 8).
+pub type SignalWords = fn(&[f32], &dyn Fn(usize) -> String) -> String;
+
 /// What a transfer face of a signal needs (module-faces.md, The signal
 /// form).
 #[derive(Debug, Clone, Copy)]
@@ -663,7 +669,7 @@ pub struct SignalForm {
     /// a cross; `None` for a module that cannot move it.
     pub centre: Option<RestPoint>,
     /// The words under the plot: the settings the handles set.
-    pub words: fn(&[f32]) -> String,
+    pub words: SignalWords,
 }
 
 /// What a transfer face of a level needs (module-faces.md, The level form).

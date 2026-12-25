@@ -1,6 +1,7 @@
 //! Tests of the Drive's face.
 
 use super::*;
+use crate::distort::drive::DRIVE;
 
 /// In every mode the handle stands on the curve, and more drive never
 /// moves it down.
@@ -27,5 +28,11 @@ fn the_handle_rises_with_drive_on_the_curve() {
 #[test]
 fn the_words_name_the_drive_and_the_mode() {
     let params: Vec<f32> = DRIVE.params.iter().map(|spec| spec.default).collect();
-    assert_eq!(words(&params), "Drive +12 dB, Overdrive");
+    let knob = |index: usize| {
+        DRIVE
+            .spec_at(index, &params)
+            .map(|spec| spec.value_text(params[index]))
+            .unwrap_or_default()
+    };
+    assert_eq!(words(&params, &knob), "Drive +12 dB, Overdrive");
 }

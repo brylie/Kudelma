@@ -3,7 +3,7 @@
 //! signal rests on it with a handle under it for Bias, and the part the
 //! sound uses.
 
-use super::{SHAPER, Shaper, curve_name, drive_gain, shape_preview};
+use super::{Shaper, curve_name, drive_gain, shape_preview};
 use crate::distort::reach::REACH;
 use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, SignalForm, TransferDraw, TransferForm};
 
@@ -71,13 +71,13 @@ fn places(params: &[f32], handle: usize) -> [f32; 2] {
     [x, if y - FLOOR >= CLEAR { FLOOR } else { CEILING }]
 }
 
-/// The words under the plot: "Drive +9 dB, bias 0, Saturate".
-fn words(params: &[f32]) -> String {
-    let text = |index: usize| SHAPER.params[index].value_text(params[index]);
+/// The words under the plot, each value in its knob's words from `knob`:
+/// "Drive +9 dB, bias +0.00, Saturate".
+fn words(params: &[f32], knob: &dyn Fn(usize) -> String) -> String {
     format!(
         "Drive {}, bias {}, {}",
-        text(Shaper::DRIVE),
-        text(Shaper::BIAS),
+        knob(Shaper::DRIVE),
+        knob(Shaper::BIAS),
         curve_name(params)
     )
 }

@@ -195,7 +195,7 @@ fn the_shapers_cross_tells_it_from_the_drive() {
     assert_eq!(picture.cross, Some([0.5, 0.5]));
     assert_eq!(picture.zero, Some(0.5));
     assert!(!picture.unity);
-    assert_eq!(picture.words, "Drive +9 dB, bias 0, Saturate");
+    assert_eq!(picture.words, "Drive +9 dB, bias +0.00, Saturate");
     assert_eq!(value.handles.iter().filter(|h| h.shown).count(), 2);
     assert_eq!(value.curves[0].points.len(), SIGNAL_POINTS);
     let (_, _, value) = signal(&DRIVE, &[]);
@@ -233,4 +233,24 @@ fn the_reach_follows_the_sound() {
     assert_eq!(live(face, &node, Some([3.0, 0.0])).reach, Some([0.0, 1.0]));
     assert_eq!(live_words(face, None), "No input.");
     assert_eq!(live_words(face, Some([0.4, 0.0])), "The input reaches 40%.");
+}
+
+/// A drag leaves Bias at a value with float noise, as -0.39999998: the
+/// words under the plot and the spoken line say it as the knob does,
+/// "−0.40", never with the noise (module-faces.md, rule 8).
+#[test]
+fn the_words_say_a_dragged_value_as_its_knob_does() {
+    use kudelma_modules::distort::shaper::SHAPER;
+    let dragged = 0.5_f32 - 0.9;
+    assert_ne!(dragged, -0.4, "the value has float noise");
+    let (_, node, value) = signal(&SHAPER, &[("bias", dragged)]);
+    let bias = SHAPER.param_index("bias").unwrap();
+    let knob = crate::param::format(&SHAPER.spec_at(bias, &node.params).unwrap(), dragged);
+    assert_eq!(knob, "\u{2212}0.40");
+    let FacePicture::Transfer(picture) = &value.picture else {
+        panic!("a transfer picture");
+    };
+    assert!(picture.words.contains(&format!("bias {knob},")), "{}", picture.words);
+    assert!(value.line.contains(&format!("bias {knob},")), "{}", value.line);
+    assert!(!value.line.contains("99"), "{}", value.line);
 }

@@ -95,7 +95,15 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
     }
     let words = match draw.form {
         TransferForm::Level(_) => String::new(),
-        TransferForm::Signal(form) => crate::param::with_minus_signs(&(form.words)(params)),
+        TransferForm::Signal(form) => {
+            // Each value in its knob's own words (module-faces.md, rule 8).
+            let knob = |index: usize| {
+                d.spec_at(index, params)
+                    .map(|spec| crate::param::format(&spec, params[index]))
+                    .unwrap_or_default()
+            };
+            crate::param::with_minus_signs(&(form.words)(params, &knob))
+        }
     };
     if !words.is_empty() {
         // The module's own words say its handles' values already.

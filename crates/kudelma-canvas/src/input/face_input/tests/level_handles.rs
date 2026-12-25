@@ -122,3 +122,39 @@ fn handles_that_meet_take_the_nearest_centre_and_the_later_on_a_tie() {
     // Inside the first's target only, on the far side from the second.
     assert_eq!(hit(Point::new(a.x - 10.0, a.y)), Some(0));
 }
+
+/// On a handle the face says falls, as the Shaper's Bias, the arrows keep
+/// the slider pattern: Right and Up raise the value and Left and Down
+/// lower it, even though the handle then moves left (module-faces.md, The
+/// signal form).
+#[test]
+fn a_falling_handles_right_and_up_arrows_raise_its_value() {
+    let scene = Scene::new(vec![face_module(vec![handle(1, None)])], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let mut values = values(&[MIDDLE]);
+    let mut face = values.get(1, 0).unwrap().clone();
+    face.face.as_mut().unwrap().falls = vec![true];
+    values.set(1, 0, face);
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    for (arrow, raises) in [
+        (Key::Right, true),
+        (Key::Up, true),
+        (Key::Left, false),
+        (Key::Down, false),
+    ] {
+        let mut state = CanvasInput {
+            focus: FocusState::at(1, 0, true, FocusMode::Browse),
+            ..CanvasInput::default()
+        };
+        let events = drive(
+            &canvas,
+            &mut state,
+            &key(arrow, Modifiers::NONE, None, false),
+            Point::ORIGIN,
+            Instant::now(),
+        );
+        let moved = set(&events);
+        assert_eq!(moved.len(), 1, "{arrow:?}: {moved:?}");
+        assert_eq!(moved[0].1 > 0.5, raises, "{arrow:?}: {moved:?}");
+    }
+}

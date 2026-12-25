@@ -1,7 +1,7 @@
 //! The Drive's face (module-faces.md, The signal form): the mode's curve at
 //! its drive, one handle on its shoulder, and the part the sound uses.
 
-use super::{DRIVE, Drive, mode_of, shape_preview};
+use super::{Drive, mode_of, shape_preview};
 use crate::distort::reach::REACH;
 use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, SignalForm, TransferDraw, TransferForm};
 use kudelma_dsp::shaper::match_table::DRIVE_MODES;
@@ -36,13 +36,14 @@ fn curve(params: &[f32], input: f32) -> f32 {
     2.0 * shape_preview(params, (input + 1.0) * 0.5) - 1.0
 }
 
-/// The words under the plot: "Drive +12 dB, Overdrive".
-fn words(params: &[f32]) -> String {
-    let drive = DRIVE
-        .spec_at(Drive::DRIVE, params)
-        .map(|spec| spec.value_text(params[Drive::DRIVE]))
-        .unwrap_or_default();
-    format!("Drive {drive}, {}", DRIVE_MODES[mode_of(params[Drive::MODE])].name)
+/// The words under the plot, with Drive in its knob's words from `knob`:
+/// "Drive +12 dB, Overdrive".
+fn words(params: &[f32], knob: &dyn Fn(usize) -> String) -> String {
+    format!(
+        "Drive {}, {}",
+        knob(Drive::DRIVE),
+        DRIVE_MODES[mode_of(params[Drive::MODE])].name
+    )
 }
 
 #[cfg(test)]

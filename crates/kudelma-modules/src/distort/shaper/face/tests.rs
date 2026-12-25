@@ -1,6 +1,7 @@
 //! Tests of the Shaper's face.
 
 use super::*;
+use crate::distort::shaper::SHAPER;
 
 /// The default parameters with `values` set.
 fn params(values: &[(usize, f32)]) -> Vec<f32> {
@@ -33,11 +34,16 @@ fn the_centre_stays_in_the_plot() {
     }
 }
 
-/// The words name both handles' values and the curve.
+/// The words name both handles, with each value in the words the app gives
+/// for its knob, and the curve.
 #[test]
 fn the_words_name_the_settings() {
-    assert_eq!(words(&params(&[])), "Drive +9 dB, bias 0, Saturate");
-    assert!(words(&params(&[(Shaper::CURVE, 6.0)])).ends_with("Harmonic 3"));
+    let read = |values: &[f32]| {
+        let knob = |index: usize| format!("<{}>", SHAPER.params[index].name);
+        words(values, &knob)
+    };
+    assert_eq!(read(&params(&[])), "Drive <drive>, bias <bias>, Saturate");
+    assert!(read(&params(&[(Shaper::CURVE, 6.0)])).ends_with("Harmonic 3"));
 }
 
 /// Bias's handle never stands on the cross: it keeps [`CLEAR`] from it up
