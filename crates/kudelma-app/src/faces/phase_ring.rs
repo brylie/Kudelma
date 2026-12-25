@@ -36,13 +36,13 @@ pub(crate) struct RingInputs {
     /// output.
     pub running: Option<bool>,
     /// True when the phase input has no cable, so it reads the bar phase,
-    /// whether or not a reading has come: Phase Scale counts its meeting
+    /// whether or not a reading has come: Phase Ratio counts its meeting
     /// point in bars then.
     pub from_bar: bool,
     /// True when the phase input has a cable, which drives the module in
     /// any mode (ADR-0066).
     pub cabled: bool,
-    /// Phase Scale's cycle of the input, counted from 1.
+    /// Phase Ratio's cycle of the input, counted from 1.
     pub turn: Option<f32>,
     /// Coupled Phases' phases.
     pub runners: [Option<f32>; RUNNERS],
@@ -203,7 +203,7 @@ pub(crate) fn lamps(
     })
 }
 
-/// Phase Scale's meeting point: both rings are at 0 together every
+/// Phase Ratio's meeting point: both rings are at 0 together every
 /// `divide / gcd(multiply, divide)` cycles of the input, counted in bars
 /// when the input is the bar phase (module-faces.md, the phase ring's row:
 /// "Ratio and meeting point always").
@@ -302,8 +302,8 @@ pub(crate) fn picture(form: &RingForm, node: &Node, cabled: bool) -> (RingPictur
     (picture, handles(form, node, None))
 }
 
-/// Phase Scale's multiply and divide, each at least 1, when `node` is a
-/// Phase Scale.
+/// Phase Ratio's multiply and divide, each at least 1, when `node` is a
+/// Phase Ratio.
 fn scale_ratio(node: &Node) -> Option<(u64, u64)> {
     let (multiply, divide) = (param!(phase::SCALE, "multiply"), param!(phase::SCALE, "divide"));
     let whole = |key: kudelma_core::ParamKey| node.params[key.index()].round().max(1.0) as u64;
@@ -441,7 +441,7 @@ pub(crate) fn live(form: &RingForm, node: &Node, now: &RingInputs) -> (RingLive,
     (live, handles(form, node, input))
 }
 
-/// Which cycle of the input Phase Scale is in, of those before both phases
+/// Which cycle of the input Phase Ratio is in, of those before both phases
 /// are at 0 together again: "turn 1 of 2". `None` when that is every cycle,
 /// and for a reading from before a smaller Divide.
 fn turn(node: &Node, now: &RingInputs) -> Option<String> {
@@ -463,7 +463,7 @@ fn step_words(together: Option<f32>, capital: bool) -> String {
     }
 }
 
-/// The settings a ring says on focus: Phase Scale's ratio, Phase Split's
+/// The settings a ring says on focus: Phase Ratio's ratio, Phase Split's
 /// parts, Phase Shift's offset, and Euclidean Rhythm's rotation when it is not 0.
 fn settings(d: &ModuleDescriptor, node: &Node) -> Vec<String> {
     let rotation = param!(gate::EUCLID, "rotation");
@@ -549,14 +549,15 @@ pub(crate) fn live_words(form: &RingForm, node: &Node, now: &RingInputs) -> Vec<
 /// True when the transport drives the ring at `widget` of module `id`:
 /// Clock's ring, a phase input that reads the bar phase
 /// with no cable, and one cabled from Transport's or Clock's phase,
-/// directly or through a chain of Phase, Phase Scale, and Phase Shift,
+/// directly or through a chain of Phase Generator, Phase Ratio, and Phase Shift,
 /// each of which keeps the transport's timing and the wrap that shows it.
 /// Phase Mirror and Phase Warp are not in the chain: Mirror's phase never
 /// wraps, and a bent phase can be near 1 too briefly to be read there, so a
 /// ring after them could not tell how long its cycle is (module-faces.md,
 /// Reduced motion). Euclidean Rhythm in Clock mode with no phase cable
-/// counts a clock, not a phase, so it is never driven. Phase's own ring runs at its own frequency,
-/// and with a cable in its phase input it is driven as that cable is.
+/// counts a clock, not a phase, so it is never driven. Phase Generator's
+/// own ring runs at its own frequency, and with a cable in its phase input it
+/// is driven as that cable is.
 pub(crate) fn is_driven(controller: &Controller, id: ModuleId, form: &RingForm) -> bool {
     let graph = controller.graph();
     let Some(node) = graph.node(id) else {

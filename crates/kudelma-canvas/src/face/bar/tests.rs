@@ -404,7 +404,19 @@ fn a_rows_handles_stand_at_its_end_and_on_its_cells() {
             assert!(at.y < cell.y + cell.height && at.y > cell.center_y(), "{n}: {at:?}");
         }
     }
-    assert!(cell_places(&layout, &BarPicture::pulses(17, 0), &DARK).is_empty());
+    // In more than one row the handle at the end is lifted, clear of the
+    // middle of the last cell, and still moves the row's end.
+    for n in [17, 64] {
+        let picture = BarPicture::pulses(n, 0);
+        assert!(cell_places(&layout, &picture, &DARK).is_empty());
+        let last = cells(&layout, &picture, &DARK)[n - 1];
+        let place = end_place(&layout, &picture, &DARK);
+        let point = layout.handle_point(place);
+        assert!((point.x - (last.x + last.width)).abs() < 1e-2, "{n}: {point:?}");
+        let dot = layout.handle_rect(place);
+        let middle = Point::new(last.center_x(), last.center_y());
+        assert!(place.lifted && !dot.contains(middle), "{n}: {dot:?} over {last:?}");
+    }
 }
 
 /// Every unlit cell of a count has the lit cell's edge, so the cells can be

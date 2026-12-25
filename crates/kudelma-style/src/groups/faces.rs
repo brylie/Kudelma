@@ -93,8 +93,8 @@ crate::group! {
 }
 
 crate::group! {
-    /// A handle on a face (G10). Its edge is the handle edge every control
-    /// handle has, `canvas.controls.handle_edge`.
+    /// A handle on a face (G10): solid in the value colour, with no edge, and
+    /// a gap round it in the well's colour.
     pub struct FaceHandle {
         /// Its side.
         size: Size,
@@ -105,6 +105,19 @@ crate::group! {
         /// short bar, wide then high, so its shape says which way it goes
         /// where a round handle moves in time.
         bar: [Size; 2],
+        /// The gap round it in the well's colour, which keeps it clear of a
+        /// line it stands on and of an orange bar.
+        gap: Stroke,
+        /// How far the glow reaches out past the gap, while the pointer is
+        /// over the handle or drags it.
+        glow: Size,
+        /// The opacity of the glow, in the value colour. An extra cue: the
+        /// pointer's own shape changes too.
+        glow_alpha: Ratio,
+        /// How far a lifted handle's centre stands from its point.
+        lift: Size,
+        /// The width of the line that ties a lifted handle to its point.
+        tie: Stroke,
         /// The least gap, edge to edge, between two handles on one curve
         /// that the face can move apart, as a transfer face's Threshold
         /// and Ratio: 4 px, so each can be taken hold of (module-faces.md,
@@ -247,7 +260,7 @@ crate::group! {
         /// The room left between the step it is on and its neighbours:
         /// layout.
         step_gap: Size,
-        /// A dot on a ring: where Phase Scale's output starts again, and
+        /// A dot on a ring: where Phase Ratio's output starts again, and
         /// each of Coupled Phases' phases: layout.
         dot: Size,
         /// How far apart the dots of a stack stand, outward from the ring:

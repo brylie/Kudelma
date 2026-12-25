@@ -12,7 +12,7 @@ fn layout(two: bool) -> FaceLayout {
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
-        name: "Phase Scale phase ring".to_string(),
+        name: "Phase Ratio phase ring".to_string(),
     };
     FaceLayout::new(Rect::new(Point::ORIGIN, Size::new(220.0, 100.0)), &face)
 }
@@ -480,7 +480,7 @@ fn a_phase_that_starts_has_a_white_ring() {
 }
 
 /// Phase Split lights the part that plays and says its number in the middle;
-/// Phase Scale has a dot at each start and says its ratio.
+/// Phase Ratio has a dot at each start and says its ratio.
 #[test]
 fn a_ring_of_parts_lights_one_and_says_its_number() {
     let style = &kudelma_style::DARK;

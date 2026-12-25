@@ -11,6 +11,7 @@
 //!
 //! A phase runs clockwise from 0 at the top, as a clock's hand does.
 
+use super::handle::Outline;
 use super::{FaceLayout, HandlePlace};
 use kudelma_style::{DARK, FaceRing, Style};
 use kudelma_ui::paint::Shape;
@@ -40,10 +41,11 @@ pub struct RingPicture {
     /// Euclidean Rhythm's steps, true for a hit, in order from the top.
     pub steps: Vec<bool>,
     /// True for a module that can follow a phase, whose own ring is always
-    /// the inner one, so it stays where it is when a cable goes in (Phase).
+    /// the inner one, so it stays where it is when a cable goes in (Phase
+    /// Generator).
     pub follows: bool,
     /// How many places round the ring the output starts again, from the
-    /// top: a dot on each. 0 for none (Phase Scale).
+    /// top: a dot on each. 0 for none (Phase Ratio).
     pub starts: usize,
     /// How many equal parts the ring has; 0 for none (Phase Split).
     pub parts: usize,
@@ -133,6 +135,7 @@ pub fn step_place(step: usize, steps: usize) -> HandlePlace {
         x: step as f32 / steps.max(1) as f32,
         y: 1.0,
         shown: true,
+        lifted: false,
     }
 }
 
@@ -156,6 +159,7 @@ pub fn shift_place(phase: f32) -> HandlePlace {
         x: phase,
         y: (1.0 + INNER) * 0.5,
         shown: true,
+        lifted: false,
     }
 }
 
@@ -165,6 +169,7 @@ pub fn ring_place(phase: f32) -> HandlePlace {
         x: phase,
         y: 1.0,
         shown: true,
+        lifted: false,
     }
 }
 
@@ -512,6 +517,13 @@ pub(crate) fn build(layout: &FaceLayout, picture: &RingPicture, full: bool, styl
     }
 }
 
+/// Where Phase Shift's handle is drawn for `live`. A ring can hold its
+/// marks for a while, as with reduced motion, so this can differ from the
+/// handle's newest place.
+pub(crate) fn drawn_handle(live: &RingLive) -> Option<HandlePlace> {
+    live.shift.map(|[_, to]| shift_place(to))
+}
+
 /// The live marks, for the overlay: each ring's arc from 0 to its phase in
 /// its colour, a white hand across it, the step it is on, and
 /// Phase Shift's orange arc and its handle. At the Reduced step only the
@@ -620,7 +632,7 @@ pub(crate) fn marks(
     if !full {
         return shapes;
     }
-    if let Some([from, to]) = live.shift {
+    if let Some(([from, to], place)) = live.shift.zip(drawn_handle(live)) {
         let middle = outer * (1.0 + ring.inner) * 0.5;
         let (low, high) = if to >= from { (from, to) } else { (to, from) };
         arc(
@@ -631,14 +643,7 @@ pub(crate) fn marks(
             style.roles.value,
             &mut shapes,
         );
-        let handle = layout.handle_rect(shift_place(to));
-        shapes.push(Shape::new(
-            handle,
-            handle.width * 0.5,
-            style.roles.value,
-            style.canvas.controls.handle_edge,
-            style.canvas.controls.handle_edge_width,
-        ));
+        shapes.extend(Outline::dot(layout.handle_rect(place)).mark(style.surfaces.face_well, style));
     }
     shapes
 }
