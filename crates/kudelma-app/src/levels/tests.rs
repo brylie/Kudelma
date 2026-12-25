@@ -1,3 +1,5 @@
+mod ports;
+
 use crate::inspector::Inspector;
 use crate::ui_test::Ui;
 use crate::{App, Loaded, Message, Source};
@@ -218,33 +220,6 @@ fn undo_of_an_edit_made_inside_moves_the_canvas_inside() {
     assert_eq!(app.session.level, voice());
     assert_eq!(app.session.selection, [added].into_iter().collect());
     assert!(titles(&app).iter().any(|t| t == "LFO"));
-}
-
-/// The inspector shows a sub-patch tile by name with its ports, and a port
-/// tile by its name and direction.
-#[test]
-fn the_inspector_shows_a_sub_patch_and_a_port() {
-    let mut app = nested_app();
-    app.session.selection = [2].into_iter().collect();
-    match app.inspector_model() {
-        Inspector::SubPatch(rows) => {
-            assert_eq!(rows.id, 2);
-            assert_eq!(rows.name, "Voice");
-            assert_eq!(rows.inputs, ["Pitch"]);
-            assert_eq!(rows.outputs, ["Out"]);
-        }
-        other => panic!("{other:?}"),
-    }
-    app.show_level(&voice());
-    let port = app.session.hierarchy.id_at(&voice(), 3).unwrap();
-    app.session.selection = [port.0].into_iter().collect();
-    match app.inspector_model() {
-        Inspector::Port(rows) => {
-            assert_eq!(rows.name, "out");
-            assert_eq!(rows.direction, "Patch output");
-        }
-        other => panic!("{other:?}"),
-    }
 }
 
 /// The patch saves as it was opened after a visit inside: showing a level
@@ -927,7 +902,7 @@ fn surface_and_inner_controls_move_together_and_undo_as_one() {
 }
 
 /// The nested example with the Filter's exposed cutoff range narrowed to
-/// 200 to 2000 Hz, inside the SVF's own 20 to 20000 Hz.
+/// 200 to 2000 Hz, inside the Multimode Filter's own 20 to 20000 Hz.
 fn narrowed_nested() -> App {
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
     let text = std::fs::read_to_string(root.join("nested-subtractive.ron")).unwrap();
@@ -1476,8 +1451,8 @@ fn the_range_note_names_the_span_midi_sweeps() {
             subpatches: {
                 "amp": SubPatch(
                     metadata: Metadata(name: "Amp"),
-                    modules: [PatchModule(id: 1, kind: "core.level.factor-offset@1")],
-                    exposed: [Exposed(name: "gain", module: 1, param: "factor", range: Some((-1.0, 1.0)))],
+                    modules: [PatchModule(id: 1, kind: "core.level.depth-offset@1")],
+                    exposed: [Exposed(name: "gain", module: 1, param: "depth", range: Some((-1.0, 1.0)))],
                 ),
             },
             modules: [PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("amp"))],
@@ -1490,7 +1465,7 @@ fn the_range_note_names_the_span_midi_sweeps() {
         .nodes()
         .find(|(_, n)| n.descriptor.id == level::SCALE.id)
         .unwrap();
-    let gain = param!(level::SCALE, "factor").index();
+    let gain = param!(level::SCALE, "depth").index();
     let spec = node.descriptor.params[gain];
     let control = kudelma_core::MidiControl {
         channel: 0,
@@ -1981,7 +1956,7 @@ fn listed(ui: &mut Ui) -> Vec<&'static str> {
 #[test]
 fn the_browser_leaves_out_what_adding_refuses() {
     let mut ui = Ui::with_app(nested_app());
-    let all = ui.app().modules.len();
+    let all = ui.app().modules.iter().filter(|d| !d.is_held_back()).count();
     let scale = ui
         .app()
         .modules
@@ -2008,54 +1983,4 @@ fn the_browser_leaves_out_what_adding_refuses() {
     ui.app_mut().show_level(&ModulePath::root());
     ui.app_mut().add_module(&transport::TRANSPORT, Point::new(0.0, 800.0));
     assert_eq!(ui.app().ui_snapshot().status, "This patch already has a Transport.");
-}
-
-/// A port's tile inside a sub-patch says which of the sub-patch's ports it
-/// is, counted as the sub-patch's tile shows them, and one at the top level
-/// says that it is in none (sub-patches.md, Ports).
-#[test]
-fn a_port_says_its_place_on_the_sub_patch() {
-    let text = r#"Patch(version: 1, subpatches: {
-        "voice": SubPatch(metadata: Metadata(name: "Voice"), modules: [
-            PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch")),
-            PatchModule(id: 2, kind: "core.struct.input@1", label: Some("gate")),
-            PatchModule(id: 3, kind: "core.struct.output@1", label: Some("out")),
-        ]),
-    }, modules: [
-        PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("voice"), position: Some((200.0, 0.0))),
-        PatchModule(id: 2, kind: "core.struct.input@1", position: Some((0.0, 0.0))),
-        PatchModule(id: 3, kind: "core.clock.transport@1", position: Some((0.0, 300.0))),
-    ])"#;
-    let mut ui = Ui::with_app(app_with(text));
-    // The words on each port tile of the level shown, by its title.
-    let places = |ui: &Ui| -> Vec<(String, String)> {
-        let modules = ui.app().session.scene.modules();
-        let mut places: Vec<_> = (modules.iter())
-            .flat_map(|module| (module.panel.labels.iter()).map(|label| (module.title.to_string(), label.text.clone())))
-            .collect();
-        places.sort();
-        places
-    };
-    let expected = |places: &[(&str, &str)]| -> Vec<(String, String)> {
-        places.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect()
-    };
-    let top = [("Patch Input", "Not in a sub-patch"), ("Voice", "Nothing exposed")];
-    assert_eq!(places(&ui), expected(&top));
-    ui.send(Message::OpenLevel(ModulePath::top(1)));
-    ui.redraw();
-    let inside = [
-        ("gate", "Input 2 of 2"),
-        ("out", "Output 1 of 1"),
-        ("pitch", "Input 1 of 2"),
-    ];
-    assert_eq!(places(&ui), expected(&inside));
-    ui.reader_starts();
-    let read = ui.a11y_update().nodes;
-    let said = read.iter().any(|(_, node)| node.value() == Some("Input 2 of 2"));
-    assert!(said, "a screen reader reads it");
-    // The longest words are drawn whole in their room on the tile.
-    let style = &kudelma_style::DARK;
-    let room = f32::from(crate::scene::PORT_PLACE_UNITS) * kudelma_canvas::GRID - 2.0 * style.chrome.space.small;
-    let longest = kudelma_canvas::text_width("Not in a sub-patch", style.canvas.text.label);
-    assert!(longest <= room, "{longest} in {room}");
 }
