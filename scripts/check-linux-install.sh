@@ -48,6 +48,8 @@ done
 
 # A virtual X screen. gio reads the entry's command as a desktop does.
 app=started
+# On a Wayland desktop the app would choose the real screen over this one.
+unset WAYLAND_DISPLAY WAYLAND_SOCKET
 export ENTRY="$entry" ID="$id"
 # shellcheck disable=SC2016 # the inner shell expands these
 xvfb-run -a -s "-screen 0 1600x1000x24" sh -c '
