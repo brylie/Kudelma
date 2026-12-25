@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-Repeats a gate at a set spacing while it is high, or fires a burst of a set count from each rising edge. The first repeat fires on the edge itself.
+Repeats a gate while it is high, or splits one gate into a quick run, a ratchet. The first repeat fires on the gate itself.
 
 | | |
 |---|---|
@@ -31,10 +31,10 @@ Repeats a gate at a set spacing while it is high, or fires a burst of a set coun
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Mode** (`mode`) | While high or Burst | While high | While high: repeats while the input is high. Burst: Count repeats from each rising edge, whatever the input does after it. |
-| **Time mode** (`time_mode`) | Seconds or Notes | Seconds | Seconds: Time sets the spacing. Notes: Note length does, at the tempo. |
+| **Time mode** (`time_mode`) | Seconds, Notes, or Fit | Seconds | Seconds: Time sets the spacing. Notes: Note length does, at the tempo. Fit: Count repeats fill the time from one gate to the next, measured from the last two gates. The first gate uses Time. |
 | **Time** (`time`) | 0.001 to 2 s, logarithmic | 0.125 s | The time from one repeat to the next. It is read at each repeat, so a turn changes the next gap. |
 | **Note length** (`note`) | 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | 1/16 | The time from one repeat to the next, as a note length at the tempo of each repeat. |
-| **Count** (`count`) | 1 to 64, whole numbers | 4 | How many repeats a burst fires, the first on the edge. |
+| **Count** (`count`) | 1 to 64, whole numbers | 4 | How many repeats a burst fires, the first on the edge. In Fit, how many repeats share the time between gates, in both modes. |
 | **Width** (`width`) | 0 to 1 (shown as 0% to 100%) | 50% | How much of each spacing the gate output is high. It is always high for at least one frame and low for at least one before the next repeat, except that a new rising edge while it is high keeps it high. |
 
 ## Panel

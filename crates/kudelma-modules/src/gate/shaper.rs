@@ -145,8 +145,10 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
             // At most one knob for each time shows, by its mode (ADR-0030),
             // so the tile can call them all by the same short name.
             Widget::knob(2, 3, "length"),
-            Widget::knob(2, 3, "note").captioned("Length"),
+            // Percent stands before Note length, so a hidden Note length passes
+            // the focus on to Note delay, beside it (panels.md, Hidden focus).
             Widget::knob(2, 3, "percent").captioned("Length"),
+            Widget::knob(2, 3, "note").captioned("Length"),
             Widget::knob(9, 3, "delay"),
             Widget::knob(9, 3, "delay_note").captioned("Delay"),
             Widget::light(0, 0, "gate").beside("gate"),

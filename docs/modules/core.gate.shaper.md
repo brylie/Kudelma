@@ -30,13 +30,14 @@ Gives each gate a set length, delays it, or both. It also fires when the gate st
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Length mode** (`length_mode`) | Seconds, Notes, or From input | Seconds | Seconds and Notes: every gate lasts as long as you set. From input: each lasts as long as the input's. |
+| **Length mode** (`length_mode`) | Seconds, Notes, From input, or Percent | Seconds | Seconds and Notes: every gate lasts as long as you set. From input: each lasts as long as the input's. Percent: each lasts a share of the time from one gate to the next, measured from the last two gates. The first gate uses Length. |
 | **Delay mode** (`delay_mode`) | Seconds, Notes, or Off | Seconds | Seconds: Delay says how much later each gate starts. Notes: Note delay does, at the tempo. Off: each gate starts at once. |
 | **Retrigger** (`retrigger`) | Restart or Ignore | Restart | Restart: its time starts again and the gate stays high. Ignore: the new gate is dropped. |
 | **Length** (`length`) | 0.001 to 10 s, logarithmic | 0.01 s | How long each gate lasts. |
 | **Delay** (`delay`) | 0, or 1 ms to 2 s, logarithmic | 0 s | How much later each gate starts. |
 | **Note length** (`note`) | 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | 1/16 | How long each gate lasts, as a note length at the tempo when the input rises. |
 | **Note delay** (`delay_note`) | 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | 1/16 | How much later each gate starts, as a note length at the tempo when the input rises. |
+| **Length percent** (`percent`) | 0.01 to 1 (shown as 1% to 100%) | 50% | How much of the time between gates each gate lasts. At 100% steady gates join into one, and an envelope after them does not start again. Start still fires for each. |
 
 ## Panel
 
@@ -46,6 +47,7 @@ Gives each gate a set length, delays it, or both. It also fires when the gate st
 - Select: **Delay mode** (`delay_mode`)
 - Select: **Retrigger** (`retrigger`)
 - Knob: **Length** (`length`)
+- Knob: **Length percent** (`percent`)
 - Knob: **Note length** (`note`)
 - Knob: **Delay** (`delay`)
 - Knob: **Note delay** (`delay_note`)
