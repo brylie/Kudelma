@@ -160,18 +160,111 @@ fn an_end_arrow_stays_inside_the_well() {
     }
 }
 
-/// On Scale's face, two rulers in 11 by 3 grid units, the handle on the
-/// output's ruler stands off its point, so the output's dot there never
-/// covers its centre, not even at the right end, where it comes nearer.
+/// Scale's rulers and offset at `to`, ticked at both ends and at 0.
+fn scale(to: f32) -> LinePicture {
+    let tick = |(at, label): (f32, &str)| Tick {
+        at,
+        label: label.to_string(),
+    };
+    let ruler = |labels: [&str; 3]| RulerView {
+        ticks: [0.0, 0.5, 1.0].into_iter().zip(labels).map(tick).collect(),
+    };
+    LinePicture {
+        rulers: vec![ruler([""; 3]), ruler(["\u{2212}1", "0", "1"])],
+        offset: Some((1, [0.5, to])),
+        shared: true,
+        ..LinePicture::default()
+    }
+}
+
+/// On Scale's face the handle hangs straight under its point, so it never
+/// reads as another value: clear of the output's ring there, and inside the
+/// well with its glow.
 #[test]
-fn a_handle_stands_off_the_outputs_dot() {
-    let layout = layout();
+fn scales_handle_hangs_clear_at_its_true_place() {
+    let (layout, handle) = (layout(), &DARK.faces.handle);
     for at in [0.0, 0.25, 0.5, 0.75, 1.0] {
         let place = handle_place(at, 1, 2, true);
-        let apart = layout.handle_centre(place) - layout.handle_point(place);
-        let far = apart.x.hypot(apart.y);
-        assert!(far > LINE.output_dot * 0.5, "at {at}: {apart:?}");
+        let (point, centre) = (layout.handle_point(place), layout.handle_centre(place));
+        assert_eq!(centre.x, point.x, "at its true place across");
+        let ring = LINE.output_dot * 0.5;
+        assert!(centre.y - point.y >= ring + handle.size * 0.5 + handle.gap);
+        let reach = handle.size * 0.5 + handle.gap + handle.glow;
+        let well = layout.well();
+        assert!(centre.y + reach < well.y + well.height, "the glow is inside the well");
     }
+}
+
+/// The number the handle hangs over gives way to it, an end's too, and the
+/// others stay.
+#[test]
+fn a_number_gives_way_to_the_handle_over_it() {
+    let layout = layout();
+    let shown = |to: f32| -> Vec<String> {
+        let picture = scale(to);
+        let labels = shown_tick_labels(&layout, &picture, None, &[]);
+        labels.map(|(text, _)| text.to_string()).collect()
+    };
+    assert_eq!(shown(0.5), ["\u{2212}1", "1"]);
+    assert_eq!(shown(0.0), ["0", "1"]);
+    assert_eq!(shown(1.0), ["\u{2212}1", "0"]);
+    assert_eq!(shown(0.75), ["\u{2212}1", "0", "1"]);
+}
+
+/// The arrow of a value past an end keeps clear of a handle that hangs
+/// there, and stays inside the well.
+#[test]
+fn an_end_arrow_keeps_clear_of_the_handle() {
+    let layout = layout();
+    let well = layout.well();
+    for (end, at) in [(End::Low, 0.0), (End::High, 1.0)] {
+        for off in [0.0, 0.02, 0.05, 0.1, 0.3] {
+            let to = f32::abs(at - off);
+            let past = LineMark {
+                past: Some(end),
+                ruler: 1,
+                ..dot(at, true)
+            };
+            let handle = layout.handle_centre(handle_place(to, 1, 2, true)).x;
+            let room = DARK.faces.handle.size * 0.5 + DARK.faces.handle.gap;
+            let shapes = marks(&layout, &scale(to), &[past], true, &DARK);
+            for arm in shapes.iter().filter(|shape| shape.angle() != 0.0) {
+                let [x, _, w, h] = arm.rect();
+                let across = (w - h) * 0.5 * arm.angle().cos().abs() + h * 0.5;
+                let (left, right) = (x + w * 0.5 - across, x + w * 0.5 + across);
+                assert!(left >= well.x && right <= well.x + well.width, "in the well");
+                assert!(
+                    right <= handle - room || left >= handle + room,
+                    "{end:?}, handle at {to}"
+                );
+            }
+        }
+    }
+}
+
+/// "voice 1" shares its row with the handle and never touches it.
+#[test]
+fn the_voice_label_keeps_clear_of_the_handle() {
+    let layout = layout();
+    let half = crate::scene::text_width(VOICE_ONE, crate::tile_text::LABEL_SIZE) * 0.5;
+    let mut drawn = 0;
+    for out in 0..=20 {
+        for to in 0..=20 {
+            let (out, to) = (out as f32 / 20.0, to as f32 / 20.0);
+            let mark = LineMark {
+                ruler: 1,
+                ..dot(out, true)
+            };
+            let Some(label) = voice_label(&layout, &scale(to), &[mark]) else {
+                continue;
+            };
+            drawn += 1;
+            let handle = layout.handle_centre(handle_place(to, 1, 2, true)).x;
+            let apart = (label.x - handle).abs() - half - DARK.faces.handle.size * 0.5;
+            assert!(apart > 0.0, "output {out}, handle {to}: {apart}");
+        }
+    }
+    assert!(drawn > 300, "it is drawn in most places: {drawn} of 441");
 }
 
 /// B is dashed in its tint and A solid in its signal colour, so they differ
