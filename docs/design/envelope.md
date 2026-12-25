@@ -20,7 +20,7 @@ How the Envelope (`core.mod.envelope`) turns a gate into a level: its modes, its
 | | |
 |---|---|
 | Input | `gate`: going high starts the envelope; in ADSR and AR, going low releases it |
-| Output | `out`: the level, from 0 to 1 |
+| Outputs | `out`: the level, from 0 to 1. `end` (trigger): one frame when the envelope [ends](#end) |
 | Display | `level`: the level, which the face stands for, to expose; `place`: where each voice is in its contour, for the dots |
 
 | Parameter | Range | Default | Shown in |
@@ -88,6 +88,16 @@ A rising gate during the attack, the hold, the decay, the sustain, or the releas
 - Each timed stage takes whole frames, and the progress can add one frame where a time is not a whole number of frames, so a looped cycle can run about two frames longer or half a frame shorter than its stage times add up to. A loop drifts against a clock; it is not a tempo-locked LFO.
 - Loop applies only at the end of a decay. Switched on during a sustain, it takes effect at the next note. *Why:* the sustain has no end to loop from; starting an attack the moment the switch moves would be a new rule of its own.
 - AR has no decay, so the loop does not apply. Its stored value stays, and applies again when the mode goes back to ADSR or AD.
+
+## End
+
+`end` is high for one frame when the envelope finishes, as the [Function generator's](modulation-sources.md) `end` is. *Why:* one envelope can start the next, step a sequencer, or start itself again, with no comparator.
+
+- **It fires on the frame the level reaches 0 at the end of the last stage:** the release in ADSR and AR, and the decay in AD. A decay to a `sustain` of 0 is not the end of an ADSR, as the release is still to come.
+- **A gate that rises again before then cancels it.** Also when a delay follows, and the old fall reaches 0 in the delay. *Why:* the envelope did not end, a new note took it over.
+- **With Loop on, each pass that falls to 0 fires it,** so `end` can count loops. In ADSR a pass falls to `sustain`, so this happens only with a `sustain` of 0.
+- **At rest it is silent:** it never fires at load, after a reset, or while the level stays at 0.
+- **Patched into its own `gate`,** with AD, it repeats the envelope: each pass is the delay, attack, hold, and decay. With Delay at 0, the cable's one frame of delay puts the new attack's first step on the frame after the end.
 
 ## Curve
 
@@ -178,6 +188,8 @@ The source fixes the order of the six stages, and the meaning of a delay (a wait
 - [x] A modulated `mode` reaches AD and AR, and a modulated `loop` turns the loop on.
 - [x] Reference renders at block sizes 1, 77, and 512: all six stages with a release carried through a delay (`envelope_dahdsr`), AR with a retrigger in the release (`envelope_ar`), and AD with loop and retriggers in a delay, a hold, and a looped cycle (`envelope_loop`).
 - [x] The preview draws the delay and the hold, AR's plateau at 1, and an ADSR loop's cycle in place of the plateau, and is not changed by a hidden knob.
+- [x] `end` fires once, on the frame an AD's decay or an ADSR's or AR's release reaches 0, and not when the gate falls or at a sustain of 0. A retrigger cancels it, a loop fires it at each pass that reaches 0, and it is the same at block sizes 1, 77, and 512 (`env` tests).
+- [x] `end` patched into its own `gate` repeats an AD every attack plus decay, with Delay and Hold at 0 (`tests/engine.rs`).
 
 ## Out of scope
 
