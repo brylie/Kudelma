@@ -16,6 +16,8 @@
 
 Build your own instruments and effects by connecting small modules with virtual cables: oscillators, filters, envelopes, logic, and more. Hear every change as you make it. Plug in a MIDI keyboard or controller and play what you built. Then send the patch file to a friend.
 
+It is built for Linux from day one, alongside the Mac, because new sound software often leaves Linux musicians out. Windows support is experimental.
+
 Kudelma is free, with no accounts, no subscriptions, and no paid tiers. The whole thing is open source, so you can see how every module makes its sound, and nobody can take your instruments away.
 
 ## Who it is for

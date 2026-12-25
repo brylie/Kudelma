@@ -82,7 +82,11 @@ A manual run stops after step 8. It builds unsigned, never reaches the signing s
 
 The front page offers the highest full version with downloads. Until the first full release, it offers the highest published pre-release. It compares version numbers and the dotted label number as numbers. The page labels a candidate, alpha or beta, and explains what that version promises about patches.
 
-The Pages build reads the GitHub releases list. A release must have a valid tag, a matching pre-release flag, an uploaded checksum file and an uploaded package for at least one supported system. Drafts and releases still waiting for files do not replace a working download. The page shows only packages present on that release. It gives the platform, processor, file type and size, links to the notes and checksums, and reports macOS signing only when the release workflow states it. No release notes are rendered as HTML.
+The Pages build reads the GitHub releases list. A release must have a valid tag, a matching pre-release flag, an uploaded checksum file and an uploaded package for at least one supported system. Drafts and releases still waiting for files do not replace a working download. The page offers only packages present on that release. It gives the platform, processor, file type and size, links to the notes and checksums, and reports macOS signing only when the release workflow states it. No release notes are rendered as HTML.
+
+The section always has one entry each for macOS, Linux and Windows, in that order, and Windows is marked **Experimental**. An entry without a file has no button and says why: **Not in this release**, **Coming with 0.1** when the release list is empty, or **See the releases page** when the list cannot be read. *Why:* a visitor on Linux must see at once that Kudelma is for them, also before the first release, and a button that does nothing breaks trust. A list that cannot be read is not an empty one, so a failed read never announces a release that is already out.
+
+The front page says near its top, before any scrolling, which systems Kudelma runs on. The main menu on every page has **Download**, which leads to this section.
 
 The section links to installation help and the source build. With no usable data it points to GitHub Releases. The visitor needs no JavaScript and makes no request to GitHub until they follow a link.
 
@@ -141,6 +145,9 @@ Each page says why the warning appears (the build is not signed yet) and how to 
 - Download links match the files on that release. The page gives their size and format and links to the installation guide, release notes, checksums and source build.
 - The download section works without JavaScript and still leads to GitHub when the release list is unavailable.
 - Pages refreshes after a successful published release build and ignores dry runs and failures.
+- [x] Given any release list, also an empty or unreadable one, then the download section names macOS, Linux and Windows in that order, marks Windows as experimental, and shows a button only where there is a file (`site/scripts/releases.test.mjs`).
+- [x] Given an empty release list, then each entry says "Coming with 0.1"; given one that cannot be read, none does (`site/scripts/releases.test.mjs`).
+- [x] Given any page, then the main menu links to the downloads, and the front page's first section names the systems (`site/scripts/releases.test.mjs`).
 
 - [ ] Given a published release whose tag matches `Cargo.toml`, when the workflow ends, then the release has the four files in the table and a **Downloads** section.
 - [x] Given a tag that does not match `Cargo.toml`, one written `rc1`, or a pre-release box that disagrees with the label, then the workflow fails before building (`scripts/tests/test_release_version.py`).
@@ -174,6 +181,7 @@ Each page says why the warning appears (the build is not signed yet) and how to 
 
 - Windows signing, and getting a Windows certificate (see Signing above).
 - A download for Intel Macs, until it can be checked by hand (ADR-0097).
+- Suggesting the download for the visitor's own system. It can come later.
 - Installers for Windows and Linux: a Windows MSI, a Linux AppImage.
 - Package managers (Homebrew, winget, Flathub).
 - Linux on ARM, and Windows on ARM.
