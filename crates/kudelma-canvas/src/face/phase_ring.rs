@@ -39,6 +39,26 @@ pub struct RingPicture {
     pub reads: bool,
     /// Euclidean Rhythm's steps, true for a hit, in order from the top.
     pub steps: Vec<bool>,
+    /// True for a module that can follow a phase, whose own ring is always
+    /// the inner one, so it stays where it is when a cable goes in (Phase).
+    pub follows: bool,
+    /// How many places round the ring the output starts again, from the
+    /// top: a dot on each. 0 for none (Phase Scale).
+    pub starts: usize,
+    /// How many equal parts the ring has; 0 for none (Phase Split).
+    pub parts: usize,
+    /// True for a ring that carries a dot for each phase (Coupled Phases).
+    pub runners: bool,
+    /// The words in the middle of the ring, as "3/2"; empty for none.
+    pub centre: String,
+}
+
+impl RingPicture {
+    /// True when its handles are discs over the live marks: every handle but
+    /// Phase Shift's, which is the end of its live arc.
+    pub(crate) fn discs(&self) -> bool {
+        !self.steps.is_empty() || self.starts > 0 || self.parts > 0
+    }
 }
 
 /// What a phase ring shows live.
@@ -54,10 +74,21 @@ pub struct RingLive {
     /// as phases (module-faces.md, Handles on the number line and the phase
     /// ring).
     pub shift: Option<[f32; 2]>,
+    /// The part that plays, from 0 (Phase Split).
+    pub part: Option<usize>,
+    /// Each phase on the ring, from 0 to 1 (Coupled Phases).
+    pub runners: [Option<f32>; RUNNERS],
+    /// Whether each of them has just started a cycle.
+    pub fired: [bool; RUNNERS],
+    /// The words under the ring: "turn 1 of 2", "In step".
+    pub caption: String,
     /// Its live sentences, after its name and settings: what a face too
     /// small to draw shows as text.
     pub words: Vec<String>,
 }
+
+/// How many phases a ring of runners carries.
+pub const RUNNERS: usize = 4;
 
 /// The ring's centre and its outer radius in `layout`.
 fn frame(layout: &FaceLayout) -> (Point, f32) {
@@ -66,10 +97,27 @@ fn frame(layout: &FaceLayout) -> (Point, f32) {
     (plot.center(), (half - OUTPUT_WIDTH * 0.5).max(0.0))
 }
 
-/// The radius of the outer ring as `picture` draws it: the frame's, or for
-/// a ring of steps less the room its handle takes outside the cells.
+/// The side of the white ring round a phase that starts a cycle.
+fn fired_side() -> f32 {
+    RING.dot + 4.0 * RING.fired_width
+}
+
+/// The radius of the outer ring as `picture` draws it: the frame's, or less
+/// the room a stack of phases takes outside it, or for a ring of steps the
+/// room its handle takes outside the cells. A module's own ring stays the
+/// inner one with no cable to follow.
 fn radius(layout: &FaceLayout, picture: &RingPicture) -> f32 {
     let (_, outer) = frame(layout);
+    if picture.runners {
+        // Every phase on one spot is a stack outward, and any of them may
+        // have its white ring.
+        let half = outer + OUTPUT_WIDTH * 0.5;
+        let stack = (RUNNERS - 1) as f32 * RING.stack + fired_side() * 0.5;
+        return (half - stack).max(0.0);
+    }
+    if picture.follows && !picture.two {
+        return outer * INNER;
+    }
     if picture.steps.is_empty() {
         return outer;
     }
@@ -111,6 +159,126 @@ pub fn shift_place(phase: f32) -> HandlePlace {
     }
 }
 
+/// The place of a handle on the ring itself, a share `phase` round it.
+pub fn ring_place(phase: f32) -> HandlePlace {
+    HandlePlace {
+        x: phase,
+        y: 1.0,
+        shown: true,
+    }
+}
+
+/// The phases that lie within `near` of one another round a ring of
+/// `radius`, in number order, each group a chain of neighbours. Phases with
+/// no reading are in none.
+fn groups(phases: &[Option<f32>; RUNNERS], radius: f32, near: f32) -> Vec<Vec<usize>> {
+    let mut groups: Vec<Vec<usize>> = Vec::new();
+    for (n, phase) in phases.iter().enumerate() {
+        let Some(phase) = phase.filter(|p| p.is_finite()) else {
+            continue;
+        };
+        let joins = |group: &Vec<usize>| {
+            group.iter().filter_map(|&other| phases[other]).any(|other| {
+                // The distance between the two on the ring, straight.
+                2.0 * radius * ((phase - other) * std::f32::consts::PI).sin().abs() < near
+            })
+        };
+        let (mut joined, apart): (Vec<_>, Vec<_>) = groups.into_iter().partition(joins);
+        let mut group: Vec<usize> = joined.drain(..).flatten().chain([n]).collect();
+        group.sort_unstable();
+        groups = apart;
+        groups.push(group);
+    }
+    groups.sort_unstable();
+    groups
+}
+
+/// Each phase's dot: on the ring, or where dots would touch, one step
+/// outward for each lower number it stands with.
+fn runner_dots(layout: &FaceLayout, picture: &RingPicture, live: &RingLive) -> Vec<(usize, Point)> {
+    let (centre, radius) = (frame(layout).0, radius(layout, picture));
+    let mut dots = Vec::new();
+    for group in groups(&live.runners, radius, RING.dot) {
+        for (step, &n) in group.iter().enumerate() {
+            if let Some(phase) = live.runners[n] {
+                dots.push((n, polar(centre, radius + step as f32 * RING.stack, phase)));
+            }
+        }
+    }
+    dots
+}
+
+/// The numbers of a group, from 1: "2", "1–4", "1, 3".
+fn numbers(group: &[usize]) -> String {
+    match group {
+        [first, .., last] if last - first + 1 == group.len() => format!("{}\u{2013}{}", first + 1, last + 1),
+        _ => {
+            let each: Vec<String> = group.iter().map(|n| (n + 1).to_string()).collect();
+            each.join(", ")
+        }
+    }
+}
+
+/// Some words a ring writes, centred at their place.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct RingWords {
+    /// The words.
+    pub(crate) text: String,
+    /// Their middle.
+    pub(crate) at: Point,
+    /// True for the words in the middle of the ring, which are larger and
+    /// in the full text colour.
+    pub(crate) main: bool,
+}
+
+/// The words of a ring: in its middle, the ratio or the part that plays;
+/// inside it, each phase's number; and in the row under it, its caption.
+pub(crate) fn words(layout: &FaceLayout, picture: &RingPicture, live: &RingLive) -> Vec<RingWords> {
+    let (centre, radius) = (frame(layout).0, radius(layout, picture));
+    let mut words = Vec::new();
+    let middle = match live.part {
+        Some(part) if picture.parts > 0 => (part + 1).to_string(),
+        _ => picture.centre.clone(),
+    };
+    if !middle.is_empty() {
+        words.push(RingWords {
+            text: middle,
+            at: centre,
+            main: true,
+        });
+    }
+    if picture.runners {
+        let size = crate::tile_text::LABEL_SIZE;
+        let inside = (radius - (RING.dot + size) * 0.5).max(0.0);
+        // Numbers that would touch are said together.
+        for group in groups(&live.runners, inside, size * 0.8) {
+            // The middle of the group, as a direction, so a group round the
+            // top is not said at the bottom.
+            let (x, y) = group
+                .iter()
+                .filter_map(|&n| live.runners[n])
+                .fold((0.0, 0.0), |(x, y), phase| {
+                    let angle = phase * std::f32::consts::TAU;
+                    (x + angle.sin(), y + angle.cos())
+                });
+            let phase = f32::atan2(x, y) / std::f32::consts::TAU;
+            words.push(RingWords {
+                text: numbers(&group),
+                at: polar(centre, inside, phase),
+                main: false,
+            });
+        }
+    }
+    if let Some(row) = layout.readouts.filter(|_| !live.caption.is_empty()) {
+        words.push(RingWords {
+            text: live.caption.clone(),
+            at: row.center(),
+            main: false,
+        });
+    }
+    words
+}
+
 /// Where a ring's "voice 1" label sits, and whether its text runs left
 /// from there: beside the output's hand (the one ring's, or the inner
 /// output ring's on a two-ring face), on the hand's side, a label gap
@@ -121,6 +289,11 @@ pub fn shift_place(phase: f32) -> HandlePlace {
 /// item 7). `None` when the plot has no room beside the ring.
 pub fn voice_label(layout: &FaceLayout, picture: &RingPicture, live: &RingLive) -> Option<(Point, bool)> {
     let (centre, outer) = frame(layout);
+    if picture.runners {
+        // Its dots may stand anywhere round it, so the corner is free.
+        let plot = layout.plot;
+        return Some((Point::new(plot.x, plot.y + crate::tile_text::LABEL_SIZE * 0.5), false));
+    }
     let phase = if picture.two { live.inner } else { live.outer }.unwrap_or(0.0);
     let tip = polar(centre, outer, phase);
     let left = tip.x < centre.x;
@@ -218,10 +391,42 @@ fn widths(picture: &RingPicture) -> (f32, f32) {
     let ring = &RING;
     if picture.two {
         (ring.input_width, ring.output_width)
-    } else if picture.reads {
+    } else if picture.reads || picture.starts > 0 || picture.runners {
         (ring.input_width, 0.0)
     } else {
         (ring.output_width, 0.0)
+    }
+}
+
+/// A dot of side `side` at `at`, with an edge in the well's colour, so two
+/// that touch stay two.
+fn dot(at: Point, side: f32, colour: Color, style: &Style) -> Shape {
+    Shape::new(
+        Rect::new(Point::new(at.x - side * 0.5, at.y - side * 0.5), Size::new(side, side)),
+        side * 0.5,
+        colour,
+        style.surfaces.face_well,
+        RING.rest_edge * 0.5,
+    )
+}
+
+/// The dots where the output starts again, or the lines between the parts:
+/// still, and drawn again over the live arc, which would cover them.
+fn places(centre: Point, radius: f32, picture: &RingPicture, style: &Style, shapes: &mut Vec<Shape>) {
+    let ring = &RING;
+    for n in 0..picture.starts {
+        let at = polar(centre, radius, n as f32 / picture.starts as f32);
+        shapes.push(dot(at, ring.dot, style.roles.phase_text, style));
+    }
+    let reach = ring.output_width * 0.5 + ring.part_width;
+    for n in 0..picture.parts {
+        let phase = n as f32 / picture.parts as f32;
+        shapes.push(segment(
+            polar(centre, radius - reach, phase),
+            polar(centre, radius + reach, phase),
+            ring.part_width,
+            style.roles.phase_text,
+        ));
     }
 }
 
@@ -246,6 +451,7 @@ pub(crate) fn build(layout: &FaceLayout, picture: &RingPicture, full: bool, styl
             shapes,
         );
     }
+    places(centre, outer, picture, style, shapes);
     let count = picture.steps.len();
     let (side, _) = step_sides(outer, count);
     for (step, &hit) in picture.steps.iter().enumerate() {
@@ -288,18 +494,39 @@ pub(crate) fn marks(
     // steps has its pattern as its main mark, so the hand drops first.
     let outer_main = !picture.two && picture.steps.is_empty();
     if let Some(phase) = live.outer.filter(|_| full || outer_main) {
+        let (outer_width, _) = widths(picture);
         let (colour, width) = if picture.two || picture.reads {
-            (input, ring.input_width)
+            (input, outer_width)
         } else {
-            (output, ring.output_width)
+            (output, outer_width)
         };
-        // An arc would run over the cells it has passed and hide the hits.
-        if picture.steps.is_empty() {
-            arc(centre, outer, [0.0, phase], width, colour, &mut shapes);
+        // What is lit: the part that plays, or the way from the top. An arc
+        // would run over the cells it has passed and hide the hits.
+        let lit = if picture.parts > 0 {
+            live.part
+                .map(|part| [part, part + 1].map(|end| end as f32 / picture.parts as f32))
+        } else {
+            picture.steps.is_empty().then_some([0.0, phase])
+        };
+        if let Some(lit) = lit {
+            arc(centre, outer, lit, width, colour, &mut shapes);
         }
-        let from = if picture.two { outer * ring.inner } else { 0.0 };
+        places(centre, outer, picture, style, &mut shapes);
+        // The hand crosses the ring only where words stand inside it, and
+        // on the ring of a phase that is followed, whose hand is not the
+        // module's own.
+        let from = if picture.starts > 0 || picture.parts > 0 || (picture.two && picture.follows) {
+            outer - width
+        } else if picture.two {
+            outer * ring.inner
+        } else {
+            0.0
+        };
         // Among cells the hand stops short of them, so it never hides one.
-        let to = if picture.steps.is_empty() {
+        let to = if picture.follows && !picture.two {
+            // As on the inner of two rings, which this one is.
+            outer + width * 0.5
+        } else if picture.steps.is_empty() {
             outer + width
         } else {
             (outer - ring.step_now * 0.5 - ring.step_gap).max(0.0)
@@ -325,6 +552,21 @@ pub(crate) fn marks(
         };
         let edge = ring.hand_width.min(side * 0.25);
         shapes.push(cell(at, side, fill, style.faces.now, edge, style));
+    }
+    if picture.runners {
+        for (n, at) in runner_dots(layout, picture, live) {
+            shapes.push(dot(at, ring.dot, output, style));
+            if live.fired[n] {
+                let side = fired_side();
+                shapes.push(Shape::new(
+                    Rect::new(Point::new(at.x - side * 0.5, at.y - side * 0.5), Size::new(side, side)),
+                    side * 0.5,
+                    Color::TRANSPARENT,
+                    style.faces.now,
+                    ring.fired_width,
+                ));
+            }
+        }
     }
     if !full {
         return shapes;

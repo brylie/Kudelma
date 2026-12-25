@@ -970,6 +970,7 @@ fn the_registry_refuses_each_bad_phase_ring() {
                     words: "Cycle phase",
                     from_transport: false,
                     running,
+                    follows: None,
                 },
             },
         }

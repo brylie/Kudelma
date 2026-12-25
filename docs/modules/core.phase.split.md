@@ -43,7 +43,7 @@ Divides each cycle of a phase into equal parts, and gives each part a phase of i
 
 11 by 8 grid units.
 
-- Phase ring face
+- Phase ring face, with handles on **Parts** (`parts`)
 - Number: **Parts** (`parts`)
 - Light: **Fired** (`fired`): Flashes each time the trigger fires.
 

@@ -126,6 +126,8 @@ Here `f(p) = p (2 - p)`, so `p = 1 - sqrt(1 - x)`, which needs only exact arithm
 | Pull (`pull`) | 0 to 0.5, shown as a percent | 0.1 | How far each firing raises the other states. |
 | Seed (`seed`) | 1 to 65,535 | 1 | Picks each `d_i` and each start. In the inspector. |
 
+The panel is a [phase ring](module-faces.md#the-phase-ring-as-built) with a dot for each phase, 11 by 8 grid units, above the Rate, Spread, and Pull knobs. The display `together` is how many of the phases last fired within 2 ms of one another, 0 before the first.
+
 Rules:
 
 1. **A late phase moves most.** Because `f` curves downward, the same rise in state moves a phase near the end of its cycle further than one that has just fired. *Why:* this is what makes the group converge (Mirollo and Strogatz, section 3).

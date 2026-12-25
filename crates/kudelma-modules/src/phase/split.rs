@@ -4,8 +4,8 @@
 use super::cycle::{CycleStart, FIRED, fired_light, trigger_port};
 use super::ring_face;
 use kudelma_core::{
-    Channels, FaceSpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortSpec, ProcessContext, RingForm, SignalType, Widget, input_index, output_index, param_index,
+    Channels, FaceSpec, Handle, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault,
+    PortIo, PortSpec, ProcessContext, RingForm, SignalType, Widget, input_index, output_index, param_index,
 };
 use kudelma_dsp::phase::{fraction, wrap};
 
@@ -127,14 +127,23 @@ pub static SPLIT: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// Phase Split's face: the phase input outside, the part's phase inside.
+/// Phase Split's face: the phase input round one ring of parts, with a
+/// handle for Parts at the end of the first.
 static SPLIT_FACE: FaceSpec = ring_face(
-    &[],
-    RingForm::Two {
+    &[Handle::along("parts")],
+    RingForm::Split {
         input: "phase",
-        output: "part_phase",
+        part: part_at,
     },
 );
+
+/// The parts at the module's parameters, and the part `phase` is in: what
+/// the face lights, by the function the outputs use.
+pub(crate) fn part_at(params: &[f32], phase: f32) -> (usize, usize) {
+    let index = PhaseSplit::PARTS;
+    let parts = parts(params.get(index).copied().unwrap_or(SPLIT.params[index].default));
+    (parts, split(phase, parts).0)
+}
 
 /// The part `phase` is in and the phase within it, with `parts` parts. A
 /// phase that is not finite reads as 0. The sum is in `f64` and rounded to

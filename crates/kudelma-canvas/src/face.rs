@@ -1143,7 +1143,7 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
             vec![handle_disc(layout.handle_rect(*place), style)]
         }
         FacePicture::Taps(picture) => taps::handle_mark(layout, picture, handle, *place, style),
-        FacePicture::PhaseRing(picture) if !picture.steps.is_empty() => {
+        FacePicture::PhaseRing(picture) if picture.discs() => {
             vec![handle_disc(layout.handle_rect(*place), style)]
         }
         FacePicture::NumberLine(_)

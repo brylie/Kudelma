@@ -155,7 +155,8 @@ use Set::{Choice, Number};
 use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
-    acoustic, clock, display, distort, dynamics, env, eq, filter, fx, gate, lfo, mix, note, route, seq, time, transport,
+    acoustic, clock, display, distort, dynamics, env, eq, filter, fx, gate, lfo, mix, note, phase, route, seq, time,
+    transport,
 };
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
@@ -233,6 +234,39 @@ const FORMANT: &[Case] = &[Case::of(
     "Peaks 3, Depth 0 dB",
     &[("peaks", Number(3.0)), ("depth", Number(0.0))],
 )];
+
+/// Phase Scale's cases: a ratio with one turn, with two, and one whose
+/// factors are shared.
+const PHASE_SCALE: &[Case] = &[
+    Case::of("3 over 1", &[("multiply", Number(3.0)), ("divide", Number(1.0))]).driven(),
+    Case::of("3 over 2", &[("multiply", Number(3.0)), ("divide", Number(2.0))]).driven(),
+    Case::of("4 over 2", &[("multiply", Number(4.0)), ("divide", Number(2.0))]).driven(),
+    Case::of("16 over 15", &[("multiply", Number(16.0)), ("divide", Number(15.0))]).driven(),
+];
+
+/// Phase Split's cases: few parts and the most.
+const PHASE_SPLIT: &[Case] = &[
+    Case::of("4 parts", &[("parts", Number(4.0))]).driven(),
+    Case::of("8 parts", &[("parts", Number(8.0))]).driven(),
+];
+
+/// Phase Mirror's cases: a Turn at each end and between.
+const PHASE_MIRROR: &[Case] = &[
+    Case::of("Turn 0%: a falling line", &[("turn", Number(0.0))]).driven(),
+    Case::of("Turn 70%", &[("turn", Number(0.7))]).driven(),
+    Case::of("Turn 100%: a rising line", &[("turn", Number(1.0))]).driven(),
+];
+
+/// Coupled Phases' cases: phases with no pull, and four pulled into step.
+/// Reset is held low, so nothing puts them back at their starts.
+const COUPLED: &[Case] = &[
+    Case::of("No pull: apart", &[("pull", Number(0.0)), ("spread", Number(1.0))]).holding("reset", 0.0),
+    Case::of(
+        "Pull 50%, 20 Hz: in step",
+        &[("rate", Number(20.0)), ("pull", Number(0.5)), ("spread", Number(0.02))],
+    )
+    .holding("reset", 0.0),
+];
 
 /// The LFO's cases: the knob row in Synced mode, where Cycles takes Rate's
 /// place, and Amount and Offset at their main use, upside down, flat, and
@@ -366,7 +400,7 @@ const LANES: &[Case] = &[Case::of(
 .driven()];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 27] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 31] = [
     (&route::MUTE, MUTE),
     (&env::ENVELOPE, ENVELOPE),
     (&clock::CLOCK, NOTE_LENGTH),
@@ -388,6 +422,10 @@ const OWN: [(&ModuleDescriptor, &[Case]); 27] = [
     (&display::NUMBER, NUMBER),
     (&filter::formant::FORMANT, FORMANT),
     (&lfo::LFO, LFO),
+    (&phase::SCALE, PHASE_SCALE),
+    (&phase::SPLIT, PHASE_SPLIT),
+    (&phase::MIRROR, PHASE_MIRROR),
+    (&phase::COUPLED, COUPLED),
     (&route::SEND, SEND),
     (&route::RECEIVE, RECEIVE),
     (&seq::LANES, LANES),

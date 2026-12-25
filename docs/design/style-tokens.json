@@ -8221,6 +8221,48 @@
             "kind": "size"
           }
         }
+      },
+      "dot": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "A dot on a ring: where Phase Scale's output starts again, and each of Coupled Phases' phases: layout.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "stack": {
+        "$type": "dimension",
+        "$value": { "value": 7.5, "unit": "px" },
+        "$description": "How far apart the dots of a stack stand, outward from the ring: layout.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "fired_width": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The width of the white ring round the dot of a phase that starts a cycle.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "part_width": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The width of the line between two parts of Phase Split's ring.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
       }
     },
     "taps": {

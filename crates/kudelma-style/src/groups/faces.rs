@@ -247,6 +247,17 @@ crate::group! {
         /// The room left between the step it is on and its neighbours:
         /// layout.
         step_gap: Size,
+        /// A dot on a ring: where Phase Scale's output starts again, and
+        /// each of Coupled Phases' phases: layout.
+        dot: Size,
+        /// How far apart the dots of a stack stand, outward from the ring:
+        /// layout.
+        stack: Size,
+        /// The width of the white ring round the dot of a phase that starts
+        /// a cycle.
+        fired_width: Stroke,
+        /// The width of the line between two parts of Phase Split's ring.
+        part_width: Stroke,
     }
 }
 

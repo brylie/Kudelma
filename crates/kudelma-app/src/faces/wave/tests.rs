@@ -271,3 +271,25 @@ fn an_unpatched_wavetable_names_its_table_and_follows_no_input() {
     assert!(line.contains("Basic"), "the table's name: {line}");
     assert!(text.contains("Basic"), "the table's name: {text}");
 }
+
+/// Phase Mirror's whole line says the phase in and out as the module reads
+/// them, after its Turn; the LFO's, a cycle, says neither.
+#[test]
+fn phase_mirror_says_its_phase_in_and_out() {
+    use kudelma_modules::phase::MIRROR;
+    let (widget, mirror) = face(&MIRROR);
+    assert_eq!(
+        value(&MIRROR, mirror, &node(&MIRROR, &[]), "", None).line,
+        "Phase Mirror waveform. Turn 50%."
+    );
+    let mut readings = FaceReadings::default();
+    assert_eq!(now_words(ModuleId(1), widget, mirror, &readings), None, "no reading");
+    readings.reads.insert((1, widget, 0), 0.37);
+    readings.reads.insert((1, widget, 1), 0.74);
+    assert_eq!(
+        now_words(ModuleId(1), widget, mirror, &readings).as_deref(),
+        Some("Input 0.37, output 0.74.")
+    );
+    let (widget, lfo) = face(&LFO);
+    assert_eq!(now_words(ModuleId(1), widget, lfo, &readings), None, "a cycle");
+}

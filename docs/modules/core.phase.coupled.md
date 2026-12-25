@@ -41,8 +41,9 @@ Four phases at their own rates that pull one another forward each time one wraps
 
 ## Panel
 
-9 by 3 grid units.
+11 by 11 grid units.
 
+- Phase ring face
 - Knob: **Rate** (`rate`)
 - Knob: **Spread** (`spread`)
 - Knob: **Pull** (`pull`)

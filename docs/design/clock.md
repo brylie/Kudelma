@@ -272,7 +272,7 @@ Divides each cycle of a phase into equal parts, and gives each part a phase of i
 - **Every other output reads 0**, and so do the outputs above `parts`. *Why 0:* a wrap detector on `phase{k}`, such as the Trigger of a Phase module that follows it, then fires once per cycle, on the frame the next part starts, which is the end of part `k`. It never fires at the part's start, because the output goes from 0 to a small value there. The one exception is its first frame: it reads a first 0 as a wrap, as it does on any phase that starts at 0. A phase has no 1 to rest at.
 - **`part_number`** is `k / N`, rounded up (`kudelma_dsp::phase::fraction`), so a reader with N steps, such as Step Select, reads the right part ([a count read back from a phase](../learn/phase-and-cycles.md#a-count-read-back-from-a-phase)).
 - **Only the trigger has state.** A jump in the input moves every other output with it, and there is no latency.
-- **Face.** The phase ring with two rings: the input outside, `part_phase` inside. Spoken: "Phase Split. Input: bar phase 0.37, output 0.48." It has no handle; `parts` is its number. With reduced motion the hands step every 250 ms, as on every phase ring.
+- **Face.** One phase ring in parts: the input goes round it, the part that plays is lit, and its number stands in the middle ([module faces](module-faces.md#the-phase-ring-as-built)). Spoken: "Phase Split. 4 parts. Input: bar phase 0.37, part 2 plays." Its handle is `parts`, at the end of the first part, and the number is its twin.
 - *Why at most 8 parts:* eight outputs fit the tile. For more, Phase Scale multiplies the phase and Step Select gives a gate per step.
 
 ### Span Phase details

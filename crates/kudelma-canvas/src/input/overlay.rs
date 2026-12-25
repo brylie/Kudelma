@@ -100,9 +100,9 @@ impl CanvasModel<'_> {
                 {
                     shapes.extend(crate::face::phase_ring::marks(layout, picture, live, full, self.style));
                 }
-                // A ring of steps has its handle outside the ring, over the
-                // marks; Phase Shift's is part of its live arc.
-                if full && !picture.steps.is_empty() {
+                // A handle on the ring stands over the marks; Phase Shift's
+                // is part of its live arc.
+                if full && picture.discs() {
                     shapes.extend(crate::face::handle_discs(layout, value, self.style));
                 }
             }

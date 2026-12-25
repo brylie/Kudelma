@@ -92,6 +92,7 @@ static SPAN_FACE: FaceSpec = ring_face(
         words: "Span phase",
         from_transport: true,
         running: None,
+        follows: None,
     },
 );
 

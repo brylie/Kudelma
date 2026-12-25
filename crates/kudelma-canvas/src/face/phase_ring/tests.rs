@@ -347,3 +347,164 @@ fn a_ring_of_steps_has_no_arc_over_its_cells() {
     assert_eq!(arcs(vec![true, false, false, true, false]), 0, "cells");
     assert!(arcs(Vec::new()) > 0, "a plain ring keeps its arc");
 }
+
+/// Coupled Phases' picture in its face, 11 by 8 grid units.
+fn runners() -> (FaceLayout, RingPicture) {
+    let picture = RingPicture {
+        runners: true,
+        ..RingPicture::default()
+    };
+    let mut face = sized(false, None, (11, 8));
+    face.archetype = Archetype::PhaseRing(false);
+    (face, picture)
+}
+
+/// The dots of runners at these phases.
+fn dots_at(phases: [f32; RUNNERS]) -> Vec<(usize, Point)> {
+    let (layout, picture) = runners();
+    let live = RingLive {
+        runners: phases.map(Some),
+        ..RingLive::default()
+    };
+    runner_dots(&layout, &picture, &live)
+}
+
+/// Four phases on one spot stack outward in number order, and the stack
+/// with its white ring stays in the face all the way round; phases apart
+/// stand on the ring.
+#[test]
+fn dots_that_meet_stack_outward_inside_the_face() {
+    let (layout, picture) = runners();
+    let centre = frame(&layout).0;
+    let ring = radius(&layout, &picture);
+    assert!(ring > 25.0, "room is left for the ring: {ring}");
+    for n in 0..64 {
+        let phase = n as f32 / 64.0;
+        let dots = dots_at([phase; RUNNERS]);
+        assert_eq!(dots.iter().map(|d| d.0).collect::<Vec<_>>(), [0, 1, 2, 3]);
+        for (step, (_, at)) in dots.iter().enumerate() {
+            assert!((at.distance(centre) - (ring + step as f32 * RING.stack)).abs() < 0.01);
+            let half = fired_side() * 0.5;
+            assert!(
+                at.x - half >= layout.area.x
+                    && at.y - half >= layout.area.y
+                    && at.x + half <= layout.area.x + layout.area.width
+                    && at.y + half <= layout.plot.y + layout.plot.height + half,
+                "{phase}: dot {step} inside the face"
+            );
+        }
+    }
+    let apart = dots_at([0.0, 0.25, 0.5, 0.75]);
+    assert!(apart.iter().all(|(_, at)| (at.distance(centre) - ring).abs() < 0.01));
+}
+
+/// Phases on both sides of 0 are near one another, so they stack too.
+#[test]
+fn dots_meet_across_the_top() {
+    let (layout, picture) = runners();
+    let ring = radius(&layout, &picture);
+    let near = 2.0 / (std::f32::consts::TAU * ring);
+    let group = groups(&[Some(1.0 - near), Some(0.5), Some(near), None], ring, RING.dot);
+    assert_eq!(group, [vec![0, 2], vec![1]]);
+}
+
+/// A group is named once: a run by its ends, others each by number.
+#[test]
+fn a_group_is_named_once() {
+    assert_eq!(numbers(&[1]), "2");
+    assert_eq!(numbers(&[0, 1, 2, 3]), "1\u{2013}4");
+    assert_eq!(numbers(&[0, 2]), "1, 3");
+    let (layout, picture) = runners();
+    let live = RingLive {
+        runners: [Some(0.98), Some(0.5), Some(0.02), Some(0.0)],
+        ..RingLive::default()
+    };
+    let said = words(&layout, &picture, &live);
+    let texts: Vec<&str> = said.iter().map(|w| w.text.as_str()).collect();
+    assert_eq!(texts, ["1, 3, 4", "2"]);
+    assert!(said[0].at.y < layout.plot.center().y, "at the top, not the bottom");
+}
+
+/// A phase that starts a cycle has a white ring round its dot, and only it;
+/// all four dots are drawn zoomed out too.
+#[test]
+fn a_phase_that_starts_has_a_white_ring() {
+    let style = &kudelma_style::DARK;
+    let (layout, picture) = runners();
+    let live = RingLive {
+        runners: [0.0, 0.25, 0.5, 0.75].map(Some),
+        fired: [false, true, false, false],
+        ..RingLive::default()
+    };
+    let white = kudelma_ui::paint::packed(style.faces.now);
+    for full in [true, false] {
+        let shapes = marks(&layout, &picture, &live, full, style);
+        assert_eq!(filled(&shapes, style.roles.phase), 4);
+        assert_eq!(shapes.iter().filter(|s| s.border() == white).count(), 1);
+    }
+}
+
+/// Phase Split lights the part that plays and says its number in the middle;
+/// Phase Scale has a dot at each start and says its ratio.
+#[test]
+fn a_ring_of_parts_lights_one_and_says_its_number() {
+    let style = &kudelma_style::DARK;
+    let layout = sized(false, None, (11, 5));
+    let picture = RingPicture {
+        parts: 4,
+        ..RingPicture::default()
+    };
+    let live = RingLive {
+        outer: Some(0.3),
+        part: Some(1),
+        ..RingLive::default()
+    };
+    let lit = |live: &RingLive| {
+        let shapes = marks(&layout, &picture, live, true, style);
+        let packed = kudelma_ui::paint::packed(style.roles.phase);
+        let places: Vec<Point> = shapes
+            .iter()
+            .filter(|s| s.fill() == packed)
+            .map(|s| place(s).0)
+            .collect();
+        places
+    };
+    let centre = frame(&layout).0;
+    let part = lit(&live);
+    assert!(!part.is_empty());
+    // Part 2 of 4 is the lower right quarter.
+    assert!(part.iter().all(|at| at.x > centre.x - 2.0 && at.y > centre.y - 2.0));
+    let moved = RingLive {
+        outer: Some(0.49),
+        ..live.clone()
+    };
+    assert_eq!(lit(&moved).len(), part.len(), "the whole part, wherever the hand is");
+    let said = words(&layout, &picture, &live);
+    assert_eq!((said[0].text.as_str(), said[0].main, said[0].at), ("2", true, centre));
+    let ratio = RingPicture {
+        starts: 3,
+        centre: "3/2".to_string(),
+        ..RingPicture::default()
+    };
+    let mut still = Vec::new();
+    build(&layout, &ratio, true, style, &mut still);
+    let dots = filled(&still, style.roles.phase_text);
+    assert_eq!(dots, 3);
+    assert_eq!(words(&layout, &ratio, &RingLive::default())[0].text, "3/2");
+}
+
+/// The ring of a module that can follow a phase keeps its size when a cable
+/// goes in: the phase it follows comes outside it.
+#[test]
+fn a_ring_that_follows_never_moves() {
+    let layout = sized(true, None, (11, 5));
+    let alone = RingPicture {
+        follows: true,
+        ..RingPicture::default()
+    };
+    let cabled = RingPicture {
+        two: true,
+        ..alone.clone()
+    };
+    assert_eq!(radius(&layout, &alone), radius(&layout, &cabled) * RING.inner);
+}

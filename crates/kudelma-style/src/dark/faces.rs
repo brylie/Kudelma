@@ -75,6 +75,10 @@ pub(crate) const FACES: Faces = Faces {
         step_now: 21.25,
         step_floor: 1.25,
         step_gap: 2.75,
+        dot: 8.0,
+        stack: 7.5,
+        fired_width: 2.0,
+        part_width: 2.0,
     },
     taps: FaceTaps {
         stem_width: 2.75,
