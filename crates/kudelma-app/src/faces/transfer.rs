@@ -97,8 +97,10 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
     // The words beside the plot, one fact a line: the signal form's own,
     // each value in its knob's words (module-faces.md, rule 8), and the
     // level form's handles' values.
-    let lines: Vec<String> = match draw.form {
-        TransferForm::Level(_) => said.iter().map(|line| capitalised(line)).collect(),
+    // Each line starts with a capital, as it starts a line of its own; in
+    // the spoken line only the first word does, mid-sentence.
+    let facts: Vec<String> = match draw.form {
+        TransferForm::Level(_) => said.clone(),
         TransferForm::Signal(form) => {
             let knob = |index: usize| {
                 d.spec_at(index, params)
@@ -111,18 +113,16 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
                 .collect()
         }
     };
+    let lines: Vec<String> = facts.iter().map(|line| capitalised(line)).collect();
     // The spoken line says the same facts as one sentence: the level
     // form's with only its first word capitalised, as before.
-    let spoken = match draw.form {
-        TransferForm::Level(_) => said.first().map(|first| {
-            let rest = said.iter().skip(1).map(String::as_str);
-            std::iter::once(capitalised(first).as_str())
-                .chain(rest)
-                .collect::<Vec<_>>()
-                .join(", ")
-        }),
-        TransferForm::Signal(_) => (!lines.is_empty()).then(|| lines.join(", ")),
-    };
+    let spoken = facts.first().map(|first| {
+        let rest = facts.iter().skip(1).map(String::as_str);
+        std::iter::once(capitalised(first).as_str())
+            .chain(rest)
+            .collect::<Vec<_>>()
+            .join(", ")
+    });
     if let Some(sentence) = spoken {
         parts.push(format!("{sentence}."));
     }

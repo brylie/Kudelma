@@ -196,7 +196,7 @@ fn the_shapers_cross_tells_it_from_the_drive() {
     assert_eq!(picture.cross, Some([0.5, 0.5]));
     assert_eq!(picture.zero, Some(0.5));
     assert!(!picture.unity);
-    assert_eq!(picture.lines, ["Drive +9 dB", "bias +0.00", "Saturate"]);
+    assert_eq!(picture.lines, ["Drive +9 dB", "Bias +0.00", "Saturate"]);
     assert_eq!(value.handles.iter().filter(|h| h.shown).count(), 2);
     assert_eq!(value.curves[0].points.len(), SIGNAL_POINTS);
     let (_, _, value) = signal(&DRIVE, &[]);
@@ -251,7 +251,7 @@ fn the_words_say_a_dragged_value_as_its_knob_does() {
     let FacePicture::Transfer(picture) = &value.picture else {
         panic!("a transfer picture");
     };
-    assert!(picture.lines.contains(&format!("bias {knob}")), "{:?}", picture.lines);
+    assert!(picture.lines.contains(&format!("Bias {knob}")), "{:?}", picture.lines);
     assert!(value.line.contains(&format!("bias {knob},")), "{}", value.line);
     assert!(!value.line.contains("99"), "{}", value.line);
 }
