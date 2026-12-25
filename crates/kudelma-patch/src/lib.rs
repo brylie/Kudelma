@@ -11,7 +11,7 @@
 //!     modules: [
 //!         (id: 1, kind: "core.io.midi-note@1"),
 //!         (id: 2, kind: "core.phase.generator@1"),
-//!         (id: 3, kind: "core.osc.sine@1"),
+//!         (id: 3, kind: "core.osc.oscillator@1"),
 //!         (id: 4, kind: "core.io.audio-out@1"),
 //!     ],
 //!     cables: [

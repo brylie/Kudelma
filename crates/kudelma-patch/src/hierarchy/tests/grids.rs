@@ -384,7 +384,7 @@ fn a_mapping_by_a_parts_name_reaches_the_matrix_and_saves_as_for_one_crossing() 
 /// Matrix's own parameter, and saves back by the same name.
 #[test]
 fn an_assignment_by_a_parts_name_reaches_the_matrix_and_saves_back() {
-    let sine = kudelma_modules::osc::SINE.kind();
+    let sine = kudelma_modules::osc::OSCILLATOR.kind();
     let text = GRID.replace(
         "    subpatches: {",
         "    modulation: [PatchModulation(source: (4, \"out\"), target: (2, \"Routing in1_to_out2\"), depth: 0.25)],\n    subpatches: {",

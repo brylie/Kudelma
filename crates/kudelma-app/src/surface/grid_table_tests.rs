@@ -18,7 +18,7 @@ const MISSING: &str = "acme.future.router@1";
 /// Matrix a module this build does not have.
 fn fixture(nested: bool, missing: bool) -> String {
     let matrix = if missing { MISSING.to_string() } else { MATRIX.kind() };
-    let sine = kudelma_modules::osc::SINE.kind();
+    let sine = kudelma_modules::osc::OSCILLATOR.kind();
     let voice = format!(
         r#""voice": SubPatch(
             metadata: Metadata(name: "Voice"),

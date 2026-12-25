@@ -56,8 +56,8 @@ Patch(
     metadata: Metadata(name: "Oscillator Crossfade"),
     modules: [
         PatchModule(id: 1, kind: "core.phase.generator@1"),
-        PatchModule(id: 2, kind: "core.osc.saw@1"),
-        PatchModule(id: 3, kind: "core.osc.pulse@1", params: {"width": 0.2}),
+        PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
+        PatchModule(id: 3, kind: "core.osc.oscillator@1", label: Some("Pulse"), params: {"shape": "Pulse", "width": 0.2}),
         PatchModule(id: 4, kind: "core.mix.crossfade@1", params: {"mix": 0.5, "curve": "Equal power"}),
         PatchModule(id: 5, kind: "core.io.audio-out@1"),
     ],

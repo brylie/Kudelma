@@ -11,7 +11,7 @@ const MISSING: &str = "acme.future.router@1";
 /// [`GRID`] with a MIDI mapping and an assignment from a Sine, both by the
 /// part's name `Routing in1_to_out2`.
 fn reached() -> String {
-    let sine = kudelma_modules::osc::SINE.kind();
+    let sine = kudelma_modules::osc::OSCILLATOR.kind();
     GRID.replace(
         "    subpatches: {",
         "    modulation: [PatchModulation(source: (4, \"out\"), target: (2, \"Routing in1_to_out2\"), depth: 0.25)],\n    midi: [PatchMidiMapping(target: (2, \"Routing in1_to_out2\"), channel: 0, controller: 7)],\n    subpatches: {",

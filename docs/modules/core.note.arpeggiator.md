@@ -87,7 +87,7 @@ Patch(
         PatchModule(id: 2, kind: "core.io.midi-note@1"),
         PatchModule(id: 3, kind: "core.note.hold@1", params: {"latch": "On"}),
         PatchModule(id: 4, kind: "core.note.arpeggiator@1", params: {"pattern": "Up and down", "octaves": 2, "gate_length": 0.4}),
-        PatchModule(id: 5, kind: "core.osc.saw@1"),
+        PatchModule(id: 5, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 6, kind: "core.mod.envelope@1", params: {"attack": 0.002, "decay": 0.15, "sustain": 0.3, "release": 0.1}),
         PatchModule(id: 7, kind: "core.level.amplifier@1", params: {"gain": 0.25}),
         PatchModule(id: 8, kind: "core.io.audio-out@1"),

@@ -267,7 +267,7 @@ fn a_grid_on_designed_panels_has_one_widget_through_expose_rename_and_unexpose()
 /// spread, which no grid part has, so the file still opens.
 #[test]
 fn a_takeover_keeps_mappings_and_assignments_and_drops_a_spread() {
-    let sine = kudelma_modules::osc::SINE.kind();
+    let oscillator = kudelma_modules::osc::OSCILLATOR.kind();
     let text = SINGLES
         .replace(
             "    subpatches: {",
@@ -275,7 +275,7 @@ fn a_takeover_keeps_mappings_and_assignments_and_drops_a_spread() {
         )
         .replace(
             "    modules: [\n",
-            &format!("    modules: [\n        PatchModule(id: 4, kind: \"{sine}\"),\n"),
+            &format!("    modules: [\n        PatchModule(id: 4, kind: \"{oscillator}\"),\n"),
         )
         .replace(
             r#"metadata: Metadata(name: "Voice"),"#,

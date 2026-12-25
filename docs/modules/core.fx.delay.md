@@ -96,7 +96,7 @@ Patch(
     metadata: Metadata(name: "Plucked Echo"),
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1"),
-        PatchModule(id: 2, kind: "core.osc.saw@1"),
+        PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"mode": "AD", "decay": 0.2}),
         PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.4}),
         PatchModule(id: 5, kind: "core.fx.delay@2", params: {"mode": "Tape", "time_mode": "Notes", "feedback": 0.5, "spread": 0.7, "mix": 0.4}),

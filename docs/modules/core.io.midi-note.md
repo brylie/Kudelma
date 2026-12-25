@@ -67,7 +67,7 @@ Patch(
     metadata: Metadata(name: "Monophonic Synth"),
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1", params: {"channel": 0, "bend_range": 2}),
-        PatchModule(id: 2, kind: "core.osc.saw@1"),
+        PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 3, kind: "core.mod.envelope@1"),
         PatchModule(id: 4, kind: "core.level.amplifier@1"),
         PatchModule(id: 5, kind: "core.io.audio-out@1"),

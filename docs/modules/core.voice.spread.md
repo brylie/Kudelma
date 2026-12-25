@@ -70,7 +70,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1", params: {"voices": 4}),
         PatchModule(id: 2, kind: "core.voice.spread@1", params: {"mode": "Random", "amount": 0.0005}, ranges: {"amount": (-0.01, 0.01)}),
-        PatchModule(id: 3, kind: "core.osc.saw@1"),
+        PatchModule(id: 3, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 4, kind: "core.mod.envelope@1", params: {"attack": 0.005, "release": 0.4}),
         PatchModule(id: 5, kind: "core.level.amplifier@1", params: {"gain": 0.2}),
         PatchModule(id: 6, kind: "core.io.audio-out@1"),

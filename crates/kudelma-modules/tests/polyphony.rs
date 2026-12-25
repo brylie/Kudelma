@@ -20,6 +20,11 @@ use kudelma_modules::{
 };
 use std::sync::Arc;
 
+/// The Oscillator's output.
+const OSC_OUT: kudelma_core::OutputKey = output!(osc::OSCILLATOR, "out");
+/// The Oscillator's Phase input.
+const OSC_PHASE: kudelma_core::InputKey = input!(osc::OSCILLATOR, "phase");
+
 #[cfg(debug_assertions)]
 #[global_allocator]
 static ALLOCATOR: assert_no_alloc::AllocDisabler = assert_no_alloc::AllocDisabler;
@@ -460,7 +465,7 @@ fn tuned_sines(c: &mut kudelma_core::Controller, voices: f32, first_pitch: f32) 
     c.set(pitch, param!(test_modules::VOICES, "value"), first_pitch)
         .unwrap();
     let phase = c.add_module(&phase::PHASE).unwrap();
-    let sine = c.add_module(&osc::SINE).unwrap();
+    let sine = c.add_module(&osc::OSCILLATOR).unwrap();
     c.connect_ports(
         pitch,
         output!(test_modules::VOICES, "out"),
@@ -468,7 +473,7 @@ fn tuned_sines(c: &mut kudelma_core::Controller, voices: f32, first_pitch: f32) 
         input!(phase::PHASE, "pitch"),
     )
     .unwrap();
-    c.connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
+    c.connect_ports(phase, output!(phase::PHASE, "phase"), sine, OSC_PHASE)
         .unwrap();
     sine
 }
@@ -481,17 +486,13 @@ fn play_filtered_voice(voice: usize, block: usize, first_pitch: Option<f32>) -> 
     let mut parts = engine();
     let c = &mut parts.controller;
     let (source, source_out) = if let Some(pitch) = first_pitch {
-        (
-            tuned_sines(c, 1.0, pitch + voice as f32 * 0.01),
-            output!(osc::SINE, "out"),
-        )
+        (tuned_sines(c, 1.0, pitch + voice as f32 * 0.01), OSC_OUT)
     } else {
         let left = tuned_sines(c, 8.0, PITCHES[0]);
         let right = tuned_sines(c, 8.0, PITCHES[1]);
         let join = c.add_module(&mix::JOIN).unwrap();
-        c.connect_ports(left, output!(osc::SINE, "out"), join, input!(mix::JOIN, "left"))
-            .unwrap();
-        c.connect_ports(right, output!(osc::SINE, "out"), join, input!(mix::JOIN, "right"))
+        c.connect_ports(left, OSC_OUT, join, input!(mix::JOIN, "left")).unwrap();
+        c.connect_ports(right, OSC_OUT, join, input!(mix::JOIN, "right"))
             .unwrap();
         (join, output!(mix::JOIN, "out"))
     };
@@ -626,7 +627,7 @@ fn a_modulated_first_moves_the_split_outputs_on_the_sample() {
     let c = &mut parts.controller;
     let source = c.add_module(&test_modules::VOICES).unwrap();
     let split = c.add_module(&voice::SPLIT).unwrap();
-    let sine = c.add_module(&osc::SINE).unwrap();
+    let sine = c.add_module(&osc::OSCILLATOR).unwrap();
     let compare = c.add_module(&logic::COMPARE).unwrap();
     let join = c.add_module(&mix::JOIN).unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
@@ -638,7 +639,7 @@ fn a_modulated_first_moves_the_split_outputs_on_the_sample() {
         input!(voice::SPLIT, "in"),
     )
     .unwrap();
-    c.connect_ports(sine, output!(osc::SINE, "out"), compare, input!(logic::COMPARE, "a"))
+    c.connect_ports(sine, OSC_OUT, compare, input!(logic::COMPARE, "a"))
         .unwrap();
     // `first` spans 1 to 16, so a fifteenth of the way is one voice.
     c.assign(
@@ -872,27 +873,22 @@ fn narrower_phase_bundles_pad_with_own_phase() {
     let c = &mut parts.controller;
     let phases = c.add_module(&test_modules::VOICES).unwrap();
     let pitches = c.add_module(&test_modules::VOICES).unwrap();
-    let sine = c.add_module(&osc::SINE).unwrap();
+    let sine = c.add_module(&osc::OSCILLATOR).unwrap();
     let split = c.add_module(&voice::SPLIT).unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
     c.set(phases, param!(test_modules::VOICES, "voices"), 4.0).unwrap();
     c.set(phases, param!(test_modules::VOICES, "value"), 0.0).unwrap();
     c.set(pitches, param!(test_modules::VOICES, "voices"), 8.0).unwrap();
-    c.connect_ports(
-        phases,
-        output!(test_modules::VOICES, "out"),
-        sine,
-        input!(osc::SINE, "phase"),
-    )
-    .unwrap();
+    c.connect_ports(phases, output!(test_modules::VOICES, "out"), sine, OSC_PHASE)
+        .unwrap();
     c.connect_ports(
         pitches,
         output!(test_modules::VOICES, "out"),
         sine,
-        input!(osc::SINE, "pitch"),
+        input!(osc::OSCILLATOR, "pitch"),
     )
     .unwrap();
-    c.connect_ports(sine, output!(osc::SINE, "out"), split, input!(voice::SPLIT, "in"))
+    c.connect_ports(sine, OSC_OUT, split, input!(voice::SPLIT, "in"))
         .unwrap();
     c.connect_ports(split, output!(voice::SPLIT, "out1"), out, input!(io::AUDIO_OUT, "in"))
         .unwrap();

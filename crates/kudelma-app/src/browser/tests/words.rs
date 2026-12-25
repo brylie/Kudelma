@@ -11,16 +11,20 @@ use kudelma_modules::{
 /// that must all show before the list scrolls. Add a word here when a
 /// player's word finds nothing.
 static COMMON_WORDS: &[(&str, &[&str])] = &[
-    ("hard sync", &[osc::SAW.id]),
-    ("fm", &[osc::SINE.id, "FM operator"]),
-    ("frequency modulation", &[osc::SINE.id, "FM operator"]),
-    ("pwm", &[osc::PULSE.id]),
-    ("pulse width", &[osc::PULSE.id]),
-    ("square", &[osc::PULSE.id]),
+    ("hard sync", &[osc::OSCILLATOR.id]),
+    ("fm", &[osc::OSCILLATOR.id, "FM operator"]),
+    ("frequency modulation", &[osc::OSCILLATOR.id, "FM operator"]),
+    ("pwm", &[osc::OSCILLATOR.id]),
+    ("pulse width", &[osc::OSCILLATOR.id]),
+    ("square", &[osc::OSCILLATOR.id]),
     ("unison", &[voice::SPREAD.id, voice::ASSIGN.id]),
     ("detune", &[voice::SPREAD.id]),
-    ("sub oscillator", &[osc::PULSE.id]),
-    ("vco", &[osc::SAW.id]),
+    ("sub oscillator", &[osc::OSCILLATOR.id]),
+    ("vco", &[osc::OSCILLATOR.id]),
+    ("sine", &[osc::OSCILLATOR.id]),
+    ("triangle", &[osc::OSCILLATOR.id]),
+    ("saw", &[osc::OSCILLATOR.id]),
+    ("pulse", &[osc::OSCILLATOR.id]),
     ("glide", &[level::SLEW.id]),
     ("portamento", &[level::SLEW.id]),
     ("slide", &[level::SLEW.id]),
@@ -224,15 +228,18 @@ fn a_mentioned_built_in_keeps_its_id_when_the_library_loads() {
 #[test]
 fn a_library_patch_with_the_exact_name_comes_before_mentions() {
     let item = |name: &str| item_with_roles(name, &[]);
-    let library = [item("Compressor bus"), item("Drone"), item("Saw")];
+    let library = [item("Compressor bus"), item("Drone"), item("Noise")];
     let all = modules();
     let found = |query: &str| results(&all, &[], &crate::builtin::ALL, &library, query);
 
     let drone = found("dRONE");
     assert!(matches!(drone[0], Entry::Library(1)), "{drone:?}");
     assert!(drone.len() > 1, "a hidden word finds a module for drone too");
-    let saw = found("saw");
-    assert!(matches!(saw[0], Entry::Module(d) if d.id == osc::SAW.id), "{saw:?}");
+    let noise = found("noise");
+    assert!(
+        matches!(noise[0], Entry::Module(d) if d.id == osc::NOISE.id),
+        "{noise:?}"
+    );
     let compressor = found("compressor");
     assert!(matches!(compressor[0], Entry::Module(_)), "{compressor:?}");
     assert!(compressor.iter().any(|entry| matches!(entry, Entry::Library(0))));

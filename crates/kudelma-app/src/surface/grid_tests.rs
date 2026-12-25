@@ -194,7 +194,7 @@ fn edits_on_a_tile_with_a_grid_save_and_open_again() {
     );
     saves_and_reopens(&app, 2, &[0.5, 0.5]);
     // An assignment by a part's name goes with the copy.
-    let sine = kudelma_modules::osc::SINE.kind();
+    let sine = kudelma_modules::osc::OSCILLATOR.kind();
     let assigned = GRID
         .replace(
             "    modules: [\n",
@@ -400,7 +400,7 @@ fn a_layer_or_a_select_keeps_the_grid_whole() {
 /// still sets it. The file saves and opens again.
 #[test]
 fn making_a_sub_patch_of_a_grids_matrix_with_an_assignment_exposes_each_crossing_once() {
-    let sine = kudelma_modules::osc::SINE.kind();
+    let sine = kudelma_modules::osc::OSCILLATOR.kind();
     let text = GRID.replace(
         r#"                PatchModule(id: 3, kind: "core.route.matrix@1", position: Some((0.0, 0.0))),"#,
         &format!(
