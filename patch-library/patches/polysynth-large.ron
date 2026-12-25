@@ -143,9 +143,9 @@ Patch(
         // Voice Merge (Sum), then the stereo effects.
         PatchModule(id: 69, kind: "core.voice.merge@1", position: Some((0.0, 4000.0))),
         PatchModule(id: 70, kind: "core.fx.delay-line@1", params: {"time": 0.3}, position: Some((420.0, 4000.0))),
-        PatchModule(id: 71, kind: "core.mix.crossfade@1", params: {"mix": 0.25}, position: Some((860.0, 4000.0))),
+        PatchModule(id: 71, kind: "core.mix.crossfade@1", params: {"mix": 0.25, "law": "Equal power"}, position: Some((860.0, 4000.0))),
         PatchModule(id: 72, kind: "core.fx.delay-line@1", params: {"time": 0.45}, position: Some((1300.0, 4000.0))),
-        PatchModule(id: 73, kind: "core.mix.crossfade@1", params: {"mix": 0.25}, position: Some((1620.0, 4000.0))),
+        PatchModule(id: 73, kind: "core.mix.crossfade@1", params: {"mix": 0.25, "law": "Equal power"}, position: Some((1620.0, 4000.0))),
         PatchModule(id: 74, kind: "core.mix.join@1", position: Some((1960.0, 4000.0))),
         PatchModule(id: 75, kind: "core.filter.all-pass@1", params: {"time": 0.0047, "feedback": 0.5}, position: Some((2360.0, 4000.0))),
         PatchModule(id: 76, kind: "core.filter.all-pass@1", params: {"time": 0.0061, "feedback": 0.5}, position: Some((2680.0, 4000.0))),
@@ -155,7 +155,7 @@ Patch(
         PatchModule(id: 80, kind: "core.filter.all-pass@1", params: {"time": 0.0171, "feedback": 0.5}, position: Some((4240.0, 4000.0))),
         PatchModule(id: 81, kind: "core.filter.eq@1", params: {"low_cut": 60.0, "high_gain": -2.0}, position: Some((4600.0, 4000.0))),
         PatchModule(id: 82, kind: "core.fx.dynamics@2", params: {"threshold": -12.0, "ratio": 3.0}, position: Some((5120.0, 4000.0))),
-        PatchModule(id: 83, kind: "core.mix.crossfade@1", params: {"mix": 0.5}, position: Some((5580.0, 4000.0))),
+        PatchModule(id: 83, kind: "core.mix.crossfade@1", params: {"mix": 0.5, "law": "Equal power"}, position: Some((5580.0, 4000.0))),
         // The master gain keeps 8 held notes under -1 dBFS.
         PatchModule(id: 84, kind: "core.level.amplifier@1", params: {"gain": 0.3}, position: Some((5900.0, 4000.0))),
         PatchModule(id: 85, kind: "core.io.audio-out@1", position: Some((6200.0, 4000.0))),
