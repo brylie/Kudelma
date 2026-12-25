@@ -60,6 +60,7 @@ fn a_port_says_its_place_on_the_sub_patch() {
     };
     let top = [("Sub-patch Input", "Not in a sub-patch"), ("Voice", "Nothing exposed")];
     assert_eq!(places(&ui), expected(&top));
+    assert_eq!(centred_places(&ui), 1);
     ui.send(Message::OpenLevel(ModulePath::top(1)));
     ui.redraw();
     let inside = [
@@ -68,6 +69,7 @@ fn a_port_says_its_place_on_the_sub_patch() {
         ("pitch", "Input 1 of 2"),
     ];
     assert_eq!(places(&ui), expected(&inside));
+    assert_eq!(centred_places(&ui), 3);
     ui.reader_starts();
     let read = ui.a11y_update().nodes;
     let said = read.iter().any(|(_, node)| node.value() == Some("Input 2 of 2"));
@@ -77,4 +79,21 @@ fn a_port_says_its_place_on_the_sub_patch() {
     let room = f32::from(crate::scene::PORT_PLACE_UNITS) * kudelma_canvas::GRID - 2.0 * style.chrome.space.small;
     let longest = kudelma_canvas::text_width("Not in a sub-patch", style.canvas.text.label);
     assert!(longest <= room, "{longest} in {room}");
+}
+
+/// Checks that each port tile's words stand in the middle of the tile, and
+/// says how many port tiles there are.
+fn centred_places(ui: &Ui) -> usize {
+    let mut found = 0;
+    let modules = ui.app().session.scene.modules();
+    for module in modules.iter().filter(|module| module.title != "Voice") {
+        kudelma_canvas::for_each_tile_text(module, &kudelma_style::DARK, |item| {
+            if matches!(item.kind, kudelma_canvas::TextKind::Label(_)) {
+                let off = item.bounds().center().x - module.bounds().center().x;
+                assert!(off.abs() < 1e-3, "{} is {off} off the middle", item.content);
+                found += 1;
+            }
+        });
+    }
+    found
 }

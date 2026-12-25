@@ -508,6 +508,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
             x: label.x,
             y: label.y,
             width: label.width,
+            centred: false,
             text: label.text.to_string(),
             before: d
                 .panel
@@ -828,7 +829,7 @@ fn port_place(hierarchy: &Hierarchy, level: &ModulePath, id: ModuleId, direction
     }
 }
 
-/// The panel of a port's tile: one row that says `place`.
+/// The panel of a port's tile: one row that says `place`, in the middle.
 fn port_place_panel(place: &str) -> PanelView {
     PanelView {
         width: PORT_PLACE_UNITS,
@@ -837,6 +838,7 @@ fn port_place_panel(place: &str) -> PanelView {
             x: 0,
             y: 0,
             width: PORT_PLACE_UNITS,
+            centred: true,
             text: place.to_string(),
             before: 0,
             frames_before: 0,
