@@ -679,6 +679,12 @@ const CHORD: &[Case] = &[
         ],
     ),
     Case::of(
+        "Root held at C12, past the pitch range: the notes fold down, R's arrow points out",
+        &[("shape", Choice("Major 7"))],
+    )
+    .holding("root", 0.8)
+    .driven(),
+    Case::of(
         "C major 7, drop 2 and 4, spread 3: six octaves",
         &[
             ("note", Choice("C")),
