@@ -58,7 +58,7 @@ pub static OSCILLATOR: ModuleDescriptor = ModuleDescriptor {
     name: "Oscillator",
     category: "Oscillator",
     family: kudelma_core::Family::Sources,
-    description: "A wave at the pitch: sine, triangle, saw, or pulse, which is a square at half width. Shape picks it, also while a note plays. High notes stay clean. A Phase cable drives it, Phase mod moves where the wave is read, and Sync restarts it when another phase wraps.",
+    description: "A sine, triangle, saw, or pulse wave at the pitch, clean on high notes too. A Phase cable drives it, Phase mod moves where the wave is read, and Sync restarts it when another phase wraps.",
     inputs: &[PITCH_PORT, PHASE_PORT, PM_PORT, SYNC_PORT],
     outputs: &[PortSpec {
         name: "out",
@@ -71,7 +71,7 @@ pub static OSCILLATOR: ModuleDescriptor = ModuleDescriptor {
     }],
     params: &[SHAPE_PARAM, WIDTH_PARAM, OWN_TUNE, OWN_OCTAVE],
     role: ModuleRole::Dsp(|config| Box::new(Oscillator::new(config))),
-    panel: Panel::new(11, 10, &face::OSCILLATOR_WIDGETS).fixed_rows(&[4]),
+    panel: Panel::new(11, 10, &face::OSCILLATOR_WIDGETS),
     displays: NOTE_DISPLAYS,
     data: &[],
     roles: &[FillsRole::of(&roles::SOURCE)],

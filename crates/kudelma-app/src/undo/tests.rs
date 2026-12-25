@@ -39,7 +39,7 @@ fn undo_removes_an_added_module_and_redo_brings_it_back_with_its_id_and_place() 
     positions.insert(id.0, (40.0, 80.0));
     c.commit().unwrap();
     let step = diff(&before, &snap(&c, &positions), &BTreeSet::new()).unwrap();
-    assert_eq!(step.name(), "add Sine");
+    assert_eq!(step.name(), "add Oscillator");
     undo(&step, &mut c, &mut positions);
     assert!(c.graph().node(id).is_none());
     assert!(!positions.contains_key(&id.0));
@@ -651,7 +651,7 @@ fn a_label_change_is_a_step_named_for_the_module() {
     let step = record(&mut c, &mut positions, |c| {
         c.set_label(sine, Some("Lead".into()));
     });
-    assert_eq!(step.name(), "label Sine");
+    assert_eq!(step.name(), "label Oscillator");
 }
 
 /// Undo and redo of a depth change, of turning an assignment off, and of a

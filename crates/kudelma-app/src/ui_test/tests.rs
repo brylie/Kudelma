@@ -1357,7 +1357,7 @@ fn tab_visits_subtractive_by_visual_row_in_both_directions() {
     let centre = ui.canvas().bounds.center();
     ui.move_to(centre);
     let key = Key::Tab;
-    let expected = [1, 3, 4, 11, 10, 5, 6, 8, 9, 7];
+    let expected = [1, 3, 4, 11, 6, 10, 5, 8, 9, 7];
     for &id in &expected {
         ui.tap(key, Modifiers::NONE);
         assert_eq!(ui.app().session.selection.iter().copied().collect::<Vec<_>>(), [id]);

@@ -102,10 +102,9 @@ fn hiding_a_whole_row_shortens_the_panel() {
     assert_eq!((panel.widgets[3].x, panel.widgets[3].y), (0, 3), "D moved up");
 }
 
-/// The Oscillator fixes the row of its Shape list: on every shape the list,
-/// Tune, and Octave keep their places and the sides of their names, and the
-/// tile keeps its size, while Width shows only on Pulse (panels.md, A fixed
-/// row; oscillators.md, The Oscillator).
+/// The Oscillator's Shape list has a row of its own: on every shape it keeps
+/// its place and its size, and the tile keeps its size, while Width shows
+/// only on Pulse (oscillators.md, The Oscillator).
 #[test]
 fn the_oscillators_shape_list_stays_where_it_is() {
     use kudelma_modules::osc::OSCILLATOR;
@@ -115,17 +114,19 @@ fn the_oscillators_shape_list_stays_where_it_is() {
         values[shape] = f32::from(choice);
         panel_for(&OSCILLATOR, &values)
     };
+    let list = |panel: &PanelView| {
+        let list = panel.widgets.iter().find(|w| w.label == "Shape").expect("the list");
+        (list.x, list.y, list.kind.clone(), list.hidden)
+    };
+    let shown = |panel: &PanelView, label: &str| panel.widgets.iter().any(|w| w.label == label && !w.hidden);
     let pulse = on(3);
-    let hidden = |panel: &PanelView| -> Vec<bool> { panel.widgets.iter().map(|w| w.hidden).collect() };
-    assert_eq!(hidden(&pulse), [false; 5]);
+    assert!(shown(&pulse, "Width"));
     for choice in 0..3 {
         let panel = on(choice);
-        assert_eq!(hidden(&panel), [false, false, true, false, false], "shape {choice}");
+        assert!(!shown(&panel, "Width"), "shape {choice}");
+        assert!(shown(&panel, "Tune") && shown(&panel, "Octave"), "shape {choice}");
         assert_eq!((panel.width, panel.height), (pulse.width, pulse.height));
-        for (here, there) in panel.widgets.iter().zip(&pulse.widgets).filter(|(w, _)| !w.hidden) {
-            assert_eq!((here.x, here.y), (there.x, there.y), "{} on shape {choice}", here.label);
-            assert_eq!(here.kind, there.kind, "{} on shape {choice}", here.label);
-        }
+        assert_eq!(list(&panel), list(&pulse), "shape {choice}");
     }
 }
 
@@ -592,65 +593,4 @@ fn a_closed_row_keeps_room_for_a_long_caption() {
     };
     let (hardness, position) = (at("Hardness"), at("Position"));
     assert_eq!(position.x, hardness.x + 4, "a unit of room between the knobs");
-}
-
-// TEMP
-#[test]
-fn temp_dump_tiles() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let mut files = Vec::new();
-    for dir in [
-        "patch-library/patches",
-        "examples/held",
-        "examples/dev",
-        "site/examples",
-        "crates/kudelma-app/library",
-    ] {
-        for entry in std::fs::read_dir(root.join(dir)).expect("a patch folder") {
-            let path = entry.expect("an entry").path();
-            if path.extension().is_some_and(|e| e == "ron") {
-                files.push(path);
-            }
-        }
-    }
-    files.sort();
-    assert!(files.len() > 10, "{files:?}");
-    let mut overlaps = Vec::new();
-    for file in &files {
-        let mut args = crate::tests::app_args();
-        args.patch = Some(file.clone());
-        args.test_modules = true;
-        let mut app = crate::App::new(args);
-        let mut levels = vec![kudelma_patch::ModulePath::root()];
-        while let Some(level) = levels.pop() {
-            if !level.is_root() {
-                let _ = app.send(crate::Message::OpenLevel(level.clone()));
-            }
-            let tiles = app.session.scene.modules();
-            for a in tiles.iter() {
-                let lid = *app
-                    .session
-                    .hierarchy
-                    .path_of(ModuleId(a.id))
-                    .0
-                    .last()
-                    .expect("a local id");
-                let r = a.bounds();
-                overlaps.push(format!(
-                    "{}\t{:?}\t{lid}\t{}\t{}\t{}\t{}\t{}",
-                    file.display(),
-                    level.0,
-                    r.x,
-                    r.y,
-                    r.width,
-                    r.height,
-                    a.title
-                ));
-                if a.hover.name.as_deref() == Some(kudelma_patch::SUBPATCH_KIND) {
-                    levels.push(level.child(lid));
-                }
-            }
-        }
-    }
-    std::fs::write(std::env::var("TILES").expect("a path"), overlaps.join("\n")).expect("written");
 }

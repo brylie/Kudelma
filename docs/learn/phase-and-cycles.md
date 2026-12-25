@@ -16,7 +16,7 @@ Many things in a modular patch are phases:
 
 | Thing | Its phase |
 |---|---|
-| An oscillator | Where it is in one wave. A sine module turns the phase into a sine shape. |
+| An oscillator | Where it is in one wave. An Oscillator on Sine turns the phase into a sine shape. |
 | The transport | Where it is in the bar (bar phase) or the beat (beat phase). |
 | A looper or clip | Its read position: which part of the audio or MIDI to play now. |
 | An LFO | Where it is in one slow wave. |

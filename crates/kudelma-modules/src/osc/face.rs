@@ -54,16 +54,15 @@ pub(super) static OSCILLATOR_FACE: FaceSpec = FaceSpec {
 };
 
 /// The Oscillator's panel: its face across the tile, 4 units high with the
-/// notes row, then a row for the wave and a row for the pitch. Shape is 7
-/// units wide, so "Triangle" is not cut. Width shows only on Pulse, and the
-/// panel fixes its row (`fixed_rows` in `basic.rs`), so Shape does not move
-/// under the pointer that picks the wave (panels.md, A fixed row).
+/// notes row, then Shape as wide as the face, then Tune, Octave, and Width.
+/// Width shows only on Pulse. Shape has its row alone, so it does not move
+/// under the pointer that picks the wave (oscillators.md, The Oscillator).
 pub(super) static OSCILLATOR_WIDGETS: [Widget; 5] = [
     Widget::face(0, 0, 11, 4, &OSCILLATOR_FACE),
-    Widget::select(0, 4, "shape").wide(7),
-    Widget::knob(8, 4, "width"),
-    Widget::knob(2, 7, "tune"),
-    Widget::number(5, 7, "octave").wide(4),
+    Widget::select(0, 4, "shape").wide(11),
+    Widget::knob(8, 7, "width"),
+    Widget::knob(0, 7, "tune"),
+    Widget::number(3, 7, "octave").wide(4),
 ];
 
 /// The parameter `index` of the Oscillator at `params`, or its default.

@@ -104,7 +104,7 @@ fn the_top_level_shows_the_sub_patch_as_one_tile() {
         voice.outputs.iter().map(|p| p.label.as_str()).collect::<Vec<_>>(),
         ["Out"]
     );
-    assert!(!titles(&app).iter().any(|t| t == "Sine"));
+    assert!(!titles(&app).iter().any(|t| t == "Oscillator"));
     assert_eq!(snapshot.cables.len(), 2, "note to Voice, Voice to the output");
 }
 
@@ -126,7 +126,7 @@ fn opening_a_sub_patch_shows_its_inside_and_the_breadcrumb() {
     assert_eq!(snapshot.level, ["Voice"]);
     let mut shown = titles(ui.app());
     shown.sort();
-    assert_eq!(shown, ["Sine", "out", "pitch"]);
+    assert_eq!(shown, ["Oscillator", "out", "pitch"]);
     assert_eq!(snapshot.cables.len(), 2);
     assert!(ui.text("Voice").is_some(), "the breadcrumb shows the level");
     // No drag was left open by the double-click: a move changes nothing.
@@ -328,7 +328,7 @@ fn ctrl_g_makes_a_sub_patch_and_undo_brings_the_modules_back() {
         tile.outputs.iter().map(|p| p.label.as_str()).collect::<Vec<_>>(),
         ["Out"]
     );
-    assert!(!snapshot.tiles.iter().any(|t| t.title == "Sine"));
+    assert!(!snapshot.tiles.iter().any(|t| t.title == "Oscillator"));
     assert_eq!(snapshot.selection, [tile.id]);
     assert_eq!(snapshot.status, "Made Sub-patch from 2 modules");
     assert_eq!(snapshot.undo.as_deref(), Some("make sub-patch"));
@@ -623,7 +623,7 @@ fn duplicate_inside_a_sub_patch_keeps_the_cable_from_the_port() {
             .count(),
         2
     );
-    assert_eq!(app.ui_snapshot().undo.as_deref(), Some("duplicate Sine"));
+    assert_eq!(app.ui_snapshot().undo.as_deref(), Some("duplicate Oscillator"));
 }
 
 /// The tile menu offers Open and Dissolve on a sub-patch, and Make
@@ -1945,7 +1945,7 @@ fn the_scale_module_is_one_per_patch_and_lives_at_the_top_level() {
     assert_eq!(scales(&app), 0);
     assert_eq!(
         app.ui_snapshot().status,
-        "Pasted Sine. The Scale and Tuning module was left out: a patch has one, at the top level."
+        "Pasted Oscillator. The Scale and Tuning module was left out: a patch has one, at the top level."
     );
 
     app.show_level(&ModulePath::root());

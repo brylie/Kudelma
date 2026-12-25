@@ -111,7 +111,7 @@ fn a_paste_of_another_copy_has_no_audio_and_says_so() {
     let edited = second.replace(&test_modules::DATA.kind(), &osc::OSCILLATOR.kind());
     assert_ne!(edited, second);
     paste(&mut app, &edited);
-    assert_eq!(app.alerts.status(), "Pasted Sine: the copy left some audio out");
+    assert_eq!(app.alerts.status(), "Pasted Oscillator: the copy left some audio out");
 
     // A copy of a module with no audio keeps none in memory.
     app.session.selection = [pasted.0].into();

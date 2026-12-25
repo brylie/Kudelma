@@ -2,11 +2,11 @@
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-A pulse wave at the pitch, with a set width and every harmonic that fits, so high notes stay clean. A Phase cable drives it, Phase mod moves where the wave is read, and Sync restarts it when another phase wraps.
+A sine, triangle, saw, or pulse wave at the pitch, clean on high notes too. A Phase cable drives it, Phase mod moves where the wave is read, and Sync restarts it when another phase wraps.
 
 | | |
 |---|---|
-| ID | `core.osc.pulse` |
+| ID | `core.osc.oscillator` |
 | Version | 1 |
 | Family | Sources |
 | Category | Oscillator |
@@ -25,24 +25,26 @@ A pulse wave at the pitch, with a set width and every harmonic that fits, so hig
 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
-| **Out** (`out`) | audio | bipolar | Pulse wave, about -1 to 1. It ripples beside its jumps, up to about 1.2, or 1.4 for a narrow pulse, more under Sync or fast Phase mod. |
+| **Out** (`out`) | audio | bipolar | The wave, about -1 to 1. A saw and a pulse ripple beside their jumps, up to about 1.2, or 1.4 for a narrow pulse, more under Sync or fast Phase mod. |
 
 ## Parameters
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
+| **Shape** (`shape`) | Sine, Triangle, Saw, or Pulse | Sine | The wave: sine, triangle, saw or pulse. A change fades in 5 ms, so it does not click. |
+| **Width** (`width`) | 0.01 to 0.99 (shown as 1% to 99%) | 50% | Share of the cycle the pulse spends high. 50% is a square wave. |
 | **Tune** (`tune`) | -48 to 48 st | 0 st | Shifts the pitch in semitones. Ignored while a phase cable is connected. |
 | **Octave** (`octave`) | -10 to 10 oct, whole numbers | 0 oct | Shifts the pitch in octaves. Ignored while a phase cable is connected. |
-| **Width** (`width`) | 0.01 to 0.99 | 0.5 | Share of the cycle spent high, from 0.01 to 0.99. 0.5 is a square wave. |
 
 ## Panel
 
-11 by 7 grid units.
+11 by 10 grid units.
 
 - Waveform face, with handles on **Width** (`width`)
+- Select: **Shape** (`shape`)
+- Knob: **Width** (`width`)
 - Knob: **Tune** (`tune`)
 - Number: **Octave** (`octave`)
-- Knob: **Width** (`width`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
@@ -51,7 +53,7 @@ A pulse wave at the pitch, with a set width and every harmonic that fits, so hig
 Use Oscillator for a steady tone at a pitch: the sound a synthesizer voice starts from. Shape picks the wave:
 
 - **Sine** is a pure tone with no harmonics: a deep sub bass, a test tone, or either side of frequency modulation.
-- **Triangle** is soft, with few harmonics, between a sine and a square. It suits gentle leads and flute-like sounds.
+- **Triangle** is soft, with few harmonics, between a sine and a square. It suits gentle leads and flute-like sounds. Its corners are smoothed, so high notes stay clean.
 - **Saw** is bright, with every harmonic, which a filter can then shape: basses, leads, and brass-like tones.
 - **Pulse** is hollow and buzzy. Width sets how much of each cycle is high: 50% is a square wave, and narrow widths sound thinner. Moving the width with an LFO gives a slowly changing tone. Width shows only on this shape.
 

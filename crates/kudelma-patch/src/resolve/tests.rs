@@ -46,7 +46,7 @@ fn an_unknown_parameter_fails_both_with_the_module_name() {
         else {
             panic!("{error:?}");
         };
-        assert_eq!((module, module_name, param.as_str()), (4, "Sine", "nope"));
+        assert_eq!((module, module_name, param.as_str()), (4, "Oscillator", "nope"));
         assert!(matches!(
             PatchError::from(error),
             PatchError::UnknownParam { module: 4, ref param } if param == "nope"

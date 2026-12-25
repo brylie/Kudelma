@@ -15,7 +15,6 @@ mod crossings;
 mod curve;
 mod driven;
 mod face_draws;
-mod fixed;
 mod grid;
 mod half;
 mod twins;
@@ -64,9 +63,6 @@ pub struct Panel {
     /// The rows whose widgets stand half a grid unit right of their column,
     /// so a row can centre. Set with [`Panel::half_right`].
     pub half_right: &'static [u8],
-    /// The rows that stay as they are when a mode hides one of their
-    /// controls. Set with [`Panel::fixed_rows`].
-    pub fixed_rows: &'static [u8],
 }
 
 /// What an output in a band is, as a symbol in place of its name
@@ -143,7 +139,6 @@ impl Panel {
             beside_ports: false,
             bands: None,
             half_right: &[],
-            fixed_rows: &[],
         }
     }
 
@@ -187,7 +182,6 @@ impl PartialEq for Panel {
             && self.beside_ports == other.beside_ports
             && self.bands == other.bands
             && self.half_right == other.half_right
-            && self.fixed_rows == other.fixed_rows
     }
 }
 
@@ -1850,8 +1844,7 @@ impl ModuleDescriptor {
     /// with a knob or a vertical fader that shows for these parameter
     /// values, whose names are below them, so the names of a row make one
     /// line (panels.md, Two kinds of row). A row whose dials a mode hides
-    /// names its other controls above, as a row with no dial does, unless
-    /// the panel fixes the row ([`Panel::fixed_rows`]).
+    /// names its other controls above, as a row with no dial does.
     pub fn names_below(&self, widget: &Widget, values: &[f32]) -> bool {
         let dial = |w: &Widget| {
             matches!(
@@ -1859,11 +1852,10 @@ impl ModuleDescriptor {
                 WidgetKind::Knob | WidgetKind::Fader { vertical: true, .. } | WidgetKind::Range { vertical: true, .. }
             )
         };
-        let fixed = self.panel.fixed_rows.contains(&widget.y);
         self.panel
             .widgets
             .iter()
-            .any(|w| dial(w) && w.y == widget.y && (fixed || self.is_widget_shown(w, values)))
+            .any(|w| dial(w) && w.y == widget.y && self.is_widget_shown(w, values))
     }
 
     /// True when `widget` shows for these parameter values: a control while

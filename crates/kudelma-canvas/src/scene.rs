@@ -700,9 +700,6 @@ pub struct PanelView {
     pub bands: Option<BandsView>,
     /// The rows whose widgets stand half a grid unit right (panels.md).
     pub half_right: Vec<u8>,
-    /// The rows that keep their places when a control hides (panels.md, A
-    /// fixed row).
-    pub fixed_rows: Vec<u8>,
 }
 
 /// What an output in a band is, drawn in place of its name.

@@ -279,7 +279,7 @@ fn a_scripted_bracket_follows_a_cable() {
             .map(|(id, _)| *id)
             .expect("a tile with that name")
     };
-    let (saw, filter) = (named(&ui, "Saw"), named(&ui, "Multimode Filter"));
+    let (saw, filter) = (named(&ui, "Oscillator"), named(&ui, "Multimode Filter"));
     ui.send(Message::Canvas(kudelma_canvas::CanvasEvent::Select(vec![saw])));
     ui.redraw();
     run_ui(&mut ui, r#"{"cmd": "key", "key": "]"}"#).unwrap();

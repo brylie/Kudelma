@@ -1734,7 +1734,7 @@ fn the_inspector_says_where_ports_connect_and_shows_a_warning() {
             .map(|p| p.connects.clone())
             .unwrap_or_else(|| panic!("the {label} input"))
     };
-    assert!(connects("In").starts_with("From Saw "), "{}", connects("In"));
+    assert!(connects("In").starts_with("From Oscillator "), "{}", connects("In"));
     assert!(ui.text(&connects("In")).is_some(), "the line is shown");
     // Saw's phase input is free, and says what it reads.
     ui.send(Message::Canvas(CanvasEvent::Select(vec![3])));

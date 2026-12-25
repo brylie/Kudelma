@@ -770,7 +770,10 @@ fn a_refused_swap_during_a_fade_leaves_everything_in_step() {
         slot,
         to: SwapTarget::Module(osc::OSCILLATOR.kind()),
     });
-    assert_eq!(app.alerts.status(), "Cannot swap Filter: Sine does not fill Filter");
+    assert_eq!(
+        app.alerts.status(),
+        "Cannot swap Filter: Oscillator does not fill Filter"
+    );
     assert!(
         app.session.hierarchy.fading_slots().is_empty(),
         "the fade was finished first"

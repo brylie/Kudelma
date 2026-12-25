@@ -78,7 +78,7 @@ fn pieces_carry_bold_code_and_their_link() {
             (" ", false, false, None),
             ("delay1", false, true, None),
             (", see ", false, false, None),
-            ("Saw", false, false, Some(0)),
+            ("Oscillator", false, false, Some(0)),
             (".", false, false, None),
         ]
     );

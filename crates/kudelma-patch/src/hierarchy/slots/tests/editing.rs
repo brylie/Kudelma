@@ -326,7 +326,7 @@ fn a_swap_during_a_fade_finishes_the_first_and_a_bad_part_is_refused() {
     let layout = |_: u32| Layout::default();
     assert!(matches!(
         hierarchy.swap_to_module(&mut controller, &layout, slot, &osc::OSCILLATOR.kind()),
-        Err(PatchError::SlotEdit(reason)) if reason == "Sine does not fill Filter"
+        Err(PatchError::SlotEdit(reason)) if reason == "Oscillator does not fill Filter"
     ));
     let first = hierarchy
         .swap_to_module(&mut controller, &layout, slot, &filter::LADDER.kind())

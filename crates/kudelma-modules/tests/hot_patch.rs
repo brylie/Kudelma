@@ -210,7 +210,7 @@ fn render_changing(
     left
 }
 
-/// A sine at middle C, from a Phase Generator into a Sine module.
+/// A sine at middle C, from a Phase Generator into an Oscillator.
 fn sine(parts: &mut kudelma_core::EngineParts) -> ModuleId {
     let c = &mut parts.controller;
     let phase = c.add_module(&phase::PHASE).unwrap();

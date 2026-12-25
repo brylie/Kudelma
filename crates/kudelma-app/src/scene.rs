@@ -527,7 +527,6 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
         labels,
         beside_ports: d.panel.beside_ports,
         half_right: d.panel.half_right.to_vec(),
-        fixed_rows: d.panel.fixed_rows.to_vec(),
         bands: d.panel.bands.map(|bands| BandsView {
             symbols: bands
                 .symbols
@@ -665,7 +664,7 @@ pub fn default_panel_size(d: &ModuleDescriptor) -> (u8, u8) {
 /// row is centred again in the space it had. A number one grid row below knobs is in their row
 /// (panels.md, Panel layout, principle 7), so it closes up with them. Grid
 /// rows that only hidden widgets used are removed, so the panel gets
-/// shorter. A row the panel fixes stays as it is (panels.md, A fixed row).
+/// shorter.
 pub fn close_up(panel: &mut PanelView, hidden: &[bool]) {
     for (widget, &h) in panel.widgets.iter_mut().zip(hidden) {
         widget.hidden |= h;
@@ -678,7 +677,6 @@ pub fn close_up(panel: &mut PanelView, hidden: &[bool]) {
         .zip(hidden)
         .filter(|(_, h)| **h)
         .map(|(&row, _)| row)
-        .filter(|row| !panel.fixed_rows.contains(row))
         .collect();
     // A contour face and the controls in its title band keep their places:
     // the mode is the face's title at its top left, whatever else hides
@@ -750,13 +748,6 @@ pub fn close_up(panel: &mut PanelView, hidden: &[bool]) {
     // with them when they all hide (panels.md, Half a unit).
     panel.half_right = panel
         .half_right
-        .iter()
-        .filter(|row| !closed.contains(row))
-        .map(|&row| row - lines_before(&closed, row))
-        .collect();
-    // So does a fixed row.
-    panel.fixed_rows = panel
-        .fixed_rows
         .iter()
         .filter(|row| !closed.contains(row))
         .map(|&row| row - lines_before(&closed, row))

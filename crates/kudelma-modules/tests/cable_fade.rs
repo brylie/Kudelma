@@ -75,7 +75,7 @@ fn render_changing(
     left
 }
 
-/// A sine at middle C, from a Phase Generator into a Sine module.
+/// A sine at middle C, from a Phase Generator into an Oscillator.
 fn sine(parts: &mut EngineParts) -> ModuleId {
     let c = &mut parts.controller;
     let phase = c.add_module(&phase::PHASE).unwrap();
@@ -2460,7 +2460,7 @@ fn probed_phase(parts: &mut EngineParts, tune: f32) -> ModuleId {
     phase
 }
 
-/// A Sine module straight into the audio output.
+/// An Oscillator straight into the audio output.
 fn sine_out(parts: &mut EngineParts) -> ModuleId {
     let c = &mut parts.controller;
     let sine = c.add_module(&osc::OSCILLATOR).unwrap();
