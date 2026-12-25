@@ -71,8 +71,8 @@ pub enum Archetype {
     ResponseCurve,
     /// An axis in the ports' units, or two rulers.
     NumberLine,
-    /// A track ring, an arc, and a hand; two rings when it is true.
-    PhaseRing(bool),
+    /// A track ring, an arc, and a hand, and what it keeps room for.
+    PhaseRing(phase_ring::RingRoom),
     /// Stems on a logarithmic time axis (module-faces.md, The taps face).
     Taps {
         /// True to put its axis at the plot's middle, for stems that hang
@@ -140,8 +140,8 @@ impl Archetype {
         match self {
             Self::ResponseCurve => MIN_SIZE,
             Self::NumberLine => DARK.faces.min.number_line,
-            Self::PhaseRing(false) => [DARK.faces.min.phase_ring_one; 2],
-            Self::PhaseRing(true) => [DARK.faces.min.phase_ring_two; 2],
+            Self::PhaseRing(phase_ring::RingRoom::Two) => [DARK.faces.min.phase_ring_two; 2],
+            Self::PhaseRing(_) => [DARK.faces.min.phase_ring_one; 2],
             Self::Taps { .. } => DARK.faces.min.taps,
             Self::Chain => DARK.faces.min.chain,
             Self::Body => DARK.faces.min.body,
@@ -1166,7 +1166,7 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         | FacePicture::Transfer(_)
         | FacePicture::Bar(_) => handle::marks(layout, value, handle, style),
         FacePicture::Taps(picture) => taps::handle_mark(layout, picture, handle, *place, style),
-        FacePicture::PhaseRing(picture) if !picture.steps.is_empty() => handle::marks(layout, value, handle, style),
+        FacePicture::PhaseRing(picture) if picture.discs() => handle::marks(layout, value, handle, style),
         FacePicture::NumberLine(_)
         | FacePicture::PhaseRing(_)
         | FacePicture::Chain(_)

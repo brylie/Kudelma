@@ -86,11 +86,18 @@ impl ModuleDescriptor {
                 if let Some(input) = form.input().filter(|i| !self.inputs.iter().any(|p| p.name == *i)) {
                     return Err(format!("ring on input `{input}`: no such input"));
                 }
-                if let Some(output) = form.output().filter(|o| !self.outputs.iter().any(|p| p.name == *o)) {
-                    return Err(format!("ring on output `{output}`: no such output"));
-                }
                 if let Some(gate) = form.running().filter(|g| !self.outputs.iter().any(|p| p.name == *g)) {
                     return Err(format!("ring that runs with `{gate}`: no such output"));
+                }
+                if let Some(output) = form
+                    .outputs()
+                    .into_iter()
+                    .find(|o| !self.outputs.iter().any(|p| p.name == *o))
+                {
+                    return Err(format!("ring on output `{output}`: no such output"));
+                }
+                if let Some(read) = form.reads().into_iter().find(|r| !face.reads.contains(r)) {
+                    return Err(format!("a phase ring draws `{read}`, so it must read it"));
                 }
                 if let Some(handle) = face.handles.iter().find(|h| h.across.is_some()) {
                     return Err(format!(
@@ -278,10 +285,12 @@ impl ModuleDescriptor {
         let FaceDraw::Waveform(draw) = face.draws else {
             return Ok(());
         };
-        if let Some(phase) = draw.phase
-            && !face.reads.contains(&phase)
+        if let Some(read) = [draw.phase, draw.out]
+            .into_iter()
+            .flatten()
+            .find(|read| !face.reads.contains(read))
         {
-            return Err(format!("a waveform face draws `{phase}`, so it must read it"));
+            return Err(format!("a waveform face draws `{read}`, so it must read it"));
         }
         if let Some(notes) = draw.notes
             && self
