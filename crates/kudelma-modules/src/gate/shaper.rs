@@ -39,7 +39,7 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "length_mode",
             label: "Length mode",
-            description: "Seconds and Notes: every gate lasts as long as you set. From input: each lasts as long as the input's. Percent: each lasts a share of the time from one gate to the next, measured from the last two gates. The first gate uses Length.",
+            description: "Seconds and Notes: every gate lasts as long as you set. From input: each lasts as long as the input's. Percent: each lasts a share of the time from one gate to the next, measured from the last two gates. The first gate has nothing to measure yet, so it lasts as long as the Seconds length.",
             min: 0.0,
             max: 3.0,
             default: 0.0,

@@ -107,12 +107,13 @@ pub static QUANTISE: ModuleDescriptor = ModuleDescriptor {
         .shown_when("source", &[0]),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Quantise::new())),
-    panel: Panel::new(13, 3, &[
-            Widget::select(0, 0, "source"),
-            // At most one of the pair shows, by Source (ADR-0030).
-            Widget::knob(6, 0, "note").captioned("Note"),
-            Widget::number(6, 0, "steps").wide(4),
-            Widget::light(10, 0, "waiting"),
+    panel: Panel::new(15, 3, &[
+            Widget::select(0, 0, "source").wide(5),
+            // At most one of the pair shows, by Source (ADR-0030). Both are
+            // boxes, so the row stands at one height whichever shows.
+            Widget::select(5, 0, "note").wide(7),
+            Widget::number(5, 0, "steps").wide(4),
+            Widget::light(12, 0, "waiting"),
             Widget::light(0, 0, "fired").beside("trigger"),
         ]),
     displays: &[

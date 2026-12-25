@@ -37,10 +37,10 @@ Holds a trigger or a gate until the next grid point, so a launch lands on time: 
 
 ## Panel
 
-13 by 3 grid units.
+15 by 3 grid units.
 
 - Select: **Source** (`source`)
-- Knob: **Note length** (`note`)
+- Select: **Note length** (`note`)
 - Number: **Steps** (`steps`)
 - Light: **Waiting** (`waiting`): Lit while an event waits for the next grid point.
 - Light: **Fired** (`fired`): Flashes when an event goes through.

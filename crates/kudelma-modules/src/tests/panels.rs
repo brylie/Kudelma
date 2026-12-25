@@ -560,7 +560,6 @@ fn every_named_choice_is_a_list_or_a_toggle() {
     knobs.sort_unstable();
     let mut expected = [
         param!(clock::CLOCK, "note"),
-        param!(clock::QUANTISE, "note"),
         param!(gate::REPEATER, "note"),
         param!(gate::SHAPER, "delay_note"),
         param!(gate::SHAPER, "note"),

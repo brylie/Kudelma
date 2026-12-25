@@ -106,7 +106,7 @@ A module with several rows of data and several outputs for each row, such as the
 - [x] Every built-in on and off parameter is named Off and On, and every toggle and button holds one (`on_and_off_parameters_are_named`, `every_named_choice_is_a_list_or_a_toggle`).
 
 - [x] Every built-in panel puts its result view first, then its choices, then its continuous controls (test over the registry, by widget kind and row).
-- [x] Every named choice a built-in tile shows is a select list or a toggle, except the note lengths, which are knobs: on Clock, Clock Quantise, Repeater, Gate Shaper, and the note modules (test over the registry). A choice kept in the inspector, such as Selector's Repeats, is not on the tile.
+- [x] Every named choice a built-in tile shows is a select list or a toggle, except the note lengths on Clock, Repeater, Gate Shaper, and the note modules, which are knobs (test over the registry). A choice kept in the inspector, such as Selector's Repeats, is not on the tile.
 - [x] Every built-in list shows each of its names whole, and its text stays inside its box (tests).
 - [x] The focus ring of a list, a number, and a knob covers no letter of its own words, and none of a list or a number near it, on every built-in panel, at 100% and 200% (test). It covers no letter of another knob's caption either (test).
 - [x] A parameter can declare `shown_when`; its widget is hidden while the condition is false, the tile keeps its width, a row with a hidden widget is centred again, and the tile gets shorter only when whole rows empty (tests). Envelope Sustain and Release in AD mode, LFO Rate and Cycles by sync mode, MIDI Controller's controller number, and Scope's Level with Auto on use it.
