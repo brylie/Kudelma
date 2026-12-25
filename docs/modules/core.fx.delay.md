@@ -111,7 +111,7 @@ Patch(
 
 - **Feedback at 100% does not get louder.** Every repeat passes a soft limit. In Clean and Diffuse, with Tone at Flat and Spread at 0% or 100%, the repeats last as long as you like. The other modes lose a little on each pass, so they fade.
 - **The pitch bends in Tape and Analog when you turn Time.** The echoes slide to the new time, as on a tape machine that changes speed. Clean and Diffuse fade to it instead, unless you set Change to Glide.
-- **A time can say "held at".** Some modes cannot go as short or as long as others, and the tempo can ask for more than 8 s. The Delay then stays at its limit.
+- **Sometimes the time reads "held at" and a number.** Some modes cannot go as short or as long as others, and the tempo can ask for more than 8 s. The Delay then stays at its limit.
 - **Shimmer gets darker as it climbs.** Each repeat moves again by the Interval. Before a move up, a low-pass takes out the highest sounds, which would come back as false tones.
 
 [Echoes and reverberation](../learn/echoes-and-reverberation.md) explains the ideas, and the [design](../design/delay-effect.md) has every rule.

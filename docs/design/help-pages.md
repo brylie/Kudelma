@@ -55,7 +55,7 @@ The app shows the page in this order. In the Markdown file the tables come first
 - **History is general and has a source.** It names no product and no maker (ADR-0018).
 - A page with no surprises has no section 5.
 
-[Multimode Filter](../modules/core.filter.multimode.md) is a short page in this shape, and [Delay](../modules/core.fx.delay.md) a long one. An older page takes the shape when it is next changed.
+[Multimode Filter](../modules/core.filter.multimode.md) is a short page in this shape, and [Delay](../modules/core.fx.delay.md) a long one.
 
 The index lists every module by family, in the module browser's order ([ADR-0029](../adr/0029-module-families-and-a-shared-palette.md)), with its name, ID, and description, and links to its page. It is all generated.
 
