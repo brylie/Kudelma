@@ -78,7 +78,7 @@ Pick a **Technique** first:
 - **Détaché, Legato, and Tremolo** sound for as long as you hold the note.
 - **Martelé, Staccato, and Spiccato** are short. Each stroke is played to its end, however short the key is down.
 - **Harmonic and High harmonic** sound one and two octaves up, and softer.
-- **Pizzicato** is plucked, so the controls of the bow do nothing.
+- **Pizzicato** is plucked, so Speed, Weight, Hair, and Bow length do nothing. Position still changes the tone.
 
 **Try this:** set Difference, Vibrato, and Wander to 0, and hold a note. The players sound like one. Turn Difference up to 50%, and one player becomes many.
 
