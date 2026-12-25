@@ -24,11 +24,11 @@ use kudelma_core::{
 use kudelma_modules::{note, pitch};
 
 /// The Chord module's Patch or Own scale setting.
-const CHORD_SCALE: ParamKey = param!(note::CHORD, "scale");
+const CHORD_SCALE: ParamKey = param!(note::CHORD_SEQUENCER, "scale");
 /// The Chord module's own root note.
-const CHORD_ROOT: ParamKey = param!(note::CHORD, "root");
+const CHORD_ROOT: ParamKey = param!(note::CHORD_SEQUENCER, "root");
 /// The Chord module's own scale.
-const CHORD_OWN_SCALE: DataKey = data!(note::CHORD, "scale");
+const CHORD_OWN_SCALE: DataKey = data!(note::CHORD_SEQUENCER, "scale");
 
 /// The value of `key` on `node`, when `node` is of the key's module.
 fn param_on(node: &Node, key: ParamKey) -> Option<f32> {
