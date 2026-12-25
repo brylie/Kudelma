@@ -466,11 +466,11 @@ The order is shape, then inversion, then drop, then spread, then the pitch range
 
 ### The face
 
-A keyboard of whole octaves, C to C, with the chord's notes lit in pitch orange, R in a row above the root's key, and the C names in a row under the keys. The white keys are grey (`faces.keys.chord_white`, #4E5157) and the black keys `surfaces.slot`. The keys take about 336 px of the face's 18 units. [The chord keyboard](module-faces.md#the-chord-keyboard) gives the colours and rows.
+A keyboard of whole octaves, C to C, ending on a C, with the chord's notes lit in pitch orange, R in a row above the root's own key, lit or not, and the C names in a row under the keys. The white keys are grey (`faces.keys.chord_white`, #4E5157) and the black keys `surfaces.slot`. The keys take about 336 px of the face's 18 units. [The chord keyboard](module-faces.md#the-chord-keyboard) gives the colours and rows.
 
 - **Width.** S is the semitones from the lowest note to the highest. The keyboard is W octaves wide: the smallest whole number, 2 or more, with 12 × W ≥ S + 11, at most 6. W comes from the set values of `shape`, `inversion`, `drop`, and `spread` only, never from `root`, so a sequencer in `root` never changes the keyboard's scale. The widest set voicing, Drop 2 and 4 with Spread 3 on a seventh chord, spans 58 semitones and fits six octaves.
 - **While a modulation stands on any of those four,** W is the largest of the set values' W, the W the tile showed, and the W the chord playing now needs, read from the read-out, at most 6: the keyboard may widen but never narrows. When no modulation stands on any of them, W follows the set values again. This state belongs to the tile in the app. It is not saved and never reaches the module, and it starts from the set values, so a module sheet draws the same picture each time.
-- **Position.** It starts at C3. It stays while every note is on it. When a note leaves it, its first C becomes the C at or under the lowest note, and the C names follow. A note still past the right end lights no key, and the line says so: "1 note off the keys".
+- **Position.** It starts at C3. It stays while every note and R are on it. When one leaves it, its first C becomes the C at or under the lowest of the notes and R, if every note then fits, and otherwise the C at or under the lowest note, and the C names follow. R past an end stands at that end with an arrow pointing out. A note still past the right end lights no key, and the line says so: "1 note off the keys".
 - **Words.** The face's line and the screen reader say the chord in the Chord Sequencer's words ([The chord picker](#the-chord-picker)), with the same code: "C major, first inversion, drop 2". With no cable, the root is a note name. With a cable, it is the nearest 12-note name, with its cents when it is off by more than 1 ("D +14¢"). The notes follow: "C4, E4, G4".
 
 ## Spectrum (MT-VIEW-03)
@@ -614,7 +614,8 @@ Chord:
 - [ ] A change of root moves every voice on the same frame, at block sizes 1, 77, and 512 (test).
 - [ ] A NaN or infinite root holds the chord (test).
 - [ ] The keyboard is W octaves wide by the rule above, from the set values only; it never narrows while a modulation stands on a voicing setting, and follows the set values again when none does; a root from a sequencer never changes its width (tests).
-- [ ] The keyboard moves by whole octaves to fit the notes, and the C names follow (test).
+- [ ] The keyboard ends on a C, so a chord of span 13 from a B lights both its end notes on two octaves (test).
+- [ ] The keyboard moves by whole octaves to fit the notes, and R where the notes leave room, and the C names follow; R past an end stands at that end with an arrow (tests).
 - [ ] The read-out's version changes only when a word changes, and the module runs with nothing connected (tests).
 
 Gate shaper:

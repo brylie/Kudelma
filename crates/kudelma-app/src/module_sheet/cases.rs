@@ -646,8 +646,9 @@ const MUTE: &[Case] = &[
 ];
 
 /// Chord's cases: the keyboard at its narrowest and widest, a lit black
-/// key, the widest set voicing at reduced zoom, and a modulated spread
-/// (module-faces.md, The chord keyboard).
+/// key, a top note on the closing C, R kept on the keys, the widest set
+/// voicing at reduced zoom, and a modulated spread (module-faces.md, The
+/// chord keyboard).
 const CHORD: &[Case] = &[
     Case::of(
         "C major, spread 0",
@@ -659,6 +660,22 @@ const CHORD: &[Case] = &[
             ("note", Choice("A")),
             ("shape", Choice("Major")),
             ("spread", Number(1.0)),
+        ],
+    ),
+    Case::of(
+        "C major, first inversion: C5 on the closing C",
+        &[
+            ("note", Choice("C")),
+            ("shape", Choice("Major")),
+            ("inversion", Number(1.0)),
+        ],
+    ),
+    Case::of(
+        "B major, first inversion, root B4: R kept on the keys",
+        &[
+            ("note", Choice("B")),
+            ("shape", Choice("Major")),
+            ("inversion", Number(1.0)),
         ],
     ),
     Case::of(
