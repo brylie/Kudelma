@@ -271,6 +271,10 @@ fn row_id(entry: Entry, builtins: &[crate::builtin::Builtin], library: &[Library
     }
 }
 
+/// The key of the group of built-ins listed after the other rows, because only
+/// their description or search words match ([`search_builtins`]).
+const MENTIONS: &str = "builtin-mentions";
+
 /// The key of a family's group in the list: the family's own name in a
 /// patch's words, the same as its icon's (`sources`).
 fn family_key(family: kudelma_core::Family) -> &'static str {
@@ -768,32 +772,42 @@ fn results(
 ) -> Vec<Entry> {
     let modules: Vec<_> = modules.iter().copied().filter(|d| !d.is_held_back()).collect();
     let slots = slot_roles(&modules, roles, library);
-    search_builtins(builtins, query)
+    let (named, described) = search_builtins(builtins, query);
+    named
         .into_iter()
         .map(Entry::Builtin)
         .chain(search(&modules, query).into_iter().map(Entry::Module))
         .chain(search_roles(&slots, query).into_iter().map(Entry::Role))
         .chain(search_library(library, query).into_iter().map(Entry::Library))
+        .chain(described.into_iter().map(Entry::Builtin))
         .collect()
 }
 
 /// The built-in abstractions that match a query, as indices into
-/// [`crate::builtin::ALL`], best first: every word of the query is in the
-/// name, `sub-patch`, or the mark `Built in`, ignoring case, ranked by name
-/// as modules are (module-browser.md, Groups). Indices are into `all`.
-fn search_builtins(all: &[crate::builtin::Builtin], query: &str) -> Vec<usize> {
+/// `all`, best first, in two lists: those found by their name, `sub-patch`,
+/// or the mark `Built in`, and those that need the description or the
+/// search words. The first go before the modules and the second after every
+/// other row, so a description that says "filter" never pushes the filters,
+/// or the player's own patches, down
+/// (module-browser.md, Groups).
+fn search_builtins(all: &[crate::builtin::Builtin], query: &str) -> (Vec<usize>, Vec<usize>) {
     let query = query.trim().to_lowercase();
-    let words: Vec<&str> = query.split_whitespace().collect();
-    let mut found: Vec<usize> = (0..all.len())
-        .filter(|&i| {
-            let text = format!("{} sub-patch {BUILTIN_MARK}", all[i].name).to_lowercase();
-            words.iter().all(|w| text.contains(w))
+    if query.is_empty() {
+        return ((0..all.len()).collect(), Vec::new());
+    }
+    let mut found: Vec<(Reverse<u8>, usize)> = all
+        .iter()
+        .enumerate()
+        .filter_map(|(i, b)| {
+            let fields = format!("{} sub-patch {BUILTIN_MARK}", b.name);
+            Some((Reverse(score(b.name, &fields, b.description(), b.words, &query)?), i))
         })
         .collect();
-    if !query.is_empty() {
-        found.sort_by_key(|&i| Reverse(rank(all[i].name, &query)));
-    }
-    found
+    found.sort();
+    let named = found.partition_point(|&(Reverse(score), _)| score >= NAMED);
+    let mut indices: Vec<usize> = found.into_iter().map(|(_, i)| i).collect();
+    let described = indices.split_off(named);
+    (indices, described)
 }
 
 /// The roles an empty slot can be added for: each of `roles` that a module
@@ -859,10 +873,18 @@ fn rows(
     grouped: bool,
 ) -> Vec<BrowserRow> {
     let mut ids = crate::ui_ids::UniqueIds::default();
+    let mut after_others = false;
     results
         .iter()
         .map(|&entry| {
-            let id = ids.take(row_id(entry, builtins, library, grouped));
+            after_others |= !matches!(entry, Entry::Builtin(_));
+            let id = match entry {
+                // Two runs of built-ins need two groups: a UI ID names one
+                // element.
+                Entry::Builtin(i) if after_others => list_id().with(MENTIONS).with(builtins[i].stem),
+                _ => row_id(entry, builtins, library, grouped),
+            };
+            let id = ids.take(id);
             let key = id.to_string();
             let mut row = row(entry, id, key, builtins, library);
             if grouped {
@@ -986,31 +1008,25 @@ fn about(entry: Entry, builtins: &[crate::builtin::Builtin], library: &[LibraryI
 
 /// The modules that match a query, best first.
 ///
-/// Match every query word against descriptor text. A result that needs
-/// the description follows all matches in the shorter identifying fields.
+/// Match every query word against the descriptor's text and the module's
+/// hidden search words, ranked by [`score`].
 pub fn search(modules: &[&'static ModuleDescriptor], query: &str) -> Vec<&'static ModuleDescriptor> {
     let query = query.trim().to_lowercase();
-    let words: Vec<&str> = query.split_whitespace().collect();
     let mut found: Vec<_> = modules
         .iter()
         .copied()
         .filter_map(|d| {
-            let score = if words.is_empty() {
+            let score = if query.is_empty() {
                 0
             } else {
-                let fields = format!("{} {} {} {}", d.name, d.id, d.category, d.family.label()).to_lowercase();
-                if words.iter().all(|word| fields.contains(word)) {
-                    1 + rank(d.name, &query)
-                } else {
-                    let description = d.description.to_lowercase();
-                    if !words
-                        .iter()
-                        .all(|word| fields.contains(word) || description.contains(word))
-                    {
-                        return None;
-                    }
-                    0
-                }
+                let fields = format!("{} {} {} {}", d.name, d.id, d.category, d.family.label());
+                score(
+                    d.name,
+                    &fields,
+                    d.description,
+                    kudelma_modules::search_words(d.id),
+                    &query,
+                )?
             };
             Some((Reverse(score), d))
         })
@@ -1042,6 +1058,53 @@ pub fn search_library(items: &[LibraryItem], query: &str) -> Vec<usize> {
     found
 }
 
+/// The lowest [`score`] of a match in the identifying fields alone.
+const NAMED: u8 = 4;
+
+/// How well a row fits a trimmed, lowercase query, best first, or None when
+/// a word of the query is nowhere in it (module-browser.md, Searching):
+/// [`NAMED`] or more when the short identifying `fields` hold every word,
+/// by [`rank`]; 3 when a search word says the query as whole words, since
+/// it was chosen for the module and a description may only mention it; 2
+/// when the description says it as whole words; 1 when the fields and the
+/// description hold every word; 0 when that also takes the search words.
+fn score(name: &str, fields: &str, description: &str, search_words: &[&str], query: &str) -> Option<u8> {
+    let holds = |text: &str| query.split_whitespace().all(|word| text.contains(word));
+    let mut text = fields.to_lowercase();
+    if holds(&text) {
+        return Some(NAMED + rank(name, query));
+    }
+    let description = description.to_lowercase();
+    if search_words
+        .iter()
+        .any(|word| whole_words(&word.to_lowercase(), query).is_some())
+    {
+        return Some(3);
+    }
+    if whole_words(&description, query).is_some() {
+        return Some(2);
+    }
+    text.push(' ');
+    text.push_str(&description);
+    if holds(&text) {
+        return Some(1);
+    }
+    for word in search_words {
+        text.push(' ');
+        text.push_str(&word.to_lowercase());
+    }
+    holds(&text).then_some(0)
+}
+
+/// Where `query` stands in `text` as whole words, if it does. Both are
+/// lowercase, and the query is not empty.
+fn whole_words(text: &str, query: &str) -> Option<usize> {
+    let boundary = |c: Option<char>| c.is_none_or(|c| !c.is_alphanumeric());
+    text.match_indices(query)
+        .map(|(at, _)| at)
+        .find(|&at| boundary(text[..at].chars().next_back()) && boundary(text[at + query.len()..].chars().next()))
+}
+
 /// How well a name fits the query, best first: 4 if the name begins with
 /// the query as whole words ("phase" in "Phase" or "Phase Mirror"), 3 if
 /// the query is whole words later in the name, 2 if the name only starts
@@ -1052,17 +1115,7 @@ fn rank(name: &str, query: &str) -> u8 {
     if query.is_empty() {
         return 0;
     }
-    let boundary = |c: Option<char>| c.is_none_or(|c| !c.is_alphanumeric());
-    let mut whole = None;
-    for (at, _) in name.match_indices(query) {
-        let before = name[..at].chars().next_back();
-        let after = name[at + query.len()..].chars().next();
-        if boundary(before) && boundary(after) {
-            whole = Some(at);
-            break;
-        }
-    }
-    match whole {
+    match whole_words(&name, query) {
         Some(0) => 4,
         Some(_) => 3,
         None if name.starts_with(query) => 2,

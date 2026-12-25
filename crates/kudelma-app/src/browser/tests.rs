@@ -1,6 +1,8 @@
 use super::*;
 use kudelma_modules::{display, fx, osc, phase, time};
 
+mod words;
+
 fn modules() -> Vec<&'static ModuleDescriptor> {
     kudelma_modules::registry().iter().collect()
 }
