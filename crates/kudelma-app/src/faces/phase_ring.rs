@@ -180,7 +180,7 @@ pub(crate) fn picture(form: &RingForm, node: &Node) -> (RingPicture, Vec<HandleP
         reads: matches!(form, RingForm::Euclid { .. }),
         steps,
     };
-    (picture, shift_handles(node, None))
+    (picture, handles(form, node, None))
 }
 
 /// Phase Ratio's multiply and divide, when `node` is a Phase Ratio.
@@ -197,7 +197,31 @@ fn offset(node: &Node) -> Option<f32> {
     offset.is_of(node.descriptor).then(|| node.params[offset.index()])
 }
 
-/// The handles' places: Phase Shift's at the far end of its arc, the
+/// The step the pattern of a ring of steps starts on, where its handle
+/// stands, and how many steps there are: Rotation, round the ring.
+fn rotation(form: &RingForm, node: &Node) -> Option<(usize, usize)> {
+    let RingForm::Euclid { pattern, .. } = *form else {
+        return None;
+    };
+    let key = param!(gate::EUCLID, "rotation");
+    if !key.is_of(node.descriptor) {
+        return None;
+    }
+    let steps = pattern(&node.params).0.max(1) as usize;
+    // A turn past the last step goes round, as in the module.
+    Some((node.params[key.index()].round().max(0.0) as usize % steps, steps))
+}
+
+/// The handles' places on any ring that has them: outside the step the
+/// pattern starts on, or Phase Shift's.
+fn handles(form: &RingForm, node: &Node, input: Option<f32>) -> Vec<HandlePlace> {
+    match rotation(form, node) {
+        Some((step, steps)) => vec![phase_ring::step_place(step, steps)],
+        None => shift_handles(node, input),
+    }
+}
+
+/// Phase Shift's handle: at the far end of its arc, the
 /// input's phase turned by the Offset knob, or at the offset itself
 /// before the first reading.
 fn shift_handles(node: &Node, input: Option<f32>) -> Vec<HandlePlace> {
@@ -236,7 +260,7 @@ pub(crate) fn live(form: &RingForm, node: &Node, now: &RingInputs) -> (RingLive,
             }
         }
     }
-    (live, shift_handles(node, input))
+    (live, handles(form, node, input))
 }
 
 /// The settings a ring says on focus: Phase Ratio's ratio, Phase Shift's
@@ -506,10 +530,16 @@ impl RingSteps {
 /// spoken line's still sentences, the name and the settings.
 pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, form: &RingForm, node: &Node, key: u64) -> FaceValue {
     let (picture, handles) = picture(form, node);
+    // Rotation has a stop outside each step.
+    let stops = rotation(form, node).map(|(_, steps)| {
+        let places = (0..steps).map(|step| phase_ring::step_place(step, steps));
+        vec![super::stops(node, param!(gate::EUCLID, "rotation").name(), places)]
+    });
     let mut parts = vec![format!("{}.", super::name(d, face, &node.params))];
     parts.extend(settings(d, node));
     FaceValue {
         handles,
+        stops: stops.unwrap_or_default(),
         line: parts.join(" "),
         parts,
         key,
