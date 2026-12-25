@@ -7,6 +7,8 @@ use kudelma_core::{input, output, param};
 use kudelma_modules::{clock, filter, fx, gate, lfo, osc};
 use kudelma_ui_core::{Key, Modifiers};
 
+mod set_to_now;
+
 /// The example patch with nothing selected, so the inspector shows patch
 /// info, drawn by the runtime.
 fn patch_info() -> Ui {

@@ -887,6 +887,7 @@ impl Message {
                     | M::ParamValue { .. }
                     | M::ValueDraftClear
                     | M::Choice { .. }
+                    | M::SetToNow { .. }
                     | M::Range { .. }
                     | M::FullRange { .. }
                     | M::Slid { .. }

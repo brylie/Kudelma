@@ -8,3 +8,6 @@ pub(super) const NON_KNOB: &[ParamKey] = &[
     param!(lfo::LFO, "note"),
     param!(lfo::LFO, "shape"),
 ];
+/// The lfo set's part of [`super::INSPECTOR_ONLY`]: where the wave begins,
+/// which is set once and not played.
+pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[param!(lfo::LFO, "start")];

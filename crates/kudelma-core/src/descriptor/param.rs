@@ -125,6 +125,11 @@ pub struct ParamOptions {
     /// play something other than the input's default. Set with
     /// [`ParamSpec::unplugged`] (ADR-0066).
     pub unplugged: Option<Unplugged>,
+    /// The display value of the same module that reads where the thing this
+    /// parameter sets is now, in the parameter's own unit. The inspector's
+    /// row then has a "Set to now" button, which copies it. Set with
+    /// [`ParamSpec::set_to_now`]. Spec: `docs/design/p1-modules.md`, LFO.
+    pub now: Option<&'static str>,
     /// What one arrow key press adds on a number widget, in the parameter's
     /// unit, for a value whose useful step is a whole unit, not 1% of its
     /// range. Shift is 10 times finer. Set with [`ParamSpec::key_step`]
@@ -352,6 +357,7 @@ impl ParamOptions {
         default_range: None,
         shown_when: None,
         unplugged: None,
+        now: None,
         key_step: None,
         percent: false,
         share_of_range: false,
@@ -1013,6 +1019,15 @@ impl ParamSpec {
     /// Marks the parameter as a whole number.
     pub const fn integer(mut self) -> Self {
         self.options.integer = true;
+        self
+    }
+
+    /// Gives the parameter's row in the inspector a "Set to now" button that
+    /// copies the module's display value `display` into it, such as the place
+    /// of an LFO's wave into its Start. The registry refuses a name the
+    /// module does not display, and a whole-number parameter.
+    pub const fn set_to_now(mut self, display: &'static str) -> Self {
+        self.options.now = Some(display);
         self
     }
 

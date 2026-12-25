@@ -35,9 +35,10 @@ A slow wave, from 50 a second to one in 7 days, or a note length at the tempo, o
 |---|---|---|---|
 | **Rate mode** (`rate_mode`) | Hertz, Time, or Notes | Hertz | How the wave's speed is set while the phase input has no cable: waves a second, the time one wave lasts, or a note length at the tempo. |
 | **Rate** (`rate`) | 0.01 to 50 Hz, logarithmic | 1 Hz | How many waves a second. An assignment on it speeds the wave up and slows it down. |
-| **Time** (`time`) | 60 to 604800 s, logarithmic | 600 s | How long one wave lasts, from a minute to 7 days. The LFO starts at the beginning of the wave when the patch opens. |
+| **Time** (`time`) | 60 to 604800 s, logarithmic | 600 s | How long one wave lasts, from a minute to 7 days. When the patch opens, the wave begins at Start. |
 | **Note length** (`note`) | 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | 1 bar | How long the wave lasts, as a note at the tempo. Cycles fits more waves into it. |
 | **Cycles** (`cycles`) | 1 to 16, whole numbers | 1 | How many waves fit in one note length, or in one cycle of the phase input with a cable in it. |
+| **Start** (`start`) | 0 to 1 (shown as 0% to 100%) | 0% | Where in its cycle the wave begins: when the patch opens, and at a reset. Turning it does not move a wave that runs. |
 | **Shape** (`shape`) | Sine, Triangle, Ramp up, Ramp down, Square, or Wavetable | Sine | The wave: sine, triangle, ramp up, ramp down, square, or the table, read at Position. |
 | **Amount** (`amount`) | -1 to 1 | 1 | How much of the wave the four wave outputs give. Below 0 turns it upside down; 0 leaves a flat line at Offset. |
 | **Offset** (`offset`) | -1 to 1 | 0 | Added to the four wave outputs after Amount. Amount 0.5 and Offset 0.5 give a wave from 0 to 1. Nothing is clipped. |

@@ -62,6 +62,9 @@ pub(crate) enum Message {
     /// A choice name was picked: value `min + choice` of the parameter, as one
     /// undo step (panels.md, Choice names).
     Choice { module: u32, index: usize, choice: usize },
+    /// Set to now on a parameter's row: copies the display value it names
+    /// into it, as one undo step (p1-modules.md, LFO).
+    SetToNow { module: u32, index: usize },
     /// A range was picked in a parameter's **Range** selector: index `range`
     /// of the ranges it offers (`docs/design/control-ranges.md`).
     Range { module: u32, index: usize, range: usize },
@@ -606,6 +609,10 @@ pub struct ParamRow {
     /// "Not used in AD" while the module's mode hides this parameter's
     /// control on the tile (ADR-0030). The row stays, so it can be set.
     pub unused: Option<String>,
+    /// True when the row has the **Set to now** button: the parameter reads a
+    /// display value, and is in use.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub to_now: bool,
     pub mode: ParamMode,
     /// Whether a dragged output can target this row.
     #[serde(skip)]
@@ -1047,6 +1054,7 @@ impl App {
             Message::DepthText { id, text } => self.type_depth_draft(id, text),
             Message::DepthSubmit { id } => self.submit_depth_draft(id),
             Message::ValueDraftClear => self.clear_value_draft(),
+            Message::SetToNow { module, index } => self.set_to_now(module, index),
             Message::Range { module, index, range } => self.set_range(module, index, range),
             Message::FullRange { module, index } => self.set_full_range(module, index),
             Message::Slid { module, index, value } => {
@@ -1185,6 +1193,7 @@ impl App {
             label: spec.label,
             description: spec.description.into(),
             name: hover.name,
+            to_now: spec.options.now.is_some() && unused.is_none(),
             unused,
             field,
             value: shown,
@@ -1198,6 +1207,26 @@ impl App {
             spec: *spec,
             ui: ids::row(id, ids::Kind::Param, spec.name),
         })
+    }
+
+    /// Copies the display value that parameter `index` of `module` names into
+    /// it, as one undo step, and says the new value. Nothing where the
+    /// module gives no such value.
+    fn set_to_now(&mut self, module: u32, index: usize) {
+        let id = ModuleId(module);
+        let controller = &self.session.controller;
+        let found = controller.graph().node(id).and_then(|node| {
+            let spec = node.descriptor.params.get(index)?;
+            let now = spec.options.now?;
+            let at = node.descriptor.displays.iter().position(|d| d.name == now)?;
+            Some((*spec, spec.clamp(controller.display(id, at)?)))
+        });
+        if let Some((spec, value)) = found {
+            self.turn_param(module, index, value);
+            self.close_slider_gesture();
+            self.alerts
+                .announce(format!("{} set to {}", spec.label, param::format(&spec, value)));
+        }
     }
 
     /// The note on a mapping row when a sub-patch surface narrows what MIDI

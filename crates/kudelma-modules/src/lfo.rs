@@ -41,6 +41,7 @@ pub static LFO: ModuleDescriptor = ModuleDescriptor {
         TIME_PARAM,
         NOTE_PARAM,
         CYCLES_PARAM,
+        START_PARAM,
         SHAPE_PARAM,
         AMOUNT_PARAM,
         OFFSET_PARAM,
@@ -181,13 +182,31 @@ const RATE_MODE_PARAM: ParamSpec = ParamSpec {
 .unplugged(
     "phase",
     &["runs at its own rate", "runs over its own time", "follows the tempo"],
-    &["rate", "time", "note"],
+    &["rate", "time", "note", "start"],
 );
+
+/// `start`: where in its cycle a wave of its own begins. It is read when the
+/// wave begins and never moves one that runs.
+const START_PARAM: ParamSpec = ParamSpec {
+    name: "start",
+    label: "Start",
+    description: "Where in its cycle the wave begins: when the patch opens, and at a reset. Turning it does not move a wave that runs.",
+    min: 0.0,
+    max: 1.0,
+    default: 0.0,
+    unit: "",
+    options: ParamOptions::DEFAULT,
+}
+.percent()
+.set_to_now("phase_now")
+.shown_when("rate_mode", OWN);
 
 /// The choices of `rate_mode` that show each control.
 const HERTZ: &[u32] = &[0];
 /// The wave lasts a time, from a minute to days.
 const TIME: &[u32] = &[1];
+/// The wave runs by itself.
+const OWN: &[u32] = &[0, 1];
 /// The wave follows the transport.
 const NOTES: &[u32] = &[2];
 
@@ -211,7 +230,7 @@ const RATE_PARAM: ParamSpec = ParamSpec {
 const TIME_PARAM: ParamSpec = ParamSpec {
     name: "time",
     label: "Time",
-    description: "How long one wave lasts, from a minute to 7 days. The LFO starts at the beginning of the wave when the patch opens.",
+    description: "How long one wave lasts, from a minute to 7 days. When the patch opens, the wave begins at Start.",
     min: 60.0,
     max: 604_800.0,
     default: 600.0,
@@ -617,7 +636,7 @@ struct Lfo {
     source: Source,
     /// The followed phase's place at the last reset, where this copy's
     /// cycle starts. 0 in line with the source.
-    start: f64,
+    origin: f64,
     /// One reader of the table for each wave output, each with its own
     /// level pick and ramp (wavetables.md, rule 14).
     readers: [Reader; 4],
@@ -634,8 +653,10 @@ struct Lfo {
     /// face's dot.
     now: f32,
     /// Whether this LFO has played a frame. Panic leaves a wave in Time
-    /// where it is, and a new one starts at 0.
+    /// where it is, and one that has not played begins at `begin`.
     played: bool,
+    /// Where in its cycle a wave of its own begins, from 0 to 1.
+    begin: f32,
 }
 
 impl Lfo {
@@ -644,6 +665,7 @@ impl Lfo {
     const TIME: usize = param_index!(LFO, "time");
     const NOTE: usize = param_index!(LFO, "note");
     const CYCLES: usize = param_index!(LFO, "cycles");
+    const START: usize = param_index!(LFO, "start");
     const SHAPE: usize = param_index!(LFO, "shape");
     const AMOUNT: usize = param_index!(LFO, "amount");
     const OFFSET: usize = param_index!(LFO, "offset");
@@ -679,7 +701,8 @@ impl Lfo {
             phasor: Phasor::new(),
             reset: EdgeDetector::new(),
             source: Source::Own,
-            start: 0.0,
+            origin: 0.0,
+            begin: LFO.params[Self::START].default,
             readers: std::array::from_fn(|_| Reader::new(config.sample_rate)),
             position: Smoothed::new(position.default, config.sample_rate, position.options.smooth_seconds),
             reading: false,
@@ -739,9 +762,10 @@ impl Module for Lfo {
         // A return to bar 1 or a new time signature starts the bar afresh, so
         // an LFO that follows it is in line with it again.
         if matches!(self.source, Source::Note(_)) && transport.jumped() {
-            self.start = 0.0;
+            self.origin = 0.0;
         }
         let position_mod = io.param(Self::POSITION);
+        let begin_mod = io.param(Self::START);
         let table = io.wavetable(Self::TABLE);
         let ([phase_in, reset_in], [out, out90, out180, out270, phase_out]) = io.split::<2, 5>();
         for i in 0..out.len() {
@@ -775,7 +799,7 @@ impl Module for Lfo {
             };
             if source != self.source {
                 self.source = source;
-                self.start = 0.0;
+                self.origin = 0.0;
             }
             let driven = source != Source::Own;
             let corner = skew_corner(skew, if driven { SKEW_DRIVEN } else { skew_limit(own_hz) });
@@ -790,23 +814,24 @@ impl Module for Lfo {
                 if reset {
                     // Inside one cycle: a huge place would swallow every
                     // later phase in the subtraction below.
-                    self.start = if phase.is_finite() { phase - phase.floor() } else { 0.0 };
+                    self.origin = if phase.is_finite() { phase - phase.floor() } else { 0.0 };
                 }
-                let x = (phase - self.start) * cycles;
+                let x = (phase - self.origin) * cycles;
                 let p = if x.is_finite() { x - x.floor() } else { 0.0 };
                 // Free running goes on from the last phase used, with no jump.
                 self.phasor.set(p);
                 self.phasor.phase()
             } else {
-                // The wave starts at phase 0, then the phase moves on. A
-                // reset starts it at 0 again, on its own frame.
-                if reset {
-                    self.phasor.reset();
+                // The wave begins at Start, then the phase moves on. A
+                // reset takes it there again, on its own frame.
+                if reset || !self.played {
+                    self.phasor.set(f64::from(begin_mod.at_or(i, self.begin)));
                 }
                 let p = self.phasor.phase();
                 self.phasor.advance(own_hz / self.sample_rate);
                 p
             };
+            self.played = true;
             // The position glides on every shape, so it is where it would be
             // when the shape becomes Wavetable.
             let base = self.position.tick();
@@ -852,7 +877,6 @@ impl Module for Lfo {
             phase_out[i] = p;
             self.now = p;
         }
-        self.played |= !out.is_empty();
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -865,6 +889,7 @@ impl Module for Lfo {
                 self.rate_hz = value;
             }
             Self::CYCLES => self.cycles = f64::from(value.round().max(1.0)),
+            Self::START => self.begin = value,
             Self::SHAPE => self.shape = value as u8,
             Self::AMOUNT => self.amount.set_target(value),
             Self::OFFSET => self.offset.set_target(value),
@@ -892,12 +917,14 @@ impl Module for Lfo {
     /// not what makes a player press Panic (p1-modules.md, LFO).
     fn reset(&mut self) {
         if !(self.played && self.mode == RateMode::Time) {
+            // The next frame begins the wave at Start.
+            self.played = false;
             self.phasor.reset();
             self.now = 0.0;
         }
         self.reset.reset();
         self.source = Source::Own;
-        self.start = 0.0;
+        self.origin = 0.0;
         let target = self.rate.target();
         self.rate.reset(target);
         self.amount.reset(self.amount.target());

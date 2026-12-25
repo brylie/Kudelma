@@ -558,8 +558,8 @@ fn a_new_note_length_is_in_line_with_the_bar() {
     assert_eq!(phase, [0.5; 4]);
 }
 
-/// A bare LFO in Time at `rate` frames a second, whose wave lasts `seconds`,
-/// at `phase`.
+/// A bare LFO in Time at `rate` frames a second, whose wave lasts `seconds`
+/// and already runs, at `phase`.
 fn slow(rate: f32, seconds: f32, phase: f64) -> Lfo {
     let mut m = Lfo::new(&ModuleConfig {
         sample_rate: rate,
@@ -569,6 +569,7 @@ fn slow(rate: f32, seconds: f32, phase: f64) -> Lfo {
     m.set_param(Lfo::TIME, seconds);
     m.reset();
     m.phasor.set(phase);
+    m.played = true;
     m
 }
 
@@ -659,4 +660,87 @@ fn a_new_time_does_not_move_the_wave() {
         assert!((phase[0] - last).abs() < 1e-6, "{} after {last}", phase[0]);
         last = phase[99];
     }
+}
+
+/// A wave of its own begins at Start: on its first frame, at the Reset
+/// input, and in Hertz after Panic, at every block size. Panic leaves a
+/// wave in Time where it is.
+#[test]
+fn a_wave_of_its_own_begins_at_start() {
+    let quiet = [0.0; 480];
+    for block in [1, 77, 480] {
+        for mode in [HERTZ, TIME] {
+            let mut m = made([mode, 48.0, 1.0, 0.0], block);
+            m.set_param(Lfo::START, 0.25);
+            let [out, .., first] = play_all(m.as_mut(), &quiet, &quiet, false, block);
+            assert_eq!(first[0], 0.25, "mode {mode}, block {block}");
+            assert_eq!(out[0], 1.0, "the top of the sine");
+            assert!(first[479] > 0.25, "it moves on");
+            let mut reset = quiet;
+            reset[100] = 1.0;
+            let [.., again] = play_all(m.as_mut(), &quiet, &reset, false, block);
+            assert_eq!(again[100], 0.25, "the Reset input, mode {mode}, block {block}");
+            assert_ne!(again[99], 0.25);
+            m.reset();
+            let [.., after] = play_all(m.as_mut(), &quiet, &quiet, false, block);
+            if mode == HERTZ {
+                assert_eq!(after[0], 0.25, "Panic in Hertz, block {block}");
+            } else {
+                assert!((after[0] - again[479]).abs() < 1e-6, "Panic in Time, block {block}");
+            }
+        }
+    }
+}
+
+/// Turning Start does not move a wave that runs.
+#[test]
+fn a_turn_of_start_does_not_move_the_wave() {
+    let quiet = [0.0; 100];
+    let mut plain = made([HERTZ, 48.0, 1.0, 0.0], 64);
+    let mut turned = made([HERTZ, 48.0, 1.0, 0.0], 64);
+    play_all(plain.as_mut(), &quiet, &quiet, false, 64);
+    play_all(turned.as_mut(), &quiet, &quiet, false, 64);
+    turned.set_param(Lfo::START, 0.6);
+    assert_eq!(
+        play_all(plain.as_mut(), &quiet, &quiet, false, 64),
+        play_all(turned.as_mut(), &quiet, &quiet, false, 64)
+    );
+}
+
+/// In Notes, and with a cable in the phase input, the place comes from
+/// outside, so Start does nothing, at a reset too; and the wave goes on
+/// from its place when it runs by itself again.
+#[test]
+fn start_does_nothing_while_the_wave_follows() {
+    let ramp: Vec<f32> = (0..200).map(|n| n as f32 / 400.0).collect();
+    let mut reset = vec![0.0; 200];
+    reset[50] = 1.0;
+    for (mode, cabled) in [(NOTES, false), (HERTZ, true), (TIME, true)] {
+        let mut plain = made([mode, 1.0, 1.0, 0.0], 64);
+        let mut set = made([mode, 1.0, 1.0, 0.0], 64);
+        set.set_param(Lfo::START, 0.4);
+        let expected = play_all(plain.as_mut(), &ramp, &reset, cabled, 64);
+        let got = play_all(set.as_mut(), &ramp, &reset, cabled, 64);
+        assert_eq!(got, expected, "mode {mode}, cabled {cabled}");
+        let last = got[4][199];
+        set.set_param(Lfo::RATE_MODE, HERTZ);
+        let [.., after] = play_all(set.as_mut(), &[0.0; 10], &[0.0; 10], false, 64);
+        assert!((after[0] - last).abs() < 0.01, "{} after {last}", after[0]);
+    }
+}
+
+/// A schedule swap goes on exactly where the wave is, whatever Start says.
+#[test]
+fn a_swap_does_not_go_back_to_start() {
+    let quiet = [0.0; 480];
+    let mut old = made([HERTZ, 48.0, 1.0, 0.0], 64);
+    old.set_param(Lfo::START, 0.25);
+    play_all(old.as_mut(), &quiet, &quiet, false, 64);
+    let mut new = made([HERTZ, 48.0, 1.0, 0.0], 64);
+    new.set_param(Lfo::START, 0.25);
+    assert!(new.copy_state_from(old.as_ref()));
+    assert_eq!(
+        play_all(new.as_mut(), &quiet, &quiet, false, 64),
+        play_all(old.as_mut(), &quiet, &quiet, false, 64)
+    );
 }

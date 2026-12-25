@@ -488,6 +488,9 @@ pub(super) fn param_row(
             if let Some(reason) = p.field.as_ref().and_then(|field| field.error.as_deref()) {
                 parts.push(warning(reason, looks.danger).key("field_error"));
             }
+            if p.to_now {
+                parts.push(set_to_now(label));
+            }
             if p.mapping.is_some() {
                 parts.push(midi(module, p, label, None, looks));
             }
@@ -908,6 +911,20 @@ fn range_select(range: &RangeRow, looks: Looks) -> Element {
 
 /// The Range select's first option: the parameter's full range.
 pub(crate) const FULL: &str = "Full";
+
+/// A row's **Set to now** button (`<row>/now`), which copies where the thing
+/// is now into the parameter (p1-modules.md, LFO).
+fn set_to_now(label: &str) -> Element {
+    // The words on the button come first in its name (WCAG 2.2, SC 2.5.3).
+    let spoken = format!("Set to now, {label}");
+    Element::text("Set to now", style::SMALL_TEXT)
+        .padding(Padding::all(style::SPACE_HAIR))
+        .looks(ButtonRole::Plain.looks())
+        .key("now")
+        .focusable()
+        .takes_first(ESCAPE)
+        .access(Access::new(Role::Button, spoken).action(Action::Click))
+}
 
 /// A row's MIDI part (`<row>/midi`): the mapping line, with Learn in learn
 /// mode, the control it is mapped to otherwise, and Options and × while it
