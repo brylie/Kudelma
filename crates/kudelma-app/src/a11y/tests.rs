@@ -888,7 +888,7 @@ fn gate_shapers_hidden_times_are_not_reached() {
     let stops = |ui: &mut crate::ui_test::Ui| -> Vec<String> {
         let tree = ui.a11y_tree();
         let tile = tree.node_by_id(&tile_id(shaper.0));
-        let names = ["Length", "Delay", "Note length", "Note delay"];
+        let names = ["Length", "Delay", "Note length", "Note delay", "Length percent"];
         let inside: Vec<_> = tile.children();
         inside
             .iter()
@@ -912,6 +912,7 @@ fn gate_shapers_hidden_times_are_not_reached() {
     const SECONDS: f32 = 0.0;
     const NOTES: f32 = 1.0;
     const FROM_INPUT: f32 = 2.0;
+    const PERCENT: f32 = 3.0;
     let focus = |ui: &mut crate::ui_test::Ui, bind: &str| {
         let node = widget_node(ui, shaper.0, index(bind));
         let _ = reader(ui, request(Action::Focus, node, None));
@@ -941,6 +942,9 @@ fn gate_shapers_hidden_times_are_not_reached() {
         Some("Note delay"),
         "the closest to Note length"
     );
+
+    pick(&mut ui, "length_mode", PERCENT);
+    assert_eq!(stops(&mut ui), ["Length percent", "Note delay"]);
 
     pick(&mut ui, "length_mode", SECONDS);
     pick(&mut ui, "delay_mode", SECONDS);
@@ -3928,7 +3932,7 @@ fn the_question_reports_its_highlight_and_takes_a_screen_reader_answer() {
     // Opened as the app opens it, so it takes the focus to its safe
     // answer (row 3b): New with a change not saved.
     ui.app_mut().edit(|app| {
-        app.session.controller.add_module(&osc::SINE).unwrap();
+        app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
         app.commit();
     });
     ui.send(Message::File(crate::FileAction::New));
@@ -3967,7 +3971,7 @@ fn the_question_has_focus_over_a_focused_outline_row() {
         "a row has the panel's focus"
     );
     ui.app_mut().edit(|app| {
-        app.session.controller.add_module(&osc::SINE).unwrap();
+        app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
         app.commit();
     });
     ui.send(Message::File(crate::FileAction::New));
@@ -3997,7 +4001,7 @@ fn a_covered_runtime_menu_is_not_reported_and_refuses_a_click() {
                 ui.app_mut().overlays.help = Some(crate::help::Help::shortcuts());
             } else {
                 ui.app_mut().edit(|app| {
-                    app.session.controller.add_module(&osc::SINE).unwrap();
+                    app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
                     app.commit();
                 });
                 ui.send(Message::File(crate::FileAction::New));
@@ -5014,7 +5018,7 @@ fn a_control_bound_to_an_empty_slot_is_disabled_and_says_why() {
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1"),
         PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice")),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
     ],
@@ -6595,10 +6599,15 @@ fn every_built_faces_node_is_in_the_tree_at_every_zoom_step() {
 fn an_unpatched_mixer_strip_is_veiled_and_still_reachable() {
     let mut app = crate::tests::app();
     let c = &mut app.session.controller;
-    let source = c.add_module(&osc::SINE).unwrap();
+    let source = c.add_module(&osc::OSCILLATOR).unwrap();
     let mixer = c.add_module(&mix::MIXER).unwrap();
-    c.connect_ports(source, output!(osc::SINE, "out"), mixer, input!(mix::MIXER, "in1"))
-        .unwrap();
+    c.connect_ports(
+        source,
+        output!(osc::OSCILLATOR, "out"),
+        mixer,
+        input!(mix::MIXER, "in1"),
+    )
+    .unwrap();
     c.set(mixer, param!(mix::MIXER, "solo2"), 1.0).unwrap();
     app.commit();
     let mut ui = crate::ui_test::Ui::with_app(app);

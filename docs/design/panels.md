@@ -31,6 +31,7 @@ Every panel uses the same widget set.
 | Fader, horizontal or vertical | Continuous values where a long throw helps. |
 | Toggle | On or off. |
 | Select list | Any named choice, as a menu. |
+| Two-way box | A choice of exactly two names, which a click changes ([two-way box](panel-widgets.md#two-way-box)). |
 | Button | A momentary action or trigger. |
 | XY pad | Two parameters at once. |
 
@@ -106,7 +107,7 @@ A module with several rows of data and several outputs for each row, such as the
 - [x] Every built-in on and off parameter is named Off and On, and every toggle and button holds one (`on_and_off_parameters_are_named`, `every_named_choice_is_a_list_or_a_toggle`).
 
 - [x] Every built-in panel puts its result view first, then its choices, then its continuous controls (test over the registry, by widget kind and row).
-- [x] Every named choice a built-in tile shows is a select list or a toggle, except Clock's Note length and Gate Shaper's Note length and Note delay (test over the registry). A choice kept in the inspector, such as Selector's Repeats, is not on the tile.
+- [x] Every named choice a built-in tile shows is a select list or a toggle, except the note lengths on Clock, Repeater, Gate Shaper, and the note modules, which are knobs (test over the registry). A choice kept in the inspector, such as Selector's Repeats, is not on the tile.
 - [x] Every built-in list shows each of its names whole, and its text stays inside its box (tests).
 - [x] The focus ring of a list, a number, and a knob covers no letter of its own words, and none of a list or a number near it, on every built-in panel, at 100% and 200% (test). It covers no letter of another knob's caption either (test).
 - [x] A parameter can declare `shown_when`; its widget is hidden while the condition is false, the tile keeps its width, a row with a hidden widget is centred again, and the tile gets shorter only when whole rows empty (tests). Envelope Sustain and Release in AD mode, LFO Rate and Cycles by sync mode, MIDI Controller's controller number, and Scope's Level with Auto on use it.
@@ -361,7 +362,7 @@ Opened by a right-click, Alt+Enter, Shift+F10, the Menu key, or a screen reader'
 - **Every item:** last, **Add to selection**, or **Remove from selection** when it is selected, also when it is the only one. *Why:* a screen reader's Click selects one item alone, and it has no other way to select several. *Why last:* what the item itself can do comes first.
 - **An item in a selection of several** has **Group** and **Delete** for all of them, **Remove from selection** for itself, and nothing more. Group that cannot act is dimmed and says why: "Select a control", or "A frame cannot hold a frame".
 - **A widget:** **Show as**, **Reset clip** on a meter with a clip light, **Caption…**, on the front panel **Controller slot…**, and **Unexpose**.
-  - **Show as** is a group of radio items, one for each widget of the same group ([panel widgets](panel-widgets.md#the-baseline-set)), such as Knob, Fader, Horizontal fader, and Number. For a named choice it offers a select list; for on and off a toggle too. No widget shows every choice at once ([Panel layout](#panel-layout), principle 6). The widget the module itself shows is always offered. The chosen one has the mark. The new widget has its own size, and keeps its corner where there is room, else it goes to the nearest free place. A widget with one choice has no group.
+  - **Show as** is a group of radio items, one for each widget of the same group ([panel widgets](panel-widgets.md#the-baseline-set)), such as Knob, Fader, Horizontal fader, and Number. For a named choice it offers a select list; for on and off a toggle too; for exactly two names, neither held back, a two-way box too. No widget shows every choice at once ([Panel layout](#panel-layout), principle 6). The widget the module itself shows is always offered. The chosen one has the mark. The new widget has its own size, and keeps its corner where there is room, else it goes to the nearest free place. A widget with one choice has no group.
   - **Caption…** and **Controller slot…** go to the inspector's row ([Edit](#edit)). Controller slot… is there where its row is.
 - **A label:** **Edit text…** and **Delete**.
 - **A frame:** **Rename…** and **Ungroup**.
@@ -424,7 +425,7 @@ panel: Some(Panel(
 ```
 
 - `bind` names an exposed item. A panel with no `panel` field gets the derived one ([exposed controls](#exposed-controls-in-a-sub-patch)). Exposing alone never adds the field.
-- `kind` is one of Knob, Fader, HorizontalFader, Number, Toggle, Select, Button, Light, Readout, Meter, Scope, and Crossings, a whole crossing grid ([below](#a-crossing-grid-on-a-designed-panel)). What else a widget needs, such as a button's mode, comes from the item. *Why:* the module says these, and a copy in the file could disagree with it.
+- `kind` is one of Knob, Fader, HorizontalFader, Number, Toggle, Select, TwoWay, Button, Light, Readout, Meter, Scope, and Crossings, a whole crossing grid ([below](#a-crossing-grid-on-a-designed-panel)). What else a widget needs, such as a button's mode, comes from the item. *Why:* the module says these, and a copy in the file could disagree with it.
 - The file lists widgets, labels, and frames each in [reading order](#focus-order). A file in another order is read, and saved in this one, with nothing said: it is not a repair. *Why:* the order in the list is the order the keys and a screen reader go in, so there is one order to keep, and moving a widget and moving it back leaves the file as it was.
 - `at` is the column and row of the top-left corner. `caption` is the text under the widget on this panel, and what a screen reader calls it there. *Why:* the spoken name must hold the words on the screen (WCAG 2.2, 2.5.3). `slot` is the controller slot of a widget on the front panel. On another panel it is kept and does nothing. `size` is written for a meter or a scope that is larger than its own size. A field that is not set is not written.
 - A library file's panel is the panel of the sub-patch it becomes, and opening the file alone keeps it ([sub-patches](sub-patches.md)).
@@ -467,7 +468,7 @@ A whole crossing grid exposed on a surface ([sub-patches, Exposing a whole cross
 - **One kind.** Crossings is the only kind a grid can have, and no other item can be shown as one. Show as has no choices for it.
 - **One size.** A grid cannot be made larger or smaller: Wider, Narrower, Taller and Shorter say "Routing has one size." *Why:* its cells are as small as a cell can be and still show its number and its bar ([panel widgets, Crossing grid](panel-widgets.md#crossing-grid)), and a larger grid would only add space between them.
 - **Moving and frames** work as for any widget.
-- **Unexpose and Delete** leave the grid on the panel and say "A crossing grid can't be unexposed yet." A grid leaves the panel with its Matrix, and the inspector exposes and unexposes one crossing from its own row.
+- **Unexpose and Delete** take the whole grid off, every part, in one undo step, at every level that exposed it again: "Removed from the panel: 1 control." **Rename** renames the whole grid ([sub-patches, Exposing a whole crossing grid](sub-patches.md#exposing-a-whole-crossing-grid)).
 
 **When the panel does not draw the grid,** the sub-patch tile's inspector says why, in words a screen reader reads too:
 
@@ -767,6 +768,16 @@ A built-in panel gives a widget a size of its own where the kind's own size woul
 
 - **The registry refuses a panel that does not fit its module:** a binding to a parameter or display value the module does not have, a toggle or button on a parameter that does not match it, a button whose mode is missing, out of range, or the same parameter, a widget outside the panel, or two widgets that overlap, unless they [share a place](#a-shared-place). *Why:* a third-party module gets the same checks as a built-in one, at registration, not as a broken tile later.
 - **Built-in panels:** a knob for every parameter except the noise seed, MIDI Note's channel and bend range, and Button's `mode`, which stay in the inspector. Button's `on` is the button, not a knob. MIDI Note and Voice Assigner each have a light for their gate. Envelope has none: its face's dot shows the level ([envelope](envelope.md#panel)). Clock Divide has a [trigger light](#lights-for-one-sample-triggers) on its output, and each phase module has one beside its Trigger jack.
+
+#### Either of two conditions
+
+**Status:** Implemented. Code: `ParamSpec::or_when` in `kudelma-core/src/descriptor/param.rs`, and `ShownWhen::conditions` in `param/shown_when.rs` beside it.
+
+- A control may have a second condition, on another choice parameter (`or_when`). It shows while either condition holds. Repeater's Count shows in Burst, whatever the time mode, and in Fit, whatever the mode.
+- The registry checks the second condition as it checks the first.
+- While neither holds, the inspector names the choice of the first condition: "Not used in While high".
+- Such a control shares no place with another.
+- *Why:* two modes of one module can use the same setting. Without it, the control shows where it does nothing, or hides where it plays.
 
 #### A shared place
 
@@ -1304,7 +1315,7 @@ These wait for Default panels to be Agreed, in M4.
 
 ## Exposed controls in a sub-patch
 
-**Status:** Agreed, M2 (2026-11-01), with [sub-patches](sub-patches.md). Implemented for parameters (slice 3 of [#51](https://github.com/brylie/LoomDSP/issues/51), 2026-11-07). Implemented for displays ([#701](https://github.com/brylie/LoomDSP/issues/701)). Curves and step grids are [#281](https://github.com/brylie/LoomDSP/issues/281) and [#287](https://github.com/brylie/LoomDSP/issues/287). The derived panel for a sub-patch with no designed panel places the exposed items by the Agreed flow and wrap rules of the [Default panels layout](#layout-1), in the order they were exposed. Decision: [ADR-0025](../adr/0025-one-design-language-and-derived-panels.md). Requirements: FR-ENCAP-03, FR-PANEL-03, FR-PANEL-09.
+**Status:** Agreed, M2 (2026-11-01), with [sub-patches](sub-patches.md). Implemented for parameters (slice 3 of [#51](https://github.com/brylie/LoomDSP/issues/51), 2026-11-07). Implemented for displays ([#701](https://github.com/brylie/LoomDSP/issues/701)). Of the 24 widget kinds, these can be exposed today: as a parameter, a knob, a fader, a number, a toggle, a select list, an XY pad, a range, and a button that latches (a momentary button's parameter is a live gesture); a crossing grid, whole ([sub-patches](sub-patches.md#exposing-a-whole-crossing-grid)); and as a display, a light, a readout, a meter, a scope, and a face that shows a display (its contour level, its bar, or its lamp column). Not yet: a ring, a level history, a spectrum, an XY scope, a shape, keys, a step grid, a curve, a step grid's view choice, and a chord field. Curves and step grids are [#281](https://github.com/brylie/LoomDSP/issues/281) and [#287](https://github.com/brylie/LoomDSP/issues/287). The derived panel for a sub-patch with no designed panel places the exposed items by the Agreed flow and wrap rules of the [Default panels layout](#layout-1), in the order they were exposed. Decision: [ADR-0025](../adr/0025-one-design-language-and-derived-panels.md). Requirements: FR-ENCAP-03, FR-PANEL-03, FR-PANEL-09.
 
 **Code:** `crates/kudelma-app/src/surface.rs` is the one place that leads from a surface widget to its item and to the inner module. Which item each widget of a surface shows is worked out once per edit and kept in `crates/kudelma-patch/src/hierarchy/surfaces.rs`. `crates/kudelma-patch/src/panel.rs` puts right a designed panel that does not match the exposed items.
 

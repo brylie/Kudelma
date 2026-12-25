@@ -163,7 +163,7 @@ fn place_of(layout: &FaceLayout, point: Point) -> HandlePlace {
         x: (point.x - plot.x) / plot.width.max(f32::EPSILON),
         y: 1.0 - (point.y - plot.y) / plot.height.max(f32::EPSILON),
         shown: true,
-        lifted: false,
+        lifted: None,
     }
 }
 
@@ -175,7 +175,7 @@ pub fn end_place(layout: &FaceLayout, picture: &BarPicture, style: &Style) -> Ha
     cells(layout, picture, style)
         .last()
         .map(|cell| HandlePlace {
-            lifted: picture.rows().1 > 1,
+            lifted: (picture.rows().1 > 1).then_some(super::Lift::Swing),
             ..place_of(layout, Point::new(cell.x + cell.width, cell.center_y()))
         })
         .unwrap_or_default()
@@ -279,7 +279,8 @@ pub(crate) fn marks(layout: &FaceLayout, picture: &BarPicture, live: &BarLive, s
 /// The words under the row: "Bar 12" at the left and "beat 3 of 4" at the
 /// right, or for a count "Step 3" and "of 16", or for pulses "Pulse 3",
 /// "Pulse 4: through", or "Waiting" and "of 4", each with the point it stands
-/// at, on the row's middle line below the cells.
+/// at, on the row's middle line below the cells. Past the set count the right
+/// one is empty, since "of 4" is not true there.
 pub fn words(layout: &FaceLayout, picture: &BarPicture, live: &BarLive, style: &Style) -> [(String, Point); 2] {
     let plot = layout.plot;
     let below = plot.y + style.faces.bar.cell.min(plot.height);
@@ -287,15 +288,20 @@ pub fn words(layout: &FaceLayout, picture: &BarPicture, live: &BarLive, style: &
     let y = below + room * 0.5;
     let beats = picture.beats().max(1);
     let beat = live.beat.min(beats - 1) + 1;
+    let of = if live.step > beats {
+        String::new()
+    } else {
+        format!("of {beats}")
+    };
     let (left, right) = if let Some(fires) = picture.fires {
         let left = match live.step {
             0 => "Waiting".to_string(),
             step if step == fires + 1 => format!("Pulse {step}: through"),
             step => format!("Pulse {step}"),
         };
-        (left, format!("of {beats}"))
+        (left, of)
     } else if picture.steps {
-        (format!("Step {}", live.step.max(beat)), format!("of {beats}"))
+        (format!("Step {}", live.step.max(beat)), of)
     } else {
         (format!("Bar {}", live.bar), format!("beat {beat} of {beats}"))
     };

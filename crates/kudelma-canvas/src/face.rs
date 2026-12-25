@@ -403,10 +403,28 @@ pub struct HandlePlace {
     pub y: f32,
     /// False when every axis of the handle is hidden by a mode.
     pub shown: bool,
-    /// True when the dot stands `faces.handle.lift` over its point, tied to
-    /// it by a thin line, where a dot on the point would hide what is there
-    /// (module-faces.md, The look of a handle).
-    pub lifted: bool,
+    /// The side its dot stands on, `faces.handle.lift` off its point and
+    /// tied to it by a thin line, where a dot on the point would hide what is
+    /// there or be hidden by it (module-faces.md, The look of a handle).
+    /// `None` for a dot on its point.
+    pub lifted: Option<Lift>,
+}
+
+/// How a lifted handle stands off its point (module-faces.md, The look of a
+/// handle).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Lift {
+    /// Over it, and round to its right side near the plot's top.
+    #[default]
+    Swing,
+    /// Straight over it, or straight under it where the plot has no room
+    /// above: never beside it.
+    Upright,
+    /// Straight over it, always: the side a drag holds
+    /// ([`crate::PanelValues::hold_sides`]).
+    Above,
+    /// Straight under it, always.
+    Below,
 }
 
 /// One value a handle can stop at: where the handle stands for it, and the
@@ -640,11 +658,17 @@ impl FaceLayout {
     /// lifted. The mark, the press target, and the focus ring are round it.
     pub fn handle_centre(&self, place: HandlePlace) -> Point {
         let point = self.handle_point(place);
-        if place.lifted {
-            handle::lifted(point, self.plot)
-        } else {
-            point
-        }
+        place
+            .lifted
+            .map_or(point, |side| handle::lifted(point, self.plot, side))
+    }
+
+    /// How a lifted handle at `place` stands now: for [`Lift::Upright`], the
+    /// side it is on, and else its own way.
+    pub fn handle_side(&self, place: HandlePlace) -> Option<Lift> {
+        place
+            .lifted
+            .map(|lift| handle::side(self.handle_point(place), self.plot, lift))
     }
 
     /// The point a handle moves: on a phase ring, by its phase and its
@@ -677,6 +701,15 @@ impl FaceLayout {
             ),
             Size::new(width, LEGEND_ROW),
         ))
+    }
+
+    /// The well as it is drawn: the area, less its inset at each side.
+    pub(crate) fn well(&self) -> Rect {
+        let (rect, inset) = (self.area, DARK.faces.well.inset);
+        Rect::new(
+            Point::new(rect.x + inset, rect.y),
+            Size::new((rect.width - 2.0 * inset).max(0.0), rect.height),
+        )
     }
 
     /// A handle's drawn square.
@@ -1001,13 +1034,8 @@ fn well(layout: &FaceLayout, face: &FaceView, style: &Style) -> Option<Shape> {
     if matches!(face.archetype, Archetype::Lamps { .. }) {
         return None;
     }
-    let rect = layout.area;
-    let inset = style.faces.well.inset;
     let shape = Shape::new(
-        Rect::new(
-            Point::new(rect.x + inset, rect.y),
-            Size::new((rect.width - 2.0 * inset).max(0.0), rect.height),
-        ),
+        layout.well(),
         style.faces.well.radius,
         style.surfaces.face_well,
         Color::TRANSPARENT,
@@ -1105,7 +1133,7 @@ pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, style: &Style
         FacePicture::Contour(_) | FacePicture::Transfer(_) | FacePicture::Wave(_)
     );
     for (index, place) in value.handles.iter().enumerate().filter(|(_, place)| place.shown) {
-        if lined && !place.lifted {
+        if lined && place.lifted.is_none() {
             cutoff_line(layout, *place, style, &mut shapes);
         }
         shapes.extend(handle::marks(layout, value, index, style));
@@ -1147,82 +1175,9 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
     }
 }
 
-/// The line style of output `output`'s curve, by its place in the module's
-/// output list: the marks and spaces along it, empty for a solid line (H2).
-/// A face draws at most four responses, so each style means one output.
-pub(crate) fn line_style(output: usize, style: &Style) -> &[f32] {
-    let lines = &style.faces.curve.lines;
-    match output {
-        1 => &lines.dash,
-        2 => &lines.dot,
-        3 => &lines.dash_dot,
-        _ => &[],
-    }
-}
-
-/// A joined line's pieces (each with whether it is drawn) cut by `pattern`,
-/// marks and spaces in turn, along the line's length from its start. An
-/// undrawn piece still has its length, so a pattern keeps its place.
-///
-/// A piece draws as a capsule, which reaches half of `width` past each end,
-/// so a mark is shortened by `width` and shows at its own length. A mark no
-/// longer than `width` is a dot.
-pub(crate) fn cut(pieces: &[(Point, Point, bool)], pattern: &[f32], width: f32) -> Vec<(Point, Point)> {
-    let period: f32 = pattern.iter().sum();
-    // A pattern shorter than the line is wide shows no space.
-    if pattern.is_empty() || !period.is_finite() || period < width {
-        return pieces
-            .iter()
-            .filter(|(.., drawn)| *drawn)
-            .map(|&(from, to, _)| (from, to))
-            .collect();
-    }
-    // Where each mark's capsule starts and ends in one period.
-    let mut at = 0.0;
-    let marks: Vec<(f32, f32)> = pattern
-        .chunks(2)
-        .map(|pair| {
-            let (start, end) = (at, at + pair[0]);
-            at += pair.iter().sum::<f32>();
-            if pair[0] > width {
-                (start + width * 0.5, end - width * 0.5)
-            } else {
-                let middle = (start + end) * 0.5;
-                (middle, middle)
-            }
-        })
-        .collect();
-    let mut out = Vec::new();
-    let mut start = 0.0;
-    for &(from, to, drawn) in pieces {
-        let delta = to - from;
-        let length = delta.x.hypot(delta.y);
-        let end = start + length;
-        if drawn && length > 0.0 {
-            let along = |at: f32| {
-                let t = (at - start) / length;
-                Point::new(from.x + delta.x * t, from.y + delta.y * t)
-            };
-            let mut base = (start / period).floor() * period;
-            while base < end {
-                for &(a, b) in &marks {
-                    let (a, b) = (base + a, base + b);
-                    if a == b {
-                        // A dot belongs to the one piece its centre is on.
-                        if start <= a && a < end {
-                            out.push((along(a), along(a)));
-                        }
-                    } else if a.max(start) < b.min(end) {
-                        out.push((along(a.max(start)), along(b.min(end))));
-                    }
-                }
-                base += period;
-            }
-        }
-        start = end;
-    }
-    out
-}
+mod strokes;
+use strokes::crossings;
+pub(crate) use strokes::{cut, line_style};
 
 /// A curve's line at `width`, cut to its output's line style.
 fn curve_pieces(layout: &FaceLayout, curve: &FaceCurve, width: f32, style: &Style) -> Vec<(Point, Point)> {
@@ -1263,21 +1218,6 @@ fn curve_points<'a>(
             .filter(|(from, to)| from < to)
             .map(move |(from, to)| (at(from), at(to), drawn(from, to)))
     })
-}
-
-/// Where a piece from height `y0` to height `y1` crosses the floor and the
-/// top, in order, from 0 at the piece's start to 1 at its end. An edge it
-/// does not cross is at one of its ends.
-fn crossings(y0: f32, y1: f32) -> [f32; 2] {
-    let at = |edge: f32| {
-        if y0 == y1 {
-            0.0
-        } else {
-            ((edge - y0) / (y1 - y0)).clamp(0.0, 1.0)
-        }
-    };
-    let (floor, top) = (at(0.0), at(1.0));
-    [floor.min(top), floor.max(top)]
 }
 
 /// The thicker line over a curve while its face has focus and it is the
