@@ -208,7 +208,7 @@ The event that marks the end of a cycle is a **trigger**. In Kudelma a trigger o
 |---|---|
 | `kudelma_dsp::phase::Phasor` | The running phase and its step limit, usable outside a patch. |
 | `core.phase.generator` | Makes a phase at a pitch, with a `Phasor`, to share or to bend. With a cable, follows a phase and restarts its own copy. |
-| `core.osc.sine`, `saw`, `pulse`, `triangle` | Run the same phase from their own pitch while their phase input has no cable ([oscillators](../design/oscillators.md)). |
+| `core.osc.oscillator` | Runs the same phase from its own pitch while its phase input has no cable ([oscillators](../design/oscillators.md)). |
 | `kudelma_dsp::oscillator` | Shapes from a phase. A function takes the true step, and a struct works it out from the last phase. |
 | `core.phase.from-clock` (Clock to Phase) | A phase from triggers, by measuring the time between them. |
 | `core.clock.divide` (Clock Divide) | Passes on the first trigger after a reset, then every Nth. |

@@ -53,7 +53,7 @@ fn row(names: &[&str], cables: &[(u32, u32)]) -> Level {
         id: at as u32,
         name: (*name).to_string(),
         number: None,
-        icon: TileIcon::Module(osc::SAW.id),
+        icon: TileIcon::Module(osc::OSCILLATOR.id),
         sink: false,
         sub_patch: false,
     });
@@ -661,7 +661,7 @@ fn a_square_shows_its_modules_icon() {
     assert_eq!(
         icons,
         [
-            kudelma_style::module_icon(osc::SAW.id),
+            kudelma_style::module_icon(osc::OSCILLATOR.id),
             Some(DARK.icons.sub_patch),
             None
         ]

@@ -75,7 +75,7 @@ Patch(
         PatchModule(id: 1, kind: "core.clock.clock@2"),
         PatchModule(id: 2, kind: "core.mod.random@1", params: {"low": -0.1, "high": 0.1}),
         PatchModule(id: 3, kind: "core.voice.assign@1", params: {"voices": 8, "mode": "Oldest"}),
-        PatchModule(id: 4, kind: "core.osc.saw@1"),
+        PatchModule(id: 4, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 5, kind: "core.mod.envelope@1", params: {"release": 1.5}),
         PatchModule(id: 6, kind: "core.level.amplifier@1", params: {"gain": 0.2}),
         PatchModule(id: 7, kind: "core.voice.merge@1"),

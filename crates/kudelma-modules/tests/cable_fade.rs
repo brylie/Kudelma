@@ -79,9 +79,14 @@ fn render_changing(
 fn sine(parts: &mut EngineParts) -> ModuleId {
     let c = &mut parts.controller;
     let phase = c.add_module(&phase::PHASE).unwrap();
-    let sine = c.add_module(&osc::SINE).unwrap();
-    c.connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
-        .unwrap();
+    let sine = c.add_module(&osc::OSCILLATOR).unwrap();
+    c.connect_ports(
+        phase,
+        output!(phase::PHASE, "phase"),
+        sine,
+        input!(osc::OSCILLATOR, "phase"),
+    )
+    .unwrap();
     sine
 }
 
@@ -123,8 +128,13 @@ fn pulling_a_sine_from_a_filter_ramps_its_input_to_zero() {
         let source = sine(&mut parts);
         let seen = window(&mut parts);
         let c = &mut parts.controller;
-        c.connect_ports(source, output!(osc::SINE, "out"), seen, input!(level::SCALE, "in"))
-            .unwrap();
+        c.connect_ports(
+            source,
+            output!(osc::OSCILLATOR, "out"),
+            seen,
+            input!(level::SCALE, "in"),
+        )
+        .unwrap();
         c.commit().unwrap();
         let input = c.input(seen, input!(level::SCALE, "in")).unwrap();
         let out = render_changing(&mut parts, frames, at, block, |parts| {
@@ -157,7 +167,7 @@ fn pulling_a_sine_from_a_filter_ramps_its_input_to_zero() {
         let c = &mut parts.controller;
         let svf = c.add_module(&filter::SVF).unwrap();
         let audio = c.add_module(&io::AUDIO_OUT).unwrap();
-        c.connect_ports(source, output!(osc::SINE, "out"), svf, input!(filter::SVF, "in"))
+        c.connect_ports(source, output!(osc::OSCILLATOR, "out"), svf, input!(filter::SVF, "in"))
             .unwrap();
         c.connect_ports(
             svf,
@@ -449,10 +459,18 @@ fn nothing_fades_on_load_or_without_a_cable_change() {
     let seen = window(&mut parts);
     parts
         .controller
-        .connect_ports(source, output!(osc::SINE, "out"), seen, input!(level::SCALE, "in"))
+        .connect_ports(
+            source,
+            output!(osc::OSCILLATOR, "out"),
+            seen,
+            input!(level::SCALE, "in"),
+        )
         .unwrap();
     assert_eq!(parts.controller.commit().unwrap().cable_fades, 0, "first schedule");
-    let output = parts.controller.output(source, output!(osc::SINE, "out")).unwrap();
+    let output = parts
+        .controller
+        .output(source, output!(osc::OSCILLATOR, "out"))
+        .unwrap();
     parts
         .controller
         .add_probe(output, kudelma_core::ProbeKind::MeterAndScope)
@@ -474,7 +492,12 @@ fn nothing_fades_on_load_or_without_a_cable_change() {
         }
         parts
             .controller
-            .connect_ports(source, output!(osc::SINE, "out"), seen, input!(level::SCALE, "in"))
+            .connect_ports(
+                source,
+                output!(osc::OSCILLATOR, "out"),
+                seen,
+                input!(level::SCALE, "in"),
+            )
             .unwrap();
         parts.controller.commit().unwrap();
         render(&mut parts, 1_000, 64, &[]).0
@@ -631,7 +654,12 @@ fn a_faded_edit_is_deterministic() {
         let seen = window(&mut parts);
         parts
             .controller
-            .connect_ports(source, output!(osc::SINE, "out"), seen, input!(level::SCALE, "in"))
+            .connect_ports(
+                source,
+                output!(osc::OSCILLATOR, "out"),
+                seen,
+                input!(level::SCALE, "in"),
+            )
             .unwrap();
         parts.controller.commit().unwrap();
         let input = parts.controller.input(seen, input!(level::SCALE, "in")).unwrap();
@@ -895,15 +923,16 @@ fn a_stereo_source_into_a_running_mono_filter_fades_both_sides() {
         let mut parts = engine();
         let source = sine(&mut parts);
         let c = &mut parts.controller;
-        let saw = c.add_module(&osc::SAW).unwrap();
+        let saw = c.add_module(&osc::OSCILLATOR).unwrap();
+        c.set(saw, param!(osc::OSCILLATOR, "shape"), 2.0).unwrap(); // Saw
         let join = c.add_module(&mix::JOIN).unwrap();
         let svf = c.add_module(&filter::SVF).unwrap();
         let out = c.add_module(&io::AUDIO_OUT).unwrap();
-        c.connect_ports(source, output!(osc::SINE, "out"), join, input!(mix::JOIN, "left"))
+        c.connect_ports(source, output!(osc::OSCILLATOR, "out"), join, input!(mix::JOIN, "left"))
             .unwrap();
-        c.connect_ports(saw, output!(osc::SAW, "out"), join, input!(mix::JOIN, "right"))
+        c.connect_ports(saw, output!(osc::OSCILLATOR, "out"), join, input!(mix::JOIN, "right"))
             .unwrap();
-        c.connect_ports(source, output!(osc::SINE, "out"), svf, input!(filter::SVF, "in"))
+        c.connect_ports(source, output!(osc::OSCILLATOR, "out"), svf, input!(filter::SVF, "in"))
             .unwrap();
         c.connect_ports(svf, output!(filter::SVF, "low_pass"), out, input!(io::AUDIO_OUT, "in"))
             .unwrap();
@@ -1032,7 +1061,7 @@ fn a_divide_moved_across_zero_stays_under_the_ceiling() {
     let minus = constant(&mut parts, -1.0);
     parts
         .controller
-        .connect_ports(source, output!(osc::SINE, "out"), divide, input!(math::DIV, "a"))
+        .connect_ports(source, output!(osc::OSCILLATOR, "out"), divide, input!(math::DIV, "a"))
         .unwrap();
     parts
         .controller
@@ -1073,7 +1102,7 @@ fn a_divide_moved_across_zero_stays_under_the_ceiling() {
     let minus = constant(&mut plain, -1.0);
     plain
         .controller
-        .connect_ports(source, output!(osc::SINE, "out"), divide, input!(math::DIV, "a"))
+        .connect_ports(source, output!(osc::OSCILLATOR, "out"), divide, input!(math::DIV, "a"))
         .unwrap();
     plain
         .controller
@@ -1100,7 +1129,12 @@ fn engine_with_sine() -> EngineParts {
     let seen = window(&mut parts);
     parts
         .controller
-        .connect_ports(source, output!(osc::SINE, "out"), seen, input!(level::SCALE, "in"))
+        .connect_ports(
+            source,
+            output!(osc::OSCILLATOR, "out"),
+            seen,
+            input!(level::SCALE, "in"),
+        )
         .unwrap();
     parts.controller.commit().unwrap();
     parts
@@ -1286,7 +1320,7 @@ mod mixers {
                 .controller
                 .connect_ports(
                     first,
-                    kudelma_core::output!(kudelma_modules::osc::SINE, "out"),
+                    kudelma_core::output!(kudelma_modules::osc::OSCILLATOR, "out"),
                     seen,
                     kudelma_core::input!(kudelma_modules::level::SCALE, "in"),
                 )
@@ -1302,7 +1336,7 @@ mod mixers {
                 let sum = c.add_module(&kudelma_modules::structure::modes::SUM).unwrap();
                 c.connect_ports(
                     first,
-                    kudelma_core::output!(kudelma_modules::osc::SINE, "out"),
+                    kudelma_core::output!(kudelma_modules::osc::OSCILLATOR, "out"),
                     sum,
                     kudelma_core::input!(kudelma_modules::structure::modes::SUM, "in1"),
                 )
@@ -1864,23 +1898,28 @@ fn blend_patch_on(parts: &mut EngineParts, depth: f32, base: f32) -> kudelma_cor
     let phase = c.add_module(&phase::PHASE).unwrap();
     // 12 · log2(200 / 261.63) semitones below middle C.
     c.set(phase, param!(phase::PHASE, "tune"), -4.65).unwrap();
-    let sine = c.add_module(&osc::SINE).unwrap();
-    c.connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
-        .unwrap();
+    let sine = c.add_module(&osc::OSCILLATOR).unwrap();
+    c.connect_ports(
+        phase,
+        output!(phase::PHASE, "phase"),
+        sine,
+        input!(osc::OSCILLATOR, "phase"),
+    )
+    .unwrap();
     let seen = c.add_module(&level::SCALE).unwrap();
     c.set(seen, param!(level::SCALE, "offset"), base).unwrap();
     let join = c.add_module(&mix::JOIN).unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
     c.connect_ports(seen, output!(level::SCALE, "out"), join, input!(mix::JOIN, "left"))
         .unwrap();
-    c.connect_ports(sine, output!(osc::SINE, "out"), join, input!(mix::JOIN, "right"))
+    c.connect_ports(sine, output!(osc::OSCILLATOR, "out"), join, input!(mix::JOIN, "right"))
         .unwrap();
     c.connect_ports(join, output!(mix::JOIN, "out"), out, input!(io::AUDIO_OUT, "in"))
         .unwrap();
     let id = c
         .assign(
             sine,
-            output!(osc::SINE, "out"),
+            output!(osc::OSCILLATOR, "out"),
             seen,
             param!(level::SCALE, "offset"),
             depth,
@@ -2280,27 +2319,38 @@ fn a_target_that_turns_stereo_during_a_blend_blends_both_sides() {
         let c = &mut parts.controller;
         let lfo_phase = c.add_module(&phase::PHASE).unwrap();
         c.set(lfo_phase, param!(phase::PHASE, "octave"), -3.0).unwrap();
-        let lfo = c.add_module(&osc::SINE).unwrap();
+        let lfo = c.add_module(&osc::OSCILLATOR).unwrap();
         c.connect_ports(
             lfo_phase,
             output!(phase::PHASE, "phase"),
             lfo,
-            input!(osc::SINE, "phase"),
+            input!(osc::OSCILLATOR, "phase"),
         )
         .unwrap();
         let svf = c.add_module(&filter::SVF).unwrap();
         let join = c.add_module(&mix::JOIN).unwrap();
         let out = c.add_module(&io::AUDIO_OUT).unwrap();
-        c.connect_ports(source, output!(osc::SINE, "out"), svf, input!(filter::SVF, "in"))
+        c.connect_ports(source, output!(osc::OSCILLATOR, "out"), svf, input!(filter::SVF, "in"))
             .unwrap();
-        c.connect_ports(source, output!(osc::SINE, "out"), join, input!(mix::JOIN, "left"))
+        c.connect_ports(source, output!(osc::OSCILLATOR, "out"), join, input!(mix::JOIN, "left"))
             .unwrap();
-        c.connect_ports(source, output!(osc::SINE, "out"), join, input!(mix::JOIN, "right"))
-            .unwrap();
+        c.connect_ports(
+            source,
+            output!(osc::OSCILLATOR, "out"),
+            join,
+            input!(mix::JOIN, "right"),
+        )
+        .unwrap();
         c.connect_ports(svf, output!(filter::SVF, "low_pass"), out, input!(io::AUDIO_OUT, "in"))
             .unwrap();
         let id = c
-            .assign(lfo, output!(osc::SINE, "out"), svf, param!(filter::SVF, "cutoff"), 0.3)
+            .assign(
+                lfo,
+                output!(osc::OSCILLATOR, "out"),
+                svf,
+                param!(filter::SVF, "cutoff"),
+                0.3,
+            )
             .unwrap();
         c.commit().unwrap();
         let (left, right) = render_with_changes(
@@ -2413,9 +2463,9 @@ fn probed_phase(parts: &mut EngineParts, tune: f32) -> ModuleId {
 /// A Sine module straight into the audio output.
 fn sine_out(parts: &mut EngineParts) -> ModuleId {
     let c = &mut parts.controller;
-    let sine = c.add_module(&osc::SINE).unwrap();
+    let sine = c.add_module(&osc::OSCILLATOR).unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
-    c.connect_ports(sine, output!(osc::SINE, "out"), out, input!(io::AUDIO_OUT, "in"))
+    c.connect_ports(sine, output!(osc::OSCILLATOR, "out"), out, input!(io::AUDIO_OUT, "in"))
         .unwrap();
     sine
 }
@@ -2449,15 +2499,20 @@ fn ideal_sine(tune: Option<f32>, shift: bool, frames: usize, block: usize) -> Ve
                 shifter,
                 output!(phase::SHIFT, "phase"),
                 sine,
-                input!(osc::SINE, "phase"),
+                input!(osc::OSCILLATOR, "phase"),
             )
             .unwrap();
         } else {
-            c.connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
-                .unwrap();
+            c.connect_ports(
+                phase,
+                output!(phase::PHASE, "phase"),
+                sine,
+                input!(osc::OSCILLATOR, "phase"),
+            )
+            .unwrap();
         }
     }
-    let output = parts.controller.output(sine, output!(osc::SINE, "out")).unwrap();
+    let output = parts.controller.output(sine, output!(osc::OSCILLATOR, "out")).unwrap();
     parts
         .controller
         .add_probe(output, kudelma_core::ProbeKind::MeterAndScope)
@@ -2507,7 +2562,12 @@ fn a_phase_cable_plugged_moved_or_pulled_fades_what_the_sine_feeds() {
         let played = render_changing(&mut parts, frames, at, block, |parts| {
             parts
                 .controller
-                .connect_ports(other, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
+                .connect_ports(
+                    other,
+                    output!(phase::PHASE, "phase"),
+                    sine,
+                    input!(osc::OSCILLATOR, "phase"),
+                )
                 .unwrap();
         });
         assert_eq!(parts.controller.last_report().cable_fades, 2, "plugged, block {block}");
@@ -2520,13 +2580,23 @@ fn a_phase_cable_plugged_moved_or_pulled_fades_what_the_sine_feeds() {
         let other = probed_phase(&mut parts, 7.0);
         parts
             .controller
-            .connect_ports(first, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
+            .connect_ports(
+                first,
+                output!(phase::PHASE, "phase"),
+                sine,
+                input!(osc::OSCILLATOR, "phase"),
+            )
             .unwrap();
         parts.controller.commit().unwrap();
         let played = render_changing(&mut parts, frames, at, block, |parts| {
             parts
                 .controller
-                .connect_ports(other, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
+                .connect_ports(
+                    other,
+                    output!(phase::PHASE, "phase"),
+                    sine,
+                    input!(osc::OSCILLATOR, "phase"),
+                )
                 .unwrap();
         });
         assert_eq!(parts.controller.last_report().cable_fades, 2, "moved, block {block}");
@@ -2540,10 +2610,15 @@ fn a_phase_cable_plugged_moved_or_pulled_fades_what_the_sine_feeds() {
         let other = probed_phase(&mut parts, 7.0);
         parts
             .controller
-            .connect_ports(other, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
+            .connect_ports(
+                other,
+                output!(phase::PHASE, "phase"),
+                sine,
+                input!(osc::OSCILLATOR, "phase"),
+            )
             .unwrap();
         parts.controller.commit().unwrap();
-        let input = parts.controller.input(sine, input!(osc::SINE, "phase")).unwrap();
+        let input = parts.controller.input(sine, input!(osc::OSCILLATOR, "phase")).unwrap();
         let played = render_changing(&mut parts, frames, at, block, |parts| {
             parts.controller.disconnect(input).unwrap();
         });
@@ -2580,7 +2655,7 @@ fn a_phase_shift_replug_fades_what_the_sine_after_it_feeds() {
             shifter,
             output!(phase::SHIFT, "phase"),
             sine,
-            input!(osc::SINE, "phase"),
+            input!(osc::OSCILLATOR, "phase"),
         )
         .unwrap();
         c.commit().unwrap();
@@ -2604,7 +2679,7 @@ fn a_phase_shift_replug_fades_what_the_sine_after_it_feeds() {
             let phase = probed_phase(parts, tune);
             let c = &mut parts.controller;
             let shifter = c.add_module(&phase::SHIFT).unwrap();
-            let sine = c.add_module(&osc::SINE).unwrap();
+            let sine = c.add_module(&osc::OSCILLATOR).unwrap();
             let logic = c.add_module(&logic::LOGIC).unwrap();
             let out = c.add_module(&io::AUDIO_OUT).unwrap();
             c.set(logic, param!(logic::LOGIC, "mode"), 1.0).unwrap();
@@ -2619,11 +2694,16 @@ fn a_phase_shift_replug_fades_what_the_sine_after_it_feeds() {
                 shifter,
                 output!(phase::SHIFT, "phase"),
                 sine,
-                input!(osc::SINE, "phase"),
+                input!(osc::OSCILLATOR, "phase"),
             )
             .unwrap();
-            c.connect_ports(sine, output!(osc::SINE, "out"), logic, input!(logic::LOGIC, "in1"))
-                .unwrap();
+            c.connect_ports(
+                sine,
+                output!(osc::OSCILLATOR, "out"),
+                logic,
+                input!(logic::LOGIC, "in1"),
+            )
+            .unwrap();
             c.connect_ports(logic, output!(logic::LOGIC, "out"), out, input!(io::AUDIO_OUT, "in"))
                 .unwrap();
             shifter
@@ -2672,12 +2752,17 @@ fn an_assignment_from_a_replugged_module_ramps_its_contribution() {
         let first = probed_phase(&mut parts, 0.0);
         let other = probed_phase(&mut parts, 7.0);
         let c = &mut parts.controller;
-        let sine = c.add_module(&osc::SINE).unwrap();
-        c.connect_ports(first, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
-            .unwrap();
+        let sine = c.add_module(&osc::OSCILLATOR).unwrap();
+        c.connect_ports(
+            first,
+            output!(phase::PHASE, "phase"),
+            sine,
+            input!(osc::OSCILLATOR, "phase"),
+        )
+        .unwrap();
         c.assign(
             sine,
-            output!(osc::SINE, "out"),
+            output!(osc::OSCILLATOR, "out"),
             seen,
             param!(level::SCALE, "offset"),
             depth,
@@ -2687,7 +2772,12 @@ fn an_assignment_from_a_replugged_module_ramps_its_contribution() {
         let played = render_changing(&mut parts, frames, at, block, |parts| {
             parts
                 .controller
-                .connect_ports(other, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
+                .connect_ports(
+                    other,
+                    output!(phase::PHASE, "phase"),
+                    sine,
+                    input!(osc::OSCILLATOR, "phase"),
+                )
                 .unwrap();
         });
         assert_eq!(parts.controller.last_report().cable_fades, 1, "block {block}");
@@ -2732,7 +2822,12 @@ fn a_phase_bundle_replugged_to_mono_fades_the_voices_out() {
         let value = constant(&mut parts, phase);
         parts
             .controller
-            .connect_ports(value, output!(math::CONSTANT, "out"), sine, input!(osc::SINE, "phase"))
+            .connect_ports(
+                value,
+                output!(math::CONSTANT, "out"),
+                sine,
+                input!(osc::OSCILLATOR, "phase"),
+            )
             .unwrap();
         parts.controller.commit().unwrap();
         render(&mut parts, 1_000, 64, &[]).0[999]
@@ -2749,7 +2844,7 @@ fn a_phase_bundle_replugged_to_mono_fades_the_voices_out() {
             voices,
             output!(test_modules::VOICES, "out"),
             sine,
-            input!(osc::SINE, "phase"),
+            input!(osc::OSCILLATOR, "phase"),
         )
         .unwrap();
         let mono = constant(&mut parts, 0.2);
@@ -2757,7 +2852,12 @@ fn a_phase_bundle_replugged_to_mono_fades_the_voices_out() {
         let played = render_changing(&mut parts, 1_000, at, block, |parts| {
             parts
                 .controller
-                .connect_ports(mono, output!(math::CONSTANT, "out"), sine, input!(osc::SINE, "phase"))
+                .connect_ports(
+                    mono,
+                    output!(math::CONSTANT, "out"),
+                    sine,
+                    input!(osc::OSCILLATOR, "phase"),
+                )
                 .unwrap();
         });
         // Small phases, so the four voices sum under full scale.
@@ -2794,10 +2894,15 @@ fn pulling_a_pm_cable_ramps_the_read_back() {
     let plain = {
         let mut parts = engine();
         let c = &mut parts.controller;
-        let sine = c.add_module(&osc::SINE).unwrap();
+        let sine = c.add_module(&osc::OSCILLATOR).unwrap();
         let audio = c.add_module(&io::AUDIO_OUT).unwrap();
-        c.connect_ports(sine, output!(osc::SINE, "out"), audio, input!(io::AUDIO_OUT, "in"))
-            .unwrap();
+        c.connect_ports(
+            sine,
+            output!(osc::OSCILLATOR, "out"),
+            audio,
+            input!(io::AUDIO_OUT, "in"),
+        )
+        .unwrap();
         c.commit().unwrap();
         render_changing(&mut parts, frames, AT, 512, |_| {})
     };
@@ -2806,19 +2911,24 @@ fn pulling_a_pm_cable_ramps_the_read_back() {
         let mut parts = engine();
         let quarter = constant(&mut parts, 0.25);
         let c = &mut parts.controller;
-        let sine = c.add_module(&osc::SINE).unwrap();
+        let sine = c.add_module(&osc::OSCILLATOR).unwrap();
         let audio = c.add_module(&io::AUDIO_OUT).unwrap();
-        c.connect_ports(sine, output!(osc::SINE, "out"), audio, input!(io::AUDIO_OUT, "in"))
-            .unwrap();
+        c.connect_ports(
+            sine,
+            output!(osc::OSCILLATOR, "out"),
+            audio,
+            input!(io::AUDIO_OUT, "in"),
+        )
+        .unwrap();
         c.connect_ports(
             quarter,
             output!(math::CONSTANT, "out"),
             sine,
-            input!(osc::SINE, "phase_mod"),
+            input!(osc::OSCILLATOR, "phase_mod"),
         )
         .unwrap();
         c.commit().unwrap();
-        let input = c.input(sine, input!(osc::SINE, "phase_mod")).unwrap();
+        let input = c.input(sine, input!(osc::OSCILLATOR, "phase_mod")).unwrap();
         let out = render_changing(&mut parts, frames, AT, block, |parts| {
             parts.controller.disconnect(input).unwrap();
         });

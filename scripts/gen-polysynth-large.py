@@ -90,10 +90,10 @@ class Patch:
         self.modules = []
         self.cables = []
 
-    def add(self, row, column, kind, params=None, ranges=None, comment=None):
+    def add(self, row, column, kind, params=None, ranges=None, comment=None, label=None):
         """Adds a module on `row` at `column` and returns its ID."""
         module_id = len(self.modules) + 1
-        self.modules.append((module_id, kind, row, column, params or {}, ranges or {}, comment))
+        self.modules.append((module_id, kind, row, column, params or {}, ranges or {}, comment, label))
         return module_id
 
     def cable(self, source, output, target, port):
@@ -108,10 +108,12 @@ class Patch:
                  '        authors: ["Kudelma contributors"],', '        tags: ["polyphonic", "benchmark"],',
                  '        license: "CC0-1.0",', "    ),",
                  "    modules: ["]
-        for module_id, kind, row, column, params, ranges, comment in self.modules:
+        for module_id, kind, row, column, params, ranges, comment, label in self.modules:
             if comment:
                 lines.append(f"        // {comment}")
             fields = [f"id: {module_id}", f'kind: "{kind}@{VERSIONS.get(kind, 1)}"']
+            if label:
+                fields.append(f'label: Some("{label}")')
             if params:
                 fields.append("params: {" + ", ".join(f'"{k}": {value(v)}' for k, v in params.items()) + "}")
             if ranges:
@@ -143,31 +145,31 @@ def number(value):
     return text
 
 
-# The four layers: oscillator, octave of its phase, detune amount and seed,
+# The four layers: the Oscillator's shape, octave of its phase, detune amount and seed,
 # the LFO's pitch offset (key-tracked, about -9 octaves), the filter, its
 # output and settings, the filter envelope, and the amplitude envelope.
 LAYERS = [
     {
-        "osc": "core.osc.saw", "octave": 0.0, "detune": 0.0003, "seed": 1.0, "lfo": -0.9,
+        "shape": "Saw", "octave": 0.0, "detune": 0.0003, "seed": 1.0, "lfo": -0.9,
         "filter": "core.filter.multimode", "filter_out": "low_pass", "filter_params": {"cutoff": 900.0, "resonance": 0.0765223},
         "filter_env": {"attack": 0.005, "decay": 0.4, "sustain": 0.3, "release": 0.8},
         "amp_env": {"attack": 0.01, "decay": 0.5, "sustain": 0.7, "release": 0.8},
     },
     {
-        "osc": "core.osc.pulse", "octave": -1.0, "detune": 0.0004, "seed": 2.0, "lfo": -0.88,
+        "shape": "Pulse", "octave": -1.0, "detune": 0.0004, "seed": 2.0, "lfo": -0.88,
         "osc_params": {"width": 0.35},
         "filter": "core.filter.ladder", "filter_out": "out", "filter_params": {"cutoff": 700.0, "resonance": 0.3},
         "filter_env": {"attack": 0.005, "decay": 0.6, "sustain": 0.3, "release": 0.8},
         "amp_env": {"attack": 0.02, "decay": 0.5, "sustain": 0.6, "release": 0.6},
     },
     {
-        "osc": "core.osc.triangle", "octave": 1.0, "detune": 0.0002, "seed": 3.0, "lfo": -0.92,
+        "shape": "Triangle", "octave": 1.0, "detune": 0.0002, "seed": 3.0, "lfo": -0.92,
         "filter": "core.filter.gentle", "filter_out": "low_pass", "filter_params": {"cutoff": 2000.0},
         "filter_env": {"attack": 0.005, "decay": 0.8, "sustain": 0.3, "release": 0.8},
         "amp_env": {"attack": 0.3, "decay": 0.5, "sustain": 0.8, "release": 1.5},
     },
     {
-        "osc": "core.osc.sine", "octave": 0.0, "detune": 0.0005, "seed": 4.0, "lfo": -0.86,
+        "shape": "Sine", "octave": 0.0, "detune": 0.0005, "seed": 4.0, "lfo": -0.86,
         "filter": "core.filter.multimode", "filter_out": "low_pass", "filter_params": {"cutoff": 1500.0, "resonance": 0.0479128},
         "filter_env": {"attack": 0.005, "decay": 0.5, "sustain": 0.3, "release": 0.8},
         "amp_env": {"attack": 0.5, "decay": 0.5, "sustain": 0.8, "release": 2.0},
@@ -198,9 +200,11 @@ def build():
     for index, layer in enumerate(LAYERS):
         row = index + 1
         spread = p.add(row, 0, "core.voice.spread", {"amount": layer["detune"], "mode": "Random", "seed": layer["seed"]},
-                       {"amount": (-0.01, 0.01)}, comment=f"Layer {index + 1}: {layer['osc'].split('.')[-1]}.")
+                       {"amount": (-0.01, 0.01)}, comment=f"Layer {index + 1}: {layer['shape'].lower()}.")
         phase = p.add(row, 1, "core.phase.generator", {"octave": layer["octave"]})
-        osc = p.add(row, 2, layer["osc"], layer.get("osc_params"))
+        # The Sine is the Oscillator's default, so it is not written.
+        shape = {} if layer["shape"] == "Sine" else {"shape": layer["shape"]}
+        osc = p.add(row, 2, "core.osc.oscillator", {**shape, **layer.get("osc_params", {})}, label=layer["shape"])
         lfo_pitch = p.add(row, 3, "core.level.depth-offset", {"offset": layer["lfo"]}, {"offset": (-1.0, 1.0)})
         lfo_phase = p.add(row, 4, "core.phase.generator")
         lfo = p.add(row, 5, "core.mod.lfo")

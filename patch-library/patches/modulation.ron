@@ -19,7 +19,7 @@ Patch(
         // Keyboard: pitch and gate.
         PatchModule(id: 1, kind: "core.io.midi-note@1"),
         // Audio oscillator: a saw at the keyboard pitch.
-        PatchModule(id: 3, kind: "core.osc.saw@1"),
+        PatchModule(id: 3, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         // Resonant lowpass filter. Its cutoff knob is the base that both
         // assignments move.
         PatchModule(id: 4, kind: "core.filter.multimode@2", params: {"cutoff": 300.0, "resonance": 0.195737}),

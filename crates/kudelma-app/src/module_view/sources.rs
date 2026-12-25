@@ -228,7 +228,7 @@ fn driven(descriptor: &ModuleDescriptor, input: &PortSpec) -> bool {
         !matches!(input.name, "phase" | "reset")
     } else if descriptor.id == chaos::CHAOTIC_SOURCE.id {
         !matches!(input.name, "phase" | "sync")
-    } else if [osc::SINE.id, osc::SAW.id, osc::TRIANGLE.id, osc::PULSE.id].contains(&descriptor.id) {
+    } else if descriptor.id == osc::OSCILLATOR.id {
         input.name != "phase"
     } else if descriptor.id == TRANSPORT.id {
         input.name != "run"
@@ -276,7 +276,7 @@ impl Bench<'_> {
             }
             SignalType::Audio if [display::SCOPE.id, display::XY.id].contains(&descriptor.id) => {
                 let octave = FIRST_OCTAVE + number - 1.0;
-                (self.add(&osc::SINE, Side::Left, &[("octave", octave)]), "out")
+                (self.add(&osc::OSCILLATOR, Side::Left, &[("octave", octave)]), "out")
             }
             SignalType::Audio => (self.add(&osc::NOISE, Side::Left, &[("seed", number)]), "out"),
             // A Clock follows the Transport, so it cannot time its reset.

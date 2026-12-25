@@ -16,7 +16,7 @@ const NESTED: &str = r#"Patch(
             metadata: Metadata(name: "Voice"),
             modules: [
                 PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch"), position: Some((0.0, 0.0))),
-                PatchModule(id: 2, kind: "core.osc.sine@1", position: Some((200.0, 0.0))),
+                PatchModule(id: 2, kind: "core.osc.oscillator@1", position: Some((200.0, 0.0))),
                 PatchModule(id: 3, kind: "core.struct.output@1", label: Some("out"), position: Some((400.0, 0.0))),
             ],
             cables: [
@@ -38,7 +38,7 @@ const NESTED: &str = r#"Patch(
 )"#;
 
 /// The sine's phase input, which the clocked sub-patch feeds.
-const SINE_PHASE_IN: usize = input_index!(osc::SINE, "phase");
+const SINE_PHASE_IN: usize = input_index!(osc::OSCILLATOR, "phase");
 
 /// The app with [`NESTED`] open, no audio.
 fn nested_app() -> App {
@@ -267,7 +267,7 @@ const FLAT: &str = r#"Patch(
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1", position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "core.phase.generator@1", position: Some((200.0, 0.0))),
-        PatchModule(id: 3, kind: "core.osc.sine@1", position: Some((400.0, 0.0))),
+        PatchModule(id: 3, kind: "core.osc.oscillator@1", position: Some((400.0, 0.0))),
         PatchModule(id: 4, kind: "core.io.audio-out@1", position: Some((600.0, 0.0))),
         PatchModule(id: 5, kind: "core.clock.transport@1", position: Some((0.0, 240.0))),
     ],
@@ -648,7 +648,7 @@ fn duplicate_with_the_transport_selected_pairs_copies_with_their_originals() {
             "voice": SubPatch(
                 metadata: Metadata(name: "Voice"),
                 modules: [
-                    PatchModule(id: 1, kind: "core.osc.sine@1"),
+                    PatchModule(id: 1, kind: "core.osc.oscillator@1"),
                     PatchModule(id: 2, kind: "core.struct.output@1", label: Some("out")),
                 ],
                 cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
@@ -692,7 +692,7 @@ fn deleting_everything_keeps_the_transport_and_its_cable_into_a_port() {
                 metadata: Metadata(name: "Clocked"),
                 modules: [
                     PatchModule(id: 1, kind: "core.struct.input@1", label: Some("phase")),
-                    PatchModule(id: 2, kind: "core.osc.sine@1"),
+                    PatchModule(id: 2, kind: "core.osc.oscillator@1"),
                 ],
                 cables: [PatchCable(from: (1, "out"), to: (2, "phase"))],
             ),
@@ -1934,7 +1934,7 @@ fn the_scale_module_is_one_per_patch_and_lives_at_the_top_level() {
     assert_eq!(app.ui_snapshot().status, super::NO_SCALE_INSIDE);
     assert_eq!(scales(&app), 0);
 
-    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.osc.sine@1"), PatchModule(id: 2, kind: "core.pitch.scale@1")], cables: [PatchCable(from: (2, "root"), to: (1, "pitch"))])"#;
+    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.osc.oscillator@1"), PatchModule(id: 2, kind: "core.pitch.scale@1")], cables: [PatchCable(from: (2, "root"), to: (1, "pitch"))])"#;
     let before = app.session.controller.graph().nodes().count();
     app.paste(Point::ORIGIN, kudelma_ui::ClipboardText::Text(text.to_string()));
     assert_eq!(

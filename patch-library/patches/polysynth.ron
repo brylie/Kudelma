@@ -80,7 +80,7 @@ Patch(
             ranges: {"amount": (-0.01, 0.01)},
         ),
         PatchModule(id: 3, kind: "core.phase.generator@1"),
-        PatchModule(id: 4, kind: "core.osc.saw@1"),
+        PatchModule(id: 4, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         // The filter sweep: 0.25 Hz, +/-0.5 octave.
         PatchModule(id: 5, kind: "core.mod.lfo@1", params: {"rate": 0.25}),
         PatchModule(id: 6, kind: "core.level.depth-offset@1", params: {"depth": 0.05}, ranges: {"depth": (-0.1, 0.1)}),

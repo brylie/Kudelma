@@ -62,7 +62,7 @@ Patch(
     metadata: Metadata(name: "Ladder Sweep"),
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1"),
-        PatchModule(id: 2, kind: "core.osc.saw@1"),
+        PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"attack": 0.005, "decay": 0.4, "sustain": 0.2, "curve": 0.5}),
         PatchModule(id: 4, kind: "core.filter.ladder@1", params: {"cutoff": 300, "resonance": 0.7}),
         PatchModule(id: 5, kind: "core.io.audio-out@1"),

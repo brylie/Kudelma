@@ -62,7 +62,7 @@ fn a_link_reads_as_its_label_and_is_a_link_of_its_block() {
 /// the view can draw them and the tree read them from the same blocks.
 #[test]
 fn pieces_carry_bold_code_and_their_link() {
-    let parsed = parse("Use **two** `delay1`, see [Saw](core.osc.saw.md).");
+    let parsed = parse("Use **two** `delay1`, see [Oscillator](core.osc.oscillator.md).");
     let Block::Text { pieces, .. } = &parsed.blocks[0] else {
         panic!("a text block");
     };

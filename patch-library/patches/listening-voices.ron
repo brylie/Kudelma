@@ -60,11 +60,11 @@ Patch(
         PatchModule(id: 7, kind: "core.pitch.quantise@1", position: Some((800.0, 520.0))),
         PatchModule(id: 8, kind: "core.logic.shift-register@1", label: Some("Three steps of one line"), params: {"mode": "Values", "source": "Input"}, position: Some((1180.0, 520.0))),
         // Lead
-        PatchModule(id: 9, kind: "core.osc.sine@1", label: Some("Lead"), position: Some((1680.0, 520.0))),
+        PatchModule(id: 9, kind: "core.osc.oscillator@1", label: Some("Lead"), position: Some((1680.0, 520.0))),
         PatchModule(id: 10, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.005, "decay": 1.5}, position: Some((1960.0, 520.0))),
         PatchModule(id: 11, kind: "core.level.amplifier@1", params: {"gain": 0.3}, position: Some((2460.0, 520.0))),
         // Answer
-        PatchModule(id: 12, kind: "core.osc.triangle@1", label: Some("Answer"), position: Some((1680.0, 1040.0))),
+        PatchModule(id: 12, kind: "core.osc.oscillator@1", label: Some("Answer"), params: {"shape": "Triangle"}, position: Some((1680.0, 1040.0))),
         PatchModule(id: 13, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.05, "decay": 2.5}, position: Some((1960.0, 1040.0))),
         PatchModule(id: 14, kind: "core.level.amplifier@1", params: {"gain": 0.25}, position: Some((2460.0, 1040.0))),
         // Low voice: changes note only while its filter is closed
@@ -74,7 +74,7 @@ Patch(
         PatchModule(id: 23, kind: "core.logic.compare@1", label: Some("Filter closed"), params: {"mode": "Below"}, position: Some((1300.0, 1680.0))),
         PatchModule(id: 17, kind: "core.pitch.quantise@1", label: Some("Low note, held"), params: {"mode": "On trigger"}, position: Some((1700.0, 1420.0))),
         PatchModule(id: 18, kind: "core.pitch.math@1", params: {"octave": -1.0}, position: Some((2040.0, 1420.0))),
-        PatchModule(id: 19, kind: "core.osc.triangle@1", label: Some("Low voice"), position: Some((2480.0, 1420.0))),
+        PatchModule(id: 19, kind: "core.osc.oscillator@1", label: Some("Low voice"), params: {"shape": "Triangle"}, position: Some((2480.0, 1420.0))),
         PatchModule(id: 20, kind: "core.filter.multimode@2", params: {"cutoff": 150.0, "resonance": 0.15}, position: Some((2760.0, 1420.0))),
         PatchModule(id: 21, kind: "core.level.amplifier@1", params: {"gain": 0.18}, position: Some((3060.0, 1420.0))),
         // Listening: the lead's level, and whether it is rising

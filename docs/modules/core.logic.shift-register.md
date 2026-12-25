@@ -74,7 +74,7 @@ Patch(
         PatchModule(id: 2, kind: "core.clock.clock@2", params: {"note": "1/8"}),
         PatchModule(id: 3, kind: "core.logic.shift-register@1", params: {"change": 0.1}),
         PatchModule(id: 4, kind: "core.level.depth-offset@1", params: {"depth": 0.1}),
-        PatchModule(id: 5, kind: "core.osc.saw@1"),
+        PatchModule(id: 5, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 6, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.005, "decay": 0.15}),
         PatchModule(id: 7, kind: "core.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 8, kind: "core.io.audio-out@1"),

@@ -20,7 +20,7 @@ Patch(
     ),
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1", position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "core.osc.saw@1", position: Some((340.0, 0.0))),
+        PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}, position: Some((340.0, 0.0))),
         PatchModule(id: 3, kind: "core.filter.multimode@2", params: {"cutoff": 1400.0, "resonance": 0.0479128}, position: Some((640.0, 0.0))),
         PatchModule(id: 4, kind: "core.fx.ring@1", label: Some("Tremolo"), params: {"mix": 0.5, "frequency": 5.0}, position: Some((960.0, 0.0))),
         PatchModule(id: 5, kind: "core.fx.ring@1", label: Some("Metal"), params: {"mix": 0.4, "frequency": 740.0}, position: Some((1260.0, 0.0))),

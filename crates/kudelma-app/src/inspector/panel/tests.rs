@@ -2130,7 +2130,7 @@ fn the_ring_modulators_modulator_says_what_plays_with_and_without_a_cable() {
     let (ring, sine) = {
         let app = ui.app_mut();
         let ring = app.session.controller.add_module(&fx::ring::RING).unwrap();
-        let sine = app.session.controller.add_module(&osc::SINE).unwrap();
+        let sine = app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
         app.session.positions.insert(ring.0, (900.0, 600.0));
         app.session.positions.insert(sine.0, (600.0, 600.0));
         app.commit();
@@ -2161,7 +2161,7 @@ fn the_ring_modulators_modulator_says_what_plays_with_and_without_a_cable() {
         .controller
         .connect_ports(
             sine,
-            output!(osc::SINE, "out"),
+            output!(osc::OSCILLATOR, "out"),
             ring,
             input!(fx::ring::RING, "modulator"),
         )

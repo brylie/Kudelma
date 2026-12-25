@@ -6,7 +6,7 @@ Patch(
     metadata: Metadata(name: "Check: modulated"),
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1"),
-        PatchModule(id: 3, kind: "core.osc.saw@1"),
+        PatchModule(id: 3, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 4, kind: "core.filter.multimode@2", params: {"cutoff": 300.0, "resonance": 0.195737}),
         // Filter envelope, scaled to +3 octaves (pitch units: 0.1 per octave).
         PatchModule(id: 5, kind: "core.mod.envelope@1", params: {"decay": 0.4, "sustain": 0.2}),

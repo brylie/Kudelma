@@ -222,9 +222,9 @@ fn a_newly_ready_tile_can_precede_an_independent_source() {
     use kudelma_core::{InputRef, OutputRef};
     let mut app = crate::tests::app();
     let controller = &mut app.session.controller;
-    let a = controller.add_module(&osc::SINE).unwrap();
+    let a = controller.add_module(&osc::OSCILLATOR).unwrap();
     let b = controller.add_module(&filter::SVF).unwrap();
-    let c = controller.add_module(&osc::SINE).unwrap();
+    let c = controller.add_module(&osc::OSCILLATOR).unwrap();
     controller
         .connect(OutputRef { module: a, port: 0 }, InputRef { module: b, port: 0 })
         .unwrap();
@@ -810,7 +810,7 @@ fn drawing_changes_preserve_the_structure_and_a_cable_rebuilds_it() {
         .controller
         .connect_ports(
             kudelma_core::ModuleId(saw),
-            output!(osc::SAW, "out"),
+            output!(osc::OSCILLATOR, "out"),
             kudelma_core::ModuleId(scale),
             input!(level::SCALE, "in"),
         )
@@ -985,10 +985,10 @@ fn down_visits_every_tile_and_monitor_only_sections_survive_a_pan() {
     let mut app = crate::ui_test::open_app("subtractive.ron");
     let scope = tile_named(&app, "Scope");
     let c = &mut app.session.controller;
-    let monitor = c.add_module(&osc::SINE).unwrap();
+    let monitor = c.add_module(&osc::OSCILLATOR).unwrap();
     c.connect_ports(
         monitor,
-        output!(osc::SINE, "out"),
+        output!(osc::OSCILLATOR, "out"),
         kudelma_core::ModuleId(scope),
         input!(display::SCOPE, "in"),
     )
@@ -1027,7 +1027,7 @@ fn an_all_heard_patch_has_no_not_heard_section() {
         version: 1,
         metadata: Metadata(name: "Heard"),
         modules: [
-            PatchModule(id: 1, kind: "core.osc.sine@1"),
+            PatchModule(id: 1, kind: "core.osc.oscillator@1"),
             PatchModule(id: 2, kind: "core.io.audio-out@1"),
             PatchModule(id: 3, kind: "core.clock.transport@1"),
         ],
@@ -1047,8 +1047,8 @@ fn tile_moves_reorder_independent_modules_only_at_the_end() {
     use kudelma_canvas::CanvasEvent;
     use kudelma_ui_core::Vector;
     let mut app = crate::tests::app();
-    let first = app.session.controller.add_module(&osc::SINE).unwrap();
-    let second = app.session.controller.add_module(&osc::SINE).unwrap();
+    let first = app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
+    let second = app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
     app.session.positions.insert(first.0, (0.0, 0.0));
     app.session.positions.insert(second.0, (0.0, 500.0));
     app.commit();

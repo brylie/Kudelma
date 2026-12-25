@@ -398,7 +398,7 @@ Patch(
             metadata: Metadata(name: "Voice"),
             modules: [
                 PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch")),
-                PatchModule(id: 2, kind: "core.osc.saw@1"),
+                PatchModule(id: 2, kind: "core.osc.oscillator@1", params: {"shape": "Saw"}),
                 PatchModule(id: 3, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 800.0}),
                 PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out")),
             ],

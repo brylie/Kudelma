@@ -150,7 +150,7 @@ The patch file and the picture are separate files, fetched only when needed.
   "license_terms": {"summary": "…", "url": "https://creativecommons.org/publicdomain/zero/1.0/", "lets_me_change": true, "allows_commercial_use": true},
   "self_playing": true,
   "featured": true,
-  "modules": ["core.io.audio-out@1", "core.osc.sine@1"],
+  "modules": ["core.io.audio-out@1", "core.osc.oscillator@1"],
   "file": "../patches/drifting-drone.ron",
   "bytes": 2310,
   "sha256": "…",

@@ -1,4 +1,4 @@
-# Pulse
+# Oscillator
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
@@ -48,24 +48,31 @@ A pulse wave at the pitch, with a set width and every harmonic that fits, so hig
 
 ## When to use it
 
-Use Pulse for hollow and buzzy sounds. Width sets how much of each cycle is high: 0.5 is a square wave, and narrow widths sound thinner. Moving the width with an LFO gives a slowly changing tone.
+Use Oscillator for a steady tone at a pitch: the sound a synthesizer voice starts from. Shape picks the wave:
 
-Patch a pitch into it and it plays, at middle C with nothing connected. Tune and Octave shift the pitch. A cable into Phase replaces its own phase, and then the wave follows the cable: share one Phase between several oscillators to keep them in step, or bend the phase first for a new wave. It plays only the harmonics that fit below half the sample rate, so high notes do not gain harsh extra tones. That makes a small ripple beside its jumps, up to about 1.2, or 1.4 when it is narrow: put Clamp after it if something needs a hard limit of 1. It still works as a gate or a clock. To brighten the tone with a modulator, patch it into Phase mod: it moves where the wave is read, and a smooth modulator, such as a sine, keeps the pitch.
+- **Sine** is a pure tone with no harmonics: a deep sub bass, a test tone, or either side of frequency modulation.
+- **Triangle** is soft, with few harmonics, between a sine and a square. It suits gentle leads and flute-like sounds.
+- **Saw** is bright, with every harmonic, which a filter can then shape: basses, leads, and brass-like tones.
+- **Pulse** is hollow and buzzy. Width sets how much of each cycle is high: 50% is a square wave, and narrow widths sound thinner. Moving the width with an LFO gives a slowly changing tone. Width shows only on this shape.
+
+Shape can change while a note plays. The change fades over 5 ms, so it does not click. Modulation can move Shape too, up to about 200 changes a second. When it asks for more, some shapes are skipped. To mix two waves fast, use two Oscillators and a [Crossfade](core.mix.crossfade.md).
+
+Patch a pitch into it and it plays, at middle C with nothing connected. Tune and Octave shift the pitch. A cable into Phase replaces its own phase, and then the wave follows the cable: share one phase between several oscillators to keep them in step, or bend the phase first for a new wave. It plays only the harmonics that fit below half the sample rate, so high notes do not gain harsh extra tones. That makes a small ripple beside the jumps of a saw and a pulse, up to about 1.2, or 1.4 for a narrow pulse: put Clamp after it if something needs a hard limit of 1. A pulse still works as a gate or a clock. To brighten the tone with a modulator, patch it into Phase mod: it moves where the wave is read, and a smooth modulator, such as a sine, keeps the pitch.
 
 For hard sync, patch a second Phase Generator into Sync. Each time that phase wraps, the wave starts its cycle again, so the tone takes that phase's pitch, and this oscillator's own pitch, Tune, and Octave move a bright edge through it: sweep Tune for the classic sync sound. The restarts are filtered, so very little aliases. While a Sync cable is in, the wave plays two samples late (42 microseconds at 48 kHz), which the filter needs. Mixed with a copy that is not synced, the two cancel a little near 12 kHz. Sync restarts only the oscillator's own phase: with a cable in Phase, Sync does nothing, so put a [Phase Generator](core.phase.generator.md) in that phase's path instead, and use its Reset.
 
-For a sub octave under another oscillator, share its phase: patch one Phase into that oscillator and into Phase Ratio with Divide at 2 or 4, then Phase Ratio into this Pulse's Phase, at width 0.5 for a square. The sub stays locked to the main wave. The Phase Ratio page has this patch as its example. For a sub under audio that has no phase you can share, such as a sample or a live input, use [Subharmonic](core.fx.subharmonic.md), which follows the input's pitch.
+For a sub octave, share the phase: patch one Phase Generator into this oscillator and into Phase Ratio with Divide at 2 or 4, then Phase Ratio into the Phase of a second Oscillator, on Pulse at a width of 50% for a square. The sub stays locked to the main wave. The Phase Ratio page has this patch as its example. For a sub under audio that has no phase you can share, such as a sample or a live input, use [Subharmonic](core.fx.subharmonic.md), which follows the input's pitch.
 
 ## Example patch
 
-Plays a thin pulse wave at middle C, with no cables in.
+Plays a raw saw wave an octave below middle C, with no cables in.
 
 ```ron example
 Patch(
     version: 1,
-    metadata: Metadata(name: "Pulse Voice"),
+    metadata: Metadata(name: "Saw Voice"),
     modules: [
-        PatchModule(id: 1, kind: "core.osc.pulse@1", params: {"width": 0.25}),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1", params: {"shape": "Saw", "octave": -1.0}),
         PatchModule(id: 2, kind: "core.io.audio-out@1"),
     ],
     cables: [
@@ -79,6 +86,9 @@ Patch(
 - [Oscillators](../design/oscillators.md)
 - [Phase and cycles](../learn/phase-and-cycles.md)
 - [Phase modulation and FM](../learn/phase-modulation.md)
+- [Why feedback FM turns to noise](../learn/feedback-fm.md)
 - [The Phase Mod example patch](../../patch-library/patches/phase-mod.ron)
-- [Saw](core.osc.saw.md)
+- [Subtractive patch](../../patch-library/patches/subtractive.ron)
+- [Sine patch](../../patch-library/patches/sine.ron)
+- [Wavetable](core.osc.wavetable.md), for waves of your own
 - [Phase Ratio](core.phase.ratio.md), for a sub octave

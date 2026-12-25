@@ -6,8 +6,7 @@ const melodies = new Set([
   "level.clamp", "level.constant", "level.depth-offset", "level.remap", "math.constant",
   "math.convert", "math.multiply", "math.subtract", "mix.crossfade", "mix.stereo-join",
   "mix.mid-side-join", "mix.mid-side-split", "mix.mixer", "mix.stereo-split", "mix.width",
-  "mod.curve", "mod.lfo", "osc.additive", "osc.pulse", "osc.saw", "osc.sine",
-  "osc.triangle", "osc.wavetable", "phase.generator", "phase.ratio",
+  "mod.curve", "mod.lfo", "osc.additive", "osc.oscillator", "osc.wavetable", "phase.generator", "phase.ratio",
   "phase.shift", "phase.wrap", "route.distributor", "route.mute",
 ]);
 

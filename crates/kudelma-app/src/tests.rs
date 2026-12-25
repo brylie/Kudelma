@@ -16,7 +16,7 @@ fn a_full_queue_retries_staged_modules() {
         ..EngineConfig::default()
     });
     for _ in 0..9 {
-        app.session.controller.add_module(&osc::SINE).unwrap();
+        app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
     }
     assert!(!app.commit());
     assert!(app.session.retry_commit.is_some());
@@ -200,7 +200,7 @@ fn a_probe_commit_retries_outstanding_removals() {
         parts.engine.process(&mut [0.0; 64], &mut [0.0; 64]);
     }
     let tape = start_stepped_engine(&mut app, parts);
-    let sine = &osc::SINE;
+    let sine = &osc::OSCILLATOR;
     app.add_module(sine, Point::ORIGIN);
     tape.step(64);
     let history = app.session.edits.history.undo_step().unwrap().name().to_owned();
@@ -718,7 +718,7 @@ fn test_modules_are_listed_only_with_the_flag() {
     assert!(app.modules.iter().any(|d| d.id == test_modules::PANEL.id));
 
     let app = self::app();
-    assert!(app.modules.iter().any(|d| d.id == osc::SINE.id));
+    assert!(app.modules.iter().any(|d| d.id == osc::OSCILLATOR.id));
     assert!(!app.modules.iter().any(|d| d.id.starts_with("test.")));
     // The Buffer Reader is a test module with a shipped ID (buffer-reader.md,
     // rule 18).
@@ -922,7 +922,7 @@ fn drives_lists_targets_and_selects_them() {
 fn assignments_keep_their_order_through_a_save() {
     let mut app = app();
     let (env, filter, cutoff, widget) = env_and_filter(&mut app);
-    let other = app.session.controller.add_module(&osc::SINE).unwrap();
+    let other = app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
     app.commit();
     let _ = app.send(Message::Modulation(crate::modulation::Message::Assign {
         source: OutputRef { module: other, port: 0 },
@@ -953,7 +953,7 @@ fn assignments_keep_their_order_through_a_save() {
 /// An envelope and a sine both on the filter cutoff.
 fn two_sources(app: &mut App) -> (ModuleId, ModuleId, ModuleId, usize, usize) {
     let (env, filter, cutoff, widget) = env_and_filter(app);
-    let sine = app.session.controller.add_module(&osc::SINE).unwrap();
+    let sine = app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
     app.commit();
     drop_env(app, env, filter, widget);
     let _ = app.send(Message::Modulation(crate::modulation::Message::Assign {
@@ -1154,11 +1154,11 @@ pub(crate) fn command_key(c: char) -> Message {
 
 /// A sine into an Amplifier, both selected, at known places.
 fn two_selected(app: &mut App) -> (ModuleId, ModuleId) {
-    let sine = app.session.controller.add_module(&osc::SINE).unwrap();
+    let sine = app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
     let vca = app.session.controller.add_module(&level::AMP).unwrap();
     app.session
         .controller
-        .connect_ports(sine, output!(osc::SINE, "out"), vca, input!(level::AMP, "in"))
+        .connect_ports(sine, output!(osc::OSCILLATOR, "out"), vca, input!(level::AMP, "in"))
         .unwrap();
     app.session
         .controller
@@ -1309,7 +1309,7 @@ fn cut_copies_and_deletes_as_one_step() {
     let (sine, vca) = two_selected(&mut app);
     let before = app.session.controller.graph().nodes().count();
     let text = app.cut().unwrap();
-    assert!(text.contains(osc::SINE.id));
+    assert!(text.contains(osc::OSCILLATOR.id));
     assert_eq!(
         app.session.controller.graph().nodes().count(),
         before,
@@ -1736,7 +1736,7 @@ fn a_patch_with_sub_patches_opens() {
                 metadata: Metadata(name: "Voice"),
                 modules: [
                     PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch"), position: Some((10.0, 20.0))),
-                    PatchModule(id: 2, kind: "core.osc.sine@1", position: Some((30.0, 40.0)), size: (12, 6)),
+                    PatchModule(id: 2, kind: "core.osc.oscillator@1", position: Some((30.0, 40.0)), size: (12, 6)),
                     PatchModule(id: 3, kind: "core.struct.output@1", label: Some("out")),
                 ],
                 cables: [
@@ -2279,15 +2279,25 @@ fn a_one_sample_trigger_lights_the_divide_light() {
 fn a_running_engine_fills_the_meter() {
     let mut app = app();
     let phase = app.session.controller.add_module(&phase::PHASE).unwrap();
-    let sine = app.session.controller.add_module(&osc::SINE).unwrap();
+    let sine = app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
     let meter = app.session.controller.add_module(&display::METER).unwrap();
     app.session
         .controller
-        .connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
+        .connect_ports(
+            phase,
+            output!(phase::PHASE, "phase"),
+            sine,
+            input!(osc::OSCILLATOR, "phase"),
+        )
         .unwrap();
     app.session
         .controller
-        .connect_ports(sine, output!(osc::SINE, "out"), meter, input!(display::METER, "in"))
+        .connect_ports(
+            sine,
+            output!(osc::OSCILLATOR, "out"),
+            meter,
+            input!(display::METER, "in"),
+        )
         .unwrap();
     app.commit();
     let d = app.session.controller.graph().node(meter).unwrap().descriptor;
@@ -2595,7 +2605,7 @@ fn the_snapshot_places_what_the_canvas_draws() {
     let (env, sine, filter, _, widget) = two_sources(&mut app);
     app.session
         .controller
-        .connect_ports(sine, output!(osc::SINE, "out"), filter, input!(filter::SVF, "in"))
+        .connect_ports(sine, output!(osc::OSCILLATOR, "out"), filter, input!(filter::SVF, "in"))
         .unwrap();
     app.commit();
     let snapshot = app.ui_snapshot();
@@ -2957,7 +2967,7 @@ fn a_full_patch_refuses_duplicate_and_undo() {
     app.session.controller = parts.controller;
     app.session.engine.stream.keep_idle(parts.engine);
     app.session.engine.stream.set_running(None);
-    let sine = app.session.controller.add_module(&osc::SINE).unwrap();
+    let sine = app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
     assert!(app.commit());
     app.session.selection = BTreeSet::from([sine.0]);
     app.duplicate();
@@ -2973,7 +2983,7 @@ fn a_full_patch_refuses_duplicate_and_undo() {
         app.commit();
     });
     // Something else takes the freed slot.
-    app.session.controller.add_module(&osc::SAW).unwrap();
+    app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
     assert!(app.commit());
     let _ = app.send(Message::Undo);
     assert!(
@@ -3019,7 +3029,7 @@ fn a_full_module_table_says_the_module_was_not_added() {
         max_modules: 1,
         ..EngineConfig::default()
     });
-    let sine = &osc::SINE;
+    let sine = &osc::OSCILLATOR;
     app.add_module(sine, Point::ORIGIN);
     let count = app.session.controller.graph().nodes().count();
 
