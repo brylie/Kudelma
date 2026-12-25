@@ -425,6 +425,33 @@ fn a_group_is_named_once() {
     assert!(said[0].at.y < layout.plot.center().y, "at the top, not the bottom");
 }
 
+/// At any places, the numbers stay inside the ring, clear of the dots and
+/// their white rings, never touch one another, and name each phase once.
+#[test]
+fn the_numbers_never_meet_a_dot_or_one_another() {
+    let (layout, picture) = runners();
+    let (centre, ring) = (frame(&layout).0, radius(&layout, &picture));
+    let inside = ring - fired_side() * 0.5;
+    let place = |n: usize| n as f32 / 24.0;
+    for n in 0..24_usize.pow(3) {
+        let phases = [0.01, place(n % 24), place(n / 24 % 24), place(n / 576)].map(Some);
+        let said = runner_numbers(centre, ring, &phases);
+        let mut named: Vec<usize> = said.iter().flat_map(|(group, _)| group.clone()).collect();
+        named.sort_unstable();
+        assert_eq!(named, [0, 1, 2, 3], "{phases:?}");
+        for (i, (_, room)) in said.iter().enumerate() {
+            for x in [room.x, room.x + room.width] {
+                for y in [room.y, room.y + room.height] {
+                    assert!(Point::new(x, y).distance(centre) <= inside + 0.01, "{phases:?}");
+                }
+            }
+            assert!(said[..i].iter().all(|(_, other)| !touch(*room, *other)), "{phases:?}");
+        }
+    }
+    let apart = runner_numbers(centre, ring, &[0.0, 0.25, 0.5, 0.75].map(Some));
+    assert_eq!(apart.len(), RUNNERS, "a quarter apart, each has its own number");
+}
+
 /// A phase that starts a cycle has a white ring round its dot, and only it;
 /// all four dots are drawn zoomed out too.
 #[test]

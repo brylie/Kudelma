@@ -219,6 +219,65 @@ fn numbers(group: &[usize]) -> String {
     }
 }
 
+/// The room a group's numbers take inside a ring of `radius`, at the group's
+/// middle and as near its dots as they fit: clear of the ring, and of the
+/// white ring a dot may have, so the numbers do not move when one starts.
+fn number_room(centre: Point, radius: f32, phases: &[Option<f32>; RUNNERS], group: &[usize]) -> Rect {
+    use kudelma_style::text::{ABOVE_MIDDLE, DIGITS_BELOW_MIDDLE, text_width};
+    let size = crate::tile_text::LABEL_SIZE;
+    let width = text_width(&numbers(group), size);
+    let height = 2.0 * ABOVE_MIDDLE.max(DIGITS_BELOW_MIDDLE) * size;
+    // The middle of the group, as a direction, so a group round the top is
+    // not said at the bottom.
+    let (x, y) = group
+        .iter()
+        .filter_map(|&n| phases[n])
+        .fold((0.0, 0.0), |(x, y), phase| {
+            let angle = phase * std::f32::consts::TAU;
+            (x + angle.sin(), y + angle.cos())
+        });
+    let angle = f32::atan2(x, y);
+    // The farthest place on that line whose far corner is still inside.
+    let inside = (radius - fired_side() * 0.5).max(0.0);
+    let half = (angle.sin().abs() * width + angle.cos().abs() * height) * 0.5;
+    let spare = inside * inside - (width * width + height * height) * 0.25;
+    let far = ((half * half + spare).max(0.0).sqrt() - half).max(0.0);
+    let at = polar(centre, far, angle / std::f32::consts::TAU);
+    Rect::new(
+        Point::new(at.x - width * 0.5, at.y - height * 0.5),
+        Size::new(width, height),
+    )
+}
+
+/// The numbers inside a ring of `radius`, each with its room: one for each
+/// stack of dots, and one for stacks whose numbers would touch.
+fn runner_numbers(centre: Point, radius: f32, phases: &[Option<f32>; RUNNERS]) -> Vec<(Vec<usize>, Rect)> {
+    let room = |group: Vec<usize>| {
+        let rect = number_room(centre, radius, phases, &group);
+        (group, rect)
+    };
+    let mut said: Vec<_> = groups(phases, radius, RING.dot).into_iter().map(room).collect();
+    // Each turn joins two, so it ends.
+    while let Some((a, b)) = (0..said.len())
+        .flat_map(|b| (0..b).map(move |a| (a, b)))
+        .find(|&(a, b)| touch(said[a].1, said[b].1))
+    {
+        let mut group = said.remove(b).0;
+        group.extend(said.remove(a).0);
+        group.sort_unstable();
+        said.push(room(group));
+    }
+    said.sort_by(|a, b| a.0.cmp(&b.0));
+    said
+}
+
+/// Whether two numbers' rooms leave less than the gap between them that
+/// tells them apart.
+fn touch(a: Rect, b: Rect) -> bool {
+    let gap = RING.fired_width;
+    a.x < b.x + b.width + gap && b.x < a.x + a.width + gap && a.y < b.y + b.height + gap && b.y < a.y + a.height + gap
+}
+
 /// Some words a ring writes, centred at their place.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct RingWords {
@@ -248,23 +307,10 @@ pub(crate) fn words(layout: &FaceLayout, picture: &RingPicture, live: &RingLive)
         });
     }
     if picture.runners {
-        let size = crate::tile_text::LABEL_SIZE;
-        let inside = (radius - (RING.dot + size) * 0.5).max(0.0);
-        // Numbers that would touch are said together.
-        for group in groups(&live.runners, inside, size * 0.8) {
-            // The middle of the group, as a direction, so a group round the
-            // top is not said at the bottom.
-            let (x, y) = group
-                .iter()
-                .filter_map(|&n| live.runners[n])
-                .fold((0.0, 0.0), |(x, y), phase| {
-                    let angle = phase * std::f32::consts::TAU;
-                    (x + angle.sin(), y + angle.cos())
-                });
-            let phase = f32::atan2(x, y) / std::f32::consts::TAU;
+        for (group, text) in runner_numbers(centre, radius, &live.runners) {
             words.push(RingWords {
                 text: numbers(&group),
-                at: polar(centre, inside, phase),
+                at: text.center(),
                 main: false,
             });
         }
@@ -554,8 +600,10 @@ pub(crate) fn marks(
         shapes.push(cell(at, side, fill, style.faces.now, edge, style));
     }
     if picture.runners {
-        for (n, at) in runner_dots(layout, picture, live) {
-            shapes.push(dot(at, ring.dot, output, style));
+        let dots = runner_dots(layout, picture, live);
+        // The white rings go under the dots, so in a stack no ring crosses
+        // the dot beside it.
+        for &(n, at) in &dots {
             if live.fired[n] {
                 let side = fired_side();
                 shapes.push(Shape::new(
@@ -567,6 +615,7 @@ pub(crate) fn marks(
                 ));
             }
         }
+        shapes.extend(dots.iter().map(|&(_, at)| dot(at, ring.dot, output, style)));
     }
     if !full {
         return shapes;
