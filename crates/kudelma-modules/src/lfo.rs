@@ -399,6 +399,7 @@ static LFO_FACE: FaceSpec = FaceSpec {
         start: lfo_start,
         range: [-1.0, 1.0],
         phase: Some("phase_now"),
+        out: None,
         notes: None,
         row: has_words,
         words: Some(table_text),

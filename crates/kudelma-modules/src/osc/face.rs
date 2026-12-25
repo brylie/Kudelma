@@ -52,6 +52,7 @@ pub(super) static OSCILLATOR_FACE: FaceSpec = FaceSpec {
         start: from_zero,
         range: [-1.0, 1.0],
         phase: None,
+        out: None,
         notes: Some("note"),
         row: always,
         words: None,
