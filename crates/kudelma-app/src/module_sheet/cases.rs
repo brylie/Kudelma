@@ -155,7 +155,8 @@ use Set::{Choice, Number};
 use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
-    acoustic, clock, display, distort, dynamics, env, eq, filter, fx, gate, lfo, mix, note, route, seq, time, transport,
+    acoustic, clock, display, distort, dynamics, env, eq, filter, fx, gate, lfo, logic, mix, note, route, seq, time,
+    transport,
 };
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
@@ -206,14 +207,14 @@ const DELAY: &[Case] = &[
     ),
 ];
 
-/// The Delay Line's cases: the ends of its time and the middle.
+/// The Simple Delay's cases: the ends of its time and the middle.
 const DELAY_LINE: &[Case] = &[
     Case::of("Time 1.0 ms", &[("time", Number(0.001))]),
     Case::of("Time 200 ms", &[("time", Number(0.2))]),
     Case::of("Time 2.0 s", &[("time", Number(2.0))]),
 ];
 
-/// The All-Pass's cases: its feedback near both ends, at half each way, and
+/// The Diffuser's cases: its feedback near both ends, at half each way, and
 /// at 0, so a look review sees each stem read at a half-height axis, its
 /// small tail stems, and its first stem, `-feedback`, against the axis; and
 /// both ends of the feedback.
@@ -366,7 +367,7 @@ const LANES: &[Case] = &[Case::of(
 .driven()];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 27] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 29] = [
     (&route::MUTE, MUTE),
     (&env::ENVELOPE, ENVELOPE),
     (&clock::CLOCK, NOTE_LENGTH),
@@ -381,6 +382,8 @@ const OWN: [(&ModuleDescriptor, &[Case]); 27] = [
     (&acoustic::SHAKER, SHAKER),
     (&acoustic::PLUCKED_STRING, PLUCKED_STRING),
     (&gate::MARKOV, MARKOV),
+    (&logic::COUNTER, COUNTER),
+    (&logic::DIVIDE, DIVIDE),
     (&eq::EQ, EQ),
     (&fx::delay::DELAY, DELAY),
     (&time::DELAY, DELAY_LINE),
@@ -508,7 +511,14 @@ const PLUCKED_STRING: &[Case] = &[
     Case::of("Plucked: the body alone", &[("body", Number(1.0))]).driven(),
 ];
 
-/// Markov as a player meets it: in a seven-note scale, not the module
+/// Counter with one cell in its second row, so the handle at the row's end
+/// is lifted off the cells above it (module-faces.md, Counting steps).
+const COUNTER: &[Case] = &[Case::of("17 steps: a second row", &[("steps", Number(17.0))]).driven()];
+
+/// Clock Divide at its most cells, with the lifted handle at the last one.
+const DIVIDE: &[Case] = &[Case::of("Divide 64", &[("division", Number(64.0))]).driven()];
+
+/// Melody Chain as a player meets it: in a seven-note scale, not the module
 /// view's twelve notes, so its face shows the register a melody uses.
 const MARKOV: &[Case] = &[Case::of("Played in C major", &[]).in_major()];
 

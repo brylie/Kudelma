@@ -163,15 +163,21 @@ fn place_of(layout: &FaceLayout, point: Point) -> HandlePlace {
         x: (point.x - plot.x) / plot.width.max(f32::EPSILON),
         y: 1.0 - (point.y - plot.y) / plot.height.max(f32::EPSILON),
         shown: true,
+        lifted: false,
     }
 }
 
 /// Where the row ends: the right edge of its last cell, half way up, the
-/// place of the handle for how many cells there are.
+/// place of the handle for how many cells there are. In more than one row
+/// the cells are lower than the handle, which would hide the last one, so
+/// it is lifted (module-faces.md, The look of a handle).
 pub fn end_place(layout: &FaceLayout, picture: &BarPicture, style: &Style) -> HandlePlace {
     cells(layout, picture, style)
         .last()
-        .map(|cell| place_of(layout, Point::new(cell.x + cell.width, cell.center_y())))
+        .map(|cell| HandlePlace {
+            lifted: picture.rows().1 > 1,
+            ..place_of(layout, Point::new(cell.x + cell.width, cell.center_y()))
+        })
         .unwrap_or_default()
 }
 
