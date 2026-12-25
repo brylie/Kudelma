@@ -415,7 +415,10 @@ fn a_rows_handles_stand_at_its_end_and_on_its_cells() {
         assert!((point.x - (last.x + last.width)).abs() < 1e-2, "{n}: {point:?}");
         let dot = layout.handle_rect(place);
         let middle = Point::new(last.center_x(), last.center_y());
-        assert!(place.lifted && !dot.contains(middle), "{n}: {dot:?} over {last:?}");
+        assert!(
+            place.lifted.is_some() && !dot.contains(middle),
+            "{n}: {dot:?} over {last:?}"
+        );
     }
 }
 

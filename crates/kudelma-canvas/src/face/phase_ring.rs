@@ -86,7 +86,7 @@ pub fn step_place(step: usize, steps: usize) -> HandlePlace {
         x: step as f32 / steps.max(1) as f32,
         y: 1.0,
         shown: true,
-        lifted: false,
+        lifted: None,
     }
 }
 
@@ -110,7 +110,7 @@ pub fn shift_place(phase: f32) -> HandlePlace {
         x: phase,
         y: (1.0 + INNER) * 0.5,
         shown: true,
-        lifted: false,
+        lifted: None,
     }
 }
 
