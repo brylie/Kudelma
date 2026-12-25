@@ -5,7 +5,9 @@ use kudelma_core::testing::run;
 /// Sample rate for these tests: 1 kHz, so one frame is 1 ms.
 const RATE: f32 = 1_000.0;
 
-/// An envelope at 1 kHz with its defaults and then `params` set.
+/// An envelope at 1 kHz with its defaults, but a straight curve, and then
+/// `params` set. These tests count the stages' times on straight lines; a
+/// new envelope starts at curve 0.5.
 fn make(params: &[(&str, f32)]) -> Box<dyn Module> {
     let ModuleRole::Dsp(create) = ENVELOPE.role else {
         unreachable!()
@@ -15,7 +17,7 @@ fn make(params: &[(&str, f32)]) -> Box<dyn Module> {
         max_block: 4_000,
     });
     for (i, p) in ENVELOPE.params.iter().enumerate() {
-        env.set_param(i, p.default);
+        env.set_param(i, if p.name == "curve" { 0.0 } else { p.default });
     }
     for &(name, value) in params {
         let index = ENVELOPE.params.iter().position(|p| p.name == name).unwrap();

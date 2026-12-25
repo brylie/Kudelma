@@ -38,7 +38,7 @@ Patch(
         PatchModule(id: 6, kind: "core.acoustic.shaker@1", label: Some("Shaker"), params: {"instrument": "Shaker"}, position: Some((1520.0, 0.0))),
         PatchModule(id: 7, kind: "core.mod.envelope-follower@1", label: Some("Listens to the shaker"), params: {"attack": 0.002, "release": 0.06, "gain": 4.0}, position: Some((1940.0, 0.0))),
         PatchModule(id: 8, kind: "core.osc.saw@1", label: Some("Bass"), params: {"octave": -2.0}, position: Some((1940.0, 300.0))),
-        PatchModule(id: 9, kind: "core.mod.envelope@1", label: Some("Bass level"), params: {"mode": "AD", "attack": 0.003, "decay": 0.28}, position: Some((2460.0, 460.0))),
+        PatchModule(id: 9, kind: "core.mod.envelope@1", label: Some("Bass level"), params: {"mode": "AD", "attack": 0.003, "decay": 0.28, "curve": 0.0}, position: Some((2460.0, 460.0))),
         PatchModule(id: 10, kind: "core.filter.ladder@1", label: Some("Bass filter"), params: {"cutoff": 260.0, "resonance": 0.25}, position: Some((2460.0, 860.0))),
         PatchModule(id: 11, kind: "core.level.amplifier@1", label: Some("Bass amp"), params: {"gain": 0.4}, position: Some((2980.0, 380.0))),
         PatchModule(id: 12, kind: "core.fx.delay@2", label: Some("Tape echo"), params: {"mode": "Tape", "time_mode": "Notes", "note": "1/8 dotted", "feedback": 0.35, "spread": 0.0, "mix": 0.25}, position: Some((2980.0, 0.0))),

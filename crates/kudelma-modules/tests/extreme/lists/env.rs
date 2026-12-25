@@ -58,9 +58,9 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     },
     AllInputException {
         module: env::ENVELOPE.id,
-        inputs: Inputs::Any,
+        inputs: Inputs::Default,
         settings: &[(param!(env::ENVELOPE, "mode"), 0.0)],
-        reason: "In ADSR mode, a huge gate is a real rising edge, so the envelope really plays.",
+        reason: "In ADSR mode, a huge gate is a real rising edge, so the envelope really plays. On busy inputs it recovers at the default curve, 0.5.",
     },
     AllInputException {
         module: env::ENVELOPE.id,
