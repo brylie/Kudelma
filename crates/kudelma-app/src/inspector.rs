@@ -765,8 +765,9 @@ pub enum ParamControl {
 }
 
 impl ParamControl {
-    /// The control for `spec`, showing `value`.
-    pub fn of(spec: &kudelma_core::ParamSpec, value: f32) -> Self {
+    /// The control for `spec` of the module with ID `module`, showing
+    /// `value`.
+    pub fn of(module: &str, spec: &kudelma_core::ParamSpec, value: f32) -> Self {
         if spec.options.choices.is_empty() {
             return Self::Slider;
         }
@@ -774,7 +775,7 @@ impl ParamControl {
         if spec.is_off_on() {
             Self::Switch { on: selected == 1 }
         } else {
-            Self::PickList(PickList::of(spec, selected))
+            Self::PickList(PickList::of(module, spec, selected))
         }
     }
 }
@@ -1163,7 +1164,7 @@ impl App {
             ParamMode::Edit {
                 position: spec.normalize(value),
                 step: param::slider_step(spec),
-                control: ParamControl::of(spec, value),
+                control: ParamControl::of(d.id, spec, value),
                 assignments: self.assignment_rows(names, id, index),
                 reach,
             }
@@ -1751,8 +1752,8 @@ impl App {
             id,
             name: names.module(ModuleId(id)),
             icon: d.family.icon(),
-            kind: format!("{} #{id}", d.kind()),
             choice_icon: kudelma_picture::set_choice_icon(node),
+            kind: format!("{} #{id}", d.kind()),
             description: d.description,
             displays: self.module_displays(id, &ids::panel(id)),
             grids: self.module_grids(id, &ids::panel(id)),

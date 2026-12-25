@@ -338,7 +338,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 WidgetKind::Keys { .. } => WidgetViewKind::Keys,
                 kind if w.is_control() => {
                     let spec = d.param_index(w.bind()).and_then(|index| d.control_spec(index, values));
-                    crate::surface::view_kind(kind, spec.as_ref())
+                    crate::surface::view_kind(kind, d.id, spec.as_ref())
                 }
                 // Light, and any kind this app does not draw yet.
                 _ => WidgetViewKind::Light {

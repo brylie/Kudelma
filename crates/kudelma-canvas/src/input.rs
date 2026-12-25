@@ -377,6 +377,8 @@ pub struct Still {
     pub hover_text: bool,
     /// With the focus on a select list, its list open, as after Enter.
     pub open: bool,
+    /// The size of the canvas, which says how many rows an open list shows.
+    pub size: Size,
 }
 
 /// A drag that a still image shows in progress. See [`Still::drag`].

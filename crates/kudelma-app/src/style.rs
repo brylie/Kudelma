@@ -913,6 +913,9 @@ pub const ICON_BUTTON: f32 = DARK.icons.button;
 /// A family icon in a header, 16 px: a tile's and the inspector's title
 /// (`icons.header`).
 pub const ICON_HEADER: f32 = DARK.icons.header;
+/// The room between a choice's icon and its word in a list: the room between
+/// a tile's header icon and its name (`canvas.header_icon_gap`).
+pub const ICON_GAP: f32 = DARK.canvas.header_icon_gap;
 /// The family icons' one colour (`icons.colour`).
 pub const ICON_COLOUR: kudelma_ui_core::Color = DARK.icons.colour;
 

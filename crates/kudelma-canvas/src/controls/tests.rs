@@ -8,6 +8,7 @@ fn scene() -> Scene {
         (WidgetViewKind::TOGGLE, 3),
         (
             WidgetViewKind::Select {
+                icons: Vec::new(),
                 held: &[],
                 options: vec!["a".into(), "b".into(), "c".into()],
                 app: None,
@@ -49,8 +50,8 @@ fn scene_of(widgets: Vec<(WidgetViewKind, u8)>, inert: bool) -> Scene {
             id: 1,
             title: String::new(),
             hover: crate::scene::HoverText::default(),
-            icon: None,
             choice_icon: None,
+            icon: None,
             position: Point::ORIGIN,
             inputs: Vec::new(),
             outputs: Vec::new(),
@@ -448,8 +449,8 @@ fn the_peak_line_is_never_below_the_bar() {
             id: 1,
             title: String::new(),
             hover: crate::scene::HoverText::default(),
-            icon: None,
             choice_icon: None,
+            icon: None,
             position: Point::ORIGIN,
             inputs: Vec::new(),
             outputs: Vec::new(),
@@ -510,8 +511,8 @@ fn stereo_meter_draws_two_tracks() {
             id: 1,
             title: String::new(),
             hover: crate::scene::HoverText::default(),
-            icon: None,
             choice_icon: None,
+            icon: None,
             position: Point::ORIGIN,
             size: None,
             unknown: false,
@@ -1048,6 +1049,7 @@ fn an_arrow_step_on_a_toggle_and_a_choice() {
     assert_eq!(step(&WidgetViewKind::TOGGLE, 0.0, true), 1.0);
     assert_eq!(step(&WidgetViewKind::TOGGLE, 1.0, false), 0.0);
     let select = WidgetViewKind::Select {
+        icons: Vec::new(),
         held: &[],
         name: crate::NameSide::Above,
         app: None,
@@ -1611,6 +1613,7 @@ fn a_spoken_line_is_a_live_value() {
 #[test]
 fn a_read_only_list_draws_no_down_mark() {
     let list = WidgetViewKind::Select {
+        icons: Vec::new(),
         held: &[],
         name: crate::NameSide::Above,
         app: Some(crate::scene::AppList::default()),
@@ -1647,6 +1650,7 @@ fn a_read_only_list_draws_no_down_mark() {
 #[test]
 fn a_select_on_an_empty_slot_draws_no_down_mark() {
     let list = || WidgetViewKind::Select {
+        icons: Vec::new(),
         held: &[],
         name: crate::NameSide::Above,
         app: None,
@@ -1991,6 +1995,7 @@ fn a_select_is_one_step_deeper_than_what_it_sits_on() {
     let values = PanelValues::new();
     let fill_of = |name: NameSide| {
         let list = WidgetViewKind::Select {
+            icons: Vec::new(),
             held: &[],
             name,
             app: None,
