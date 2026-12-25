@@ -582,7 +582,7 @@ A handle exists only where the module has a parameter for it, and only for what 
 
 #### A whole number's handle
 
-**Status:** Agreed (Brylie, for the module overhauls, 2026-12-24). Built for Counter, Clock Divide, and Euclidean Rhythm.
+**Status:** Agreed (Brylie, 2026-12-24, for Euclidean Rhythm; the navigator, 2026-12-24, for Counter and Clock Divide, and for how a drag stops). Built for Counter, Clock Divide, and Euclidean Rhythm.
 
 A handle may twin a whole number, such as a count of steps. Its twin is the number, knob, or fader the panel has for it, and the keys step it by one, as on the twin.
 
