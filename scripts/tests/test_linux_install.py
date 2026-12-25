@@ -25,14 +25,13 @@ def text(value):
 
 
 def program(value):
-    """The program an Exec value starts: one quoted word, with no field codes."""
+    """The program an Exec value starts: one quoted word, with no percent sign."""
     word = re.fullmatch(r'"((?:[^"`$\\]|\\["`$\\])*)"', text(value))
     if not word:
         raise AssertionError(f"not one quoted word: {value}")
-    path = re.sub(r"\\(.)", r"\1", word[1])
-    if re.search(r"(?<!%)(?:%%)*%(?!%)", path):
-        raise AssertionError(f"a field code: {value}")
-    return path.replace("%%", "%")
+    if "%" in value:
+        raise AssertionError(f"a percent sign: {value}")
+    return re.sub(r"\\(.)", r"\1", word[1])
 
 
 @unittest.skipUnless(os.name == "posix", "needs a POSIX shell")
@@ -98,7 +97,7 @@ class LinuxInstall(unittest.TestCase):
 
     def test_the_entry_starts_the_app_from_any_folder(self):
         """Characters that mean something in a menu entry reach the app's path."""
-        names = ["with space", "100% %f", 'a "quote"', "$HOME `id`", "back\\slash\\\\two", "a&b|c;d#e", "it's", "Ääni"]
+        names = ["with space", 'a "quote"', "$HOME `id`", "back\\slash\\\\two", "a&b|c;d#e", "it's", "Ääni"]
         for name in names:
             with self.subTest(name=name):
                 folder = self.unpack(name)
@@ -108,8 +107,8 @@ class LinuxInstall(unittest.TestCase):
                 self.assertEqual(text(keys["TryExec"]), str(folder / "kudelma-app"))
 
     def test_a_folder_an_entry_cannot_name_is_refused(self):
-        """The format has no way to write these, so nothing is installed."""
-        for name in ("a=b", "two\nlines"):
+        """The format cannot write these, or GLib hides the entry (%)."""
+        for name in ("a=b", "two\nlines", "100% mine"):
             with self.subTest(name=name):
                 self.assertIn("Rename the folder", self.run_script(self.unpack(name), code=1))
         self.assertEqual(self.files(), [])

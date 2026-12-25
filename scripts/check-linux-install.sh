@@ -29,9 +29,9 @@ finish() {
 }
 trap finish EXIT
 
-# A space, a quote, a dollar and a percent sign each mean something in a
+# A space, a quote, a dollar sign and a backslash each mean something in a
 # menu entry's command.
-folder="$work/unpacked/My 100% \"own\" \$ynths"
+folder="$work/unpacked/My \"own\" \$ynths \\ more"
 mkdir -p "$folder" "$work/home"
 tar -xzf "$1" -C "$folder" --strip-components=1
 

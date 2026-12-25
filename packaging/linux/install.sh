@@ -94,18 +94,20 @@ here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
 app="$here/kudelma-app"
 [ -f "$app" ] || fail "kudelma-app is not beside this script. Unpack the whole download, and run install.sh from its folder."
 # A menu entry is one line of text, and the format allows no "=" in the
-# name of a program. It has no way to write them.
+# name of a program. It writes a percent sign as "%%", but GLib, which
+# many desktops use, looks for the program before it reads that as one
+# sign, does not find it, and hides the entry.
 case "$app" in
-*[[:cntrl:]]* | *=*) fail "the name of this folder has a character that a menu entry cannot hold (= or a control character). Rename the folder, then try again." ;;
+*[[:cntrl:]]* | *=* | *%*) fail "the path of this folder has a character that a menu entry cannot hold (=, % or a control character): $here. Rename the folder, then try again." ;;
 esac
 [ -x "$app" ] || chmod +x "$app"
 
 # The Desktop Entry format reads a value twice. As text, "\\" is one
 # backslash. Then, in Exec only, the quotes hold one word, where ", `, $
-# and \ need a backslash before them, and %% is one percent sign.
+# and \ need a backslash before them.
 as_text() { sed 's/\\/\\\\/g'; }
 try_exec=$(printf '%s\n' "$app" | as_text)
-exec_line=$(printf '%s\n' "$app" | sed -e 's/["`$\\]/\\&/g' -e 's/%/%%/g' -e 's/.*/"&"/' | as_text)
+exec_line=$(printf '%s\n' "$app" | sed -e 's/["`$\\]/\\&/g' -e 's/.*/"&"/' | as_text)
 
 mkdir -p "$data/applications" "$HOME/.local/bin"
 # Written beside the real one and moved into place, so a desktop never
