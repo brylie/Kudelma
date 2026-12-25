@@ -190,7 +190,7 @@ fn a_built_in_that_only_mentions_a_word_comes_last() {
 
     let all = modules();
     let builtins = &crate::builtin::ALL;
-    let ids: Vec<String> = rows(&results(&all, &[], builtins, &[], "voice"), builtins, &[], false)
+    let ids: Vec<String> = rows(&results(&all, &[], builtins, &[], "voice"), builtins, &[], "voice")
         .iter()
         .map(|row| row.id.to_string())
         .collect();
@@ -200,4 +200,19 @@ fn a_built_in_that_only_mentions_a_word_comes_last() {
     let once: std::collections::BTreeSet<_> = runs.iter().collect();
     assert_eq!(once.len(), runs.len(), "each group is one run: {runs:?}");
     assert_eq!(runs.len(), 3, "built-ins stand before and after the modules: {runs:?}");
+}
+
+/// A built-in found by its description keeps its UI ID when the library
+/// loads and puts rows before it, so the highlight stays on it.
+#[test]
+fn a_mentioned_built_in_keeps_its_id_when_the_library_loads() {
+    let builtins = &crate::builtin::ALL;
+    let id = |others: &[Entry]| {
+        let mut entries = others.to_vec();
+        entries.push(Entry::Builtin(
+            builtins.iter().position(|b| b.name == "Drum voice").unwrap(),
+        ));
+        rows(&entries, builtins, &[], "noise").last().unwrap().id.clone()
+    };
+    assert_eq!(id(&[]), id(&[Entry::Module(&osc::NOISE)]));
 }

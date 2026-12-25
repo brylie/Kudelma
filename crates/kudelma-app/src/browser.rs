@@ -580,8 +580,7 @@ impl Browser {
             &self.library,
             &self.model.query,
         );
-        let grouped = grouped(&self.model.query);
-        self.model.rows = rows(&self.results, self.builtins, &self.library, grouped);
+        self.model.rows = rows(&self.results, self.builtins, &self.library, &self.model.query);
         self.model.headings = headings(&self.model.rows);
         self.model.empty = self.results.is_empty().then_some(NO_MATCHES);
         // The menu belongs to a row that may be gone.
@@ -602,7 +601,7 @@ impl Browser {
             &self.model.query,
         );
         let highlight = self.model.highlight.filter(|&at| at < results.len());
-        let rows = rows(&results, self.builtins, &self.library, grouped(&self.model.query));
+        let rows = rows(&results, self.builtins, &self.library, &self.model.query);
         Model {
             query: self.model.query.clone(),
             headings: headings(&rows),
@@ -863,25 +862,25 @@ fn search_roles(roles: &[&'static RoleDescriptor], query: &str) -> Vec<&'static 
 }
 
 /// The rows the model shows for `results`, each with its UI ID, made
-/// unique, its text worked out once, and its description. While `grouped`
-/// under headings, each row names its heading, and a row leaves out the
+/// unique, its text worked out once, and its description. While the list is
+/// [`grouped`] under headings, each row names its heading and leaves out the
 /// mark its heading says (module-browser.md, Headings).
 fn rows(
     results: &[Entry],
     builtins: &[crate::builtin::Builtin],
     library: &[LibraryItem],
-    grouped: bool,
+    query: &str,
 ) -> Vec<BrowserRow> {
+    let grouped = grouped(query);
+    let (_, mentions) = search_builtins(builtins, query);
     let mut ids = crate::ui_ids::UniqueIds::default();
-    let mut after_others = false;
     results
         .iter()
         .map(|&entry| {
-            after_others |= !matches!(entry, Entry::Builtin(_));
             let id = match entry {
                 // Two runs of built-ins need two groups: a UI ID names one
                 // element.
-                Entry::Builtin(i) if after_others => list_id().with(MENTIONS).with(builtins[i].stem),
+                Entry::Builtin(i) if mentions.contains(&i) => list_id().with(MENTIONS).with(builtins[i].stem),
                 _ => row_id(entry, builtins, library, grouped),
             };
             let id = ids.take(id);
