@@ -12,20 +12,6 @@ use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, SignalForm, TransferDra
 /// curve.
 const SHOULDER: f32 = 0.3;
 
-/// How high Bias's handle stands: near the plot's floor, clear of the
-/// curve's middle.
-const FLOOR: f32 = -0.85;
-
-/// Where Bias's handle stands when the cross comes down near the floor:
-/// near the plot's top.
-const CEILING: f32 = 0.85;
-
-/// How far the cross must stand from Bias's handle, up or down, in the
-/// plot's units: the cross's half width, a handle's radius, and a handle's
-/// radius between them, so the cross is never hidden (designer,
-/// 2026-12-25).
-const CLEAR: f32 = 0.6;
-
 /// The face.
 pub(super) static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Transfer,
@@ -40,6 +26,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
         form: TransferForm::Signal(SignalForm {
             reach: REACH,
             centre: Some(centre),
+            lifted: Some(1),
             words,
         }),
     }),
@@ -60,26 +47,25 @@ fn centre(params: &[f32]) -> [f32; 2] {
     [input, curve(params, input)]
 }
 
-/// Where each handle stands: Drive's on the shoulder, and Bias's under the
-/// centre on the floor, or over it near the top when the centre comes down
-/// within [`CLEAR`] of the floor.
+/// Where each handle's point is: Drive's on the shoulder, and Bias's the
+/// cross, which its handle stands lifted over at every bias (designer,
+/// 2026-12-25).
 fn places(params: &[f32], handle: usize) -> [f32; 2] {
     if handle == 0 {
-        return [SHOULDER, curve(params, SHOULDER)];
+        [SHOULDER, curve(params, SHOULDER)]
+    } else {
+        centre(params)
     }
-    let [x, y] = centre(params);
-    [x, if y - FLOOR >= CLEAR { FLOOR } else { CEILING }]
 }
 
-/// The words under the plot, each value in its knob's words from `knob`:
-/// "Drive +9 dB, bias +0.00, Saturate".
-fn words(params: &[f32], knob: &dyn Fn(usize) -> String) -> String {
-    format!(
-        "Drive {}, bias {}, {}",
-        knob(Shaper::DRIVE),
-        knob(Shaper::BIAS),
-        curve_name(params)
-    )
+/// The words beside the plot, each value in its knob's words from `knob`:
+/// "Drive +9 dB", "bias +0.00", then "Saturate".
+fn words(params: &[f32], knob: &dyn Fn(usize) -> String) -> Vec<String> {
+    vec![
+        format!("Drive {}", knob(Shaper::DRIVE)),
+        format!("bias {}", knob(Shaper::BIAS)),
+        curve_name(params),
+    ]
 }
 
 #[cfg(test)]

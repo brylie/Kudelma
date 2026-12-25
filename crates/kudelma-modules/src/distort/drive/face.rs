@@ -25,6 +25,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
         form: TransferForm::Signal(SignalForm {
             reach: REACH,
             centre: None,
+            lifted: None,
             words,
         }),
     }),
@@ -36,14 +37,13 @@ fn curve(params: &[f32], input: f32) -> f32 {
     2.0 * shape_preview(params, (input + 1.0) * 0.5) - 1.0
 }
 
-/// The words under the plot, with Drive in its knob's words from `knob`:
-/// "Drive +12 dB, Overdrive".
-fn words(params: &[f32], knob: &dyn Fn(usize) -> String) -> String {
-    format!(
-        "Drive {}, {}",
-        knob(Drive::DRIVE),
-        DRIVE_MODES[mode_of(params[Drive::MODE])].name
-    )
+/// The words beside the plot, with Drive in its knob's words from `knob`:
+/// "Drive +12 dB", then "Overdrive".
+fn words(params: &[f32], knob: &dyn Fn(usize) -> String) -> Vec<String> {
+    vec![
+        format!("Drive {}", knob(Drive::DRIVE)),
+        DRIVE_MODES[mode_of(params[Drive::MODE])].name.to_string(),
+    ]
 }
 
 #[cfg(test)]

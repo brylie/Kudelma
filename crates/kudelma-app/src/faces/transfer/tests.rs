@@ -122,7 +122,7 @@ fn a_level_curve_has_the_diagonal_and_its_ends() {
 
 /// In Duck the face draws the gain against the sidechain's level: 0 dB at
 /// the top up to the threshold, then a drop by Range; no 1:1 line, the
-/// axis named "Sidechain", the words say so, and the dot stands at the
+/// axis named by the last line beside the plot, the words say so, and the dot stands at the
 /// gain taken off now (module-faces.md, Gain against the key).
 #[test]
 fn duck_draws_the_gain_against_the_sidechain() {
@@ -133,7 +133,8 @@ fn duck_draws_the_gain_against_the_sidechain() {
         panic!("a transfer picture");
     };
     assert!(!picture.unity);
-    assert_eq!(picture.across, "Sidechain");
+    assert_eq!(picture.lines.last().map(String::as_str), Some("Across: Sidechain"));
+    assert!(picture.across.is_empty(), "no name under the square");
     let points = &value.curves[0].points;
     let FaceDraw::Transfer(draw) = face.draws else {
         panic!("a transfer face");
@@ -195,7 +196,7 @@ fn the_shapers_cross_tells_it_from_the_drive() {
     assert_eq!(picture.cross, Some([0.5, 0.5]));
     assert_eq!(picture.zero, Some(0.5));
     assert!(!picture.unity);
-    assert_eq!(picture.words, "Drive +9 dB, bias +0.00, Saturate");
+    assert_eq!(picture.lines, ["Drive +9 dB", "bias +0.00", "Saturate"]);
     assert_eq!(value.handles.iter().filter(|h| h.shown).count(), 2);
     assert_eq!(value.curves[0].points.len(), SIGNAL_POINTS);
     let (_, _, value) = signal(&DRIVE, &[]);
@@ -203,7 +204,7 @@ fn the_shapers_cross_tells_it_from_the_drive() {
         panic!("a transfer picture");
     };
     assert_eq!(picture.cross, None);
-    assert_eq!(picture.words, "Drive +12 dB, Overdrive");
+    assert_eq!(picture.lines, ["Drive +12 dB", "Overdrive"]);
     assert_eq!(value.handles.len(), 1);
 }
 
@@ -250,7 +251,75 @@ fn the_words_say_a_dragged_value_as_its_knob_does() {
     let FacePicture::Transfer(picture) = &value.picture else {
         panic!("a transfer picture");
     };
-    assert!(picture.words.contains(&format!("bias {knob},")), "{}", picture.words);
+    assert!(picture.lines.contains(&format!("bias {knob}")), "{:?}", picture.lines);
     assert!(value.line.contains(&format!("bias {knob},")), "{}", value.line);
     assert!(!value.line.contains("99"), "{}", value.line);
+}
+
+/// Every line a transfer face can write fits its column beside the plot, on
+/// its own panel: each choice of each list, with every handle's parameter
+/// at 21 places over its range, the ends and the default among them. So
+/// the longest words, as the Dynamics' "Threshold −60.0 dB" or the Shaper's
+/// "Drive +36 dB", are never cut (module-faces.md, rule G8 on a transfer
+/// face).
+#[test]
+fn the_longest_words_fit_beside_the_plot() {
+    use kudelma_canvas::FaceLayout;
+    use kudelma_style::{DARK, text::text_width};
+    use kudelma_ui_core::{Point, Rect, Size};
+    let grid = DARK.canvas.tile.grid;
+    for d in kudelma_modules::registry().iter() {
+        let Some((index, face)) = d.face() else { continue };
+        if !matches!(face.draws, FaceDraw::Transfer(_)) {
+            continue;
+        }
+        let (w, h) = d.widget_size(&d.panel.widgets[index]);
+        let defaults: Vec<f32> = d.params.iter().map(|p| p.default).collect();
+        let view = crate::faces::view(d, face, w, h, &defaults);
+        let rect = Rect::new(Point::ORIGIN, Size::new(f32::from(w) * grid, f32::from(h) * grid));
+        let column = FaceLayout::new(rect, &view).words.expect("a column for the words");
+        let choices: Vec<usize> = (0..d.params.len())
+            .filter(|&i| !d.params[i].options.choices.is_empty())
+            .collect();
+        let handles: Vec<usize> = face
+            .handles
+            .iter()
+            .flat_map(|h| h.params())
+            .filter_map(|p| d.param_index(p))
+            .collect();
+        let (controller, id) = one(d);
+        let mut node = controller.graph().node(id).unwrap().clone();
+        let mut widest = (0.0_f32, String::new());
+        for &choice in &choices {
+            for pick in 0..d.params[choice].options.choices.len() {
+                node.params.clone_from(&defaults);
+                node.params[choice] = pick as f32;
+                for &handle in &handles {
+                    let spec = d.spec_at(handle, &node.params).unwrap();
+                    for step in 0..=20 {
+                        let at = node.params[handle];
+                        node.params[handle] = spec.min + (spec.max - spec.min) * step as f32 / 20.0;
+                        let FacePicture::Transfer(picture) = value(d, face, &node).picture else {
+                            panic!("{}: a transfer picture", d.id);
+                        };
+                        for line in picture.lines {
+                            let width = text_width(&line, DARK.canvas.text.label);
+                            if width > widest.0 {
+                                widest = (width, line);
+                            }
+                        }
+                        node.params[handle] = at;
+                    }
+                }
+            }
+        }
+        assert!(
+            widest.0 <= column.width,
+            "{}: \"{}\" is {} px in a {} px column",
+            d.id,
+            widest.1,
+            widest.0,
+            column.width
+        );
+    }
 }

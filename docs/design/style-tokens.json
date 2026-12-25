@@ -7848,6 +7848,26 @@
             "kind": "ratio"
           }
         }
+      },
+      "words_gap": {
+        "$type": "dimension",
+        "$value": { "value": 18, "unit": "px" },
+        "$description": "How far a transfer face's words stand right of its square plot (module-faces.md, rule G8, on a transfer face).",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "words_line": {
+        "$type": "dimension",
+        "$value": { "value": 22, "unit": "px" },
+        "$description": "How far apart the lines of those words are, one fact a line.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
       }
     },
     "legend": {

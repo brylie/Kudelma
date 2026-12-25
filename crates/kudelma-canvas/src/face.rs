@@ -120,6 +120,10 @@ pub enum Archetype {
         /// The title band over the plot, in grid units, where the mode
         /// stands.
         band: u8,
+        /// True when the axis's two ends are written under the plot, as the
+        /// level form's "−60 dB" and "0 dB", which keeps a label band
+        /// there. The signal form has none: its words say its settings.
+        ends: bool,
     },
     /// One cycle of a wave at its settings (module-faces.md, The Waveform
     /// face).
@@ -159,7 +163,7 @@ impl Archetype {
     /// (module-faces.md, The title band).
     pub const fn band(self) -> u8 {
         match self {
-            Self::Contour { band } | Self::Taps { band, .. } | Self::Transfer { band } => band,
+            Self::Contour { band } | Self::Taps { band, .. } | Self::Transfer { band, .. } => band,
             Self::ResponseCurve
             | Self::NumberLine
             | Self::PhaseRing(_)
@@ -419,6 +423,10 @@ pub struct FaceLayout {
     /// How many rows of readouts it holds: what the painter splits the
     /// readouts into, so the rows drawn and the rows laid out are one count.
     pub readout_rows: u8,
+    /// The column right of a transfer face's square plot that holds its
+    /// words, top-aligned with the plot. `None` on other faces, or where
+    /// the well leaves no room.
+    pub words: Option<Rect>,
     /// True when the area is at least the kind's minimum size, so the face
     /// draws its picture; otherwise it shows its spoken line as text.
     pub fits: bool,
@@ -487,7 +495,7 @@ impl FaceLayout {
         // floor too.
         let band = match face.archetype {
             Archetype::Taps { .. } => taps::LABEL_BAND,
-            Archetype::Transfer { .. } => transfer::LABEL_BAND,
+            Archetype::Transfer { ends: true, .. } => transfer::LABEL_BAND,
             _ => 0.0,
         };
         layout.plot.height = (layout.plot.height - band).max(0.0);
@@ -508,12 +516,15 @@ impl FaceLayout {
             }
         }
         // A transfer plot is read by its slopes, so it is square: the same
-        // px per dB across and up, the 1:1 line at 45 degrees. The width
-        // left over goes to equal margins (module-faces.md, The level form).
+        // px per dB across and up, the 1:1 line at 45 degrees. It stands at
+        // the left, and its words at its right, one fact a line
+        // (module-faces.md, rule G8 on a transfer face).
         if matches!(face.archetype, Archetype::Transfer { .. }) && layout.plot.width > layout.plot.height {
-            let spare = layout.plot.width - layout.plot.height;
-            layout.plot.x += spare * 0.5;
             layout.plot.width = layout.plot.height;
+            let x = layout.plot.x + layout.plot.width + DARK.faces.curve.words_gap;
+            let right = layout.area.x + layout.area.width - WELL_PADDING;
+            layout.words =
+                (right > x).then(|| Rect::new(Point::new(x, layout.plot.y), Size::new(right - x, layout.plot.height)));
         }
         layout
     }
@@ -608,6 +619,7 @@ impl FaceLayout {
             plot,
             legend,
             readouts,
+            words: None,
             fits: rect.width >= min[0] && rect.height >= min[1],
             archetype: Archetype::ResponseCurve,
         }

@@ -646,17 +646,25 @@ impl TransferForm {
             Self::Signal(_) => None,
         }
     }
+
+    /// The signal form's needs, if it is one.
+    pub const fn signal(&self) -> Option<SignalForm> {
+        match self {
+            Self::Signal(form) => Some(*form),
+            Self::Level(_) => None,
+        }
+    }
 }
 
 /// The point of a transfer curve a signal rests on, `[in, out]`, from a
 /// module's parameter values.
 pub type RestPoint = fn(&[f32]) -> [f32; 2];
 
-/// The words under a signal form's plot, from the parameters and a
-/// function that gives parameter `index`'s value in its knob's own words,
-/// so the face and the knob never read a value two ways (module-faces.md,
-/// rule 8).
-pub type SignalWords = fn(&[f32], &dyn Fn(usize) -> String) -> String;
+/// The words beside a signal form's plot, one fact a line, from the
+/// parameters and a function that gives parameter `index`'s value in its
+/// knob's own words, so the face and the knob never read a value two ways
+/// (module-faces.md, rule 8). The spoken line joins them with commas.
+pub type SignalWords = fn(&[f32], &dyn Fn(usize) -> String) -> Vec<String>;
 
 /// What a transfer face of a signal needs (module-faces.md, The signal
 /// form).
@@ -668,7 +676,10 @@ pub struct SignalForm {
     /// The point of the curve the signal rests on, `[in, out]`, marked with
     /// a cross; `None` for a module that cannot move it.
     pub centre: Option<RestPoint>,
-    /// The words under the plot: the settings the handles set.
+    /// The handle that stands lifted over the cross, its point, tied to it
+    /// (module-faces.md, A lifted handle); `None` for none.
+    pub lifted: Option<usize>,
+    /// The words beside the plot: the settings the handles set.
     pub words: SignalWords,
 }
 

@@ -34,5 +34,5 @@ fn the_words_name_the_drive_and_the_mode() {
             .map(|spec| spec.value_text(params[index]))
             .unwrap_or_default()
     };
-    assert_eq!(words(&params, &knob), "Drive +12 dB, Overdrive");
+    assert_eq!(words(&params, &knob), ["Drive +12 dB", "Overdrive"]);
 }

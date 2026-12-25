@@ -8,7 +8,7 @@ use kudelma_style::DARK;
 /// A transfer face's layout in a 280 by 160 px area.
 fn layout() -> FaceLayout {
     let view = FaceView {
-        archetype: Archetype::Transfer { band: 0 },
+        archetype: Archetype::Transfer { band: 0, ends: true },
         width: 14,
         height: 8,
         handles: Vec::new(),
@@ -73,18 +73,22 @@ fn the_picture_draws_the_diagonal_then_the_curve() {
 }
 
 /// The plot is square, so one dB is as many px across as up and a 1:1
-/// slope stands at 45 degrees; the width left over is shared as margins.
+/// slope stands at 45 degrees. It stands at the well's left, and the words'
+/// column takes the width at its right (module-faces.md, rule G8 on a
+/// transfer face).
 #[test]
-fn the_plot_is_square_and_centred() {
+fn the_plot_is_square_at_the_left_with_the_words_beside_it() {
     let layout = layout();
     assert!(
         (layout.plot.width - layout.plot.height).abs() < 1e-3,
         "{:?}",
         layout.plot
     );
-    let left = layout.plot.x - layout.area.x;
-    let right = layout.area.x + layout.area.width - (layout.plot.x + layout.plot.width);
-    assert!((left - right).abs() < 1e-3, "{left} {right}");
+    assert!((layout.plot.x - layout.area.x - crate::face::HANDLE_MARGIN).abs() < 1e-3);
+    let column = layout.words.expect("a column for the words");
+    assert!((column.x - (layout.plot.x + layout.plot.width) - DARK.faces.curve.words_gap).abs() < 1e-3);
+    assert!((column.y - layout.plot.y).abs() < 1e-3, "top-aligned");
+    assert!(column.x + column.width <= layout.area.x + layout.area.width);
 }
 
 /// A curve of the gain, as Duck's, has no 1:1 line: only the curve's
@@ -138,11 +142,11 @@ fn the_ends_sit_under_the_plots_corners() {
     }
 }
 
-/// With an axis name, the ends move out beside the plot's corners where
-/// the margins hold them, and the name stands under the plot's middle; in
-/// a face with no margins the name is left out where it would touch them.
+/// With the plot at the well's left there is no margin beside its
+/// corners, so the ends stay under them; the axis's name stands under the
+/// plot's middle only where it clears them by `faces.taps.label_room`.
 #[test]
-fn an_axis_name_takes_the_room_under_the_plot() {
+fn an_axis_name_stands_under_the_plot_only_where_it_clears_the_ends() {
     use crate::face::taps::Side;
     let layout = layout();
     let picture = TransferPicture {
@@ -152,21 +156,20 @@ fn an_axis_name_takes_the_room_under_the_plot() {
     };
     let labels = labels(&layout, &picture);
     let plot = layout.plot;
-    assert_eq!(labels.len(), 3);
-    assert_eq!(labels[0].2, Side::End);
-    assert!(labels[0].1.x < plot.x);
-    assert_eq!(labels[1].2, Side::Start);
-    assert!(labels[1].1.x > plot.x + plot.width);
+    assert_eq!((labels[0].1.x, labels[0].2), (plot.x, Side::Start));
+    assert_eq!((labels[1].1.x, labels[1].2), (plot.x + plot.width, Side::End));
+    let mut wide = layout;
+    wide.plot.width = 400.0;
+    wide.area.width = 400.0 + 2.0 * crate::face::HANDLE_MARGIN;
+    let named = super::labels(&wide, &picture);
+    assert_eq!(named.len(), 3, "room for the name: {named:?}");
     assert_eq!(
-        (labels[2].0, labels[2].1.x, labels[2].2),
-        ("Sidechain", plot.center_x(), Side::Centre)
+        (named[2].0, named[2].1.x, named[2].2),
+        ("Sidechain", wide.plot.center_x(), Side::Centre)
     );
-    assert!(labels[2].1.y > plot.y + plot.height);
     let mut narrow = layout;
-    narrow.area = narrow.plot;
     narrow.plot.width = 60.0;
-    let names = super::labels(&narrow, &picture);
-    assert_eq!(names.len(), 2, "no room for the name: {names:?}");
+    assert_eq!(super::labels(&narrow, &picture).len(), 2, "no room for the name");
 }
 
 /// The ends' labels stand under the plot clear of a handle on its floor:
@@ -234,18 +237,27 @@ fn the_reach_is_white_and_under_the_handle() {
     );
 }
 
-/// The module's words take the place of the axis's ends, at the left.
+/// The words stand right of the square plot, top-aligned with it, one fact
+/// a line, and a face with no ends writes nothing under the plot
+/// (module-faces.md, rule G8 on a transfer face).
 #[test]
-fn a_signals_words_stand_at_the_left() {
+fn the_words_stand_beside_the_plot_one_a_line() {
     let layout = layout();
     let picture = TransferPicture {
-        words: "Drive +12 dB, Overdrive".to_string(),
+        lines: vec!["Drive +12 dB".to_string(), "Overdrive".to_string()],
         ..TransferPicture::default()
     };
-    let labels = labels(&layout, &picture);
-    assert_eq!(labels.len(), 1);
-    assert_eq!(labels[0].0, "Drive +12 dB, Overdrive");
-    assert!(labels[0].1.x < layout.plot.x);
+    assert!(labels(&layout, &picture).is_empty());
+    let lines = word_lines(&layout, &picture);
+    assert_eq!(lines.len(), 2);
+    let right = layout.plot.x + layout.plot.width;
+    assert!(
+        lines
+            .iter()
+            .all(|(_, at)| at.x >= right + DARK.faces.curve.words_gap - 0.01)
+    );
+    assert!((lines[1].1.y - lines[0].1.y - DARK.faces.curve.words_line).abs() < 0.01);
+    assert!(lines[0].1.y - DARK.faces.curve.words_line * 0.5 >= layout.plot.y - 0.01);
 }
 
 /// Turns closer than the turn gap draw as one band, from the stretch's

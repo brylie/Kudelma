@@ -35,9 +35,10 @@ pub struct TransferPicture {
     /// A cross on the curve, from 0 to 1 on the axes: the point the signal
     /// rests on, which Bias moves. `None` for none.
     pub cross: Option<[f32; 2]>,
-    /// The module's words, written under the plot at the face's left in
-    /// place of the axis's ends. Empty for none.
-    pub words: String,
+    /// The words beside the plot, one fact a line: the handles' values in
+    /// their knobs' words, and the signal form's curve (module-faces.md,
+    /// rule G8 on a transfer face). Empty for none.
+    pub lines: Vec<String>,
 }
 
 /// Where the input lands now, which the overlay draws.
@@ -297,6 +298,25 @@ pub(crate) fn marks(layout: &FaceLayout, live: &TransferLive, style: &Style) -> 
 pub const LABEL_BAND: f32 =
     super::HANDLE_SIZE * 0.5 + DARK.faces.handle.apart + crate::tile_text::LABEL_SIZE * super::LINE_HEIGHT;
 
+/// The words beside the plot, each with its anchor at its left end and the
+/// middle of its line, in world units, top-aligned with the plot, one
+/// `faces.curve.words_line` apart. A line that would pass the column's
+/// foot is left out, so words never overlap the well's edge.
+pub fn word_lines<'a>(layout: &FaceLayout, picture: &'a TransferPicture) -> Vec<(&'a str, Point)> {
+    let Some(column) = layout.words else {
+        return Vec::new();
+    };
+    let step = DARK.faces.curve.words_line;
+    picture
+        .lines
+        .iter()
+        .enumerate()
+        .map(|(n, line)| (line.as_str(), column.y + (n as f32 + 0.5) * step))
+        .take_while(|&(_, y)| y + step * 0.5 <= column.y + column.height + 0.5)
+        .map(|(line, y)| (line, Point::new(column.x, y)))
+        .collect()
+}
+
 /// The labels round the plot's foot, each with its text, its anchor in
 /// world units, and its side: the axis's two ends under its corners, and
 /// what the axis reads under its middle where the picture names it. With
@@ -312,9 +332,8 @@ pub fn labels<'a>(layout: &FaceLayout, picture: &'a TransferPicture) -> Vec<(&'a
     let (left, right, bottom) = (plot.x, plot.x + plot.width, plot.y + plot.height);
     let under = bottom + LABEL_BAND - size * super::LINE_HEIGHT * 0.5;
     let width = |text: &str| crate::scene::text_width(text, size);
-    if !picture.words.is_empty() {
-        let left = layout.area.x + super::WELL_PADDING;
-        return vec![(picture.words.as_str(), Point::new(left, under), Side::Start)];
+    if picture.ends.iter().all(String::is_empty) {
+        return Vec::new();
     }
     let [low, high] = [picture.ends[0].as_str(), picture.ends[1].as_str()];
     let across = picture.across.as_str();

@@ -4,6 +4,7 @@
 //! signal form).
 
 use super::FaceReadings;
+use crate::chord_words::capitalised;
 use kudelma_canvas::{FaceCurve, FacePicture, FaceValue, HandlePlace, TransferLive, TransferPicture};
 use kudelma_core::{FaceDraw, FaceSpec, ModuleDescriptor, ModuleId, Node, TransferForm};
 
@@ -82,7 +83,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
             x: place(input, range),
             y: place(output, range),
             shown,
-            lifted: false,
+            lifted: draw.form.signal().is_some_and(|form| form.lifted == Some(index)),
         });
         if let Some(p) = param.filter(|_| shown) {
             let spec = &d.params[p];
@@ -93,28 +94,37 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
             ));
         }
     }
-    let words = match draw.form {
-        TransferForm::Level(_) => String::new(),
+    // The words beside the plot, one fact a line: the signal form's own,
+    // each value in its knob's words (module-faces.md, rule 8), and the
+    // level form's handles' values.
+    let lines: Vec<String> = match draw.form {
+        TransferForm::Level(_) => said.iter().map(|line| capitalised(line)).collect(),
         TransferForm::Signal(form) => {
-            // Each value in its knob's own words (module-faces.md, rule 8).
             let knob = |index: usize| {
                 d.spec_at(index, params)
                     .map(|spec| crate::param::format(&spec, params[index]))
                     .unwrap_or_default()
             };
-            crate::param::with_minus_signs(&(form.words)(params, &knob))
+            (form.words)(params, &knob)
+                .iter()
+                .map(|line| crate::param::with_minus_signs(line))
+                .collect()
         }
     };
-    if !words.is_empty() {
-        // The module's own words say its handles' values already.
-        parts.push(format!("{words}."));
-    } else if let Some(first) = said.first_mut() {
-        // The first word of the sentence takes its capital again.
-        let mut letters = first.chars();
-        if let Some(c) = letters.next() {
-            *first = c.to_uppercase().chain(letters).collect();
-        }
-        parts.push(format!("{}.", said.join(", ")));
+    // The spoken line says the same facts as one sentence: the level
+    // form's with only its first word capitalised, as before.
+    let spoken = match draw.form {
+        TransferForm::Level(_) => said.first().map(|first| {
+            let rest = said.iter().skip(1).map(String::as_str);
+            std::iter::once(capitalised(first).as_str())
+                .chain(rest)
+                .collect::<Vec<_>>()
+                .join(", ")
+        }),
+        TransferForm::Signal(_) => (!lines.is_empty()).then(|| lines.join(", ")),
+    };
+    if let Some(sentence) = spoken {
+        parts.push(format!("{sentence}."));
     }
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     parts.hash(&mut hasher);
@@ -135,11 +145,13 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
         TransferForm::Level(_) => TransferPicture {
             unity: !gain,
             ends: [format!("{} dB", signed(range[0])), format!("{} dB", signed(range[1]))],
-            across: if gain {
-                SIDECHAIN_AXIS.to_string()
-            } else {
-                String::new()
-            },
+            // In Duck the axis across is the sidechain's: a dim last line
+            // says so, since the ends stay under the square (module
+            // designer, 2026-12-25).
+            lines: lines
+                .into_iter()
+                .chain(gain.then(|| SIDECHAIN_AXIS.to_string()))
+                .collect(),
             ..TransferPicture::default()
         },
         TransferForm::Signal(form) => TransferPicture {
@@ -147,7 +159,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
             cross: form
                 .centre
                 .map(|centre| centre(params).map(|value| place(value, range))),
-            words,
+            lines,
             ..TransferPicture::default()
         },
     };
@@ -175,9 +187,9 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
 }
 
 /// What the axis across reads on a face that draws the gain: the level
-/// the ducker reads, from its sidechain (module-faces.md, Gain against the
-/// key).
-const SIDECHAIN_AXIS: &str = "Sidechain";
+/// the ducker reads, from its sidechain, as the last line beside the plot
+/// (module-faces.md, Gain against the key).
+const SIDECHAIN_AXIS: &str = "Across: Sidechain";
 
 /// The words that say a face draws the gain, after its handles' values.
 const GAIN_WORDS: &str = "Gain against the sidechain level.";

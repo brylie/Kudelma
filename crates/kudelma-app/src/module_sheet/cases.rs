@@ -630,13 +630,18 @@ const MUTE: &[Case] = &[
 
 /// The Shaper's cases: its two handles and its cross apart, and played, so
 /// the white part of the curve shows with them (module-faces.md, The signal
-/// form); and Fold's many turns.
+/// form); the cross at Drive's point, with Bias's lifted handle over
+/// Drive's; and Fold's many turns.
 const SHAPER: &[Case] = &[
     Case::of(
         "Driven, bias 0.5 at 0 dB",
         &[("drive", Number(0.0)), ("bias", Number(0.5))],
     )
     .driven(),
+    Case::of(
+        "The cross at Drive's point: bias \u{2212}0.3 at 0 dB",
+        &[("drive", Number(0.0)), ("bias", Number(-0.3))],
+    ),
     Case::of("Driven at \u{2212}12 dBFS", &[]).driven_at(-12.0),
     Case::of(
         "Fold at +36 dB, bias \u{2212}0.5",
