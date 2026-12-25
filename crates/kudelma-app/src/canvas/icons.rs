@@ -214,11 +214,35 @@ impl App {
     /// one was asked for or icons view is no longer wanted.
     pub(crate) fn icon_map_built(&mut self, request: u64, map: IconMap) {
         if request == self.session.icons.request {
-            self.session.icons.map = Some(map);
+            let shown = self.session.icons.map.replace(map);
             // A choice may have changed while the map was worked out, and the
             // map does not know the live ones.
             self.swap_icons();
             self.say_live_choices();
+            self.hold_live_words(shown);
+        }
+    }
+
+    /// Keeps the live words of `shown`, the map before this one, until their
+    /// 250 ms are over, wherever modulation still moves the choice. A word
+    /// that is new with this map gets a whole hold of its own (rule 20).
+    fn hold_live_words(&mut self, shown: Option<IconMap>) {
+        let held: std::collections::BTreeMap<u32, &'static str> = shown
+            .iter()
+            .flat_map(|map| &map.icons)
+            .filter_map(|tile| Some((tile.module, tile.live?)))
+            .collect();
+        let mut new = false;
+        for tile in self.session.icons.map.iter_mut().flat_map(|map| &mut map.icons) {
+            if tile.live.is_some() {
+                match held.get(&tile.module) {
+                    Some(word) => tile.live = Some(word),
+                    None => new = true,
+                }
+            }
+        }
+        if new {
+            self.timers.start_over(crate::timers::Timer::ChoiceWords);
         }
     }
 

@@ -277,10 +277,23 @@ impl Timers {
     /// frames run at display rate while they draw faster than that, and
     /// one after another while they draw slower, as the display's own
     /// frames did. The next `keep` stops it if it is no longer wanted.
+    ///
+    /// The live choices' words are held for a whole period, so theirs counts
+    /// from `now`: after a late turn, the next would otherwise change a word
+    /// that has just been set (zoom-to-icons.md, rule 20).
     pub(crate) fn taken(&mut self, timer: Timer, now: Instant) {
         let period = timer.period(self.frame);
         let due = &mut self.due[timer.index()];
-        *due = due.map(|at| (at + period).max(now));
+        *due = due.map(|at| match timer {
+            Timer::ChoiceWords => now + period,
+            _ => (at + period).max(now),
+        });
+    }
+
+    /// Starts `timer`'s period over: the turn's own `keep` makes it due a
+    /// whole period after the turn, if it is still wanted.
+    pub(crate) fn start_over(&mut self, timer: Timer) {
+        self.due[timer.index()] = None;
     }
 
     /// When `timer` is next due.

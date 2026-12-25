@@ -257,6 +257,26 @@ fn the_words_say_the_live_shape() {
         "nothing new to say"
     );
 
+    // Another shape is in force, and a map is worked out again in the middle
+    // of the hold: the word stays until its own time.
+    ui.app_mut()
+        .session
+        .controller
+        .set(constant, param!(kudelma_modules::math::CONSTANT, "value"), 0.3)
+        .unwrap();
+    for _ in 0..4 {
+        ui.app_mut().process(480);
+    }
+    let icons = &ui.app().session.icons;
+    let (request, mut map) = (icons.request, icons.map.clone().unwrap());
+    for tile in &mut map.icons {
+        tile.live = None;
+    }
+    ui.app_mut().icon_map_built(request, map);
+    assert_eq!(words(&ui), "Oscillator (Saw, now Sine)", "held");
+    let _ = ui.app_mut().send(crate::Message::ChoiceWords);
+    assert_eq!(words(&ui), "Oscillator (Saw, now Triangle)");
+
     ui.app_mut().session.controller.remove_assignment(assigned).unwrap();
     ui.app_mut().commit();
     assert!(!ui.app().icon_choices_move());
