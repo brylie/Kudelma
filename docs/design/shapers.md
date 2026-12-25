@@ -134,19 +134,19 @@ For each sample:
     - Drawn reads the curve in `drawn`, with odd symmetry off and both axes from -1 to 1 ([panel widgets, Curve](panel-widgets.md#curve)). Its input is the Hard clip of `u`, so it holds its end values past ±1. Its default data is the straight line `y = x`, so choosing Drawn first passes the signal unchanged.
     - Its antiderivative is summed segment by segment. How a bent segment is read is the curve widget's to define, so #281 is asked for a bend whose integral has a closed form.
     - Its match row is built on the control thread when its data is set, and sent with the data. The audio thread never builds it.
-    - The curve editor takes the shape preview's place, at (0, 0), 13 × 5, in a shared place with the preview, each shown by `curve` ([panels, A shared place](panels.md#a-shared-place)). `Widget::shape` takes a plain function and cannot read a data slot, so the preview of Drawn needs a widget change.
+    - The curve editor takes the face's place, at (0, 0), 15 × 6, in a shared place with it, each shown by `curve` ([panels, A shared place](panels.md#a-shared-place)). The face's curve is a plain function and cannot read a data slot, so a face of Drawn needs a change to it.
 15. **Bounds.** Both terms of step 2 lie in the curve's range, from `lo` to `hi` ([rule 7](#aliasing)), for any input and any bias. So `w` lies between `lo - hi` and `hi - lo`, and `|w| ≤ hi - lo`: 2, and 1 for Rectify and Half rectify. `m` is at most 16, the DC blocker's output at most twice its input, and Tone's at most 2.5 times (the sum of the absolute values of its impulse response, at Q 0.707). So `|wet| ≤ 160` for every curve.
 16. **`reset` clears the method's memories, the filters, and the crossfade, and snaps every smoother.** `param_glide` gives each smoothed parameter its time, and `copy_state_from` takes over every running state.
 
 ### Shaper panel
 
-**Sibling: Dynamics** (`core.fx.dynamics`). It has the same parts in the same order: a shape preview on top, a row of choices, and two rows of knobs. The Shaper should read as its relative. Draw both sheets side by side for the picture review ([module view](../dev/module-view.md)).
+**Sibling: Dynamics** (`core.fx.dynamics`). It has the same parts in the same order: a transfer curve on top, a row of choices, and two rows of knobs. The Shaper should read as its relative. Draw both sheets side by side for the picture review ([module view](../dev/module-view.md)).
 
-Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's own size ([panels, A given size](panels.md#a-given-size)): knob 3 × 3, select list 6 × 2, number 5 × 2, toggle 3 × 2, shape preview its width × 5. The panel is **15 × 12**. The knobs keep a margin of at least one unit on each side, as the Delay's do.
+Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's own size ([panels, A given size](panels.md#a-given-size)): knob 3 × 3, select list 6 × 2, number 5 × 2, toggle 3 × 2, the face 15 × 6. The panel is **15 × 12**. The knobs keep a margin of at least one unit on each side, as the Delay's do.
 
 | Widget | Kind | Place | Size | Shown in |
 |---|---|---|---|---|
-| Shape preview "Shape", bound to `out` | shape, decoration | (0, 0) | 14 × 5 | All. Captioned "Shape", because the select list is already named Curve |
+| [Transfer curve](module-faces.md#the-signal-form) | face | (0, 0) | 15 × 6 | All |
 | Curve | select list | (0, 6) | 6 × 2 | All |
 | Harmonic | number | (6, 6) | 5 × 2 | Harmonic |
 | Match | toggle | (11, 6) | 3 × 2 | All |
@@ -163,8 +163,8 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 - **In every curve but Harmonic,** the Curve row closes up and centres: Curve and Match side by side. The tile keeps its 15 × 12 size, and no hole is left (rule 5 of panel layout).
 - **The margin** keeps a focused value whole at the edge. A knob at the tile's edge has only its own 3 units for its value, and Tone's widest, "Thin 100%", needs more. The Delay has the same margin, so the two effects with a Tone lay out alike.
 - **Curve is 6 wide,** a select list's own width, and its longest name, "Half rectify", shows whole in it (the module sheet's Half rectify state). If it does not fit, the panel widens and the spec changes, never the name.
-- **The shape preview** is `Widget::shape`, drawn from the curve function. Across, the input `in` runs from -1 to 1. Up, `w` for that input at the current `drive` and `bias` runs from -1 to 1: the curve before Match, the DC blocker, and Tone. The drawing is clipped at ±1, so an even Harmonic, which reaches 2, and T3 near 0, with slope 3, run off its edges. Turning Drive up shows more of the curve, and so shows the clip that spoils one clean harmonic. It is decoration only, and it is hidden from the accessibility tree. Its line takes the audio role's colour, as Dynamics' curve does.
-- **The face is "none yet".** The Shaper takes the Transfer curve archetype ([module faces](module-faces.md#the-archetypes)), built in [#951](https://github.com/brylie/LoomDSP/issues/951). Until then the tile's description carries the spoken line after its neighbours ([canvas accessibility, rule 19](canvas-accessibility.md)), as the Delay's does.
+- **The face** is the Transfer curve's [signal form](module-faces.md#the-signal-form), drawn from the curve function. Across, the input `in` runs from -1 to 1. Up, `w` for that input at the current `drive` and `bias` runs from -1 to 1: the curve before Match, the DC blocker, and Tone. The drawing is held at ±1, so an even Harmonic, which reaches 2, and T3 near 0, with slope 3, run along its edges. Turning Drive up shows more of the curve, and so shows the clip that spoils one clean harmonic. Its handles are Drive, on the shoulder, and Bias, under a cross at the curve's centre.
+- **One display value,** `reach`: how far from 0 the input reaches now, for the white part of the face.
 - **Spoken line:** "Shaper, Saturate. Drive +9 dB, bias 0, mix 100%." In Harmonic it names the harmonic: "Shaper, Harmonic 3. Drive 0 dB, bias 0, mix 100%." With Match off it ends ", match off", because the level then changes with the drive.
 
 ## Bit Reducer (MT-SHAPE-02)

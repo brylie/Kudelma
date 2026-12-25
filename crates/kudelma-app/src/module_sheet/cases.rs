@@ -379,12 +379,13 @@ const LANES: &[Case] = &[Case::of(
 .driven()];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 27] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 28] = [
     (&route::MUTE, MUTE),
     (&env::ENVELOPE, ENVELOPE),
     (&clock::CLOCK, NOTE_LENGTH),
     (&note::HOLD, HOLD),
     (&distort::drive::DRIVE, DRIVE),
+    (&distort::shaper::SHAPER, SHAPER),
     (&dynamics::DYNAMICS, DYNAMICS),
     (&acoustic::BARS_AND_BELLS, BARS_AND_BELLS),
     (&acoustic::BOWED_STRING, BOWED_STRING),
@@ -625,6 +626,26 @@ const DRIVE: &[Case] = &[
 const MUTE: &[Case] = &[
     Case::of("Gate high over a button that is off", &[("mute", Number(0.0))]).holding("gate", 1.0),
     Case::of("Gate low over a button that is on", &[("mute", Number(1.0))]).holding("gate", 0.0),
+];
+
+/// The Shaper's cases: its two handles and its cross apart, and played, so
+/// the white part of the curve shows with them (module-faces.md, The signal
+/// form); and Fold's many turns.
+const SHAPER: &[Case] = &[
+    Case::of(
+        "Driven, bias 0.5 at 0 dB",
+        &[("drive", Number(0.0)), ("bias", Number(0.5))],
+    )
+    .driven(),
+    Case::of("Driven at \u{2212}12 dBFS", &[]).driven_at(-12.0),
+    Case::of(
+        "Fold at +36 dB, bias \u{2212}0.5",
+        &[
+            ("curve", Choice("Fold")),
+            ("drive", Number(1.0)),
+            ("bias", Number(-0.5)),
+        ],
+    ),
 ];
 
 /// The cases of this module, in sheet order.

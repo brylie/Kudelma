@@ -182,6 +182,44 @@ fn signal(d: &'static ModuleDescriptor, params: &[(&str, f32)]) -> (&'static Fac
     (face, node, value)
 }
 
+/// The Shaper's face has its cross and its Bias handle at rest, which tells
+/// it from the Drive's, whose picture has neither (module-faces.md, The
+/// signal form).
+#[test]
+fn the_shapers_cross_tells_it_from_the_drive() {
+    use kudelma_modules::distort::{drive::DRIVE, shaper::SHAPER};
+    let (_, _, value) = signal(&SHAPER, &[]);
+    let FacePicture::Transfer(picture) = &value.picture else {
+        panic!("a transfer picture");
+    };
+    assert_eq!(picture.cross, Some([0.5, 0.5]));
+    assert_eq!(picture.zero, Some(0.5));
+    assert!(!picture.unity);
+    assert_eq!(picture.words, "Drive +9 dB, bias 0, Saturate");
+    assert_eq!(value.handles.iter().filter(|h| h.shown).count(), 2);
+    assert_eq!(value.curves[0].points.len(), SIGNAL_POINTS);
+    let (_, _, value) = signal(&DRIVE, &[]);
+    let FacePicture::Transfer(picture) = &value.picture else {
+        panic!("a transfer picture");
+    };
+    assert_eq!(picture.cross, None);
+    assert_eq!(picture.words, "Drive +12 dB, Overdrive");
+    assert_eq!(value.handles.len(), 1);
+}
+
+/// More Bias moves the curve's centre left, so its handle falls: a drag to
+/// the left raises it, and the handle follows the pointer.
+#[test]
+fn the_bias_handle_follows_the_pointer() {
+    use kudelma_modules::distort::shaper::SHAPER;
+    let (_, _, rest) = signal(&SHAPER, &[]);
+    let (_, _, moved) = signal(&SHAPER, &[("bias", 0.5)]);
+    assert!(moved.handles[1].x < rest.handles[1].x);
+    assert_eq!(rest.falls, [false, true]);
+    let (_, _, negative) = signal(&SHAPER, &[("bias", -0.5)]);
+    assert!(negative.line.contains("bias \u{2212}0.5"), "{}", negative.line);
+}
+
 /// The live part of the curve runs as far each way as the sound reaches,
 /// never past the plot, and with no sound there is none.
 #[test]
