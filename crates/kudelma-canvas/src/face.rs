@@ -522,9 +522,6 @@ impl FaceLayout {
                 layout.fits = false;
             }
         }
-        if face.archetype == Archetype::PhaseRing(phase_ring::RingRoom::Words) {
-            layout.seat_ring_left();
-        }
         // A transfer plot is read by its slopes, so it is square: the same
         // px per dB across and up, the 1:1 line at 45 degrees. The width
         // left over goes to equal margins (module-faces.md, The level form).
@@ -534,19 +531,6 @@ impl FaceLayout {
             layout.plot.width = layout.plot.height;
         }
         layout
-    }
-
-    /// Puts a ring at the plot's left, and a row for its words at the right
-    /// of it, at the top (module-faces.md, Which phase ring is which).
-    fn seat_ring_left(&mut self) {
-        let side = self.plot.width.min(self.plot.height);
-        self.plot.width = side;
-        let left = self.plot.x + side + DARK.chrome.space.row;
-        let right = self.area.x + self.area.width - WELL_PADDING;
-        self.readouts = Some(Rect::new(
-            Point::new(left, self.area.y + WELL_PADDING),
-            Size::new((right - left).max(0.0), READOUT_ROW),
-        ));
     }
 
     /// Where a face too small for its picture writes its spoken line:

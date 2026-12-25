@@ -36,9 +36,6 @@ pub enum RingRoom {
     One,
     /// Two rings, the input outside and the output inside.
     Two,
-    /// One ring at the left, and words that come and go beside it, so the
-    /// ring keeps its size and its place (Phase Ratio).
-    Words,
 }
 
 /// The still part of a phase ring, from the parameters and the patch:
@@ -93,8 +90,8 @@ pub struct RingLive {
     pub runners: [Option<f32>; RUNNERS],
     /// Whether each of them has just started a cycle.
     pub fired: [bool; RUNNERS],
-    /// The words under the ring or beside it: "Fire together", "turn 1 of
-    /// 2".
+    /// The words under the ring, "Fire together", or inside it under the
+    /// ratio, "1 of 2".
     pub caption: String,
     /// Its live sentences, after its name and settings: what a face too
     /// small to draw shows as text.
@@ -116,11 +113,16 @@ fn fired_side() -> f32 {
     RING.phase + 4.0 * RING.fired_width
 }
 
-/// The height of a phase's number: its digits' own, over and under their
-/// middle.
-fn number_height() -> f32 {
+/// The height of words with digits in them at `size`: the digits' own, over
+/// and under their middle.
+fn digits_height(size: f32) -> f32 {
     use kudelma_style::text::{ABOVE_MIDDLE, DIGITS_BELOW_MIDDLE};
-    2.0 * ABOVE_MIDDLE.max(DIGITS_BELOW_MIDDLE) * crate::tile_text::LABEL_SIZE
+    2.0 * ABOVE_MIDDLE.max(DIGITS_BELOW_MIDDLE) * size
+}
+
+/// The height of a phase's number.
+fn number_height() -> f32 {
+    digits_height(crate::tile_text::LABEL_SIZE)
 }
 
 /// How far from the centre a phase's number starts, outside a ring of
@@ -333,9 +335,24 @@ pub(crate) struct RingWords {
     pub(crate) main: bool,
 }
 
-/// The words of a ring: in its middle, the ratio or the part that plays;
-/// outside it, each phase's number; and in the row under it or beside it,
-/// its caption, which a row too short for it leaves to the spoken line.
+/// How far the ratio and the turn under it stand from the ring's middle, up
+/// and down, so the two lines are centred as one. `None` when the turn's
+/// words would meet a dot or the handle on a ring of `radius`.
+fn turn_lines(radius: f32, turn: &str) -> Option<(f32, f32)> {
+    let (ratio, label) = (
+        digits_height(crate::tile_text::READOUT_SIZE),
+        digits_height(crate::tile_text::LABEL_SIZE),
+    );
+    let gap = DARK.chrome.space.small;
+    let (up, down) = ((label + gap) * 0.5, (ratio + gap) * 0.5);
+    let corner = (crate::text_width(turn, crate::tile_text::LABEL_SIZE) * 0.5).hypot(down + label * 0.5);
+    (corner <= radius - super::HANDLE_SIZE.max(RING.mark) * 0.5).then_some((up, down))
+}
+
+/// The words of a ring: in its middle, the ratio, with the turn it is in
+/// under it, or the part that plays; outside it, each phase's number; and in
+/// the row under it, its caption. Words with too little room are left to the
+/// spoken line.
 pub(crate) fn words(layout: &FaceLayout, picture: &RingPicture, live: &RingLive) -> Vec<RingWords> {
     let (centre, radius) = (frame(layout).0, radius(layout, picture));
     let mut words = Vec::new();
@@ -343,11 +360,21 @@ pub(crate) fn words(layout: &FaceLayout, picture: &RingPicture, live: &RingLive)
         Some(part) if picture.parts > 0 => (part + 1).to_string(),
         _ => picture.centre.clone(),
     };
+    let lines = (picture.starts > 0 && !live.caption.is_empty())
+        .then(|| turn_lines(radius, &live.caption))
+        .flatten();
     if !middle.is_empty() {
         words.push(RingWords {
             text: middle,
-            at: centre,
+            at: Point::new(centre.x, centre.y - lines.map_or(0.0, |(up, _)| up)),
             main: true,
+        });
+    }
+    if let Some((_, down)) = lines {
+        words.push(RingWords {
+            text: live.caption.clone(),
+            at: Point::new(centre.x, centre.y + down),
+            main: false,
         });
     }
     if picture.runners {
@@ -364,16 +391,9 @@ pub(crate) fn words(layout: &FaceLayout, picture: &RingPicture, live: &RingLive)
         .readouts
         .filter(|row| !live.caption.is_empty() && width <= row.width)
     {
-        // Beside the ring the words start at one place, so a turn's number
-        // that grows a figure does not move the others.
-        let at = if layout.archetype == super::Archetype::PhaseRing(RingRoom::Words) {
-            Point::new(row.x + width * 0.5, row.center_y())
-        } else {
-            row.center()
-        };
         words.push(RingWords {
             text: live.caption.clone(),
-            at,
+            at: row.center(),
             main: false,
         });
     }
@@ -390,11 +410,6 @@ pub(crate) fn words(layout: &FaceLayout, picture: &RingPicture, live: &RingLive)
 /// item 7). `None` when the plot has no room beside the ring.
 pub fn voice_label(layout: &FaceLayout, picture: &RingPicture, live: &RingLive) -> Option<(Point, bool)> {
     let (centre, outer) = frame(layout);
-    if layout.archetype == super::Archetype::PhaseRing(RingRoom::Words) {
-        // Under the words beside the ring.
-        let row = layout.readouts?;
-        return Some((Point::new(row.x, row.y + row.height * 1.5), false));
-    }
     if picture.runners {
         // Its dots may stand anywhere round it, so the corner is free.
         let plot = layout.plot;

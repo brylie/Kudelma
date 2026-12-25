@@ -584,13 +584,13 @@ fn a_ring_that_follows_fills_the_well_with_no_cable() {
     );
 }
 
-/// Phase Ratio's ring has one size and one place, and its longest words
-/// stand beside it on one line, clear of the ring, its hand, and its
-/// handle, at each size text is drawn in (module-faces.md, Which phase ring
-/// is which).
+/// Phase Ratio's ring stands in the middle of its well at one size, and its
+/// longest words stand inside it, the turn under the ratio, clear of the
+/// dots and of the handle wherever it stands, at each size text is drawn in
+/// (module-faces.md, Which phase ring is which).
 #[test]
-fn a_ratios_longest_words_stand_beside_its_ring() {
-    let layout = worded(RingRoom::Words, 0, 6);
+fn a_ratios_longest_words_stand_inside_its_ring() {
+    let layout = worded(RingRoom::One, 0, 6);
     let picture = RingPicture {
         starts: 15,
         centre: "15/16".to_string(),
@@ -598,21 +598,7 @@ fn a_ratios_longest_words_stand_beside_its_ring() {
     };
     let (centre, ring) = (frame(&layout).0, radius(&layout, &picture));
     assert!(ring > 40.0, "the ring is large: {ring}");
-    let row = layout.readouts.expect("a place for the words");
-    let marks = ring + (RING.input_width * 1.5).max(super::super::HANDLE_SIZE * 0.5);
-    assert!(
-        row.x >= centre.x + marks + 4.0 - 0.01,
-        "{} from {}",
-        row.x,
-        centre.x + marks
-    );
-    let text = "turn 16 of 16";
-    let label = crate::tile_text::LABEL_SIZE;
-    for zoom in [crate::READABLE_ZOOM, 0.82, 1.0, 1.5, 2.0] {
-        let size = (label * zoom * 2.0).round() / 2.0;
-        let width = crate::text_width(text, size) / zoom;
-        assert!(width <= row.width, "at {zoom}: {width} of {}", row.width);
-    }
+    assert_eq!(centre, layout.area.center(), "in the middle of the well");
     let said = |caption: &str| {
         let live = RingLive {
             caption: caption.to_string(),
@@ -620,10 +606,31 @@ fn a_ratios_longest_words_stand_beside_its_ring() {
         };
         words(&layout, &picture, &live)
     };
-    assert_eq!(said("").len(), 1, "the ratio alone");
-    let long = said(text);
-    assert_eq!(long[1].text, text);
-    assert_eq!(long[1].at.y, row.center_y(), "at the top");
-    let start = |words: &[RingWords]| words[1].at.x - crate::text_width(&words[1].text, label) * 0.5;
-    assert!((start(&long) - start(&said("turn 1 of 2"))).abs() < 0.01, "one start");
+    let alone = said("");
+    assert_eq!(alone.len(), 1, "the ratio alone");
+    assert_eq!(alone[0].at, centre, "in the middle");
+    let both = said("16 of 16");
+    assert_eq!(both.len(), 2);
+    let clear = ring - super::super::HANDLE_SIZE.max(RING.mark) * 0.5;
+    let mut middles = Vec::new();
+    for word in &both {
+        let size = if word.main {
+            crate::tile_text::READOUT_SIZE
+        } else {
+            crate::tile_text::LABEL_SIZE
+        };
+        assert_eq!(word.at.x, centre.x);
+        for zoom in [crate::READABLE_ZOOM, 0.82, 1.0, 1.5, 2.0] {
+            let drawn = (size * zoom * 2.0).round() / 2.0;
+            let half = crate::text_width(&word.text, drawn) / zoom * 0.5;
+            let far = (word.at.y - centre.y).abs() + digits_height(drawn) / zoom * 0.5;
+            let corner = half.hypot(far);
+            assert!(corner <= clear, "{} at {zoom}: {corner} of {clear}", word.text);
+        }
+        middles.push((word.at.y, digits_height(size) * 0.5));
+    }
+    let [(ratio, above), (turn, below)] = middles[..] else {
+        panic!("two lines");
+    };
+    assert!(ratio + above < turn - below, "the turn under the ratio, not on it");
 }

@@ -91,6 +91,14 @@ fn each_phase_ring_says_its_line() {
         line(&c, scale, &both(0.37, true, 0.56)),
         "Phase Ratio phase ring. 3 over 2. Input: bar phase 0.37, output 0.56. Both meet at 0 every 2 bars."
     );
+    let second = RingInputs {
+        turn: Some(2.0),
+        ..both(0.37, true, 0.56)
+    };
+    assert_eq!(
+        line(&c, scale, &second),
+        "Phase Ratio phase ring. 3 over 2. Input: bar phase 0.37, output 0.56, turn 2 of 2. Both meet at 0 every 2 bars."
+    );
     let shift = add(&mut c, &phase::SHIFT, &[(param!(phase::SHIFT, "offset"), 0.1)]);
     assert_eq!(
         line(&c, shift, &both(0.37, true, 0.47)),
@@ -1098,7 +1106,7 @@ fn phase_scales_dots_are_where_its_output_starts() {
         };
         let caption = live(&form_of(&c, scale), node, &now).0.caption;
         let expected = if turns > 1 {
-            format!("turn 1 of {turns}")
+            format!("1 of {turns}")
         } else {
             String::new()
         };
