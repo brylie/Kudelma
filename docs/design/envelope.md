@@ -97,7 +97,7 @@ A rising gate during the attack, the hold, the decay, the sustain, or the releas
 - **A gate that rises again before then cancels it.** Also when a delay follows, and the old fall reaches 0 in the delay. *Why:* the envelope did not end, a new note took it over.
 - **With Loop on, each pass that falls to 0 fires it,** so `end` can count loops. In ADSR a pass falls to `sustain`, so this happens only with a `sustain` of 0.
 - **At rest it is silent:** it never fires at load, after a reset, or while the level stays at 0.
-- **Patched into its own `gate`,** with AD, it repeats the envelope every attack plus decay. The cable's one frame of delay puts the new attack's first step on the frame after the end.
+- **Patched into its own `gate`,** with AD, it repeats the envelope: each pass is the delay, attack, hold, and decay. With Delay at 0, the cable's one frame of delay puts the new attack's first step on the frame after the end.
 
 ## Curve
 
@@ -189,7 +189,7 @@ The source fixes the order of the six stages, and the meaning of a delay (a wait
 - [x] Reference renders at block sizes 1, 77, and 512: all six stages with a release carried through a delay (`envelope_dahdsr`), AR with a retrigger in the release (`envelope_ar`), and AD with loop and retriggers in a delay, a hold, and a looped cycle (`envelope_loop`).
 - [x] The preview draws the delay and the hold, AR's plateau at 1, and an ADSR loop's cycle in place of the plateau, and is not changed by a hidden knob.
 - [x] `end` fires once, on the frame an AD's decay or an ADSR's or AR's release reaches 0, and not when the gate falls or at a sustain of 0. A retrigger cancels it, a loop fires it at each pass that reaches 0, and it is the same at block sizes 1, 77, and 512 (`env` tests).
-- [x] `end` patched into its own `gate` repeats an AD every attack plus decay (`tests/engine.rs`).
+- [x] `end` patched into its own `gate` repeats an AD every attack plus decay, with Delay and Hold at 0 (`tests/engine.rs`).
 
 ## Out of scope
 
