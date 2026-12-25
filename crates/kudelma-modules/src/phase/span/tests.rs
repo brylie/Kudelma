@@ -3,7 +3,7 @@ use kudelma_core::{ModuleConfig, TimeSignature, TransportInfo, TransportSettings
 
 const RATE: f32 = 48_000.0;
 
-/// A Span Phase of `bars` bars, as the `Controller` starts one.
+/// A Phase Span of `bars` bars, as the `Controller` starts one.
 fn module(bars: f32) -> Box<dyn Module> {
     let ModuleRole::Dsp(create) = SPAN.role else {
         unreachable!()
@@ -158,7 +158,7 @@ fn the_bar_agrees_with_the_phase_at_every_span_start() {
 /// frames, and a bar of 4/4 is 2,000.
 const SLOW: f32 = 1_000.0;
 
-/// What a Span Phase played: whole phase and bar outputs, and the frames of
+/// What a Phase Span played: whole phase and bar outputs, and the frames of
 /// each trigger.
 #[derive(Default, Debug, PartialEq)]
 struct Played {
@@ -178,7 +178,7 @@ fn slow(tempo: f64, position: f64, running: bool) -> TransportInfo {
     TransportInfo::new(SLOW, settings, position)
 }
 
-/// A Span Phase of `bars` bars in Once.
+/// A Phase Span of `bars` bars in Once.
 fn once(bars: f32) -> Box<dyn Module> {
     let mut m = module(bars);
     m.set_param(SpanPhase::MODE, 1.0);
