@@ -56,17 +56,17 @@ Moves a point over the Mandelbrot set or a Julia set and steps its orbit. Gives 
 
 ## When to use it
 
-Each point of the plane has an orbit: start somewhere and apply `z <- z^2 + c` again and again. Far from the set the orbit flies away in a step or two; near its edge it wanders for a long time before it escapes; inside, it never does. **Count** is how long the last orbit took, as a share of **Limit**, so it is small far away, large near the edge, and 1 inside. **Escape** fires each time an orbit gets away, and **Orbit X** and **Orbit Y** follow the orbit itself as it hops.
+Use Escape-Time Fractal to turn the edge of a fractal into melodies and rhythms. It takes a point on the plane and applies one small formula to it, again and again. Far from the set, the result flies away in a step or two. Near the edge it wanders for a long time first. Inside, it never leaves.
 
-With X and Y unpatched the point sits at **Centre**, in the inspector. Patch slow LFOs or a Wandering Particle particle into X and Y to move the point along the edge: Count turns into a melody of sudden jumps, and Escape into an uneven rhythm. **Zoom** brings the view closer, so the same input moves the point less. **Rate** is how many steps per second the orbit takes: slow rates give an audible walk through each orbit, fast ones a quick reading of each point.
+- **Count** says how long the last orbit took: small far away, large near the edge, and 1 inside.
+- **Escape** fires each time an orbit gets away.
+- **Orbit X** and **Orbit Y** follow the orbit as it hops.
 
-The other choices in **Set** are Julia sets: each keeps the added number fixed and starts each orbit at the point instead. **Rabbit**, **Dendrite**, **San Marco**, and **Siegel disk** are classic shapes, each with its own number. **Own c** adds **Julia X** and **Julia Y**, in the inspector, so any pair of numbers gives a set of your own.
-
-The scope at the top shows the orbit hopping, and the readout under the Escape light shows the Count you hear: "1.00, inside" means the last orbit never escaped. An orbit that escapes, even on its last step, always counts below 1.
+**Try this:** patch slow LFOs into X and Y, and send Count to a pitch. As the point moves along the edge, the melody jumps. Then use Escape as the gate, for an uneven rhythm.
 
 ## Example patch
 
-A slow loop around the edge of the set. Count picks the notes; Escape plays them.
+A slow loop around the edge of the set. Count picks the notes, and Escape plays them.
 
 ```ron example
 Patch(
@@ -97,8 +97,16 @@ Patch(
 )
 ```
 
+## Why it works this way
+
+- **The edge is where the music is.** Two points side by side can take very different times to escape there. So a smooth movement in gives sudden jumps out.
+- **Zoom makes a movement smaller.** Closer in, the same LFO moves the point less, and you hear finer detail.
+- **Rate sets how fast you hear a point.** A slow rate walks through each orbit, step by step. A fast one reads each point quickly.
+- **A Julia set turns the idea round.** The number that is added stays the same, and each orbit starts at your point. Own c lets you choose that number.
+
+The [design](../design/living-systems.md#escape-time-fractal-mt-mod-12) has every rule.
+
 ## See also
 
-- [Living systems](../design/living-systems.md#escape-time-fractal-mt-mod-12)
-- [Wandering Particle](core.phys.wandering-particle.md)
-- [Quantise](core.pitch.quantise.md)
+- [Wandering Particle](core.phys.wandering-particle.md), to move the point
+- [Pitch Quantiser](core.pitch.quantise.md), to put Count in a scale

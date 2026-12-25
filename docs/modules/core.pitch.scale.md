@@ -56,24 +56,20 @@ Holds the patch's tuning and up to eight scales, and switches the active scale o
 
 ## When to use it
 
-A patch has one Scale and Tuning module. It holds the patch's tuning and up to eight scales, and says which scale is active. Modules that follow the patch scale read it without cables, on the same sample it changes.
+Use Scale and Tuning to choose the notes that a whole patch plays. It holds the tuning and up to eight scales. Modules that follow the patch scale, such as the [Pitch Quantiser](core.pitch.quantise.md), need no cable to it. A patch has one.
 
-The [Pitch Quantiser](core.pitch.quantise.md) follows the patch scale. A new scale holds all the notes of the tuning. Click a note on the tile's keys grid to turn it on or off. The tile shows the active scale. With **Scales** at 2 or more, edit another one in the grid's larger view: click the two small arrows beside the grid, then pick the scale from the list. The [Wandering in Key](../../patch-library/patches/wandering-in-key.ron) example has two scales to try.
+A new scale holds every note. Click a note on the keys to turn it on or off. In 12 equal steps, where Root 0 is C:
 
-- **Tuning** sets how the octave is divided for the whole patch: 12 equal steps, another number of equal steps, or a just set. See [Equal divisions and just intonation](../learn/equal-divisions-and-just-intonation.md).
-- **Step** mode: each rising edge at **Trigger** moves to the next scale, and **Reset** goes back to the first. After the start or a reset, the first trigger stays on scale 1 and the second moves to scale 2, as on every module a clock moves one step at a time. A new patch stays on scale 1 at its first trigger, and so does a reset and a trigger on the same sample.
-- **Select** mode: the **Select** input picks the scale. The range 0 to 1 is split into equal parts, one for each scale.
-- **The notes of a scale are counted from the tuning's first note, not from the root.** In 12 equal, 0 is C. So D dorian is Root 2 with the notes 0, 2, 4, 5, 7, 9, 11 (the white keys), and E minor pentatonic is Root 4 with 2, 4, 7, 9, 11. Writing a scale's pattern from the root (0, 2, 3, 5, 7, 9, 10 for dorian) gives the right root but other notes.
-- **Two patterns to start from,** in 12 equal: C major is Root 0 with 0, 2, 4, 5, 7, 9, 11, and C minor is Root 0 with 0, 2, 3, 5, 7, 8, 10.
-- **Root** gives the active root as a pitch, so a drone or a bass can follow the key. **Changed** fires when the scale changes. The tile shows the active scale, from 1.
-- Changing the Tuning keeps the root numbers, so 7 is G in 12 equal but another pitch in 19 equal.
-- A cable with several voices on **Trigger** still gives one scale for the whole patch.
+- **C major:** keep 0, 2, 4, 5, 7, 9, and 11.
+- **C minor:** keep 0, 2, 3, 5, 7, 8, and 10.
+
+**Try this:** open the example patch [Wandering in Key](../../patch-library/patches/wandering-in-key.ron), and turn notes off while it plays. The melody never plays a note that is off.
+
+To change key, set **Scales** to 2 or more. In **Step** mode each trigger moves to the next scale. In **Select** mode a cable picks one. To edit the other scales, click the two small arrows beside the keys, and pick a scale from the list.
 
 ## Example patch
 
-Changes key every bar: the Transport's bar trigger steps between two scales, rooted on C and on G, and a sine plays the root on each beat. It uses only the Root output. For a melody that follows the scale, see the Pitch Quantiser.
-
-The bar trigger also fires on the first beat. That is the first trigger, so bar 1 plays scale 1, on C, and bar 2 moves to G. The Transport's **Jump** goes to **Reset**, so after a jump, such as a transport reset, the next bar plays C again. A stop and a start go on counting.
+The key changes every bar, from C to G and back. A sine plays the root on each beat.
 
 ```ron example
 Patch(
@@ -99,9 +95,16 @@ Patch(
 )
 ```
 
+## Why it works this way
+
+- **Notes are counted from the tuning's first note, not from the root.** So D dorian is Root 2 with the white keys: 0, 2, 4, 5, 7, 9, and 11. If you count a pattern from the root, you get the right root but other notes.
+- **The first trigger stays on scale 1.** So a bar trigger can start the patch and still play the first scale in bar 1. The second trigger moves on.
+- **A new tuning keeps the numbers, not the notes.** Step 7 is G in 12 equal, and another pitch in 19 equal.
+- **One key for everyone.** A chord of triggers still gives one scale, so the parts of a patch never disagree.
+
+[Equal divisions and just intonation](../learn/equal-divisions-and-just-intonation.md) explains the tunings, and the [design](../design/scale-and-tuning.md) has every rule.
+
 ## See also
 
-- [Scale and tuning](../design/scale-and-tuning.md)
-- [Equal divisions and just intonation](../learn/equal-divisions-and-just-intonation.md)
-- [Transport](core.clock.transport.md)
 - [Pitch Quantiser](core.pitch.quantise.md)
+- [Transport](core.clock.transport.md), whose bar trigger can change the key

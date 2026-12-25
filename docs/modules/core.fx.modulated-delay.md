@@ -60,27 +60,18 @@ A short delay whose time sweeps, mixed with the dry sound: chorus, ensemble, fla
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
-## What it does
+## When to use it
 
-The Modulated Delay plays a copy of the sound a few milliseconds late, and sweeps how late. A moving delay bends the copy's pitch a little, and mixed with the dry sound it makes notches that slide through the sound. Short delays with feedback flange; longer ones chorus. The [design](../design/modulated-delay.md) has every rule, and [Chorus and flanging](../learn/chorus-and-flanging.md) explains the ideas.
+Use the Modulated Delay to make a sound wider, or to make it swirl. It plays a copy a few milliseconds late, and keeps moving how late. Pick a **Mode** first:
 
-## The modes
+- **Chorus:** wider and warmer.
+- **Ensemble:** several copies on each side, like a section of players.
+- **Flanger:** notches that sweep through the sound, like a jet.
+- **Through-zero:** a flanger whose copy passes the dry sound, and cancels it hard on each sweep.
+- **Vibrato:** the copy alone, so only its pitch wobbles.
+- **Doubler:** a copy that drifts at random, like a second take.
 
-- **Chorus**: one copy a side, swept by a sine. A thin sound gets wider and warmer.
-- **Ensemble**: **Copies** copies a side, each on its own phase, for a section of players.
-- **Flanger**: one copy swept by a triangle, with **Feedback**. Turn **Delay** down to 1 to 5 ms for the jet sweep.
-- **Through-zero**: as Flanger, but the dry sound is delayed by Delay too, so the copy passes it and the sound cancels hard on each sweep. The whole output is Delay late.
-- **Vibrato**: the copy alone, so you hear only its pitch wobble.
-- **Doubler**: one copy that drifts at random, slowly, like a second take. Its drift comes from **Seed**, in the inspector.
-
-## The controls
-
-- **Delay** and **Depth**: the copy's delay sweeps Depth's share of Delay either way, so at 100% it sweeps from none to twice Delay.
-- **Rate**, or **Note length** in Notes: how fast it sweeps. In Notes the sweep follows the transport.
-- **Spread**: how far ahead the right side's sweep runs, up to a quarter of a sweep. A mono cable in gives a stereo cable out.
-- **Mix**: 50% gives the deepest notches.
-
-With nothing in **Phase**, the module runs its own sweep. A cable in Phase sets it instead.
+**Try this:** play a saw chord in Chorus. Then choose Flanger, turn Delay down to 2 ms, and turn Feedback up. The soft movement becomes a ringing sweep.
 
 ## Example patch
 
@@ -109,7 +100,16 @@ Patch(
 )
 ```
 
+## Why it works this way
+
+- **A moving delay bends the pitch.** While the copy gets later it is a little flat, and while it catches up it is a little sharp. That is the warmth of a chorus.
+- **The notches come from the mix.** Where the copy is half a cycle late, it cancels the dry sound. So 50% Mix gives the deepest notches.
+- **Short delays flange, and longer ones chorus.** With a very short delay the notches are few and wide, and you hear each one move. With a longer one there are too many to follow.
+- **Through-zero makes the whole sound late,** by Delay. The copy can only pass the dry sound if the dry sound waits for it.
+
+[Chorus and flanging](../learn/chorus-and-flanging.md) explains the ideas, and the [design](../design/modulated-delay.md) has every rule.
+
 ## See also
 
+- [Phaser](core.fx.phaser.md), whose notches do not follow the harmonics
 - [Delay](core.fx.delay.md), for echoes
-- [Chorus and flanging](../learn/chorus-and-flanging.md)
