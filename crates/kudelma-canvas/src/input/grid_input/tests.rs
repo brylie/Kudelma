@@ -38,6 +38,7 @@ fn scene() -> Scene {
     let lane = |label: &str, form| GridLaneView {
         label: label.into(),
         form,
+        kind: None,
     };
     let grid = GridView {
         layout: Default::default(),
@@ -1087,6 +1088,7 @@ fn ring_scene() -> Scene {
         lanes: vec![GridLaneView {
             label: "Gate".into(),
             form: LaneForm::Gates,
+            kind: None,
         }],
         across: 8,
         steps: 8,

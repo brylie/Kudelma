@@ -458,6 +458,7 @@ fn grid_of(names: &[&str]) -> ModuleView {
         .map(|name| crate::GridLaneView {
             label: (*name).into(),
             form: crate::LaneForm::Gates,
+            kind: None,
         })
         .collect();
     let view = crate::GridView {

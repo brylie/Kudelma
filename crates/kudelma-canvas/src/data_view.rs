@@ -155,6 +155,9 @@ pub struct GridLaneView {
     pub label: String,
     /// What it holds.
     pub form: LaneForm,
+    /// What the lane is for, such as "Pitch", which a tile's column says
+    /// after the lane's number. `None` on a tile with no such column.
+    pub kind: Option<String>,
 }
 
 /// A step grid on a panel: what stays the same while the panel does.
@@ -219,7 +222,7 @@ impl GridView {
     pub fn with_whole_names(mut self, room: f32) -> Self {
         self.names = LABEL_UNITS;
         let fits = |view: &Self| view.larger_size().is_some_and(|size| size.width <= room);
-        let cut = |view: &Self| (0..view.lanes.len()).any(|lane| view.lane_name(lane) != view.lanes[lane].label);
+        let cut = |view: &Self| (0..view.lanes.len()).any(|lane| view.lane_name(lane) != view.column_name(lane));
         while self.label_units() > 0 && self.names < u8::MAX && cut(&self) {
             self.names += 1;
             if !fits(&self) {
@@ -419,13 +422,16 @@ impl GridView {
     }
 
     /// Grid units of the column of lane names: [`Self::names`] in the larger
-    /// view with more than one lane. A tile's rows have none: the threads to
+    /// view with more than one lane, and [`LABEL_UNITS`] on a tile whose
+    /// lanes say what they are for. Other tiles' rows have none: the threads to
     /// the outputs say which row is which, and a cell's hover text and its
     /// node name the row. A grid of one lane has none: its lane's name is its
     /// caption, in a row under its cells.
     pub fn label_units(&self) -> u8 {
         if self.larger && self.lanes.len() > 1 && self.layout == GridLayout::Rows {
             self.names
+        } else if self.says_kinds() {
+            LABEL_UNITS
         } else {
             0
         }
@@ -447,7 +453,18 @@ impl GridView {
         let caption = u8::from(self.lanes.len() == 1);
         let bar = if self.scrolls { BAR_UNITS } else { 0 };
         let height = CELL_UNITS * lanes + 1 + bar + caption;
-        ((self.cells_width() / GRID).ceil() as u8, height)
+        let cells = (self.cells_width() / GRID).ceil() as u8;
+        (
+            cells.saturating_add(if self.larger { 0 } else { self.label_units() }),
+            height,
+        )
+    }
+
+    /// True where the column says each lane's number and what the lane is
+    /// for, "2 Pitch", on a tile as in the larger view (panel-widgets.md,
+    /// Step grid, What a lane is for).
+    pub fn says_kinds(&self) -> bool {
+        self.layout == GridLayout::Rows && self.lanes.len() > 1 && self.lanes.iter().any(|lane| lane.kind.is_some())
     }
 
     /// The room for a lane's name, in canvas units, in the column or in the
@@ -459,10 +476,22 @@ impl GridView {
         (f32::from(self.label_units()) * GRID - crate::tile_text::GAP).max(0.0)
     }
 
+    /// Lane `lane`'s whole name in the column: its number and what it is
+    /// for, "2 Pitch", where the lanes say that, else its label.
+    pub fn column_name(&self, lane: usize) -> std::borrow::Cow<'_, str> {
+        let view = &self.lanes[lane];
+        match &view.kind {
+            Some(kind) if self.says_kinds() => format!("{} {kind}", lane + 1).into(),
+            _ => view.label.as_str().into(),
+        }
+    }
+
     /// Lane `lane`'s name as the column shows it: whole when it fits, else
     /// cut with "…", as a safety net. The hover text gives it whole.
     pub fn lane_name(&self, lane: usize) -> std::borrow::Cow<'_, str> {
-        crate::fit_label(&self.lanes[lane].label, self.name_width(), crate::tile_text::LABEL_SIZE)
+        let name = self.column_name(lane);
+        let shown = crate::fit_label(&name, self.name_width(), crate::tile_text::LABEL_SIZE);
+        shown.into_owned().into()
     }
 
     /// The box of lane `lane`'s name in block `block`, on a grid whose top

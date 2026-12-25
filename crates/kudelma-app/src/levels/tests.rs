@@ -2009,3 +2009,53 @@ fn the_browser_leaves_out_what_adding_refuses() {
     ui.app_mut().add_module(&transport::TRANSPORT, Point::new(0.0, 800.0));
     assert_eq!(ui.app().ui_snapshot().status, "This patch already has a Transport.");
 }
+
+/// A port's tile inside a sub-patch says which of the sub-patch's ports it
+/// is, counted as the sub-patch's tile shows them, and one at the top level
+/// says that it is in none (sub-patches.md, Ports).
+#[test]
+fn a_port_says_its_place_on_the_sub_patch() {
+    let text = r#"Patch(version: 1, subpatches: {
+        "voice": SubPatch(metadata: Metadata(name: "Voice"), modules: [
+            PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch")),
+            PatchModule(id: 2, kind: "core.struct.input@1", label: Some("gate")),
+            PatchModule(id: 3, kind: "core.struct.output@1", label: Some("out")),
+        ]),
+    }, modules: [
+        PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("voice"), position: Some((200.0, 0.0))),
+        PatchModule(id: 2, kind: "core.struct.input@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 3, kind: "core.clock.transport@1", position: Some((0.0, 300.0))),
+    ])"#;
+    let mut ui = Ui::with_app(app_with(text));
+    // The words on each port tile of the level shown, by its title.
+    let places = |ui: &Ui| -> Vec<(String, String)> {
+        let modules = ui.app().session.scene.modules();
+        let mut places: Vec<_> = (modules.iter())
+            .flat_map(|module| (module.panel.labels.iter()).map(|label| (module.title.to_string(), label.text.clone())))
+            .collect();
+        places.sort();
+        places
+    };
+    let expected = |places: &[(&str, &str)]| -> Vec<(String, String)> {
+        places.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect()
+    };
+    let top = [("Patch Input", "Not in a sub-patch"), ("Voice", "Nothing exposed")];
+    assert_eq!(places(&ui), expected(&top));
+    ui.send(Message::OpenLevel(ModulePath::top(1)));
+    ui.redraw();
+    let inside = [
+        ("gate", "Input 2 of 2"),
+        ("out", "Output 1 of 1"),
+        ("pitch", "Input 1 of 2"),
+    ];
+    assert_eq!(places(&ui), expected(&inside));
+    ui.reader_starts();
+    let read = ui.a11y_update().nodes;
+    let said = read.iter().any(|(_, node)| node.value() == Some("Input 2 of 2"));
+    assert!(said, "a screen reader reads it");
+    // The longest words are drawn whole in their room on the tile.
+    let style = &kudelma_style::DARK;
+    let room = f32::from(crate::scene::PORT_PLACE_UNITS) * kudelma_canvas::GRID - 2.0 * style.chrome.space.small;
+    let longest = kudelma_canvas::text_width("Not in a sub-patch", style.canvas.text.label);
+    assert!(longest <= room, "{longest} in {room}");
+}
