@@ -188,36 +188,44 @@ fn the_lines_say_the_settings_then_the_notes() {
     );
 }
 
-/// An LFO's face on screen reads its phase as a light drawn at its
+/// A waveform face on screen reads its phase as a light drawn at its
 /// brightness, not as a readout, so with reduced motion its dot steps every
 /// 250 ms as such a light does (module-faces.md, The Waveform face,
 /// Reduced motion).
 #[test]
-fn the_lfo_dot_is_read_as_a_stepping_light() {
+fn a_waveforms_dot_is_read_as_a_stepping_light() {
     use crate::Message;
     use kudelma_canvas::CanvasEvent;
-    let mut app = crate::tests::app();
-    let lfo = app.session.controller.add_module(&LFO).unwrap();
-    app.commit();
-    let (widget, _) = face(&LFO);
-    let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![lfo.0])));
-    app.process(480);
-    let watch = app.watched_lights().expect("the face's read is on screen");
-    let dot: Vec<_> = watch
-        .lights
-        .iter()
-        .filter(|entry| entry.light == (lfo.0, widget, 0))
-        .collect();
-    assert_eq!(dot.len(), 1, "the phase read");
-    assert!(dot[0].readout.is_none(), "drawn as a light, which reduced motion steps");
-    let _ = app.send(Message::Lights(watch.read()));
-    let live = app
-        .session
-        .values
-        .contour_live(lfo.0, widget)
-        .copied()
-        .unwrap_or_default();
-    assert!(live.dots[0].is_some(), "the dot rides the wave");
+    for descriptor in [&LFO, &kudelma_modules::phase::MIRROR] {
+        let mut app = crate::tests::app();
+        let id = app.session.controller.add_module(descriptor).unwrap();
+        app.commit();
+        let (widget, face) = face(descriptor);
+        let phase = face.reads.iter().position(|&read| read == "phase_now");
+        let phase = phase.expect("the dot's phase");
+        let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![id.0])));
+        app.process(480);
+        let watch = app.watched_lights().expect("the face's read is on screen");
+        let dot: Vec<_> = watch
+            .lights
+            .iter()
+            .filter(|entry| entry.light == (id.0, widget, phase))
+            .collect();
+        let name = descriptor.name;
+        assert_eq!(dot.len(), 1, "{name}: the phase read");
+        assert!(
+            dot[0].readout.is_none(),
+            "{name}: drawn as a light, which reduced motion steps"
+        );
+        let _ = app.send(Message::Lights(watch.read()));
+        let live = app
+            .session
+            .values
+            .contour_live(id.0, widget)
+            .copied()
+            .unwrap_or_default();
+        assert!(live.dots[0].is_some(), "{name}: the dot rides the line");
+    }
 }
 
 /// On a ramp the dot and a captured cycle move with the face's start: the
