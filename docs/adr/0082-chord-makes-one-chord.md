@@ -45,7 +45,7 @@ Option 3.
 
 ## Settled for the specification
 
-These points are agreed, and the specification follows them.
+These points are agreed, and the specification follows them. On 25 December 2026 Brylie decided the names Chord Sequencer and Chord, the name Chord Parts for the module that splits a chord, and that voice leading starts on.
 
 | Question | Answer |
 |---|---|

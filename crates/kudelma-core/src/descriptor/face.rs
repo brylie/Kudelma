@@ -738,6 +738,11 @@ pub enum BarDraw {
         step: &'static str,
         /// The whole-number parameter that says how many steps there are.
         steps: &'static str,
+        /// The whole-number parameter, from 0, of the one step that goes
+        /// through, for a count of pulses that lets one in each group
+        /// through (module-faces.md, Counting pulses). A larger value
+        /// means the last. `None` for a plain count.
+        fires: Option<&'static str>,
     },
 }
 

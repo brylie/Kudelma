@@ -250,8 +250,8 @@ crate::group! {
         inner: Ratio,
         /// A step's mark on Euclidean Rhythm's ring (G21): layout.
         step: Size,
-        /// The width of the lines that join Euclidean Rhythm's hits.
-        shape_width: Stroke,
+        /// The width of the edge round a rest on Euclidean Rhythm's ring.
+        rest_edge: Stroke,
         /// The step it is on, larger (G21): layout.
         step_now: Size,
         /// How much larger the step it is on is than the other steps, at
@@ -260,10 +260,6 @@ crate::group! {
         /// The room left between the step it is on and its neighbours:
         /// layout.
         step_gap: Size,
-        /// The centre of the step it is on, as a share of its side: a hit's
-        /// Gate-yellow centre, a rest's well-coloured one, so the white
-        /// never hides which it is (WCAG 2.2, SC 1.4.1): layout.
-        step_centre: Ratio,
     }
 }
 
@@ -452,6 +448,9 @@ crate::group! {
         now: Colour,
         /// The white edge where the beat now playing's fill ends.
         edge: Stroke,
+        /// The narrowest a pulse's cell may be for its row to have handles:
+        /// closer pulses could not be told apart under a pointer.
+        handle_cell: Size,
     }
 }
 
