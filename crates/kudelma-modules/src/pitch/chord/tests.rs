@@ -281,3 +281,57 @@ fn the_held_chord_is_handed_over() {
     );
     assert!(harness.check_copy_state(300));
 }
+
+/// Every shape, with every inversion, drop, and spread, on C4 and on F#4,
+/// plays the notes `kudelma_theory::chord::resolve` gives for that chord,
+/// the code the Chord Sequencer resolves its steps with, lowest first.
+/// Above the count, `pitch` repeats the top note and `gate` is 0, so a
+/// merge of equal pitches frees the voices it leaves.
+#[test]
+fn every_voicing_plays_the_sequencers_notes() {
+    let tuning = Tuning::EQUAL_12;
+    for note in [0u8, 6] {
+        for shape in 0..intervals::ALL.len() {
+            for inversion in 0..4u8 {
+                for drop in 0..Drop::ALL.len() {
+                    for spread in 0..4u8 {
+                        let voicing = Voicing {
+                            octave: 0,
+                            inversion,
+                            spread,
+                            drop: Drop::ALL[drop],
+                        };
+                        let want = chord::resolve(
+                            Root::Name { semitone: note },
+                            Shape::Intervals(intervals::ALL[shape]),
+                            voicing,
+                            &tuning,
+                            kudelma_theory::scale::Scale::CHROMATIC,
+                        );
+                        let mut want: Vec<f32> = want.as_slice().to_vec();
+                        want.reverse();
+                        let render = chord(&[
+                            (param!(CHORD, "note"), f32::from(note)),
+                            (param!(CHORD, "shape"), shape as f32),
+                            (param!(CHORD, "inversion"), f32::from(inversion)),
+                            (param!(CHORD, "drop"), drop as f32),
+                            (param!(CHORD, "spread"), f32::from(spread)),
+                        ])
+                        .frames(4)
+                        .render();
+                        let case =
+                            format!("note {note}, shape {shape}, inversion {inversion}, drop {drop}, spread {spread}");
+                        let pitch = last(&render, output!(CHORD, "pitch"));
+                        let gate = last(&render, output!(CHORD, "gate"));
+                        let top = *want.last().unwrap();
+                        for voice in 0..4 {
+                            let (pitch_want, gate_want) = want.get(voice).map_or((top, 0.0), |&p| (p, 1.0));
+                            assert_eq!(pitch[voice], pitch_want, "{case}, voice {voice}");
+                            assert_eq!(gate[voice], gate_want, "{case}, voice {voice}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
