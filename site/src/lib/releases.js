@@ -84,11 +84,11 @@ export function readDownloads(path = process.env.KUDELMA_RELEASES_FILE) {
 export function systems({ release, unreleased }) {
   const missing = release ? "Not in this release" : unreleased ? "Coming with 0.1" : "See the releases page";
   return [
-    { system: "macOS", processor: "Apple Silicon", file: release?.mac, note: release?.signature },
-    { system: "Linux", processor: "x86_64", file: release?.linux },
+    { system: "macOS", processor: "Apple silicon (M1 or newer)", file: release?.mac, note: release?.signature },
+    { system: "Linux", processor: "64-bit Intel or AMD", file: release?.linux },
     // ADR-0102: experimental until a person has checked it on a Windows computer.
     {
-      system: "Windows", processor: "x86_64", file: release?.windows, experimental: true,
+      system: "Windows", processor: "64-bit Intel or AMD", file: release?.windows, experimental: true,
       note: "Unsigned",
     },
   ].map((entry) => ({ ...entry, note: entry.file ? entry.note : missing }));

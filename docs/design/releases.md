@@ -82,7 +82,7 @@ A manual run stops after step 8. It builds unsigned, never reaches the signing s
 
 The front page offers the highest full version with downloads. Until the first full release, it offers the highest published pre-release. It compares version numbers and the dotted label number as numbers. The page labels a candidate, alpha or beta, and explains what that version promises about patches.
 
-The Pages build reads the GitHub releases list. A release must have a valid tag, a matching pre-release flag, an uploaded checksum file and an uploaded package for at least one supported system. Drafts and releases still waiting for files do not replace a working download. The page offers only packages present on that release. It gives the platform, processor, file type and size, links to the notes and checksums, and reports macOS signing only when the release workflow states it. No release notes are rendered as HTML.
+The Pages build reads the GitHub releases list. A release must have a valid tag, a matching pre-release flag, an uploaded checksum file and an uploaded package for at least one supported system. Drafts and releases still waiting for files do not replace a working download. The page offers only packages present on that release. It gives the platform, the processor in plain words ("64-bit Intel or AMD", not "x86_64"), file type and size, links to the notes and checksums, and reports macOS signing only when the release workflow states it. No release notes are rendered as HTML.
 
 The section always has one entry each for macOS, Linux and Windows, in that order, and Windows is marked **Experimental**. An entry without a file has no button and says why: **Not in this release**, **Coming with 0.1** when the release list is empty, or **See the releases page** when the list cannot be read. *Why:* a visitor on Linux must see at once that Kudelma is for them, also before the first release, and a button that does nothing breaks trust. A list that cannot be read is not an empty one, so a failed read never announces a release that is already out.
 
@@ -181,11 +181,11 @@ Each page says why the warning appears (the build is not signed yet) and how to 
 
 - Windows signing, and getting a Windows certificate (see Signing above).
 - A download for Intel Macs, until it can be checked by hand (ADR-0097).
-- Suggesting the download for the visitor's own system. It can come later.
 - Installers for Windows and Linux: a Windows MSI, a Linux AppImage.
 - Package managers (Homebrew, winget, Flathub).
 - Linux on ARM, and Windows on ARM.
 - Automatic updates inside the app.
+- Suggesting the download for the visitor's own system on the website. It can come later.
 - Plugin and standalone export of patches (ADR-0004, roadmap "Later").
 
 ## Open points

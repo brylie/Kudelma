@@ -17,7 +17,8 @@ const format = (name) => /\.(dmg|zip|tar\.gz)$/.exec(name)[1].toUpperCase();
     {entries.map(({ system, processor, file, note, experimental }) => (
       <li class="package">
         <h3>{system}{experimental && <span class="chip">Experimental</span>}</h3>
-        <p>{processor}{file && ` · ${format(file.name)} · ${(file.size / 1_000_000).toFixed(1)} MB`}</p>
+        <p>{processor}</p>
+        {file && <p>{format(file.name)} · {(file.size / 1_000_000).toFixed(1)} MB</p>}
         {note && <p class="note">{note}</p>}
         {file && (
           <a class="button" href={file.browser_download_url}>
