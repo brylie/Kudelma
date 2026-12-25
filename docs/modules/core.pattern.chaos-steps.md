@@ -48,16 +48,15 @@ Applies the logistic map, an iterated map, once per cycle of its phase and holds
 
 ## When to use it
 
-Use Chaos Steps for a line that can settle, repeat, or never repeat, all with one knob. Each step puts the last value through one line of arithmetic, and holds the result until the next.
+One line of arithmetic, applied again and again, can settle, repeat, or never repeat. Each time its phase wraps, Chaos Steps applies the logistic map to its value and holds the result on **Out** until the next step. **Step** fires with each new value.
 
-**Chaos** decides what comes out:
+**Chaos** is the only control that changes the character. At 0% the value settles on one number, 1 − 1/r with r = 2.8, about 0.64, and stays. Raise Chaos past about 17% (r = 3) and the value splits into a cycle of 2: a two-note riff. Past about 54% it splits again into 4, then 8, then, from about 64%, it never repeats. At 100% it wanders over the whole range from 0 to 1. Between the cycles and chaos there are narrow windows where a cycle comes back, such as a cycle of 3 near 86% (r = 3.83).
 
-- **Below about 17%:** one value that stays.
-- **From 17%:** two values in turn, a two-note riff.
-- **From 54%:** four, and then eight.
-- **From about 64%:** a line that never repeats.
+**Previous** is the value before the last step. The scope plots each value against the next: the return map. Every point lies on one hump-shaped curve, a settled value is a single point, and a cycle of 4 is four points the trace goes round.
 
-**Try this:** play a melody from it, and turn Chaos down slowly from 100%. The line falls into a loop, and the loop gets shorter until one note is left.
+**Start** is where **Reset** puts the value. With no cable, the transport's return to bar 1 resets it, so the same run plays from the top every time. With **Phase** unpatched, the map steps at **Rate**. Patch a clock's beat phase in to step it once per beat.
+
+To make a note only when the value rises, patch **Out** into a Slope Detector and use its **Rising** gate.
 
 ## Example patch
 
@@ -89,16 +88,10 @@ Patch(
 )
 ```
 
-## Why it works this way
-
-- **It is not random.** Each value comes only from the one before. So the scope, which draws each value against the next, shows one smooth hill and not a cloud.
-- **Order comes back inside the chaos.** Near 86% the line suddenly repeats three values. Such windows are part of the mathematics.
-- **It plays the same each time.** The transport's return to bar 1 puts the value back at Start.
-- **One step for each cycle of its phase.** With nothing in Phase it steps at Rate. Patch in a clock's beat phase, and it steps on the beat.
-
-[Chaos and sensitivity](../learn/chaos-and-sensitivity.md) explains the ideas, and the [design](../design/living-systems.md#iterated-map-mt-mod-11) has every rule.
+At Chaos 60% (r = 3.52) the map is in its cycle of 4, so the riff repeats every four notes.
 
 ## See also
 
-- [Attractor](core.pattern.attractor.md), chaos that moves smoothly
-- [Slope Detector](core.mod.slope.md), whose Rising gate plays a note only when the value goes up
+- [Living systems](../design/living-systems.md#iterated-map-mt-mod-11)
+- [Attractor](core.pattern.attractor.md)
+- [Slope Detector](core.mod.slope.md)
