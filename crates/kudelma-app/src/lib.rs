@@ -162,6 +162,7 @@ mod watching;
 mod wave_capture;
 mod whole_audio;
 mod window_now;
+mod window_start;
 mod xy;
 
 use clap::Parser;
@@ -396,14 +397,7 @@ pub fn run() -> Result<(), kudelma_ui::shell::Error> {
         app,
         layers::AppLayers::new(),
         services::AppServices,
-        kudelma_ui::shell::Options {
-            size: WINDOW,
-            app_id: Some(APP_ID),
-            // The window is open: the watchers start on the first turn.
-            first: vec![Message::StartWatching],
-            // `--measure-tree` builds the tree as if a screen reader listened.
-            reader: args.bench.measure_tree,
-        },
+        window_start::options(args.bench.measure_tree),
     );
     // A control script that stopped early asks for its own status.
     match control::exit_status() {
@@ -411,11 +405,6 @@ pub fn run() -> Result<(), kudelma_ui::shell::Error> {
         status => std::process::exit(status),
     }
 }
-
-/// The app's ID on a Linux desktop: the name of its menu entry,
-/// `packaging/linux/io.github.brylie.kudelma.desktop`, and of its icon.
-/// `scripts/tests/test_linux_install.py` holds them equal.
-const APP_ID: &str = "io.github.brylie.kudelma";
 
 /// The window size the app opens with.
 const WINDOW: Size = Size::new(1440.0, 900.0);

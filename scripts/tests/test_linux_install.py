@@ -158,7 +158,7 @@ class LinuxMenuEntry(unittest.TestCase):
 
     def test_the_app_and_the_entry_share_one_id(self):
         """Else the desktop shows the window as a second app with no icon."""
-        app = (ROOT / "crates/kudelma-app/src/lib.rs").read_text()
+        app = (ROOT / "crates/kudelma-app/src/window_start.rs").read_text()
         self.assertEqual(re.findall(r'APP_ID: &str = "([^"]+)"', app), [ID])
         keys = (LINUX / f"{ID}.desktop").read_text().splitlines()
         self.assertIn(f"StartupWMClass={ID}", keys)
