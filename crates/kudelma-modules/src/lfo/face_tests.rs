@@ -91,8 +91,8 @@ fn position_mixes_and_skew_bends_the_table() {
     assert!(at(&params, x).abs() < 1e-2, "the half-way point stands at the handle");
 }
 
-/// The face says how far into its wave the LFO is in Time only, and not
-/// while a cable in Phase sets the place.
+/// The face says how far into its wave the LFO is in Time only, and that a
+/// cable in Phase sets the place while it does.
 #[test]
 fn time_says_how_far_in_it_is() {
     let mut params = defaults();
@@ -114,9 +114,10 @@ fn time_says_how_far_in_it_is() {
     params[Lfo::RATE_MODE] = 1.0;
     assert_eq!(text(&params, 0.401, 0), "1 h 12 min into 3 h");
     assert_eq!(text(&params, 0.0, 0), "0 s into 3 h");
-    assert_eq!(text(&params, 0.401, 1 << Lfo::PHASE_IN), "", "a cable sets the place");
+    assert_eq!(text(&params, 0.401, 1 << Lfo::PHASE_IN), "Place from the Phase input");
     params[Lfo::RATE_MODE] = 2.0;
     assert_eq!(text(&params, 0.401, 0), "", "Notes");
+    assert_eq!(text(&params, 0.401, 1 << Lfo::PHASE_IN), "", "Notes, with a cable");
 }
 
 /// A time gone by is rounded down, in seconds below an hour, in minutes

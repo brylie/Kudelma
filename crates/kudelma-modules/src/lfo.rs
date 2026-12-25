@@ -508,12 +508,14 @@ fn has_words(params: &[f32]) -> bool {
 }
 
 /// Where a wave in Time is now: `1 h 12 min into 3 h`, since its dot moves
-/// too slowly to see. Empty in Hertz and Notes, and while a cable in Phase
-/// says the place, which Time then does not set.
+/// too slowly to see. While a cable in Phase sets the place, and Time does
+/// not, it says so. Empty in Hertz and Notes.
 fn place_text(read: &PanelRead<'_>) -> String {
-    let cabled = read.inputs_cabled >> Lfo::PHASE_IN & 1 == 1;
-    if cabled || RateMode::of(param_at(read.params, Lfo::RATE_MODE)) != RateMode::Time {
+    if RateMode::of(param_at(read.params, Lfo::RATE_MODE)) != RateMode::Time {
         return String::new();
+    }
+    if read.inputs_cabled >> Lfo::PHASE_IN & 1 == 1 {
+        return "Place from the Phase input".to_string();
     }
     let time = f64::from(param_at(read.params, Lfo::TIME));
     let phase = f64::from(read.displays.get(Lfo::PHASE_NOW).copied().unwrap_or(0.0));

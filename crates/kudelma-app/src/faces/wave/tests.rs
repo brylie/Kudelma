@@ -322,7 +322,7 @@ fn the_lfo_has_a_row_only_while_it_has_words() {
 /// between them, at the label size and at each half size text is drawn in.
 #[test]
 fn the_longest_words_fit_in_the_row() {
-    let place = "23 h 58 min into 23 h 59 min";
+    let places = ["23 h 58 min into 23 h 59 min", "Place from the Phase input"];
     let names = [
         "Basic · triangle → ramp",
         "Harmonics · 62 → 63",
@@ -333,7 +333,7 @@ fn the_longest_words_fit_in_the_row() {
     let label = kudelma_style::DARK.canvas.text.label;
     for zoom in [kudelma_canvas::READABLE_ZOOM, 0.82, 1.0, 1.5, 2.0] {
         let size = (label * zoom * 2.0).round() / 2.0;
-        for name in names {
+        for (place, name) in places.iter().flat_map(|place| names.map(|name| (place, name))) {
             let used = (kudelma_canvas::text_width(place, size) + kudelma_canvas::text_width(name, size)) / zoom;
             assert!(used + 2.0 * padding <= row, "{name} at {zoom}: {used} of {row}");
         }
