@@ -221,8 +221,29 @@ impl ModuleDescriptor {
         {
             return Err(format!("a bar face counts by `{steps}`, a whole number from 1"));
         }
-        if !face.handles.is_empty() {
-            return Err("a bar face has no handles: the transport moves it".to_string());
+        if let BarDraw::Steps { fires: Some(fires), .. } = draw
+            && self
+                .param_index(fires)
+                .is_none_or(|i| !self.params[i].options.integer || self.params[i].min != 0.0)
+        {
+            return Err(format!("a bar face lets `{fires}` through, a whole number from 0"));
+        }
+        // The row's end is the count, and the pulse that goes through is its
+        // own cell: nothing else on the row has a place to hold.
+        let held = match draw {
+            BarDraw::Transport { .. } => [None, None],
+            BarDraw::Steps { steps, fires, .. } => [Some(steps), fires],
+        };
+        if let Some(handle) = face
+            .handles
+            .iter()
+            .find(|h| h.level || h.across.is_some() || !held.contains(&Some(h.along)))
+        {
+            return Err(format!(
+                "handle on `{}`: a bar face's handles are its count and the pulse it lets through, and the \
+                 transport moves its own",
+                handle.along
+            ));
         }
         Ok(())
     }

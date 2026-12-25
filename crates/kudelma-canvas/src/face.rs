@@ -299,6 +299,12 @@ pub struct FaceValue {
     /// even where several sit at an end; empty for every other handle
     /// (module-faces.md, A choice as a handle's twin).
     pub choices: Vec<Vec<f32>>,
+    /// Each handle's stops, in handle order: for a whole number the face
+    /// draws a place for, each value's place and its position on the twin,
+    /// so a drag snaps to the one nearest the pointer; empty for a handle
+    /// that moves by its twin's throw, and for most faces (module-faces.md,
+    /// A whole number's handle).
+    pub stops: Vec<Vec<HandleStop>>,
     /// What each handle's place means, in handle order, for the words
     /// after its value in its accessibility description: on a taps face,
     /// the level handle's "the height of the second repeat", or the hollow
@@ -419,6 +425,16 @@ pub enum Lift {
     Above,
     /// Straight under it, always.
     Below,
+}
+
+/// One value a handle can stop at: where the handle stands for it, and the
+/// position it gives the handle's twin, from 0 to 1.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct HandleStop {
+    /// Where the handle stands at this value.
+    pub place: HandlePlace,
+    /// The twin's position at this value.
+    pub position: f32,
 }
 
 /// Where a face's parts lie inside its widget's rectangle.
@@ -1125,6 +1141,15 @@ pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, style: &Style
     shapes
 }
 
+/// Each shown handle alone, for a face whose live marks would cover its
+/// handles: the overlay draws them over the marks.
+pub(crate) fn handle_discs(layout: &FaceLayout, value: &FaceValue, style: &Style) -> Vec<Shape> {
+    let shown = value.handles.iter().enumerate().filter(|(_, place)| place.shown);
+    shown
+        .flat_map(|(index, _)| handle::marks(layout, value, index, style))
+        .collect()
+}
+
 /// Handle `handle`'s mark alone, as the face's picture draws it: the overlay
 /// draws the hovered or focused handle again, so it is on top of the
 /// others where they meet (module-faces.md, Handles that overlap). Nothing
@@ -1138,93 +1163,21 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         | FacePicture::Wave(_)
         | FacePicture::Response
         | FacePicture::Body(_)
-        | FacePicture::Transfer(_) => handle::marks(layout, value, handle, style),
+        | FacePicture::Transfer(_)
+        | FacePicture::Bar(_) => handle::marks(layout, value, handle, style),
         FacePicture::Taps(picture) => taps::handle_mark(layout, picture, handle, *place, style),
+        FacePicture::PhaseRing(picture) if !picture.steps.is_empty() => handle::marks(layout, value, handle, style),
         FacePicture::NumberLine(_)
         | FacePicture::PhaseRing(_)
         | FacePicture::Chain(_)
-        | FacePicture::Bar(_)
         | FacePicture::Lamps(_)
         | FacePicture::TimeTrace => Vec::new(),
     }
 }
 
-/// The line style of output `output`'s curve, by its place in the module's
-/// output list: the marks and spaces along it, empty for a solid line (H2).
-/// A face draws at most four responses, so each style means one output.
-pub(crate) fn line_style(output: usize, style: &Style) -> &[f32] {
-    let lines = &style.faces.curve.lines;
-    match output {
-        1 => &lines.dash,
-        2 => &lines.dot,
-        3 => &lines.dash_dot,
-        _ => &[],
-    }
-}
-
-/// A joined line's pieces (each with whether it is drawn) cut by `pattern`,
-/// marks and spaces in turn, along the line's length from its start. An
-/// undrawn piece still has its length, so a pattern keeps its place.
-///
-/// A piece draws as a capsule, which reaches half of `width` past each end,
-/// so a mark is shortened by `width` and shows at its own length. A mark no
-/// longer than `width` is a dot.
-pub(crate) fn cut(pieces: &[(Point, Point, bool)], pattern: &[f32], width: f32) -> Vec<(Point, Point)> {
-    let period: f32 = pattern.iter().sum();
-    // A pattern shorter than the line is wide shows no space.
-    if pattern.is_empty() || !period.is_finite() || period < width {
-        return pieces
-            .iter()
-            .filter(|(.., drawn)| *drawn)
-            .map(|&(from, to, _)| (from, to))
-            .collect();
-    }
-    // Where each mark's capsule starts and ends in one period.
-    let mut at = 0.0;
-    let marks: Vec<(f32, f32)> = pattern
-        .chunks(2)
-        .map(|pair| {
-            let (start, end) = (at, at + pair[0]);
-            at += pair.iter().sum::<f32>();
-            if pair[0] > width {
-                (start + width * 0.5, end - width * 0.5)
-            } else {
-                let middle = (start + end) * 0.5;
-                (middle, middle)
-            }
-        })
-        .collect();
-    let mut out = Vec::new();
-    let mut start = 0.0;
-    for &(from, to, drawn) in pieces {
-        let delta = to - from;
-        let length = delta.x.hypot(delta.y);
-        let end = start + length;
-        if drawn && length > 0.0 {
-            let along = |at: f32| {
-                let t = (at - start) / length;
-                Point::new(from.x + delta.x * t, from.y + delta.y * t)
-            };
-            let mut base = (start / period).floor() * period;
-            while base < end {
-                for &(a, b) in &marks {
-                    let (a, b) = (base + a, base + b);
-                    if a == b {
-                        // A dot belongs to the one piece its centre is on.
-                        if start <= a && a < end {
-                            out.push((along(a), along(a)));
-                        }
-                    } else if a.max(start) < b.min(end) {
-                        out.push((along(a.max(start)), along(b.min(end))));
-                    }
-                }
-                base += period;
-            }
-        }
-        start = end;
-    }
-    out
-}
+mod strokes;
+use strokes::crossings;
+pub(crate) use strokes::{cut, line_style};
 
 /// A curve's line at `width`, cut to its output's line style.
 fn curve_pieces(layout: &FaceLayout, curve: &FaceCurve, width: f32, style: &Style) -> Vec<(Point, Point)> {
@@ -1265,21 +1218,6 @@ fn curve_points<'a>(
             .filter(|(from, to)| from < to)
             .map(move |(from, to)| (at(from), at(to), drawn(from, to)))
     })
-}
-
-/// Where a piece from height `y0` to height `y1` crosses the floor and the
-/// top, in order, from 0 at the piece's start to 1 at its end. An edge it
-/// does not cross is at one of its ends.
-fn crossings(y0: f32, y1: f32) -> [f32; 2] {
-    let at = |edge: f32| {
-        if y0 == y1 {
-            0.0
-        } else {
-            ((edge - y0) / (y1 - y0)).clamp(0.0, 1.0)
-        }
-    };
-    let (floor, top) = (at(0.0), at(1.0));
-    [floor.min(top), floor.max(top)]
 }
 
 /// The thicker line over a curve while its face has focus and it is the
