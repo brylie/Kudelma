@@ -161,3 +161,30 @@ fn a_short_pulse_at_the_end_stays_in_the_lane() {
     assert!((w - DARK.faces.trace.lane_min).abs() < 1e-3, "{w}");
     assert!(x + w <= area().x + area().width + 1e-3, "{x} + {w}");
 }
+
+/// Three handles on one level stand side by side in their columns, each at
+/// least a target's 24 px from the next, the first at the plot's right end,
+/// and all on the plot over the lane (module-faces.md, Handles on a time
+/// trace).
+#[test]
+fn trace_handles_stand_apart_at_one_level() {
+    let layout = FaceLayout::curve(area(), 0);
+    for y in [0.0, 0.5, 1.0] {
+        let centres = [0.0, 1.0, 2.0].map(|x| {
+            let place = HandlePlace {
+                x,
+                y,
+                shown: true,
+                lifted: None,
+            };
+            handle_centre(&layout, true, place)
+        });
+        assert!(centres[0].x <= layout.plot.x + layout.plot.width);
+        for pair in centres.windows(2) {
+            assert!(pair[0].x - pair[1].x >= 24.0, "{centres:?}");
+            assert_eq!(pair[0].y, pair[1].y, "on one level");
+        }
+        let (plot, _) = split(layout.plot, true, &DARK);
+        assert!((centres[0].y - (plot.y + (1.0 - y) * plot.height)).abs() < 1e-4);
+    }
+}

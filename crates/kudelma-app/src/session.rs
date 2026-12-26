@@ -211,6 +211,9 @@ pub(crate) struct PatchSession {
     /// rule 5). Empty while motion is reduced, when faces show snapshots
     /// through `traces`.
     pub(crate) face_traces: kudelma_canvas::ScopeTraces,
+    /// How far the axis goes to each side of 0 on each time trace with
+    /// handles, by (module, widget), as its trace last came.
+    pub(crate) trace_axes: BTreeMap<(u32, usize), f32>,
     /// Outputs carrying a signal (`docs/design/panels.md`, Signal activity
     /// on ports).
     pub(crate) carrying: BTreeSet<OutputRef>,
@@ -436,6 +439,7 @@ impl PatchSession {
             runner_fires: crate::faces::phase_ring::RunnerFires::default(),
             traces: kudelma_canvas::ScopeTraces::new(),
             face_traces: kudelma_canvas::ScopeTraces::new(),
+            trace_axes: BTreeMap::new(),
             carrying: BTreeSet::new(),
             seen: crate::seen::SeenBy::default(),
             shown_triggers: BTreeSet::new(),

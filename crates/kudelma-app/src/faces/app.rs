@@ -81,7 +81,13 @@ impl crate::App {
             fired_runners: Default::default(),
             tempo: None,
             ramped_from: None,
-            held_axes: self.session.gestures.held_axes().clone(),
+            held_axes: {
+                // A time trace's axis is held between two traces, and by a
+                // drag before that.
+                let mut axes = self.session.trace_axes.clone();
+                axes.extend(self.session.gestures.held_axes());
+                axes
+            },
             captures: self.session.wave_captures.clone(),
             newest: self.newest_pattern(),
             slices: Default::default(),
@@ -164,10 +170,10 @@ impl crate::App {
         }
     }
 
-    /// Holds the axis of the voice fan of `module` where it is now, for the
-    /// rest of a drag of its handle (module-faces.md, The voice fan). Its knob
-    /// does not hold it.
-    pub(crate) fn hold_fan_axis(&mut self, module: ModuleId) {
+    /// Holds the axis of the voice fan or the time trace of `module` where it
+    /// is now, for the rest of a drag of its handle (module-faces.md, The voice
+    /// fan; The time trace, Handles). Its knob does not hold it.
+    pub(crate) fn hold_shown_axis(&mut self, module: ModuleId) {
         let Some(node) = self.session.controller.graph().node(module) else {
             return;
         };
@@ -176,6 +182,11 @@ impl crate::App {
             if let Some(FaceDraw::Fan(draw)) = w.face_spec().map(|face| face.draws)
                 && let Some(side) = fan::side(&draw, node, voices)
             {
+                self.session.gestures.hold_axis((module.0, widget), side);
+            }
+            if let Some(draw) = w.face_spec().and_then(|face| face.time_trace()) {
+                let shown = self.session.trace_axes.get(&(module.0, widget)).copied();
+                let side = shown.unwrap_or_else(|| time_trace::first_side(&draw, node));
                 self.session.gestures.hold_axis((module.0, widget), side);
             }
         }

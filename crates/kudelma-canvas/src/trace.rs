@@ -69,6 +69,8 @@ pub struct Trace {
     /// What each of a time trace's lines reads now, in its face's order,
     /// for its spoken line. Empty on every other display.
     pub now: Vec<LineNow>,
+    /// The values at the foot and the top of a time trace's plot.
+    pub axis: Option<[f32; 2]>,
 }
 
 /// What one line of a time trace reads now, for the face's spoken line

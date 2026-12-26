@@ -153,7 +153,11 @@ pub fn trace_faces(controller: &Controller, visible: &[u32]) -> Vec<TraceFace> {
                 widget: (module, index),
                 lines,
                 range: draw.range.map(|range| range(&node.params)),
-                marks: (draw.marks)(&node.params),
+                // A handle's place is the face's, not the trace's.
+                marks: (draw.marks)(&node.params)
+                    .into_iter()
+                    .filter(|mark| !mark.is_handle())
+                    .collect(),
             });
         }
     }
@@ -490,6 +494,7 @@ impl TimeTraces {
         kudelma_canvas::Trace {
             paths,
             now,
+            axis: Some([low, high]),
             ..Default::default()
         }
     }
@@ -527,7 +532,7 @@ fn steps() -> impl Iterator<Item = f32> {
 /// to the step that holds the peak at once. It shrinks one step only when
 /// the whole window fits inside 80% of the step below, so it changes at most
 /// once a window and a quiet signal does not make it flap.
-fn step_range(current: f32, peak: f32) -> f32 {
+pub(crate) fn step_range(current: f32, peak: f32) -> f32 {
     // The steps run out where `f32` does, so a peak past them all takes
     // the last.
     let fit = steps()
@@ -554,7 +559,7 @@ fn mark_path(
     y: &impl Fn(f32) -> f32,
 ) -> TracePath {
     let look = match mark.look {
-        MarkLook::Threshold => PathLook::Threshold,
+        MarkLook::Threshold | MarkLook::Handle { .. } => PathLook::Threshold,
         MarkLook::Edge => PathLook::Edge,
         MarkLook::Zone { .. } => PathLook::Zone,
         MarkLook::Span { .. } => PathLook::Span,

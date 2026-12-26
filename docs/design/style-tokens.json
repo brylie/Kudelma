@@ -9930,6 +9930,16 @@
           }
         }
       },
+      "handle_step": {
+        "$type": "dimension",
+        "$value": { "value": 28, "unit": "px" },
+        "$description": "How far apart two handles stand along the plot: at least a target's 24 px, so a press never takes the wrong one.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
       "lane_min": {
         "$type": "dimension",
         "$value": { "value": 2, "unit": "px" },

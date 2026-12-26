@@ -252,6 +252,7 @@ pub(crate) const FACES: Faces = Faces {
         input: 1.5,
         lane: 12.0,
         lane_gap: 4.0,
+        handle_step: 28.0,
         lane_min: 2.0,
         threshold_dash: [8.0, 4.0],
         threshold_width: 2.0,

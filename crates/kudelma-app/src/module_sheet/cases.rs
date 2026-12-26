@@ -1401,6 +1401,16 @@ const COMPARE: &[Case] = &[
         &[("threshold", Number(-0.25)), ("hysteresis", Number(0.1))],
     )
     .holding("a", 0.0),
+    Case::of(
+        "Window with a hold band: three handles, A at 0.2",
+        &[
+            ("mode", Choice("Window")),
+            ("threshold", Number(0.1)),
+            ("width", Number(0.3)),
+            ("hysteresis", Number(0.2)),
+        ],
+    )
+    .holding("a", 0.2),
 ];
 
 /// The cases of this module, in sheet order.
