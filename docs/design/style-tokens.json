@@ -4482,6 +4482,56 @@
           }
         }
       },
+      "width": {
+        "$type": "dimension",
+        "$value": { "value": 200, "unit": "px" },
+        "$description": "The map's largest width.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "height": {
+        "$type": "dimension",
+        "$value": { "value": 150, "unit": "px" },
+        "$description": "The map's largest height.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "wide_width": {
+        "$type": "dimension",
+        "$value": { "value": 300, "unit": "px" },
+        "$description": "Its largest width on a level whose icons would be hard to tell apart.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "wide_height": {
+        "$type": "dimension",
+        "$value": { "value": 225, "unit": "px" },
+        "$description": "Its largest height there.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "icon_clear": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "The least side at which icons are easy to tell apart: where they would be smaller, the map takes its wide size.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
       "icon": {
         "$type": "dimension",
         "$value": { "value": 16, "unit": "px" },

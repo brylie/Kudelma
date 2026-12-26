@@ -128,7 +128,7 @@ fn icons_shrink_until_they_touch_and_then_all_go() {
     };
     let (far, close) = (side(400.0).expect("icons"), side(210.0).expect("icons"));
     assert!(close < far && close >= map.icon_least, "{close} then {far}");
-    assert_eq!(side(120.0), None);
+    assert_eq!(side(60.0), None);
 }
 
 /// A swapped icon draws the artwork again, and a pan does not
@@ -145,4 +145,29 @@ fn a_swapped_icon_renews_the_artwork() {
     assert_eq!(key(&state), first);
     painted(&scene, &[1, 2], 1, &state);
     assert_ne!(key(&state), first);
+}
+
+/// A level whose icons would be hard to tell apart takes the larger map, and
+/// a level with room keeps the small one (canvas-accessibility.md, rule 28).
+#[test]
+fn a_crowded_level_takes_the_larger_map() {
+    let tokens = &kudelma_style::DARK.canvas.map;
+    let size = |near: f32, canvas: Size| {
+        let scene = tiles(&[(0.0, 0.0), (near, 0.0), (3000.0, 1400.0)]);
+        let map = MapView {
+            graph: &MapGraph::default(),
+            generation: 1,
+            auto: false,
+        };
+        let canvas = Rect::new(Point::ORIGIN, canvas);
+        map.bounds(&scene, Camera::default(), canvas).expect("a map").size()
+    };
+    let window = Size::new(1280.0, 960.0);
+    assert_eq!(size(400.0, window), Size::new(tokens.width, tokens.height));
+    assert_eq!(size(150.0, window), Size::new(tokens.wide_width, tokens.wide_height));
+    assert_eq!(
+        size(150.0, Size::new(800.0, 600.0)),
+        Size::new(200.0, 150.0),
+        "a quarter at most"
+    );
 }

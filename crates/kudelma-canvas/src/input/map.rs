@@ -122,8 +122,9 @@ impl MapView<'_> {
         {
             return None;
         }
-        let size = Size::new(200.0_f32.min(canvas.width * 0.25), 150.0_f32.min(canvas.height * 0.25));
-        (size.width > 8.0 && size.height > 8.0).then(|| {
+        let tokens = &kudelma_style::DARK.canvas.map;
+        let area = |width: f32, height: f32| {
+            let size = Size::new(width.min(canvas.width * 0.25), height.min(canvas.height * 0.25));
             Rect::new(
                 Point::new(
                     canvas.x + canvas.width - size.width - 6.0,
@@ -131,20 +132,34 @@ impl MapView<'_> {
                 ),
                 size,
             )
-        })
+        };
+        let mut place = area(tokens.width, tokens.height);
+        // A crowded level takes the larger map, so its icons can be told
+        // apart (canvas-accessibility.md, rule 28).
+        if let Some(world) = scene.bounds()
+            && icon_room(scene, Projection::fit(place, world), tokens.icon) < tokens.icon_clear
+        {
+            place = area(tokens.wide_width, tokens.wide_height);
+        }
+        (place.width > 8.0 && place.height > 8.0).then_some(place)
     }
 
     /// Fits the patch into its miniature area, keeping its aspect ratio.
     fn project(self, scene: &Scene, camera: Camera, canvas: Rect) -> Option<Projection> {
         let area = self.bounds(scene, camera, canvas)?;
         let world = scene.bounds().unwrap_or_else(|| camera.visible(canvas.size()));
-        let scale = ((area.width - 8.0) / world.width.max(1.0)).min((area.height - 8.0) / world.height.max(1.0));
-        let origin = area.center() - (world.center() - Point::ORIGIN) * scale;
-        Some(Projection { area, origin, scale })
+        Some(Projection::fit(area, world))
     }
 }
 
 impl Projection {
+    /// Fits `world` into `area`, on its middle.
+    fn fit(area: Rect, world: Rect) -> Self {
+        let scale = ((area.width - 8.0) / world.width.max(1.0)).min((area.height - 8.0) / world.height.max(1.0));
+        let origin = area.center() - (world.center() - Point::ORIGIN) * scale;
+        Self { area, origin, scale }
+    }
+
     /// Projects a world point into the overview.
     fn point(self, point: Point) -> Point {
         self.origin + (point - Point::ORIGIN) * self.scale
@@ -335,24 +350,7 @@ impl CanvasModel<'_> {
     /// too small to tell them apart, so the map draws no icon at all.
     fn map_icon_side(&self, project: Projection) -> Option<f32> {
         let tokens = &self.style.canvas.map;
-        let middles: Vec<Point> = self
-            .scene
-            .modules()
-            .iter()
-            .map(|tile| project.point(tile.bounds().center()))
-            .collect();
-        let area = project.area;
-        let mut side = tokens.icon;
-        for (at, a) in middles.iter().enumerate() {
-            let edge = (a.x - area.x)
-                .min(area.x + area.width - a.x)
-                .min(a.y - area.y)
-                .min(area.y + area.height - a.y);
-            side = side.min(2.0 * edge);
-            for b in &middles[at + 1..] {
-                side = side.min((a.x - b.x).abs().max((a.y - b.y).abs()));
-            }
-        }
+        let side = icon_room(self.scene, project, tokens.icon);
         (side >= tokens.icon_least).then_some(side)
     }
 
@@ -429,6 +427,29 @@ impl CanvasModel<'_> {
             marks,
         }
     }
+}
+
+/// The largest side, up to `most`, at which no two icons on the map touch
+/// and none runs out of it.
+fn icon_room(scene: &Scene, project: Projection, most: f32) -> f32 {
+    let middles: Vec<Point> = scene
+        .modules()
+        .iter()
+        .map(|tile| project.point(tile.bounds().center()))
+        .collect();
+    let area = project.area;
+    let mut side = most;
+    for (at, a) in middles.iter().enumerate() {
+        let edge = (a.x - area.x)
+            .min(area.x + area.width - a.x)
+            .min(a.y - area.y)
+            .min(area.y + area.height - a.y);
+        side = side.min(2.0 * edge);
+        for b in &middles[at + 1..] {
+            side = side.min((a.x - b.x).abs().max((a.y - b.y).abs()));
+        }
+    }
+    side
 }
 
 /// Where the map draws `tile`: a square of `side` on the middle of its place,

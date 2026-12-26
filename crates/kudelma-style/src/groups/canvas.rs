@@ -156,6 +156,18 @@ crate::group! {
         tile_radius: Radius,
         /// A miniature tile's edge: it separates the tile from the well.
         tile_edge: Rule,
+        /// The map's largest width.
+        width: Size,
+        /// The map's largest height.
+        height: Size,
+        /// Its largest width on a level whose icons would be hard to tell
+        /// apart.
+        wide_width: Size,
+        /// Its largest height there.
+        wide_height: Size,
+        /// The least side at which icons are easy to tell apart: where they
+        /// would be smaller, the map takes its wide size.
+        icon_clear: Size,
         /// The largest side of a module's icon on the map.
         icon: Size,
         /// The least side at which the icons can be told apart: where they
