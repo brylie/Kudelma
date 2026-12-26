@@ -16,8 +16,8 @@ A slow wave, from 50 a second to one in 7 days, or a note length at the tempo, o
 
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
-| **Phase** (`phase`) | phase | own phase | The phase to follow. A cable here drives the LFO in every mode. With nothing patched, the LFO's own phase, by Rate mode. For a different phase per voice, take an LFO's Phase through Phase Shift, with Voice Spread on its Offset. |
-| **Reset** (`reset`) | gate | 0 | A rising gate restarts the wave from phase 0. While the LFO follows the tempo or a cable, only its own copy restarts, and it goes on at the same speed. |
+| **Phase** (`phase`) | phase | own phase | The phase to follow. A cable here drives the LFO in every mode. To follow another clock, patch it into Clock to Phase, and its Phase here. With nothing patched, the LFO's own phase, by Rate mode. For a different phase per voice, take an LFO's Phase through Phase Shift, with Voice Spread on its Offset. |
+| **Reset** (`reset`) | gate | 0 | A rising gate restarts the wave: from Start in Hertz and Time, and from phase 0 while the LFO follows the tempo or a cable. Then only its own copy restarts, and it goes on at the same speed. |
 
 ## Outputs
 

@@ -91,7 +91,7 @@ pub(crate) static WORDS: &[Row] = &[
     (&crate::level::REMAP, &["range", "scale", "bipolar to unipolar"]),
     (&crate::level::SCALE, &["attenuverter", "attenuator", "invert", "inverter", "bias", "scale", "gain", "modulation depth", "modulation amount", "envelope amount"]),
     (&crate::level::SLEW, &["glide", "portamento", "slide", "lag", "smooth"]),
-    (&crate::lfo::LFO, &["low frequency oscillator", "tremolo", "wobble"]),
+    (&crate::lfo::LFO, &["low frequency oscillator", "clocked lfo", "synced lfo", "tempo sync", "tremolo", "wobble"]),
     (&crate::logic::COMPARE, &["comparator", "threshold", "greater than", "less than"]),
     (&crate::logic::COUNTER, &[]),
     (&crate::logic::DIVIDE, &["clock divider", "divisor", "slower clock"]),
