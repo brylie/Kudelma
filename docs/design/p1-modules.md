@@ -205,7 +205,7 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 | Inputs | `a`, `b` (default 0) |
 | Output | `out` |
 | Parameters | `mix`: 0 to 1, default 0.5. `curve`: 0 Equal power, 1 Linear (default) |
-| Panel | [The blend face](module-faces.md#the-blend-face) with Mix as its handle, a knob for `mix`, and a two-way box for `curve` |
+| Panel | [The blend face](module-faces.md#the-blend-face) with Mix as its handle, a horizontal fader for `mix`, and a two-way box for `curve` |
 
 - `mix` 0 is all `a`, 1 is all `b`. A [modulation assignment](modulation.md) can drive `mix`, so there is no `mix` input.
 - **Equal power:** `out = a × cos(mix × π/2) + b × sin(mix × π/2)`. **Linear:** `a × (1 - mix) + b × mix`.
