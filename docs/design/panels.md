@@ -579,15 +579,16 @@ Tests: `a_panel_saved_before_grids_had_widgets_gets_the_grid_added`, `a_grid_bet
 
 ## Level of detail
 
-A tile draws at the three steps of the [visual system's level of detail](visual-system.md#level-of-detail) ([#945](https://github.com/brylie/LoomDSP/issues/945)); the tile that holds the keyboard focus, or whose part does, draws at Full at every zoom:
+A tile draws at the steps of the [visual system's level of detail](visual-system.md#level-of-detail) ([#945](https://github.com/brylie/LoomDSP/issues/945)); the tile that holds the keyboard focus, or whose part does, draws at Full at every step but Far:
 
 | Step | Controls | Displays |
 |---|---|---|
 | Full: the default zoom and closer | Full widget with label and value | Full detail; a face in full |
-| Reduced: farther out, while port labels are at least 7.5 px on screen | Full widget with label and value | A face shows its main mark, redrawn only on change; a scope becomes its level |
-| Header and jacks | Not drawn | Not drawn |
+| Reduced: farther out, down to 34% | Full widget with label and value | A face shows its main mark, redrawn only on change; a scope becomes its level |
+| Far: the tile's icon and name ([zoom](zoom.md)) | Not drawn | Not drawn |
+| Header and jacks, on an edited panel only, where port labels are under 7.5 px on screen | Not drawn | Not drawn |
 
-*Why:* large patches stay readable and fast (FR-CANVAS-11). Where labels can be read, controls are drawn with their text; where they cannot, you read the structure, not the values, and the tile shows its header and jacks only.
+*Why:* large patches stay readable and fast (FR-CANVAS-11). Where a control can be used, it is drawn with its text; farther out you read the structure, not the values, and the tile shows what module it is.
 
 ## Redraw
 
