@@ -151,6 +151,11 @@ impl CanvasModel<'_> {
     /// The port, control, or other part under the pointer that has hover
     /// text, if any.
     fn pointer_target(&self, state: &CanvasInput) -> Option<HoverTarget> {
+        // Between two tiles that can be joined, the suggestion shows and no
+        // port's text (join.md, In the gap).
+        if state.join.hides_hover_text() {
+            return None;
+        }
         // The resize grip, where a press would take it: the same test as
         // the press and the cursor, so a control in the grip's corner keeps
         // its own hover text.

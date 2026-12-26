@@ -645,6 +645,9 @@ impl App {
             if kudelma_canvas::shortcuts::CABLE.matches_letter(&letter) {
                 return self.open_cable_picker();
             }
+            if !repeat && kudelma_canvas::shortcuts::JOIN.matches_letter(&letter) {
+                return self.open_join();
+            }
             // The canvas uses the pointer when it has one over the patch.
             // Elsewhere only a key the window's widgets left reaches here.
             if !repeat && kudelma_canvas::shortcuts::ADD.matches_letter(&letter) {

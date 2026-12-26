@@ -607,8 +607,11 @@ fn duplicate_inside_a_sub_patch_keeps_the_cable_from_the_port() {
 fn the_tile_menu_knows_sub_patches() {
     let app = nested_app();
     let labels = |id: u32| app.tile_menu_items(id).into_iter().map(|(l, _)| l).collect::<Vec<_>>();
-    assert_eq!(labels(2), ["Open", "Dissolve sub-patch", "Save to library"]);
-    assert_eq!(labels(1), ["Help", "Make sub-patch", "Save selection to library"]);
+    assert_eq!(labels(2), ["Open", "Join…", "Dissolve sub-patch", "Save to library"]);
+    assert_eq!(
+        labels(1),
+        ["Help", "Join…", "Make sub-patch", "Save selection to library"]
+    );
 }
 
 /// Duplicating a selection that holds the Transport pairs each copy with

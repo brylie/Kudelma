@@ -355,6 +355,7 @@ impl App {
             motion_seen: None,
             pending_shortcut: None,
             a11y: crate::a11y::Access::default(),
+            join: crate::join::Join::default(),
             effects: kudelma_ui::Effects::none(),
             posted: Vec::new(),
             clock: crate::clock::Clock::default(),

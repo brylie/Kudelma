@@ -185,6 +185,7 @@ impl Message {
             | Self::CloseTileMenu
             | Self::OpenLevel(_)
             | Self::OpenTile(_)
+            | Self::OpenJoin(_)
             | Self::MakeSubPatch(_)
             | Self::DissolveSubPatch(_)
             | Self::SaveToLibrary(_)

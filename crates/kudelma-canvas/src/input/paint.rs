@@ -63,6 +63,7 @@ impl CanvasInput {
         // A panel's floating parts are placed as its events find them: in
         // the part beside its scrollbars.
         let view = model.panel_view(bounds);
+        model.paint_join(self, view, painter);
         model.paint_select_popup(self, view, painter);
         model.paint_typed_field(self, view, painter);
         model.paint_hover_text(self, view, painter);

@@ -4269,6 +4269,113 @@
         }
       }
     },
+    "join": {
+      "$description": "The button that joins two modules, in screen pixels.",
+      "size": {
+        "$description": "Its width and height at every zoom.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 58, "unit": "px" },
+          "$description": "Its width and height at every zoom.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 26, "unit": "px" },
+          "$description": "Its width and height at every zoom.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "radius": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "Its corners.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "radius"
+          }
+        }
+      },
+      "edge": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "Its edge.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "text": {
+        "$type": "dimension",
+        "$value": { "value": 13, "unit": "px" },
+        "$description": "Its word's size.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "weight": {
+        "$type": "fontWeight",
+        "$value": 700,
+        "$description": "Its word's weight.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "weight"
+          }
+        }
+      },
+      "clear": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The room between it and the jack above it.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "gap": {
+        "$type": "dimension",
+        "$value": { "value": 24, "unit": "px" },
+        "$description": "The least width of a gap that the pointer can rest in.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "reach": {
+        "$type": "dimension",
+        "$value": { "value": 20, "unit": "px" },
+        "$description": "How far the pointer may drift outside the gap and the button before the suggestion goes.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "names": {
+        "$type": "dimension",
+        "$value": { "value": 7.5, "unit": "px" },
+        "$description": "The least size of a port's name on screen at which a join is offered: a player reads what the cables are for.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      }
+    },
     "typed_field": {
       "$description": "The field that types a value on a control, in screen pixels.",
       "width": {

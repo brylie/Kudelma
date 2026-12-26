@@ -173,6 +173,7 @@ impl Timer {
             | Message::OpenRecent
             | Message::BarMenu(_)
             | Message::OpenTile(_)
+            | Message::OpenJoin(_)
             | Message::OutlineKey { .. }
             | Message::OutlineRow(_)
             | Message::Pane(_)

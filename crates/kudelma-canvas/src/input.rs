@@ -59,6 +59,7 @@ mod grid_scroll;
 mod handle;
 mod hover_text;
 mod icons;
+mod join;
 mod keys_input;
 mod map;
 mod overlay;
@@ -97,9 +98,10 @@ pub use grid_scroll::{ARROW_WAIT, REDUCED_SCROLL_STEP, SCROLL_STEP, SCROLLS_TAIL
 pub use icons::{
     BACK_IN, ICONS_MOVE, IconLine, IconMap, IconStep, IconTile, Side, icons_edge, line_points, tiles_edge,
 };
+pub use join::{JOIN_ZOOM, JoinChoice, JoinEvent, JoinOffer};
 pub use panel_edit::{EditEvent, EditGrab, EditItem, EditKind, PanelEdit, outline_dashes, panel_grip, panel_room};
 pub use reveal::GrownTile;
-use reveal::reveal_clear_of;
+use reveal::{animated, reveal_clear_of};
 // What the widget's text drawing needs from the files below.
 pub(crate) use overlay::learned_label;
 pub(crate) use typed_field::{FIELD_HEIGHT_PX, FIELD_PADDING_PX, FIELD_TEXT_PX, FIELD_WIDTH_PX, typed_reason_bounds};
@@ -265,6 +267,8 @@ pub struct CanvasModel<'a> {
     /// Whether a drag with the key would expose something new. See
     /// [`CanvasModel::expose_check`].
     expose_check: Option<ExposeCheck<'a>>,
+    /// What the app says about joins (`input/join.rs`).
+    join: join::JoinAsk<'a>,
     /// Icons view's map of the level on screen, when the app has worked it
     /// out (zoom-to-icons.md).
     icons: Option<&'a IconMap>,
@@ -326,6 +330,7 @@ pub struct DrawKey {
     larger: bool,
     panel_edit: Option<PanelEdit>,
     expose_tip: Option<String>,
+    join_request: u64,
     icons: Option<(u64, u64, u64)>,
 }
 
@@ -676,6 +681,7 @@ impl<'a> CanvasModel<'a> {
             panel_edit: None,
             expose_tip: None,
             expose_check: None,
+            join: join::JoinAsk::default(),
             icons: None,
         }
     }
@@ -738,6 +744,7 @@ impl<'a> CanvasModel<'a> {
             panel_edit,
             expose_tip,
             expose_check: _,
+            join,
             icons,
         } = self;
         DrawKey {
@@ -777,6 +784,7 @@ impl<'a> CanvasModel<'a> {
             larger: *larger,
             panel_edit: panel_edit.cloned(),
             expose_tip: expose_tip.map(str::to_string),
+            join_request: join.request,
             icons: icons.map(|map| (map.key, map.swaps, map.said)),
         }
     }
@@ -1328,9 +1336,12 @@ impl<'a> CanvasModel<'a> {
         if self.icons_event(state, event, pointer, bounds, now, out) {
             return;
         }
-        self.handle(state, event, pointer, bounds, now, out);
-        let over = pointer.filter(|at| bounds.contains(*at));
-        self.follow_icons(state, relative(over, bounds), bounds, now, out);
+        let over = relative(pointer.filter(|at| bounds.contains(*at)), bounds);
+        if owned_elsewhere || !self.join_event(state, event, over, bounds, now, out) {
+            self.handle(state, event, pointer, bounds, now, out);
+        }
+        self.follow_icons(state, over, bounds, now, out);
+        self.sync_join(state, over, bounds, now, out);
         if state.icons.is_some() {
             return;
         }
@@ -1930,6 +1941,8 @@ pub struct CanvasInput {
     leaving: Option<icons::Leaving>,
     /// The time of the last event, for a tick due at once.
     last_now: Option<Instant>,
+    /// The suggestion to join two modules (`join.rs`).
+    join: join::JoinState,
     /// The held shortcut key and the expose hint it shows (`expose_hint.rs`).
     expose_hint: expose_hint::HintState,
     /// What the status line says over the step grid cell under the
@@ -2021,15 +2034,7 @@ impl CanvasInput {
             return;
         }
         let rect = if panel { part } else { rect };
-        let view = Rect::new(Point::ORIGIN, bounds.size());
-        let map = model.map_in_view(self.camera, bounds);
-        if let Some(camera) = reveal_clear_of(self.camera, rect, part, view, map) {
-            self.camera = camera;
-            self.animation = None;
-            model.hold_panel(self, bounds.size());
-            out.emit(CanvasEvent::Camera(self.camera));
-            out.redraw();
-        }
+        model.reveal(self, rect, part, bounds, out);
     }
 
     /// The shared path of [`CanvasInput::handle`] and [`CanvasInput::pass`].
@@ -2284,6 +2289,7 @@ impl CanvasInput {
         [
             edit_group,
             self.hover_text.due(),
+            self.join.due(),
             faces,
             hint,
             grid,
@@ -2342,6 +2348,7 @@ impl CanvasInput {
         match self.interaction.cursor().filter(|_| !on_panel) {
             Some(gesture) => gesture,
             None if model.edits_panel() && (pointer_over || self.holds_edit()) => model.edit_cursor(self),
+            None if self.join.on_button() => Cursor::Pointer,
             None if pointer_over => model.hover_interaction(self),
             None => Cursor::default(),
         }
@@ -2605,21 +2612,6 @@ fn visible_controls(scene: &Scene, camera: &Camera, size: Size, full: Option<u32
         .filter(|m| m.panel.widgets.iter().any(|w| w.is_control()) && m.bounds().intersects(visible))
         .map(|m| m.id)
         .collect()
-}
-
-/// A slow figure-eight pan with a zoom swing, around the starting view.
-fn animated(base: Camera, size: Size, t: f32) -> Camera {
-    let centre = base.to_world(Point::new(size.width * 0.5, size.height * 0.5));
-    let zoom = (base.zoom * (1.0 + 0.4 * (t * 0.45).sin())).clamp(crate::camera::MIN_ZOOM, crate::camera::MAX_ZOOM);
-    let reach = 0.25 * size.width / base.zoom;
-    let target = Point::new(
-        centre.x + reach * (t * 0.31).sin(),
-        centre.y + 0.5 * reach * (t * 0.62).sin(),
-    );
-    Camera {
-        origin: Point::new(target.x - size.width * 0.5 / zoom, target.y - size.height * 0.5 / zoom),
-        zoom,
-    }
 }
 
 #[cfg(test)]

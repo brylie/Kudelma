@@ -67,8 +67,8 @@ A spec describes the design as it is now, so a reader who never saw how it was b
 One row per specification, sorted by the whole row with case ignored, which is by name except where one name starts another: "Delay line and all-pass" comes before "Delay", because the space sorts before the "]" that ends the shorter name. A new one goes in its place in the order, so two pull requests that each add a spec change different lines (CONTRIBUTING.md, Lists Git can merge).
 
 <!-- keep-sorted start skip_lines=2 case=no -->
+| [Join](join.md) | None (builds on [ADR-0013](../adr/0013-modules-carry-their-own-panel.md)) | Agreed and Implemented |
 | Specification | Decision | Status |
-|---|---|---|
 | [App preferences](preferences.md) | None (builds on [ADR-0019](../adr/0019-output-safety-stage.md)) | Implemented, M1; reduced motion Implemented, M2.5 ([#946](https://github.com/brylie/LoomDSP/issues/946)) |
 | [Arrangement](arrangement.md) | [ADR-0012](../adr/0012-arrangement-from-phase-driven-primitives.md) | Counter ([#175](https://github.com/brylie/Kudelma/issues/175)) and Step Select ([#49](https://github.com/brylie/Kudelma/issues/49)) and the Fade built-in Implemented (M3); [Note Cycle](note-cycle.md) and [Phrase Sequencer](phrase-sequencer.md) Agreed; rest Draft, M3 |
 | [Audio codecs](audio-codecs.md) | [ADR-0061](../adr/0061-our-own-audio-codecs.md) | Implemented, M3 |
@@ -153,4 +153,5 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | [Wavetables](wavetables.md) | [ADR-0065](../adr/0065-wavetables-are-band-limited-by-levels-built-at-load.md) | Agreed, M3 |
 | [Web player](web-player.md) | [ADR-0089](../adr/0089-the-website-plays-a-patch-with-the-real-engine.md) | Implemented |
 | [Zoom to icons](zoom-to-icons.md) | None (builds on [ADR-0088](../adr/0088-each-module-has-an-icon-in-a-file-of-its-own.md)) | Agreed, M3 |
+|---|---|---|
 <!-- keep-sorted end -->

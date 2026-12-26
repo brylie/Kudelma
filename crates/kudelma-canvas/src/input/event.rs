@@ -43,6 +43,9 @@ pub enum CanvasEvent {
     /// The canvas went to icons view (true) or back to tiles (false):
     /// the app says so once (zoom-to-icons.md, rule 19).
     IconsView(bool),
+    /// The suggestion to join two modules showed, went, or was taken
+    /// (join.md).
+    Join(JoinEvent),
     /// Replace the selection.
     Select(Vec<u32>),
     /// Tab selected one tile in reading order.

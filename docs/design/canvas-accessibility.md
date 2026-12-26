@@ -316,7 +316,8 @@ and Escape closes the list. The second list offers the opposite ports on the
 shown level, using the same module and port names as the cable jump list.
 Picking a row connects the two ports, replacing an existing input cable as a
 pointer connection would. A connected input also offers **Disconnect cable**.
-Escape cancels without an edit. Both lists expose their rows and highlight
+**J** offers all the cables two modules could have at once
+([join](join.md)). Escape cancels without an edit. Both lists expose their rows and highlight
 to a screen reader. Connect, replace, and disconnect each use one undo step.
 
 - [x] The headless editor adds two modules, connects them, edits a knob,

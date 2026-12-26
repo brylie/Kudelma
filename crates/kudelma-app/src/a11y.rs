@@ -1198,6 +1198,15 @@ impl crate::App {
             self.reader_event(ReaderEvent::Close);
             return vec![crate::Message::Canvas(event)];
         }
+        // A Click on Join makes the cables its name says, as a press does.
+        if action == accesskit::Action::Click
+            && *id == crate::join::join_id()
+            && let Some(offer) = self.join.shown.clone()
+        {
+            self.reader_event(ReaderEvent::Close);
+            let make = kudelma_canvas::JoinEvent::Make(offer);
+            return vec![crate::Message::Canvas(kudelma_canvas::CanvasEvent::Join(make))];
+        }
         // A Click on a meter of the pane resets its clip light and its peak,
         // as a double-click does, and says so.
         if action == accesskit::Action::Click

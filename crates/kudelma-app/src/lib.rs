@@ -70,6 +70,7 @@ mod input_owner;
 mod input_session;
 mod input_watch;
 mod inspector;
+mod join;
 #[cfg(test)]
 mod key_order_tests;
 mod key_track;
@@ -536,6 +537,8 @@ enum Message {
     OpenLevel(kudelma_patch::ModulePath),
     /// Open the sub-patch tile with this id.
     OpenTile(u32),
+    /// "Join…" of a tile's menu: what J does, for this tile (join.md).
+    OpenJoin(u32),
     /// Make a sub-patch of the selection and this tile (the tile menu).
     MakeSubPatch(u32),
     /// Dissolve this sub-patch tile (the tile menu).
@@ -1115,6 +1118,7 @@ impl Message {
             | Self::CloseTileMenu
             | Self::OpenLevel(_)
             | Self::OpenTile(_)
+            | Self::OpenJoin(_)
             | Self::MakeSubPatch(_)
             | Self::DissolveSubPatch(_)
             | Self::SaveToLibrary(_)
@@ -1318,6 +1322,9 @@ struct App {
     /// The accessibility tree's node IDs and whether a screen reader
     /// listens. It belongs to the window, so it stays when the patch changes.
     a11y: a11y::Access,
+    /// The suggestion to join two modules. The canvas keeps the count of
+    /// requests it has seen, so it stays when the patch changes.
+    join: join::Join,
     /// The effects this update returns, from code deep in a call chain
     /// (`App::effect`). Empty between updates.
     effects: kudelma_ui::Effects<Message>,
@@ -2981,6 +2988,7 @@ impl App {
             } => self.crossing_menu(tile, widget, cell, item),
             Message::ResetCounts(id) => self.reset_counts(id),
             Message::OpenLevel(level) => self.show_level(&level),
+            Message::OpenJoin(id) => self.open_join_on(id),
             Message::OpenTile(id) => {
                 self.overlays.close_tile_menu();
                 self.open_tile(id);

@@ -135,6 +135,7 @@ fn tile_item_id(menu: &UiId, message: &Message) -> UiId {
     let id = menu.clone();
     match message {
         Message::OpenTile(_) => id.with("open"),
+        Message::OpenJoin(_) => id.with("join"),
         Message::DissolveSubPatch(_) => id.with("dissolve"),
         Message::SaveToLibrary(_) => id.with("save-to-library"),
         Message::SaveSelectionToLibrary(_) => id.with("save-selection-to-library"),

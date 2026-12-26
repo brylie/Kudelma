@@ -67,6 +67,8 @@ pub struct Registry {
     /// and the engine know them, but the browser and the help pages leave
     /// them out.
     internal: BTreeSet<&'static str>,
+    /// What the ports of the modules that say so are for (`join.rs`).
+    pub(crate) joins: BTreeMap<&'static str, &'static crate::JoinMarks>,
     notes: Vec<RegistryNote>,
 }
 

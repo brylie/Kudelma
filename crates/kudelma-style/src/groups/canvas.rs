@@ -133,6 +133,8 @@ crate::group! {
         cable: (Cable),
         /// The list a select opens over the canvas, in screen pixels.
         select: (SelectPopup),
+        /// The button that joins two modules, in screen pixels.
+        join: (JoinButton),
         /// The field that types a value on a control, in screen pixels.
         typed_field: (TypedField),
         /// The outlines that pick out a modulation line's ends.
@@ -876,6 +878,33 @@ crate::group! {
         width: Size,
         /// The least a mono cable is drawn on screen, at any zoom.
         min: Size,
+    }
+}
+
+crate::group! {
+    /// The button that joins two modules, and the room the pointer has for
+    /// it, in screen pixels (join.md, In the gap).
+    pub struct JoinButton {
+        /// Its width and height at every zoom.
+        size: [Size; 2],
+        /// Its corners.
+        radius: Radius,
+        /// Its edge.
+        edge: Stroke,
+        /// Its word's size.
+        text: Size,
+        /// Its word's weight.
+        weight: Weight,
+        /// The room between it and the jack above it.
+        clear: Spacing,
+        /// The least width of a gap that the pointer can rest in.
+        gap: Size,
+        /// How far the pointer may drift outside the gap and the button
+        /// before the suggestion goes.
+        reach: Size,
+        /// The least size of a port's name on screen at which a join is
+        /// offered: a player reads what the cables are for.
+        names: Size,
     }
 }
 

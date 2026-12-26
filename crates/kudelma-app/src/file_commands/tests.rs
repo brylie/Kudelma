@@ -201,6 +201,9 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         waiting: _,
         // Taken by the first turn, before anything can replace the patch.
         recovery_offer: _,
+        // The canvas closes a suggestion whose cables the new patch does not
+        // offer, and says so (`join/tests.rs`).
+        join: _,
     } = &app;
     let PatchSession {
         // A new number for the new patch (`dialogs/tests.rs`).
