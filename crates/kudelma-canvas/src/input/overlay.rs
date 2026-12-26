@@ -510,6 +510,7 @@ impl CanvasModel<'_> {
             }
         }
         self.panel_edit_marks(state, visible, &mut overlay);
+        self.landing_outline(state, visible, &mut overlay);
         overlay
     }
 
@@ -838,6 +839,9 @@ impl CanvasModel<'_> {
             }
             if let Some(cell) = state.focus.grid_cell() {
                 overlay.add(self.cell_focus(module, widget, cell, px).unwrap_or_default());
+            }
+            if state.focus.on_add_step() {
+                overlay.shapes.extend(self.add_step_focus(module, widget, px));
             }
         }
         // The selected part of a curve shows after a click too: it is what
