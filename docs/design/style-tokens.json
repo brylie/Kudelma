@@ -8893,6 +8893,26 @@
             "kind": "size"
           }
         }
+      },
+      "strip_band": {
+        "$type": "dimension",
+        "$value": { "value": 22, "unit": "px" },
+        "$description": "The keyboard under the chain: the height of the row its range band and handles stand in, and of its keys. Layout.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "strip_keys": {
+        "$type": "dimension",
+        "$value": { "value": 24, "unit": "px" },
+        "$description": "A chain face's notes, moves, and marks (module-faces.md, The chain form).",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
       }
     },
     "rows": {
@@ -10653,7 +10673,7 @@
         },
         "1": {
           "$type": "dimension",
-          "$value": { "value": 85.25, "unit": "px" },
+          "$value": { "value": 151.25, "unit": "px" },
           "$description": "A chain face with its row of readouts: width and height.",
           "$extensions": {
             "org.kudelma": {

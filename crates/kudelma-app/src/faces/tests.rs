@@ -605,8 +605,8 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         "Multimode Filter, Gentle Filter, Ladder, Slope, Comb, Filter Bank, All-Pass Stage, EQ, Crossover, Spectrum, Formant, and Resonant Body"
     );
     assert_eq!(
-        faces[1], 10,
-        "the number lines of module-faces.md's table, with Phase Wrap and Fold, Pitch Math, and Pitch Quantiser; Clamp has its range"
+        faces[1], 11,
+        "the number lines of module-faces.md's table, with Phase Wrap and Fold, Pitch Math, Pitch Quantiser, and Note Split; Clamp has its range"
     );
     assert_eq!(
         faces[3], 5,

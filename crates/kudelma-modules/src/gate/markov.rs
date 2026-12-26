@@ -12,9 +12,9 @@ use crate::rand::{Streams, seed_from, seed_param};
 use kudelma_core::scale::{Scale, Tuning};
 use kudelma_core::signal::{EdgeDetector, trigger};
 use kudelma_core::{
-    CHAIN_NOTES, ChainState, Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Module,
-    ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext,
-    SignalType, Widget, data_index, input_index, param_index,
+    CHAIN_NOTES, ChainState, Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle,
+    Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
+    ProcessContext, SignalType, Widget, data_index, input_index, param_index,
 };
 use kudelma_dsp::markov::{Chain, MAX_STATES};
 use kudelma_dsp::random::Rng;
@@ -122,12 +122,13 @@ fn chain_state(read: &[u32]) -> ChainState {
 /// chain form).
 static MARKOV_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Chain,
-    handles: &[],
+    handles: &[Handle::along("lowest"), Handle::along("span")],
     reads: &[],
     mode: None,
     draws: FaceDraw::Chain {
         words: words::LEN,
         chain: chain_state,
+        range: Some(["lowest", "span"]),
     },
 };
 
@@ -310,7 +311,7 @@ pub static MARKOV: ModuleDescriptor = ModuleDescriptor {
             unit: "st",
             options: ParamOptions::DEFAULT,
         }
-.signed()
+.reads_as_note()
         .arc_from_minimum()
         .integer(),
         ParamSpec {
@@ -376,19 +377,19 @@ pub static MARKOV: ModuleDescriptor = ModuleDescriptor {
         ),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Markov::new())),
-    panel: Panel::new(15, 18, &[
-            Widget::face(0, 0, 15, 7, &MARKOV_FACE),
-            Widget::readout_text(0, 7, 15, "degree", degree_text).high(2),
-            Widget::select(0, 9, "style"),
-            Widget::number(6, 9, "seed"),
-            Widget::number(11, 9, "steps").wide(4),
-            Widget::toggle(0, 12, "learn"),
-            Widget::number(4, 12, "weight").wide(4),
-            Widget::momentary(9, 12, "clear"),
-            Widget::two_way(0, 15, "source"),
-            Widget::knob(6, 15, "lowest"),
-            Widget::knob(9, 15, "span"),
-            Widget::knob(12, 15, "length"),
+    panel: Panel::new(15, 21, &[
+            Widget::face(0, 0, 15, 10, &MARKOV_FACE),
+            Widget::readout_text(0, 10, 15, "degree", degree_text).high(2),
+            Widget::select(0, 12, "style"),
+            Widget::number(6, 12, "seed"),
+            Widget::number(11, 12, "steps").wide(4),
+            Widget::toggle(0, 15, "learn"),
+            Widget::number(4, 15, "weight").wide(4),
+            Widget::momentary(9, 15, "clear"),
+            Widget::two_way(0, 18, "source"),
+            Widget::knob(6, 18, "lowest"),
+            Widget::knob(9, 18, "span"),
+            Widget::knob(12, 18, "length"),
         ]),
     displays: &[
         DisplaySpec {

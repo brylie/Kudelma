@@ -63,6 +63,9 @@ pub(crate) fn inputs_now(
         return LineInputs::default();
     };
     let d = node.descriptor;
+    if let LineForm::NoteRange(draw) = form {
+        return note_range::inputs_now((id, d), draw, readings);
+    }
     LineInputs {
         inputs: form
             .inputs()
@@ -203,6 +206,7 @@ pub(crate) fn rulers(form: &LineForm, node: &Node) -> Vec<Ruler> {
             range: [-0.1, 0.1],
             unit: RulerUnit::Pitch,
         }],
+        LineForm::NoteRange(_) => vec![note_range::RULER],
     }
 }
 
@@ -365,8 +369,10 @@ pub(crate) fn picture(
                     },
                     // Scale's two rulers share one scale (G26), as Remap's do,
                     // so only the output ruler, the lower one, labels its ticks.
-                    label: if labelled && !(index == 0 && one_scale) {
+                    label: if labelled && !(index == 0 && one_scale) && !matches!(form, LineForm::NoteRange(_)) {
                         tick_label(ruler.unit, value)
+                    } else if matches!(form, LineForm::NoteRange(_)) {
+                        note_range::tick_label(value)
                     } else {
                         String::new()
                     },
@@ -420,8 +426,10 @@ pub(crate) fn picture(
             LineForm::Remap { .. } => (REMAP_ENDS.chunks(2).zip(&rulers))
                 .map(|(ends, ruler)| [0, 1].map(|end| place(ruler, param_value(node, ends[end])).0))
                 .collect(),
+            LineForm::NoteRange(draw) => vec![note_range::band(*draw, node)],
             _ => Vec::new(),
         },
+        note_band: matches!(form, LineForm::NoteRange(_)),
         names: match form {
             LineForm::Remap { .. } => vec!["In", "Out"],
             _ => Vec::new(),
@@ -441,6 +449,7 @@ pub(crate) fn picture(
                     let ruler = usize::from(end.is_some_and(|end| end >= 2));
                     (ruler, place(&rulers[ruler], value).0)
                 }
+                LineForm::NoteRange(_) => (0, note_range::place(value)),
                 _ => (0, place(&first, value).0),
             };
             let shown = d.param_index(handle.along).is_some_and(|i| d.is_shown(i, params));
@@ -530,6 +539,7 @@ pub(crate) fn marks(d: &ModuleDescriptor, form: &LineForm, node: &Node, now: &Li
         }
         // `faces::pitch_line` draws and says these.
         LineForm::Constant { .. } | LineForm::Pitch(_) => {}
+        LineForm::NoteRange(_) => marks.extend(note_range::mark(now)),
     }
     if let Some(out) = now.output.filter(|v| v.is_finite()) {
         let on = if rulers.len() > 1 { 1 } else { 0 };
@@ -648,6 +658,7 @@ pub(crate) fn settings(d: &ModuleDescriptor, form: &LineForm, node: &Node) -> Ve
     let list = match form {
         LineForm::Scale { .. } => words(&SCALE_SETTINGS),
         LineForm::Remap { .. } => words(&REMAP_ENDS),
+        LineForm::NoteRange(draw) => return vec![note_range::settings(draw, node)],
         _ => Vec::new(),
     };
     if list.is_empty() {
@@ -704,6 +715,7 @@ pub(crate) fn live_words(d: &ModuleDescriptor, form: &LineForm, node: &Node, now
             }
         }
         LineForm::Pitch(_) => {}
+        LineForm::NoteRange(_) => words.push(note_range::said(now)),
         LineForm::Constant { .. } => {
             let Some(i) = d.params.first().map(|_| 0) else {
                 return words;
@@ -736,6 +748,7 @@ pub(crate) fn notes(form: &LineForm, now: &LineInputs) -> Vec<String> {
                 count_text(clips, clips_cap)
             )]
         }
+        (LineForm::NoteRange(_), _) => vec![note_range::words(now)],
         _ => Vec::new(),
     }
 }
@@ -747,6 +760,10 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, form: &LineForm, node
     let mut parts = vec![format!("{}.", super::name(d, face, &node.params))];
     parts.extend(settings(d, form, node));
     FaceValue {
+        stops: match form {
+            LineForm::NoteRange(draw) => note_range::stops(draw, node, &handles),
+            _ => Vec::new(),
+        },
         handles,
         line: parts.join(" "),
         parts,
@@ -755,6 +772,8 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, form: &LineForm, node
         ..FaceValue::default()
     }
 }
+
+mod note_range;
 
 #[cfg(test)]
 mod tests;

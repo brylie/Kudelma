@@ -79,7 +79,7 @@ Pitch math and Note variation move a pitch by `n` scale steps with one shared fu
 | Inputs | `pitch` (pitch, default 0), `gate` (gate, default 0), `velocity` (modulation, 0 to 1, default 1). All `Downmix`. |
 | Outputs | `gate` (gate): the notes in range. `rest` (gate): the notes out of range. |
 | Parameters | `lowest_note`, `highest_note`: −60 to 67 semitones from middle C, unit `st`, defaults −60 and 67 (MIDI notes 0 to 127). Both read as note names, C-1 to G9 ([parameter text](port-and-parameter-text.md#rules), rule 7). `lowest_velocity`, `highest_velocity`: 0 to 1, shown as a percent, defaults 0 and 1. |
-| Panel | A range widget for the notes, captioned "Notes", and one for the velocities, captioned "Velocity", one above the other. 11 × 6. |
+| Panel | The [note range](module-faces.md#the-note-range) across the top, 11 × 6. Under it a range widget for the notes, captioned "Notes", and one for the velocities, captioned "Velocity", one above the other. 11 × 12. |
 
 - **A note is in range** when its pitch, in semitones from middle C (pitch × 120), is from `lowest_note` to `highest_note`, and its velocity is from `lowest_velocity` to `highest_velocity`, both ends included. Where a low end is above its high end (modulation can do it), the lower value is the low end ([range widget](panel-widgets.md#range)). Both note ends have a slack of 1e-4 semitone, because a note's `f32` pitch can land a hair outside its own semitone (note 63 reads 62.999996), and without it a range of one note could miss that note.
 - **The test is made on the note's rise** (rule 3), with the pitch and velocity of that frame. While the gate stays high, the note stays on the output it took, so a glide or a turned range never moves a note that sounds. The other output stays low.

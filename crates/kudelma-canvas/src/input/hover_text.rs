@@ -24,7 +24,10 @@ impl PanelView {
             };
             if names.iter().all(|(named, _)| *named != axis.twin) {
                 let title = twin.hover_title();
-                names.push((axis.twin, if title.is_empty() { &axis.label } else { title }));
+                // A range is one control for two settings, so each of its
+                // ends takes its own setting's name.
+                let own = title.is_empty() || matches!(twin.kind, WidgetViewKind::Range { .. });
+                names.push((axis.twin, if own { &axis.label } else { title }));
             }
         }
         names
@@ -382,6 +385,20 @@ impl CanvasModel<'_> {
         self.learn?.part_labels.get(&(module, widget, part)).map(String::as_str)
     }
 
+    /// What the hover text of the setting on `twin` says, for handle `handle`
+    /// of face `widget`: the high end's own text where the handle moves the
+    /// high end of a range.
+    fn axis_hover(&self, id: u32, widget: usize, handle: usize, twin: usize) -> Option<&crate::scene::HoverText> {
+        let panel = &self.scene.module(id)?.panel;
+        let axes = &panel.widgets.get(widget)?.face()?.handles.get(handle)?.axes;
+        let view = panel.widgets.get(twin)?;
+        let high = axes.iter().any(|axis| axis.twin == twin && axis.second);
+        match view.kind.parts() {
+            Some(parts) if high => Some(&parts[1].hover),
+            _ => Some(&view.hover),
+        }
+    }
+
     /// The hover text of a face's handle: the names and the values of the
     /// settings it moves (module-faces.md, A handle is a hit target).
     fn handle_hover_content(&self, id: u32, widget: usize, handle: usize) -> Option<HoverContent<'_>> {
@@ -412,7 +429,7 @@ impl CanvasModel<'_> {
         };
         let (hover, words) = match names.as_slice() {
             [] => return None,
-            [(twin, _)] => (&module.panel.widgets.get(*twin)?.hover, value(*twin)),
+            [(twin, _)] => (self.axis_hover(id, widget, handle, *twin)?, value(*twin)),
             // Two settings: both values by name. Each knob's own
             // hover text describes it.
             names => {

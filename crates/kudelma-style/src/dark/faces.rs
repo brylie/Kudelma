@@ -129,6 +129,8 @@ pub(crate) const FACES: Faces = Faces {
         heard_dash: [2.0, 2.0],
         tick: 5.25,
         repeat: 10.75,
+        strip_band: 22.0,
+        strip_keys: 24.0,
     },
     rows: FaceRows {
         gap: 3.0,
@@ -318,7 +320,7 @@ pub(crate) const FACES: Faces = Faces {
         phase_ring_two: 96.0,
         taps: [160.0, 74.75],
         taps_readouts: [160.0, 85.25],
-        chain: [160.0, 85.25],
+        chain: [160.0, 151.25],
         chord_keys: [160.0, 64.0],
         body: [160.0, 85.25],
         rows: [160.0, 96.0],

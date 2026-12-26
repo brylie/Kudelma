@@ -238,6 +238,7 @@ impl Case {
     }
 }
 
+mod notes;
 mod read_outs;
 
 use Set::{Choice, Number};
@@ -819,7 +820,7 @@ const REMAP: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 71] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 72] = [
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),
@@ -848,7 +849,8 @@ const OWN: [(&ModuleDescriptor, &[Case]); 71] = [
     (&acoustic::CYMBAL, CYMBAL),
     (&acoustic::SHAKER, SHAKER),
     (&acoustic::PLUCKED_STRING, PLUCKED_STRING),
-    (&gate::MARKOV, MARKOV),
+    (&gate::MARKOV, notes::MARKOV),
+    (&note::FILTER, notes::NOTE_FILTER),
     (&gate::AUTOMATON, GROWING_PATTERN),
     (&logic::COUNTER, COUNTER),
     (&logic::DIVIDE, DIVIDE),
@@ -1082,10 +1084,6 @@ const COUNTER: &[Case] = &[Case::of("17 steps: a second row", &[("steps", Number
 
 /// Clock Divide at its most cells, with the lifted handle at the last one.
 const DIVIDE: &[Case] = &[Case::of("Divide 64", &[("division", Number(64.0))]).driven()];
-
-/// Melody Chain as a player meets it: in a seven-note scale, not the module
-/// view's twelve notes, so its face shows the register a melody uses.
-const MARKOV: &[Case] = &[Case::of("Played in C major", &[]).in_major()];
 
 /// Growing Pattern on rules that grow in different ways, each after
 /// enough bars to fill its rows, and at its longest row, where the steps are narrowest

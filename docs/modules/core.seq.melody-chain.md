@@ -36,7 +36,7 @@ A Markov chain of notes: a line in the patch scale, each note picked from a styl
 | **Source** (`source`) | Phase or Clock | Phase | Phase: the steps come from the phase. Clock: each clock plays one step, while the phase input has no cable. |
 | **Steps** (`steps`) | 1 to 32, whole numbers | 8 | How many steps one phase cycle plays: 8 in a bar plays eighth notes in 4/4. |
 | **Style** (`style`) | Folk, Hymn, Song, Wide, or Even | Folk | How the line moves, from published statistics of melodies. Folk: mostly steps, in a narrow range. Hymn: the smallest steps, the narrowest range. Song: steps with more room. Wide: larger leaps over a wide range. Even: every note alike, to hear what the others add. |
-| **Lowest** (`lowest`) | -36 to 36 st, whole numbers | 0 st | The lowest note it plays, in semitones from middle C. |
+| **Lowest** (`lowest`) | -36 to 36 (shown as C1 to C7), whole numbers | C4 | The lowest note it plays, in semitones from middle C. |
 | **Span** (`span`) | 1 to 48 st, whole numbers | 24 st | How far above Lowest it may go, in semitones. The scale's notes in this register are the notes it plays, at most 32. |
 | **Learn** (`learn`) | Off or On | Off | On: each note played on Pitch and Played adds one move from the note before. Turning it on starts a new take, so no move joins two takes. |
 | **Weight** (`weight`) | 0 to 64, whole numbers | 16 | How many learned moves the style counts as. At 16, sixteen learned moves out of a note weigh as much as the style. At 0, a note with learned moves plays only those. |
@@ -47,9 +47,9 @@ A Markov chain of notes: a line in the patch scale, each note picked from a styl
 
 ## Panel
 
-15 by 18 grid units.
+15 by 21 grid units.
 
-- Chain face
+- Chain face, with handles on **Lowest** (`lowest`), **Span** (`span`)
 - Readout: **Degree** (`degree`): The degree of the scale it is playing, counted from 1 at the root; 0 before the first step.
 - Select: **Style** (`style`)
 - Number: **Seed** (`seed`)
@@ -67,6 +67,8 @@ A Markov chain of notes: a line in the patch scale, each note picked from a styl
 ## When to use it
 
 Use Melody Chain for a melody that moves as real ones do. With no cables it plays a line in the patch scale at once. **Style** picks how it moves: Folk goes mostly by step, Wide leaps more, and Even treats every note alike.
+
+The keyboard in the picture shows which notes it can pick. Drag the left end to move the whole range, and the right end to make it wider. The key that is lit is the note it plays now.
 
 It can also learn from you. Cable a line's pitch to **Pitch** and its gate to **Played**, and turn **Learn** on.
 

@@ -34,7 +34,14 @@ impl PartialEq for FaceDraw {
                     && a.output() == b.output()
             }
             (Self::Taps { .. }, Self::Taps { .. }) => same_taps(self, other),
-            (Self::Chain { words: a, .. }, Self::Chain { words: b, .. }) => a == b,
+            (
+                Self::Chain {
+                    words: a, range: ar, ..
+                },
+                Self::Chain {
+                    words: b, range: br, ..
+                },
+            ) => a == b && ar == br,
             (Self::ChordKeys { words: a, .. }, Self::ChordKeys { words: b, .. }) => a == b,
             (
                 Self::Body {

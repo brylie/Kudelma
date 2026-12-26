@@ -389,6 +389,7 @@ fn the_built_faces_match_their_archetype() {
         (distort::reducer::REDUCER.id, Waveform),
         (osc::ADDITIVE.id, Waveform),
         (osc::WAVETABLE.id, Waveform),
+        (kudelma_modules::note::FILTER.id, NumberLine),
         (logic::COMPARE.id, TimeTrace),
         (level::SLEW.id, TimeTrace),
         (rand::RANDOM.id, TimeTrace),

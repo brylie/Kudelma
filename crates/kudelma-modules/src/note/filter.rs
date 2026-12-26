@@ -6,10 +6,12 @@
 //! the engine copy it (polyphony, rule 4). Each copy decides its note on the
 //! gate's rise and keeps that decision until the fall (note effects, rule 3).
 
+use core::cmp::Ordering;
 use kudelma_core::signal::GateReader;
 use kudelma_core::{
-    Channels, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange,
-    PortSpec, ProcessContext, SignalType, Widget, input_index, output_index, param_index,
+    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceSpec, Handle, LineForm, Module,
+    ModuleDescriptor, ModuleRole, NoteRangeDraw, NoteRoute, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
+    PortRange, PortSpec, ProcessContext, SignalType, Widget, input_index, output_index, param_index,
 };
 
 /// A `Downmix` input of Note Split.
@@ -75,6 +77,22 @@ const fn velocity_end(name: &'static str, label: &'static str, description: &'st
     }
     .percent()
 }
+
+/// Note Split's face: the range on all the MIDI notes, and the last note with
+/// where it went (module-faces.md, The note range).
+static FILTER_FACE: FaceSpec = FaceSpec {
+    reads: &["note", "route"],
+    ..crate::math::line_face(
+        &[Handle::along("lowest_note"), Handle::along("highest_note")],
+        LineForm::NoteRange(NoteRangeDraw {
+            input: "pitch",
+            output: "gate",
+            ends: ["lowest_note", "highest_note"],
+            note: "note",
+            route: "route",
+        }),
+    )
+};
 
 /// `core.note.split` (MT-NOTE-07): passes the notes inside a pitch and
 /// velocity range on one gate, and the rest on another.
@@ -144,13 +162,41 @@ pub static FILTER: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(NoteFilter::new())),
     panel: Panel::new(
         11,
-        6,
+        12,
         &[
-            Widget::range(0, 0, "lowest_note", "highest_note", "Notes").wide(11),
-            Widget::range(0, 3, "lowest_velocity", "highest_velocity", "Velocity").wide(11),
+            Widget::face(0, 0, 11, 6, &FILTER_FACE),
+            Widget::range(0, 6, "lowest_note", "highest_note", "Notes").wide(11),
+            Widget::range(0, 9, "lowest_velocity", "highest_velocity", "Velocity").wide(11),
         ],
     ),
-    displays: &[],
+    displays: &[
+        DisplaySpec {
+            name: "note",
+            label: "Note",
+            description: "The pitch of the last note, as its gate rose.",
+            kind: DisplayKind::Level,
+            range: DisplayRange {
+                min: -0.5,
+                max: 0.56,
+                unit: "",
+                format: DisplayFormat::Note,
+            },
+            text: None,
+        },
+        DisplaySpec {
+            name: "route",
+            label: "Route",
+            description: "Where the last note went: 0 no note yet, 1 Gate, and to Rest 2 too low, 3 too high, 4 too soft, 5 too loud.",
+            kind: DisplayKind::Level,
+            range: DisplayRange {
+                min: 0.0,
+                max: 5.0,
+                unit: "",
+                format: DisplayFormat::Number { decimals: 0 },
+            },
+            text: None,
+        },
+    ],
     data: &[],
     roles: &[],
 };
@@ -180,6 +226,9 @@ struct NoteFilter {
     /// The latest finite pitch and velocity (note effects, rule 6).
     pitch: f32,
     velocity: f32,
+    /// What the face shows: the last note's pitch, and where it went. They
+    /// stay after its gate falls, so a short note can be read.
+    last: (f32, NoteRoute),
     /// The stored ends: lowest note, highest note, lowest and highest velocity.
     ends: [f32; 4],
 }
@@ -209,6 +258,7 @@ impl NoteFilter {
             route: Route::None,
             pitch: Self::port_default(Self::PITCH_IN),
             velocity: Self::port_default(Self::VELOCITY_IN),
+            last: (0.0, NoteRoute::None),
             ends: Self::ENDS.map(|index| FILTER.params[index].default),
         }
     }
@@ -225,11 +275,18 @@ impl NoteFilter {
         }
     }
 
-    /// True when `value` lies between `a` and `b`, both included, whichever
-    /// is lower (panel widgets, Range: a crossed range reads the lower value
-    /// as the low end), give or take `slack`.
-    fn between(value: f32, a: f32, b: f32, slack: f32) -> bool {
-        a.min(b) - slack <= value && value <= a.max(b) + slack
+    /// Which side of the range from `a` to `b` `value` is on: `Equal` inside
+    /// it, both ends included, whichever is lower (panel widgets, Range: a
+    /// crossed range reads the lower value as the low end), give or take
+    /// `slack`.
+    fn side(value: f32, a: f32, b: f32, slack: f32) -> Ordering {
+        if value < a.min(b) - slack {
+            Ordering::Less
+        } else if value > a.max(b) + slack {
+            Ordering::Greater
+        } else {
+            Ordering::Equal
+        }
     }
 }
 
@@ -254,9 +311,19 @@ impl Module for NoteFilter {
                 let semitones = self.pitch * 120.0;
                 // A note's f32 pitch can land a hair under its semitone
                 // (63 reads 62.999996), so a note end has a little slack.
-                self.route = if Self::between(semitones, low_note, high_note, SEMITONE_SLACK)
-                    && Self::between(self.velocity, low_velocity, high_velocity, 0.0)
-                {
+                let note = Self::side(semitones, low_note, high_note, SEMITONE_SLACK);
+                let velocity = Self::side(self.velocity, low_velocity, high_velocity, 0.0);
+                // A note outside both ranges says its pitch, which the
+                // picture shows.
+                let shown = match (note, velocity) {
+                    (Ordering::Less, _) => NoteRoute::TooLow,
+                    (Ordering::Greater, _) => NoteRoute::TooHigh,
+                    (_, Ordering::Less) => NoteRoute::TooSoft,
+                    (_, Ordering::Greater) => NoteRoute::TooLoud,
+                    (Ordering::Equal, Ordering::Equal) => NoteRoute::Gate,
+                };
+                self.last = (self.pitch, shown);
+                self.route = if shown == NoteRoute::Gate {
                     Route::In
                 } else {
                     Route::Rest
@@ -280,6 +347,13 @@ impl Module for NoteFilter {
         self.route = Route::None;
         self.pitch = Self::port_default(Self::PITCH_IN);
         self.velocity = Self::port_default(Self::VELOCITY_IN);
+        self.last = (0.0, NoteRoute::None);
+    }
+
+    fn displays(&self, values: &mut [f32]) {
+        let (note, route) = self.last;
+        values[0] = note;
+        values[1] = route.display();
     }
 
     fn copy_state_from(&mut self, other: &dyn Module) -> bool {

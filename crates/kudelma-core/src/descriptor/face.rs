@@ -9,6 +9,7 @@ mod draw_eq;
 mod fan;
 mod fork;
 mod lamps;
+mod note_range;
 mod notes;
 mod parts;
 mod pitch_line;
@@ -28,6 +29,7 @@ pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
 pub use fan::{FanDraw, VoiceFan};
 pub use fork::ForkDraw;
 pub use lamps::{LampCells, LampLit, LampWords, LampsDraw};
+pub use note_range::{NoteRangeDraw, NoteRoute};
 pub use notes::{NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput};
 pub use parts::{MAX_PARTS, PartCells, PartsDraw};
 pub use pitch_line::{PitchJoin, PitchLine, PitchLineDraw, PitchLineInput};
@@ -382,6 +384,9 @@ pub enum LineForm {
     /// the scale the module follows (Pitch Quantiser, Pitch Math;
     /// module-faces.md, The pitch line).
     Pitch(PitchLineDraw),
+    /// A band of notes on the whole MIDI range, with a handle on each end,
+    /// and the last note (Note Split; module-faces.md, The note range).
+    NoteRange(NoteRangeDraw),
 }
 
 impl LineForm {
@@ -394,6 +399,7 @@ impl LineForm {
             | Self::Convert { input, .. }
             | Self::Wrap { input, .. } => vec![input],
             Self::Pitch(draw) => vec![draw.input],
+            Self::NoteRange(draw) => vec![draw.input],
             Self::Constant { .. } => Vec::new(),
         }
     }
@@ -409,6 +415,7 @@ impl LineForm {
             | Self::Convert { output, .. }
             | Self::Wrap { output, .. } => output,
             Self::Pitch(draw) => draw.output,
+            Self::NoteRange(draw) => draw.output,
         }
     }
 }
@@ -712,6 +719,10 @@ pub enum FaceDraw {
         /// Turns the read-out's words into the chain the face draws. The
         /// module owns the layout of its words; the face reads only this.
         chain: fn(&[u32]) -> ChainState,
+        /// The range the notes come from, drawn on a keyboard under the
+        /// chain with a handle on each end: the parameter of its lowest note,
+        /// in semitones from middle C, and the one of its width above that.
+        range: Option<[&'static str; 2]>,
     },
     /// Rows of steps stacked as they grow, read from the module's read-out
     /// (module-faces.md, The rows form; telemetry.md, Module read-outs).

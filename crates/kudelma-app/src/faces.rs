@@ -145,7 +145,10 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
             kudelma_canvas::Archetype::NumberLine {
                 named: matches!(form, kudelma_core::LineForm::Remap { .. }),
             },
-            u8::from(matches!(form, kudelma_core::LineForm::Quotient { .. })),
+            u8::from(matches!(
+                form,
+                kudelma_core::LineForm::Quotient { .. } | kudelma_core::LineForm::NoteRange(_)
+            )),
         ),
         // A ring that can follow a phase has room for both rings. How many
         // phases fire together takes a row under the ring.
@@ -660,10 +663,7 @@ pub(crate) fn value<'c>(
         // reads (`scene::fill_chain`); with no controller here it is the
         // empty chain.
         FaceDraw::Chain { .. } => {
-            return chain::value(
-                name(d, face, &node.params),
-                chain::words(&kudelma_core::ChainState::default(), 1),
-            );
+            return chain::node_value(face, node, &kudelma_core::ChainState::default(), 1);
         }
         // Its voices live in the read-out, as a chain's notes do.
         FaceDraw::Voices(_) => return voice_cells::value(name(d, face, &node.params), 0),

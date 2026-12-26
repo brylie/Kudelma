@@ -348,8 +348,8 @@ impl crate::App {
                 | FaceDraw::Stems(_)
                 | FaceDraw::Waveform(_) => true,
                 FaceDraw::Taps { edge, sweep, .. } => edge.is_some() || sweep.is_some(),
-                FaceDraw::NumberLine { .. }
-                | FaceDraw::ResponseCurve { .. }
+                FaceDraw::NumberLine { form } => matches!(form, kudelma_core::LineForm::NoteRange(_)),
+                FaceDraw::ResponseCurve { .. }
                 | FaceDraw::Measured { .. }
                 | FaceDraw::Chain { .. }
                 | FaceDraw::Split(_)
@@ -545,11 +545,7 @@ impl crate::App {
             }
             FaceDraw::Chain { .. } => {
                 let state = chain::state_now(controller, id, face);
-                let value = chain::value(
-                    name(d, face, &node.params),
-                    chain::words(&state, voices(controller, id)),
-                );
-                return Some(value.line);
+                return Some(chain::node_value(face, node, &state, voices(controller, id)).line);
             }
             FaceDraw::Fan(draw) => return fan::line_now(controller, id, face, &draw),
             FaceDraw::Voices(_) | FaceDraw::Parts(_) => {

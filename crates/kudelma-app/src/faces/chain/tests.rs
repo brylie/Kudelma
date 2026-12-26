@@ -86,3 +86,66 @@ fn learned_moves_are_dim_arcs() {
     state.learning = false;
     assert!(!super::words(&state, 1).picture.dots[2].heard);
 }
+
+/// A Melody Chain with its range set, and the value of its face.
+fn ranged(lowest: f32, span: f32) -> FaceValue {
+    use kudelma_modules::gate::MARKOV;
+    let mut c = kudelma_core::create_engine(
+        kudelma_modules::registry(),
+        kudelma_core::EngineConfig::with_sample_rate(48_000.0),
+    )
+    .controller;
+    let id = c.add_module(&MARKOV).unwrap();
+    c.set(id, kudelma_core::param!(MARKOV, "lowest"), lowest).unwrap();
+    c.set(id, kudelma_core::param!(MARKOV, "span"), span).unwrap();
+    let mut state = ChainState {
+        notes: 2,
+        now: Some(1),
+        ..ChainState::default()
+    };
+    state.cents[..2].copy_from_slice(&[0, 700]);
+    node_value(MARKOV.face().unwrap().1, c.graph().node(id).unwrap(), &state, 1)
+}
+
+/// The keyboard's range as the face draws it.
+fn strip(value: &FaceValue) -> ChainStrip {
+    match &value.picture {
+        FacePicture::Chain(picture) => picture.strip.clone().unwrap(),
+        _ => panic!("no chain"),
+    }
+}
+
+/// The keyboard shows the range from Lowest to the end of Span, and the key
+/// of the note now. Each end has a handle with a stop on every key it can
+/// take, and the words say the range.
+#[test]
+fn a_chains_keyboard_shows_its_range() {
+    let value = ranged(-12.0, 24.0);
+    // C1 is key 0, so C3 is key 24 and C5 key 48. G4 is key 43.
+    assert_eq!(
+        strip(&value),
+        ChainStrip {
+            range: [24, 48],
+            now: Some(43),
+        }
+    );
+    assert_eq!(value.handles, [strip_place(24), strip_place(48)]);
+    assert_eq!(value.stops[0].len(), STRIP_KEYS);
+    assert_eq!(
+        value.stops[1].len(),
+        STRIP_KEYS - 25,
+        "from a semitone over Lowest to C7"
+    );
+    assert!(value.line.contains("Range C3 to C5."), "{}", value.line);
+}
+
+/// A range that ends past C7 keeps its handle at the keyboard's edge, with no
+/// stops, so a drag starts from the value it has.
+#[test]
+fn a_range_past_the_keyboard_stands_at_its_edge() {
+    let value = ranged(36.0, 48.0);
+    assert_eq!(strip(&value).range, [72, 120]);
+    assert!(value.handles[1].x > 1.0);
+    assert!(value.stops[1].is_empty());
+    assert_eq!(value.stops[0].len(), STRIP_KEYS);
+}

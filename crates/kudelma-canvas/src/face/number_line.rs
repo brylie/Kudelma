@@ -81,6 +81,9 @@ pub struct LinePicture {
     /// with a dashed line from each end to the same end of the band below
     /// (Remap). A flipped band's lines cross.
     pub bands: Vec<[f32; 2]>,
+    /// True when the bands hold notes, so they take the pitch colour (Note
+    /// Split).
+    pub note_band: bool,
     /// Each ruler's name, in the column at its left, or empty.
     pub names: Vec<&'static str>,
 }
@@ -343,9 +346,14 @@ pub(crate) fn build(layout: &FaceLayout, picture: &LinePicture, full: bool, styl
     }
     // Each band over its ruler, and the lines that join their ends.
     let ends = |index: usize, band: [f32; 2]| band.map(|at| point(layout, picture, index, at));
+    let role = if picture.note_band {
+        SignalRole::Pitch
+    } else {
+        SignalRole::Modulation
+    };
     for (index, band) in picture.bands.iter().enumerate() {
         let [from, to] = ends(index, *band);
-        shapes.push(segment(from, to, line.dot, style.trace_faint(SignalRole::Modulation)));
+        shapes.push(segment(from, to, line.dot, style.trace_faint(role)));
     }
     if let [above, below] = picture.bands[..]
         && full

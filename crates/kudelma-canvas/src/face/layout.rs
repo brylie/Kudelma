@@ -269,6 +269,7 @@ impl FaceLayout {
             Archetype::Waveform => wave::handle_centre(self, place),
             Archetype::Body { round: true } => body::handle_centre(self, place),
             Archetype::Sweep => sweep::handle_centre(self, place),
+            Archetype::Chain => chain::handle_centre(self, place),
             Archetype::Notes => notes::handle_point(self, place),
             Archetype::ResponseCurve
             | Archetype::Bar
@@ -281,7 +282,6 @@ impl FaceLayout {
             | Archetype::StateSpace { .. }
             | Archetype::Splits
             | Archetype::NumberLine { .. }
-            | Archetype::Chain
             | Archetype::ChordKeys
             | Archetype::Body { round: false }
             | Archetype::Slice

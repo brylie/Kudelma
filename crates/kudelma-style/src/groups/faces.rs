@@ -429,6 +429,10 @@ crate::group! {
         tick: Size,
         /// A repeat's loop above its dot: its height.
         repeat: Size,
+        /// The keyboard under the chain: the height of the row its range
+        /// band and handles stand in, and of its keys. Layout.
+        strip_band: Size,
+        strip_keys: Size,
     }
 }
 

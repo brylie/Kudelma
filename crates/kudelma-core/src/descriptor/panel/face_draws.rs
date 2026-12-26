@@ -7,6 +7,21 @@ use super::*;
 use crate::{BarDraw, DataKind, WaveCycle};
 
 impl ModuleDescriptor {
+    /// Checks a note range: its two ends are parameters with a handle each,
+    /// and the face reads the note and its route.
+    fn check_note_range(&self, face: &FaceSpec, draw: crate::NoteRangeDraw) -> Result<(), String> {
+        if let Some(end) = draw.ends.iter().find(|end| self.param_index(end).is_none()) {
+            return Err(format!("a note range ends at `{end}`: no such parameter"));
+        }
+        if !face.handles.iter().map(|handle| handle.along).eq(draw.ends) {
+            return Err("a note range has a handle on each end, the lower first".to_string());
+        }
+        match [draw.note, draw.route].iter().find(|read| !face.reads.contains(read)) {
+            Some(read) => Err(format!("a note range draws `{read}`, so it must read it")),
+            None => Ok(()),
+        }
+    }
+
     /// Checks what `face`'s kind of drawing needs of this module, and
     /// gives the first problem found.
     pub(super) fn check_face_draws(&self, face: &FaceSpec) -> Result<(), String> {
@@ -49,15 +64,21 @@ impl ModuleDescriptor {
             FaceDraw::Parts(draw) => self.check_parts_draw(face, draw)?,
             FaceDraw::Slice(draw) => self.check_slice_draw(face, &draw)?,
             FaceDraw::Stems(draw) => self.check_stems_draw(face, &draw)?,
-            FaceDraw::Chain { words, .. } => {
+            FaceDraw::Chain { words, range, .. } => {
                 if words == 0 || words > crate::MAX_READOUT {
                     return Err(format!(
                         "a chain face reads 1 to {} words, not {words}",
                         crate::MAX_READOUT
                     ));
                 }
-                if !face.handles.is_empty() {
-                    return Err("a chain face has no handles: its table is learned".to_string());
+                let ends = range.as_slice().iter().flatten();
+                if let Some(end) = ends.clone().find(|end| self.param_index(end).is_none()) {
+                    return Err(format!("a chain's range is set by `{end}`: no such parameter"));
+                }
+                if !face.handles.iter().map(|handle| handle.along).eq(ends.copied()) {
+                    return Err(
+                        "a chain face has handles on its range's two ends alone: its table is learned".to_string(),
+                    );
                 }
             }
             FaceDraw::Rows(draw) => self.check_rows_draw(face, draw)?,
@@ -103,6 +124,9 @@ impl ModuleDescriptor {
                 }
                 if !self.outputs.iter().any(|p| p.name == form.output()) {
                     return Err(format!("draws output `{}`: no such output", form.output()));
+                }
+                if let crate::LineForm::NoteRange(draw) = form {
+                    self.check_note_range(face, draw)?;
                 }
                 if let crate::LineForm::Pitch(draw) = form
                     && let Some(slot) = draw

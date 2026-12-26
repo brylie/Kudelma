@@ -146,8 +146,7 @@ pub(super) fn fill_chain(
 ) {
     let state = crate::faces::chain::state_now(controller, id, face);
     let voices = crate::faces::voices(controller, id);
-    let name = crate::faces::name(node.descriptor, face, &node.params);
-    let face_value = crate::faces::chain::value(name, crate::faces::chain::words(&state, voices));
+    let face_value = crate::faces::chain::node_value(face, node, &state, voices);
     let text = face_value.parts.iter().skip(1).cloned().collect::<Vec<_>>().join(" ");
     let value = WidgetValue {
         face: Some(face_value),
