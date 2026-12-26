@@ -385,10 +385,20 @@ impl ChordMaker {
         value.round().clamp(spec.min, spec.max) as i32
     }
 
+    /// Forgets the chord if `tuning` is not the one it was made in, so the
+    /// next [`Self::make`] makes it again. Called once a block: the tuning
+    /// is the same for every frame of one call.
+    fn retune(&mut self, tuning: &Tuning) {
+        if *tuning != self.tuned {
+            self.tuned = *tuning;
+            self.made = Made::Nothing;
+        }
+    }
+
     /// Makes the chord for `made` again if it changed, and moves the
     /// read-out's version when the pitches or the root change.
     fn make(&mut self, made: Made, tuning: &Tuning) {
-        if made == self.made && *tuning == self.tuned {
+        if made == self.made {
             return;
         }
         let (root, pitches) = match made {
@@ -421,7 +431,6 @@ impl ChordMaker {
             }
         };
         self.made = made;
-        self.tuned = *tuning;
         if root.to_bits() != self.root.to_bits() || pitches != self.pitches {
             self.version = self.version.wrapping_add(1);
         }
@@ -444,6 +453,7 @@ impl ChordMaker {
 impl Module for ChordMaker {
     fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let tuning = *ctx.tuning();
+        self.retune(&tuning);
         let cabled = io.is_connected(Self::ROOT_IN);
         let params = [
             Self::NOTE,

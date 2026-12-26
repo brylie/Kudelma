@@ -183,14 +183,18 @@ fn the_readout_root_is_the_root_that_sounds() {
     assert_eq!(state.root, at(410.0), "R over it");
 }
 
-/// A new tuning alone makes the chord again: the same settings in a tuning
-/// with E at 410 cents move C major's E.
+/// A new tuning alone makes the chord again, as `process` calls `retune`
+/// once a block: the same settings in a tuning with E at 410 cents move C
+/// major's E.
 #[test]
 fn a_new_tuning_alone_makes_the_chord_again() {
     let mut module = ChordMaker::new();
+    module.retune(&Tuning::EQUAL_12);
     module.make(Made::Named(module.settings), &Tuning::EQUAL_12);
     let before = module.readout_version();
-    module.make(Made::Named(module.settings), &e_at_410());
+    let tuning = e_at_410();
+    module.retune(&tuning);
+    module.make(Made::Named(module.settings), &tuning);
     assert_ne!(module.readout_version(), before);
     let mut words = [0; words::LEN];
     module.readout(&mut words);
