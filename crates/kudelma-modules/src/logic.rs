@@ -398,7 +398,6 @@ static COMPARE_FACE: FaceSpec = FaceSpec {
             TraceLine::threshold("b").plus("threshold"),
             TraceLine::lane(TraceFrom::Output("gate")),
         ],
-        range: None,
         marks: compare_marks,
     }),
 };

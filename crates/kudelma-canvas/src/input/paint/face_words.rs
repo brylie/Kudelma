@@ -116,6 +116,33 @@ impl CanvasModel<'_> {
         }
     }
 
+    /// A contour's words: how many voices it does not show, in the middle of
+    /// its title band, and the name of the level it falls to, left of that
+    /// level's line (module-faces.md, The contour form).
+    pub(super) fn paint_contour_words(
+        &self,
+        (picture, words): (&crate::face::contour::ContourPicture, Option<String>),
+        layout: &crate::face::FaceLayout,
+        (label_px, room, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let corner = words.map(|words| (words, crate::face::contour::words_place(layout), Align::Center));
+        let named = crate::face::contour::label(layout, picture);
+        let named = named.into_iter().map(|(name, at)| (name.to_string(), at, Align::Right));
+        for (text, at, align) in corner.into_iter().chain(named) {
+            painter.text(&one_line(
+                &text,
+                label_px,
+                room,
+                align,
+                to_screen(at),
+                self.style.surfaces.text_dim,
+                clip,
+            ));
+        }
+    }
+
     /// A voice fan's words: each voice's number under its dot, and the readout
     /// (module-faces.md, The voice fan).
     pub(super) fn paint_fan_words(

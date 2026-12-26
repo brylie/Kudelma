@@ -771,7 +771,6 @@ static SLEW_FACE: FaceSpec = FaceSpec {
             kudelma_core::TraceLine::input("in"),
             kudelma_core::TraceLine::output("out"),
         ],
-        range: None,
         marks: kudelma_core::no_marks,
     }),
 };

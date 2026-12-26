@@ -133,6 +133,12 @@ pub enum MarkLook {
         /// The other side of the span, measured as `level` is.
         to: f32,
     },
+    /// A span whose middle comes up more often than its ends, as with
+    /// Random's Centred: filled brighter toward its middle.
+    Middle {
+        /// The other side of the span, measured as `level` is.
+        to: f32,
+    },
 }
 
 /// A mark on a time trace: a level or a band a setting makes, such as a
@@ -187,12 +193,23 @@ impl TraceMark {
         }
     }
 
+    /// A flat span from `from` to `to`, filled brighter toward its middle.
+    pub const fn middle(from: f32, to: f32) -> Self {
+        Self {
+            level: from,
+            follows: None,
+            look: MarkLook::Middle { to },
+        }
+    }
+
     /// The values it reaches past its line, or itself when flat: one for a
     /// level, both sides for a band.
     pub fn reach(&self) -> [f32; 2] {
         match self.look {
             MarkLook::Threshold | MarkLook::Edge => [self.level, self.level],
-            MarkLook::Zone { to } | MarkLook::Span { to } => [self.level.min(to), self.level.max(to)],
+            MarkLook::Zone { to } | MarkLook::Span { to } | MarkLook::Middle { to } => {
+                [self.level.min(to), self.level.max(to)]
+            }
         }
     }
 }
@@ -202,10 +219,6 @@ impl TraceMark {
 /// changes, never on the audio thread.
 pub type TraceMarks = fn(&[f32]) -> Vec<TraceMark>;
 
-/// The values at the bottom and top of a time trace's plot, by the module's
-/// parameters. It runs on the control thread.
-pub type TraceRange = fn(&[f32]) -> [f32; 2];
-
 /// What a time trace face needs from its module (module-faces.md, The time
 /// trace).
 #[derive(Debug, Clone, Copy)]
@@ -213,10 +226,6 @@ pub struct TraceDraw {
     /// Its lines, drawn in this order, so a bright line goes after the faint
     /// ones it reads over. The registry checks each names a port.
     pub lines: &'static [TraceLine],
-    /// The values its plot spans, from the parameters; `None` fits the plot
-    /// to what the lines and marks reach, in the 1, 2, 5 steps of a bench
-    /// scope, so it does not jump on every frame.
-    pub range: Option<TraceRange>,
     /// Its marks, from the parameters.
     pub marks: TraceMarks,
 }
@@ -229,8 +238,9 @@ impl TraceDraw {
 
     /// The registry's rules for a time trace on `d`'s panel: 1 to
     /// [`MAX_TRACE_LINES`] lines, each naming a port of `d`; something that
-    /// comes out, bright or in its lane; a threshold only from an input; no
-    /// handles; and the time trace kind (module-faces.md, The time trace).
+    /// comes out, bright or in its lane; a threshold only from an input;
+    /// handles that only move a level;
+    /// and the time trace kind (module-faces.md, The time trace).
     pub(crate) fn check(&self, d: &crate::ModuleDescriptor, face: &crate::FaceSpec) -> Result<(), String> {
         if self.lines.is_empty() || self.lines.len() > MAX_TRACE_LINES {
             return Err(format!(
@@ -269,8 +279,11 @@ impl TraceDraw {
         {
             return Err("a time trace's threshold is an input it measures against".to_string());
         }
-        if !face.handles.is_empty() {
-            return Err("a time trace has no handles yet: its knobs set what it shows".to_string());
+        if let Some(handle) = face.handles.iter().find(|handle| !handle.level) {
+            return Err(format!(
+                "handle on `{}`: a time trace's handle moves a level up and down",
+                handle.along
+            ));
         }
         if face.kind != crate::FaceKind::TimeTrace {
             return Err("a time trace face is of the time trace kind".to_string());
@@ -283,7 +296,7 @@ impl PartialEq for TraceDraw {
     /// Compares the visible form. Function addresses are not stable
     /// identities across codegen units.
     fn eq(&self, other: &Self) -> bool {
-        self.lines == other.lines && self.range.is_some() == other.range.is_some()
+        self.lines == other.lines
     }
 }
 

@@ -161,3 +161,80 @@ fn a_short_pulse_at_the_end_stays_in_the_lane() {
     assert!((w - DARK.faces.trace.lane_min).abs() < 1e-3, "{w}");
     assert!(x + w <= area().x + area().width + 1e-3, "{x} + {w}");
 }
+
+/// The layout of a trace with a scale and a lane, 12 by 6 grid units.
+fn scaled() -> FaceLayout {
+    let face = crate::FaceView {
+        archetype: crate::face::Archetype::TimeTrace {
+            lane: true,
+            scaled: true,
+        },
+        width: 12,
+        height: 6,
+        handles: Vec::new(),
+        readout_rows: 0,
+        readout_widths: Vec::new(),
+        legend: Vec::new(),
+        measured: true,
+        bars_below: 0,
+        name: String::new(),
+    };
+    FaceLayout::new(Rect::new(Point::new(0.0, 0.0), Size::new(240.0, 120.0)), &face)
+}
+
+/// A handle at the bottom of a trace stands on the plot's foot, over the
+/// lane, and a place is the same place back.
+#[test]
+fn the_bars_stay_over_the_lane() {
+    let layout = scaled();
+    let (plot, lane) = split(layout.plot, true, &DARK);
+    let foot = point(&layout, [0.1, 0.0]);
+    assert!((foot.y - (plot.y + plot.height)).abs() < 1e-4);
+    assert!(foot.y < lane.expect("a lane").y);
+    let top = point(&layout, [0.1, 1.0]);
+    assert!((top.y - plot.y).abs() < 1e-4);
+}
+
+/// The names of the scale stand left of the plot, each at its height.
+#[test]
+fn the_scale_is_named_left_of_the_plot() {
+    let layout = scaled();
+    let picture = TimeTracePicture {
+        scale: vec![("0".into(), 0.0), ("1".into(), 1.0)],
+        ..TimeTracePicture::default()
+    };
+    let names = labels(&layout, &picture);
+    assert_eq!(names.len(), 2);
+    assert!(
+        names
+            .iter()
+            .all(|(_, at, _)| at.x < layout.plot.x && at.x > layout.area.x)
+    );
+    assert!(names[1].1.y < names[0].1.y);
+}
+
+/// A modulated level is dashed in the assignment colour across the plot.
+#[test]
+fn a_moved_level_is_dashed_across_the_plot() {
+    let layout = scaled();
+    let mut lines = Vec::new();
+    build(&layout, &TimeTracePicture::default(), &DARK, &mut lines);
+    assert!(lines.is_empty(), "nothing moves");
+    let picture = TimeTracePicture {
+        live: vec![[1.0, 0.5]],
+        ..TimeTracePicture::default()
+    };
+    build(&layout, &picture, &DARK, &mut lines);
+    assert!(lines.len() > 3);
+}
+
+/// A span whose values gather in the middle is one box in the next, all
+/// round one middle, so its middle has the most light.
+#[test]
+fn a_centred_span_is_brightest_in_its_middle() {
+    let shapes: Vec<Shape> = middle(Point::new(0.0, 60.0), Point::new(100.0, 20.0), &DARK).collect();
+    assert_eq!(shapes.len(), MIDDLE_STEPS);
+    let heights: Vec<f32> = shapes.iter().map(|shape| shape.rect()[3]).collect();
+    assert!(heights.windows(2).all(|pair| pair[0] > pair[1]), "{heights:?}");
+    assert_eq!(heights[0], 40.0);
+}

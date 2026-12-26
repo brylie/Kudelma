@@ -57,7 +57,12 @@ impl FaceLayout {
             layout.plot.height = (layout.plot.height - split::TOP_BAND).max(0.0);
         }
         // A sweep face keeps a column left of its plot for its axis's labels.
-        if matches!(face.archetype, Archetype::Sweep) {
+        // So does a contour that names the level it falls to, and a trace
+        // with a scale.
+        if matches!(
+            face.archetype,
+            Archetype::Sweep | Archetype::Contour { named: true, .. } | Archetype::TimeTrace { scaled: true, .. }
+        ) {
             let column = sweep::label_column().min(layout.plot.width);
             layout.plot.x += column;
             layout.plot.width -= column;
@@ -186,7 +191,7 @@ impl FaceLayout {
         } else {
             Self::reduced(rect, face)
         };
-        layout.plot = crate::trace::over_age_row(layout.plot, aged && face.measured);
+        layout.plot = crate::trace::over_age_row(layout.plot, aged && face.measured && face.keeps_age_row());
         layout
     }
 
@@ -270,6 +275,7 @@ impl FaceLayout {
             Archetype::Body { round: true } => body::handle_centre(self, place),
             Archetype::Sweep => sweep::handle_centre(self, place),
             Archetype::Notes => notes::handle_point(self, place),
+            Archetype::TimeTrace { .. } => time_trace::point(self, [place.x, place.y]),
             Archetype::ResponseCurve
             | Archetype::Bar
             | Archetype::Lamps { .. }
@@ -277,7 +283,6 @@ impl FaceLayout {
             | Archetype::Fork { .. }
             | Archetype::Voices
             | Archetype::Fan
-            | Archetype::TimeTrace { .. }
             | Archetype::StateSpace { .. }
             | Archetype::Splits
             | Archetype::NumberLine { .. }
@@ -308,7 +313,11 @@ impl FaceLayout {
     /// its bottom. The inverse of [`Self::at`] up, so an upright handle with
     /// a track stays under the pointer, as a hi-hat's top plate does.
     pub fn handle_share_up(&self, y: f32) -> f32 {
-        (self.plot.y + self.plot.height - y) / self.plot.height.max(f32::EPSILON)
+        let plot = match self.archetype {
+            Archetype::TimeTrace { .. } => time_trace::plot(self.plot, self.archetype),
+            _ => self.plot,
+        };
+        (plot.y + plot.height - y) / plot.height.max(f32::EPSILON)
     }
 
     /// [`Self::handle_share`]'s working.

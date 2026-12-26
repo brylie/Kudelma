@@ -316,6 +316,7 @@ fn the_built_faces_match_their_archetype() {
     };
     let built = [
         (env::ENVELOPE.id, Contour),
+        (env::FUNCTION_GENERATOR.id, Contour),
         (note::HOLD.id, Notes),
         (note::REPEAT.id, Notes),
         (note::STRUM.id, Notes),

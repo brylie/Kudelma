@@ -50,7 +50,7 @@ pub use sweep::SweepDraw;
 pub use taps::{ChoicePlace, Stem, StemKind, Tail, TapsPicture, TapsStems, TapsSweep};
 pub use trace::{
     MAX_TRACE_LINES, MarkLook, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks,
-    TraceRange, no_marks,
+    no_marks,
 };
 pub use voices::{Followed, VoiceCell, VoiceCells, VoicesDraw};
 
@@ -1131,6 +1131,10 @@ pub struct ContourDraw {
     /// still expose it, where it draws as a light (module-faces.md, The
     /// contour form, The level).
     pub level: Option<&'static str>,
+    /// The level display of where the shape starts and ends, for a module
+    /// that falls to an input and not to 0: the face lays the shape between
+    /// that level and 1 (module-faces.md, A rise and a fall).
+    pub target: Option<&'static str>,
 }
 
 /// The words at the corner of a body face: the one thing a player most needs to

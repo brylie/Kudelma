@@ -3,6 +3,11 @@ use crate::faces::tests::one;
 use kudelma_canvas::Lift;
 use kudelma_modules::env::ENVELOPE;
 
+/// The Envelope's value: it starts and ends at 0.
+fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, held: Option<f32>) -> FaceValue {
+    super::value(d, face, node, held, Levels::from(0.0))
+}
+
 /// An Envelope's node with its defaults, and then `params` set.
 fn node(params: &[(&str, f32)]) -> Node {
     let (controller, id) = one(&ENVELOPE);
@@ -206,4 +211,64 @@ fn a_later_stage_hangs_under_the_corner_it_shares() {
         [None, None, once, twice, None, None],
         "three on the peak"
     );
+}
+
+/// A Function Generator's value with `params` set and its input at `rest`.
+fn rise_and_fall(params: &[(&str, f32)], rest: f32) -> FaceValue {
+    let d = &kudelma_modules::env::FUNCTION_GENERATOR;
+    let (controller, id) = one(d);
+    let mut node = controller.graph().node(id).unwrap().clone();
+    for &(name, value) in params {
+        node.params[d.param_index(name).unwrap()] = value;
+    }
+    let face = d.panel.widgets.iter().find_map(|w| w.face_spec()).unwrap();
+    super::value(d, face, &node, None, Levels::from(rest))
+}
+
+/// The contour picture of a value.
+fn picture(value: &FaceValue) -> &ContourPicture {
+    let FacePicture::Contour(picture) = &value.picture else {
+        panic!("a contour picture");
+    };
+    picture
+}
+
+/// A shape that falls to its input stands on the input's level. The plot
+/// starts at 0 for an input over 0, and at the input for one under it.
+#[test]
+fn a_shape_stands_on_its_input() {
+    let first = |value: &FaceValue| value.curves[0].points[0][1];
+    let at_zero = rise_and_fall(&[], 0.0);
+    assert_eq!((first(&at_zero), picture(&at_zero).zero), (0.0, 0.0));
+    let above = rise_and_fall(&[], 0.5);
+    assert_eq!((first(&above), picture(&above).zero), (0.5, 0.0));
+    let below = rise_and_fall(&[], -1.0);
+    assert_eq!((first(&below), picture(&below).zero), (0.0, 0.5));
+    assert_eq!(picture(&below).rest, Some("In"));
+    assert_ne!(at_zero.key, below.key, "a moved input draws again");
+}
+
+/// Loop draws the next round after a seam, Hold leaves the end's handle out,
+/// and the words say both.
+#[test]
+fn a_loop_and_a_hold_show_and_are_said() {
+    let once = rise_and_fall(&[], 0.0);
+    assert!(picture(&once).seam.is_none() && picture(&once).next.is_empty());
+    assert!(once.line.ends_with("Rise 10.0 ms, fall 200 ms."), "{}", once.line);
+    let looping = rise_and_fall(&[("loop", 1.0)], 0.0);
+    assert!(picture(&looping).seam.is_some() && !picture(&looping).next.is_empty());
+    assert!(looping.line.ends_with("loops."), "{}", looping.line);
+    let held = rise_and_fall(&[("hold", 1.0)], 0.0);
+    assert!(held.handles[0].shown && !held.handles[1].shown);
+    assert!(held.line.ends_with("holds at the top."), "{}", held.line);
+}
+
+/// In Notes the handles of the note lengths take the times' places, each
+/// with a place along the axis for every note.
+#[test]
+fn notes_have_a_place_for_each_length() {
+    let notes = rise_and_fall(&[("time_mode", 1.0)], 0.0);
+    let shown: Vec<bool> = notes.handles.iter().map(|handle| handle.shown).collect();
+    assert_eq!(shown, [false, false, true, true]);
+    assert!(notes.choices[2].len() > 10, "{:?}", notes.choices[2].len());
 }

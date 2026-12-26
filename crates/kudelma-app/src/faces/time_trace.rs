@@ -4,8 +4,102 @@
 //! name and what its lines mean.
 
 use super::number_line::said;
-use kudelma_canvas::{FacePicture, FaceValue, LineNow};
+use kudelma_canvas::{FacePicture, FaceValue, HandlePlace, LineNow, TimeTracePicture};
 use kudelma_core::{FaceSpec, ModuleDescriptor, Node, SignalType, TRACE_SECONDS, TraceFrom, TraceLine, TraceLook};
+
+/// How many places up the plot a handle's track gives the knob for.
+const TRACK: usize = 64;
+
+/// Where the first handle's middle stands across the plot, and how far each
+/// next one stands from the one before: near the left, where the oldest
+/// values are, and apart, so two at one level can both be taken hold of.
+const HANDLES_AT: [f32; 2] = [0.08, 0.14];
+
+/// The share of the control range kept clear past each end of a plot with
+/// handles, so a level at an end draws whole.
+const END_ROOM: f32 = 0.04;
+
+/// The lowest and the highest value a face's handles can take: the whole
+/// control range of their parameters. `None` without handles.
+fn reach(face: &FaceSpec, node: &Node) -> Option<[f32; 2]> {
+    let ends = face.handle_params().filter_map(|name| {
+        let spec = node.control_spec(node.descriptor.param_index(name)?)?;
+        Some([spec.min, spec.max])
+    });
+    ends.reduce(|a, b| [a[0].min(b[0]), a[1].max(b[1])])
+}
+
+/// The values the plot of a face with handles spans, bottom first: all its
+/// handles can reach, with a little room past each end, so a drag never
+/// moves the scale under the pointer. `None`, with no handles, fits the plot
+/// to its lines (module-faces.md, The time trace, Handles).
+pub(crate) fn range(face: &FaceSpec, node: &Node) -> Option<[f32; 2]> {
+    face.time_trace()?;
+    let [low, high] = reach(face, node)?;
+    let room = END_ROOM * (high - low);
+    Some([low - room, high + room])
+}
+
+/// Where `value` stands up a plot that spans `range`, from 0 to 1.
+fn height(value: f32, [low, high]: [f32; 2]) -> f32 {
+    ((value - low) / (high - low).max(f32::EPSILON)).clamp(0.0, 1.0)
+}
+
+/// The levels of the handles at the `live` parameter values, each `[handle,
+/// height]`, where it differs from the set one: what the face draws dashed in
+/// the assignment colour beside the set level while one is modulated
+/// (module-faces.md, The time trace, Handles).
+pub(crate) fn live_levels(face: &FaceSpec, node: &Node, live: &[f32]) -> Vec<[f32; 2]> {
+    let Some(range) = range(face, node) else {
+        return Vec::new();
+    };
+    let moved = face.handles.iter().enumerate().filter_map(|(place, handle)| {
+        let index = node.descriptor.param_index(handle.along)?;
+        let at = |params: &[f32]| Some(height(*params.get(index)?, range));
+        let (set, now) = (at(&node.params)?, at(live)?);
+        ((set - now).abs() >= 1e-3).then_some([place as f32, now])
+    });
+    moved.collect()
+}
+
+/// The handles, each on the level it moves, and each one's track: its
+/// knob's position at even places up the plot.
+fn handles(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, range: [f32; 2]) -> (Vec<HandlePlace>, Vec<Vec<f32>>) {
+    let [first, apart] = HANDLES_AT;
+    let each = face.handles.iter().enumerate().map(|(place, handle)| {
+        let found = d
+            .param_index(handle.along)
+            .and_then(|index| Some((index, node.control_spec(index)?)));
+        let Some((index, spec)) = found else {
+            return (HandlePlace::default(), Vec::new());
+        };
+        let track = (0..=TRACK).map(|step| {
+            let value = range[0] + (range[1] - range[0]) * step as f32 / TRACK as f32;
+            spec.normalize(value.clamp(spec.min, spec.max))
+        });
+        let place = HandlePlace {
+            x: first + apart * place as f32,
+            y: height(node.params[index], range),
+            shown: d.is_shown(index, &node.params),
+            lifted: None,
+        };
+        (place, track.collect())
+    });
+    each.unzip()
+}
+
+/// The signal colour of the face's main line, which its handles take at
+/// rest.
+fn signal(d: &ModuleDescriptor, lines: &[TraceLine]) -> kudelma_style::SignalRole {
+    let bright = lines.iter().find(|line| line.look == TraceLook::Bright);
+    let port = bright.and_then(|line| match line.from {
+        TraceFrom::Input(name) => d.inputs.iter().find(|port| port.name == name),
+        TraceFrom::Output(name) => d.outputs.iter().find(|port| port.name == name),
+    });
+    port.map_or(kudelma_style::SignalRole::Audio, |port| {
+        crate::scene::signal_role(port.signal)
+    })
+}
 
 /// The face's words, as parts of its spoken line: its name and mode, what
 /// its plot shows over the time it spans, as "In and Out over the last 2
@@ -16,15 +110,46 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
     if let Some(draw) = face.time_trace() {
         parts.extend(lines_words(d, draw.lines));
     }
+    let mut picture = TimeTracePicture {
+        signal: signal(d, face.time_trace().map_or(&[], |draw| draw.lines)),
+        ..TimeTracePicture::default()
+    };
+    let (mut places, mut tracks) = (Vec::new(), Vec::new());
+    let mut readouts = Vec::new();
+    if let (Some(range), Some(ends)) = (range(face, node), reach(face, node)) {
+        (places, tracks) = handles(d, face, node, range);
+        picture.scale = ends.map(|end| (number(end), height(end, range))).to_vec();
+        let set = face.handle_params().filter_map(|name| {
+            let index = d.param_index(name)?;
+            let spec = node.spec(index)?;
+            Some((spec.label.to_string(), super::value_words(&spec, node.params[index])))
+        });
+        readouts = set.collect();
+        parts.push(format!("{}.", super::settings(d, face, node).join(", ")));
+    }
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     parts.hash(&mut hasher);
+    for (text, height) in &picture.scale {
+        (text, height.to_bits()).hash(&mut hasher);
+    }
+    for place in &places {
+        (place.y.to_bits(), place.shown).hash(&mut hasher);
+    }
     FaceValue {
         line: parts.join(" "),
         key: hasher.finish(),
         parts,
-        picture: FacePicture::TimeTrace,
+        handles: places,
+        tracks,
+        readouts,
+        picture: FacePicture::TimeTrace(picture),
         ..FaceValue::default()
     }
+}
+
+/// A number on the scale, as short as it reads: "1", "−0.1".
+fn number(value: f32) -> String {
+    format!("{value}").replace('-', "\u{2212}")
 }
 
 /// What the lines show, by their ports' labels: the plot's lines over the

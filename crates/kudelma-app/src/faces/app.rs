@@ -392,6 +392,11 @@ impl crate::App {
         let d = node.descriptor;
         if let Some(draw) = d.panel.widgets.get(widget).and_then(|w| w.face_spec()?.time_trace()) {
             let mut words = time_trace::lines_words(d, draw.lines);
+            let face = d.panel.widgets[widget].face_spec();
+            let set = face.map_or_else(Vec::new, |face| settings(d, face, node));
+            if !set.is_empty() {
+                words.push(format!("{}.", set.join(", ")));
+            }
             words.extend(self.trace_live_words(module, widget, node));
             return words;
         }

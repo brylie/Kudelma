@@ -1507,6 +1507,7 @@ static BANDED: FaceSpec = FaceSpec {
         place: "place",
         band: 3,
         level: None,
+        target: None,
     }),
 };
 

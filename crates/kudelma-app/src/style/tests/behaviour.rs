@@ -450,6 +450,11 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "BEND_REACH",
         "how far a bend of 1 moves a curve's line at its middle, a share of the section: the bend's mathematics",
     ),
+    behaviour(
+        "crates/kudelma-app/src/faces/time_trace.rs",
+        "END_ROOM",
+        "how much of the control range a time trace with handles shows past each end: the picture's own scale, not a size in px",
+    ),
     // #287: a step grid's keys.
     behaviour(
         "crates/kudelma-canvas/src/input/curve_keys.rs",

@@ -132,6 +132,9 @@ pub enum Archetype {
         /// The title band over the plot, in grid units, where the mode and
         /// Loop stand.
         band: u8,
+        /// Whether the level it falls to has a name left of the plot, so the
+        /// plot keeps a column for it.
+        named: bool,
     },
     /// A cell for each voice a module sees (module-faces.md, The voice
     /// cells).
@@ -194,6 +197,9 @@ pub enum Archetype {
         /// True when a gate is lit in a lane under the plot, which makes
         /// the face taller at its smallest.
         lane: bool,
+        /// True when its plot has a fixed scale, whose ends are named in a
+        /// column at its left, and handles on it.
+        scaled: bool,
     },
     /// An example tone and the difference and the sum it splits into
     /// (module-faces.md, The split face).
@@ -250,8 +256,8 @@ impl Archetype {
             Self::Parts { .. } => [DARK.faces.parts.width, DARK.faces.parts.height],
             Self::Waveform | Self::Sweep => DARK.faces.min.waveform,
             Self::Notes => DARK.faces.min.notes,
-            Self::TimeTrace { lane: false } => DARK.faces.min.time_trace,
-            Self::TimeTrace { lane: true } => DARK.faces.min.time_trace_lane,
+            Self::TimeTrace { lane: false, .. } => DARK.faces.min.time_trace,
+            Self::TimeTrace { lane: true, .. } => DARK.faces.min.time_trace_lane,
             Self::StateSpace { .. } => [DARK.faces.min.state_space; 2],
             Self::Splits => DARK.faces.min.splits,
             Self::Slice => DARK.faces.min.slice,
@@ -263,9 +269,10 @@ impl Archetype {
     /// (module-faces.md, The title band).
     pub const fn band(self) -> u8 {
         match self {
-            Self::Contour { band } | Self::Taps { band, .. } | Self::Transfer { band, .. } | Self::Rows { band } => {
-                band
-            }
+            Self::Contour { band, .. }
+            | Self::Taps { band, .. }
+            | Self::Transfer { band, .. }
+            | Self::Rows { band } => band,
             Self::ResponseCurve
             | Self::NumberLine { .. }
             | Self::PhaseRing(_)
@@ -337,6 +344,13 @@ pub struct FaceView {
 }
 
 impl FaceView {
+    /// Whether its picture leaves a row for its snapshot's age. A trace with
+    /// handles does not, so its plot, and each handle on it, stays where it
+    /// is when motion is reduced: the age lies over the picture.
+    pub fn keeps_age_row(&self) -> bool {
+        !matches!(self.archetype, Archetype::TimeTrace { scaled: true, .. })
+    }
+
     /// True for a face whose picture has a frequency axis: a measured
     /// response curve, as Spectrum's. Only such a face has the row of
     /// frequency marks under its plot. A time trace measures too, but its
@@ -548,8 +562,9 @@ pub enum FacePicture {
     /// A note picture's bars, its box, and its words.
     Notes(notes::NotesPicture),
     /// A time trace: its lines, lane, and marks are all in its trace, drawn
-    /// in the trace buffer, so the still picture is the well alone.
-    TimeTrace,
+    /// in the trace buffer, so the still picture is the well, the names of
+    /// its scale, and a modulated level.
+    TimeTrace(time_trace::TimeTracePicture),
     /// A split face's axis, stems, and names.
     Split(split::SplitPicture),
     /// A slopes face's other lines and its words.
@@ -964,7 +979,8 @@ pub(crate) fn build(
         FacePicture::Fan(picture) => {
             fan::build(layout, picture, style, &mut Picture { shapes, lines, over });
         }
-        FacePicture::TimeTrace | FacePicture::Slice => {}
+        FacePicture::TimeTrace(picture) => time_trace::build(layout, picture, style, lines),
+        FacePicture::Slice => {}
         FacePicture::Stems(_) => stems::build(layout, full, style, shapes),
         FacePicture::Sweep(picture) => {
             sweep::build(layout, value, picture, style, &mut Picture { shapes, lines, over });
@@ -1179,6 +1195,7 @@ pub(crate) fn axis_labels<'a>(layout: &FaceLayout, value: &'a FaceValue) -> Vec<
         FacePicture::Split(picture) => split::labels(layout, picture),
         FacePicture::Slopes(picture) => slopes::labels(layout, picture),
         FacePicture::Sweep(picture) => sweep::labels(layout, picture),
+        FacePicture::TimeTrace(picture) => time_trace::labels(layout, picture),
         _ => Vec::new(),
     }
 }

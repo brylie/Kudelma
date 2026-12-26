@@ -8,10 +8,82 @@
 //! trace, which the app sends from the telemetry thread and the canvas
 //! draws in the trace buffer. A scrolling trace builds no tile again.
 
+use super::{FaceLayout, sweep, taps::Side};
 use crate::trace::{PathLook, Segment, Trace};
-use kudelma_style::Style;
+use kudelma_style::{DARK, SignalRole, Style};
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
+
+/// How many boxes, one inside the other, fill a span that is brighter in its
+/// middle: enough that the steps read as one slope of light.
+const MIDDLE_STEPS: usize = 8;
+
+/// What a time trace draws beside its trace: its scale, and a level its
+/// handle does not show.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TimeTracePicture {
+    /// The signal colour of its main line, which its handles take at rest.
+    pub signal: SignalRole,
+    /// The names on its scale, left of the plot, and how far up the plot each
+    /// stands, from 0 to 1. Empty for a plot fitted to its lines.
+    pub scale: Vec<(String, f32)>,
+    /// Each level that a modulated parameter plays at now, `[handle,
+    /// height]`: drawn dashed in the assignment colour beside the set one.
+    pub live: Vec<[f32; 2]>,
+}
+
+impl Default for TimeTracePicture {
+    fn default() -> Self {
+        Self {
+            signal: SignalRole::Audio,
+            scale: Vec::new(),
+            live: Vec::new(),
+        }
+    }
+}
+
+/// The plot of a trace of `archetype` in `area`: over its lane when it has
+/// one.
+pub(crate) fn plot(area: Rect, archetype: super::Archetype) -> Rect {
+    let lane = matches!(archetype, super::Archetype::TimeTrace { lane: true, .. });
+    split(area, lane, &DARK).0
+}
+
+/// The world point at `x` across and `y` up a trace's plot, each from 0 to
+/// 1, over its lane when it has one.
+pub(crate) fn point(layout: &FaceLayout, [x, y]: [f32; 2]) -> Point {
+    let plot = plot(layout.plot, layout.archetype);
+    Point::new(
+        plot.x + x.clamp(0.0, 1.0) * plot.width,
+        plot.y + (1.0 - y.clamp(0.0, 1.0)) * plot.height,
+    )
+}
+
+/// The still picture under the trace: each level a modulated parameter plays
+/// at, dashed in the assignment colour.
+pub(crate) fn build(layout: &FaceLayout, picture: &TimeTracePicture, style: &Style, lines: &mut Vec<Segment>) {
+    let (colour, width) = (style.roles.assignment, style.canvas.controls.live_shape_line);
+    for &[_, height] in &picture.live {
+        let ends = [0.0, 1.0].map(|x| point(layout, [x, height]));
+        lines.extend(
+            crate::controls::live_dashes(&ends, style)
+                .into_iter()
+                .map(|(from, to)| Segment::with_width(from, to, colour, layout.area, width, style.canvas.trace.min_px)),
+        );
+    }
+}
+
+/// The names of the scale, each left of the plot at its height.
+pub(crate) fn labels<'a>(layout: &FaceLayout, picture: &'a TimeTracePicture) -> Vec<(&'a str, Point, Side)> {
+    let x = layout.plot.x - sweep::LABEL_GAP;
+    let names = picture.scale.iter();
+    names
+        .map(|(name, height)| {
+            let y = point(layout, [0.0, *height]).y;
+            (name.as_str(), Point::new(x, y), Side::End)
+        })
+        .collect()
+}
 
 /// True when band edge `edge` runs nearer than `clear` pixels to a
 /// threshold in `paths`, in a plot `height` pixels high: then its dashes
@@ -66,7 +138,7 @@ pub fn geometry(area: Rect, trace: &Trace, style: &Style, segments: &mut Vec<Seg
     // reads over them, and a threshold last, so its dashes show over an
     // output's band, as Multiply's B over the product.
     let order = |look: &PathLook| match look {
-        PathLook::Span => 0,
+        PathLook::Span | PathLook::Middle => 0,
         PathLook::Zone => 1,
         PathLook::Zero => 2,
         PathLook::Lane(_) => 3,
@@ -122,6 +194,13 @@ pub fn geometry(area: Rect, trace: &Trace, style: &Style, segments: &mut Vec<Seg
                     }
                 }
             }
+            PathLook::Middle => {
+                let [from, to] = path.points.as_slice() else {
+                    continue;
+                };
+                let (a, b) = (at(*from), at(*to));
+                fills.extend(middle(a, b, style));
+            }
             PathLook::Zero => {
                 segments.extend(line(
                     &path.points,
@@ -165,6 +244,22 @@ pub fn geometry(area: Rect, trace: &Trace, style: &Style, segments: &mut Vec<Seg
             }
         }
     }
+}
+
+/// The span between the corners `a` and `b` as boxes one inside the other,
+/// so its middle is the brightest, as the values gather there. Together they
+/// are no brighter than a zone's fill or so, which keeps the line over them
+/// clear.
+fn middle(a: Point, b: Point, style: &Style) -> impl Iterator<Item = Shape> {
+    let (top, height) = (a.y.min(b.y), (a.y - b.y).abs());
+    let (left, width) = (a.x.min(b.x), (a.x - b.x).abs());
+    let share = 2.0 / MIDDLE_STEPS as f32;
+    let colour = style.trace_span().faded(share);
+    (0..MIDDLE_STEPS).map(move |step| {
+        let inset = height * 0.5 * step as f32 / MIDDLE_STEPS as f32;
+        let rect = Rect::new(Point::new(left, top + inset), Size::new(width, height - 2.0 * inset));
+        Shape::new(rect, 0.0, colour, Color::TRANSPARENT, 0.0)
+    })
 }
 
 /// A line through `points`, one segment per pair, skipping a pair that

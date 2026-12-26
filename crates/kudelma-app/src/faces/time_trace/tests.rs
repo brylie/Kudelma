@@ -147,3 +147,85 @@ fn compares_level_says_what_threshold_adds_to_a_cable() {
     );
     assert_eq!(words[0], "A 0.30, Level 0.80, B plus Threshold 0.50.");
 }
+
+/// A Random with `params` set, and its face.
+fn random(params: &[(&str, f32)]) -> (Node, &'static FaceSpec) {
+    let d = &kudelma_modules::rand::RANDOM;
+    let (controller, id) = crate::faces::tests::one(d);
+    let mut node = controller.graph().node(id).unwrap().clone();
+    for &(name, value) in params {
+        node.params[d.param_index(name).unwrap()] = value;
+    }
+    (node, d.panel.widgets.iter().find_map(|w| w.face_spec()).unwrap())
+}
+
+/// The plot spans the handles' control range, wherever the handles stand,
+/// with room past each end; a face with no handles fits its plot to its
+/// lines.
+#[test]
+fn the_plot_spans_what_the_handles_reach() {
+    let (node, face) = random(&[]);
+    let [low, high] = range(face, &node).unwrap();
+    assert!(low < -1.0 && low > -1.2 && high > 1.0 && high < 1.2, "{low} to {high}");
+    let (moved, _) = random(&[("low", -0.7), ("high", 0.1)]);
+    assert_eq!(range(face, &moved), Some([low, high]), "a drag never moves the scale");
+
+    let (controller, id) = crate::faces::tests::one(&logic::COMPARE);
+    let compare = logic::COMPARE.panel.widgets.iter().find_map(|w| w.face_spec()).unwrap();
+    assert_eq!(range(compare, controller.graph().node(id).unwrap()), None);
+}
+
+/// Each bar stands on its own level, and the scale names what the handles
+/// reach.
+#[test]
+fn each_bar_stands_on_its_level() {
+    let (node, face) = random(&[("low", -1.0), ("high", 0.0)]);
+    let shown = value(&kudelma_modules::rand::RANDOM, face, &node);
+    let FacePicture::TimeTrace(picture) = &shown.picture else {
+        panic!("a time trace");
+    };
+    let names: Vec<&str> = picture.scale.iter().map(|(name, _)| name.as_str()).collect();
+    assert_eq!(names, ["\u{2212}1", "1"]);
+    assert!((shown.handles[0].y - picture.scale[0].1).abs() < 1e-5, "Low at -1");
+    assert!((shown.handles[1].y - 0.5).abs() < 1e-5, "High at 0, the middle");
+    assert!(shown.line.contains("Low \u{2212}1.00, high"), "{}", shown.line);
+}
+
+/// Two bars on one level stand apart, so each can be taken hold of.
+#[test]
+fn two_bars_on_one_level_stand_apart() {
+    let (node, face) = random(&[("low", 0.5), ("high", 0.5)]);
+    let shown = value(&kudelma_modules::rand::RANDOM, face, &node);
+    let [low, high] = shown.handles.as_slice() else {
+        panic!("two handles");
+    };
+    assert_eq!(low.y, high.y);
+    assert!(high.x - low.x > 0.1);
+}
+
+/// A handle's track says where the knob is for each height up the plot: the
+/// middle of the plot is the middle of the range, and each end of the track
+/// is an end of the knob.
+#[test]
+fn a_track_follows_the_plot() {
+    let (node, face) = random(&[]);
+    let shown = value(&kudelma_modules::rand::RANDOM, face, &node);
+    let track = &shown.tracks[0];
+    assert_eq!((track[0], track[TRACK]), (0.0, 1.0));
+    assert!((track[TRACK / 2] - 0.5).abs() < 1e-5);
+    assert!(track.windows(2).all(|pair| pair[0] <= pair[1]));
+}
+
+/// A level an assignment moves is drawn beside the set one, and one that is
+/// not moved is not drawn.
+#[test]
+fn a_moved_level_shows_only_while_it_differs() {
+    let (node, face) = random(&[]);
+    assert!(live_levels(face, &node, &node.params).is_empty());
+    let mut live = node.params.clone();
+    live[kudelma_modules::rand::RANDOM.param_index("high").unwrap()] = 0.0;
+    let moved = live_levels(face, &node, &live);
+    assert_eq!(moved.len(), 1);
+    assert_eq!(moved[0][0], 1.0, "the second handle, High");
+    assert!((moved[0][1] - 0.5).abs() < 1e-5);
+}

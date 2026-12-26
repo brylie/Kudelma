@@ -92,7 +92,10 @@ pub fn trace_faces(controller: &Controller, visible: &[u32]) -> Vec<TraceFace> {
         };
         let d = node.descriptor;
         for (index, w) in d.panel.widgets.iter().enumerate() {
-            let Some(draw) = w.face_spec().and_then(|face| face.time_trace()) else {
+            let Some(face) = w.face_spec() else {
+                continue;
+            };
+            let Some(draw) = face.time_trace() else {
                 continue;
             };
             let mut lines = Vec::new();
@@ -152,7 +155,7 @@ pub fn trace_faces(controller: &Controller, visible: &[u32]) -> Vec<TraceFace> {
             faces.push(TraceFace {
                 widget: (module, index),
                 lines,
-                range: draw.range.map(|range| range(&node.params)),
+                range: crate::faces::time_trace::range(face, node),
                 marks: (draw.marks)(&node.params),
             });
         }
@@ -558,9 +561,13 @@ fn mark_path(
         MarkLook::Edge => PathLook::Edge,
         MarkLook::Zone { .. } => PathLook::Zone,
         MarkLook::Span { .. } => PathLook::Span,
+        MarkLook::Middle { .. } => PathLook::Middle,
     };
     let [from, to] = mark.reach();
-    let banded = matches!(mark.look, MarkLook::Zone { .. } | MarkLook::Span { .. });
+    let banded = matches!(
+        mark.look,
+        MarkLook::Zone { .. } | MarkLook::Span { .. } | MarkLook::Middle { .. }
+    );
     let points = match (mark.follows.and_then(|line| lines.get(line)), banded) {
         (None, false) => vec![[0.0, y(mark.level)], [1.0, y(mark.level)]],
         (None, true) => vec![[0.0, y(from)], [1.0, y(to)]],

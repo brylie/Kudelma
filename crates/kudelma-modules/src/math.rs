@@ -193,7 +193,6 @@ static MUL_FACE: FaceSpec = FaceSpec {
             TraceLine::threshold("b"),
             TraceLine::output("out"),
         ],
-        range: None,
         marks: kudelma_core::no_marks,
     }),
 };

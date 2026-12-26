@@ -61,7 +61,7 @@ A [gate lamp](module-faces.md#a-lamp-beside-one-jack) beside the `gate` jack, a 
 |---|---|
 | Inputs | `trigger` (gate, default 0). `in` (modulation, default 0): where a fall goes, and what the output follows while nothing runs. |
 | Outputs | `out` (modulation): the level. `rising` (gate): high during a rise and while it holds the top. `end` (trigger): one frame when a fall reaches its target. |
-| Display | `stage`: At rest, Rising (a rise or the top), or Falling, for the spoken line |
+| Displays | `stage`: At rest, Rising (a rise or the top), or Falling, for the spoken line. `place`: where each voice is on the shape. `target`: the input now. The last two are for the face |
 
 | Parameter | Range | Default | Shown |
 |---|---|---|---|
@@ -90,7 +90,7 @@ A [gate lamp](module-faces.md#a-lamp-beside-one-jack) beside the `gate` jack, a 
 
 ### Panel
 
-A shape preview from the parameters, as Envelope's ([panel widgets](panel-widgets.md#read-only-shape-preview)): the rise, a short hold at the top, then the fall, or a flat top with Hold on. A two-way box for Time mode, toggles for Hold and Loop; knobs for Rise, Fall, and Curve, or Rise note and Fall note in Notes. Face: none yet; it takes the Transfer curve archetype. Spoken line: "Function generator. Rise 10 ms, fall 200 ms, falls after the rise. Rising." In Notes the times are note lengths, Hold says "holds at the top", Loop adds "loops", and the last word is the stage. Reduced motion: no change needed, the preview is still.
+23 × 12. The contour face, 23 × 9: a rise to 1 and a fall to the input, a handle on the peak and on the end, and a dot where the level is now ([A rise and a fall](module-faces.md#a-rise-and-a-fall)). Hold and Loop are switches in its title band. Under it, in one row: a two-way box for Time mode, boxes for Rise, Fall, and Curve, or Rise note and Fall note as lists in Notes. Spoken line: "Function generator. Rise 10 ms, fall 200 ms, falls after the rise. Rising." In Notes the times are note lengths, Hold says "holds at the top", Loop adds "loops", and the last word is the stage. Reduced motion: the dot steps every 250 ms.
 
 ## Segment envelope (MT-ENV-02)
 

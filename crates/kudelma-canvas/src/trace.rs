@@ -119,6 +119,8 @@ pub enum PathLook {
     Zone,
     /// The span the output can reach, filled more faintly than a zone.
     Span,
+    /// A span whose middle comes up more often: brighter toward its middle.
+    Middle,
     /// The zero line, in the face's grid colour.
     Zero,
 }

@@ -193,7 +193,13 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         }
         // No readouts: the strip of boxes under it shows every value
         // (module-faces.md, The contour form).
-        FaceDraw::Contour(draw) => (kudelma_canvas::Archetype::Contour { band: draw.band }, 0),
+        FaceDraw::Contour(draw) => (
+            kudelma_canvas::Archetype::Contour {
+                band: draw.band,
+                named: draw.target.is_some(),
+            },
+            0,
+        ),
         // Its words stand under the row (module-faces.md, The bar form).
         FaceDraw::Bar(_) => (kudelma_canvas::Archetype::Bar, 0),
         // Its area is its ports' rows (module-faces.md, The lamp column).
@@ -227,7 +233,13 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         FaceDraw::Notes(_) => (kudelma_canvas::Archetype::Notes, 1),
         // No readouts: the knobs under it show every value
         // (module-faces.md, The time trace).
-        FaceDraw::TimeTrace(d) => (kudelma_canvas::Archetype::TimeTrace { lane: d.has_lane() }, 0),
+        FaceDraw::TimeTrace(d) => (
+            kudelma_canvas::Archetype::TimeTrace {
+                lane: d.has_lane(),
+                scaled: !face.handles.is_empty(),
+            },
+            0,
+        ),
         FaceDraw::Split(_) => (kudelma_canvas::Archetype::Split, readout_rows(d, face, width)),
         FaceDraw::Slopes(_) => (kudelma_canvas::Archetype::Slopes, 0),
         FaceDraw::Sweep(_) => (kudelma_canvas::Archetype::Sweep, readout_rows(d, face, width)),
@@ -677,7 +689,7 @@ pub(crate) fn value<'c>(
         FaceDraw::Body { .. } => return body::value(d, face, node),
         // Its rows live in the read-out, as a chain's notes do.
         FaceDraw::Rows(_) => return rows::value(d, face, node, &kudelma_core::RowsState::default()),
-        FaceDraw::Contour(_) => return contour::value(d, face, node, None),
+        FaceDraw::Contour(_) => return contour::value(d, face, node, None, contour::Levels::from(0.0)),
         FaceDraw::Bar(_) => return bar::value(d, face, node),
         FaceDraw::Lamps(_) => return lamps::value(d, face, node, patched),
         FaceDraw::Fork(_) => return fork::value(d, face, node),

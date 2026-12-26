@@ -229,7 +229,7 @@ impl CanvasModel<'_> {
             (
                 crate::face::FacePicture::Response
                 | crate::face::FacePicture::Phase
-                | crate::face::FacePicture::TimeTrace
+                | crate::face::FacePicture::TimeTrace(_)
                 | crate::face::FacePicture::Split(_)
                 | crate::face::FacePicture::Slopes(_)
                 | crate::face::FacePicture::Notes(_)

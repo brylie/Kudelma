@@ -252,7 +252,7 @@ impl PanelValues {
             FacePicture::Stems(_) => self.stems_live.get(&key).map(Newest::Stems),
             FacePicture::Response
             | FacePicture::Phase
-            | FacePicture::TimeTrace
+            | FacePicture::TimeTrace(_)
             | FacePicture::Chain(_)
             | FacePicture::Split(_)
             | FacePicture::Slopes(_)
