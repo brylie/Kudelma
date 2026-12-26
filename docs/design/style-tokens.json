@@ -9727,8 +9727,18 @@
       },
       "word": {
         "$type": "dimension",
-        "$value": { "value": 44, "unit": "px" },
-        "$description": "The room left of the band for the word \"Mono\".",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "From the band's left end to the word \"Mono\" on it.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "word_gap": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The gap between that word and a line that breaks for it.",
         "$extensions": {
           "org.kudelma": {
             "kind": "size"

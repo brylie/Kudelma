@@ -1627,7 +1627,7 @@ A module that places a sound between left and right, or makes it wider, shows th
 - **The centre line** is what both sides share, which Width never changes.
 - **The band** reaches as far from the line as Width is set: it closes on the line at 0%, and it is widest at 200%. Short ticks at the right mark 100%, the width that came in.
 - **The handle** is a short bar on the middle of the band's top edge, and moves up and down.
-- **The side part's level** fills the band from the line out, from -60 dB to 0 dB, after Width. A mono sound has no side part, so its band stays empty at any setting, and the word "Mono" before the centre line says why. The band starts to the right of the word's place, so no line crosses the word. Silence has an empty band and no word.
+- **The side part's level** fills the band from the line out, from -60 dB to 0 dB, after Width. A mono sound has no side part, so its band stays empty at any setting, and the word "Mono" on the centre line says why. It stands near the band's left end, clear of the handle, and each line that would touch it breaks for it, with a small gap on both sides. *Why the lines break and the band does not move:* a band that made room for the word would jump each time a sound turns mono. Silence has an empty band and no word.
 - **Modulation.** While Width is modulated, the band's edges at the width in use are dashed in the assignment colour, and the handle stays on the set band.
 
 **Both.**
@@ -1640,7 +1640,7 @@ A module that places a sound between left and right, or makes it wider, shows th
 
 - [x] Pan publishes the place in use and each side's peak, and Width the peaks of the two parts, 0 for the side of a mono sound (`pan_publishes_its_place_and_its_sides`, `width_publishes_the_mid_and_the_side`).
 - [x] The white mark always stands where the sound sits, and the words name that place only while it differs from the set one (`the_mark_stands_where_the_sound_sits`).
-- [x] A mono sound has an empty band and the word "Mono", and silence has no word (`the_side_part_fills_the_band_by_its_level`, `the_word_mono_stands_on_a_band_alone`, `silence_is_not_mono`).
+- [x] A mono sound has an empty band and the word "Mono", and silence has no word (`the_side_part_fills_the_band_by_its_level`, `the_word_mono_stands_on_a_band_alone`, `silence_is_not_mono`). The band has the full width of the plot, and its lines break only where the word would touch them (`the_word_leaves_the_handle_its_room`, `a_line_breaks_only_where_the_word_would_touch_it`).
 - [x] The band closes on the centre line at 0% and stays inside the face at 200%, its handle with it (`the_band_closes_at_nothing_and_stays_inside_at_its_widest`).
 - [x] The reference renders of Pan and Width are the same, bit for bit (`crates/kudelma-modules/tests/reference.rs`).
 

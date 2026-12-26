@@ -20,5 +20,11 @@ pub(super) const WIDTH: &[Case] = &[
     Case::of("A stereo sound at 120%", &[("width", Number(1.2))]).playing("in", [0.7, 0.2]),
     Case::of("At 200%", &[("width", Number(2.0))]).playing("in", [0.7, 0.2]),
     Case::of("At 0%: mono", &[("width", Number(0.0))]).playing("in", [0.7, 0.2]),
-    Case::of("A mono sound at 120%", &[("width", Number(1.2))]).playing("in", [0.5, 0.5]),
+    Case::of("A mono sound at 0%", &[("width", Number(0.0))]).playing("in", [0.5, 0.5]),
+    Case::of("A mono sound at 30%", &[("width", Number(0.3))]).playing("in", [0.5, 0.5]),
+    Case::of("A mono sound at 100%", &[]).playing("in", [0.5, 0.5]),
+    Case::of("A mono sound at 200%", &[("width", Number(2.0))]).playing("in", [0.5, 0.5]),
+    Case::of("A mono sound at 30%, the handle focused", &[("width", Number(0.3))])
+        .playing("in", [0.5, 0.5])
+        .focused("width"),
 ];

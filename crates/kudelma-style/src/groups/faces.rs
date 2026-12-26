@@ -621,8 +621,10 @@ crate::group! {
         clear: Size,
         /// The length of the ticks at an unchanged width.
         unity_tick: Size,
-        /// The room left of the band for the word "Mono".
+        /// From the band's left end to the word "Mono" on it.
         word: Size,
+        /// The gap between that word and a line that breaks for it.
+        word_gap: Size,
     }
 }
 

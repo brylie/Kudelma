@@ -224,7 +224,8 @@ pub(crate) const FACES: Faces = Faces {
         line: 1.5,
         clear: 7.0,
         unity_tick: 5.0,
-        word: 44.0,
+        word: 12.0,
+        word_gap: 4.0,
     },
     voices: FaceVoices {
         cell: 20.0,

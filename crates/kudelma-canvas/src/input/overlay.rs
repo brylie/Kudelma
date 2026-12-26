@@ -226,7 +226,7 @@ impl CanvasModel<'_> {
                     .field((module, widget))
                     .or_else(|| values.field_live(module, widget))
                 {
-                    shapes.extend(crate::face::field::marks(layout, picture, live, self.style));
+                    shapes.extend(crate::face::field::marks(layout, picture, live, full, self.style));
                 }
             }
             (crate::face::FacePicture::Transfer(_), Some(values)) => {
