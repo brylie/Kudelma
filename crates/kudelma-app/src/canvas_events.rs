@@ -186,6 +186,7 @@ impl App {
                 }
                 self.a11y.cell = cell;
             }
+            CanvasEvent::AddStepFocused(on) => self.a11y.on_add_step = on,
             CanvasEvent::KeyFocused(key) => self.a11y.piano = key,
             CanvasEvent::CurveFocused(curve) => {
                 // A grab and its let-go on the same part are spoken, as on
@@ -229,6 +230,7 @@ impl App {
                 // own event.
                 self.a11y.handle = None;
                 self.a11y.piano = None;
+                self.a11y.on_add_step = false;
                 // Keys that leave a curve take back its grab's line too.
                 if self.a11y.curve.take().is_some() {
                     self.alerts.release_result();
@@ -367,6 +369,7 @@ impl App {
                 View::Pane => self.tab_out_of_pane(back),
                 View::Larger => self.tab_out_of_larger(back),
             },
+            CanvasEvent::AddStep { module, widget } => self.add_chord_step(view, module, widget),
             CanvasEvent::OpenLarger { module, widget } => self.open_larger(view, module, widget),
             CanvasEvent::SelectByKey(id) => {
                 self.session.outline.focus_port = None;
@@ -395,6 +398,10 @@ impl App {
                     let min_w = (min.width / kudelma_canvas::GRID).ceil() as u8;
                     let min_h = (min.height / kudelma_canvas::GRID).ceil() as u8;
                     let size = (size.0.clamp(min_w, min_w.max(64)), size.1.clamp(min_h, min_h.max(64)));
+                    let unit = kudelma_canvas::GRID;
+                    let wished = kudelma_ui_core::Size::new(f32::from(size.0) * unit, f32::from(size.1) * unit);
+                    let free = self.session.scene.free_tile_size(module, wished);
+                    let size = ((free.width / unit) as u8, (free.height / unit) as u8);
                     let current = (
                         (tile.width() / kudelma_canvas::GRID) as u8,
                         (tile.height() / kudelma_canvas::GRID) as u8,
