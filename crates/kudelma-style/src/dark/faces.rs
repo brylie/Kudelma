@@ -2,7 +2,8 @@
 
 use crate::{
     CurveLines, CutoffLine, FaceBar, FaceBody, FaceChain, FaceContour, FaceCurve, FaceHandle, FaceKeys, FaceLamp,
-    FaceLegend, FaceLevels, FaceLine, FaceMinimums, FaceRing, FaceTaps, FaceTrace, FaceWell, Faces,
+    FaceLegend, FaceLevels, FaceLine, FaceMinimums, FaceNotes, FaceRing, FaceState, FaceTaps, FaceTrace, FaceWell,
+    Faces,
 };
 
 use super::hex;
@@ -35,7 +36,12 @@ pub(crate) const FACES: Faces = Faces {
             dot: [0.0, 5.0],
             dash_dot: [8.0, 3.0, 2.0, 3.0],
         },
+        fill_alpha: 0.43,
         fade: 24.0,
+        turn_gap: 3.0,
+        turn_alpha: 0.45,
+        words_gap: 18.0,
+        words_line: 22.0,
     },
     legend: FaceLegend {
         row: 20.0,
@@ -60,6 +66,9 @@ pub(crate) const FACES: Faces = Faces {
         tick_gap: 1.25,
         dot: 8.0,
         output_dot: 18.75,
+        small_dot: 6.5,
+        raised: 16.0,
+        threshold_gap: 3.0,
         arrow_width: 4.0,
         arrow_head: 6.75,
         dash: [4.0, 3.0],
@@ -121,6 +130,21 @@ pub(crate) const FACES: Faces = Faces {
         dot: 9.0,
         dot_edge: 1.5,
     },
+    notes: FaceNotes {
+        bar: 8.0,
+        thin: 3.0,
+        short: 4.0,
+        apart: 1.0,
+        clear: 2.0,
+        radius: 2.0,
+        hollow: 1.5,
+        silent: [10.0, 14.0],
+        level: 7.0,
+        faded: [0.5, 0.25],
+        stroke: 2.0,
+        on: [2.75, 4.0, 8.0],
+        head: 8.0,
+    },
     bar: FaceBar {
         cell: 36.0,
         gap: 4.0,
@@ -169,6 +193,13 @@ pub(crate) const FACES: Faces = Faces {
         edge_clear: 4.0,
         span_alpha: 0.10,
     },
+    state: FaceState {
+        shape: 0.25,
+        shape_width: 1.5,
+        fadest: 0.30,
+        oldest_dot: 0.45,
+        path_dot: 7.0,
+    },
     min: FaceMinimums {
         response_curve: [160.0, 64.0],
         number_line: [160.0, 42.75],
@@ -182,8 +213,10 @@ pub(crate) const FACES: Faces = Faces {
         contour: [160.0, 64.0],
         band_plot: 40.0,
         waveform: [165.0, 60.0],
+        notes: [165.0, 60.0],
         bar: [120.0, 64.0],
         time_trace: [165.0, 75.0],
         time_trace_lane: [165.0, 90.0],
+        state_space: 96.0,
     },
 };

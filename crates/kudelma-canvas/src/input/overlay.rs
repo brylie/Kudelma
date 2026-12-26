@@ -159,11 +159,22 @@ impl CanvasModel<'_> {
                     .or_else(|| values.transfer_live(module, widget))
                 {
                     shapes.extend(crate::face::transfer::marks(layout, live, self.style));
+                    if let Some(ends) = live.reach {
+                        shapes.extend(crate::face::transfer::reach_marks(
+                            layout,
+                            value,
+                            ends,
+                            full,
+                            self.style,
+                        ));
+                    }
                 }
             }
             (
                 crate::face::FacePicture::Response
                 | crate::face::FacePicture::TimeTrace
+                | crate::face::FacePicture::Notes(_)
+                | crate::face::FacePicture::StateSpace(_)
                 | crate::face::FacePicture::Chain(_)
                 | crate::face::FacePicture::ChordKeys(_),
                 _,

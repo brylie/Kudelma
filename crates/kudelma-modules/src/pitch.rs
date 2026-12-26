@@ -8,6 +8,7 @@ use kudelma_core::{DataDefault, DataKind, DataSlotSpec, LaneKind, ParamOptions, 
 
 mod chord;
 mod math;
+pub mod picture;
 mod quantise;
 mod scale;
 pub use chord::CHORD;

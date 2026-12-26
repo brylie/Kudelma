@@ -53,6 +53,9 @@ pub(super) struct Case {
     pub(super) hover: Option<&'static str>,
     /// An input held at a value by a Constant, so a readout shows it.
     pub(super) held: Option<(&'static str, f32)>,
+    /// An input an LFO is cabled into. The cell is played, so the input
+    /// moves away from where it began.
+    pub(super) swept: Option<&'static str>,
     /// The cell's zoom; `None` keeps the sheet's default for a case.
     pub(super) zoom: Option<f32>,
     /// Other modules in the patch, drawn in no cell.
@@ -64,6 +67,10 @@ pub(super) struct Case {
     /// patch, and play the cell close up, for a module that follows the
     /// patch scale.
     pub(super) in_major: bool,
+    /// For a driven case, the level its sound comes in at, in dB of full
+    /// scale, through an Amplifier between the source and the module.
+    /// `None` for full scale.
+    pub(super) level_db: Option<f32>,
 }
 
 impl Case {
@@ -80,10 +87,12 @@ impl Case {
             armed: None,
             hover: None,
             held: None,
+            swept: None,
             zoom: None,
             companions: &[],
             driven: false,
             in_major: false,
+            level_db: None,
         }
     }
 
@@ -99,6 +108,14 @@ impl Case {
         self
     }
 
+    /// The case driven by its sound at `db` of full scale, so a face shows
+    /// a part of its range in use.
+    const fn driven_at(mut self, db: f32) -> Self {
+        self.driven = true;
+        self.level_db = Some(db);
+        self
+    }
+
     /// The case played in C major, from a Scale and Tuning module.
     const fn in_major(mut self) -> Self {
         self.in_major = true;
@@ -108,6 +125,12 @@ impl Case {
     /// The case with `input` held at `value`.
     const fn holding(mut self, input: &'static str, value: f32) -> Self {
         self.held = Some((input, value));
+        self
+    }
+
+    /// The case with an LFO cabled into `input`, played.
+    const fn swept(mut self, input: &'static str) -> Self {
+        self.swept = Some(input);
         self
     }
 
@@ -218,6 +241,50 @@ const DELAY: &[Case] = &[
     ),
 ];
 
+/// Note Repeat's cases: copies that climb and fade in C major, a bounce, a
+/// roll, and a note length.
+const NOTE_REPEAT: &[Case] = &[
+    Case::of(
+        "8 repeats, 2 steps up in C major",
+        &[("repeats", Number(8.0)), ("scale_steps", Number(2.0))],
+    )
+    .in_major(),
+    Case::of(
+        "Bounce, 10 repeats, an LFO on Time",
+        &[("pattern", Choice("Bounce")), ("repeats", Number(10.0))],
+    )
+    .assigned("time"),
+    Case::of(
+        "Roll, 1/16, 1 step down",
+        &[
+            ("pattern", Choice("Roll")),
+            ("time_mode", Choice("Notes")),
+            ("note", Choice("1/16")),
+            ("scale_steps", Number(-1.0)),
+        ],
+    ),
+];
+
+/// Note Variation's cases: every control in use, and an LFO on Delay.
+const NOTE_VARIATION: &[Case] = &[
+    Case::of(
+        "60%, 100 ms, 80% softer, 3 steps, Seed 3",
+        &[
+            ("chance", Number(0.6)),
+            ("delay", Number(0.1)),
+            ("velocity", Number(0.8)),
+            ("scale_steps", Number(3.0)),
+            ("seed", Number(3.0)),
+        ],
+    )
+    .in_major(),
+    Case::of(
+        "100 ms, 4 steps, an LFO on Delay",
+        &[("delay", Number(0.1)), ("scale_steps", Number(4.0))],
+    )
+    .assigned("delay"),
+];
+
 /// The Simple Delay's cases: the ends of its time and the middle.
 const DELAY_LINE: &[Case] = &[
     Case::of("Time 1.0 ms", &[("time", Number(0.001))]),
@@ -245,6 +312,26 @@ const FORMANT: &[Case] = &[Case::of(
     "Peaks 3, Depth 0 dB",
     &[("peaks", Number(3.0)), ("depth", Number(0.0))],
 )];
+
+/// The Comb Filter's cases: teeth so close that the face fills them, the
+/// same with damping, and the peaks an octave down that a negative Feedback
+/// gives (module-faces.md, A curve with many teeth; filters.md, rule 20).
+const COMB: &[Case] = &[
+    Case::of("Crowded: 20 Hz", &[("frequency", Number(20.0))]),
+    Case::of(
+        "Crowded and damped: 60 Hz, Damping 50%",
+        &[("frequency", Number(60.0)), ("damping", Number(0.5))],
+    ),
+    Case::of("Feedback -90%", &[("feedback", Number(-0.9))]),
+    Case::of(
+        "Notches, 1 kHz, Depth 50%",
+        &[
+            ("form", Choice("Notches")),
+            ("frequency", Number(1_000.0)),
+            ("depth", Number(0.5)),
+        ],
+    ),
+];
 
 /// Phase Ratio's cases: a ratio with one turn, with two, and one whose
 /// factors are shared.
@@ -460,15 +547,31 @@ const LANES: &[Case] = &[Case::of(
 )
 .driven()];
 
+/// Pitch Quantiser's cases: a pitch past each end of the line. In On
+/// trigger mode the held output is left behind by its input, and an input
+/// past the furthest axis is held at its end (module-faces.md, The pitch
+/// line).
+const PITCH_QUANTISER: &[Case] = &[
+    Case::of(
+        "On trigger, an LFO into In: the held note is past the end",
+        &[("mode", Choice("On trigger"))],
+    )
+    .swept("in"),
+    Case::of("In 12 octaves up: both past the end", &[]).holding("in", 1.2),
+];
+
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 37] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 42] = [
     (&pitch::CHORD, CHORD),
     (&level::SCALE, SCALE),
     (&route::MUTE, MUTE),
     (&env::ENVELOPE, ENVELOPE),
     (&clock::CLOCK, NOTE_LENGTH),
     (&note::HOLD, HOLD),
+    (&note::REPEAT, NOTE_REPEAT),
+    (&note::VARIATION, NOTE_VARIATION),
     (&distort::drive::DRIVE, DRIVE),
+    (&distort::shaper::SHAPER, SHAPER),
     (&dynamics::DYNAMICS, DYNAMICS),
     (&acoustic::BARS_AND_BELLS, BARS_AND_BELLS),
     (&acoustic::BOWED_STRING, BOWED_STRING),
@@ -493,12 +596,14 @@ const OWN: [(&ModuleDescriptor, &[Case]); 37] = [
     (&phase::SPLIT, PHASE_SPLIT),
     (&phase::MIRROR, PHASE_MIRROR),
     (&phase::COUPLED, COUPLED),
+    (&pitch::QUANTISE, PITCH_QUANTISER),
     (&route::SEND, SEND),
     (&route::RECEIVE, RECEIVE),
     (&seq::LANES, LANES),
     (&mix::MIXER, MIXER),
     (&mix::STEREO_MIXER, MIXER),
     (&transport::TRANSPORT, TRANSPORT),
+    (&filter::comb::COMB, COMB),
 ];
 
 /// The Transport's bar in the meters a player meets most, each part way
@@ -695,7 +800,8 @@ const NOTE_LENGTH: &[Case] = &[
 ];
 
 /// Note Hold's cases: [`NOTE_LENGTH`]'s, with lengths set in notes, as its
-/// note knob shows only then.
+/// note list shows only then, then a note longer than its key, one with an
+/// LFO, and a latched one (module-faces.md, The note picture).
 const HOLD: &[Case] = &[
     Case::of(
         "Note focused on 4 bars dotted",
@@ -707,13 +813,33 @@ const HOLD: &[Case] = &[
         &[("length_mode", Choice("Notes")), ("note", Choice("4 bars triplet"))],
     )
     .control("note"),
+    Case::of(
+        "Scaled, 3 times, the handle hovered",
+        &[("length_mode", Choice("Scaled")), ("factor", Number(3.0))],
+    )
+    .hovered("factor"),
+    Case::of(
+        "Notes, 1/8 at 90 BPM, an LFO on Note",
+        &[("length_mode", Choice("Notes")), ("note", Choice("1/8"))],
+    )
+    .at(90.0)
+    .assigned("note"),
+    Case::of(
+        "Seconds, 1 ms, the shortest note",
+        &[("length_mode", Choice("Seconds")), ("length", Number(0.001))],
+    ),
+    Case::of("Latched", &[("latch", Number(1.0))]),
 ];
 
 /// Drive's cases: a knob armed for MIDI learn, to set beside a symbol cell
-/// armed on Envelope's sheet.
-const DRIVE: &[Case] = &[Case::of("Tone armed for MIDI learn and focused", &[])
-    .armed("tone")
-    .control("tone")];
+/// armed on Envelope's sheet; and played below full scale, so the white
+/// part of the curve stops part way (module-faces.md, The signal form).
+const DRIVE: &[Case] = &[
+    Case::of("Tone armed for MIDI learn and focused", &[])
+        .armed("tone")
+        .control("tone"),
+    Case::of("Driven at \u{2212}12 dBFS", &[]).driven_at(-12.0),
+];
 
 /// Scale's cases: its handle near 0 and at both ends, then with an
 /// output past the end, whose arrow keeps clear of the handle, and off it
@@ -738,6 +864,48 @@ const MUTE: &[Case] = &[
     Case::of("Gate high over a button that is off", &[("mute", Number(0.0))]).holding("gate", 1.0),
     Case::of("Gate low over a button that is on", &[("mute", Number(1.0))]).holding("gate", 0.0),
 ];
+
+/// The Wave Shaper's cases: its two handles and its cross apart, and played, so
+/// the white part of the curve shows with them (module-faces.md, The signal
+/// form); the cross at Drive's point, with Bias's lifted handle over
+/// Drive's; Fold's many turns; and Drive and then Bias moved by an LFO,
+/// played, so the white part and the cross lie on the dashed live curve.
+const SHAPER: &[Case] = &[
+    Case::of(
+        "Driven, bias 0.5 at 0 dB",
+        &[("drive", Number(0.0)), ("bias", Number(0.5))],
+    )
+    .driven(),
+    Case::of(
+        "The cross at Drive's point: bias \u{2212}0.3 at 0 dB",
+        &[("drive", Number(0.0)), ("bias", Number(-0.3))],
+    ),
+    Case::of("Driven at \u{2212}12 dBFS", &[]).driven_at(-12.0),
+    Case::of(
+        "Fold at +36 dB, bias \u{2212}0.5",
+        &[
+            ("curve", Choice("Fold")),
+            ("drive", Number(1.0)),
+            ("bias", Number(-0.5)),
+        ],
+    ),
+    Case::of(
+        "Drive moved by an LFO, bias 0.3, driven",
+        &[("drive", Number(0.0)), ("bias", Number(0.3))],
+    )
+    .assigned("drive")
+    .driven(),
+    Case::of("Bias moved by an LFO at +9 dB, driven", &[("bias", Number(0.0))])
+        .assigned("bias")
+        .driven(),
+];
+
+/// The cases of this module, in sheet order.
+pub(super) fn of(module: &ModuleDescriptor) -> &'static [Case] {
+    OWN.iter()
+        .find(|(own, _)| own.id == module.id)
+        .map_or(&[], |(_, cases)| cases)
+}
 
 /// Chord's cases: the keyboard at its narrowest and widest, a lit black
 /// key, a top note on the closing C, R kept on the keys, the widest set
@@ -799,10 +967,3 @@ const CHORD: &[Case] = &[
     .zoomed(READABLE_ZOOM),
     Case::of("Spread modulated", &[("shape", Choice("Minor 7"))]).assigned("spread"),
 ];
-
-/// The cases of this module, in sheet order.
-pub(super) fn of(module: &ModuleDescriptor) -> &'static [Case] {
-    OWN.iter()
-        .find(|(own, _)| own.id == module.id)
-        .map_or(&[], |(_, cases)| cases)
-}

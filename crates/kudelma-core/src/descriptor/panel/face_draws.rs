@@ -15,8 +15,10 @@ impl ModuleDescriptor {
             FaceDraw::Bar(_) => self.check_bar_draw(face)?,
             FaceDraw::Lamps(_) => self.check_lamps_draw(face)?,
             FaceDraw::TimeTrace(draw) => draw.check(self, face)?,
+            FaceDraw::StateSpace(draw) => draw.check(self, face)?,
             FaceDraw::Waveform(_) => self.check_waveform_draw(face)?,
             FaceDraw::Contour(_) => self.check_contour_draw(face)?,
+            FaceDraw::Notes(_) => self.check_notes_draw(face)?,
             FaceDraw::Body {
                 glow,
                 swing,
@@ -93,6 +95,13 @@ impl ModuleDescriptor {
                 if !self.outputs.iter().any(|p| p.name == form.output()) {
                     return Err(format!("draws output `{}`: no such output", form.output()));
                 }
+                if let crate::LineForm::Pitch(draw) = form
+                    && let Some(slot) = draw
+                        .own_scale
+                        .filter(|slot| !self.data.iter().any(|data| data.name == *slot))
+                {
+                    return Err(format!("draws the scale in `{slot}`: no such data slot"));
+                }
                 if let Some(handle) = face.handles.iter().find(|h| h.across.is_some()) {
                     return Err(format!(
                         "handle on `{}`: a number line's handles have one axis",
@@ -131,13 +140,7 @@ impl ModuleDescriptor {
 
     /// Checks a taps face: its time axis, the displays it reads, and its handles.
     fn check_taps_draw(&self, face: &FaceSpec) -> Result<(), String> {
-        let FaceDraw::Taps {
-            axis,
-            choice_place,
-            edge,
-            ..
-        } = face.draws
-        else {
+        let FaceDraw::Taps { axis, edge, .. } = face.draws else {
             return Ok(());
         };
         if !(axis[0].is_finite() && axis[1].is_finite() && 0.0 < axis[0] && axis[0] < axis[1]) {
@@ -168,7 +171,12 @@ impl ModuleDescriptor {
                 ));
             }
         }
-        if choice_place.is_some()
+        self.check_choice_place(face)
+    }
+
+    /// Checks that a face which places choices has a handle on one.
+    fn check_choice_place(&self, face: &FaceSpec) -> Result<(), String> {
+        if face.choice_place().is_some()
             && !face.handles.iter().any(|h| {
                 self.param_index(h.along)
                     .is_some_and(|i| !self.params[i].options.choices.is_empty())
@@ -177,6 +185,29 @@ impl ModuleDescriptor {
             return Err("places choices, but no handle is on a choice".to_string());
         }
         Ok(())
+    }
+
+    /// Checks a note picture: each handle moves along time only, and its own
+    /// scale is a pattern slot of the module.
+    fn check_notes_draw(&self, face: &FaceSpec) -> Result<(), String> {
+        let FaceDraw::Notes(draw) = face.draws else {
+            return Ok(());
+        };
+        if let Some(handle) = face.handles.iter().find(|h| h.across.is_some() || h.level) {
+            return Err(format!(
+                "handle on `{}`: a note picture's handle moves along time only",
+                handle.along
+            ));
+        }
+        if let Some(slot) = draw.own_scale
+            && !self
+                .data
+                .iter()
+                .any(|data| data.name == slot && matches!(data.kind, crate::DataKind::Pattern(_)))
+        {
+            return Err(format!("own scale in `{slot}`: no such pattern slot"));
+        }
+        self.check_choice_place(face)
     }
 
     /// Checks a contour face: its stages, the displays it reads, and its handles.
@@ -274,16 +305,16 @@ impl ModuleDescriptor {
         Ok(())
     }
 
-    /// Checks a transfer face: its level axis, the displays it draws, and its one-axis handles.
+    /// Checks a transfer face: its axis, the displays it draws, and its one-axis handles.
     fn check_transfer_draw(&self, face: &FaceSpec) -> Result<(), String> {
         let FaceDraw::Transfer(draw) = face.draws else {
             return Ok(());
         };
-        let [low, high] = draw.range_db;
+        let [low, high] = draw.range;
         if !(low.is_finite() && high.is_finite() && low < high) {
-            return Err(format!("level axis {:?}: needs two ends, low then high", draw.range_db));
+            return Err(format!("level axis {:?}: needs two ends, low then high", draw.range));
         }
-        for name in [draw.level, draw.reduction] {
+        for name in draw.form.reads() {
             if !face.reads.contains(&name) {
                 return Err(format!("a transfer face draws `{name}`, so it must read it"));
             }

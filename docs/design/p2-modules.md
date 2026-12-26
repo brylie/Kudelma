@@ -31,7 +31,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 | | |
 |---|---|
-| Inputs | `trigger` (trigger, default 0), `reset` (trigger, default 0) |
+| Inputs | `trigger` (trigger, default 0), `reset` (trigger, default **transport reset**) |
 | Outputs | `out` |
 | Parameters | `mode`: 0 Step (default), 1 Walk. `low`: −10 to 10, default 0. `high`: −10 to 10, default 1. `shape`: 0 Uniform (default), 1 Centred. `step`: 0 to 1, default 0.1. `glide`: 0 to 5 s, default 0, on the [time mapping](modulation.md#parameter-mapping). `seed` (rule 1) |
 | Panel | Its [time trace](module-faces.md#the-time-trace) across the top. Under it select lists for `mode` and `shape`, then `low` and `high` on one [range](panel-widgets.md#range) widget and knobs for `step` and `glide`. `seed` in the inspector only. |
@@ -53,7 +53,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 | | |
 |---|---|
-| Inputs | `trigger` (trigger, default 0), `reset` (trigger, default 0) |
+| Inputs | `trigger` (trigger, default 0), `reset` (trigger, default **transport reset**) |
 | Outputs | `a`, `b` |
 | Parameters | `chance`: 0 to 1, default 0.5. `mode`: Follow or Latch, default Follow. `seed` (rule 1) |
 | Panel | A select list for `mode` over one knob, `chance`. `seed` in the inspector only. |
@@ -72,7 +72,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 | | |
 |---|---|
-| Inputs | `phase` (phase, default **bar phase**), `clock` (trigger, default 0), `reset` (trigger, default 0) |
+| Inputs | `phase` (phase, default **bar phase**), `clock` (trigger, default 0), `reset` (trigger, default **transport reset**) |
 | Outputs | `trigger`, `gate`, `accent` |
 | Parameters | `source`: 0 Phase (default), 1 Clock. `steps`: whole number 1 to 32, default 16. `hits`: whole number 0 to 32, default 4. `rotation`: whole number 0 to 31, default 0. `length`: 0.01 to 1, shown as 1% to 100%, default 1 (100%) |
 | Panel | A select list for `source` ([panels](panels.md), rule 6), numbers for `steps`, `hits`, and `rotation`, and a knob for `length`. Its [face](panel-widgets.md#face), a phase ring, shows the pattern and the current step. |
@@ -127,7 +127,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 | | |
 |---|---|
-| Inputs | `in1` to `in8` (default 0), `step` (trigger, default 0), `select` (default 0), `reset` (trigger, default 0) |
+| Inputs | `in1` to `in8` (default 0), `step` (trigger, default 0), `select` (default 0), `reset` (trigger, default **transport reset**) |
 | Output | `out` |
 | Parameters | `mode`: 0 Step (default), 1 Select, 2 Random. `count`: whole number 2 to 8, default 4. `fade`: 0 to 1 s, default 0.005 s, on the [time mapping](modulation.md#parameter-mapping). `repeats`: 0 Avoid (default), 1 Allow. `seed` (rule 1) |
 | Panel | The lamp column beside the inputs ([module faces](module-faces.md#the-lamp-column)), then one row: a select list for `mode` ([panels](panels.md), rule 6), a number for `count` (principle 11), and a knob for `fade`. `repeats` and `seed` in the inspector only. |
@@ -230,7 +230,7 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 | Outputs | `out` (pitch), `changed` (trigger) |
 | Parameters | `mode`: 0 Continuous (default), 1 On trigger. `scale`: 0 Patch (default), 1 Own ([TR-08](scale-and-tuning.md#following-the-scale)) |
 | Data | `scale`: a one-lane gate pattern, one cell per pitch class (Own only). A slot never set has every class in. |
-| Panel | Select lists for `mode` and `scale`. With Own, a [step grid in the keys layout](panel-widgets.md#step-grid) captioned "Own scale", with the note held as the playing cell (the display value `note`, a step of the tuning counted from 1, and 0 while no note is held). With several voices it is the first voice's, as [display values](polyphony.md#rules) are. Own's scale counts no steps from a root, so it has no root mark. |
+| Panel | The [pitch line](module-faces.md#the-pitch-line) across the top, 14 × 4. Under it select lists for `mode` and `scale`. With Own, a [step grid in the keys layout](panel-widgets.md#step-grid) captioned "Own scale", with the note held as the playing cell (the display value `note`, a step of the tuning counted from 1, and 0 while no note is held). With several voices it is the first voice's, as [display values](polyphony.md#rules) are. Own's scale counts no steps from a root, so it has no root mark. |
 
 - **Snapping:** `out` is the note of the scale nearest to `in` in pitch, in any octave of the tuning ([scale and tuning](scale-and-tuning.md#tunings)). A scale with no notes in gives `out = in`.
 - **Numbers.** `in` becomes cents as `f64::from(in) × 12000`, which is exact, and every comparison (the nearest note, a tie, the hysteresis thresholds) is made in those cents against the tuning's classes. `out` is the note's pitch as the tuning gives it, so every module that snaps to a note gets the same value. *Why:* in 32 bits, a pitch such as 0.05 rounds onto the midpoint between F and G and picks the wrong one.
@@ -250,7 +250,7 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 
 | | |
 |---|---|
-| Inputs | `phase` (phase, default **bar phase**), `clock` (trigger, default 0), `reset` (trigger, default 0), `select` (default 0) |
+| Inputs | `phase` (phase, default **bar phase**), `clock` (trigger, default 0), `reset` (trigger, default **transport reset**), `select` (default 0) |
 | Outputs | Grouped by row: `gate1`, `value1`, `accent1`, then the same for rows 2 to 4, labelled "Row 1 gate", "Row 1 value", "Row 1 accent", and so on, the name a screen reader hears and the hover text shows over each band's symbol (`the_bands_symbols_have_full_names_in_the_tree`) |
 | Parameters | `read`: 0 Phase (default), 1 Clock, 2 Select. `division`: whole number 1 to 64, default 16 (Phase mode, or any mode with a phase cable). `steps1` to `steps4`: whole number 1 to 64, default 16. `rate1` to `rate4`: 0 ×¼, 1 ×⅓, 2 ×½, 3 ×1 (default), 4 ×2, 5 ×3, 6 ×4. `type1` to `type4`: 0 Gate, 1 Pitch, 2 Value; defaults Gate, Pitch, Value, Gate. `length`: 0.05 to 1, default 0.5. `scale`: 0 Patch (default), 1 Own. `root`: whole number 0 to 63, default 0 (Own only). `seed` (rule 1) |
 | Data | `pattern`: 4 lanes of up to 64 steps, with step attributes ([data kinds](panel-widgets.md#data-kinds)). `scale`: a one-lane gate pattern (Own only) |
@@ -318,7 +318,7 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 
 | | |
 |---|---|
-| Inputs | `phase` (phase, default **bar phase**), `clock` (trigger, default 0), `reset` (trigger, default 0), `select` (default 0), `gate` (gate, default **play gate**), `velocity` (modulation, default 1), `level` (modulation, `Channels::Voices`, default 0). Every input but `level` is `Downmix`. |
+| Inputs | `phase` (phase, default **bar phase**), `clock` (trigger, default 0), `reset` (trigger, default **transport reset**), `select` (default 0), `gate` (gate, default **play gate**), `velocity` (modulation, default 1), `level` (modulation, `Channels::Voices`, default 0). Every input but `level` is `Downmix`. |
 | Outputs | `pitch`, `gate`, `velocity`, `pressure`, `timbre` (`Channels::Voices`) |
 | Parameters | `read`: 0 Phase (default), 1 Clock, 2 Select. `division`: whole number 1 to 64, default 1 (Phase mode, or any mode with a phase cable). `steps`: whole number 1 to 64, default 4. `octave`: whole number −4 to 4, unit `oct`, default 0. `inversion`, labelled "Invert": whole number 0 to 3, default 0, for steps set to Auto. With Voice leading on, it reaches only the first chord of the lane, and its description says so. *Why "Invert":* it does not share a name with the step's Inversion list, and with Voice leading on it does not invert all the chords. `spread`: whole number 0 to 3, default 0. `voice_leading`, labelled "Voice leading": Off or On, default **On**. `voices`: 1 to 16, default **8**. `mode` ([polyphony](polyphony.md#rules), rule 20), default Oldest. `scale`: 0 Patch (default), 1 Own. `root`: whole number 0 to 63, default 0 (Own only) |
 | Data | `chords`: one [chord lane](module-data.md#chords) of up to 64 steps. `scale`: a one-lane gate pattern (Own only) |
