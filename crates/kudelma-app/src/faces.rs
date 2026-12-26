@@ -23,6 +23,7 @@ pub(crate) mod chord_keys;
 pub(crate) mod contour;
 pub(crate) mod fan;
 pub(crate) mod fork;
+pub(crate) mod function;
 pub(crate) mod lamps;
 mod live_curve;
 pub(crate) mod notes;
@@ -45,6 +46,7 @@ pub(crate) mod taps;
 mod teeth;
 pub(crate) mod time_trace;
 pub(crate) mod transfer;
+pub(crate) mod value_bars;
 pub(crate) mod voice_cells;
 pub(crate) mod wave;
 pub(crate) use band::{BandSources, band, band_sentence, band_terms, modulated_hz};
@@ -167,6 +169,7 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         FaceDraw::Chain { .. } => (kudelma_canvas::Archetype::Chain, 1),
         // One row: what goes to the output (module-faces.md, The voice cells).
         FaceDraw::Voices(_) => (kudelma_canvas::Archetype::Voices, 1),
+        FaceDraw::ValueBars(_) => (kudelma_canvas::Archetype::ValueBars, 1),
         FaceDraw::Parts(draw) => (parts::archetype(&draw), 0),
         // One row: how many voices, and the amount (module-faces.md, The voice
         // fan).
@@ -219,6 +222,8 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
             },
             0,
         ),
+        // One row: A, B, and Out now (module-faces.md, The function curve).
+        FaceDraw::Function(_) => (kudelma_canvas::Archetype::Function, 1),
         // One row for its words, while the face writes any
         // (module-faces.md, The Waveform face).
         FaceDraw::Waveform(draw) => (kudelma_canvas::Archetype::Waveform, u8::from((draw.row)(values))),
@@ -484,6 +489,12 @@ fn readout_widths(lines: &[String]) -> Vec<f32> {
 /// values never enter it, so a value that moves never renames the node. A
 /// switch gives its name and its state: "Chance fork, Latch on".
 pub(crate) fn name(d: &ModuleDescriptor, face: &FaceSpec, values: &[f32]) -> String {
+    if matches!(face.draws, FaceDraw::Function(_)) {
+        return function::name(d, face, values);
+    }
+    if matches!(face.draws, FaceDraw::ValueBars(_)) {
+        return value_bars::name(d, face, values);
+    }
     // A lamp column drawn as keys is a key column (module-faces.md, The
     // lamp column, Keys).
     let kind = match face.draws {
@@ -671,6 +682,7 @@ pub(crate) fn value<'c>(
         // With no controller here, it has no cable; the panel's live fill reads
         // how many voices there are.
         FaceDraw::Fan(_) => return fan::value(d, face, node, 1, None),
+        FaceDraw::ValueBars(draw) => return value_bars::value(d, face, &draw, &node.params, 1),
         // With no controller here, the set values' chord, which the
         // panel's live fill replaces (`scene::fill_chord_keys`).
         FaceDraw::ChordKeys { .. } => return chord_keys::set_value(face, node),
@@ -682,6 +694,7 @@ pub(crate) fn value<'c>(
         FaceDraw::Lamps(_) => return lamps::value(d, face, node, patched),
         FaceDraw::Fork(_) => return fork::value(d, face, node),
         FaceDraw::Transfer(_) => return transfer::value(d, face, node),
+        FaceDraw::Function(draw) => return function::value(d, face, &draw, &node.params),
         // The module's own state picks the axis while a slice is caught,
         // which the live fill reads; with no controller here it listens.
         FaceDraw::Slice(draw) => {
@@ -1137,6 +1150,8 @@ pub(crate) struct FaceReadings {
     /// What each face of part cells shows, by module, as the light thread
     /// last woke it (module-faces.md, The part cells).
     pub(crate) parts: std::collections::BTreeMap<u32, parts::Shown>,
+    /// What each face of value bars shows, by module.
+    pub(crate) stored: std::collections::BTreeMap<u32, value_bars::Shown>,
 }
 
 impl FaceReadings {

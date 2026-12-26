@@ -268,12 +268,16 @@ pub(crate) enum Newest<'a> {
     Lamps(&'a crate::LampsLive),
     /// What each voice does, drawn in the overlay.
     Voices(&'a crate::VoicesLive),
+    /// A store's bars, drawn in the overlay.
+    ValueBars(&'a crate::ValueBarsLive),
     /// What each part holds, drawn in the overlay.
     Parts(&'a crate::PartsLive),
     /// Where a taps face's running edge is, drawn in the overlay.
     Taps(&'a crate::TapsLive),
     /// Where a transfer face's input lands, drawn in the overlay.
     Transfer(&'a crate::TransferLive),
+    /// A function's curve and its input, drawn in the overlay.
+    Function(&'a crate::FunctionLive),
     /// The sound and the slice of a slice face, drawn in the overlay.
     Slice(&'a crate::SliceLive),
     /// The tones of a stems face, drawn in the overlay.
@@ -300,12 +304,16 @@ pub(crate) enum Picture {
     Lamps(crate::LampsLive),
     /// What each voice does.
     Voices(crate::VoicesLive),
+    /// A store's bars.
+    ValueBars(crate::ValueBarsLive),
     /// What each part holds.
     Parts(crate::PartsLive),
     /// Where a taps face's running edge is.
     Taps(crate::TapsLive),
     /// Where a transfer face's input lands.
     Transfer(crate::TransferLive),
+    /// A function's curve and its input.
+    Function(crate::FunctionLive),
     /// The sound and the slice of a slice face.
     Slice(crate::SliceLive),
     /// The tones of a stems face.
@@ -336,9 +344,11 @@ impl Newest<'_> {
             Self::Bar(bar) => Picture::Bar(*bar),
             Self::Lamps(lamps) => Picture::Lamps(*lamps),
             Self::Voices(voices) => Picture::Voices(voices.clone()),
+            Self::ValueBars(bars) => Picture::ValueBars(bars.clone()),
             Self::Parts(parts) => Picture::Parts(parts.clone()),
             Self::Taps(taps) => Picture::Taps(*taps),
             Self::Transfer(transfer) => Picture::Transfer(*transfer),
+            Self::Function(function) => Picture::Function(function.clone()),
             Self::Slice(slice) => Picture::Slice(slice.clone()),
             Self::Stems(stems) => Picture::Stems(stems.clone()),
         }
@@ -355,9 +365,11 @@ impl Newest<'_> {
             (Self::Bar(a), Picture::Bar(b)) => a == b,
             (Self::Lamps(a), Picture::Lamps(b)) => a == b,
             (Self::Voices(a), Picture::Voices(b)) => a == b,
+            (Self::ValueBars(a), Picture::ValueBars(b)) => a == b,
             (Self::Parts(a), Picture::Parts(b)) => a == b,
             (Self::Taps(a), Picture::Taps(b)) => a == b,
             (Self::Transfer(a), Picture::Transfer(b)) => a == b,
+            (Self::Function(a), Picture::Function(b)) => a == b,
             (Self::Slice(a), Picture::Slice(b)) => a == b,
             (Self::Stems(a), Picture::Stems(b)) => a == b,
             _ => false,
@@ -374,6 +386,8 @@ impl Newest<'_> {
             Self::Body(_) => BODY_UNITS,
             // One dot.
             Self::Contour(_) | Self::Taps(_) | Self::Transfer(_) => 1,
+            Self::Function(function) => function.units(),
+            Self::ValueBars(bars) => bars.units(),
             // The cells played, the fill, and its edge: a bar has at most
             // 32 beats.
             Self::Bar(_) => 34,
@@ -507,6 +521,22 @@ impl MovingFaces {
     pub fn transfer(&self, face: (u32, usize)) -> Option<&crate::TransferLive> {
         match self.drawn.get(&face) {
             Some((Picture::Transfer(transfer), _)) => Some(transfer),
+            _ => None,
+        }
+    }
+
+    /// What `face`'s function curve draws, when the budget holds it.
+    pub fn function(&self, face: (u32, usize)) -> Option<&crate::FunctionLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::Function(function), _)) => Some(function),
+            _ => None,
+        }
+    }
+
+    /// What `face`'s value bars draw, when the budget holds it.
+    pub fn value_bars(&self, face: (u32, usize)) -> Option<&crate::ValueBarsLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::ValueBars(bars), _)) => Some(bars),
             _ => None,
         }
     }

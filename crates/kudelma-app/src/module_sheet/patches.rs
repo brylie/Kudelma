@@ -66,13 +66,16 @@ pub(super) fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -
         ));
         patch.modules.push(module);
     }
-    if let Some((input, value)) = case.held {
+    for (input, value) in case.held.into_iter().chain(case.also_held) {
         module
             .inputs
             .iter()
             .find(|port| port.name == input)
             .ok_or_else(|| unknown(&format!("no input {input}")))?;
         module_view::sources::hold(&mut patch, input, value);
+    }
+    if let Some(pushed) = case.pushed {
+        module_view::sources::store(&mut patch, pushed.rate, pushed.amount, pushed.offset);
     }
     if let Some((input, peaks)) = case.playing {
         module

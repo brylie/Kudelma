@@ -84,6 +84,8 @@ crate::group! {
         port_meter: (FacePortMeter),
         /// The voice cells (module-faces.md, The voice cells).
         voices: (FaceVoices),
+        /// The value bars (module-faces.md, The value bars).
+        stored: (FaceStored),
         /// The voice fan (module-faces.md, The voice fan).
         fan: (FaceFan),
         /// A key column's keys (module-faces.md, The lamp column, Keys).
@@ -210,6 +212,9 @@ crate::group! {
         dot: [Size; 2],
         /// The fourth output's dash and dot.
         dash_dot: [Size; 4],
+        /// The space a function curve keeps between its line at an end of
+        /// an axis and the plot's edge.
+        edge_gap: Size,
     }
 }
 
@@ -614,6 +619,35 @@ crate::group! {
         edge: Size,
         /// The least room between the middles of two numbers.
         apart: Size,
+    }
+}
+
+crate::group! {
+    /// The value bars (module-faces.md, The value bars). A bar has its
+    /// output's signal colour, and an empty place and the triangle
+    /// `surfaces.text_dim`.
+    pub struct FaceStored {
+        /// The room between the size's handle and the plot under it.
+        raise: Size,
+        /// The room taken from the plot's foot for the triangle.
+        foot: Size,
+        /// The widest a bar gets.
+        widest: Size,
+        /// The gap between two bars, as a share of a place.
+        gap: Ratio,
+        /// The least gap between two bars.
+        least_gap: Size,
+        /// The least height of a stored value's bar.
+        least: Size,
+        /// The height of an empty place's mark.
+        empty: Size,
+        /// The width of the line down from the size's handle.
+        line: Size,
+        /// The triangle under the value that leaves next: its width, and its
+        /// height.
+        triangle: [Size; 2],
+        /// The room between a bar's foot and the triangle.
+        triangle_gap: Size,
     }
 }
 

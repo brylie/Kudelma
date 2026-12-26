@@ -30,6 +30,8 @@ impl FaceLayout {
         let band = match face.archetype {
             Archetype::Taps { .. } => taps::LABEL_BAND,
             Archetype::Transfer { ends: true, .. } => transfer::LABEL_BAND,
+            Archetype::Function => function::LABEL_BAND,
+            Archetype::ValueBars => value_bars::FOOT_BAND,
             Archetype::Split => split::LABEL_BAND,
             Archetype::Slopes => slopes::LABEL_BAND,
             _ if face.frequency_axis() => FREQUENCY_BAND,
@@ -51,16 +53,29 @@ impl FaceLayout {
         if let Archetype::NumberLine { named: true } = face.archetype {
             layout.plot = number_line::band_plot(layout.plot, layout.well());
         }
+        // The size's handle stands in a row of its own over the bars.
+        if matches!(face.archetype, Archetype::ValueBars) {
+            layout.plot.y += value_bars::TOP_BAND;
+            layout.plot.height = (layout.plot.height - value_bars::TOP_BAND).max(0.0);
+        }
         // A split face keeps a row over its plot too, for the tone's name.
         if matches!(face.archetype, Archetype::Split) {
             layout.plot.y += split::TOP_BAND;
             layout.plot.height = (layout.plot.height - split::TOP_BAND).max(0.0);
         }
-        // A sweep face keeps a column left of its plot for its axis's labels.
-        if matches!(face.archetype, Archetype::Sweep) {
-            let column = sweep::label_column().min(layout.plot.width);
+        // A sweep face and a function curve keep a column left of the plot
+        // for their axis's labels.
+        if matches!(face.archetype, Archetype::Sweep | Archetype::Function) {
+            let column = match face.archetype {
+                Archetype::Sweep => sweep::label_column(),
+                _ => function::label_column(),
+            };
+            let column = column.min(layout.plot.width);
             layout.plot.x += column;
             layout.plot.width -= column;
+        }
+        if matches!(face.archetype, Archetype::Function) {
+            layout.plot = function::clear(layout.plot);
         }
         if matches!(face.archetype, Archetype::Slice) {
             layout.plot.y -= DARK.faces.slice.raise;
@@ -155,6 +170,7 @@ impl FaceLayout {
             | Archetype::Parts { .. }
             | Archetype::Fork { .. }
             | Archetype::Voices
+            | Archetype::ValueBars
             | Archetype::Fan
             | Archetype::TimeTrace { .. }
             | Archetype::StateSpace { .. }
@@ -168,6 +184,7 @@ impl FaceLayout {
             | Archetype::Contour { .. }
             | Archetype::Transfer { .. }
             | Archetype::Waveform
+            | Archetype::Function
             | Archetype::Slice
             | Archetype::Stems
             | Archetype::Split
@@ -270,6 +287,7 @@ impl FaceLayout {
             Archetype::Body { round: true } => body::handle_centre(self, place),
             Archetype::Sweep => sweep::handle_centre(self, place),
             Archetype::Notes => notes::handle_point(self, place),
+            Archetype::ValueBars => value_bars::handle_centre(self, place),
             Archetype::ResponseCurve
             | Archetype::Bar
             | Archetype::Lamps { .. }
@@ -290,6 +308,7 @@ impl FaceLayout {
             | Archetype::Contour { .. }
             | Archetype::Split
             | Archetype::Slopes
+            | Archetype::Function
             | Archetype::Transfer { .. } => self.at(place.x, place.y),
         }
     }

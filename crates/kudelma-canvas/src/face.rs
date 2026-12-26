@@ -21,6 +21,7 @@ pub mod chord_keys;
 pub mod contour;
 pub mod fan;
 pub mod fork;
+pub mod function;
 pub(crate) mod handle;
 pub mod image;
 pub mod lamps;
@@ -44,6 +45,7 @@ pub mod taps;
 mod ticks;
 pub mod time_trace;
 pub mod transfer;
+pub mod value_bars;
 pub mod voices;
 pub mod wave;
 pub use handle::stand_apart;
@@ -136,6 +138,9 @@ pub enum Archetype {
     /// A cell for each voice a module sees (module-faces.md, The voice
     /// cells).
     Voices,
+    /// A bar for each stored value, with the size's handle over them
+    /// (module-faces.md, The value bars).
+    ValueBars,
     /// A dot for each voice at its offset (module-faces.md, The voice fan).
     Fan,
     /// The beats of one bar as cells that fill as they play
@@ -185,6 +190,9 @@ pub enum Archetype {
         /// there. The signal form has none: its words say its settings.
         ends: bool,
     },
+    /// An output as a function of one input, with a dot where the input is
+    /// now (module-faces.md, The function curve).
+    Function,
     /// One cycle of a wave at its settings (module-faces.md, The Waveform
     /// face).
     Waveform,
@@ -242,13 +250,13 @@ impl Archetype {
             Self::Rows { .. } => DARK.faces.min.rows,
             Self::Contour { .. } | Self::Transfer { .. } => DARK.faces.min.contour,
             Self::Bar => DARK.faces.min.bar,
-            Self::Voices => DARK.faces.min.voices,
+            Self::Voices | Self::ValueBars => DARK.faces.min.voices,
             Self::Fan => DARK.faces.min.fan,
             Self::Lamps { keys: false, .. } => [DARK.faces.lamp.cell; 2],
             Self::Lamps { keys: true, .. } => [DARK.faces.keys.width, DARK.faces.lamp.cell],
             Self::Fork { .. } => [DARK.faces.lamp.cell; 2],
             Self::Parts { .. } => [DARK.faces.parts.width, DARK.faces.parts.height],
-            Self::Waveform | Self::Sweep => DARK.faces.min.waveform,
+            Self::Waveform | Self::Sweep | Self::Function => DARK.faces.min.waveform,
             Self::Notes => DARK.faces.min.notes,
             Self::TimeTrace { lane: false } => DARK.faces.min.time_trace,
             Self::TimeTrace { lane: true } => DARK.faces.min.time_trace_lane,
@@ -277,8 +285,10 @@ impl Archetype {
             | Self::Fork { .. }
             | Self::Parts { .. }
             | Self::Voices
+            | Self::ValueBars
             | Self::Fan
             | Self::Waveform
+            | Self::Function
             | Self::TimeTrace { .. }
             | Self::Slice
             | Self::Stems
@@ -535,6 +545,8 @@ pub enum FacePicture {
     Fork(fork::ForkPicture),
     /// The voice cells: how many voices there are.
     Voices(voices::VoicesPicture),
+    /// A store's size; its values are live.
+    ValueBars(value_bars::ValueBarsPicture),
     /// The part cells' empty slots; what each part holds is live.
     Parts(parts::PartsPicture),
     /// A voice fan's axis, dots, and words.
@@ -542,6 +554,8 @@ pub enum FacePicture {
     /// A transfer face's modulated curve; its curve is the face's one
     /// curve.
     Transfer(transfer::TransferPicture),
+    /// A function's axes; its curve and its dot are live.
+    Function(function::FunctionPicture),
     /// A waveform face's 0 line, guide, handle marks, and notes; its cycle
     /// is the face's one curve.
     Wave(wave::WavePicture),
@@ -960,6 +974,10 @@ pub(crate) fn build(
             fork::build(layout, picture, style, shapes);
         }
         FacePicture::Voices(picture) => voices::build(layout, picture, style, shapes),
+        FacePicture::ValueBars(picture) => {
+            let size = value.handles.first().copied().filter(|_| full);
+            value_bars::build(layout, picture, size, style, &mut Picture { shapes, lines, over });
+        }
         FacePicture::Parts(_) => parts::build(layout, style, shapes),
         FacePicture::Fan(picture) => {
             fan::build(layout, picture, style, &mut Picture { shapes, lines, over });
@@ -1015,6 +1033,7 @@ pub(crate) fn build(
                 &mut Picture { shapes, lines, over },
             );
         }
+        FacePicture::Function(picture) => function::build(layout, picture, full, style, shapes),
         FacePicture::Transfer(picture) => {
             transfer::build(
                 layout,
@@ -1176,6 +1195,7 @@ pub(crate) fn axis_labels<'a>(layout: &FaceLayout, value: &'a FaceValue) -> Vec<
         FacePicture::Phase => phase_axis::labels(layout, value),
         FacePicture::Taps(picture) => taps::labels(layout, picture),
         FacePicture::Transfer(picture) => transfer::labels(layout, picture),
+        FacePicture::Function(picture) => function::labels(layout, picture),
         FacePicture::Split(picture) => split::labels(layout, picture),
         FacePicture::Slopes(picture) => slopes::labels(layout, picture),
         FacePicture::Sweep(picture) => sweep::labels(layout, picture),

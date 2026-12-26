@@ -575,6 +575,7 @@ impl CanvasModel<'_> {
                 crate::face::FacePicture::Phase
                 | crate::face::FacePicture::Taps(_)
                 | crate::face::FacePicture::Transfer(_)
+                | crate::face::FacePicture::Function(_)
                 | crate::face::FacePicture::Split(_)
                 | crate::face::FacePicture::Slopes(_)
                 | crate::face::FacePicture::Sweep(_) => {
@@ -701,6 +702,7 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Rows(_)
                 | crate::face::FacePicture::StateSpace(_)
                 | crate::face::FacePicture::Splits(_)
+                | crate::face::FacePicture::ValueBars(_)
                 | crate::face::FacePicture::Fork(_) => {}
             }
             // The legend's names, each after its line sample, in its output's

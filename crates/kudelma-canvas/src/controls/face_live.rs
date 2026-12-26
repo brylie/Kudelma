@@ -200,6 +200,38 @@ impl PanelValues {
         self.transfer_live.get(&(module, widget))
     }
 
+    /// Sets what a function curve shows. Gives whether it changed. No
+    /// generation moves: the overlay draws it on every frame.
+    pub fn set_function_live(&mut self, module: u32, widget: usize, live: crate::FunctionLive) -> bool {
+        if self.function_live.get(&(module, widget)) == Some(&live) {
+            return false;
+        }
+        self.function_live.insert((module, widget), live);
+        self.marks += 1;
+        true
+    }
+
+    /// What a function curve shows, if it has read anything.
+    pub fn function_live(&self, module: u32, widget: usize) -> Option<&crate::FunctionLive> {
+        self.function_live.get(&(module, widget))
+    }
+
+    /// Sets what a face of value bars shows. Gives whether it changed. No
+    /// generation moves: the overlay draws it on every frame.
+    pub fn set_value_bars_live(&mut self, module: u32, widget: usize, live: crate::ValueBarsLive) -> bool {
+        if self.value_bars_live.get(&(module, widget)) == Some(&live) {
+            return false;
+        }
+        self.value_bars_live.insert((module, widget), live);
+        self.marks += 1;
+        true
+    }
+
+    /// What a face of value bars shows, if it has read anything.
+    pub fn value_bars_live(&self, module: u32, widget: usize) -> Option<&crate::ValueBarsLive> {
+        self.value_bars_live.get(&(module, widget))
+    }
+
     /// Where a contour face's voice is, if it has read anything.
     pub fn contour_live(&self, module: u32, widget: usize) -> Option<&crate::ContourLive> {
         self.contour_live.get(&(module, widget))
@@ -248,6 +280,8 @@ impl PanelValues {
             FacePicture::Parts(_) => self.parts_live.get(&key).map(Newest::Parts),
             FacePicture::Taps(_) => self.taps_live.get(&key).filter(|live| live.shows()).map(Newest::Taps),
             FacePicture::Transfer(_) => self.transfer_live.get(&key).map(Newest::Transfer),
+            FacePicture::Function(_) => self.function_live.get(&key).map(Newest::Function),
+            FacePicture::ValueBars(_) => self.value_bars_live.get(&key).map(Newest::ValueBars),
             FacePicture::Slice => self.slice_live.get(&key).map(Newest::Slice),
             FacePicture::Stems(_) => self.stems_live.get(&key).map(Newest::Stems),
             FacePicture::Response

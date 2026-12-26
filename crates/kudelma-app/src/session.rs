@@ -148,6 +148,9 @@ pub(crate) struct PatchSession {
     /// What each face of part cells shows, by module (module-faces.md, The
     /// part cells).
     pub(crate) part_cells: BTreeMap<u32, crate::faces::parts::Shown>,
+    /// What each face of value bars shows, by module (module-faces.md, The
+    /// value bars).
+    pub(crate) stored_values: BTreeMap<u32, crate::faces::value_bars::Shown>,
     /// While motion is reduced, the last second of the faces whose band
     /// follows a modulated parameter, which no light reading brings: EQ's
     /// and Crossover's. A face that reads a display value keeps its ring on
@@ -417,6 +420,7 @@ impl PatchSession {
             face_ranges: BTreeMap::new(),
             voice_cells: BTreeMap::new(),
             part_cells: BTreeMap::new(),
+            stored_values: BTreeMap::new(),
             band_rings: std::collections::HashMap::new(),
             held_curves: Default::default(),
             held_positions: scene::HeldPositions::default(),

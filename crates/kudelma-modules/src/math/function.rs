@@ -3,8 +3,8 @@
 
 use kudelma_core::signal::hold_finite;
 use kudelma_core::{
-    Channels, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
-    ProcessContext, SignalType, Widget, param_index,
+    Channels, FaceDraw, FaceKind, FaceSpec, FunctionDraw, FunctionShape, Module, ModuleDescriptor, ModuleRole, Panel,
+    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 
 /// The choice names, in the order of the `function` parameter's values.
@@ -82,11 +82,40 @@ pub static FUNCTION: ModuleDescriptor = ModuleDescriptor {
     .integer()
     .choices(NAMES)],
     role: ModuleRole::Dsp(|_| Box::new(Function { choice: Choice::Power })),
-    panel: Panel::new(7, 3, &[Widget::select(0, 0, "function").wide(7)]),
+    panel: Panel::new(
+        12,
+        10,
+        &[
+            Widget::face(0, 0, 12, 7, &FUNCTION_FACE),
+            Widget::select(0, 7, "function").wide(12),
+        ],
+    ),
     displays: &[],
     data: &[],
     roles: &[],
 };
+
+/// The function curve: Out for each A at the B the module reads now, and a
+/// dot at A and Out (module-faces.md, The function curve).
+static FUNCTION_FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::Function,
+    handles: &[],
+    reads: &[],
+    mode: Some("function"),
+    draws: FaceDraw::Function(FunctionDraw {
+        a: "a",
+        b: "b",
+        output: "out",
+        apply: |params, a, b| chosen(params).apply(a, b),
+        shape: |params| chosen(params).shape(),
+        jumps: |params, b| chosen(params).jumps(b),
+    }),
+};
+
+/// The function that these parameters choose.
+fn chosen(params: &[f32]) -> Choice {
+    Choice::from_value(params[Function::FUNCTION])
+}
 
 /// The functions, in the order of [`NAMES`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -132,8 +161,39 @@ impl Choice {
         Self::ALL[index]
     }
 
+    /// The axes of the function's curve. They depend on the function alone,
+    /// never on A or B (module-faces.md, The function curve).
+    fn shape(self) -> FunctionShape {
+        let (across, up) = match self {
+            Self::Absolute => ([-1.0, 1.0], [0.0, 1.0]),
+            Self::Exponential => ([-1.0, 1.0], [0.0, 3.0]),
+            Self::Logarithm => ([0.0, 1.0], [-5.0, 0.0]),
+            Self::Sine | Self::Cosine => ([0.0, 1.0], [-1.0, 1.0]),
+            _ => ([-1.0, 1.0], [-1.0, 1.0]),
+        };
+        FunctionShape {
+            across,
+            up,
+            uses_b: self.uses_b(),
+            cycle: matches!(self, Self::Sine | Self::Cosine),
+        }
+    }
+
+    /// Where the function jumps on A's axis at this B: the first place, and
+    /// the distance to the next, 0 for one alone. Power and Root turn at 0,
+    /// where their sign does.
+    fn jumps(self, b: f32) -> Option<[f32; 2]> {
+        let size = b.abs();
+        let rounds = f64::from(size) >= NEAR_ZERO;
+        match self {
+            Self::Power | Self::Root | Self::Sign => Some([0.0, 0.0]),
+            Self::Round if rounds => Some([size * 0.5, size]),
+            Self::RoundDown | Self::RoundUp if rounds => Some([0.0, size]),
+            _ => None,
+        }
+    }
+
     /// True when the function reads B.
-    #[cfg(test)]
     pub(crate) fn uses_b(self) -> bool {
         !matches!(
             self,

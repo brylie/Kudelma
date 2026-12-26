@@ -519,7 +519,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     const { assert!(kudelma_style::DARK.faces.keys.width >= kudelma_style::DARK.faces.lamp.cell) };
     // A part cell fits its part's two rows, as a pair of rows stands.
     const { assert!(kudelma_style::DARK.faces.parts.height <= 2.0 * kudelma_canvas::ROW) };
-    let mut faces = [0; 25];
+    let mut faces = [0; 27];
     for d in kudelma_modules::registry().iter() {
         let Some((index, face)) = d.face() else { continue };
         let widget = &d.panel.widgets[index];
@@ -581,6 +581,8 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
             }
             kudelma_core::FaceKind::TimeTrace => (kudelma_style::DARK.faces.min.time_trace, 9),
             kudelma_core::FaceKind::Transfer => (kudelma_style::DARK.faces.min.contour, 10),
+            kudelma_core::FaceKind::ValueBars => (kudelma_style::DARK.faces.min.voices, 26),
+            kudelma_core::FaceKind::Function => (kudelma_style::DARK.faces.min.waveform, 25),
             kudelma_core::FaceKind::Notes => (kudelma_style::DARK.faces.min.notes, 12),
             kudelma_core::FaceKind::StateSpace => ([kudelma_style::DARK.faces.min.state_space; 2], 13),
             kudelma_core::FaceKind::Voices => (kudelma_style::DARK.faces.min.voices, 14),
@@ -633,6 +635,8 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         "Step Select, the Selector, the Distributor, State Machine, Number to Bits, Bits to Number, Notes to Gates, Logic, and Voice Split"
     );
     assert_eq!(faces[24], 1, "Stutter");
+    assert_eq!(faces[25], 1, "Function");
+    assert_eq!(faces[26], 1, "Value Queue");
     assert_eq!(
         faces[12], 5,
         "Strum, Note Hold, Note Repeat, Note Variation, and the Arpeggiator"

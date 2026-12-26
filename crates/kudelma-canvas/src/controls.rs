@@ -414,6 +414,10 @@ pub struct PanelValues {
     /// Where each transfer face's input lands now (module-faces.md, The
     /// level form).
     transfer_live: HashMap<(u32, usize), crate::TransferLive>,
+    /// What each function curve shows live.
+    function_live: HashMap<(u32, usize), crate::FunctionLive>,
+    /// What each face of value bars shows live.
+    value_bars_live: HashMap<(u32, usize), crate::ValueBarsLive>,
     bar_live: HashMap<(u32, usize), crate::BarLive>,
     /// How lit each lamp column's cells are now (module-faces.md, The lamp
     /// column).
@@ -490,6 +494,8 @@ impl PanelValues {
             contour_live: HashMap::new(),
             taps_live: HashMap::new(),
             transfer_live: HashMap::new(),
+            function_live: HashMap::new(),
+            value_bars_live: HashMap::new(),
             bar_live: HashMap::new(),
             lamps_live: HashMap::new(),
             voices_live: HashMap::new(),

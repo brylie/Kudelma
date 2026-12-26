@@ -220,6 +220,18 @@ impl CanvasModel<'_> {
                     shapes.extend(crate::face::taps::marks(layout, picture, live, self.style));
                 }
             }
+            (crate::face::FacePicture::ValueBars(picture), Some(values)) => {
+                let live = state.faces.value_bars((module, widget));
+                if let Some(live) = live.or_else(|| values.value_bars_live(module, widget)) {
+                    shapes.extend(crate::face::value_bars::marks(layout, picture, live, self.style));
+                }
+            }
+            (crate::face::FacePicture::Function(picture), Some(values)) => {
+                let live = state.faces.function((module, widget));
+                if let Some(live) = live.or_else(|| values.function_live(module, widget)) {
+                    shapes.extend(crate::face::function::marks(layout, picture, live, full, self.style));
+                }
+            }
             (crate::face::FacePicture::Transfer(_), Some(values)) => {
                 shapes.extend(self.transfer_marks(state, (module, widget), (layout, value), values, full));
             }
@@ -252,6 +264,8 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Parts(_)
                 | crate::face::FacePicture::Taps(_)
                 | crate::face::FacePicture::Transfer(_)
+                | crate::face::FacePicture::Function(_)
+                | crate::face::FacePicture::ValueBars(_)
                 | crate::face::FacePicture::Wave(_)
                 | crate::face::FacePicture::Slice
                 | crate::face::FacePicture::Stems(_)
