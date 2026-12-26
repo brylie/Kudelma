@@ -308,6 +308,11 @@ crate::group! {
         /// The room in a select list before its text, and the room its text
         /// leaves to the box's far edge for the mark.
         box_text: [Spacing; 2],
+        /// The down mark of a list that says what a step grid's row is for,
+        /// the room before its text, and the room its text leaves to the
+        /// box's far edge for the mark.
+        lane_list_arrow: Size,
+        lane_list_text: [Spacing; 2],
         /// The room before the text of a number as narrow as a knob.
         box_text_narrow: Spacing,
         /// A number's small arrows: how wide, and each stroke's thickness.
@@ -895,6 +900,13 @@ crate::group! {
         /// The highlighted row's edge, which marks it: its fill is close to
         /// the list's own.
         highlight_edge: Stroke,
+        /// The size of its text.
+        text: Size,
+        /// The room before the column of check marks.
+        lead: Spacing,
+        /// The room between a choice's name and the words beside it, and
+        /// after those words.
+        note_gap: Spacing,
         /// The column before every name that holds the chosen one's check
         /// mark.
         mark_column: Size,

@@ -115,6 +115,7 @@ mod qa_tests;
 mod question;
 mod recent;
 mod recovery;
+mod row_types;
 mod runtime_app;
 mod runtime_fields;
 #[cfg(test)]
@@ -434,7 +435,10 @@ enum Message {
         widget: usize,
     },
     /// Tab from the larger view's Close: back to its widget.
-    LargerWidget,
+    LargerWidget {
+        /// True to its last stop, false to its first.
+        back: bool,
+    },
     /// Show another of the sets a grid in the larger view can show, from 0,
     /// as its list picks.
     LargerLane(usize),
@@ -1097,7 +1101,7 @@ impl Message {
             | Self::CloseHelp
             | Self::CloseLarger
             | Self::OpenLarger { .. }
-            | Self::LargerWidget
+            | Self::LargerWidget { .. }
             | Self::LargerLane(_)
             | Self::HelpExample
             | Self::HelpLink(_)
@@ -3076,7 +3080,7 @@ impl App {
                 self.overlays.close_tile_menu();
                 self.open_larger(self.view_of_tile(tile), tile, widget);
             }
-            Message::LargerWidget => self.focus_larger_widget(),
+            Message::LargerWidget { back } => self.focus_larger_widget(back),
             Message::LargerLane(lane) => self.pick_larger_lane(lane),
             Message::RowDrag(row, phase, at) => self.row_drag(row, phase, at),
             Message::TogglePane => self.toggle_pane(),

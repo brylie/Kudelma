@@ -102,6 +102,11 @@ pub struct ParamOptions {
     /// steps of 1, or empty. Set with [`ParamSpec::choices`].
     /// Spec: `docs/design/panels.md`, Choice names.
     pub choices: &'static [&'static str],
+    /// A few words for each of `choices`, or empty: an open list shows them
+    /// beside the choice, and a screen reader hears them as its
+    /// description. Set with [`ParamSpec::choice_notes`].
+    /// Spec: `docs/design/panel-widgets.md`, Select list.
+    pub choice_notes: &'static [&'static str],
     /// The choices held back, as places in `choices` counted from 0, or
     /// empty. A held choice is a valid value with its own name and place,
     /// so a patch that holds it plays, but no list offers it. Set with
@@ -373,6 +378,7 @@ impl ParamOptions {
         mapping: ParamMapping::Linear,
         smooth_seconds: 0.0,
         choices: &[],
+        choice_notes: &[],
         held_back: &[],
         count_choices: None,
         ranges: &[],
@@ -1191,6 +1197,14 @@ impl ParamSpec {
     /// an empty name. Spec: `docs/design/panels.md`, Choice names.
     pub const fn choices(mut self, names: &'static [&'static str]) -> Self {
         self.options.choices = names;
+        self
+    }
+
+    /// Says a few words about each choice, in the order of its names: what it
+    /// does, where the name alone does not say it. The registry refuses
+    /// another count than the choices', and an empty note.
+    pub const fn choice_notes(mut self, notes: &'static [&'static str]) -> Self {
+        self.options.choice_notes = notes;
         self
     }
 

@@ -1616,6 +1616,36 @@
           }
         }
       },
+      "lane_list_arrow": {
+        "$type": "dimension",
+        "$value": { "value": 7, "unit": "px" },
+        "$description": "The down mark of a list that says what a step grid's row is for, the room before its text, and the room its text leaves to the box's far edge for the mark.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "lane_list_text": {
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 6, "unit": "px" },
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "spacing"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 14, "unit": "px" },
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "spacing"
+            }
+          }
+        }
+      },
       "box_text_narrow": {
         "$type": "dimension",
         "$value": { "value": 8, "unit": "px" },
@@ -4244,6 +4274,36 @@
           "org.kudelma": {
             "kind": "stroke",
             "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "text": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "The size of its text.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "lead": {
+        "$type": "dimension",
+        "$value": { "value": 7, "unit": "px" },
+        "$description": "The room before the column of check marks.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "note_gap": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "The room between a choice's name and the words beside it, and after those words.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
           }
         }
       },

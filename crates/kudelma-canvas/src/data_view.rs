@@ -53,6 +53,10 @@ const GROUPED_PITCH: f32 = kudelma_style::DARK.canvas.controls.cell_grouped_pitc
 /// grid with more than one lane, as the panel description has it.
 pub const LABEL_UNITS: u8 = 3;
 
+/// Grid units of the column of lists that say what each lane is for: a
+/// number, a short word, and the list's down mark, "2 Pitch".
+pub const KIND_UNITS: u8 = 4;
+
 /// Grid units of the row under a grid that scrolls, which holds its
 /// scrollbar: as tall as a lane, as the panel description has it.
 pub const BAR_UNITS: u8 = 2;
@@ -209,8 +213,9 @@ pub struct GridView {
     /// notes, the steps of the tuning.
     pub steps: u8,
     /// Grid units of the column of lane names, on a rows grid of more than
-    /// one lane: [`LABEL_UNITS`] on a tile, and as wide as its names need in
-    /// the larger view ([`Self::with_whole_names`]).
+    /// one lane: [`LABEL_UNITS`], or the width of a row's list where the
+    /// lanes say what they are for, and as wide as its names need in the
+    /// larger view ([`Self::with_whole_names`]).
     pub names: u8,
     /// True in the larger view: every step is drawn, rows in blocks of
     /// [`BLOCK_STEPS`], with a number over each step. On a tile, false: the
@@ -253,7 +258,7 @@ impl GridView {
     /// name, as far as the whole grid then fits in `room`, a width in canvas
     /// units. Never narrower than a tile's.
     pub fn with_whole_names(mut self, room: f32) -> Self {
-        self.names = LABEL_UNITS;
+        self.names = if self.says_kinds() { KIND_UNITS } else { LABEL_UNITS };
         let fits = |view: &Self| view.larger_size().is_some_and(|size| size.width <= room);
         let cut = |view: &Self| (0..view.lanes.len()).any(|lane| view.lane_name(lane) != view.column_name(lane));
         while self.label_units() > 0 && self.names < u8::MAX && cut(&self) {
@@ -456,16 +461,14 @@ impl GridView {
     }
 
     /// Grid units of the column of lane names: [`Self::names`] in the larger
-    /// view with more than one lane, and [`LABEL_UNITS`] on a tile whose
-    /// lanes say what they are for. Other tiles' rows have none: the threads to
-    /// the outputs say which row is which, and a cell's hover text and its
-    /// node name the row. A grid of one lane has none: its lane's name is its
+    /// view with more than one lane. A tile's rows have none: the threads to
+    /// the outputs say which row is which, a cell's hover text and its node
+    /// name the row, and lanes that say what they are for have lists of their
+    /// own left of the grid. A grid of one lane has none: its lane's name is its
     /// caption, in a row under its cells.
     pub fn label_units(&self) -> u8 {
         if self.larger && self.lanes.len() > 1 && self.layout == GridLayout::Rows {
             self.names
-        } else if self.says_kinds() {
-            LABEL_UNITS
         } else {
             0
         }
@@ -491,10 +494,7 @@ impl GridView {
         let bar = if self.scrolls { BAR_UNITS } else { 0 };
         let height = CELL_UNITS * lanes + 1 + bar + caption;
         let cells = (self.cells_width() / GRID).ceil() as u8;
-        (
-            cells.saturating_add(if self.larger { 0 } else { self.label_units() }),
-            height,
-        )
+        (cells, height)
     }
 
     /// The room for a lane's name, in canvas units, in the column or in the

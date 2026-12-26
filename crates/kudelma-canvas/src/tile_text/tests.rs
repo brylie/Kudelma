@@ -54,6 +54,7 @@ fn module() -> ModuleView {
                 widget(WidgetViewKind::TOGGLE, 0, 3, "Drive"),
                 widget(
                     WidgetViewKind::Select {
+                        words: Default::default(),
                         icons: Vec::new(),
                         held: &[],
                         options: vec!["12".into(), "24".into()],

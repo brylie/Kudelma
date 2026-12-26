@@ -377,6 +377,12 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
             } else {
                 NameSide::Above
             });
+            // A list that says what a grid's row is for has the row's number.
+            let kind = if w.kind == WidgetKind::Select {
+                kind.in_lane(crate::row_types::list_lane(d, w.bind()))
+            } else {
+                kind
+            };
             let (label, hover) = if matches!(w.kind, WidgetKind::Keys { .. } | WidgetKind::Crossings { .. }) {
                 // No caption and no hover text of the whole: the name on the
                 // C key says where the keys are, and a crossing grid's
@@ -2725,6 +2731,7 @@ pub fn build_with_clock(
                         &node.params,
                         controller.last_report().width(OutputRef { module: id, port }),
                     )
+                    .sending(d.lane_sends(port, &node.params))
                 })
                 .collect();
             if let Some(unknown) = &node.unknown {

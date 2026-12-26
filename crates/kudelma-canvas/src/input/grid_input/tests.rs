@@ -309,10 +309,12 @@ fn alt_draws_a_line_across_the_lane() {
         [
             pressed(BOTH, 3, false),
             edit(
-                GridEdit::Value {
+                // A draw, which leaves the gate alone, not a value, which
+                // turns the step on.
+                GridEdit::Draw {
                     lane: BOTH,
-                    step: 3,
-                    value: height(start)
+                    from: (3, height(start)),
+                    to: (3, height(start))
                 },
                 false
             ),
@@ -392,6 +394,39 @@ fn a_cell_of_both_lanes_flips_on_release_and_drags_its_value() {
         )]
     );
     assert_eq!(grid_events(release(&canvas, &mut state, up, now)), [released(true)]);
+}
+
+/// A drag that starts on a step that is off sends its value as it passes the
+/// click slop, also where the value stays as it is: sideways, or down at 0.
+/// The app turns the step on with it. A step that is on, or a drag within
+/// the slop, sends nothing for a value that stays.
+#[test]
+fn a_drag_on_a_step_that_is_off_sends_its_value_at_once() {
+    let (scene, views, selected) = (scene(), views(), BTreeSet::new());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let now = Instant::now();
+    // Step 0 is on and step 1 is off, both at 0.25.
+    for (step, sent) in [(1, 1), (0, 0)] {
+        let mut state = state();
+        let at = cell(&canvas, BOTH, step, STILL);
+        press(&canvas, &mut state, at, now);
+        let aside = at + Vector::new(CLICK_SLOP + 1.0, 0.0);
+        let events = grid_events(drag(&canvas, &mut state, aside, now));
+        assert_eq!(events.len(), sent, "{events:?}");
+        if sent == 1 {
+            let set = GridEdit::Value {
+                lane: BOTH,
+                step,
+                value: 0.25,
+            };
+            assert_eq!(events, [edit(set, true)]);
+        }
+        let more = aside + Vector::new(1.0, 0.0);
+        assert!(
+            grid_events(drag(&canvas, &mut state, more, now)).is_empty(),
+            "sent once"
+        );
+    }
 }
 
 /// A second press on a clicked cell, near the first and within the

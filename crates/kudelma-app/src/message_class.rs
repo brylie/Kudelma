@@ -119,7 +119,7 @@ impl Message {
             | Self::Larger(_)
             | Self::CloseLarger
             | Self::OpenLarger { .. }
-            | Self::LargerWidget
+            | Self::LargerWidget { .. }
             | Self::LargerLane(_)
             | Self::RowDrag(..)
             | Self::Key(_)

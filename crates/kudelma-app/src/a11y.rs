@@ -423,6 +423,13 @@ impl crate::App {
                             );
                         }
                         let owner = ModuleId(tile.id);
+                        // What the hover text's first line says too.
+                        if output
+                            && let Some(node) = graph.node(owner)
+                            && let Some(sends) = node.descriptor.lane_sends(index, &node.params)
+                        {
+                            description.push_str(&format!(". Sends {sends}"));
+                        }
                         if let Some(port_use) = crate::faces::lamps::port_use(graph, owner, output, index) {
                             description.push_str(&format!(". {}", port_use.words));
                         }

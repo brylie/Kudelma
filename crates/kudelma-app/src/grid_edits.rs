@@ -26,6 +26,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 #[cfg(test)]
+pub(crate) mod step_drag_tests;
+#[cfg(test)]
 mod tests;
 
 /// What the status line and the larger view say of a keys grid with every
@@ -175,20 +177,36 @@ impl GridSend {
     }
 }
 
+/// What the cells of the lane an edit is on hold, as far as a value set in
+/// one goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Cells {
+    /// A value, or a gate, alone.
+    Values,
+    /// A bar: a value in the edit is its height, and the pattern gets its
+    /// plain gain.
+    Bars,
+    /// A gate and a value: a value set on a step that is off turns it on.
+    Both,
+}
+
 /// The pattern `edit`, made while the grid showed `shows`, makes of
 /// `pattern`, or `None` when it changes nothing. `default` is the slot's
 /// played default, which a reset brings the shown part of a step back to:
 /// its gate and value in the Value view, or else the attribute alone
-/// (panel-widgets.md, Step grid, Step attributes). On `bars`, a value in the
-/// edit is a bar's height, and the pattern gets its plain gain.
+/// (panel-widgets.md, Step grid, Step attributes). `cells` says what a value
+/// in the edit means besides the value itself.
 pub(crate) fn edited(
     pattern: &Pattern,
     default: &Pattern,
     edit: &GridEdit,
     shows: GridAttribute,
-    bars: bool,
+    cells: Cells,
 ) -> Option<Pattern> {
-    let level = |value: f32| if bars { kudelma_canvas::bar_gain(value) } else { value };
+    let level = |value: f32| match cells {
+        Cells::Bars => kudelma_canvas::bar_gain(value),
+        Cells::Values | Cells::Both => value,
+    };
     let reset = |lane: usize, step: usize| (step, reset(pattern.step(lane, step), default.step(lane, step), shows));
     let (lane, changes): (usize, Vec<(usize, Step)>) = match edit {
         GridEdit::Set { lane, steps, on } => (
@@ -200,7 +218,14 @@ pub(crate) fn edited(
         ),
         GridEdit::Value { lane, step, value } => (
             *lane,
-            vec![(*step, set_value(pattern.step(*lane, *step), shows, level(*value)))],
+            vec![(*step, {
+                let set = set_value(pattern.step(*lane, *step), shows, level(*value));
+                // A value set on a step that is off is never heard, so the
+                // step turns on with it (panel-widgets.md, Step grid,
+                // Pointer). A drawn value leaves the rhythm as it is.
+                let on = set.on || (cells == Cells::Both && shows == GridAttribute::Value);
+                Step { on, ..set }
+            })],
         ),
         GridEdit::Draw { lane, from, to } => (*lane, drawn(pattern, *lane, *from, *to, shows, level)),
         GridEdit::Reset { lane, step } => (*lane, vec![reset(*lane, *step)]),
@@ -381,7 +406,15 @@ impl App {
                 .and_then(pattern_of)
                 .unwrap_or_else(|| default.clone()),
         };
+        // A step of a row that says its type resets to that type's start.
+        let default = crate::row_types::resets_to(node.descriptor, slot, &node.params, default);
         Some((pattern, default))
+    }
+
+    /// What `module`'s slot `slot` plays now, an edit that waits to be sent
+    /// included.
+    pub(crate) fn pattern_now(&self, module: ModuleId, slot: usize) -> Option<Arc<Pattern>> {
+        Some(self.grid_pattern(module, slot)?.0)
     }
 
     /// What `module`'s slot `slot` plays at its default: what Escape puts
@@ -501,9 +534,13 @@ impl App {
         }
         // The canvas counts the lanes it draws; the slot may hold more.
         let lane = self.session.data_widgets.slot_lane(tile, widget, edit.lane());
-        let bars = self.grid_is_bars(tile, widget);
+        let cells = match self.grid_lane_kind(tile, widget, edit.lane()) {
+            _ if self.grid_is_bars(tile, widget) => Cells::Bars,
+            Some(LaneKind::Both) => Cells::Both,
+            _ => Cells::Values,
+        };
         if let Some((pattern, default)) = self.grid_pattern(module, slot)
-            && let Some(next) = edited(&pattern, &default, &edit.in_lane(lane), shows, bars)
+            && let Some(next) = edited(&pattern, &default, &edit.in_lane(lane), shows, cells)
         {
             let had_notes = !self.session.data_widgets.no_notes(tile, widget);
             self.put_unsent(module, slot, SlotData::Pattern(Arc::new(next)), moving);

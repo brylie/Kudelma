@@ -1270,7 +1270,13 @@ impl CanvasModel<'_> {
         let Some(rect) = self.select_popup_bounds(state, Rect::new(Point::ORIGIN, bounds.size())) else {
             return;
         };
-        let Some(WidgetViewKind::Select { options, icons, .. }) = self.widget_kind(module, widget) else {
+        let Some(WidgetViewKind::Select {
+            options,
+            icons,
+            words: about,
+            ..
+        }) = self.widget_kind(module, widget)
+        else {
             return;
         };
         let at = Point::new(bounds.x + rect.x, bounds.y + rect.y);
@@ -1314,7 +1320,7 @@ impl CanvasModel<'_> {
                 // starts at the same place.
                 let mark = self.style.canvas.select.mark_column;
                 let middle = at.y + SELECT_ROW_PX * (row + 0.5);
-                let words = |text, x: f32, width: f32| TextRun {
+                let words = |text, x: f32, width: f32, colour| TextRun {
                     text,
                     anchor: Point::new(x, middle),
                     bounds: Size::new(width, 17.0),
@@ -1322,14 +1328,15 @@ impl CanvasModel<'_> {
                     vertical: Vertical::Center,
                     // The check mark is not in every interface font; full
                     // shaping falls back to a font that has it.
-                    style: plain(12.0, 1.2),
+                    style: plain(self.style.canvas.select.text, 1.2),
                     wrap: false,
-                    colour: self.style.surfaces.text,
+                    colour,
                     clip: bounds,
                 };
-                let left = at.x + 7.0;
+                let left = at.x + self.style.canvas.select.lead;
+                let bright = self.style.surfaces.text;
                 if chosen {
-                    painter.text(&words("✓", left, mark));
+                    painter.text(&words("✓", left, mark, bright));
                 }
                 let mut start = left + mark;
                 if let Some(&icon) = icons.get(place) {
@@ -1343,7 +1350,19 @@ impl CanvasModel<'_> {
                     };
                     painter.icon(&self.choice_icon_run(icon, place, colour, bounds));
                 }
-                painter.text(&words(option.as_str(), start, at.x + rect.width - 5.0 - start));
+                let end = at.x + rect.width - 5.0;
+                painter.text(&words(option.as_str(), start, end - start, bright));
+                if let Some(&note) = about.notes.get(place) {
+                    let from = at.x + self.note_start(options);
+                    // As bright as its choice on the lit row, whose fill is
+                    // lighter than the list's.
+                    let colour = if index == popup.highlight {
+                        bright
+                    } else {
+                        self.style.surfaces.text_dim
+                    };
+                    painter.text(&words(note, from, end - from, colour));
+                }
             }
             // A longer list has a bar at its right edge. Its length and place
             // show how much is out of view (rule 8: a shape, not a colour).

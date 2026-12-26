@@ -24,7 +24,7 @@ pub const KEYS_LEARN_HINT: &str = "The keys cannot be learned.";
 /// What the status line says over a value cell.
 pub const VALUE_HINT: &str = "Drag up or down to change. Alt-drag to draw. Double-click to reset.";
 /// What the status line says over a cell of both lanes.
-pub const BOTH_HINT: &str = "Click to flip. Drag up or down to change the value. Alt-drag to draw.";
+pub const BOTH_HINT: &str = "Click to flip. Drag up or down to set the value and turn it on. Alt-drag to draw values.";
 /// What the status line says over a chord cell, which takes no press.
 pub const CHORD_HINT: &str = "Chords are set by the module.";
 /// [`GATE_HINT`] on a grid that has somewhere to scroll.
@@ -33,8 +33,7 @@ pub const GATE_SCROLL_HINT: &str = "Click to flip. Drag to paint a run. Shift an
 pub const VALUE_SCROLL_HINT: &str =
     "Drag up or down to change. Alt-drag to draw. Double-click to reset. Shift and the wheel scrolls.";
 /// [`BOTH_HINT`] on a grid that has somewhere to scroll.
-pub const BOTH_SCROLL_HINT: &str =
-    "Click to flip. Drag up or down to change the value. Alt-drag to draw. Shift and the wheel scrolls.";
+pub const BOTH_SCROLL_HINT: &str = "Click to flip. Drag up or down to set the value and turn it on. Alt-drag to draw values. Shift and the wheel scrolls.";
 /// [`CHORD_HINT`] on a grid that has somewhere to scroll.
 pub const CHORD_SCROLL_HINT: &str = "Chords are set by the module. Shift and the wheel scrolls.";
 /// What the status line says over a chord cell of a grid with chord lists
@@ -58,7 +57,7 @@ pub(super) enum GridDrag {
     Value { drag: ValueDrag, last: f32, value: f32 },
     /// A cell of both lanes: the gate `on` flips at release if the pointer
     /// stayed within the click slop; past it, the drag changes the value,
-    /// as [`GridDrag::Value`] does.
+    /// as [`GridDrag::Value`] does, and turns a step that is off on.
     Both {
         drag: ValueDrag,
         last: f32,
@@ -361,7 +360,14 @@ impl CanvasModel<'_> {
         } else if drawing {
             let world = state.camera.to_world(screen);
             let value = view.value_at(origin, (lane, step), world.y, self.style.canvas.controls.cell_inset);
-            edit(out, GridEdit::Value { lane, step, value });
+            // On a cell of both lanes, a draw from the cell to itself: a drawn
+            // value never turns a step on, as a dragged one does.
+            let at = (step, value);
+            let drawn = match form {
+                LaneForm::Both => GridEdit::Draw { lane, from: at, to: at },
+                _ => GridEdit::Value { lane, step, value },
+            };
+            edit(out, drawn);
             GridDrag::Draw { last: (step, value) }
         } else {
             let drag = ValueDrag::KNOB;
@@ -437,7 +443,8 @@ impl CanvasModel<'_> {
             return;
         };
         let (module, widget, lane, step, shows) = (*module, *widget, *lane, *step, *shows);
-        if !*moved && start.distance(screen) > CLICK_SLOP {
+        let began = !*moved && start.distance(screen) > CLICK_SLOP;
+        if began {
             *moved = true;
             // A pressed cell's fill ends here.
             out.redraw();
@@ -461,6 +468,10 @@ impl CanvasModel<'_> {
         let Some(end) = drawn.checked_sub(1) else {
             return;
         };
+        // The value drag starts here on a step that is off, so the step turns
+        // on, also where the value stays as it is, as at 0 (panel-widgets.md,
+        // Step grid, Pointer).
+        let turns_on = began && matches!(drag, GridDrag::Both { on: false, .. });
         match drag {
             GridDrag::Paint { on, last, at } if view.layout == crate::GridLayout::Keys => {
                 // Each key the pointer passes, and none between two keys in
@@ -517,7 +528,7 @@ impl CanvasModel<'_> {
                 // Shift in the middle never makes it jump.
                 let next = drag.moved(*value, along - *last, fine || data.is_bars());
                 *last = along;
-                if next != *value {
+                if next != *value || turns_on {
                     *value = next;
                     send(GridEdit::Value {
                         lane,

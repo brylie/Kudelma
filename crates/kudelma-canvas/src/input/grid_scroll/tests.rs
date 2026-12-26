@@ -688,7 +688,7 @@ fn the_hints_on_a_grid_that_scrolls() {
     }
     assert_eq!(
         BOTH_SCROLL_HINT,
-        "Click to flip. Drag up or down to change the value. Alt-drag to draw. Shift and the wheel scrolls."
+        "Click to flip. Drag up or down to set the value and turn it on. Alt-drag to draw values. Shift and the wheel scrolls."
     );
     let rig = Rig::new(12);
     let model = CanvasModel::new(&rig.scene, &rig.selected).data(&rig.views);

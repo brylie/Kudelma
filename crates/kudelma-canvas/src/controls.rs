@@ -1227,11 +1227,17 @@ impl ControlGeometry {
                         // down mark (panel-widgets.md, App list).
                         if !opens_nothing(widget) {
                             let controls = &style.canvas.controls;
-                            let arrow_x = box_rect.x + box_rect.width - controls.arrow_inset;
-                            let centre = Point::new(arrow_x + controls.arrow[0] * 0.5, box_rect.center_y());
+                            let end = box_rect.x + box_rect.width;
+                            // A row's list is narrow, so its mark is smaller
+                            // and nearer the edge.
+                            let (x, base) = match widget.kind.list_lane() {
+                                Some(_) => (end - controls.lane_list_text[1] * 0.5, controls.lane_list_arrow),
+                                None => (end - controls.arrow_inset + controls.arrow[0] * 0.5, controls.arrow[0]),
+                            };
+                            let centre = Point::new(x, box_rect.center_y());
                             // A plain triangle: three stacked strokes read as
                             // a filter sign at 200%.
-                            shapes.extend(triangle(centre, Pointing::Down, controls.arrow[0], style));
+                            shapes.extend(triangle(centre, Pointing::Down, base, style));
                         }
                     }
                     WidgetViewKind::TwoWay { .. } => {

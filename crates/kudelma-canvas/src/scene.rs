@@ -116,48 +116,6 @@ impl HoverText {
     }
 }
 
-/// One input or output port.
-#[derive(Debug, Clone)]
-pub struct PortView {
-    /// Label shown next to the port when zoomed in.
-    pub label: String,
-    /// Shown below the label when the pointer rests on the port.
-    pub hover: HoverText,
-    /// The signal it carries: the canvas draws its jack and its cables in
-    /// this role's colour, read from the style (ADR-0054).
-    pub signal: SignalRole,
-    /// Marker shape.
-    pub shape: PortShape,
-    /// On an output: how many modulation assignments it drives, counting
-    /// those that are off. 0 shows no badge (`docs/design/modulation.md`,
-    /// Seeing assignments).
-    pub badge: u32,
-    /// On an input with no cable: the transport signal it follows, if its
-    /// default is one. `Some` shows the clock mark (panels.md, Clock mark on
-    /// transport inputs). The app sets it from the descriptor and the cables.
-    pub follows_transport: Option<TransportSignal>,
-    /// True while the module does not use this port as it is set, as an
-    /// output past its count: its label is dim, and so is its jack while it
-    /// has no cable. It still takes one. The app says why in the hover text
-    /// (module-faces.md, Past the count).
-    pub unused: bool,
-}
-
-impl PortView {
-    /// A port in use, with no badge and no clock mark.
-    pub fn new(label: String, hover: HoverText, signal: SignalRole, shape: PortShape) -> Self {
-        Self {
-            label,
-            hover,
-            signal,
-            shape,
-            badge: 0,
-            follows_transport: None,
-            unused: false,
-        }
-    }
-}
-
 /// The label and hover text of one value of a widget that binds two. Each
 /// edge of an XY pad and each handle of a range has its parameter's text
 /// (panel-widgets.md, XY pad).
@@ -273,6 +231,8 @@ pub enum WidgetViewKind {
         /// choice the app gives, bound to no parameter (panel-widgets.md,
         /// App list). `None` for a select list of a parameter.
         app: Option<AppList>,
+        /// What it says besides its choices.
+        words: ListWords,
         /// The side its name is on.
         name: NameSide,
     },
@@ -412,6 +372,18 @@ impl WidgetViewKind {
         name: NameSide::Above,
         beside: None,
     };
+}
+
+/// What a select list says besides its choices.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ListWords {
+    /// The row of a step grid it says the kind of, counted from 0: the box
+    /// has the row's number before the choice, "2 Pitch" (panel-widgets.md,
+    /// Step grid, What a lane is for).
+    pub lane: Option<u8>,
+    /// A few words for each choice, or empty. The open list has them beside
+    /// the choice.
+    pub notes: &'static [&'static str],
 }
 
 /// What makes a select list an app list (panel-widgets.md, App list): its
@@ -1973,6 +1945,8 @@ mod driven;
 mod meters;
 mod modulations;
 mod placement;
+mod port_view;
 #[cfg(test)]
 pub(crate) mod tests;
+pub use port_view::PortView;
 mod widget_kind;

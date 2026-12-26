@@ -459,7 +459,7 @@ impl CanvasModel<'_> {
                     Some(badge) => marker.union(badge),
                     None => marker,
                 };
-                Some((view.label.as_str().into(), &view.hover, None, anchor))
+                Some((view.hover_title().into(), &view.hover, None, anchor))
             }
             HoverTarget::Second(id, widget) => {
                 let module = self.scene.module(id)?;
