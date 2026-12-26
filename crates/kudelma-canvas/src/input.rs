@@ -1764,6 +1764,7 @@ impl Interaction {
             Self::Grid { drag, moved, .. } => match drag {
                 grid_input::GridDrag::Value { drag, .. } => drag_cursor(drag),
                 grid_input::GridDrag::Both { drag, .. } if *moved => drag_cursor(drag),
+                grid_input::GridDrag::Root { .. } => Cursor::ResizeHorizontal,
                 _ => Cursor::Pointer,
             },
             // A bend goes up and down; a point follows the pointer.

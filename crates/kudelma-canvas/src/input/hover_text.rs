@@ -342,6 +342,7 @@ impl CanvasModel<'_> {
                 Some(kind) if kind.is_one_number() => drag_cursor(&self.value_drag(module, widget, state.camera.zoom)),
                 _ => Cursor::Pointer,
             },
+            Some(Hit::Grid { .. }) if self.lit_root(state).is_some() => Cursor::ResizeHorizontal,
             // A grid's expand mark is a button.
             Some(Hit::Grid {
                 module,

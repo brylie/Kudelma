@@ -46,6 +46,9 @@ pub const CHORD_LARGER_HINT: &str = "Click to select. The lists on its panel set
 /// [`CHORD_PICK_HINT`] on a grid that has somewhere to scroll.
 pub const CHORD_PICK_SCROLL_HINT: &str = "Click to select. The lists below set its chord. Shift and the wheel scrolls.";
 
+/// What the status line says over the root's bar of a keys grid.
+pub const ROOT_HINT: &str = "Drag to move the root. The notes stay.";
+
 /// How a press on a step grid's cell goes on while the pointer is down.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum GridDrag {
@@ -68,6 +71,9 @@ pub(super) enum GridDrag {
     /// Alt held, or a plain drag on bars: each cell the pointer passes takes
     /// the value of its height in the lane. `last` is the step and value sent last.
     Draw { last: (usize, f32) },
+    /// The root's bar of a keys grid: the root goes to the note nearest the
+    /// pointer. `last` is the root sent last.
+    Root { last: usize },
     /// The second press of a double-click reset the cell: the rest of the
     /// drag changes nothing.
     Done,
@@ -107,6 +113,76 @@ impl CanvasModel<'_> {
                 .and_then(|(_, origin, data)| view.cell_at(origin, data, world));
             Some((index, cell))
         })
+    }
+
+    /// The root of the keys grid at `widget` when `world` is where a press
+    /// takes its bar.
+    pub(super) fn root_bar_at(&self, module: u32, widget: usize, world: Point) -> Option<usize> {
+        let (view, place, data) = self.grid_parts(module, widget)?;
+        let root = data.notes.as_ref()?.root?;
+        let drawn = view.in_view(place, data, 0).contains(&root);
+        (drawn && view.root_holds(place, root, world)).then_some(root)
+    }
+
+    /// The grid whose root's bar is lit, with the root: the one a drag moves,
+    /// or the one under the pointer, as a handle is.
+    pub(in crate::input) fn lit_root(&self, state: &CanvasInput) -> Option<(u32, usize, usize)> {
+        if let Interaction::Grid {
+            module,
+            widget,
+            drag: GridDrag::Root { .. },
+            ..
+        } = state.interaction
+        {
+            let root = self.grid_parts(module, widget)?.2.notes.as_ref()?.root?;
+            return Some((module, widget, root));
+        }
+        let Some(Hit::Grid {
+            module,
+            widget,
+            cell: None,
+        }) = state.hover
+        else {
+            return None;
+        };
+        let idle = matches!(state.interaction, Interaction::Idle);
+        let root = self.root_bar_at(module, widget, state.cursor.filter(|_| idle)?)?;
+        Some((module, widget, root))
+    }
+
+    /// A press on the root's bar of a keys grid: the grid's gesture, which
+    /// moves the root and changes no note.
+    fn press_root(
+        &self,
+        state: &mut CanvasInput,
+        (module, widget, root): (u32, usize, usize),
+        screen: Point,
+        out: &mut Reaction,
+    ) {
+        let shows = self
+            .grid_parts(module, widget)
+            .map_or(crate::GridAttribute::Value, |(_, _, data)| data.shows);
+        self.emit(
+            out,
+            CanvasEvent::GridPress {
+                module,
+                widget,
+                lane: 0,
+                step: root,
+                again: false,
+            },
+        );
+        state.interaction = Interaction::Grid {
+            module,
+            widget,
+            lane: 0,
+            step: root,
+            start: screen,
+            moved: false,
+            drag: GridDrag::Root { last: root },
+            shows,
+            due: None,
+        };
     }
 
     /// True when `world` is in the square that takes a press of the expand
@@ -240,9 +316,10 @@ impl CanvasModel<'_> {
                 module,
                 widget,
                 cell: None,
-            }) if idle => state
-                .cursor
-                .and_then(|world| self.scroll_hint_at(module, widget, world)),
+            }) if idle => state.cursor.and_then(|world| {
+                (self.root_bar_at(module, widget, world).map(|_| ROOT_HINT))
+                    .or_else(|| self.scroll_hint_at(module, widget, world))
+            }),
             _ => None,
         });
         if state.grid_hint != hint {
@@ -282,6 +359,10 @@ impl CanvasModel<'_> {
         let click = state.last_grid_click.take();
         let Some((lane, step)) = cell else {
             let world = state.camera.to_world(screen);
+            if let Some(root) = self.root_bar_at(module, widget, world) {
+                self.press_root(state, (module, widget, root), screen, out);
+                return;
+            }
             if self.expands_at(module, widget, world) {
                 // The mark opens the larger view on release, as a button
                 // does; a drag from it moves the tile, as from a curve's.
@@ -546,6 +627,17 @@ impl CanvasModel<'_> {
                     *last = next;
                 }
             }
+            GridDrag::Root { last } => {
+                // Within the click slop the press may be a click, which
+                // moves nothing.
+                if *moved
+                    && let Some(next) = view.root_at(origin, data, *last, world)
+                    && next != *last
+                {
+                    *last = next;
+                    send(GridEdit::Root { lane, step: next });
+                }
+            }
             GridDrag::Done => {}
         }
     }
@@ -586,7 +678,8 @@ impl CanvasModel<'_> {
                 },
             );
         }
-        if !moved && drag != GridDrag::Done {
+        let root = matches!(drag, GridDrag::Root { .. });
+        if !moved && drag != GridDrag::Done && !root {
             state.last_grid_click = Some(GridClick {
                 at: now,
                 module,
@@ -600,7 +693,9 @@ impl CanvasModel<'_> {
             CanvasEvent::GridRelease {
                 module,
                 widget,
-                moved,
+                // A click on the root's bar is never half of a double-click,
+                // so its step does not wait for one.
+                moved: moved || root,
                 hold_for: DOUBLE_CLICK,
             },
         );

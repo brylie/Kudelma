@@ -1203,6 +1203,61 @@ fn a_paint_over_keys_takes_only_the_keys_it_passes() {
     assert_eq!(grid_events(up), [set(3)], "E flat, over them");
 }
 
+/// A keys grid of 12 notes with C on and E flat as its root, and its data.
+fn rooted_keys() -> (Scene, DataViews) {
+    let mut tile = ring_scene().module(TILE).unwrap().clone();
+    if let WidgetViewKind::Grid(view) = &mut tile.panel.widgets[GRID_WIDGET].kind {
+        view.layout = crate::GridLayout::Keys;
+        view.notes = crate::NoteSet::Rooted;
+        (view.across, view.steps) = (12, 12);
+    }
+    let mut views = DataViews::default();
+    let data = GridData {
+        lanes: vec![vec![GridCell::new(false, 0.0); 12]],
+        notes: Some(crate::GridNotes {
+            root: Some(3),
+            ..crate::GridNotes::default()
+        }),
+        ..GridData::default()
+    };
+    views.set(TILE, GRID_WIDGET, data);
+    (Scene::new(vec![tile], Vec::new()), views)
+}
+
+/// The root's bar is a handle: it is lit under the pointer, a drag of it
+/// moves the root to the note nearest across, the upper keys too, and no
+/// edit sets a note. A click on it moves nothing (panel-widgets.md, Step
+/// grid, Layouts, Marks on a key).
+#[test]
+fn a_drag_of_the_roots_bar_moves_the_root_alone() {
+    let (scene, views) = rooted_keys();
+    let selected = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = state();
+    let now = Instant::now();
+    // The upper keys are 2 units high with their marks a unit over them.
+    let bar = cell(&canvas, GATE, 3, Vector::new(0.0, -1.5 * crate::GRID));
+    assert_eq!(canvas.lit_root(&state), None);
+    let _ = pointer(&canvas, &mut state, PointerEvent::Moved, bar, now);
+    assert_eq!(canvas.lit_root(&state), Some((TILE, GRID_WIDGET, 3)));
+    let first = grid_events(press(&canvas, &mut state, bar, now));
+    assert_eq!(first, [pressed(GATE, 3, false)], "a press sets nothing");
+    let root = |step| edit(GridEdit::Root { lane: GATE, step }, true);
+    for (key, name) in [(4, "E"), (6, "F sharp"), (11, "B"), (0, "C")] {
+        let at = cell(&canvas, GATE, key, STILL);
+        let along = grid_events(drag(&canvas, &mut state, at, now));
+        assert_eq!(along, [root(key)], "{name}");
+        assert!(canvas.lit_root(&state).is_some(), "lit during the drag");
+    }
+    let end = cell(&canvas, GATE, 0, STILL);
+    assert_eq!(grid_events(release(&canvas, &mut state, end, now)), [released(true)]);
+    let click = [
+        grid_events(press(&canvas, &mut state, bar, now)),
+        grid_events(release(&canvas, &mut state, bar, now)),
+    ];
+    assert_eq!(click.concat(), [pressed(GATE, 3, false), released(true)]);
+}
+
 /// The hover text of a bar goes below it when the bars stand under the wave
 /// they make, so it never covers that wave, and above it on any other grid
 /// (panel-widgets.md, The bars layout, Words).

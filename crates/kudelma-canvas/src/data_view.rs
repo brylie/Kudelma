@@ -1257,9 +1257,10 @@ fn grid_picture(view: &GridView, data: &GridData, place: GridPlace, style: &Styl
     count(Counter::DataBuilds);
     let root = data.notes.as_ref().and_then(|notes| notes.root);
     let root = root.filter(|root| view.in_view(place, data, 0).contains(root));
+    let rest = style.surfaces.text_dim;
     if view.layout == GridLayout::Ring {
         let mut arcs = ring::cells(view, data, place, style);
-        arcs.extend(root.map(|root| ring::root_bar(view, place.origin, root, style)));
+        arcs.extend(root.map(|root| ring::root_bar(view, place.origin, root, rest, style)));
         return GridPicture {
             shapes: ring::first_step(view, place.origin, style),
             arcs,
@@ -1294,7 +1295,7 @@ fn grid_picture(view: &GridView, data: &GridData, place: GridPlace, style: &Styl
         }
     }
     shapes.extend(bar_shapes(view, data, place, style));
-    shapes.extend(root.map(|root| keys::root_bar(view, place, root, style)));
+    shapes.extend(root.map(|root| keys::root_bar(view, place, root, rest, style)));
     GridPicture {
         shapes,
         arcs: Vec::new(),

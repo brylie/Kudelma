@@ -3,11 +3,12 @@
 //! over seven taller lower keys, and no key lies over another, so every key
 //! is a whole rectangle to see and to press.
 
-use super::{GridLayout, GridPlace, GridView};
+use super::{GridData, GridLayout, GridPlace, GridView};
+use crate::gpu::Arc as ArcShape;
 use crate::scene::GRID;
 use kudelma_style::Style;
 use kudelma_ui::paint::Shape;
-use kudelma_ui_core::{Point, Rect, Size};
+use kudelma_ui_core::{Color, Point, Rect, Size};
 
 /// Keys in the octave, as kudelma-core's `KEYS`.
 const KEYS: u8 = 12;
@@ -132,6 +133,41 @@ pub(super) fn row_bar(origin: Point) -> Point {
     Point::new(origin.x, origin.y + f32::from(ROW_BAR) * GRID)
 }
 
+/// The note nearest across to `x` on keys at `origin`, the upper keys too:
+/// their middles are a unit or two apart, so each has its own share.
+fn nearest(origin: Point, x: f32) -> usize {
+    let away = |key: usize| (key_rect(origin, key).center_x() - x).abs();
+    (0..PLACES.len())
+        .min_by(|&a, &b| away(a).total_cmp(&away(b)))
+        .unwrap_or(0)
+}
+
+impl GridView {
+    /// True when `point` is where a press takes the bar of the note `root`:
+    /// the marks' room beside its key, as wide as the key (panel-widgets.md,
+    /// Step grid, Layouts, Marks on a key).
+    pub(crate) fn root_holds(&self, place: GridPlace, root: usize, point: Point) -> bool {
+        if self.layout == GridLayout::Ring {
+            let outer = self.sector(place.origin, 0, root, 0.0).outer;
+            let from = point - self.ring_centre(place.origin);
+            let away = from.x.hypot(from.y) - outer;
+            return (0.0..=GRID).contains(&away) && self.ring_step(place.origin, point) == root;
+        }
+        let cell = self.cell_rect(place, 0, root);
+        outside(self, root, cell, Size::new(cell.width, GRID), 0.0).contains(point)
+    }
+
+    /// The note a drag of the root's bar is at, with the pointer at `point`
+    /// and the root at `from`: the nearest one, however far it is.
+    pub(crate) fn root_at(&self, place: GridPlace, data: &GridData, from: usize, point: Point) -> Option<usize> {
+        if self.layout == GridLayout::Keys {
+            let last = self.in_view(place, data, 0).last()?;
+            return Some(nearest(place.origin, point.x).min(last));
+        }
+        self.step_along(place, data, (0, from), point)
+    }
+}
+
 /// The key whose rectangle holds `point`.
 pub(super) fn key_at(origin: Point, point: Point) -> Option<usize> {
     (0..PLACES.len()).find(|&key| key_rect(origin, key).contains(point))
@@ -158,13 +194,32 @@ pub(crate) fn passed(view: &GridView, place: GridPlace, from: Point, to: Point) 
 }
 
 /// The root's bar, on the outer side of the note `root`: a small bar in
-/// `text_dim`, clear of the playing strip, so it never moves when the root
+/// `colour`, clear of the playing strip, so it never moves when the root
 /// plays.
-pub(super) fn root_bar(view: &GridView, place: GridPlace, root: usize, style: &Style) -> Shape {
+pub(super) fn root_bar(view: &GridView, place: GridPlace, root: usize, colour: Color, style: &Style) -> Shape {
     let controls = &style.canvas.controls;
     let drawn = view.cell_rect(place, 0, root).expand(-controls.cell_inset);
     let [width, height] = controls.root_bar;
     let bar = outside(view, root, drawn, Size::new(width, height), controls.root_bar_gap);
-    let colour = style.surfaces.text_dim;
     Shape::new(bar, 0.0, colour, colour, 0.0)
+}
+
+/// The bar of the note `root` as a handle that is lit: in `roles.value`, over
+/// the one [`super::grid_picture`] draws at rest. It is an arc on a ring, and a box
+/// on any other grid.
+pub(crate) fn lit_root(
+    view: &GridView,
+    place: GridPlace,
+    root: usize,
+    style: &Style,
+) -> (Option<Shape>, Option<ArcShape>) {
+    let colour = style.roles.value;
+    if view.layout == GridLayout::Ring {
+        (
+            None,
+            Some(super::ring::root_bar(view, place.origin, root, colour, style)),
+        )
+    } else {
+        (Some(root_bar(view, place, root, colour, style)), None)
+    }
 }

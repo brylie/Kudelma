@@ -201,6 +201,19 @@ fn runs(lanes: &[usize]) -> Vec<(usize, usize)> {
 }
 
 impl CanvasModel<'_> {
+    /// The root's bar of a keys grid, lit as a handle is, while the pointer is
+    /// on it or drags it (panel-widgets.md, Step grid, Marks on a key).
+    pub(in crate::input) fn root_mark(&self, state: &CanvasInput, overlay: &mut Overlay) {
+        let Some((module, widget, root)) = self.lit_root(state) else {
+            return;
+        };
+        if let Some((view, place, _)) = self.grid_parts(module, widget) {
+            let (shape, arc) = keys::lit_root(view, place, root, self.style);
+            overlay.shapes.extend(shape);
+            overlay.arcs.extend(arc);
+        }
+    }
+
     /// Every step grid's playing step, at the Full and the Reduced step:
     /// a tile at header-and-jacks draws no grid (rule 9).
     pub(in crate::input) fn playing_marks(&self, state: &CanvasInput, px: f32, overlay: &mut Overlay) {

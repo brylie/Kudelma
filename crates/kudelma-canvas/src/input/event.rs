@@ -793,6 +793,15 @@ pub enum GridEdit {
         /// The lane.
         lane: usize,
     },
+    /// The root of a keys grid moves to a note, and no note goes on or off
+    /// (panel-widgets.md, Step grid, Layouts, Marks on a key). It sets the
+    /// parameter that holds the root, not the pattern.
+    Root {
+        /// The lane.
+        lane: usize,
+        /// The note.
+        step: usize,
+    },
 }
 
 impl GridEdit {
@@ -803,7 +812,8 @@ impl GridEdit {
             | Self::Value { lane, .. }
             | Self::Draw { lane, .. }
             | Self::Reset { lane, .. }
-            | Self::ResetAll { lane } => *lane,
+            | Self::ResetAll { lane }
+            | Self::Root { lane, .. } => *lane,
         }
     }
 
@@ -817,7 +827,8 @@ impl GridEdit {
             | Self::Value { lane, .. }
             | Self::Draw { lane, .. }
             | Self::Reset { lane, .. }
-            | Self::ResetAll { lane } => {
+            | Self::ResetAll { lane }
+            | Self::Root { lane, .. } => {
                 *lane = to;
             }
         }
