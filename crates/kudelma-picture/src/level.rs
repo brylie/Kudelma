@@ -175,15 +175,7 @@ impl Level {
     /// Reads the level `level` of a running patch: the one the app shows,
     /// for icons view (zoom-to-icons.md).
     pub fn of(controller: &Controller, hierarchy: &Hierarchy, level: ModulePath) -> Self {
-        let graph = controller.graph();
-        let reader = Reader {
-            controller,
-            graph,
-            hierarchy,
-            hidden: hierarchy.hidden(),
-            behind: Behind::new(hierarchy, graph),
-            level,
-        };
+        let reader = Reader::new(controller, hierarchy, level);
         Self {
             tiles: reader.tiles(),
             links: reader.links(),
@@ -191,7 +183,28 @@ impl Level {
     }
 }
 
-impl Reader<'_> {
+/// What each tile of the level `level` of a running patch shows, by ID: the
+/// icons of [`Level::of`] with no names and no links, for the app's small map
+/// (canvas-accessibility.md, The map).
+pub fn tile_icons(controller: &Controller, hierarchy: &Hierarchy, level: &ModulePath) -> Vec<(u32, TileIcon)> {
+    let tiles = Reader::new(controller, hierarchy, level.clone()).tiles();
+    tiles.into_iter().map(|tile| (tile.id, tile.icon)).collect()
+}
+
+impl<'a> Reader<'a> {
+    /// What reads the level `level` of a running patch.
+    fn new(controller: &'a Controller, hierarchy: &'a Hierarchy, level: ModulePath) -> Self {
+        let graph = controller.graph();
+        Self {
+            controller,
+            graph,
+            hierarchy,
+            hidden: hierarchy.hidden(),
+            behind: Behind::new(hierarchy, graph),
+            level,
+        }
+    }
+
     /// Every tile the level shows, by ID.
     fn tiles(&self) -> Vec<LevelTile> {
         let names = ModuleNumbers::new(self.graph, self.hierarchy);

@@ -138,10 +138,10 @@ Canvas.text text "Am" style=TextStyle { size: 14.0, line_height: 1.2, weight: Re
 Canvas.text text "Bb" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular } colour=#2b2e35ff align=Center vertical=Center wrap=false
 Canvas.text Begin(Rect { x: 954.0, y: 716.0, width: 200.0, height: 150.0 })
 Canvas.text Quad(Quad { rect: Rect { x: 954.0, y: 716.0, width: 200.0, height: 150.0 }, fill: #1e2025ff, border: #454954ff, border_width: 0.0, radius: 4.0, angle: 0.0, relief: Relief { shade: 0.0, light: 0.0, sink: 3.0 } })
-Canvas.text Quad(Quad { rect: Rect { x: 958.0, y: 730.2653, width: 70.53061, height: 62.69388 }, fill: #2b2e35ff, border: #777d88ff, border_width: 0.0, radius: 1.0, angle: 0.0 })
-Canvas.text Quad(Quad { rect: Rect { x: 1075.551, y: 730.2653, width: 74.44898, height: 121.46939 }, fill: #2b2e35ff, border: #777d88ff, border_width: 0.0, radius: 1.0, angle: 0.0 })
-Canvas.text text "Transport" style=TextStyle { size: 12.0, line_height: 1.1, weight: Regular } colour=#eceef2ff align=Center vertical=Center wrap=false
-Canvas.text text "Chord Se…" style=TextStyle { size: 12.0, line_height: 1.1, weight: Regular } colour=#eceef2ff align=Center vertical=Center wrap=false
+Canvas.text Quad(Quad { rect: Rect { x: 985.2653, y: 753.61224, width: 16.0, height: 16.0 }, fill: #2b2e35ff, border: #777d88ff, border_width: 0.0, radius: 1.0, angle: 0.0 })
+Canvas.text Quad(Quad { rect: Rect { x: 1104.7755, y: 783.0, width: 16.0, height: 16.0 }, fill: #2b2e35ff, border: #777d88ff, border_width: 0.0, radius: 1.0, angle: 0.0 })
+Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M8 1.75A6.25 6.25 0 1 1 7.99 1.75Z", fill: "M6 4.75L11.5 8L6 11.25Z" }, grid: 16.0, rect: Rect { x: 985.2653, y: 753.61224, width: 16.0, height: 16.0 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 954.0, y: 716.0, width: 200.0, height: 150.0 } })
+Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M11 13V1.5", fill: "M4.9 13a3 1.4 0 1 0 6 0a3 1.4 0 1 0 -6 0ZM4.9 8.5a3 1.4 0 1 0 6 0a3 1.4 0 1 0 -6 0ZM4.9 4a3 1.4 0 1 0 6 0a3 1.4 0 1 0 -6 0Z" }, grid: 16.0, rect: Rect { x: 1104.7755, y: 783.0, width: 16.0, height: 16.0 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 954.0, y: 716.0, width: 200.0, height: 150.0 } })
 Canvas.text Quad(Quad { rect: Rect { x: 1071.6327, y: 785.12244, width: 227.2653, height: 163.00407 }, fill: #00000000, border: #e6e8eeff, border_width: 2.0, radius: 0.0, angle: 0.0 })
 Canvas.text End
 canvas.camera 580 280 1

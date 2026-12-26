@@ -5218,7 +5218,6 @@ fn the_map_rebuilds_its_marks_when_only_its_graph_changes() {
             graph,
             generation,
             auto: false,
-            text_size: 12.0,
         });
         model.paint_map(&state, bounds, &mut recorder);
         recorder
@@ -5252,7 +5251,6 @@ fn the_maps_tiles_take_the_tile_colour_and_its_edge_only_with_more_contrast() {
             graph: &graph,
             generation: 1,
             auto: false,
-            text_size: 12.0,
         });
         model.paint_map(&state, bounds, &mut recorder);
         let quads: Vec<_> = recorder
@@ -5560,7 +5558,6 @@ fn a_tile_under_the_map_is_revealed_clear_of_it() {
         graph: &graph,
         generation: 1,
         auto: false,
-        text_size: 12.0,
     };
     // The canvas sits below the toolbar, so the map is placed in the
     // window and the reveal works in the canvas's own coordinates.

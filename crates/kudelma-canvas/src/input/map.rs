@@ -1,7 +1,7 @@
 //! The overview's projection and pointer handling.
 
 use super::*;
-use kudelma_ui::paint::{Align, Quad, Segment, TextPainter, TextRun, TextStyle, Vertical, Weight};
+use kudelma_ui::paint::{IconRun, Quad, Segment, TextPainter, VectorIcon};
 
 /// What a line on the patch map stands for, which picks its colour from
 /// the style: a cable, in its signal's colour, or a modulation assignment,
@@ -67,6 +67,12 @@ pub struct MapGraph {
     pub lines: Vec<MapLine>,
     /// Tiles in compiled feedback loops.
     pub loops: BTreeSet<u32>,
+    /// Each tile's module's own icon, the one icons view draws. A tile with
+    /// none, such as an empty slot, is not here.
+    pub icons: std::collections::BTreeMap<u32, kudelma_style::Icon>,
+    /// How many times an icon was swapped for another choice's, so the
+    /// artwork follows it.
+    pub swaps: u64,
 }
 
 /// How the overview is drawn and when it shows.
@@ -78,8 +84,6 @@ pub struct MapView<'a> {
     pub generation: u64,
     /// True to hide the map when the whole level is in view.
     pub auto: bool,
-    /// Readable label size from the app's text tokens.
-    pub text_size: f32,
 }
 
 /// A world-to-overview projection.
@@ -93,14 +97,15 @@ struct Projection {
 /// Static map drawings, rebuilt for geometry, line styles, or a new map size.
 #[derive(Debug)]
 pub(super) struct Artwork {
-    generation: (u64, u64, u64),
+    generation: (u64, u64, u64, u64),
     area: Rect,
     /// The fingerprint of the style it was drawn with.
     style_key: u64,
-    style: TextStyle,
     segments: Vec<Segment>,
     boxes: Vec<Quad>,
-    labels: Vec<(Rect, String)>,
+    icons: Vec<IconRun>,
+    /// The marks of feedback loops, over the icons.
+    marks: Vec<Quad>,
 }
 
 impl MapView<'_> {
@@ -228,13 +233,13 @@ impl CanvasModel<'_> {
         }
         match event {
             PointerEvent::Pressed(PointerButton::Left) => {
-                let world = project.world(point);
+                let side = self.map_icon_side(project);
                 let tile = self
                     .scene
                     .modules()
                     .iter()
                     .rev()
-                    .find(|tile| tile.bounds().contains(world))
+                    .find(|tile| map_mark(project, tile, side).contains(point))
                     .map(|tile| tile.id);
                 state.map_press = Some(MapPress {
                     at: point,
@@ -288,19 +293,16 @@ impl CanvasModel<'_> {
             radius: self.style.canvas.map.radius,
         });
         let mut cache = state.map_artwork.borrow_mut();
-        let generation = (map.generation, self.scene.generation(), self.scene.overlay_generation());
-        let style = TextStyle {
-            size: map.text_size,
-            weight: Weight::Regular,
-            line_height: self.style.canvas.map.line_height,
-        };
+        let generation = (
+            map.generation,
+            map.graph.swaps,
+            self.scene.generation(),
+            self.scene.overlay_generation(),
+        );
         if cache.as_ref().is_none_or(|art| {
-            art.generation != generation
-                || art.area != project.area
-                || art.style_key != self.style_key
-                || art.style != style
+            art.generation != generation || art.area != project.area || art.style_key != self.style_key
         }) {
-            *cache = Some(self.map_artwork(map, project, generation, style));
+            *cache = Some(self.map_artwork(map, project, generation));
         }
         let art = cache.as_ref().expect("the map artwork was built");
         for &segment in &art.segments {
@@ -309,18 +311,11 @@ impl CanvasModel<'_> {
         for &shape in &art.boxes {
             painter.quad(shape);
         }
-        for (rect, text) in &art.labels {
-            painter.text(&TextRun {
-                text,
-                anchor: rect.center(),
-                bounds: Size::new(rect.width - 4.0, rect.height),
-                align: Align::Center,
-                vertical: Vertical::Center,
-                style,
-                wrap: false,
-                colour: self.style.surfaces.text,
-                clip: *rect,
-            });
+        for icon in &art.icons {
+            painter.icon(icon);
+        }
+        for &mark in &art.marks {
+            painter.quad(mark);
         }
         let view = project.rect(state.camera.visible(canvas.size()));
         painter.quad(Quad {
@@ -335,17 +330,39 @@ impl CanvasModel<'_> {
         });
         painter.end_layer();
     }
+    /// The side of every icon on the map: the largest at which no two touch
+    /// and none runs out of the map, up to the token's. `None` where that is
+    /// too small to tell them apart, so the map draws no icon at all.
+    fn map_icon_side(&self, project: Projection) -> Option<f32> {
+        let tokens = &self.style.canvas.map;
+        let middles: Vec<Point> = self
+            .scene
+            .modules()
+            .iter()
+            .map(|tile| project.point(tile.bounds().center()))
+            .collect();
+        let area = project.area;
+        let mut side = tokens.icon;
+        for (at, a) in middles.iter().enumerate() {
+            let edge = (a.x - area.x)
+                .min(area.x + area.width - a.x)
+                .min(a.y - area.y)
+                .min(area.y + area.height - a.y);
+            side = side.min(2.0 * edge);
+            for b in &middles[at + 1..] {
+                side = side.min((a.x - b.x).abs().max((a.y - b.y).abs()));
+            }
+        }
+        (side >= tokens.icon_least).then_some(side)
+    }
+
     /// Builds the static marks of the map apart from the moving view rectangle.
-    fn map_artwork(
-        &self,
-        map: MapView<'_>,
-        project: Projection,
-        generation: (u64, u64, u64),
-        style: TextStyle,
-    ) -> Artwork {
+    fn map_artwork(&self, map: MapView<'_>, project: Projection, generation: (u64, u64, u64, u64)) -> Artwork {
         let mut segments = Vec::new();
         let mut boxes = Vec::new();
-        let mut labels = Vec::new();
+        let mut icons = Vec::new();
+        let mut marks = Vec::new();
+        let side = self.map_icon_side(project);
         for line in &map.graph.lines {
             let (Some(a), Some(b)) = (self.scene.module(line.from), self.scene.module(line.to)) else {
                 continue;
@@ -359,8 +376,10 @@ impl CanvasModel<'_> {
             );
         }
         for tile in self.scene.modules() {
-            let rect = project.rect(tile.bounds());
             let tokens = &self.style.canvas.map;
+            // The icon's square, or the tile's own shape on a map with no
+            // icons.
+            let rect = map_mark(project, tile, side);
             // A filled shape in the tile colour, as on the canvas: no family
             // has a colour (visual-system.md, What stays of the family
             // colours), and no outline but with increased contrast.
@@ -378,28 +397,50 @@ impl CanvasModel<'_> {
                 angle: 0.0,
             });
             if map.graph.loops.contains(&tile.id) {
-                boxes.push(Quad::filled(
-                    Rect::new(rect.position(), Size::new(tokens.loop_mark, tokens.loop_mark)),
+                // On the corner, so it covers as little of the icon as it can.
+                let half = tokens.loop_mark / 2.0;
+                marks.push(Quad::filled(
+                    Rect::new(
+                        rect.position() - Vector::new(half, half),
+                        Size::new(tokens.loop_mark, tokens.loop_mark),
+                    ),
                     self.style.surfaces.text,
                     tokens.tile_radius,
                 ));
             }
-            if rect.height >= style.size && rect.width > 4.0 {
-                let text = crate::scene::fit_label(&tile.title, rect.width - 4.0, style.size);
-                if text != "…" {
-                    labels.push((rect, text.into_owned()));
-                }
+            if let (Some(_), Some(&(stroke, fill))) = (side, map.graph.icons.get(&tile.id)) {
+                icons.push(IconRun {
+                    icon: VectorIcon { stroke, fill },
+                    grid: kudelma_style::Icons::GRID,
+                    rect,
+                    stroke: tokens.icon_stroke,
+                    colour: self.style.icons.colour,
+                    clip: project.area,
+                });
             }
         }
         Artwork {
             generation,
             area: project.area,
             style_key: self.style_key,
-            style,
             segments,
             boxes,
-            labels,
+            icons,
+            marks,
         }
+    }
+}
+
+/// Where the map draws `tile`: a square of `side` on the middle of its place,
+/// for its icon, or its own shape made small on a map with no icons.
+fn map_mark(project: Projection, tile: &crate::ModuleView, side: Option<f32>) -> Rect {
+    let rect = project.rect(tile.bounds());
+    match side {
+        Some(side) => Rect::new(
+            rect.center() - Vector::new(side / 2.0, side / 2.0),
+            Size::new(side, side),
+        ),
+        None => rect,
     }
 }
 

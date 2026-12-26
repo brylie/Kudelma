@@ -156,6 +156,13 @@ crate::group! {
         tile_radius: Radius,
         /// A miniature tile's edge: it separates the tile from the well.
         tile_edge: Rule,
+        /// The largest side of a module's icon on the map.
+        icon: Size,
+        /// The least side at which the icons can be told apart: where they
+        /// would be smaller, the map draws none.
+        icon_least: Size,
+        /// The width of an icon's stroke, at every size.
+        icon_stroke: Stroke,
         /// The mark on a module in a feedback loop, on a side.
         loop_mark: Size,
         /// The frame of the box that shows the canvas's view: a mark, the
@@ -169,9 +176,6 @@ crate::group! {
         dash: Size,
         /// A turned-off modulation line's dot.
         off_dash: Size,
-        /// The line height of a miniature tile's name, as a multiple of
-        /// its size.
-        line_height: Ratio,
     }
 }
 
