@@ -52,14 +52,9 @@ Makes one chord from a pitch: a root from a keyboard, a sequencer, or the Note s
 
 ## When to use it
 
-Chord turns one pitch into a chord on four voices. Set a root with Note and Octave, or patch a keyboard or a sequencer into Root, and pick a Shape. Then voice it: Inversion moves the lowest notes up an octave, Drop moves notes down an octave for an open sound, and Spread opens the notes over more octaves.
+Use Chord to turn one pitch into a chord on four voices. Set the root with Note and Octave, or patch a keyboard or a sequencer into Root, pick a Shape, and voice it: Inversion lifts the lowest notes, Drop lowers notes for an open sound, and Spread opens the chord over more octaves.
 
-- **Outputs.** Pitch and Gate are four voices wide. The chord's notes take voices 1 to n, lowest first. A voice above n repeats the top note, with its gate at 0, so a triad plays on three voices.
-- **Root.** With a cable, the chord is built on the cable's pitch, even between two keys: D 14 cents sharp gives a chord 14 cents sharp. A root that is not a number holds the chord it had.
-- **Gate** passes to every voice that holds a note.
-- The face shows the chord on a keyboard, with R above the root. It widens to fit the voicing, from two to six octaves.
-
-The [Chord Sequencer](core.seq.chords.md) plays a row of chords from its own lane; Chord makes one chord from one pitch.
+**Try this:** play the example, then raise Inversion one step at a time. The same four notes stay, and the lowest one moves to the top each time. The keyboard on the face shows where each note went.
 
 ## Example patch
 
@@ -87,6 +82,12 @@ Patch(
     ],
 )
 ```
+
+## Why it works this way
+
+- **A triad plays on three voices.** The chord's notes take voices 1 to n, lowest first. A voice above n repeats the top note with its gate at 0, so it stays silent.
+- **A cable root can sit between keys.** The chord is built on the cable's exact pitch: D 14 cents sharp gives a chord 14 cents sharp. A root that is not a number holds the last chord.
+- **It plays one chord, not a row.** A row of chords over time is the [Chord Sequencer](core.seq.chords.md), which shares Chord's shapes and voicing.
 
 ## See also
 
