@@ -569,6 +569,17 @@ impl CanvasModel<'_> {
                             clip,
                         ));
                     }
+                    // A transfer face's words beside its plot: the first fact in
+                    // the text colour, the rest dim (module-faces.md, G8).
+                    if let crate::face::FacePicture::Transfer(picture) = &value.picture {
+                        let room = layout.words.map_or(0.0, |column| column.width) * zoom;
+                        let lines = crate::face::transfer::word_lines(&layout, picture);
+                        for (n, (text, at)) in lines.into_iter().enumerate() {
+                            let colour = [self.style.surfaces.text, self.style.surfaces.text_dim][usize::from(n > 0)];
+                            let run = one_line(text, label_px, room, Align::Left, to_screen(at), colour, clip);
+                            painter.text(&run);
+                        }
+                    }
                 }
                 // A contour's dots say "+N" past the most it draws, or,
                 // for a module that publishes voice 1 only, "voice 1", in
@@ -577,6 +588,9 @@ impl CanvasModel<'_> {
                 // The dots).
                 crate::face::FacePicture::Wave(picture) => {
                     self.paint_wave_words(picture, &layout, (label_px, zoom, clip), to_screen, painter);
+                }
+                crate::face::FacePicture::Notes(picture) => {
+                    self.paint_note_words(picture, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
                 crate::face::FacePicture::Contour(_) => {
                     let words = state
@@ -613,7 +627,9 @@ impl CanvasModel<'_> {
                         .or_else(|| values.lamps_live(module.id, widget));
                     self.paint_key_names(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
-                crate::face::FacePicture::Response | crate::face::FacePicture::TimeTrace => {}
+                crate::face::FacePicture::Response
+                | crate::face::FacePicture::TimeTrace
+                | crate::face::FacePicture::StateSpace(_) => {}
             }
             // The legend's names, each after its line sample, in its output's
             // own place (module-faces.md, SVF's responses, H3).

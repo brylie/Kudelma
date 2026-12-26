@@ -2509,13 +2509,7 @@ impl ModuleDescriptor {
         }
         // A face that places each choice may have a handle on a choice
         // (module-faces.md, A choice as a handle's twin).
-        let places_choices = matches!(
-            face.draws,
-            FaceDraw::Taps {
-                choice_place: Some(_),
-                ..
-            }
-        );
+        let places_choices = face.choice_place().is_some();
         let mut seen: Vec<&str> = Vec::new();
         for param in face.handle_params() {
             let Some(spec) = self.param_index(param).map(|i| &self.params[i]) else {
@@ -2569,6 +2563,23 @@ impl ModuleDescriptor {
                 "handle on `{}`: a level handle moves up and down only, so it has no second axis",
                 handle.along
             ));
+        }
+        // Two parameters share a handle's second axis only where no choice
+        // shows both, so the axis never means two things.
+        for handle in face.handles {
+            let Some(instead) = handle.instead else { continue };
+            let apart = handle.across.is_some_and(|across| {
+                let twin = |param| widgets.iter().find(|w| w.is_twin_of(param));
+                twin(across)
+                    .zip(twin(instead))
+                    .is_some_and(|(a, b)| self.never_shown_together(a, b))
+            });
+            if !apart {
+                return Err(format!(
+                    "handle on `{}`: `{instead}` takes its second axis only in modes that hide the first",
+                    handle.along
+                ));
+            }
         }
         // A choice snaps along the axis to its place, so it is never a
         // level handle, which moves up and down only.

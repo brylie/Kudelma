@@ -88,6 +88,17 @@ impl CanvasModel<'_> {
             .is_some_and(|widget| !widget.hidden)
     }
 
+    /// The axis a handle moves up and down: its second, or the one that
+    /// takes its place where a mode hides it; else its only one.
+    fn across<'v>(&self, module: u32, view: &'v crate::face::HandleView) -> Option<&'v crate::face::AxisView> {
+        let mut second = view.axes.iter().skip(1);
+        second
+            .clone()
+            .find(|axis| self.twin_shown(module, axis.twin))
+            .or_else(|| second.next())
+            .or(view.axes.first())
+    }
+
     /// The face handle whose target holds `world` on tile `module`: the
     /// widget and the handle. Where targets overlap, the handle whose
     /// centre is nearest wins, and a tie goes to the later one in the
@@ -148,7 +159,7 @@ impl CanvasModel<'_> {
             .get(handle)?;
         let pick = match axis {
             Axis::Along => view.axes.first(),
-            Axis::Across => view.axes.get(1).or(view.axes.first()),
+            Axis::Across => self.across(module, view),
         }?;
         Some((
             twin,
@@ -167,7 +178,7 @@ impl CanvasModel<'_> {
         let view = tile.panel.widgets.get(widget)?.face()?.handles.get(handle)?;
         let pick = match axis {
             Axis::Along => view.axes.first(),
-            Axis::Across => view.axes.get(1).or(view.axes.first()),
+            Axis::Across => self.across(module, view),
         }?;
         self.twin_shown(module, pick.twin).then_some(pick.twin)
     }
@@ -438,8 +449,8 @@ impl CanvasModel<'_> {
 
     /// Moves the face handle held by the pointer, now at `screen`, by how
     /// far the pointer moved since the last move. A falling handle's value
-    /// rises as the pointer moves down, so its drag's up and down turn
-    /// over (module-faces.md, The level form).
+    /// rises as the pointer moves down, or left for a sideways handle, so
+    /// that axis of its drag turns over (module-faces.md, The level form).
     pub(super) fn move_handle(&self, state: &mut CanvasInput, screen: Point, out: &mut Reaction) {
         let pointer = state.camera.to_world(screen);
         let fine = state.modifiers.shift;
@@ -456,7 +467,13 @@ impl CanvasModel<'_> {
         };
         let moved = screen - *last;
         *last = screen;
-        let moved = if *falls { Vector::new(moved.x, -moved.y) } else { moved };
+        // A level handle has no axis across, so its up and down turn over; a
+        // sideways handle's left and right do.
+        let moved = match (*falls, axes[0].is_some()) {
+            (false, _) => moved,
+            (true, false) => Vector::new(moved.x, -moved.y),
+            (true, true) => Vector::new(-moved.x, moved.y),
+        };
         self.drag_handle(*module, (axes, choice), (moved, pointer), fine, out);
     }
 
