@@ -274,6 +274,13 @@ impl Segment {
     pub fn width(&self) -> f32 {
         self.params[0]
     }
+
+    /// The frame it is cut to.
+    #[cfg(test)]
+    pub fn clip(&self) -> Rect {
+        let [x, y, width, height] = self.clip;
+        Rect::new(Point::new(x, y), kudelma_ui_core::Size::new(width, height))
+    }
 }
 
 /// The area inside a scope widget's rectangle that holds its trace.
@@ -485,13 +492,14 @@ impl TraceGeometry {
                 {
                     crate::face::time_trace::geometry(area, trace, style, &mut segments, &mut fills);
                 } else if let WidgetViewKind::Face(face) = &widget.kind
-                    && let crate::face::Archetype::StateSpace { signal, path } = face.archetype
+                    && let crate::face::Archetype::StateSpace { signal, path, .. } = face.archetype
                 {
                     // At the Reduced step the still shape stands alone, and
                     // a face too small for its picture shows its words.
-                    if full && crate::face::FaceLayout::new(rect, face).fits {
-                        let marks = (signal, path);
-                        crate::face::state_space::path(area, rect, trace, marks, style, &mut segments, &mut fills);
+                    let layout = crate::face::FaceLayout::new(rect, face);
+                    if full && layout.fits {
+                        let (marks, well) = ((signal, path), layout.well());
+                        crate::face::state_space::path(area, well, trace, marks, style, &mut segments, &mut fills);
                     }
                 } else if widget.kind == WidgetViewKind::Spectrum || matches!(widget.kind, WidgetViewKind::Face(_)) {
                     // A face draws its own grid with its well.

@@ -638,8 +638,8 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         "Strum, Note Hold, Note Repeat, Note Variation, and the Arpeggiator"
     );
     assert_eq!(
-        faces[13], 5,
-        "Attractor, Chaos Steps, Pendulum, Drifting Cells, and the fractal"
+        faces[13], 8,
+        "Attractor, Chaos Steps, Pendulum, Drifting Cells, the fractal, Bounce, Wandering Particle, and Fractal Noise"
     );
     assert_eq!(faces[14], 1, "Voice Merge");
     assert_eq!(faces[15], 1, "Voice Spread");

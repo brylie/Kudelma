@@ -8,6 +8,7 @@ fn layout() -> FaceLayout {
         archetype: Archetype::StateSpace {
             signal: SignalRole::Modulation,
             path: PathForm::Point,
+            timed: false,
         },
         width: 12,
         height: 12,

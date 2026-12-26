@@ -32,10 +32,12 @@ pub(super) fn fill_face(
     let patched = crate::faces::cabled(controller.graph(), id, d);
     // The mark a drag holds a handle on (module-faces.md, A handle on a
     // distance), and whether it holds the lifts.
+    // The seconds a drag holds a state space face's axis at.
+    let axis = held.filter(|_| face.state_space().is_some_and(|draw| draw.time.is_some()));
     let held = held.filter(|_| face.stand().is_some());
     let lifts = face.stand().is_some() && values.holds_sides(id.0, index);
     let key = crate::faces::face_key(d, face, node, &context, tempo, &patched);
-    let key = crate::faces::stand::key(key, held, lifts);
+    let key = crate::faces::stand::key(key, held.or(axis), lifts);
     let kept = values.get(id.0, index).and_then(|v| v.face.as_ref());
     // The ramp alone moved it when the kept picture is the one at the tempo
     // before the ramp.
@@ -47,7 +49,10 @@ pub(super) fn fill_face(
     let face_value = match kept {
         Some(kept) if kept.key == key => kept.clone(),
         _ => {
-            let mut value = crate::faces::value(d, face, node, context, tempo, &patched);
+            let mut value = match face.state_space() {
+                Some(draw) if axis.is_some() => crate::faces::state_space::value(d, face, &draw, node, (key, axis)),
+                _ => crate::faces::value(d, face, node, context, tempo, &patched),
+            };
             if held.is_some() {
                 crate::faces::stand::place(&mut value, d, face, &node.params, &context, held);
             }

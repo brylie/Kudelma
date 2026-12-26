@@ -142,6 +142,11 @@ impl crate::App {
             let seconds = match w.face_spec().map(|face| face.draws) {
                 Some(FaceDraw::Contour(draw)) => (draw.contour)(&node.params).seconds(),
                 Some(FaceDraw::Split(draw)) => split::axis_end(node, draw),
+                Some(FaceDraw::StateSpace(draw)) => {
+                    let end = state_space::axis_end(&draw, &node.params);
+                    let Some(end) = end else { continue };
+                    end
+                }
                 Some(FaceDraw::Slice(draw)) => {
                     let state = slice::state_now(&self.session.controller, module);
                     let tempo = crate::scene::tempo_now(&self.session.controller);
@@ -420,7 +425,8 @@ impl crate::App {
     pub(crate) fn trace_live_words(&self, module: u32, widget: usize, node: &Node) -> Vec<String> {
         let d = node.descriptor;
         if let Some(draw) = state_space_at(d, widget) {
-            return state_space::live_words(d, &draw, &node.params, self.face_trace(module, widget));
+            let held = self.session.gestures.held_axes().get(&(module, widget)).copied();
+            return state_space::live_words(d, &draw, (&node.params, held), self.face_trace(module, widget));
         }
         let Some(draw) = d.panel.widgets.get(widget).and_then(|w| w.face_spec()?.time_trace()) else {
             return Vec::new();
