@@ -48,6 +48,7 @@ fn probe(n: u32, look: PathLook) -> Line<LineSource> {
 /// A face of `lines`, drawn `width` pixels across.
 fn want(lines: Vec<Line<LineSource>>, range: Option<[f32; 2]>, width: u32) -> TimeTraceWant {
     TimeTraceWant {
+        dot: false,
         lines,
         range,
         marks: Vec::new(),
@@ -467,4 +468,29 @@ fn compares_level_is_set_with_no_cable_and_live_with_one() {
     assert!(matches!(live.source, Source::Output(_)));
     assert_eq!(live.look, PathLook::Threshold);
     assert_eq!(live.offset, 0.5);
+}
+
+/// A trace with a dot has it at the newest value of its bright line, at now,
+/// and none before it has heard anything.
+#[test]
+fn a_dot_stands_at_the_newest_value() {
+    let bright = line(LineSource::Probe(ProbeId(0)), PathLook::Bright(SignalRole::Phase), true);
+    let want = || TimeTraceWant {
+        dot: true,
+        ..want(vec![bright], Some([0.0, 1.0]), 160)
+    };
+    let mut traces = TimeTraces::default();
+    assert!(
+        one(&mut traces, want(), true)
+            .paths
+            .iter()
+            .all(|path| path.look != PathLook::Now)
+    );
+    feed(&mut traces, ProbeId(0), 1.0, |_| 0.75);
+    for full in [true, false] {
+        let trace = one(&mut traces, want(), full);
+        assert_eq!(path(&trace, PathLook::Now).points, vec![[1.0, 0.5]]);
+        let bright = path(&trace, PathLook::Bright(SignalRole::Phase));
+        assert_eq!(bright.points.last(), Some(&[1.0, 0.5]), "the line ends in its dot");
+    }
 }

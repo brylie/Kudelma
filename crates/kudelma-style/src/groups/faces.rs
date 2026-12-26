@@ -719,6 +719,9 @@ crate::group! {
         /// The narrowest a pulse's cell may be for its row to have handles:
         /// closer pulses could not be told apart under a pointer.
         handle_cell: Size,
+        /// The narrowest bar of a span that fills up to a white line; a
+        /// narrower one, which the line would hide, turns white.
+        wide: Size,
     }
 }
 
@@ -764,6 +767,8 @@ crate::group! {
         /// How strongly the span an output can reach is filled: fainter
         /// than a zone (`faces.line.zone_alpha`).
         span_alpha: Ratio,
+        /// The white dot at what comes out now.
+        now: Size,
     }
 }
 

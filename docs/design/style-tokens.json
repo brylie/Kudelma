@@ -9358,6 +9358,16 @@
             "kind": "size"
           }
         }
+      },
+      "wide": {
+        "$type": "dimension",
+        "$value": { "value": 40, "unit": "px" },
+        "$description": "The narrowest bar of a span that fills up to a white line; a narrower one, which the line would hide, turns white.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
       }
     },
     "levels": {
@@ -10025,6 +10035,16 @@
         "$extensions": {
           "org.kudelma": {
             "kind": "ratio"
+          }
+        }
+      },
+      "now": {
+        "$type": "dimension",
+        "$value": { "value": 7, "unit": "px" },
+        "$description": "The white dot at what comes out now.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
           }
         }
       }

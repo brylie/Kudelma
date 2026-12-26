@@ -66,6 +66,8 @@ pub struct TraceFace {
     pub range: Option<[f32; 2]>,
     /// Its marks, from its parameters.
     pub marks: Vec<TraceMark>,
+    /// True where a white dot marks what comes out now.
+    pub dot: bool,
 }
 
 impl TraceFace {
@@ -154,6 +156,7 @@ pub fn trace_faces(controller: &Controller, visible: &[u32]) -> Vec<TraceFace> {
                 lines,
                 range: draw.range.map(|range| range(&node.params)),
                 marks: (draw.marks)(&node.params),
+                dot: draw.gap.is_some(),
             });
         }
     }
@@ -178,6 +181,8 @@ pub struct TimeTraceWant {
     pub range: Option<[f32; 2]>,
     /// Its marks.
     pub marks: Vec<TraceMark>,
+    /// True where a white dot marks what comes out now.
+    pub dot: bool,
     /// Its trace area's size as drawn, in physical pixels, which sets its
     /// columns; `None` until the app knows it.
     pub drawn: Option<DrawnSize>,
@@ -486,7 +491,26 @@ impl TimeTraces {
                     rises: filled.map(|c| c.rises).sum(),
                 }
             })
-            .collect();
+            .collect::<Vec<LineNow>>();
+        if want.dot && heard_any {
+            let bright = want
+                .lines
+                .iter()
+                .position(|line| matches!(line.look, PathLook::Bright(_)));
+            if let Some(value) = bright.and_then(|line| now[line].value) {
+                let point = [1.0, y(value)];
+                // The line ends at its last whole column, so it goes on to
+                // the newest value, and the dot is never apart from it.
+                let line = paths.iter_mut().find(|path| matches!(path.look, PathLook::Bright(_)));
+                if let Some(line) = line {
+                    line.points.push(point);
+                }
+                paths.push(TracePath {
+                    points: vec![point],
+                    look: PathLook::Now,
+                });
+            }
+        }
         kudelma_canvas::Trace {
             paths,
             now,

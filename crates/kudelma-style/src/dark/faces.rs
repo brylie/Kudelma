@@ -176,6 +176,7 @@ pub(crate) const FACES: Faces = Faces {
         now: hex(0x8A6E3A),
         edge: 2.0,
         handle_cell: 12.0,
+        wide: 40.0,
     },
     levels: FaceLevels {
         body: hex(0x8A682D),
@@ -259,6 +260,7 @@ pub(crate) const FACES: Faces = Faces {
         edge_width: 1.5,
         edge_clear: 4.0,
         span_alpha: 0.10,
+        now: 7.0,
     },
     state: FaceState {
         shape: 0.25,

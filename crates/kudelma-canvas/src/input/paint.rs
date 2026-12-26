@@ -696,8 +696,11 @@ impl CanvasModel<'_> {
                 crate::face::FacePicture::Stems(picture) => {
                     self.paint_beside_readout(&picture.beside, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
+                crate::face::FacePicture::TimeTrace => {
+                    let gap = values.gap_live(module.id, widget).unwrap_or_default();
+                    self.paint_gap_words(&gap, &layout, (label_px, zoom, clip), to_screen, painter);
+                }
                 crate::face::FacePicture::Response
-                | crate::face::FacePicture::TimeTrace
                 | crate::face::FacePicture::Rows(_)
                 | crate::face::FacePicture::StateSpace(_)
                 | crate::face::FacePicture::Splits(_)
