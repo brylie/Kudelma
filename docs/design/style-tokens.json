@@ -9596,6 +9596,63 @@
         }
       }
     },
+    "circle": {
+      "$description": "The circle face (module-faces.md, The circle face).",
+      "room": {
+        "$type": "dimension",
+        "$value": { "value": 20, "unit": "px" },
+        "$description": "The room round the largest circle, for the axes' names.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "line": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The thickness of the live circle.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "dot": {
+        "$type": "dimension",
+        "$value": { "value": 9, "unit": "px" },
+        "$description": "The dot, across.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "dash": {
+        "$description": "A dash from the dot to an axis, and the gap after it.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 5, "unit": "px" },
+          "$description": "A dash from the dot to an axis, and the gap after it.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 4, "unit": "px" },
+          "$description": "A dash from the dot to an axis, and the gap after it.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      }
+    },
     "voices": {
       "$description": "The voice cells (module-faces.md, The voice cells).",
       "cell": {
@@ -10763,6 +10820,29 @@
           "org.kudelma": {
             "kind": "size",
             "floor": { "name": "face size", "at_least": 32 }
+          }
+        }
+      },
+      "circle": {
+        "$description": "A circle face: width and height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 120, "unit": "px" },
+          "$description": "A circle face: width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 56, "unit": "px" },
+          "$description": "A circle face: width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
           }
         }
       },

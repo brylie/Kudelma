@@ -127,6 +127,7 @@ pub use descriptor::Centred;
 pub use descriptor::Channels;
 pub use descriptor::ChoicePlace;
 pub use descriptor::ChordField;
+pub use descriptor::CircleDraw;
 pub use descriptor::CountChoices;
 pub use descriptor::DataDefault;
 pub use descriptor::DataKey;

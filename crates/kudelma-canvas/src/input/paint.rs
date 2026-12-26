@@ -577,6 +577,7 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Transfer(_)
                 | crate::face::FacePicture::Split(_)
                 | crate::face::FacePicture::Slopes(_)
+                | crate::face::FacePicture::Circle(_)
                 | crate::face::FacePicture::Sweep(_) => {
                     for (text, anchor, side) in crate::face::axis_labels(&layout, value) {
                         let align = match side {
@@ -600,6 +601,14 @@ impl CanvasModel<'_> {
                             colour,
                             clip,
                         ));
+                    }
+                    // A circle face's size, as a number that moves with it.
+                    if let crate::face::FacePicture::Circle(names) = &value.picture {
+                        let live = state.faces.circle((module.id, widget));
+                        let live = live.or_else(|| values.circle_live(module.id, widget));
+                        let (text, at) = crate::face::circle::size_words(&layout, *names, live);
+                        let (room, dim) = (inner.width * zoom, self.style.surfaces.text_dim);
+                        painter.text(&one_line(&text, label_px, room, Align::Left, to_screen(at), dim, clip));
                     }
                     // A transfer face's words beside its plot: the first fact in
                     // the text colour, the rest dim (module-faces.md, G8).

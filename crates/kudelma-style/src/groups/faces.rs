@@ -82,6 +82,8 @@ crate::group! {
         /// The meter in a port row (module-faces.md, The meter in a port
         /// row).
         port_meter: (FacePortMeter),
+        /// The circle face (module-faces.md, The circle face).
+        circle: (FaceCircle),
         /// The voice cells (module-faces.md, The voice cells).
         voices: (FaceVoices),
         /// The voice fan (module-faces.md, The voice fan).
@@ -594,6 +596,21 @@ crate::group! {
 }
 
 crate::group! {
+    /// The circle face (module-faces.md, The circle face): a circle as wide as
+    /// the sound is loud, with a dot that goes round it.
+    pub struct FaceCircle {
+        /// The room round the largest circle, for the axes' names.
+        room: Spacing,
+        /// The thickness of the live circle.
+        line: Stroke,
+        /// The dot, across.
+        dot: Size,
+        /// A dash from the dot to an axis, and the gap after it.
+        dash: [Size; 2],
+    }
+}
+
+crate::group! {
     /// The voice fan (module-faces.md, The voice fan). The fan, its lines, and
     /// its dots are `roles.modulation`.
     pub struct FaceFan {
@@ -928,6 +945,8 @@ crate::group! {
         /// a flat strip with its handles stacked says nothing
         /// (module-faces.md, The title band).
         band_plot: Size,
+        /// A circle face: width and height.
+        circle: [Size; 2],
         /// A waveform face: width and height. As small as an oscillator's
         /// picture, 11 grid units across its tile and 4 high: a plot and
         /// a row for its voices' notes.
