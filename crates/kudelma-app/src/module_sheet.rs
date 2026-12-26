@@ -1170,6 +1170,9 @@ fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -> Result<Pa
             let spec = &module.params[index];
             own.params.insert(spec.name.to_owned(), spec.saved(value));
         }
+        if let Some(db) = case.level_db {
+            quieter(&mut patch, module, db).ok_or_else(|| unknown("no audio input to play quieter"))?;
+        }
         patch
     } else {
         with_values(module, &values)
@@ -1258,10 +1261,46 @@ fn modulated(module: &'static ModuleDescriptor) -> Option<Patch> {
     Some(patch)
 }
 
+/// Puts an Amplifier at `db` between a driven patch's source and the first
+/// audio input of `module`, so its sound comes in below full scale. `None`
+/// when no cable reaches that input.
+fn quieter(patch: &mut Patch, module: &ModuleDescriptor, db: f32) -> Option<()> {
+    let input = module
+        .inputs
+        .iter()
+        .find(|port| port.signal == kudelma_core::SignalType::Audio)?;
+    let cable = patch
+        .cables
+        .iter_mut()
+        .find(|cable| cable.to == (module_view::MODULE, input.name.to_owned()))?;
+    let id = patch.modules.iter().map(|m| m.id).max().unwrap_or(0) + 1;
+    let from = std::mem::replace(&mut cable.from, (id, "out".to_owned()));
+    let amp = &kudelma_modules::level::AMP;
+    let mut amplifier = kudelma_patch::PatchModule::new(id, amp.kind());
+    let gain = &amp.params[kudelma_core::param_index!(kudelma_modules::level::AMP, "gain")];
+    amplifier
+        .params
+        .insert(gain.name.to_owned(), gain.saved(kudelma_dsp::decibels::db_to_gain(db)));
+    amplifier.position = Some((module_view::sources::FAR, -200.0));
+    patch.modules.push(amplifier);
+    patch.cables.push(kudelma_patch::PatchCable {
+        from,
+        to: (id, "in".to_owned()),
+    });
+    Some(())
+}
+
 /// Adds an LFO far from the module, assigned to each of these parameters
 /// of it at depth [`DEPTH`].
 fn with_lfo<'a>(patch: &mut Patch, targets: impl IntoIterator<Item = &'a str>) {
-    let source = sources::FIRST;
+    // A driven patch has its sources from `FIRST` on, so the LFO then
+    // takes the next free id.
+    let ids = || patch.modules.iter().map(|m| m.id);
+    let source = if ids().any(|id| id == sources::FIRST) {
+        ids().max().unwrap_or(sources::FIRST) + 1
+    } else {
+        sources::FIRST
+    };
     let mut lfo = PatchModule::new(source, LFO.kind());
     lfo.position = Some((-sources::FAR, sources::APART));
     patch.modules.push(lfo);
