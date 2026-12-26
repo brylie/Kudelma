@@ -200,6 +200,21 @@ impl PanelValues {
         self.transfer_live.get(&(module, widget))
     }
 
+    /// Sets what a stereo field face shows now. Gives whether it changed. The
+    /// overlay draws it on every frame, so no generation moves.
+    pub fn set_field_live(&mut self, module: u32, widget: usize, live: crate::FieldLive) -> bool {
+        if self.field_live.insert((module, widget), live) == Some(live) {
+            return false;
+        }
+        self.marks += 1;
+        true
+    }
+
+    /// What a stereo field face shows now, if it has read anything.
+    pub fn field_live(&self, module: u32, widget: usize) -> Option<&crate::FieldLive> {
+        self.field_live.get(&(module, widget))
+    }
+
     /// Where a contour face's voice is, if it has read anything.
     pub fn contour_live(&self, module: u32, widget: usize) -> Option<&crate::ContourLive> {
         self.contour_live.get(&(module, widget))
@@ -247,6 +262,7 @@ impl PanelValues {
             FacePicture::Voices(_) => self.voices_live.get(&key).map(Newest::Voices),
             FacePicture::Parts(_) => self.parts_live.get(&key).map(Newest::Parts),
             FacePicture::Taps(_) => self.taps_live.get(&key).filter(|live| live.shows()).map(Newest::Taps),
+            FacePicture::Field(_) => self.field_live.get(&key).map(Newest::Field),
             FacePicture::Transfer(_) => self.transfer_live.get(&key).map(Newest::Transfer),
             FacePicture::Slice => self.slice_live.get(&key).map(Newest::Slice),
             FacePicture::Stems(_) => self.stems_live.get(&key).map(Newest::Stems),

@@ -238,6 +238,7 @@ impl Case {
     }
 }
 
+mod field;
 mod read_outs;
 
 use Set::{Choice, Number};
@@ -819,7 +820,9 @@ const REMAP: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 71] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 73] = [
+    (&mix::PAN, field::PAN),
+    (&mix::WIDTH, field::WIDTH),
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),

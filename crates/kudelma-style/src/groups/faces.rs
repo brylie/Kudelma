@@ -82,6 +82,8 @@ crate::group! {
         /// The meter in a port row (module-faces.md, The meter in a port
         /// row).
         port_meter: (FacePortMeter),
+        /// The stereo field face (module-faces.md, The stereo field face).
+        field: (FaceField),
         /// The voice cells (module-faces.md, The voice cells).
         voices: (FaceVoices),
         /// The voice fan (module-faces.md, The voice fan).
@@ -594,6 +596,37 @@ crate::group! {
 }
 
 crate::group! {
+    /// The stereo field face (module-faces.md, The stereo field face): a track
+    /// over two meters, or a band round a centre line.
+    pub struct FaceField {
+        /// From the face's top to the track's middle.
+        track: Size,
+        /// The track's thickness.
+        track_width: Size,
+        /// The tick at the track's centre: width and height.
+        centre_tick: [Size; 2],
+        /// The white mark at the place now: width and height.
+        now: [Size; 2],
+        /// From the face's left edge to the meters, over their letters.
+        letters: Size,
+        /// From the face's top to the first meter's middle.
+        meters: Size,
+        /// From one meter's middle to the other's.
+        pitch: Size,
+        /// A meter's thickness.
+        bar: Size,
+        /// A line of the band: its centre, its edges, and its ticks.
+        line: Size,
+        /// The room kept over and under the widest band, for its handle.
+        clear: Size,
+        /// The length of the ticks at an unchanged width.
+        unity_tick: Size,
+        /// The room left of the band for the word "Mono".
+        word: Size,
+    }
+}
+
+crate::group! {
     /// The voice fan (module-faces.md, The voice fan). The fan, its lines, and
     /// its dots are `roles.modulation`.
     pub struct FaceFan {
@@ -928,6 +961,8 @@ crate::group! {
         /// a flat strip with its handles stacked says nothing
         /// (module-faces.md, The title band).
         band_plot: Size,
+        /// A stereo field face: width and height.
+        field: [Size; 2],
         /// A waveform face: width and height. As small as an oscillator's
         /// picture, 11 grid units across its tile and 4 high: a plot and
         /// a row for its voices' notes.

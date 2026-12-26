@@ -1658,6 +1658,7 @@ fn a_joined_box_needs_its_partner_beside_it() {
 
 mod band_reads;
 mod cases;
+mod field_faces;
 mod line_faces;
 mod read_out_faces;
 mod shared_axis;

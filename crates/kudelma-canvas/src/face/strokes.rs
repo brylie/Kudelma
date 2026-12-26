@@ -115,6 +115,7 @@ impl FaceValue {
             | FacePicture::Phase
             | FacePicture::Transfer(_)
             | FacePicture::Sweep(_)
+            | FacePicture::Field(_)
             | FacePicture::Split(_)
             | FacePicture::Taps(_)
             | FacePicture::Stems(_)

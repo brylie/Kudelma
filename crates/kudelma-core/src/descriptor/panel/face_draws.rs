@@ -19,6 +19,7 @@ impl ModuleDescriptor {
             FaceDraw::Split(draw) => draw.check(self, face)?,
             FaceDraw::Slopes(draw) => draw.check(self, face)?,
             FaceDraw::Sweep(draw) => draw.check(self, face)?,
+            FaceDraw::Field(draw) => draw.check(self, face)?,
             FaceDraw::StateSpace(draw) => draw.check(self, face)?,
             FaceDraw::Splits(draw) => draw.check(self, face)?,
             FaceDraw::Waveform(_) => self.check_waveform_draw(face)?,

@@ -87,6 +87,7 @@ mod shapers;
 mod slice_map;
 mod slots;
 mod spike_recovery;
+mod stereo_field;
 mod stereo_mixer;
 mod stereo_tools;
 mod string_model;

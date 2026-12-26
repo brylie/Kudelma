@@ -144,6 +144,7 @@ pub use descriptor::FaceDraw;
 pub use descriptor::FaceKind;
 pub use descriptor::FaceSpec;
 pub use descriptor::Family;
+pub use descriptor::FieldDraw;
 pub use descriptor::GridLane;
 pub use descriptor::GridLayout;
 pub use descriptor::GridSpec;

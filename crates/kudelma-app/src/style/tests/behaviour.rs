@@ -750,4 +750,9 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "HANG",
         "how high the bars hang from, as a share of the plot: the picture's own shape, not a size in px",
     ),
+    behaviour(
+        "crates/kudelma-app/src/faces/field.rs",
+        "APART",
+        "how far the place or width in use must be from the set one to count as moved, as a share of its range: measuring",
+    ),
 ];
