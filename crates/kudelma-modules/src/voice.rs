@@ -7,7 +7,7 @@ mod tests;
 
 pub use parts::PARTS;
 
-use self::rows::VoiceRows;
+use self::rows::{NoteRows, VoiceRows};
 use crate::note::stream::{NotePorts, NoteReader, NoteValues, NoteWriter};
 use crate::rand::{Streams, seed_from, seed_param};
 use kudelma_core::signal::{GateReader, hold_finite};
@@ -90,12 +90,21 @@ pub(crate) fn stereo_mean(io: &PortIo<'_>, port: usize, voice: usize, frame: usi
 
 /// Voice Merge's face: which voices are held, and which of them Out
 /// carries (module-faces.md, The voice cells).
-static MERGE_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
+const MERGE_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
     kind: kudelma_core::FaceKind::Voices,
     handles: &[],
     reads: &[],
     mode: Some("mode"),
     draws: kudelma_core::FaceDraw::Voices(rows::VOICES),
+};
+
+/// The face of a module that gives notes to voices, Voice Assigner's and
+/// MIDI Note's: which voices are held, and the note of each (module-faces.md,
+/// Note names in the voice cells).
+pub(crate) static NOTES_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
+    mode: None,
+    draws: kudelma_core::FaceDraw::Voices(rows::NOTES),
+    ..MERGE_FACE
 };
 
 /// `core.voice.merge`: sums, averages, or selects a voice from a bundle.
@@ -1195,11 +1204,12 @@ pub static ASSIGN: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(Assign::default())),
     panel: Panel::new(
         12,
-        3,
+        8,
         &[
-            Widget::select(0, 0, "mode"),
-            Widget::number(6, 0, "voices").wide(3),
-            Widget::number(9, 0, "unison").wide(3),
+            Widget::face(0, 0, 12, 5, &NOTES_FACE),
+            Widget::select(0, 5, "mode"),
+            Widget::number(6, 5, "voices").wide(3),
+            Widget::number(9, 5, "unison").wide(3),
             Widget::light(0, 0, "gate").beside("gate"),
         ],
     ),
@@ -1225,6 +1235,8 @@ struct Assign {
     writer: NoteWriter,
     mode: usize,
     unison: usize,
+    /// What the tile's picture reads: each voice and its note.
+    rows: NoteRows,
 }
 
 impl Default for Assign {
@@ -1234,6 +1246,7 @@ impl Default for Assign {
             writer: NoteWriter::default(),
             mode: ASSIGN.params[Self::MODE].default as usize,
             unison: ASSIGN.params[Self::UNISON].default as usize,
+            rows: NoteRows::default(),
         }
     }
 }
@@ -1310,7 +1323,7 @@ impl Assign {
 }
 
 impl Module for Assign {
-    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+    fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         use kudelma_dsp::voice::{MAX_VOICES, NoteId};
         // Capped so a broken width rule loses a voice instead of panicking.
         let capacity = io.output_width(Self::PITCH_OUT).voices.clamp(1, MAX_VOICES);
@@ -1338,6 +1351,8 @@ impl Module for Assign {
             }
             self.writer.write(io, Self::NOTE_OUTPUTS, frame);
         }
+        self.rows
+            .follow(self.writer.allocator().voices(), io.frames(), ctx.sample_rate);
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -1351,6 +1366,7 @@ impl Module for Assign {
     fn reset(&mut self) {
         self.writer.reset();
         self.reader.reset();
+        self.rows.clear();
     }
 
     fn copy_state_from(&mut self, other: &dyn Module) -> bool {
@@ -1359,6 +1375,14 @@ impl Module for Assign {
 
     fn displays(&self, values: &mut [f32]) {
         values[0] = self.writer.take_lit();
+    }
+
+    fn readout_version(&self) -> u32 {
+        self.rows.version()
+    }
+
+    fn readout(&self, words: &mut [u32]) {
+        self.rows.write(words);
     }
 }
 

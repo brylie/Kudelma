@@ -245,3 +245,135 @@ fn a_swap_does_not_ring() {
     assert_eq!(after.cells.cells[0].starts, before.cells.cells[0].starts);
     assert!(!after.rings(0));
 }
+
+/// Voices that hold or held these notes, in semitones from middle C.
+fn notes(voices: &[(Option<i32>, bool)]) -> VoiceCells {
+    let mut cells = VoiceCells {
+        count: voices.len(),
+        ..VoiceCells::default()
+    };
+    for (cell, &(note, held)) in cells.cells.iter_mut().zip(voices) {
+        *cell = VoiceCell {
+            held,
+            starts: u32::from(note.is_some()),
+            pitch: note.map(|note| note as f32 / 120.0),
+        };
+    }
+    cells
+}
+
+/// The words of cells with notes count the held voices, and the spoken
+/// line names each held note once, in the cells' order. With one voice the
+/// tile says nothing under its cell, and the spoken line still does.
+#[test]
+fn the_note_words_count_the_held_voices() {
+    let chord = [
+        (Some(0), true),
+        (Some(2), false),
+        (Some(4), true),
+        (Some(7), true),
+        (None, false),
+    ];
+    for (voices, short, spoken) in [
+        (&chord[..], "3 held of 5", "3 of 5 held: C4, E4, G4."),
+        (&[(Some(0), true); 4], "4 held of 4", "4 of 4 held: C4."),
+        (&[(Some(0), false), (None, false)], "0 held of 2", "0 of 2 held."),
+        (&[(Some(-13), true)], "", "1 of 1 held: B2."),
+    ] {
+        let cells = notes(voices);
+        assert_eq!(live_notes(&Shown::first(cells)).words, short);
+        assert_eq!(note_words(&cells), spoken);
+    }
+    let live = live_notes(&Shown::first(notes(&chord)));
+    assert_eq!(live.names, ["C4", "D4", "E4", "G4", "\u{2013}"]);
+    assert!(live.voices.iter().all(|voice| !voice.carried), "no bar");
+    assert_eq!(live.hover, "", "the cells have the names");
+}
+
+/// Adds MIDI Note at `voices` voices to a new app, playing: its id, and
+/// what it shows after `messages`.
+fn midi_note(voices: f32) -> (crate::App, ModuleId) {
+    use kudelma_core::param;
+    use kudelma_modules::midi::NOTE_IN;
+    let mut app = crate::module_sheet::open(
+        crate::module_view::hollow(&NOTE_IN),
+        crate::preferences::ReducedMotion::Off,
+    )
+    .expect("a patch");
+    let id = ModuleId(crate::module_view::MODULE);
+    let c = &mut app.session.controller;
+    c.set(id, param!(NOTE_IN, "voices"), voices).unwrap();
+    c.set(id, param!(NOTE_IN, "mode"), 0.0).unwrap();
+    app.commit();
+    app.run_engine(1_024);
+    app.take_voices(&[(id.0, crate::lights::readouts::Wake::New)]);
+    (app, id)
+}
+
+/// Plays `messages` and gives the live cells and the spoken line then.
+fn after(app: &mut crate::App, id: ModuleId, messages: &[kudelma_core::MidiEvent]) -> (VoicesLive, String) {
+    app.play_events(messages.iter().copied());
+    app.run_engine(1_024);
+    app.take_voices(&[(id.0, crate::lights::readouts::Wake::Moved)]);
+    app.refresh_values();
+    let live = app.session.values.voices_live(id.0, 0).cloned().expect("cells");
+    let line = app.face_line(id.0, 0).expect("a spoken line");
+    (live, line)
+}
+
+/// A chord on a keyboard shows on MIDI Note with no cable on its outputs.
+/// The sustain pedal keeps a cell filled with its key up, until the pedal
+/// comes up.
+#[test]
+fn a_played_chord_shows_its_notes() {
+    use kudelma_core::MidiEvent;
+    let (mut app, id) = midi_note(4.0);
+    let on = |key| MidiEvent::note_on(0, 0, key, 100);
+    let (live, line) = after(&mut app, id, &[on(60), on(64), on(67)]);
+    assert_eq!(live.names, ["C4", "E4", "G4", "\u{2013}"]);
+    assert_eq!(live.words, "3 held of 4");
+    assert_eq!(line, "MIDI Note voice cells. 3 of 4 held: C4, E4, G4.");
+    let pedal = |value| MidiEvent::control_change(0, 0, 64, value);
+    let (live, _) = after(&mut app, id, &[pedal(127), MidiEvent::note_off(0, 0, 64)]);
+    assert_eq!(live.voices[1].state, VoiceState::Held, "the pedal keeps it");
+    let (live, line) = after(&mut app, id, &[pedal(0)]);
+    assert_eq!(live.voices[1].state, VoiceState::Released);
+    assert_eq!(live.names[1], "E4", "a voice let go keeps its name");
+    assert_eq!(line, "MIDI Note voice cells. 2 of 4 held: C4, G4.");
+}
+
+/// From 9 voices the names are in the hover text and the spoken line.
+#[test]
+fn sixteen_voices_name_their_notes_in_the_hover_text() {
+    use kudelma_core::MidiEvent;
+    let (mut app, id) = midi_note(16.0);
+    let on = |key| MidiEvent::note_on(0, 0, key, 100);
+    let (live, _) = after(&mut app, id, &[]);
+    assert_eq!(live.hover, "No notes held.");
+    let (live, line) = after(&mut app, id, &[on(60), on(62), on(64), MidiEvent::note_off(0, 0, 62)]);
+    assert_eq!(live.hover, "Held: 1 C4, 3 E4");
+    assert_eq!(line, "MIDI Note voice cells. 2 of 16 held: C4, E4.");
+}
+
+/// A schedule swap while a key is down rings for nothing on MIDI Note, and
+/// a panic leaves every voice as one not used yet, with no ring.
+#[test]
+fn a_swap_and_a_panic_on_midi_note_do_not_ring() {
+    let (mut app, id) = midi_note(2.0);
+    let (live, _) = after(&mut app, id, &[kudelma_core::MidiEvent::note_on(0, 0, 60, 100)]);
+    assert!(live.voices[0].new);
+    after(&mut app, id, &[]);
+    app.take_voices(&[(id.0, crate::lights::readouts::Wake::Settled)]);
+    app.session
+        .controller
+        .add_module(&kudelma_modules::voice::SPREAD)
+        .unwrap();
+    app.commit();
+    let (live, _) = after(&mut app, id, &[]);
+    assert_eq!((live.voices[0].state, live.voices[0].new), (VoiceState::Held, false));
+    let _ = app.send(crate::Message::Panic);
+    let (live, line) = after(&mut app, id, &[]);
+    assert!(live.voices.iter().all(|voice| *voice == VoiceMark::default()));
+    assert_eq!(live.names, ["\u{2013}", "\u{2013}"]);
+    assert_eq!(line, "MIDI Note voice cells. 0 of 2 held.");
+}

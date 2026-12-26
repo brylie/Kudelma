@@ -100,3 +100,45 @@ fn numbers_and_states_have_contrast() {
     assert!(ratio(gate, surfaces.face_well) >= 3.0);
     assert!(ratio(surfaces.text, surfaces.face_well) >= 3.0, "the bar");
 }
+
+/// Up to 8 voices each cell has its number at the left and its note's name
+/// at the right, with room between them. A name too long for both, below
+/// 16 Hz, has the cell alone. From 9 voices a cell has its number alone.
+#[test]
+fn a_name_fits_beside_its_number_up_to_8_voices() {
+    let layout = layout();
+    let look = &DARK.faces.voices;
+    let wide = |text: &str| crate::text_width(text, crate::tile_text::LABEL_SIZE);
+    for count in 1..=MAX_VOICE_CELLS {
+        for (name, beside) in [
+            ("C#4", true),
+            ("G#9", true),
+            ("\u{2013}", true),
+            ("C#\u{2212}1", count == 1),
+        ] {
+            let picture = VoicesPicture { count };
+            let live = VoicesLive {
+                names: vec![name.to_string(); count],
+                ..VoicesLive::default()
+            };
+            let names = names(&layout, &picture, Some(&live), &DARK);
+            let numbers = numbers(&layout, &picture, Some(&live), &DARK);
+            if count > 8 {
+                assert_eq!((names.len(), numbers.len()), (0, count));
+                continue;
+            }
+            assert_eq!(names.len(), count);
+            assert_eq!(numbers.len(), if beside { count } else { 0 }, "{count} voices, {name}");
+            for (cell, (_, right, _)) in cells(&layout, &picture, &DARK).iter().zip(&names) {
+                assert!(right.x - wide(name) >= cell.x + 2.0, "{name} stays in its cell");
+            }
+            for ((_, right, _), (number, left, ..)) in names.iter().zip(&numbers) {
+                let gap = (right.x - wide(name)) - (left.x + wide(number));
+                assert!(gap >= look.name_gap - 0.01, "{count} voices: {gap} px before {name}");
+            }
+        }
+    }
+    let unnamed = VoicesLive::default();
+    let picture = VoicesPicture { count: 4 };
+    assert!(names(&layout, &picture, Some(&unnamed), &DARK).is_empty());
+}

@@ -62,6 +62,25 @@ fn display_shows_a_held_note() {
     assert_eq!(display[0], 0.0, "released");
 }
 
+/// Another channel has sent nothing yet, so the tile says so, while Out keeps
+/// the value it had. The next message there is heard.
+#[test]
+fn a_new_channel_has_heard_nothing() {
+    let mut module = controller(&[(ControllerIn::SMOOTHING, 0.0)]);
+    let heard = |module: &dyn Module| {
+        let mut display = [f32::NAN; 2];
+        module.displays(&mut display);
+        display[1]
+    };
+    let out = play(module.as_mut(), 10, 5, &[MidiEvent::control_change(0, 0, 1, 127)]);
+    assert_eq!((heard(module.as_ref()), out[9]), (1.0, 1.0));
+    module.set_param(ControllerIn::CHANNEL, 3.0);
+    let out = play(module.as_mut(), 10, 5, &[]);
+    assert_eq!((heard(module.as_ref()), out[9]), (0.0, 1.0));
+    play(module.as_mut(), 10, 5, &[MidiEvent::control_change(0, 2, 1, 127)]);
+    assert_eq!(heard(module.as_ref()), 1.0);
+}
+
 /// A controller module at 1 kHz with its defaults, then `params`.
 fn controller(params: &[(usize, f32)]) -> Box<dyn Module> {
     let ModuleRole::Dsp(create) = CONTROLLER_IN.role else {

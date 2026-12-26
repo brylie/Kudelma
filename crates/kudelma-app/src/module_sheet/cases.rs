@@ -88,6 +88,10 @@ pub(super) struct Case {
     /// A Chord of this shape, its gate held high, cabled into the module's
     /// pitch and gate.
     pub(super) chord: Option<&'static str>,
+    /// The MIDI messages the case plays.
+    pub(super) midi: Option<midi::Played>,
+    /// True to open the face's hover text.
+    pub(super) face_hover: bool,
 }
 
 impl Case {
@@ -115,12 +119,26 @@ impl Case {
             in_major: false,
             level_db: None,
             chord: None,
+            midi: None,
+            face_hover: false,
         }
     }
 
     /// The case with a held Chord of `shape` cabled into it.
     const fn chorded(mut self, shape: &'static str) -> Self {
         self.chord = Some(shape);
+        self
+    }
+
+    /// The case played with these MIDI messages.
+    const fn sent(mut self, played: midi::Played) -> Self {
+        self.midi = Some(played);
+        self
+    }
+
+    /// The case with the pointer on the face and its hover text open.
+    const fn face_hovered(mut self) -> Self {
+        self.face_hover = true;
         self
     }
 
@@ -238,6 +256,7 @@ impl Case {
     }
 }
 
+mod midi;
 mod read_outs;
 
 use Set::{Choice, Number};
@@ -819,7 +838,7 @@ const REMAP: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 71] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 74] = [
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),
@@ -888,6 +907,9 @@ const OWN: [(&ModuleDescriptor, &[Case]); 71] = [
     (&filter::slope::SLOPE, KEY_TRACK),
     (&filter::comb::COMB, COMB),
     (&logic::LOGIC, LOGIC),
+    (&kudelma_modules::midi::NOTE_IN, midi::MIDI_NOTE),
+    (&kudelma_modules::midi::CONTROLLER_IN, midi::MIDI_CONTROLLER),
+    (&voice::ASSIGN, midi::VOICE_ASSIGNER),
     (&voice::MERGE, VOICE_MERGE),
     (&voice::SPLIT, VOICE_SPLIT),
     (&voice::SPREAD, VOICE_SPREAD),

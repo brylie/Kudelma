@@ -485,3 +485,23 @@ fn legato_preserves_a_pending_restart_on_later_note_ons() {
     frame(&mut a);
     assert!(a.voices()[0].gate);
 }
+
+/// Every note that starts moves its voice's serial, also one in Legato,
+/// which raises no gate. The return to a held key and a release do not.
+#[test]
+fn a_start_moves_the_serial_and_a_return_does_not() {
+    let mut a = Allocator::new(1);
+    assert_eq!(a.voices()[0].started(), 0);
+    frame(&mut a);
+    a.note_on(note(1));
+    let first = a.voices()[0].started();
+    assert_ne!(first, 0);
+    frame(&mut a);
+    a.note_on(note(2));
+    let second = a.voices()[0].started();
+    assert_ne!(second, first, "a new key in Legato");
+    a.note_off(NoteId(2));
+    assert_eq!(a.voices()[0].started(), second, "a return");
+    a.note_off(NoteId(1));
+    assert_eq!(a.voices()[0].started(), second, "a release");
+}

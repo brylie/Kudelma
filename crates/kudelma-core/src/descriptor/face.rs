@@ -378,6 +378,20 @@ pub enum LineForm {
         /// constant.
         axis: [f32; 2],
     },
+    /// A value that arrives from outside the patch and the output that
+    /// follows it: a track filled to the output, with an upright mark at the
+    /// value that arrives (MIDI Controller; module-faces.md, The followed
+    /// value).
+    Follow {
+        /// The display value of the value that arrives.
+        arriving: &'static str,
+        /// The display value that is 1 once a value has arrived.
+        heard: &'static str,
+        /// The output.
+        output: &'static str,
+        /// The axis's two ends, by the parameters.
+        range: fn(&[f32]) -> [f32; 2],
+    },
     /// A pitch on an axis of pitch, two octaves wide, ticked at the notes of
     /// the scale the module follows (Pitch Quantiser, Pitch Math;
     /// module-faces.md, The pitch line).
@@ -394,7 +408,7 @@ impl LineForm {
             | Self::Convert { input, .. }
             | Self::Wrap { input, .. } => vec![input],
             Self::Pitch(draw) => vec![draw.input],
-            Self::Constant { .. } => Vec::new(),
+            Self::Constant { .. } | Self::Follow { .. } => Vec::new(),
         }
     }
 
@@ -407,6 +421,7 @@ impl LineForm {
             | Self::Scale { output, .. }
             | Self::Remap { output, .. }
             | Self::Convert { output, .. }
+            | Self::Follow { output, .. }
             | Self::Wrap { output, .. } => output,
             Self::Pitch(draw) => draw.output,
         }

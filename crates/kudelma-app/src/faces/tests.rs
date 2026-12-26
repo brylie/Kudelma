@@ -605,8 +605,8 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         "Multimode Filter, Gentle Filter, Ladder, Slope, Comb, Filter Bank, All-Pass Stage, EQ, Crossover, Spectrum, Formant, and Resonant Body"
     );
     assert_eq!(
-        faces[1], 10,
-        "the number lines of module-faces.md's table, with Phase Wrap and Fold, Pitch Math, and Pitch Quantiser; Clamp has its range"
+        faces[1], 11,
+        "the number lines of module-faces.md's table, with Phase Wrap and Fold, Pitch Math, Pitch Quantiser, and MIDI Controller; Clamp has its range"
     );
     assert_eq!(
         faces[3], 5,
@@ -641,7 +641,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         faces[13], 5,
         "Attractor, Chaos Steps, Pendulum, Drifting Cells, and the fractal"
     );
-    assert_eq!(faces[14], 1, "Voice Merge");
+    assert_eq!(faces[14], 3, "Voice Merge, Voice Assigner, and MIDI Note");
     assert_eq!(faces[15], 1, "Voice Spread");
     assert_eq!(faces[16], 1, "the Chaotic Source");
     assert_eq!(faces[17], 1, "Growing Pattern");

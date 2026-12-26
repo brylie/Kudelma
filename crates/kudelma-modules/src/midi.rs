@@ -102,11 +102,12 @@ pub static NOTE_IN: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|_| Box::new(NoteIn::default())),
     panel: Panel::new(
-        9,
-        3,
+        12,
+        8,
         &[
-            Widget::select(0, 0, "mode"),
-            Widget::number(6, 0, "voices").wide(3),
+            Widget::face(0, 0, 12, 5, &voice::NOTES_FACE),
+            Widget::select(1, 5, "mode"),
+            Widget::number(8, 5, "voices").wide(3),
             Widget::light(0, 0, "gate").beside("gate"),
         ],
     ),
@@ -173,6 +174,8 @@ struct NoteIn {
     waiting: kudelma_dsp::voice::Waiting<16>,
     /// Whether any voice's gate was high at a frame of the block.
     lit: BlockFlag,
+    /// What the tile's picture reads: each voice and its note.
+    rows: voice::rows::NoteRows,
 }
 
 impl Default for NoteIn {
@@ -192,6 +195,7 @@ impl Default for NoteIn {
             pedals: [0; kudelma_core::MAX_MIDI_INPUTS as usize],
             waiting: kudelma_dsp::voice::Waiting::default(),
             lit: BlockFlag::default(),
+            rows: Default::default(),
         }
     }
 }
@@ -664,6 +668,7 @@ impl Module for NoteIn {
                 io.voice_output(Self::TIMBRE, voice, 0)[frame] = note.map_or(0.0, |note| note.timbre);
             }
         }
+        self.rows.follow(self.allocator.voices(), io.frames(), ctx.sample_rate);
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -690,12 +695,42 @@ impl Module for NoteIn {
         // Defensive: the engine takes the flag after each block, so it is
         // almost always empty here (telemetry.md, Gate values, rule 6).
         self.lit.clear();
+        self.rows.clear();
     }
 
     fn displays(&self, values: &mut [f32]) {
         values[0] = self.lit.take();
     }
+
+    fn readout_version(&self) -> u32 {
+        self.rows.version()
+    }
+
+    fn readout(&self, words: &mut [u32]) {
+        self.rows.write(words);
+    }
 }
+
+/// MIDI Controller's face: the value that arrives, and the smoothed one that
+/// goes out (module-faces.md, The followed value).
+static CONTROLLER_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
+    reads: &["arriving", "heard"],
+    ..crate::math::line_face(
+        &[],
+        kudelma_core::LineForm::Follow {
+            arriving: "arriving",
+            heard: "heard",
+            output: "out",
+            range: |params| {
+                if params[ControllerIn::SOURCE].round() == 1.0 {
+                    [-1.0, 1.0]
+                } else {
+                    [0.0, 1.0]
+                }
+            },
+        },
+    )
+};
 
 /// `core.io.midi-controller`: one MIDI controller, the pitch bend, or channel
 /// aftertouch as a signal (MT-IO-04).
@@ -760,16 +795,38 @@ pub static CONTROLLER_IN: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(ControllerIn::new(config.sample_rate))),
     panel: Panel::new(
         11,
-        6,
+        10,
         &[
-            Widget::select(0, 0, "source").wide(7),
+            Widget::face(0, 0, 11, 4, &CONTROLLER_FACE),
+            Widget::select(0, 4, "source").wide(7),
             // Shown only for the Controller source (ADR-0030).
-            Widget::number(7, 0, "controller").wide(4),
-            Widget::number(0, 3, "channel").wide(4),
-            Widget::knob(7, 3, "smoothing").wide(4),
+            Widget::number(7, 4, "controller").wide(4),
+            Widget::number(0, 7, "channel").wide(4),
+            Widget::knob(7, 7, "smoothing").wide(4),
         ],
     ),
-    displays: &[],
+    displays: &[
+        DisplaySpec {
+            name: "arriving",
+            label: "Arriving",
+            description: "The last value of the chosen source, before smoothing.",
+            kind: DisplayKind::Level,
+            range: DisplayRange {
+                min: -1.0,
+                max: 1.0,
+                ..DisplayRange::UNIT
+            },
+            text: None,
+        },
+        DisplaySpec {
+            name: "heard",
+            label: "Heard",
+            description: "1 once a message of the chosen source has arrived, else 0.",
+            kind: DisplayKind::Level,
+            range: DisplayRange::UNIT,
+            text: None,
+        },
+    ],
     data: &[],
     roles: &[],
 };
@@ -794,6 +851,19 @@ struct ControllerIn {
     pressure: f32,
     /// The smoothed output.
     out: f32,
+    /// Which controller numbers have sent a value, one bit each, and
+    /// whether the pitch bend and the channel pressure have: before, the
+    /// tile says that no message has arrived.
+    heard_controllers: u128,
+    heard_bend: bool,
+    heard_pressure: bool,
+    /// The channel those messages were heard on. Another one starts afresh,
+    /// since nothing has arrived on it yet.
+    heard_on: u8,
+    /// What the tile's picture reads: the chosen source's last value, and
+    /// whether it has sent one.
+    arriving: f32,
+    heard: bool,
 }
 
 impl ControllerIn {
@@ -814,6 +884,12 @@ impl ControllerIn {
             bend: 0.0,
             pressure: 0.0,
             out: 0.0,
+            heard_controllers: 0,
+            heard_bend: false,
+            heard_pressure: false,
+            heard_on: 0,
+            arriving: 0.0,
+            heard: false,
         }
     }
 
@@ -838,6 +914,13 @@ impl ControllerIn {
         }
     }
 
+    /// Forgets what was heard, not the values: Out keeps what it sends.
+    fn forget_heard(&mut self) {
+        self.heard_controllers = 0;
+        self.heard_bend = false;
+        self.heard_pressure = false;
+    }
+
     /// Records one message, if it is on a channel `listen` accepts.
     fn handle(&mut self, message: MidiMessage, listen: u8) {
         match message {
@@ -847,12 +930,15 @@ impl ControllerIn {
                 value,
             } if NoteIn::accepts(listen, channel) => {
                 self.controllers[usize::from(controller & 0x7F)] = f32::from(value) / 127.0;
+                self.heard_controllers |= 1 << (controller & 0x7F);
             }
             MidiMessage::PitchBend { channel, value } if NoteIn::accepts(listen, channel) => {
                 self.bend = Self::bend_value(value);
+                self.heard_bend = true;
             }
             MidiMessage::ChannelPressure { channel, value } if NoteIn::accepts(listen, channel) => {
                 self.pressure = f32::from(value) / 127.0;
+                self.heard_pressure = true;
             }
             _ => {}
         }
@@ -874,6 +960,10 @@ impl Module for ControllerIn {
         let mut events = ctx.midi().peekable();
         for (i, out) in out.iter_mut().enumerate() {
             let listen = channel.map_or(i, self.channel, |v| v.round().clamp(0.0, 16.0) as u8);
+            if listen != self.heard_on {
+                self.heard_on = listen;
+                self.forget_heard();
+            }
             // Every message at or before this frame lands on this frame,
             // so the output is the same at any block size.
             while let Some((frame, event)) = events.peek() {
@@ -885,11 +975,15 @@ impl Module for ControllerIn {
             }
             let source = source.map_or(i, self.source, |v| v.round().clamp(0.0, 2.0) as u8);
             let number = controller.map_or(i, self.controller, |v| v.round().clamp(0.0, 127.0) as u8);
-            let target = match source {
-                0 => self.controllers[usize::from(number)],
-                1 => self.bend,
-                _ => self.pressure,
+            let (target, heard) = match source {
+                0 => (
+                    self.controllers[usize::from(number)],
+                    self.heard_controllers & (1 << number) != 0,
+                ),
+                1 => (self.bend, self.heard_bend),
+                _ => (self.pressure, self.heard_pressure),
             };
+            (self.arriving, self.heard) = (target, heard);
             let coefficient = smoothing.map_or(i, self.coefficient, |seconds| {
                 Self::coefficient(seconds, self.sample_rate)
             });
@@ -918,6 +1012,14 @@ impl Module for ControllerIn {
         self.bend = 0.0;
         self.pressure = 0.0;
         self.out = 0.0;
+        self.forget_heard();
+        self.arriving = 0.0;
+        self.heard = false;
+    }
+
+    fn displays(&self, values: &mut [f32]) {
+        values[0] = self.arriving;
+        values[1] = f32::from(u8::from(self.heard));
     }
 }
 

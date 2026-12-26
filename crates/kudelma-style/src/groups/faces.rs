@@ -267,6 +267,14 @@ crate::group! {
         /// How close a pitch line's threshold may come to a tick before it
         /// is left out: layout.
         threshold_gap: Size,
+        /// The height of the track a followed value fills, as MIDI
+        /// Controller's.
+        track: Size,
+        /// The width of the upright mark at the value a module follows.
+        arriving_width: Stroke,
+        /// That mark's height: past the track on both sides, so it reads by
+        /// shape on the fill too.
+        arriving: Size,
         /// An arrow's width: A solid, B dashed (G24).
         arrow_width: Stroke,
         /// An arrow head's arm, and the arrow at an axis's end that says a
@@ -282,6 +290,8 @@ crate::group! {
         /// The height of a single axis in the plot, from its bottom (0) to
         /// its top (1): layout, so a handle sits on it.
         level_one: Ratio,
+        /// How high a followed value's track stands.
+        level_track: Ratio,
         /// The heights of two rulers, input above and output below (G26):
         /// layout.
         levels_two: [Ratio; 2],
@@ -636,8 +646,11 @@ crate::group! {
         bar_gap: Size,
         /// The width of the ring round a new note's cell, all outside it.
         ring: Size,
-        /// The room before a number at the left of its cell.
+        /// The room before a number at the left of its cell, and after a
+        /// note's name at the right.
         pad: Size,
+        /// The least room between a number and its note's name.
+        name_gap: Size,
         /// A held voice's number, dark on the gate colour.
         text: Colour,
     }

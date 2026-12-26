@@ -119,7 +119,14 @@ pub(crate) fn archetype(draw: &kudelma_core::PartsDraw) -> kudelma_canvas::Arche
 pub(crate) fn cell_words(controller: &Controller, id: ModuleId, d: &ModuleDescriptor, face: &FaceSpec) -> String {
     match face.draws {
         FaceDraw::Parts(_) => live_words(d, face, &read_now(controller, id, face)),
-        _ => super::voice_cells::live_words(&super::voice_cells::read_now(controller, id, face)),
+        _ => {
+            let cells = super::voice_cells::read_now(controller, id, face);
+            if super::voice_cells::names_notes(face) {
+                super::voice_cells::note_words(&cells)
+            } else {
+                super::voice_cells::live_words(&cells)
+            }
+        }
     }
 }
 

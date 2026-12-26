@@ -104,6 +104,13 @@ impl ModuleDescriptor {
                 if !self.outputs.iter().any(|p| p.name == form.output()) {
                     return Err(format!("draws output `{}`: no such output", form.output()));
                 }
+                if let crate::LineForm::Follow { arriving, heard, .. } = form
+                    && let Some(read) = [arriving, heard].into_iter().find(|r| !face.reads.contains(r))
+                {
+                    return Err(format!(
+                        "draws the display value `{read}`, which its face does not read"
+                    ));
+                }
                 if let crate::LineForm::Pitch(draw) = form
                     && let Some(slot) = draw
                         .own_scale

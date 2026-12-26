@@ -77,7 +77,7 @@ Patch(
         PatchModule(id: 1, kind: "core.io.midi-note@1", position: Some((-320.0, 0.0))),
         PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("synth voice"), position: Some((100.0, 0.0))),
         PatchModule(id: 3, kind: "core.io.audio-out@1", position: Some((440.0, 0.0))),
-        PatchModule(id: 4, kind: "core.clock.transport@1", position: Some((-320.0, 320.0))),
+        PatchModule(id: 4, kind: "core.clock.transport@1", position: Some((-320.0, 420.0))),
     ],
     cables: [
         PatchCable(from: (1, "pitch"), to: (2, "pitch")),

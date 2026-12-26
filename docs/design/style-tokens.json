@@ -8264,6 +8264,37 @@
           }
         }
       },
+      "track": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "The height of the track a followed value fills, as MIDI Controller's.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "arriving_width": {
+        "$type": "dimension",
+        "$value": { "value": 2.5, "unit": "px" },
+        "$description": "The width of the upright mark at the value a module follows.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "arriving": {
+        "$type": "dimension",
+        "$value": { "value": 28, "unit": "px" },
+        "$description": "That mark's height: past the track on both sides, so it reads by shape on the fill too.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
       "arrow_width": {
         "$type": "dimension",
         "$value": { "value": 4, "unit": "px" },
@@ -8333,6 +8364,16 @@
         "$type": "number",
         "$value": 0.6,
         "$description": "The height of a single axis in the plot, from its bottom (0) to its top (1): layout, so a handle sits on it.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "level_track": {
+        "$type": "number",
+        "$value": 0.8,
+        "$description": "How high a followed value's track stands.",
         "$extensions": {
           "org.kudelma": {
             "kind": "ratio"
@@ -9670,8 +9711,18 @@
       },
       "pad": {
         "$type": "dimension",
-        "$value": { "value": 6, "unit": "px" },
-        "$description": "The room before a number at the left of its cell.",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The room before a number at the left of its cell, and after a note's name at the right.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "name_gap": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The least room between a number and its note's name.",
         "$extensions": {
           "org.kudelma": {
             "kind": "size"

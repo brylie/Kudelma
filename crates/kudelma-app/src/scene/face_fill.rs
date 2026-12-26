@@ -237,12 +237,16 @@ pub(super) fn fill_voices(
         .copied()
         .unwrap_or_else(|| voice_cells::Shown::first(voice_cells::read_now(controller, id, face)));
     let name = crate::faces::name(node.descriptor, face, &node.params);
-    let text = [&voice_cells::live_words(&shown.cells), crate::faces::PRESS_S].join(" ");
+    let (words, live) = if voice_cells::names_notes(face) {
+        (voice_cells::note_words(&shown.cells), voice_cells::live_notes(&shown))
+    } else {
+        (voice_cells::live_words(&shown.cells), voice_cells::live(&shown))
+    };
+    let text = [&words, crate::faces::PRESS_S].join(" ");
     let value = WidgetValue {
         face: Some(voice_cells::value(name, shown.cells.count)),
         ..WidgetValue::default()
     };
-    let live = voice_cells::live(&shown);
     let slot = hierarchy.slot_of_part(id);
     for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
         values.set_face_text(tile, index, text.clone());
@@ -717,7 +721,7 @@ pub(super) fn fill_line(
         Some(kept) if kept.key == key => kept.clone(),
         _ => crate::faces::value(d, face, node, sample_rate, tempo_now(controller), &patched),
     };
-    let now = crate::faces::number_line::inputs_now(controller, id, form, readings);
+    let now = crate::faces::number_line::inputs_now(controller, (id, index), form, readings);
     let words = crate::faces::number_line::live_words(d, form, node, &now);
     let live = kudelma_canvas::LineLive {
         marks: crate::faces::number_line::marks(d, form, node, &now),
@@ -1223,7 +1227,7 @@ pub(super) fn fill_any_face(
         kudelma_core::FaceDraw::NumberLine {
             form: form @ kudelma_core::LineForm::Pitch(draw),
         } => {
-            let now = crate::faces::number_line::inputs_now(controller, id, &form, readings);
+            let now = crate::faces::number_line::inputs_now(controller, (id, index), &form, readings);
             fill_pitch_line(values, controller, hierarchy, (id, node, index, face), &draw, &now);
             return;
         }

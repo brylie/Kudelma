@@ -328,6 +328,17 @@ impl CanvasModel<'_> {
             let align = if centred { Align::Center } else { Align::Left };
             painter.text(&one_line(&number, label_px, room, align, to_screen(at), colour, clip));
         }
+        for (name, at, colour) in crate::face::voices::names(layout, picture, live, self.style) {
+            painter.text(&one_line(
+                &name,
+                label_px,
+                room,
+                Align::Right,
+                to_screen(at),
+                colour,
+                clip,
+            ));
+        }
         if let (Some(live), Some(row)) = (live, layout.readouts) {
             let right = Point::new(layout.plot.x + layout.plot.width, row.center_y());
             painter.text(&one_line(

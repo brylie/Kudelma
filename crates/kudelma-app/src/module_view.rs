@@ -176,8 +176,13 @@ impl App {
 
     /// Sends a module the MIDI messages it reads, if it reads MIDI.
     pub(crate) fn play_midi_to(&self, descriptor: &ModuleDescriptor) {
+        self.play_events(sources::midi(descriptor));
+    }
+
+    /// Sends these MIDI messages to the engine, in order.
+    pub(crate) fn play_events(&self, events: impl IntoIterator<Item = kudelma_core::MidiEvent>) {
         if let Some(midi) = &self.rig.midi.input {
-            for event in sources::midi(descriptor) {
+            for event in events {
                 kudelma_host_desktop::send_midi(midi, event);
             }
         }

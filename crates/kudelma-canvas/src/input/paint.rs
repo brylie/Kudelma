@@ -553,14 +553,15 @@ impl CanvasModel<'_> {
                     let notes = values.line_live(module.id, widget).map_or(&[][..], |live| &live.notes);
                     if let Some(row) = layout.readouts {
                         let height = crate::face::READOUT_ROW;
+                        let (left, width) = crate::face::number_line::words_span(&layout, picture, row);
                         for (n, note) in notes.iter().enumerate() {
                             let y = row.y + (n as f32 + 0.5) * height;
                             painter.text(&one_line(
                                 note,
                                 label_px,
-                                row.width * zoom,
+                                width * zoom,
                                 Align::Left,
-                                to_screen(Point::new(row.x, y)),
+                                to_screen(Point::new(left, y)),
                                 colour,
                                 clip,
                             ));

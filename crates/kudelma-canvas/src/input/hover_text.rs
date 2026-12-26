@@ -270,7 +270,15 @@ impl CanvasModel<'_> {
                     || !w.hover.description.is_empty()
                     || (self.reduced_motion && w.is_snapshot())
                     || state.is_simplified(module, widget)
+                    || self.held_voices(module, widget).is_some()
             })
+    }
+
+    /// The held voices with their notes, on a face of voice cells too small
+    /// for the names (module-faces.md, Note names in the voice cells).
+    fn held_voices(&self, module: u32, widget: usize) -> Option<&str> {
+        let live = self.values?.voices_live(module, widget)?;
+        (!live.hover.is_empty()).then_some(live.hover.as_str())
     }
 
     /// The pinned output, while its badge shows. A pin on an output that
@@ -513,6 +521,14 @@ impl CanvasModel<'_> {
                         view.hover_title().into(),
                         &view.hover,
                         Some(crate::SIMPLIFIED_WHY.into()),
+                        module.widget_bounds(widget)?,
+                    ));
+                }
+                if let Some(held) = self.held_voices(id, widget) {
+                    return Some((
+                        view.hover_title().into(),
+                        &view.hover,
+                        Some(held.into()),
                         module.widget_bounds(widget)?,
                     ));
                 }

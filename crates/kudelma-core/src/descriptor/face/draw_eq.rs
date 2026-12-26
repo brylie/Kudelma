@@ -71,7 +71,7 @@ impl PartialEq for FaceDraw {
             (Self::Bar(a), Self::Bar(b)) => a == b,
             (Self::Lamps(a), Self::Lamps(b)) => a == b,
             (Self::Fork(a), Self::Fork(b)) => a == b,
-            (Self::Voices(a), Self::Voices(b)) => a.words == b.words,
+            (Self::Voices(a), Self::Voices(b)) => a.words == b.words && a.notes == b.notes,
             (Self::Parts(a), Self::Parts(b)) => a.words == b.words && a.first == b.first,
             (Self::Fan(a), Self::Fan(b)) => a.amount == b.amount,
             (Self::Transfer(a), Self::Transfer(b)) => {

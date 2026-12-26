@@ -326,8 +326,8 @@ impl crate::App {
     }
 
     /// True for a phase ring, a body, a contour, a bar, a transfer face, a
-    /// waveform, or a taps face with a running edge or a sweep at `widget` of
-    /// module `id`: the faces whose moving parts come from display values.
+    /// waveform, a followed value, or a taps face with a running edge or a
+    /// sweep at `widget` of module `id`: the faces whose moving parts come from display values.
     fn reads_displays(&self, id: u32, widget: usize) -> bool {
         self.session
             .controller
@@ -347,9 +347,9 @@ impl crate::App {
                 | FaceDraw::Slice(_)
                 | FaceDraw::Stems(_)
                 | FaceDraw::Waveform(_) => true,
+                FaceDraw::NumberLine { form } => matches!(form, kudelma_core::LineForm::Follow { .. }),
                 FaceDraw::Taps { edge, sweep, .. } => edge.is_some() || sweep.is_some(),
-                FaceDraw::NumberLine { .. }
-                | FaceDraw::ResponseCurve { .. }
+                FaceDraw::ResponseCurve { .. }
                 | FaceDraw::Measured { .. }
                 | FaceDraw::Chain { .. }
                 | FaceDraw::Split(_)
@@ -505,7 +505,7 @@ impl crate::App {
             FaceDraw::Notes(_) => return Some(notes_line(controller, (id, node), face, tempo)),
             FaceDraw::NumberLine { form } => {
                 let readings = self.face_readings();
-                let now = number_line::inputs_now(controller, id, &form, &readings);
+                let now = number_line::inputs_now(controller, (id, widget), &form, &readings);
                 match form {
                     kudelma_core::LineForm::Pitch(draw) => {
                         let live = notes::live_params(controller, id, node);

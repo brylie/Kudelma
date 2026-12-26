@@ -451,6 +451,7 @@ fn a_module_with_a_read_out_runs_unconnected() {
         reads: &[],
         mode: None,
         draws: crate::FaceDraw::Voices(crate::VoicesDraw {
+            notes: false,
             words: 2,
             read: |_| crate::VoiceCells::default(),
         }),
