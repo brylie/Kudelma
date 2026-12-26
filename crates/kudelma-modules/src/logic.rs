@@ -24,7 +24,7 @@ mod value_stack;
 pub use bits::{FROM_BITS, TO_BITS};
 pub use counter::COUNTER;
 pub use shift_register::SHIFT_REGISTER;
-pub use state_machine::STATE_MACHINE;
+pub use state_machine::{STATE_MACHINE, state_moves};
 pub use step_select::STEP_SELECT;
 pub use value_stack::VALUE_STACK;
 
@@ -666,6 +666,7 @@ static LOGIC_FACE: FaceSpec = FaceSpec {
         words: LampWords::Port("high"),
         off: Some("No input high."),
         names: true,
+        arrow: None,
     }),
 };
 
@@ -752,6 +753,25 @@ impl Module for Logic {
     }
 }
 
+/// Memory's time trace: its two inputs over its output, each a gate in a lane
+/// of its own, so a player sees which edge turned Out on or off
+/// (module-faces.md, Gates alone).
+static MEMORY_FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::TimeTrace,
+    handles: &[],
+    reads: &[],
+    mode: Some("mode"),
+    draws: FaceDraw::TimeTrace(TraceDraw {
+        lines: &[
+            TraceLine::lane(TraceFrom::Input("a")),
+            TraceLine::lane(TraceFrom::Input("b")),
+            TraceLine::lane(TraceFrom::Output("out")),
+        ],
+        range: Some(|_| [0.0, 1.0]),
+        marks: kudelma_core::no_marks,
+    }),
+};
+
 /// `core.logic.memory` (MT-LOGIC-03): keeps a gate until told. In Data mode
 /// it is a D flip-flop: it samples A on B's rising edge.
 pub static MEMORY: ModuleDescriptor = ModuleDescriptor {
@@ -814,9 +834,13 @@ pub static MEMORY: ModuleDescriptor = ModuleDescriptor {
     ])],
     role: ModuleRole::Dsp(|_| Box::new(Memory::default())),
     panel: Panel::new(
-        6,
-        3,
-        &[Widget::select(0, 0, "mode"), Widget::light(0, 0, "state").beside("out")],
+        12,
+        8,
+        &[
+            Widget::face(0, 0, 12, 5, &MEMORY_FACE),
+            Widget::select(3, 5, "mode"),
+            Widget::light(0, 0, "state").beside("out"),
+        ],
     ),
     displays: &[DisplaySpec {
         name: "state",

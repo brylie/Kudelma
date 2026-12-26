@@ -24,6 +24,11 @@ pub enum LampLit {
         /// How many voices there are.
         count: &'static str,
     },
+    /// Each cell filled by its own display value, one name a cell: from the
+    /// bottom up for a value above 0, and from the top down for one under
+    /// it, whole at 1 and at -1. Shift Register's stages (module-faces.md,
+    /// Levels in the lamps).
+    Levels(&'static [&'static str]),
 }
 
 impl LampLit {
@@ -31,6 +36,7 @@ impl LampLit {
     pub const fn display(self) -> &'static str {
         match self {
             Self::Port(name) | Self::Mask(name) | Self::Voices { first: name, .. } => name,
+            Self::Levels(names) => names[0],
         }
     }
 
@@ -38,7 +44,7 @@ impl LampLit {
     const fn second(self) -> Option<&'static str> {
         match self {
             Self::Voices { count, .. } => Some(count),
-            Self::Port(_) | Self::Mask(_) => None,
+            Self::Port(_) | Self::Mask(_) | Self::Levels(_) => None,
         }
     }
 }
@@ -91,9 +97,47 @@ pub enum LampWords {
     /// The names of the notes lit, with no number: "Held: C, E, G.", or
     /// "Nothing held."
     Notes,
+    /// Every cell's value in order: "Stages 1 to 8: 1, 0, 1, 1, 0, 0, 1, 0."
+    Levels,
     /// How many voices come in, and which ports carry which: "4 voices in.
     /// Outputs 1 and 2 carry voices 3 and 4."
     Voices,
+}
+
+/// The arrow from one cell of a lamp column to another (module-faces.md, The
+/// arrow in a lamp column).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LampsArrow {
+    /// The last move from port to port, and the event that made it: a
+    /// display value from [`LampsArrow::move_code`]. State Machine.
+    Moved(&'static str),
+    /// Where a loop of cells closes: from the last cell of the loop to the
+    /// first. Shift Register.
+    Loop {
+        /// The parameter that counts the loop's cells.
+        length: &'static str,
+        /// The parameter whose first choice closes the loop. With any other
+        /// choice there is no arrow.
+        source: &'static str,
+    },
+}
+
+impl LampsArrow {
+    /// Event `event`'s move from port `from` to port `to`, each counted from
+    /// 1 and under 10, as one display value: 236 is event 2, from 3 to 6. One
+    /// value and not three, so the three always belong together. 0 is no move.
+    pub const fn move_code(event: usize, from: usize, to: usize) -> f32 {
+        (event * 100 + from * 10 + to) as f32
+    }
+
+    /// The event, the port left, and the port entered in a display value from
+    /// [`LampsArrow::move_code`], or `None` for no move.
+    pub fn moved(code: f32) -> Option<[usize; 3]> {
+        // A cast from a float holds at the ends, and NaN gives 0.
+        let code = code as usize;
+        let parts = [code / 100, code / 10 % 10, code % 10];
+        (code < 1000 && parts.iter().all(|&part| part > 0)).then_some(parts)
+    }
 }
 
 /// What a lamp column needs from its module: a cell beside each port of a
@@ -125,17 +169,28 @@ pub struct LampsDraw {
     /// whose cells stand level with ports of another kind and would read as
     /// theirs, as State Machine's do (module-faces.md, The lamp column).
     pub names: bool,
+    /// The arrow from cell to cell beside the column, if it has one.
+    pub arrow: Option<LampsArrow>,
 }
 
 impl LampsDraw {
     /// Every display value it reads, in a fixed order: the lit ports' one or
-    /// two, then
-    /// the fade's two.
+    /// two, or one for each cell, then the fade's two, then the arrow's.
     pub fn reads(&self) -> impl Iterator<Item = &'static str> + use<> {
         let fade = self.fade.map(|(from, mix)| [from, mix]);
+        let levels: &'static [&'static str] = match self.lit {
+            LampLit::Levels(names) => names,
+            _ => &[],
+        };
+        let moved = match self.arrow {
+            Some(LampsArrow::Moved(name)) => Some(name),
+            _ => None,
+        };
         core::iter::once(self.lit.display())
             .chain(self.lit.second())
+            .chain(levels.iter().copied().skip(1))
             .chain(fade.into_iter().flatten())
+            .chain(moved)
     }
 }
 
@@ -245,6 +300,21 @@ impl ModuleDescriptor {
         let FaceDraw::Lamps(draw) = face.draws else {
             return Ok(());
         };
+        if let LampLit::Levels(names) = draw.lit
+            && (names.is_empty() || names.len() != self.lamp_rows(draw))
+        {
+            return Err("a lamp column of levels reads one display value a cell".to_string());
+        }
+        if matches!(draw.lit, LampLit::Levels(_)) != (draw.words == LampWords::Levels) {
+            return Err("a lamp column of levels says its levels".to_string());
+        }
+        if let Some(LampsArrow::Loop { length, source }) = draw.arrow {
+            for name in [length, source] {
+                if self.param_index(name).is_none() {
+                    return Err(format!("a lamp column's loop follows `{name}`: no such parameter"));
+                }
+            }
+        }
         let gates = |name: &str| {
             self.display_index(name)
                 .filter(|&i| self.displays[i].kind == DisplayKind::Gate)

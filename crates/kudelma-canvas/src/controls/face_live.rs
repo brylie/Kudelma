@@ -253,6 +253,7 @@ impl PanelValues {
             FacePicture::Response
             | FacePicture::Phase
             | FacePicture::TimeTrace
+            | FacePicture::GateLanes(_)
             | FacePicture::Chain(_)
             | FacePicture::Split(_)
             | FacePicture::Slopes(_)

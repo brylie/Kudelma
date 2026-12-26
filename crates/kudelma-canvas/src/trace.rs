@@ -481,9 +481,9 @@ impl TraceGeometry {
                         Segment::new(at(pair[0]), at(pair[1]), colour, area, style)
                     }));
                 } else if let WidgetViewKind::Face(face) = &widget.kind
-                    && matches!(face.archetype, crate::face::Archetype::TimeTrace { .. })
+                    && let crate::face::Archetype::TimeTrace { stacked, .. } = face.archetype
                 {
-                    crate::face::time_trace::geometry(area, trace, style, &mut segments, &mut fills);
+                    crate::face::time_trace::geometry((area, stacked), trace, style, &mut segments, &mut fills);
                 } else if let WidgetViewKind::Face(face) = &widget.kind
                     && let crate::face::Archetype::StateSpace { signal, path } = face.archetype
                 {

@@ -9,7 +9,7 @@
 //! draws in the trace buffer. A scrolling trace builds no tile again.
 
 use crate::trace::{PathLook, Segment, Trace};
-use kudelma_style::Style;
+use kudelma_style::{SignalRole, Style};
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
 
@@ -46,13 +46,45 @@ pub fn split(area: Rect, lane: bool, style: &Style) -> (Rect, Option<Rect>) {
     (plot, Some(lane))
 }
 
+/// Lane `index` of `count` in `area`, on a face whose lines are all gates:
+/// where its name starts, and the lane, right of the names. The lanes share
+/// the height evenly.
+pub fn stacked(area: Rect, (index, count): (usize, usize), style: &Style) -> (Point, Rect) {
+    let trace = &style.faces.trace;
+    let share = area.height / count.max(1) as f32;
+    let middle = area.y + (index as f32 + 0.5) * share;
+    let lane = Rect::new(
+        Point::new(area.x + trace.names, middle - trace.lane * 0.5),
+        Size::new((area.width - trace.names).max(0.0), trace.lane),
+    );
+    (Point::new(area.x, middle), lane)
+}
+
 /// The pieces of `trace` in `area`: its lines, edges and thresholds as
 /// segments, and its lane, zones and spans as fills. What it draws at the
 /// Reduced step is the app's choice: the app sends only the output there
-/// (visual-system.md, Level of detail).
-pub fn geometry(area: Rect, trace: &Trace, style: &Style, segments: &mut Vec<Segment>, fills: &mut Vec<Shape>) {
-    let lane = trace.paths.iter().any(|path| matches!(path.look, PathLook::Lane(_)));
-    let (plot, lane_rect) = split(area, lane, style);
+/// (visual-system.md, Level of detail). With `lanes`, every line is a gate
+/// in a lane of its own ([`stacked`]).
+pub fn geometry(
+    (area, lanes): (Rect, bool),
+    trace: &Trace,
+    style: &Style,
+    segments: &mut Vec<Segment>,
+    fills: &mut Vec<Shape>,
+) {
+    if lanes {
+        for (i, path) in trace.paths.iter().enumerate() {
+            let PathLook::Lane(signal) = path.look else { continue };
+            // At the Reduced step the outputs alone come, and they are last.
+            let count = trace.now.len().max(trace.paths.len());
+            let place = (count - trace.paths.len() + i, count);
+            let (_, rect) = stacked(area, place, style);
+            lane((area, rect), &path.points, signal, style, segments, fills);
+        }
+        return;
+    }
+    let has_lane = trace.paths.iter().any(|path| matches!(path.look, PathLook::Lane(_)));
+    let (plot, lane_rect) = split(area, has_lane, style);
     let at = |[x, y]: [f32; 2]| {
         Point::new(
             plot.x + x.clamp(0.0, 1.0) * plot.width,
@@ -80,29 +112,8 @@ pub fn geometry(area: Rect, trace: &Trace, style: &Style, segments: &mut Vec<Seg
     for path in paths {
         match path.look {
             PathLook::Lane(signal) => {
-                let Some(lane) = lane_rect else {
-                    continue;
-                };
-                let base = Point::new(lane.x, lane.y + lane.height);
-                let end = Point::new(lane.x + lane.width, base.y);
-                segments.push(Segment::with_width(
-                    base,
-                    end,
-                    style.faces.grid,
-                    area,
-                    style.faces.grid_width,
-                    min_px,
-                ));
-                for [from, to] in lit_runs(&path.points) {
-                    // At least `lane_min` wide, grown leftward at the
-                    // lane's right end, so it never leaves the lane.
-                    let right = lane.x + lane.width;
-                    let x1 = (lane.x + to * lane.width)
-                        .max(lane.x + from * lane.width + t.lane_min)
-                        .min(right);
-                    let x0 = (lane.x + from * lane.width).min(x1 - t.lane_min).max(lane.x);
-                    let rect = Rect::new(Point::new(x0, lane.y), Size::new(x1 - x0, lane.height));
-                    fills.push(Shape::new(rect, 0.0, style.signal(signal), Color::TRANSPARENT, 0.0));
+                if let Some(rect) = lane_rect {
+                    lane((area, rect), &path.points, signal, style, segments, fills);
                 }
             }
             PathLook::Zone | PathLook::Span => {
@@ -164,6 +175,33 @@ pub fn geometry(area: Rect, trace: &Trace, style: &Style, segments: &mut Vec<Seg
                 segments.extend(line(&path.points, &at, style.signal(signal), plot, width, min_px));
             }
         }
+    }
+}
+
+/// One gate's lane in `area`: its base line, and a bar in the signal's
+/// colour wherever `points` are high.
+fn lane(
+    (area, lane): (Rect, Rect),
+    points: &[[f32; 2]],
+    signal: SignalRole,
+    style: &Style,
+    segments: &mut Vec<Segment>,
+    fills: &mut Vec<Shape>,
+) {
+    let base = Point::new(lane.x, lane.y + lane.height);
+    let right = lane.x + lane.width;
+    let (end, width) = (Point::new(right, base.y), style.faces.grid_width);
+    let min_px = style.canvas.trace.min_px;
+    segments.push(Segment::with_width(base, end, style.faces.grid, area, width, min_px));
+    let least = style.faces.trace.lane_min;
+    for [from, to] in lit_runs(points) {
+        // At least `lane_min` wide, grown leftward at the lane's right end,
+        // so it never leaves the lane.
+        let start = lane.x + from * lane.width;
+        let x1 = (lane.x + to * lane.width).max(start + least).min(right);
+        let x0 = start.min(x1 - least).max(lane.x);
+        let rect = Rect::new(Point::new(x0, lane.y), Size::new(x1 - x0, lane.height));
+        fills.push(Shape::new(rect, 0.0, style.signal(signal), Color::TRANSPARENT, 0.0));
     }
 }
 

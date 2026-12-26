@@ -542,6 +542,11 @@ crate::group! {
     pub struct FaceLamp {
         /// A cell's side: a square beside its jack.
         cell: Size,
+        /// How far an arrow from cell to cell stands out from the column.
+        arrow: Size,
+        /// How strongly a stage past the end of its loop is lit: less than
+        /// one in the loop, as it only copies the loop.
+        past: Ratio,
     }
 }
 
@@ -747,6 +752,9 @@ crate::group! {
         lane: Size,
         /// The room between the plot and the lane.
         lane_gap: Spacing,
+        /// The room for the names at the left of a face whose lines are all
+        /// gates, each in a lane of its own.
+        names: Size,
         /// The narrowest lit run in the lane, so a pulse one sample long
         /// still shows.
         lane_min: Size,

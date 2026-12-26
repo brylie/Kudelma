@@ -13,23 +13,26 @@ fn draw(d: &ModuleDescriptor) -> kudelma_core::TraceDraw {
 /// Compare's words name A and the level, B plus Threshold, on the plot, and its gate under them.
 #[test]
 fn compare_names_its_inputs_and_its_gate() {
-    let words = lines_words(&logic::COMPARE, draw(&logic::COMPARE).lines);
+    let words = lines_words(&logic::COMPARE, draw(&logic::COMPARE).lines, &[]);
     assert_eq!(words, ["A and Level over the last 2 seconds.", "Gate under them."]);
 }
 
 /// Slew has no lane, so its words are one sentence.
 #[test]
 fn slew_names_its_input_and_output() {
-    let words = lines_words(&level::SLEW, draw(&level::SLEW).lines);
+    let words = lines_words(&level::SLEW, draw(&level::SLEW).lines, &[]);
     assert_eq!(words, ["In and Out over the last 2 seconds."]);
 }
 
 /// No lines say nothing, and a port not found reads by its name.
 #[test]
 fn no_lines_say_nothing_and_a_lost_port_reads_by_name() {
-    assert!(lines_words(&logic::COMPARE, &[]).is_empty());
+    assert!(lines_words(&logic::COMPARE, &[], &[]).is_empty());
     let lost = [TraceLine::output("ghost")];
-    assert_eq!(lines_words(&logic::COMPARE, &lost), ["ghost over the last 2 seconds."]);
+    assert_eq!(
+        lines_words(&logic::COMPARE, &lost, &[]),
+        ["ghost over the last 2 seconds."]
+    );
 }
 
 /// Compare says A and B now, then whether its gate is high and how many
@@ -53,7 +56,7 @@ fn compare_says_its_values_and_its_gate() {
             rises: 3,
         },
     ];
-    let words = live_words(&logic::COMPARE, draw(&logic::COMPARE).lines, &now, &[]);
+    let words = live_words(&logic::COMPARE, draw(&logic::COMPARE).lines, &now, &[], &[]);
     assert_eq!(
         words,
         [
@@ -81,7 +84,7 @@ fn audio_says_its_peak_and_an_empty_line_says_nothing() {
             rises: 0,
         },
     ];
-    let words = live_words(d, draw(d).lines, &now, &[]);
+    let words = live_words(d, draw(d).lines, &now, &[], &[]);
     assert_eq!(words, ["A peak 0.85, Out peak 0.34."]);
 }
 
@@ -98,7 +101,7 @@ fn one_rise_says_once() {
             rises: 1,
         },
     ];
-    let words = live_words(d, draw(d).lines, &now, &[]);
+    let words = live_words(d, draw(d).lines, &now, &[], &[]);
     assert_eq!(words, ["Trigger low, rose once in the last 2 seconds."]);
 }
 
@@ -114,7 +117,7 @@ fn no_rise_says_it_did_not_rise() {
             rises: 0,
         },
     ];
-    let words = live_words(&logic::COMPARE, draw(&logic::COMPARE).lines, &now, &[]);
+    let words = live_words(&logic::COMPARE, draw(&logic::COMPARE).lines, &now, &[], &[]);
     assert_eq!(words, ["Gate low, did not rise in the last 2 seconds."]);
 }
 
@@ -144,6 +147,37 @@ fn compares_level_says_what_threshold_adds_to_a_cable() {
         draw(&logic::COMPARE).lines,
         &now,
         &[None, Some(0.5), None],
+        &[],
     );
     assert_eq!(words[0], "A 0.30, Level 0.80, B plus Threshold 0.50.");
+}
+
+/// Memory's lanes have the names of its jacks, which its mode picks, and it
+/// speaks of no plot (module-faces.md, Gates alone).
+#[test]
+fn the_lanes_of_memory_have_the_jacks_names() {
+    let d = &logic::MEMORY;
+    for (mode, names) in [
+        (0.0, ["Set", "Reset", "Out"]),
+        (1.0, ["Toggle", "Reset", "Out"]),
+        (2.0, ["Data", "Clock", "Out"]),
+    ] {
+        let lines = draw(d).lines;
+        assert_eq!(
+            lines.iter().map(|l| label(d, l.from, &[mode])).collect::<Vec<_>>(),
+            names
+        );
+        let [a, b, out] = names;
+        assert_eq!(
+            lines_words(d, lines, &[mode]),
+            [format!("{a}, {b} and {out} over the last 2 seconds.")]
+        );
+        let high = LineNow {
+            value: Some(1.0),
+            peak: Some(1.0),
+            rises: 1,
+        };
+        let said = live_words(d, lines, &[high; 3], &[], &[mode]);
+        assert_eq!(said[0], format!("{a} high, rose once in the last 2 seconds."));
+    }
 }

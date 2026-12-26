@@ -391,7 +391,7 @@ impl crate::App {
     pub(crate) fn measured_words(&self, module: u32, widget: usize, node: &Node) -> Vec<String> {
         let d = node.descriptor;
         if let Some(draw) = d.panel.widgets.get(widget).and_then(|w| w.face_spec()?.time_trace()) {
-            let mut words = time_trace::lines_words(d, draw.lines);
+            let mut words = time_trace::lines_words(d, draw.lines, &node.params);
             words.extend(self.trace_live_words(module, widget, node));
             return words;
         }
@@ -436,7 +436,7 @@ impl crate::App {
             };
             self.session.controller.graph().source_of(to).is_some()
         });
-        time_trace::live_words(d, draw.lines, now, &adds)
+        time_trace::live_words(d, draw.lines, now, &adds, &node.params)
     }
 
     /// A measured face's description: its words from the spectrum now,

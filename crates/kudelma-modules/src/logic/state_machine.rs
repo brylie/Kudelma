@@ -175,7 +175,8 @@ pub static STATE_MACHINE: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(StateMachine::new())),
     // The lamps beside the gates show the state, so it has no readout.
     panel: Panel::new(
-        6,
+        // Three units past the number, for the arrow of the last move.
+        9,
         3,
         &[
             Widget::face(0, 0, 0, 0, &STATE_MACHINE_FACE),
@@ -206,6 +207,19 @@ pub static STATE_MACHINE: ModuleDescriptor = ModuleDescriptor {
             range: DisplayRange::UNIT,
             text: None,
         },
+        DisplaySpec {
+            name: "last_move",
+            label: "Last move",
+            description: "The last move as three digits: the event, the state it left, and the state it went to. 0 before the first move and after a reset.",
+            kind: DisplayKind::Level,
+            range: DisplayRange {
+                min: 0.0,
+                max: kudelma_core::LampsArrow::move_code(EVENTS, STATES, STATES),
+                unit: "",
+                format: DisplayFormat::Number { decimals: 0 },
+            },
+            text: None,
+        },
     ],
     data: &[],
     roles: &[],
@@ -217,7 +231,7 @@ pub static STATE_MACHINE: ModuleDescriptor = ModuleDescriptor {
 static STATE_MACHINE_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
     kind: kudelma_core::FaceKind::Lamps,
     handles: &[],
-    reads: &["state"],
+    reads: &["state", "last_move"],
     mode: None,
     draws: kudelma_core::FaceDraw::Lamps(kudelma_core::LampsDraw {
         outputs: true,
@@ -229,8 +243,20 @@ static STATE_MACHINE_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
         words: kudelma_core::LampWords::Numbered("State"),
         off: None,
         names: true,
+        arrow: Some(kudelma_core::LampsArrow::Moved("last_move")),
     }),
 };
+
+/// Where each event takes the machine from state `state`, counted from 1, at
+/// these settings: `None` for Stay.
+pub fn state_moves(params: &[f32], state: usize) -> [Option<usize>; EVENTS] {
+    let value = |index: usize| params.get(index).copied().unwrap_or(0.0);
+    let states = StateMachine::states(value(StateMachine::STATES));
+    std::array::from_fn(|event| {
+        let index = StateMachine::move_index(state.clamp(1, STATES) - 1, event);
+        StateMachine::target(value(index), states)
+    })
+}
 
 /// State for `core.logic.state-machine`.
 #[derive(Clone)]
@@ -244,6 +270,8 @@ struct StateMachine {
     reset_in: EdgeDetector,
     /// Whether the machine moved since the light last read it.
     moved: BlockFlag,
+    /// The last move, as `LampsArrow::move_code` writes it, or 0.
+    last: f32,
 }
 
 impl StateMachine {
@@ -262,6 +290,7 @@ impl StateMachine {
             events: std::array::from_fn(|_| EdgeDetector::new()),
             reset_in: EdgeDetector::new(),
             moved: BlockFlag::default(),
+            last: 0.0,
         }
     }
 
@@ -306,9 +335,11 @@ impl Module for StateMachine {
             // lowered, is in State 1.
             if self.state > states {
                 self.state = 1;
+                self.last = 0.0;
             }
             if self.reset_in.rising(reset[i]) {
                 self.state = 1;
+                self.last = 0.0;
             }
             // Every event's edge is read on every frame, so an edge on a
             // frame where another event moved is used up, not saved.
@@ -317,11 +348,14 @@ impl Module for StateMachine {
             for (e, (detector, input)) in self.events.iter_mut().zip(&events).enumerate() {
                 if detector.rising(input[i]) && target.is_none() {
                     let s = self.state - 1;
-                    target = Self::target(moves[s][e].at_or(i, self.moves[s][e]), states);
+                    target = Self::target(moves[s][e].at_or(i, self.moves[s][e]), states).map(|next| (next, e + 1));
                 }
             }
-            if let Some(next) = target {
+            if let Some((next, event)) = target {
                 changed = next != self.state;
+                if changed {
+                    self.last = kudelma_core::LampsArrow::move_code(event, self.state, next);
+                }
                 self.state = next;
             }
             self.moved.record(changed);
@@ -336,6 +370,7 @@ impl Module for StateMachine {
     fn displays(&self, values: &mut [f32]) {
         values[0] = self.state as f32;
         values[1] = self.moved.take();
+        values[2] = self.last;
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -355,6 +390,7 @@ impl Module for StateMachine {
         self.events.iter_mut().for_each(EdgeDetector::reset);
         self.reset_in.reset();
         self.moved.clear();
+        self.last = 0.0;
     }
 }
 

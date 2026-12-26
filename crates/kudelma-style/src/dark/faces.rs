@@ -186,7 +186,11 @@ pub(crate) const FACES: Faces = Faces {
         mark: 1.75,
         ring_clear: 2.0,
     },
-    lamp: FaceLamp { cell: 20.0 },
+    lamp: FaceLamp {
+        cell: 20.0,
+        arrow: 12.0,
+        past: 0.45,
+    },
     // The idle path is a knob's track grey, `surfaces.tile_edge`: 3.3:1 on
     // the tile, so the two ways read before any event (WCAG 2.2, SC 1.4.11).
     fork: FaceFork {
@@ -252,6 +256,7 @@ pub(crate) const FACES: Faces = Faces {
         input: 1.5,
         lane: 12.0,
         lane_gap: 4.0,
+        names: 48.0,
         lane_min: 2.0,
         threshold_dash: [8.0, 4.0],
         threshold_width: 2.0,

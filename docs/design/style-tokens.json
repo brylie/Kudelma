@@ -9449,6 +9449,26 @@
             "kind": "size"
           }
         }
+      },
+      "arrow": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "How far an arrow from cell to cell stands out from the column.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "past": {
+        "$type": "number",
+        "$value": 0.45,
+        "$description": "How strongly a stage past the end of its loop is lit: less than one in the loop, as it only copies the loop.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
       }
     },
     "fork": {
@@ -9927,6 +9947,16 @@
         "$extensions": {
           "org.kudelma": {
             "kind": "spacing"
+          }
+        }
+      },
+      "names": {
+        "$type": "dimension",
+        "$value": { "value": 48, "unit": "px" },
+        "$description": "The room for the names at the left of a face whose lines are all gates, each in a lane of its own.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
           }
         }
       },

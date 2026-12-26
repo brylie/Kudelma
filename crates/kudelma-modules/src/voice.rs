@@ -521,6 +521,7 @@ static SPLIT_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
         words: kudelma_core::LampWords::Voices,
         off: None,
         names: true,
+        arrow: None,
     }),
 };
 
