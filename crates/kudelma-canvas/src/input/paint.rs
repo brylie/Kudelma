@@ -363,7 +363,9 @@ impl CanvasModel<'_> {
                 .traces
                 .and_then(|traces| crate::trace::drawn_trace(module.id, widget, traces, &state.faces, self.newest))
                 .is_none_or(|trace| trace.is_empty());
-            if face.measured && layout.fits && silent {
+            // A step answer is a still picture in the trace's place, not
+            // silence (module-faces.md, The step answer).
+            if face.measured && layout.fits && silent && !value.stands_for_a_trace() {
                 painter.text(&one_line(
                     crate::face::NO_SIGNAL,
                     label_px,
@@ -577,7 +579,8 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Transfer(_)
                 | crate::face::FacePicture::Split(_)
                 | crate::face::FacePicture::Slopes(_)
-                | crate::face::FacePicture::Sweep(_) => {
+                | crate::face::FacePicture::Sweep(_)
+                | crate::face::FacePicture::Blend(_) => {
                     for (text, anchor, side) in crate::face::axis_labels(&layout, value) {
                         let align = match side {
                             crate::face::taps::Side::Start => Align::Left,
@@ -752,7 +755,11 @@ impl CanvasModel<'_> {
         let height = LABEL_SIZE * crate::face::LINE_HEIGHT;
         let pad = crate::face::CORNER_PAD;
         for (widget, view) in module.panel.widgets.iter().enumerate() {
-            let aged = self.reduced_motion && view.is_snapshot();
+            let shown = self
+                .values
+                .and_then(|values| values.get(module.id, widget)?.face.as_ref());
+            let still = shown.is_some_and(crate::face::FaceValue::stands_for_a_trace);
+            let aged = self.reduced_motion && view.is_snapshot() && !still;
             let text = if aged {
                 crate::Trace::SNAPSHOT_AGE
             } else if view.face().is_some() && state.is_simplified(module.id, widget) {

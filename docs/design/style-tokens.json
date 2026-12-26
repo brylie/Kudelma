@@ -9596,6 +9596,50 @@
         }
       }
     },
+    "blend": {
+      "$description": "The blend face (module-faces.md, The blend face).",
+      "bead": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "A bead on the second input's curve, across.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "ring": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The ring where the control's line crosses a curve, across.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "ring_line": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The ring's outline.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "name": {
+        "$type": "dimension",
+        "$value": { "value": 16, "unit": "px" },
+        "$description": "From the plot's top to the middle of the inputs' names.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      }
+    },
     "voices": {
       "$description": "The voice cells (module-faces.md, The voice cells).",
       "cell": {

@@ -238,6 +238,7 @@ impl Case {
     }
 }
 
+mod blend;
 mod read_outs;
 
 use Set::{Choice, Number};
@@ -819,7 +820,7 @@ const REMAP: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 71] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 73] = [
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),
@@ -856,6 +857,8 @@ const OWN: [(&ModuleDescriptor, &[Case]); 71] = [
     (&fx::delay::DELAY, DELAY),
     (&fx::ring::RING, RING_MODULATOR),
     (&osc::NOISE, NOISE),
+    (&mix::CROSSFADE, blend::CROSSFADE),
+    (&level::SLEW, blend::SLEW),
     (&osc::SWEEP, SWEPT_SINE),
     (&time::DELAY, DELAY_LINE),
     (&time::ALLPASS, ALL_PASS),

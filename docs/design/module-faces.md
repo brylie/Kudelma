@@ -12,7 +12,7 @@ What a module tile shows between its ports and its controls, so a player can see
   - The Event lanes archetype's **lamp column** is **Agreed** and built for Step Select, the Selector, the Distributor, State Machine, Number to Bits, and Bits to Number ([The lamp column](#the-lamp-column)).
   - The Event lanes archetype's **fork form** is **Agreed** and built for Chance (Brylie's choice, 2026-12-24; [The fork form](#the-fork-form)).
   - The taps face is **Implemented** with [#951](https://github.com/brylie/LoomDSP/issues/951) on the Delay, the Simple Delay, the Diffuser, and the Reverb ([The taps face](#the-taps-face)). The Transfer curve's level form is **Implemented** for the Dynamics ([The level form](#the-level-form)), and its signal form for the Drive and the Wave Shaper ([The signal form](#the-signal-form)). Its Tape form for the Delay is **Agreed** (Brylie, 2026-12-12; [The Tape form](#the-tape-form)).
-  - The time trace is **Implemented** with #951 on Compare, Slew, Sample and Hold, Random, and Multiply, with no handles yet ([The time trace](#the-time-trace)).
+  - The time trace is **Implemented** with #951 on Compare, Slew, Sample and Hold, Random, and Multiply, with no handles ([The time trace](#the-time-trace)), and Slew's [step answer](#the-step-answer) with two.
   - The Voice lanes archetype's **note picture** is **Agreed** (Brylie, 2026-12-24), and built for the Arpeggiator, Note Hold, Note Variation, Strum, and Note Repeat ([The note picture](#the-note-picture)).
   - Not built yet: the other six archetypes ([#951](https://github.com/brylie/LoomDSP/issues/951)).
   - **Implemented with #946 and #947**, as Agreed at the M2.5 plan sign-off (2026-11-30): [A face on a tile](#a-face-on-a-tile), [A face as a panel widget](#a-face-as-a-panel-widget), the new wording of rule 1, [Modes](#modes), [The response curve's handle](#the-response-curves-handle), [Spectrum's face](#spectrums-face), [The band](#the-band), [Reading a face's whole state](#reading-a-faces-whole-state), [Reduced motion](#reduced-motion), [Divide near zero](#divide-near-zero), [Which phase ring is which](#which-phase-ring-is-which), [Handles on the number line and the phase ring](#handles-on-the-number-line-and-the-phase-ring), [One voice](#one-voice), steps 5 and 6 of [Choosing a face for a new module](#choosing-a-face-for-a-new-module), rule 8, the new wording of rules 2, 3, and 7 and of the Continuous redraw policy, and the acceptance criteria marked M2.5. The technical design beside them is Agreed at the same sign-off: the face's data, where its live values come from, its lookups, its frequency axis, and its nodes in [A face as a panel widget](#a-face-as-a-panel-widget), the face as a stop, the handle as a target, their rings, the hidden handle, and the WAI-ARIA departures in [A face as a focus stop](#a-face-as-a-focus-stop), how S is built and checked by ear, how a phase ring steps under reduced motion, how Divide's counts are kept, and open point 13. The Curve module's docked editor is not in M2.5. Questions still open are under [Open points](#open-points).
@@ -49,10 +49,11 @@ Module names are the built modules' labels, or the catalogue's working names for
 | **Phase ring** (build first) | Phase Generator, Phase Ratio, Phase Shift, Phase Split, Phase Span, Clock, Clock to Phase, Euclidean Rhythm, Euclidean Rings (the four-ring picture waits until a sub-patch can show a face; the built-in shows the sub-patch tile), Coupled phases | A track ring, an arc from 0, and a hand. Where a face has two rings, the outer is the input and the inner the output. Event modules: marks on the ring | The hand, for shift or rotation; on Phase Shift, the orange arc between its hands; on Phase Ratio and Phase Split, a whole number, from its place on the ring. No scroll gesture ([Handles on the number line and the phase ring](#handles-on-the-number-line-and-the-phase-ring)) | While playing | "Phase Ratio, 3 over 2. Input 0.37, output 0.56. Both meet at 0 every 2 bars." Ratio and meeting point always; positions while focused, at most every 250 ms. | The hand steps instead of sweeping, and the arc fills in steps: once per beat while the transport runs and drives the ring, every 250 ms otherwise ([Reduced motion](#reduced-motion)). |
 | **Waveform** | Oscillator, Wavetable, LFO, Phase Mirror, Scope, Subharmonic, Bit Reducer | One cycle of the shape at the current settings; a dot at the current phase ([The Waveform face](#the-waveform-face)). Wavetable: its table's waves, one behind another ([A table's waves](#a-tables-waves)) | Pulse width; Wavetable's Position; the LFO's Offset, Amount, and Skew; Phase Mirror's Turn; the Subharmonic's Division; the Bit Reducer's Rate and Bits | On change. The phase dot is While playing; Scope is Continuous. | "Oscillator waveform, Saw shape. C4, E4, G4." On focus, and when the voice list changes. | The phase dot steps every 250 ms, and a captured cycle refreshes at most once a second. Scope shows a still snapshot, refreshed once a second and labelled with its age. |
 | **Time trace** | Multiply, Compare, Slew, Sample and Hold, Random, Bounce, Fractal noise, Stutter (the slice form: [The slice form](#the-slice-form)) | The last few seconds: input faint, output bright, thresholds dashed | Thresholds and times on the trace | Continuous. Decimated to the face's width in pixels. | "Compare. Gate high. A crossed B 3 times in the last 2 seconds." Gate state on change while focused; counts on request. | No scrolling: a snapshot that refreshes each second, labelled "1 s ago". |
+| **Blend** | Crossfade | How loud each of two inputs is at every place of the control that blends them, and a line where it stands now ([The blend face](#the-blend-face)) | Mix, sideways | On change | "Crossfade blend. Mix 0.50, curve Linear. A 50%, B 50%." On focus. | No change needed: nothing moves by itself. |
 | **Split** | Ring Modulator | An example tone on a linear frequency axis, and the difference and the sum it splits into ([The split face](#the-split-face)) | The sum: along for the spacing, up for the mix | On change | "Ring Modulator sum and difference. Frequency 100 Hz, mix Ring." On focus. | No change needed: nothing moves. |
 | **Slopes** | Noise | A line for each choice of a list, from low frequencies to high, the chosen one bright ([The slopes face](#the-slopes-face)) | None: the list picks the line | On change | "Noise spectrum slope. Colour Pink, softer highs." On focus. | No change needed: nothing moves. |
 | **Sweep** | Swept Sine | The path of a frequency from its start to its end, time across and frequency up; a white dot where it is now ([The sweep face](#the-sweep-face)) | Start and End, up and down | While playing | "Swept Sine frequency path. Start 20 Hz, end 20.0 kHz, time 2.0 s, curve Exponential." On focus. | The dot steps every 250 ms. |
-| **Transfer curve** | Envelope, Amplifier, Dynamics, Crossfade, Phase Warp, Curve, Wave Shaper, Drive, Tape | The input-to-output curve, or the contour a gate starts; one dot per active voice. For Curve, the input is its phase: the value over the whole phase span (16 bars, say), drawn left to right, with a white playhead. It is the same picture as any transfer curve whose input is a phase, never an x-to-y shaper of a signal | Breakpoints; threshold and ratio. The Envelope: its stage corners and sustain level ([The contour form](#the-contour-form)). The Dynamics: the knee point and the slope ([The level form](#the-level-form)). The Drive and the Wave Shaper: the shoulder, and the Wave Shaper's Bias ([The signal form](#the-signal-form)) | While playing. The curve is On change; only the voice dots move. | "Envelope contour, ADSR mode. Attack 4.0 ms, decay 180 ms, sustain 0.40, release 220 ms. Voice 1: decay." Settings on focus; the stage when it changes, at most every 250 ms. | The dot steps every 250 ms; the spoken line carries the stage ([The contour form](#the-contour-form)). |
+| **Transfer curve** | Envelope, Amplifier, Dynamics, Phase Warp, Curve, Wave Shaper, Drive, Tape | The input-to-output curve, or the contour a gate starts; one dot per active voice. For Curve, the input is its phase: the value over the whole phase span (16 bars, say), drawn left to right, with a white playhead. It is the same picture as any transfer curve whose input is a phase, never an x-to-y shaper of a signal | Breakpoints; threshold and ratio. The Envelope: its stage corners and sustain level ([The contour form](#the-contour-form)). The Dynamics: the knee point and the slope ([The level form](#the-level-form)). The Drive and the Wave Shaper: the shoulder, and the Wave Shaper's Bias ([The signal form](#the-signal-form)) | While playing. The curve is On change; only the voice dots move. | "Envelope contour, ADSR mode. Attack 4.0 ms, decay 180 ms, sustain 0.40, release 220 ms. Voice 1: decay." Settings on focus; the stage when it changes, at most every 250 ms. | The dot steps every 250 ms; the spoken line carries the stage ([The contour form](#the-contour-form)). |
 | **Event lanes** | Transport (the bar form: [The bar form](#the-bar-form)), Chance, Clock Divide, Counter, Step Select, Gate Shaper, Logic, Memory, Selector, Button, Clock Quantise, Start and Reset Hub, Repeater, Shift Register, State Machine, Growing Pattern (the rows form: [The rows form](#the-rows-form)), Polymeter, Voice Merge (the voice form: [The voice cells](#the-voice-cells)) | Gate blocks and trigger ticks per lane; a lamp per output. Chance: the two ways an event can go, as a path that forks ([The fork form](#the-fork-form)) | Counts and selection. The lamp column has no handles: what it shows comes from inputs ([The lamp column](#the-lamp-column)) | While playing. A lamp holds at least 100 ms, so a one-sample trigger is visible. | "Clock Divide by 3. Count 2 of 3." The count while focused and changed, at most every 250 ms. | A lamp holds for 250 ms after each event, with no fade, at any tempo and with the transport stopped; one that fires again within the hold stays lit. No flashing. |
 | **Voice lanes** | MIDI Note, Voice Assigner, Voice Merge, Voice Split, Chord Parts ([The part cells](#the-part-cells)), Voice Spread, Phrase, Fugue; in its [note picture](#the-note-picture) form, the Arpeggiator, Note Hold, Note Variation, Note Repeat, and Strum | A row per voice or playhead: note, gate, level. Unused voices are dim | A per-voice offset (Voice Spread) | On change: note events, and changes to a per-voice offset or level | "3 of 8 voices: C4, E4, G4." When the held notes change, while focused. | No change needed: nothing moves between notes. |
 | **Levels** | Mixer, Stereo Mixer, Level Meter, Audio In, Audio Out, Stereo Join, Stereo Split, MIDI Controller | Peak and average meters in dB; on a mixer, each fader's slot is its strip's meter ([The Levels face](#the-levels-face)); mute and solo state | Faders; a click mutes or solos | Continuous for the meters; the fader is On change | "Mixer. Saw minus 3 dB, Pad minus 6 dB muted, Drums 0 dB. Out peak minus 9 dB." Fader values on focus; meter values on request. | Meters keep their ballistics, as on every panel: a meter's bar is information, not decoration ([Reduced motion](#reduced-motion)). A level history beside one takes the still snapshot. Faders and mutes move only when set. |
@@ -128,6 +129,7 @@ Which built modules use each of the faces M2.5 builds:
 | Event lanes, the lamp column | Step Select, Selector, Distributor, State Machine, Number to Bits, Bits to Number, Notes to Gates |
 | Event lanes, the fork form | Chance |
 | Event lanes, the voice cells | Voice Merge |
+| Blend | Crossfade |
 | Time trace | Compare, Slew, Sample and Hold, Random, Multiply |
 | Slice | Stutter |
 | State space, the shape form | Attractor, Chaos Steps, Pendulum, Drifting Cells, Escape-Time Fractal |
@@ -1540,13 +1542,13 @@ A time trace draws the last 2 seconds of a module's signals, newest at the right
   | Module | Lines | Marks | Panel |
   |---|---|---|---|
   | Compare | A bright, the level (B plus Threshold) as the threshold, Gate in the lane | Window: the band level ± Width filled with dashed edges. Hysteresis above 0: the hold zone, from level − H to the level in Above and Rises, from the level to level + H in Below and Falls, ± H round the level in Equal, and H past each edge in Window (p1-modules.md, Compare) | 13 × 12: face 13 × 6; Mode alone under it, as wide as the face, so it never moves when Width hides; then Threshold, Hysteresis, and Width, the three controls measured from the level |
-  | Slew | In, Out | None | 11 × 8: face 11 × 5, Rise and Fall under it |
+  | Slew | In, Out; with no cable in In, [the step answer](#the-step-answer) | None | 11 × 8: face 11 × 5, Rise and Fall under it |
   | Sample and Hold | In, Out, Trigger in the lane | None | 11 × 9: face 11 × 6, Mode centred under it |
   | Random | Out, Trigger in the lane | The span from Low to High, each end dashed | 12 × 12: face 12 × 6, Mode and Distribution, then Range, Walk size, and Glide |
   | Multiply | A, B dashed, Out | None | 11 × 5: the face alone, as it has no parameters |
 
   Multiply draws the envelope band: at audio rate over 2 s, the face shows the level over time, a VCA's envelope, tremolo, or gating. The fine waveform is a Scope's job.
-- **No handles yet.** Every value keeps its control on the tile. The archetype row's Drag cell is the plan, not built. With no handle, nothing on a time trace is orange (rule 4).
+- **No handles on a trace.** Every value keeps its control on the tile, so nothing on a time trace is orange (rule 4). Slew's [step answer](#the-step-answer), which takes the trace's place, has two.
 - **Silence.** A face that has heard no sample from any probe it reads draws no path, not even its lane, its zero line, or a fixed mark such as Random's span, and shows the no-signal text, as Spectrum's face does. A gate that is heard and held low draws its empty lane.
 - **Drawing.** The whole picture is the face's trace, built on the telemetry thread and drawn in the trace buffer, so a scrolling trace builds no tile again. From bottom to top: the span and zones, the zero line, the lane, the inputs, the edges, the outputs, and the thresholds last, so a dashed B shows over an output's band. A moving trace waits for the frame budget's tick, as Spectrum's face does.
 - **Reduced motion.** Each trace is a still snapshot each second, with "1 s ago" in its age row under the picture, as every snapshot. The lane is part of the picture.
@@ -1558,6 +1560,21 @@ A time trace draws the last 2 seconds of a module's signals, newest at the right
 
   The live values change at most every 250 ms, never through a live region; S reads the whole line.
 - **Not built yet.** The "+1" and "−1" labels at the plot's ends and the "voice 1" label on the plot; the white dot at the output's newest value; Slew's longer window, from 2, 5, and 20 s by its longest time; and the other modules of the archetype row.
+
+#### The step answer
+
+**Status:** Implemented for Slew, for a first look ([#1350](https://github.com/brylie/Kudelma/issues/1350)). Code: `StepDraw` in `kudelma-core`, `kudelma-app/src/faces/step.rs`.
+
+With no cable in its input, a slew has nothing to trace. Its face then shows what it does to one step: up by 1.0 and down again. So a player sees Rise and Fall as two slopes, and can set them, before patching anything. With a cable in, the trace of the last 2 seconds takes the same place. The handles go with the picture, so while a cable is in, the Rise and Fall knobs set the slopes. *Why not both at once:* the slopes and the trace have different time axes, and one drawn over the other would say that a signal has a slope it does not have.
+
+- **The step** goes in: faint, thin, and square, in the input's look on a trace. It rises near the left edge and falls just past the middle.
+- **The answer** comes out: bright, at the response curve's width. It takes Rise to go up and Fall to come down, both as straight lines, because the module moves at a constant rate per 1.0. The corners are where the module's own output reaches the step (`the_step_answer_is_what_slew_plays`).
+- **The handles.** Rise's stands where the way up arrives, and Fall's where the way down does. Each moves sideways only, with its own knob's drag.
+- **The axis** is a whole number of milliseconds or seconds wide, in steps of 1, 2, and 5, and always leaves room for the longer slope. Under a drag it holds still, so the slope follows the pointer. A slope that grows past its room is cut there until the drag ends. *Why one axis for both:* the two slopes compare by eye only on the same axis.
+- **A modulated time** draws its answer dashed in the assignment colour, on the set axis. The handles stay on the set one.
+- **It stands still.** It is no snapshot, so it has no age with reduced motion, and no no-signal text.
+- **Reduced zoom (68%).** The two lines stay, and the handles are dropped.
+- **Screen reader.** The name, the width of the axis, and both times: "Slew time trace. One step up and down, 200 ms across. Rise 50 ms, fall 50 ms."
 
 ### The split face
 
@@ -1609,6 +1626,20 @@ A module whose frequency moves from a start to an end draws that path, so a play
 - **Reduced motion.** The dot steps every 250 ms.
 - **Reduced zoom (68%).** The words and the handles are dropped. The lines, the paths, and the dot stay.
 - **Screen reader.** The name, both ends, the time, and the curve. With a cable in Phase, Time sets nothing, so the line leaves it out and says "Following the Phase input." S adds the frequency now: "Now 440 Hz."
+
+### The blend face
+
+**Status:** Implemented for Crossfade, for a first look ([#1350](https://github.com/brylie/Kudelma/issues/1350)). Code: `FaceDraw::Blend` and `BlendDraw` in `kudelma-core`, `kudelma-canvas/src/face/blend.rs`, `kudelma-app/src/faces/blend.rs`.
+
+A module that blends two inputs with one control draws how loud each is at every place of that control. A player sees what the two curves differ in, which is the height at which the inputs meet, before hearing it.
+
+- **The axes.** The control goes across, from 0 to 1. The gain goes up, from 0 to 1. There are no numbers: the controls under the face show the value.
+- **The two gains** are the ones the sound uses (`BlendDraw::gains`, the same code). A falls and is solid, at the response curve's width. B rises, and is thinner with a bead at each eighth. *Why beads:* the two cross, so a player must tell them apart after the crossing, and neither colour nor width alone does that. A dashed line already means a live value.
+- **The names,** "A" and "B", stand at the top left and the top right, each under the loud end of its own curve.
+- **The handle** is on the floor, with an upright line from it to the top: Mix. It moves sideways only, as the Mix fader under the face does. A ring stands where the line crosses each curve, so the two heights to compare are marked. With the focus, the handle and its line are lit and neither curve grows thicker. *Why:* Mix moves both, and one thick curve would say that A is chosen.
+- **A modulated Mix** draws a second upright line, dashed, in the assignment colour, at the place in use. The handle stays on the set one. The line reads voice 1 ([polyphony](polyphony.md), rule 9).
+- **Reduced zoom (68%).** The two curves and the dashed line stay. The names, the beads, the rings, and the handle are dropped.
+- **Screen reader.** The name, Mix, the curve, and the two gains: "Crossfade blend. Mix 0.25, curve Linear. A 75%, B 25%." While Mix is modulated, S adds "Now A 20%, B 80%."
 
 ### A live choice
 
@@ -1867,6 +1898,23 @@ The sweep face:
 - [x] The labels stand clear of the path and of each other, and the bars inside the plot (`the_labels_stand_clear_of_the_path_and_of_each_other`, `the_bars_stay_inside_the_plot`).
 - [x] The spoken line says the settings, and the cable in place of Time (`the_line_says_the_sweep`, `the_face_sees_a_cable_in_phase`).
 - [x] The registry refuses a sweep face with a bad axis, output, input, parameter, or handle (`the_registry_refuses_each_bad_sweep_face`).
+
+The blend face:
+
+- [x] The curves are the gains the sound uses, bit for bit, on both laws (`crossfades_face_draws_the_gains_it_plays`), and cross at their own heights (`the_two_laws_meet_at_their_own_height`).
+- [x] The handle and the rings stand at Mix, and a modulated Mix has a line of its own (`the_line_stands_at_mix`, `a_modulated_mix_draws_its_line`).
+- [x] The names stand clear of both curves, and the Reduced step keeps the curves alone (`each_name_is_clear_of_the_lines`, `the_reduced_step_keeps_the_curves`).
+- [x] The spoken line says Mix, the curve, and how loud each input is (`the_words_say_how_loud_each_input_is`).
+- [x] The registry refuses a blend face with a bad input, control, law, or handle (`the_registry_refuses_each_bad_blend_face`).
+
+The step answer:
+
+- [x] The corners are where Slew's own output arrives (`the_step_answer_is_what_slew_plays`), and each handle stands at the end of its slope (`each_handle_stands_at_the_end_of_its_slope`).
+- [x] The axis steps by 1, 2, and 5 and fits both slopes over the whole range, and a slope too slow for a held axis is cut (`the_axis_steps_and_fits_both_slopes`, `a_slope_too_slow_for_the_axis_is_cut`).
+- [x] A cable in brings the trace, with no handle, and taking it away brings the step back (`a_cable_in_brings_the_trace`).
+- [x] Modulated times share the set axis (`modulated_times_share_the_set_axis`).
+- [x] The words say the step and both times, and the step answer has no age (`the_words_say_the_step_and_both_times`, `a_step_answer_has_no_age`).
+- [x] The registry refuses a step answer with a bad input, time, or handle, and a handle on a plain trace (`the_registry_refuses_each_bad_step_answer`).
 
 The time trace, with [#951](https://github.com/brylie/LoomDSP/issues/951) (Agreed):
 

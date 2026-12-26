@@ -4,6 +4,7 @@
 //! [`ParamSpec`](super::ParamSpec). Spec: `docs/design/module-faces.md`, A
 //! face as a panel widget.
 
+mod blend;
 mod contour;
 mod draw_eq;
 mod fan;
@@ -24,6 +25,7 @@ mod sweep;
 mod taps;
 mod trace;
 mod voices;
+pub use blend::BlendDraw;
 pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
 pub use fan::{FanDraw, VoiceFan};
 pub use fork::ForkDraw;
@@ -49,8 +51,8 @@ pub use stems::{MAX_TONES, StemTones, StemsDraw, StemsState, Tone};
 pub use sweep::SweepDraw;
 pub use taps::{ChoicePlace, Stem, StemKind, Tail, TapsPicture, TapsStems, TapsSweep};
 pub use trace::{
-    MAX_TRACE_LINES, MarkLook, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks,
-    TraceRange, no_marks,
+    MAX_TRACE_LINES, MarkLook, StepDraw, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark,
+    TraceMarks, TraceRange, no_marks,
 };
 pub use voices::{Followed, VoiceCell, VoiceCells, VoicesDraw};
 
@@ -128,6 +130,9 @@ pub enum FaceKind {
     /// A frequency that moves from a start to an end, time across
     /// (module-faces.md, The sweep face).
     Sweep,
+    /// How loud each of two inputs is at every place of the control that
+    /// blends them (module-faces.md, The blend face).
+    Blend,
     /// The Voice lanes archetype in its note picture form: the notes that go
     /// in and the notes that come out, on one picture (module-faces.md, The
     /// note picture).
@@ -172,6 +177,7 @@ impl FaceKind {
             Self::Split => "sum and difference",
             Self::Slopes => "spectrum slope",
             Self::Sweep => "frequency path",
+            Self::Blend => "blend",
             Self::Notes => "note picture",
             Self::StateSpace => "state space",
             Self::Splits => "split picture",
@@ -821,6 +827,9 @@ pub enum FaceDraw {
     /// A frequency that moves from a start to an end, time across
     /// (module-faces.md, The sweep face).
     Sweep(SweepDraw),
+    /// How loud each of two inputs is at every place of the control that
+    /// blends them (module-faces.md, The blend face).
+    Blend(BlendDraw),
     /// The notes that go in and the notes that come out, for an example
     /// (module-faces.md, The note picture).
     Notes(NotesDraw),
@@ -1291,6 +1300,7 @@ impl FaceDraw {
             | Self::Split(_)
             | Self::Slopes(_)
             | Self::Sweep(_)
+            | Self::Blend(_)
             | Self::Notes(_)
             | Self::StateSpace(_)
             | Self::Splits(_) => 0,
@@ -1326,6 +1336,7 @@ impl FaceSpec {
             | FaceDraw::Split(_)
             | FaceDraw::Slopes(_)
             | FaceDraw::Sweep(_)
+            | FaceDraw::Blend(_)
             | FaceDraw::Notes(_)
             | FaceDraw::StateSpace(_)
             | FaceDraw::Splits(_) => None,
@@ -1385,6 +1396,7 @@ impl FaceSpec {
             | FaceDraw::Split(_)
             | FaceDraw::Slopes(_)
             | FaceDraw::Sweep(_)
+            | FaceDraw::Blend(_)
             | FaceDraw::Notes(_) => &[],
         }
     }

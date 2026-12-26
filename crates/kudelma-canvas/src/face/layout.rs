@@ -173,6 +173,7 @@ impl FaceLayout {
             | Archetype::Split
             | Archetype::Slopes
             | Archetype::Sweep
+            | Archetype::Blend
             | Archetype::Notes => Self::new(rect, face),
         }
     }
@@ -290,6 +291,7 @@ impl FaceLayout {
             | Archetype::Contour { .. }
             | Archetype::Split
             | Archetype::Slopes
+            | Archetype::Blend
             | Archetype::Transfer { .. } => self.at(place.x, place.y),
         }
     }

@@ -1085,8 +1085,14 @@ impl App {
                 live: second.live,
             }),
             trace: self.face_trace(m.id, index).map(TraceShown::from),
-            age: (self.motion_reduced() && w.is_snapshot() && !w.hidden)
-                .then(|| kudelma_canvas::Trace::SNAPSHOT_AGE.to_string()),
+            age: (self.motion_reduced()
+                && w.is_snapshot()
+                && !w.hidden
+                && !value
+                    .face
+                    .as_ref()
+                    .is_some_and(kudelma_canvas::FaceValue::stands_for_a_trace))
+            .then(|| kudelma_canvas::Trace::SNAPSHOT_AGE.to_string()),
             handles: match (w.face(), m.widget_bounds(index), value.face.as_ref()) {
                 (Some(face), Some(bounds), Some(shown)) => {
                     let layout = kudelma_canvas::FaceLayout::new(bounds, face);

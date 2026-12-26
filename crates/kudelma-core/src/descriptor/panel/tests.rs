@@ -1657,6 +1657,7 @@ fn a_joined_box_needs_its_partner_beside_it() {
 }
 
 mod band_reads;
+mod blend_faces;
 mod cases;
 mod line_faces;
 mod read_out_faces;
@@ -1664,5 +1665,6 @@ mod shared_axis;
 mod slopes_faces;
 mod split_faces;
 mod stand;
+mod step_faces;
 mod sweep_faces;
 mod taps_faces;

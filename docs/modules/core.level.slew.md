@@ -34,7 +34,7 @@ Limits how fast a signal can rise and fall. Times are per 1.0 of change: the sam
 
 11 by 8 grid units.
 
-- Time trace face
+- Time trace face, with handles on **Rise** (`rise`), **Fall** (`fall`)
 - Number: **Rise** (`rise`)
 - Number: **Fall** (`fall`)
 
@@ -45,6 +45,8 @@ Limits how fast a signal can rise and fall. Times are per 1.0 of change: the sam
 Use Slew to slow down changes. On a pitch it makes a glide between notes. On a stepped control it smooths the steps, and on a gate it softens the edges.
 
 Rise and Fall are the times to move up or down by 1.0. That is the same speed on any signal, so a larger jump takes longer: on a pitch, a glide of one octave (0.1) takes a tenth of the time. Set them apart for a slow rise and a fast fall, or the other way round.
+
+With no cable in, the picture shows what Slew does to one step up and down. Drag the end of each slope to set Rise and Fall. With a cable in, it shows the last 2 seconds of the signal instead.
 
 ## Example patch
 

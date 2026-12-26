@@ -82,6 +82,8 @@ crate::group! {
         /// The meter in a port row (module-faces.md, The meter in a port
         /// row).
         port_meter: (FacePortMeter),
+        /// The blend face (module-faces.md, The blend face).
+        blend: (FaceBlend),
         /// The voice cells (module-faces.md, The voice cells).
         voices: (FaceVoices),
         /// The voice fan (module-faces.md, The voice fan).
@@ -590,6 +592,20 @@ crate::group! {
         light_gap: Size,
         /// From the tile's edge to the meter.
         edge: Size,
+    }
+}
+
+crate::group! {
+    /// The blend face (module-faces.md, The blend face).
+    pub struct FaceBlend {
+        /// A bead on the second input's curve, across.
+        bead: Size,
+        /// The ring where the control's line crosses a curve, across.
+        ring: Size,
+        /// The ring's outline.
+        ring_line: Stroke,
+        /// From the plot's top to the middle of the inputs' names.
+        name: Size,
     }
 }
 

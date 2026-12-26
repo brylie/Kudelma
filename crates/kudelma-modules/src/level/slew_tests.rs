@@ -77,3 +77,28 @@ fn a_larger_jump_takes_longer_at_the_same_speed() {
     );
     assert!(!SLEW.description.contains("same time"), "{}", SLEW.description);
 }
+
+/// The step answer's slopes are the ones Slew plays: up by 1.0 it is halfway
+/// after half of Rise and there after all of it, and the same down with Fall,
+/// so the picture's straight lines and corners are its own (module-faces.md,
+/// The step answer).
+#[test]
+fn the_step_answer_is_what_slew_plays() {
+    let (rise, fall) = (0.02, 0.03);
+    let (up, down) = (960, 1_440);
+    let mut input = vec![0.0];
+    input.extend(vec![1.0; up + 100]);
+    input.extend(vec![0.0; down + 100]);
+    let out = slew(rise, fall, &input);
+    let turn = up + 100;
+    for (at, height) in [
+        (up / 2, 0.5),
+        (up, 1.0),
+        (turn, 1.0),
+        (turn + down / 2, 0.5),
+        (turn + down, 0.0),
+    ] {
+        assert!((out[at] - height).abs() < 2e-3, "{at}: {}", out[at]);
+    }
+    assert!(out[up - 20] < 0.99, "and not before");
+}

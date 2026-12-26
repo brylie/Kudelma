@@ -497,6 +497,16 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "BACK_IN",
         "how much farther in than the way out the zoom must go to leave icons view: a gesture",
     ),
+    behaviour(
+        "crates/kudelma-app/src/faces/blend.rs",
+        "APART",
+        "how far the Mix in use must be from the set one for its line to show, as a share of its range: measuring",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/step.rs",
+        "LONGEST",
+        "the longest slope a new axis of the step answer shows, as a share of the axis: measuring",
+    ),
     // #1352: the voice fan.
     behaviour(
         "crates/kudelma-app/src/faces/fan.rs",

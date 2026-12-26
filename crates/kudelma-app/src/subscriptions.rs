@@ -173,6 +173,7 @@ fn face_lights(
         | kudelma_core::FaceDraw::Split(_)
         | kudelma_core::FaceDraw::Slopes(_)
         | kudelma_core::FaceDraw::Sweep(_)
+        | kudelma_core::FaceDraw::Blend(_)
         | kudelma_core::FaceDraw::TimeTrace(_)
         | kudelma_core::FaceDraw::Slice(_)
         | kudelma_core::FaceDraw::Stems(_)

@@ -23,6 +23,16 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
         key: hasher.finish(),
         parts,
         picture: FacePicture::TimeTrace,
+        // A step answer's handles stand on its slopes, which the trace has
+        // not (module-faces.md, The step answer).
+        handles: face
+            .handles
+            .iter()
+            .map(|_| kudelma_canvas::HandlePlace {
+                shown: false,
+                ..kudelma_canvas::HandlePlace::default()
+            })
+            .collect(),
         ..FaceValue::default()
     }
 }

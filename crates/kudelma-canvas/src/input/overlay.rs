@@ -232,6 +232,7 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::TimeTrace
                 | crate::face::FacePicture::Split(_)
                 | crate::face::FacePicture::Slopes(_)
+                | crate::face::FacePicture::Blend(_)
                 | crate::face::FacePicture::Notes(_)
                 | crate::face::FacePicture::Fan(_)
                 | crate::face::FacePicture::Splits(_)

@@ -15,6 +15,7 @@
 
 pub mod bar;
 pub mod bells;
+pub mod blend;
 pub mod body;
 pub mod chain;
 pub mod chord_keys;
@@ -204,6 +205,9 @@ pub enum Archetype {
     /// A frequency that moves from a start to an end, time across
     /// (module-faces.md, The sweep face).
     Sweep,
+    /// The gains of two inputs at every place of the control that blends
+    /// them (module-faces.md, The blend face).
+    Blend,
     /// The notes that go in and the notes that come out (module-faces.md,
     /// The note picture).
     Notes,
@@ -248,7 +252,7 @@ impl Archetype {
             Self::Lamps { keys: true, .. } => [DARK.faces.keys.width, DARK.faces.lamp.cell],
             Self::Fork { .. } => [DARK.faces.lamp.cell; 2],
             Self::Parts { .. } => [DARK.faces.parts.width, DARK.faces.parts.height],
-            Self::Waveform | Self::Sweep => DARK.faces.min.waveform,
+            Self::Waveform | Self::Sweep | Self::Blend => DARK.faces.min.waveform,
             Self::Notes => DARK.faces.min.notes,
             Self::TimeTrace { lane: false } => DARK.faces.min.time_trace,
             Self::TimeTrace { lane: true } => DARK.faces.min.time_trace_lane,
@@ -285,6 +289,7 @@ impl Archetype {
             | Self::Split
             | Self::Slopes
             | Self::Sweep
+            | Self::Blend
             | Self::Notes
             | Self::StateSpace { .. }
             | Self::Splits => 0,
@@ -556,6 +561,8 @@ pub enum FacePicture {
     Slopes(slopes::SlopesPicture),
     /// A sweep face's axis and its other path.
     Sweep(sweep::SweepPicture),
+    /// The gains of two inputs that one control blends.
+    Blend(blend::BlendPicture),
     /// A state space face's still shape; its path and its dot are in its
     /// trace.
     StateSpace(state_space::StatePicture),
@@ -966,6 +973,16 @@ pub(crate) fn build(
         }
         FacePicture::TimeTrace | FacePicture::Slice => {}
         FacePicture::Stems(_) => stems::build(layout, full, style, shapes),
+        FacePicture::Blend(picture) => {
+            blend::build(
+                layout,
+                value,
+                picture,
+                full,
+                style,
+                &mut Picture { shapes, lines, over },
+            );
+        }
         FacePicture::Sweep(picture) => {
             sweep::build(layout, value, picture, style, &mut Picture { shapes, lines, over });
         }
@@ -1179,6 +1196,7 @@ pub(crate) fn axis_labels<'a>(layout: &FaceLayout, value: &'a FaceValue) -> Vec<
         FacePicture::Split(picture) => split::labels(layout, picture),
         FacePicture::Slopes(picture) => slopes::labels(layout, picture),
         FacePicture::Sweep(picture) => sweep::labels(layout, picture),
+        FacePicture::Blend(picture) => blend::labels(layout, picture),
         _ => Vec::new(),
     }
 }

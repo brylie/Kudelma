@@ -95,6 +95,14 @@ pub fn trace_faces(controller: &Controller, visible: &[u32]) -> Vec<TraceFace> {
             let Some(draw) = w.face_spec().and_then(|face| face.time_trace()) else {
                 continue;
             };
+            // With no cable in, it draws the answer to one step, which is
+            // no trace (module-faces.md, The step answer).
+            if draw
+                .step
+                .is_some_and(|step| !crate::faces::is_fed(graph, id, d, step.input))
+            {
+                continue;
+            }
             let mut lines = Vec::new();
             for line in draw.lines {
                 let (source, signal) = match line.from {

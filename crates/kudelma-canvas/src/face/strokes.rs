@@ -103,6 +103,13 @@ pub(super) fn crossings(y0: f32, y1: f32) -> [f32; 2] {
 }
 
 impl FaceValue {
+    /// True for a still picture that a measured face shows in its trace's
+    /// place, as a step answer: it is no snapshot, so it has no age and is not
+    /// silent (module-faces.md, The step answer).
+    pub fn stands_for_a_trace(&self) -> bool {
+        matches!(self.picture, FacePicture::Wave(_))
+    }
+
     /// The colour of the picture's main line, which its curves and its
     /// handles at rest take (module-faces.md, The look of a handle).
     pub(super) fn line_colour(&self, style: &Style) -> Color {
@@ -119,6 +126,7 @@ impl FaceValue {
             | FacePicture::Taps(_)
             | FacePicture::Stems(_)
             | FacePicture::Slopes(_)
+            | FacePicture::Blend(_)
             | FacePicture::TimeTrace => style.signal(kudelma_style::SignalRole::Audio),
             _ => style.surfaces.text,
         }
@@ -136,6 +144,11 @@ impl FaceValue {
 /// pointer (G13), in its line style (H2): one turned capsule per piece, for
 /// the overlay.
 pub(crate) fn emphasis(layout: &FaceLayout, value: &FaceValue, curve: &FaceCurve, style: &Style) -> Vec<Shape> {
+    // A blend's one handle moves both of its curves, so neither stands out
+    // (module-faces.md, The blend face).
+    if matches!(value.picture, FacePicture::Blend(_)) {
+        return Vec::new();
+    }
     let width = style.faces.curve.focus_width;
     let colour = value.line_colour(style);
     // A contour's line past the plot's edge is cut there, as its picture

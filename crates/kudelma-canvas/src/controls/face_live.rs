@@ -256,6 +256,7 @@ impl PanelValues {
             | FacePicture::Chain(_)
             | FacePicture::Split(_)
             | FacePicture::Slopes(_)
+            | FacePicture::Blend(_)
             | FacePicture::ChordKeys(_)
             | FacePicture::Notes(_)
             | FacePicture::Fan(_)
