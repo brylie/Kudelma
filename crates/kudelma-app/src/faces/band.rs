@@ -143,6 +143,7 @@ pub(crate) fn band_terms(
         // strike, so neither has a band; a transfer face's handles stand
         // on its curve.
         FaceDraw::Chain { .. }
+        | FaceDraw::ChordKeys { .. }
         | FaceDraw::Body { .. }
         | FaceDraw::Contour(_)
         | FaceDraw::Bar(_)

@@ -41,6 +41,9 @@ pub enum FaceKind {
     /// line, moves as arcs, and the note now (module-faces.md, The chain
     /// form).
     Chain,
+    /// A keyboard of whole octaves with a chord's notes lit and its root
+    /// marked (module-faces.md, The chord keyboard).
+    ChordKeys,
     /// The State space archetype in its body form: what rings, how far it
     /// swings, and where it is struck (module-faces.md, The body form).
     Body,
@@ -85,6 +88,7 @@ impl FaceKind {
             Self::PhaseRing => "phase ring",
             Self::Taps => "taps",
             Self::Chain => "chain",
+            Self::ChordKeys => "keyboard",
             Self::Body => "body",
             Self::Contour => "contour",
             Self::Bar => "bar",
@@ -672,6 +676,31 @@ pub enum FaceDraw {
         /// module owns the layout of its words; the face reads only this.
         chain: fn(&[u32]) -> ChainState,
     },
+    /// A chord's notes on a keyboard, read from the module's read-out
+    /// (module-faces.md, The chord keyboard; telemetry.md, Module
+    /// read-outs).
+    ChordKeys {
+        /// How many words the module's read-out has.
+        words: usize,
+        /// Turns the read-out's words into the chord the face draws. The
+        /// module owns the layout of its words; the face reads only this.
+        chord: fn(&[u32]) -> ChordKeysState,
+        /// The chord the set values make, from the parameters in the
+        /// descriptor's order and the 12-note equal tuning, with no cable
+        /// and no modulation: what sets the keyboard's width, and what a
+        /// face with no running module draws.
+        set: fn(&[f32]) -> ChordKeysState,
+        /// The parameters whose modulation may widen the keyboard: while
+        /// one is modulated, it never narrows.
+        widens: &'static [&'static str],
+        /// The set chord in the Chord Sequencer's terms, from the
+        /// parameters in the descriptor's order, and its drop's words ("" for
+        /// none): what the line under the face says, in the Sequencer's
+        /// words.
+        named: fn(&[f32]) -> (crate::Chord, &'static str),
+        /// The input whose cable takes the place of the named root.
+        root: &'static str,
+    },
     /// What rings, the band it swings in, and where it is struck
     /// (module-faces.md, The body form). Its one handle, if it has one, is
     /// that place.
@@ -1024,6 +1053,20 @@ pub enum BodyShape {
     },
 }
 
+/// What a chord keyboard draws, decoded from a module's read-out: plain
+/// data, so the app needs no module's word layout (module-faces.md, The
+/// chord keyboard).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct ChordKeysState {
+    /// The root's pitch, for the R mark and the words.
+    pub root: f32,
+    /// How many notes the chord has, 0 to 4: the first `notes` of
+    /// `pitches` are lit.
+    pub notes: usize,
+    /// The pitch of each voice, lowest first.
+    pub pitches: [f32; 4],
+}
+
 /// The most notes a chain face draws: as many as a Melody Chain register holds.
 pub const CHAIN_NOTES: usize = 32;
 
@@ -1120,6 +1163,7 @@ impl PartialEq for FaceDraw {
                 },
             ) => a == b && ab == bb && sa == sb && ac.is_some() == bc.is_some() && an == bn && ae == be,
             (Self::Chain { words: a, .. }, Self::Chain { words: b, .. }) => a == b,
+            (Self::ChordKeys { words: a, .. }, Self::ChordKeys { words: b, .. }) => a == b,
             (
                 Self::Body {
                     glow: ag,
@@ -1164,6 +1208,7 @@ impl PartialEq for FaceDraw {
                 | Self::PhaseRing { .. }
                 | Self::Taps { .. }
                 | Self::Chain { .. }
+                | Self::ChordKeys { .. }
                 | Self::Body { .. }
                 | Self::Contour(_)
                 | Self::Bar(_)
@@ -1195,6 +1240,7 @@ impl FaceDraw {
             | Self::NumberLine { .. }
             | Self::PhaseRing { .. }
             | Self::Chain { .. }
+            | Self::ChordKeys { .. }
             | Self::Body { .. }
             | Self::Bar(_)
             | Self::Lamps(_)
@@ -1216,6 +1262,7 @@ impl FaceSpec {
             | FaceDraw::PhaseRing { .. }
             | FaceDraw::Taps { .. }
             | FaceDraw::Chain { .. }
+            | FaceDraw::ChordKeys { .. }
             | FaceDraw::Body { .. }
             | FaceDraw::Contour(_)
             | FaceDraw::Bar(_)
@@ -1261,6 +1308,7 @@ impl FaceSpec {
             | FaceDraw::PhaseRing { .. }
             | FaceDraw::Taps { .. }
             | FaceDraw::Chain { .. }
+            | FaceDraw::ChordKeys { .. }
             | FaceDraw::Body { .. }
             | FaceDraw::Contour(_)
             | FaceDraw::Bar(_)

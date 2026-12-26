@@ -179,6 +179,7 @@ impl PanelValues {
             FacePicture::Response
             | FacePicture::TimeTrace
             | FacePicture::Chain(_)
+            | FacePicture::ChordKeys(_)
             | FacePicture::Notes(_)
             | FacePicture::StateSpace(_) => {
                 return None;

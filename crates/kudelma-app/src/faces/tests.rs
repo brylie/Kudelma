@@ -513,7 +513,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     const { assert!(kudelma_style::DARK.faces.lamp.cell <= kudelma_canvas::ROW) };
     // A key is wider than a cell, so the name "C#" fits inside it.
     const { assert!(kudelma_style::DARK.faces.keys.width >= kudelma_style::DARK.faces.lamp.cell) };
-    let mut faces = [0; 14];
+    let mut faces = [0; 15];
     for d in kudelma_modules::registry().iter() {
         let Some((index, face)) = d.face() else { continue };
         let widget = &d.panel.widgets[index];
@@ -549,6 +549,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
             kudelma_core::FaceKind::Taps if view.readout_rows > 0 => (kudelma_style::DARK.faces.min.taps_readouts, 3),
             kudelma_core::FaceKind::Taps => (kudelma_style::DARK.faces.min.taps, 3),
             kudelma_core::FaceKind::Chain => (kudelma_style::DARK.faces.min.chain, 4),
+            kudelma_core::FaceKind::ChordKeys => (kudelma_style::DARK.faces.min.chord_keys, 14),
             kudelma_core::FaceKind::Body => (kudelma_style::DARK.faces.min.body, 5),
             kudelma_core::FaceKind::Contour => (kudelma_style::DARK.faces.min.contour, 6),
             kudelma_core::FaceKind::Bar => (kudelma_style::DARK.faces.min.bar, 7),
@@ -598,6 +599,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     );
     assert_eq!(faces[12], 4, "Strum, Note Hold, Note Repeat, and Note Variation");
     assert_eq!(faces[13], 1, "the Attractor");
+    assert_eq!(faces[14], 1, "Chord");
     // Both faces are 5 rows, so the Simple Delay's readouts fit under its
     // plot, and the Diffuser, the one signed face, has half the plot in each
     // half. Each panel has its Quality list under the face (delay.md,

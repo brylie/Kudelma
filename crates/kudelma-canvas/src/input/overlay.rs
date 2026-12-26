@@ -175,7 +175,8 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::TimeTrace
                 | crate::face::FacePicture::Notes(_)
                 | crate::face::FacePicture::StateSpace(_)
-                | crate::face::FacePicture::Chain(_),
+                | crate::face::FacePicture::Chain(_)
+                | crate::face::FacePicture::ChordKeys(_),
                 _,
             )
             | (

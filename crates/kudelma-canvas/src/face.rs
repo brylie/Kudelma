@@ -16,12 +16,14 @@
 pub mod bar;
 pub mod body;
 pub mod chain;
+pub mod chord_keys;
 pub mod contour;
 pub(crate) mod handle;
 pub mod lamps;
 pub mod notes;
 pub mod number_line;
 pub mod phase_ring;
+mod response;
 pub mod state_space;
 pub mod taps;
 pub mod time_trace;
@@ -87,6 +89,8 @@ pub enum Archetype {
     /// Learned notes on a line and the moves between them (module-faces.md,
     /// The chain form).
     Chain,
+    /// A chord keyboard: whole octaves with the chord's notes lit.
+    ChordKeys,
     /// What rings, how far it swings, and where it is struck
     /// (module-faces.md, The body form).
     Body,
@@ -159,6 +163,7 @@ impl Archetype {
             Self::PhaseRing(_) => [DARK.faces.min.phase_ring_one; 2],
             Self::Taps { .. } => DARK.faces.min.taps,
             Self::Chain => DARK.faces.min.chain,
+            Self::ChordKeys => DARK.faces.min.chord_keys,
             Self::Body => DARK.faces.min.body,
             Self::Contour { .. } | Self::Transfer { .. } => DARK.faces.min.contour,
             Self::Bar => DARK.faces.min.bar,
@@ -181,6 +186,7 @@ impl Archetype {
             | Self::NumberLine
             | Self::PhaseRing(_)
             | Self::Chain
+            | Self::ChordKeys
             | Self::Body
             | Self::Bar
             | Self::Lamps { .. }
@@ -378,6 +384,8 @@ pub enum FacePicture {
     Taps(taps::EchoPicture),
     /// A chain face's notes, moves, and words.
     Chain(chain::ChainPicture),
+    /// A chord keyboard's keys, lit notes, and root.
+    ChordKeys(chord_keys::ChordKeysPicture),
     /// What a body face rings with, and its swing now.
     Body(body::BodyPicture),
     /// A contour face's line colour; its shape is the face's one curve.
@@ -638,6 +646,7 @@ impl FaceLayout {
             | Archetype::PhaseRing(_)
             | Archetype::Taps { .. }
             | Archetype::Chain
+            | Archetype::ChordKeys
             | Archetype::Body
             | Archetype::Contour { .. }
             | Archetype::Transfer { .. }
@@ -744,6 +753,7 @@ impl FaceLayout {
             | Archetype::StateSpace { .. }
             | Archetype::NumberLine
             | Archetype::Chain
+            | Archetype::ChordKeys
             | Archetype::Body
             | Archetype::Contour { .. }
             | Archetype::Transfer { .. } => self.at(place.x, place.y),
@@ -1015,6 +1025,10 @@ pub(crate) fn build(
             chain::build(layout, picture, full, style, shapes);
             return;
         }
+        FacePicture::ChordKeys(picture) => {
+            chord_keys::build(layout, picture, style, shapes);
+            return;
+        }
         FacePicture::Bar(picture) => {
             bar::build(layout, picture, style, shapes);
             return;
@@ -1093,49 +1107,15 @@ pub(crate) fn build(
         }
         FacePicture::Response => {}
     }
-    let plot = layout.plot;
-    for x in grid_lines(face).into_iter().filter(|_| full) {
-        let at = layout.at(x, 0.0);
-        let width = style.faces.grid_width;
-        shapes.push(Shape::new(
-            Rect::new(Point::new(at.x - width * 0.5, plot.y), Size::new(width, plot.height)),
-            0.0,
-            style.faces.grid,
-            Color::TRANSPARENT,
-            0.0,
-        ));
-    }
-    if full {
-        band_shapes(layout, bands, style, shapes);
-        shapes.extend(tick_shapes(layout, &value.ticks, style));
-    }
-    let audio = style.signal(kudelma_style::SignalRole::Audio);
-    let (width, min_px) = (style.faces.curve.width, style.canvas.trace.min_px);
-    let mut draw = |pieces: Vec<(Point, Point)>| {
-        lines.extend(
-            pieces
-                .into_iter()
-                .map(|(from, to)| Segment::with_width(from, to, audio, layout.area, width, min_px)),
-        );
-    };
-    for curve in &value.curves {
-        shapes.extend(column_shapes(layout, curve, style));
-    }
-    // The last output's first, so the first output's curve is on top (H3).
-    for curve in value.curves.iter().rev() {
-        draw(curve_pieces(layout, curve, width, style));
-    }
-    for (index, slot) in shown_slots(face, value).filter(|_| full) {
-        let Some(at) = layout.legend_slot(index) else { continue };
-        // In by half the width at each end, where the line's round ends
-        // reach out, so the sample is as long as its token says.
-        let from = Point::new(at.x + width * 0.5, at.center_y());
-        let to = Point::new(at.x + LEGEND_SAMPLE - width * 0.5, from.y);
-        draw(cut(&[(from, to, true)], line_style(slot.output, style), width));
-    }
-    if full {
-        over.extend(handle_marks(layout, value, style));
-    }
+    response::build(
+        layout,
+        face,
+        value,
+        bands,
+        full,
+        style,
+        &mut Picture { shapes, lines, over },
+    );
 }
 
 /// The fill where a curve's teeth crowd, a box per column, cut to the plot. A
@@ -1311,6 +1291,7 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         FacePicture::NumberLine(_)
         | FacePicture::PhaseRing(_)
         | FacePicture::Chain(_)
+        | FacePicture::ChordKeys(_)
         | FacePicture::Lamps(_)
         | FacePicture::TimeTrace
         | FacePicture::StateSpace(_) => Vec::new(),
@@ -1430,6 +1411,36 @@ fn cutoff_line(layout: &FaceLayout, place: HandlePlace, style: &Style, shapes: &
             0.0,
         ));
         y += dash + gap;
+    }
+}
+
+/// The words a chain face or a chord keyboard puts on its picture, each
+/// with its anchor, how it sits there, and whether it is dim: an empty
+/// chain's words and a keyboard's C names are. Other faces' words are drawn where they are made.
+pub fn labels<'a>(
+    layout: &FaceLayout,
+    style: &Style,
+    picture: &'a FacePicture,
+) -> Vec<(&'a str, Point, chain::Side, bool)> {
+    match picture {
+        FacePicture::Chain(chain) => {
+            let dim = chain.empty.is_some();
+            let words = chain::labels(layout, style, chain);
+            words
+                .into_iter()
+                .map(|(text, at, side)| (text, at, side, dim))
+                .collect()
+        }
+        FacePicture::ChordKeys(keys) => {
+            let words = chord_keys::labels(layout, style, keys);
+            // The C names are dim, in `text_dim` on the well; R is not.
+            let dim = |text: &str| text != chord_keys::ROOT_MARK;
+            words
+                .into_iter()
+                .map(|(text, at, side)| (text, at, side, dim(text)))
+                .collect()
+        }
+        _ => Vec::new(),
     }
 }
 

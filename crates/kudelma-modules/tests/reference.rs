@@ -549,6 +549,7 @@ static TESTED: &[&kudelma_core::ModuleDescriptor] = &[
     &pitch::SCALE,
     &pitch::QUANTISE,
     &pitch::MATH,
+    &pitch::CHORD,
     &display::SPECTRUM,
     &display::XY,
     &structure::INPUT,
