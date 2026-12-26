@@ -278,6 +278,8 @@ pub(crate) enum Newest<'a> {
     Slice(&'a crate::SliceLive),
     /// The tones of a stems face, drawn in the overlay.
     Stems(&'a crate::StemsLive),
+    /// A phrase picture's place and notes.
+    Phrase(&'a crate::PhraseLive),
 }
 
 /// A moving face's picture as drawn: what a [`Newest`] was when a tick let
@@ -310,6 +312,7 @@ pub(crate) enum Picture {
     Slice(crate::SliceLive),
     /// The tones of a stems face.
     Stems(crate::StemsLive),
+    Phrase(crate::PhraseLive),
 }
 
 /// About how many shapes a ring's live marks build: two arcs of 48 pieces
@@ -341,6 +344,7 @@ impl Newest<'_> {
             Self::Transfer(transfer) => Picture::Transfer(*transfer),
             Self::Slice(slice) => Picture::Slice(slice.clone()),
             Self::Stems(stems) => Picture::Stems(stems.clone()),
+            Self::Phrase(phrase) => Picture::Phrase(phrase.clone()),
         }
     }
 
@@ -360,6 +364,7 @@ impl Newest<'_> {
             (Self::Transfer(a), Picture::Transfer(b)) => a == b,
             (Self::Slice(a), Picture::Slice(b)) => a == b,
             (Self::Stems(a), Picture::Stems(b)) => a == b,
+            (Self::Phrase(a), Picture::Phrase(b)) => a == b,
             _ => false,
         }
     }
@@ -388,6 +393,8 @@ impl Newest<'_> {
                 .saturating_add(SLICE_UNITS),
             // Two parts of a stem, and a bar.
             Self::Stems(stems) => u32::try_from(3 * stems.tones.len()).unwrap_or(u32::MAX),
+            // The notes that sound, and the line.
+            Self::Phrase(phrase) => u32::try_from(1 + phrase.sounding.len()).unwrap_or(u32::MAX),
         }
     }
 
@@ -515,6 +522,14 @@ impl MovingFaces {
     pub fn slice(&self, face: (u32, usize)) -> Option<&crate::SliceLive> {
         match self.drawn.get(&face) {
             Some((Picture::Slice(slice), _)) => Some(slice),
+            _ => None,
+        }
+    }
+
+    /// Where `face`'s phrase picture is, when the budget holds it.
+    pub fn phrase(&self, face: (u32, usize)) -> Option<&crate::PhraseLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::Phrase(phrase), _)) => Some(phrase),
             _ => None,
         }
     }

@@ -1987,6 +1987,14 @@ impl ModuleDescriptor {
                 } else if param.options.choices.len() != unplugged.plays.len() {
                     return problem("needs one entry for each choice name");
                 }
+                let defaults: Vec<f32> = self.params.iter().map(|p| p.default).collect();
+                if unplugged
+                    .plays
+                    .iter()
+                    .any(|plays| self.with_values(plays, &defaults).contains('{'))
+                {
+                    return problem("its words name no parameter of the module");
+                }
                 if unplugged.cabled.trim().is_empty() {
                     return problem("needs words for what a cable does");
                 }

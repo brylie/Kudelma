@@ -424,6 +424,47 @@ pub(crate) fn fill_stems(
     }
 }
 
+/// Sets a phrase picture's notes, words, and where it is at `state`, what its
+/// module published (module-faces.md, The phrase picture).
+fn fill_phrase(
+    values: &mut PanelValues,
+    (hierarchy, tempo): (&Hierarchy, kudelma_core::Tempo),
+    (id, node, index, face): (ModuleId, &kudelma_core::Node, usize, &kudelma_core::FaceSpec),
+    state: &kudelma_core::PhraseState,
+) {
+    let face_value = crate::faces::phrase::value(node.descriptor, face, node, tempo);
+    let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
+    description.push(crate::faces::PRESS_S.to_string());
+    let text = description.join(" ");
+    let value = WidgetValue {
+        face: Some(face_value),
+        ..WidgetValue::default()
+    };
+    let slot = hierarchy.slot_of_part(id);
+    for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
+        values.set_face_text(tile, index, text.clone());
+        values.set(tile, index, value.clone());
+    }
+    move_phrase(values, hierarchy, (id, index), state);
+}
+
+/// Moves a phrase picture's live marks to `state`, over the notes it has.
+pub(crate) fn move_phrase(
+    values: &mut PanelValues,
+    hierarchy: &Hierarchy,
+    (id, index): (ModuleId, usize),
+    state: &kudelma_core::PhraseState,
+) {
+    let still = values.get(id.0, index).and_then(|value| value.face.as_ref());
+    let Some(live) = still.map(|still| crate::faces::phrase::live(still, state)) else {
+        return;
+    };
+    let slot = hierarchy.slot_of_part(id);
+    for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
+        values.set_phrase_live(tile, index, live.clone());
+    }
+}
+
 /// Sets a bar face's picture, description, and where the transport is
 /// (module-faces.md, The bar form). The cells are built again only when
 /// the time signature changes; where the transport is, is a live value.
@@ -1264,6 +1305,13 @@ pub(super) fn fill_any_face(
         }
         kudelma_core::FaceDraw::Slice(_) | kudelma_core::FaceDraw::Stems(_) => {
             fill_read_out(values, (controller, hierarchy), (id, node, index, face), readings);
+            return;
+        }
+        kudelma_core::FaceDraw::Phrase(_) => {
+            let state = readings.phrases.get(&(id.0, index)).copied();
+            let state = state.unwrap_or_else(|| crate::faces::phrase::state_now(controller, id));
+            let tempo = readings.tempo.unwrap_or_else(|| tempo_now(controller));
+            fill_phrase(values, (hierarchy, tempo), (id, node, index, face), &state);
             return;
         }
         kudelma_core::FaceDraw::Bar(_) => {

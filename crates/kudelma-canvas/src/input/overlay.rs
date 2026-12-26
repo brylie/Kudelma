@@ -223,6 +223,12 @@ impl CanvasModel<'_> {
             (crate::face::FacePicture::Transfer(_), Some(values)) => {
                 shapes.extend(self.transfer_marks(state, (module, widget), (layout, value), values, full));
             }
+            (crate::face::FacePicture::Phrase(picture), Some(values)) => {
+                let live = state.faces.phrase((module, widget));
+                if let Some(live) = live.or_else(|| values.phrase_live(module, widget)) {
+                    shapes.extend(crate::face::phrase::marks(layout, picture, live, self.style));
+                }
+            }
             (crate::face::FacePicture::Slice | crate::face::FacePicture::Stems(_), Some(values)) => {
                 shapes.extend(self.read_out_marks(state, (module, widget), (layout, value), values, full));
             }
@@ -255,6 +261,7 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Wave(_)
                 | crate::face::FacePicture::Slice
                 | crate::face::FacePicture::Stems(_)
+                | crate::face::FacePicture::Phrase(_)
                 | crate::face::FacePicture::Sweep(_),
                 None,
             ) => {}

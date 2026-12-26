@@ -318,7 +318,9 @@ pub struct Unplugged {
     pub input: &'static str,
     /// For each choice, from the first: what the module plays with no
     /// cable, in words that follow "Not connected, ", such as "runs at the
-    /// rate". Empty where the input reads its default. One entry on a
+    /// rate". Empty where the input reads its default. A name in braces is a
+    /// parameter of the module, and reads as its value: "one turn in
+    /// {length}" says "one turn in 2 bars". One entry on a
     /// parameter with no choice names ([`ParamSpec::sets_unplugged`]).
     pub plays: &'static [&'static str],
     /// What a cable in `input` does, in words that follow "Connected, ":
@@ -1261,6 +1263,17 @@ impl ParamSpec {
             cabled: MODE_CABLED,
             unused,
         });
+        self
+    }
+
+    /// What a cable in the input of [`ParamSpec::unplugged`] does, in words
+    /// that follow "Connected, ", for a choice that is no mode, such as a
+    /// loop switch. Call it after that one.
+    pub const fn cable_does(mut self, words: &'static str) -> Self {
+        if let Some(mut unplugged) = self.options.unplugged {
+            unplugged.cabled = words;
+            self.options.unplugged = Some(unplugged);
+        }
         self
     }
 

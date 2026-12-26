@@ -70,7 +70,7 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | Specification | Decision | Status |
 |---|---|---|
 | [App preferences](preferences.md) | None (builds on [ADR-0019](../adr/0019-output-safety-stage.md)) | Implemented, M1; reduced motion Implemented, M2.5 ([#946](https://github.com/brylie/LoomDSP/issues/946)) |
-| [Arrangement](arrangement.md) | [ADR-0012](../adr/0012-arrangement-from-phase-driven-primitives.md) | Counter ([#175](https://github.com/brylie/Kudelma/issues/175)) and Step Select ([#49](https://github.com/brylie/Kudelma/issues/49)) and the Fade built-in Implemented (M3); [Note Cycle](note-cycle.md) and [Phrase Sequencer](phrase-sequencer.md) Agreed; rest Draft, M3 |
+| [Arrangement](arrangement.md) | [ADR-0012](../adr/0012-arrangement-from-phase-driven-primitives.md) | Counter ([#175](https://github.com/brylie/Kudelma/issues/175)) and Step Select ([#49](https://github.com/brylie/Kudelma/issues/49)) and the Fade built-in Implemented (M3); [Note Cycle](note-cycle.md) Implemented; [Phrase Sequencer](phrase-sequencer.md) Agreed; rest Draft, M3 |
 | [Audio codecs](audio-codecs.md) | [ADR-0061](../adr/0061-our-own-audio-codecs.md) | Implemented, M3 |
 | [Audio input](audio-input.md) | None (builds on [ADR-0020](../adr/0020-inferred-channel-count.md)) | Agreed, M1 |
 | [Audio QA harness](audio-qa.md) | None (builds on [ADR-0019](../adr/0019-output-safety-stage.md)) | Implemented, developer tooling |
@@ -111,7 +111,7 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | [Module faces](module-faces.md) | [ADR-0053](../adr/0053-module-anatomy-and-face-archetypes.md), [ADR-0055](../adr/0055-a-face-handle-steps-as-its-knob-twin.md) | Agreed; the response curve Implemented, M2.5 ([#946](https://github.com/brylie/LoomDSP/issues/946)), the number line and phase ring built in M2.5 ([#947](https://github.com/brylie/LoomDSP/issues/947)), with their M2.5 sections Agreed at the plan sign-off; the other nine faces M3 ([#951](https://github.com/brylie/LoomDSP/issues/951)); the Curve module's docked editor M3 ([#952](https://github.com/brylie/LoomDSP/issues/952)) |
 | [Module help pages](help-pages.md) | None (builds on [ADR-0016](../adr/0016-ports-and-parameters-carry-their-own-text.md)) | Agreed and Implemented, M1; the family icon in the help overlay Agreed at the M2.5 plan sign-off ([#944](https://github.com/brylie/LoomDSP/issues/944)) |
 | [Module test harness](module-test-harness.md) | [ADR-0002](../adr/0002-graph-execution-and-feedback.md) | Implemented, M1; reset check, shared check blind spots, all inputs at once, and changes during a render Implemented, M2 |
-| [Note Cycle](note-cycle.md) | [ADR-0111](../adr/0111-a-note-cycle-plays-one-phrase.md) | Agreed, M3; not built |
+| [Note Cycle](note-cycle.md) | [ADR-0111](../adr/0111-a-note-cycle-plays-one-phrase.md) | Implemented (M3) |
 | [Note editor](note-editor.md) | [ADR-0111](../adr/0111-a-note-cycle-plays-one-phrase.md), [ADR-0079](../adr/0079-data-editors-live-in-an-editor-host-with-two-placements.md) | Agreed, M3; not built |
 | [Note effects and players](note-effects.md) | None (builds on [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md)) | Implemented, M3: shared rules, Pitch math, Note filter, Note variation, Note hold, Strum, Arpeggiator, Note repeat ([#997](https://github.com/brylie/LoomDSP/issues/997)) |
 | [Note Join](note-join.md) | None (builds on [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md)) | Agreed, M3; not built |

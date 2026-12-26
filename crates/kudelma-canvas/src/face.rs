@@ -31,6 +31,7 @@ pub mod number_line;
 pub mod parts;
 pub(crate) mod phase_axis;
 pub mod phase_ring;
+pub mod phrase;
 mod response;
 pub mod rows;
 pub mod slice;
@@ -224,6 +225,9 @@ pub enum Archetype {
     /// The tones a body rings with (module-faces.md, The response curve's
     /// stems form).
     Stems,
+    /// A stored phrase over its whole length (module-faces.md, The phrase
+    /// picture).
+    Phrase,
 }
 
 impl Archetype {
@@ -249,7 +253,7 @@ impl Archetype {
             Self::Fork { .. } => [DARK.faces.lamp.cell; 2],
             Self::Parts { .. } => [DARK.faces.parts.width, DARK.faces.parts.height],
             Self::Waveform | Self::Sweep => DARK.faces.min.waveform,
-            Self::Notes => DARK.faces.min.notes,
+            Self::Notes | Self::Phrase => DARK.faces.min.notes,
             Self::TimeTrace { lane: false } => DARK.faces.min.time_trace,
             Self::TimeTrace { lane: true } => DARK.faces.min.time_trace_lane,
             Self::StateSpace { .. } => [DARK.faces.min.state_space; 2],
@@ -282,6 +286,7 @@ impl Archetype {
             | Self::TimeTrace { .. }
             | Self::Slice
             | Self::Stems
+            | Self::Phrase
             | Self::Split
             | Self::Slopes
             | Self::Sweep
@@ -567,6 +572,8 @@ pub enum FacePicture {
     /// A stems face: its grid, floor, and handle are still, and the overlay
     /// draws its tones.
     Stems(stems::StemsPicture),
+    /// A stored phrase over its whole length.
+    Phrase(phrase::PhrasePicture),
 }
 
 impl FacePicture {
@@ -966,6 +973,7 @@ pub(crate) fn build(
         }
         FacePicture::TimeTrace | FacePicture::Slice => {}
         FacePicture::Stems(_) => stems::build(layout, full, style, shapes),
+        FacePicture::Phrase(picture) => phrase::build(layout, picture, style, shapes),
         FacePicture::Sweep(picture) => {
             sweep::build(layout, value, picture, style, &mut Picture { shapes, lines, over });
         }

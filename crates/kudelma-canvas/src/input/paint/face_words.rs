@@ -144,6 +144,29 @@ impl CanvasModel<'_> {
         }
     }
 
+    /// The names of a phrase picture's highest and lowest note, left of them
+    /// (module-faces.md, The phrase picture).
+    pub(super) fn paint_phrase_names(
+        &self,
+        picture: &crate::face::phrase::PhrasePicture,
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        for (name, at) in crate::face::phrase::labels(layout, picture) {
+            painter.text(&one_line(
+                name,
+                label_px,
+                self.style.faces.phrase.names * zoom,
+                Align::Left,
+                to_screen(at),
+                self.style.surfaces.text_dim,
+                clip,
+            ));
+        }
+    }
+
     /// A phase ring's words: in its middle at the readout's size, and the
     /// rest dim (module-faces.md, The phase ring as built).
     pub(super) fn paint_ring_words(

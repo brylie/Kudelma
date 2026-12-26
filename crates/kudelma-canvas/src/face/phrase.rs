@@ -1,0 +1,144 @@
+//! A note picture in its phrase form: a clip of notes over its whole length,
+//! with its bar lines and the names of its highest and lowest note
+//! (module-faces.md, The phrase picture). The notes that sound and the "now"
+//! line move, so the overlay draws them.
+
+use super::{FaceLayout, WELL_PADDING};
+use kudelma_style::{DARK, Style};
+use kudelma_ui::paint::Shape;
+use kudelma_ui_core::{Color, Point, Rect, Size};
+
+/// What a phrase picture draws while nothing plays.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PhrasePicture {
+    /// The notes that can sound, in the clip's order.
+    pub notes: Vec<PhraseNote>,
+    /// How many bars the phrase is long.
+    pub bars: u32,
+    /// How many quarter notes it is long.
+    pub beats: f32,
+    /// The names of the highest and the lowest note. The second is empty where
+    /// all notes have one pitch, and both are for a phrase with no notes.
+    pub names: [String; 2],
+    /// How many semitones the highest note stands over the lowest.
+    pub semitones: f32,
+}
+
+/// One note of a phrase.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct PhraseNote {
+    /// Its number in the clip.
+    pub index: usize,
+    /// Where it starts along the phrase, from 0 to 1.
+    pub from: f32,
+    /// Where it ends, at most 1.
+    pub to: f32,
+    /// Its height, from 0 for the lowest to 1 for the highest.
+    pub y: f32,
+}
+
+/// What a phrase picture shows live.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PhraseLive {
+    /// The place in the phrase, from 0 to 1.
+    pub place: f32,
+    /// The notes that sound, by their place in [`PhrasePicture::notes`].
+    pub sounding: Vec<usize>,
+}
+
+/// The plot of a phrase picture: right of a column for the names, with room for
+/// half a bar over the highest note and under the lowest.
+pub(super) fn plot(layout: &FaceLayout) -> Rect {
+    let area = layout.area;
+    let phrase = &DARK.faces.phrase;
+    let side = WELL_PADDING + DARK.faces.notes.bar * 0.5;
+    Rect::new(
+        Point::new(area.x + phrase.names, area.y + side),
+        Size::new(
+            (area.width - phrase.names - WELL_PADDING).max(0.0),
+            (area.height - 2.0 * side).max(0.0),
+        ),
+    )
+}
+
+/// How high every note is: a full bar, or less where a semitone is closer than
+/// that, and never under the least height.
+fn height(layout: &FaceLayout, picture: &PhrasePicture, style: &Style) -> f32 {
+    let notes = &style.faces.notes;
+    let semitone = layout.plot.height / picture.semitones.max(1.0);
+    (semitone - notes.apart).min(notes.bar).max(notes.thin)
+}
+
+/// The bar of `note`. One that follows it at the same pitch stays apart from it.
+fn bar(layout: &FaceLayout, picture: &PhrasePicture, note: &PhraseNote, colour: Color, style: &Style) -> Shape {
+    let notes = &style.faces.notes;
+    let height = height(layout, picture, style);
+    let (from, to) = (layout.at(note.from, note.y), layout.at(note.to, note.y));
+    let width = (to.x - from.x - notes.clear).max(notes.thin);
+    let rect = Rect::new(Point::new(from.x, from.y - height * 0.5), Size::new(width, height));
+    Shape::new(rect, notes.radius, colour, Color::TRANSPARENT, 0.0)
+}
+
+/// An upright line at `x` along the phrase, over the height of the well.
+fn upright(layout: &FaceLayout, x: f32, width: f32, colour: Color) -> Shape {
+    let area = layout.area;
+    let rect = Rect::new(
+        Point::new(layout.at(x, 0.0).x - width * 0.5, area.y + WELL_PADDING * 0.5),
+        Size::new(width, (area.height - WELL_PADDING).max(0.0)),
+    );
+    Shape::new(rect, 0.0, colour, Color::TRANSPARENT, 0.0)
+}
+
+/// The bars from one line to the next: 1, or the first of 2, 4, 8 and so on
+/// whose lines stand far enough apart.
+fn bars_apart(layout: &FaceLayout, bars: u32, style: &Style) -> u32 {
+    let one = layout.plot.width / bars.max(1) as f32;
+    let mut apart = 1;
+    while one * (apart as f32) < style.faces.phrase.bar_apart && apart < bars {
+        apart *= 2;
+    }
+    apart
+}
+
+/// The still picture: the bar lines inside the phrase, and the notes over them.
+pub(crate) fn build(layout: &FaceLayout, picture: &PhrasePicture, style: &Style, shapes: &mut Vec<Shape>) {
+    let apart = bars_apart(layout, picture.bars, style);
+    for bar in (apart..picture.bars).step_by(apart as usize) {
+        let x = bar as f32 / picture.bars as f32;
+        shapes.push(upright(layout, x, style.faces.grid_width, style.faces.grid));
+    }
+    for note in &picture.notes {
+        shapes.push(bar(layout, picture, note, style.roles.pitch, style));
+    }
+}
+
+/// The live marks: the notes that sound, lit, and the "now" line over them.
+pub(crate) fn marks(layout: &FaceLayout, picture: &PhrasePicture, live: &PhraseLive, style: &Style) -> Vec<Shape> {
+    let lit = live.sounding.iter().filter_map(|&index| picture.notes.get(index));
+    let mut shapes: Vec<Shape> = lit
+        .map(|note| bar(layout, picture, note, style.roles.light_on, style))
+        .collect();
+    shapes.push(upright(layout, live.place, style.faces.phrase.now, style.faces.now));
+    shapes
+}
+
+/// The names of the highest and the lowest note, each with the point its line's
+/// left end is centred on.
+pub(crate) fn labels<'a>(layout: &FaceLayout, picture: &'a PhrasePicture) -> Vec<(&'a str, Point)> {
+    let places = if picture.names[1].is_empty() {
+        [0.5, 0.0]
+    } else {
+        [1.0, 0.0]
+    };
+    let names = picture.names.iter().map(String::as_str).zip(places);
+    names
+        .filter(|(name, _)| !name.is_empty())
+        .map(|(name, y)| {
+            let y = layout.at(0.0, y).y;
+            (name, Point::new(layout.area.x + WELL_PADDING, y))
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests;

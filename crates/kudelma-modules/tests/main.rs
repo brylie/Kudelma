@@ -56,6 +56,7 @@ mod modulation;
 mod module_data;
 mod non_finite;
 mod normals;
+mod note_cycle;
 mod note_filter;
 mod note_hold;
 mod note_pictures;

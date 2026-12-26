@@ -86,6 +86,7 @@ impl crate::App {
             newest: self.newest_pattern(),
             slices: Default::default(),
             stems: Default::default(),
+            phrases: Default::default(),
             reduced: self.motion_reduced(),
             voices: self.session.voice_cells.clone(),
             parts: self.session.part_cells.clone(),
@@ -358,6 +359,7 @@ impl crate::App {
                 | FaceDraw::ChordKeys { .. }
                 | FaceDraw::TimeTrace(_)
                 | FaceDraw::Notes(_)
+                | FaceDraw::Phrase(_)
                 | FaceDraw::Voices(_)
                 | FaceDraw::Parts(_)
                 | FaceDraw::Fan(_)
@@ -555,6 +557,10 @@ impl crate::App {
             FaceDraw::Voices(_) | FaceDraw::Parts(_) => {
                 let words = parts::cell_words(controller, id, d, face);
                 return Some(format!("{}. {words}", value.line));
+            }
+            FaceDraw::Phrase(_) => {
+                line.push(phrase::live_words(&value.picture, &phrase::state_now(controller, id)));
+                return Some(line.join(" "));
             }
             FaceDraw::Slice(_) | FaceDraw::Stems(_) => {
                 line.push(read_out_words(controller, (id, node), face));

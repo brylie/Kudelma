@@ -106,6 +106,9 @@ crate::group! {
         /// A stems face's stems and hanging bars (module-faces.md, The
         /// response curve's stems form).
         stems: (FaceStems),
+        /// A phrase picture's names and lines (module-faces.md, The phrase
+        /// picture).
+        phrase: (FacePhrase),
         /// Each face kind's smallest size at 100% zoom, under which it shows
         /// its spoken line as text (module-faces.md, A face on a tile).
         min: (FaceMinimums),
@@ -874,6 +877,19 @@ crate::group! {
         /// The space between the bracket's floor line and the arrow of a
         /// handle past the axis's end.
         past_gap: Spacing,
+    }
+}
+
+crate::group! {
+    /// A phrase picture's names and lines (module-faces.md, The phrase
+    /// picture). Its notes take their sizes from [`FaceNotes`].
+    pub struct FacePhrase {
+        /// The column left of the notes, for their names.
+        names: Size,
+        /// The width of the line at the place that plays.
+        now: Stroke,
+        /// The least room between two bar lines.
+        bar_apart: Spacing,
     }
 }
 

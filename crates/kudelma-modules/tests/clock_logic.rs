@@ -20,7 +20,7 @@ fn triggers(frames: usize, at: &[usize]) -> Vec<f32> {
 }
 
 /// The frames where a gate rises.
-fn rises(gate: &[f32]) -> Vec<usize> {
+pub(crate) fn rises(gate: &[f32]) -> Vec<usize> {
     let mut edge = EdgeDetector::new();
     (0..gate.len()).filter(|&i| edge.rising(gate[i])).collect()
 }
@@ -37,7 +37,7 @@ fn play(
 
 /// [`play`], with `change` called before the frames in `at`. A block ends
 /// at each of them, so a change lands on the same frame at every block size.
-fn play_with(
+pub(crate) fn play_with(
     block: usize,
     input: &[f32],
     build: impl Fn(&mut Controller, ModuleId) -> Vec<(ModuleId, OutputKey)>,
@@ -129,7 +129,11 @@ fn a_clock_is_multiplied_by_four() {
 }
 
 /// Adds a module with these parameters.
-fn add(c: &mut Controller, id: &'static kudelma_core::ModuleDescriptor, params: &[(ParamKey, f32)]) -> ModuleId {
+pub(crate) fn add(
+    c: &mut Controller,
+    id: &'static kudelma_core::ModuleDescriptor,
+    params: &[(ParamKey, f32)],
+) -> ModuleId {
     let module = c.add_module(id).unwrap();
     for &(key, value) in params {
         c.set(module, key, value).unwrap();
@@ -139,7 +143,7 @@ fn add(c: &mut Controller, id: &'static kudelma_core::ModuleDescriptor, params: 
 
 /// The frames where a gate is high, as spans from the first frame to the one
 /// after the last.
-fn spans(gate: &[f32]) -> Vec<(usize, usize)> {
+pub(crate) fn spans(gate: &[f32]) -> Vec<(usize, usize)> {
     let mut falls = rises(&gate.iter().map(|&x| 1.0 - x).collect::<Vec<_>>());
     falls.retain(|&i| i > 0);
     falls.push(gate.len());
@@ -259,22 +263,19 @@ fn steps_follow_each_other_in_a_loop() {
 }
 
 /// One part of a song: two loops, each played twice, and two rounds of that.
-/// A bar trigger while a loop's gate
-/// is high stands in for the loop's end. The Transport's Reset trigger,
+/// `end` makes the end of a loop from the output that is high while the loop
+/// plays. The Transport's Reset trigger,
 /// `transport`'s `reset`, sends the part back to its first loop on the
 /// reset's frame.
-fn part(c: &mut Controller, bar: ModuleId, transport: ModuleId) -> Part {
+fn part(c: &mut Controller, transport: ModuleId, end: &impl Fn(&mut Controller, Port) -> Port) -> Part {
     let select = add(c, &logic::STEP_SELECT, &[(param!(logic::STEP_SELECT, "steps"), 2.0)]);
     let ends = add(c, &logic::LOGIC, &[(param!(logic::LOGIC, "mode"), 1.0)]);
     for (gate, input) in [
         (output!(logic::STEP_SELECT, "gate1"), input!(logic::LOGIC, "a")),
         (output!(logic::STEP_SELECT, "gate2"), input!(logic::LOGIC, "b")),
     ] {
-        let end = add(c, &logic::LOGIC, &[]);
-        c.connect_ports(bar, output!(io::AUDIO_IN, "out"), end, input!(logic::LOGIC, "a"))
-            .unwrap();
-        c.connect_ports(select, gate, end, input!(logic::LOGIC, "b")).unwrap();
-        c.connect_ports(end, output!(logic::LOGIC, "out"), ends, input).unwrap();
+        let (module, port) = end(c, (select, gate));
+        c.connect_ports(module, port, ends, input).unwrap();
     }
     let delay = add(c, &io::UNIT_DELAY, &[]);
     // Division 2 and Offset 1: each Divide fires after two triggers, on the second.
@@ -378,10 +379,26 @@ struct Part {
     restart: ModuleId,
 }
 
-/// The song of [`two_parts_take_turns`]: two [`part`]s, which a Counter and
-/// a Step Select take turns between, clocked by each part's rounds. Gives
-/// the gates of A1, A2, B1, and B2.
-fn song(c: &mut Controller, source: ModuleId) -> Vec<(ModuleId, OutputKey)> {
+/// An output of a module.
+pub(crate) type Port = (ModuleId, OutputKey);
+
+/// The [`song_of`] loops whose ends a bar trigger stands in for: it ends the
+/// loop whose gate is high.
+fn song(c: &mut Controller, source: ModuleId) -> Vec<Port> {
+    song_of(c, |c, (select, gate)| {
+        let end = add(c, &logic::LOGIC, &[]);
+        c.connect_ports(source, output!(io::AUDIO_IN, "out"), end, input!(logic::LOGIC, "a"))
+            .unwrap();
+        c.connect_ports(select, gate, end, input!(logic::LOGIC, "b")).unwrap();
+        (end, output!(logic::LOGIC, "out"))
+    })
+}
+
+/// The song of the worked example (arrangement.md): two [`part`]s, which a
+/// Counter and a Step Select take turns between, clocked by each part's
+/// rounds. `end` makes the end of a loop from its gate. Gives the gates of A1,
+/// A2, B1, and B2.
+pub(crate) fn song_of(c: &mut Controller, end: impl Fn(&mut Controller, Port) -> Port) -> Vec<Port> {
     let song = add(c, &logic::COUNTER, &[(param!(logic::COUNTER, "steps"), 2.0)]);
     let parts = add(c, &logic::STEP_SELECT, &[(param!(logic::STEP_SELECT, "steps"), 2.0)]);
     // The two parts' rounds, the start, and a running reset join in Or.
@@ -476,7 +493,7 @@ fn song(c: &mut Controller, source: ModuleId) -> Vec<(ModuleId, OutputKey)> {
         output!(logic::STEP_SELECT, "gate2"),
     );
     for (gate, (module, input)) in [(gate1, done.inputs[0]), (gate2, done.inputs[1])] {
-        let part = part(c, source, transport);
+        let part = part(c, transport, &end);
         c.connect_ports(parts, gate, part.select, input!(logic::STEP_SELECT, "enable"))
             .unwrap();
         c.connect_ports(parts, gate, part.restart, input!(io::UNIT_DELAY, "in"))

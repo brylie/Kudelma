@@ -29,6 +29,7 @@ pub(crate) mod notes;
 pub(crate) mod number_line;
 pub(crate) mod parts;
 pub(crate) mod phase_ring;
+pub(crate) mod phrase;
 pub(crate) mod pitch_line;
 mod ring;
 pub(crate) mod rows;
@@ -248,6 +249,7 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         FaceDraw::Slice(_) => (kudelma_canvas::Archetype::Slice, 1),
         // One row: how long the first tone rings, and what sets its pitch.
         FaceDraw::Stems(_) => (kudelma_canvas::Archetype::Stems, 1),
+        FaceDraw::Phrase(_) => (kudelma_canvas::Archetype::Phrase, 0),
     };
     let readout_widths = match face.draws {
         FaceDraw::Taps { .. } => readout_widths(&taps_readouts(d, face)),
@@ -689,6 +691,7 @@ pub(crate) fn value<'c>(
             return slice::value(d, face, node, tempo, axis);
         }
         FaceDraw::Stems(_) => return stems::value(d, face, node),
+        FaceDraw::Phrase(_) => return phrase::value(d, face, node, tempo),
         FaceDraw::Waveform(_) => return wave::value(d, face, node, ("", ""), None, None),
         FaceDraw::TimeTrace(_) => return time_trace::value(d, face, node),
         FaceDraw::Split(_) => return split::value(d, face, node, false, None),
@@ -1128,6 +1131,9 @@ pub(crate) struct FaceReadings {
     /// What each stems face shows now, held between its steps, by (module,
     /// widget) (module-faces.md, The response curve's stems form).
     pub(crate) stems: std::collections::BTreeMap<(u32, usize), stems::StemsShown>,
+    /// Where each phrase picture is now, held between its steps, by (module,
+    /// widget) (module-faces.md, The phrase picture).
+    pub(crate) phrases: std::collections::BTreeMap<(u32, usize), kudelma_core::PhraseState>,
     /// True while motion is reduced: a bar face then fills its beat whole
     /// (module-faces.md, The bar form).
     pub(crate) reduced: bool,

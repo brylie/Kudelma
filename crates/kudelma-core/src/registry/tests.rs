@@ -1792,8 +1792,21 @@ fn checks_and_reads_what_an_unplugged_input_plays() {
         assert_eq!(descriptor.cable_unused_text(name, |_| false), None, "{name}, unplugged");
     }
     assert_eq!(descriptor.cable_unused_text("depth", |_| true), None, "not listed");
+    let (descriptor, result) = with!(&[
+        MODE.unplugged("phase", &["one turn in {bars}", ""], &[])
+            .cable_does("plays the phrase"),
+        param("bars", 1.0, 8.0, 2.0, "bars").integer().reads_whole("bar"),
+    ]);
+    assert_eq!(result, Ok(()));
+    assert_eq!(descriptor.unplugged_text(0, &[]), "one turn in 2 bars", "the default");
+    assert_eq!(descriptor.unplugged_text(0, &[0.0, 1.0]), "one turn in 1 bar");
+    assert_eq!(descriptor.cabled_text(0), Some("plays the phrase"));
     let refused = [
         (with!(&[MODE.unplugged("nope", &["", "x"], &[])]).1, "no such input"),
+        (
+            with!(&[MODE.unplugged("phase", &["", "in {bars}"], &[])]).1,
+            "name no parameter",
+        ),
         (
             with!(&[MODE.unplugged("phase", &["x"], &[])]).1,
             "one entry for each choice",

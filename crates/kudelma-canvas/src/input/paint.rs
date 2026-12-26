@@ -693,6 +693,9 @@ impl CanvasModel<'_> {
                     let word = stage.unwrap_or_default().word();
                     self.paint_beside_readout(word, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
+                crate::face::FacePicture::Phrase(picture) => {
+                    self.paint_phrase_names(picture, &layout, (label_px, zoom, clip), to_screen, painter);
+                }
                 crate::face::FacePicture::Stems(picture) => {
                     self.paint_beside_readout(&picture.beside, &layout, (label_px, zoom, clip), to_screen, painter);
                 }

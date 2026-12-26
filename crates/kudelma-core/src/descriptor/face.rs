@@ -11,6 +11,7 @@ mod fork;
 mod lamps;
 mod notes;
 mod parts;
+mod phrase;
 mod pitch_line;
 mod response;
 mod rows;
@@ -30,6 +31,7 @@ pub use fork::ForkDraw;
 pub use lamps::{LampCells, LampLit, LampWords, LampsDraw};
 pub use notes::{NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput};
 pub use parts::{MAX_PARTS, PartCells, PartsDraw};
+pub use phrase::{PhraseDraw, PhraseState};
 pub use pitch_line::{PitchJoin, PitchLine, PitchLineDraw, PitchLineInput};
 pub use response::{
     HandleStand, Magnitude, ResponseAxis, ResponseContext, ResponseLevels, ResponsePeaks, ResponseTurns, StandAt,
@@ -824,6 +826,9 @@ pub enum FaceDraw {
     /// The notes that go in and the notes that come out, for an example
     /// (module-faces.md, The note picture).
     Notes(NotesDraw),
+    /// A note picture in its phrase form: a stored clip over its whole length,
+    /// and where it plays (module-faces.md, The phrase picture).
+    Phrase(PhraseDraw),
     /// The still shape a system moves on, the last stretch of its path, and
     /// where it is now (module-faces.md, The shape form). The path comes
     /// from a paired probe on two of its outputs.
@@ -1292,6 +1297,7 @@ impl FaceDraw {
             | Self::Slopes(_)
             | Self::Sweep(_)
             | Self::Notes(_)
+            | Self::Phrase(_)
             | Self::StateSpace(_)
             | Self::Splits(_) => 0,
         }
@@ -1327,6 +1333,7 @@ impl FaceSpec {
             | FaceDraw::Slopes(_)
             | FaceDraw::Sweep(_)
             | FaceDraw::Notes(_)
+            | FaceDraw::Phrase(_)
             | FaceDraw::StateSpace(_)
             | FaceDraw::Splits(_) => None,
         }
@@ -1385,6 +1392,7 @@ impl FaceSpec {
             | FaceDraw::Split(_)
             | FaceDraw::Slopes(_)
             | FaceDraw::Sweep(_)
+            | FaceDraw::Phrase(_)
             | FaceDraw::Notes(_) => &[],
         }
     }
