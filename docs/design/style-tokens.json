@@ -9596,6 +9596,62 @@
         }
       }
     },
+    "parts_meter": {
+      "$description": "The mid and side meter (module-faces.md, The mid and side meter).",
+      "well": {
+        "$description": "The well's size.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 98, "unit": "px" },
+          "$description": "The well's size.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 24, "unit": "px" },
+          "$description": "The well's size.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "letter": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "A letter's size.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "bars": {
+        "$type": "dimension",
+        "$value": { "value": 18, "unit": "px" },
+        "$description": "From the well's left edge to the bars, over the letters.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "pitch": {
+        "$type": "dimension",
+        "$value": { "value": 11, "unit": "px" },
+        "$description": "From one bar's middle to the other's.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      }
+    },
     "voices": {
       "$description": "The voice cells (module-faces.md, The voice cells).",
       "cell": {

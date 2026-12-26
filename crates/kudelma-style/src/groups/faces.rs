@@ -82,6 +82,8 @@ crate::group! {
         /// The meter in a port row (module-faces.md, The meter in a port
         /// row).
         port_meter: (FacePortMeter),
+        /// The mid and side meter (module-faces.md, The mid and side meter).
+        parts_meter: (FacePartsMeter),
         /// The voice cells (module-faces.md, The voice cells).
         voices: (FaceVoices),
         /// The voice fan (module-faces.md, The voice fan).
@@ -590,6 +592,22 @@ crate::group! {
         light_gap: Size,
         /// From the tile's edge to the meter.
         edge: Size,
+    }
+}
+
+crate::group! {
+    /// The meter of a stereo sound's two parts in a port row: a well with two
+    /// bars, each after its letter (module-faces.md, The mid and side
+    /// meter). What it does not name it takes from the port row's meter.
+    pub struct FacePartsMeter {
+        /// The well's size.
+        well: [Size; 2],
+        /// A letter's size.
+        letter: Size,
+        /// From the well's left edge to the bars, over the letters.
+        bars: Size,
+        /// From one bar's middle to the other's.
+        pitch: Size,
     }
 }
 

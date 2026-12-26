@@ -91,6 +91,7 @@ pub static MUTE: ModuleDescriptor = ModuleDescriptor {
             Widget::toggle(0, 0, "mute").lettered("Mute").wide(5).high(3).driven_by("gate", "muted"),
             Widget::knob(5, 0, "fade_out"),
             Widget::knob(8, 0, "fade_in"),
+            Widget::port_meter_in_row("out", "gate"),
         ]),
     displays: &[DisplaySpec {
         name: "muted",

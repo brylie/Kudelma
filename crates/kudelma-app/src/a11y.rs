@@ -558,6 +558,7 @@ impl crate::App {
                 kudelma_canvas::WidgetViewKind::Grid(_)
                     | kudelma_canvas::WidgetViewKind::Ring { .. }
                     | kudelma_canvas::WidgetViewKind::PortMeter { .. }
+                    | kudelma_canvas::WidgetViewKind::PartsMeter { .. }
             ) {
                 // A step grid draws no caption: its slot's label names it,
                 // as its hover text's title does, never the slot's ID. So

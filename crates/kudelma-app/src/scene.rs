@@ -28,6 +28,7 @@ mod face_fill;
 mod live_curves;
 mod live_positions;
 mod live_shape;
+pub(crate) mod parts_meter;
 mod port_view;
 mod second_value;
 mod sounding;
@@ -278,6 +279,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     parts: Box::new([part_text(d, w.bind()), part_text(d, high)]),
                 },
                 WidgetKind::Meter if w.beside.is_some() => port_meter_view(d, w),
+                WidgetKind::PartsMeter { .. } => parts_meter::view(d, w),
                 WidgetKind::Meter => WidgetViewKind::Meter {
                     zero: d.meter_display(w).map_or(0.0, |display| display.range.zero()),
                     clips: d.meter_display(w).is_none(),
@@ -416,6 +418,8 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 slot.map_or((caption, HoverText::default()), |s| {
                     (caption, HoverText::new(s.label, s.description, s.name).titled(s.label))
                 })
+            } else if matches!(w.kind, WidgetKind::PartsMeter { .. }) {
+                ("", HoverText::default().titled(parts_meter::NAME))
             } else if w.kind == WidgetKind::Meter && w.beside.is_some() {
                 // It says what it measures, and its value line the peak
                 // (module-faces.md, The meter in a port row).
@@ -2084,6 +2088,9 @@ fn display_text(d: &ModuleDescriptor, w: &kudelma_core::Widget, position: f32, r
             .trim_end()
             .to_string();
     }
+    if matches!(w.kind, WidgetKind::PartsMeter { .. }) {
+        return parts_meter::words(position, right.map_or(0.0, |(rms, _)| rms));
+    }
     if w.kind == WidgetKind::Meter {
         let label = d
             .outputs
@@ -2138,11 +2145,16 @@ fn display_text(d: &ModuleDescriptor, w: &kudelma_core::Widget, position: f32, r
 
 /// The view of a meter in a port row, with the port whose row it shares.
 fn port_meter_view(d: &ModuleDescriptor, w: &kudelma_core::Widget) -> WidgetViewKind {
-    let output = d.output_index(w.bind());
-    WidgetViewKind::PortMeter {
-        output: output.is_some(),
-        port: output.or_else(|| d.input_index(w.bind())).unwrap_or(0),
-    }
+    let (output, port) = row_beside(d, w);
+    WidgetViewKind::PortMeter { output, port }
+}
+
+/// The port whose row a meter shares: whether it is an output, and its
+/// index on its side.
+fn row_beside(d: &ModuleDescriptor, w: &kudelma_core::Widget) -> (bool, usize) {
+    let port = w.beside.unwrap_or(w.bind());
+    let output = d.output_index(port);
+    (output.is_some(), output.or_else(|| d.input_index(port)).unwrap_or(0))
 }
 
 /// What a meter in a port row measures, which titles its hover text and is
@@ -2152,6 +2164,8 @@ fn port_meter_words(d: &ModuleDescriptor, w: &kudelma_core::Widget) -> &'static 
         "Level before output safety"
     } else if d.id == kudelma_modules::io::AUDIO_IN.id {
         "Level after Gain and Mute"
+    } else if d.id == kudelma_modules::route::MUTE.id {
+        "Level after the mute"
     } else {
         "Level"
     }
@@ -2177,7 +2191,7 @@ pub fn meter_targets(
     tiles: &[u32],
 ) -> Vec<((u32, usize), ProbeTarget)> {
     crate::surface::tile_displays(controller.graph(), hierarchy, tiles)
-        .filter(|display| display.widget.kind == WidgetKind::Meter)
+        .filter(|display| matches!(display.widget.kind, WidgetKind::Meter | WidgetKind::PartsMeter { .. }))
         .filter_map(|display| Some((display.key, display.metered()?)))
         .collect()
 }
