@@ -17,11 +17,15 @@ pub(super) struct TileDrag {
     landing: Option<Vector>,
 }
 
+/// The bounds of `tiles`.
+fn bounds(tiles: Vec<&crate::ModuleView>) -> Vec<Rect> {
+    tiles.into_iter().map(|tile| tile.bounds()).collect()
+}
+
 impl TileDrag {
     /// The tiles `ids` of `scene`, and all the others.
     fn new(scene: &Scene, ids: &[u32]) -> Self {
         let (tiles, others): (Vec<_>, Vec<_>) = scene.modules().iter().partition(|tile| ids.contains(&tile.id));
-        let bounds = |tiles: Vec<&crate::ModuleView>| tiles.into_iter().map(|tile| tile.bounds()).collect();
         Self {
             tiles: bounds(tiles),
             others: bounds(others),
@@ -46,6 +50,24 @@ impl TileDrag {
             free_move(&self.tiles, &self.others, by)
         };
         self.landing = (to != by).then_some(to);
+    }
+
+    /// The drag of `ids` ends `by` from the start. MIDI can change a tile's
+    /// size during the drag, so the landing is worked out again if `scene`
+    /// has other sizes than the start had. The tiles' places are those of
+    /// the start: the scene is a step behind.
+    fn release(&mut self, scene: &Scene, ids: &[u32], by: Vector) {
+        let mut now = Self::new(scene, ids);
+        if now.tiles.len() != self.tiles.len() {
+            return;
+        }
+        for (tile, start) in now.tiles.iter_mut().zip(&self.tiles) {
+            *tile = Rect::new(start.position(), tile.size());
+        }
+        if now.tiles != self.tiles || now.others != self.others {
+            now.drag_to(by);
+            *self = now;
+        }
     }
 
     /// Where the tiles land, while they are over a place that is not free.
@@ -87,11 +109,13 @@ impl CanvasModel<'_> {
     /// Puts the tiles of a drag that ends on their landing, before the
     /// gesture's end, so the drag stays one undo step.
     pub(super) fn land_tiles(&self, state: &mut CanvasInput, out: &mut Reaction) {
-        let landing = state.tile_drag.take().and_then(|drag| drag.landing);
-        if let (Some(landing), Interaction::Moving { ids, applied, .. }) = (landing, &mut state.interaction) {
-            let delta = landing - *applied;
-            let ids = ids.clone();
-            self.emit(out, CanvasEvent::Move { ids, delta });
+        if let (Some(mut drag), Interaction::Moving { ids, applied, .. }) = (state.tile_drag.take(), &state.interaction)
+        {
+            drag.release(self.scene, ids, *applied);
+            if let Some(landing) = drag.landing {
+                let (ids, delta) = (ids.clone(), landing - *applied);
+                self.emit(out, CanvasEvent::Move { ids, delta });
+            }
         }
     }
 
