@@ -26,6 +26,7 @@ pub(crate) mod phase_ring;
 mod ring;
 pub(crate) mod state_space;
 pub(crate) mod taps;
+mod teeth;
 pub(crate) mod time_trace;
 pub(crate) mod transfer;
 pub(crate) mod wave;
@@ -33,7 +34,8 @@ pub(crate) use band::{BandSources, band, band_sentence, band_terms, modulated_hz
 pub(crate) use ring::BandRing;
 
 use kudelma_canvas::{
-    AxisView, FaceCurve, FaceValue, FaceView, HandlePlace, HandleView, LegendSlot, axis_hz, axis_position,
+    AXIS_HIGH_HZ, AXIS_LOW_HZ, AxisView, FaceCurve, FaceValue, FaceView, HandlePlace, HandleView, LegendSlot, axis_hz,
+    axis_position,
 };
 use kudelma_core::{FaceDraw, FaceSpec, Graph, ModuleDescriptor, ModuleId, Node, WidgetKind, param};
 use kudelma_modules::display;
@@ -261,11 +263,17 @@ pub(crate) fn widest_readouts(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<Stri
         return taps_readouts(d, face);
     }
     let words = |handle: &kudelma_core::Handle| -> Vec<String> {
-        handle
-            .params()
-            .filter_map(|p| d.params.iter().find(|spec| spec.name == p))
-            .map(|spec| format!("{} {}", spec.label, widest_value(spec)))
-            .collect()
+        let line = |param: &'static str| {
+            let spec = d.params.iter().find(|spec| spec.name == param)?;
+            Some(format!("{} {}", spec.label, widest_value(spec)))
+        };
+        // Two parameters that take each other's place never show together,
+        // so only the wider counts.
+        let second = [handle.across, handle.instead].into_iter().flatten().filter_map(line);
+        let second = second.max_by(|a, b| {
+            kudelma_canvas::text_width(a, LABEL_SIZE).total_cmp(&kudelma_canvas::text_width(b, LABEL_SIZE))
+        });
+        line(handle.along).into_iter().chain(second).collect()
     };
     if face.handles.len() > 2 {
         face.handles
@@ -518,14 +526,13 @@ pub(crate) fn value(
     } = face.draws
     {
         let places = curve_places(d, face, params, sample_rate);
+        let turns = curve_turns(face, params, sample_rate);
         for index in drawn(face, params, sample_rate, patched) {
-            let points: Vec<[f32; 2]> = places
-                .iter()
-                .map(|&x| {
-                    let db = magnitude(params, index, axis_hz(x), sample_rate);
-                    [x, height(db, range_db)]
-                })
-                .collect();
+            let level = |x: f32| height(magnitude(params, index, place_hz(x), sample_rate), range_db);
+            let (points, columns) = match &turns {
+                Some(turns) => teeth::teeth(turns, level),
+                None => (places.iter().map(|&x| [x, level(x)]).collect(), Vec::new()),
+            };
             // A module with one output needs no name on its one curve.
             let name = if d.outputs.len() > 1 {
                 d.outputs
@@ -537,50 +544,17 @@ pub(crate) fn value(
                 String::new()
             };
             let output = d.outputs.iter().position(|p| p.name == responses[index]).unwrap_or(0);
-            curves.push(FaceCurve { name, output, points });
+            curves.push(FaceCurve {
+                name,
+                output,
+                points,
+                columns,
+            });
         }
     }
-    let handles = face
-        .handles
-        .iter()
-        .map(|handle| {
-            let shown = handle
-                .params()
-                .filter_map(|p| d.param_index(p))
-                .any(|i| d.is_shown(i, params));
-            let x = d.param_index(handle.along).map_or(0.0, |i| axis_position(params[i]));
-            let y = match handle.across.and_then(|p| d.param_index(p)) {
-                // The across parameter through its twin's own mapping.
-                Some(i) => node.control_spec(i).map_or(0.0, |spec| {
-                    crate::scene::control_position(WidgetKind::Knob, &spec, params[i])
-                }),
-                // On the curves drawn, at the handle's frequency: where a
-                // crossover's two bands cross at its split, the higher.
-                None => curves
-                    .iter()
-                    .map(|curve| height_at(&curve.points, x))
-                    .reduce(f32::max)
-                    .unwrap_or(0.5),
-            };
-            HandlePlace {
-                x,
-                y,
-                shown,
-                lifted: None,
-            }
-        })
-        .collect();
+    let handles = handle_places(d, face, node, &curves);
     let parts = spoken(d, face, node, &curves);
-    // Each handle axis's readout, in the face's fixed formats, in the
-    // order of the face's axes.
-    let readouts = face
-        .handle_params()
-        .filter_map(|p| d.param_index(p))
-        .filter_map(|i| {
-            let spec = node.spec(i)?;
-            Some((spec.label.to_string(), value_words(&spec, node.params[i])))
-        })
-        .collect();
+    let readouts = handle_readouts(d, face, node);
     FaceValue {
         readouts,
         key: value_key(d, node, sample_rate, patched),
@@ -636,6 +610,29 @@ fn curve_places(d: &ModuleDescriptor, face: &FaceSpec, params: &[f32], sample_ra
     places
 }
 
+/// The frequency at a place across the axis, also past its right end, which
+/// `axis_hz` holds at 20 kHz.
+fn place_hz(x: f32) -> f32 {
+    if x > 1.0 {
+        AXIS_HIGH_HZ * (AXIS_HIGH_HZ / AXIS_LOW_HZ).powf(x - 1.0)
+    } else {
+        axis_hz(x)
+    }
+}
+
+/// Where a curve with many teeth turns, as places along the axis, left to
+/// right, the ones past its right end past 1; `None` for a curve without them
+/// (module-faces.md, A curve with many teeth).
+fn curve_turns(face: &FaceSpec, params: &[f32], sample_rate: f32) -> Option<Vec<f32>> {
+    let FaceDraw::ResponseCurve { turns: Some(turns), .. } = face.draws else {
+        return None;
+    };
+    // Not `axis_position`, which holds a place past the axis at its end.
+    let place = |hz: f32| (hz / AXIS_LOW_HZ).ln() / (AXIS_HIGH_HZ / AXIS_LOW_HZ).ln();
+    let places = turns(params, sample_rate).into_iter().map(place);
+    Some(places.filter(|&x| x >= 0.0).collect())
+}
+
 /// Where a face's peaks are along the axis, for their ticks: each place the
 /// module's `peaks` names that lies on the axis (module-faces.md, The
 /// curve's points).
@@ -657,6 +654,65 @@ fn height_at(points: &[[f32; 2]], x: f32) -> f32 {
         (None, None) => 0.5,
     };
     height.clamp(0.0, 1.0)
+}
+
+/// Where each handle of a response curve stands: across at its `along`
+/// parameter, and up at its second axis's parameter, or on the curves drawn.
+fn handle_places(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, curves: &[FaceCurve]) -> Vec<HandlePlace> {
+    let params = &node.params;
+    face.handles
+        .iter()
+        .map(|handle| {
+            let shown = handle
+                .params()
+                .filter_map(|p| d.param_index(p))
+                .any(|i| d.is_shown(i, params));
+            let x = d.param_index(handle.along).map_or(0.0, |i| axis_position(params[i]));
+            // The second axis's parameter, or the one that takes its place
+            // where the mode hides it.
+            let second = [handle.across, handle.instead];
+            let mut second = second.into_iter().flatten().filter_map(|p| d.param_index(p));
+            let first = second.clone().next();
+            let y = match second.find(|&i| d.is_shown(i, params)).or(first) {
+                // The across parameter through its twin's own mapping.
+                Some(i) => node.control_spec(i).map_or(0.0, |spec| {
+                    crate::scene::control_position(WidgetKind::Knob, &spec, params[i])
+                }),
+                // On the curves drawn, at the handle's frequency: where a
+                // crossover's two bands cross at its split, the higher.
+                None => curves
+                    .iter()
+                    .map(|curve| height_at(&curve.points, x))
+                    .reduce(f32::max)
+                    .unwrap_or(0.5),
+            };
+            HandlePlace {
+                x,
+                y,
+                shown,
+                lifted: None,
+            }
+        })
+        .collect()
+}
+
+/// Each handle axis's readout, in the face's fixed formats, in the order of
+/// the face's axes.
+fn handle_readouts(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> Vec<(String, String)> {
+    let params = &node.params;
+    face.handle_params()
+        .filter_map(|p| d.param_index(p))
+        .filter_map(|i| {
+            let spec = node.spec(i)?;
+            // An axis the mode hides keeps its place in the list, with no
+            // words, so it is not drawn.
+            Some(if d.is_shown(i, params) {
+                (spec.label.to_string(), value_words(&spec, node.params[i]))
+            } else {
+                (String::new(), String::new())
+            })
+        })
+        .collect()
 }
 
 /// The spoken line in sentences: the name, then the responses drawn, then
