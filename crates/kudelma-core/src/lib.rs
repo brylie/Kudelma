@@ -248,6 +248,7 @@ pub use descriptor::{ForkDraw, LampCells, LampLit, LampWords, LampsDraw};
 pub use descriptor::{HandleStand, StandAt};
 pub use descriptor::{ImageView, STATE_PATH_POINTS, STATE_PATH_STEP, StateArms, StateDraw, StateHandle, StateImage};
 pub use descriptor::{InputLabels, Unplugged};
+pub use descriptor::{LaneAsk, LaneBox, LaneDraw, LaneGate, LaneScene, LaneState, lane_window};
 pub use descriptor::{LevelForm, SignalForm, TransferDraw, TransferForm};
 pub use descriptor::{LinkEnd, ModuleRole};
 pub use descriptor::{MAX_TONES, StemTones, StemsDraw, StemsState, Tone};

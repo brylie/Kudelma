@@ -41,8 +41,9 @@ Gives each gate a set length, delays it, or both. It also fires when the gate st
 
 ## Panel
 
-21 by 6 grid units.
+21 by 11 grid units.
 
+- Gates face, with handles on **Delay** (`delay`), **Length** (`length`), **Length percent** (`percent`)
 - Select: **Length mode** (`length_mode`)
 - Select: **Delay mode** (`delay_mode`)
 - Toggle: **Retrigger** (`retrigger`)
@@ -63,6 +64,12 @@ Gives each gate a set length, delays it, or both. It also fires when the gate st
 - **Make a trigger longer for hardware.** A trigger is one sample long, and a device outside the computer can miss a pulse that short. A **Length** of about 10 ms is enough for most.
 
 With **Length mode** at From input, each gate lasts as long as the one that came in. Use it to delay gates without changing them, or only for **Start** and **End**.
+
+## The picture
+
+The hollow box is the gate that came in last, with its length beside it. The filled box below is the gate that goes out, and the thin line before it is the delay. The gate turns white while it sounds, and a long one has a white line that moves through it.
+
+Drag the start of the filled box to set **Delay**, and its end to set **Length**.
 
 ## A length in percent
 

@@ -41,6 +41,7 @@ pub(crate) mod markov;
 mod repeater;
 mod shaper;
 pub(crate) mod step_follower;
+mod watch;
 
 use hit_length::HitLength;
 use step_follower::{StepFollower, StepFrame, StepSource};

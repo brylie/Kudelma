@@ -503,8 +503,11 @@ pub(crate) fn band_source(d: &ModuleDescriptor, face: &FaceSpec, params: &[f32],
 /// together, as pairs (from, to) of handle indices in both directions. The
 /// focus moves from one to the other when a mode swaps them
 /// (module-faces.md, The taps face, In Notes mode the Note handle takes its
-/// place). Empty for any other face.
+/// place), and the pairs a lane face names. Empty for any other face.
 pub(crate) fn alternates(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<(usize, usize)> {
+    if let FaceDraw::Lane(draw) = face.draws {
+        return draw.swaps.to_vec();
+    }
     if !matches!(
         face.draws,
         FaceDraw::Taps {

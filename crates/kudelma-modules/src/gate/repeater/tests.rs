@@ -477,3 +477,32 @@ fn the_measure_is_ready_before_fit() {
     // 100 frames from the last gate, so two repeats 50 apart.
     assert_eq!(played.triggers, [50, 100]);
 }
+
+/// The face hears the gate that came in, and which repeat sounds and how far
+/// it has come, the same at any block size. A reset forgets them.
+#[test]
+fn the_face_hears_the_repeats() {
+    use kudelma_core::LaneState;
+    let published = |module: &Repeater| {
+        let mut words = [0; LaneState::WORDS];
+        module.readout(&mut words);
+        LaneState::read(&words)
+    };
+    // One frame is a millisecond: 30 ms high, 200 ms apart, every 50 ms.
+    let gate = spans(311, &[(0, 30), (200, 230)]);
+    let states = [1, 77, 311].map(|block| {
+        let mut module = repeater(&[(Repeater::MODE, BURST), (Repeater::TIME, 0.05)]);
+        play(&mut module, &gate, &[0.0; 311], block, transport(120.0, false));
+        let state = published(&module);
+        module.reset();
+        assert_eq!(published(&module), LaneState::default());
+        state
+    });
+    assert_eq!(states[0], states[1]);
+    assert_eq!(states[0], states[2]);
+    let state = states[0];
+    assert!(state.high);
+    assert_eq!(state.starts, 7, "four, and three of the next four");
+    assert_eq!(state.times, [0.03, 0.2]);
+    assert!((state.place - 3.2).abs() < 1e-5, "10 of 50 ms: {}", state.place);
+}

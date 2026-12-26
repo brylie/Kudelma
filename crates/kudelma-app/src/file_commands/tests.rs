@@ -273,10 +273,11 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         ring_steps: _,
         // The same for the Arpeggiator's steps.
         note_steps: _,
-        // What the slice and the stems faces hold between steps, read again
+        // What the slice, the stems, and the lane faces hold between steps, read again
         // from the new patch's modules.
         slice_steps: _,
         stems_steps: _,
+        lane_steps: _,
         // The runners' starts, noted again from the new patch's lamps.
         runner_fires: _,
         traces,

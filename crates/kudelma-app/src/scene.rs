@@ -34,7 +34,7 @@ mod sounding;
 use driven::{driven_run, driven_tiles};
 pub(crate) use face_fill::update_drawn_waves;
 use face_fill::{fill_any_face, fill_face};
-pub(crate) use face_fill::{fill_slice, fill_stems};
+pub(crate) use face_fill::{fill_lane, fill_slice, fill_stems};
 use port_view::{output_indexes, port_view};
 
 pub(crate) use driven::{driven_ports, driven_toggle};
@@ -1278,6 +1278,7 @@ fn set_contour_live_shape(
         Some(kudelma_canvas::FacePicture::Notes(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Fan(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Splits(picture)) => &mut picture.live,
+        Some(kudelma_canvas::FacePicture::Lane(picture)) => &mut picture.live,
         _ => return,
     };
     if *shown == live {
@@ -1425,6 +1426,7 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | kudelma_core::FaceDraw::TimeTrace(_)
                     | kudelma_core::FaceDraw::Slice(_)
                     | kudelma_core::FaceDraw::Stems(_)
+                    | kudelma_core::FaceDraw::Lane(_)
                     | kudelma_core::FaceDraw::Split(_)
                     | kudelma_core::FaceDraw::Slopes(_)
                     | kudelma_core::FaceDraw::Notes(_)

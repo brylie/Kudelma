@@ -86,6 +86,7 @@ impl crate::App {
             newest: self.newest_pattern(),
             slices: Default::default(),
             stems: Default::default(),
+            lanes: std::collections::BTreeMap::new(),
             reduced: self.motion_reduced(),
             voices: self.session.voice_cells.clone(),
             parts: self.session.part_cells.clone(),
@@ -128,7 +129,7 @@ impl crate::App {
         }
     }
 
-    /// Holds the axis of each contour, slice, and split face and note picture of tile
+    /// Holds the axis of each contour, slice, lane, and split face and note picture of tile
     /// `module`, and the mark of a response curve's handle on `param`, the one
     /// dragged, where they are now for the rest of the drag, so a handle stays
     /// under the pointer (module-faces.md, The contour form, The note picture,
@@ -147,6 +148,7 @@ impl crate::App {
                     let tempo = crate::scene::tempo_now(&self.session.controller);
                     slice::axis(&draw, &state, &node.params, tempo)
                 }
+                Some(FaceDraw::Lane(draw)) => lane::axis(&self.session.controller, (module, node), &draw),
                 Some(FaceDraw::Notes(draw)) => {
                     let controller = &self.session.controller;
                     let around = notes::Around::now(controller, crate::scene::tempo_now(controller));
@@ -346,6 +348,7 @@ impl crate::App {
                 | FaceDraw::Transfer(_)
                 | FaceDraw::Slice(_)
                 | FaceDraw::Stems(_)
+                | FaceDraw::Lane(_)
                 | FaceDraw::Waveform(_) => true,
                 FaceDraw::Taps { edge, sweep, .. } => edge.is_some() || sweep.is_some(),
                 FaceDraw::NumberLine { .. }
@@ -556,6 +559,7 @@ impl crate::App {
                 let words = parts::cell_words(controller, id, d, face);
                 return Some(format!("{}. {words}", value.line));
             }
+            FaceDraw::Lane(_) => return Some(lane::line_now(controller, (id, node), face)),
             FaceDraw::Slice(_) | FaceDraw::Stems(_) => {
                 line.push(read_out_words(controller, (id, node), face));
                 return Some(line.join(" "));

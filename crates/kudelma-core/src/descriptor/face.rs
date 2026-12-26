@@ -9,6 +9,7 @@ mod draw_eq;
 mod fan;
 mod fork;
 mod lamps;
+mod lane;
 mod notes;
 mod parts;
 mod pitch_line;
@@ -28,6 +29,7 @@ pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
 pub use fan::{FanDraw, VoiceFan};
 pub use fork::ForkDraw;
 pub use lamps::{LampCells, LampLit, LampWords, LampsDraw};
+pub use lane::{LaneAsk, LaneBox, LaneDraw, LaneGate, LaneScene, LaneState, lane_window};
 pub use notes::{NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput};
 pub use parts::{MAX_PARTS, PartCells, PartsDraw};
 pub use pitch_line::{PitchJoin, PitchLine, PitchLineDraw, PitchLineInput};
@@ -144,6 +146,9 @@ pub enum FaceKind {
     /// bracket round the part a module caught, and where it plays it
     /// (module-faces.md, The slice form).
     Slice,
+    /// The Event lanes archetype in its lane form: gates that have a length,
+    /// on a time axis (module-faces.md, The lane form).
+    Lane,
 }
 
 impl FaceKind {
@@ -176,6 +181,7 @@ impl FaceKind {
             Self::StateSpace => "state space",
             Self::Splits => "split picture",
             Self::Slice => "slice",
+            Self::Lane => "gates",
         }
     }
 }
@@ -809,6 +815,9 @@ pub enum FaceDraw {
     /// response curve in its stems form (module-faces.md, The response
     /// curve's stems form).
     Stems(StemsDraw),
+    /// Gates that have a length, on a time axis (module-faces.md, The lane
+    /// form).
+    Lane(LaneDraw),
     /// One cycle of the module's output, its handles, and a dot at the
     /// phase now (module-faces.md, The Waveform face).
     Waveform(WaveformDraw),
@@ -1287,6 +1296,7 @@ impl FaceDraw {
             | Self::Waveform(_)
             | Self::TimeTrace(_)
             | Self::Slice(_)
+            | Self::Lane(_)
             | Self::Stems(_)
             | Self::Split(_)
             | Self::Slopes(_)
@@ -1322,6 +1332,7 @@ impl FaceSpec {
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_)
             | FaceDraw::Slice(_)
+            | FaceDraw::Lane(_)
             | FaceDraw::Stems(_)
             | FaceDraw::Split(_)
             | FaceDraw::Slopes(_)
@@ -1379,6 +1390,7 @@ impl FaceSpec {
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_)
             | FaceDraw::Slice(_)
+            | FaceDraw::Lane(_)
             | FaceDraw::Stems(_)
             | FaceDraw::StateSpace(_)
             | FaceDraw::Splits(_)

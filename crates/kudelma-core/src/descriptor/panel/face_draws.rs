@@ -49,6 +49,7 @@ impl ModuleDescriptor {
             FaceDraw::Parts(draw) => self.check_parts_draw(face, draw)?,
             FaceDraw::Slice(draw) => self.check_slice_draw(face, &draw)?,
             FaceDraw::Stems(draw) => self.check_stems_draw(face, &draw)?,
+            FaceDraw::Lane(draw) => draw.check(face)?,
             FaceDraw::Chain { words, .. } => {
                 if words == 0 || words > crate::MAX_READOUT {
                     return Err(format!(

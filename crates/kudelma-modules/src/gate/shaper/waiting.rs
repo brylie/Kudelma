@@ -115,6 +115,11 @@ impl Waiting {
         }
     }
 
+    /// True when no gate waits.
+    pub fn is_empty(&self) -> bool {
+        self.count == 0
+    }
+
     /// Drops every gate.
     pub fn clear(&mut self) {
         self.count = 0;

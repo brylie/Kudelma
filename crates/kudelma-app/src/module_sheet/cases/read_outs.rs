@@ -1,5 +1,6 @@
 //! The cases of the modules whose faces draw what the module publishes
-//! (telemetry.md, Module read-outs): the Resonant Body and Stutter.
+//! (telemetry.md, Module read-outs): the Resonant Body, Stutter, Repeater,
+//! and Gate Shaper.
 
 use super::Case;
 use super::Set::{Choice, Number};
@@ -49,4 +50,96 @@ pub(super) const STUTTER: &[Case] = &[
     .holding("repeat", 0.0),
     Case::of("10 ms, the handle hovered", &[("length", Number(0.01))]).hovered("length"),
     Case::of("2 s, the handle focused", &[("length", Number(2.0))]).focused("length"),
+];
+
+/// Repeater's repeats: a burst with more than the face draws, one repeat
+/// alone, notes, a share of the time between gates, close repeats, and the
+/// handle in reach (module-faces.md, Repeater's repeats).
+pub(super) const REPEATER: &[Case] = &[
+    Case::of(
+        "Burst, 64 repeats: the ninth box fades",
+        &[
+            ("mode", Choice("Burst")),
+            ("count", Number(64.0)),
+            ("time", Number(0.05)),
+        ],
+    )
+    .driven(),
+    Case::of(
+        "Burst, one repeat: no handle",
+        &[("mode", Choice("Burst")), ("count", Number(1.0))],
+    )
+    .driven(),
+    Case::of(
+        "Notes, 1/32",
+        &[("time_mode", Choice("Notes")), ("note", Choice("1/32"))],
+    )
+    .driven(),
+    Case::of(
+        "Fit, 3 in a step",
+        &[
+            ("mode", Choice("Burst")),
+            ("time_mode", Choice("Fit")),
+            ("count", Number(3.0)),
+        ],
+    )
+    .driven_for(4.0),
+    Case::of(
+        "Fit, 64 in a step",
+        &[
+            ("mode", Choice("Burst")),
+            ("time_mode", Choice("Fit")),
+            ("count", Number(64.0)),
+        ],
+    )
+    .driven_for(4.0),
+    Case::of("Fit, measuring", &[("time_mode", Choice("Fit"))]),
+    Case::of("30 ms, the handle hovered", &[("time", Number(0.03))])
+        .driven()
+        .hovered("time"),
+    Case::of("2 s, the handle focused", &[("time", Number(2.0))]).focused("time"),
+    Case::of("An LFO on Time", &[]).assigned("time"),
+];
+
+/// Gate Shaper's gate: long, with a delay, a share of the time between
+/// gates, as long as the gate that came in, in notes, and with its handles
+/// in reach (module-faces.md, Gate Shaper's gate).
+pub(super) const GATE_SHAPER: &[Case] = &[
+    Case::of(
+        "Delay 100 ms, Length 190 ms",
+        &[
+            ("length", Number(0.19)),
+            ("delay_mode", Choice("Seconds")),
+            ("delay", Number(0.1)),
+        ],
+    )
+    .driven(),
+    Case::of(
+        "Percent, 50%",
+        &[("length_mode", Choice("Percent")), ("percent", Number(0.5))],
+    )
+    .driven_for(4.0),
+    Case::of("Percent, measuring", &[("length_mode", Choice("Percent"))]),
+    Case::of("As long as the input", &[("length_mode", Choice("From input"))]).driven(),
+    Case::of(
+        "Notes, 1/8 long and 1/16 late",
+        &[
+            ("length_mode", Choice("Notes")),
+            ("note", Choice("1/8")),
+            ("delay_mode", Choice("Notes")),
+            ("delay_note", Choice("1/16")),
+        ],
+    )
+    .driven(),
+    Case::of(
+        "A short gate, late: Delay hovered",
+        &[
+            ("length", Number(0.02)),
+            ("delay_mode", Choice("Seconds")),
+            ("delay", Number(0.4)),
+        ],
+    )
+    .hovered("delay"),
+    Case::of("Length focused", &[("length", Number(0.19))]).focused("length"),
+    Case::of("An LFO on Length", &[("length", Number(0.19))]).assigned("length"),
 ];

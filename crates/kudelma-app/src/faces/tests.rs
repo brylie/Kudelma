@@ -519,7 +519,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     const { assert!(kudelma_style::DARK.faces.keys.width >= kudelma_style::DARK.faces.lamp.cell) };
     // A part cell fits its part's two rows, as a pair of rows stands.
     const { assert!(kudelma_style::DARK.faces.parts.height <= 2.0 * kudelma_canvas::ROW) };
-    let mut faces = [0; 25];
+    let mut faces = [0; 26];
     for d in kudelma_modules::registry().iter() {
         let Some((index, face)) = d.face() else { continue };
         let widget = &d.panel.widgets[index];
@@ -553,6 +553,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
             }
             kudelma_core::FaceKind::ResponseCurve => (kudelma_style::DARK.faces.min.response_curve, 0),
             kudelma_core::FaceKind::Slice => (kudelma_style::DARK.faces.min.slice, 24),
+            kudelma_core::FaceKind::Lane => (kudelma_style::DARK.faces.min.lane, 25),
             kudelma_core::FaceKind::NumberLine => (kudelma_style::DARK.faces.min.number_line, 1),
             kudelma_core::FaceKind::PhaseRing => {
                 let two = matches!(
@@ -633,6 +634,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         "Step Select, the Selector, the Distributor, State Machine, Number to Bits, Bits to Number, Notes to Gates, Logic, and Voice Split"
     );
     assert_eq!(faces[24], 1, "Stutter");
+    assert_eq!(faces[25], 2, "Repeater and Gate Shaper");
     assert_eq!(
         faces[12], 5,
         "Strum, Note Hold, Note Repeat, Note Variation, and the Arpeggiator"

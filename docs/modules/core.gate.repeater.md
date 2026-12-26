@@ -39,8 +39,9 @@ Repeats a gate while it is high, or splits one gate into a quick run, a ratchet.
 
 ## Panel
 
-14 by 6 grid units.
+14 by 11 grid units.
 
+- Gates face, with handles on **Time** (`time`)
 - Two-way box: **Mode** (`mode`)
 - Select: **Time mode** (`time_mode`)
 - Knob: **Time** (`time`)
@@ -56,6 +57,12 @@ Repeats a gate while it is high, or splits one gate into a quick run, a ratchet.
 Use Repeater for rolls, ratchets, and stutters. In While high mode it repeats while its input gate is high, so a held button or a long gate becomes a stream of hits. In Burst mode each rising edge fires Count repeats, whatever the input does after it, and End fires with the last one.
 
 The first repeat fires on the edge itself, with no delay. Time sets the spacing in seconds, or Note length sets it at the tempo, so a roll keeps time with the patch. A new edge starts the repeats again. Width sets how long the Gate output stays high in each repeat. Reset stops the repeats.
+
+## The picture
+
+The hollow box is the gate that came in last, with its length beside it. The filled boxes below are its repeats, and the one that sounds is white. Drag the start of the second repeat to set **Time**.
+
+With more than eight repeats, the ninth box fades out: there are more than the picture shows. In Fit you see every repeat, and the grey box marked "next" is where the next gate should come.
 
 ## Ratchets that fit
 

@@ -202,6 +202,9 @@ pub(crate) struct PatchSession {
     /// What each stems face shows, held between its steps (module-faces.md,
     /// The response curve's stems form).
     pub(crate) stems_steps: crate::faces::stems::StemsSteps,
+    /// What each lane face shows, held between its steps (module-faces.md,
+    /// The lane form).
+    pub(crate) lane_steps: crate::faces::lane::LaneSteps,
     /// The traces of the scopes on screen (`docs/design/panels.md`, Drawing
     /// the scope trace).
     pub(crate) traces: kudelma_canvas::ScopeTraces,
@@ -432,6 +435,7 @@ impl PatchSession {
             face_tempo: crate::faces::FaceTempo::default(),
             slice_steps: Default::default(),
             stems_steps: Default::default(),
+            lane_steps: Default::default(),
             ring_steps: crate::faces::phase_ring::RingSteps::default(),
             runner_fires: crate::faces::phase_ring::RunnerFires::default(),
             traces: kudelma_canvas::ScopeTraces::new(),

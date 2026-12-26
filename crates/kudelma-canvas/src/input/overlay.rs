@@ -223,7 +223,12 @@ impl CanvasModel<'_> {
             (crate::face::FacePicture::Transfer(_), Some(values)) => {
                 shapes.extend(self.transfer_marks(state, (module, widget), (layout, value), values, full));
             }
-            (crate::face::FacePicture::Slice | crate::face::FacePicture::Stems(_), Some(values)) => {
+            (
+                crate::face::FacePicture::Slice
+                | crate::face::FacePicture::Stems(_)
+                | crate::face::FacePicture::Lane(_),
+                Some(values),
+            ) => {
                 shapes.extend(self.read_out_marks(state, (module, widget), (layout, value), values, full));
             }
             (
@@ -255,6 +260,7 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Wave(_)
                 | crate::face::FacePicture::Slice
                 | crate::face::FacePicture::Stems(_)
+                | crate::face::FacePicture::Lane(_)
                 | crate::face::FacePicture::Sweep(_),
                 None,
             ) => {}
@@ -293,9 +299,9 @@ impl CanvasModel<'_> {
         shapes
     }
 
-    /// The moving part of a slice or a stems face, from its module's
-    /// read-out (module-faces.md, The slice form, The response curve's stems
-    /// form).
+    /// The moving part of a slice, a stems, or a lane face, from its
+    /// module's read-out (module-faces.md, The slice form, The response
+    /// curve's stems form, The lane form).
     fn read_out_marks(
         &self,
         state: &CanvasInput,
@@ -310,6 +316,11 @@ impl CanvasModel<'_> {
         }
         if let Some(live) = state.faces.stems(face).or_else(|| values.stems_live(face.0, face.1)) {
             shapes.extend(crate::face::stems::marks(layout, live, self.style));
+        }
+        let lane = state.faces.lane(face).or_else(|| values.lane_live(face.0, face.1));
+        if let (Some(live), crate::face::FacePicture::Lane(picture)) = (lane, &value.picture) {
+            let handles = self.shows_points(state, face);
+            shapes.extend(crate::face::lane::marks(layout, picture, live, handles, self.style));
         }
         shapes
     }

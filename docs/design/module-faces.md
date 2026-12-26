@@ -53,7 +53,7 @@ Module names are the built modules' labels, or the catalogue's working names for
 | **Slopes** | Noise | A line for each choice of a list, from low frequencies to high, the chosen one bright ([The slopes face](#the-slopes-face)) | None: the list picks the line | On change | "Noise spectrum slope. Colour Pink, softer highs." On focus. | No change needed: nothing moves. |
 | **Sweep** | Swept Sine | The path of a frequency from its start to its end, time across and frequency up; a white dot where it is now ([The sweep face](#the-sweep-face)) | Start and End, up and down | While playing | "Swept Sine frequency path. Start 20 Hz, end 20.0 kHz, time 2.0 s, curve Exponential." On focus. | The dot steps every 250 ms. |
 | **Transfer curve** | Envelope, Amplifier, Dynamics, Crossfade, Phase Warp, Curve, Wave Shaper, Drive, Tape | The input-to-output curve, or the contour a gate starts; one dot per active voice. For Curve, the input is its phase: the value over the whole phase span (16 bars, say), drawn left to right, with a white playhead. It is the same picture as any transfer curve whose input is a phase, never an x-to-y shaper of a signal | Breakpoints; threshold and ratio. The Envelope: its stage corners and sustain level ([The contour form](#the-contour-form)). The Dynamics: the knee point and the slope ([The level form](#the-level-form)). The Drive and the Wave Shaper: the shoulder, and the Wave Shaper's Bias ([The signal form](#the-signal-form)) | While playing. The curve is On change; only the voice dots move. | "Envelope contour, ADSR mode. Attack 4.0 ms, decay 180 ms, sustain 0.40, release 220 ms. Voice 1: decay." Settings on focus; the stage when it changes, at most every 250 ms. | The dot steps every 250 ms; the spoken line carries the stage ([The contour form](#the-contour-form)). |
-| **Event lanes** | Transport (the bar form: [The bar form](#the-bar-form)), Chance, Clock Divide, Counter, Step Select, Gate Shaper, Logic, Memory, Selector, Button, Clock Quantise, Start and Reset Hub, Repeater, Shift Register, State Machine, Growing Pattern (the rows form: [The rows form](#the-rows-form)), Polymeter, Voice Merge (the voice form: [The voice cells](#the-voice-cells)) | Gate blocks and trigger ticks per lane; a lamp per output. Chance: the two ways an event can go, as a path that forks ([The fork form](#the-fork-form)) | Counts and selection. The lamp column has no handles: what it shows comes from inputs ([The lamp column](#the-lamp-column)) | While playing. A lamp holds at least 100 ms, so a one-sample trigger is visible. | "Clock Divide by 3. Count 2 of 3." The count while focused and changed, at most every 250 ms. | A lamp holds for 250 ms after each event, with no fade, at any tempo and with the transport stopped; one that fires again within the hold stays lit. No flashing. |
+| **Event lanes** | Transport (the bar form: [The bar form](#the-bar-form)), Repeater and Gate Shaper (the lane form: [The lane form](#the-lane-form)), Chance, Clock Divide, Counter, Step Select, Logic, Memory, Selector, Button, Clock Quantise, Start and Reset Hub, Shift Register, State Machine, Growing Pattern (the rows form: [The rows form](#the-rows-form)), Polymeter, Voice Merge (the voice form: [The voice cells](#the-voice-cells)) | Gate blocks and trigger ticks per lane; a lamp per output. Chance: the two ways an event can go, as a path that forks ([The fork form](#the-fork-form)) | Counts and selection. The lamp column has no handles: what it shows comes from inputs ([The lamp column](#the-lamp-column)) | While playing. A lamp holds at least 100 ms, so a one-sample trigger is visible. | "Clock Divide by 3. Count 2 of 3." The count while focused and changed, at most every 250 ms. | A lamp holds for 250 ms after each event, with no fade, at any tempo and with the transport stopped; one that fires again within the hold stays lit. No flashing. |
 | **Voice lanes** | MIDI Note, Voice Assigner, Voice Merge, Voice Split, Chord Parts ([The part cells](#the-part-cells)), Voice Spread, Phrase, Fugue; in its [note picture](#the-note-picture) form, the Arpeggiator, Note Hold, Note Variation, Note Repeat, and Strum | A row per voice or playhead: note, gate, level. Unused voices are dim | A per-voice offset (Voice Spread) | On change: note events, and changes to a per-voice offset or level | "3 of 8 voices: C4, E4, G4." When the held notes change, while focused. | No change needed: nothing moves between notes. |
 | **Levels** | Mixer, Stereo Mixer, Level Meter, Audio In, Audio Out, Stereo Join, Stereo Split, MIDI Controller | Peak and average meters in dB; on a mixer, each fader's slot is its strip's meter ([The Levels face](#the-levels-face)); mute and solo state | Faders; a click mutes or solos | Continuous for the meters; the fader is On change | "Mixer. Saw minus 3 dB, Pad minus 6 dB muted, Drums 0 dB. Out peak minus 9 dB." Fader values on focus; meter values on request. | Meters keep their ballistics, as on every panel: a meter's bar is information, not decoration ([Reduced motion](#reduced-motion)). A level history beside one takes the still snapshot. Faders and mutes move only when set. |
 | **Taps** | Simple Delay, Diffuser, Delay, Reverb | Stems on a fixed log time axis, at their linear levels; faded stems for feedback repeats, and one falling line where they crowd; a band when modulation moves the time. Reverb: the pre-delay gap, early reflections as stems, the tail as an envelope falling to -60 dB at the decay and dimming by Damping, and a white edge that runs down it while sound comes in ([reverb](reverb.md#the-taps-face-for-the-reverb)). Agreed with #951: [The taps face](#the-taps-face). In the Delay's Tape mode, a loop of tape on a linear time axis, with a write head, a read head for each tap that glides and wobbles with the module, and echoes that travel along the tape and fade by the feedback ([The Tape form](#the-tape-form)) | Time along the axis; Feedback up and down; on Reverb, the decay point and the end of the pre-delay | On change. The band While playing, when modulation moves the time. The Tape form is Continuous while echoes are on its tape, its heads glide, or they wobble while the output sounds. | "Delay, Tape. 375 ms, a dotted eighth. Feedback 50%, 10 echoes above minus 60 dB." ([delay](delay-effect.md#the-taps-face)). "Reverb, Hall. Decay 2.8 s, pre-delay 20.0 ms, size 70%." On focus and on change, the live part at most every 250 ms. | The band steps every 250 ms, as the response curve's does; a tempo ramp redraws at most every 250 ms; an edit redraws at once. The Tape form's tape is a still snapshot each second, labelled with its age; its heads hold still with no wobble, and a glide steps every 250 ms. |
@@ -102,6 +102,7 @@ These steps are part of the [checklist for a new module](visual-system.md#checkl
   | Taps with a title band (Reverb) | 160 × 146 px with its readouts: its plot is never shorter than 40 px (`faces.min.band_plot`) under the band |
   | Contour | 160 × 64 px |
   | Rows | 160 × 96 px |
+  | Lanes | 160 × 86 px with its row of words |
   | Waveform | 165 × 60 px: an oscillator's picture, 11 × 4 grid units with its row of notes |
   | Time trace | 165 × 75 px; 165 × 90 px with a lane |
   | State space, the shape form | 96 × 96 px |
@@ -127,6 +128,7 @@ Which built modules use each of the faces M2.5 builds:
 | Event lanes, the bar form in rows | Counter, Clock Divide |
 | Event lanes, the lamp column | Step Select, Selector, Distributor, State Machine, Number to Bits, Bits to Number, Notes to Gates |
 | Event lanes, the fork form | Chance |
+| Event lanes, the lane form | Repeater, Gate Shaper |
 | Event lanes, the voice cells | Voice Merge |
 | Time trace | Compare, Slew, Sample and Hold, Random, Multiply |
 | Slice | Stutter |
@@ -136,7 +138,7 @@ Which built modules use each of the faces M2.5 builds:
 | Slopes | Noise |
 | Sweep | Swept Sine |
 
-That is 60 of the built modules. Diffuser sets a time and a feedback, and its magnitude is flat at every frequency, so a magnitude curve would show nothing: it takes the taps face, which draws a time.
+That is 62 of the built modules. Diffuser sets a time and a feedback, and its magnitude is flat at every frequency, so a magnitude curve would show nothing: it takes the taps face, which draws a time.
 
 ### A face as a focus stop
 
@@ -1650,6 +1652,59 @@ Acceptance:
 - [x] One handle shows, at the slice's end (`the_handle_ends_the_slice`), and the note handle stands on its note (`the_note_handle_stands_on_its_choice`).
 - [x] The axis holds while a slice is caught (`the_axis_holds_while_a_slice_is_caught`).
 - [x] The strip steps under 1 s and with reduced motion, and scrolls else (`short_strips_step_and_long_ones_scroll`); a slice and the last picture show at once (`a_new_mode_and_the_last_picture_show_at_once`).
+
+### The lane form
+
+**Status:** Agreed (Brylie, 2026-12-24, with the module designer's answers and review). Built for Repeater and Gate Shaper. Code: `FaceDraw::Lane` in `kudelma-core`, `kudelma-canvas/src/face/lane.rs`, `kudelma-app/src/faces/lane.rs`.
+
+The **lane form** is a form of the Event lanes archetype for gates that have a length. Each gate is a box on a time axis, from left to right. The bar form counts equal cells, and these boxes start and end where the settings and the gates put them, so the two are different forms. It answers "what came in, and what does it become?".
+
+- **The rows.** Two rows on one time axis: what comes in above, what goes out below.
+- **A gate that goes out** is filled in `roles.gate`. **A gate that comes in** is hollow, with an edge in `roles.gate`. *Why hollow:* the module did not make it, and the shape tells the two apart without colour.
+- **The gate expected next** is hollow, with an edge in `surfaces.text_dim`, a line down through both rows where it starts, and the word "next" after it, or before the line where there is no room after. A wait is a thin solid line in `surfaces.text_dim`. *Why solid:* a dash means "moved by a cable" on every face.
+- **Now is white.** A box narrower than `faces.lane.wide` (40 px) turns white while it sounds. A wider box stays yellow, and a white line stands where now is. *Why two looks:* a line on a narrow box hides it, and a wide box in white hides how far it has come. The line has a gap of the well on both sides and stands a little over and under its box (`the_white_line_stands_clear_of_its_box`). *Why:* white on yellow is hard to see. Nothing is white while nothing sounds. A gate shows for at least 100 ms, however short it is, so one of a few samples is seen.
+- **Close together.** Where boxes start less than `faces.lane.band` (3 px) apart, they are one band, as 64 repeats can be in Fit. The words still say how many there are. Where one box runs into the next, a hair of the well stays between them.
+- **The words** stand under the rows, in `surfaces.text`, and say every value a handle sets. In the upper row, beside the gate that came in, stands how long it was: "In 84.0 ms". It moves into the box where there is no room beside it, and is left out where there is none in it. Before any gate it says "No gate yet".
+- **The handles** stand on the lower row, on the start or the end of the box they set. Where both ends have one, the start's stands over the middle and the end's under it. *Why:* a short gate would put one on the other. At rest they are in `roles.gate`, and the gap round them keeps them clear of a box in the same colour (`a_quiet_handle_is_in_the_gates_colour`). *Why not white:* white says that a gate sounds now. A drag moves the value as far as the pointer moves on the axis, although the knob's own travel is logarithmic.
+- **Modulated.** Where an assignment moves a handle's knob, a dashed line in `roles.assignment` crosses the lower row where the handle would stand now, with a gap of the well round it. Past the window's end it is an arrow there in the same colour, one for both handles (`a_moved_handle_past_the_end_is_an_arrow`), so a cable never goes out of the picture.
+- **Drawing.** What the module measured is its [read-out](telemetry.md#module-read-outs), and the boxes are worked out from it by the module's own rules, so the picture and the sound agree. The overlay draws all of it. *Why the overlay:* a measured time can change with every gate, and a tile is built again only when a handle moves. The app asks for frames only while the module says that its picture moves.
+- **Reduced motion.** What is white changes at most every 250 ms, to the newest. The measured times follow at once.
+- **Reduced zoom (68%).** The words are dropped. The boxes stay.
+- **Screen reader.** The name and the mode, then the settings, then what was measured: "The last gate in lasted 84.0 ms, and gates come 500 ms apart."
+
+#### The window in seconds
+
+Repeater and Gate Shaper show times that run from 1 ms to 10 s, so no fixed axis fits them all.
+
+- **The window** is the shortest of 1, 2, and 5 times a power of ten milliseconds that leaves a tenth of its width free after the last box that goes out. A gate that came in and was longer runs to the window's edge and has no right side there (`a_gate_past_the_axis_is_open`), and its length in words says the rest. *Why open:* a closed box would say that it ended there. In Fit and in Percent the window is the time between gates and a tenth more, so the next gate is in view.
+- **The window holds still during a drag,** and is chosen again when the handle is let go. *Why:* a window that grows under the pointer makes the value run away. The handle stops at the window's end, and the knob reaches every value in one move.
+
+#### Repeater's repeats
+
+- **The rows.** The gate that came last above, for as long as it was high, and its repeats below. In Burst there are Count repeats. In While high there are as many as the gate held, and the gate that falls cuts the last. A gate that is still high grows once it is longer than the one before it.
+- **Before any gate,** the lower row shows what the settings do: Count repeats in Burst, and a long gate's in While high.
+- **At most 8 repeats** are drawn in Seconds and Notes. *Why:* 64 repeats of 2 s would leave no room to see the first gap. Where there are more, a ninth box fades out, so eight boxes never read as a Count of 8, and it is white while any repeat past the eighth sounds. In Fit every repeat is drawn, since they share one step.
+- **The words.** "64 repeats, every 125 ms", "64 repeats, every 1/16", "1 repeat", or "Fit: 3 in a step". While high has no count, so it says "Every 125 ms". Until a second gate has come, Fit uses Time, so it draws that and says "Measuring".
+- **The handle** is the start of the second repeat, for Time in Seconds. In While high a gate can end before its second repeat. That repeat is then hollow and dim, so the handle keeps its place. It shows only while the handle does (`an_unplayed_gate_shows_with_its_handle`). *Why:* at rest it would look like one more repeat to come. In Notes, in Fit, and in a burst of one there is none.
+
+#### Gate Shaper's gate
+
+- **The rows.** The gate that came last above, with its measured length beside it. The shaped gate below, with a thin line before it for the delay.
+- **The words.** "Delay 100 ms, Length 190 ms". In Percent the share and the time, "Length 50%, 250 ms", and "Measuring" until a second gate has come. *Why "Measuring":* the first gate uses the Seconds length, so a share would be untrue. From input says "Length from input", and draws no shaped gate before one has come.
+- **The handles.** The start of the shaped gate is Delay in Seconds. Its end is Length in Seconds, or Length percent in Percent once a time is measured. A length or a delay in Notes, a length From input, and a Delay mode of Off have none.
+- **While a gate waits out its delay** nothing is white, since nothing sounds. A gate that Retrigger off drops moves nothing.
+
+Acceptance:
+
+- [x] What comes in stands over what goes out (`what_comes_in_stands_over_what_goes_out`), and the handles stand on the lower row (`the_handles_stand_on_the_lower_row`), apart (`two_ends_stand_apart`).
+- [x] Only what sounds is white, a whole box or a line in it (`what_sounds_is_white`), and a short gate shows for a moment (`a_short_gate_flashes`).
+- [x] Close boxes join, and boxes that touch stay two (`close_repeats_join`).
+- [x] The measured length finds its room (`the_measured_length_finds_its_room`).
+- [x] A drag starts at the handle's own value, and the window a drag holds stays (`a_track_meets_its_handle`). A dragged end lands where it was let go (`a_dragged_end_lands_where_it_was_let_go`).
+- [x] Repeater draws a held gate's repeats (`a_held_gate_holds_its_repeats`), eight and one that fades (`a_long_burst_fades_after_eight`), and a shared step (`fit_shares_the_step`).
+- [x] Gate Shaper draws the delay and the length (`the_gate_starts_late_and_lasts`) and a share of the time between gates (`a_percent_shares_the_time_between_gates`).
+- [x] The read-outs are the same at any block size (`the_face_hears_the_repeats`, `the_face_hears_the_gates`).
+- [x] With reduced motion what is white steps every 250 ms (`reduced_motion_steps`).
 
 ### One voice
 
