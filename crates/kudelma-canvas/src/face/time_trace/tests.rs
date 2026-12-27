@@ -54,12 +54,13 @@ fn trace() -> Trace {
 #[test]
 fn a_lane_sits_under_the_plot() {
     let t = &DARK.faces.trace;
-    let (plot, lane) = split(area(), true, &DARK);
-    let lane = lane.expect("a lane");
+    let Rows { plot, lanes, .. } = split(area(), 1, false, &DARK);
+    let lane = lanes[0];
     assert_eq!(lane.height, t.lane);
     assert!((lane.y + lane.height - 80.0).abs() < 1e-4);
     assert!((plot.y + plot.height + t.lane_gap - lane.y).abs() < 1e-4);
-    assert_eq!(split(area(), false, &DARK), (area(), None));
+    let bare = split(area(), 0, false, &DARK);
+    assert_eq!((bare.plot, bare.lanes.len()), (area(), 0));
 }
 
 /// Neighbouring high columns join into one lit run, which ends where the
@@ -164,9 +165,15 @@ fn a_short_pulse_at_the_end_stays_in_the_lane() {
 
 /// The layout of a trace with a scale and a lane, 12 by 6 grid units.
 fn scaled() -> FaceLayout {
+    with_rows(1, false, 120.0)
+}
+
+/// The layout of a trace with a scale and these rows, `height` px tall.
+fn with_rows(lanes: u8, above: bool, height: f32) -> FaceLayout {
     let face = crate::FaceView {
         archetype: crate::face::Archetype::TimeTrace {
-            lane: true,
+            lanes,
+            above,
             scaled: true,
         },
         width: 12,
@@ -179,7 +186,7 @@ fn scaled() -> FaceLayout {
         bars_below: 0,
         name: String::new(),
     };
-    FaceLayout::new(Rect::new(Point::new(0.0, 0.0), Size::new(240.0, 120.0)), &face)
+    FaceLayout::new(Rect::new(Point::new(0.0, 0.0), Size::new(240.0, height)), &face)
 }
 
 /// A handle at the bottom of a trace stands on the plot's foot, over the
@@ -187,10 +194,10 @@ fn scaled() -> FaceLayout {
 #[test]
 fn the_bars_stay_over_the_lane() {
     let layout = scaled();
-    let (plot, lane) = split(layout.plot, true, &DARK);
+    let Rows { plot, lanes, .. } = split(layout.plot, 1, false, &DARK);
     let foot = point(&layout, [0.1, 0.0]);
     assert!((foot.y - (plot.y + plot.height)).abs() < 1e-4);
-    assert!(foot.y < lane.expect("a lane").y);
+    assert!(foot.y < lanes[0].y);
     let top = point(&layout, [0.1, 1.0]);
     assert!((top.y - plot.y).abs() < 1e-4);
 }
@@ -237,4 +244,94 @@ fn a_centred_span_is_brightest_in_its_middle() {
     let heights: Vec<f32> = shapes.iter().map(|shape| shape.rect()[3]).collect();
     assert!(heights.windows(2).all(|pair| pair[0] > pair[1]), "{heights:?}");
     assert_eq!(heights[0], 40.0);
+}
+
+/// A row over the plot and three lanes under it stand clear of the plot and
+/// of each other, and fill the area to its foot.
+#[test]
+fn the_rows_stand_clear_of_each_other() {
+    let t = &DARK.faces.trace;
+    let area = Rect::new(Point::new(0.0, 0.0), Size::new(200.0, 200.0));
+    let Rows { above, plot, lanes } = split(area, 3, true, &DARK);
+    let above = above.expect("a row above");
+    assert_eq!((above.y, above.height), (0.0, t.above));
+    assert!((plot.y - above.height - t.above_gap).abs() < 1e-4);
+    let mut foot = plot.y + plot.height;
+    assert_eq!(lanes.len(), 3);
+    for lane in &lanes {
+        assert!((lane.y - foot - t.named_gap).abs() < 1e-4);
+        foot = lane.y + lane.height;
+    }
+    assert!((foot - 200.0).abs() < 1e-4);
+}
+
+/// The names of the rows stand beside them, in a wider column than a scale
+/// alone has, and inside the face.
+#[test]
+fn the_rows_are_named_beside_them() {
+    let layout = with_rows(3, true, 220.0);
+    let picture = TimeTracePicture {
+        above: Some("In".into()),
+        lanes: vec!["Rising".into(), "Falling".into(), "Still".into()],
+        ..TimeTracePicture::default()
+    };
+    let names = labels(&layout, &picture);
+    assert_eq!(names.len(), 4);
+    let plot = plot(layout.plot, layout.archetype);
+    assert!(names[0].1.y < plot.y);
+    assert!(names[1..].iter().all(|(_, at, _)| at.y > plot.y + plot.height));
+    for (name, at, _) in names {
+        let width = crate::scene::text_width(name, crate::tile_text::LABEL_SIZE);
+        assert!(at.x - width > layout.well().x, "{name}");
+    }
+    assert!(layout.plot.x > scaled().plot.x);
+}
+
+/// Each lane is drawn in its own row, and the row above in its own.
+#[test]
+fn each_row_draws_its_own_path() {
+    let area = Rect::new(Point::new(0.0, 0.0), Size::new(200.0, 200.0));
+    let gate = |high: f32| TracePath {
+        points: vec![[0.0, high], [0.5, high]],
+        look: PathLook::Lane(SignalRole::Gate),
+    };
+    let trace = Trace {
+        paths: vec![
+            gate(0.0),
+            gate(1.0),
+            TracePath {
+                points: vec![[0.0, -1.0], [1.0, 1.0]],
+                look: PathLook::Above(SignalRole::Modulation),
+            },
+        ],
+        ..Default::default()
+    };
+    let (mut segments, mut fills) = (Vec::new(), Vec::new());
+    geometry(area, &trace, &DARK, &mut segments, &mut fills);
+    let rows = split(area, 2, true, &DARK);
+    assert_eq!(fills.len(), 1, "one gate is high");
+    assert!((fills[0].rect()[1] - rows.lanes[1].y).abs() < 1e-4);
+    let above = rows.above.expect("a row above");
+    let (from, to) = segments.last().expect("the line above").ends();
+    assert!((from.y - above.y - above.height).abs() < 1e-4 && (to.y - above.y).abs() < 1e-4);
+}
+
+/// A sound is filled from the plot's foot, paler than its line would be.
+#[test]
+fn a_sound_is_filled_from_the_foot() {
+    let trace = Trace {
+        paths: vec![TracePath {
+            points: vec![[0.0, -1.0], [0.5, 0.0]],
+            look: PathLook::Sound(SignalRole::Audio),
+        }],
+        ..Default::default()
+    };
+    let (mut segments, mut fills) = (Vec::new(), Vec::new());
+    geometry(area(), &trace, &DARK, &mut segments, &mut fills);
+    let [_, y, w, h] = fills[0].rect();
+    assert_eq!((y, w, h), (40.0, 80.0, 40.0));
+    assert_eq!(
+        fills[0].fill(),
+        packed(DARK.face_fade(SignalRole::Audio, DARK.faces.trace.sound))
+    );
 }

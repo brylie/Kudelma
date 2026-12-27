@@ -400,6 +400,8 @@ fn the_built_faces_match_their_archetype() {
         (fx::buffer_repeat::BUFFER_REPEAT.id, Slice),
         (osc::MODAL.id, ResponseCurve),
         (math::MUL.id, TimeTrace),
+        (env::ENVELOPE_FOLLOWER.id, TimeTrace),
+        (env::SLOPE.id, TimeTrace),
         (kudelma_modules::chaos::ATTRACTOR.id, StateSpace),
         (voice::MERGE.id, Voices),
         (voice::PARTS.id, Parts),

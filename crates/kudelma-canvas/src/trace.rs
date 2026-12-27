@@ -105,6 +105,10 @@ pub enum PathLook {
     Bright(SignalRole),
     /// A gate lit in the lane under the plot, in its signal's colour.
     Lane(SignalRole),
+    /// What goes in, in a row of its own over the plot: as [`Self::Faint`].
+    Above(SignalRole),
+    /// A sound, filled from the plot's foot to its peak: pale.
+    Sound(SignalRole),
     /// What the input is measured against, or a range's end: dashed in the
     /// Modulation tint (G24).
     Threshold,

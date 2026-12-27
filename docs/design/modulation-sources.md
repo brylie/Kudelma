@@ -51,7 +51,18 @@ How the Envelope follower, the Function generator, the Segment envelope, Note va
 
 ### Panel
 
-A [gate lamp](module-faces.md#a-lamp-beside-one-jack) beside the `gate` jack, a meter on `out` (an output meter, so it reads the level in dB from the bottom), a two-way box for Detect, a select list for Filter, knobs for Attack, Release, Gain, Threshold, and Cutoff, which hides while Filter is Off ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)). Face: none yet; it takes the Time trace archetype ([module faces](module-faces.md#the-archetypes)), input faint, output bright, the threshold dashed. Spoken line: "Envelope follower. Peak, attack 10 ms, release 150 ms. Gate open." Reduced motion: the meter keeps its ballistics, as every meter does.
+15 × 12 grid units. The face, 15 × 6, stands over a select list for Filter and a two-way box for Detect, and under them knobs for Cutoff, which hides while Filter is Off ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)), Gain, Attack, Release, and Threshold.
+
+**The face** is a [time trace](module-faces.md#the-time-trace) of the last 2 seconds in dB, from −60 to 0, which is Threshold's own range. It shows why the gate opened, and how Attack and Release shape the level.
+
+- **In** is a pale fill up to its peak, as it is before Gain and the filter. So the room between it and the level shows what they do.
+- **Out,** the level, is the bright line.
+- **Threshold** is a dashed line with a handle on it. Up is a higher threshold, as on its knob. While a cable or an assignment moves it, the level in use now is dashed beside the set one.
+- **Gate** is the lane under the plot. It stays lit until the level is 6 dB under the threshold (rule 7).
+
+There is no meter and no gate lamp: the line's newest end is the level now, and the lane's the gate now.
+
+Spoken line: "Envelope follower. Peak, attack 10 ms, release 150 ms. Gate open." The face's description: "In and Out over the last 2 seconds. Gate under them. Threshold −30.0 dB. In peak minus 3.0 dB, Out minus 13.0 dB. Gate high, rose 4 times in the last 2 seconds." Reduced motion: a still snapshot each second.
 
 ## Function generator (MT-ENV-03)
 

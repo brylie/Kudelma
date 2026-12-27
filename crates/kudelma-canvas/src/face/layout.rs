@@ -63,7 +63,7 @@ impl FaceLayout {
             face.archetype,
             Archetype::Sweep | Archetype::Contour { named: true, .. } | Archetype::TimeTrace { scaled: true, .. }
         ) {
-            let column = sweep::label_column().min(layout.plot.width);
+            let column = time_trace::column(face.archetype).min(layout.plot.width);
             layout.plot.x += column;
             layout.plot.width -= column;
         }

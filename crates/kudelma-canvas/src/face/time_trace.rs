@@ -27,6 +27,11 @@ pub struct TimeTracePicture {
     /// The names on its scale, left of the plot, and how far up the plot each
     /// stands, from 0 to 1. Empty for a plot fitted to its lines.
     pub scale: Vec<(String, f32)>,
+    /// The name of the row over the plot, if it has one.
+    pub above: Option<String>,
+    /// The names of the lanes, top first; empty for one lane, whose signal's
+    /// colour says it.
+    pub lanes: Vec<String>,
     /// Each level that a modulated parameter plays at now, `[handle,
     /// height]`: drawn dashed in the assignment colour beside the set one.
     pub live: Vec<[f32; 2]>,
@@ -37,16 +42,35 @@ impl Default for TimeTracePicture {
         Self {
             signal: SignalRole::Audio,
             scale: Vec::new(),
+            above: None,
+            lanes: Vec::new(),
             live: Vec::new(),
         }
     }
 }
 
-/// The plot of a trace of `archetype` in `area`: over its lane when it has
-/// one.
+/// The rows of a trace of `archetype` in `area`.
+fn rows(area: Rect, archetype: super::Archetype) -> Rows {
+    let (lanes, above) = match archetype {
+        super::Archetype::TimeTrace { lanes, above, .. } => (usize::from(lanes), above),
+        _ => (0, false),
+    };
+    split(area, lanes, above, &DARK)
+}
+
+/// The plot of a trace of `archetype` in `area`: over its lanes and under
+/// the row above it, when it has them.
 pub(crate) fn plot(area: Rect, archetype: super::Archetype) -> Rect {
-    let lane = matches!(archetype, super::Archetype::TimeTrace { lane: true, .. });
-    split(area, lane, &DARK).0
+    rows(area, archetype).plot
+}
+
+/// The width of the column left of a trace of `archetype` that has a scale:
+/// wider where it holds the names of rows too.
+pub(crate) fn column(archetype: super::Archetype) -> f32 {
+    match archetype {
+        super::Archetype::TimeTrace { lanes, above, .. } if lanes > 1 || above => DARK.faces.trace.names,
+        _ => sweep::label_column(),
+    }
 }
 
 /// The world point at `x` across and `y` up a trace's plot, each from 0 to
@@ -73,16 +97,24 @@ pub(crate) fn build(layout: &FaceLayout, picture: &TimeTracePicture, style: &Sty
     }
 }
 
-/// The names of the scale, each left of the plot at its height.
+/// The names of the scale, each left of the plot at its height, and those of
+/// the row above and the lanes, each beside its row.
 pub(crate) fn labels<'a>(layout: &FaceLayout, picture: &'a TimeTracePicture) -> Vec<(&'a str, Point, Side)> {
     let x = layout.plot.x - sweep::LABEL_GAP;
-    let names = picture.scale.iter();
-    names
-        .map(|(name, height)| {
-            let y = point(layout, [0.0, *height]).y;
-            (name.as_str(), Point::new(x, y), Side::End)
-        })
-        .collect()
+    let rows = rows(layout.plot, layout.archetype);
+    let named = |names: &'a [String], rows: &[Rect]| -> Vec<_> {
+        let each = names.iter().zip(rows);
+        each.map(|(name, row)| (name.as_str(), Point::new(x, row.center_y()), Side::End))
+            .collect()
+    };
+    let scale = picture.scale.iter().map(|(name, height)| {
+        let y = point(layout, [0.0, *height]).y;
+        (name.as_str(), Point::new(x, y), Side::End)
+    });
+    let mut all: Vec<_> = scale.collect();
+    all.extend(named(picture.above.as_slice(), rows.above.as_slice()));
+    all.extend(named(&picture.lanes, &rows.lanes));
+    all
 }
 
 /// True when band edge `edge` runs nearer than `clear` pixels to a
@@ -101,21 +133,46 @@ fn crowds(edge: &crate::trace::TracePath, paths: &[crate::trace::TracePath], hei
         .any(|p| (p[1] - y).abs() * height * 0.5 < clear)
 }
 
-/// The plot and the lane under it, in `area`: the lane is
-/// `faces.trace.lane` high at the bottom, `faces.trace.lane_gap` under the
-/// plot, when the trace has one; otherwise the plot is the whole area.
-pub fn split(area: Rect, lane: bool, style: &Style) -> (Rect, Option<Rect>) {
+/// Where the parts of a time trace stand in its area.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Rows {
+    /// The row over the plot, if it has one.
+    pub above: Option<Rect>,
+    /// The plot.
+    pub plot: Rect,
+    /// The lanes under the plot, top first.
+    pub lanes: Vec<Rect>,
+}
+
+/// The rows of a trace in `area`: each lane is `faces.trace.lane` high, at
+/// the bottom, `faces.trace.lane_gap` under the plot, or `named_gap` under
+/// each other and the plot where there are several. The
+/// row above is `faces.trace.above` high, `faces.trace.above_gap` over the
+/// plot. Where they would take more than the plot keeps, the plot is the
+/// whole area.
+pub fn split(area: Rect, lanes: usize, above: bool, style: &Style) -> Rows {
     let trace = &style.faces.trace;
-    let room = trace.lane + trace.lane_gap;
-    if !lane || area.height <= 2.0 * room {
-        return (area, None);
+    let gap = if lanes > 1 { trace.named_gap } else { trace.lane_gap };
+    let pitch = trace.lane + gap;
+    let foot = lanes as f32 * pitch;
+    let head = if above { trace.above + trace.above_gap } else { 0.0 };
+    let row = |y: f32, height: f32| Rect::new(Point::new(area.x, y), Size::new(area.width, height));
+    let height = area.height - head - foot;
+    if height <= pitch {
+        return Rows {
+            above: None,
+            plot: area,
+            lanes: Vec::new(),
+        };
     }
-    let plot = Rect::new(Point::new(area.x, area.y), Size::new(area.width, area.height - room));
-    let lane = Rect::new(
-        Point::new(area.x, area.y + area.height - trace.lane),
-        Size::new(area.width, trace.lane),
-    );
-    (plot, Some(lane))
+    let bottom = area.y + head + height;
+    Rows {
+        above: above.then(|| row(area.y, trace.above)),
+        plot: row(area.y + head, height),
+        lanes: (0..lanes)
+            .map(|i| row(bottom + gap + i as f32 * pitch, trace.lane))
+            .collect(),
+    }
 }
 
 /// The pieces of `trace` in `area`: its lines, edges and thresholds as
@@ -123,14 +180,20 @@ pub fn split(area: Rect, lane: bool, style: &Style) -> (Rect, Option<Rect>) {
 /// Reduced step is the app's choice: the app sends only the output there
 /// (visual-system.md, Level of detail).
 pub fn geometry(area: Rect, trace: &Trace, style: &Style, segments: &mut Vec<Segment>, fills: &mut Vec<Shape>) {
-    let lane = trace.paths.iter().any(|path| matches!(path.look, PathLook::Lane(_)));
-    let (plot, lane_rect) = split(area, lane, style);
-    let at = |[x, y]: [f32; 2]| {
-        Point::new(
-            plot.x + x.clamp(0.0, 1.0) * plot.width,
-            plot.center_y() - y.clamp(-1.0, 1.0) * plot.height * 0.5,
-        )
+    let looks = |wanted: fn(&PathLook) -> bool| trace.paths.iter().filter(|path| wanted(&path.look)).count();
+    let lanes = looks(|look| matches!(look, PathLook::Lane(_)));
+    let above = looks(|look| matches!(look, PathLook::Above(_))) > 0;
+    let Rows { above, plot, lanes } = split(area, lanes, above, style);
+    let mut lanes = lanes.into_iter();
+    let within = |row: Rect| {
+        move |[x, y]: [f32; 2]| {
+            Point::new(
+                row.x + x.clamp(0.0, 1.0) * row.width,
+                row.center_y() - y.clamp(-1.0, 1.0) * row.height * 0.5,
+            )
+        }
     };
+    let at = within(plot);
     let t = &style.faces.trace;
     let min_px = style.canvas.trace.min_px;
     let tint = style.roles.modulation_text;
@@ -141,8 +204,9 @@ pub fn geometry(area: Rect, trace: &Trace, style: &Style, segments: &mut Vec<Seg
         PathLook::Span | PathLook::Middle => 0,
         PathLook::Zone => 1,
         PathLook::Zero => 2,
+        PathLook::Sound(_) => 1,
         PathLook::Lane(_) => 3,
-        PathLook::Faint(_) => 4,
+        PathLook::Faint(_) | PathLook::Above(_) => 4,
         PathLook::Edge => 5,
         PathLook::Bright(_) => 6,
         PathLook::Threshold | PathLook::SetLevel => 7,
@@ -152,19 +216,10 @@ pub fn geometry(area: Rect, trace: &Trace, style: &Style, segments: &mut Vec<Seg
     for path in paths {
         match path.look {
             PathLook::Lane(signal) => {
-                let Some(lane) = lane_rect else {
+                let Some(lane) = lanes.next() else {
                     continue;
                 };
-                let base = Point::new(lane.x, lane.y + lane.height);
-                let end = Point::new(lane.x + lane.width, base.y);
-                segments.push(Segment::with_width(
-                    base,
-                    end,
-                    style.faces.grid,
-                    area,
-                    style.faces.grid_width,
-                    min_px,
-                ));
+                segments.push(base_line(lane, area, style));
                 for [from, to] in lit_runs(&path.points) {
                     // At least `lane_min` wide, grown leftward at the
                     // lane's right end, so it never leaves the lane.
@@ -177,11 +232,11 @@ pub fn geometry(area: Rect, trace: &Trace, style: &Style, segments: &mut Vec<Seg
                     fills.push(Shape::new(rect, 0.0, style.signal(signal), Color::TRANSPARENT, 0.0));
                 }
             }
-            PathLook::Zone | PathLook::Span => {
-                let colour = if path.look == PathLook::Zone {
-                    style.trace_zone()
-                } else {
-                    style.trace_span()
+            PathLook::Zone | PathLook::Span | PathLook::Sound(_) => {
+                let colour = match path.look {
+                    PathLook::Zone => style.trace_zone(),
+                    PathLook::Sound(signal) => style.face_fade(signal, t.sound),
+                    _ => style.trace_span(),
                 };
                 for [from, to] in path.points.as_chunks::<2>().0 {
                     let (a, b) = (at(*from), at(*to));
@@ -238,12 +293,28 @@ pub fn geometry(area: Rect, trace: &Trace, style: &Style, segments: &mut Vec<Seg
                     min_px,
                 ));
             }
+            PathLook::Above(signal) => {
+                let Some(row) = above else {
+                    continue;
+                };
+                segments.push(base_line(row, area, style));
+                let colour = style.trace_faint(signal);
+                segments.extend(line(&path.points, &within(row), colour, row, t.input, min_px));
+            }
             PathLook::Bright(signal) => {
                 let width = style.faces.curve.width;
                 segments.extend(line(&path.points, &at, style.signal(signal), plot, width, min_px));
             }
         }
     }
+}
+
+/// The thin line that a lane, or the row over the plot, stands on.
+fn base_line(row: Rect, clip: Rect, style: &Style) -> Segment {
+    let base = Point::new(row.x, row.y + row.height);
+    let end = Point::new(row.x + row.width, base.y);
+    let (colour, width) = (style.faces.grid, style.faces.grid_width);
+    Segment::with_width(base, end, colour, clip, width, style.canvas.trace.min_px)
 }
 
 /// The span between the corners `a` and `b` as boxes one inside the other,

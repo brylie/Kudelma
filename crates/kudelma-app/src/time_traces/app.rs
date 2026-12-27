@@ -45,6 +45,7 @@ impl App {
                     TimeTraceWant {
                         lines,
                         range: face.range,
+                        scale: face.scale,
                         marks: face.marks,
                         drawn,
                     },

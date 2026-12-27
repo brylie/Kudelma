@@ -248,7 +248,7 @@ use kudelma_modules::{
     acoustic, chaos, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, mix,
     note, osc, phase, pitch, rand, route, seq, time, transport, voice,
 };
-use modulation::{FUNCTION_GENERATOR, RANDOM};
+use modulation::{ENVELOPE_FOLLOWER, FUNCTION_GENERATOR, RANDOM, SLOPE};
 use read_outs::{RESONANT_BODY, STUTTER};
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
@@ -821,9 +821,11 @@ const REMAP: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 73] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 75] = [
     (&env::FUNCTION_GENERATOR, FUNCTION_GENERATOR),
     (&rand::RANDOM, RANDOM),
+    (&env::ENVELOPE_FOLLOWER, ENVELOPE_FOLLOWER),
+    (&env::SLOPE, SLOPE),
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),

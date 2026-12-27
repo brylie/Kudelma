@@ -1207,6 +1207,7 @@ Three words are used here. A **hollow** module has no cables. A **driven** modul
     | Transport, `run` | no cable | a low gate would stop the Transport, and the Clocks with it |
     | Transport, `reset` | LFO, 1.3 Hz | a Clock follows the Transport, so it cannot time its reset; the reset makes the position jump, so the Transport restarts during the driven run |
     | Scope, XY Scope | Sines an octave apart | a wave shows more than noise |
+    | Envelope Follower | a Drum, struck by a Clock at 1/4 | its picture is of a level that rises and falls, and noise holds one level |
     | Button, Macro | on, and 0.7 | they have no input |
     | MIDI Note | the note of `--hold-note` (A3); the two flags together are refused | it reads MIDI |
     | MIDI Controller | one control change, controller 1 at 100 | it reads MIDI |

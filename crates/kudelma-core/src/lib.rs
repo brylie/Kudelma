@@ -211,6 +211,7 @@ pub use descriptor::TapsSweep;
 pub use descriptor::TapsTime;
 pub use descriptor::Tempo;
 pub use descriptor::TextSpec;
+pub use descriptor::TraceScale;
 pub use descriptor::Undocumented;
 pub use descriptor::WAVETABLE_FRAME;
 pub use descriptor::Widget;
