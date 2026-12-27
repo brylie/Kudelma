@@ -61,6 +61,28 @@ fn the_glow_is_behind_the_tiles_and_only_with_the_ring() {
     assert!(overlay(&scene, false).glows.is_empty());
 }
 
+/// Far out, a tile that has the keys through one of its ports takes the
+/// ring, the glow, and its ports' margins, though it is not selected. On a
+/// working tile the port has them, and the tile has none.
+#[test]
+fn a_far_tile_with_the_keys_has_every_edge_mark_unselected() {
+    let scene = Scene::new(vec![module(1, 0.0), module(2, 400.0)], Vec::new());
+    let none = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &none).focused_tile(Some(1));
+    let at = |zoom: f32| {
+        let mut state = CanvasInput::default();
+        state.camera.zoom = zoom;
+        canvas.overlay(&state, &LinesCache::default())
+    };
+    let far = at(0.3);
+    let (ring, margins) = far.edges.split_first().expect("the ring");
+    assert_eq!(ring.border(), packed(DARK.roles.focus));
+    assert_eq!((far.glows.len(), margins.len()), (1, 2));
+    assert!(margins.iter().all(|m| m.fill() == packed(DARK.surfaces.tile)));
+    let near = at(1.0);
+    assert!(near.edges.is_empty() && near.glows.is_empty());
+}
+
 /// Two tiles one grid step apart: the activity ring of a port may cross
 /// the ring of the port it faces, but never reaches the port itself.
 #[test]

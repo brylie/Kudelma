@@ -63,7 +63,7 @@ fn face_module(handles: Vec<HandleView>) -> ModuleView {
         id: 1,
         title: "SVF".into(),
         hover: crate::scene::HoverText::default(),
-        choice_icon: None,
+        family: None,
         icon: None,
         position: Point::ORIGIN,
         inputs: Vec::new(),
