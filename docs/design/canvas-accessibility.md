@@ -41,7 +41,7 @@ A sighted user beside them sees the same patch drawn small in the map in the can
 | Word | Meaning |
 |---|---|
 | **Patch map** | The plain-data model of one patch level, in two parts. Its **structure** (modules, connections, feedback loops, modulation assignments, which modules are heard, and the signal-flow order) is read by the outline, the map, and the canvas descriptions. Its **geometry** (tile rectangles and the camera's view rectangle) is read only by the map. |
-| **Map** | The visual view of the patch map: the level drawn small, with names and connections and no controls. |
+| **Map** | The visual view of the patch map: the level drawn small, with an icon for each module and its connections, and no names or controls. |
 | **Outline** | The text view of the patch map: rows a keyboard and a screen reader move through. |
 | **Row** | One line of the outline: the summary, the Not heard section, a feedback loop, a module, or one connection of a module. |
 | **Heard** | A module with a path to the audio output, over cables and modulation assignments. Every other module is **not heard**. |
