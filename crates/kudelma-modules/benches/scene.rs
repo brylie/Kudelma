@@ -1,8 +1,8 @@
 //! What a Scene costs in a large patch (scene.md, In the engine, rule 7).
 //!
 //! Each case plays the same patch with every voice held, and only the engine's
-//! part is timed. The cases take turns, a short run each, and the fastest run
-//! of each counts, so other work on the machine disturbs the result less.
+//! part is timed. The cases take turns, a short run each, so other work on the
+//! machine disturbs them all alike. The median run and the fastest are printed.
 //!
 //! - `alone`: the patch as it is.
 //! - `rest`: with a Scene of 64 controls that does nothing.
@@ -59,7 +59,7 @@ struct Case {
     /// Frames in one call.
     block: usize,
     parts: EngineParts,
-    best: Duration,
+    runs: Vec<Duration>,
 }
 
 /// A library patch in a new engine, with its notes held.
@@ -225,14 +225,15 @@ fn main() {
             name,
             block: if name == "split" { GRID } else { BLOCK },
             parts: patch(file, added),
-            best: Duration::MAX,
+            runs: Vec::with_capacity(RUNS),
         });
         for case in &mut cases {
             case.run();
         }
         for _ in 0..RUNS {
             for case in &mut cases {
-                case.best = case.best.min(case.run());
+                let time = case.run();
+                case.runs.push(time);
             }
         }
         for case in &mut cases {
@@ -245,11 +246,13 @@ fn main() {
                 .sum();
             // How many controls the Scene moved, to show that a morph ran.
             let moved = case.parts.controller.sync_midi().len();
-            let ns = case.best.as_secs_f64() * 1e9 / (RUN * BLOCK) as f64;
+            case.runs.sort();
+            let ns = |at: usize| case.runs[at].as_secs_f64() * 1e9 / (RUN * BLOCK) as f64;
+            let (median, fastest) = (ns(RUNS / 2), ns(0));
             println!(
-                "{file} {}: {ns:.1} ns a frame, {:.2} % of real time at 48 kHz, {slots} instances, {moved} moved",
+                "{file} {}: median {median:.1} ns a frame, fastest {fastest:.1}, {:.2} % of real time at 48 kHz, {slots} instances, {moved} moved",
                 case.name,
-                ns * 48_000.0 / 1e7,
+                median * 48_000.0 / 1e7,
             );
         }
         around_a_morph(file);
