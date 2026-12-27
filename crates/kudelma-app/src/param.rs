@@ -139,7 +139,8 @@ fn format_text(spec: &ParamSpec, value: f32) -> String {
         return kudelma_core::seconds_text(f64::from(value), seconds_step(spec));
     }
     // A count that can stand part way (control-ranges.md, Showing the value).
-    if spec.options.part_way {
+    // A narrowed range on a front panel makes it a percent, as any number.
+    if spec.options.part_way && !spec.reads_as_percent() {
         return format!("{value:.*}", usize::from(value.fract() != 0.0));
     }
     format_digits(spec, value, shown_digits(spec, value))
