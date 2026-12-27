@@ -367,19 +367,19 @@ Eight squares for the eight cases of an elementary rule. Each case is three cell
 
 ### Letters
 
-**Status:** Agreed for the [Phrase Sequencer](phrase-sequencer.md#the-tile), where the actions of each button are written. The module designer agreed the look on 2026-12-27.
+**Status:** Agreed for the [Phrase Sequencer](phrase-sequencer.md#the-tile), where the actions of each button are written. The module designer agreed the buttons, the line, and the dimmed "+" on 2026-12-27. What says "Open" is a proposal.
 
 A row of buttons for up to eight phrases that take turns: previous, next, a letter for each phrase from A, and "+". Words at the right say what comes next.
 
 - **Binds to:** the whole-number parameter that says how many phrases there are. The registry refuses it if the face on the same panel has no phrases that take turns, or counts them by another parameter. The widget is no control: it takes no cable and no MIDI mapping.
-- **How it looks:** buttons of 28 px, 4 px apart, with 8 px between next and A. The letter that plays is filled in the lit green. The marked one has a dashed ring in that green. A line in `surfaces.text`, 2 px high and 2 px under the button, marks the one that is edited, where there are two or more. *Why three shapes:* one phrase can be all three at once, and colour alone never says it.
+- **How it looks:** buttons of 28 px, 4 px apart, with 8 px between next and A. The letter that plays is filled in the lit green. The marked one has a dashed ring in that green. **Open:** its letter is bold too. This is a proposal. A line in `surfaces.text`, 2 px high and 2 px under the button, marks the one that is edited, where there are two or more. *Why three shapes:* one phrase can be all three at once, and colour alone never says it.
 - **"+"** stays in its place with every phrase in use, dimmed. *Why:* a button that goes away moves nothing else, but a player looks for it.
 - **Pointer:** a click presses the button, at the release. A drag does nothing. A right-click on a letter opens the menu of its phrase.
 - **Keyboard,** as the [rule squares](#rule-squares): one Tab stop, on the button last used. Left and Right move one button, stop at the ends, and press nothing. Home and End go to the ends. Space or Enter does what a click does. The menu key opens the menu of the letter.
 - **Screen reader:** a toolbar named "Phrases", described by the words at its right. Its buttons are "Previous phrase", "Next phrase", "Add a phrase", and each letter: "B, 4 bars, next, being edited". A request by hand is said once, and it does not count down.
-- **Zoom:** the letters and the words show where the captions of controls do.
+- **Zoom:** the letters and the words show where the captions of controls do. **Open:** this is a proposal.
 - **Reduced motion:** the row changes with the steps of the face.
-- **Size:** 27 × 2 units.
+- **Size:** 27 × 2 units, as wide as the picture over it.
 
 ### Keys
 

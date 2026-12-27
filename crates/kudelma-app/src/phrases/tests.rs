@@ -3,10 +3,11 @@
 
 use super::*;
 use crate::dock::{editor_id, letter_id};
-use crate::ui_test::Ui;
+use crate::ui_test::{Input, Ui};
 use kudelma_canvas::CanvasEvent;
 use kudelma_core::{Note, Notes, param};
 use kudelma_modules::seq::PHRASE_SEQUENCER;
+use kudelma_ui_core::{PointerButton, PointerEvent};
 use std::sync::Arc;
 
 /// Two Phrase Sequencers, a Note Cycle, and the transport.
@@ -103,6 +104,13 @@ fn play(ui: &mut Ui) {
     ui.app_mut().update_phrases(now);
     ui.app_mut().refresh_values();
     let _ = ui.redraw();
+}
+
+/// Runs the engine for `seconds`, and shows it as a live frame does: with no refresh
+/// of the values, which only an edit makes.
+fn live(ui: &mut Ui, seconds: f32) {
+    ui.app_mut().process((seconds * 48_000.0) as usize);
+    ui.app_mut().apply(crate::Message::LiveFrame);
 }
 
 /// Undoes one step.
@@ -378,15 +386,114 @@ fn a_mark_by_a_cable_is_silent() {
     assert!(!asked(&ui));
 }
 
-/// The editor of B stays on B while A plays, and while another tile is selected.
+/// The editor of B stays on B while the phrases take turns, and while another tile
+/// is selected.
 #[test]
 fn the_editor_stays_on_its_phrase() {
-    let mut ui = with_phrases(2);
-    play(&mut ui);
+    let mut ui = with_phrases(3);
+    live(&mut ui, 0.25);
     ask(&mut ui, Message::Edit(1, 1));
     ui.send(crate::Message::Canvas(CanvasEvent::SelectByKey(2)));
+    let mut played = Vec::new();
+    for _ in 0..3 {
+        played.push(letters(&ui).plays);
+        press(&mut ui, LetterPart::Next);
+        // The longest is 3 bars of 2 s.
+        live(&mut ui, 6.0);
+        assert_eq!((ui.app().session.dock.shown, letters(&ui).edited), (Some(1), 1));
+    }
+    played.dedup();
+    assert_eq!(played.len(), 3, "the phrase changed: {played:?}");
+}
+
+/// Between edits the app draws live frames only. The mark, the words, the green
+/// letter, and the picture follow the module on those too.
+#[test]
+fn the_letters_follow_on_live_frames() {
+    let mut ui = with_phrases(2);
+    let length = param!(PHRASE_SEQUENCER, "length_a").index();
+    ui.app_mut().set_param(1, length, 4.0);
+    // A bar is 2 s, at 120 BPM in 4/4.
+    live(&mut ui, 0.5);
     press(&mut ui, LetterPart::Next);
-    play(&mut ui);
-    assert_eq!(letters(&ui).plays, 0);
-    assert_eq!((ui.app().session.dock.shown, letters(&ui).edited), (Some(1), 1));
+    let mut seen: Vec<(usize, Option<usize>, String)> = Vec::new();
+    for _ in 0..18 {
+        live(&mut ui, 0.5);
+        let shown = letters(&ui);
+        let now = (shown.plays, shown.next, shown.words);
+        if seen.last() != Some(&now) {
+            seen.push(now);
+        }
+    }
+    let mark = |words: &str| (0, Some(1), words.to_string());
+    let done = (1, None, String::new());
+    let all = [
+        mark("B in 4 bars"),
+        mark("B in 3 bars"),
+        mark("B in 2 bars"),
+        mark("B in 1 bar"),
+        done,
+    ];
+    assert_eq!(seen, all);
+    assert!(letters(&ui).says[1].starts_with("B, 2 bars, playing"));
+}
+
+/// A right-click on a letter opens the menu of its phrase, and one on the picture
+/// of a Note Cycle has copy and paste. An item does its work and closes the menu.
+#[test]
+fn a_right_click_opens_the_menu_of_a_phrase() {
+    let mut ui = with_phrases(2);
+    let labels = |ui: &Ui| -> Vec<String> {
+        let items = ui.app().parent_menu_model().expect("a menu is open").items;
+        items
+            .into_iter()
+            .map(|item| item.label)
+            .filter(|label| label.contains("hrase"))
+            .collect()
+    };
+    let right_click = |ui: &mut Ui, tile: u32, wanted: fn(WidgetKind) -> bool, part: Option<LetterPart>| {
+        ui.centre_on(tile);
+        let _ = ui.redraw();
+        let descriptor = ui.app().phrases_of(tile).unwrap().1.descriptor;
+        let widget = descriptor.panel.widgets.iter().position(|w| wanted(w.kind)).unwrap();
+        let rect = ui
+            .app()
+            .session
+            .scene
+            .module(tile)
+            .unwrap()
+            .widget_bounds(widget)
+            .unwrap();
+        let view = kudelma_canvas::LettersView { count: 2, most: 8 };
+        let place = part.map_or(rect, |part| view.place(rect, part, crate::canvas::canvas_style()));
+        let at = ui.canvas().to_window(place.center());
+        ui.move_to(at);
+        let button = PointerButton::Right;
+        ui.step(&[
+            Input::pointer(PointerEvent::Pressed(button)),
+            Input::pointer(PointerEvent::Released(button)),
+        ]);
+        let _ = ui.redraw();
+    };
+    right_click(&mut ui, 2, |kind| matches!(kind, WidgetKind::Face { .. }), None);
+    assert_eq!(labels(&ui), ["Copy phrase", "Paste phrase"]);
+    ui.app_mut().overlays.close_tile_menu();
+    let letter = Some(LetterPart::Phrase(1));
+    right_click(&mut ui, 1, |kind| kind == WidgetKind::Letters, letter);
+    let all = ["Edit phrase B", "Copy phrase B", "Paste phrase B", "Remove phrase B"];
+    assert_eq!(labels(&ui), all);
+    let _ = ui.click_text("Remove phrase B");
+    let _ = ui.redraw();
+    assert_eq!(phrases(&ui, 1).len(), 1);
+    assert!(ui.app().overlays.tile_menu().is_none());
+}
+
+/// Next on a tile with one phrase marks nothing, so nothing waits to be said.
+#[test]
+fn next_with_one_phrase_says_nothing() {
+    let mut ui = with_phrases(1);
+    live(&mut ui, 0.25);
+    press(&mut ui, LetterPart::Next);
+    live(&mut ui, 0.25);
+    assert!(!ui.app().session.read_out_steps.phrase.values().any(|step| step.asked));
 }

@@ -218,16 +218,16 @@ impl App {
     /// Sends `press` to `module` and lets go, as a button does. The mark it makes
     /// is said once.
     fn press_by_hand(&mut self, module: ModuleId, press: PhrasePress) {
-        let node = self.session.controller.graph().node(module);
-        let Some((draw, by_hand)) = node.and_then(|node| {
-            let (draw, ..) = node.descriptor.phrases()?;
-            Some((draw, phrase::turns(node)?.1))
-        }) else {
+        let Some((_, node, draw)) = self.phrases_of(module.0) else {
             return;
         };
+        let Some((_, by_hand)) = phrase::turns(node) else {
+            return;
+        };
+        // With one phrase, and on the letter that plays, a press marks nothing.
         let plays = usize::from(phrase::state_now(&self.session.controller, module).phrase);
-        let marks = !matches!(press, PhrasePress::Removed(_)) && press != PhrasePress::Phrase(plays);
-        if marks {
+        let nothing = matches!(press, PhrasePress::Removed(_)) || press == PhrasePress::Phrase(plays);
+        if phrase::count(&draw, node) > 1 && !nothing {
             for ((id, _), step) in &mut self.session.read_out_steps.phrase {
                 step.asked |= *id == module.0;
             }
@@ -396,8 +396,10 @@ impl App {
         self.overlays.close_tile_menu();
         match message {
             Message::Edit(tile, at) => {
-                self.edit_phrase(tile, at);
-                self.open_dock(tile);
+                if let Some(ModuleId(module)) = self.phrases_of(tile).map(|(module, ..)| module) {
+                    self.edit_phrase(module, at);
+                    self.open_dock(module);
+                }
             }
             Message::Copy(tile, at) => self.copy_phrase(tile, at),
             Message::Paste(tile, at) => {
