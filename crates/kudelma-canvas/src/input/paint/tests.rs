@@ -179,9 +179,9 @@ fn a_tile_paints_its_title_ports_and_captions() {
     }
 }
 
-/// Zoomed out until the title is too small to read, the canvas paints no
-/// text. A little closer, at the header-and-jacks step, titles show and
-/// labels do not. At Reduced, labels show too.
+/// In the icon step the canvas paints no text, and in the icon and name step
+/// names alone. In the working step labels show too, and the name is at
+/// least 12 px (zoom.md, rules 7, 8, and 10).
 #[test]
 fn text_too_small_to_read_is_not_painted() {
     let scene = scene(vec![widget(WidgetViewKind::Knob { steps: 0 }, "gain")]);
@@ -205,7 +205,8 @@ fn text_too_small_to_read_is_not_painted() {
             .collect::<Vec<_>>()
     };
     assert!(at(0.2).is_empty());
-    assert_eq!(at(0.5), ["Osc"]);
+    assert_eq!(at(0.3), ["Osc"]);
+    assert!(at(0.36).len() > 1, "{:?}", at(0.36));
     assert!(at(0.7).len() > 1, "{:?}", at(0.7));
 }
 
@@ -658,12 +659,11 @@ fn the_header_icon_shows_before_the_name_down_to_its_edge() {
     );
 }
 
-/// The focused tile draws at Full at every step: its title, labels, and
-/// captions paint at the farthest zoom, the Reduced step, and the default
-/// zoom, while an unfocused copy far out paints none of them (visual-
-/// system.md, Level of detail, F4; criterion 936).
+/// The focused tile draws at Full in the whole working step: its title,
+/// labels, and captions paint at every zoom there. Far out it is a tile like
+/// the others, with its name (zoom.md, rule 13).
 #[test]
-fn the_focused_tile_paints_in_full_at_every_zoom() {
+fn the_focused_tile_paints_in_full_in_the_working_step() {
     let scene = scene(vec![widget(WidgetViewKind::Knob { steps: 0 }, "gain")]);
     let none = BTreeSet::new();
     let id = scene.modules()[0].id;
@@ -688,10 +688,12 @@ fn the_focused_tile_paints_in_full_at_every_zoom() {
     let full = texts(&plain, 1.0);
     assert!(full.contains(&"gain".to_string()), "{full:?}");
     let focused = CanvasModel::new(&scene, &none).focused_tile(Some(id));
-    for zoom in [crate::camera::MIN_ZOOM, 0.6, 0.7, DEFAULT_ZOOM] {
+    for zoom in [DARK.detail_zooms().far, 0.6, 0.7, DEFAULT_ZOOM] {
         assert_eq!(texts(&focused, zoom), full, "at {zoom}");
     }
-    assert!(texts(&plain, crate::camera::MIN_ZOOM).is_empty());
+    let far = crate::camera::MIN_ZOOM;
+    assert_eq!(texts(&focused, far), ["Osc"], "its name");
+    assert!(texts(&plain, far).is_empty());
 }
 
 /// While motion is reduced, a scope labels its still snapshot "1 s ago" in

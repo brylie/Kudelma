@@ -18,14 +18,17 @@ pub mod bells;
 pub mod body;
 pub mod chain;
 pub mod chord_keys;
+pub(crate) mod circle;
 pub mod contour;
 pub mod copies;
 pub mod fan;
+pub(crate) mod field;
 pub mod fork;
 pub(crate) mod handle;
 pub mod image;
 pub mod lamps;
 mod layout;
+pub mod level_curve;
 pub(crate) mod mallet;
 pub mod notes;
 pub mod number_line;
@@ -178,6 +181,13 @@ pub enum Archetype {
         /// The two outputs it reaches: straight on, then by a curve.
         ways: [u8; 2],
     },
+    /// How the level at an input sets the loudness, in the empty half of
+    /// that input's port row (module-faces.md, The level curve in a port
+    /// row).
+    LevelCurve {
+        /// The input it stands beside.
+        port: u8,
+    },
     /// The input level across and the output level up, with a dot where
     /// the input lands (module-faces.md, The level form).
     Transfer {
@@ -208,6 +218,12 @@ pub enum Archetype {
     /// A frequency that moves from a start to an end, time across
     /// (module-faces.md, The sweep face).
     Sweep,
+    /// Two outputs a quarter cycle apart, as a dot on a circle
+    /// (module-faces.md, The circle face).
+    Circle,
+    /// Where a sound sits between left and right, or how wide it is
+    /// (module-faces.md, The stereo field face).
+    Field,
     /// The notes that go in and the notes that come out (module-faces.md,
     /// The note picture).
     Notes,
@@ -231,6 +247,13 @@ pub enum Archetype {
 }
 
 impl Archetype {
+    /// True for a face the keys can land on: all but a level curve and the
+    /// strip of an oscillator's copies, which have nothing for them to do that
+    /// the knobs under them do not (module-faces.md, A face as a focus stop).
+    pub const fn takes_focus(self) -> bool {
+        !matches!(self, Self::LevelCurve { .. } | Self::Copies)
+    }
+
     /// Its smallest size at 100% zoom, under which it shows its spoken line
     /// as text: layout (module-faces.md, A face on a tile).
     pub const fn min_size(self) -> [f32; 2] {
@@ -252,8 +275,11 @@ impl Archetype {
             Self::Lamps { keys: false, .. } => [DARK.faces.lamp.cell; 2],
             Self::Lamps { keys: true, .. } => [DARK.faces.keys.width, DARK.faces.lamp.cell],
             Self::Fork { .. } => [DARK.faces.lamp.cell; 2],
+            Self::LevelCurve { .. } => DARK.faces.level_curve.least,
             Self::Parts { .. } => [DARK.faces.parts.width, DARK.faces.parts.height],
             Self::Waveform | Self::Sweep => DARK.faces.min.waveform,
+            Self::Circle => DARK.faces.min.circle,
+            Self::Field => DARK.faces.min.field,
             Self::Notes => DARK.faces.min.notes,
             Self::TimeTrace { lane: false } => DARK.faces.min.time_trace,
             Self::TimeTrace { lane: true } => DARK.faces.min.time_trace_lane,
@@ -280,6 +306,7 @@ impl Archetype {
             | Self::Bar
             | Self::Lamps { .. }
             | Self::Fork { .. }
+            | Self::LevelCurve { .. }
             | Self::Parts { .. }
             | Self::Voices
             | Self::Fan
@@ -291,6 +318,8 @@ impl Archetype {
             | Self::Split
             | Self::Slopes
             | Self::Sweep
+            | Self::Circle
+            | Self::Field
             | Self::Notes
             | Self::StateSpace { .. }
             | Self::Splits => 0,
@@ -539,6 +568,8 @@ pub enum FacePicture {
     Lamps(lamps::LampPicture),
     /// A fork's rows; its lit branch is live.
     Fork(fork::ForkPicture),
+    /// A level curve's modulated curve; its curve is the face's one curve.
+    LevelCurve(level_curve::LevelCurvePicture),
     /// The voice cells: how many voices there are.
     Voices(voices::VoicesPicture),
     /// The part cells' empty slots; what each part holds is live.
@@ -564,6 +595,11 @@ pub enum FacePicture {
     Slopes(slopes::SlopesPicture),
     /// A sweep face's axis and its other path.
     Sweep(sweep::SweepPicture),
+    /// A circle face's names: of the outputs across and up, then of the one
+    /// its size is. The circle and its dot are live.
+    Circle([&'static str; 3]),
+    /// A stereo field face's track, or its band.
+    Field(field::FieldPicture),
     /// A state space face's still shape; its path and its dot are in its
     /// trace.
     StateSpace(state_space::StatePicture),
@@ -967,6 +1003,9 @@ pub(crate) fn build(
         FacePicture::Fork(picture) => {
             fork::build(layout, picture, style, shapes);
         }
+        FacePicture::LevelCurve(picture) => {
+            level_curve::build(layout, value, picture, style, &mut Picture { shapes, lines, over });
+        }
         FacePicture::Voices(picture) => voices::build(layout, picture, style, shapes),
         FacePicture::Parts(_) => parts::build(layout, style, shapes),
         FacePicture::Copies => copies::build(layout, style, shapes),
@@ -977,6 +1016,12 @@ pub(crate) fn build(
         FacePicture::Stems(_) => stems::build(layout, full, style, shapes),
         FacePicture::Sweep(picture) => {
             sweep::build(layout, value, picture, style, &mut Picture { shapes, lines, over });
+        }
+        FacePicture::Circle(_) => {
+            circle::build(layout, style, &mut Picture { shapes, lines, over });
+        }
+        FacePicture::Field(picture) => {
+            field::build(layout, picture, style, &mut Picture { shapes, lines, over });
         }
         FacePicture::Slopes(picture) => {
             slopes::build(layout, value, picture, style, &mut Picture { shapes, lines, over });
@@ -1097,6 +1142,11 @@ fn column_shapes(layout: &FaceLayout, curve: &FaceCurve, style: &Style) -> Vec<S
 /// its well has the scope's top and bottom (module-faces.md, The split
 /// picture).
 fn well_rect(layout: &FaceLayout, face: &FaceView) -> Rect {
+    // A level curve's well is its whole area: it stands on the tile, clear
+    // of the ports.
+    if matches!(face.archetype, Archetype::LevelCurve { .. }) {
+        return layout.area;
+    }
     let mut rect = layout.well();
     if face.archetype == Archetype::Splits {
         let scope = crate::trace::trace_area(layout.area);
@@ -1188,6 +1238,8 @@ pub(crate) fn axis_labels<'a>(layout: &FaceLayout, value: &'a FaceValue) -> Vec<
         FacePicture::Split(picture) => split::labels(layout, picture),
         FacePicture::Slopes(picture) => slopes::labels(layout, picture),
         FacePicture::Sweep(picture) => sweep::labels(layout, picture),
+        FacePicture::Circle(names) => circle::labels(layout, *names),
+        FacePicture::Field(picture) => field::labels(layout, picture),
         _ => Vec::new(),
     }
 }

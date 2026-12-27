@@ -1213,22 +1213,16 @@ fn update_live_shapes(
                 // A bell's beat at the played Beats, dashed over the set
                 // line by the overlay: a live value, which builds no tile
                 // again (module-faces.md, The bells form, The beat).
-                // A shaken shell's size at the played Size, the same way
-                // (module-faces.md, The body form, A shaken shell).
+                // A shaken shell's size and a tube's disc, the same way
+                // (module-faces.md, The body form).
                 if let kudelma_core::FaceDraw::Body { .. } = face.draws {
-                    let played = crate::faces::body::played_rate(face, node, live);
-                    let size = crate::faces::body::played_size(face, node, live);
                     let tiles = hierarchy.slot_of_part(id).map(|slot| slot.0).into_iter().chain([id.0]);
                     for tile in tiles {
-                        if let Some(now) = values
-                            .body_live(tile, index)
-                            .filter(|now| now.played != played || now.size != size)
-                        {
-                            let next = kudelma_canvas::BodyLive {
-                                played,
-                                size,
-                                ..now.clone()
-                            };
+                        let Some(now) = values.body_live(tile, index) else {
+                            continue;
+                        };
+                        let next = crate::faces::body::with_played(now, face, node, live);
+                        if *now != next {
                             values.set_body_live(tile, index, next);
                         }
                     }
@@ -1279,12 +1273,14 @@ fn set_contour_live_shape(
     let shown = match next.face.as_mut().map(|f| &mut f.picture) {
         Some(kudelma_canvas::FacePicture::Contour(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Transfer(picture)) => &mut picture.live,
+        Some(kudelma_canvas::FacePicture::LevelCurve(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Wave(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Taps(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::StateSpace(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Split(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Slopes(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Sweep(picture)) => &mut picture.live,
+        Some(kudelma_canvas::FacePicture::Field(kudelma_canvas::FieldPicture::Wide { live, .. })) => live,
         Some(kudelma_canvas::FacePicture::Notes(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Fan(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Splits(picture)) => &mut picture.live,
@@ -1427,11 +1423,14 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | kudelma_core::FaceDraw::Bar(_)
                     | kudelma_core::FaceDraw::Lamps(_)
                     | kudelma_core::FaceDraw::Fork(_)
+                    | kudelma_core::FaceDraw::LevelCurve(_)
                     | kudelma_core::FaceDraw::Voices(_)
                     | kudelma_core::FaceDraw::Parts(_)
                     | kudelma_core::FaceDraw::Fan(_)
                     | kudelma_core::FaceDraw::Copies
                     | kudelma_core::FaceDraw::Transfer(_)
+                    | kudelma_core::FaceDraw::Circle(_)
+                    | kudelma_core::FaceDraw::Field(_)
                     | kudelma_core::FaceDraw::Waveform(_)
                     | kudelma_core::FaceDraw::TimeTrace(_)
                     | kudelma_core::FaceDraw::Slice(_)

@@ -178,7 +178,7 @@ pub(crate) fn outline(
             [long, short]
         }
         FacePicture::StateSpace(picture) if picture.bars.get(index) == Some(&true) => [long, short],
-        FacePicture::Sweep(_) => [long, short],
+        FacePicture::Sweep(_) | FacePicture::Field(crate::FieldPicture::Wide { .. }) => [long, short],
         FacePicture::Wave(picture) => match picture.marks.get(index).copied().unwrap_or_default() {
             WaveMark::Level => [long, short],
             WaveMark::Sideways => [short, long],
@@ -239,7 +239,12 @@ pub(crate) fn marks(
                 style,
             ));
         }
-        _ => shapes.extend(mark.mark(fill, style.surfaces.face_well, style)),
+        picture => {
+            if let FacePicture::Body(body) = picture {
+                shapes.extend(body::opened(layout, body, place, style));
+            }
+            shapes.extend(mark.mark(fill, style.surfaces.face_well, style));
+        }
     }
     shapes
 }

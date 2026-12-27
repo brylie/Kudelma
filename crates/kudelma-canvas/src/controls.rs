@@ -415,12 +415,20 @@ pub struct PanelValues {
     /// Where each transfer face's input lands now (module-faces.md, The
     /// level form).
     transfer_live: HashMap<(u32, usize), crate::TransferLive>,
+    /// What each circle face shows now (module-faces.md, The stereo
+    /// circle face).
+    circle_live: HashMap<(u32, usize), crate::CircleLive>,
+    /// What each stereo field face shows now (module-faces.md, The stereo
+    /// field face).
+    field_live: HashMap<(u32, usize), crate::FieldLive>,
     bar_live: HashMap<(u32, usize), crate::BarLive>,
     /// The gap each trace that follows a clock says.
     gap_live: HashMap<(u32, usize), crate::time_trace::Gap>,
     /// How lit each lamp column's cells are now (module-faces.md, The lamp
     /// column).
     lamps_live: HashMap<(u32, usize), crate::LampsLive>,
+    /// Each voice's level on a level curve.
+    levels_live: HashMap<(u32, usize), crate::LevelsLive>,
     /// What each face of voice cells shows now, by module and widget.
     voices_live: HashMap<(u32, usize), crate::VoicesLive>,
     /// What each copies strip shows now, by module and widget.
@@ -495,9 +503,12 @@ impl PanelValues {
             contour_live: HashMap::new(),
             taps_live: HashMap::new(),
             transfer_live: HashMap::new(),
+            circle_live: HashMap::new(),
+            field_live: HashMap::new(),
             bar_live: HashMap::new(),
             gap_live: HashMap::new(),
             lamps_live: HashMap::new(),
+            levels_live: HashMap::new(),
             voices_live: HashMap::new(),
             copies_live: HashMap::new(),
             parts_live: HashMap::new(),
@@ -828,11 +839,7 @@ impl ControlGeometry {
         let mut images = Vec::new();
         // A tile at the header-and-jacks step draws no control
         // (visual-system.md, Level of detail).
-        for module in scene
-            .modules()
-            .iter()
-            .filter(|m| steps.of(m.id) != crate::Detail::HeaderAndJacks)
-        {
+        for module in scene.modules().iter().filter(|m| steps.of(m.id).has_parts()) {
             // A group is a border, under its widgets (panels.md, Groups).
             for rect in (0..module.panel.frames.len()).filter_map(|i| module.frame_bounds(i)) {
                 shapes.push(Shape::new(

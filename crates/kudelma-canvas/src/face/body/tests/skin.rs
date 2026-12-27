@@ -51,7 +51,10 @@ fn apart(a: Point, b: Point) -> f32 {
 /// shares of the plot would fail on the tall face or the wide one.
 #[test]
 fn a_skin_is_a_circle_at_any_shape() {
-    let shape = BodyShape::Skin { wires: false };
+    let shape = BodyShape::Skin {
+        wires: false,
+        hand: false,
+    };
     for layout in layouts() {
         let plot = layout.plot;
         let middle = Point::new(plot.x + plot.width * 0.5, plot.y + plot.height * 0.5);
@@ -77,7 +80,10 @@ fn a_skin_is_a_circle_at_any_shape() {
 /// line through the middle, and the dashed line stands where the dot does.
 #[test]
 fn a_skin_handle_runs_from_the_rim_to_the_middle() {
-    let shape = BodyShape::Skin { wires: false };
+    let shape = BodyShape::Skin {
+        wires: false,
+        hand: false,
+    };
     for layout in layouts() {
         let rim = stations(layout.plot, shape, 0.5);
         let at = |share| layout.handle_centre(handle_place(shape, share, true));
@@ -99,21 +105,24 @@ fn a_skin_handle_runs_from_the_rim_to_the_middle() {
 /// rim, and never past it: the rim clips them.
 #[test]
 fn rings_spread_from_the_place_a_skin_is_struck() {
-    let shape = BodyShape::Skin { wires: false };
+    let shape = BodyShape::Skin {
+        wires: false,
+        hand: false,
+    };
     for layout in layouts() {
         let rim = stations(layout.plot, shape, 0.5);
         let (middle, radius) = super::super::skin::circle(layout.plot);
         let struck = layout.handle_centre(handle_place(shape, 0.2, true));
         let wide = |by| {
-            let ring = spread(&rim, struck, by);
+            let ring = spread(&rim, struck, 0.0, by);
             ring[PIECES / 2].x - ring[0].x
         };
         assert!(wide(0.2) > 0.0 && wide(0.6) > wide(0.2));
-        for (point, station) in spread(&rim, struck, 1.0).into_iter().zip(&rim) {
+        for (point, station) in spread(&rim, struck, 0.0, 1.0).into_iter().zip(&rim) {
             assert!(apart(point, station.at) < 1e-3);
         }
         for by in [0.1, 0.5, 0.9] {
-            for point in spread(&rim, struck, by) {
+            for point in spread(&rim, struck, 0.0, by) {
                 assert!(apart(point, middle) < radius + 1e-3, "{by}: {point:?}");
             }
         }
@@ -125,7 +134,7 @@ fn built(layout: &FaceLayout, wires: bool, hardness: Option<f32>) -> Vec<Shape> 
     let mut shapes = Vec::new();
     let picture = BodyPicture {
         place: 0.2,
-        shape: BodyShape::Skin { wires },
+        shape: BodyShape::Skin { wires, hand: false },
         hardness,
         ..BodyPicture::default()
     };
@@ -157,7 +166,10 @@ fn wires_lie_across_the_skin() {
 fn rattling(layout: &FaceLayout, rattle: f32) -> Vec<Shape> {
     let value = FaceValue {
         picture: FacePicture::Body(BodyPicture {
-            shape: BodyShape::Skin { wires: true },
+            shape: BodyShape::Skin {
+                wires: true,
+                hand: false,
+            },
             ..BodyPicture::default()
         }),
         ..FaceValue::default()
@@ -191,34 +203,163 @@ fn rattling_wires_lie_under_the_swing() {
     }
 }
 
-/// The mallet's ring stands round the handle: small for a hard mallet, wide
-/// for a soft one, and always at least 2 px clear of the handle's edge.
+/// The mallet's head lies where the skin is struck: small and bright for a hard
+/// one, large and dim for a soft one, with a stick that ends inside the well and
+/// past the rim. A bare hand has no stick.
 #[test]
-fn the_mallet_ring_stands_clear_round_the_handle() {
-    let handle = &DARK.faces.handle;
+fn the_mallet_lies_on_the_skin() {
     for layout in layouts() {
         let plain = built(&layout, false, None);
-        let ring = |hardness| {
-            let shapes = built(&layout, false, Some(hardness));
-            assert_eq!(shapes.len(), plain.len() + 1);
-            shapes[plain.len()]
+        let mallet = |hardness| built(&layout, false, Some(hardness)).split_off(plain.len());
+        let struck = layout.handle_centre(handle_place(SKIN, 0.2, true));
+        let (soft, hard) = (mallet(0.0), mallet(1.0));
+        assert_eq!(soft.len(), 3, "the stick, the gap beside it, and the head");
+        let (large, small) = (area(&soft[2]), area(&hard[2]));
+        assert!(apart(small.center(), struck) < 1e-3 && apart(large.center(), struck) < 1e-3);
+        assert!(large.width > small.width);
+        assert!(soft[2].fill()[0] < hard[2].fill()[0], "a soft head is dimmer");
+        let (middle, radius) = super::super::skin::circle(layout.plot);
+        let stick = area(&soft[1]);
+        let end = struck + (stick.center() - struck) * 2.0;
+        assert!(apart(end, middle) > radius, "it goes over the rim: {end:?}");
+        assert!(end.y < layout.area.y + layout.area.height, "{end:?}");
+        let mut shapes = Vec::new();
+        let picture = BodyPicture {
+            shape: BodyShape::Skin {
+                wires: false,
+                hand: true,
+            },
+            place: 0.2,
+            hardness: Some(0.5),
+            ..BodyPicture::default()
         };
-        let struck = layout.handle_centre(handle_place(BodyShape::Skin { wires: false }, 0.2, true));
-        let (soft, hard) = (ring(0.0), ring(1.0));
-        assert!(apart(area(&hard).center(), struck) < 1e-3);
-        assert!(area(&soft).width > area(&hard).width);
-        let inner = area(&hard).width * 0.5 - hard.border_width() * 0.5;
-        assert!(inner >= handle.size * 0.5 + 2.0, "{inner} px");
-        assert!(soft.border()[3] < hard.border()[3], "a soft ring is fainter");
+        build(&layout, &picture, true, &DARK, &mut shapes);
+        assert_eq!(shapes.len(), plain.len() + 1, "a hand has no stick");
     }
 }
+
+/// While the handle shows, the head opens to a ring round it, which the handle
+/// and its gap never cover.
+#[test]
+fn the_head_opens_round_the_handle() {
+    let handle = &DARK.faces.handle;
+    for layout in layouts() {
+        for hardness in [0.0, 0.5, 1.0] {
+            let picture = BodyPicture {
+                shape: SKIN,
+                place: 0.2,
+                hardness: Some(hardness),
+                ..BodyPicture::default()
+            };
+            let place = handle_place(SKIN, 0.2, true);
+            let ring = opened(&layout, &picture, place, &DARK).expect("a ring");
+            assert!(apart(area(&ring).center(), layout.handle_centre(place)) < 1e-3);
+            let inner = area(&ring).width * 0.5 - ring.border_width();
+            assert!(inner >= handle.size * 0.5 + handle.gap - 1e-3, "{inner} px");
+        }
+    }
+}
+
+/// While the skin swings, the mallet lies over the area that spreads from it.
+#[test]
+fn the_mallet_lies_over_the_swing() {
+    for layout in layouts() {
+        let value = FaceValue {
+            picture: FacePicture::Body(BodyPicture {
+                shape: SKIN,
+                place: 0.2,
+                hardness: Some(0.0),
+                ..BodyPicture::default()
+            }),
+            ..FaceValue::default()
+        };
+        let live = BodyLive {
+            swing: 0.5,
+            ..BodyLive::default()
+        };
+        let shapes = marks(&layout, &value, &live, true, &DARK);
+        let last = shapes.last().expect("a head");
+        assert_eq!(last.fill(), paint(DARK.mallet_head(0.0)));
+    }
+}
+
+/// A soft stroke shows too: its area starts at the head's edge, so it reaches
+/// past the head, open or not, at every hardness, and it still ends at the rim.
+#[test]
+fn a_small_swing_shows_round_the_head() {
+    let layout = round(300.0, 200.0);
+    let rim = stations(layout.plot, SKIN, 0.4);
+    let struck = layout.handle_centre(handle_place(SKIN, 0.4, true));
+    for hardness in [0.0, 0.5, 1.0] {
+        let head = crate::face::mallet::opened_radius(hardness, &DARK);
+        for by in [0.05, 0.2] {
+            for point in spread(&rim, struck, head, by) {
+                assert!(apart(point, struck) > head, "{hardness}, {by}: {point:?}");
+            }
+        }
+        for (point, station) in spread(&rim, struck, head, 1.0).into_iter().zip(&rim) {
+            assert!(apart(point, station.at) < 1e-3);
+        }
+    }
+    // Struck at the rim, the rim cuts the circle off.
+    let struck = layout.handle_centre(handle_place(SKIN, 0.0, true));
+    let (middle, radius) = super::super::skin::circle(layout.plot);
+    for by in [0.0, 0.3, 1.0] {
+        for point in spread(&rim, struck, 13.0, by) {
+            assert!(apart(point, middle) < radius + 1e-3, "{by}: {point:?}");
+        }
+    }
+}
+
+/// The drawn overlay keeps that too: at a small swing its area is wider than
+/// the head, soft or hard.
+#[test]
+fn the_overlay_shows_a_small_swing_past_the_head() {
+    let layout = round(300.0, 200.0);
+    let band = paint(DARK.faces.body.band);
+    for hardness in [0.0, 0.5, 1.0] {
+        let value = FaceValue {
+            picture: FacePicture::Body(BodyPicture {
+                shape: SKIN,
+                place: 0.4,
+                hardness: Some(hardness),
+                ..BodyPicture::default()
+            }),
+            handles: vec![handle_place(SKIN, 0.4, true)],
+            ..FaceValue::default()
+        };
+        let live = BodyLive {
+            swing: 0.1,
+            ..BodyLive::default()
+        };
+        let shapes = marks(&layout, &value, &live, true, &DARK);
+        let slices = shapes.iter().filter(|shape| shape.fill() == band).map(area);
+        let (left, right) = slices.fold((f32::MAX, f32::MIN), |(left, right), slice| {
+            (left.min(slice.x), right.max(slice.x + slice.width))
+        });
+        let head = area(shapes.last().expect("a head"));
+        assert!(
+            left < head.x && right > head.x + head.width,
+            "{hardness}: {left} to {right}, {head:?}"
+        );
+    }
+}
+
+/// A skin with no wires, struck with a mallet.
+const SKIN: BodyShape = BodyShape::Skin {
+    wires: false,
+    hand: false,
+};
 
 /// A place across the world reads back as the handle's share of the skin,
 /// the inverse of where the handle stands, so a dragged dot with a track
 /// stays under the pointer; a flat body reads a share of the plot.
 #[test]
 fn a_skin_reads_the_pointer_along_its_handle() {
-    let shape = BodyShape::Skin { wires: false };
+    let shape = BodyShape::Skin {
+        wires: false,
+        hand: false,
+    };
     for layout in layouts() {
         for share in [0.0, 0.2, 0.5] {
             let at = layout.handle_centre(handle_place(shape, share, true));

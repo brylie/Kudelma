@@ -14,7 +14,8 @@ const C_MAJOR: &str = r#"Patch(version: 1, metadata: Metadata(name: "C major"), 
 
 /// Sources of many voices for [`super::cases::Case::voices`]: one slow square
 /// wave for each voice, spread over its cycle, so a voice may be held, let
-/// go, or not started yet when the run ends. Its first module, MIDI Note,
+/// go, or not started yet when the run ends. An input for a level takes
+/// evenly more on each voice, from 0 on the first to 0.9 on the last. Its first module, MIDI Note,
 /// sets the count.
 const VOICES: &str = r#"Patch(version: 1, metadata: Metadata(name: "Voices"), modules: [
     PatchModule(id: 200, kind: "core.io.midi-note@1"),
@@ -22,6 +23,7 @@ const VOICES: &str = r#"Patch(version: 1, metadata: Metadata(name: "Voices"), mo
     PatchModule(id: 202, kind: "core.mod.lfo@1", params: {"rate": 0.245}),
     PatchModule(id: 203, kind: "core.phase.shift@1"),
     PatchModule(id: 204, kind: "core.mod.lfo@1"),
+    PatchModule(id: 205, kind: "core.voice.spread@1", params: {"mode": "Series", "amount": 0.9}, ranges: {"amount": (-1.0, 1.0)}),
 ], cables: [
     PatchCable(from: (200, "pitch"), to: (201, "in")),
     PatchCable(from: (201, "out"), to: (203, "offset")),
@@ -29,6 +31,8 @@ const VOICES: &str = r#"Patch(version: 1, metadata: Metadata(name: "Voices"), mo
     PatchCable(from: (203, "phase"), to: (204, "phase")),
     PatchCable(from: (204, "out"), to: (1, "gate")),
     PatchCable(from: (201, "out"), to: (1, "in")),
+    PatchCable(from: (200, "gate"), to: (205, "in")),
+    PatchCable(from: (205, "out"), to: (1, "level")),
 ])"#;
 
 /// Adds the sources of `count` voices to `patch`, and their cables to

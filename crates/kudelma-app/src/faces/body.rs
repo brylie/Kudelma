@@ -57,11 +57,12 @@ pub(crate) fn now(
 fn shape(shape: kudelma_core::BodyShape) -> kudelma_canvas::BodyShape {
     match shape {
         kudelma_core::BodyShape::Bar => kudelma_canvas::BodyShape::Bar,
+        kudelma_core::BodyShape::Struck(look) => kudelma_canvas::BodyShape::Struck(struck_bar(look)),
         kudelma_core::BodyShape::Tube => kudelma_canvas::BodyShape::Tube,
         kudelma_core::BodyShape::Bowl => kudelma_canvas::BodyShape::Bowl,
         kudelma_core::BodyShape::Tine => kudelma_canvas::BodyShape::Tine,
         kudelma_core::BodyShape::String => kudelma_canvas::BodyShape::String,
-        kudelma_core::BodyShape::Skin { wires } => kudelma_canvas::BodyShape::Skin { wires },
+        kudelma_core::BodyShape::Skin { wires, hand } => kudelma_canvas::BodyShape::Skin { wires, hand },
         kudelma_core::BodyShape::Shell { beads, size } => kudelma_canvas::BodyShape::Shell { beads, size },
         kudelma_core::BodyShape::Bowed { bows, weight, turns } => {
             kudelma_canvas::BodyShape::Bowed { bows, weight, turns }
@@ -79,6 +80,21 @@ fn shape(shape: kudelma_core::BodyShape) -> kudelma_canvas::BodyShape {
             bows,
             weight,
             turns,
+        },
+    }
+}
+
+/// How the canvas draws `look`.
+fn struck_bar(look: kudelma_core::StruckBar) -> kudelma_canvas::StruckBar {
+    kudelma_canvas::StruckBar {
+        long: look.long,
+        thick: look.thick,
+        arch: look.arch,
+        wood: look.wood,
+        under: match look.under {
+            kudelma_core::UnderBar::Nothing => kudelma_canvas::UnderBar::Nothing,
+            kudelma_core::UnderBar::Box => kudelma_canvas::UnderBar::Box,
+            kudelma_core::UnderBar::Tube { wide, open, shaft } => kudelma_canvas::UnderBar::Tube { wide, open, shaft },
         },
     }
 }
@@ -175,6 +191,17 @@ pub(crate) fn value_fed(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, fed:
             readouts.push((spec.label.to_string(), words));
         }
     }
+    // A string's ring stands round its handle, so it shows with it. A bar and a
+    // skin show the mallet itself, also where a player cannot move it, and then
+    // the line says it.
+    let string = shape == kudelma_canvas::BodyShape::String;
+    let mallet = hardness
+        .and_then(|name| d.param_index(name))
+        .filter(|_| !string || handles.iter().any(|handle| handle.shown));
+    if let Some(index) = mallet.filter(|_| !string) {
+        let spec = &d.params[index];
+        parts.push(format!("{} {}.", spec.label, super::value_words(spec, params[index])));
+    }
     let picture = BodyPicture {
         shape,
         place: place(params),
@@ -182,11 +209,7 @@ pub(crate) fn value_fed(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, fed:
             .and_then(|name| d.param_index(name))
             .map_or(0.0, |index| d.params[index].normalize(params[index])),
         bells: None,
-        // The ring stands round the handle, so it shows with it.
-        hardness: hardness
-            .and_then(|name| d.param_index(name))
-            .filter(|_| handles.iter().any(|handle| handle.shown))
-            .map(|index| d.params[index].normalize(params[index])),
+        hardness: mallet.map(|index| d.params[index].normalize(params[index])),
     };
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     parts.hash(&mut hasher);
@@ -205,14 +228,16 @@ pub(crate) fn value_fed(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, fed:
 }
 
 /// Whether a handle on `shape` stays under the pointer, and if so whether its
-/// track runs up the plot. A skin's dot, a shell's edge, and a section's
-/// Position run across; a hi-hat's top plate runs up and down
+/// track runs up the plot. A skin's dot, a struck bar's, a shell's edge, and
+/// a section's Position run across; a hi-hat's top plate runs up and down
 /// (module-faces.md, The body form).
 fn track_way(shape: kudelma_canvas::BodyShape) -> Option<bool> {
     use kudelma_canvas::BodyShape;
     match shape {
         BodyShape::Plates { .. } => Some(true),
-        BodyShape::Skin { .. } | BodyShape::Shell { .. } | BodyShape::Section { .. } => Some(false),
+        BodyShape::Struck(_) | BodyShape::Skin { .. } | BodyShape::Shell { .. } | BodyShape::Section { .. } => {
+            Some(false)
+        }
         _ => None,
     }
 }
@@ -300,6 +325,42 @@ pub(crate) fn played_size(face: &FaceSpec, node: &Node, live: &[f32]) -> Option<
         return None;
     };
     (now != set).then_some(now)
+}
+
+/// On a bar over a tube, how far open the tube plays at `live`, the parameters
+/// it plays now, in percent, while that differs from the set one; `None` on
+/// any other body, and where the two are one (module-faces.md, The body form,
+/// A struck bar).
+pub(crate) fn played_open(face: &FaceSpec, node: &Node, live: &[f32]) -> Option<u8> {
+    use kudelma_core::{BodyShape, StruckBar, UnderBar};
+    let FaceDraw::Body { shape: of, .. } = face.draws else {
+        return None;
+    };
+    let open = |params: &[f32]| match of(params) {
+        BodyShape::Struck(StruckBar {
+            under: UnderBar::Tube { open, .. },
+            ..
+        }) => Some(open),
+        _ => None,
+    };
+    let (set, now) = (open(&node.params)?, open(live)?);
+    (now != set).then_some(now)
+}
+
+/// `body` with what it plays at `live`, the parameters it plays now: a bell's
+/// beat, a shell's size, and how far a bar's tube is open.
+pub(crate) fn with_played(
+    body: &kudelma_canvas::BodyLive,
+    face: &FaceSpec,
+    node: &Node,
+    live: &[f32],
+) -> kudelma_canvas::BodyLive {
+    kudelma_canvas::BodyLive {
+        played: played_rate(face, node, live),
+        size: played_size(face, node, live),
+        open: played_open(face, node, live),
+        ..body.clone()
+    }
 }
 
 /// On a bell, how many times a second its slowest pair beats at the Beats of

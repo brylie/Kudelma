@@ -67,7 +67,7 @@ pub struct MapGraph {
     pub lines: Vec<MapLine>,
     /// Tiles in compiled feedback loops.
     pub loops: BTreeSet<u32>,
-    /// Each tile's module's own icon, the one icons view draws. A tile with
+    /// Each tile's module's own icon, the one a far tile shows. A tile with
     /// none, such as an empty slot, is not here.
     pub icons: std::collections::BTreeMap<u32, kudelma_style::Icon>,
     /// How many times an icon was swapped for another choice's, so the

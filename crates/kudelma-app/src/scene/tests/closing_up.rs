@@ -439,7 +439,9 @@ fn every_built_in_panel_lays_out_as_before_when_resized() {
                 if let kudelma_canvas::WidgetViewKind::Face(face) = &tile.panel.widgets[index].kind
                     && matches!(
                         face.archetype,
-                        kudelma_canvas::Archetype::Fork { .. } | kudelma_canvas::Archetype::Parts { .. }
+                        kudelma_canvas::Archetype::Fork { .. }
+                            | kudelma_canvas::Archetype::Parts { .. }
+                            | kudelma_canvas::Archetype::LevelCurve { .. }
                     )
                 {
                     // And part cells, beside their parts' rows

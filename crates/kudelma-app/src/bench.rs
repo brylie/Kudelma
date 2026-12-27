@@ -24,8 +24,9 @@ pub struct Options {
     #[arg(long, conflicts_with_all = ["measuring", "inspect", "image"])]
     pub bench_autosave_copy: bool,
     /// Measure the frame rate with the camera moving (performance gate),
-    /// and print the numbers to stdout once a second.
-    #[arg(long, group = "measuring")]
+    /// and print the numbers to stdout once a second. With --zoom, at that
+    /// zoom.
+    #[arg(long, groups = ["measuring", "camera"])]
     pub bench: bool,
     /// Like --bench, but the camera stays still: measures the cost of
     /// drawing the patch as it is. The run opens at the default zoom, the

@@ -579,15 +579,16 @@ Tests: `a_panel_saved_before_grids_had_widgets_gets_the_grid_added`, `a_grid_bet
 
 ## Level of detail
 
-A tile draws at the three steps of the [visual system's level of detail](visual-system.md#level-of-detail) ([#945](https://github.com/brylie/LoomDSP/issues/945)); the tile that holds the keyboard focus, or whose part does, draws at Full at every zoom:
+A tile draws at the steps of the [visual system's level of detail](visual-system.md#level-of-detail) ([#945](https://github.com/brylie/LoomDSP/issues/945)); the tile that holds the keyboard focus, or whose part does, draws at Full at every step but Far:
 
 | Step | Controls | Displays |
 |---|---|---|
 | Full: the default zoom and closer | Full widget with label and value | Full detail; a face in full |
-| Reduced: farther out, while port labels are at least 7.5 px on screen | Full widget with label and value | A face shows its main mark, redrawn only on change; a scope becomes its level |
-| Header and jacks | Not drawn | Not drawn |
+| Reduced: farther out, down to 34% | Full widget with label and value | A face shows its main mark, redrawn only on change; a scope becomes its level |
+| Far: the tile's icon and name ([zoom](zoom.md)) | Not drawn | Not drawn |
+| Header and jacks, on an edited panel only, where port labels are under 7.5 px on screen | Not drawn | Not drawn |
 
-*Why:* large patches stay readable and fast (FR-CANVAS-11). Where labels can be read, controls are drawn with their text; where they cannot, you read the structure, not the values, and the tile shows its header and jacks only.
+*Why:* large patches stay readable and fast (FR-CANVAS-11). Where a control can be used, it is drawn with its text; farther out you read the structure, not the values, and the tile shows what module it is.
 
 ## Redraw
 
@@ -687,6 +688,7 @@ A right-click opens a menu for what is under the pointer. Right-clicking a tile 
 | One tile | Copy, Duplicate, Delete, Help. A module or a slot adds **Save selection to library** ([saved groups](sub-patches.md#saved-groups)), except for the Transport or a port tile. A sub-patch adds Open, Dissolve, and Save to library ([sub-patches](sub-patches.md)). |
 | A tile in a selection of several | Copy, Duplicate, Delete, Make sub-patch, **Save selection to library**, which saves the whole selection ([saved groups](sub-patches.md#saved-groups)), except for a selection of only the Transport or port tiles. A sub-patch tile adds Save to library, which saves that sub-patch. Where a sub-patch tile's menu has both saves, each says what it saves |
 | A control or a display | What its tile has, and first **Expose on Voice**, or **Expose on front panel** at the top level. One that is exposed has **Unexpose on Voice**, or **Unexpose on front panel**. It acts on the enclosing surface. A control on a sub-patch's tile adds Unexpose for its own surface, with "(this tile)" and "(outer)" where the two have one name. An XY pad's or a range widget's row exposes both its items, in one step of Undo, and Unexpose takes both off. Where one half is exposed and the other is not, each half has its own item, named as its inspector row is, each one step: **Expose Resonance on Voice** and **Unexpose Cutoff on Voice**. Dimmed where its inspector button is off, with the same words. A line parts these from the tile's items. A curve or a step grid has none of them ([#76](https://github.com/brylie/LoomDSP/issues/76)) |
+| A control that sets one parameter (not built) | Before all of these, its [lane's items](automation-lanes.md#the-controls-menu): **Automate Level 1**, or **Go to lane of Level 1**, **Add point here**, and **Delete lane**. A line parts them from the rest |
 | A step grid's cell | **Set value…** and **Reset to default** on a value or both cell, **Reset to default** on a gate cell, then a line, then the tile's items. A chord cell has the tile's items only. Set value… opens the typed field on the cell, and its value and the reset are each one step, in learn mode too ([step grid](panel-widgets.md#step-grid)). Implemented in M3 |
 | Empty canvas | No menu: a right-click opens the module browser there, and the module goes at the point (Brylie's decision, 2026-11-28, [module browser](module-browser.md)). Paste and Select all keep their keys, Cmd+V at the pointer and Cmd+A. Was: Add module here, Paste here, Select all |
 | An output | Add scope, Add meter, Disconnect all |

@@ -13,8 +13,14 @@ pub struct DetailZooms {
     /// The Full step's edge: port labels at `canvas.detail.full` on
     /// screen.
     pub full: f32,
-    /// The Reduced step's edge. Below it is the header-and-jacks step.
+    /// The Reduced step's edge on a panel that is edited: below it is the
+    /// header-and-jacks step. A patch opens no farther out.
     pub reduced: f32,
+    /// The edge of the Far step on a patch's canvas: below it a tile is its
+    /// icon and its name.
+    pub far: f32,
+    /// The zoom under which a far tile has no name.
+    pub names: f32,
     /// The zoom from which the title is drawn as text, not a bar.
     pub title: f32,
     /// The zoom from which the header's icon is drawn.
@@ -55,6 +61,8 @@ impl Style {
         DetailZooms {
             full: detail.full / text.label,
             reduced: detail.reduced / text.label,
+            far: self.canvas.far.tiles,
+            names: self.canvas.far.names,
             title: detail.title / text.title,
             icon: detail.icon / self.icons.header,
         }
@@ -82,7 +90,7 @@ impl Style {
     /// not drawn still keeps its room, so a label does not move when a
     /// signal starts.
     pub fn label_start(&self, shape: JackShape) -> f32 {
-        self.activity_ring(shape) * 0.5 + self.canvas.ring.gap + self.chrome.focus.width + self.canvas.label_inset
+        self.activity_ring(shape).0 * 0.5 + self.canvas.ring.gap + self.chrome.focus.width + self.canvas.label_inset
     }
 
     /// The box a port's row draws its hover outline and focus ring on, in
@@ -98,7 +106,7 @@ impl Style {
     pub fn row_box(&self, shape: JackShape, jack: Point, far: f32, row: f32, px: f32) -> Rect {
         let gap = self.chrome.focus.gap * px;
         let across = gap.min(row * 0.25);
-        let near = self.activity_ring(shape) * 0.5 + self.canvas.ring.gap * px;
+        let near = self.activity_ring(shape).0 * 0.5 + self.canvas.ring.gap * px;
         let length = ((far - jack.x).abs() - near - gap).max(0.0);
         let start = if far >= jack.x {
             jack.x + near
