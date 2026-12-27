@@ -139,7 +139,7 @@ What the player sees.
 
 19. **A note takes the voice that has been free the longest.** *Why:* the voice whose release tail is oldest is the least audible to cut, and round-robin reuse spreads wear across voices.
 
-20. **Mode** is a parameter on every source, `mode`, with four choices, shown by the panel only where the count uses them (ADR-0030):
+20. **Mode** is a parameter on every source, `mode`, with up to four choices, shown by the panel only where the count uses them (ADR-0030):
 
     | Count | Choices | Meaning |
     |---|---|---|
@@ -148,7 +148,7 @@ What the player sees.
 
     *Why one parameter:* a player sees one control, Mode, and only the choices that mean something at the current count. *Why `level` is an input:* the engine does not know which signal is a voice's loudness; the player does.
 
-    **Note Cycle, Phrase Sequencer, and Note Join have no `level` input and no Quietest.** With more notes than voices, the oldest gives way. *Why:* their tiles have many inputs already, and a Voice Assigner after them gives Quietest.
+    **Only MIDI Note and Voice Assigner have the `level` input and Quietest.** In every other source, with more notes than voices, the oldest gives way. *Why:* `level` would serve that one mode only ([rule for ports](p1-modules.md#rules-for-all-modules-here), rule 8), and a Voice Assigner after the source gives Quietest. Above one voice there is then nothing to choose in the others, so their `mode` is hidden ([panels](panels.md#voice-count-choice-filtering), [ADR-0115](../adr/0115-a-number-may-hide-a-control.md)). *Why these two keep it:* more keys than voices is normal on a MIDI keyboard, and Voice Assigner is the module that hands out voices.
 
 21. **A stolen or retriggered voice's gate is low on the note's frame and high from the next frame.** A note on a free voice raises its gate on its own frame. *Why:* a trigger input counts rising edges, so a restart needs one low sample, and that sample cannot be put into the past. The one-sample delay is deterministic and the same at every block size.
 
@@ -164,7 +164,7 @@ What the player sees.
 
 27. **Timing is at the sample.** A note that arrives for frame `i` changes the gate at frame `i`, whatever the block size. Note input already lands MIDI events on their frame. A stored clip reads its notes along a phase, so a note that starts between two samples starts on the first sample at or after its time. *Why:* hard rule 2. A gate on its sample is the whole of the note model's timing; there is no event queue to drain.
 
-28. **Per-voice expression (FR-VOICE-04).** A source gives each voice a pitch (0.1 per octave, with bend added), a gate, a velocity (0 to 1), a pressure (0 to 1), and a timbre (0 to 1, the slide dimension). With MPE (FR-MIDI-03), each note's channel carries its own bend, pressure, and timbre, and they reach that voice only. Without MPE, channel bend and channel pressure reach every voice on the channel, and polyphonic key pressure reaches its note's voice. *Why these five:* they are the per-note dimensions MIDI 1.0 and MPE carry. Release velocity is out of scope. The sources of stored notes, Note Cycle and Phrase Sequencer, give the first three only, because a stored note has no pressure or timbre. Note Join carries the same three.
+28. **Per-voice expression (FR-VOICE-04).** A source gives each voice a pitch (0.1 per octave, with bend added) and a gate. It gives a velocity (0 to 1), a pressure (0 to 1), or a timbre (0 to 1, the slide dimension) only where it makes that value or where the value cannot be rebuilt after it ([rule for ports](p1-modules.md#rules-for-all-modules-here), rule 8). *Why:* an output that always sends 0 makes a player look for a fault. MIDI Note, Voice Assigner, Note Hold, Strum, and Note Repeat give all five. With MPE (FR-MIDI-03), each note's channel carries its own bend, pressure, and timbre, and they reach that voice only. Without MPE, channel bend and channel pressure reach every voice on the channel, and polyphonic key pressure reaches its note's voice. *Why these five:* they are the per-note dimensions MIDI 1.0 and MPE carry. Release velocity is out of scope. The sources of stored notes, Note Cycle and Phrase Sequencer, give the first three only, because a stored note has no pressure or timbre. Note Join carries the same three. So do the Arpeggiator, which plays each note at the velocity of its key, and the Keyboard, whose keys make no pressure or timbre. The Chord Sequencer gives pitch and gate only: a chord row holds no velocity. With nothing in it, a `velocity` input reads 1, so its notes play at full velocity. For another one, cable it straight to the module that plays the notes.
 
 ### Cost
 
@@ -669,7 +669,7 @@ The Chord Sequencer (MT-SEQ-07, `core.seq.chords`, which holds its own chord lan
 
 The Chord Sequencer (`core.seq.chords`, built as Chord) is the first source that plays more than one note from data of its own. It checks the model of [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md) against a real use.
 
-- **The model held.** Rule 23 works as written over one allocator: on each step Chord takes the difference between the pitches it holds and the new chord's, and sends only that. A pitch the two chords share keeps its voice and its gate. Nothing in the allocator had to change; Chord shares Voice assigner's output ports and its `voices` and `mode` parameters.
+- **The model held.** Rule 23 works as written over one allocator: on each step Chord takes the difference between the pitches it holds and the new chord's, and sends only that. A pitch the two chords share keeps its voice and its gate. Nothing in the allocator had to change; Chord shares Voice assigner's `pitch` and `gate` outputs and its `voices` parameter.
 - **A note is its pitch.** Chord keys each note on the bits of its resolved pitch, so two chord notes that land on one pitch merge into one note, and a note that moves with a tuning change is a new note at the next step.
 - **A stolen pitch needs care.** When a chord has more notes than voices, a held pitch can lose its voice. Chord still holds it, so the next step does not strike it again, and it sounds at the next `gate` rise ([P2 modules](p2-modules.md#voices-and-the-other-inputs)).
 - **A gate edge on the step's frame needs an order.** On one frame, the step entry chooses the chord and the gate edge sends the notes, so a rise strikes only the new chord and a fall sends no note-on ([P2 modules](p2-modules.md#reading)).

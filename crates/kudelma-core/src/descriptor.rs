@@ -512,9 +512,19 @@ impl ModuleDescriptor {
     /// True when parameter `index` shows its widget for these values
     /// (ADR-0030): always, unless it is `shown_when` a choice that is not
     /// the current one. With a second condition ([`ParamSpec::or_when`]),
-    /// either one shows it.
+    /// either one shows it. A list that a count leaves with one choice
+    /// ([`ParamSpec::choices_by_count`]) hides too, as it sets nothing.
     pub fn is_shown(&self, index: usize, values: &[f32]) -> bool {
-        self.holds(self.params.get(index).and_then(|p| p.options.shown_when), values)
+        self.lone_choice(index, values).is_none()
+            && self.holds(self.params.get(index).and_then(|p| p.options.shown_when), values)
+    }
+
+    /// The count parameter that leaves the list of parameter `index` with one
+    /// choice for these values, or `None` when there is something to choose.
+    pub fn lone_choice(&self, index: usize, values: &[f32]) -> Option<&'static ParamSpec> {
+        let by = self.params.get(index)?.options.count_choices?;
+        let offered = self.control_spec(index, values)?.options.choices.len();
+        self.params.iter().find(|p| p.name == by.param && offered == 1)
     }
 
     /// True when data slot `index` shows its row and its controls for these

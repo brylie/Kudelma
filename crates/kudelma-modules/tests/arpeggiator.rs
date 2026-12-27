@@ -25,7 +25,10 @@ fn clock() -> Signal {
 }
 
 /// Retrigger, the `mode` that gives each step its own rise.
-const RETRIGGER: f32 = 3.0;
+const RETRIGGER: f32 = 2.0;
+
+/// Legato, which slides from step to step.
+const LEGATO: f32 = 1.0;
 
 /// The Arpeggiator in Clock mode with C, E, and G down from frame 0, given
 /// out of order (G, C, E), in `pattern`, on a running transport. It plays in
@@ -247,7 +250,7 @@ fn legato_at_full_gate_length_ties_the_steps() {
             .input(input!(ARPEGGIATOR, "clock"), clock())
             .check_block_sizes()
     };
-    let legato = tied(2.0);
+    let legato = tied(LEGATO);
     let notes: Vec<(usize, usize)> = played(&legato, 1, NOTES).iter().map(|n| (n.start, n.end)).collect();
     assert_eq!(notes, vec![(100, 800)]);
     let pitches = legato.voice_output(output!(ARPEGGIATOR, "pitch"), 0, 0);

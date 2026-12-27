@@ -4,7 +4,7 @@
 //!
 //! [`NoteReader`] reads the note inputs of every input voice, up to the widest
 //! of them, and gives each frame's rises, falls, and latest finite values.
-//! [`NoteWriter`] holds the allocator and writes the five note outputs. Voice
+//! [`NoteWriter`] holds the allocator and writes the note outputs. Voice
 //! assigner is built from both, and the note effects that are sources are too,
 //! so every source agrees on what a note is.
 
@@ -13,8 +13,8 @@ use kudelma_core::signal::GateReader;
 use kudelma_core::{BlockFlag, PortIo};
 use kudelma_dsp::voice::{Allocator, MAX_VOICES, Mode, Note, NoteId};
 
-/// The indices of a source's five note ports, inputs or outputs, looked up
-/// by name in its descriptor.
+/// The indices of a source's note ports, inputs or outputs, looked up by
+/// name in its descriptor.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct NotePorts {
     /// The `pitch` port.
@@ -23,16 +23,17 @@ pub(crate) struct NotePorts {
     pub gate: usize,
     /// The `velocity` port.
     pub velocity: usize,
-    /// The `pressure` port.
-    pub pressure: usize,
-    /// The `timbre` port.
-    pub timbre: usize,
+    /// The `pressure` port, on a module that has one.
+    pub pressure: Option<usize>,
+    /// The `timbre` port, on a module that has one.
+    pub timbre: Option<usize>,
 }
 
 impl NotePorts {
-    /// The five ports, in the order of polyphony rule 28.
-    const fn all(self) -> [usize; 5] {
-        [self.pitch, self.gate, self.velocity, self.pressure, self.timbre]
+    /// The ports the module has, in the order of polyphony rule 28.
+    fn all(self) -> impl Iterator<Item = usize> {
+        let always = [self.pitch, self.gate, self.velocity];
+        always.into_iter().chain(self.pressure).chain(self.timbre)
     }
 }
 
@@ -84,14 +85,13 @@ impl NoteReader {
         }
     }
 
-    /// Starts a call: the input count is the widest of the five note inputs
+    /// Starts a call: the input count is the widest of the note inputs
     /// (polyphony, Voice assigner, "How many input voices can play"). An
     /// unpatched input has width 1, so it never widens the count.
     pub(crate) fn begin(&mut self, io: &PortIo<'_>, ports: NotePorts) {
         self.inputs = ports
             .all()
-            .iter()
-            .map(|&port| io.input_width(port).voices)
+            .map(|port| io.input_width(port).voices)
             .max()
             .unwrap_or(1)
             .clamp(1, MAX_VOICES);
@@ -122,11 +122,12 @@ impl NoteReader {
             edges.falls[voice] = !high && was_high;
             let values = &mut self.last[voice];
             for (port, value) in [
-                (ports.pitch, &mut values.pitch),
-                (ports.velocity, &mut values.velocity),
+                (Some(ports.pitch), &mut values.pitch),
+                (Some(ports.velocity), &mut values.velocity),
                 (ports.pressure, &mut values.pressure),
                 (ports.timbre, &mut values.timbre),
             ] {
+                let Some(port) = port else { continue };
                 let read = stereo_mean(io, port, voice, frame);
                 if read.is_finite() {
                     *value = read;
@@ -161,7 +162,7 @@ impl NoteReader {
     }
 }
 
-/// The output half of a note source: the shared allocator, and the five
+/// The output half of a note source: the shared allocator, and the note
 /// outputs written from its voices.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct NoteWriter {
@@ -175,11 +176,12 @@ impl NoteWriter {
     /// Begins a frame: configures the allocator for `capacity` voices, `mode`,
     /// and `unison`, then begins its frame with each output voice's `level`
     /// when the `level` input reads a cable, so Quietest steals by this
-    /// frame's levels and acts as Oldest without one (polyphony, rule 20).
+    /// frame's levels and acts as Oldest without one (polyphony, rule 20). A
+    /// module without Quietest has no `level`.
     pub(crate) fn begin_frame(
         &mut self,
         io: &PortIo<'_>,
-        level: usize,
+        level: Option<usize>,
         capacity: usize,
         mode: Mode,
         unison: usize,
@@ -187,11 +189,13 @@ impl NoteWriter {
     ) {
         self.allocator.configure(capacity, mode, unison);
         let mut levels = [0.0; MAX_VOICES];
-        for (voice, value) in levels[..capacity].iter_mut().enumerate() {
-            *value = stereo_mean(io, level, voice, frame);
+        let level = level.filter(|&level| !io.uses_default(level));
+        if let Some(level) = level {
+            for (voice, value) in levels[..capacity].iter_mut().enumerate() {
+                *value = stereo_mean(io, level, voice, frame);
+            }
         }
-        let patched = !io.uses_default(level);
-        self.allocator.begin_frame(patched.then_some(&levels[..capacity]));
+        self.allocator.begin_frame(level.map(|_| &levels[..capacity]));
     }
 
     /// The allocator, to send note-ons, note-offs, and updates to.
@@ -205,7 +209,7 @@ impl NoteWriter {
         self.lit.take()
     }
 
-    /// Writes the five outputs of every voice for `frame`. A voice that never
+    /// Writes the outputs of every voice for `frame`. A voice that never
     /// had a note writes what Note input writes for one.
     pub(crate) fn write(&self, io: &mut PortIo<'_>, outputs: NotePorts, frame: usize) {
         for (voice, state) in self.allocator.voices().iter().enumerate() {
@@ -214,8 +218,12 @@ impl NoteWriter {
             io.voice_output(outputs.gate, voice, 0)[frame] = if state.gate { 1.0 } else { 0.0 };
             self.lit.record(state.gate);
             io.voice_output(outputs.velocity, voice, 0)[frame] = note.map_or(0.0, |note| note.velocity);
-            io.voice_output(outputs.pressure, voice, 0)[frame] = note.map_or(0.0, |note| note.pressure);
-            io.voice_output(outputs.timbre, voice, 0)[frame] = note.map_or(0.0, |note| note.timbre);
+            if let Some(pressure) = outputs.pressure {
+                io.voice_output(pressure, voice, 0)[frame] = note.map_or(0.0, |note| note.pressure);
+            }
+            if let Some(timbre) = outputs.timbre {
+                io.voice_output(timbre, voice, 0)[frame] = note.map_or(0.0, |note| note.timbre);
+            }
         }
     }
 

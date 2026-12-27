@@ -6,12 +6,13 @@
 //! runs on it once. After the last one, the rest of the program sees only
 //! the present form.
 
+mod note_ports;
 mod old_module;
 mod phase_warp;
 
 use crate::Patch;
 use crate::data::name::quoted;
-pub(crate) use old_module::OldModule;
+pub(crate) use old_module::{OldModule, Sent};
 use std::fmt;
 
 /// Every step, oldest first.
@@ -19,11 +20,19 @@ use std::fmt;
 /// A step never changes, moves, or goes once it is merged: patches count how
 /// many they have had. A pull request that changes a module's form adds its
 /// step at the end.
-const STEPS: &[Step] = &[Step {
-    kind: "core.phase.warp@1",
-    title: "Phase Warp",
-    change: phase_warp::change,
-}];
+const STEPS: &[Step] = &[
+    Step {
+        kind: "core.phase.warp@1",
+        title: "Phase Warp",
+        change: phase_warp::change,
+    },
+    note_ports::CHORD_SEQUENCER,
+    note_ports::ARPEGGIATOR,
+    note_ports::KEYBOARD,
+    note_ports::HOLD,
+    note_ports::STRUM,
+    note_ports::REPEAT,
+];
 
 /// One change of one kind of module.
 #[derive(Clone, Copy)]

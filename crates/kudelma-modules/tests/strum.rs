@@ -311,7 +311,7 @@ fn starts_due_together_keep_the_order_they_were_queued_in() {
         .param(param!(STRUM, "direction"), 0.0)
         .param(param!(STRUM, "time"), 0.01)
         .param(param!(STRUM, "voices"), 1.0)
-        .param(param!(STRUM, "mode"), 2.0)
+        .param(param!(STRUM, "mode"), 1.0)
         .bundle_input(
             input!(STRUM, "pitch"),
             vec![pitch(0), pitch(1), pitch(2), pitch(4), pitch(7)],
