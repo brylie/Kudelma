@@ -145,7 +145,7 @@ pub use input::{
 };
 pub use input::{CROSSING_GRAB_HINT, CROSSING_HINT, CROSSING_KEYS_HINT, CROSSING_LEARN_HINT};
 pub use input::{FarPlace, FarTile, FarTiles};
-pub use input::{JOIN_ZOOM, JoinChoice, JoinEvent, JoinOffer};
+pub use input::{JOIN_ZOOM, JoinChoice, JoinEvent, JoinOffer, JoinPair};
 pub use reaction::Reaction;
 pub use record::{FrameRecord, RecordList};
 pub use scene::{
