@@ -46,7 +46,7 @@ fn shown(name: &str, a: f32, b: f32) -> FunctionLive {
 fn height(curve: &[Vec<[f32; 2]>], x: f32) -> Option<f32> {
     curve.iter().flat_map(|line| line.windows(2)).find_map(|pair| {
         let ([ax, ay], [bx, by]) = (pair[0], pair[1]);
-        (ax < bx && ax - 1e-6 <= x && x <= bx + 1e-6).then(|| ay + (by - ay) * (x - ax) / (bx - ax))
+        (ax < bx && ax - 1e-6 <= x && x <= bx + 1e-6).then_some(ay + (by - ay) * (x - ax) / (bx - ax))
     })
 }
 

@@ -37,7 +37,7 @@ Compares A with a level, B plus Threshold: a gate while A is above, below, equal
 
 13 by 12 grid units.
 
-- Time trace face
+- Time trace face, with handles on **Threshold** (`threshold`), **Width** (`width`), **Hysteresis** (`hysteresis`)
 - Select: **Mode** (`mode`)
 - Knob: **Threshold** (`threshold`)
 - Knob: **Hysteresis** (`hysteresis`)
