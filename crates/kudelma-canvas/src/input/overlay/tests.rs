@@ -257,7 +257,9 @@ fn a_carrying_port_has_its_ring_and_an_unconnected_input_none() {
         );
         for ring in &rings {
             let r = rect_of(ring);
-            assert!((r.width - DARK.activity_ring(shape).0).abs() < 1e-4, "{shape:?}");
+            let size = DARK.activity_ring(shape);
+            assert!((r.width - size.0).abs() < 1e-4, "{shape:?}");
+            assert!((r.height - size.1).abs() < 1e-4, "{shape:?}");
             assert_eq!(ring.border_width(), DARK.canvas.ring.width);
             assert_eq!(ring.fill()[3], 0.0);
         }
