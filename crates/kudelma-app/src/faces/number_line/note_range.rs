@@ -3,6 +3,7 @@
 //! with where it went. Note Split draws it.
 
 use super::LineInputs;
+use kudelma_canvas::number_line::BandNames;
 use kudelma_canvas::{HandlePlace, HandleStop, LineMark, MarkKind, number_line};
 use kudelma_core::signal::pitch::PER_SEMITONE;
 use kudelma_core::{ModuleDescriptor, ModuleId, Node, NoteRangeDraw, NoteRoute, Ruler, RulerUnit};
@@ -43,6 +44,19 @@ fn ends(draw: &NoteRangeDraw, node: &Node) -> [f32; 2] {
 /// The band's two ends on the axis.
 pub(super) fn band(draw: NoteRangeDraw, node: &Node) -> [f32; 2] {
     ends(&draw, node).map(place)
+}
+
+/// The names of the band's two ends, the lower one first: "C3" and "C5".
+/// In one name they are "C3 to D3", or "C3" where both ends are one note.
+pub(super) fn names(draw: &NoteRangeDraw, node: &Node) -> BandNames {
+    let [a, b] = ends(draw, node).map(|end| end * PER_SEMITONE);
+    let ends = [a.min(b), a.max(b)].map(kudelma_core::near_note_text);
+    let one = if ends[0] == ends[1] {
+        ends[0].clone()
+    } else {
+        format!("{} to {}", ends[0], ends[1])
+    };
+    BandNames { ends, one }
 }
 
 /// Each handle's stops: one on every whole note, so a drag never leaves an

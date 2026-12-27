@@ -1063,3 +1063,21 @@ fn a_note_range_says_where_the_note_went() {
         assert_eq!(words, expected);
     }
 }
+
+/// The band's ends are named from the lower note, whichever way round they
+/// are set, and in one name too, which says one note once.
+#[test]
+fn a_note_ranges_names_start_at_the_lower_note() {
+    let names = |lowest: f32, highest: f32| {
+        let (c, id) = split(lowest, highest);
+        let LineForm::NoteRange(draw) = form_of(&c, id) else {
+            panic!("Note Split draws a note range");
+        };
+        note_range::names(&draw, c.graph().node(id).unwrap())
+    };
+    for range in [names(-12.0, 12.0), names(12.0, -12.0)] {
+        assert_eq!(range.ends, ["C3", "C5"]);
+        assert_eq!(range.one, "C3 to C5");
+    }
+    assert_eq!(names(-12.0, -12.0).one, "C3");
+}

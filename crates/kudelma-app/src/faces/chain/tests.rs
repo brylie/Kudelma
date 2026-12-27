@@ -56,7 +56,6 @@ fn playing_names_the_next_notes_by_chance() {
     assert!(words.picture.dots[1].now);
     let bright: Vec<_> = words.picture.arcs.iter().filter(|a| a.bright).map(|a| a.to).collect();
     assert_eq!(bright, [0, 1, 2]);
-    assert_eq!(words.picture.now_name.as_deref(), Some("D4"));
 }
 
 /// Learned moves are dim arcs by their share of the moves out of their

@@ -430,6 +430,10 @@ pub(crate) fn picture(
             _ => Vec::new(),
         },
         note_band: matches!(form, LineForm::NoteRange(_)),
+        band_names: match form {
+            LineForm::NoteRange(draw) => Some(note_range::names(draw, node)),
+            _ => None,
+        },
         names: match form {
             LineForm::Remap { .. } => vec!["In", "Out"],
             _ => Vec::new(),

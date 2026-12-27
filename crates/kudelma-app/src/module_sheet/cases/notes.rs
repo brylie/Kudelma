@@ -17,6 +17,18 @@ pub(super) const MARKOV: &[Case] = &[
 /// Note Split before a note, and after one that passed and one too loud.
 pub(super) const NOTE_FILTER: &[Case] = &[
     Case::of("C3 to C5, no note yet", NOTE_RANGE),
+    Case::of(
+        "Three notes: one name for both ends",
+        &[("lowest_note", Number(-12.0)), ("highest_note", Number(-10.0))],
+    ),
+    Case::of(
+        "One note",
+        &[("lowest_note", Number(-12.0)), ("highest_note", Number(-12.0))],
+    ),
+    Case::of(
+        "The two highest notes",
+        &[("lowest_note", Number(66.0)), ("highest_note", Number(67.0))],
+    ),
     Case::of("E4 inside", NOTE_RANGE).driven().holding("pitch", 4.0 / 120.0),
     Case::of(
         "E4 too loud",

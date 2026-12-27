@@ -58,6 +58,21 @@ impl CanvasModel<'_> {
         }
     }
 
+    /// A number line's labels, each centred at its place (module-faces.md, The
+    /// number line).
+    pub(super) fn paint_line_labels<'a>(
+        &self,
+        labels: impl Iterator<Item = (&'a str, Point)>,
+        (label_px, room, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        for (text, anchor) in labels {
+            let (at, dim) = (to_screen(anchor), self.style.surfaces.text_dim);
+            painter.text(&one_line(text, label_px, room, Align::Center, at, dim, clip));
+        }
+    }
+
     /// The words of a table's waves, in the row under them: which wave plays
     /// at the left, and the table's name at the right (module-faces.md, A
     /// table's waves).

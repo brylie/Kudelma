@@ -105,7 +105,6 @@ pub(crate) fn words(state: &ChainState, voices: u32) -> ChainWords {
         picture: ChainPicture {
             dots,
             arcs,
-            now_name: state.now.filter(|&n| n < notes).map(|n| note_name(cents[n])),
             chip: state.learning.then(|| "Learning".to_string()),
             corner: None,
             strip: None,

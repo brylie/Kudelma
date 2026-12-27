@@ -31,8 +31,6 @@ pub struct ChainPicture {
     pub dots: Vec<ChainDot>,
     /// The moves between notes, by the notes' places in `dots`.
     pub arcs: Vec<ChainArc>,
-    /// The note now's name, written under the line below its dot.
-    pub now_name: Option<String>,
     /// The chip at the top left while Learn is on: "Learning".
     pub chip: Option<String>,
     /// The words at the top right: "Take 2", or "16 of 16".
@@ -249,9 +247,9 @@ pub(crate) fn build(layout: &FaceLayout, picture: &ChainPicture, full: bool, sty
     }
 }
 
-/// Where each of a chain face's words goes: the note now's name under its
-/// dot, the chip at the top left, the corner words at the top right, and
-/// an empty face's two lines in the middle.
+/// Where each of a chain face's words goes: the chip at the top left, the
+/// corner words at the top right, and an empty face's two lines in the
+/// middle.
 pub fn labels<'a>(layout: &FaceLayout, style: &Style, picture: &'a ChainPicture) -> Vec<(&'a str, Point, Side)> {
     let mut out = Vec::new();
     if picture.strip.is_some() {
@@ -271,13 +269,6 @@ pub fn labels<'a>(layout: &FaceLayout, style: &Style, picture: &'a ChainPicture)
         let y = plot.y + plot.height * 0.5;
         out.push((first.as_str(), Point::new(middle, y - row), Side::Centre));
         out.push((second.as_str(), Point::new(middle, y + row * 0.5), Side::Centre));
-    }
-    if let Some(name) = &picture.now_name
-        && let Some(index) = picture.dots.iter().position(|d| d.now)
-    {
-        let at = dot_centre(layout, style, index, picture.dots.len());
-        let below = at.y + style.faces.chain.dot_now + style.faces.chain.heard_gap;
-        out.push((name.as_str(), Point::new(at.x, below), Side::Centre));
     }
     out
 }

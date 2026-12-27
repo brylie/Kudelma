@@ -38,14 +38,15 @@ pub(super) fn height() -> f32 {
 
 /// The keys' area, at the plot's foot over their names. Past the last key it
 /// leaves a handle's room, so the handle of a range that goes on past C7
-/// stands beside the handle on C7.
+/// stands beside the handle on C7, and the same room before the first, so
+/// the keyboard stands in the middle.
 fn keys_area(layout: &FaceLayout) -> Rect {
     let plot = layout.plot;
     let top = plot.y + plot.height - height() + DARK.faces.chain.strip_band;
     let room = HANDLE_SIZE + DARK.faces.handle.gap;
     Rect::new(
-        Point::new(plot.x, top),
-        Size::new((plot.width - room).max(0.0), DARK.faces.chain.strip_keys),
+        Point::new(plot.x + room.min(plot.width * 0.5), top),
+        Size::new((plot.width - 2.0 * room).max(0.0), DARK.faces.chain.strip_keys),
     )
 }
 
@@ -116,12 +117,5 @@ pub(super) fn build(layout: &FaceLayout, strip: &ChainStrip, style: &Style, shap
 pub(super) fn labels(layout: &FaceLayout, style: &Style, out: &mut Vec<(&str, Point, Side)>) {
     let area = keys_area(layout);
     let y = area.y + area.height + style.faces.readout_row * 0.5;
-    out.extend(NAMES.map(|(name, key)| {
-        // The first name starts at the keys' left end, inside the well.
-        let (x, side) = match key {
-            0 => (area.x, Side::Start),
-            _ => (across(layout, key), Side::Centre),
-        };
-        (name, Point::new(x, y), side)
-    }));
+    out.extend(NAMES.map(|(name, key)| (name, Point::new(across(layout, key), y), Side::Centre)));
 }
