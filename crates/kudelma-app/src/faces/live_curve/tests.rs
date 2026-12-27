@@ -69,7 +69,7 @@ fn a_cable_draws_the_curve_in_use_and_no_band() {
     play_and_read(&mut app);
     let curves = app.session.values.live_curves(svf.0, 0);
     assert_eq!(curves.len(), 1, "one line for the one curve drawn");
-    let hz = top_hz(&curves[0]);
+    let hz = top_hz(&curves[0].points);
     assert!((hz / 2_000.0 - 1.0).abs() < 0.05, "it peaks at 2 kHz, not {hz} Hz");
     assert_eq!(app.session.values.band(svf.0, 0, "cutoff"), None, "no band");
     let words = app.session.values.face_text(svf.0, 0).unwrap();
@@ -107,7 +107,7 @@ fn a_cable_into_the_combs_feedback_moves_its_live_curve() {
     let solid = &app.session.values.get(comb.0, 0).unwrap().face.as_ref().unwrap().curves[0];
     let at = axis_position(500.0);
     // At 90% there is a floor at 500 Hz; at -10% there is a low peak.
-    assert!(height_at(&curves[0], at) > height_at(&solid.points, at) + 0.05);
+    assert!(height_at(&curves[0].points, at) > height_at(&solid.points, at) + 0.05);
 }
 
 /// A response is moved only where the values in use changed it: Crossover's
@@ -213,7 +213,7 @@ fn an_assignment_moves_the_live_curve_on_each_live_frame() {
         app.process(2_400);
         let _ = app.send(Message::LiveFrame);
         if let Some(curve) = app.session.values.live_curves(eq.0, 0).first() {
-            tops.push(top_hz(curve));
+            tops.push(top_hz(&curve.points));
         }
     }
     assert!(tops.len() >= 6, "a curve on nearly every frame: {tops:?}");

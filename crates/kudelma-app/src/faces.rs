@@ -853,7 +853,7 @@ fn curve_lines(
     let line = |index: usize| {
         let level = |x: f32| height(magnitude(params, index, place_hz(x), context.sample_rate), range);
         let (points, columns) = match &turns {
-            Some(turns) if live => (teeth::tops(turns, level), Vec::new()),
+            Some(turns) if live => teeth::live_teeth(turns, level),
             Some(turns) => teeth::teeth(turns, level),
             None => {
                 let points = match whole {

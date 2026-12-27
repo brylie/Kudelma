@@ -125,10 +125,14 @@ impl FaceValue {
     }
 
     /// Whether the curve that is set falls back behind the live one, so one
-    /// line is strong: the one that is heard. A filter that can sing does
-    /// (module-faces.md, Where a filter starts to sing).
+    /// line is strong: the one that is heard. The curve of a filter with one
+    /// response does (module-faces.md, One strong line). One of several
+    /// responses keeps its hue, and a module that moves by itself has its own
+    /// look.
     pub(crate) fn falls_back(&self) -> bool {
-        self.singing.is_some()
+        matches!(self.picture, FacePicture::Response | FacePicture::Phase)
+            && self.resting.is_empty()
+            && matches!(self.curves.as_slice(), [only] if only.hue.is_none())
     }
 
     /// The colour and the width of `curve`, one of the response curves that

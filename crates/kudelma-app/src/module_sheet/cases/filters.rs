@@ -52,3 +52,6 @@ pub(super) const BIQUAD: &[Case] = &[
     ),
     Case::of("Forward 1 at -1", &[("forward1", Number(-1.0))]),
 ];
+
+/// Formant's peaks, moved by a cable.
+pub(super) const FORMANT: &[Case] = &[Case::of("A cable moves Centre", &[]).holding("centre", 0.1).played()];

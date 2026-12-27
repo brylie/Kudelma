@@ -134,7 +134,10 @@ impl CanvasModel<'_> {
         let Some(values) = singing.filter(|_| !self.shows_points(state, at)) else {
             return Vec::new();
         };
-        let live = values.live_curves(at.0, at.1).first().map(Vec::as_slice);
+        let live = values
+            .live_curves(at.0, at.1)
+            .first()
+            .map(|curve| curve.points.as_slice());
         let drawn = FaceLayout::drawn(layout.area, face, full, false);
         crate::face::sings::mark(&drawn, value, live, self.style)
     }

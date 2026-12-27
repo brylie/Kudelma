@@ -3,11 +3,20 @@
 
 use super::{NEXT_GENERATION, Ordering, PanelValues};
 
+/// A live curve, as places on its graph.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LiveLine {
+    /// Its line, left to right, as [`crate::FaceCurve::points`] is.
+    pub points: Vec<[f32; 2]>,
+    /// Its fill where its teeth crowd, as [`crate::FaceCurve::columns`] is.
+    pub columns: Vec<[f32; 4]>,
+}
+
 impl PanelValues {
     /// Sets a response curve's live curves, as a live value: one line per
     /// output that has moved, none while nothing has. The generation moves
     /// only if the lines did.
-    pub fn set_live_curves(&mut self, module: u32, widget: usize, curves: &[Vec<[f32; 2]>]) {
+    pub fn set_live_curves(&mut self, module: u32, widget: usize, curves: &[LiveLine]) {
         if self.live_curves(module, widget) == curves {
             return;
         }
@@ -34,7 +43,7 @@ impl PanelValues {
     }
 
     /// A response curve's live curves, empty while nothing moves it.
-    pub fn live_curves(&self, module: u32, widget: usize) -> &[Vec<[f32; 2]>] {
+    pub fn live_curves(&self, module: u32, widget: usize) -> &[LiveLine] {
         self.live_curves.get(&(module, widget)).map_or(&[], Vec::as_slice)
     }
 

@@ -28,6 +28,7 @@ mod readout;
 mod sounding;
 mod value_drag;
 mod xy;
+pub use live_curves::LiveLine;
 
 pub use beyond::Beyond;
 pub(crate) use meter::{meter_fill, meter_hold_centre};
@@ -370,7 +371,7 @@ pub struct PanelValues {
     bands: HashMap<(u32, usize), Vec<Band>>,
     /// Each response curve's live curves, the values in use now, as places on
     /// its graph (module-faces.md, The live curve).
-    live_curves: HashMap<(u32, usize), Vec<Vec<[f32; 2]>>>,
+    live_curves: HashMap<(u32, usize), Vec<LiveLine>>,
     /// Each response curve's live marks: the frequencies in use now, as places
     /// across its graph, on a face that draws several outputs.
     live_marks: HashMap<(u32, usize), Vec<f32>>,
