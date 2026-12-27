@@ -218,6 +218,8 @@ pub(crate) const CHROME: Chrome = Chrome {
         list: 180.0,
         snap: 96.0,
         two_way: 104.0,
+        rows: 84.0,
+        root: 3.0,
         fields: 36.0,
         pull: 6.0,
         strip: 28.0,

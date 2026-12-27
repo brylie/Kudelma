@@ -9,11 +9,6 @@ use kudelma_style::DARK;
 use kudelma_ui::paint::{Align, Quad, TextPainter, TextRun, Vertical};
 use kudelma_ui_core::{Color, Point, Rect, Size};
 
-/// True for a row of a black key, `semitone` from middle C.
-fn is_black(semitone: i32) -> bool {
-    matches!(semitone.rem_euclid(12), 1 | 3 | 6 | 8 | 10)
-}
-
 /// A box with no border.
 fn fill(rect: Rect, colour: Color, radius: f32) -> Quad {
     Quad {
@@ -31,7 +26,7 @@ fn fill(rect: Rect, colour: Color, radius: f32) -> Quad {
 pub(super) fn paint(app: &App, bounds: Rect, over: Option<Point>, boxed: Option<Rect>, painter: &mut dyn TextPainter) {
     let Some(phrase) = app.phrase() else { return };
     let view = &app.session.dock.notes;
-    let layout = Layout::new(view, bounds);
+    let layout = Layout::new(view, &phrase.rows, bounds);
     let now = app.phrase_now();
     rows(&layout, painter);
     lines(&phrase, view, &layout, painter);
@@ -52,15 +47,13 @@ pub(super) fn paint(app: &App, bounds: Rect, over: Option<Point>, boxed: Option<
             }
         }
     }
-    let sounding = |semitone: i32| {
-        let notes = phrase.notes().iter().enumerate();
-        notes
-            .clone()
-            .any(|(at, note)| now.sounds(at) && (note.pitch * SEMITONES).round() as i32 == semitone)
+    let sounding = |row: usize| {
+        let mut notes = phrase.notes().iter().enumerate();
+        notes.any(|(at, note)| now.sounds(at) && layout.ladder.nearest(note.pitch * SEMITONES) == row)
     };
     out_of_view(&phrase, &layout, |at| now.sounds(at), painter);
     let noted = || Some(phrase.notes().get(view.at?)?.pitch);
-    let named = over.map(|at| layout.semitone(at.y).round() / SEMITONES).or_else(noted);
+    let named = over.map(|at| layout.semitone(at.y) / SEMITONES).or_else(noted);
     keys(&layout, sounding, named, painter);
     let on = view
         .at
@@ -140,19 +133,22 @@ fn strip(phrase: &Phrase, strip: &Strip, sounds: impl Fn(usize) -> bool, painter
     });
 }
 
-/// The rows, the black keys' darker.
+/// The rows, those outside the scale darker, or those of the black keys where
+/// the scale has every note.
 fn rows(layout: &Layout, painter: &mut dyn TextPainter) {
     let surfaces = DARK.surfaces;
     painter.quad(fill(layout.notes, surfaces.face_well, 0.0));
-    for semitone in layout.rows() {
-        if is_black(semitone)
-            && let Some(row) = layout.row(semitone as f32, layout.notes.x, layout.notes.width)
-        {
-            painter.quad(fill(row, surfaces.slot, 0.0));
+    for at in layout.rows() {
+        let row = layout.ladder.row(at);
+        let Some(area) = layout.row(at, layout.notes.x, layout.notes.width) else {
+            continue;
+        };
+        if row.dark {
+            painter.quad(fill(area, surfaces.slot, 0.0));
         }
-        // A line under each C, as an octave is what the eye counts in.
-        if semitone.rem_euclid(12) == 0 {
-            let y = layout.y(semitone as f32) + layout.row_height * 0.5;
+        // A line under each root, as an octave is what the eye counts in.
+        if row.root {
+            let y = layout.y(row.semitone) + layout.row_height * 0.5;
             let line = Rect::new(
                 Point::new(layout.notes.x, y),
                 Size::new(layout.notes.width, style::RULE),
@@ -506,10 +502,17 @@ fn text(painter: &mut dyn TextPainter, words: &str, at: Point, align: Align, col
     });
 }
 
-/// The column of keys, a sounding one green, with the name of each C beside its
-/// key: on the panel, so no edge of a key goes through it. Where the rows are
-/// too low for names, the name of the pitch `named` is there instead.
-fn keys(layout: &Layout, sounding: impl Fn(i32) -> bool, named: Option<f32>, painter: &mut dyn TextPainter) {
+/// The name beside a key at `semitone`: that of the nearest note, since cents
+/// have no room there.
+fn key_name(semitone: f32) -> String {
+    kudelma_core::note_text(semitone.round() / SEMITONES)
+}
+
+/// The column of keys, a sounding one green, with the name of each root beside
+/// its key: on the panel, so no edge of a key goes through it. Where the rows are
+/// too low for names, the name of the pitch `named` is there instead. A white
+/// edge marks the root of a scale that leaves notes out.
+fn keys(layout: &Layout, sounding: impl Fn(usize) -> bool, named: Option<f32>, painter: &mut dyn TextPainter) {
     let surfaces = DARK.surfaces;
     let names = style::DOCK.key_names;
     painter.quad(fill(layout.keys, style::DOCK_FILL, 0.0));
@@ -518,12 +521,13 @@ fn keys(layout: &Layout, sounding: impl Fn(i32) -> bool, named: Option<f32>, pai
         .map(|pitch| (pitch, layout.y(pitch * SEMITONES)));
     let line = style::SMALL_TEXT.size;
     let is_clear = |y: f32| named.is_none_or(|(_, at)| (y - at).abs() >= line);
-    for semitone in layout.rows() {
+    for at in layout.rows() {
         let left = layout.keys.x + names;
-        let Some(row) = layout.row(semitone as f32, left, layout.keys.width - names) else {
+        let key = layout.ladder.row(at);
+        let Some(row) = layout.row(at, left, layout.keys.width - names) else {
             continue;
         };
-        let colour = match (sounding(semitone), is_black(semitone)) {
+        let colour = match (sounding(at), key.dark) {
             (true, _) => DARK.roles.light_on,
             (false, true) => surfaces.slot,
             (false, false) => DARK.faces.keys.natural,
@@ -534,15 +538,19 @@ fn keys(layout: &Layout, sounding: impl Fn(i32) -> bool, named: Option<f32>, pai
         );
         painter.quad(fill(row, surfaces.slot, 0.0));
         painter.quad(fill(face, colour, 0.0));
-        if semitone.rem_euclid(12) == 0 && is_clear(layout.y(semitone as f32)) {
-            let name = kudelma_core::note_text(semitone as f32 / SEMITONES);
-            let at = Point::new(left - style::SPACE_SMALL, layout.y(semitone as f32));
+        if key.root && layout.ladder.scaled {
+            let mark = Rect::new(face.position(), Size::new(style::DOCK.root, face.height));
+            painter.quad(fill(mark, style::TEXT, 0.0));
+        }
+        if key.root && is_clear(layout.y(key.semitone)) {
+            let name = key_name(key.semitone);
+            let at = Point::new(left - style::SPACE_SMALL, layout.y(key.semitone));
             text(painter, &name, at, Align::Right, style::TEXT_DIM, layout.keys);
         }
     }
     if let Some((pitch, y)) = named {
         let at = Point::new(layout.keys.x + names - style::SPACE_SMALL, y);
-        let name = kudelma_core::note_text(pitch);
+        let name = key_name(pitch * SEMITONES);
         text(painter, &name, at, Align::Right, style::TEXT, layout.keys);
     }
 }

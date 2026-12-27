@@ -116,7 +116,7 @@ fn the_strip_goes_before_the_fields() {
         let _ = ui.redraw();
         assert_eq!(ui.box_of(&dock_id()).height, height as f32);
         let bounds = ui.box_of(&editor_id());
-        let layout = Layout::new(&ui.app().session.dock.notes, bounds);
+        let layout = Layout::new(&ui.app().session.dock.notes, &ui.app().phrase().unwrap().rows, bounds);
         assert_eq!(layout.notes.height, ui.app().notes_height(), "at {height}");
         if layout.strip.height > 0.0 {
             assert!(ui.app().fields_show(), "at {height}");

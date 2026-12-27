@@ -3,6 +3,7 @@
 
 use super::SEMITONES;
 use super::layout::{HIGHEST, LOWEST};
+use super::rows::Rows;
 use kudelma_core::Note;
 use std::collections::BTreeSet;
 
@@ -123,10 +124,10 @@ pub(super) fn drawn(pitch: f32, start: f32, length: f32) -> Note {
 }
 
 /// The note that `+` adds after `last`: as high and as loud, and one step long.
-/// Middle C at the start in an empty phrase.
-pub(super) fn after(last: Option<&Note>, length: f32) -> Note {
+/// In an empty phrase it is at the start, at `first`, in semitones from middle C.
+pub(super) fn after(last: Option<&Note>, first: f32, length: f32) -> Note {
     last.map_or_else(
-        || drawn(0.0, 0.0, length),
+        || drawn(first, 0.0, length),
         |last| Note {
             start: last.start + last.length,
             length,
@@ -152,24 +153,24 @@ pub(super) fn copied_after(copies: &[Note], end: Option<f32>, step: Option<f32>)
     moved.collect()
 }
 
-/// `notes` with the `chosen` ones moved by `time` and by `rows` semitones, all
+/// `notes` with the `chosen` ones moved by `time` and by `semitones`, all
 /// by the same amount: as far as the first can go back and the highest and the
 /// lowest can go up and down.
-pub(super) fn moved(notes: &[Note], chosen: &BTreeSet<usize>, time: f32, rows: f32) -> Vec<Note> {
+pub(super) fn moved(notes: &[Note], chosen: &BTreeSet<usize>, time: f32, semitones: f32) -> Vec<Note> {
     let of = || chosen.iter().filter_map(|at| notes.get(*at));
     let first = of().map(|note| note.start).fold(f32::MAX, f32::min);
     let time = time.max(-first);
     let low = of().map(|note| note.pitch * SEMITONES).fold(f32::MAX, f32::min);
     let high = of().map(|note| note.pitch * SEMITONES).fold(f32::MIN, f32::max);
-    let rows = rows.min((HIGHEST - high).max(0.0)).max((LOWEST - low).min(0.0));
+    let semitones = semitones.min((HIGHEST - high).max(0.0)).max((LOWEST - low).min(0.0));
     changed(notes, chosen, |note| Note {
         start: (note.start + time).max(0.0),
         // Sums of decimals drift, and a pitch is a whole number of semitones as
         // often as not.
-        pitch: if rows == 0.0 {
+        pitch: if semitones == 0.0 {
             note.pitch
         } else {
-            ((note.pitch * SEMITONES + rows) * 1e3).round() / 1e3 / SEMITONES
+            ((note.pitch * SEMITONES + semitones) * 1e3).round() / 1e3 / SEMITONES
         },
         ..*note
     })
@@ -214,14 +215,20 @@ fn changed(notes: &[Note], chosen: &BTreeSet<usize>, change: impl Fn(&Note) -> N
 }
 
 /// `notes` after an arrow key, with a Snap step of `step`.
-pub(super) fn nudged(notes: &[Note], chosen: &BTreeSet<usize>, nudge: Nudge, step: Option<f32>) -> Vec<Note> {
+pub(super) fn nudged(
+    notes: &[Note],
+    chosen: &BTreeSet<usize>,
+    nudge: Nudge,
+    step: Option<f32>,
+    ladder: &Rows,
+) -> Vec<Note> {
     let by = |back: bool, fine: bool| {
         let step = step.unwrap_or(FREE_STEP) / if fine { FINER } else { 1.0 };
         if back { -step } else { step }
     };
     match nudge {
         Nudge::Time { back, fine } => moved(notes, chosen, by(back, fine), 0.0),
-        Nudge::Rows(rows) => moved(notes, chosen, 0.0, f32::from(rows)),
+        Nudge::Rows(rows) => ladder.climbed(notes, chosen, f32::from(rows)),
         Nudge::Share { of, back, by } => {
             let by = match by {
                 Hundredths::Tenth => 0.001,

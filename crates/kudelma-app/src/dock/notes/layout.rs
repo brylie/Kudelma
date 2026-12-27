@@ -1,15 +1,17 @@
 //! Where a time and a pitch are in the note editor, and back, and the steps
 //! that Snap goes by.
 
+use super::rows::Rows;
 use super::{Phrase, SEMITONES, View};
 use crate::style;
 use kudelma_core::Note;
 use kudelma_style::DARK;
 use kudelma_ui_core::{Point, Rect, Size};
+use std::rc::Rc;
 
-/// The lowest row, in semitones from middle C: MIDI note 0.
+/// The lowest pitch of a row, in semitones from middle C: MIDI note 0.
 pub(super) const LOWEST: f32 = -60.0;
-/// The highest row: MIDI note 127.
+/// The highest one: MIDI note 127.
 pub(super) const HIGHEST: f32 = 67.0;
 
 /// How far past the last bar the view goes, in bars.
@@ -104,7 +106,7 @@ pub(super) fn latest(phrase: &Phrase) -> f32 {
 }
 
 /// Where everything is in the editor's bounds.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub(super) struct Layout {
     /// The strip of the whole loop: no height where there is no room.
     pub(super) strip: Rect,
@@ -118,14 +120,17 @@ pub(super) struct Layout {
     pub(super) below: Rect,
     from: f32,
     span: f32,
+    /// The place in the middle, in rows from the lowest.
     middle: f32,
+    /// The rows.
+    pub(super) ladder: Rc<Rows>,
     /// How high a row is.
     pub(super) row_height: f32,
 }
 
 impl Layout {
-    /// The layout of `view` in `bounds`.
-    pub(super) fn new(view: &View, bounds: Rect) -> Self {
+    /// The layout of `view` in `bounds`, with the rows of `ladder`.
+    pub(super) fn new(view: &View, ladder: &Rc<Rows>, bounds: Rect) -> Self {
         let dock = style::DOCK;
         let strip = strip_height(bounds.height);
         let (left, top) = (bounds.x + dock.keys, bounds.y + strip + dock.ruler);
@@ -135,7 +140,7 @@ impl Layout {
         // drawn while there is enough to fill the height.
         let row = row_height(view, size.height);
         let half = size.height / row * 0.5;
-        let (low, high) = (LOWEST - 0.5 + half, HIGHEST + 0.5 - half);
+        let (low, high) = (half - 0.5, ladder.last() as f32 + 0.5 - half);
         Self {
             strip: Rect::new(
                 Point::new(left, bounds.y),
@@ -153,10 +158,11 @@ impl Layout {
             ),
             from: view.from,
             span: view.span,
+            ladder: Rc::clone(ladder),
             row_height: row,
             middle: {
                 let middle = if low < high {
-                    view.middle.clamp(low, high)
+                    ladder.place(view.middle).clamp(low, high)
                 } else {
                     (low + high) * 0.5
                 };
@@ -181,14 +187,24 @@ impl Layout {
         self.from + (x - self.notes.x - style::DOCK.lead) / self.per_quarter()
     }
 
-    /// The middle of the row of `semitone`, from middle C.
+    /// Where a pitch is, in semitones from middle C.
     pub(super) fn y(&self, semitone: f32) -> f32 {
-        self.notes.center_y() + (self.middle - semitone) * self.row_height
+        self.row_y(self.ladder.place(semitone))
     }
 
-    /// The semitone at `y`, not rounded to a row.
-    pub(super) fn semitone(&self, y: f32) -> f32 {
+    /// Where the middle of the row at `place` is.
+    fn row_y(&self, place: f32) -> f32 {
+        self.notes.center_y() + (self.middle - place) * self.row_height
+    }
+
+    /// The place at `y`, not rounded to a row.
+    pub(super) fn place(&self, y: f32) -> f32 {
         self.middle - (y - self.notes.center_y()) / self.row_height
+    }
+
+    /// The pitch of the row at `y`, in semitones from middle C.
+    pub(super) fn semitone(&self, y: f32) -> f32 {
+        self.ladder.row(self.ladder.at(self.place(y))).semitone
     }
 
     /// Where the bars of `notes` are, across. The bars of notes that
@@ -240,16 +256,16 @@ impl Layout {
     }
 
     /// The rows in view, from the lowest.
-    pub(super) fn rows(&self) -> impl Iterator<Item = i32> + use<> {
-        let bottom = self.semitone(self.notes.y + self.notes.height).round().max(LOWEST);
-        let top = self.semitone(self.notes.y).round().min(HIGHEST);
-        bottom as i32..=top as i32
+    pub(super) fn rows(&self) -> impl Iterator<Item = usize> + use<> {
+        let (bottom, top) = (self.notes.y + self.notes.height, self.notes.y);
+        self.ladder.at(self.place(bottom))..=self.ladder.at(self.place(top))
     }
 
-    /// The row of `semitone`, `width` wide from `x`, cut to the notes.
-    pub(super) fn row(&self, semitone: f32, x: f32, width: f32) -> Option<Rect> {
+    /// Row `at`, `width` wide from `x`, cut to the notes.
+    pub(super) fn row(&self, at: usize, x: f32, width: f32) -> Option<Rect> {
         let height = self.row_height;
-        let rect = Rect::new(Point::new(x, self.y(semitone) - height * 0.5), Size::new(width, height));
+        let top = self.row_y(at as f32) - height * 0.5;
+        let rect = Rect::new(Point::new(x, top), Size::new(width, height));
         cut(
             rect,
             Rect::new(

@@ -2,7 +2,7 @@
 //! keeps from the canvas, and where the focus goes (note-editor.md, Where it
 //! opens; ADR-0079).
 
-use super::{below_id, close_id, dock_id, edge_id, editor_id, follow_id, hear_id, list_id, snap_id};
+use super::{below_id, close_id, dock_id, edge_id, editor_id, follow_id, hear_id, list_id, rows_id, snap_id};
 use crate::dock::notes::fields::Field;
 use crate::ui_test::Ui;
 use kudelma_core::{ModuleId, Note, Notes, SlotData};
@@ -40,7 +40,13 @@ pub(super) fn notes_of(ui: &Ui, id: u32) -> Vec<Note> {
 
 /// [`PATCH`] with `notes` in module 1, which is selected by a press.
 pub(super) fn selected(notes: Vec<Note>) -> Ui {
-    let mut app = crate::tests::app_with_text(PATCH);
+    selected_with("", notes)
+}
+
+/// [`selected`], with `more` modules in the patch.
+fn selected_with(more: &str, notes: Vec<Note>) -> Ui {
+    let patch = PATCH.strip_suffix("])").expect("the list of modules is last");
+    let mut app = crate::tests::app_with_text(&format!("{patch}{more}])"));
     let slot = app.note_slot(1).expect("a Note Cycle has notes");
     let data = SlotData::Notes(Arc::new(Notes::new(notes).0));
     app.session
@@ -60,7 +66,12 @@ pub(super) fn selected(notes: Vec<Note>) -> Ui {
 
 /// [`selected`], with the dock opened by Ctrl+Enter (Cmd+Return on a Mac).
 pub(super) fn opened(notes: Vec<Note>) -> Ui {
-    let mut ui = selected(notes);
+    opened_with("", notes)
+}
+
+/// [`opened`], with `more` modules in the patch.
+pub(super) fn opened_with(more: &str, notes: Vec<Note>) -> Ui {
+    let mut ui = selected_with(more, notes);
     let _ = ui.tap(Key::Enter, Modifiers::platform_shortcut());
     // The key that opened it comes up.
     let _ = ui.hold(Modifiers::NONE);
@@ -129,6 +140,7 @@ fn no_key_of_the_dock_reaches_the_canvas() {
         close_id(),
         list_id(),
         snap_id(),
+        rows_id(),
         below_id(),
         hear_id(),
         follow_id(),

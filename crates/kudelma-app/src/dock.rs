@@ -62,6 +62,11 @@ pub(crate) fn follow_id() -> UiId {
     dock_id().with("follow")
 }
 
+/// The two-way box that chooses the rows.
+pub(crate) fn rows_id() -> UiId {
+    dock_id().with("rows")
+}
+
 /// The two-way box that chooses what the bars show.
 pub(crate) fn below_id() -> UiId {
     dock_id().with("below")
@@ -162,6 +167,7 @@ struct Model {
     choices: Vec<String>,
     chosen: Option<usize>,
     snap: usize,
+    only_scale: bool,
     shows: Below,
     hear: bool,
     follow: bool,
@@ -232,6 +238,7 @@ impl App {
             chosen: tiles.iter().position(|(id, _)| Some(*id) == self.session.dock.shown),
             choices: tiles.into_iter().map(|(_, name)| name).collect(),
             snap: self.session.dock.notes.snap.place(),
+            only_scale: self.session.dock.notes.only_scale,
             shows: self.session.dock.notes.shows,
             hear: self.session.dock.notes.hear,
             follow: self.session.dock.notes.follow,
@@ -251,6 +258,7 @@ impl App {
                 list_id(),
                 Field::Loop.id(),
                 snap_id(),
+                rows_id(),
                 below_id(),
                 hear_id(),
                 follow_id(),
@@ -330,6 +338,8 @@ impl App {
             Message::Close
         } else if *id == hear_id() {
             Message::Notes(notes::Message::Hear)
+        } else if *id == rows_id() {
+            Message::Notes(notes::Message::OnlyScale(!self.session.dock.notes.only_scale))
         } else if *id == below_id() {
             let shows = self.session.dock.notes.shows;
             Message::Notes(notes::Message::Shows(match shows {
@@ -366,6 +376,10 @@ impl App {
         let back = match key {
             Key::Left => true,
             Key::Right => false,
+            Key::Up | Key::Down if modifiers.none() && *id == rows_id() => {
+                let only = *key == Key::Down;
+                return Some(AppMessage::Dock(Message::Notes(notes::Message::OnlyScale(only))));
+            }
             Key::Up | Key::Down if modifiers.none() && *id == below_id() => {
                 let shows = if *key == Key::Up {
                     Below::Velocity
@@ -542,6 +556,10 @@ fn build(model: &Model) -> Element {
         ),
         Element::text("Snap", style::CONTROL_TEXT).colour(style::TEXT_DIM),
         list("Snap", snaps, Some(model.snap), "snap", dock.snap),
+        Element::text("Rows", style::CONTROL_TEXT).colour(style::TEXT_DIM),
+        crate::two_way::two_way("Rows", ["All", "Scale"], model.only_scale, dock.rows)
+            .key("rows")
+            .takes_first([Key::Left, Key::Right, Key::Up, Key::Down]),
         Element::text("Below", style::CONTROL_TEXT).colour(style::TEXT_DIM),
         crate::two_way::two_way("Below", Below::NAMES, model.shows == Below::Chance, dock.two_way)
             .key("below")

@@ -17,6 +17,7 @@ use kudelma_ui::paint::TextPainter;
 use kudelma_ui::{CustomEvent, CustomNodes, Moment, Out, Used};
 use kudelma_ui_core::{Cursor, IdKey, Rect};
 use std::collections::BTreeSet;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -27,12 +28,13 @@ pub(crate) mod fields;
 mod keys;
 mod layout;
 mod pointer;
+mod rows;
 mod strip;
 mod words;
 
 pub(crate) use edits::{Below, Nudge};
 pub(crate) use layout::Snap;
-use layout::{HIGHEST, LOWEST};
+use rows::Rows;
 
 /// Semitones in one unit of pitch, 0.1 per octave.
 const SEMITONES: f32 = 120.0;
@@ -65,6 +67,11 @@ pub(crate) struct View {
     pub(super) hear: bool,
     /// The view goes with the now line.
     pub(super) follow: bool,
+    /// Only the rows of the scale show.
+    pub(super) only_scale: bool,
+    /// Pitches whose rows stay while a drag or the keys move notes, in
+    /// semitones: a row that went away under the pointer would move the rest.
+    kept: Vec<f32>,
     /// The selected notes, by their place in the phrase.
     pub(super) selected: BTreeSet<usize>,
     /// The note the keys are on.
@@ -91,6 +98,8 @@ impl Default for View {
             snap: Snap::Beat,
             hear: true,
             follow: true,
+            only_scale: false,
+            kept: Vec::new(),
             selected: BTreeSet::new(),
             at: None,
             held: false,
@@ -108,6 +117,7 @@ impl View {
         self.held = false;
         self.below = false;
         self.draft = None;
+        self.kept.clear();
     }
 
     /// Forgets what is past the end of a phrase of `count` notes, as an undo
@@ -146,6 +156,8 @@ pub(crate) enum Message {
     Below(bool),
     /// The bars show this.
     Shows(Below),
+    /// Only the scale's rows, or every row.
+    OnlyScale(bool),
     /// A number field goes to this place on its travel.
     Slide(Field, f32),
     /// The drag of a number field, or its group of keys, is over.
@@ -226,6 +238,8 @@ struct Phrase {
     most: u32,
     /// The time signature its bars have.
     signature: TimeSignature,
+    /// The rows it is drawn on.
+    rows: Rc<Rows>,
 }
 
 impl Phrase {
@@ -266,9 +280,10 @@ impl Editor for NoteEditor {
         name.map_or_else(String::new, |(_, name)| format!("Notes of {name}"))
     }
 
-    fn extent(&self, _app: &App) -> f32 {
+    fn extent(&self, app: &App) -> f32 {
         let dock = crate::style::DOCK;
-        dock.strip + dock.ruler + dock.below + (HIGHEST - LOWEST + 1.0) * dock.row
+        let rows = app.phrase().map_or(0, |phrase| phrase.rows.last() + 1);
+        dock.strip + dock.ruler + dock.below + rows as f32 * dock.row
     }
 
     fn event(&mut self, app: &App, event: &CustomEvent, moment: &Moment, out: &mut Out<'_, crate::Message>) -> Used {
@@ -388,17 +403,28 @@ impl App {
         let FaceDraw::Phrase(draw) = node.descriptor.face()?.1.draws else {
             return None;
         };
+        let newest = self.session.grid.newest_notes(module, slot);
+        let notes = newest.or_else(|| crate::faces::phrase::clip(&draw, node))?;
         Some(Phrase {
             module,
-            notes: self
-                .session
-                .grid
-                .newest_notes(module, slot)
-                .or_else(|| crate::faces::phrase::clip(&draw, node))?,
+            rows: Rc::new(self.note_rows(notes.notes())),
+            notes,
             bars: crate::faces::phrase::bars(&draw, node)?,
             most: node.descriptor.params[crate::faces::phrase::length_index(&draw, node)?].max as u32,
             signature: crate::scene::played_signature(controller),
         })
+    }
+
+    /// The rows for `notes`: the patch's tuning, or its scale's notes alone.
+    fn note_rows(&self, notes: &[Note]) -> Rows {
+        let view = &self.session.dock.notes;
+        let (tuning, scale) = crate::chord_lists::patch_scale(&self.session.controller);
+        let rows = Rows::new(&tuning, scale);
+        if !view.only_scale {
+            return rows;
+        }
+        let pitches = notes.iter().map(|note| note.pitch * SEMITONES);
+        rows.only(scale, pitches.chain(view.kept.iter().copied()))
     }
 
     /// Where the phrase shown is, and which of its notes sound.
@@ -433,26 +459,43 @@ impl App {
             hear,
             follow,
             shows,
+            only_scale,
             ..
         } = self.session.dock.notes;
-        let mut view = View {
+        let view = View {
             snap,
             hear,
             follow,
             shows,
+            only_scale,
             ..View::default()
         };
-        if let Some(phrase) = self.phrase() {
-            view.span = phrase.end().min(BARS_AT_FIRST * phrase.bar()) * (1.0 + AFTER_THE_END);
-            let pitches = || phrase.notes().iter().map(|note| note.pitch * SEMITONES);
-            if !phrase.notes().is_empty() {
-                let (low, high) = (pitches().fold(f32::MAX, f32::min), pitches().fold(f32::MIN, f32::max));
-                view.middle = (low + high) * 0.5;
-                // A row more at each end, so no note is at the edge.
-                view.rows = high - low + 3.0;
-            }
-        }
         self.session.dock.notes = view;
+        self.fit_rows(true);
+        let Some(phrase) = self.phrase() else { return };
+        self.session.dock.notes.span = phrase.end().min(BARS_AT_FIRST * phrase.bar()) * (1.0 + AFTER_THE_END);
+    }
+
+    /// Makes the rows as high as lets the notes of the phrase fit. Puts those in
+    /// the middle where all of them do, and with `centred` always.
+    fn fit_rows(&mut self, centred: bool) {
+        let Some(phrase) = self.phrase().filter(|phrase| !phrase.notes().is_empty()) else {
+            return;
+        };
+        let places = || {
+            phrase
+                .notes()
+                .iter()
+                .map(|note| phrase.rows.place(note.pitch * SEMITONES))
+        };
+        let (low, high) = (places().fold(f32::MAX, f32::min), places().fold(f32::MIN, f32::max));
+        let height = self.notes_height();
+        let view = &mut self.session.dock.notes;
+        // A row more at each end, so no note is at the edge.
+        view.rows = high - low + 3.0;
+        if centred || view.rows * layout::row_height(view, height) <= height {
+            view.middle = phrase.rows.semitone((low + high) * 0.5);
+        }
     }
 
     /// Puts the keys on the first note, while they are on none.
@@ -506,6 +549,7 @@ impl App {
             Message::Select { notes, at } => {
                 let view = &mut self.session.dock.notes;
                 view.selected = notes;
+                view.kept.clear();
                 view.held &= view.at == at;
                 view.at = at;
                 self.arrow_event(ArrowEvent::End);
@@ -520,7 +564,12 @@ impl App {
                 view.at = (view.at.filter(|at| notes.contains(at))).or_else(|| in_time().find(|at| notes.contains(at)));
                 view.selected = notes;
             }
-            Message::Put { notes, first, select } => self.put_notes(&phrase, notes, first, select),
+            Message::Put { notes, first, select } => {
+                if first {
+                    self.keep_rows(&phrase);
+                }
+                self.put_notes(&phrase, notes, first, select);
+            }
             Message::Bars { bars, first } => self.put_bars(&phrase, bars, first),
             Message::BarsDone | Message::SlideDone | Message::Forget => {}
             Message::Below(below) => {
@@ -530,18 +579,30 @@ impl App {
                 view.below = below;
                 self.hint_at_the_pane();
             }
+            Message::OnlyScale(only) => {
+                self.session.dock.notes.only_scale = only;
+                self.fit_rows(false);
+                self.show_note();
+            }
             Message::Shows(shows) => self.session.dock.notes.shows = shows,
             Message::Slide(field, position) => self.slide_field(&phrase, field, position),
             Message::Open(field, start) => self.open_field(field, start),
             Message::Type(field, text) => self.type_field(field, text),
             Message::Enter => self.submit_field(),
-            Message::Release => self.grid_release(true, Duration::ZERO),
-            Message::Cancel => self.grid_cancel(),
+            Message::Release => {
+                self.session.dock.notes.kept.clear();
+                self.grid_release(true, Duration::ZERO);
+            }
+            Message::Cancel => {
+                self.session.dock.notes.kept.clear();
+                self.grid_cancel();
+            }
             Message::Nudge(nudge) => self.nudge_notes(&phrase, nudge),
             Message::KeyUp => self.arrow_event(ArrowEvent::Released(self.clock.now())),
             Message::Hold(held) => {
                 self.arrow_event(ArrowEvent::End);
                 self.session.dock.notes.held = held;
+                self.session.dock.notes.kept.clear();
                 self.alerts.announce(if held { words::HELD } else { words::LET_GO });
                 self.hint_at_the_pane();
             }
@@ -651,16 +712,24 @@ impl App {
     fn nudge_notes(&mut self, phrase: &Phrase, nudge: Nudge) {
         let view = &self.session.dock.notes;
         let step = view.snap.step(phrase.bar(), phrase.beat());
-        let next = edits::nudged(phrase.notes(), &view.selected, nudge, step);
+        let next = edits::nudged(phrase.notes(), &view.selected, nudge, step, &phrase.rows);
         if next == phrase.notes() {
             return;
         }
         let heard = view.at.and_then(|at| newly_heard(phrase.notes(), &next, at));
+        if self.session.dock.notes.kept.is_empty() {
+            self.keep_rows(phrase);
+        }
         self.arrow_event(ArrowEvent::Step(self.clock.now()));
         self.send_notes(phrase, next, false);
         self.hear(phrase, heard);
         self.show_note();
         self.say_note(nudge);
+    }
+
+    /// Keeps the rows that the notes of `phrase` are on, until the move ends.
+    fn keep_rows(&mut self, phrase: &Phrase) {
+        self.session.dock.notes.kept = phrase.notes().iter().map(|note| note.pitch * SEMITONES).collect();
     }
 
     /// Says where the note the keys hold is now.
@@ -685,7 +754,8 @@ impl App {
         let view = &self.session.dock.notes;
         let length = view.snap.step(phrase.bar(), phrase.beat()).unwrap_or(phrase.beat());
         let after = view.at.and_then(|at| phrase.notes().get(at));
-        let added = edits::after(after, length);
+        let first = phrase.rows.row(phrase.rows.nearest(0.0)).semitone;
+        let added = edits::after(after, first, length);
         let mut notes = phrase.notes().to_vec();
         notes.push(added);
         let at = notes.len() - 1;
@@ -766,8 +836,9 @@ impl App {
         if let Some(note) = view.at.and_then(|at| phrase.notes().get(at)) {
             // A whole row stays in view above it and below it.
             let half = (rows * 0.5 - 1.5).max(0.0);
-            let pitch = note.pitch * SEMITONES;
-            view.middle = view.middle.clamp(pitch - half, pitch + half);
+            let place = phrase.rows.place(note.pitch * SEMITONES);
+            let middle = phrase.rows.place(view.middle).clamp(place - half, place + half);
+            view.middle = phrase.rows.semitone(middle);
             let last = (note.start + note.length.min(view.span) - view.span).max(0.0);
             let from = view.from.max(last).min(note.start);
             view.follow &= from == view.from;

@@ -135,7 +135,7 @@ fn count(phrase: &Phrase) -> String {
 pub(super) fn nodes(app: &App, bounds: Rect, nodes: &mut CustomNodes) {
     let Some(phrase) = app.phrase() else { return };
     let view = &app.session.dock.notes;
-    let layout = Layout::new(view, bounds);
+    let layout = Layout::new(view, &phrase.rows, bounds);
     nodes.add(["about"], Access::label(count(&phrase)), layout.ruler);
     let order = edits::in_time(phrase.notes());
     for (place, at) in order.iter().enumerate() {
@@ -175,10 +175,11 @@ pub(super) fn version(app: &App) -> u64 {
     if let Some(phrase) = app.phrase() {
         (std::sync::Arc::as_ptr(&phrase.notes), phrase.bars, phrase.module.0).hash(&mut hasher);
         phrase.beat().to_bits().hash(&mut hasher);
+        phrase.rows.hash_into(&mut hasher);
         phrase.bar().to_bits().hash(&mut hasher);
     }
     let view = &app.session.dock.notes;
     [view.from, view.span, view.middle].map(f32::to_bits).hash(&mut hasher);
-    (&view.selected, view.at, view.below, view.shows).hash(&mut hasher);
+    (&view.selected, view.at, view.below, view.shows, view.only_scale).hash(&mut hasher);
     hasher.finish()
 }

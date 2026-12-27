@@ -130,6 +130,7 @@ impl App {
             view.follow = false;
         }
         view.from = (view.from + time).clamp(0.0, layout::latest(phrase));
-        view.middle = (view.middle + rows).clamp(layout::LOWEST, layout::HIGHEST);
+        let place = phrase.rows.place(view.middle) + rows;
+        view.middle = phrase.rows.semitone(place.clamp(0.0, phrase.rows.last() as f32));
     }
 }

@@ -198,7 +198,7 @@ impl Pointer {
         let (Some(phrase), Some(at)) = (app.phrase(), moment.pointer) else {
             return Cursor::Default;
         };
-        let layout = Layout::new(&app.session.dock.notes, moment.bounds);
+        let layout = Layout::new(&app.session.dock.notes, &phrase.rows, moment.bounds);
         match under(&phrase, &layout, at) {
             Some((_, true)) => Cursor::ResizeHorizontal,
             Some((_, false)) => Cursor::Grab,
@@ -219,10 +219,10 @@ impl Pointer {
         out: &mut Out<'_, crate::Message>,
     ) -> Used {
         let Some(phrase) = app.phrase() else { return Used::No };
-        let layout = Layout::new(&app.session.dock.notes, moment.bounds);
+        let layout = Layout::new(&app.session.dock.notes, &phrase.rows, moment.bounds);
         let left = matches!(event, CustomEvent::PointerLeft);
         let over = moment.pointer.filter(|at| !left && layout.notes.contains(*at));
-        let row = |at: Option<Point>| at.map(|at| layout.semitone(at.y).round());
+        let row = |at: Option<Point>| at.map(|at| layout.semitone(at.y));
         if row(over) != row(self.over) {
             out.redraw();
         }
@@ -333,7 +333,7 @@ impl Pointer {
                 let time = layout.time(at.x).max(0.0);
                 let start = step.map_or(time, |step| (time / step + 1e-4).floor() * step);
                 let length = step.unwrap_or(phrase.beat());
-                found.push(edits::drawn(layout.semitone(at.y).round(), start, length));
+                found.push(edits::drawn(layout.semitone(at.y), start, length));
                 (Doing::Draw, BTreeSet::from([found.len() - 1]))
             }
         };
@@ -417,8 +417,9 @@ impl Pointer {
                 } else {
                     0.0
                 };
-                let rows = (layout.semitone(at.y) - layout.semitone(drag.start.y)).round();
-                edits::moved(&drag.found, &drag.chosen, by, rows)
+                let rows = (layout.place(at.y) - layout.place(drag.start.y)).round();
+                let moved = edits::moved(&drag.found, &drag.chosen, by, 0.0);
+                layout.ladder.climbed(&moved, &drag.chosen, rows)
             }
             Doing::Resize(note) => {
                 let was = drag.found[note];

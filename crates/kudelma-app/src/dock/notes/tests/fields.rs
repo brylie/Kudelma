@@ -193,7 +193,7 @@ fn the_bars_show_and_set_the_chances() {
     super::click(&mut ui, choice);
     assert_eq!(shows(&ui), Below::Chance);
     tap(&mut ui, Key::Tab, Modifiers::SHIFT);
-    for _ in 0..3 {
+    for _ in 0..4 {
         tap(&mut ui, Key::Right, Modifiers::NONE);
     }
     assert_eq!(ui.app().focus, Some(below_id()));

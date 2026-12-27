@@ -14,13 +14,14 @@ use std::time::Duration;
 mod copies;
 mod fields;
 mod keys;
+mod rows;
 mod strip;
 mod words;
 
 /// The layout of the editor on screen.
 fn layout(ui: &mut Ui) -> Layout {
     let bounds = ui.box_of(&editor_id());
-    Layout::new(&ui.app().session.dock.notes, bounds)
+    Layout::new(&ui.app().session.dock.notes, &ui.app().phrase().unwrap().rows, bounds)
 }
 
 /// Where a time and a pitch are on screen.
@@ -376,14 +377,16 @@ fn the_now_line_moves_once_a_beat_with_reduced_motion() {
 #[test]
 fn rows_are_whole_pixels() {
     let mut view = super::View::default();
+    let plain = kudelma_core::ScaleTables::DEFAULT;
+    let ladder = std::rc::Rc::new(super::rows::Rows::new(&plain.tuning, *plain.view(0).scale));
     let bounds = kudelma_ui_core::Rect::new(Point::new(0.0, 411.0), kudelma_ui_core::Size::new(900.0, 263.0));
     for (rows, middle) in [(40.0, 0.3), (17.7, 7.21), (13.0, -4.75), (1.0, 2.6)] {
         (view.rows, view.middle) = (rows, middle);
-        let layout = super::layout::Layout::new(&view, bounds);
+        let layout = super::layout::Layout::new(&view, &ladder, bounds);
         assert_eq!(layout.row_height, layout.row_height.floor());
-        for semitone in layout.rows() {
-            let top = layout.y(semitone as f32) - layout.row_height * 0.5;
-            assert!((top - top.round()).abs() < 0.01, "{semitone} with {rows} rows: {top}");
+        for at in layout.rows() {
+            let top = layout.y(ladder.row(at).semitone) - layout.row_height * 0.5;
+            assert!((top - top.round()).abs() < 0.01, "{at} with {rows} rows: {top}");
         }
     }
 }

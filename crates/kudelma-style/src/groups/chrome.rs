@@ -111,8 +111,12 @@ crate::group! {
         list: Size,
         /// The width of the Snap list.
         snap: Size,
-        /// The width of a two-way box in the title bar.
+        /// The width of the two-way box Below in the title bar.
         two_way: Size,
+        /// The width of the one for Rows, whose names are shorter.
+        rows: Size,
+        /// The width of the edge that marks the scale's root on its key.
+        root: Size,
         /// The row of number fields under the notes.
         fields: Size,
         /// How far a drag of a number field goes for one step.
