@@ -1157,7 +1157,7 @@ Both are plain data and need no GPU, so they gate on every CI job, the same on e
 - **Tests of the gallery itself:**
   - each view records the same twice, shown by the two draws of the font check, with a third draw to tell a changing view from one that reads a font;
   - a jack moved 1 px fails the gate, and the same jack unmoved passes;
-  - a move of 1/100 px and one 8-bit colour step pass, and two steps fail;
+  - a move of 1/200 px and one 8-bit colour step pass, and two steps fail;
   - role-coloured text takes a text role;
   - a view reads its preferences from its own temporary folder, "Your name" `Gallery`.
 
@@ -1441,7 +1441,7 @@ Role tokens:
 - [x] Brylie has seen `--screenshot-window` of the toolbar at the top level and inside a sub-patch, of Preferences, and of one overlay with buttons (manual, done: Brylie saw the four pictures when [#968](https://github.com/brylie/LoomDSP/pull/968) merged).
 
 - [x] Each stop of the scale of hues is a mark, 3:1 or more, on the well and on the tile, and so is every place between (tests): `every_wave_is_a_mark_on_the_well`, and the floors of `faces.scale.stops`.
-- [x] Every module with several responses in one graph gives each its small shape and its hue, at most four, in the order of its outputs, beside a name that fits whole (test): `every_sibling_response_has_its_shape_and_its_hue`.
+- [x] Every module with several responses in one graph gives each its small shape and its hue, at most four, in the order of its outputs, beside a name that shows whole, with the small overrun every port label may take (`canvas.label_overrun`) (test): `every_sibling_response_has_its_shape_and_its_hue`.
 
 ## Decisions made for this spec
 
