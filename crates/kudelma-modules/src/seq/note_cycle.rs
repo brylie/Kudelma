@@ -65,7 +65,7 @@ pub static NOTE_CYCLE: ModuleDescriptor = ModuleDescriptor {
             name: "play",
             label: "Play",
             signal: SignalType::Gate,
-            description: "A trigger plays the phrase once. A gate plays it while it is high, round and round if Loop is on. With a phase cable, it lets the notes sound.",
+            description: "A trigger plays the phrase once. With Loop on, a gate plays it round and round while it is high. With Loop off, a gate plays it once, to its end, also when the gate falls. With a phase cable, the notes sound while it is high.",
             default: PortDefault::Value(1.0),
             range: PortRange::Signal,
             channels: Channels::Downmix,
@@ -74,7 +74,7 @@ pub static NOTE_CYCLE: ModuleDescriptor = ModuleDescriptor {
             name: "reset",
             label: "Reset",
             signal: SignalType::Gate,
-            description: "A rising edge starts the phrase from its beginning while Play is high, and ends it otherwise. It also starts the chances again. With no cable, the transport's return to bar 1 resets it.",
+            description: "A rising edge starts the phrase from its beginning while Play is high, and ends it otherwise. It also starts the chances again. With no cable, the transport's return to bar 1 resets it. With a phase cable, a cable here does nothing.",
             default: PortDefault::TransportReset,
             range: PortRange::Signal,
             channels: Channels::Downmix,
@@ -230,9 +230,9 @@ impl Voices {
 }
 
 /// A note is known by its pitch: two notes of one pitch are one voice
-/// (`docs/design/module-data.md`, Notes).
+/// (`docs/design/module-data.md`, Notes). Adding 0 makes -0 the same pitch as 0.
 fn id_of(pitch: f32) -> NoteId {
-    NoteId(u64::from(pitch.to_bits()))
+    NoteId(u64::from((pitch + 0.0).to_bits()))
 }
 
 /// State for `core.seq.note-cycle`.

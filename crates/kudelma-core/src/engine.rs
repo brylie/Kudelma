@@ -15,9 +15,7 @@ use crate::display::DisplayTable;
 use crate::graph::AssignmentId;
 use crate::live::{LiveTable, NO_CELL};
 use crate::midi::{HeldSet, MidiEvent, MidiMessage};
-use crate::midi_map::{
-    ControlOutcome, ControlState, MIDI_CONTROLS, MidiControl, MidiFeedback, MidiMapOp, MidiMode, later,
-};
+use crate::midi_map::{ControlState, MIDI_CONTROLS, MidiControl, MidiFeedback};
 use crate::module::{Module, PortIo, ProcessContext};
 use crate::panic::{PanicState, PanicTrigger, TriggerWatch};
 use crate::safety::{OutputSafety, SafetyStage};
@@ -26,6 +24,7 @@ use crate::transport::{
     MidiClock, TRANSPORT_GRID, TimeSignature, Transport, TransportRequest, TransportSettings, clamp_tempo,
 };
 use input_notes::InputNotes;
+use params::set_base;
 use rtrb::{Consumer, Producer, RingBuffer};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -184,6 +183,14 @@ pub(crate) enum Command {
         /// For a mapped parameter: its control and the edit's token, so the
         /// controller can order this edit against control changes.
         edit: Option<(MidiControl, u32)>,
+        /// For a parameter a Scene can set: its cell and the edit's token
+        /// (scene.md, In the engine).
+        scene: Option<(u32, u32)>,
+    },
+    /// Asks the Scene module in `slot` for one of its scenes.
+    AskScene {
+        slot: usize,
+        scene: usize,
     },
     /// Depth, polarity, and enabled flag of one assignment. Ignored when the
     /// running schedule has no assignment with this id.
@@ -292,6 +299,10 @@ pub struct Engine {
     /// One sequence for mapped control changes and screen edits, so the
     /// controller can tell which came last.
     feedback_sequence: u32,
+    /// The values Scenes set, for the controller, and the sequence of the
+    /// last write to it.
+    scene_table: Arc<crate::scene::SceneTable>,
+    scene_sequence: u32,
     telemetry: TelemetrySender,
     /// The patch transport (ADR-0015). Not part of the schedule, so editing
     /// the patch never moves it.
@@ -330,12 +341,13 @@ pub struct Engine {
     stats: Arc<EngineStats>,
 }
 
-/// Engine-side endpoints for MIDI input, configuration, mapping feedback,
-/// and releases that survived queue pressure.
+/// Engine-side endpoints for MIDI input, configuration, mapping feedback, the
+/// values Scenes set, and releases that survived queue pressure.
 pub(crate) struct MidiChannels {
     pub input: Consumer<MidiEvent>,
     pub config: Consumer<Box<crate::MidiConfigTable>>,
     pub feedback: Arc<MidiFeedback>,
+    pub scenes: Arc<crate::scene::SceneTable>,
     pub releases: Arc<crate::midi::releases::Releases>,
 }
 
@@ -373,6 +385,8 @@ impl Engine {
             midi_states: vec![ControlState::NONE; MIDI_CONTROLS].into_boxed_slice(),
             cc_serial: 0,
             feedback_sequence: 0,
+            scene_table: midi.scenes,
+            scene_sequence: 0,
             telemetry,
             transport: Transport::new(config.sample_rate),
             midi_clock: MidiClock::default(),
@@ -527,6 +541,11 @@ impl Engine {
                     n = n.min((deadline - self.frame).min(n as u64) as usize);
                 }
             }
+            // In this order, a tempo or a start that takes effect at this
+            // frame is known before the block's length is chosen.
+            self.run_scenes();
+            self.apply_transport_request();
+            n = self.until_scene(n);
             self.input_channels = 0;
             if let Some(input) = &mut self.input {
                 let underruns = input.underruns();
@@ -541,7 +560,6 @@ impl Engine {
                     .input_overruns
                     .fetch_add(input.overruns() - overruns, Ordering::Relaxed);
             }
-            self.apply_transport_request();
             if let Some(output) = &mut self.clock_output {
                 let transport = self.transport.info(self.frame);
                 output.render(self.frame, n, transport.with_jump(transport.jumped() && !sent_jump));
@@ -923,10 +941,11 @@ impl Engine {
                         }
                     }
                     let old = std::mem::replace(&mut self.schedule, schedule);
-                    self.discard(Garbage::Schedule(old));
                     // A schedule with no fades running settles at once.
                     self.publish_fades_settled();
                     self.seed_midi_maps();
+                    self.take_scenes_from(&old);
+                    self.discard(Garbage::Schedule(old));
                     self.stats.schedule_swaps.fetch_add(1, Ordering::Relaxed);
                 }
                 Command::SwapData { swaps, tables } => self.swap_data(swaps, tables),
@@ -935,33 +954,9 @@ impl Engine {
                     index,
                     value,
                     edit,
-                } => {
-                    set_base(
-                        &mut self.slots,
-                        &mut self.schedule.fills,
-                        &self.schedule.copies,
-                        slot,
-                        index,
-                        value,
-                    );
-                    if let Some((control, token)) = edit {
-                        // The mapping on it starts again from this value. Its
-                        // id tells an edit on a mapping learned just now, and
-                        // not in this schedule yet, from one that plays.
-                        let maps = &self.schedule.midi_maps;
-                        let start = maps.partition_point(|map| map.control < control);
-                        if let Some(map) = maps[start..].first().filter(|map| {
-                            map.control == control && map.slot as usize == slot && usize::from(map.param) == index
-                        }) {
-                            let state = &mut self.midi_states[control.index()];
-                            if state.id == map.id {
-                                state.changed_elsewhere(&map.options, &map.spec, value);
-                            }
-                        }
-                        self.feedback_sequence = self.feedback_sequence.wrapping_add(1);
-                        self.midi_feedback.write_edit(control, token, self.feedback_sequence);
-                    }
-                }
+                    scene,
+                } => self.apply_edit(slot, index, value, edit, scene),
+                Command::AskScene { slot, scene } => self.ask_scene(slot, scene),
                 Command::UpdateAssignment {
                     id,
                     depth,
@@ -1171,86 +1166,6 @@ impl Engine {
             // retain that order, including across two callbacks.
             let frame = (self.frame + u64::from(event.frame)).next_multiple_of(TRANSPORT_GRID as u64);
             self.mapped_controls.push(MappedControl { frame, control, value });
-        }
-    }
-
-    /// Applies the mapped value before rendering its grid frame.
-    fn apply_mapped_control(&mut self, MappedControl { control, value, .. }: MappedControl) {
-        let maps = &self.schedule.midi_maps;
-        let start = maps.partition_point(|map| map.control < control);
-        for map in maps[start..].iter().take_while(|map| map.control == control) {
-            match self.midi_states[control.index()].control_change(&map.options, &map.spec, value) {
-                ControlOutcome::Set(base) => {
-                    set_mapped(
-                        &mut self.slots,
-                        &mut self.schedule.fills,
-                        &self.schedule.copies,
-                        map,
-                        base,
-                    );
-                    self.feedback_sequence = self.feedback_sequence.wrapping_add(1);
-                    self.midi_feedback
-                        .write(control, map.id, self.feedback_sequence, value, base);
-                }
-                ControlOutcome::Waiting => {
-                    self.feedback_sequence = self.feedback_sequence.wrapping_add(1);
-                    self.midi_feedback
-                        .write_waiting(control, map.id, self.feedback_sequence, value);
-                }
-                ControlOutcome::Nothing => {}
-            }
-        }
-    }
-
-    /// After a swap, brings each control's state and the new schedule into
-    /// step (MIDI learn, rule 2, and Mapping modes):
-    ///
-    /// - A new mapping id starts its state from the compiled value, and the
-    ///   module takes that value, so a control change a renewed mapping
-    ///   dropped stops playing as well as showing.
-    /// - A control change applied to the old schedule after the new one was
-    ///   compiled is missing from the new one's base values. Sets its result
-    ///   again, unless a screen edit came after it. The state already has it,
-    ///   so a step is not taken twice. Screen edits made after the compile are
-    ///   queued behind the swap, so they still win.
-    /// - Otherwise a compiled value that differs was changed from somewhere
-    ///   else. An unchanged one keeps the state's unrounded position, so an
-    ///   unrelated commit does not undo an encoder's small steps.
-    fn seed_midi_maps(&mut self) {
-        for map in &self.schedule.midi_maps {
-            let state = &mut self.midi_states[map.control.index()];
-            if state.id != map.id {
-                let waiting = map.options.mode == MidiMode::Pickup && !map.caught;
-                *state = ControlState::seeded(map.id, &map.spec, map.base, waiting);
-                // A renewed mapping (a new range) drops a control change the
-                // old one applied after the graph last synced: the controller
-                // never copies it, so the module goes back to the compiled
-                // value too, and what plays is what shows. For a mapping that
-                // is new, the module holds this value already.
-                set_mapped(
-                    &mut self.slots,
-                    &mut self.schedule.fills,
-                    &self.schedule.copies,
-                    map,
-                    map.base,
-                );
-                continue;
-            }
-            let entry = self.midi_feedback.read(map.control);
-            let (token, edited) = self.midi_feedback.read_edit(map.control);
-            let newest = token == 0 || later(entry.sequence, edited);
-            if entry.id == map.id && !entry.waiting && Some(entry.sequence) != map.synced && newest {
-                let value = self.midi_feedback.result(map.control);
-                set_mapped(
-                    &mut self.slots,
-                    &mut self.schedule.fills,
-                    &self.schedule.copies,
-                    map,
-                    value,
-                );
-            } else if state.value != map.base {
-                state.changed_elsewhere(&map.options, &map.spec, map.base);
-            }
         }
     }
 
@@ -1487,50 +1402,6 @@ fn output_level<'a>(slots: &'a [Option<Box<dyn Module>>], output: &OutputOp) -> 
     module.map_or(&[], |module| module.output_level())
 }
 
-/// Sets the base value of a mapped parameter and of every parameter that
-/// follows its mapping (the copies of a stacked sub-patch).
-fn set_mapped(
-    slots: &mut [Option<Box<dyn Module>>],
-    fills: &mut [ParamFill],
-    copies: &[(u32, u32)],
-    map: &MidiMapOp,
-    value: f32,
-) {
-    set_base(slots, fills, copies, map.slot as usize, usize::from(map.param), value);
-    for &(slot, param) in &map.followers {
-        set_base(slots, fills, copies, slot as usize, usize::from(param), value);
-    }
-}
-
-/// Sets a parameter's base value: on the module, and on its fill if it is
-/// modulated, where a smoothed base glides to it. A module that runs per
-/// voices and sides gets the value on every copy.
-fn set_base(
-    slots: &mut [Option<Box<dyn Module>>],
-    fills: &mut [ParamFill],
-    copies: &[(u32, u32)],
-    slot: usize,
-    index: usize,
-    value: f32,
-) {
-    for slot in std::iter::once(slot).chain(partners(copies, slot)) {
-        if let Some(module) = slots[slot].as_mut() {
-            module.set_param(index, value);
-        }
-        let slot = slot as u32;
-        let index = index as u16;
-        for fill in fills.iter_mut() {
-            if fill.slot == slot && fill.param == index {
-                fill.base = value;
-                if let Some(smooth) = fill.smooth.as_mut() {
-                    smooth.set_target(fill.mapper.spec().normalize(value));
-                }
-                break;
-            }
-        }
-    }
-}
-
 /// Fills a downmix buffer for `len` frames at `offset` (stereo spec, rule 11).
 fn run_downmix(downmix: &DownmixOp, offset: usize, len: usize) {
     // SAFETY: the compiler gives every downmix its own output buffer of
@@ -1639,6 +1510,8 @@ fn fill_param(fill: &mut ParamFill, assignments: &[AssignmentRuntime], offset: u
 }
 
 mod input_notes;
+mod params;
+mod scenes;
 mod telemetry;
 
 #[cfg(test)]

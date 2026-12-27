@@ -21,7 +21,7 @@ fn module(id: u32, x: f32, y: f32) -> ModuleView {
         id,
         title: format!("m{id}"),
         hover: crate::scene::HoverText::default(),
-        choice_icon: None,
+        family: None,
         icon: None,
         position: Point::new(x, y),
         inputs: vec![port("a"), port("b")],
@@ -448,7 +448,7 @@ fn badged(id: u32, position: Point) -> ModuleView {
         id,
         title: String::new(),
         hover: crate::scene::HoverText::default(),
-        choice_icon: None,
+        family: None,
         icon: None,
         position,
         inputs: vec![port("in")],
@@ -1116,11 +1116,13 @@ fn a_badge_gives_way_to_the_output_above_it() {
         scene.hit(scene.badge_bounds(1, 1).unwrap().center(), PORT_HIT_RADIUS),
         Hit::Badge(own)
     );
-    // Its own output's disc gives way to the badge.
+    // Its own output's disc gives way to the badge. The two meet when
+    // zoomed out a little, where the disc is larger.
+    let grown = 16.0;
     let own_jack = m.output_position(1);
     let near_own = Point::new(target.x + 1.0, target.y + target.height - 1.0);
-    assert!(near_own.distance(own_jack) < PORT_HIT_RADIUS && near_own.distance(jack) > PORT_HIT_RADIUS);
-    assert_eq!(scene.hit(near_own, PORT_HIT_RADIUS), Hit::Badge(own));
+    assert!(near_own.distance(own_jack) < grown && near_own.distance(jack) > grown);
+    assert_eq!(scene.hit(near_own, grown), Hit::Badge(own));
     // Inside the tile, beside a close neighbour, the target meets the row
     // of the output above: the row takes the press.
     let left = badged(1, Point::ORIGIN);

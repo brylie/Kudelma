@@ -1,6 +1,7 @@
 //! Showing a tile that is, or went, outside the view: the least pan that
-//! brings it in, and the slide of a tile that grew and made room
-//! (free-places.md, A tile that grows).
+//! brings it in, the slide of a tile that grew and made room
+//! (free-places.md, A tile that grows), and the camera's round while the
+//! drawing is measured.
 
 use super::*;
 
@@ -78,7 +79,7 @@ impl<'a> CanvasModel<'a> {
     pub(super) fn show_grown(&self, state: &mut CanvasInput, bounds: Rect, now: Instant, out: &mut Reaction) {
         let (key, tile) = self.grown_request;
         let new = state.grown.key.replace(key).is_some_and(|seen| seen != key);
-        let Some(tile) = tile.filter(|_| new && state.icons.is_none()) else {
+        let Some(tile) = tile.filter(|_| new) else {
             return;
         };
         if !self.reduced_motion {
@@ -101,6 +102,21 @@ impl<'a> CanvasModel<'a> {
         out.redraw();
     }
 
+    /// Pans the least distance that shows `rect`, a tile, and its `part`,
+    /// clear of the patch map, and reports the new camera. Nothing when it
+    /// shows already.
+    pub(super) fn reveal(&self, state: &mut CanvasInput, rect: Rect, part: Rect, bounds: Rect, out: &mut Reaction) {
+        let view = Rect::new(Point::ORIGIN, bounds.size());
+        let map = self.map_in_view(state.camera, bounds);
+        if let Some(camera) = reveal_clear_of(state.camera, rect, part, view, map) {
+            state.camera = camera;
+            state.animation = None;
+            self.hold_panel(state, bounds.size());
+            out.emit(CanvasEvent::Camera(state.camera));
+            out.redraw();
+        }
+    }
+
     /// The box of the patch map over the canvas, in the canvas's own
     /// coordinates.
     pub(super) fn map_in_view(&self, camera: Camera, bounds: Rect) -> Option<Rect> {
@@ -112,6 +128,23 @@ impl<'a> CanvasModel<'a> {
     /// The dashed outline of a tile that grew, on its way to its new place.
     pub(super) fn grown_outline(&self, state: &CanvasInput) -> Option<Rect> {
         state.grown.slide.as_ref().map(Slide::outline)
+    }
+}
+
+/// A slow figure-eight pan around the starting view, with a zoom swing
+/// unless the run asked for one zoom (`steady`).
+pub(super) fn animated(base: Camera, size: Size, t: f32, steady: bool) -> Camera {
+    let centre = base.to_world(Point::new(size.width * 0.5, size.height * 0.5));
+    let swing = if steady { 0.0 } else { 0.4 * (t * 0.45).sin() };
+    let zoom = (base.zoom * (1.0 + swing)).clamp(crate::camera::MIN_ZOOM, crate::camera::MAX_ZOOM);
+    let reach = 0.25 * size.width / base.zoom;
+    let target = Point::new(
+        centre.x + reach * (t * 0.31).sin(),
+        centre.y + 0.5 * reach * (t * 0.62).sin(),
+    );
+    Camera {
+        origin: Point::new(target.x - size.width * 0.5 / zoom, target.y - size.height * 0.5 / zoom),
+        zoom,
     }
 }
 

@@ -397,7 +397,8 @@ fn a_layer_level_refuses_pastes_of_modules_and_cables() {
 }
 
 /// The mode rows draw and their controls work through the view: Add member
-/// from a click, then Stereo spread on a stack from a click.
+/// from a click, a member's × from a click, then Stereo spread on a stack
+/// from a click.
 #[test]
 fn the_mode_rows_draw_and_answer_clicks() {
     let mut app = app_with(VOICE);
@@ -412,10 +413,17 @@ fn the_mode_rows_draw_and_answer_clicks() {
     let mut ui = crate::ui_test::Ui::with_app(app);
     ui.click_text("Add member");
     assert_eq!(ui.app().session.hierarchy.members_of(ModuleId(2)).len(), 2);
-    assert!(ui.text("Members").is_some() && ui.text("Remove").is_some());
-    ui.send(AppMessage::Mode(Message::RemoveMember(
-        ui.app().session.hierarchy.members_of(ModuleId(2))[1].0,
-    )));
+    assert!(ui.text("Members").is_some());
+    let second = ui.app().session.hierarchy.members_of(ModuleId(2))[1].0;
+    let row = crate::inspector::ids::part(&crate::inspector::ids::panel(2), "members").with(second);
+    let remove = row.with("remove");
+    let named = ui.a11y_tree().node_by_id(&remove).name().map(str::to_owned);
+    assert!(
+        named.is_some_and(|name| name.starts_with("Remove ")),
+        "the × says what it removes"
+    );
+    ui.click_at(&remove);
+    assert_eq!(ui.app().session.hierarchy.members_of(ModuleId(2)).len(), 1);
     ui.send(AppMessage::Mode(Message::SetMode {
         tile: 2,
         mode: Mode::Stack,

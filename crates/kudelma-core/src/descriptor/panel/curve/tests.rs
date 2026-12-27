@@ -225,3 +225,18 @@ fn a_bad_curve_slot_is_the_slot_checks_to_name() {
     assert!(module.check_panel().is_ok(), "{:?}", module.check_panel());
     assert!(BAD[0].problem().is_some());
 }
+
+/// A played amount needs a live position, and is a display value.
+#[test]
+fn a_played_amount_is_checked() {
+    let check = |spec: CurveWidget| module(panel(vec![Widget::curve(0, 0, "curve", kept(spec))])).check_panel();
+    let plain = CurveWidget::new(9, 6, "time", "level");
+    let plays: crate::descriptor::CurvePlays = |drawn, x, amount| drawn(x) * amount;
+    assert!(check(plain.position("place").played("place", plays)).is_ok());
+    let alone = check(plain.played("place", plays)).unwrap_err().to_string();
+    assert!(alone.contains("needs a live position"), "{alone}");
+    let unknown = check(plain.position("place").played("none", plays))
+        .unwrap_err()
+        .to_string();
+    assert!(unknown.contains("is a display value of this module"), "{unknown}");
+}

@@ -76,6 +76,18 @@ impl Slope {
         K_MAX[self.tap()]
     }
 
+    /// The feedback gain at which the loop starts to ring by itself, or
+    /// `None` for two stages, which never turn the signal far enough round.
+    /// It is `1 / cos(pi / N)^N` for `N` stages.
+    #[inline]
+    pub fn rings_from(self) -> Option<f32> {
+        match self {
+            Self::Db12 => None,
+            Self::Db18 => Some(8.0),
+            Self::Db24 => Some(4.0),
+        }
+    }
+
     /// The output tap: after stage 2, 3, or 4.
     #[inline]
     fn tap(self) -> usize {

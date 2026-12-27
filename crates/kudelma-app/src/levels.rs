@@ -1044,7 +1044,7 @@ impl App {
         let session = &self.session;
         let tile = session.hierarchy.tile(session.controller.graph(), ModuleId(module));
         let own = |label: &str, message: Message| (label.to_string(), message);
-        match tile {
+        let mut items = match tile {
             Some(Tile::Instance(_)) => {
                 let mut items = vec![own("Open", Message::OpenTile(module))];
                 items.push(own("Dissolve sub-patch", Message::DissolveSubPatch(module)));
@@ -1112,7 +1112,10 @@ impl App {
                 items.extend(self.make_slot_items(module));
                 items
             }
-        }
+        };
+        // After Help or Open, which a player looks for first.
+        items.insert(1, own("Join…", Message::OpenJoin(module)));
+        items
     }
 
     /// The swaps of every slot a surface control of the sub-patch tile

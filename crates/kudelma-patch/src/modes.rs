@@ -244,9 +244,13 @@ impl SubPatch {
             if let Some(module) = self.modules.iter().find(|m| !m.is_instance()) {
                 return Some(format!("module {} is not a sub-patch", module.id));
             }
-            if !self.cables.is_empty() || !self.modulation.is_empty() || !self.midi.is_empty() {
+            if !self.cables.is_empty()
+                || !self.modulation.is_empty()
+                || !self.midi.is_empty()
+                || !self.scenes.is_empty()
+            {
                 return Some(format!(
-                    "a {} holds only its members: no cables, modulation, or MIDI mappings",
+                    "a {} holds only its members: no cables, modulation, MIDI mappings, or Scenes",
                     self.mode.word()
                 ));
             }

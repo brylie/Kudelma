@@ -106,6 +106,9 @@ pub struct Select {
     pub(crate) places: Arc<[usize]>,
     /// An icon before each option's label, or none ([`Select::icons`]).
     pub(crate) icons: Option<OptionIcons>,
+    /// True when a label too long for the box is cut in its middle
+    /// ([`Select::cut_middle`]).
+    pub(crate) cut: bool,
 }
 
 /// The icons before the options' labels ([`Select::icons`]).
@@ -156,6 +159,7 @@ impl Select {
             separator: None,
             places: Arc::new([]),
             icons: None,
+            cut: false,
         }
     }
 
@@ -193,6 +197,15 @@ impl Select {
             ..Padding::default()
         });
         Element::row([icon, label]).spacing(icons.gap)
+    }
+
+    /// Lets the box get narrower than its label, whose middle then gives way
+    /// to "…", clear of the mark, as [`Element::cut_middle`] does. For a list
+    /// of names a player gives, whose length has no limit.
+    #[must_use]
+    pub fn cut_middle(mut self) -> Self {
+        self.cut = true;
+        self
     }
 
     /// Tells the app `places[row]` when row `row` is chosen, in place of the
@@ -655,6 +668,7 @@ pub(crate) fn select_children(select: &Select) -> Vec<Element> {
         (Some((prompt, colour)), None) => Element::text(prompt.clone(), style.text).colour(*colour),
         _ => {
             let label = Element::text(select.label(), style.text).colour(style.colour);
+            let label = if select.cut { label.cut_middle() } else { label };
             select.with_icon(select.chosen, label, false)
         }
     }

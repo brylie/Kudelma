@@ -68,7 +68,7 @@ fn write_capture(ui: &mut Ui, dir: &Path, name: &str) {
 }
 
 /// The accessibility tree as text, one node a line, indented by depth.
-fn tree_text(ui: &mut Ui) -> String {
+pub(crate) fn tree_text(ui: &mut Ui) -> String {
     let tree = ui.a11y_tree();
     let mut text = String::new();
     write_node(&mut text, tree.root(), 0);

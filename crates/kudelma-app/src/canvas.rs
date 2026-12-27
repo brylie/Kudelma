@@ -169,8 +169,8 @@ struct FocusKey {
     edited: Option<UiId>,
     typed: Option<(u32, usize)>,
     covered: bool,
-    /// True while icons view shows, where a part's focus is its icon's.
-    icons: bool,
+    /// True far out, where a part's focus is its tile's.
+    far: bool,
 }
 
 impl CanvasElement {
@@ -225,7 +225,7 @@ impl CanvasElement {
             edited: self.edited_part(app),
             typed,
             covered: !app.pointer_reaches_window(),
-            icons: app.session.icons.shown,
+            far: app.session.far.shown,
         }
     }
 
@@ -268,11 +268,11 @@ impl CanvasElement {
         if self.view == View::Pane {
             return part;
         }
-        // In icons view only the icons have nodes: a focused port, control,
-        // or field is held by its module's icon, and has the focus again
-        // on the way in (zoom-to-icons.md, rule 18).
+        // Far out only the tiles have nodes: a focused port, control, or
+        // field is held by its module's tile, and has the focus again on the
+        // way in (zoom.md, rule 21).
         let part = match part {
-            Some(id) if app.session.icons.shown => {
+            Some(id) if app.session.far.shown => {
                 let canvas = crate::a11y::tree::canvas_id();
                 let module = match id.keys().get(canvas.keys().len()) {
                     Some(IdKey::Number(module)) if id.keys().len() > canvas.keys().len() + 1 => {
@@ -619,17 +619,20 @@ impl Custom<App> for CanvasElement {
         }
         let snapshot = app.ui_snapshot();
         let ids = app.a11y_canvas_ids(&snapshot, Some(view));
-        let icons = app.session.icons.map.as_ref();
         access::canvas_nodes(
             self.view,
             &snapshot,
             &view,
-            icons,
+            &app.session.far.tiles,
             typed.as_ref(),
             list.as_ref(),
             &ids,
             nodes,
         );
+        let button = self.input.join_button(bounds).filter(|_| self.view == View::Canvas);
+        if let Some((name, place)) = app.join_name().zip(button) {
+            access::join_node(name, place, nodes);
+        }
     }
 
     /// What the canvas's nodes read beyond live values, as one number:
@@ -669,6 +672,7 @@ impl Custom<App> for CanvasElement {
             // slider a screen reader focused.
             (app.a11y.curve, app.a11y.curve_level).hash(&mut hash);
             app.map_view().is_some().hash(&mut hash);
+            app.join.version.hash(&mut hash);
             app.pointer_reaches_window().hash(&mut hash);
             // Whether a panel covers the widgets' nodes, and which tile the
             // larger view takes from the canvas (a11y.rs, `a11y_widget_ids`).
@@ -684,13 +688,9 @@ impl Custom<App> for CanvasElement {
                 .map(|shown| (shown.module, shown.widget))
                 .hash(&mut hash);
             app.session.pane.edit.version().hash(&mut hash);
-            // Icons view, its camera, and the map its nodes are placed by.
+            // The far steps, and the words the tiles say there.
             let view = self.input.view(Rect::default());
-            view.icons
-                .map(|icons| (icons.origin.x.to_bits(), icons.origin.y.to_bits(), icons.zoom.to_bits()))
-                .hash(&mut hash);
-            let map = app.session.icons.map.as_ref();
-            map.map(|map| (map.key, map.swaps, map.said)).hash(&mut hash);
+            (view.far, app.session.far.tiles.key).hash(&mut hash);
             let camera = view.camera;
             (
                 camera.origin.x.to_bits(),
@@ -931,8 +931,15 @@ impl App {
     /// last input that moved the focus or the selection was a key or a
     /// screen reader, the canvas holds the runtime's focus, and no port of
     /// it is followed. A control on it that has the focus takes the ring
-    /// itself (one ring at a time), which the canvas sees.
+    /// itself (one ring at a time), which the canvas sees. In the far steps,
+    /// which draw no port, the tile of the followed port has the focus
+    /// (zoom.md, rule 13).
     pub(crate) fn focused_tile(&self) -> Option<u32> {
+        if self.session.far.shown
+            && let Some(port) = self.session.outline.focus_port
+        {
+            return (self.focus_by_key && self.canvas_has_focus()).then_some(port.module);
+        }
         let mut selected = self.session.selection.iter();
         let (Some(&tile), None) = (selected.next(), selected.next()) else {
             return None;
@@ -943,10 +950,11 @@ impl App {
 
     /// The port the keys follow, whose row draws the focus ring: on the
     /// same terms as [`App::focused_tile`], the last move was by key and
-    /// the canvas holds the runtime's focus (visual-system.md, Jacks).
+    /// the canvas holds the runtime's focus (visual-system.md, Jacks). None
+    /// in the far steps, where its tile has the focus.
     pub(crate) fn focused_port(&self) -> Option<kudelma_canvas::PortRef> {
         let port = self.session.outline.focus_port?;
-        (self.focus_by_key && self.canvas_has_focus()).then_some(port)
+        (!self.session.far.shown && self.focus_by_key && self.canvas_has_focus()).then_some(port)
     }
 
     /// The tile the canvas draws at Full at every zoom: the one the keyboard
@@ -1102,8 +1110,10 @@ impl App {
             .grown_request(self.session.growth.shown.0, self.session.growth.shown.1)
             .expose_tip(self.pane_open.then_some(crate::pane::edit::expose::EXPOSE_TIP))
             .expose_check(|module, widgets| self.shows_expose_tip(module, widgets))
+            .join_check(|from, to| self.join_check(from, to), |pairs| self.join_together(pairs))
+            .join_request(self.join.request)
             .animate(self.animating)
-            .icons(self.session.icons.map.as_ref());
+            .far_tiles(Some(&self.session.far.tiles));
         if let Some(still) = self.still {
             model = model.still(still);
         }
@@ -1115,7 +1125,7 @@ impl App {
 }
 
 pub(crate) mod access;
-pub(crate) mod icons;
+pub(crate) mod far;
 mod view;
 
 pub(crate) use access::{canvas_access, canvas_nodes};

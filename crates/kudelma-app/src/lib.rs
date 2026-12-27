@@ -71,6 +71,7 @@ mod input_owner;
 mod input_session;
 mod input_watch;
 mod inspector;
+mod join;
 #[cfg(test)]
 mod key_order_tests;
 mod key_track;
@@ -119,6 +120,7 @@ mod qa_tests;
 mod question;
 mod recent;
 mod recovery;
+mod row_types;
 mod runtime_app;
 mod runtime_fields;
 #[cfg(test)]
@@ -439,7 +441,10 @@ enum Message {
         widget: usize,
     },
     /// Tab from the larger view's Close: back to its widget.
-    LargerWidget,
+    LargerWidget {
+        /// True to its last stop, false to its first.
+        back: bool,
+    },
     /// Show another of the sets a grid in the larger view can show, from 0,
     /// as its list picks.
     LargerLane(usize),
@@ -538,6 +543,8 @@ enum Message {
     OpenLevel(kudelma_patch::ModulePath),
     /// Open the sub-patch tile with this id.
     OpenTile(u32),
+    /// "Join…" of a tile's menu: what J does, for this tile (join.md).
+    OpenJoin(u32),
     /// Make a sub-patch of the selection and this tile (the tile menu).
     MakeSubPatch(u32),
     /// Dissolve this sub-patch tile (the tile menu).
@@ -664,7 +671,7 @@ enum Message {
     Autosave,
     /// Time to check whether a ghost mark has run out.
     MidiGhosts,
-    /// Time to say the live choices of icons view's icons.
+    /// Time to say the live choices of the far tiles' icons.
     ChoiceWords,
     /// A MIDI control change arrived.
     Midi,
@@ -776,12 +783,6 @@ enum Message {
     Licence(licence_chooser::Message),
     /// A message for the open patches browser.
     Patches(patches::Message),
-    /// Icons view's map, built as background work for request `request`
-    /// (`canvas/icons.rs`).
-    IconMap {
-        request: u64,
-        map: Box<kudelma_canvas::IconMap>,
-    },
     /// An answer or a key for the open question (`docs/design/files.md`).
     Question(question::Message),
     /// File › Open recent.
@@ -1028,8 +1029,6 @@ impl Message {
             | Self::WindowRescaled
             | Self::SystemMotion
             | Self::SystemContrast
-            // Icons view's map: what the screen shows.
-            | Self::IconMap { .. }
             | Self::ToolbarMeasured(_)
             // It only says a refused paste in the status line.
             | Self::FieldPasteRefused
@@ -1113,13 +1112,14 @@ impl Message {
             | Self::CloseHelp
             | Self::CloseLarger
             | Self::OpenLarger { .. }
-            | Self::LargerWidget
+            | Self::LargerWidget { .. }
             | Self::LargerLane(_)
             | Self::HelpExample
             | Self::HelpLink(_)
             | Self::CloseTileMenu
             | Self::OpenLevel(_)
             | Self::OpenTile(_)
+            | Self::OpenJoin(_)
             | Self::MakeSubPatch(_)
             | Self::DissolveSubPatch(_)
             | Self::SaveToLibrary(_)
@@ -1323,6 +1323,9 @@ struct App {
     /// The accessibility tree's node IDs and whether a screen reader
     /// listens. It belongs to the window, so it stays when the patch changes.
     a11y: a11y::Access,
+    /// The suggestion to join two modules. The canvas keeps the count of
+    /// requests it has seen, so it stays when the patch changes.
+    join: join::Join,
     /// The effects this update returns, from code deep in a call chain
     /// (`App::effect`). Empty between updates.
     effects: kudelma_ui::Effects<Message>,
@@ -1560,7 +1563,7 @@ impl App {
             self.rig.midi.following_clock.as_deref(),
         );
         self.session.mode_key = scene::mode_key(&self.session.controller);
-        self.refresh_icons();
+        self.refresh_far();
         self.refresh_pane();
         self.release_lost_holds();
         self.refresh_values();
@@ -2436,7 +2439,6 @@ impl App {
         match message {
             Message::Browser(message) => self.browser_message(message),
             Message::Patches(message) => self.patches_message(message),
-            Message::IconMap { request, map } => self.icon_map_built(request, *map),
             Message::Question(message) => {
                 self.question_message(message);
             }
@@ -2985,6 +2987,7 @@ impl App {
             } => self.crossing_menu(tile, widget, cell, item),
             Message::ResetCounts(id) => self.reset_counts(id),
             Message::OpenLevel(level) => self.show_level(&level),
+            Message::OpenJoin(id) => self.open_join_on(id),
             Message::OpenTile(id) => {
                 self.overlays.close_tile_menu();
                 self.open_tile(id);
@@ -3067,7 +3070,7 @@ impl App {
             Message::DismissJump => self.session.outline.close_jump(),
             Message::PatchInfo(message) => self.patch_info_message(message),
             Message::Licence(message) => self.licence_message(message),
-            Message::Patches(_) | Message::Question(_) | Message::IconMap { .. } => {}
+            Message::Patches(_) | Message::Question(_) => {}
             // From the runtime this comes as `recent::Message::Open`, which
             // knows the key from the pointer (`runtime_app.rs`); from a
             // script or a test it opens as the pointer would.
@@ -3094,7 +3097,7 @@ impl App {
                 self.overlays.close_tile_menu();
                 self.open_larger(self.view_of_tile(tile), tile, widget);
             }
-            Message::LargerWidget => self.focus_larger_widget(),
+            Message::LargerWidget { back } => self.focus_larger_widget(back),
             Message::LargerLane(lane) => self.pick_larger_lane(lane),
             Message::RowDrag(row, phase, at) => self.row_drag(row, phase, at),
             Message::TogglePane => self.toggle_pane(),

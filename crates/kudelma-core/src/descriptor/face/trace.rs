@@ -219,6 +219,42 @@ pub struct TraceDraw {
     pub range: Option<TraceRange>,
     /// Its marks, from the parameters.
     pub marks: TraceMarks,
+    /// What it draws in place of the trace while its input has no cable:
+    /// the answer to one step; `None` keeps the trace.
+    pub step: Option<StepDraw>,
+    /// The display value of the gap between two clocks, in seconds, for a
+    /// face that follows a clock: 0 while none runs, and below 0 while only
+    /// one has come. Its words stand in a row under the lane, and a white dot
+    /// marks what comes out now (module-faces.md, A clock's gap). `None` for
+    /// every other trace.
+    pub gap: Option<&'static str>,
+}
+
+/// The answer to one step up and one down, for a module that limits how fast
+/// its input moves (module-faces.md, The step answer). Each slope is
+/// straight and takes its time for a change of 1, the step's height.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StepDraw {
+    /// The input whose cable brings the trace back.
+    pub input: &'static str,
+    /// The parameters of the time up and the time down, in seconds.
+    pub times: [&'static str; 2],
+}
+
+impl StepDraw {
+    /// Checks the answer against its module: its input, and its two times,
+    /// which are in seconds.
+    fn check(&self, d: &crate::ModuleDescriptor) -> Result<(), String> {
+        if d.input_index(self.input).is_none() {
+            return Err(format!("a step answer to `{}`: no such input", self.input));
+        }
+        for name in self.times {
+            if !d.params.iter().any(|p| p.name == name && p.unit == "s" && p.min > 0.0) {
+                return Err(format!("a step answer takes `{name}`: no such time in seconds"));
+            }
+        }
+        Ok(())
+    }
 }
 
 impl TraceDraw {
@@ -229,8 +265,8 @@ impl TraceDraw {
 
     /// The registry's rules for a time trace on `d`'s panel: 1 to
     /// [`MAX_TRACE_LINES`] lines, each naming a port of `d`; something that
-    /// comes out, bright or in its lane; a threshold only from an input; no
-    /// handles; and the time trace kind (module-faces.md, The time trace).
+    /// comes out, bright or in its lane; a threshold only from an input;
+    /// no handles; and the time trace kind (module-faces.md, The time trace).
     pub(crate) fn check(&self, d: &crate::ModuleDescriptor, face: &crate::FaceSpec) -> Result<(), String> {
         if self.lines.is_empty() || self.lines.len() > MAX_TRACE_LINES {
             return Err(format!(
@@ -269,8 +305,16 @@ impl TraceDraw {
         {
             return Err("a time trace's threshold is an input it measures against".to_string());
         }
+        if let Some(gap) = self.gap
+            && (!face.reads.contains(&gap) || d.display_index(gap).is_none())
+        {
+            return Err(format!("a time trace says `{gap}`, so it must read that display"));
+        }
+        if let Some(step) = self.step {
+            step.check(d)?;
+        }
         if !face.handles.is_empty() {
-            return Err("a time trace has no handles yet: its knobs set what it shows".to_string());
+            return Err("a time trace has no handles: its knobs set what it shows".to_string());
         }
         if face.kind != crate::FaceKind::TimeTrace {
             return Err("a time trace face is of the time trace kind".to_string());
@@ -283,7 +327,10 @@ impl PartialEq for TraceDraw {
     /// Compares the visible form. Function addresses are not stable
     /// identities across codegen units.
     fn eq(&self, other: &Self) -> bool {
-        self.lines == other.lines && self.range.is_some() == other.range.is_some()
+        self.lines == other.lines
+            && self.range.is_some() == other.range.is_some()
+            && self.step == other.step
+            && self.gap == other.gap
     }
 }
 
