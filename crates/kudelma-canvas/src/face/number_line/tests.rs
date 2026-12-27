@@ -975,13 +975,16 @@ fn a_track_fills_to_the_output_under_the_arriving_mark() {
     let layout = FaceLayout::new(Rect::new(Point::ORIGIN, Size::new(220.0, 80.0)), &face);
     let mark = |kind, at| LineMark { kind, ..dot(at, false) };
     for (zero, out, arriving) in [(None, 0.6, 0.8), (Some(0.5), 0.25, 0.1)] {
-        let picture = LinePicture {
+        let mut picture = LinePicture {
             track: true,
             levels: Levels::Track,
             zone: None,
             zero,
             ..picture()
         };
+        for (tick, label) in picture.rulers[0].ticks.iter_mut().zip(["-1", "0", "1"]) {
+            tick.label = label.into();
+        }
         let from = zero.unwrap_or(0.0);
         let live = [mark(MarkKind::Fill { from }, out), mark(MarkKind::Arriving, arriving)];
         let shapes = marks(&layout, &picture, &live, true, &kudelma_style::DARK);
