@@ -152,13 +152,11 @@ impl CanvasModel<'_> {
         let landing = state.tile_drag.iter().flat_map(TileDrag::landing);
         let landing = landing.chain(self.grown_outline(state));
         for tile in landing.filter(|tile| tile.intersects(visible)) {
-            overlay.edges.extend(overlay::marks::dashed(
-                tile,
-                p.canvas.selection.edge * px,
-                on * px,
-                off * px,
-                p.roles.selection,
-            ));
+            // Under the port margins, so the dashes stop short of a port too.
+            overlay.edges.splice(
+                0..0,
+                overlay::marks::dashed(tile, p.canvas.selection.edge * px, on * px, off * px, p.roles.selection),
+            );
         }
     }
 }

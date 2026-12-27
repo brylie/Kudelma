@@ -53,11 +53,12 @@ impl CanvasModel<'_> {
         }
     }
 
-    /// The margin of each port of `module`: its shape in the tile's colour,
-    /// larger by the gap of the activity ring, so no line on the tile's edge
-    /// touches a port. It is layout, as the port is.
+    /// The margin of each port of `module`: its shape in the colour it sits
+    /// on, the tile's or its output band's, larger by the gap of the activity
+    /// ring, so no line on the tile's edge touches a port. It is layout, as the port is.
     fn port_margins(&self, module: &crate::ModuleView, overlay: &mut Overlay) {
         let layout = &kudelma_style::DARK;
+        let bands = module.bands();
         let inputs = module.inputs.iter().enumerate();
         let outputs = module.outputs.iter().enumerate();
         let ports = inputs
@@ -72,7 +73,12 @@ impl CanvasModel<'_> {
                 Size::new(size.0, size.1),
             );
             let radius = layout.round_jack(shape, size);
-            let fill = self.style.surfaces.tile;
+            // A band reaches the tile's right edge, where its ports sit.
+            let banded = bands
+                .iter()
+                .any(|(band, _)| centre.x == band.x + band.width && (band.y..band.y + band.height).contains(&centre.y));
+            let surfaces = &self.style.surfaces;
+            let fill = if banded { surfaces.well } else { surfaces.tile };
             overlay
                 .edges
                 .push(Shape::new(rect, radius, fill, Color::TRANSPARENT, 0.0));

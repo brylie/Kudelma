@@ -5,6 +5,7 @@ use super::super::tests::module;
 use super::*;
 use crate::free_place::is_free;
 use crate::scene::ModuleView;
+use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{PointerButton, PointerEvent};
 use std::collections::BTreeSet;
 
@@ -102,4 +103,25 @@ fn a_drag_back_to_an_old_overlap_moves_nothing() {
     assert_eq!(outline(&canvas, &state), None);
     let events = send(&canvas, &mut state, PointerEvent::Released(PointerButton::Left), from);
     assert_eq!(events, [CanvasEvent::GestureEnd]);
+}
+
+/// The landing outline is under everything else on the tiles' edges, so the
+/// margins of the dragged tile's ports lie over its dashes.
+#[test]
+fn the_dashes_are_under_the_port_margins() {
+    let scene = Scene::new(vec![tile(1, 0.0), tile(2, 20.0 * GRID)], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let canvas = CanvasModel::new(&scene, &selected);
+    let mut state = CanvasInput::default();
+    let from = press(&canvas, &mut state, scene.module(1).unwrap());
+    let visible = state.camera.visible(VIEW.size());
+    let lines = crate::input::LinesCache::default();
+    let rest = canvas.overlay_in(&state, &lines, visible).edges;
+    let over = from + Vector::new(20.0 * GRID, 0.0);
+    send(&canvas, &mut state, PointerEvent::Moved, over);
+    let dragged = canvas.overlay_in(&state, &lines, visible).edges;
+    assert!(!rest.is_empty() && dragged.len() > rest.len());
+    let bytes = |shapes: &[Shape]| bytemuck::cast_slice::<_, u8>(shapes).to_vec();
+    let last = &dragged[dragged.len() - rest.len()..];
+    assert_eq!(bytes(last), bytes(&rest), "the dashes come first");
 }

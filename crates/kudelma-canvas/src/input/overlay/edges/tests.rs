@@ -72,3 +72,28 @@ fn a_ring_never_covers_the_port_it_faces() {
         }
     }
 }
+
+/// The margin of an output in a band is in the band's colour, so no lighter
+/// patch shows on the band; the inputs of the same tile keep the tile's.
+#[test]
+fn a_margin_on_a_band_is_in_the_bands_colour() {
+    let mut tile = module(1, 0.0);
+    tile.panel.bands = Some(crate::scene::BandsView {
+        symbols: vec![crate::scene::PortSymbol::Gate; tile.outputs.len()],
+        rows: vec![1],
+        from: 1,
+    });
+    // The band stands where its outputs do.
+    let (band, _) = tile.bands()[0];
+    assert!(tile.outputs.iter().enumerate().all(|(i, _)| {
+        let y = tile.output_position(i).y;
+        (band.y..band.y + band.height).contains(&y)
+    }));
+    let (inputs, outputs) = (tile.inputs.len(), tile.outputs.len());
+    assert!(inputs > 0 && outputs > 0);
+    let overlay = overlay(&Scene::new(vec![tile], Vec::new()), false);
+    let margins = &overlay.edges[overlay.edges.len() - inputs - outputs..];
+    let (tiles, bands) = margins.split_at(inputs);
+    assert!(tiles.iter().all(|m| m.fill() == packed(DARK.surfaces.tile)));
+    assert!(bands.iter().all(|m| m.fill() == packed(DARK.surfaces.well)));
+}
