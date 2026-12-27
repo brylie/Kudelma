@@ -35,7 +35,7 @@ Plays one phrase of stored notes, round and round or once.
 | **Length** (`length`) | 1 bar to 64 bars, whole numbers | 2 bars | How long the phrase is, in bars. Notes past it stay in the phrase and are silent. |
 | **Loop** (`loop`) | Off or On | On | On, the phrase goes round while Play is high. Off, it plays once. |
 | **Voices** (`voices`) | 1 to 16, whole numbers | 8 | Number of simultaneous voices. |
-| **Mode** (`mode`) | Oldest, Quietest, Legato, or Retrigger | Oldest | How notes steal voices, or how a single voice articulates notes. |
+| **Mode** (`mode`) | Oldest, Legato, or Retrigger | Oldest | How a single voice articulates notes. With more voices, the oldest note gives way. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks which notes with a chance below 100% play. The same seed plays the same way each time. |
 
 ## Panel

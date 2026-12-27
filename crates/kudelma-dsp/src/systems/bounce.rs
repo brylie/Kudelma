@@ -102,6 +102,27 @@ impl Bounce {
         }
     }
 
+    /// How far through the fall or the arc the ball is, from 0 to 1; 0 at
+    /// rest.
+    #[inline]
+    pub fn along(&self) -> f64 {
+        match self.state {
+            State::Resting => 0.0,
+            State::Falling { along } | State::Arc { along, .. } => along,
+        }
+    }
+
+    /// The height at the top of the fall or arc the ball is in: 1 in the
+    /// first fall, and 0 at rest.
+    #[inline]
+    pub fn peak(&self) -> f64 {
+        match self.state {
+            State::Resting => 0.0,
+            State::Falling { .. } => 1.0,
+            State::Arc { peak, .. } => peak,
+        }
+    }
+
     /// Moves on by `step` fall times (0 or more), keeping the share `keep`
     /// of the height at each bounce (0 to just below 1). An arc shorter than
     /// `shortest` fall times is not taken: the ball comes to rest instead.

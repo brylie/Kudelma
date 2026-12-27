@@ -1029,7 +1029,6 @@ fn the_registry_refuses_each_bad_phase_ring() {
                 form: crate::RingForm::One {
                     output,
                     words: "Cycle phase",
-                    from_transport: false,
                     follows: None,
                 },
             },
@@ -1509,6 +1508,7 @@ static BANDED: FaceSpec = FaceSpec {
         place: "place",
         band: 3,
         level: None,
+        target: None,
     }),
 };
 
@@ -1673,3 +1673,4 @@ mod stand;
 mod step_faces;
 mod sweep_faces;
 mod taps_faces;
+mod trace_faces;

@@ -248,3 +248,33 @@ fn only_random_voices_wander() {
     assert_eq!(wander(2.0, 4), 0.25);
     assert_eq!([wander(0.0, 4), wander(1.0, 4), wander(2.0, 1)], [0.0; 3]);
 }
+
+/// The sources with no `level` input build `mode` from one shared definition
+/// with three choices, and each choice reaches the allocator. Called here at
+/// run time, as above.
+#[test]
+fn the_sources_without_a_level_share_a_mode_of_three() {
+    use crate::note::{ARPEGGIATOR, CHORD_SEQUENCER, HOLD, REPEAT, STRUM};
+    use crate::{seq::NOTE_CYCLE, ui::KEYBOARD};
+    use kudelma_dsp::voice::Mode;
+    let of_one_voice = super::mode_param_of_three(super::LEGATO_OF_THREE);
+    let of_many = super::mode_param_of_three(super::OLDEST);
+    for (mode, spec) in [
+        (param!(ARPEGGIATOR, "mode"), of_one_voice),
+        (param!(KEYBOARD, "mode"), of_one_voice),
+        (param!(CHORD_SEQUENCER, "mode"), of_many),
+        (param!(HOLD, "mode"), of_many),
+        (param!(NOTE_CYCLE, "mode"), of_many),
+        (param!(REPEAT, "mode"), of_many),
+        (param!(STRUM, "mode"), of_many),
+    ] {
+        let (id, mode) = (mode.descriptor().id, *mode.spec());
+        assert_eq!(mode.options.choices, spec.options.choices, "{id}");
+        assert_eq!((mode.max, mode.default), (spec.max, spec.default), "{id}");
+        assert_eq!(mode.description, spec.description, "{id}");
+    }
+    let named = |mode: usize| (of_many.options.choices[mode], super::allocator_mode_of_three(mode));
+    assert_eq!(named(0), ("Oldest", Mode::Oldest));
+    assert_eq!(named(1), ("Legato", Mode::Legato));
+    assert_eq!(named(2), ("Retrigger", Mode::Retrigger));
+}

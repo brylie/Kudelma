@@ -11295,6 +11295,56 @@
           }
         }
       },
+      "named_gap": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The room over each lane where there are several, so their names stand clear of each other.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "above": {
+        "$type": "dimension",
+        "$value": { "value": 32, "unit": "px" },
+        "$description": "The height of the row over the plot, where an input that is measured on another scale is drawn.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "above_gap": {
+        "$type": "dimension",
+        "$value": { "value": 10, "unit": "px" },
+        "$description": "The room between that row and the plot.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "names": {
+        "$type": "dimension",
+        "$value": { "value": 48, "unit": "px" },
+        "$description": "The column left of a plot whose rows are named.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "sound": {
+        "$type": "number",
+        "$value": 0.25,
+        "$description": "How much of its signal's colour a filled sound keeps over the well: pale, so the level over it is the brightest thing there.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
       "lane_min": {
         "$type": "dimension",
         "$value": { "value": 2, "unit": "px" },
@@ -11889,6 +11939,92 @@
         }
       }
     },
+    "lane": {
+      "$description": "A lane face's rows, lines, and boxes (module-faces.md, The lane form).",
+      "gap": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The room between the upper row and the lower one.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "event": {
+        "$type": "dimension",
+        "$value": { "value": 14, "unit": "px" },
+        "$description": "The side of the square that stands for an event with no length.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "words": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The room between a box and the word beside it.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "line": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The width of a hollow box's edge, of the line for a wait, and of the line where the next gate comes.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "now": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The width of the white line where now is.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "least": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The narrowest a box is drawn, so a short gate shows.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "band": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "Boxes that start closer together than this are one band.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "wide": {
+        "$type": "dimension",
+        "$value": { "value": 40, "unit": "px" },
+        "$description": "From this width a box that sounds keeps its colour, and a white line stands in it where now is. A narrower one turns white.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      }
+    },
     "phrase": {
       "$description": "A phrase picture's names and lines (module-faces.md, The phrase picture).",
       "names": {
@@ -12464,6 +12600,29 @@
           "$type": "dimension",
           "$value": { "value": 85.25, "unit": "px" },
           "$description": "A stems face with its row of readouts: width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "lane": {
+        "$description": "A lane face with its row of words: width and height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 160, "unit": "px" },
+          "$description": "A lane face with its row of words: width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 85.25, "unit": "px" },
+          "$description": "A lane face with its row of words: width and height.",
           "$extensions": {
             "org.kudelma": {
               "kind": "size"

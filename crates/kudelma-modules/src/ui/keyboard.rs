@@ -7,11 +7,11 @@
 //! through the shared output half of a note source.
 
 use crate::note::stream::{NotePorts, NoteWriter};
-use crate::voice::{LEGATO, NOTE_INPUTS, VOICE_OUTPUTS, allocator_mode, mode_param, voices_param};
+use crate::voice::{LEGATO_OF_THREE, VOICE_OUTPUTS, allocator_mode_of_three, mode_param_of_three, voices_param};
 use kudelma_core::signal::pitch;
 use kudelma_core::{
     Module, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec, PortIo, ProcessContext, Widget,
-    input_index, output_index, param_index,
+    output_index, param_index,
 };
 use kudelma_dsp::voice::{MAX_VOICES, Note, NoteId};
 
@@ -43,11 +43,11 @@ pub static KEYBOARD: ModuleDescriptor = ModuleDescriptor {
     category: "Control",
     family: kudelma_core::Family::Interface,
     description: "A piano keyboard on the tile. Pressing keys plays notes on its own voices.",
-    inputs: &[NOTE_INPUTS[5]],
-    outputs: &VOICE_OUTPUTS,
+    inputs: &[],
+    outputs: &[VOICE_OUTPUTS[0], VOICE_OUTPUTS[1], VOICE_OUTPUTS[2]],
     params: &[
         voices_param(1.0),
-        mode_param(LEGATO),
+        mode_param_of_three(LEGATO_OF_THREE),
         ParamSpec {
             name: "octave",
             label: "Octave",
@@ -181,13 +181,12 @@ impl Default for Keyboard {
             tap_frames: 1,
             octave: 0.0,
             velocity: 0.8,
-            mode: LEGATO as usize,
+            mode: LEGATO_OF_THREE as usize,
         }
     }
 }
 
 impl Keyboard {
-    const LEVEL_IN: usize = input_index!(KEYBOARD, "level");
     const MODE: usize = param_index!(KEYBOARD, "mode");
     const OCTAVE: usize = param_index!(KEYBOARD, "octave");
     const VELOCITY: usize = param_index!(KEYBOARD, "velocity");
@@ -197,8 +196,8 @@ impl Keyboard {
         pitch: output_index!(KEYBOARD, "pitch"),
         gate: output_index!(KEYBOARD, "gate"),
         velocity: output_index!(KEYBOARD, "velocity"),
-        pressure: output_index!(KEYBOARD, "pressure"),
-        timbre: output_index!(KEYBOARD, "timbre"),
+        pressure: None,
+        timbre: None,
     };
 
     /// The note key `key` starts, at `octave` and `velocity`.
@@ -264,9 +263,9 @@ impl Keyboard {
     /// `mode` as a whole number, NaN as the default.
     fn mode_from(value: f32) -> usize {
         if value.is_nan() {
-            LEGATO as usize
+            LEGATO_OF_THREE as usize
         } else {
-            value.round().clamp(0.0, 3.0) as usize
+            value.round().clamp(0.0, KEYBOARD.params[Self::MODE].max) as usize
         }
     }
 }
@@ -290,7 +289,7 @@ impl Module for Keyboard {
         for frame in 0..io.frames() {
             let mode = mode.map_or(frame, self.mode, Self::mode_from);
             self.writer
-                .begin_frame(io, Self::LEVEL_IN, capacity, allocator_mode(mode), 1, frame);
+                .begin_frame(io, None, capacity, allocator_mode_of_three(mode), 1, frame);
             // A tap ends `tap_frames` after it started, which may be in a
             // later buffer.
             self.count_taps();

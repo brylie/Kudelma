@@ -2,7 +2,7 @@
 
 use crate::{
     CurveLines, CutoffLine, FaceBar, FaceBlend, FaceBody, FaceChain, FaceCircle, FaceContour, FaceCurve, FaceFan,
-    FaceField, FaceFork, FaceHandle, FaceKeys, FaceLamp, FaceLegend, FaceLevelCurve, FaceLevels, FaceLine,
+    FaceField, FaceFork, FaceHandle, FaceKeys, FaceLamp, FaceLane, FaceLegend, FaceLevelCurve, FaceLevels, FaceLine,
     FaceMinimums, FaceMotion, FaceNotes, FaceParts, FacePartsMeter, FacePhrase, FacePortMeter, FaceRing, FaceRows,
     FaceSings, FaceSlice, FaceSplits, FaceStack, FaceState, FaceStems, FaceTaps, FaceTrace, FaceVoices, FaceWell,
     Faces,
@@ -309,6 +309,11 @@ pub(crate) const FACES: Faces = Faces {
         input: 1.5,
         lane: 12.0,
         lane_gap: 4.0,
+        named_gap: 8.0,
+        above: 32.0,
+        above_gap: 10.0,
+        names: 48.0,
+        sound: 0.25,
         lane_min: 2.0,
         threshold_dash: [8.0, 4.0],
         threshold_width: 2.0,
@@ -375,6 +380,16 @@ pub(crate) const FACES: Faces = Faces {
         dash: [4.0, 3.0],
         line: 1.5,
     },
+    lane: FaceLane {
+        gap: 6.0,
+        event: 14.0,
+        words: 6.0,
+        line: 1.5,
+        now: 3.0,
+        least: 2.0,
+        band: 3.0,
+        wide: 40.0,
+    },
     min: FaceMinimums {
         response_curve: [160.0, 64.0],
         number_line: [160.0, 42.75],
@@ -400,6 +415,7 @@ pub(crate) const FACES: Faces = Faces {
         state_space: 96.0,
         splits: [120.0, 90.0],
         slice: [160.0, 85.25],
+        lane: [160.0, 85.25],
         stems: [160.0, 85.25],
     },
 };

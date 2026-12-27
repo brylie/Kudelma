@@ -194,6 +194,7 @@ fn a_state_spaces_handle_is_drawn_over_its_path() {
         bars: vec![true],
         live: Vec::new(),
         tether: None,
+        marks: Vec::new(),
         moving: false,
         image: false,
     });

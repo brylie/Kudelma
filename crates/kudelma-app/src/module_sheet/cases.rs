@@ -151,6 +151,12 @@ impl Case {
         self.driven()
     }
 
+    /// The case played for `seconds`.
+    const fn lasting(mut self, seconds: f32) -> Self {
+        self.seconds = Some(seconds);
+        self
+    }
+
     /// The case played with only what it holds cabled in.
     const fn played(mut self) -> Self {
         self.played = true;
@@ -253,10 +259,12 @@ mod clocks;
 mod field;
 mod filters;
 mod levels;
+mod modulation;
 mod moving;
 mod read_outs;
 mod stereo;
 mod struck;
+mod systems;
 
 use Set::{Choice, Number};
 use clocks::{FROM_CLOCK, SPAN, WARP};
@@ -264,11 +272,13 @@ use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
     acoustic, chaos, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, mix,
-    note, osc, phase, pitch, rand, route, seq, time, transport, voice,
+    note, osc, phase, phys, pitch, rand, route, seq, time, transport, voice,
 };
 use levels::AMPLIFIER;
-use read_outs::{RESONANT_BODY, STUTTER};
+use modulation::{ENVELOPE_FOLLOWER, FUNCTION_GENERATOR, RANDOM, SLOPE};
+use read_outs::{CLOCK, GATE_SHAPER, QUANTISE, REPEATER, RESONANT_BODY, STUTTER};
 use struck::{BARS, DRUM};
+use systems::{BOUNCE, FRACTAL_NOISE, WANDERING_PARTICLE};
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
 /// taps face, Acceptance criteria).
@@ -857,6 +867,13 @@ const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&filter::hilbert::HILBERT, circle::PAIR),
     (&mix::PAN, field::PAN),
     (&mix::WIDTH, field::WIDTH),
+    (&env::FUNCTION_GENERATOR, FUNCTION_GENERATOR),
+    (&rand::RANDOM, RANDOM),
+    (&phys::BOUNCE, BOUNCE),
+    (&phys::BROWNIAN, WANDERING_PARTICLE),
+    (&rand::FRACTAL_NOISE, FRACTAL_NOISE),
+    (&env::ENVELOPE_FOLLOWER, ENVELOPE_FOLLOWER),
+    (&env::SLOPE, SLOPE),
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),
@@ -870,7 +887,6 @@ const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&logic::COMPARE, COMPARE),
     (&env::ENVELOPE, ENVELOPE),
     (&chaos::CHAOTIC_SOURCE, CHAOTIC_SOURCE),
-    (&clock::CLOCK, NOTE_LENGTH),
     (&note::HOLD, HOLD),
     (&note::REPEAT, NOTE_REPEAT),
     (&note::VARIATION, NOTE_VARIATION),
@@ -922,6 +938,10 @@ const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&seq::NOTE_CYCLE, NOTE_CYCLE),
     (&osc::MODAL, RESONANT_BODY),
     (&fx::buffer_repeat::BUFFER_REPEAT, STUTTER),
+    (&gate::REPEATER, REPEATER),
+    (&clock::CLOCK, CLOCK),
+    (&clock::QUANTISE, QUANTISE),
+    (&gate::SHAPER, GATE_SHAPER),
     (&phase::SPAN, SPAN),
     (&phase::FROM_CLOCK, FROM_CLOCK),
     (&mix::MIXER, MIXER),
@@ -1195,15 +1215,7 @@ const ENVELOPE: &[Case] = &[
     .control("attack"),
 ];
 
-/// A note length's cases: a dotted length focused, which shows its short
-/// form "4 bars D" where the full name does not fit (panel-widgets.md,
-/// Number, Size).
-const NOTE_LENGTH: &[Case] = &[
-    Case::of("Note focused on 4 bars dotted", &[("note", Choice("4 bars dotted"))]).control("note"),
-    Case::of("Note focused on 4 bars triplet", &[("note", Choice("4 bars triplet"))]).control("note"),
-];
-
-/// Note Hold's cases: [`NOTE_LENGTH`]'s, with lengths set in notes, as its
+/// Note Hold's cases: the Clock's two long names, with lengths set in notes, as its
 /// note list shows only then, then a note longer than its key, one with an
 /// LFO, and a latched one (module-faces.md, The note picture).
 const HOLD: &[Case] = &[

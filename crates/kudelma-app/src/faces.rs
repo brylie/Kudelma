@@ -27,6 +27,7 @@ pub(crate) mod fan;
 pub(crate) mod field;
 pub(crate) mod fork;
 pub(crate) mod lamps;
+pub(crate) mod lane;
 pub(crate) mod level_curve;
 mod live_curve;
 pub(crate) mod moving;
@@ -198,7 +199,13 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         }
         // No readouts: the strip of boxes under it shows every value
         // (module-faces.md, The contour form).
-        FaceDraw::Contour(draw) => (kudelma_canvas::Archetype::Contour { band: draw.band }, 0),
+        FaceDraw::Contour(draw) => (
+            kudelma_canvas::Archetype::Contour {
+                band: draw.band,
+                named: draw.target.is_some(),
+            },
+            0,
+        ),
         // Its words stand under the row (module-faces.md, The bar form).
         FaceDraw::Bar(_) => (kudelma_canvas::Archetype::Bar, 0),
         // Its area is its ports' rows (module-faces.md, The lamp column).
@@ -233,12 +240,7 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         // One row: what the picture shows, and how long it is
         // (module-faces.md, The note picture).
         FaceDraw::Notes(_) => (kudelma_canvas::Archetype::Notes, 1),
-        // One row where it says a clock's gap, and else no readouts: the
-        // knobs under it show every value (module-faces.md, The time trace).
-        FaceDraw::TimeTrace(d) => (
-            kudelma_canvas::Archetype::TimeTrace { lane: d.has_lane() },
-            u8::from(d.gap.is_some()),
-        ),
+        FaceDraw::TimeTrace(draw) => time_trace::archetype(&draw),
         FaceDraw::Split(_) => (kudelma_canvas::Archetype::Split, readout_rows(d, face, width)),
         FaceDraw::Slopes(_) => (kudelma_canvas::Archetype::Slopes, 0),
         // No readouts: the controls under it show every value.
@@ -251,20 +253,14 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         // Neither has readouts: the controls under it show every value
         // (module-faces.md, The shape form, The split picture).
         FaceDraw::Splits(_) => (kudelma_canvas::Archetype::Splits, 0),
-        // No readouts: the controls under it show every value
-        // (module-faces.md, The shape form).
-        FaceDraw::StateSpace(draw) => (
-            kudelma_canvas::Archetype::StateSpace {
-                signal: state_space::signal(d, &draw.view_at(values)),
-                path: state_space::form(draw.view_at(values).path),
-            },
-            0,
-        ),
+        FaceDraw::StateSpace(draw) => state_space::archetype(d, &draw, values),
         // One row: the slice's length, and what the module does
         // (module-faces.md, The slice form).
         FaceDraw::Slice(_) => (kudelma_canvas::Archetype::Slice, 1),
         // One row: how long the first tone rings, and what sets its pitch.
         FaceDraw::Stems(_) => (kudelma_canvas::Archetype::Stems, 1),
+        // One row: the settings in words (module-faces.md, The lane form).
+        FaceDraw::Lane(_) => (kudelma_canvas::Archetype::Lane, 1),
         FaceDraw::Phrase(_) => (kudelma_canvas::Archetype::Phrase, 0),
     };
     let readout_widths = match face.draws {
@@ -713,7 +709,7 @@ pub(crate) fn value<'c>(
         FaceDraw::Body { .. } => return body::value(d, face, node),
         // Its rows live in the read-out, as a chain's notes do.
         FaceDraw::Rows(_) => return rows::value(d, face, node, &kudelma_core::RowsState::default()),
-        FaceDraw::Contour(_) => return contour::value(d, face, node, None),
+        FaceDraw::Contour(_) => return contour::value(d, face, node, None, contour::Levels::from(0.0)),
         FaceDraw::Bar(_) => return bar::value(d, face, node),
         FaceDraw::Lamps(_) => return lamps::value(d, face, node, patched),
         FaceDraw::Fork(_) => return fork::value(d, face, node),
@@ -726,6 +722,8 @@ pub(crate) fn value<'c>(
             return slice::value(d, face, node, tempo, axis);
         }
         FaceDraw::Stems(_) => return stems::value(d, face, node),
+        // Nothing is measured here; the live fill reads the module.
+        FaceDraw::Lane(_) => return lane::value(d, face, node, &lane::Asked::at_rest(tempo)),
         FaceDraw::Phrase(_) => return phrase::value(d, face, node, tempo),
         FaceDraw::Waveform(_) => return wave::value(d, face, node, ("", ""), None, None),
         FaceDraw::TimeTrace(draw) => {
@@ -1185,6 +1183,8 @@ pub(crate) struct ReadOutSteps {
     pub(crate) stems: stems::StemsSteps,
     /// The phrase pictures.
     pub(crate) phrase: phrase::PhraseSteps,
+    /// The lane faces.
+    pub(crate) lane: lane::LaneSteps,
 }
 
 /// What the number lines read now, for a refresh of the panel values: each
@@ -1238,6 +1238,9 @@ pub(crate) struct FaceReadings {
     /// What each stems face shows now, held between its steps, by (module,
     /// widget) (module-faces.md, The response curve's stems form).
     pub(crate) stems: std::collections::BTreeMap<(u32, usize), stems::StemsShown>,
+    /// What each lane face shows now, held between its steps, by (module,
+    /// widget) (module-faces.md, The lane form).
+    pub(crate) lanes: std::collections::BTreeMap<(u32, usize), kudelma_core::LaneState>,
     /// Where each phrase picture is now, held between its steps, by (module,
     /// widget) (module-faces.md, The phrase picture).
     pub(crate) phrases: std::collections::BTreeMap<(u32, usize), kudelma_core::PhraseState>,

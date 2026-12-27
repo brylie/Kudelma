@@ -27,7 +27,7 @@ Connect two modules with one click: the canvas shows the cables they could have,
 ## When it is offered
 
 5. **One set at a time:**
-   - **Notes:** Pitch, Gate, and Velocity, and Pressure and Timbre where both sides use them. Only the parts that both sides have. An Envelope takes Gate, and an Oscillator takes Pitch.
+   - **Notes:** Pitch, Gate, and Velocity, and Pressure and Timbre where both sides use them. Only the parts that both sides have: a Chord Sequencer sends no Velocity. An Envelope takes Gate, and an Oscillator takes Pitch.
    - **Sound:** the main audio output into the main audio input. A Mixer takes it in its first free input.
 6. **Only into free inputs.** If one input of the set has a cable, nothing is offered, and no cable is ever replaced. *Why all or nothing:* half a set is Pitch from one module and Gate from another.
 7. **An output may have cables already.** The new ones are added.
@@ -57,8 +57,8 @@ Connect two modules with one click: the canvas shows the cables they could have,
 
 ## Words
 
-23. **The button's name** is "Join Chord Sequencer to Arpeggiator: Pitch, Gate, Velocity". Its text is "Join". A screen reader finds the button on the canvas while it shows, and its press joins.
-24. **Spoken on J and each arrow:** "Arpeggiator, 1 of 2: Pitch, Gate, Velocity". For both sides it is "Both sides, 1 of 3:" and then the words of each side, with "; " between them. **After a drop or a click:** "Press J to join Chord Sequencer to Arpeggiator: Pitch, Gate, Velocity", said once and not during the drag. **After joining:** "Joined Chord Sequencer to Arpeggiator: Pitch, Gate, Velocity".
+23. **The button's name** is "Join Chord Sequencer to Arpeggiator: Pitch, Gate". Its text is "Join". A screen reader finds the button on the canvas while it shows, and its press joins.
+24. **Spoken on J and each arrow:** "Arpeggiator, 1 of 2: Pitch, Gate". For both sides it is "Both sides, 1 of 3:" and then the words of each side, with "; " between them. **After a drop or a click:** "Press J to join Chord Sequencer to Arpeggiator: Pitch, Gate", said once and not during the drag. **After joining:** "Joined Chord Sequencer to Arpeggiator: Pitch, Gate".
 
 ## How ports are matched
 
@@ -66,13 +66,12 @@ A module says what its ports are for: note pitch, note gate, note velocity, note
 
 - A module with one audio output, or one audio input, needs no mark: that port is the main one.
 - Several inputs can carry the same mark. They are filled in order, as on Mixer and Note Join.
-- An output that always sends 0 has no mark.
 - A jack of a sub-patch means what the port behind it means.
 - Where that port has no mark, the Voice role's names count, on each side by itself. A sub-patch with both a `pitch` and a `gate` input takes notes, and one with both as outputs sends them, as Scale melody does. On that side its `pitch`, `gate`, and `velocity` jacks mean those parts. This is the one place where a name is compared. The name counts only when the jack's signal fits it. A jack shown as modulation can carry any number, so it fits. *Why:* inside a Synth voice, Pitch goes to an Add and Velocity to an Amplifier, and nothing else says what the jacks are for. *Why both names:* an effect with a `pitch` input alone uses it to follow a note, and does not play one.
 
 ## Acceptance criteria
 
-- [x] Chord Sequencer, Arpeggiator, Voice Assigner in a row: two clicks on Join make six cables, and each click is one undo step (`two_clicks_wire_three_modules_in_a_row`).
+- [x] Chord Sequencer, Arpeggiator, Voice Assigner in a row: two clicks on Join make five cables, and each click is one undo step (`two_clicks_wire_three_modules_in_a_row`).
 - [x] The dashed cables are the cables made, and nothing is made without Join or Enter (`two_clicks_wire_three_modules_in_a_row`, `only_a_press_on_join_joins`).
 - [x] The gap, J, and the menu offer the same cables for the same two tiles (`every_way_in_offers_the_same_cables`).
 - [x] No suggestion shows at 7 units apart, with a tile between, with a cable in one input of the set, during a drag, or during a pan (`a_far_or_filled_gap_offers_nothing`, `a_tile_between_hides_the_gap`, `a_taken_input_offers_nothing`, `a_drag_or_a_pan_shows_nothing`).

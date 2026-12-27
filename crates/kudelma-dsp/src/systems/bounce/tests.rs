@@ -137,3 +137,17 @@ fn bad_numbers_move_nothing() {
     assert_eq!(ball, before);
     assert!(tick.height.is_finite());
 }
+
+/// The peak is 1 in the first fall, the kept share of it in the next arc
+/// whatever Keep is by then, and 0 at rest.
+#[test]
+fn the_peak_is_the_present_arcs() {
+    let mut ball = Bounce::new();
+    assert_eq!(ball.peak(), 0.0);
+    ball.release();
+    assert_eq!(ball.peak(), 1.0);
+    ball.tick(1.1, 0.5, 0.0);
+    assert_eq!(ball.peak(), 0.5);
+    ball.tick(0.1, 0.9, 0.0);
+    assert_eq!(ball.peak(), 0.5);
+}

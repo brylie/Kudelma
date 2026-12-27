@@ -166,6 +166,22 @@ impl PanelValues {
         self.stems_live.get(&(module, widget))
     }
 
+    /// Sets the gates of a lane face. Gives whether they changed. No
+    /// generation moves: the overlay draws them on every frame.
+    pub fn set_lane_live(&mut self, module: u32, widget: usize, live: crate::LaneLive) -> bool {
+        if self.lane_live.get(&(module, widget)) == Some(&live) {
+            return false;
+        }
+        self.lane_live.insert((module, widget), live);
+        self.marks += 1;
+        true
+    }
+
+    /// The gates of a lane face, if it has read any.
+    pub fn lane_live(&self, module: u32, widget: usize) -> Option<&crate::LaneLive> {
+        self.lane_live.get(&(module, widget))
+    }
+
     /// Sets where a phrase picture is, and which of its notes sound. Gives
     /// whether it changed. No generation moves: the overlay draws them on
     /// every frame.
@@ -331,11 +347,12 @@ impl PanelValues {
             FacePicture::Transfer(_) => self.transfer_live.get(&key).map(Newest::Transfer),
             FacePicture::Slice => self.slice_live.get(&key).map(Newest::Slice),
             FacePicture::Stems(_) => self.stems_live.get(&key).map(Newest::Stems),
+            FacePicture::Lane(_) => self.lane_live.get(&key).map(Newest::Lane),
             FacePicture::Phrase(_) => self.phrase_live.get(&key).map(Newest::Phrase),
             FacePicture::Response
             | FacePicture::Moving(_)
             | FacePicture::Phase
-            | FacePicture::TimeTrace
+            | FacePicture::TimeTrace(_)
             | FacePicture::Chain(_)
             | FacePicture::Split(_)
             | FacePicture::Slopes(_)

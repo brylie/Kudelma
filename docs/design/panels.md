@@ -606,7 +606,7 @@ Measure on the reference laptop: idle CPU and GPU with nothing changing, and CPU
 
 ## Cables do not animate
 
-Cables do not pulse or change brightness with the signal they carry. Signal activity (FR-VIS-01) is shown on ports, as a steady state such as "carrying signal" or "silent", updated a few times a second. *Why:* when everything moves, nothing stands out, and constant motion tires the eyes. Hover focus already brings the cables you care about to the front.
+Cables do not pulse or change brightness with the signal they carry. Signal activity (FR-VIS-01) is shown on ports, as a steady state such as "carrying signal" or "silent", updated a few times a second. *Why:* when everything moves, nothing stands out, and constant motion tires the eyes. Hover focus already brings the cables you care about to full opacity.
 
 ## The inspector
 
@@ -1369,6 +1369,10 @@ A choice parameter may list choices shown only while another integer parameter
 is one, or above one. Choice IDs remain stable. The panel is rebuilt when that
 integer changes. The choice's effective value may apply the source's documented
 mode fallback without rewriting its stored value (polyphony.md, Note input).
+A list that the count leaves with one choice is hidden, as it sets nothing, and
+the inspector says "Used only while Voices is 1". Every note source but
+MIDI Note and Voice Assigner has such a `mode`
+([ADR-0115](../adr/0115-a-number-may-hide-a-control.md)).
 Note input and Voice assigner use this for `mode`. A control hidden by
 `shown_when` on such a choice follows the effective choice, the one the control
 shows, not the stored value. So Voice assigner's `unison`, shown only in Oldest

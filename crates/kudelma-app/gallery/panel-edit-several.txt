@@ -596,7 +596,7 @@ canvas.controls.lines 523.17444 314.52295 523.624 315.375 #35e6f5ff 330 168 220 
 canvas.overlay.edges 0 420 220 220 #00000000 #f4f6f8ff 12 3.2481205 1 0 0 0 0 0
 canvas.overlay.edges -9.5 468.5 19 19 #2b2e35ff #00000000 9.5 0 1 0 0 0 0 0
 canvas.overlay.edges 210.5 468.5 19 19 #2b2e35ff #00000000 9.5 0 1 0 0 0 0 0
-canvas.overlay.cables 560 58 0 478 #35e6f5ff 2.4 0 1.2 1
+canvas.overlay.lit 560 58 0 478 #35e6f5ff 2.4 0 1.2 1
 canvas.overlay.shapes 205.34314 629.782 11.313708 2.4360905 #888e9aff #00000000 0 0 1 -0.7853982 0 0 0 0
 canvas.overlay.shapes 210.17157 631.782 5.656854 2.4360905 #888e9aff #00000000 0 0 1 -0.7853982 0 0 0 0
 canvas.grid #262b32ff 40 1.2 8 0

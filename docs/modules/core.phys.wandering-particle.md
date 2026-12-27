@@ -34,8 +34,9 @@ Brownian motion: a particle that wanders smoothly between two walls: random push
 
 ## Panel
 
-6 by 3 grid units.
+12 by 15 grid units.
 
+- State space face
 - Knob: **Speed** (`speed`)
 - Knob: **Glide** (`glide`)
 
@@ -46,6 +47,8 @@ Brownian motion: a particle that wanders smoothly between two walls: random push
 A particle that drifts at random, with weight. **Speed** is how far it typically moves in a second, and **Glide** is how long it keeps moving the same way, so a long glide gives slow, smooth swings and a short one a nervous jitter. It stays between -1 and 1 and bounces off the edges.
 
 **Position** is the place, and **Velocity** how fast it moves and which way, which is useful as a second curve that changes sign at each turn. A reset puts the particle back in the middle at rest, and the seed makes the drift repeatable.
+
+The picture shows the particle as a white dot between its two walls, with the last 20 seconds of its way behind it.
 
 ## Example patch
 

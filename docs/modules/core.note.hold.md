@@ -20,7 +20,6 @@ Sets or scales how long notes last, or keeps them sounding after the keys are re
 | **Velocity** (`velocity`) | modulation | 1 | The velocity of each input voice's note, from 0 to 1. |
 | **Pressure** (`pressure`) | modulation | 0 | The pressure of each input voice's note, from 0 to 1. It follows the note while it sounds. |
 | **Timbre** (`timbre`) | modulation | 0 | The timbre of each input voice's note, from 0 to 1. It follows the note while it sounds. |
-| **Level** (`level`) | modulation | 0 | The loudness of each output voice, patched back from its envelope, for Quietest stealing. |
 | **Hold** (`hold`) | gate | 0 | While high, notes keep sounding after they end, until it falls. |
 
 ## Outputs
@@ -43,7 +42,7 @@ Sets or scales how long notes last, or keeps them sounding after the keys are re
 | **Factor** (`factor`) | 1 to 8 | 2 | How many times longer than its key each note lasts. |
 | **Latch** (`latch`) | Off or On | Off | On: notes keep sounding after their keys are released, until the next key is pressed. |
 | **Voices** (`voices`) | 1 to 16, whole numbers | 8 | Number of simultaneous voices. |
-| **Mode** (`mode`) | Oldest, Quietest, Legato, or Retrigger | Oldest | How notes steal voices, or how a single voice articulates notes. |
+| **Mode** (`mode`) | Oldest, Legato, or Retrigger | Oldest | How a single voice articulates notes. With more voices, the oldest note gives way. |
 
 ## Panel
 
@@ -68,6 +67,7 @@ Put it between a note source and a synth to change how long notes last. It reads
 - **Hold** is a sustain pedal. Patch a MIDI controller on controller 64 to it, and released notes ring until the pedal comes up.
 - **Latch** keeps the notes of the last chord sounding after the hands leave the keys, until the next chord. Before an arpeggiator, it keeps a pattern going.
 - A key pressed again on a note that still sounds restarts that note instead of playing it twice.
+- With more notes than **Voices**, the oldest note gives way. A [Voice Assigner](core.voice.assign.md) after the module can take the quietest voice instead.
 
 ## Example patch
 
