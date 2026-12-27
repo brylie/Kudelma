@@ -254,6 +254,10 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
         let Some(rect) = module.widget_bounds(index) else {
             continue;
         };
+        if matches!(widget.kind, WidgetViewKind::PartsMeter { .. }) {
+            parts_letters(index, rect, style, &mut f);
+            continue;
+        }
         let y = caption_y(&widget.kind, rect, style);
         // A switch on a face has its name to its left, on its line,
         // ending a small gap before the track.
@@ -344,6 +348,18 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
             });
         }
         if let Some((anchor, align, width)) = value_text_place(&widget.kind, rect, style) {
+            // The row's number, dim, before what the row is for.
+            if let Some(lane) = widget.kind.list_lane() {
+                let lane = usize::from(lane);
+                f(TextItem {
+                    kind: TextKind::LaneNumber(index, lane),
+                    content: Cow::from((lane + 1).to_string()),
+                    anchor: Point::new(anchor.x - lane_number_width(), anchor.y),
+                    align: Align::Left,
+                    size: LABEL_SIZE,
+                    width: lane_number_width(),
+                });
+            }
             f(TextItem {
                 kind: TextKind::Value(index),
                 content: Cow::Borrowed(VALUE_STAND_IN),
@@ -358,56 +374,7 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
         }
         readout_texts(index, widget, rect, style, &mut f);
         if let WidgetViewKind::Grid(view) = &widget.kind {
-            // Each lane's name, in the column left of its cells or in the
-            // middle of its rings, cut with "…" to fit: the app gives the
-            // whole name as hover text.
-            let width = view.name_width();
-            if width > 0.0 {
-                for (block, lane) in (0..view.blocks()).flat_map(|b| (0..view.lanes.len()).map(move |l| (b, l))) {
-                    let room = view.name_rect(rect.position(), lane, block);
-                    if view.says_kinds() {
-                        // The number, dim, then what the lane is for.
-                        let number = (lane + 1).to_string();
-                        let after = crate::scene::text_width("0", LABEL_SIZE) + GAP;
-                        let left = (width - after).max(0.0);
-                        let kind = view.lanes[lane].kind.as_deref().unwrap_or_default();
-                        for (kind, content, x, width) in [
-                            (TextKind::LaneNumber(index, lane), Cow::from(number), room.x, after),
-                            (
-                                TextKind::Option(index, lane),
-                                fit_label(kind, left, LABEL_SIZE),
-                                room.x + after,
-                                left,
-                            ),
-                        ] {
-                            f(TextItem {
-                                kind,
-                                content,
-                                anchor: Point::new(x, room.center_y()),
-                                align: Align::Left,
-                                size: LABEL_SIZE,
-                                width,
-                            });
-                        }
-                        continue;
-                    }
-                    let (align, x) = match view.layout {
-                        crate::GridLayout::Rows
-                        | crate::GridLayout::Keys
-                        | crate::GridLayout::NoteRow
-                        | crate::GridLayout::Bars { .. } => (Align::Left, room.x),
-                        crate::GridLayout::Ring => (Align::Center, room.center_x()),
-                    };
-                    f(TextItem {
-                        kind: TextKind::Option(index, lane),
-                        content: view.lane_name(lane),
-                        anchor: Point::new(x, room.center_y()),
-                        align,
-                        size: LABEL_SIZE,
-                        width,
-                    });
-                }
-            }
+            lane_names(index, view, rect, style, &mut f);
         }
         if let WidgetViewKind::Toggle {
             letter: Some(letter),
@@ -697,6 +664,81 @@ pub(crate) fn list_icon(word: Point, style: &Style) -> Rect {
     )
 }
 
+/// Each lane's name of the step grid `view`, the widget `index` at `rect`: in
+/// the column left of its cells or in the middle of its rings, cut with "…"
+/// to fit, since the app gives the whole name as hover text.
+fn lane_names<'a>(
+    index: usize,
+    view: &'a crate::GridView,
+    rect: Rect,
+    style: &Style,
+    f: &mut impl FnMut(TextItem<'a>),
+) {
+    let width = view.name_width();
+    if width <= 0.0 {
+        return;
+    }
+    let mut draw = |kind, content, at, align, width| {
+        f(TextItem {
+            kind,
+            content,
+            anchor: at,
+            align,
+            size: LABEL_SIZE,
+            width,
+        });
+    };
+    // Where the lanes say what they are for, the first block has their lists
+    // in this column, so it draws no words there.
+    let first = usize::from(view.says_kinds());
+    for (block, lane) in (first..view.blocks()).flat_map(|b| (0..view.lanes.len()).map(move |l| (b, l))) {
+        let room = view.name_rect(rect.position(), lane, block);
+        let y = room.center_y();
+        if view.says_kinds() {
+            // The number, dim, then what the lane is for, under the words of
+            // the first block's lists.
+            let number = Cow::from((lane + 1).to_string());
+            let start = room.x + style.canvas.controls.lane_list_text[0];
+            let after = lane_number_width();
+            let left = (room.x + width - start - after).max(0.0);
+            let kind = view.lanes[lane].kind.as_deref().unwrap_or_default();
+            let words = fit_label(kind, left, LABEL_SIZE);
+            draw(
+                TextKind::LaneNumber(index, lane),
+                number,
+                Point::new(start, y),
+                Align::Left,
+                after,
+            );
+            draw(
+                TextKind::Option(index, lane),
+                words,
+                Point::new(start + after, y),
+                Align::Left,
+                left,
+            );
+            continue;
+        }
+        let (align, x) = match view.layout {
+            crate::GridLayout::Rows
+            | crate::GridLayout::Keys
+            | crate::GridLayout::NoteRow
+            | crate::GridLayout::Bars { .. } => (Align::Left, room.x),
+            crate::GridLayout::Ring => (Align::Center, room.center_x()),
+        };
+        let name = view.lane_name(lane);
+        draw(TextKind::Option(index, lane), name, Point::new(x, y), align, width);
+    }
+}
+
+/// The room a row's number takes before what the row is for: a digit, and
+/// the gap after it.
+fn lane_number_width() -> f32 {
+    text_width("0", LABEL_SIZE) + GAP
+}
+
+/// Where the live text of a widget's box starts, how it sits there, and its
+/// room.
 fn value_text_place(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Option<(Point, Align, f32)> {
     match kind {
         // Room before the text, and after it for the mark. A two-way box's
@@ -706,6 +748,14 @@ fn value_text_place(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Option<
         WidgetViewKind::Select { .. } | WidgetViewKind::TwoWay { .. } => {
             let box_rect = control_box(rect, kind.name_side(), style);
             let controls = &style.canvas.controls;
+            if kind.list_lane().is_some() {
+                let before = controls.lane_list_text[0] + lane_number_width();
+                return Some((
+                    Point::new(box_rect.x + before, box_rect.center_y() - controls.box_text_lift),
+                    Align::Left,
+                    box_rect.width - before - controls.lane_list_text[1],
+                ));
+            }
             let pips = 2.0 * controls.two_way_pip + controls.two_way_pip_gap;
             let wider = match kind {
                 WidgetViewKind::TwoWay { .. } => (pips - controls.arrow[0]).max(0.0),
@@ -955,6 +1005,22 @@ fn joiner_place<'a>(
     Some((mark, Point::new(x, left.center_y())))
 }
 
+/// The letters of a mid and side meter, each before its bar (module-faces.md,
+/// The mid and side meter).
+fn parts_letters<'a>(index: usize, rect: Rect, style: &Style, f: &mut impl FnMut(TextItem<'a>)) {
+    for (part, letter) in crate::controls::parts_meter::LETTERS.into_iter().enumerate() {
+        let (anchor, width) = crate::controls::parts_meter::letter(rect, part, style);
+        f(TextItem {
+            kind: TextKind::Option(index, part),
+            content: Cow::Borrowed(letter),
+            anchor,
+            align: Align::Center,
+            size: style.faces.parts_meter.letter,
+            width,
+        });
+    }
+}
+
 /// Whether a widget has no caption because its port's label names it: a lamp
 /// beside a jack or a meter in a port row (module-faces.md, A lamp beside one
 /// jack; The meter in a port row).
@@ -1027,7 +1093,10 @@ fn caption_y(kind: &WidgetViewKind, rect: Rect, style: &Style) -> f32 {
         // A note's text is its caption, in its one row. A face has no
         // caption: its words are its own (module-faces.md).
         // A meter in a port row has no caption either.
-        WidgetViewKind::Note { .. } | WidgetViewKind::Face(_) | WidgetViewKind::PortMeter { .. } => rect.center_y(),
+        WidgetViewKind::Note { .. }
+        | WidgetViewKind::Face(_)
+        | WidgetViewKind::PortMeter { .. }
+        | WidgetViewKind::PartsMeter { .. } => rect.center_y(),
         // No caption: the name on the C key says where the keys are
         // (panel-widgets.md, Keys).
         // Nor on rule squares: the Rule number under them has the name.

@@ -49,7 +49,7 @@ Level reads 1 with no cable, so the signal passes at full level until you connec
 
 ## What the tile shows
 
-The small curve beside **Level** shows how the level sets the loudness: Level runs across, and what the signal is multiplied by runs up. The thin line half way up is 0 dB. Each note that sounds has a white dot on the curve, at its level.
+The small curve beside **Level** shows how the level sets the loudness: Level runs across, and what the signal is multiplied by runs up. The thin line half way up is 0 dB. The white dots are the notes, not a part of the curve: one dot for each note that sounds, at its own level. Three notes at different levels show three dots.
 
 ## Example patch
 

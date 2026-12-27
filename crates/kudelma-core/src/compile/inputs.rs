@@ -279,7 +279,10 @@ impl Inputs {
             let key = match target {
                 crate::telemetry::ProbeTarget::BarPhase => DefaultKey::BarPhase,
                 crate::telemetry::ProbeTarget::BeatPhase => DefaultKey::BeatPhase,
-                crate::telemetry::ProbeTarget::Output(_) | crate::telemetry::ProbeTarget::Played(_) => continue,
+                crate::telemetry::ProbeTarget::Output(_)
+                | crate::telemetry::ProbeTarget::Played(_)
+                | crate::telemetry::ProbeTarget::Both(..)
+                | crate::telemetry::ProbeTarget::MidSide(_) => continue,
             };
             self.defaults.entry(key).or_insert_with(|| buffers.add());
         }

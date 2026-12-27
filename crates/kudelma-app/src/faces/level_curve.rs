@@ -8,8 +8,9 @@ use kudelma_core::{Controller, FaceSpec, LevelCurveDraw, MAX_VOICE_VALUES, Modul
 
 const _: () = assert!(MAX_LEVELS == MAX_VOICE_VALUES, "a dot for each voice value");
 
-/// The face's hover text: what the picture says.
-pub(crate) const HOVER: &str = "How Level sets the loudness";
+/// The face's hover text: what the picture says, and what its dots are,
+/// since they can be read as a part of the line.
+pub(crate) const HOVER: &str = "How Level sets the loudness, with one white dot for each note that sounds";
 
 /// The points of the curve: enough for the exponential response to read as
 /// round.

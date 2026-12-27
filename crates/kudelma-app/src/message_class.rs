@@ -119,7 +119,7 @@ impl Message {
             | Self::Larger(_)
             | Self::CloseLarger
             | Self::OpenLarger { .. }
-            | Self::LargerWidget
+            | Self::LargerWidget { .. }
             | Self::LargerLane(_)
             | Self::RowDrag(..)
             | Self::Key(_)
@@ -185,6 +185,7 @@ impl Message {
             | Self::CloseTileMenu
             | Self::OpenLevel(_)
             | Self::OpenTile(_)
+            | Self::OpenJoin(_)
             | Self::MakeSubPatch(_)
             | Self::DissolveSubPatch(_)
             | Self::SaveToLibrary(_)

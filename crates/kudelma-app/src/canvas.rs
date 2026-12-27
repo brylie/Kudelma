@@ -630,6 +630,10 @@ impl Custom<App> for CanvasElement {
             &ids,
             nodes,
         );
+        let button = self.input.join_button(bounds).filter(|_| self.view == View::Canvas);
+        if let Some((name, place)) = app.join_name().zip(button) {
+            access::join_node(name, place, nodes);
+        }
     }
 
     /// What the canvas's nodes read beyond live values, as one number:
@@ -669,6 +673,7 @@ impl Custom<App> for CanvasElement {
             // slider a screen reader focused.
             (app.a11y.curve, app.a11y.curve_level).hash(&mut hash);
             app.map_view().is_some().hash(&mut hash);
+            app.join.version.hash(&mut hash);
             app.pointer_reaches_window().hash(&mut hash);
             // Whether a panel covers the widgets' nodes, and which tile the
             // larger view takes from the canvas (a11y.rs, `a11y_widget_ids`).
@@ -1102,6 +1107,8 @@ impl App {
             .grown_request(self.session.growth.shown.0, self.session.growth.shown.1)
             .expose_tip(self.pane_open.then_some(crate::pane::edit::expose::EXPOSE_TIP))
             .expose_check(|module, widgets| self.shows_expose_tip(module, widgets))
+            .join_check(|from, to| self.join_check(from, to))
+            .join_request(self.join.request)
             .animate(self.animating)
             .icons(self.session.icons.map.as_ref());
         if let Some(still) = self.still {

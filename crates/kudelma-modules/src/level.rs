@@ -817,6 +817,7 @@ static SLEW_FACE: FaceSpec = FaceSpec {
         ],
         range: None,
         marks: kudelma_core::no_marks,
+        gap: None,
     }),
 };
 

@@ -219,6 +219,12 @@ pub struct TraceDraw {
     pub range: Option<TraceRange>,
     /// Its marks, from the parameters.
     pub marks: TraceMarks,
+    /// The display value of the gap between two clocks, in seconds, for a
+    /// face that follows a clock: 0 while none runs, and below 0 while only
+    /// one has come. Its words stand in a row under the lane, and a white dot
+    /// marks what comes out now (module-faces.md, A clock's gap). `None` for
+    /// every other trace.
+    pub gap: Option<&'static str>,
 }
 
 impl TraceDraw {
@@ -269,6 +275,11 @@ impl TraceDraw {
         {
             return Err("a time trace's threshold is an input it measures against".to_string());
         }
+        if let Some(gap) = self.gap
+            && (!face.reads.contains(&gap) || d.display_index(gap).is_none())
+        {
+            return Err(format!("a time trace says `{gap}`, so it must read that display"));
+        }
         if !face.handles.is_empty() {
             return Err("a time trace has no handles yet: its knobs set what it shows".to_string());
         }
@@ -283,7 +294,7 @@ impl PartialEq for TraceDraw {
     /// Compares the visible form. Function addresses are not stable
     /// identities across codegen units.
     fn eq(&self, other: &Self) -> bool {
-        self.lines == other.lines && self.range.is_some() == other.range.is_some()
+        self.lines == other.lines && self.range.is_some() == other.range.is_some() && self.gap == other.gap
     }
 }
 

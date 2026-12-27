@@ -7,6 +7,8 @@ use crate::camera::Camera;
 use crate::data_view::{GridCell, GridLaneView};
 use crate::scene::{HoverText, ModuleView, PanelView, WidgetView};
 
+mod root;
+
 /// The tile's ID.
 const TILE: u32 = 1;
 /// The grid's widget index: a knob comes first.
@@ -310,10 +312,12 @@ fn alt_draws_a_line_across_the_lane() {
         [
             pressed(BOTH, 3, false),
             edit(
-                GridEdit::Value {
+                // A draw, which leaves the gate alone, not a value, which
+                // turns the step on.
+                GridEdit::Draw {
                     lane: BOTH,
-                    step: 3,
-                    value: height(start)
+                    from: (3, height(start)),
+                    to: (3, height(start))
                 },
                 false
             ),
@@ -393,6 +397,39 @@ fn a_cell_of_both_lanes_flips_on_release_and_drags_its_value() {
         )]
     );
     assert_eq!(grid_events(release(&canvas, &mut state, up, now)), [released(true)]);
+}
+
+/// A drag that starts on a step that is off sends its value as it passes the
+/// click slop, also where the value stays as it is: sideways, or down at 0.
+/// The app turns the step on with it. A step that is on, or a drag within
+/// the slop, sends nothing for a value that stays.
+#[test]
+fn a_drag_on_a_step_that_is_off_sends_its_value_at_once() {
+    let (scene, views, selected) = (scene(), views(), BTreeSet::new());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let now = Instant::now();
+    // Step 0 is on and step 1 is off, both at 0.25.
+    for (step, sent) in [(1, 1), (0, 0)] {
+        let mut state = state();
+        let at = cell(&canvas, BOTH, step, STILL);
+        press(&canvas, &mut state, at, now);
+        let aside = at + Vector::new(CLICK_SLOP + 1.0, 0.0);
+        let events = grid_events(drag(&canvas, &mut state, aside, now));
+        assert_eq!(events.len(), sent, "{events:?}");
+        if sent == 1 {
+            let set = GridEdit::Value {
+                lane: BOTH,
+                step,
+                value: 0.25,
+            };
+            assert_eq!(events, [edit(set, true)]);
+        }
+        let more = aside + Vector::new(1.0, 0.0);
+        assert!(
+            grid_events(drag(&canvas, &mut state, more, now)).is_empty(),
+            "sent once"
+        );
+    }
 }
 
 /// A second press on a clicked cell, near the first and within the
@@ -1203,6 +1240,61 @@ fn a_paint_over_keys_takes_only_the_keys_it_passes() {
     assert_eq!(grid_events(along), [set(2), set(4)], "D and E, in one fast move");
     let up = drag(&canvas, &mut state, cell(&canvas, GATE, 3, STILL), now);
     assert_eq!(grid_events(up), [set(3)], "E flat, over them");
+}
+
+/// A keys grid of 12 notes with C on and E flat as its root, and its data.
+fn rooted_keys() -> (Scene, DataViews) {
+    let mut tile = ring_scene().module(TILE).unwrap().clone();
+    if let WidgetViewKind::Grid(view) = &mut tile.panel.widgets[GRID_WIDGET].kind {
+        view.layout = crate::GridLayout::Keys;
+        view.notes = crate::NoteSet::Rooted;
+        (view.across, view.steps) = (12, 12);
+    }
+    let mut views = DataViews::default();
+    let data = GridData {
+        lanes: vec![vec![GridCell::new(false, 0.0); 12]],
+        notes: Some(crate::GridNotes {
+            root: Some(3),
+            ..crate::GridNotes::default()
+        }),
+        ..GridData::default()
+    };
+    views.set(TILE, GRID_WIDGET, data);
+    (Scene::new(vec![tile], Vec::new()), views)
+}
+
+/// The root's bar is a handle: it is lit under the pointer, a drag of it
+/// moves the root to the note nearest across, the upper keys too, and no
+/// edit sets a note. A click on it moves nothing (panel-widgets.md, Step
+/// grid, Layouts, Marks on a key).
+#[test]
+fn a_drag_of_the_roots_bar_moves_the_root_alone() {
+    let (scene, views) = rooted_keys();
+    let selected = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let mut state = state();
+    let now = Instant::now();
+    // The upper keys are 2 units high with their marks a unit over them.
+    let bar = cell(&canvas, GATE, 3, Vector::new(0.0, -1.5 * crate::GRID));
+    assert_eq!(canvas.lit_root(&state), None);
+    let _ = pointer(&canvas, &mut state, PointerEvent::Moved, bar, now);
+    assert_eq!(canvas.lit_root(&state), Some((TILE, GRID_WIDGET, 3)));
+    let first = grid_events(press(&canvas, &mut state, bar, now));
+    assert_eq!(first, [pressed(GATE, 3, false)], "a press sets nothing");
+    let root = |step| edit(GridEdit::Root { lane: GATE, step }, true);
+    for (key, name) in [(4, "E"), (6, "F sharp"), (11, "B"), (0, "C")] {
+        let at = cell(&canvas, GATE, key, STILL);
+        let along = grid_events(drag(&canvas, &mut state, at, now));
+        assert_eq!(along, [root(key)], "{name}");
+        assert!(canvas.lit_root(&state).is_some(), "lit during the drag");
+    }
+    let end = cell(&canvas, GATE, 0, STILL);
+    assert_eq!(grid_events(release(&canvas, &mut state, end, now)), [released(true)]);
+    let click = [
+        grid_events(press(&canvas, &mut state, bar, now)),
+        grid_events(release(&canvas, &mut state, bar, now)),
+    ];
+    assert_eq!(click.concat(), [pressed(GATE, 3, false), released(true)]);
 }
 
 /// The hover text of a bar goes below it when the bars stand under the wave
