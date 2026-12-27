@@ -438,6 +438,41 @@ fn the_letters_follow_on_live_frames() {
     assert!(letters(&ui).says[1].starts_with("B, 2 bars, playing"));
 }
 
+/// In the editor's title bar the letter of the phrase that plays is green, and its
+/// name says so. It asks for its own live frames, as the tile can be out of view.
+#[test]
+fn the_editor_shows_which_phrase_plays() {
+    let mut ui = with_phrases(2);
+    ask(&mut ui, Message::Edit(1, 1));
+    live(&mut ui, 0.25);
+    ui.app_mut().session.seen.canvas.controls = Some(Default::default());
+    assert!(!ui.app().a_phrase_moves(), "the tile is out of view");
+    assert!(ui.app().the_letters_can_turn());
+    assert_eq!(
+        ui.app().letters_in_the_dock(),
+        ["Phrase A, plays", "Phrase B, being edited"]
+    );
+    let green = |ui: &mut Ui| -> [bool; 2] {
+        let _ = ui.redraw();
+        let lit = kudelma_style::DARK.roles.light_on;
+        let quads = ui.painted_quads(kudelma_ui::Layer::Panels);
+        [0, 1].map(|at| {
+            let button = ui.box_of(&letter_id(at));
+            quads.iter().any(|quad| quad.rect == button && quad.fill == lit)
+        })
+    };
+    let before = green(&mut ui);
+    press(&mut ui, LetterPart::Next);
+    live(&mut ui, 4.5);
+    assert_eq!((before, green(&mut ui)), ([true, false], [false, true]));
+    assert_eq!(
+        ui.app().letters_in_the_dock(),
+        ["Phrase A", "Phrase B, plays, being edited"]
+    );
+    ui.send(crate::Message::Dock(crate::dock::Message::Close));
+    assert!(!ui.app().the_letters_can_turn(), "a closed editor asks for none");
+}
+
 /// A right-click on a letter opens the menu of its phrase, and one on the picture
 /// of a Note Cycle has copy and paste. An item does its work and closes the menu.
 #[test]

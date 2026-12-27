@@ -180,9 +180,10 @@ struct Model {
     choices: Vec<String>,
     chosen: Option<usize>,
     /// What the button of each phrase says, for a tile with more than one, and
-    /// which of them is edited.
+    /// which of them is edited, and which plays.
     letters: Vec<String>,
     edited: usize,
+    plays: usize,
     snap: usize,
     only_scale: bool,
     shows: Below,
@@ -255,6 +256,7 @@ impl App {
             chosen: tiles.iter().position(|(id, _)| Some(*id) == self.session.dock.shown),
             choices: tiles.into_iter().map(|(_, name)| name).collect(),
             letters: self.letters_in_the_dock(),
+            plays: self.playing_letter(),
             edited: self.session.dock.shown.map_or(0, |module| self.edited_phrase(module)),
             snap: self.session.dock.notes.snap.place(),
             only_scale: self.session.dock.notes.only_scale,
@@ -539,8 +541,8 @@ impl App {
     }
 }
 
-/// A button for each phrase, with a line under the one that is edited, as on the
-/// tile (panel-widgets.md, Letters). A press here only edits.
+/// A button for each phrase, the one that plays lit green and a line under the one
+/// that is edited, as on the tile (panel-widgets.md, Letters). A press only edits.
 fn letters(model: &Model) -> Element {
     let controls = &kudelma_style::DARK.canvas.controls;
     let role = style::Role::Secondary;
@@ -551,13 +553,18 @@ fn letters(model: &Model) -> Element {
             selected: at == model.edited,
             ..Default::default()
         };
+        let looks = if at == model.plays {
+            style::playing_looks()
+        } else {
+            role.looks()
+        };
         let button = Element::row([Element::text(letter, style::CONTROL_TEXT)])
             .align_x(Align::Center)
             .align_y(Align::Center)
             .width(side)
             .height(side)
             .radius(role.tokens().radius)
-            .looks(role.looks())
+            .looks(looks)
             .key(at as u64)
             .focusable()
             .takes_first([Key::Left, Key::Right])

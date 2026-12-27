@@ -357,7 +357,10 @@ impl App {
             )
             // Sound or a slice that moves in a slice face, tones that ring in
             // a stems face, and a phrase that plays.
-            || (stream.is_playing() && (self.a_slice_moves() || self.a_stem_moves() || self.a_phrase_moves()));
+            || (stream.is_playing() && (self.a_slice_moves()
+                    || self.a_stem_moves()
+                    || self.a_phrase_moves()
+                    || self.the_letters_can_turn()));
         // While audio plays, the audio watcher reports stalled callbacks.
         // Once a device is lost, reconnection is tried by polling four
         // times a second (device-changes.md, Audio device loss).

@@ -459,7 +459,7 @@ impl App {
     }
 
     /// True while the module shown goes on, in any of its phrases.
-    fn module_runs(&self) -> bool {
+    pub(crate) fn module_runs(&self) -> bool {
         let controller = &self.session.controller;
         let moving = || {
             let id = ModuleId(self.session.dock.shown?);

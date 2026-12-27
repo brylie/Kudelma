@@ -188,15 +188,36 @@ impl App {
     }
 
     /// What the letters in the editor's title bar say, one for each phrase of the
-    /// tile it shows. None for a tile with one phrase.
+    /// tile it shows: "Phrase A, plays", "Phrase B, being edited". None for a tile
+    /// with one phrase.
     pub(crate) fn letters_in_the_dock(&self) -> Vec<String> {
         let shown = self.session.dock.shown.and_then(|module| self.phrases_of(module));
-        shown
-            .map(|(_, node, draw)| match phrase::count(&draw, node) {
-                1 => Vec::new(),
-                count => (0..count).map(|at| format!("Phrase {}", phrase_letter(at))).collect(),
+        let Some((ModuleId(module), node, draw)) = shown else {
+            return Vec::new();
+        };
+        let count = Some(phrase::count(&draw, node)).filter(|count| *count > 1);
+        let (plays, edited) = (self.playing_letter(), self.edited_phrase(module));
+        (0..count.unwrap_or(0))
+            .map(|at| {
+                let plays = if at == plays { ", plays" } else { "" };
+                let edited = if at == edited { ", being edited" } else { "" };
+                format!("Phrase {}{plays}{edited}", phrase_letter(at))
             })
-            .unwrap_or_default()
+            .collect()
+    }
+
+    /// The phrase that plays, or played last, on the tile in the editor.
+    pub(crate) fn playing_letter(&self) -> usize {
+        let shown = self.session.dock.shown;
+        shown.map_or(0, |module| {
+            usize::from(phrase::state_now(&self.session.controller, ModuleId(module)).phrase)
+        })
+    }
+
+    /// True while the green letter in the editor's title bar can move. The tile may be
+    /// out of view, so its own picture does not ask for the frames.
+    pub(crate) fn the_letters_can_turn(&self) -> bool {
+        self.dock_open() && !self.letters_in_the_dock().is_empty() && self.module_runs()
     }
 
     /// A press on a button of the letters of `tile`.
