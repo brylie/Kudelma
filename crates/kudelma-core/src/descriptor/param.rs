@@ -180,6 +180,10 @@ pub struct ParamOptions {
     /// whole units, such as the Bit Reducer's Bits, "8 bits" and "1 bit",
     /// or `None`. Set with [`ParamSpec::reads_whole`].
     pub whole_one: Option<&'static str>,
+    /// True for a count that can stand part way between two whole numbers,
+    /// such as Unison: "7", and "3.4". Set with
+    /// [`ParamSpec::counts_part_way`].
+    pub part_way: bool,
     /// True when a number of semitones from middle C reads and is
     /// typed as a note name: 0 is "C4", 4 is "E4". Set with
     /// [`ParamSpec::reads_as_note`].
@@ -391,6 +395,7 @@ impl ParamOptions {
         bounds: None,
         arc_from_minimum: false,
         whole_one: None,
+        part_way: false,
         note_name: false,
         zero_word: None,
         one_word: None,
@@ -1025,6 +1030,14 @@ impl ParamSpec {
     /// it smoothly. A typed number is in the unit, with either word.
     pub const fn reads_whole(mut self, one: &'static str) -> Self {
         self.options.whole_one = Some(one);
+        self
+    }
+
+    /// Reads as a count that can stand part way: a whole number as itself,
+    /// "7", and any other value with one decimal, "3.4", so 3.97 reads "4.0"
+    /// and only a true 4 reads "4" (control-ranges.md, Showing the value).
+    pub const fn counts_part_way(mut self) -> Self {
+        self.options.part_way = true;
         self
     }
 

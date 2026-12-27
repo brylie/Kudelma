@@ -761,6 +761,11 @@ crate::group! {
         mark: [Size; 2],
         /// The room between a mark and its letter.
         mark_gap: Spacing,
+        /// How far a mark's letter stands over the mark's top, so it does not
+        /// touch the track.
+        mark_rise: Spacing,
+        /// The width of the bar that says how much of the list shows.
+        thumb: Size,
         /// Across the dot that says where a control is.
         dot: Size,
         /// The length of the strokes of "+".

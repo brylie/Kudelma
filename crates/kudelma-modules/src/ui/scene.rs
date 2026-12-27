@@ -130,7 +130,9 @@ const SCENE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
             "How long the controls take to reach the next scene. At 0 they change at once.",
             LONGEST_MORPH,
             4.0,
-        ),
+        )
+        .key_step(1.0)
+        .counts_part_way(),
         param(
             "unit",
             "Unit",
@@ -156,9 +158,9 @@ const SCENE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
         15,
         &[
             Widget::scenes(0, 0),
-            Widget::knob(3, 12, "morph"),
-            Widget::select(6, 12, "unit").wide(6),
-            Widget::select(12, 12, "change_at").wide(5),
+            Widget::number(2, 12, "morph"),
+            Widget::select(7, 12, "unit").wide(6),
+            Widget::select(13, 12, "change_at").wide(5),
         ],
     ),
     displays: &[

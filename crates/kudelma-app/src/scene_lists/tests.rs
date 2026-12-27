@@ -6,9 +6,9 @@ use crate::a11y::tree::Piece;
 use crate::crossings::input_tests::{pick, right_click};
 use crate::crossings::tests::steps;
 use crate::ui_test::Ui;
-use kudelma_canvas::{CanvasEvent, SceneAction, SceneListValue, ScenePart};
+use kudelma_canvas::{CanvasEvent, SceneAction, SceneListValue, ScenePart, SceneTrack};
 use kudelma_core::{ModuleId, ParamKey, input, output, param};
-use kudelma_modules::{math::CONSTANT, ui::SCENE};
+use kudelma_modules::{filter::SVF, math::CONSTANT, ui::SCENE};
 use kudelma_ui_core::{Key, Modifiers, Point};
 
 /// The list's widget on a Scene.
@@ -96,7 +96,7 @@ fn shown(ui: &Ui, scene: u32) -> SceneListValue {
 fn the_list_shows_the_scenes_and_the_controls() {
     let (ui, scene, _) = with_scene();
     let list = shown(&ui, scene);
-    assert_eq!(list.still.names, ["A", "Loud"]);
+    assert_eq!(list.still.names, ["Scene A", "Loud"]);
     assert_eq!((list.still.there, list.still.coming, list.changed), (1, None, false));
     assert_eq!(list.still.lines.len(), 1);
     assert_eq!(list.name, "Loud");
@@ -113,11 +113,11 @@ fn each_edit_of_the_scenes_is_one_step() {
     press(&mut ui, scene, ScenePart::Store);
     assert!(!shown(&ui, scene).changed);
     press(&mut ui, scene, ScenePart::Add);
-    assert_eq!(shown(&ui, scene).still.names, ["A", "Loud", "C"]);
+    assert_eq!(shown(&ui, scene).still.names, ["Scene A", "Loud", "Scene C"]);
     assert_eq!(state(&ui, scene, target), (0.5, 2.0));
     assert_eq!(steps(&ui), before + 3);
     ui.send(Message::Undo);
-    assert_eq!(shown(&ui, scene).still.names, ["A", "Loud"]);
+    assert_eq!(shown(&ui, scene).still.names, ["Scene A", "Loud"]);
     assert_eq!(state(&ui, scene, target), (0.5, 1.0));
     ui.send(Message::Undo);
     assert!(shown(&ui, scene).changed, "the store is gone and the knob is not");
@@ -227,7 +227,7 @@ fn at(ui: &mut Ui, scene: u32, part: ScenePart) -> Point {
 #[test]
 fn the_field_on_a_letter_names_the_scene() {
     let (mut ui, scene, _) = with_scene();
-    for (text, name) in [("Quiet verse", "Quiet verse"), ("", "A")] {
+    for (text, name) in [("Quiet verse", "Quiet verse"), ("", "Scene A")] {
         let letter = at(&mut ui, scene, ScenePart::Letter(0));
         right_click(&mut ui, letter);
         let before = steps(&ui);
@@ -291,4 +291,35 @@ fn a_screen_reader_hears_the_scene() {
     let pieces = super::pieces(&shown(&ui, scene));
     assert_eq!(pieces.first(), Some(&Piece::Cell { lane: 1, step: 0 }));
     assert_eq!(pieces.len(), 1 + 2 + 2);
+}
+
+/// A choice shows its value once at rest, and its two names while another scene
+/// comes. The words call a scene with no name "Scene A".
+#[test]
+fn a_choice_shows_two_names_only_during_a_change() {
+    let (mut ui, scene, _) = with_scene();
+    let session = &mut ui.app_mut().session;
+    let filter = session.controller.add_module(&SVF).expect("a built-in module");
+    session
+        .controller
+        .set(ModuleId(scene), param!(SCENE, "unit"), 2.0)
+        .unwrap();
+    session
+        .controller
+        .set(ModuleId(scene), param!(SCENE, "morph"), 0.1)
+        .unwrap();
+    ui.app_mut().commit();
+    let _ = ui.redraw();
+    let key_track = (filter.0, param!(SVF, "key_track").index());
+    ui.app_mut().set_scene_controls(scene, vec![key_track], true);
+    play(&mut ui, 4);
+    let track = |ui: &Ui| shown(ui, scene).still.lines[1].track.clone();
+    assert_eq!(track(&ui), SceneTrack::Rest);
+    press(&mut ui, scene, ScenePart::Letter(0));
+    play(&mut ui, 2);
+    assert!(matches!(track(&ui), SceneTrack::Words { .. }), "{:?}", track(&ui));
+    assert_eq!(shown(&ui, scene).name, "Scene A");
+    play(&mut ui, 200);
+    assert_eq!(shown(&ui, scene).still.there, 0);
+    assert_eq!(track(&ui), SceneTrack::Rest);
 }

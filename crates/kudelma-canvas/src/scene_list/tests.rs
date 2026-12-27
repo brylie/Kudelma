@@ -29,7 +29,7 @@ fn list(scenes: usize, lines: usize) -> SceneListValue {
     SceneListValue {
         still: Arc::new(SceneListStill {
             lines: (0..lines).map(line).collect(),
-            names: (0..scenes).map(|scene| scene_letter(scene).to_string()).collect(),
+            names: (0..scenes).map(unnamed_scene).collect(),
             there: 0,
             coming: None,
         }),
@@ -103,6 +103,7 @@ fn what_cannot_be_pressed_is_dim() {
     let value = coming(value);
     assert!(!value.enabled(ScenePart::Add) && !value.enabled(ScenePart::Store));
     assert!(value.enabled(ScenePart::Letter(0)));
+    assert!(!list(2, 0).enabled(ScenePart::Store), "there is nothing to store");
 }
 
 /// At rest only the letter is green. A change lights the part of the track
@@ -145,4 +146,43 @@ fn a_long_name_keeps_the_control() {
         );
     }
     assert_eq!(line_name(&line("Cutoff"), 1000.0, size), "Multimode Filter Cutoff");
+    let second = SceneLine {
+        name: "Multimode Filter 2 Cutoff".to_owned(),
+        ..line("Cutoff")
+    };
+    let second = line_name(&second, room, size);
+    assert!(second.ends_with("\u{2026} 2 Cutoff"), "{second}");
+    assert!(text_width(&second, size) <= room, "{second}");
+}
+
+/// More than five controls have a bar that says how much shows. It is as long
+/// as that share, and at the end when the lines are.
+#[test]
+fn a_bar_says_that_there_are_more_lines() {
+    assert!(thumb_shape(bounds(), &list(2, SCENE_LINES), &DARK).is_none());
+    let mut value = list(2, 10);
+    let place = |value: &SceneListValue| thumb_shape(bounds(), value, &DARK).expect("a bar").rect();
+    let (well, inset) = (well(bounds(), &DARK), DARK.chrome.scroll.inset);
+    let (top, room) = (place(&value), well.height - 2.0 * inset);
+    assert!((top[1] - well.y - inset).abs() < 0.01 && (top[3] - room / 2.0).abs() < 0.01);
+    value.first = 5;
+    let low = place(&value);
+    assert!((low[1] + low[3] - (well.y + well.height - inset)).abs() < 0.01);
+}
+
+/// The letter of a changed scene stands on the side of its mark that the dot is
+/// not on, and between two close marks it stays outside.
+#[test]
+fn a_letter_makes_room_for_the_dot() {
+    let room = Rect::new(Point::new(0.0, 0.0), Size::new(120.0, 28.0));
+    let mark = |scene, at| SceneMark { scene, at };
+    let left = |from, dot| {
+        let letters = mark_letters(room, from, mark(1, 0.5), dot, &DARK);
+        letters.last().expect("a letter").2
+    };
+    assert!(left(None, Some(0.6)), "the dot is right of the mark");
+    assert!(!left(None, Some(0.4)));
+    assert!(!left(None, Some(0.5)) && !left(None, None));
+    assert!(left(Some(mark(0, 0.0)), Some(0.6)));
+    assert!(!left(Some(mark(0, 0.4)), Some(0.6)), "no room between the marks");
 }

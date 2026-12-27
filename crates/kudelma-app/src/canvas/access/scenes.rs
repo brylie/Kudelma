@@ -5,7 +5,7 @@
 use super::{add as add_node, inside, typed_access};
 use crate::a11y::tree::{Detail, Piece, piece_id};
 use crate::snapshot::Rect as WorldRect;
-use kudelma_canvas::{CanvasTyped, SceneListValue, ScenePart, scene_letter};
+use kudelma_canvas::{CanvasTyped, SceneListValue, ScenePart, scene_letter, unnamed_scene};
 use kudelma_ui::CustomNodes;
 use kudelma_ui::access::{Access, Action, Role, States};
 use kudelma_ui_core::{Point, Rect, Size, UiId};
@@ -20,11 +20,15 @@ pub(super) fn group(detail: &Detail) -> Access {
 }
 
 /// The scene that is there, its letter, and how many controls there are. A
-/// scene with no name of its own says its letter once.
+/// scene with no name of its own says only its letter.
 fn words(list: &SceneListValue) -> String {
     let (there, count) = (list.still.there, list.still.names.len());
     let letter = scene_letter(there).to_string();
-    let name = list.still.names.get(there).filter(|name| **name != letter);
+    let name = list
+        .still
+        .names
+        .get(there)
+        .filter(|name| **name != unnamed_scene(there));
     let name = name.map_or_else(String::new, |name| format!("{name}, "));
     let changed = if list.changed { ", changed" } else { "" };
     let controls = match list.still.lines.len() {

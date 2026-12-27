@@ -112,6 +112,8 @@ pub(crate) const CANVAS: Canvas = Canvas {
         track: 2.0,
         mark: [2.0, 12.0],
         mark_gap: 6.0,
+        mark_rise: 3.0,
+        thumb: 4.0,
         dot: 10.0,
         plus: 10.0,
         ring: 2.0,

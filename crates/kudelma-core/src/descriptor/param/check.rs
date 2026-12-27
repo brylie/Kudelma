@@ -1,7 +1,7 @@
 //! The registry's check of a parameter's names and words: which kinds of
 //! text may stand together, and on which ranges.
 
-use super::{DbSpan, ParamSpec};
+use super::{DbSpan, ParamMapping, ParamSpec};
 use crate::descriptor::lint::is_blank;
 
 impl ParamSpec {
@@ -34,7 +34,8 @@ impl ParamSpec {
     /// to 1, with a span that is finite and above 0, and with no centred
     /// words, percent, or decibel mapping beside it. Checks a value that
     /// reads in whole units ([`ParamSpec::reads_whole`]): it has a unit and
-    /// a word for one, none of the other kinds of text, and no names. The
+    /// a word for one, none of the other kinds of text, and no names. Checks a
+    /// count that can stand part way ([`ParamSpec::counts_part_way`]). The
     /// registry runs this check. Checks the choices held back too.
     pub fn check_choices(&self) -> Result<(), String> {
         let problem = |text: &str| Err(format!("parameter `{}`: {text}", self.name));
@@ -75,6 +76,17 @@ impl ParamSpec {
                 || words)
         {
             return problem("a word for 1 needs a percent whose range holds 1, no other kind of text, and no names");
+        }
+        if self.options.part_way
+            && (other_text
+                || decibels
+                || self.options.note_name
+                || self.options.integer
+                || self.options.signed
+                || self.options.mapping != ParamMapping::Linear
+                || !self.unit.is_empty())
+        {
+            return problem("a count that can stand part way is a plain linear number with no unit");
         }
         if let Some(one) = self.options.whole_one {
             if is_blank(self.unit) || is_blank(one) {

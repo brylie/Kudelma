@@ -40,7 +40,7 @@ Stores the values of chosen controls, and goes from one set of values to another
 20 by 15 grid units.
 
 - Scene list: a line for each chosen control, a letter for each scene, + to add one, and Store
-- Knob: **Morph** (`morph`)
+- Number: **Morph** (`morph`)
 - Select: **Unit** (`unit`)
 - Select: **Change at** (`change_at`)
 

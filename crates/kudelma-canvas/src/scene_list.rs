@@ -46,13 +46,17 @@ pub enum SceneTrack {
         /// The scene that is there, or that comes.
         to: SceneMark,
     },
-    /// The names of the two values of a control that has no way between them.
+    /// The names of the two values of a control that has no way between them,
+    /// while a scene comes.
     Words {
-        /// The value that is left, if a scene was there before.
-        from: Option<String>,
-        /// The value that is there, or that comes.
+        /// The value that is left.
+        from: String,
+        /// The value that comes.
         to: String,
     },
+    /// Nothing: a control that has no way between two values, at rest. Its
+    /// value stands at the right.
+    Rest,
     /// Nothing: the control's module is missing in this build.
     Missing,
 }
@@ -76,7 +80,7 @@ pub struct SceneLine {
 pub struct SceneListStill {
     /// The controls, in the order they were picked.
     pub lines: Vec<SceneLine>,
-    /// The name of each scene. One with no name has its letter here.
+    /// The name of each scene. One with no name is "Scene A" here.
     pub names: Vec<String>,
     /// The scene that is there, counted from 0.
     pub there: usize,
@@ -138,12 +142,14 @@ impl SceneListValue {
     }
 
     /// True while a press on `part` does something. "+" and Store wait for the
-    /// scene that comes, because the values are then half way.
+    /// scene that comes, because the values are then half way. Store also needs
+    /// a control.
     pub fn enabled(&self, part: ScenePart) -> bool {
         match part {
             ScenePart::Line(line) => self.still.lines.get(line).is_some_and(|line| line.tile.is_some()),
             ScenePart::Letter(scene) => scene < self.still.names.len(),
-            ScenePart::Add | ScenePart::Store => self.still.coming.is_none(),
+            ScenePart::Add => self.still.coming.is_none(),
+            ScenePart::Store => self.still.coming.is_none() && !self.still.lines.is_empty(),
         }
     }
 
@@ -187,14 +193,27 @@ pub fn scene_letter(scene: usize) -> char {
     char::from(b'A' + u8::try_from(scene.min(25)).unwrap_or(0))
 }
 
+/// What a scene with no name of its own is called: "Scene A".
+pub fn unnamed_scene(scene: usize) -> String {
+    format!("Scene {}", scene_letter(scene))
+}
+
 /// A line's name in `room`. One that is too long loses the end of the module's
-/// name and never the control's, so two controls of one module still differ.
+/// name, but not the number after it, and never the control's part. So two
+/// controls of one module still differ, and so do two modules of one kind.
 pub fn line_name(line: &SceneLine, room: f32, size: f32) -> String {
     if text_width(&line.name, size) <= room {
         return line.name.clone();
     }
-    let end = format!(" {}", line.control);
-    let module = line.name.strip_suffix(&end).unwrap_or_default();
+    let control = format!(" {}", line.control);
+    let module = line.name.strip_suffix(&control).unwrap_or_default();
+    let numbered = module
+        .rsplit_once(' ')
+        .filter(|(_, number)| !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit()));
+    let (module, end) = match numbered {
+        Some((kind, number)) => (kind, format!(" {number}{control}")),
+        None => (module, control),
+    };
     let module = fit_label(module, room - text_width(&end, size), size);
     fit_label(&format!("{module}{end}"), room, size).into_owned()
 }
@@ -293,6 +312,7 @@ pub fn shapes(rect: Rect, value: Option<&SceneListValue>, style: &Style) -> Vec<
             style,
         ));
     }
+    shapes.extend(thumb_shape(rect, value, style));
     for part in value.row() {
         if let Some(area) = part_rect(rect, value, part, style) {
             shapes.extend(button_shapes(area, part, value, style));
@@ -310,6 +330,27 @@ fn fill(x: f32, y: f32, width: f32, height: f32, radius: f32, colour: Color) -> 
         Color::TRANSPARENT,
         0.0,
     )
+}
+
+/// The bar at the right edge of the well that says which of the lines show. It
+/// is there only when some do not, and it cannot be held.
+fn thumb_shape(rect: Rect, value: &SceneListValue, style: &Style) -> Option<Shape> {
+    let (lines, shown) = (value.still.lines.len(), value.shown());
+    if lines <= SCENE_LINES {
+        return None;
+    }
+    let (well, wide) = (well(rect, style), style.canvas.scene_list.thumb);
+    let inset = style.chrome.scroll.inset;
+    let room = well.height - 2.0 * inset;
+    let share = |count: usize| count as f32 / lines as f32 * room;
+    Some(fill(
+        well.x + well.width - inset - wide,
+        well.y + inset + share(shown.start),
+        wide,
+        share(shown.len()),
+        wide / 2.0,
+        style.chrome.quiet,
+    ))
 }
 
 /// A level or upright line, `width` thick.
@@ -348,8 +389,16 @@ fn mark_x(room: Rect, at: f32) -> f32 {
 
 /// The room of each mark's letter, with true where the letter stands left of
 /// its mark. The letters stand outside the two marks, so the part between
-/// them, where the dot moves, is free.
-pub fn mark_letters(room: Rect, from: Option<SceneMark>, to: SceneMark, style: &Style) -> Vec<(SceneMark, Rect, bool)> {
+/// them, where the dot moves, is free. `dot` is where the control is at rest:
+/// the letter of the scene that is there stands on the other side of its mark,
+/// where there is room for it.
+pub fn mark_letters(
+    room: Rect,
+    from: Option<SceneMark>,
+    to: SceneMark,
+    dot: Option<f32>,
+    style: &Style,
+) -> Vec<(SceneMark, Rect, bool)> {
     let list = &style.canvas.scene_list;
     let left_of = |mark: SceneMark, other: Option<SceneMark>| match other {
         // Two marks at one place still have a side each.
@@ -358,16 +407,18 @@ pub fn mark_letters(room: Rect, from: Option<SceneMark>, to: SceneMark, style: &
         None => false,
     };
     let size = style.type_scale.small;
-    let place = |mark: SceneMark, other| {
-        let left = left_of(mark, other);
-        let width = text_width("W", size);
+    let width = text_width("W", size);
+    let place = |mark: SceneMark, left: bool| {
         let x = mark_x(room, mark.at) + if left { -list.mark_gap - width } else { list.mark_gap };
-        let top = room.center_y() - list.mark[1] / 2.0 - size / 2.0;
+        let top = room.center_y() - list.mark[1] / 2.0 - size / 2.0 - list.mark_rise;
         (mark, Rect::new(Point::new(x, top), Size::new(width, size)), left)
     };
-    from.map(|from| place(from, Some(to)))
+    // Room for both letters between the marks, or no second mark.
+    let free = from.is_none_or(|from| (from.at - to.at).abs() * room.width > 2.0 * (width + 2.0 * list.mark_gap));
+    let away = dot.filter(|&dot| free && dot != to.at).map(|dot| dot > to.at);
+    from.map(|from| place(from, left_of(from, Some(to))))
         .into_iter()
-        .chain([place(to, from)])
+        .chain([place(to, away.unwrap_or_else(|| left_of(to, from)))])
         .collect()
 }
 
@@ -409,8 +460,8 @@ fn track_shapes(room: Rect, track: &SceneTrack, live: Option<&SceneLive>, coming
     let bar = |from: f32, to: f32, colour| fill(from, middle - thick / 2.0, to - from, thick, thick / 2.0, colour);
     let (from, to) = match track {
         SceneTrack::Travel { from, to } => (from, to),
-        SceneTrack::Words { from: Some(from), to } => return word_dashes(room, from, to, style),
-        SceneTrack::Words { from: None, .. } | SceneTrack::Missing => return Vec::new(),
+        SceneTrack::Words { from, to } => return word_dashes(room, from, to, style),
+        SceneTrack::Rest | SceneTrack::Missing => return Vec::new(),
     };
     let x = |at: f32| mark_x(room, at);
     let mut shapes = vec![bar(room.x, room.x + room.width, style.surfaces.control_edge)];

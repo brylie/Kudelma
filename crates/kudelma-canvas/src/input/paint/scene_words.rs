@@ -93,23 +93,20 @@ impl CanvasModel<'_> {
             );
             match &still.track {
                 SceneTrack::Travel { from, to } => {
-                    for (mark, room, left) in mark_letters(track, *from, *to, style) {
+                    let dot = value.live.get(line).filter(|_| value.still.coming.is_none());
+                    for (mark, room, left) in mark_letters(track, *from, *to, dot.map(|live| live.at), style) {
                         let align = if left { Align::Right } else { Align::Left };
                         write(&scene_letter(mark.scene).to_string(), small, room, align, dim);
                     }
                 }
+                // The value that is there is bright, and the one that comes
+                // is dim.
                 SceneTrack::Words { from, to } => {
                     let most = word_room(track, style);
-                    // The value that is there is bright: the first one while a
-                    // scene comes, and the last one at rest.
-                    let coming = value.still.coming.is_some();
-                    if let Some(from) = from {
-                        let ink = if coming { ink } else { dim };
-                        write(&fit_label(from, most, body), body, track, Align::Left, ink);
-                    }
-                    let ink = if coming && from.is_some() { dim } else { ink };
-                    write(&fit_label(to, most, body), body, track, Align::Right, ink);
+                    write(&fit_label(from, most, body), body, track, Align::Left, ink);
+                    write(&fit_label(to, most, body), body, track, Align::Right, dim);
                 }
+                SceneTrack::Rest => {}
                 SceneTrack::Missing => write(MISSING, body, track, Align::Center, dim),
             }
             if let Some(live) = value.live.get(line).filter(|_| !missing) {

@@ -1033,8 +1033,12 @@ impl Sheet {
                 .node(kudelma_core::ModuleId(MODULE))
                 .map_or_else(|| self.module.default_params(), |node| node.params.clone());
             let inside = |widget: usize| self.shown_handles(widget, &values).len() > 1;
+            // The list is the first widget of a Scene.
+            let scene = case.scenes.and_then(|scenes| scenes.focused_cell());
+            let control = control.or(scene.map(|_| 0));
             let cell = Cell::new(case.label, patch).posed(Pose {
                 selected: focus.is_some() || control.is_some(),
+                cell: scene,
                 widget: focus.map(|(widget, _)| widget).or(control),
                 handle: focus.and_then(|(widget, handle)| inside(widget).then_some(handle)),
                 hover_handle: hover,

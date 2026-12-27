@@ -860,6 +860,7 @@ fn a_whole_value_is_checked() {
     };
     refused(ParamSpec { unit: "", ..depth() }, "needs a unit and a word for one");
     refused(depth().reads_whole(" "), "needs a unit and a word for one");
+    refused(depth().counts_part_way(), "a count that can stand part way");
     let words = &crate::Centred {
         below: "Low",
         centre: "Mid",

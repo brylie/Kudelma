@@ -36,14 +36,14 @@ A Scene sets the same values that a hand on the knobs sets. So the knobs move, t
 
 ## The tile
 
-- **The tile has a [Scene list](panel-widgets.md#scene-list). It has one line for each picked control:** its name, a line for the travel of its knob, a mark with a letter for the scene it comes from and for the one it goes to, and a white dot where it is now. At the right stands the value. A choice shows its two names in place of the line.
+- **The tile has a [Scene list](panel-widgets.md#scene-list). It has one line for each picked control:** its name, a line for the travel of its knob, a mark with a letter for the scene it comes from and for the one it goes to, and a white dot where it is now. At the right stands the value. A choice shows its two names in place of the line during a change, and only its value at rest.
 - **At rest,** the marks are those of the scene that is there and of the last one before it. If there was none, only its own mark shows.
 - **The lines have no handles.** *Why:* the control itself is on its own tile. A press on a line shows and selects that tile.
 - **Five lines show.** More scroll. A list with no controls says how to add the first.
 - **Under the lines:** the letters, "+", the name of the scene, and Store. A filled letter is the scene that is there. A dashed ring is the one that comes. The words say when: "Loud chorus in 2 bars".
 - **An orange dot on the letter, and the word "changed",** say that a control differs from what is stored.
-- **The bottom row:** Morph, its unit, and Change at.
-- **Names.** A scene is called by its letter until the player names it, from the letter's menu. The menu also has Copy scene, Paste scene, and Remove scene.
+- **The bottom row:** Morph as a number box, its unit, and Change at. *Why a number:* the player must see how long the change will take before the press, and "4" beside "Bars" reads as "4 Bars". A whole number has no decimals, and any other has one ([control ranges](control-ranges.md#showing-the-value)). The arrow keys go by 1, and with Shift by 0.1.
+- **Names.** A scene is called "Scene A", by its letter, until the player names it, from the letter's menu. The menu also has Copy scene, Paste scene, and Remove scene.
 - **Spoken:** "Scene. Quiet verse, A of 2, 5 controls." A change that is asked for is spoken once: "Loud chorus in 4 bars". The arrival is silent, so speech does not cover the music.
 - **Keys:** Left and Right move between the letters and start nothing. Enter or Space starts the scene. *Why:* moving through the letters must not change the sound.
 

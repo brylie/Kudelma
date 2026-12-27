@@ -3783,6 +3783,26 @@
           }
         }
       },
+      "mark_rise": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "How far a mark's letter stands over the mark's top, so it does not touch the track.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "thumb": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The width of the bar that says how much of the list shows.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
       "dot": {
         "$type": "dimension",
         "$value": { "value": 10, "unit": "px" },

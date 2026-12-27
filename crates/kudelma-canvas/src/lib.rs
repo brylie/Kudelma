@@ -154,7 +154,7 @@ pub use scene::{
 };
 pub use scene_list::{
     MOST_SCENES, SCENE_LINES, SCENE_LIST_SIZE, SceneLine, SceneListStill, SceneListValue, SceneLive, SceneMark,
-    ScenePart, SceneTrack, part_rect as scene_part_rect, scene_letter,
+    ScenePart, SceneTrack, part_rect as scene_part_rect, scene_letter, unnamed_scene,
 };
 pub use slot::CanvasDrawing;
 pub mod shortcuts;

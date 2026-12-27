@@ -8,7 +8,7 @@ use crate::App;
 use crate::menus::MenuItem;
 use kudelma_canvas::{
     SceneAction, SceneLine, SceneListStill, SceneListValue, SceneLive, SceneMark, ScenePart, SceneTrack, WidgetValue,
-    scene_letter,
+    scene_letter, unnamed_scene,
 };
 use kudelma_core::{
     Controller, ModuleId, Node, ParamSpec, SavedValue, SceneControl, SceneList, WidgetKind, display, param,
@@ -124,12 +124,21 @@ fn now(controller: &Controller, id: ModuleId, node: &Node, count: usize) -> Now 
     }
 }
 
-/// The name of a scene: the player's, or its letter.
-pub(crate) fn scene_name(list: &SceneList, scene: usize) -> String {
-    match list.names.get(scene) {
-        Some(name) if !name.is_empty() => name.clone(),
-        _ => scene_letter(scene).to_string(),
-    }
+/// The name that the player gave a scene, if any.
+fn own_name(list: &SceneList, scene: usize) -> Option<String> {
+    list.names.get(scene).filter(|name| !name.is_empty()).cloned()
+}
+
+/// The name of a scene: the player's, or "Scene A". A letter alone, under a
+/// button with the same letter, looks like a mistake.
+fn scene_name(list: &SceneList, scene: usize) -> String {
+    own_name(list, scene).unwrap_or_else(|| unnamed_scene(scene))
+}
+
+/// A scene's name in the name of a step, where "scene" stands before it: the
+/// player's, or its letter.
+fn step_name(list: &SceneList, scene: usize) -> String {
+    own_name(list, scene).unwrap_or_else(|| scene_letter(scene).to_string())
 }
 
 /// What the words say after the scene's name: when it comes. A time is rounded
@@ -168,8 +177,14 @@ fn stored(control: &SceneControl, spec: &ParamSpec, scene: usize) -> Option<f32>
     Some(spec.clamp(value))
 }
 
-/// Marks or words for `control`, from the scene `from` to the scene `to`.
-fn track(control: &SceneControl, spec: Option<&ParamSpec>, from: Option<usize>, to: usize) -> SceneTrack {
+/// Marks or words for `control`, from the scene `from` to the scene `to`. The
+/// two words are there only while the scene `to` comes from another.
+fn track(
+    control: &SceneControl,
+    spec: Option<&ParamSpec>,
+    (from, to): (Option<usize>, usize),
+    comes: bool,
+) -> SceneTrack {
     let Some(spec) = spec else {
         return SceneTrack::Missing;
     };
@@ -183,12 +198,14 @@ fn track(control: &SceneControl, spec: Option<&ParamSpec>, from: Option<usize>, 
             from: from.map(mark),
             to: mark(to),
         }
-    } else {
+    } else if let Some(from) = from.filter(|_| comes) {
         let words = |scene| crate::param::format(spec, value(scene));
         SceneTrack::Words {
-            from: from.map(words),
+            from: words(from),
             to: words(to),
         }
+    } else {
+        SceneTrack::Rest
     }
 }
 
@@ -214,6 +231,7 @@ fn value(
         Some(coming) if coming != now.there => (Some(now.there), coming),
         _ => (now.before, now.there),
     };
+    let comes = now.coming.is_some_and(|coming| coming != now.there);
     let mut lines = Vec::with_capacity(list.controls.len());
     let mut live = Vec::with_capacity(list.controls.len());
     let mut changed = false;
@@ -224,7 +242,7 @@ fn value(
             name: crate::learn::param_name(controller, hierarchy, (control.target.0, control.param)),
             control: spec.as_ref().map_or_else(String::new, |spec| spec.label.to_owned()),
             tile: Some(shown_on(hierarchy, control.target)),
-            track: track(control, spec.as_ref(), from, to),
+            track: track(control, spec.as_ref(), (from, to), comes),
         });
         let value = target.and_then(|target| target.params.get(control.param).copied());
         live.push(match (spec.as_ref(), value) {
@@ -369,7 +387,7 @@ impl App {
             return;
         }
         let name = scene_name(&list, scene);
-        self.record_scene_press(id, scene, format!("change scene to {name}"));
+        self.record_scene_press(id, scene, format!("change scene to {}", step_name(&list, scene)));
         self.fill_scene_lists();
         self.say_scene(tile, &name);
     }
@@ -441,13 +459,18 @@ impl App {
             return;
         };
         let name = scene_name(&list, there);
-        let stored = self.edit_scenes(tile, format!("store scene {name}"), None, |controller, list| {
-            for control in &mut list.controls {
-                if let (Some(now), Some(value)) = (saved_now(controller, control), control.values.get_mut(there)) {
-                    *value = now;
+        let stored = self.edit_scenes(
+            tile,
+            format!("store scene {}", step_name(&list, there)),
+            None,
+            |controller, list| {
+                for control in &mut list.controls {
+                    if let (Some(now), Some(value)) = (saved_now(controller, control), control.values.get_mut(there)) {
+                        *value = now;
+                    }
                 }
-            }
-        });
+            },
+        );
         if stored {
             self.alerts.announce(format!("Stored {name}"));
         }
@@ -480,9 +503,9 @@ impl App {
         let Some((_, list)) = self.stored_scenes(tile).filter(|(_, list)| scene < list.count()) else {
             return;
         };
-        // The letter itself is no name, so a later scene that moves up to it
-        // does not keep the old one.
-        let name = if name == scene_letter(scene).to_string() {
+        // "Scene A" and the letter itself are no name, so a later scene that
+        // moves up to it does not keep the old one.
+        let name = if name == unnamed_scene(scene) || name == scene_letter(scene).to_string() {
             String::new()
         } else {
             name
@@ -549,14 +572,20 @@ impl App {
             }
             MenuPick::Paste => {
                 let copied = self.session.scene_lists.copied.clone();
-                let pasted = self.edit_scenes(tile, format!("paste scene {name}"), None, |_, list| {
-                    for (at, value) in copied {
-                        let control = (list.controls.iter_mut()).find(|control| (control.target, control.param) == at);
-                        if let Some(stored) = control.and_then(|control| control.values.get_mut(scene)) {
-                            *stored = value;
+                let pasted = self.edit_scenes(
+                    tile,
+                    format!("paste scene {}", step_name(&list, scene)),
+                    None,
+                    |_, list| {
+                        for (at, value) in copied {
+                            let control =
+                                (list.controls.iter_mut()).find(|control| (control.target, control.param) == at);
+                            if let Some(stored) = control.and_then(|control| control.values.get_mut(scene)) {
+                                *stored = value;
+                            }
                         }
-                    }
-                });
+                    },
+                );
                 if pasted {
                     self.alerts.announce(format!("Pasted into {name}"));
                 }
@@ -573,12 +602,17 @@ impl App {
         };
         debug_assert!(scene < list.count(), "the caller checked it");
         let letter = if scene <= there { there.saturating_sub(1) } else { there };
-        let removed = self.edit_scenes(tile, format!("remove scene {name}"), Some(letter), |_, list| {
-            list.names.remove(scene);
-            for control in &mut list.controls {
-                control.values.remove(scene);
-            }
-        });
+        let removed = self.edit_scenes(
+            tile,
+            format!("remove scene {}", step_name(&list, scene)),
+            Some(letter),
+            |_, list| {
+                list.names.remove(scene);
+                for control in &mut list.controls {
+                    control.values.remove(scene);
+                }
+            },
+        );
         if removed {
             self.alerts.announce(format!("Removed {name}"));
         }

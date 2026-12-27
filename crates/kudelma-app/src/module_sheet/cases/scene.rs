@@ -18,6 +18,10 @@ pub(in crate::module_sheet) struct Stored {
     turned: bool,
     /// How long ago scene B was pressed, in seconds.
     pressed: Option<f32>,
+    /// True with a second filter, whose two controls make seven.
+    seven: bool,
+    /// The letter with the keys on it.
+    keys: Option<usize>,
 }
 
 /// The two scenes of the specification's example.
@@ -25,6 +29,8 @@ const VERSE: Stored = Stored {
     names: &["Quiet verse", "Loud chorus"],
     turned: false,
     pressed: None,
+    seven: false,
+    keys: None,
 };
 
 /// The Scene's cases: the states that its tile was designed in.
@@ -68,6 +74,23 @@ pub(super) const SCENE: &[Case] = &[
             ..VERSE
         })
         .zoomed(1.0),
+    Case::of("Seven controls, no names, the keys on B", &[])
+        .storing(Stored {
+            names: &["", ""],
+            seven: true,
+            pressed: Some(0.5),
+            keys: Some(1),
+            ..VERSE
+        })
+        .zoomed(1.0),
+    Case::of("Seven controls, at rest", &[])
+        .storing(Stored {
+            names: &["", ""],
+            seven: true,
+            turned: true,
+            ..VERSE
+        })
+        .zoomed(1.0),
 ];
 
 impl Stored {
@@ -104,7 +127,8 @@ impl Stored {
             ),
         ];
         let kinds = [&filter::SVF, &osc::OSCILLATOR, &level::AMP, &fx::reverb::REVERB];
-        let first = 200;
+        let kinds = kinds.into_iter().chain(self.seven.then_some(&filter::SVF));
+        let first = 20;
         let mut held = Vec::new();
         for (id, kind) in (first..).zip(kinds) {
             let mut module = PatchModule::new(id, kind.kind());
@@ -132,6 +156,11 @@ impl Stored {
             names: self.names.iter().map(|&name| name.to_owned()).collect(),
             controls: held,
         });
+    }
+
+    /// The cell of the list with the keys on it, as (lane, step).
+    pub(in crate::module_sheet) fn focused_cell(&self) -> Option<(usize, usize)> {
+        self.keys.map(|scene| (0, scene))
     }
 
     /// Presses B, if the case does, and plays on for as long as it says.
