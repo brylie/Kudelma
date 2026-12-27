@@ -104,7 +104,7 @@ pub(crate) const CANVAS: Canvas = Canvas {
         words_height: 36.0,
         line_height: 28.0,
         pad: 10.0,
-        name_width: 124.0,
+        name_width: 164.0,
         value_width: 72.0,
         letter: [32.0, 28.0],
         letter_gap: 8.0,

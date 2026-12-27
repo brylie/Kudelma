@@ -257,3 +257,22 @@ fn the_hover_text_is_whole() {
     assert_eq!(title((LINES, 0)), "Filter Control 0");
     assert_eq!(title((ROW, 1)), "Loud chorus");
 }
+
+/// The ring round the part that the keys are on has the focus colour, on a
+/// letter and on a line.
+#[test]
+fn the_ring_has_the_focus_colour() {
+    let (scene, values, selected) = (scene(), values(value(3)), BTreeSet::from([AT.0]));
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    for part in [ScenePart::Letter(1), ScenePart::Line(0)] {
+        let mut state = state();
+        state.focus.set(AT.0, AT.1, true);
+        canvas.put_scene_keys(&mut state, AT, part);
+        let ring = canvas.scene_list_focus(&state, AT, 1.0).expect("a ring");
+        assert_eq!(
+            ring.border(),
+            kudelma_ui::paint::packed(canvas.style.roles.focus),
+            "{part:?}"
+        );
+    }
+}

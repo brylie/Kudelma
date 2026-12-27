@@ -342,7 +342,7 @@ impl CanvasModel<'_> {
             ring,
             canvas.controls.cell_radius,
             width,
-            canvas.part_focus_ring,
+            self.style.roles.focus,
         ))
     }
 
