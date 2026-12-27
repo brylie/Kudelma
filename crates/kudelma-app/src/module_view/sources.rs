@@ -17,7 +17,7 @@ use kudelma_modules::{
     pitch::SCALE,
     rand::RANDOM,
     sample,
-    seq::{LANES, NOTE_CYCLE},
+    seq::{LANES, NOTE_CYCLE, PHRASE_SEQUENCER},
     transport::TRANSPORT,
     ui,
 };
@@ -273,7 +273,7 @@ fn driven(descriptor: &ModuleDescriptor, input: &PortSpec) -> bool {
         input.name != "trigger"
     } else if descriptor.id == START_RESET.id {
         true
-    } else if descriptor.id == NOTE_CYCLE.id {
+    } else if descriptor.id == NOTE_CYCLE.id || descriptor.id == PHRASE_SEQUENCER.id {
         !matches!(input.name, "play" | "reset")
     } else if descriptor.id == CHORD_SEQUENCER.id {
         !matches!(input.name, "reset" | "velocity")

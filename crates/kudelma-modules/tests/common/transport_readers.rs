@@ -62,6 +62,7 @@ pub const READERS: &[(&str, &[(&str, &ModuleDescriptor)])] = &[
     ("phase/span.rs", &[("SPAN", &phase::SPAN)]),
     ("seq/lanes.rs", &[("LANES", &seq::LANES)]),
     ("seq/note_cycle.rs", &[("NOTE_CYCLE", &seq::NOTE_CYCLE)]),
+    ("seq/phrases.rs", &[("PHRASE_SEQUENCER", &seq::PHRASE_SEQUENCER)]),
     ("time.rs", &[("DELAY", &time::DELAY), ("ALLPASS", &time::ALLPASS)]),
     ("transport.rs", &[("TRANSPORT", &transport::TRANSPORT)]),
 ];

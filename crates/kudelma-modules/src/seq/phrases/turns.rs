@@ -20,6 +20,26 @@ pub(super) enum ChangeAt {
     Now,
 }
 
+impl ChangeAt {
+    /// The choice that a parameter's value says.
+    pub fn from_value(value: f32) -> Self {
+        match value.round().clamp(0.0, 3.0) as u32 {
+            0 => Self::LoopEnd,
+            1 => Self::Bar,
+            2 => Self::Beat,
+            _ => Self::Now,
+        }
+    }
+}
+
+/// What a press on the tile asks for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Asked {
+    Phrase(usize),
+    Previous,
+    Next,
+}
+
 /// What ends the tile by itself (rule 15).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum StopAfter {
@@ -182,13 +202,29 @@ impl Turns {
     }
 
     /// The phrase that is marked as next.
-    pub fn marked(&self) -> Option<usize> {
+    fn marked(&self) -> Option<usize> {
         self.mark.map(|mark| mark.phrase)
     }
 
-    /// Marks `phrase` by hand, as a press on its letter does.
-    pub fn press(&mut self, phrase: usize) {
-        self.ask(phrase, false);
+    /// Takes a press on the tile, before the next frame.
+    pub fn press(&mut self, asked: Asked) {
+        match asked {
+            Asked::Phrase(phrase) => self.ask(phrase, false),
+            Asked::Previous => self.ask_previous(),
+            Asked::Next => self.ask_next(),
+        }
+    }
+
+    /// Marks the phrase before the marked one, or before the one that plays.
+    fn ask_previous(&mut self) {
+        let from = self.marked().unwrap_or(self.phrase);
+        self.ask((from + self.phrases - 1) % self.phrases, false);
+    }
+
+    /// Marks the phrase after the marked one, or after the one that plays.
+    fn ask_next(&mut self) {
+        let from = self.marked().unwrap_or(self.phrase);
+        self.ask((from + 1) % self.phrases, true);
     }
 
     /// Frame `i` of a call. `phase` is the cable in Bar phase, if there is one,
@@ -266,6 +302,11 @@ impl Turns {
         self.rose = self.rose.map(|frames| frames.saturating_add(1));
         let reset = home || heard.reset;
         if reset {
+            if matches!(self.run, Run::Plays | Run::Joins) && !self.once {
+                // A request while a gate plays is for the next line, and not for
+                // the start, so the song starts the same each time.
+                self.mark = None;
+            }
             self.rose = None;
             self.once = false;
             self.anchor = if home { bar_one } else { now.line(set.trigger()) };
@@ -309,12 +350,11 @@ impl Turns {
     /// Takes the requests for the next phrase, in the order of rule 10.
     fn requests(&mut self, heard: Heard, draw: impl FnOnce() -> f32) {
         let count = self.phrases;
-        let from = |turns: &Self| turns.marked().unwrap_or(turns.phrase);
         if heard.previous {
-            self.ask((from(self) + count - 1) % count, false);
+            self.ask_previous();
         }
         if heard.next {
-            self.ask((from(self) + 1) % count, true);
+            self.ask_next();
         }
         if heard.random && count > 1 {
             let other = ((draw() * (count - 1) as f32) as usize).min(count - 2);
@@ -490,8 +530,12 @@ impl Turns {
         matches!(set.stop_after, StopAfter::Rounds(rounds) if self.rounds >= rounds)
     }
 
-    /// The tile ends by itself. A mark stays for the next Play.
+    /// The tile ends by itself. A mark that came while Play was low stays for the
+    /// next Play.
     fn finish(&mut self, now: &Now) -> Step {
+        if !self.once {
+            self.mark = None;
+        }
         self.run = Run::Idle;
         self.wait = None;
         Step {

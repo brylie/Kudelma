@@ -69,6 +69,7 @@ mod panels;
 mod panic;
 mod param_glide;
 mod patches;
+mod phrases;
 mod pitch_math;
 mod played_level;
 mod players;

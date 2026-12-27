@@ -8,8 +8,11 @@ pub use lanes::LANES;
 pub(crate) mod note_cycle;
 pub use note_cycle::NOTE_CYCLE;
 
-#[cfg_attr(not(test), expect(dead_code, reason = "the module that plays by it comes next"))]
 pub(crate) mod phrases;
+pub use phrases::PHRASE_SEQUENCER;
+
+mod heard;
+mod voices;
 
 /// The modules of this set, in the order the registry lists them
 /// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
@@ -19,4 +22,5 @@ pub(crate) mod phrases;
 pub(crate) static MODULES: &[&kudelma_core::ModuleDescriptor] = &[
     &LANES,
     &NOTE_CYCLE,
+    &PHRASE_SEQUENCER,
 ];

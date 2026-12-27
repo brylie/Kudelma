@@ -17,6 +17,7 @@ mod mix;
 mod note;
 mod phase;
 mod route;
+mod seq;
 mod structure;
 mod test_modules;
 mod transport;
@@ -39,6 +40,7 @@ const QUIET_PARTS: &[&[(OutputKey, &str)]] = &[
     note::QUIET,
     phase::QUIET,
     route::QUIET,
+    seq::QUIET,
     structure::QUIET,
     test_modules::QUIET,
     ui::QUIET,

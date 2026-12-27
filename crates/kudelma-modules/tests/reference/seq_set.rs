@@ -174,3 +174,46 @@ fn seq_note_cycle_swept() {
     assert!(harness.check_copy_state(9_000));
     harness.check(reference!("seq_note_cycle_swept"));
 }
+
+/// Reference render for `core.seq.phrases`: three phrases of one, two, and one
+/// beats on 3 voices, with Keep place on. Next, Random, and a slow phase in Select
+/// ask for them, a reset comes on the way, and Stop after ends it. A low rate keeps
+/// the file of 11 channels small: a beat is 2,000 frames.
+#[test]
+fn seq_phrases() {
+    let harness = Harness::new(&seq::PHRASE_SEQUENCER)
+        .sample_rate(8_000.0)
+        .seconds(2.5)
+        .transport(short_bars())
+        .data(data!(seq::PHRASE_SEQUENCER, "phrase_a"), phrase())
+        .data(data!(seq::PHRASE_SEQUENCER, "phrase_c"), phrase())
+        .param(param!(seq::PHRASE_SEQUENCER, "phrases"), 3.0)
+        .param(param!(seq::PHRASE_SEQUENCER, "length_a"), 1.0)
+        .param(param!(seq::PHRASE_SEQUENCER, "length_c"), 1.0)
+        .param(param!(seq::PHRASE_SEQUENCER, "keep_place"), 1.0)
+        .param(param!(seq::PHRASE_SEQUENCER, "stop_after"), 2.0)
+        .param(param!(seq::PHRASE_SEQUENCER, "stop_count"), 6.0)
+        .param(param!(seq::PHRASE_SEQUENCER, "voices"), 3.0)
+        .input(
+            input!(seq::PHRASE_SEQUENCER, "next"),
+            Signal::from_fn(|frame| trigger(frame == 800)),
+        )
+        .input(
+            input!(seq::PHRASE_SEQUENCER, "random"),
+            Signal::from_fn(|frame| trigger([5_000, 9_700, 15_000].contains(&frame))),
+        )
+        .input(
+            input!(seq::PHRASE_SEQUENCER, "reset"),
+            Signal::from_fn(|frame| trigger(frame == 6_700)),
+        )
+        .input(
+            input!(seq::PHRASE_SEQUENCER, "select"),
+            Signal::from_fn(|frame| (frame as f32 / 16_700.0).fract()),
+        );
+    harness.check_reset();
+    // With Next marked, and in the 2 frames that a line waits for Select.
+    for at in [1_000, 2_001] {
+        assert!(harness.check_copy_state(at));
+    }
+    harness.check(reference!("seq_phrases"));
+}

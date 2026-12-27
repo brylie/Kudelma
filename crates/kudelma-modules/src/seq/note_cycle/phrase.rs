@@ -1,4 +1,4 @@
-//! The two bars a new Note Cycle holds: a small tune over two long bass notes
+//! The two bars a new Note Cycle and phrase A of a new Phrase Sequencer hold: a small tune over two long bass notes
 //! (`docs/design/note-cycle.md`, The tile). It plays as soon as the module
 //! reaches a synth.
 
@@ -17,7 +17,7 @@ const fn note(semitones: f32, start: f32, length: f32, velocity: f32) -> Note {
 }
 
 /// The phrase, in the order the notes start.
-pub(super) static PHRASE: [Note; 9] = [
+pub(in crate::seq) static PHRASE: [Note; 9] = [
     // E4, over C3 for the whole bar.
     note(4.0, 0.0, 1.0, 0.85),
     note(-12.0, 0.0, 4.0, 0.75),
