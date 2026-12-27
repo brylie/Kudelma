@@ -114,15 +114,15 @@ fn rings_spread_from_the_place_a_skin_is_struck() {
         let (middle, radius) = super::super::skin::circle(layout.plot);
         let struck = layout.handle_centre(handle_place(shape, 0.2, true));
         let wide = |by| {
-            let ring = spread(&rim, struck, by);
+            let ring = spread(&rim, struck, 0.0, by);
             ring[PIECES / 2].x - ring[0].x
         };
         assert!(wide(0.2) > 0.0 && wide(0.6) > wide(0.2));
-        for (point, station) in spread(&rim, struck, 1.0).into_iter().zip(&rim) {
+        for (point, station) in spread(&rim, struck, 0.0, 1.0).into_iter().zip(&rim) {
             assert!(apart(point, station.at) < 1e-3);
         }
         for by in [0.1, 0.5, 0.9] {
-            for point in spread(&rim, struck, by) {
+            for point in spread(&rim, struck, 0.0, by) {
                 assert!(apart(point, middle) < radius + 1e-3, "{by}: {point:?}");
             }
         }
@@ -280,6 +280,34 @@ fn the_mallet_lies_over_the_swing() {
         let shapes = marks(&layout, &value, &live, true, &DARK);
         let last = shapes.last().expect("a head");
         assert_eq!(last.fill(), paint(DARK.mallet_head(0.0)));
+    }
+}
+
+/// A soft stroke shows too: its area starts at the head's edge, so it reaches
+/// past the head, open or not, at every hardness, and it still ends at the rim.
+#[test]
+fn a_small_swing_shows_round_the_head() {
+    let layout = round(300.0, 200.0);
+    let rim = stations(layout.plot, SKIN, 0.4);
+    let struck = layout.handle_centre(handle_place(SKIN, 0.4, true));
+    for hardness in [0.0, 0.5, 1.0] {
+        let head = crate::face::mallet::opened_radius(hardness, &DARK);
+        for by in [0.05, 0.2] {
+            for point in spread(&rim, struck, head, by) {
+                assert!(apart(point, struck) > head, "{hardness}, {by}: {point:?}");
+            }
+        }
+        for (point, station) in spread(&rim, struck, head, 1.0).into_iter().zip(&rim) {
+            assert!(apart(point, station.at) < 1e-3);
+        }
+    }
+    // Struck at the rim, the rim cuts the circle off.
+    let struck = layout.handle_centre(handle_place(SKIN, 0.0, true));
+    let (middle, radius) = super::super::skin::circle(layout.plot);
+    for by in [0.0, 0.3, 1.0] {
+        for point in spread(&rim, struck, 13.0, by) {
+            assert!(apart(point, middle) < radius + 1e-3, "{by}: {point:?}");
+        }
     }
 }
 

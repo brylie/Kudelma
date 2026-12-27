@@ -99,11 +99,18 @@ pub(super) fn on_skin(struck: Point, hardness: f32, long: Option<f32>, style: &S
     shapes
 }
 
+/// The radius of the head on a skin while it is opened round the handle, which
+/// is never smaller than the head: past it, nothing of the mallet hides what is
+/// under it but its stick.
+pub(super) fn opened_radius(hardness: f32, style: &Style) -> f32 {
+    let handle = &style.faces.handle;
+    head_radius(hardness, style).max(handle.size * 0.5 + handle.gap + style.faces.body.edge)
+}
+
 /// The head on a skin opened to a ring round the handle at `struck`, while the
 /// handle shows: never so small that the handle would cover it.
 pub(super) fn opened(struck: Point, hardness: f32, style: &Style) -> Shape {
-    let handle = &style.faces.handle;
     let edge = style.faces.body.edge;
-    let radius = head_radius(hardness, style).max(handle.size * 0.5 + handle.gap + edge);
+    let radius = opened_radius(hardness, style);
     chain::dot(struck, radius, style.surfaces.face_well, style.surfaces.text_dim, edge)
 }

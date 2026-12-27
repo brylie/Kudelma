@@ -620,7 +620,12 @@ pub(crate) fn marks(layout: &FaceLayout, value: &FaceValue, live: &BodyLive, ful
         // With no handle, the rings spread from the middle.
         let middle = handle_place(picture.shape, 0.5, true);
         let struck = layout.handle_centre(value.handles.first().copied().unwrap_or(middle));
-        let mut shapes = skin::marks(layout.plot, &stations, struck, live, full, style);
+        // With no mallet drawn, the area starts at the place itself.
+        let from = picture
+            .hardness
+            .filter(|_| full)
+            .map_or(0.0, |hardness| super::mallet::opened_radius(hardness, style));
+        let mut shapes = skin::marks(layout.plot, &stations, (struck, from), live, full, style);
         for pair in stations.windows(2) {
             shapes.push(super::chain::segment(
                 pair[0].at,
