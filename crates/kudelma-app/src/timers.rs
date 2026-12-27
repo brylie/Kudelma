@@ -145,6 +145,7 @@ impl Timer {
             | Message::GridRemoveStep { .. }
             | Message::GridSetValue { .. }
             | Message::CrossingMenu { .. }
+            | Message::SceneMenu { .. }
             | Message::HelpExample
             | Message::HelpLink(_)
             | Message::HoldNote

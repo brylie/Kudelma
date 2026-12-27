@@ -376,6 +376,7 @@ fn canvas_pixels(args: &crate::Args) -> Result<(Physical, Vec<u8>), String> {
     // the patch holds, as on the window's canvas.
     let data = crate::data_widgets::DataWidgets::new(&loaded.controller, &loaded.hierarchy);
     data.fill_pickers(&mut values, &loaded.controller, &loaded.hierarchy);
+    crate::scene_lists::fill_still(&mut values, &loaded.controller, &loaded.hierarchy);
     let physical = physical_size(logical, options.scale)?;
     let selection = shown.selected.into_iter().collect();
     let drawn = Drawn {

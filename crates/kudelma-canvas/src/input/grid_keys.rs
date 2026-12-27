@@ -498,6 +498,9 @@ impl CanvasModel<'_> {
         if self.crossings_of(module, widget).is_some() {
             return Some(super::crossing_keys::keys_hint(cell.grab, self.learn.is_some()));
         }
+        if self.is_scene_list(module, widget) {
+            return Some(super::scene_input::keys_hint(cell));
+        }
         if cell.grab && self.grid_bars(module, widget) {
             return Some(super::BARS_GRAB_HINT);
         }

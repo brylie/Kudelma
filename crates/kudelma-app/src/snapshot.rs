@@ -743,6 +743,7 @@ fn kind_name(kind: &WidgetViewKind) -> &'static str {
         WidgetViewKind::Grid(_) => "step_grid",
         WidgetViewKind::Crossings(_) => "crossing_grid",
         WidgetViewKind::Curve(_) => "curve",
+        WidgetViewKind::Scenes => "scene_list",
     }
 }
 

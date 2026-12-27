@@ -743,6 +743,13 @@ impl CanvasModel<'_> {
         self.face_marks(state, &mut overlay);
         self.corner_marks(state, &mut overlay);
         if let Some((module, widget)) = self.ringed_control(state)
+            && self.is_scene_list(module, widget)
+        {
+            // One ring, on the part that has the keys.
+            overlay
+                .shapes
+                .extend(self.scene_list_focus(state, (module, widget), px));
+        } else if let Some((module, widget)) = self.ringed_control(state)
             && let Some(m) = self.scene.module(module)
             && let (Some(rect), Some(view)) = (m.widget_bounds(widget), m.panel.widgets.get(widget))
         {

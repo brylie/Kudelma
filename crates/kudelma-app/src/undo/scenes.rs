@@ -70,10 +70,6 @@ impl Snapshot {
     /// This patch as it will be once `scene` of the Scene `module` is there.
     /// A press on the letter records this, because the values themselves come
     /// later, one by one.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the letters on the tile record their press with it")
-    )]
     pub fn with_scene(mut self, graph: &Graph, module: ModuleId, scene: usize) -> Self {
         let mut set = |id: ModuleId, index: usize, value: f32| {
             let state = self.modules.get_mut(&id.0);
@@ -99,10 +95,6 @@ impl Snapshot {
 
 impl Step {
     /// Makes this the step of a press on a Scene's letter.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the letters on the tile record their press with it")
-    )]
     pub fn mark_press(&mut self) {
         self.press = true;
     }

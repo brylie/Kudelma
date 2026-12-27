@@ -235,6 +235,9 @@ impl CanvasModel<'_> {
         state: &CanvasInput,
         (module, widget): (u32, usize),
     ) -> Option<((usize, usize), Rect)> {
+        if self.is_scene_list(module, widget) {
+            return self.scene_key_menu(state, (module, widget));
+        }
         let cell = state.focus.grid_cell()?;
         if let Some((view, _)) = self.crossings_of(module, widget) {
             let at = self.crossing_rect(module, widget, view.cell(cell.lane, cell.step))?;

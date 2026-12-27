@@ -3,7 +3,7 @@
 Stores the values of chosen controls, and goes from one set of values to another, at once or over some bars (MT-STATE-01).
 
 - **Kind:** living specification.
-- **Status:** Agreed, M3, for the version described here; not built. What it leaves out is under [Out of scope](#out-of-scope).
+- **Status:** Agreed, M3, for the version described here. Built, less [Picking on the canvas](#picking-on-the-canvas) and [On the front panel](#on-the-front-panel). What it leaves out is under [Out of scope](#out-of-scope).
 - **Decision behind it:** [ADR-0113](../adr/0113-a-module-may-set-the-controls-of-other-modules.md). Builds on [ADR-0014](../adr/0014-modulation-without-cables.md) and [ADR-0022](../adr/0022-copies-take-state-from-the-running-instance.md).
 - **Use case and requirements:** UC3 (perform live), FR-LIB-23 without patterns and active groups.
 - **Related specs:** [MIDI learn](midi-learn.md), [undo](undo.md), [clock](clock.md), [arrangement](arrangement.md), [Phrase Sequencer](phrase-sequencer.md).
@@ -52,7 +52,9 @@ A Scene sets the same values that a hand on the knobs sets. So the knobs move, t
 1. **What can be picked is what MIDI learn can map.** That leaves out held buttons, and controls that change the patch's structure, such as a voice count. The controls of a Scene cannot be picked. *Why:* two scenes that start each other have no clear end. Those of the Transport cannot be picked either: see [Out of scope](#out-of-scope). Such a control shows no "Add to Scene".
 2. **Only controls on the same level can be picked.** To reach inside a sub-patch, expose the control, as for modulation.
 3. **A newly picked control has its present value in every scene.** *Why:* picking must not change the sound of any scene.
-4. **From the inspector:** the menu of a control has "Add to Scene", or "Remove from Scene" if it is in one. With several Scenes on the level, it names each. The inspector of a Scene lists its controls, each with a button that removes it.
+4. **From the menu of a control on the canvas:** "Add to Scene", or "Remove from Scene" if it is in one. An XY pad and a range add both of their values. With several Scenes on the level, the menu names each.
+   - **From the inspector:** a tile whose controls can be picked has a part for each Scene on the level. It has a list to add a control from, and a line with a × for each control that is in the Scene. *Why a list and not a button on every row:* most controls are in no Scene, and a button on each would hide the values. The list also reaches the controls that the tile does not show.
+   - **The inspector of a Scene** lists its controls, each with a × that removes it.
 5. **A full list takes no more.** The status bar says "A Scene holds 64 controls".
 
 ### Picking on the canvas
@@ -138,22 +140,22 @@ Not built yet.
 
 ## Acceptance criteria
 
-- [ ] In a patch with two scenes and a morph of 4 bars, each control is half way in its travel after 2 bars, and has the stored value to the bit after 4 (test).
-- [ ] The output is the same to the bit at block sizes 1, 77, and 512 (test).
-- [ ] A choice changes at the end of the morph and not before (test).
-- [ ] With Change at Bar and Morph 0, the first note of the bar reads the new root of a scale (test).
-- [ ] A trigger that rises on the bar line, with Change at Bar, starts the scene there and not a bar later (test).
-- [ ] A control turned during a morph, on screen and by MIDI, stays, and the others arrive (test).
-- [ ] After a morph the knob, the saved file, and the engine have the same value, also when the screen is slow (test).
-- [ ] A cable added during a morph swaps the schedule, and the output of the morph is the same to the bit as without it (test).
-- [ ] When the transport stops during a morph in bars, the morph waits, and it goes on when the transport does (test).
-- [ ] In a stacked sub-patch, the controls of every copy follow copy 0 (test).
-- [ ] A control with a MIDI mapping, moved during a morph and again after it, follows the last change. A Pickup waits after the scene (test).
-- [ ] A patch with no Scene saves as before, with no `scenes` list, and the engine splits no block for it. Nor does it for a Scene at rest (test).
-- [ ] A scene and a morph allocate nothing on the audio thread (test).
-- [ ] A press on a letter is one step. A trigger is none, and keeps the redo steps. An edit during a morph records only itself (test).
-- [ ] A deleted module takes its controls out, and undo brings them back with their values (test).
-- [ ] A patch with a Scene saves and loads with the same list, inside a sub-patch too (test).
+- [x] In a patch with two scenes and a morph of 4 bars, each control is half way in its travel after 2 bars, and has the stored value to the bit after 4 (test).
+- [x] The output is the same to the bit at block sizes 1, 77, and 512 (test).
+- [x] A choice changes at the end of the morph and not before (test).
+- [x] With Change at Bar and Morph 0, the first note of the bar reads the new root of a scale (test).
+- [x] A trigger that rises on the bar line, with Change at Bar, starts the scene there and not a bar later (test).
+- [x] A control turned during a morph, on screen and by MIDI, stays, and the others arrive (test).
+- [x] After a morph the knob, the saved file, and the engine have the same value, also when the screen is slow (test).
+- [x] A cable added during a morph swaps the schedule, and the output of the morph is the same to the bit as without it (test).
+- [x] When the transport stops during a morph in bars, the morph waits, and it goes on when the transport does (test).
+- [x] In a stacked sub-patch, the controls of every copy follow copy 0 (test).
+- [x] A control with a MIDI mapping, moved during a morph and again after it, follows the last change. A Pickup waits after the scene (test).
+- [x] A patch with no Scene saves as before, with no `scenes` list, and the engine splits no block for it. Nor does it for a Scene at rest (test).
+- [x] A scene and a morph allocate nothing on the audio thread (test).
+- [x] A press on a letter is one step. A trigger is none, and keeps the redo steps. An edit during a morph records only itself (test).
+- [x] A deleted module takes its controls out, and undo brings them back with their values (test).
+- [x] A patch with a Scene saves and loads with the same list, inside a sub-patch too (test).
 - [ ] The three steps of the story work with the keyboard alone (manual).
 
 ## Out of scope

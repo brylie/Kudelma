@@ -22,7 +22,7 @@
 use crate::SavedValue;
 use crate::graph::ModuleId;
 use crate::transport::TransportInfo;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
 /// The most scenes one Scene module holds.
 pub const MAX_SCENES: usize = 8;
@@ -182,6 +182,8 @@ struct Cell {
 /// docs. The engine writes, and the controller reads.
 pub(crate) struct SceneTable {
     cells: Box<[Cell]>,
+    /// The sequence number of the latest write, so a watcher can sleep.
+    written: AtomicU32,
 }
 
 /// The latest write to a cell.
@@ -201,6 +203,7 @@ impl SceneTable {
                     edit: AtomicU64::new(0),
                 })
                 .collect(),
+            written: AtomicU32::new(0),
         }
     }
 
@@ -230,7 +233,13 @@ impl SceneTable {
         if let Some(cell) = self.cells.get(cell as usize) {
             let word = (u64::from(sequence) << 32) | u64::from(value.to_bits());
             cell.word.store(word, Ordering::Release);
+            self.written.store(sequence, Ordering::Release);
         }
+    }
+
+    /// Changes with each [`Self::write`].
+    pub fn written(&self) -> u32 {
+        self.written.load(Ordering::Acquire)
     }
 
     /// Engine: the screen edit with `token` reached the parameter in `cell`.

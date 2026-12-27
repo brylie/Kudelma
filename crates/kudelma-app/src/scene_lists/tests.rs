@@ -1,0 +1,294 @@
+//! Tests of the Scene list in the app (`docs/design/scene.md`).
+
+use super::MenuPick;
+use crate::Message;
+use crate::a11y::tree::Piece;
+use crate::crossings::input_tests::{pick, right_click};
+use crate::crossings::tests::steps;
+use crate::ui_test::Ui;
+use kudelma_canvas::{CanvasEvent, SceneAction, SceneListValue, ScenePart};
+use kudelma_core::{ModuleId, ParamKey, input, output, param};
+use kudelma_modules::{math::CONSTANT, ui::SCENE};
+use kudelma_ui_core::{Key, Modifiers, Point};
+
+/// The list's widget on a Scene.
+const LIST: usize = 0;
+
+/// A window on `sine.ron` with a Constant at 0.2, and a Scene with its value in
+/// A, of 0.2, and in B, "Loud", of 0.8.
+pub(crate) fn with_scene() -> (Ui, u32, u32) {
+    let mut ui = Ui::open("sine.ron");
+    let session = &mut ui.app_mut().session;
+    let target = session.controller.add_module(&CONSTANT).expect("a built-in module");
+    let scene = session.controller.add_module(&SCENE).expect("a built-in module");
+    session.controller.set(target, param!(CONSTANT, "value"), 0.2).unwrap();
+    session.controller.set(scene, param!(SCENE, "morph"), 0.0).unwrap();
+    session.controller.set(scene, param!(SCENE, "change_at"), 0.0).unwrap();
+    ui.app_mut().commit();
+    let _ = ui.redraw();
+    ui.app_mut()
+        .set_scene_controls(scene.0, vec![(target.0, param!(CONSTANT, "value").index())], true);
+    press(&mut ui, scene.0, ScenePart::Add);
+    act(
+        &mut ui,
+        scene.0,
+        SceneAction::Rename {
+            scene: 1,
+            name: "Loud".to_string(),
+        },
+    );
+    turn(&mut ui, target.0, 0.8);
+    press(&mut ui, scene.0, ScenePart::Store);
+    (ui, scene.0, target.0)
+}
+
+/// Sends what a gesture on the list asks for.
+fn act(ui: &mut Ui, scene: u32, action: SceneAction) {
+    ui.send(Message::Canvas(CanvasEvent::Scenes {
+        module: scene,
+        widget: LIST,
+        action,
+    }));
+}
+
+/// A press on a part.
+fn press(ui: &mut Ui, scene: u32, part: ScenePart) {
+    act(ui, scene, SceneAction::Press(part));
+}
+
+/// Turns the Constant's knob, as one step.
+fn turn(ui: &mut Ui, target: u32, value: f32) {
+    ui.app_mut()
+        .turn_param(target, param!(CONSTANT, "value").index(), value);
+    ui.app_mut().close_slider_gesture();
+    let _ = ui.redraw();
+}
+
+/// Lets the engine play `blocks` blocks, and the app hear of it.
+fn play(ui: &mut Ui, blocks: usize) {
+    ui.app_mut().process(blocks * 128);
+    ui.app_mut().sync_midi_values();
+    ui.app_mut().refresh_values();
+}
+
+/// The stored value of a parameter.
+fn value(ui: &Ui, module: u32, key: ParamKey) -> f32 {
+    let graph = ui.app().session.controller.graph();
+    graph.node(ModuleId(module)).unwrap().params[key.index()]
+}
+
+/// The value of the Constant, and the letter that is there.
+fn state(ui: &Ui, scene: u32, target: u32) -> (f32, f32) {
+    (
+        value(ui, target, param!(CONSTANT, "value")),
+        value(ui, scene, param!(SCENE, "scene")),
+    )
+}
+
+/// What the list shows.
+fn shown(ui: &Ui, scene: u32) -> SceneListValue {
+    let value = ui.app().session.values.get(scene, LIST).expect("the list's value");
+    value.scenes.clone().expect("a Scene list")
+}
+
+/// The list shows the scenes, the one that is there, and the control's value.
+#[test]
+fn the_list_shows_the_scenes_and_the_controls() {
+    let (ui, scene, _) = with_scene();
+    let list = shown(&ui, scene);
+    assert_eq!(list.still.names, ["A", "Loud"]);
+    assert_eq!((list.still.there, list.still.coming, list.changed), (1, None, false));
+    assert_eq!(list.still.lines.len(), 1);
+    assert_eq!(list.name, "Loud");
+}
+
+/// "+" and Store are one step each, and undo takes them back one by one. A
+/// turned knob makes the list say "changed", and moves no scene.
+#[test]
+fn each_edit_of_the_scenes_is_one_step() {
+    let (mut ui, scene, target) = with_scene();
+    let before = steps(&ui);
+    turn(&mut ui, target, 0.5);
+    assert!(shown(&ui, scene).changed);
+    press(&mut ui, scene, ScenePart::Store);
+    assert!(!shown(&ui, scene).changed);
+    press(&mut ui, scene, ScenePart::Add);
+    assert_eq!(shown(&ui, scene).still.names, ["A", "Loud", "C"]);
+    assert_eq!(state(&ui, scene, target), (0.5, 2.0));
+    assert_eq!(steps(&ui), before + 3);
+    ui.send(Message::Undo);
+    assert_eq!(shown(&ui, scene).still.names, ["A", "Loud"]);
+    assert_eq!(state(&ui, scene, target), (0.5, 1.0));
+    ui.send(Message::Undo);
+    assert!(shown(&ui, scene).changed, "the store is gone and the knob is not");
+}
+
+/// A press on a letter is one step called by the scene's name. Undo puts back
+/// the values and the letter, and redo sets them at once.
+#[test]
+fn a_press_on_a_letter_is_one_step() {
+    let (mut ui, scene, target) = with_scene();
+    play(&mut ui, 4);
+    turn(&mut ui, target, 0.6);
+    let before = steps(&ui);
+    press(&mut ui, scene, ScenePart::Letter(0));
+    play(&mut ui, 8);
+    assert_eq!(state(&ui, scene, target), (0.2, 0.0));
+    assert_eq!(steps(&ui), before + 1);
+    let hint = ui.app().undo_hint().expect("a step to undo");
+    assert!(hint.contains("change scene to A"), "{hint}");
+    ui.send(Message::Undo);
+    play(&mut ui, 8);
+    assert_eq!(state(&ui, scene, target), (0.6, 1.0));
+    ui.send(Message::Redo);
+    play(&mut ui, 8);
+    assert_eq!(state(&ui, scene, target), (0.2, 0.0));
+}
+
+/// A trigger into Next changes the scene and is no step, and what was undone
+/// can still be redone.
+#[test]
+fn a_trigger_is_no_step_and_keeps_the_redo_steps() {
+    let (mut ui, scene, target) = with_scene();
+    let c = &mut ui.app_mut().session.controller;
+    let trigger = c.add_module(&CONSTANT).expect("a built-in module");
+    c.connect_ports(
+        trigger,
+        output!(CONSTANT, "out"),
+        ModuleId(scene),
+        input!(SCENE, "next"),
+    )
+    .expect("a cable");
+    c.set(trigger, param!(CONSTANT, "value"), 0.0).unwrap();
+    ui.app_mut().commit();
+    play(&mut ui, 4);
+    turn(&mut ui, target, 0.6);
+    ui.send(Message::Undo);
+    let before = steps(&ui);
+    assert!(ui.app().redo_hint().is_ok());
+    let c = &mut ui.app_mut().session.controller;
+    c.set(trigger, param!(CONSTANT, "value"), 1.0).unwrap();
+    play(&mut ui, 40);
+    assert_eq!(state(&ui, scene, target), (0.2, 0.0), "from B, next is A");
+    assert_eq!(steps(&ui), before);
+    assert!(ui.app().redo_hint().is_ok(), "the redo step stays");
+}
+
+/// Remove moves the later scenes up and moves no control. The last scene has a
+/// reason why it stays.
+#[test]
+fn removing_a_scene_moves_no_control() {
+    let (mut ui, scene, target) = with_scene();
+    let pick = |scene_at, item| Message::SceneMenu {
+        tile: scene,
+        scene: scene_at,
+        item,
+    };
+    ui.send(pick(0, MenuPick::Remove));
+    assert_eq!(shown(&ui, scene).still.names, ["Loud"]);
+    assert_eq!(state(&ui, scene, target), (0.8, 0.0));
+    let items = ui.app().scene_menu_items(scene, LIST, (0, 0)).expect("a letter's menu");
+    let remove = items.last().expect("Remove scene");
+    assert!(remove.message.is_none() && remove.description.is_some());
+    ui.send(pick(0, MenuPick::Remove));
+    assert_eq!(shown(&ui, scene).still.names, ["Loud"]);
+}
+
+/// Copy and paste give one scene the values of another, and no knob moves.
+#[test]
+fn a_scene_is_pasted_into_another() {
+    let (mut ui, scene, target) = with_scene();
+    for (at, item) in [(0, MenuPick::Copy), (1, MenuPick::Paste)] {
+        ui.send(Message::SceneMenu {
+            tile: scene,
+            scene: at,
+            item,
+        });
+    }
+    assert_eq!(state(&ui, scene, target), (0.8, 1.0));
+    assert!(shown(&ui, scene).changed);
+    let graph = ui.app().session.controller.graph();
+    let values = &graph.scenes(ModuleId(scene)).unwrap().controls[0].values;
+    assert_eq!(values[0], values[1]);
+}
+
+/// The window point at the centre of a part.
+fn at(ui: &mut Ui, scene: u32, part: ScenePart) -> Point {
+    ui.centre_on(scene);
+    let tile = ui.app().session.scene.module(scene).expect("the Scene's tile");
+    let rect = tile.widget_bounds(LIST).expect("the list");
+    let style = crate::canvas::canvas_style();
+    let part = kudelma_canvas::scene_part_rect(rect, &shown(ui, scene), part, style).expect("the part shows");
+    ui.canvas().to_window(part.center())
+}
+
+/// Rename in the menu of a letter opens a field with the name on the letter. An
+/// empty name gives the letter back.
+#[test]
+fn the_field_on_a_letter_names_the_scene() {
+    let (mut ui, scene, _) = with_scene();
+    for (text, name) in [("Quiet verse", "Quiet verse"), ("", "A")] {
+        let letter = at(&mut ui, scene, ScenePart::Letter(0));
+        right_click(&mut ui, letter);
+        let before = steps(&ui);
+        pick(&mut ui, "Rename scene\u{2026}");
+        let field = ui.app().a11y.typed.clone().expect("the field is open");
+        assert_eq!(field.cell, Some((0, 0)));
+        ui.tap(Key::Backspace, Modifiers::NONE);
+        ui.typewrite(text);
+        ui.tap(Key::Enter, Modifiers::NONE);
+        assert_eq!(shown(&ui, scene).still.names[0], name);
+        assert_eq!(steps(&ui), before + 1);
+    }
+}
+
+/// With the keys alone: the arrows move over the letters and start nothing, and
+/// Enter starts the scene. A click does it too.
+#[test]
+fn the_keys_and_a_click_change_the_scene() {
+    let (mut ui, scene, target) = with_scene();
+    play(&mut ui, 4);
+    let letter = at(&mut ui, scene, ScenePart::Letter(0));
+    let _ = ui.move_to(letter);
+    let _ = ui.press();
+    let _ = ui.release();
+    play(&mut ui, 8);
+    assert_eq!(state(&ui, scene, target), (0.2, 0.0), "a click");
+    let before = steps(&ui);
+    ui.tap(Key::Right, Modifiers::NONE);
+    play(&mut ui, 8);
+    assert_eq!(
+        (state(&ui, scene, target), steps(&ui)),
+        ((0.2, 0.0), before),
+        "an arrow"
+    );
+    ui.tap(Key::Enter, Modifiers::NONE);
+    play(&mut ui, 8);
+    assert_eq!(state(&ui, scene, target), (0.8, 1.0), "Enter");
+}
+
+/// A press on a line shows the tile of its control and selects it.
+#[test]
+fn a_press_on_a_line_selects_its_tile() {
+    let (mut ui, scene, target) = with_scene();
+    let line = at(&mut ui, scene, ScenePart::Line(0));
+    let _ = ui.move_to(line);
+    let _ = ui.press();
+    let _ = ui.release();
+    let selected: Vec<_> = ui.app().session.selection.iter().copied().collect();
+    assert_eq!(selected, [target]);
+}
+
+/// A screen reader meets the list as a group that says the scene, with a button
+/// for each line and each part of the row.
+#[test]
+fn a_screen_reader_hears_the_scene() {
+    let (mut ui, scene, _) = with_scene();
+    ui.centre_on(scene);
+    let tree = crate::parity_tests::tree_text(&mut ui);
+    assert!(tree.contains("Loud, B of 2, 1 control"), "{tree}");
+    assert!(tree.contains("Add a scene") && tree.contains("Store"), "{tree}");
+    let pieces = super::pieces(&shown(&ui, scene));
+    assert_eq!(pieces.first(), Some(&Piece::Cell { lane: 1, step: 0 }));
+    assert_eq!(pieces.len(), 1 + 2 + 2);
+}

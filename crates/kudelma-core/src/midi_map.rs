@@ -534,6 +534,7 @@ pub(crate) fn later(a: u32, b: u32) -> bool {
 #[derive(Clone)]
 pub struct MidiReader {
     feedback: Arc<MidiFeedback>,
+    scenes: Arc<crate::scene::SceneTable>,
 }
 
 impl fmt::Debug for MidiReader {
@@ -543,8 +544,13 @@ impl fmt::Debug for MidiReader {
 }
 
 impl MidiReader {
-    pub(crate) fn new(feedback: Arc<MidiFeedback>) -> Self {
-        Self { feedback }
+    pub(crate) fn new(feedback: Arc<MidiFeedback>, scenes: Arc<crate::scene::SceneTable>) -> Self {
+        Self { feedback, scenes }
+    }
+
+    /// Changes when a Scene moves a control in the engine.
+    pub fn scene_sequence(&self) -> u32 {
+        self.scenes.written()
     }
 
     /// The last control change the engine received, or `None` before the

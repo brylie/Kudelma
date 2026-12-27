@@ -991,6 +991,9 @@ impl Sheet {
             } else {
                 self.add(patch, frames)?
             };
+            if let Some(scenes) = case.scenes {
+                scenes.play(&mut self.patches[patch]);
+            }
             let handle = |name: Option<&str>| match name {
                 Some(name) => self
                     .handle_of(name)

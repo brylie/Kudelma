@@ -102,6 +102,11 @@ impl SceneSync {
         }
     }
 
+    /// The engine's table, for a watcher.
+    pub(super) fn table(&self) -> Arc<SceneTable> {
+        Arc::clone(&self.table)
+    }
+
     /// The cell of a parameter that a Scene can set, and the token its next
     /// edit carries. Call [`Self::record_edit`] once the command is sent.
     pub(super) fn next_token(&self, module: ModuleId, param: usize) -> Option<(u32, u32)> {

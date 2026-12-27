@@ -145,6 +145,8 @@ pub(crate) struct PatchSession {
     /// While motion is reduced, each face's range over the last second, by
     /// module, widget, and handle parameter (module-faces.md, The band).
     pub(crate) face_ranges: crate::scene::FaceRanges,
+    /// Where the Scene lists are scrolled, and the copied scene.
+    pub(crate) scene_lists: crate::scene_lists::SceneLists,
     /// What each face of voice cells shows, by module, as the light thread
     /// last woke it (module-faces.md, The voice cells).
     pub(crate) voice_cells: BTreeMap<u32, crate::faces::voice_cells::Shown>,
@@ -301,6 +303,7 @@ impl FirstViews {
         scene::update_panel_values(&mut values, controller, hierarchy, &BTreeMap::new());
         let data_widgets = crate::data_widgets::DataWidgets::new(controller, hierarchy);
         data_widgets.fill_pickers(&mut values, controller, hierarchy);
+        crate::scene_lists::fill_still(&mut values, controller, hierarchy);
         Self {
             scene,
             patch_map,
@@ -419,6 +422,7 @@ impl PatchSession {
             chord_lists: crate::chord_lists::ChordLists::default(),
             lights: BTreeMap::new(),
             face_ranges: BTreeMap::new(),
+            scene_lists: crate::scene_lists::SceneLists::default(),
             voice_cells: BTreeMap::new(),
             part_cells: BTreeMap::new(),
             band_rings: std::collections::HashMap::new(),

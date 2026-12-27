@@ -357,7 +357,10 @@ impl Widget {
         if self.face_spec().is_some()
             || self.data_slot().is_some()
             || self.serves_grid().is_some()
-            || matches!(self.kind, WidgetKind::Keys { .. } | WidgetKind::Cases)
+            || matches!(
+                self.kind,
+                WidgetKind::Keys { .. } | WidgetKind::Cases | WidgetKind::Scenes
+            )
         {
             return false;
         }
@@ -1117,6 +1120,14 @@ impl Widget {
         }
     }
 
+    /// A Scene list at (`x`, `y`) (panel-widgets.md, Scene list). It binds
+    /// nothing: its `bind` is only its name in an ID.
+    pub const fn scenes(x: u8, y: u8) -> Self {
+        let mut widget = Self::knob(x, y, "scenes");
+        widget.kind = WidgetKind::Scenes;
+        widget
+    }
+
     /// A piano keyboard of one octave (panel-widgets.md, Keys). `first_key`
     /// is the hold of its C, and the next [`KEYS_IN_WIDGET`] - 1 parameters
     /// hold the other keys in pitch order; `octave` names the whole-number
@@ -1228,6 +1239,7 @@ impl Widget {
                 | WidgetKind::Curve { .. }
                 | WidgetKind::GridShow
                 | WidgetKind::ChordField { .. }
+                | WidgetKind::Scenes
                 | WidgetKind::Light
                 | WidgetKind::Ring { .. }
                 | WidgetKind::Readout { .. }
@@ -1432,6 +1444,10 @@ pub enum WidgetKind {
         /// Its rows, its columns, and their crossings.
         spec: &'static CrossingSpec,
     },
+    /// What a Scene stores, and the scene that is there or comes
+    /// (panel-widgets.md, Scene list). Not a control: it binds nothing, and
+    /// the app gives it its content.
+    Scenes,
     /// The points of a curve data slot (panel-widgets.md, Curve). Not a
     /// control: the widget's `bind` is the slot, which
     /// [`Widget::data_slot`] gives, and [`Widget::binds`] is false for every
@@ -1535,6 +1551,7 @@ impl WidgetKind {
             Self::Face { width, height, .. } => (width, height),
             Self::Grid { spec } => spec.size(),
             Self::Crossings { spec } => spec.size(),
+            Self::Scenes => (20, 12),
             Self::Curve { spec } => spec.size(),
             Self::Toggle | Self::Light => (3, 3),
             Self::Ring { .. } => (2, 2),
@@ -2291,6 +2308,10 @@ impl ModuleDescriptor {
                     && (width == 0 || label.trim().is_empty())
                 {
                     return Err(name("a shape needs a width and a caption"));
+                }
+            } else if let WidgetKind::Scenes = widget.kind {
+                if self.role.scene_param().is_none() {
+                    return Err(name("only a Scene has a Scene list"));
                 }
             } else if self.display_index(widget.bind).is_none() {
                 return Err(name("no such display value"));

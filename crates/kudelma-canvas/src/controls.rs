@@ -148,6 +148,9 @@ pub struct WidgetValue {
     /// A crossing grid: each crossing's level and mute. `None` for every
     /// other widget.
     pub crossings: Option<crate::CrossingsValue>,
+    /// A Scene list: its lines, its letters, and its words. `None` for every
+    /// other widget.
+    pub scenes: Option<crate::SceneListValue>,
     /// True for a control of a mixer strip with no cable in: drawn under
     /// the veil, still editable, and with no word of why in its hover text
     /// (module-faces.md, The Levels face).
@@ -319,6 +322,10 @@ impl WidgetValue {
             for (theirs, ours) in theirs.cells.iter_mut().zip(&ours.cells) {
                 theirs.live = ours.live;
             }
+        }
+        if let (Some(theirs), Some(ours)) = (&mut other.scenes, &self.scenes) {
+            theirs.live.clone_from(&ours.live);
+            theirs.when.clone_from(&ours.when);
         }
         *self == other
     }
@@ -1405,6 +1412,10 @@ impl ControlGeometry {
                     // A curve's picture is in that buffer too.
                     WidgetViewKind::Note { .. } | WidgetViewKind::Grid(_) | WidgetViewKind::Curve(_) => {}
                     WidgetViewKind::Crossings(view) => shapes.extend(crossings::shapes(rect, view, value, style)),
+                    WidgetViewKind::Scenes => {
+                        let list = value.and_then(|value| value.scenes.as_ref());
+                        shapes.extend(crate::scene_list::shapes(rect, list, style));
+                    }
                     WidgetViewKind::Cases => shapes.extend(cases::shapes(rect, position, steps.of(module.id), style)),
                     WidgetViewKind::Keys => {
                         let keys = values.get(module.id, index).and_then(|v| v.keys.as_ref());
@@ -2145,6 +2156,8 @@ pub fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (Rect, f3
         // A step grid and a crossing grid are focus stops, but the overlay
         // places a ring in screen pixels, wholly outside it (`overlay.rs`).
         WidgetViewKind::Grid(_) | WidgetViewKind::Crossings(_) => (rect.expand(plain.gap), plain.radius),
+        // The overlay draws the ring of the part inside that has the keys.
+        WidgetViewKind::Scenes => (rect.expand(plain.gap), plain.radius),
         // Inside its own area, so it never covers a port row or a control
         // (module-faces.md, A face as a focus stop). The overlay keeps the
         // inset in screen pixels.

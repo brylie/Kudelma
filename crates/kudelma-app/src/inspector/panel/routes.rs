@@ -66,6 +66,15 @@ impl App {
             return Some(message);
         }
         let model = self.inspector_model();
+        let scenes = match &model {
+            Inspector::Module(m) => Some((m.id, &m.scenes)),
+            Inspector::SubPatch(s) => Some((s.id, &s.scenes)),
+            Inspector::Slot(s) => Some((s.id, &s.scenes)),
+            _ => None,
+        };
+        if let Some(message) = scenes.and_then(|(tile, rows)| super::super::scenes::chose(tile, rows, id, index)) {
+            return Some(message);
+        }
         if let Inspector::Module(m) = &model {
             use crate::audio_data::Message as Audio;
             let panel = ids::panel(m.id);

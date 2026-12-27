@@ -95,6 +95,9 @@ pub(crate) enum WidgetKey {
     /// squares are its pieces. *Why not `param`:* the number for the same
     /// parameter has that key (panel-widgets.md, Rule squares).
     Cases,
+    /// A Scene list, keyed `scenes`: a group whose lines, letters, "+", and
+    /// Store are its pieces (panel-widgets.md, Scene list).
+    Scenes,
 }
 
 impl WidgetKey {
@@ -111,6 +114,7 @@ impl WidgetKey {
             Self::Chord(_) => "chord",
             Self::Keys => "keys",
             Self::Cases => "cases",
+            Self::Scenes => "scenes",
         }
     }
 }
@@ -219,6 +223,8 @@ pub(crate) struct Detail {
     /// A crossing grid's crossings now, and the mapping their levels
     /// share. `None` for every other widget.
     pub crossings: Option<CrossingsDetail>,
+    /// What a Scene list shows now. `None` for every other widget.
+    pub scenes: Option<kudelma_canvas::SceneListValue>,
 }
 
 /// What a crossing grid's nodes say: each crossing's level and mute now,
@@ -518,7 +524,8 @@ impl WidgetIds {
                     | WidgetKey::Curve
                     | WidgetKey::Show
                     | WidgetKey::Keys
-                    | WidgetKey::Cases => id,
+                    | WidgetKey::Cases
+                    | WidgetKey::Scenes => id,
                 }
                 .with(name);
                 // Two widgets of one kind can show the same value, as two
@@ -692,8 +699,10 @@ impl WidgetIds {
         }
         self.details.iter().find_map(|(&(module, widget), detail)| {
             let own = self.get(module, widget)?;
+            let scenes = detail.scenes.iter().flat_map(crate::scene_lists::pieces);
             let piece = pieces(&detail.kind)
                 .into_iter()
+                .chain(scenes)
                 .find(|piece| &piece_id(own, &detail.kind, *piece) == id)?;
             Some((module, widget, piece))
         })
@@ -770,6 +779,17 @@ pub(crate) fn canvas_focus(
         && let (WidgetViewKind::Grid(view), Some(cells)) = (&detail.kind, &detail.grid)
         && lane < view.lanes.len()
         && cells.in_view(view.across, lane).contains(&step)
+        && widget_of(module, widget).is_some()
+    {
+        return Some(piece_id(id, &detail.kind, Piece::Cell { lane, step }));
+    }
+    // Inside a Scene list: the letter, the button, or the line in focus.
+    if let Some((module, widget)) = ids.focus
+        && let Some(kudelma_canvas::FocusedCell { lane, step, .. }) = ids.focus_cell
+        && let Some(id) = ids.get(module, widget)
+        && let Some(detail) = ids.detail(module, widget)
+        && let Some(list) = &detail.scenes
+        && list.part((lane, step)).is_some()
         && widget_of(module, widget).is_some()
     {
         return Some(piece_id(id, &detail.kind, Piece::Cell { lane, step }));

@@ -292,7 +292,7 @@ impl Controller {
 
     /// A handle that reads the last control change from any thread.
     pub fn midi_reader(&self) -> MidiReader {
-        MidiReader::new(self.midi.feedback().clone())
+        MidiReader::new(self.midi.feedback().clone(), self.scenes.table())
     }
 
     /// Copies the values MIDI mappings and Scenes set in the engine into the graph, so

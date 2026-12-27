@@ -10,7 +10,7 @@
 //! complete.
 
 use kudelma_core::{ModuleDescriptor, ModuleRole, PortDefault};
-use kudelma_modules::{clock, env, fx, gate, lfo, note, phase, seq, time, transport};
+use kudelma_modules::{clock, env, fx, gate, lfo, note, phase, seq, time, transport, ui};
 
 /// Every module source file under `crates/kudelma-modules/src` that calls
 /// `ctx.transport()`, with the name of each module descriptor it declares
@@ -63,6 +63,7 @@ pub const READERS: &[(&str, &[(&str, &ModuleDescriptor)])] = &[
     ("seq/lanes.rs", &[("LANES", &seq::LANES)]),
     ("time.rs", &[("DELAY", &time::DELAY), ("ALLPASS", &time::ALLPASS)]),
     ("transport.rs", &[("TRANSPORT", &transport::TRANSPORT)]),
+    ("ui/scene.rs", &[("SCENE", &ui::SCENE)]),
 ];
 
 /// True when an unpatched input with this default reads the transport.

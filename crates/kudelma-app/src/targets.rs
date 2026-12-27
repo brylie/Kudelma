@@ -166,8 +166,10 @@ pub fn find(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -> Re
             .then(|| widgets.iter().position(|w| w.face_spec().is_some()))
             .flatten();
         // A Keys widget is found by its first key's name, as it is named;
-        // it binds no one name (`Widget::binds`).
-        let keys = |w: &kudelma_core::Widget| matches!(w.kind, WidgetKind::Keys { .. }) && w.bind() == name;
+        // it binds no one name (`Widget::binds`). A Scene list neither.
+        let keys = |w: &kudelma_core::Widget| {
+            matches!(w.kind, WidgetKind::Keys { .. } | WidgetKind::Scenes) && w.bind() == name
+        };
         face.or_else(|| {
             widgets
                 .iter()

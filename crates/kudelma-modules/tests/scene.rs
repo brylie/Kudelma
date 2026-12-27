@@ -339,6 +339,38 @@ fn a_scene_at_rest_costs_no_split() {
     assert!(rig.play(1024, 128)[2].iter().all(|&n| n == 128.0));
     rig.play(BAR, 128);
     assert!(rig.play(1024, 128)[2].iter().all(|&n| n == 32.0));
+    // With the Scene gone, even in its morph, nothing splits a block.
+    let scene = rig.scene;
+    rig.parts.controller.remove_module(scene).unwrap();
+    rig.parts.controller.commit().unwrap();
+    rig.play(1024, 128);
+    assert!(rig.play(1024, 128)[2].iter().all(|&n| n == 128.0));
+}
+
+/// The knob, the file, and the engine agree after a morph, for a screen that
+/// reads each block and for one that reads nothing until the end.
+#[test]
+fn a_slow_screen_loses_no_value() {
+    for slow in [false, true] {
+        let mut rig = Rig::new();
+        let probe = rig.probe;
+        rig.play(1000, 128);
+        rig.press(1);
+        let mut heard = 0.0;
+        for _ in 0..(BAR * 6 / 512) {
+            heard = *rig.play(512, 128)[0].last().unwrap();
+            if !slow {
+                rig.shown(probe, LEVEL);
+            }
+        }
+        assert_eq!(heard, 0.8, "the engine (slow: {slow})");
+        assert_eq!(rig.shown(probe, LEVEL), 0.8, "the knob (slow: {slow})");
+        assert_eq!(rig.shown(probe, CHOICE), 1.0);
+        assert_eq!(rig.shown(rig.scene, param!(ui::SCENE, "scene").index()), 1.0);
+        let file = kudelma_patch::Patch::from_graph("Slow", rig.parts.controller.graph());
+        let saved = file.modules.iter().find(|module| module.id == probe.0).unwrap();
+        assert_eq!(saved.params["level"], 0.8.into(), "the file (slow: {slow})");
+    }
 }
 
 /// A control with a MIDI mapping and a place in a Scene follows the last

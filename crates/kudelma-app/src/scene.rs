@@ -350,6 +350,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 },
                 WidgetKind::ChordField { field } => crate::chord_lists::list_view(field),
                 WidgetKind::Keys { .. } => WidgetViewKind::Keys,
+                WidgetKind::Scenes => WidgetViewKind::Scenes,
                 kind if w.is_control() => {
                     let spec = d.param_index(w.bind()).and_then(|index| d.control_spec(index, values));
                     crate::surface::view_kind(kind, d.id, spec.as_ref())
@@ -377,7 +378,10 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
             } else {
                 NameSide::Above
             });
-            let (label, hover) = if matches!(w.kind, WidgetKind::Keys { .. } | WidgetKind::Crossings { .. }) {
+            let (label, hover) = if matches!(
+                w.kind,
+                WidgetKind::Keys { .. } | WidgetKind::Crossings { .. } | WidgetKind::Scenes
+            ) {
                 // No caption and no hover text of the whole: the name on the
                 // C key says where the keys are, and a crossing grid's
                 // headings and cells name its parts (panel-widgets.md).

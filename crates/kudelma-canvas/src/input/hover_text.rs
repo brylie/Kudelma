@@ -132,6 +132,9 @@ impl CanvasModel<'_> {
             if state.focus.on_add_step() {
                 return Some(HoverTarget::AddStep(module, widget));
             }
+            if self.is_scene_list(module, widget) {
+                return None;
+            }
             // On rule squares, the focused square's text shows.
             if self.is_cases(module, widget) {
                 let place = usize::from(self.roving_key(state, module, widget));
@@ -171,6 +174,10 @@ impl CanvasModel<'_> {
                 let cell = self.crossing_under(module, widget, state.cursor?)?;
                 let (row, column) = view.place(cell);
                 Some(HoverTarget::Cell(module, widget, row, column))
+            }
+            Some(Hit::Widget { module, widget }) if self.is_scene_list(module, widget) => {
+                let (lane, step) = self.scene_hover_cell(module, widget, state.cursor?)?;
+                Some(HoverTarget::Cell(module, widget, lane, step))
             }
             Some(Hit::Widget { module, widget }) if self.is_cases(module, widget) => {
                 let place = self.case_under(module, widget, state.cursor?)?;
@@ -618,6 +625,9 @@ impl CanvasModel<'_> {
             HoverTarget::Cell(id, widget, row, column) if self.crossings_of(id, widget).is_some() => {
                 let (title, hover, value, place) = self.crossing_hover(id, widget, row, column)?;
                 Some((title.into(), hover, value, place))
+            }
+            HoverTarget::Cell(id, widget, lane, step) if self.is_scene_list(id, widget) => {
+                self.scene_hover(id, widget, (lane, step))
             }
             HoverTarget::Cell(id, widget, _, place) if self.is_cases(id, widget) => self.case_hover(id, widget, place),
             HoverTarget::Cell(id, widget, lane, step) => self.cell_hover(id, widget, lane, step),

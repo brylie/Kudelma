@@ -1188,6 +1188,7 @@ impl CanvasModel<'_> {
         self.paint_face_text(state, module, values, zoom, label_px, clip, to_screen, painter);
         self.paint_corner_marks(state, module, zoom, label_px, clip, to_screen, painter);
         self.paint_crossing_words((module, values), (zoom, clip), to_screen, painter);
+        self.paint_scene_words((module, values), (zoom, clip), to_screen, painter);
     }
 
     /// The text in a widget's box: a select list's choice, or the value text.
@@ -1604,6 +1605,7 @@ mod empty_hint;
 mod face_words;
 mod list_icons;
 mod readouts;
+mod scene_words;
 mod value_forms;
 
 #[cfg(test)]

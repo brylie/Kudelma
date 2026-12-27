@@ -585,6 +585,7 @@ impl CanvasModel<'_> {
     fn inside_keys(&self, state: &mut CanvasInput, press: KeyPress<'_>, now: Instant, out: &mut Reaction) -> bool {
         let handled = self.grid_keys(state, press, now, out)
             || self.crossing_keys(state, press, now, out)
+            || self.scene_list_keys(state, press, out)
             || self.curve_keys(state, press, now, out);
         // A key inside a crossing grid gives the hover text to the focused
         // cell, until the pointer moves: one cell is described at a time

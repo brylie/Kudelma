@@ -88,6 +88,8 @@ pub(super) struct Case {
     /// A Chord of this shape, its gate held high, cabled into the module's
     /// pitch and gate.
     pub(super) chord: Option<&'static str>,
+    /// What a Scene stores, and what was done with it.
+    pub(super) scenes: Option<scene::Stored>,
 }
 
 impl Case {
@@ -115,7 +117,14 @@ impl Case {
             in_major: false,
             level_db: None,
             chord: None,
+            scenes: None,
         }
+    }
+
+    /// The case with these scenes and their controls in its patch.
+    const fn storing(mut self, scenes: scene::Stored) -> Self {
+        self.scenes = Some(scenes);
+        self
     }
 
     /// The case with a held Chord of `shape` cabled into it.
@@ -239,13 +248,14 @@ impl Case {
 }
 
 mod read_outs;
+mod scene;
 
 use Set::{Choice, Number};
 use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
     acoustic, chaos, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, mix,
-    note, osc, phase, pitch, rand, route, seq, time, transport, voice,
+    note, osc, phase, pitch, rand, route, seq, time, transport, ui, voice,
 };
 use read_outs::{RESONANT_BODY, STUTTER};
 
@@ -819,7 +829,8 @@ const REMAP: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 71] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 72] = [
+    (&ui::SCENE, scene::SCENE),
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),

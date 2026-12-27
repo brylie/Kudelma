@@ -1241,6 +1241,9 @@ impl CanvasModel<'_> {
             Hit::Widget { module, widget } if self.crossings_of(module, widget).is_some() => {
                 self.press_crossing(state, (module, widget), screen, now, out);
             }
+            Hit::Widget { module, widget } if self.is_scene_list(module, widget) => {
+                self.press_scene_list(state, (module, widget), world, out);
+            }
             Hit::Widget { module, widget } if self.is_cases(module, widget) => {
                 self.press_case(state, (module, widget), world, out);
             }
@@ -1683,7 +1686,9 @@ impl CanvasModel<'_> {
                         widget: Some(widget),
                         at: Point::new(bounds.x + screen.x, bounds.y + screen.y),
                         area: bounds,
-                        cell: self.crossing_menu_cell(module, widget, world),
+                        cell: self
+                            .crossing_menu_cell(module, widget, world)
+                            .or_else(|| self.scene_menu_cell(module, widget, world)),
                         point,
                         by_key: false,
                     },

@@ -152,12 +152,13 @@ const SCENE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Scene::new(config.sample_rate))),
     panel: Panel::new(
-        14,
-        3,
+        20,
+        15,
         &[
-            Widget::knob(0, 0, "morph"),
-            Widget::select(3, 0, "unit").wide(6),
-            Widget::select(9, 0, "change_at").wide(5),
+            Widget::scenes(0, 0),
+            Widget::knob(3, 12, "morph"),
+            Widget::select(6, 12, "unit").wide(6),
+            Widget::select(12, 12, "change_at").wide(5),
         ],
     ),
     displays: &[

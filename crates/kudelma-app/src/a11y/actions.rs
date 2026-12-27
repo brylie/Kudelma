@@ -172,6 +172,16 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
         {
             set(ControlPart::Main, if main >= 0.5 { 0.0 } else { 1.0 })
         }
+        (Action::Click, Piece::Cell { lane, step }) if let Some(list) = &detail.scenes => list
+            .part((lane, step))
+            .filter(|&part| list.enabled(part))
+            .map(|part| CanvasEvent::Scenes {
+                module,
+                widget: index,
+                action: kudelma_canvas::SceneAction::Press(part),
+            })
+            .into_iter()
+            .collect(),
         (Action::Click, Piece::Key(key)) if matches!(detail.kind, WidgetViewKind::Keys) => {
             vec![CanvasEvent::KeyLatch {
                 module,

@@ -286,8 +286,12 @@ impl CanvasModel<'_> {
         if !state.modifiers.shift {
             return false;
         }
-        let Hit::Grid { module, widget, .. } = self.hit(state, world) else {
-            return false;
+        let (module, widget) = match self.hit(state, world) {
+            Hit::Grid { module, widget, .. } => (module, widget),
+            Hit::Widget { module, widget } if self.over_scene_lines(module, widget, world) => {
+                return self.wheel_scene_list(state, (module, widget), delta, out);
+            }
+            _ => return false,
         };
         let Some((view, _, data)) = self.grid_parts(module, widget) else {
             return false;

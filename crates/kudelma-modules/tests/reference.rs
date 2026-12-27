@@ -568,6 +568,7 @@ static TESTED: &[&kudelma_core::ModuleDescriptor] = &[
     &seq::LANES,
     &ui::XY_PAD,
     &ui::KEYBOARD,
+    &ui::SCENE,
     &midi::KEY_STATE,
     // Joined as cables before the graph compiles, so a link is heard
     // only in a patch: `patch-library/patches/named-links.ron`, checked by

@@ -235,6 +235,9 @@ impl CanvasModel<'_> {
             Some(Hit::Widget { module, widget }) if idle && self.crossings_of(module, widget).is_some() => {
                 Some(super::crossing_keys::pointer_hint(self.learn.is_some()))
             }
+            Some(Hit::Widget { module, widget }) if idle && self.is_scene_list(module, widget) => state
+                .cursor
+                .and_then(|world| self.scene_list_hint(module, widget, world)),
             Some(Hit::Widget { module, widget }) if idle && self.learn.is_none() && self.is_cases(module, widget) => {
                 Some(super::case_input::CASE_HINT)
             }

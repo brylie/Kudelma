@@ -1106,6 +1106,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             | WidgetKind::ChordField { .. }
             | WidgetKind::Button { .. }
             | WidgetKind::Cases
+            | WidgetKind::Scenes
             | WidgetKind::Keys { .. } => false,
         }
     }

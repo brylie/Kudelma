@@ -370,6 +370,7 @@ impl App {
                 View::Larger => self.tab_out_of_larger(back),
             },
             CanvasEvent::AddStep { module, widget } => self.add_chord_step(view, module, widget),
+            CanvasEvent::Scenes { module, widget, action } => self.scene_action(module, widget, action),
             CanvasEvent::OpenLarger { module, widget } => self.open_larger(view, module, widget),
             CanvasEvent::SelectByKey(id) => {
                 self.session.outline.focus_port = None;

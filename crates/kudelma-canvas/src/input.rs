@@ -68,6 +68,7 @@ mod panel_edit;
 mod panel_host;
 mod panel_input;
 mod reveal;
+mod scene_input;
 mod select_popup;
 mod spin_keys;
 mod tile_move;
@@ -100,6 +101,7 @@ pub use icons::{
 pub use panel_edit::{EditEvent, EditGrab, EditItem, EditKind, PanelEdit, outline_dashes, panel_grip, panel_room};
 pub use reveal::GrownTile;
 use reveal::reveal_clear_of;
+pub use scene_input::SceneAction;
 // What the widget's text drawing needs from the files below.
 pub(crate) use overlay::learned_label;
 pub(crate) use typed_field::{FIELD_HEIGHT_PX, FIELD_PADDING_PX, FIELD_TEXT_PX, FIELD_WIDTH_PX, typed_reason_bounds};
@@ -1940,6 +1942,10 @@ pub struct CanvasInput {
     /// at its end when it is not the app's current cell already. The app
     /// keeps the current cells (`CanvasModel::current_cells`).
     grid_moved: Option<(u32, usize, usize, usize)>,
+    /// The place in a Scene list's row of letters that the keys were on last:
+    /// the module, the list, and the place. They come back to it from the lines
+    /// (`scene_input.rs`).
+    scene_row: Option<(u32, usize, usize)>,
 }
 
 /// The moment an event arrives in: where the pointer is, where the canvas

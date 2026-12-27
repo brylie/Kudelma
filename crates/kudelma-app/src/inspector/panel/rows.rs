@@ -169,6 +169,7 @@ pub(super) fn module(m: &ModuleRows, shown: Shown) -> Element {
     if let Some(add) = &m.add {
         parts.push(super::chooser::view(add, looks));
     }
+    parts.extend(super::scenes::view(&m.scenes, looks));
     if !m.drives.is_empty() {
         parts.push(drives(&m.drives, looks));
     }
@@ -200,7 +201,7 @@ fn help_button(module: &str, looks: Looks) -> Element {
 /// A section's heading, such as Parameters or Inputs: `HEADING` in the
 /// quiet colour, set apart by the room above it, with no line
 /// (visual-system.md, The inspector).
-fn section(words: &'static str, looks: Looks) -> Element {
+pub(super) fn section(words: &'static str, looks: Looks) -> Element {
     Element::text(words, style::HEADING_TEXT)
         .colour(looks.quiet)
         .padding(Padding {
@@ -1387,6 +1388,7 @@ pub(super) fn slot(s: &SlotRows, shown: Shown) -> Element {
     if let Some(add) = &s.add {
         parts.push(super::chooser::view(add, looks));
     }
+    parts.extend(super::scenes::view(&s.scenes, looks));
     if s.resets_clip {
         parts.push(button("reset_clip", "Reset clip", "Reset clip", ButtonRole::Secondary));
     }
@@ -1428,7 +1430,7 @@ fn slot_rows(rows: &[(String, u32, ParamRow)], shown: Shown) -> Vec<Element> {
 }
 
 /// A line of body text in `colour`, wrapping to the column.
-fn body(words: &str, colour: Color) -> Element {
+pub(super) fn body(words: &str, colour: Color) -> Element {
     Element::text(words.to_string(), style::BODY_TEXT)
         .colour(colour)
         .wrap()

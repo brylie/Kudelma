@@ -178,6 +178,7 @@ impl Message {
             | Self::GridRemoveStep { .. }
             | Self::GridSetValue { .. }
             | Self::CrossingMenu { .. }
+            | Self::SceneMenu { .. }
             | Self::ResetCounts(_)
             | Self::CloseHelp
             | Self::HelpExample
