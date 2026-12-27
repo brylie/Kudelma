@@ -123,7 +123,7 @@ fn the_export_gives_the_detail_jacks_focus_and_motion() {
     for role in SignalRole::ALL {
         let jack = &top["jacks"][role.name()];
         assert!(
-            jack["activity_ring"].as_f64() > jack["reach"].as_f64(),
+            jack["activity_ring"][1].as_f64() > jack["reach"].as_f64(),
             "{}",
             role.name()
         );

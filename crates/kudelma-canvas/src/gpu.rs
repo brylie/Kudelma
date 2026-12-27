@@ -307,7 +307,7 @@ pub struct Geometry {
     /// The scene generation and the style this was built from.
     pub key: BuildKey,
     /// Cables, drawn behind the tiles and dimmed. Focused cables are drawn
-    /// again in front, from the overlay.
+    /// again over these, from the overlay, and still behind the tiles.
     pub cables: Vec<Cable>,
     /// Tiles, then the marks some steps leave out, then ports. Tiles come
     /// first so cables can go between them.
@@ -615,6 +615,13 @@ fn clock_marks(module: &ModuleView, style: &Style, marks: &mut Vec<Shape>) {
 /// the cable being dragged, the selection box.
 #[derive(Debug, Default, Clone)]
 pub struct Overlay {
+    /// Soft shapes behind everything, the tiles and their cables too: the
+    /// glow of the tile the keys are on.
+    pub glows: Vec<Shape>,
+    /// Lines on the edges of tiles, over the tiles and `line_ends`, and under
+    /// `cables`, the ports, and the controls: the selected edge, the focus
+    /// ring, and the outline of a landing, then the margin each port keeps from them.
+    pub edges: Vec<Shape>,
     /// Lines at full opacity over the quiet cables and behind every tile:
     /// the cables of selected and hovered modules, and the assignments'
     /// lines.
@@ -661,6 +668,8 @@ impl OverlayPart {
 
 /// The parts of an [`Overlay`] on the GPU.
 struct OverlayBuffers {
+    glows: OverlayPart,
+    edges: OverlayPart,
     lit: OverlayPart,
     cables: OverlayPart,
     line_ends: OverlayPart,
@@ -672,6 +681,8 @@ impl OverlayBuffers {
     /// Empty buffers.
     fn new(device: &wgpu::Device) -> Self {
         Self {
+            glows: OverlayPart::new(device, "kudelma-canvas glows behind tiles"),
+            edges: OverlayPart::new(device, "kudelma-canvas edges under ports"),
             lit: OverlayPart::new(device, "kudelma-canvas lit cables behind tiles"),
             cables: OverlayPart::new(device, "kudelma-canvas overlay cables"),
             line_ends: OverlayPart::new(device, "kudelma-canvas ends of assignment lines"),
@@ -683,6 +694,8 @@ impl OverlayBuffers {
     /// Uploads the parts of `overlay` that changed. Returns whether any did.
     fn upload(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, overlay: &Overlay) -> bool {
         let changed = [
+            self.glows.upload(device, queue, &overlay.glows),
+            self.edges.upload(device, queue, &overlay.edges),
             self.lit.upload(device, queue, &overlay.lit),
             self.cables.upload(device, queue, &overlay.cables),
             self.line_ends.upload(device, queue, &overlay.line_ends),
@@ -809,7 +822,6 @@ pub struct CanvasRenderer {
     bind_group: wgpu::BindGroup,
     scene_cables: InstanceBuffer,
     scene_shapes: InstanceBuffer,
-    overlay: OverlayBuffers,
     control_arcs: InstanceBuffer,
     control_shapes: InstanceBuffer,
     /// Result preview curves, uploaded with the controls.
@@ -840,6 +852,9 @@ pub struct CanvasRenderer {
     controls_uploaded: Option<BuildKey>,
     traces_uploaded: Option<BuildKey>,
     data_uploaded: Option<BuildKey>,
+    /// The overlay last uploaded. A frame whose overlay is the same uploads
+    /// nothing.
+    overlay: OverlayBuffers,
     tiles: u32,
     markers: u32,
     plan: DrawPlan,
@@ -1163,14 +1178,15 @@ impl CanvasRenderer {
             pass.draw(0..4, 0..1);
         }
 
-        // Cables behind the tiles, the lit ones over the quiet ones, so
-        // modules read as solid objects. Then text bars on the tiles, then
-        // the ends of the assignments' lines on their target tiles, then
-        // the cables of a gesture in front, then ports over every cable
-        // end, then panel controls and the preview curves in their frames,
-        // then a face's cutoff lines and handles over its curves, then
-        // scope traces in theirs, then the selection, hover, and focus
-        // outlines.
+        // The focused tile's glow, then cables behind the tiles, the lit
+        // ones over the quiet ones, so modules read as solid objects. Then
+        // text bars on the tiles, then the ends of the assignments' lines on
+        // their target tiles, then the lines on the tiles' edges, then the
+        // cables of a gesture in front, then ports over every cable end,
+        // then panel controls and the preview curves in their frames, then
+        // a face's cutoff lines and handles over its curves, then scope
+        // traces in theirs, then the hover and focus outlines of parts of a
+        // tile.
         let tiles = self.tiles.min(self.scene_shapes.len());
         let markers = self.markers.min(self.scene_shapes.len());
         let (arcs, controls, lines, over_lines) = if plan.controls {
@@ -1209,6 +1225,12 @@ impl CanvasRenderer {
         // A face's image lies over its well and under its lines.
         let under = [
             (
+                &self.shapes,
+                &self.overlay.glows.buffer,
+                4,
+                0..self.overlay.glows.buffer.len(),
+            ),
+            (
                 &self.cables,
                 &self.scene_cables,
                 CABLE_VERTICES,
@@ -1232,11 +1254,18 @@ impl CanvasRenderer {
                 0..self.overlay.line_ends.buffer.len(),
             ),
             (
+                &self.shapes,
+                &self.overlay.edges.buffer,
+                4,
+                0..self.overlay.edges.buffer.len(),
+            ),
+            (
                 &self.cables,
                 &self.overlay.cables.buffer,
                 CABLE_VERTICES,
                 0..self.overlay.cables.buffer.len(),
             ),
+            // The ports lie over the lines on the tiles' edges.
             (&self.shapes, &self.scene_shapes, 4, markers..self.scene_shapes.len()),
             (&self.arcs, &self.control_arcs, 4, 0..arcs),
             (&self.shapes, &self.control_shapes, 4, 0..controls),

@@ -345,6 +345,8 @@ impl crate::App {
                 | FaceDraw::Fork(_)
                 | FaceDraw::LevelCurve(_)
                 | FaceDraw::Transfer(_)
+                | FaceDraw::Circle(_)
+                | FaceDraw::Field(_)
                 | FaceDraw::Slice(_)
                 | FaceDraw::Stems(_)
                 | FaceDraw::Waveform(_) => true,
@@ -510,20 +512,7 @@ impl crate::App {
         match face.draws {
             FaceDraw::Notes(_) => return Some(notes_line(controller, (id, node), face, tempo)),
             FaceDraw::NumberLine { form } => {
-                let readings = self.face_readings();
-                let now = number_line::inputs_now(controller, id, &form, &readings);
-                match form {
-                    kudelma_core::LineForm::Pitch(draw) => {
-                        let live = notes::live_params(controller, id, node);
-                        let params = live.as_deref().unwrap_or(&node.params);
-                        let scale = pitch_line::scale_now(controller);
-                        line.extend(pitch_line::shown(&draw, node, params, &scale, &now, None).1.words);
-                    }
-                    _ => line.extend(number_line::live_words(d, &form, node, &now)),
-                }
-                if voices(controller, id) > 1 {
-                    line.push(VOICE_ONE.to_string());
-                }
+                line.extend(self.number_line_words((id, node), &form));
                 return Some(line.join(" "));
             }
             FaceDraw::PhaseRing { form } => {
@@ -633,6 +622,14 @@ impl crate::App {
                     &self.face_readings(),
                 ));
             }
+            FaceDraw::Circle(draw) => {
+                let shown = (widget, face, draw);
+                return Some(circle::whole_line(controller, (id, node), shown, &self.face_readings()));
+            }
+            FaceDraw::Field(draw) => {
+                let shown = (widget, face, draw);
+                return Some(field::whole_line(controller, (id, node), shown, &self.face_readings()));
+            }
             FaceDraw::Slopes(draw) => {
                 return Some(slopes::whole_line(controller, (id, node), face, draw));
             }
@@ -640,6 +637,25 @@ impl crate::App {
         }
         line.extend(self.handle_sentences((id, node), widget, face, tempo));
         Some(line.join(" "))
+    }
+
+    /// What a number line of module `id` shows now, a sentence each.
+    fn number_line_words(&self, (id, node): (ModuleId, &Node), form: &kudelma_core::LineForm) -> Vec<String> {
+        let controller = &self.session.controller;
+        let now = number_line::inputs_now(controller, id, form, &self.face_readings());
+        let mut words = match form {
+            kudelma_core::LineForm::Pitch(draw) => {
+                let live = notes::live_params(controller, id, node);
+                let params = live.as_deref().unwrap_or(&node.params);
+                let scale = pitch_line::scale_now(controller);
+                pitch_line::shown(draw, node, params, &scale, &now, None).1.words
+            }
+            _ => number_line::live_words(node.descriptor, form, node, &now),
+        };
+        if voices(controller, id) > 1 {
+            words.push(VOICE_ONE.to_string());
+        }
+        words
     }
 
     /// What moves each handle of the response curve `face` of module `id` now,

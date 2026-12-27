@@ -3,8 +3,9 @@
 //! `docs/design/modulation.md`, Lines).
 
 use crate::ui_test::Ui;
+use kudelma_modules::{note, osc};
 use kudelma_style::DARK;
-use kudelma_ui_core::{Point, Rect, Size};
+use kudelma_ui_core::{Key, Modifiers, Point, Rect, Size};
 
 /// The Multi-Lane Sequencer of `polymeter.ron`.
 const SOURCE: u32 = 2;
@@ -122,4 +123,89 @@ fn an_assignments_line_shows_on_its_target_up_to_the_knob() {
             assert_eq!(changed(rest, lit, cap), 0, "on the knob at {zoom}");
         }
     });
+}
+
+/// Three tiles in a row with no cables: a Chord Sequencer, an oscillator,
+/// and an Arpeggiator that takes the sequencer's notes.
+fn row() -> String {
+    let tiles = [
+        (&note::CHORD_SEQUENCER, 0.0),
+        (&osc::OSCILLATOR, 1200.0),
+        (&note::ARPEGGIATOR, 1700.0),
+    ];
+    let mut modules = String::new();
+    for (index, (module, x)) in tiles.iter().enumerate() {
+        let (id, kind) = (index + 1, module.kind());
+        modules += &format!("PatchModule(id: {id}, kind: \"{kind}\", position: Some(({x:?}, 0.0))),");
+    }
+    format!("Patch(version: 1, modules: [{modules}], cables: [])")
+}
+
+/// How many pixels inside the middle tile of [`row`] a gesture changes, or
+/// `None` with no GPU. `before` runs ahead of the first capture.
+fn drawn_over_the_middle(before: impl Fn(&mut Ui), gesture: impl Fn(&mut Ui)) -> Option<usize> {
+    let mut ui = Ui::with_app(crate::tests::app_with_text(&row()));
+    ui.resize(1600.0, 1000.0);
+    ui.zoom_canvas(0.6);
+    ui.centre_on(2);
+    before(&mut ui);
+    ui.redraw();
+    let rest = capture(&mut ui)?;
+    gesture(&mut ui);
+    ui.redraw();
+    let held = capture(&mut ui).expect("the same GPU");
+    let middle = tile(&ui, 2).expand(-EDGE);
+    let middle = in_window(&mut ui, middle);
+    Some(changed(&rest, &held, middle))
+}
+
+/// How many pixels inside the middle tile change while a cable dragged from
+/// the port at `from` moves over it. Both captures hold the cable, over the
+/// empty canvas between tiles `left` and `right`, so the marks a drag puts on
+/// the ports are the same in both and only the cable moves.
+fn drawn_by_a_drag(from: impl Fn(&mut Ui) -> Point, left: u32, right: u32) -> Option<usize> {
+    let between = |ui: &mut Ui, down: f32| {
+        let (left, right) = (tile(ui, left), tile(ui, right));
+        let world = Point::new((left.x + left.width + right.x) * 0.5, right.y + down);
+        let at = ui.canvas().to_window(world);
+        ui.move_to(at);
+    };
+    drawn_over_the_middle(
+        |ui| {
+            let from = from(ui);
+            ui.move_to(from);
+            ui.press();
+            between(ui, 40.0);
+        },
+        |ui| between(ui, 120.0),
+    )
+}
+
+/// A cable dragged from an output lies in front of the tile it crosses. The
+/// window draws it, over the canvas and the panels.
+#[test]
+fn a_cable_dragged_from_an_output_lies_in_front() {
+    let drawn = drawn_by_a_drag(|ui| ui.output(1, "pitch"), 2, 3);
+    assert!(drawn.is_none_or(|pixels| pixels > 0), "over the oscillator");
+}
+
+/// A cable dragged from an input lies in front of the tile it crosses. The
+/// canvas draws it, with the cables of a gesture.
+#[test]
+fn a_cable_dragged_from_an_input_lies_in_front() {
+    let drawn = drawn_by_a_drag(|ui| ui.input(3, "pitch"), 1, 2);
+    assert!(drawn.is_none_or(|pixels| pixels > 0), "over the oscillator");
+}
+
+/// The dashed cables that Join offers lie in front of the tile they cross.
+#[test]
+fn joins_cables_lie_in_front() {
+    let drawn = drawn_over_the_middle(
+        |ui| ui.app_mut().session.selection.extend([1, 3]),
+        |ui| {
+            ui.tap(Key::Character('j'), Modifiers::NONE);
+            assert!(ui.app().join.shown.is_some(), "a suggestion shows");
+        },
+    );
+    assert!(drawn.is_none_or(|pixels| pixels > 0), "over the oscillator");
 }

@@ -24,8 +24,9 @@ pub struct RecordList {
     pub items: Vec<Vec<f32>>,
 }
 
-/// A frame's instance data, list by list, in the order the renderer draws
-/// them.
+/// A frame's instance data, list by list, in a fixed order that keeps two
+/// records easy to compare. It is not the order the renderer draws them in:
+/// a list says what is in a buffer, and only pixels show what lies in front.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FrameRecord {
     /// The camera: x, y, and zoom.
@@ -154,6 +155,18 @@ impl CanvasFrame {
                 colours: SHAPE,
                 items: numbers(&traces.fills),
             });
+        }
+        for (name, shapes) in [
+            ("overlay.glows", &self.overlay.glows),
+            ("overlay.edges", &self.overlay.edges),
+        ] {
+            if !shapes.is_empty() {
+                lists.push(RecordList {
+                    name,
+                    colours: SHAPE,
+                    items: numbers(shapes),
+                });
+            }
         }
         for (name, cables) in [
             ("overlay.lit", &self.overlay.lit),
