@@ -5,8 +5,7 @@ use super::super::watch::MOVING;
 use super::{Repeater, TimeMode};
 use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
 use kudelma_core::{
-    FaceDraw, FaceKind, FaceSpec, Handle, LaneAsk, LaneBox, LaneDraw, LaneGate, LaneRows, LaneScene, lane_window,
-    seconds_text,
+    FaceDraw, FaceKind, FaceSpec, LaneAsk, LaneBox, LaneDraw, LaneGate, LaneRows, LaneScene, lane_window, seconds_text,
 };
 
 /// The most repeats drawn where they do not share a step. With 64 repeats of
@@ -109,19 +108,17 @@ fn scene(ask: &LaneAsk<'_>) -> LaneScene {
         });
     }
     let last = boxes.len().max(first + 1) - 1;
-    // The second repeat keeps its place, and so the handle does, where the
-    // gate was too short for it.
-    let kind = match count {
-        _ if count > most => Some((LaneGate::More, most)),
-        0 | 1 if !burst && step.is_none() => Some((LaneGate::Unplayed, 1)),
-        _ => None,
+    // A gate too short for a second repeat leaves the room for one, so the
+    // axis is the same as for a longer gate.
+    let end = match count {
+        _ if count > most => at(most) + high,
+        0 | 1 if !burst => at(1) + high,
+        _ => at(count.min(most).max(1) - 1) + high.max(spacing * 0.5),
     };
-    let mut end = at(count.min(most).max(1) - 1) + high.max(spacing * 0.5);
-    if let Some((kind, repeat)) = kind {
-        end = at(repeat) + high;
+    if count > most {
         boxes.push(LaneBox {
-            kind,
-            from: at(repeat),
+            kind: LaneGate::More,
+            from: at(most),
             to: end,
         });
     }
@@ -145,7 +142,7 @@ fn scene(ask: &LaneAsk<'_>) -> LaneScene {
         window: window.unwrap_or_else(|| lane_window(end)),
         boxes,
         wait: None,
-        handles: vec![second.then_some(spacing)],
+        knobs: second.then_some((Repeater::TIME, spacing)).into_iter().collect(),
         now,
         came: super::super::watch::came(heard),
         settings: vec![format!("{words}.")],
@@ -155,22 +152,15 @@ fn scene(ask: &LaneAsk<'_>) -> LaneScene {
     }
 }
 
-/// Time is where the second repeat starts.
-fn value_at(_: &LaneAsk<'_>, _: usize, at: f32) -> f32 {
-    at
-}
-
-/// The face: its handle is the start of the second repeat, Time.
+/// The face.
 pub(super) static REPEATER_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Lane,
-    handles: &[Handle::along("time")],
+    handles: &[],
     reads: &[MOVING],
     mode: Some("time_mode"),
     draws: FaceDraw::Lane(LaneDraw {
         scene,
         rows: LaneRows::Two,
-        value_at,
-        swaps: &[],
         moving: MOVING,
     }),
 };

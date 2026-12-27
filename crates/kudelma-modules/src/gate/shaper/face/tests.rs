@@ -37,8 +37,8 @@ const FROM_INPUT: (usize, f32) = (Shaper::LENGTH_MODE, 2.0);
 const PERCENTS: (usize, f32) = (Shaper::LENGTH_MODE, 3.0);
 const NO_DELAY: (usize, f32) = (Shaper::DELAY_MODE, 2.0);
 
-/// The shaped gate starts after the delay and lasts its length, with both
-/// ends to drag, and the last gate in over it.
+/// The shaped gate starts after the delay and lasts its length, and the
+/// last gate in stands over it.
 #[test]
 fn the_gate_starts_late_and_lasts() {
     let set = [(Shaper::DELAY, 0.1), (Shaper::LENGTH, 0.19)];
@@ -49,8 +49,11 @@ fn the_gate_starts_late_and_lasts() {
     assert_eq!(scene.words, "Delay 100 ms, Length 190 ms");
     assert_eq!(scene.came, "In 84.0 ms");
     assert_eq!(scene.window, 0.5);
-    assert_eq!(scene.handles[DELAY], Some(0.1));
-    assert!((scene.handles[LENGTH].unwrap() - 0.29).abs() < 1e-6);
+    let [(delay, start), (length, end)] = scene.knobs[..] else {
+        panic!("Delay and Length: {:?}", scene.knobs);
+    };
+    assert_eq!((delay, start, length), (Shaper::DELAY, 0.1, Shaper::LENGTH));
+    assert!((end - 0.29).abs() < 1e-6);
     let (index, place) = scene.now.unwrap();
     assert_eq!(scene.boxes[index].kind, LaneGate::Out);
     assert!((place - 0.15).abs() < 1e-6);
@@ -70,7 +73,8 @@ fn a_percent_shares_the_time_between_gates() {
     let first = with(&set, [0.1, 0.0], super::scene);
     assert_eq!(first.words, "Measuring");
     assert_eq!(only(&first, LaneGate::Out), Some((0, 10)), "the Seconds length");
-    assert_eq!(first.handles[PERCENT], None);
+    let shares = |scene: &LaneScene| scene.knobs.contains(&(Shaper::PERCENT, 0.25));
+    assert_eq!([shares(&scene), shares(&first)], [true, false]);
 }
 
 /// From input lasts as long as the gate that came in, and shows no gate
@@ -83,14 +87,4 @@ fn from_input_follows_the_gate_in() {
     assert_eq!(only(&first, LaneGate::Out), None);
     assert_eq!(first.now, None);
     assert_eq!(first.words, "Length from input");
-}
-
-/// The value a handle asks for puts it back where it was dragged.
-#[test]
-fn a_dragged_end_lands_where_it_was_let_go() {
-    let set = [PERCENTS, (Shaper::DELAY, 0.1), (Shaper::LENGTH, 0.2)];
-    for (handle, at, expected) in [(DELAY, 0.15, 0.15), (LENGTH, 0.35, 0.25), (PERCENT, 0.35, 0.5)] {
-        let value = with(&set, [0.05, 0.5], |ask| value_at(ask, handle, at));
-        assert!((value - expected).abs() < 1e-6, "handle {handle} gives {value}");
-    }
 }

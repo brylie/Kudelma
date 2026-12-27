@@ -5,8 +5,8 @@ use super::{NOTE_LENGTHS, RATE, SWING, SWING_MIN, WIDTH, held_swing, rate_beats,
 use crate::gate::watch::MOVING;
 use crate::refresh::Refresh;
 use kudelma_core::{
-    FaceDraw, FaceKind, FaceSpec, Handle, LaneAsk, LaneBox, LaneDraw, LaneGate, LaneLine, LaneRows, LaneScene,
-    LaneState, SwingPart, TransportInfo, percent_text,
+    FaceDraw, FaceKind, FaceSpec, LaneAsk, LaneBox, LaneDraw, LaneGate, LaneLine, LaneRows, LaneScene, LaneState,
+    SwingPart, TransportInfo, percent_text,
 };
 
 /// The most bars looked at for one after which the pulses repeat. A cycle and
@@ -20,9 +20,6 @@ const MOST_PULSES: usize = 512;
 
 /// The most letters the words have room for beside each other.
 const MOST_LETTERS: usize = 27;
-
-/// The handles, by their place in the face's list.
-const WIDTH_HANDLE: usize = 0;
 
 /// The fewest whole bars after which cycles of `beats` quarter notes repeat.
 /// Swing pairs are numbered from each bar line, so swung cycles repeat after
@@ -104,8 +101,8 @@ impl Pulses {
     }
 }
 
-/// The words under the pulses: the note length, then every value a handle
-/// sets. Where that is too long, a dotted or a triplet length takes its short
+/// The words under the pulses: the note length, then Width and
+/// Swing. Where that is too long, a dotted or a triplet length takes its short
 /// form. Where that is too long as well, a swing of 50% is left out, as it is
 /// even, and at last the note length.
 fn words(ask: &LaneAsk<'_>, swings: bool) -> String {
@@ -159,6 +156,8 @@ fn scene(ask: &LaneAsk<'_>) -> LaneScene {
         lit: false,
     });
     let (_, first) = pulses.cycle(0);
+    let mut knobs = vec![(WIDTH, (first * pulses.width) as f32)];
+    knobs.extend(swings.then_some((SWING, first as f32)));
     let mut settings = format!("Width {}", percent_text(ask.params[WIDTH]));
     if swings {
         settings += &format!(", swing {}", percent_text(held_swing(ask.params[SWING])));
@@ -166,8 +165,7 @@ fn scene(ask: &LaneAsk<'_>) -> LaneScene {
     LaneScene {
         window: window as f32,
         lines: lines.collect(),
-        handles: vec![Some((first * pulses.width) as f32), swings.then_some(first as f32)],
-        cycle: Some(pulses.beats as f32),
+        knobs,
         now: Some((index, at as f32)),
         words: words(ask, swings),
         settings: vec![format!("{}.", how_many(count, pulses.bars)), format!("{settings}.")],
@@ -182,29 +180,15 @@ fn scene(ask: &LaneAsk<'_>) -> LaneScene {
     }
 }
 
-/// Width is the end of the first gate as a share of its cycle. Swing is the
-/// start of the second cycle as a share of the pair.
-fn value_at(ask: &LaneAsk<'_>, handle: usize, at: f32) -> f32 {
-    let pulses = Pulses::of(ask);
-    let whole = match handle {
-        WIDTH_HANDLE => pulses.cycle(0).1,
-        _ => 2.0 * pulses.beats,
-    };
-    (f64::from(at) / whole) as f32
-}
-
-/// The face: its handles are the first gate's end, Width, and the second
-/// one's start, Swing.
+/// The face.
 pub(super) static CLOCK_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Lane,
-    handles: &[Handle::along("width"), Handle::along("swing")],
+    handles: &[],
     reads: &[MOVING],
     mode: Some("note"),
     draws: FaceDraw::Lane(LaneDraw {
         scene,
         rows: LaneRows::One,
-        value_at,
-        swaps: &[],
         moving: MOVING,
     }),
 };

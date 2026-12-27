@@ -159,12 +159,7 @@ fn scene(ask: &LaneAsk<'_>) -> LaneScene {
     }
 }
 
-/// Nothing here is set by a drag.
-fn value_at(_: &LaneAsk<'_>, _: usize, _: f32) -> f32 {
-    0.0
-}
-
-/// The face: it has no handles.
+/// The face.
 pub(super) static QUANTISE_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Lane,
     handles: &[],
@@ -173,8 +168,6 @@ pub(super) static QUANTISE_FACE: FaceSpec = FaceSpec {
     draws: FaceDraw::Lane(LaneDraw {
         scene,
         rows: LaneRows::Events,
-        value_at,
-        swaps: &[],
         moving: MOVING,
     }),
 };

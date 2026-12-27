@@ -68,9 +68,6 @@ pub enum LaneGate {
     Next,
     /// A gate that goes out: filled, in the lower row.
     Out,
-    /// A gate that did not go out, where its handle still stands: hollow and
-    /// dim, in the lower row.
-    Unplayed,
     /// More gates than the face draws: the next one, which fades away.
     More,
 }
@@ -131,12 +128,9 @@ pub struct LaneScene {
     pub lines: Vec<LaneLine>,
     /// The wait before a gate goes out, as its start and its end.
     pub wait: Option<[f32; 2]>,
-    /// Where each handle stands, in handle order: `None` for one that sets
-    /// nothing now.
-    pub handles: Vec<Option<f32>>,
-    /// The length that the handles divide, where it can be too short to drag
-    /// in: they show only where it is wide enough on the tile.
-    pub cycle: Option<f32>,
+    /// The place each knob sets, by its parameter's index. A dashed line
+    /// stands where a cable moves it to.
+    pub knobs: Vec<(usize, f32)>,
     /// The box that sounds while [`LaneState::high`], by its index, and where
     /// now is.
     pub now: Option<(usize, f32)>,
@@ -159,40 +153,30 @@ pub struct LaneDraw {
     pub scene: fn(&LaneAsk<'_>) -> LaneScene,
     /// How the boxes stand.
     pub rows: LaneRows,
-    /// The value of handle `usize`'s parameter that puts the handle at a
-    /// place on the axis.
-    pub value_at: fn(&LaneAsk<'_>, usize, f32) -> f32,
-    /// Pairs of handles of which a mode shows one, so the keyboard focus
-    /// moves from one to the other.
-    pub swaps: &'static [(usize, usize)],
     /// The display value that is high while the picture moves, so the app
     /// asks for frames only then.
     pub moving: &'static str,
 }
 
 impl LaneDraw {
-    /// Checks a lane face: it reads what moves it, each handle is a time
-    /// along the axis, and each pair names two of them.
+    /// Checks a lane face: it reads what moves it, and it has no handles,
+    /// since the knobs set what it shows.
     pub(crate) fn check(&self, face: &FaceSpec) -> Result<(), String> {
         if !face.reads.contains(&self.moving) {
             return Err(format!("a lane face moves by `{}`, so it must read it", self.moving));
         }
-        if face.handles.iter().any(|h| h.across.is_some() || h.level) {
-            return Err("each handle of a lane face is a time, along the axis".to_string());
-        }
-        let count = face.handles.len();
-        if self.swaps.iter().any(|&(a, b)| a >= count || b >= count || a == b) {
-            return Err("a lane face swaps two of its own handles".to_string());
+        if !face.handles.is_empty() {
+            return Err("a lane face has no handles: the knobs set what it shows".to_string());
         }
         Ok(())
     }
 }
 
 impl PartialEq for LaneDraw {
-    /// By the display it reads, its rows, and its pairs: a function address is not a
+    /// By the display it reads and its rows: a function address is not a
     /// stable identity across codegen units.
     fn eq(&self, other: &Self) -> bool {
-        self.moving == other.moving && self.swaps == other.swaps && self.rows == other.rows
+        self.moving == other.moving && self.rows == other.rows
     }
 }
 

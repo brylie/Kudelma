@@ -3,7 +3,7 @@
 //! read-outs). Repeater, Gate Shaper, the Clock, and Clock Quantise draw it.
 
 use crate::motion::{Gate, STEP};
-use kudelma_canvas::{FacePicture, FaceValue, HandlePlace, LaneLayout, LaneLive, LaneLook, LaneMark, LanePicture};
+use kudelma_canvas::{FacePicture, FaceValue, LaneLayout, LaneLive, LaneLook, LaneMark, LanePicture};
 use kudelma_core::{
     Controller, FaceDraw, FaceSpec, LaneAsk, LaneDraw, LaneGate, LaneRows, LaneScene, LaneState, ModuleDescriptor,
     ModuleId, Node, Tempo,
@@ -14,11 +14,8 @@ use std::time::{Duration, Instant};
 /// How long a gate shows white at least, so one of a few samples is seen.
 const FLASH: Duration = Duration::from_millis(100);
 
-/// How many places a handle's track has across the plot.
-const TRACK: usize = 128;
-
-/// How far apart, as a share of the axis, a handle and its modulated place
-/// stand before the dashed line shows.
+/// How far, as a share of the axis, a cable moves a knob's place before the
+/// dashed line shows.
 const APART: f32 = 0.002;
 
 /// What a lane face is worked out from beside its module's parameters.
@@ -28,7 +25,7 @@ pub(crate) struct Asked {
     pub(crate) state: LaneState,
     /// The transport's tempo.
     pub(crate) tempo: Tempo,
-    /// The axis in seconds that a drag holds.
+    /// The axis in seconds that the turn of a knob holds.
     pub(crate) held: Option<f32>,
 }
 
@@ -43,7 +40,7 @@ impl Asked {
     }
 
     /// What face `index` of module `id` shows: the state its step holds and
-    /// the axis a drag holds, or else what the module publishes now.
+    /// the axis a knob's turn holds, or else what the module publishes now.
     pub(crate) fn read(
         controller: &Controller,
         (id, index): (ModuleId, usize),
@@ -67,8 +64,8 @@ impl Asked {
         }
     }
 
-    /// The module's picture at `params`, on the axis a drag holds or its
-    /// own.
+    /// The module's picture at `params`, on the axis a knob's turn holds or
+    /// its own.
     fn scene(&self, draw: &LaneDraw, params: &[f32]) -> LaneScene {
         let mut scene = (draw.scene)(&self.ask(params));
         scene.window = self.held.unwrap_or(scene.window).max(f32::MIN_POSITIVE);
@@ -101,92 +98,28 @@ fn asked_now(controller: &Controller, id: ModuleId) -> Asked {
     }
 }
 
-/// How long the axis is now, in seconds, for a drag to hold.
+/// How long the axis is now, in seconds, for a knob's turn to hold.
 pub(crate) fn axis(controller: &Controller, (id, node): (ModuleId, &Node), draw: &LaneDraw) -> f32 {
     asked_now(controller, id).scene(draw, &node.params).window
 }
 
-/// How high the second handle of a face with one row stands, as a share of
-/// the plot: near the top, with room over it for its focus ring.
-const ONE_ROW_TOP: f32 = 0.88;
-
-/// How high handle `index` stands: on the lower row's middle, or, where
-/// `both` ends of a gate have one, the start over it and the end under it.
-/// On a face with one row the first stands on its middle, and the second near
-/// its top, so the two are clear of each other at every setting.
-fn height(rows: LaneRows, index: usize, both: bool) -> f32 {
-    use kudelma_canvas::{ROW_APART, ROW_MIDDLE};
-    match (rows, both, index) {
-        (LaneRows::Two, false, _) => ROW_MIDDLE,
-        (LaneRows::Two, true, 0) => ROW_MIDDLE + ROW_APART,
-        (LaneRows::Two, true, _) => ROW_MIDDLE - ROW_APART,
-        (_, _, 0) => 0.5,
-        _ => ONE_ROW_TOP,
-    }
-}
-
-/// True where the length that the handles divide is wide enough on the tile
-/// to drag in. Under that one pixel is a large step, and the knobs set the
-/// values.
-fn room_to_drag(d: &ModuleDescriptor, face: &FaceSpec, scene: &LaneScene) -> bool {
-    let style = &kudelma_style::DARK;
-    let widget = d.panel.widgets.iter().find(|w| w.face_spec() == Some(face));
-    let (Some(cycle), Some(widget)) = (scene.cycle, widget) else {
-        return true;
-    };
-    let plot = f32::from(widget.kind.size().0) * style.canvas.tile.grid - 2.0 * style.faces.well.padding;
-    cycle / scene.window * plot >= style.faces.lane.handle_cycle
-}
-
-/// The still part of the face: its handles and its words in sentences.
+/// The still part of the face: its axis and its words in sentences.
 pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, asked: &Asked) -> FaceValue {
     use std::hash::{Hash, Hasher};
     let Some(draw) = draw_of(face) else {
         return FaceValue::default();
     };
     let params = &node.params;
-    let ask = asked.ask(params);
     let scene = asked.scene(&draw, params);
-    let room = room_to_drag(d, face, &scene);
-    let mut handles = Vec::new();
-    let mut tracks = Vec::new();
-    let mut readouts = Vec::new();
-    for (index, handle) in face.handles.iter().enumerate() {
-        let Some(param) = d.param_index(handle.along) else {
-            continue;
-        };
-        let spec = &d.params[param];
-        let place = scene.handles.get(index).copied().flatten();
-        handles.push(HandlePlace {
-            x: place.unwrap_or(0.0) / scene.window,
-            y: height(draw.rows, index, face.handles.len() > 1),
-            shown: room && place.is_some() && d.is_shown(param, params),
-            lifted: None,
-        });
-        let position = |step: usize| {
-            let at = step as f32 / TRACK as f32 * scene.window;
-            spec.normalize((draw.value_at)(&ask, index, at).clamp(spec.min, spec.max))
-        };
-        tracks.push((0..=TRACK).map(position).collect());
-        // The words under the rows say every handle's value, so a readout
-        // would say it twice.
-        readouts.push((String::new(), String::new()));
-    }
     let mut parts = vec![format!("{}.", super::name(d, face, params))];
     parts.extend(scene.settings);
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     parts.hash(&mut hasher);
     scene.window.to_bits().hash(&mut hasher);
-    for handle in &handles {
-        (handle.x.to_bits(), handle.shown).hash(&mut hasher);
-    }
     FaceValue {
         line: parts.join(" "),
         key: hasher.finish(),
         parts,
-        handles,
-        tracks,
-        readouts,
         picture: FacePicture::Lane(LanePicture {
             form: match draw.rows {
                 LaneRows::Two => LaneLayout::Two,
@@ -227,7 +160,6 @@ pub(crate) fn live(face: &FaceSpec, node: &Node, asked: &Asked) -> LaneLive {
             LaneGate::In => LaneLook::In,
             LaneGate::Next => LaneLook::Next,
             LaneGate::Out => LaneLook::Out,
-            LaneGate::Unplayed => LaneLook::Unplayed,
             LaneGate::More => LaneLook::More,
         },
         from: share(gate.from),
@@ -247,9 +179,9 @@ pub(crate) fn live(face: &FaceSpec, node: &Node, asked: &Asked) -> LaneLive {
     }
 }
 
-/// Where each handle would stand at the modulated parameters `live`, on an
-/// axis of `window` seconds: none for one that a cable does not move, and
-/// past 1 for one past the axis's end.
+/// Where a cable moves each knob's place to at the modulated parameters
+/// `live`, on an axis of `window` seconds: none for a knob that no cable
+/// moves, and past 1 for one past the axis's end.
 pub(crate) fn live_points(
     controller: &Controller,
     (id, node): (ModuleId, &Node),
@@ -261,21 +193,16 @@ pub(crate) fn live_points(
         return Vec::new();
     };
     let asked = asked_now(controller, id);
-    let places = |params: &[f32]| asked.scene(&draw, params).handles;
-    let d = node.descriptor;
-    if !room_to_drag(d, face, &asked.scene(&draw, &node.params)) {
-        return Vec::new();
-    }
-    let pairs = places(&node.params).into_iter().zip(places(live)).enumerate();
-    pairs
-        .filter_map(|(index, (set, live))| {
-            let shown = d
-                .param_index(face.handles.get(index)?.along)
-                .is_some_and(|param| d.is_shown(param, &node.params));
-            let (set, live) = (set? / window, live? / window);
-            (shown && (set - live).abs() > APART).then_some([live, height(draw.rows, index, face.handles.len() > 1)])
-        })
-        .collect()
+    let places = |params: &[f32]| asked.scene(&draw, params).knobs;
+    let moved = places(live);
+    let shown = |param: usize| node.descriptor.is_shown(param, &node.params);
+    let set = places(&node.params).into_iter().filter(|&(param, _)| shown(param));
+    set.filter_map(|(param, set)| {
+        let (_, live) = moved.iter().find(|knob| knob.0 == param)?;
+        let (set, live) = (set / window, live / window);
+        ((set - live).abs() > APART).then_some([live, 0.0])
+    })
+    .collect()
 }
 
 /// The picture one lane face shows, held between its steps.

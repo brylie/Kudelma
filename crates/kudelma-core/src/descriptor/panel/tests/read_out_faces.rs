@@ -74,24 +74,17 @@ fn no_gates(_: &LaneAsk<'_>) -> LaneScene {
     LaneScene::default()
 }
 
-/// The time itself, for the registry tests.
-fn the_time(_: &LaneAsk<'_>, _: usize, at: f32) -> f32 {
-    at
-}
-
 /// What the lane face below draws.
 const GATES: LaneDraw = LaneDraw {
     rows: LaneRows::Two,
     scene: no_gates,
-    value_at: the_time,
-    swaps: &[],
     moving: "moves",
 };
 
 /// A lane face the registry takes.
 static LANE: FaceSpec = FaceSpec {
     kind: FaceKind::Lane,
-    handles: &[Handle::along("time")],
+    handles: &[],
     reads: &["moves"],
     mode: None,
     draws: FaceDraw::Lane(GATES),
@@ -141,12 +134,7 @@ fn the_registry_refuses_each_bad_read_out_face() {
         "is a time, along the axis",
     );
     refused(FaceSpec { reads: &[], ..LANE }, "moves by `moves`");
-    refused(FaceSpec { handles: LEVEL, ..LANE }, "is a time, along the axis");
-    let swaps = FaceDraw::Lane(LaneDraw {
-        swaps: &[(0, 1)],
-        ..GATES
-    });
-    refused(FaceSpec { draws: swaps, ..LANE }, "two of its own handles");
+    refused(FaceSpec { handles: LEVEL, ..LANE }, "has no handles");
     refused(
         FaceSpec {
             reads: &["moves"],

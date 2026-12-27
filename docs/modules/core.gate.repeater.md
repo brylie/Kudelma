@@ -41,7 +41,7 @@ Repeats a gate while it is high, or splits one gate into a quick run, a ratchet.
 
 14 by 11 grid units.
 
-- Gates face, with handles on **Time** (`time`)
+- Gates face
 - Two-way box: **Mode** (`mode`)
 - Select: **Time mode** (`time_mode`)
 - Knob: **Time** (`time`)
@@ -60,7 +60,7 @@ The first repeat fires on the edge itself, with no delay. Time sets the spacing 
 
 ## The picture
 
-The hollow box is the gate that came in last, with its length beside it. The filled boxes below are its repeats, and the one that sounds is white. Drag the start of the second repeat to set **Time**.
+The hollow box is the gate that came in last, with its length beside it. The filled boxes below are its repeats, and the one that sounds is white. **Time** sets where the second one starts.
 
 With more than eight repeats, the ninth box fades out: there are more than the picture shows. In Fit you see every repeat, and the grey box marked "next" is where the next gate should come.
 

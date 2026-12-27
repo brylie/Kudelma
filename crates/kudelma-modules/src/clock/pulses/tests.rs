@@ -135,26 +135,19 @@ fn bar_lines_stand_between_bars() {
     assert_eq!(lines(0), [0.0, 4.0, 8.0, 12.0, 16.0]);
 }
 
-/// A drag gives back the value its handle stands for, and Swing has none
-/// where the cycles are not swung.
+/// The knobs stand where they end the first gate and start the second. Swing
+/// has no place where the cycles are not swung.
 #[test]
-fn a_handle_gives_its_value_back() {
-    let params = params(15, 0.3, 0.62);
-    let scene = at(&params, 4.0, LaneState::default());
-    let ask = LaneAsk {
-        params: &params,
-        tempo: Tempo {
-            bpm: 60.0,
-            quarters_per_bar: 4.0,
-        },
-        state: LaneState::default(),
-    };
-    for (handle, value) in [(0, 0.3), (1, 0.62)] {
-        let at = scene.handles[handle].unwrap();
-        assert!((value_at(&ask, handle, at) - value).abs() < 1e-5);
+fn the_knobs_stand_on_the_first_pulses() {
+    let scene = at(&params(15, 0.3, 0.62), 4.0, LaneState::default());
+    let places = [(WIDTH, 0.3 * 0.62), (SWING, 0.62)];
+    assert_eq!(scene.knobs.len(), places.len());
+    for ((param, place), (expected, at)) in scene.knobs.iter().zip(places) {
+        assert_eq!(*param, expected);
+        assert!((place - at).abs() < 1e-5, "{param}: {place} for {at}");
     }
     let bar = at_bar();
-    assert_eq!(bar.handles[1], None);
+    assert!(bar.knobs.iter().all(|knob| knob.0 != SWING));
     assert_eq!(bar.words, "1 bar, Width 50%");
 }
 
@@ -212,7 +205,7 @@ fn a_very_long_bar_is_one_band() {
 }
 
 /// Where a cable moves the note length, the whole picture is at the one that
-/// plays: its boxes, its handles, its words, and where now is.
+/// plays: its boxes, its words, and where now is.
 #[test]
 fn a_moved_note_length_is_the_one_drawn() {
     let set = params(12, 0.5, 0.5);
@@ -223,7 +216,7 @@ fn a_moved_note_length_is_the_one_drawn() {
     };
     let scene = at(&set, 4.0, plays);
     assert_eq!(scene.boxes.len(), 8, "1/8 and not 1/4");
-    assert_eq!(scene.handles, [Some(0.25), Some(0.5)]);
+    assert_eq!(scene.knobs, [(WIDTH, 0.25), (SWING, 0.5)]);
     assert_eq!(scene.words, "1/8, Width 50%, Swing 50%");
     assert_eq!(scene.measured, "Pulse 5 of 8.");
 }

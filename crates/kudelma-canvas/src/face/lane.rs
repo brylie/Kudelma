@@ -13,14 +13,6 @@ use kudelma_ui_core::{Color, Point, Rect, Size};
 /// In how many steps the box that stands for more gates fades away.
 const FADE_STEPS: usize = 12;
 
-/// How high a handle stands on the lower row, as a share of the plot: the
-/// row's middle.
-pub const ROW_MIDDLE: f32 = 0.22;
-
-/// How far from the middle two handles of one box stand, one over it and one
-/// under, so a short box leaves both in reach.
-pub const ROW_APART: f32 = 0.13;
-
 /// The word at the gate expected next.
 const NEXT: &str = "next";
 
@@ -33,8 +25,6 @@ pub enum LaneLook {
     Next,
     /// A gate that goes out: filled, in the lower row.
     Out,
-    /// A gate that did not go out: hollow and dim, in the lower row.
-    Unplayed,
     /// More gates than the face draws: a filled box that fades away.
     More,
 }
@@ -63,16 +53,17 @@ pub struct LaneMark {
     pub to: f32,
 }
 
-/// The part of a lane face the app builds with its handles.
+/// The still part of a lane face.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct LanePicture {
     /// How the boxes stand.
     pub form: LaneLayout,
-    /// How long the axis is, in the module's own unit: what a modulated
-    /// handle is placed on.
+    /// How long the axis is, in the module's own unit: what a knob
+    /// that a cable moves is placed on.
     pub window: f32,
-    /// Where each modulated handle would stand now, on the plot: a dashed
-    /// line across the lower row, or an arrow for one past the axis's end.
+    /// Where a cable moves each knob's place to now, as a share of the axis
+    /// and 0: a dashed line across the lower row, or an arrow for one past
+    /// the axis's end.
     pub live: Vec<[f32; 2]>,
 }
 
@@ -131,7 +122,7 @@ fn place(mark: &LaneMark, form: LaneLayout, [upper, lower]: [Rect; 2], style: &S
     }
     let row = match mark.look {
         LaneLook::In | LaneLook::Next => upper,
-        LaneLook::Out | LaneLook::Unplayed | LaneLook::More => lower,
+        LaneLook::Out | LaneLook::More => lower,
     };
     let x = row.x + mark.from * row.width;
     let end = row.x + mark.to.min(1.0) * row.width;
@@ -195,16 +186,8 @@ fn hollow(mark: &LaneMark, rect: Rect, edge: Color, style: &Style) -> impl Itera
     std::iter::once(block(rect, Color::TRANSPARENT, Some(edge), style)).chain(open)
 }
 
-/// Everything a lane face draws but its words and its handles. `handles` is
-/// true while the handles show: a gate that did not go out is there only to
-/// hold its handle, so it shows with it.
-pub(crate) fn marks(
-    layout: &FaceLayout,
-    picture: &LanePicture,
-    live: &LaneLive,
-    handles: bool,
-    style: &Style,
-) -> Vec<Shape> {
+/// Everything a lane face draws but its words.
+pub(crate) fn marks(layout: &FaceLayout, picture: &LanePicture, live: &LaneLive, style: &Style) -> Vec<Shape> {
     let form = picture.form;
     let rows = rows(layout, form, style);
     let (gate, dim) = (style.roles.gate, style.surfaces.text_dim);
@@ -244,8 +227,6 @@ pub(crate) fn marks(
             LaneLook::In if covered(live, mark, form, rows, style) => {}
             LaneLook::In if events => shapes.push(block(rect, style.surfaces.well, Some(gate), style)),
             LaneLook::In => shapes.extend(hollow(mark, rect, gate, style)),
-            LaneLook::Unplayed if handles => shapes.extend(hollow(mark, rect, dim, style)),
-            LaneLook::Unplayed => {}
             LaneLook::Next => {
                 // The flag's pole goes through both rows: the step ends here.
                 let foot = rows[1].y + rows[1].height;
@@ -351,14 +332,14 @@ fn covered(live: &LaneLive, mark: &LaneMark, form: LaneLayout, rows: [Rect; 2], 
             .is_some_and(|(came, went)| went - came < rows[1].height)
 }
 
-/// A dashed line across the lower row where each modulated handle would
-/// stand, with a gap of the well round it, since its colour is hard to see
+/// A dashed line across the lower row where a cable moves each knob's place
+/// to, with a gap of the well round it, since its colour is hard to see
 /// on a gate's yellow. One arrow at the axis's end stands for all past it.
 fn moved(picture: &LanePicture, layout: &FaceLayout, row: Rect, style: &Style) -> Vec<Shape> {
     let (colour, width) = (style.roles.assignment, style.canvas.controls.live_shape_line);
     let mut shapes = Vec::new();
-    for &[x, y] in picture.live.iter().filter(|[x, _]| *x <= 1.0) {
-        let x = layout.at(x, y).x;
+    for &[x, _] in picture.live.iter().filter(|[x, _]| *x <= 1.0) {
+        let x = layout.at(x, 0.0).x;
         let ends = [Point::new(x, row.y), Point::new(x, row.y + row.height)];
         let wide = width + 2.0 * style.faces.handle.gap;
         let gap = Rect::new(Point::new(x - wide * 0.5, row.y), Size::new(wide, row.height));
@@ -416,8 +397,8 @@ pub(crate) fn upper_words<'a>(layout: &FaceLayout, live: &'a LaneLive, style: &S
     words
 }
 
-/// The plot of a lane face: it starts at the well's own padding, since every
-/// handle stands on the lower row.
+/// The plot of a lane face: it starts at the well's own padding, since no
+/// handle needs room over it.
 pub(super) fn plot(layout: &FaceLayout) -> Rect {
     let plot = layout.plot;
     let rise = (plot.y - layout.area.y - WELL_PADDING).max(0.0);

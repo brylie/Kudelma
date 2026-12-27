@@ -728,22 +728,7 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
     behaviour(
         "crates/kudelma-app/src/faces/lane.rs",
         "APART",
-        "how far a modulated handle stands from the set one before its line shows: a rounding, not a look",
-    ),
-    behaviour(
-        "crates/kudelma-canvas/src/face/lane.rs",
-        "ROW_MIDDLE",
-        "where the lower row's middle is, as a share of the plot: the picture's own shape, not a size in px",
-    ),
-    behaviour(
-        "crates/kudelma-canvas/src/face/lane.rs",
-        "ROW_APART",
-        "how far apart two handles of one gate stand, as a share of the plot: the picture's own shape, not a size in px",
-    ),
-    behaviour(
-        "crates/kudelma-app/src/faces/lane.rs",
-        "ONE_ROW_TOP",
-        "where the second handle of a face with one row stands, as a share of the plot: the picture's own shape, not a size in px",
+        "how far a cable moves a knob's place before its line shows: a rounding, not a look",
     ),
     // #1350: the slice and the stems forms.
     behaviour(

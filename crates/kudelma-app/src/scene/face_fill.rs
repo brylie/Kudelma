@@ -424,8 +424,8 @@ pub(crate) fn fill_stems(
     }
 }
 
-/// Sets a lane face's handles, words, and gates from `asked`, what its module
-/// published, on the axis a drag holds or its own (module-faces.md, The lane
+/// Sets a lane face's words and gates from `asked`, what its module
+/// published, on the axis a knob's turn holds or its own (module-faces.md, The lane
 /// form).
 pub(crate) fn fill_lane(
     values: &mut PanelValues,
@@ -1244,9 +1244,8 @@ fn dashes_modulated(draws: &kudelma_core::FaceDraw) -> bool {
     }
 }
 
-/// Dashes where each handle of face `index` of module `id` would stand at
-/// the modulated values, on the axis the face shows now.
-fn dash_handles(
+/// Dashes what face `index` of module `id` marks at the modulated values, on the axis the face shows now.
+fn dash_marks(
     values: &mut PanelValues,
     hierarchy: &Hierarchy,
     (id, node, index, face): (ModuleId, &Node, usize, &'static kudelma_core::FaceSpec),
@@ -1321,7 +1320,7 @@ pub(super) fn fill_any_face(
         kudelma_core::FaceDraw::Lane(_) => {
             let asked = crate::faces::lane::Asked::read(controller, (id, index), readings);
             fill_lane(values, hierarchy, from, &asked);
-            dash_handles(values, hierarchy, from, (controller, reaches, source));
+            dash_marks(values, hierarchy, from, (controller, reaches, source));
             return;
         }
         kudelma_core::FaceDraw::Bar(_) => {
@@ -1350,7 +1349,7 @@ pub(super) fn fill_any_face(
         }
         kudelma_core::FaceDraw::Splits(_) => {
             fill_splits(values, hierarchy, from);
-            dash_handles(values, hierarchy, from, (controller, reaches, source));
+            dash_marks(values, hierarchy, from, (controller, reaches, source));
             return;
         }
         kudelma_core::FaceDraw::Sweep(draw) => {
@@ -1376,13 +1375,13 @@ pub(super) fn fill_any_face(
         }
         kudelma_core::FaceDraw::Notes(_) => {
             fill_notes_read(values, controller, hierarchy, from, readings);
-            dash_handles(values, hierarchy, from, (controller, reaches, source));
+            dash_marks(values, hierarchy, from, (controller, reaches, source));
             return;
         }
         kudelma_core::FaceDraw::Fan(_) => {
             let held = readings.held_axes.get(&(id.0, index)).copied();
             fill_fan(values, controller, hierarchy, from, held);
-            dash_handles(values, hierarchy, from, (controller, reaches, source));
+            dash_marks(values, hierarchy, from, (controller, reaches, source));
             return;
         }
         kudelma_core::FaceDraw::ResponseCurve { .. }

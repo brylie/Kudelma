@@ -315,7 +315,6 @@ pub(crate) const FACES: Faces = Faces {
     lane: FaceLane {
         gap: 6.0,
         event: 14.0,
-        handle_cycle: 24.0,
         words: 6.0,
         line: 1.5,
         now: 3.0,

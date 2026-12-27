@@ -34,11 +34,6 @@ fn face_of(d: &'static ModuleDescriptor, node: &Node, asked: &Asked) -> FaceValu
     value(d, d.face().unwrap().1, node, asked)
 }
 
-/// Which handles show.
-fn shown(value: &FaceValue) -> Vec<bool> {
-    value.handles.iter().map(|handle| handle.shown).collect()
-}
-
 /// The line names the module and its mode, then the settings; what it
 /// measured is said apart.
 #[test]
@@ -57,52 +52,45 @@ fn the_line_says_the_settings() {
     );
 }
 
-/// Each mode shows the handles it uses, and Percent's only once there is a
-/// time to take a share of.
+/// The knobs set what the picture shows, so no lane face has a handle, and
+/// the axis that a knob's turn holds stays.
 #[test]
-fn each_mode_shows_its_handles() {
-    let show = |params: &[(&str, f32)], asked: Asked| shown(&face_of(&SHAPER, &node(&SHAPER, params), &asked));
-    assert_eq!(show(&[], asked(0.1, 0.5)), [true, true, false]);
-    assert_eq!(show(&[("length_mode", 3.0)], asked(0.1, 0.5)), [true, false, true]);
-    assert_eq!(show(&[("length_mode", 3.0)], asked(0.1, 0.0)), [true, false, false]);
-    let notes = [("length_mode", 1.0), ("delay_mode", 2.0)];
-    assert_eq!(show(&notes, asked(0.1, 0.5)), [false; 3]);
-    let repeater = |params: &[(&str, f32)]| shown(&face_of(&REPEATER, &node(&REPEATER, params), &asked(0.1, 0.5)));
-    assert_eq!(repeater(&[]), [true]);
-    assert_eq!(repeater(&[("time_mode", 1.0)]), [false]);
-    assert_eq!(repeater(&[("time_mode", 2.0)]), [false]);
-    assert_eq!(repeater(&[("mode", 1.0), ("count", 1.0)]), [false]);
-}
-
-/// A handle's track gives, at the handle's own place, its knob's position,
-/// so a drag starts where the value is; the axis a drag holds stays.
-#[test]
-fn a_track_meets_its_handle() {
-    let node = node(&SHAPER, &[("delay", 0.1), ("length", 0.19)]);
-    let value = face_of(&SHAPER, &node, &asked(0.084, 0.0));
-    for (handle, name) in [(0, "delay"), (1, "length")] {
-        let index = SHAPER.param_index(name).unwrap();
-        let track = &value.tracks[handle];
-        let at = value.handles[handle].x * TRACK as f32;
-        let (low, part) = (at.floor() as usize, at.fract());
-        let position = track[low] + (track[low + 1] - track[low]) * part;
-        let set = SHAPER.params[index].normalize(node.params[index]);
-        assert!((position - set).abs() < 0.01, "{name}: {position} for {set}");
+fn the_axis_holds_and_nothing_is_dragged() {
+    for d in [&REPEATER, &SHAPER, &CLOCK, &QUANTISE] {
+        let value = face_of(d, &node(d, &[]), &asked(0.084, 0.5));
+        assert!(value.handles.is_empty(), "{}", d.id);
     }
-    let held = Asked {
-        held: Some(2.0),
-        ..asked(0.084, 0.0)
+    let node = node(&SHAPER, &[("delay", 0.1), ("length", 0.19)]);
+    let window = |held: Option<f32>| {
+        let asked = Asked {
+            held,
+            ..asked(0.084, 0.0)
+        };
+        match face_of(&SHAPER, &node, &asked).picture {
+            FacePicture::Lane(picture) => picture.window,
+            _ => panic!("a lane face"),
+        }
     };
-    let value = face_of(&SHAPER, &node, &held);
-    assert!((value.handles[0].x - 0.05).abs() < 1e-6);
+    assert_eq!([window(None), window(Some(2.0))], [0.5, 2.0]);
 }
 
-/// Both ends of a short gate stand apart, one over the other.
+/// A cable moves only the place of a knob that the mode uses, and where the
+/// place ends up is a share of the axis, past 1 too.
 #[test]
-fn two_ends_stand_apart() {
-    let node = node(&SHAPER, &[("delay", 1.0), ("length", 0.001)]);
-    let value = face_of(&SHAPER, &node, &asked(0.1, 0.0));
-    assert!(value.handles[0].y > value.handles[1].y);
+fn a_cable_moves_the_knobs_that_show() {
+    let moved = |params: &[(&str, f32)], (name, value): (&str, f32)| {
+        let (controller, id) = one(&SHAPER);
+        let node = node(&SHAPER, params);
+        let mut live = node.params.clone();
+        live[SHAPER.param_index(name).unwrap()] = value;
+        live_points(&controller, (id, &node), SHAPER.face().unwrap().1, &live, 0.5)
+    };
+    let set = [("delay_mode", 2.0), ("length", 0.1)];
+    assert_eq!(moved(&set, ("length", 0.25)), [[0.5, 0.0]]);
+    assert_eq!(moved(&set, ("length", 1.0)), [[2.0, 0.0]]);
+    assert!(moved(&set, ("length", 0.1)).is_empty(), "no cable");
+    let notes = [("length_mode", 1.0), ("delay_mode", 2.0)];
+    assert!(moved(&notes, ("length", 0.25)).is_empty(), "Notes sets the length");
 }
 
 /// A state with `starts` gates gone out, and one sounding or not.
@@ -154,19 +142,6 @@ fn reduced_motion_steps() {
     assert!(!step.behind);
 }
 
-/// The Clock's handles show where a cycle is wide enough to drag in, Width
-/// on the middle of the row and Swing near its top. A cycle of a bar or more
-/// has no swing.
-#[test]
-fn the_clocks_handles_need_room() {
-    let clock = |note: f32| face_of(&CLOCK, &node(&CLOCK, &[("note", note)]), &Asked::at_rest(TEMPO));
-    let eighths = clock(15.0);
-    assert_eq!(shown(&eighths), [true, true]);
-    assert_eq!([eighths.handles[0].y, eighths.handles[1].y], [0.5, ONE_ROW_TOP]);
-    assert_eq!(shown(&clock(6.0)), [true, false], "1 bar");
-    assert_eq!(shown(&clock(21.0)), [false, false], "1/32");
-}
-
 /// The Clock's line says how many pulses there are in how many bars, and its
 /// live part which one plays.
 #[test]
@@ -186,7 +161,7 @@ fn the_clock_says_its_pulses() {
     assert_eq!(measured_words(face, &clock, &asked), "Pulse 5 of 8.");
 }
 
-/// Clock Quantise has no handle, and its picture shows now all the time.
+/// Clock Quantise's picture shows now all the time.
 #[test]
 fn a_waiting_event_has_a_line_to_go_to() {
     let quantise = node(&QUANTISE, &[]);
@@ -203,5 +178,4 @@ fn a_waiting_event_has_a_line_to_go_to() {
     assert_eq!(live.lines.iter().position(|line| line.1), Some(3));
     assert_eq!(live.words, "Waiting, 0.4 bars to go");
     assert_eq!(live.now, None, "no gate sounds in this picture");
-    assert!(face_of(&QUANTISE, &quantise, &asked).handles.is_empty());
 }

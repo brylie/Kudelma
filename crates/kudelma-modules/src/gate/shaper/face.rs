@@ -5,18 +5,13 @@ use super::super::watch::{MOVING, came, measured};
 use super::{DelayMode, LengthMode, Shaper};
 use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
 use kudelma_core::{
-    FaceDraw, FaceKind, FaceSpec, Handle, LaneAsk, LaneBox, LaneDraw, LaneGate, LaneRows, LaneScene, lane_window,
-    percent_text, seconds_text,
+    FaceDraw, FaceKind, FaceSpec, LaneAsk, LaneBox, LaneDraw, LaneGate, LaneRows, LaneScene, lane_window, percent_text,
+    seconds_text,
 };
 
 /// How much longer than the time between gates the axis is in Percent, so the
 /// next gate is in view.
 const NEXT_IN_VIEW: f32 = 1.1;
-
-/// The handles, by their place in the face's list.
-const DELAY: usize = 0;
-const LENGTH: usize = 1;
-const PERCENT: usize = 2;
 
 /// A note length in seconds at the asked tempo.
 fn note_seconds(ask: &LaneAsk<'_>, param: usize) -> f32 {
@@ -107,6 +102,8 @@ fn scene(ask: &LaneAsk<'_>) -> LaneScene {
         (true, Some((set, _))) if step.is_some() => set.to_string(),
         _ => words.clone(),
     };
+    let mut knobs = vec![(Shaper::DELAY, start), (Shaper::LENGTH, end)];
+    knobs.extend(step.map(|_| (Shaper::PERCENT, end)));
     LaneScene {
         window: match step {
             // A delay past the next gate still shows the gate it moves.
@@ -116,7 +113,7 @@ fn scene(ask: &LaneAsk<'_>) -> LaneScene {
         now: length.map(|_| (out, start + ask.state.place)),
         boxes,
         wait: (start > 0.0).then_some([0.0, start]),
-        handles: vec![Some(start), Some(end), step.map(|_| end)],
+        knobs,
         came: came(heard),
         words,
         settings: vec![format!("{settings}.")],
@@ -125,33 +122,15 @@ fn scene(ask: &LaneAsk<'_>) -> LaneScene {
     }
 }
 
-/// The delay up to the gate's start, or its length from there to its end, as
-/// a time or as a share of the time between gates.
-fn value_at(ask: &LaneAsk<'_>, handle: usize, at: f32) -> f32 {
-    let (start, _) = delay(ask);
-    match handle {
-        DELAY => at,
-        PERCENT => (at - start) / ask.state.times[1].max(f32::EPSILON),
-        _ => at - start,
-    }
-}
-
-/// The face: its handles are the shaped gate's start, Delay, and its end,
-/// Length in Seconds and in Percent.
+/// The face.
 pub(super) static SHAPER_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Lane,
-    handles: &[
-        Handle::along("delay"),
-        Handle::along("length"),
-        Handle::along("percent"),
-    ],
+    handles: &[],
     reads: &[MOVING],
     mode: Some("length_mode"),
     draws: FaceDraw::Lane(LaneDraw {
         scene,
         rows: LaneRows::Two,
-        value_at,
-        swaps: &[(LENGTH, PERCENT), (PERCENT, LENGTH)],
         moving: MOVING,
     }),
 };

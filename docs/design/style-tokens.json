@@ -10527,16 +10527,6 @@
           }
         }
       },
-      "handle_cycle": {
-        "$type": "dimension",
-        "$value": { "value": 24, "unit": "px" },
-        "$description": "The narrowest a cycle is drawn with handles in it. Under it one pixel is a large step, so the knobs set the values.",
-        "$extensions": {
-          "org.kudelma": {
-            "kind": "size"
-          }
-        }
-      },
       "words": {
         "$type": "dimension",
         "$value": { "value": 6, "unit": "px" },

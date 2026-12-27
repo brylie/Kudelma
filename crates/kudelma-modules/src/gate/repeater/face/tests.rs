@@ -57,14 +57,15 @@ fn a_held_gate_holds_its_repeats() {
     assert_eq!(boxes(&at(&params, [0.375, 0.0], 1.0), LaneGate::Out).len(), 3);
 }
 
-/// A gate too short for a second repeat keeps its place, hollow, so Time's
-/// handle has a box to stand on.
+/// A gate too short for a second repeat draws one box, on the axis that a
+/// longer gate has.
 #[test]
-fn the_second_repeat_keeps_its_place() {
+fn a_short_gate_has_one_repeat() {
     let scene = at(&params(&[]), [0.084, 0.0], 1.0);
     assert_eq!(boxes(&scene, LaneGate::Out), [(0, 63)]);
-    assert_eq!(boxes(&scene, LaneGate::Unplayed), [(125, 188)]);
-    assert_eq!(scene.handles, [Some(0.125)]);
+    assert_eq!(scene.boxes.len(), 2, "the gate in and one repeat");
+    assert_eq!(scene.window, at(&params(&[]), [0.2, 0.0], 1.0).window);
+    assert_eq!(scene.knobs, [(Repeater::TIME, 0.125)]);
 }
 
 /// A burst of more than eight draws eight and one that fades, and says how
@@ -89,13 +90,13 @@ fn a_long_burst_fades_after_eight() {
     assert!((place - 0.9375).abs() < 1e-6);
 }
 
-/// A burst of one has no second repeat, so nothing to drag and no spacing to
-/// say.
+/// A burst of one has no second repeat, so Time moves nothing and there is
+/// no spacing to say.
 #[test]
-fn one_repeat_has_no_handle() {
+fn one_repeat_has_no_spacing() {
     let scene = at(&params(&[BURST, (Repeater::COUNT, 1.0)]), [0.1, 0.0], 1.0);
     assert_eq!(boxes(&scene, LaneGate::Out).len(), 1);
-    assert_eq!(scene.handles, [None]);
+    assert_eq!(scene.knobs, []);
     assert_eq!(scene.words, "1 repeat");
 }
 

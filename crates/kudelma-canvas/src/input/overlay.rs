@@ -319,8 +319,7 @@ impl CanvasModel<'_> {
         }
         let lane = state.faces.lane(face).or_else(|| values.lane_live(face.0, face.1));
         if let (Some(live), crate::face::FacePicture::Lane(picture)) = (lane, &value.picture) {
-            let handles = self.shows_points(state, face);
-            shapes.extend(crate::face::lane::marks(layout, picture, live, handles, self.style));
+            shapes.extend(crate::face::lane::marks(layout, picture, live, self.style));
         }
         shapes
     }

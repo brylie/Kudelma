@@ -43,7 +43,7 @@ Gives each gate a set length, delays it, or both. It also fires when the gate st
 
 21 by 11 grid units.
 
-- Gates face, with handles on **Delay** (`delay`), **Length** (`length`), **Length percent** (`percent`)
+- Gates face
 - Select: **Length mode** (`length_mode`)
 - Select: **Delay mode** (`delay_mode`)
 - Toggle: **Retrigger** (`retrigger`)
@@ -69,7 +69,7 @@ With **Length mode** at From input, each gate lasts as long as the one that came
 
 The hollow box is the gate that came in last, with its length beside it. The filled box below is the gate that goes out, and the thin line before it is the delay. The gate turns white while it sounds, and a long one has a white line that moves through it.
 
-Drag the start of the filled box to set **Delay**, and its end to set **Length**.
+**Delay** sets where the filled box starts, and **Length** where it ends.
 
 ## A length in percent
 

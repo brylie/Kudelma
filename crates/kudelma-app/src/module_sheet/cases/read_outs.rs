@@ -53,8 +53,8 @@ pub(super) const STUTTER: &[Case] = &[
 ];
 
 /// Repeater's repeats: a burst with more than the face draws, one repeat
-/// alone, notes, a share of the time between gates, close repeats, and the
-/// handle in reach (module-faces.md, Repeater's repeats).
+/// alone, notes, a share of the time between gates, close and slow repeats,
+/// and a cable on Time (module-faces.md, Repeater's repeats).
 pub(super) const REPEATER: &[Case] = &[
     Case::of(
         "Burst, 64 repeats: the ninth box fades",
@@ -66,7 +66,7 @@ pub(super) const REPEATER: &[Case] = &[
     )
     .driven(),
     Case::of(
-        "Burst, one repeat: no handle",
+        "Burst, one repeat",
         &[("mode", Choice("Burst")), ("count", Number(1.0))],
     )
     .driven(),
@@ -94,16 +94,14 @@ pub(super) const REPEATER: &[Case] = &[
     )
     .driven_for(4.0),
     Case::of("Fit, measuring", &[("time_mode", Choice("Fit"))]),
-    Case::of("30 ms, the handle hovered", &[("time", Number(0.03))])
-        .driven()
-        .hovered("time"),
-    Case::of("2 s, the handle focused", &[("time", Number(2.0))]).focused("time"),
+    Case::of("30 ms", &[("time", Number(0.03))]).driven(),
+    Case::of("2 s", &[("time", Number(2.0))]),
     Case::of("An LFO on Time", &[]).assigned("time"),
 ];
 
 /// Gate Shaper's gate: long, with a delay, a share of the time between
-/// gates, as long as the gate that came in, in notes, and with its handles
-/// in reach (module-faces.md, Gate Shaper's gate).
+/// gates, as long as the gate that came in, in notes, short and late,
+/// and with a cable on Length (module-faces.md, Gate Shaper's gate).
 pub(super) const GATE_SHAPER: &[Case] = &[
     Case::of(
         "Delay 100 ms, Length 190 ms",
@@ -132,26 +130,24 @@ pub(super) const GATE_SHAPER: &[Case] = &[
     )
     .driven(),
     Case::of(
-        "A short gate, late: Delay hovered",
+        "A short gate, late",
         &[
             ("length", Number(0.02)),
             ("delay_mode", Choice("Seconds")),
             ("delay", Number(0.4)),
         ],
-    )
-    .hovered("delay"),
-    Case::of("Length focused", &[("length", Number(0.19))]).focused("length"),
+    ),
     Case::of("An LFO on Length", &[("length", Number(0.19))]).assigned("length"),
 ];
 
 /// The Clock's pulses: swung, fast, slower than a bar, over three bars, with
-/// no swing to set, and with its handles in reach (module-faces.md, The
-/// Clock's pulses).
+/// no swing to set, and with a cable on Width (module-faces.md, The Clock's
+/// pulses).
 pub(super) const CLOCK: &[Case] = &[
     Case::of("Note focused on 4 bars dotted", &[("note", Choice("4 bars dotted"))]).control("note"),
     Case::of("Note focused on 4 bars triplet", &[("note", Choice("4 bars triplet"))]).control("note"),
     Case::of("1/8, Swing 62%", &[("note", Choice("1/8")), ("swing", Number(0.62))]).driven(),
-    Case::of("1/32: no handles", &[("note", Choice("1/32"))]).driven(),
+    Case::of("1/32", &[("note", Choice("1/32"))]).driven(),
     Case::of("4 bars", &[("note", Choice("4 bars"))]).driven_for(3.0),
     Case::of("1/4 dotted: three bars", &[("note", Choice("1/4 dotted"))]).driven(),
     Case::of("1/32 dotted: three bars", &[("note", Choice("1/32 dotted"))]).driven(),
@@ -159,12 +155,6 @@ pub(super) const CLOCK: &[Case] = &[
         "1/16 triplet, Swing 62%: no room for the length",
         &[("note", Choice("1/16 triplet")), ("swing", Number(0.62))],
     ),
-    Case::of(
-        "1/8, Width hovered",
-        &[("note", Choice("1/8")), ("swing", Number(0.62))],
-    )
-    .hovered("width"),
-    Case::of("Swing focused", &[("swing", Number(0.7))]).focused("swing"),
     Case::of("An LFO on Width", &[]).assigned("width"),
 ];
 

@@ -31,7 +31,7 @@ fn mark(look: LaneLook, from: f32, to: f32) -> LaneMark {
 
 /// The marks of `live`, with nothing modulated.
 fn drawn(live: &LaneLive) -> Vec<Shape> {
-    marks(&layout(), &LanePicture::default(), live, true, &DARK)
+    marks(&layout(), &LanePicture::default(), live, &DARK)
 }
 
 /// How many shapes have `colour` as their fill.
@@ -55,17 +55,6 @@ fn what_comes_in_stands_over_what_goes_out() {
     assert_eq!(look(LaneLook::Next), upper.y);
     assert_eq!(look(LaneLook::Out), lower.y);
     assert_eq!(look(LaneLook::More), lower.y);
-}
-
-/// Both of a gate's handles stand on the lower row.
-#[test]
-fn the_handles_stand_on_the_lower_row() {
-    let layout = layout();
-    let [_, lower] = rows(&layout, LaneLayout::Two, &DARK);
-    for y in [ROW_MIDDLE, ROW_MIDDLE + ROW_APART, ROW_MIDDLE - ROW_APART] {
-        let at = layout.at(0.5, y).y;
-        assert!(lower.y < at && at < lower.y + lower.height, "{y} is at {at}");
-    }
 }
 
 /// A short gate still shows, one past the axis ends at its edge, and one
@@ -139,15 +128,15 @@ fn the_other_marks_have_their_looks() {
     assert_eq!(shapes.len(), 2 + 2 + FADE_STEPS);
 }
 
-/// A cable on a handle's knob draws a dashed line in the assignment colour.
+/// A cable on a knob draws a dashed line in the assignment colour.
 #[test]
-fn a_moved_handle_is_dashed() {
+fn a_moved_knob_is_dashed() {
     let picture = LanePicture {
         form: LaneLayout::Two,
         window: 1.0,
-        live: vec![[0.5, ROW_MIDDLE]],
+        live: vec![[0.5, 0.0]],
     };
-    let shapes = marks(&layout(), &picture, &LaneLive::default(), false, &DARK);
+    let shapes = marks(&layout(), &picture, &LaneLive::default(), &DARK);
     assert!(filled(&shapes, DARK.roles.assignment) > 1);
 }
 
@@ -186,17 +175,6 @@ fn the_measured_length_finds_its_room() {
     let pole = layout.plot.x + 0.91 * layout.plot.width;
     let ends = |(text, x): &(String, f32)| x + text_width(text, LABEL_SIZE);
     assert!(ends(&before[0]) < before[1].1 && ends(&before[1]) < pole);
-}
-
-/// A handle at rest is in the gate colour and never white, which says that a
-/// gate sounds now.
-#[test]
-fn a_quiet_handle_is_in_the_gates_colour() {
-    let value = crate::FaceValue {
-        picture: crate::FacePicture::Lane(LanePicture::default()),
-        ..Default::default()
-    };
-    assert_eq!(value.line_colour(&DARK), DARK.roles.gate);
 }
 
 /// The box that fades starts with round corners, as the others have, and is
@@ -248,28 +226,17 @@ fn a_gate_past_the_axis_is_open() {
     assert_eq!(covers(12.5), 1);
 }
 
-/// A repeat that did not go out shows only with the handle it holds.
-#[test]
-fn an_unplayed_gate_shows_with_its_handle() {
-    let live = LaneLive {
-        marks: vec![mark(LaneLook::Unplayed, 0.2, 0.3)],
-        ..LaneLive::default()
-    };
-    let count = |handles: bool| marks(&layout(), &LanePicture::default(), &live, handles, &DARK).len();
-    assert_eq!([count(false), count(true)], [0, 1]);
-}
-
-/// A modulated handle past the axis's end is an arrow there, so the
+/// A modulated place past the axis's end is an arrow there, so the
 /// modulation never goes out of the picture. Two past it share one.
 #[test]
-fn a_moved_handle_past_the_end_is_an_arrow() {
+fn a_moved_knob_past_the_end_is_an_arrow() {
     let layout = layout();
     let picture = LanePicture {
         form: LaneLayout::Two,
         window: 1.0,
-        live: vec![[1.7, ROW_MIDDLE + ROW_APART], [2.5, ROW_MIDDLE - ROW_APART]],
+        live: vec![[1.7, 0.0], [2.5, 0.0]],
     };
-    let shapes = marks(&layout, &picture, &LaneLive::default(), false, &DARK);
+    let shapes = marks(&layout, &picture, &LaneLive::default(), &DARK);
     assert_eq!(filled(&shapes, DARK.roles.assignment), 2, "one arrow's two arms");
 }
 
@@ -308,7 +275,7 @@ fn events(live: &LaneLive) -> Vec<Shape> {
         form: LaneLayout::Events,
         ..LanePicture::default()
     };
-    marks(&layout(), &picture, live, false, &DARK)
+    marks(&layout(), &picture, live, &DARK)
 }
 
 /// The line an event goes out on is in the gate's colour, the others are the

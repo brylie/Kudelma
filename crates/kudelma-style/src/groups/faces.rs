@@ -907,9 +907,6 @@ crate::group! {
         gap: Spacing,
         /// The side of the square that stands for an event with no length.
         event: Size,
-        /// The narrowest a cycle is drawn with handles in it. Under it one
-        /// pixel is a large step, so the knobs set the values.
-        handle_cycle: Size,
         /// The room between a box and the word beside it.
         words: Spacing,
         /// The width of a hollow box's edge, of the line for a wait, and of

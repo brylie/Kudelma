@@ -35,7 +35,7 @@ None.
 
 12 by 8 grid units.
 
-- Gates face, with handles on **Width** (`width`), **Swing** (`swing`)
+- Gates face
 - Knob: **Note length** (`note`)
 - Knob: **Width** (`width`)
 - Knob: **Swing** (`swing`)
@@ -55,7 +55,7 @@ Note lengths in bars follow the time signature: in 7/8, 1 bar is 3.5 beats. Shor
 
 Stop works as a note-off: the gate goes low, the phase holds where it stopped, and the trigger does not fire. Start again from bar 1 and the gate rises on the first frame, so an envelope plays a new note. Start from the middle of a cycle and the gate waits for its next cycle. A reset to bar 1 fires once. Turning Note length moves the phase at once, but never fires a trigger or raises a gate by itself.
 
-The picture shows every gate until the pulses repeat: one bar at most note lengths, three at a dotted 1/4 in 4/4. White is now. Drag the end of the first gate for Width, and the start of the second for Swing. At the shortest note lengths there is no room to drag, so use the knobs.
+The picture shows every gate until the pulses repeat: one bar at most note lengths, three at a dotted 1/4 in 4/4. White is now. **Width** sets how long each gate is, and **Swing** moves every second one.
 
 ## Swing
 
