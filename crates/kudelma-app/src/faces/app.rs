@@ -345,6 +345,7 @@ impl crate::App {
                 | FaceDraw::Fork(_)
                 | FaceDraw::Transfer(_)
                 | FaceDraw::Circle(_)
+                | FaceDraw::Field(_)
                 | FaceDraw::Slice(_)
                 | FaceDraw::Stems(_)
                 | FaceDraw::Waveform(_) => true,
@@ -613,6 +614,10 @@ impl crate::App {
             FaceDraw::Circle(draw) => {
                 let shown = (widget, face, draw);
                 return Some(circle::whole_line(controller, (id, node), shown, &self.face_readings()));
+            }
+            FaceDraw::Field(draw) => {
+                let shown = (widget, face, draw);
+                return Some(field::whole_line(controller, (id, node), shown, &self.face_readings()));
             }
             FaceDraw::Slopes(draw) => {
                 return Some(slopes::whole_line(controller, (id, node), face, draw));

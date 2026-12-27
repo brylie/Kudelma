@@ -531,6 +531,7 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Split(_)
                 | crate::face::FacePicture::Slopes(_)
                 | crate::face::FacePicture::Circle(_)
+                | crate::face::FacePicture::Field(_)
                 | crate::face::FacePicture::Sweep(_) => {
                     for (text, anchor, side) in crate::face::axis_labels(&layout, value) {
                         let align = match side {
@@ -562,6 +563,15 @@ impl CanvasModel<'_> {
                         let (text, at) = crate::face::circle::size_words(&layout, *names, live);
                         let (room, dim) = (inner.width * zoom, self.style.surfaces.text_dim);
                         painter.text(&one_line(&text, label_px, room, Align::Left, to_screen(at), dim, clip));
+                    }
+                    if let crate::face::FacePicture::Field(picture) = &value.picture {
+                        let live = state.faces.field((module.id, widget));
+                        let live = live.or_else(|| values.field_live(module.id, widget));
+                        let word = live.and_then(|live| crate::face::field::mono_word(&layout, picture, live));
+                        if let Some((text, at)) = word {
+                            let (room, dim) = (inner.width * zoom, self.style.surfaces.text_dim);
+                            painter.text(&one_line(text, label_px, room, Align::Left, to_screen(at), dim, clip));
+                        }
                     }
                     // A transfer face's words beside its plot: the first fact in
                     // the text colour, the rest dim (module-faces.md, G8).

@@ -174,6 +174,7 @@ fn face_lights(
         | kudelma_core::FaceDraw::Slopes(_)
         | kudelma_core::FaceDraw::Sweep(_)
         | kudelma_core::FaceDraw::Circle(_)
+        | kudelma_core::FaceDraw::Field(_)
         | kudelma_core::FaceDraw::TimeTrace(_)
         | kudelma_core::FaceDraw::Slice(_)
         | kudelma_core::FaceDraw::Stems(_)
@@ -732,7 +733,8 @@ pub(crate) fn window_message(event: &kudelma_ui::WindowEvent) -> Option<Message>
 /// place, as the transport moves through it; a rows face's step; a taps
 /// face's running edge and the copies of its sweep;
 /// a transfer face's level and reduction, which its dot follows, or its
-/// reach; a circle's size and turn; a waveform's phase; and whether a slice face or a stems face
+/// reach; a circle's size and turn; a stereo field's place and levels; a
+/// waveform's phase; and whether a slice face or a stems face
 /// moves.
 fn swings(draws: kudelma_core::FaceDraw, name: &str) -> bool {
     match draws {
@@ -746,6 +748,7 @@ fn swings(draws: kudelma_core::FaceDraw, name: &str) -> bool {
             edge == Some(name) || sweep.is_some_and(|sweep| sweep.copies.contains(&name))
         }
         kudelma_core::FaceDraw::Circle(draw) => draw.reads().contains(&name),
+        kudelma_core::FaceDraw::Field(draw) => draw.reads().contains(&name),
         kudelma_core::FaceDraw::Transfer(draw) => draw.form.reads().contains(&name),
         kudelma_core::FaceDraw::Waveform(draw) => draw.phase == Some(name),
         kudelma_core::FaceDraw::Slice(draw) => draw.moving == name,
@@ -756,7 +759,8 @@ fn swings(draws: kudelma_core::FaceDraw, name: &str) -> bool {
 
 /// True for a face whose reads are compared in their own range, by steps:
 /// a contour's place and a bar's place run past 1 (a bar's by steps of its
-/// unit range, 1/256 of a bar), and a transfer face's levels are in dB.
+/// unit range, 1/256 of a bar), and a transfer face's levels are in dB, and a stereo field's place
+/// runs from -1.
 fn in_own_range(draws: kudelma_core::FaceDraw) -> bool {
     matches!(
         draws,
@@ -764,6 +768,7 @@ fn in_own_range(draws: kudelma_core::FaceDraw) -> bool {
             | kudelma_core::FaceDraw::Bar(_)
             | kudelma_core::FaceDraw::Rows(_)
             | kudelma_core::FaceDraw::Transfer(_)
+            | kudelma_core::FaceDraw::Field(_)
     )
 }
 

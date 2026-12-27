@@ -239,6 +239,7 @@ impl Case {
 }
 
 mod circle;
+mod field;
 mod read_outs;
 
 use Set::{Choice, Number};
@@ -820,8 +821,10 @@ const REMAP: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 72] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 74] = [
     (&filter::hilbert::HILBERT, circle::PAIR),
+    (&mix::PAN, field::PAN),
+    (&mix::WIDTH, field::WIDTH),
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),

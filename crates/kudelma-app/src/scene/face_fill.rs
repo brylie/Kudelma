@@ -939,6 +939,41 @@ fn fill_circle(
     }
 }
 
+/// Sets a stereo field face's picture, its words, and what it shows now
+/// (module-faces.md, The stereo field face).
+fn fill_field(
+    values: &mut PanelValues,
+    hierarchy: &Hierarchy,
+    (id, node, index, face): (ModuleId, &Node, usize, &kudelma_core::FaceSpec),
+    (draw, readings): (kudelma_core::FieldDraw, &crate::faces::FaceReadings),
+) {
+    use crate::faces::field;
+    use kudelma_canvas::{FacePicture, FieldPicture};
+    let mut face_value = field::value(node.descriptor, face, node);
+    // The modulated band is a live value, set apart: keep the one shown.
+    let shown = values.get(id.0, index).and_then(|v| v.face.as_ref());
+    if let (
+        Some(FacePicture::Field(FieldPicture::Wide { live: old, .. })),
+        FacePicture::Field(FieldPicture::Wide { live: new, .. }),
+    ) = (shown.map(|f| &f.picture), &mut face_value.picture)
+    {
+        new.clone_from(old);
+    }
+    let live = field::live((id, node), index, face, draw, readings);
+    let now = field::live_words(node, face, draw, &live);
+    let text = format!("{} {now}", face_value.parts[1..].join(" "));
+    let value = WidgetValue {
+        face: Some(face_value),
+        ..WidgetValue::default()
+    };
+    let slot = hierarchy.slot_of_part(id);
+    for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
+        values.set_face_text(tile, index, text.clone());
+        values.set(tile, index, value.clone());
+        values.set_field_live(tile, index, live);
+    }
+}
+
 /// Sets a note picture's bars and its description at `tempo`, in the scale
 /// the patch plays now, under the time axis a drag `held`, with what the
 /// module reports of itself in `playing`. `ramped` sets it
@@ -1111,6 +1146,7 @@ pub(super) fn modulated(
         kudelma_core::FaceDraw::Split(draw) => crate::faces::split::live_points(node.descriptor, draw, set, live),
         kudelma_core::FaceDraw::Slopes(draw) => crate::faces::slopes::live_points(node.descriptor, draw, set, live),
         kudelma_core::FaceDraw::Sweep(draw) => crate::faces::sweep::live_points(draw, set, live),
+        kudelma_core::FaceDraw::Field(draw) => crate::faces::field::live_points(node.descriptor, face, draw, set, live),
         kudelma_core::FaceDraw::Taps { .. } => {
             let rate = controller.config().sample_rate;
             crate::faces::taps::live_points(face, (set, live), (tempo_now(controller), rate))
@@ -1338,6 +1374,13 @@ pub(super) fn fill_any_face(
             let modulated = |live: &[f32]| crate::faces::sweep::live_points(draw, &node.params, live);
             let modulation = (controller, reaches, &mut *source);
             dashed_curve(values, hierarchy, (id, node, index), modulation, modulated, true);
+            return;
+        }
+        kudelma_core::FaceDraw::Field(draw) => {
+            fill_field(values, hierarchy, (id, node, index, face), (draw, readings));
+            let points = |live: &[f32]| modulated(face, (id, node), (controller, None), live, None).unwrap_or_default();
+            let modulation = (controller, reaches, &mut *source);
+            dashed_curve(values, hierarchy, (id, node, index), modulation, points, false);
             return;
         }
         kudelma_core::FaceDraw::Split(draw) => {

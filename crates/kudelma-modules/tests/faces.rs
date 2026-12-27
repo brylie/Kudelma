@@ -13,8 +13,8 @@ use kudelma_modules::filter::{
     CROSSOVER, LADDER, ONEPOLE, SVF, all_pass_stage::ALL_PASS_STAGE, comb::COMB, slope::SLOPE,
 };
 use kudelma_modules::{
-    acoustic, clock, display, distort, env, eq, filter, fx, gate, io, level, lfo, logic, math, note, osc, phase, pitch,
-    rand, time, transport, ui, voice,
+    acoustic, clock, display, distort, env, eq, filter, fx, gate, io, level, lfo, logic, math, mix, note, osc, phase,
+    pitch, rand, time, transport, ui, voice,
 };
 
 /// What [`filter_with_a_ramp`] wires on one filter: its cutoff knob, its
@@ -311,7 +311,7 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 #[test]
 fn the_built_faces_match_their_archetype() {
     use kudelma_core::FaceKind::{
-        Bar, Body, Chain, ChordKeys, Circle, Contour, Fan, Fork, Lamps, Notes, NumberLine, Parts, PhaseRing,
+        Bar, Body, Chain, ChordKeys, Circle, Contour, Fan, Field, Fork, Lamps, Notes, NumberLine, Parts, PhaseRing,
         ResponseCurve, Rows, Slice, Slopes, Split, Splits, StateSpace, Sweep, Taps, TimeTrace, Transfer, Voices,
         Waveform,
     };
@@ -398,6 +398,8 @@ fn the_built_faces_match_their_archetype() {
         (osc::NOISE.id, Slopes),
         (osc::SWEEP.id, Sweep),
         (filter::hilbert::HILBERT.id, Circle),
+        (mix::PAN.id, Field),
+        (mix::WIDTH.id, Field),
         (fx::buffer_repeat::BUFFER_REPEAT.id, Slice),
         (osc::MODAL.id, ResponseCurve),
         (math::MUL.id, TimeTrace),

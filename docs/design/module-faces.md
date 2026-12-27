@@ -954,7 +954,7 @@ Growing Pattern's face is the Event lanes archetype in a form for a row of steps
 
 ### The circle face
 
-**Status:** Agreed for Quarter-Cycle Pair, for a first look at the built tile ([#1350](https://github.com/brylie/Kudelma/issues/1350)). Code: `FaceDraw::Circle` and `CircleDraw` in `kudelma-core`, `kudelma-canvas/src/face/circle.rs`, `kudelma-app/src/faces/circle.rs`.
+**Status:** Agreed for Quarter-Cycle Pair ([#1350](https://github.com/brylie/Kudelma/issues/1350)). Code: `FaceDraw::Circle` and `CircleDraw` in `kudelma-core`, `kudelma-canvas/src/face/circle.rs`, `kudelma-app/src/faces/circle.rs`.
 
 A module with two outputs a quarter cycle apart draws them as one dot. How far the dot is to the right is the first output, and how far up is the second one, so the two together go round a circle. *Why a circle and not two waves:* two waves show a delay, and a circle shows why the pair is useful: its size never ripples while the dot goes round.
 
@@ -1630,6 +1630,40 @@ A module whose frequency moves from a start to an end draws that path, so a play
 - **Reduced motion.** The dot steps every 250 ms.
 - **Reduced zoom (68%).** The words and the handles are dropped. The lines, the paths, and the dot stay.
 - **Screen reader.** The name, both ends, the time, and the curve. With a cable in Phase, Time sets nothing, so the line leaves it out and says "Following the Phase input." S adds the frequency now: "Now 440 Hz."
+
+### The stereo field face
+
+**Status:** Agreed for Pan and Width ([#1350](https://github.com/brylie/Kudelma/issues/1350)). Code: `FaceDraw::Field` and `FieldDraw` in `kudelma-core`, `kudelma-canvas/src/face/field.rs`, `kudelma-app/src/faces/field.rs`.
+
+A module that places a sound between left and right, or makes it wider, shows that place or that width, with what the sound does there now. The face stands over the module's one knob, which shows the value, so the face has no readouts.
+
+**Pan: a track over two meters.**
+
+- **The track** runs from left to right, with a tick at the centre. The handle on it is Pan, and moves along it.
+- **The white mark** is where the sound sits now, with the `pan` jack and the assignments added. It always shows. *Why:* the handle shows only under the pointer or the keyboard, so without the mark a sound at the right would look like one in the middle.
+- **The meters** are the peak of each side of the output, L over R, from -60 dB to 0 dB. A peak rises at once and falls to 37% in 0.3 s. They show what the place does: a mono sound at the left has an empty R.
+
+**Width: a band round a centre line.**
+
+- **The centre line** is what both sides share, which Width never changes.
+- **The band** reaches as far from the line as Width is set: it closes on the line at 0%, and it is widest at 200%. Short ticks at the right mark 100%, the width that came in.
+- **The handle** is a short bar on the middle of the band's top edge, and moves up and down.
+- **The side part's level** fills the band from the line out, from -60 dB to 0 dB, after Width. A mono sound has no side part, so its band stays empty at any setting, and the word "Mono" on the centre line says why. It stands near the band's left end, clear of the handle, and each line that would touch it breaks for it, with a small gap on both sides. *Why the lines break and the band does not move:* a band that made room for the word would jump each time a sound turns mono. Silence has an empty band and no word.
+- **Modulation.** While Width is modulated, the band's edges at the width in use are dashed in the assignment colour, and the handle stays on the set band.
+
+**Both.**
+
+- **Reduced motion.** The mark, the meters, and the side part's level step every 250 ms.
+- **Reduced zoom (68%).** The words and the handles are dropped. The rest stays.
+- **Under its smallest size,** 120 by 56 px, the face shows its spoken line as text.
+- **Screen reader.** The name and the setting: "Pan stereo field. Pan R 20%." S adds what it does now: "Now R 50%. Left −12 dB, right −3 dB." Width says "Side part −18 dB." or "Mono." With nothing coming in, both say "No input."
+- **The sound is the same.** The module only measures what it writes, so no output changes.
+
+- [x] Pan publishes the place in use and each side's peak, and Width the peaks of the two parts, 0 for the side of a mono sound (`pan_publishes_its_place_and_its_sides`, `width_publishes_the_mid_and_the_side`).
+- [x] The white mark always stands where the sound sits, and the words name that place only while it differs from the set one (`the_mark_stands_where_the_sound_sits`).
+- [x] A mono sound has an empty band and the word "Mono", and silence has no word (`the_side_part_fills_the_band_by_its_level`, `the_word_mono_stands_on_a_band_alone`, `silence_is_not_mono`). The band has the full width of the plot, and its lines break only where the word would touch them (`the_word_leaves_the_handle_its_room`, `a_line_breaks_only_where_the_word_would_touch_it`).
+- [x] The band closes on the centre line at 0% and stays inside the face at 200%, its handle with it (`the_band_closes_at_nothing_and_stays_inside_at_its_widest`).
+- [x] The reference renders of Pan and Width are the same, bit for bit (`crates/kudelma-modules/tests/reference.rs`).
 
 ### A live choice
 

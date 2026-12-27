@@ -276,6 +276,8 @@ pub(crate) enum Newest<'a> {
     Transfer(&'a crate::TransferLive),
     /// What a circle face shows, drawn in the overlay.
     Circle(&'a crate::CircleLive),
+    /// What a stereo field face shows, drawn in the overlay.
+    Field(&'a crate::FieldLive),
     /// The sound and the slice of a slice face, drawn in the overlay.
     Slice(&'a crate::SliceLive),
     /// The tones of a stems face, drawn in the overlay.
@@ -310,6 +312,8 @@ pub(crate) enum Picture {
     Transfer(crate::TransferLive),
     /// What a circle face shows.
     Circle(crate::CircleLive),
+    /// What a stereo field face shows.
+    Field(crate::FieldLive),
     /// The sound and the slice of a slice face.
     Slice(crate::SliceLive),
     /// The tones of a stems face.
@@ -344,6 +348,7 @@ impl Newest<'_> {
             Self::Taps(taps) => Picture::Taps(*taps),
             Self::Transfer(transfer) => Picture::Transfer(*transfer),
             Self::Circle(circle) => Picture::Circle(*circle),
+            Self::Field(field) => Picture::Field(*field),
             Self::Slice(slice) => Picture::Slice(slice.clone()),
             Self::Stems(stems) => Picture::Stems(stems.clone()),
         }
@@ -364,6 +369,7 @@ impl Newest<'_> {
             (Self::Taps(a), Picture::Taps(b)) => a == b,
             (Self::Transfer(a), Picture::Transfer(b)) => a == b,
             (Self::Circle(a), Picture::Circle(b)) => a == b,
+            (Self::Field(a), Picture::Field(b)) => a == b,
             (Self::Slice(a), Picture::Slice(b)) => a == b,
             (Self::Stems(a), Picture::Stems(b)) => a == b,
             _ => false,
@@ -382,6 +388,8 @@ impl Newest<'_> {
             Self::Contour(_) | Self::Taps(_) | Self::Transfer(_) => 1,
             // The circle, its dot, and the dashes to the axes.
             Self::Circle(_) => 18,
+            // Two meters and the mark now.
+            Self::Field(_) => 3,
             // The cells played, the fill, and its edge: a bar has at most
             // 32 beats.
             Self::Bar(_) => 34,
@@ -523,6 +531,14 @@ impl MovingFaces {
     pub fn circle(&self, face: (u32, usize)) -> Option<&crate::CircleLive> {
         match self.drawn.get(&face) {
             Some((Picture::Circle(circle), _)) => Some(circle),
+            _ => None,
+        }
+    }
+
+    /// What `face`'s stereo field face shows, when the budget holds it.
+    pub fn field(&self, face: (u32, usize)) -> Option<&crate::FieldLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::Field(field), _)) => Some(field),
             _ => None,
         }
     }
