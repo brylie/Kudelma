@@ -348,3 +348,40 @@ fn a_sound_is_filled_from_the_foot() {
         packed(DARK.face_fade(SignalRole::Audio, DARK.faces.trace.sound))
     );
 }
+
+/// The white dot stands on the end of its line, over it, whole inside the
+/// well.
+#[test]
+fn the_dot_stands_at_now() {
+    let trace = Trace {
+        paths: vec![
+            TracePath {
+                points: vec![[1.0, 0.5]],
+                look: PathLook::Now,
+            },
+            TracePath {
+                points: vec![[0.0, 0.0], [1.0, 0.5]],
+                look: PathLook::Bright(SignalRole::Phase),
+            },
+        ],
+        ..Default::default()
+    };
+    let (mut segments, mut fills) = (Vec::new(), Vec::new());
+    geometry(area(), &trace, &DARK, &mut segments, &mut fills);
+    let [.., line, dot] = &segments[..] else {
+        panic!("a line and a dot");
+    };
+    let ((from, to), (_, end)) = (dot.ends(), line.ends());
+    assert_eq!(from, to, "a dot has no length");
+    assert_eq!(from, end, "on the line's end");
+    assert_eq!(dot.width(), DARK.faces.trace.now);
+    const { assert!(DARK.faces.trace.now * 0.5 <= crate::face::WELL_PADDING) };
+}
+
+/// The gap's words say its time, or why there is none.
+#[test]
+fn the_gap_says_its_time() {
+    assert_eq!(Gap::Every("500 ms".to_string()).words(), "Gap 500 ms");
+    assert_eq!(Gap::Measuring.words(), "Measuring");
+    assert_eq!(Gap::Stopped.words(), "Stopped");
+}

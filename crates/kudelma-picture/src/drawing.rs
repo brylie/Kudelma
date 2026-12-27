@@ -188,88 +188,6 @@ impl Drawing {
         Self::finish(level, style, names, lines, text_size, line_height)
     }
 
-    /// Draws `level` in `style` at the places of icons view's tightened
-    /// layout (zoom-to-icons.md, The layout): each tile at `tight`'s column
-    /// and row, from the left and top of the picture.
-    pub fn placed(level: &Level, style: &Style, tight: &crate::Tight) -> Self {
-        let picture = &style.picture;
-        let ids: BTreeMap<u32, usize> = level.tiles.iter().enumerate().map(|(at, tile)| (tile.id, at)).collect();
-        let links: Vec<(Pair, &Link)> = level
-            .links
-            .iter()
-            .filter_map(|link| Some(((*ids.get(&link.from)?, *ids.get(&link.to)?), link)))
-            .collect();
-        // In the app the names sit beside 14 px text, so they take the
-        // smallest text size of 12 px or more, not the site's 11 px
-        // (zoom-to-icons.md, rule 5).
-        let text_size = style.type_scale.body;
-        let line_height = (text_size * style.type_scale.line_height).ceil();
-        let pitch = picture.square + picture.column_gap;
-        // Each name is one line, whole: a second line would sit closer to
-        // the square above than to its own (zoom-to-icons.md, rule 5).
-        let names: Vec<Vec<String>> = level.tiles.iter().map(|tile| vec![tile.name.clone()]).collect();
-        let widths: Vec<f32> = level
-            .tiles
-            .iter()
-            .map(|tile| text_width(&tile.name, text_size * WIDER))
-            .collect();
-        let half = picture.square / 2.0;
-        let mut rooms: Vec<Room> = names
-            .iter()
-            .map(|lines| Room {
-                above: (half + UNDER_NAME + lines.len() as f32 * line_height).ceil(),
-                below: half.ceil(),
-            })
-            .collect();
-        let back: Vec<Pair> = links
-            .iter()
-            .map(|(pair, _)| *pair)
-            .filter(|&(from, to)| tight.columns.get(to) <= tight.columns.get(from))
-            .collect();
-        for &(from, _) in back.iter().filter(|(from, to)| from == to) {
-            rooms[from].below = (half + OWN_LOOP).ceil();
-        }
-        let count = level.tiles.len().min(tight.columns.len());
-        let base = |tile: usize| {
-            let column = tight.columns[tile];
-            column as f32 * pitch + tight.apart_columns[column] as f32 * picture.apart_column
-        };
-        let shift = name_room(tight, count, &widths, &base);
-        let x = |tile: usize| base(tile) + shift[tight.columns[tile]];
-        let y = |tile: usize| {
-            let row = tight.rows[tile];
-            row as f32 * picture.row + tight.apart_rows[row] as f32 * picture.apart_row
-        };
-        let top = (0..count).map(|tile| y(tile) - rooms[tile].above).fold(0.0, f32::min);
-        // A name wider than its square runs past it on both sides, so the
-        // picture's edge leaves room for the widest one in the first column.
-        let reach = |tile: usize| half.max(widths[tile] / 2.0);
-        let past = (0..count).map(|tile| x(tile) + half - reach(tile)).fold(0.0, f32::min);
-        let left = picture.margin + picture.column_gap / 2.0 - past;
-        let middles: Vec<Point> = (0..count)
-            .map(|tile| Point::new(left + x(tile) + half, picture.margin - top + y(tile)))
-            .collect();
-        let right = middles
-            .iter()
-            .enumerate()
-            .map(|(tile, m)| m.x + reach(tile))
-            .fold(0.0, f32::max);
-        let bottom = middles
-            .iter()
-            .zip(&rooms)
-            .map(|(m, room)| m.y + room.below)
-            .fold(0.0, f32::max);
-        let size = Size::new(right + left, bottom + picture.margin);
-        let lines = Lines {
-            links: &links,
-            back,
-            rooms: &rooms,
-            middles: &middles,
-            size,
-        };
-        Self::finish(level, style, names, lines, text_size, line_height)
-    }
-
     /// Routes the lines between tiles already placed, and draws them and
     /// the tiles.
     fn finish(
@@ -497,30 +415,6 @@ fn own_loop(start: Point, end: Point, low: f32) -> [Curve; 2] {
         [start, p(start.x + out, start.y), p(middle.x + under, low), middle],
         [middle, p(middle.x - under, low), p(end.x - out, end.y), end],
     ]
-}
-
-/// How far each column of a tightened layout moves right so that no name
-/// runs over the next one in its row: each pair of neighbours in a row is
-/// kept `BETWEEN_NAMES` apart, and a column moves at least as far as the one
-/// before it, so the order stays. `base` is a tile's left edge before.
-fn name_room(tight: &crate::Tight, count: usize, widths: &[f32], base: &dyn Fn(usize) -> f32) -> Vec<f32> {
-    let columns = tight.columns.iter().take(count).max().map_or(0, |last| last + 1);
-    let mut shift = vec![0.0_f32; columns];
-    for column in 1..columns {
-        shift[column] = shift[column - 1];
-        for b in (0..count).filter(|&b| tight.columns[b] == column) {
-            // The nearest name to the left in the same row.
-            let left = (0..count)
-                .filter(|&a| tight.rows[a] == tight.rows[b] && tight.columns[a] < column)
-                .max_by_key(|&a| tight.columns[a]);
-            if let Some(a) = left {
-                let needed = (widths[a] + widths[b]) / 2.0 + BETWEEN_NAMES;
-                let apart = base(b) - base(a) + shift[column] - shift[tight.columns[a]];
-                shift[column] += (needed - apart).max(0.0);
-            }
-        }
-    }
-    shift
 }
 
 /// A tile's square around `middle`, with its name above it and its icon

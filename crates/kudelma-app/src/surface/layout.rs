@@ -322,6 +322,10 @@ pub(crate) fn view_kind(kind: WidgetKind, module: &str, spec: Option<&ParamSpec>
             name: NameSide::Above,
         },
         WidgetKind::Select => WidgetViewKind::Select {
+            words: kudelma_canvas::ListWords {
+                lane: None,
+                notes: spec.map_or(&[], |spec| spec.options.choice_notes),
+            },
             held: spec.map_or(&[], ParamSpec::left_out_choices),
             icons: spec.map_or_else(Vec::new, |spec| crate::param::choice_icons(module, spec)),
             app: None,

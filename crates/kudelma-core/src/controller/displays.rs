@@ -149,6 +149,20 @@ impl Controller {
                     return Err(KudelmaError::PlayedIsMeterOnly(module));
                 }
             }
+            ProbeTarget::Both(module, ports) => {
+                for port in ports {
+                    self.check_output(OutputRef { module, port })?;
+                }
+                if kind.scope() {
+                    return Err(KudelmaError::PartsAreMeterOnly(module));
+                }
+            }
+            ProbeTarget::MidSide(output) => {
+                self.check_output(output)?;
+                if kind.scope() {
+                    return Err(KudelmaError::PartsAreMeterOnly(output.module));
+                }
+            }
             ProbeTarget::BarPhase | ProbeTarget::BeatPhase => {}
         }
         let id = self.probes.add(target, kind);

@@ -103,6 +103,31 @@ pub(crate) fn labels<'a>(layout: &FaceLayout, picture: &'a TimeTracePicture) -> 
     all
 }
 
+/// The gap between two clocks, which a trace that follows a clock says under
+/// its lane (module-faces.md, A clock's gap).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum Gap {
+    /// No clock runs.
+    #[default]
+    Stopped,
+    /// One clock has come, so there is no gap yet.
+    Measuring,
+    /// The time between the last two, as every time is written. It is kept
+    /// as it is said, so a gap that reads the same asks for no frame.
+    Every(String),
+}
+
+impl Gap {
+    /// Its words: "Gap 500 ms", "Measuring", or "Stopped".
+    pub fn words(&self) -> String {
+        match self {
+            Self::Stopped => "Stopped".to_string(),
+            Self::Measuring => "Measuring".to_string(),
+            Self::Every(time) => format!("Gap {time}"),
+        }
+    }
+}
+
 /// True when band edge `edge` runs nearer than `clear` pixels to a
 /// threshold in `paths`, in a plot `height` pixels high: then its dashes
 /// and the threshold's would read as hatching, and the band shows the edge
@@ -196,6 +221,7 @@ pub fn geometry(area: Rect, trace: &Trace, style: &Style, segments: &mut Vec<Seg
         PathLook::Edge => 5,
         PathLook::Bright(_) => 6,
         PathLook::Threshold | PathLook::SetLevel => 7,
+        PathLook::Now => 8,
     };
     let mut paths: Vec<_> = trace.paths.iter().collect();
     paths.sort_by_key(|path| order(&path.look));
@@ -286,6 +312,20 @@ pub fn geometry(area: Rect, trace: &Trace, style: &Style, segments: &mut Vec<Seg
                 segments.push(base_line(row, area, style));
                 let colour = style.trace_faint(signal);
                 segments.extend(line(&path.points, &within(row), colour, row, t.input, min_px));
+            }
+            PathLook::Now => {
+                // A segment and no fill, so it stands over its line. It is
+                // cut at the well and not at the plot, whose right edge is
+                // now, so it shows whole on the line's end.
+                let (dot, side) = (t.now, crate::face::WELL_PADDING);
+                let well = Rect::new(
+                    Point::new(area.x - side, area.y - side),
+                    Size::new(area.width + 2.0 * side, area.height + 2.0 * side),
+                );
+                segments.extend(path.points.iter().map(|&point| {
+                    let p = at(point);
+                    Segment::with_width(p, p, style.faces.now, well, dot, min_px)
+                }));
             }
             PathLook::Bright(signal) => {
                 let width = style.faces.curve.width;

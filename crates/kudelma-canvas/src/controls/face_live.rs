@@ -81,6 +81,22 @@ impl PanelValues {
         true
     }
 
+    /// Sets the gap a trace that follows a clock says. Gives whether it
+    /// changed. No generation moves: it is only words.
+    pub fn set_gap_live(&mut self, module: u32, widget: usize, live: crate::time_trace::Gap) -> bool {
+        if self.gap_live.get(&(module, widget)) == Some(&live) {
+            return false;
+        }
+        self.gap_live.insert((module, widget), live);
+        self.marks += 1;
+        true
+    }
+
+    /// The gap a trace that follows a clock says, if it has read any.
+    pub fn gap_live(&self, module: u32, widget: usize) -> Option<crate::time_trace::Gap> {
+        self.gap_live.get(&(module, widget)).cloned()
+    }
+
     /// Where a bar face's transport is, if it has read anything.
     pub fn bar_live(&self, module: u32, widget: usize) -> Option<&crate::BarLive> {
         self.bar_live.get(&(module, widget))
@@ -100,6 +116,22 @@ impl PanelValues {
     /// How lit a lamp column's cells are, if it has read anything.
     pub fn lamps_live(&self, module: u32, widget: usize) -> Option<&crate::LampsLive> {
         self.lamps_live.get(&(module, widget))
+    }
+
+    /// Sets each voice's level on a level curve. Gives whether it changed.
+    /// No generation moves: the overlay draws the dots on every frame.
+    pub fn set_levels_live(&mut self, module: u32, widget: usize, live: crate::LevelsLive) -> bool {
+        if self.levels_live.get(&(module, widget)) == Some(&live) {
+            return false;
+        }
+        self.levels_live.insert((module, widget), live);
+        self.marks += 1;
+        true
+    }
+
+    /// Each voice's level on a level curve, if it has read any.
+    pub fn levels_live(&self, module: u32, widget: usize) -> Option<&crate::LevelsLive> {
+        self.levels_live.get(&(module, widget))
     }
 
     /// Sets what a slice face shows. Gives whether it changed. No
@@ -200,6 +232,35 @@ impl PanelValues {
         self.transfer_live.get(&(module, widget))
     }
 
+    /// Sets what a circle face shows now. Gives whether it changed. The
+    /// overlay draws it on every frame, so no generation moves.
+    pub fn set_circle_live(&mut self, module: u32, widget: usize, live: crate::CircleLive) -> bool {
+        if self.circle_live.insert((module, widget), live) == Some(live) {
+            return false;
+        }
+        self.marks += 1;
+        true
+    }
+    /// Sets what a stereo field face shows now. Gives whether it changed. The
+    /// overlay draws it on every frame, so no generation moves.
+    pub fn set_field_live(&mut self, module: u32, widget: usize, live: crate::FieldLive) -> bool {
+        if self.field_live.insert((module, widget), live) == Some(live) {
+            return false;
+        }
+        self.marks += 1;
+        true
+    }
+
+    /// What a circle face shows now, if it has read anything.
+    pub fn circle_live(&self, module: u32, widget: usize) -> Option<&crate::CircleLive> {
+        self.circle_live.get(&(module, widget))
+    }
+
+    /// What a stereo field face shows now, if it has read anything.
+    pub fn field_live(&self, module: u32, widget: usize) -> Option<&crate::FieldLive> {
+        self.field_live.get(&(module, widget))
+    }
+
     /// Where a contour face's voice is, if it has read anything.
     pub fn contour_live(&self, module: u32, widget: usize) -> Option<&crate::ContourLive> {
         self.contour_live.get(&(module, widget))
@@ -244,9 +305,12 @@ impl PanelValues {
             FacePicture::Bar(_) | FacePicture::Rows(_) => self.bar_live.get(&key).map(Newest::Bar),
             // A fork's two ways light as two lamps do.
             FacePicture::Lamps(_) | FacePicture::Fork(_) => self.lamps_live.get(&key).map(Newest::Lamps),
+            FacePicture::LevelCurve(_) => self.levels_live.get(&key).map(Newest::Levels),
             FacePicture::Voices(_) => self.voices_live.get(&key).map(Newest::Voices),
             FacePicture::Parts(_) => self.parts_live.get(&key).map(Newest::Parts),
             FacePicture::Taps(_) => self.taps_live.get(&key).filter(|live| live.shows()).map(Newest::Taps),
+            FacePicture::Circle(_) => self.circle_live.get(&key).map(Newest::Circle),
+            FacePicture::Field(_) => self.field_live.get(&key).map(Newest::Field),
             FacePicture::Transfer(_) => self.transfer_live.get(&key).map(Newest::Transfer),
             FacePicture::Slice => self.slice_live.get(&key).map(Newest::Slice),
             FacePicture::Stems(_) => self.stems_live.get(&key).map(Newest::Stems),

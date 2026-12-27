@@ -330,3 +330,54 @@ fn clock_divide_fires_on_the_pulse_its_face_lights() {
         );
     }
 }
+
+/// Phase Span's node in `mode` with `bars` bars.
+fn span_node(mode: f32, bars: f32) -> Node {
+    let (mut controller, id) = crate::faces::tests::one(&kudelma_modules::phase::SPAN);
+    let param = |name: &str| kudelma_modules::phase::SPAN.param_index(name).unwrap();
+    for (name, value) in [("mode", mode), ("bars", bars)] {
+        controller.set_param(id, param(name), value).unwrap();
+    }
+    controller.graph().node(id).unwrap().clone()
+}
+
+/// A span says its bar and the bars of the run that plays, and stands in the
+/// last box when that has more bars than the row (module-faces.md, The bars
+/// of a span).
+#[test]
+fn a_span_says_its_bar() {
+    let live = |place, now| span_live([Some(place), Some(now), Some(1.0)], 4, false);
+    let face = kudelma_modules::phase::SPAN.face().unwrap().1;
+    let bar = live(2.25, 4.0);
+    assert_eq!((bar.bar, bar.beat, bar.fill), (3, 2, 0.25));
+    assert_eq!(live_words(face, &bar, 4), "Bar 3 of 4.");
+    let past = live(6.5, 8.0);
+    assert_eq!((past.bar, past.beat, past.fill), (7, 3, 1.0));
+    assert_eq!(live_words(face, &past, 4), "Bar 7 of 8.");
+    assert_eq!(live_words(face, &live(BarDraw::WAITS, 4.0), 4), "Waiting for Start.");
+    assert_eq!(live_words(face, &live(BarDraw::DONE, 4.0), 4), "Done.");
+    let stopped = span_live([Some(2.25), Some(4.0), Some(0.0)], 4, true);
+    assert_eq!(live_words(face, &stopped, 4), "Stopped at bar 3 of 4.");
+    assert_eq!(stopped.fill, 0.25, "it stands still, so its place shows");
+    let reduced = span_live([Some(2.25), Some(4.0), Some(1.0)], 4, true);
+    assert_eq!(reduced.fill, 1.0, "the row moves from bar to bar");
+}
+
+/// A span's still words name the mode and the count, and its handle stands
+/// on its own stop, up to 16 bars.
+#[test]
+fn a_spans_handle_stands_on_its_stop() {
+    let d = &kudelma_modules::phase::SPAN;
+    let face = d.face().unwrap().1;
+    let once = value(d, face, &span_node(1.0, 8.0));
+    assert_eq!(once.line, "Phase Span bar, Once mode. 8 bars.");
+    for bars in [1.0, 4.0, 16.0] {
+        let node = span_node(0.0, bars);
+        let value = value(d, face, &node);
+        let stop = &value.stops[0][bars as usize - 1];
+        assert_eq!(value.handles[0], stop.place, "{bars}");
+        let spec = &d.params[d.param_index("bars").unwrap()];
+        assert_eq!(stop.position, spec.normalize(bars), "{bars}");
+    }
+    assert!(!value(d, face, &span_node(0.0, 17.0)).handles[0].shown);
+}

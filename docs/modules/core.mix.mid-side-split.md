@@ -28,11 +28,17 @@ Turns a stereo cable into its mid part, what both sides share, and its side part
 
 None.
 
+## Panel
+
+- Mid and side meter: **Mid** (`mid`) and **Side** (`side`)
+
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 
 Use it to work on what the two sides of a stereo sound share, the mid, apart from how they differ, the side. Process either part with any module, then put them back together with [Mid/Side Join](core.mix.mid-side-join.md). The mid is the same mean a stereo cable downmixes to, so the mid of a mono sound is the sound itself and its side is 0.
+
+The meter beside **Side** shows both parts: **M** is the mid and **S** the side. The longer S is against M, the wider the sound. An empty S means the sound is mono.
 
 ## Example patch
 

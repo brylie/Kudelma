@@ -17,11 +17,15 @@ pub(super) struct TileDrag {
     landing: Option<Vector>,
 }
 
+/// The bounds of `tiles`.
+fn bounds(tiles: Vec<&crate::ModuleView>) -> Vec<Rect> {
+    tiles.into_iter().map(|tile| tile.bounds()).collect()
+}
+
 impl TileDrag {
     /// The tiles `ids` of `scene`, and all the others.
     fn new(scene: &Scene, ids: &[u32]) -> Self {
         let (tiles, others): (Vec<_>, Vec<_>) = scene.modules().iter().partition(|tile| ids.contains(&tile.id));
-        let bounds = |tiles: Vec<&crate::ModuleView>| tiles.into_iter().map(|tile| tile.bounds()).collect();
         Self {
             tiles: bounds(tiles),
             others: bounds(others),
@@ -46,6 +50,41 @@ impl TileDrag {
             free_move(&self.tiles, &self.others, by)
         };
         self.landing = (to != by).then_some(to);
+    }
+
+    /// The drag of `ids` ends `by` from the start. MIDI can change a tile's
+    /// size during the drag, so the landing is worked out again if `scene`
+    /// has other sizes than the start had. The tiles' places are those of
+    /// the start: the scene is a step behind.
+    fn release(&mut self, scene: &Scene, ids: &[u32], by: Vector) {
+        let mut now = Self::new(scene, ids);
+        if now.tiles.len() != self.tiles.len() {
+            return;
+        }
+        for (tile, start) in now.tiles.iter_mut().zip(&self.tiles) {
+            *tile = Rect::new(start.position(), tile.size());
+        }
+        if now.tiles != self.tiles || now.others != self.others {
+            now.drag_to(by);
+            *self = now;
+        }
+    }
+
+    /// Where the tile `id` stands once its drag ends `by` from the start,
+    /// in the size it has in `scene` now.
+    pub(super) fn released(&self, scene: &Scene, id: u32, by: Vector) -> Option<Rect> {
+        let mut drag = self.clone();
+        drag.release(scene, &[id], by);
+        drag.stands(by)
+    }
+
+    /// Where the tile of a drag of one stands once it is let go, dragged by
+    /// `by`.
+    pub(super) fn stands(&self, by: Vector) -> Option<Rect> {
+        match self.moved(self.landing.unwrap_or(by)).as_slice() {
+            &[tile] => Some(tile),
+            _ => None,
+        }
     }
 
     /// Where the tiles land, while they are over a place that is not free.
@@ -87,11 +126,13 @@ impl CanvasModel<'_> {
     /// Puts the tiles of a drag that ends on their landing, before the
     /// gesture's end, so the drag stays one undo step.
     pub(super) fn land_tiles(&self, state: &mut CanvasInput, out: &mut Reaction) {
-        let landing = state.tile_drag.take().and_then(|drag| drag.landing);
-        if let (Some(landing), Interaction::Moving { ids, applied, .. }) = (landing, &mut state.interaction) {
-            let delta = landing - *applied;
-            let ids = ids.clone();
-            self.emit(out, CanvasEvent::Move { ids, delta });
+        if let (Some(mut drag), Interaction::Moving { ids, applied, .. }) = (state.tile_drag.take(), &state.interaction)
+        {
+            drag.release(self.scene, ids, *applied);
+            if let Some(landing) = drag.landing {
+                let (ids, delta) = (ids.clone(), landing - *applied);
+                self.emit(out, CanvasEvent::Move { ids, delta });
+            }
         }
     }
 
@@ -151,15 +192,15 @@ impl CanvasModel<'_> {
         let [on, off] = p.canvas.marquee_dash;
         let landing = state.tile_drag.iter().flat_map(TileDrag::landing);
         let landing = landing.chain(self.grown_outline(state));
-        for tile in landing.filter(|tile| tile.intersects(visible)) {
-            overlay.shapes.extend(overlay::marks::dashed(
-                tile,
-                p.canvas.selection.edge * px,
-                on * px,
-                off * px,
-                p.roles.selection,
-            ));
-        }
+        let dashes: Vec<_> = landing
+            .filter(|tile| tile.intersects(visible))
+            .flat_map(|tile| {
+                overlay::marks::dashed(tile, p.canvas.selection.edge * px, on * px, off * px, p.roles.selection)
+            })
+            .collect();
+        // Under the port margins, so the dashes stop short of a port too.
+        // They go in at once, so the edges move one time for all tiles.
+        overlay.edges.splice(0..0, dashes);
     }
 }
 

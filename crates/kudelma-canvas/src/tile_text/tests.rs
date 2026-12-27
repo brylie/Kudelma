@@ -54,6 +54,7 @@ fn module() -> ModuleView {
                 widget(WidgetViewKind::TOGGLE, 0, 3, "Drive"),
                 widget(
                     WidgetViewKind::Select {
+                        words: Default::default(),
                         icons: Vec::new(),
                         held: &[],
                         options: vec!["12".into(), "24".into()],
@@ -294,7 +295,7 @@ fn a_clock_mark_moves_the_input_label_clear_of_it() {
     // jack's activity ring and the label.
     let half = kudelma_style::DARK.canvas.clock_mark.disc * 0.5;
     let mark = marked.clock_mark_centre(1).unwrap();
-    let ring = kudelma_style::DARK.activity_ring(marked.inputs[1].shape) * 0.5;
+    let ring = kudelma_style::DARK.activity_ring(marked.inputs[1].shape).0 * 0.5;
     assert!(mark.x + half < after.bounds().x);
     assert!(mark.x - half > marked.input_position(1).x + ring);
     // The other input has no mark and keeps its place.

@@ -4,6 +4,9 @@
 
 use super::*;
 
+mod level_curve;
+mod stereo_pair;
+
 /// Each parameter's modulation reaches, by module and parameter, as
 /// `crate::modulation::reaches` gives them.
 type Reaches = BTreeMap<(ModuleId, usize), Vec<crate::modulation::Reach>>;
@@ -288,14 +291,16 @@ pub(super) fn fill_body(
     } else {
         now.swing
     };
-    let (played, size) = played_body(controller, (id, node, face), reaches, source);
     let live = kudelma_canvas::BodyLive {
         swing,
         rattle: now.rattle,
         moves: now.moves,
         corner,
-        played,
-        size,
+        ..kudelma_canvas::BodyLive::default()
+    };
+    let live = match played_params(controller, (id, node), reaches, source) {
+        Some(played) => crate::faces::body::with_played(&live, face, node, &played),
+        None => live,
     };
     let slot = hierarchy.slot_of_part(id);
     for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
@@ -305,25 +310,17 @@ pub(super) fn fill_body(
     }
 }
 
-/// At the values a body plays now, while an enabled assignment moves them
-/// away from the knobs': a bell's slowest pair's rate (module-faces.md, The
-/// bells form, The beat), and a shaken shell's size (The body form, A shaken
-/// shell). Both `None` with nothing modulated.
-fn played_body(
+/// The parameters a body plays now, while an enabled assignment moves one of
+/// them; `None` with nothing modulated.
+fn played_params(
     controller: &Controller,
-    (id, node, face): (ModuleId, &kudelma_core::Node, &kudelma_core::FaceSpec),
+    (id, node): (ModuleId, &kudelma_core::Node),
     reaches: &Reaches,
     source: &mut LiveSource<'_>,
-) -> (Option<f32>, Option<u8>) {
+) -> Option<Vec<f32>> {
     let moved =
         (0..node.params.len()).filter(|&p| reaches.get(&(id, p)).is_some_and(|all| all.iter().any(|r| r.enabled)));
-    let Some(live) = super::live_shape::live_params(controller, (id, node), moved, source) else {
-        return (None, None);
-    };
-    (
-        crate::faces::body::played_rate(face, node, &live),
-        crate::faces::body::played_size(face, node, &live),
-    )
+    super::live_shape::live_params(controller, (id, node), moved, source)
 }
 
 /// Sets one contour face's picture, description, and live dot: the
@@ -453,6 +450,26 @@ pub(super) fn fill_bar(
         values.set_face_text(tile, index, text.clone());
         values.set(tile, index, value.clone());
         values.set_bar_live(tile, index, live);
+    }
+}
+
+/// Sets the gap a time trace that follows a clock says (module-faces.md, A
+/// clock's gap), and nothing on any other face.
+fn set_gap(
+    values: &mut PanelValues,
+    hierarchy: &Hierarchy,
+    (id, _, index, face): (ModuleId, &kudelma_core::Node, usize, &kudelma_core::FaceSpec),
+    readings: &crate::faces::FaceReadings,
+) {
+    let Some(name) = face.time_trace().and_then(|draw| draw.gap) else {
+        return;
+    };
+    let read = face.reads.iter().position(|read| *read == name);
+    let seconds = read.and_then(|read| readings.reads.get(&(id.0, index, read)));
+    let gap = seconds.map_or_else(Default::default, |&s| crate::faces::time_trace::gap(s));
+    let slot = hierarchy.slot_of_part(id);
+    for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
+        values.set_gap_live(tile, index, gap.clone());
     }
 }
 
@@ -1073,6 +1090,7 @@ pub(super) fn modulated(
         kudelma_core::FaceDraw::Contour(draw) => crate::faces::contour::live_points(draw, set, live, drawn.ends),
         kudelma_core::FaceDraw::TimeTrace(draw) => crate::faces::time_trace::live_levels(&draw, node, live),
         kudelma_core::FaceDraw::Transfer(draw) => crate::faces::transfer::live_points(draw, set, live),
+        kudelma_core::FaceDraw::LevelCurve(draw) => crate::faces::level_curve::live_points(&draw, set, live),
         kudelma_core::FaceDraw::Waveform(draw) => {
             let drawing =
                 crate::faces::wave::drawing(&draw, node, crate::data_widgets::drawn_of(newest, id, &draw, node));
@@ -1087,6 +1105,7 @@ pub(super) fn modulated(
         kudelma_core::FaceDraw::Split(draw) => crate::faces::split::live_points(node.descriptor, draw, set, live),
         kudelma_core::FaceDraw::Slopes(draw) => crate::faces::slopes::live_points(node.descriptor, draw, set, live),
         kudelma_core::FaceDraw::Sweep(draw) => crate::faces::sweep::live_points(draw, set, live),
+        kudelma_core::FaceDraw::Field(draw) => crate::faces::field::live_points(node.descriptor, draw, set, live),
         kudelma_core::FaceDraw::Taps { .. } => {
             let rate = controller.config().sample_rate;
             crate::faces::taps::live_points(face, (set, live), (tempo_now(controller), rate))
@@ -1232,6 +1251,58 @@ fn dashes_modulated(draws: &kudelma_core::FaceDraw) -> bool {
     }
 }
 
+/// Fills face `index` of module `id` when its kind has a fill of its own and
+/// no dashed modulated curve. Returns false for every other kind.
+fn fill_undashed(
+    values: &mut PanelValues,
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    (id, node, index, face): (ModuleId, &Node, usize, &'static kudelma_core::FaceSpec),
+    readings: &crate::faces::FaceReadings,
+) -> bool {
+    match face.draws {
+        kudelma_core::FaceDraw::NumberLine {
+            form: form @ kudelma_core::LineForm::Pitch(draw),
+        } => {
+            let now = crate::faces::number_line::inputs_now(controller, id, &form, readings);
+            fill_pitch_line(values, controller, hierarchy, (id, node, index, face), &draw, &now);
+        }
+        kudelma_core::FaceDraw::NumberLine { form } => {
+            fill_line(values, controller, hierarchy, (id, node, index, face), &form, readings);
+        }
+        kudelma_core::FaceDraw::PhaseRing { form } => {
+            fill_ring(values, controller, hierarchy, (id, node, index, face), &form, readings);
+        }
+        kudelma_core::FaceDraw::Chain { .. } => {
+            fill_chain(values, controller, hierarchy, (id, node, index, face));
+        }
+        kudelma_core::FaceDraw::Voices(_) | kudelma_core::FaceDraw::Parts(_) => {
+            fill_voices(values, controller, hierarchy, (id, node, index, face), readings);
+        }
+        kudelma_core::FaceDraw::ChordKeys { .. } => {
+            fill_chord_keys(values, controller, hierarchy, (id, node, index, face));
+        }
+        kudelma_core::FaceDraw::Rows(draw) => {
+            let from = (id, node, index, face);
+            fill_rows(values, controller, hierarchy, from, (&draw, readings));
+        }
+        kudelma_core::FaceDraw::Slice(_) | kudelma_core::FaceDraw::Stems(_) => {
+            fill_read_out(values, (controller, hierarchy), (id, node, index, face), readings);
+        }
+        kudelma_core::FaceDraw::Bar(_) => {
+            fill_bar(values, hierarchy, (id, node, index, face), readings);
+        }
+        kudelma_core::FaceDraw::Lamps(_) | kudelma_core::FaceDraw::Fork(_) => {
+            fill_lit(values, controller, hierarchy, (id, node, index, face), readings);
+        }
+        kudelma_core::FaceDraw::Circle(draw) => {
+            stereo_pair::fill_circle(values, hierarchy, (id, node, index, face), (draw, readings));
+        }
+        _ => return false,
+    }
+    true
+}
+
 /// Fills face `index` of module `id`, whatever its kind: the kinds with a
 /// fill of their own take it, a contour, a transfer face, or a waveform
 /// with its dashed modulated curve, and every other face the general fill
@@ -1245,38 +1316,14 @@ pub(super) fn fill_any_face(
     (reduced, readings): (Option<&FaceRanges>, &crate::faces::FaceReadings),
     (reaches, source): (&Reaches, &mut LiveSource<'_>),
 ) {
+    if fill_undashed(values, controller, hierarchy, (id, node, index, face), readings) {
+        return;
+    }
     // A face's shape at its modulated values, for one whose axis stays. A
     // wave drawn by hand has an arm of its own, so there is no stroke here.
     let on_still_axis =
         |live: &[f32]| modulated(face, (id, node), (controller, None), live, Drawn::STILL).unwrap_or_default();
     match face.draws {
-        kudelma_core::FaceDraw::NumberLine {
-            form: form @ kudelma_core::LineForm::Pitch(draw),
-        } => {
-            let now = crate::faces::number_line::inputs_now(controller, id, &form, readings);
-            fill_pitch_line(values, controller, hierarchy, (id, node, index, face), &draw, &now);
-            return;
-        }
-        kudelma_core::FaceDraw::NumberLine { form } => {
-            fill_line(values, controller, hierarchy, (id, node, index, face), &form, readings);
-            return;
-        }
-        kudelma_core::FaceDraw::PhaseRing { form } => {
-            fill_ring(values, controller, hierarchy, (id, node, index, face), &form, readings);
-            return;
-        }
-        kudelma_core::FaceDraw::Chain { .. } => {
-            fill_chain(values, controller, hierarchy, (id, node, index, face));
-            return;
-        }
-        kudelma_core::FaceDraw::Voices(_) | kudelma_core::FaceDraw::Parts(_) => {
-            fill_voices(values, controller, hierarchy, (id, node, index, face), readings);
-            return;
-        }
-        kudelma_core::FaceDraw::ChordKeys { .. } => {
-            fill_chord_keys(values, controller, hierarchy, (id, node, index, face));
-            return;
-        }
         kudelma_core::FaceDraw::Body { .. } => {
             fill_body(
                 values,
@@ -1287,21 +1334,15 @@ pub(super) fn fill_any_face(
             );
             return;
         }
-        kudelma_core::FaceDraw::Rows(draw) => {
-            let from = (id, node, index, face);
-            fill_rows(values, controller, hierarchy, from, (&draw, readings));
-            return;
-        }
-        kudelma_core::FaceDraw::Slice(_) | kudelma_core::FaceDraw::Stems(_) => {
-            fill_read_out(values, (controller, hierarchy), (id, node, index, face), readings);
-            return;
-        }
-        kudelma_core::FaceDraw::Bar(_) => {
-            fill_bar(values, hierarchy, (id, node, index, face), readings);
-            return;
-        }
-        kudelma_core::FaceDraw::Lamps(_) | kudelma_core::FaceDraw::Fork(_) => {
-            fill_lit(values, controller, hierarchy, (id, node, index, face), readings);
+        kudelma_core::FaceDraw::LevelCurve(draw) => {
+            let modulation = (controller, reaches, &mut *source);
+            level_curve::fill(
+                values,
+                hierarchy,
+                (id, node, index, face),
+                (&draw, readings),
+                modulation,
+            );
             return;
         }
         kudelma_core::FaceDraw::Transfer(draw) => {
@@ -1331,6 +1372,14 @@ pub(super) fn fill_any_face(
             let modulated = |live: &[f32]| crate::faces::sweep::live_points(draw, &node.params, live);
             let modulation = (controller, reaches, &mut *source);
             dashed_curve(values, hierarchy, (id, node, index), modulation, modulated, true);
+            return;
+        }
+        kudelma_core::FaceDraw::Field(draw) => {
+            stereo_pair::fill_field(values, hierarchy, (id, node, index, face), (draw, readings));
+            let points =
+                |live: &[f32]| modulated(face, (id, node), (controller, None), live, Drawn::STILL).unwrap_or_default();
+            let modulation = (controller, reaches, &mut *source);
+            dashed_curve(values, hierarchy, (id, node, index), modulation, points, false);
             return;
         }
         kudelma_core::FaceDraw::Split(draw) => {
@@ -1370,7 +1419,41 @@ pub(super) fn fill_any_face(
         | kudelma_core::FaceDraw::Slopes(_)
         | kudelma_core::FaceDraw::TimeTrace(_)
         | kudelma_core::FaceDraw::StateSpace(_) => {}
+        // Filled above.
+        kudelma_core::FaceDraw::NumberLine { .. }
+        | kudelma_core::FaceDraw::PhaseRing { .. }
+        | kudelma_core::FaceDraw::Chain { .. }
+        | kudelma_core::FaceDraw::Voices(_)
+        | kudelma_core::FaceDraw::Parts(_)
+        | kudelma_core::FaceDraw::ChordKeys { .. }
+        | kudelma_core::FaceDraw::Rows(_)
+        | kudelma_core::FaceDraw::Slice(_)
+        | kudelma_core::FaceDraw::Stems(_)
+        | kudelma_core::FaceDraw::Bar(_)
+        | kudelma_core::FaceDraw::Lamps(_)
+        | kudelma_core::FaceDraw::Fork(_)
+        | kudelma_core::FaceDraw::Circle(_) => {}
     }
+    fill_from_reading(
+        values,
+        (controller, hierarchy),
+        shown,
+        (id, node, index, face),
+        (reduced, readings),
+        (reaches, source),
+    );
+}
+
+/// The general fill of [`fill_any_face`]: the face from its stored reading,
+/// then a running edge and a dashed curve where it has them.
+fn fill_from_reading(
+    values: &mut PanelValues,
+    (controller, hierarchy): (&Controller, &Hierarchy),
+    shown: &ShownValues,
+    (id, node, index, face): (ModuleId, &Node, usize, &'static kudelma_core::FaceSpec),
+    (reduced, readings): (Option<&FaceRanges>, &crate::faces::FaceReadings),
+    (reaches, source): (&Reaches, &mut LiveSource<'_>),
+) {
     let reading = shown.get(&(id.0, index)).map(|(stored, _, _)| *stored);
     let tempo = readings.tempo.unwrap_or_else(|| tempo_now(controller));
     let spec = face;
@@ -1379,10 +1462,13 @@ pub(super) fn fill_any_face(
     let motion = (reduced, readings.held_axes.get(&(id.0, index)).copied());
     fill_face(values, controller, hierarchy, face, read, motion);
     set_running_edge(values, hierarchy, face, readings);
+    set_gap(values, hierarchy, face, readings);
     // A taps face's tail, or a map's rule, at the modulated values, dashed
     // over the set one, and a slopes face's line for the choice that plays.
     if dashes_modulated(&spec.draws) {
+        let points =
+            |live: &[f32]| modulated(spec, (id, node), (controller, None), live, Drawn::STILL).unwrap_or_default();
         let modulation = (controller, reaches, source);
-        dashed_curve(values, hierarchy, (id, node, index), modulation, on_still_axis, false);
+        dashed_curve(values, hierarchy, (id, node, index), modulation, points, false);
     }
 }

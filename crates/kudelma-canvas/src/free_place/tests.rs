@@ -210,3 +210,42 @@ fn growth_moves_only_a_tile_that_is_in_the_way() {
     let beside = tile(4.0, 0.0, 4.0, 4.0);
     assert_eq!(free_growth(before, after(7.0), &[beside]), Vector::ZERO);
 }
+
+/// Growth beside a tile at the corner keeps the gap the two had, wherever
+/// the neighbours stand: the size is the largest free one, compared with a
+/// try of every size. A side that touches is no gap to lean on while the
+/// other side holds the whole step.
+#[test]
+fn growth_keeps_every_gap_it_had() {
+    let own = tile(0.0, 0.0, 4.0, 4.0);
+    let wished = Size::new(6.0 * GRID, 6.0 * GRID);
+    // One step right of the tile, and level with its lower edge.
+    let corner = tile(5.0, 4.0, 4.0, 4.0);
+    assert_eq!(
+        free_size(own, wished, &[corner]),
+        Size::new(4.0 * GRID, 6.0 * GRID),
+        "wider would touch it"
+    );
+    let places: Vec<Rect> = (-9..=14)
+        .flat_map(|x| (-9..=14).map(move |y| tile(x as f32 * 0.5, y as f32 * 0.5, 2.0, 2.0)))
+        .filter(|other| !other.intersects(own))
+        .collect();
+    let lost = |size: Size| (wished.width - size.width).powi(2) + (wished.height - size.height).powi(2);
+    let fits = |size: Size, others: &[Rect]| is_free_from(&[Rect::new(own.position(), size)], &[own], others);
+    let check = |others: &[Rect]| {
+        let found = free_size(own, wished, others);
+        assert!(fits(found, others), "{found:?} beside {others:?}");
+        let sizes = (4..=6).flat_map(|w| (4..=6).map(move |h| Size::new(w as f32 * GRID, h as f32 * GRID)));
+        let best = sizes
+            .filter(|size| fits(*size, others))
+            .map(lost)
+            .fold(f32::MAX, f32::min);
+        assert_eq!(lost(found), best, "{found:?} beside {others:?}");
+    };
+    for (i, first) in places.iter().enumerate() {
+        check(&[*first]);
+        for second in places.iter().skip(i % 7).step_by(7) {
+            check(&[*first, *second]);
+        }
+    }
+}

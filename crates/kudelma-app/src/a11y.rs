@@ -51,7 +51,7 @@ fn widget_key(
     let control =
         crate::surface::is_control(graph, hierarchy, tile, index) || crate::surface::is_inert(hierarchy, tile, index);
     let described = node.and_then(|node| node.descriptor.panel.widgets.get(index));
-    let face = described.is_some_and(|w| w.face_spec().is_some());
+    let face = described.and_then(|w| w.face_spec());
     let grid = described.is_some_and(|w| matches!(w.kind, kudelma_core::WidgetKind::Grid { .. }));
     let curve = described.is_some_and(|w| matches!(w.kind, kudelma_core::WidgetKind::Curve { .. }));
     let keys = described.is_some_and(|w| matches!(w.kind, kudelma_core::WidgetKind::Keys { .. }));
@@ -60,8 +60,12 @@ fn widget_key(
     let chord = described.and_then(|w| w.picks_chord());
     if let Some((_, field)) = chord {
         tree::WidgetKey::Chord(field.word())
-    } else if face {
-        tree::WidgetKey::Face
+    } else if let Some(face) = face {
+        if face.draws.takes_focus() {
+            tree::WidgetKey::Face
+        } else {
+            tree::WidgetKey::Picture
+        }
     } else if grid {
         tree::WidgetKey::Grid
     } else if curve {
@@ -342,12 +346,11 @@ impl crate::App {
         let snapshot = self.ui_snapshot();
         let ids = self.a11y_canvas_ids(&snapshot, Some(view));
         // An open list's rows are not located: a script picks by `set`.
-        let icons = self.session.icons.map.as_ref();
         crate::canvas::canvas_nodes(
             shown,
             &snapshot,
             &view,
-            icons,
+            &self.session.far.tiles,
             places.typed.as_ref(),
             None,
             &ids,
@@ -430,6 +433,13 @@ impl crate::App {
                             );
                         }
                         let owner = ModuleId(tile.id);
+                        // What the hover text's first line says too.
+                        if output
+                            && let Some(node) = graph.node(owner)
+                            && let Some(sends) = node.descriptor.lane_sends(index, &node.params)
+                        {
+                            description.push_str(&format!(". Sends {sends}"));
+                        }
                         if let Some(port_use) = crate::faces::lamps::port_use(graph, owner, output, index) {
                             description.push_str(&format!(". {}", port_use.words));
                         }
@@ -566,6 +576,7 @@ impl crate::App {
                 kudelma_canvas::WidgetViewKind::Grid(_)
                     | kudelma_canvas::WidgetViewKind::Ring { .. }
                     | kudelma_canvas::WidgetViewKind::PortMeter { .. }
+                    | kudelma_canvas::WidgetViewKind::PartsMeter { .. }
             ) {
                 // A step grid draws no caption: its slot's label names it,
                 // as its hover text's title does, never the slot's ID. So
@@ -1197,6 +1208,15 @@ impl crate::App {
             };
             self.reader_event(ReaderEvent::Close);
             return vec![crate::Message::Canvas(event)];
+        }
+        // A Click on Join makes the cables its name says, as a press does.
+        if action == accesskit::Action::Click
+            && *id == crate::join::join_id()
+            && let Some(offer) = self.join.shown.clone()
+        {
+            self.reader_event(ReaderEvent::Close);
+            let make = kudelma_canvas::JoinEvent::Make(offer);
+            return vec![crate::Message::Canvas(kudelma_canvas::CanvasEvent::Join(make))];
         }
         // A Click on a meter of the pane resets its clip light and its peak,
         // as a double-click does, and says so.

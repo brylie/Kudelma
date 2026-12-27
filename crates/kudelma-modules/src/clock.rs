@@ -182,7 +182,6 @@ static CLOCK_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
             output: "phase",
             words: "Cycle phase",
             from_transport: true,
-            running: None,
             follows: None,
         },
     )

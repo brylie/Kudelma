@@ -25,9 +25,12 @@ fn reach(draw: &TraceDraw, node: &Node) -> Option<[f32; 2]> {
 
 /// The values the plot of a face with levels spans, bottom first: all its
 /// levels can be, with a little room past each end, so the scale stays while
-/// a level moves. `None`, with no levels, fits the plot to its lines
-/// (module-faces.md, The time trace).
+/// a level moves. A line with ends of its own fixes the span, and `None` fits
+/// the plot to its lines (module-faces.md, The time trace).
 pub(crate) fn range(draw: &TraceDraw, node: &Node) -> Option<[f32; 2]> {
+    if let Some(range) = draw.range {
+        return Some(range(&node.params));
+    }
     let [low, high] = draw.scale.reach(reach(draw, node)?);
     let room = END_ROOM * (high - low);
     Some([low - room, high + room])
@@ -251,6 +254,19 @@ pub(crate) fn added_by_cable(
 /// shows the level the module uses, not the port.
 fn line_label<'a>(line: &TraceLine, port: &'a str) -> &'a str {
     if line.plus.is_some() { "Level" } else { port }
+}
+
+/// The gap a module publishes: seconds, 0 while no clock runs, and below 0
+/// while it measures (module-faces.md, A clock's gap).
+pub(crate) fn gap(seconds: f32) -> kudelma_canvas::time_trace::Gap {
+    use kudelma_canvas::time_trace::Gap;
+    if seconds > 0.0 {
+        Gap::Every(kudelma_core::seconds_text(f64::from(seconds), None))
+    } else if seconds < 0.0 {
+        Gap::Measuring
+    } else {
+        Gap::Stopped
+    }
 }
 
 #[cfg(test)]

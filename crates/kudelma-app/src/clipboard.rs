@@ -581,12 +581,8 @@ impl Group {
         });
         for (key, definition) in &mut patch.subpatches {
             let place = |at| (Some(key.clone()), at, 0);
-            lost_audio.extend(take_named(
-                &mut definition.modules,
-                kudelma_patch::drop_audio,
-                registry,
-                place,
-            ));
+            let modules = &mut definition.modules;
+            lost_audio.extend(take_named(modules, kudelma_patch::drop_audio, registry, place));
         }
         // The copy's own comment, and audio that cannot come back, do not
         // say whose audio it was.
@@ -597,6 +593,9 @@ impl Group {
         let issues = patch.fit_data(registry);
         let (mut group, _) =
             Self::from_patch(&patch, registry, &ports).map_err(|why| format!("Cannot paste: {why}"))?;
+        group.read = LoadWarning::parts(patch.upgraded.take())
+            .map(|note| note.to_string())
+            .collect();
         group.lost_audio = lost_audio;
         group.copy_left_audio = copy_left_audio;
         group.issues = LoadWarning::data(issues, false);

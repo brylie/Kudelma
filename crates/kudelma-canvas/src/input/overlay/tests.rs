@@ -105,12 +105,8 @@ fn at(zoom: f32) -> CanvasInput {
 /// The overlay's shapes whose border is `colour`.
 fn ringed(overlay: &Overlay, colour: Color) -> Vec<Shape> {
     let colour = packed(colour);
-    overlay
-        .shapes
-        .iter()
-        .copied()
-        .filter(|s| s.border() == colour)
-        .collect()
+    let all = overlay.edges.iter().chain(&overlay.shapes);
+    all.copied().filter(|s| s.border() == colour).collect()
 }
 
 /// A shape's box as a `Rect`.
@@ -261,7 +257,9 @@ fn a_carrying_port_has_its_ring_and_an_unconnected_input_none() {
         );
         for ring in &rings {
             let r = rect_of(ring);
-            assert!((r.width - DARK.activity_ring(shape)).abs() < 1e-4, "{shape:?}");
+            let size = DARK.activity_ring(shape);
+            assert!((r.width - size.0).abs() < 1e-4, "{shape:?}");
+            assert!((r.height - size.1).abs() < 1e-4, "{shape:?}");
             assert_eq!(ring.border_width(), DARK.canvas.ring.width);
             assert_eq!(ring.fill()[3], 0.0);
         }
@@ -397,6 +395,7 @@ fn learn_mode_keeps_the_focus_ring_outermost() {
 #[test]
 fn an_armed_and_focused_list_has_a_bar_at_each_end() {
     let select = widget(WidgetViewKind::Select {
+        words: Default::default(),
         icons: Vec::new(),
         held: &[],
         name: crate::NameSide::Above,
@@ -597,9 +596,8 @@ fn the_row_marks_take_the_one_box() {
                     (true, true, false),
                     (true, true, true),
                 ] {
-                    // Far out only the focused tile draws its rows; an
-                    // unfocused one rings the jack (the next test).
-                    if !focus && detail(zoom) == Detail::HeaderAndJacks {
+                    // Far out no tile draws its rows (zoom.md, rule 7).
+                    if detail(zoom) == Detail::Far {
                         continue;
                     }
                     let mut model = CanvasModel::new(&scene, &none).focused_port(focus.then_some(port));
@@ -649,10 +647,9 @@ fn the_row_marks_take_the_one_box() {
     }
 }
 
-/// At the header-and-jacks step the row is not drawn, so hover rings the
-/// jack, outside where its activity ring sits: a mark only, at its tokens'
-/// gap and width on screen. The activity ring is not drawn there, but on
-/// the focused tile, which is at Full (visual-system.md, Jacks).
+/// Where a tile draws no rows, a mark on a port rings its jack, outside
+/// where its activity ring sits, at its tokens' gap and width on screen. The
+/// activity ring is not drawn there (visual-system.md, Jacks).
 #[test]
 fn far_out_hover_rings_the_jack_and_the_activity_ring_drops() {
     let scene = pair();
@@ -662,7 +659,7 @@ fn far_out_hover_rings_the_jack_and_the_activity_ring_drops() {
         output: true,
         index: 0,
     };
-    for zoom in [MIN_ZOOM, READABLE_ZOOM.next_down()] {
+    for zoom in [MIN_ZOOM, DARK.detail_zooms().far.next_down()] {
         let mut model = CanvasModel::new(&scene, &none);
         model.activity = vec![(1, 0)];
         let state = CanvasInput {
@@ -675,7 +672,7 @@ fn far_out_hover_rings_the_jack_and_the_activity_ring_drops() {
         let width = rings[0].border_width();
         assert!(on_screen(width, zoom, DARK.canvas.hover_ring.width), "at {zoom}");
         // From the activity ring's outer edge to the hover ring's inner edge.
-        let gap = rect_of(&rings[0]).width * 0.5 - width - DARK.activity_ring(PortShape::Circle) * 0.5;
+        let gap = rect_of(&rings[0]).width * 0.5 - width - DARK.activity_ring(PortShape::Circle).0 * 0.5;
         assert!(on_screen(gap, zoom, DARK.canvas.hover_ring.gap), "gap at {zoom}");
         assert!(
             ringed(&overlay, DARK.roles.light_on).is_empty(),
@@ -685,10 +682,9 @@ fn far_out_hover_rings_the_jack_and_the_activity_ring_drops() {
         let mut focused = focused;
         focused.activity = vec![(1, 0)];
         let overlay = focused.overlay(&at(zoom), &LinesCache::default());
-        assert_eq!(
-            ringed(&overlay, DARK.roles.light_on).len(),
-            1,
-            "the focused tile's at {zoom}"
+        assert!(
+            ringed(&overlay, DARK.roles.light_on).is_empty(),
+            "nor on the focused tile at {zoom}"
         );
     }
 }

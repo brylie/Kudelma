@@ -247,6 +247,10 @@ impl TraceMark {
 /// changes, never on the audio thread.
 pub type TraceMarks = fn(&[f32]) -> Vec<TraceMark>;
 
+/// The values at the bottom and top of a time trace's plot, by the module's
+/// parameters. It runs on the control thread.
+pub type TraceRange = fn(&[f32]) -> [f32; 2];
+
 /// What a time trace face needs from its module (module-faces.md, The time
 /// trace).
 #[derive(Debug, Clone, Copy)]
@@ -254,6 +258,11 @@ pub struct TraceDraw {
     /// Its lines, drawn in this order, so a bright line goes after the faint
     /// ones it reads over. The registry checks each names a port.
     pub lines: &'static [TraceLine],
+    /// The values its plot spans, for a line with ends of its own, as a phase
+    /// has. A face with `levels` takes its span from them, and `None` with no
+    /// levels fits the plot to what the lines and marks reach, in the 1, 2, 5
+    /// steps of a bench scope, so it does not jump on every frame.
+    pub range: Option<TraceRange>,
     /// Its marks, from the parameters. Each is a setting on the scale.
     pub marks: TraceMarks,
     /// The parameters whose values are levels on the plot, in the order of
@@ -263,6 +272,12 @@ pub struct TraceDraw {
     pub levels: &'static [&'static str],
     /// How its plot measures the lines and the marks.
     pub scale: TraceScale,
+    /// The display value of the gap between two clocks, in seconds, for a
+    /// face that follows a clock: 0 while none runs, and below 0 while only
+    /// one has come. Its words stand in a row under the lane, and a white dot
+    /// marks what comes out now (module-faces.md, A clock's gap). `None` for
+    /// every other trace.
+    pub gap: Option<&'static str>,
 }
 
 impl TraceDraw {
@@ -339,8 +354,16 @@ impl TraceDraw {
         if self.scale != TraceScale::Even && self.levels.is_empty() {
             return Err("a time trace's scale spans what its levels can be: it has none".to_string());
         }
+        if self.range.is_some() && !self.levels.is_empty() {
+            return Err("a time trace spans what its levels can be, or a range of its own, not both".to_string());
+        }
         if let Some(level) = self.levels.iter().find(|level| d.param_index(level).is_none()) {
             return Err(format!("a time trace has the level `{level}`: no such parameter"));
+        }
+        if let Some(gap) = self.gap
+            && (!face.reads.contains(&gap) || d.display_index(gap).is_none())
+        {
+            return Err(format!("a time trace says `{gap}`, so it must read that display"));
         }
         if !face.handles.is_empty() {
             return Err("a time trace has no handles: its controls set what it shows".to_string());
@@ -356,7 +379,11 @@ impl PartialEq for TraceDraw {
     /// Compares the visible form. Function addresses are not stable
     /// identities across codegen units.
     fn eq(&self, other: &Self) -> bool {
-        self.lines == other.lines && self.levels == other.levels && self.scale == other.scale
+        self.lines == other.lines
+            && self.range.is_some() == other.range.is_some()
+            && self.levels == other.levels
+            && self.scale == other.scale
+            && self.gap == other.gap
     }
 }
 

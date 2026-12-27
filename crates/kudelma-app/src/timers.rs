@@ -40,7 +40,7 @@ pub(crate) enum Timer {
     MidiGhosts,
     /// While dropped files are being collected.
     DropsDone,
-    /// While modulation moves a choice whose icon shows in icons view, so
+    /// While modulation moves a choice whose icon shows far out, so
     /// the icon's words follow it.
     ChoiceWords,
 }
@@ -173,13 +173,14 @@ impl Timer {
             | Message::OpenRecent
             | Message::BarMenu(_)
             | Message::OpenTile(_)
+            | Message::OpenJoin(_)
             | Message::OutlineKey { .. }
             | Message::OutlineRow(_)
             | Message::Pane(_)
             | Message::Larger(_)
             | Message::CloseLarger
             | Message::OpenLarger { .. }
-            | Message::LargerWidget
+            | Message::LargerWidget { .. }
             | Message::LargerLane(_)
             | Message::PaneMenu(_)
             | Message::PanelEdit(_)
@@ -187,7 +188,6 @@ impl Timer {
             | Message::Pasted { .. }
             | Message::PatchInfo(_)
             | Message::Patches(_)
-            | Message::IconMap { .. }
             | Message::Preferences(_)
             | Message::PressedOutside { .. }
             | Message::ProbeMenu(_)
@@ -281,7 +281,7 @@ impl Timers {
     ///
     /// The live choices' words are held for a whole period, so theirs counts
     /// from `now`: after a late turn, the next would otherwise change a word
-    /// that has just been set (zoom-to-icons.md, rule 20).
+    /// that has just been set (zoom.md, rule 22).
     pub(crate) fn taken(&mut self, timer: Timer, now: Instant) {
         let period = timer.period(self.frame);
         let due = &mut self.due[timer.index()];

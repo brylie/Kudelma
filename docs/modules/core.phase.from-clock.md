@@ -31,9 +31,9 @@ None.
 
 ## Panel
 
-11 by 4 grid units.
+11 by 6 grid units.
 
-- Phase ring face
+- Time trace face
 - Light: **Running** (`running`): Lit while the clock runs.
 - Light: **Fired** (`fired`): Flashes each time the trigger fires.
 
@@ -44,6 +44,12 @@ None.
 Use Clock to Phase when a clock arrives as triggers, from a drum machine or from another module, and you want more than its triggers. As a phase, the clock can be multiplied, shifted, bent, and read by anything with a phase input.
 
 **Try this:** patch **Phase** into [Phase Ratio](core.phase.ratio.md), set Multiply to 4, and take its **Trigger**. It fires four times for each trigger of the clock.
+
+## The picture
+
+The line is the phase, over the last 2 seconds, and the white dot is where it is now. The marks under it are the clocks that came in. Each ramp starts at a clock.
+
+**Gap** is the time between the last two clocks. The next ramp takes that long. A ramp that is cut short had its clock early, and one with a flat top had to wait.
 
 ## Example patch
 

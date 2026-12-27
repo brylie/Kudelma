@@ -564,6 +564,15 @@ fn the_mixers_faders_stand_over_their_mutes() {
     }
 }
 
+/// How tall `item` is when it is one capital letter: three quarters of its
+/// size, a little over a capital's height in the app's font. `None` for any
+/// other text.
+fn lone_capital_height(item: &kudelma_canvas::TextItem<'_>) -> Option<f32> {
+    let mut letters = item.content.chars();
+    let lone = letters.next().is_some_and(char::is_uppercase) && letters.next().is_none();
+    lone.then_some(item.size * 0.75)
+}
+
 /// No built-in tile cuts a port label or caption, and no two pieces of
 /// text on a tile overlap or touch, now that labels may grow into empty space
 /// beside them (#455). Resonance, Band-pass, High-pass, Hysteresis,
@@ -603,7 +612,15 @@ fn no_built_in_tile_text_is_cut_or_overlaps() {
             if item.content.ends_with('…') {
                 problems.push(format!("{} at {values:?}: {} is cut", d.id, item.content));
             }
-            let text = item.bounds();
+            let mut text = item.bounds();
+            // A line's box keeps room for letters that hang under the line. A
+            // capital alone has none, so its box is as tall as a capital:
+            // the letters of the mid and side meter stand closer than two
+            // lines do.
+            if let Some(capital) = lone_capital_height(&item) {
+                text.y += (text.height - capital) * 0.5;
+                text.height = capital;
+            }
             // At least one unit apart side by side, so two labels never
             // read as one.
             let spaced = kudelma_ui_core::Rect {
@@ -705,11 +722,13 @@ fn every_pointer_target_is_at_least_24_px() {
                             kudelma_canvas::Archetype::Lamps { .. }
                                 | kudelma_canvas::Archetype::Fork { .. }
                                 | kudelma_canvas::Archetype::Parts { .. }
+                                | kudelma_canvas::Archetype::LevelCurve { .. }
                         )
                 ) || matches!(
                     m.panel.widgets[i].kind,
                     kudelma_canvas::WidgetViewKind::Light { beside: Some(_), .. }
                         | kudelma_canvas::WidgetViewKind::PortMeter { .. }
+                        | kudelma_canvas::WidgetViewKind::PartsMeter { .. }
                 );
                 if let Some(rect) = m.widget_bounds(i).filter(|_| lamps) {
                     assert!(rect.y >= top, "{}: widget {i} under the header", m.title);

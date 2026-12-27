@@ -31,11 +31,13 @@ pub(super) static FACE: FaceSpec = FaceSpec {
             TraceLine::lane(TraceFrom::Output("falling")),
             TraceLine::lane(TraceFrom::Output("still")),
         ],
+        range: None,
         marks,
         levels: &["threshold"],
         // The Threshold knob's own range, so its least is the middle line.
         scale: TraceScale::BothWays {
             least: SLOPE.params[Slope::THRESHOLD].min,
         },
+        gap: None,
     }),
 };

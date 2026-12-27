@@ -825,9 +825,11 @@ static RANDOM_FACE: FaceSpec = FaceSpec {
     mode: Some("mode"),
     draws: FaceDraw::TimeTrace(TraceDraw {
         lines: &[TraceLine::output("out"), TraceLine::lane(TraceFrom::Input("trigger"))],
+        range: None,
         marks: random_marks,
         levels: &["low", "high"],
         scale: kudelma_core::TraceScale::Even,
+        gap: None,
     }),
 };
 
@@ -863,9 +865,11 @@ static SAMPLE_HOLD_FACE: FaceSpec = FaceSpec {
             TraceLine::output("out"),
             TraceLine::lane(TraceFrom::Input("trigger")),
         ],
+        range: None,
         marks: kudelma_core::no_marks,
         levels: &[],
         scale: kudelma_core::TraceScale::Even,
+        gap: None,
     }),
 };
 

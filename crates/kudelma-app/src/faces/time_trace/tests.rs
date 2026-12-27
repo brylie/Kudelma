@@ -283,3 +283,29 @@ fn the_slope_says_what_each_row_shows() {
         ]
     );
 }
+
+/// Clock to Phase names its phase and the clocks under it.
+#[test]
+fn clock_to_phase_names_its_phase_and_its_clocks() {
+    let d = &kudelma_modules::phase::FROM_CLOCK;
+    let words = lines_words(d, draw(d).lines);
+    assert_eq!(words, ["Phase over the last 2 seconds.", "Clock under it."]);
+}
+
+/// Clock to Phase says the gap it measured, first of what it reads.
+#[test]
+fn clock_to_phase_says_its_gap() {
+    use kudelma_canvas::time_trace::Gap;
+    let (controller, id) = crate::faces::tests::one(&kudelma_modules::phase::FROM_CLOCK);
+    let mut app = crate::tests::app();
+    let node = controller.graph().node(id).unwrap();
+    let mut said = |gap| {
+        app.session.values.set_gap_live(id.0, 0, gap);
+        app.trace_live_words(id.0, 0, node)[0].clone()
+    };
+    assert_eq!(said(Gap::Stopped), "Stopped.");
+    assert_eq!(said(Gap::Measuring), "Measuring.");
+    assert_eq!(said(gap(0.5)), "Gap 500 ms.");
+    assert_eq!(said(gap(0.020_83)), "Gap 20.8 ms.");
+    assert_eq!((gap(0.0), gap(-1.0)), (Gap::Stopped, Gap::Measuring));
+}

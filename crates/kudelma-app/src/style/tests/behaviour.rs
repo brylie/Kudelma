@@ -28,6 +28,12 @@ const fn behaviour(file: &'static str, name: &'static str, reason: &'static str)
 
 /// Every behaviour constant, in blocks by the issue that listed it.
 pub(super) const BEHAVIOUR: &[Behaviour] = &[
+    // Joining two modules (join.md).
+    behaviour(
+        "crates/kudelma-canvas/src/input/join.rs",
+        "APART",
+        "how far apart two tiles still offer a join, in grid units: a gesture",
+    ),
     // #942: the list as the literal rule found the code.
     behaviour(
         "crates/kudelma-app/src/bench.rs",
@@ -58,11 +64,6 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "crates/kudelma-app/src/module_sheet.rs",
         "SAMPLE_RATE",
         "the rate a module sheet's test run plays at: a signal",
-    ),
-    behaviour(
-        "crates/kudelma-app/src/module_sheet.rs",
-        "HEADER_SHARE",
-        "how far below the Reduced step a module sheet looks: the camera",
     ),
     behaviour(
         "crates/kudelma-app/src/module_sheet/cases.rs",
@@ -501,12 +502,6 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "REPEAT_STOP",
         "one stop of a step's repeat as a cell's value: the data's range",
     ),
-    // Zoom to icons: the gap between the two edges.
-    behaviour(
-        "crates/kudelma-canvas/src/input/icons.rs",
-        "BACK_IN",
-        "how much farther in than the way out the zoom must go to leave icons view: a gesture",
-    ),
     // #1352: the voice fan.
     behaviour(
         "crates/kudelma-app/src/faces/fan.rs",
@@ -517,6 +512,11 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "crates/kudelma-app/src/faces/fan.rs",
         "LEAST",
         "the shortest of Voice Spread's axes, as a share of the control's range: measuring",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/level_curve.rs",
+        "LEAST",
+        "the least level at which a voice sounds, so it has a dot: measuring",
     ),
     // #1352: the pitch line.
     behaviour(
@@ -671,6 +671,41 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "where the hand's way lies under a shell, as a share of the plot: the picture's own shape, not a size in px",
     ),
     behaviour(
+        "crates/kudelma-canvas/src/face/body/bar.rs",
+        "LINE",
+        "where a struck bar lies in its plot, as a share: the picture's shape",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/body/bar.rs",
+        "REACH",
+        "the widest swing as a share of the plot: what the picture means",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/body/bar.rs",
+        "FULL",
+        "how an arch rises along a bar: the picture's shape",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/body/bar.rs",
+        "APART",
+        "how far under a bar its tube stands, as a share of the plot: the picture's shape",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/body/bar.rs",
+        "DISC_TALL",
+        "how round a tube's disc looks from the side: the picture's shape",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/mallet.rs",
+        "SINKS_MOST",
+        "how much of a thin bar a head may cover, as a share: the picture's shape",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/module_sheet/cases/struck.rs",
+        "STROKE",
+        "how long a sheet's drum plays, in seconds, to show it just after a stroke",
+    ),
+    behaviour(
         "crates/kudelma-canvas/src/face/bells.rs",
         "BODY",
         "the share of a bell's plot its body takes: the picture's own shape, not a size in px",
@@ -731,6 +766,21 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
     ),
     // #1350: the slice and the stems forms.
     behaviour(
+        "crates/kudelma-app/src/faces/circle.rs",
+        "STILL_TURN",
+        "where the dot holds on the circle with reduced motion, as a share of a turn: behaviour",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/circle.rs",
+        "LEAST",
+        "the smallest level that draws a circle: a number tolerance",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/circle.rs",
+        "MOST_DASHES",
+        "how many dashes an arm of the circle has at most: a count",
+    ),
+    behaviour(
         "crates/kudelma-app/src/faces/slice.rs",
         "SCROLLS",
         "the shortest axis whose sound scrolls, in seconds: behaviour (module-faces.md, The slice form)",
@@ -770,5 +820,10 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "crates/kudelma-app/src/time_traces.rs",
         "BELOW_ZERO",
         "how far under 0 a line goes before its row shows both sides: a signal threshold",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/field.rs",
+        "APART",
+        "how far the place or width in use must be from the set one to count as moved, as a share of its range: measuring",
     ),
 ];

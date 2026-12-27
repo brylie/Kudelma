@@ -19,6 +19,7 @@ pub(crate) mod dashes;
 mod face_live;
 mod live_curves;
 mod meter;
+pub(crate) mod parts_meter;
 mod port_meter;
 mod range_cell;
 mod readout;
@@ -414,10 +415,20 @@ pub struct PanelValues {
     /// Where each transfer face's input lands now (module-faces.md, The
     /// level form).
     transfer_live: HashMap<(u32, usize), crate::TransferLive>,
+    /// What each circle face shows now (module-faces.md, The stereo
+    /// circle face).
+    circle_live: HashMap<(u32, usize), crate::CircleLive>,
+    /// What each stereo field face shows now (module-faces.md, The stereo
+    /// field face).
+    field_live: HashMap<(u32, usize), crate::FieldLive>,
     bar_live: HashMap<(u32, usize), crate::BarLive>,
+    /// The gap each trace that follows a clock says.
+    gap_live: HashMap<(u32, usize), crate::time_trace::Gap>,
     /// How lit each lamp column's cells are now (module-faces.md, The lamp
     /// column).
     lamps_live: HashMap<(u32, usize), crate::LampsLive>,
+    /// Each voice's level on a level curve.
+    levels_live: HashMap<(u32, usize), crate::LevelsLive>,
     /// What each face of voice cells shows now, by module and widget.
     voices_live: HashMap<(u32, usize), crate::VoicesLive>,
     /// What each face of part cells shows now, by module and widget.
@@ -490,8 +501,12 @@ impl PanelValues {
             contour_live: HashMap::new(),
             taps_live: HashMap::new(),
             transfer_live: HashMap::new(),
+            circle_live: HashMap::new(),
+            field_live: HashMap::new(),
             bar_live: HashMap::new(),
+            gap_live: HashMap::new(),
             lamps_live: HashMap::new(),
+            levels_live: HashMap::new(),
             voices_live: HashMap::new(),
             parts_live: HashMap::new(),
             slice_live: HashMap::new(),
@@ -821,11 +836,7 @@ impl ControlGeometry {
         let mut images = Vec::new();
         // A tile at the header-and-jacks step draws no control
         // (visual-system.md, Level of detail).
-        for module in scene
-            .modules()
-            .iter()
-            .filter(|m| steps.of(m.id) != crate::Detail::HeaderAndJacks)
-        {
+        for module in scene.modules().iter().filter(|m| steps.of(m.id).has_parts()) {
             // A group is a border, under its widgets (panels.md, Groups).
             for rect in (0..module.panel.frames.len()).filter_map(|i| module.frame_bounds(i)) {
                 shapes.push(Shape::new(
@@ -1227,11 +1238,17 @@ impl ControlGeometry {
                         // down mark (panel-widgets.md, App list).
                         if !opens_nothing(widget) {
                             let controls = &style.canvas.controls;
-                            let arrow_x = box_rect.x + box_rect.width - controls.arrow_inset;
-                            let centre = Point::new(arrow_x + controls.arrow[0] * 0.5, box_rect.center_y());
+                            let end = box_rect.x + box_rect.width;
+                            // A row's list is narrow, so its mark is smaller
+                            // and nearer the edge.
+                            let (x, base) = match widget.kind.list_lane() {
+                                Some(_) => (end - controls.lane_list_text[1] * 0.5, controls.lane_list_arrow),
+                                None => (end - controls.arrow_inset + controls.arrow[0] * 0.5, controls.arrow[0]),
+                            };
+                            let centre = Point::new(x, box_rect.center_y());
                             // A plain triangle: three stacked strokes read as
                             // a filter sign at 200%.
-                            shapes.extend(triangle(centre, Pointing::Down, controls.arrow[0], style));
+                            shapes.extend(triangle(centre, Pointing::Down, base, style));
                         }
                     }
                     WidgetViewKind::TwoWay { .. } => {
@@ -1386,6 +1403,7 @@ impl ControlGeometry {
                         }
                     }
                     WidgetViewKind::PortMeter { .. } => shapes.extend(port_meter::shapes(rect, value, style)),
+                    WidgetViewKind::PartsMeter { .. } => shapes.extend(parts_meter::shapes(rect, value, style)),
                     WidgetViewKind::Shape { signal, .. } => {
                         // The signal colour of the output it describes, as a
                         // face's curve takes; dim text with none bound.
@@ -1769,6 +1787,7 @@ fn modulation_dot(kind: &WidgetViewKind, rect: Rect, mark: ModulationMark, style
             | WidgetViewKind::Readout { .. }
             | WidgetViewKind::Meter { .. }
             | WidgetViewKind::PortMeter { .. }
+            | WidgetViewKind::PartsMeter { .. }
             | WidgetViewKind::Scope { .. }
             | WidgetViewKind::LevelHistory
             | WidgetViewKind::Spectrum
@@ -2134,6 +2153,7 @@ pub fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (Rect, f3
         | WidgetViewKind::Readout { .. }
         | WidgetViewKind::Meter { .. }
         | WidgetViewKind::PortMeter { .. }
+        | WidgetViewKind::PartsMeter { .. }
         | WidgetViewKind::Scope { .. }
         | WidgetViewKind::LevelHistory
         | WidgetViewKind::Spectrum

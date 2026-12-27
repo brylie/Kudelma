@@ -43,6 +43,7 @@ pub mod fx;
 pub mod gate;
 mod history;
 pub mod io;
+mod joins;
 pub mod level;
 pub mod lfo;
 pub mod logic;
@@ -166,8 +167,8 @@ pub static INTERNAL: &[&ModuleDescriptor] = &[
     &structure::modes::SELECT,
 ];
 
-/// Adds every built-in module, the internal modules, and every initial
-/// role to a registry.
+/// Adds every built-in module, the internal modules, every initial role,
+/// and what the modules' ports are for when they are joined, to a registry.
 pub fn register_all(registry: &mut Registry) -> Result<(), KudelmaError> {
     for role in kudelma_core::roles::ALL {
         registry.register_role(role)?;
@@ -178,6 +179,9 @@ pub fn register_all(registry: &mut Registry) -> Result<(), KudelmaError> {
         } else {
             registry.register(descriptor)?;
         }
+    }
+    for marks in joins::JOINS {
+        registry.mark_joins(marks)?;
     }
     Ok(())
 }

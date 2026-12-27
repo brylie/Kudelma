@@ -23,8 +23,10 @@ pub(super) static FACE: FaceSpec = FaceSpec {
             TraceLine::output("out"),
             TraceLine::lane(TraceFrom::Output("gate")),
         ],
+        range: None,
         marks,
         levels: &["threshold"],
         scale: TraceScale::Decibels,
+        gap: None,
     }),
 };

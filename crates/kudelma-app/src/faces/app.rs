@@ -343,11 +343,15 @@ impl crate::App {
                 | FaceDraw::Bar(_)
                 | FaceDraw::Lamps(_)
                 | FaceDraw::Fork(_)
+                | FaceDraw::LevelCurve(_)
                 | FaceDraw::Transfer(_)
+                | FaceDraw::Circle(_)
+                | FaceDraw::Field(_)
                 | FaceDraw::Slice(_)
                 | FaceDraw::Stems(_)
                 | FaceDraw::Waveform(_) => true,
                 FaceDraw::Taps { edge, sweep, .. } => edge.is_some() || sweep.is_some(),
+                FaceDraw::TimeTrace(draw) => draw.gap.is_some(),
                 FaceDraw::NumberLine { .. }
                 | FaceDraw::ResponseCurve { .. }
                 | FaceDraw::Measured { .. }
@@ -356,7 +360,6 @@ impl crate::App {
                 | FaceDraw::Slopes(_)
                 | FaceDraw::Sweep(_)
                 | FaceDraw::ChordKeys { .. }
-                | FaceDraw::TimeTrace(_)
                 | FaceDraw::Notes(_)
                 | FaceDraw::Voices(_)
                 | FaceDraw::Parts(_)
@@ -436,7 +439,12 @@ impl crate::App {
             };
             self.session.controller.graph().source_of(to).is_some()
         });
-        time_trace::live_words(d, (draw.lines, draw.scale), now, &adds)
+        let mut words = time_trace::live_words(d, (draw.lines, draw.scale), now, &adds);
+        if draw.gap.is_some() {
+            let gap = self.session.values.gap_live(module, widget).unwrap_or_default();
+            words.insert(0, format!("{}.", gap.words()));
+        }
+        words
     }
 
     /// A measured face's description: its words from the spectrum now,
@@ -504,20 +512,7 @@ impl crate::App {
         match face.draws {
             FaceDraw::Notes(_) => return Some(notes_line(controller, (id, node), face, tempo)),
             FaceDraw::NumberLine { form } => {
-                let readings = self.face_readings();
-                let now = number_line::inputs_now(controller, id, &form, &readings);
-                match form {
-                    kudelma_core::LineForm::Pitch(draw) => {
-                        let live = notes::live_params(controller, id, node);
-                        let params = live.as_deref().unwrap_or(&node.params);
-                        let scale = pitch_line::scale_now(controller);
-                        line.extend(pitch_line::shown(&draw, node, params, &scale, &now, None).1.words);
-                    }
-                    _ => line.extend(number_line::live_words(d, &form, node, &now)),
-                }
-                if voices(controller, id) > 1 {
-                    line.push(VOICE_ONE.to_string());
-                }
+                line.extend(self.number_line_words((id, node), &form));
                 return Some(line.join(" "));
             }
             FaceDraw::PhaseRing { form } => {
@@ -596,6 +591,11 @@ impl crate::App {
                 line.push(fork::now_words(controller, (id, d, face), &live));
                 return Some(line.join(" "));
             }
+            FaceDraw::LevelCurve(draw) => {
+                let live = level_curve::live(controller, (id, node, widget, face), &draw, &self.face_readings());
+                line.push(level_curve::live_words(&draw, &node.params, live.as_ref()));
+                return Some(line.join(" "));
+            }
             FaceDraw::Transfer(_) => {
                 line.push(transfer::live_words(
                     face,
@@ -622,6 +622,14 @@ impl crate::App {
                     &self.face_readings(),
                 ));
             }
+            FaceDraw::Circle(draw) => {
+                let shown = (widget, face, draw);
+                return Some(circle::whole_line(controller, (id, node), shown, &self.face_readings()));
+            }
+            FaceDraw::Field(draw) => {
+                let shown = (widget, face, draw);
+                return Some(field::whole_line(controller, (id, node), shown, &self.face_readings()));
+            }
             FaceDraw::Slopes(draw) => {
                 return Some(slopes::whole_line(controller, (id, node), face, draw));
             }
@@ -629,6 +637,25 @@ impl crate::App {
         }
         line.extend(self.handle_sentences((id, node), widget, face, tempo));
         Some(line.join(" "))
+    }
+
+    /// What a number line of module `id` shows now, a sentence each.
+    fn number_line_words(&self, (id, node): (ModuleId, &Node), form: &kudelma_core::LineForm) -> Vec<String> {
+        let controller = &self.session.controller;
+        let now = number_line::inputs_now(controller, id, form, &self.face_readings());
+        let mut words = match form {
+            kudelma_core::LineForm::Pitch(draw) => {
+                let live = notes::live_params(controller, id, node);
+                let params = live.as_deref().unwrap_or(&node.params);
+                let scale = pitch_line::scale_now(controller);
+                pitch_line::shown(draw, node, params, &scale, &now, None).1.words
+            }
+            _ => number_line::live_words(node.descriptor, form, node, &now),
+        };
+        if voices(controller, id) > 1 {
+            words.push(VOICE_ONE.to_string());
+        }
+        words
     }
 
     /// What moves each handle of the response curve `face` of module `id` now,
