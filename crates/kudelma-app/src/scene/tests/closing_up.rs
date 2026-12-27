@@ -450,7 +450,9 @@ fn every_built_in_panel_lays_out_as_before_when_resized() {
                 }
                 // So does a meter in a port row (module-faces.md, The meter in
                 // a port row).
-                if let kudelma_canvas::WidgetViewKind::PortMeter { .. } = tile.panel.widgets[index].kind {
+                if let kudelma_canvas::WidgetViewKind::PortMeter { .. }
+                | kudelma_canvas::WidgetViewKind::PartsMeter { .. } = tile.panel.widgets[index].kind
+                {
                     let rect = tile.widget_bounds(index).expect("a meter in a port row has bounds");
                     assert_eq!(rect.height, kudelma_canvas::ROW, "{kind} at {size:?}");
                     continue;

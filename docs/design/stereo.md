@@ -167,7 +167,7 @@ Stereo Join and Stereo Split are in rule 21. The stereo tool has four more modul
 - *Why the factor 1/2, not 1/√2:* the mid is then the same mean a stereo cable downmixes to (rule 11), so the mid of a mono source is the source itself.
 - *Why two mono cables, as Stereo Split and Stereo Join have, not mid and side on one stereo cable:* a stereo cable means left and right everywhere else. A meter, a downmix, or Audio Out would read mid and side as sides. Two mono cables say what they carry, and any mono module can work on one part, such as a filter on the side only.
 
-**Faces:** Pan and Width have [the stereo field face](module-faces.md#the-stereo-field-face). Mid/Side Split and Mid/Side Join show levels when that archetype is built ([module faces](module-faces.md), [#951](https://github.com/brylie/LoomDSP/issues/951)). The explainer is [Mid and side](../learn/stereo-cables.md#mid-and-side).
+**Faces:** Pan and Width have [the stereo field face](module-faces.md#the-stereo-field-face). Mid/Side Split and Mid/Side Join have [the mid and side meter](module-faces.md#the-mid-and-side-meter). The explainer is [Mid and side](../learn/stereo-cables.md#mid-and-side).
 
 ### Cost
 

@@ -19,6 +19,7 @@ pub(crate) mod dashes;
 mod face_live;
 mod live_curves;
 mod meter;
+pub(crate) mod parts_meter;
 mod port_meter;
 mod range_cell;
 mod readout;
@@ -1394,6 +1395,7 @@ impl ControlGeometry {
                         }
                     }
                     WidgetViewKind::PortMeter { .. } => shapes.extend(port_meter::shapes(rect, value, style)),
+                    WidgetViewKind::PartsMeter { .. } => shapes.extend(parts_meter::shapes(rect, value, style)),
                     WidgetViewKind::Shape { signal, .. } => {
                         // The signal colour of the output it describes, as a
                         // face's curve takes; dim text with none bound.
@@ -1777,6 +1779,7 @@ fn modulation_dot(kind: &WidgetViewKind, rect: Rect, mark: ModulationMark, style
             | WidgetViewKind::Readout { .. }
             | WidgetViewKind::Meter { .. }
             | WidgetViewKind::PortMeter { .. }
+            | WidgetViewKind::PartsMeter { .. }
             | WidgetViewKind::Scope { .. }
             | WidgetViewKind::LevelHistory
             | WidgetViewKind::Spectrum
@@ -2142,6 +2145,7 @@ pub fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (Rect, f3
         | WidgetViewKind::Readout { .. }
         | WidgetViewKind::Meter { .. }
         | WidgetViewKind::PortMeter { .. }
+        | WidgetViewKind::PartsMeter { .. }
         | WidgetViewKind::Scope { .. }
         | WidgetViewKind::LevelHistory
         | WidgetViewKind::Spectrum

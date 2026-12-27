@@ -81,6 +81,10 @@ pub enum KudelmaError {
     /// only (telemetry.md, How it works, step 3).
     #[error("what module {0} plays can be metered, not drawn as a scope")]
     PlayedIsMeterOnly(ModuleId),
+    /// A scope asked for on two parts read as one, which have a meter only
+    /// (telemetry.md, How it works, step 3).
+    #[error("the parts module {0} shows can be metered, not drawn as a scope")]
+    PartsAreMeterOnly(ModuleId),
     /// A module ID is already used.
     #[error("module id {0} is already in use")]
     DuplicateModuleId(ModuleId),

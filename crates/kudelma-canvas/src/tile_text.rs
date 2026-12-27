@@ -254,6 +254,10 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
         let Some(rect) = module.widget_bounds(index) else {
             continue;
         };
+        if matches!(widget.kind, WidgetViewKind::PartsMeter { .. }) {
+            parts_letters(index, rect, style, &mut f);
+            continue;
+        }
         let y = caption_y(&widget.kind, rect, style);
         // A switch on a face has its name to its left, on its line,
         // ending a small gap before the track.
@@ -955,6 +959,22 @@ fn joiner_place<'a>(
     Some((mark, Point::new(x, left.center_y())))
 }
 
+/// The letters of a mid and side meter, each before its bar (module-faces.md,
+/// The mid and side meter).
+fn parts_letters<'a>(index: usize, rect: Rect, style: &Style, f: &mut impl FnMut(TextItem<'a>)) {
+    for (part, letter) in crate::controls::parts_meter::LETTERS.into_iter().enumerate() {
+        let (anchor, width) = crate::controls::parts_meter::letter(rect, part, style);
+        f(TextItem {
+            kind: TextKind::Option(index, part),
+            content: Cow::Borrowed(letter),
+            anchor,
+            align: Align::Center,
+            size: style.faces.parts_meter.letter,
+            width,
+        });
+    }
+}
+
 /// Whether a widget has no caption because its port's label names it: a lamp
 /// beside a jack or a meter in a port row (module-faces.md, A lamp beside one
 /// jack; The meter in a port row).
@@ -1027,7 +1047,10 @@ fn caption_y(kind: &WidgetViewKind, rect: Rect, style: &Style) -> f32 {
         // A note's text is its caption, in its one row. A face has no
         // caption: its words are its own (module-faces.md).
         // A meter in a port row has no caption either.
-        WidgetViewKind::Note { .. } | WidgetViewKind::Face(_) | WidgetViewKind::PortMeter { .. } => rect.center_y(),
+        WidgetViewKind::Note { .. }
+        | WidgetViewKind::Face(_)
+        | WidgetViewKind::PortMeter { .. }
+        | WidgetViewKind::PartsMeter { .. } => rect.center_y(),
         // No caption: the name on the C key says where the keys are
         // (panel-widgets.md, Keys).
         // Nor on rule squares: the Rule number under them has the name.

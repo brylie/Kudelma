@@ -47,6 +47,7 @@ mod markov_learner;
 mod matched_bell;
 mod math_stereo;
 mod melody_builtins;
+mod mid_side_level;
 mod midi_inputs;
 mod midi_learn;
 mod mixer_solo;

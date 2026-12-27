@@ -1090,7 +1090,28 @@ A small stereo meter that lies in the empty half of a port row. Audio Out has it
 - **Screen reader.** The same words, never through a live region: the first line is the meter's name, and the second its description, as for every stereo meter, since two bars have no single value. Before any signal, or after a reset with none since, it says "No peak yet.", because a meter with no words says nothing at all.
 - **Zoom.** Whole at the Full and Reduced steps. Not drawn at the header-and-jacks step, as every meter.
 - **Reduced motion** changes nothing, as for every meter.
-- **Out of scope.** The level after the output safety stage and the limiter's activity, for the stats bar. A meter on Stereo Join, Stereo Split (today Join and Split), and Mid/Side (their own items in issue 1350, which can reuse this one). Showing Audio Out's meter on a sub-patch's surface or the front panel.
+- **Out of scope.** The level after the output safety stage and the limiter's activity, for the stats bar. A meter on Stereo Join and Stereo Split. Showing Audio Out's meter on a sub-patch's surface or the front panel.
+
+#### Mute's meter
+
+**Status:** Agreed. Code: `Widget::port_meter_in_row` in `kudelma-core`.
+
+Mute has the same meter for its `Out`, in the free half of the `Mute gate` row. *Why there:* its first row holds a port on both sides, and the gate's row has room under `Out`, so the tile keeps its size. It reads the output after the fade, so while Mute silences the sound the bars fall with the fade to an empty, dark well. The player sees the fade happen, and not only that the button is on. Its hover text and its name are "Level after the mute". Everything else is as above.
+
+#### The mid and side meter
+
+**Status:** Agreed. Code: `Widget::parts_meter` in `kudelma-core`, `controls/parts_meter.rs` in `kudelma-canvas`.
+
+Mid/Side Split and Mid/Side Join have a meter of the two parts of a stereo sound: what both sides share, and how they differ. *Why the parts and not left and right:* these modules turn one pair into the other, and a player uses them to ask "how wide is it?". The answer is how long the side bar is against the mid bar.
+
+- **Where it stands.** In the empty half of the `Side` row: left of the output on Mid/Side Split, right of the input on Mid/Side Join. Neither tile grows.
+- **What it reads.** Mid/Side Split's reads its outputs `Mid` and `Side`. Mid/Side Join's reads its stereo `Out`, and takes the parts from it frame by frame: half the sum of the two sides, and half their difference. Both show voice 1 of a cable that carries several, as every meter on an output does.
+- **The bars.** Two bars, `M` over `S`, each with its letter at its left inside the well, so no one reads them as left and right. They grow, rise, and fall as the bars above, from -60 dB to 0 dB, in the same colours.
+- **A mono sound** has no side part, so its `S` bar is empty.
+- **No clip light and no peak to reset.** The parts are not what leaves the patch, so 0 dB is no limit for them.
+- **Sizes,** in `faces.parts_meter`: a well 98 px wide and 24 px high, so it covers the same width as the meter above with its light. The letters are 12 px, the least size for text.
+- **Hover text and screen reader.** The name is "Mid and side levels". The value is "Mid −12.0 dB, Side −30.5 dB.", with the levels as the bars show them. A part under -60 dB is "silent". With a mid part and no side part it adds "Mono: no Side." With neither it says "Silent."
+- **Zoom, focus, and reduced motion** are as for the meter above. The letters go with the captions at the Reduced step, and the bars stay.
 
 ### The contour form
 
@@ -1953,6 +1974,16 @@ The time trace, with [#951](https://github.com/brylie/LoomDSP/issues/951) (Agree
 - [x] The registry refuses the meter where the other half of the row holds a port, and one bound to a port the module does not have (`a_meter_stands_in_a_row_with_an_empty_half`, `a_port_meter_needs_its_port_and_its_room`).
 - [x] The hover text and the spoken value say the words above (`the_meter_says_its_peak_and_what_it_reached`).
 - [x] The output is bit-identical with the meter on screen and off (`a_played_probe_only_reads`).
+
+### Acceptance criteria: Mute's meter, and the mid and side meter
+
+- [x] Mute's meter stands in the `Mute gate` row, reads the output after the fade, and falls to empty while muted (`mutes_meter_stands_in_the_gates_row`, `a_muted_sound_reads_nothing`).
+- [x] Mid/Side Split's meter reads its two outputs, and Mid/Side Join's the half sum and half difference of its output (`both_meters_read_mid_and_side`).
+- [x] A mono sound shows an empty `S` bar and says "Mono: no Side" (`a_mono_sound_has_no_side_bar`, `the_words_name_both_parts`).
+- [x] The three tiles keep their size, and every port keeps its place (`each_module_meters_its_parts`, `mutes_meter_stands_in_the_gates_row`).
+- [x] The registry refuses a mid and side meter where the other half of the row holds a port, and one on an output that is missing or, with no side output named, not stereo (`a_parts_meter_needs_its_outputs_and_its_room`).
+- [x] No **Reset clip** is offered on a mid and side meter (`each_module_meters_its_parts`).
+- [x] The modules sound the same, bit for bit (`the_part_meters_only_read`, and the reference renders).
 
 The note picture (Agreed):
 

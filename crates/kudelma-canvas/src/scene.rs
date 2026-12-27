@@ -344,6 +344,14 @@ pub enum WidgetViewKind {
         /// The port whose row it is in, on its side.
         port: usize,
     },
+    /// A meter of a stereo sound's mid and side parts, in the empty half of a
+    /// port's row (module-faces.md, The mid and side meter).
+    PartsMeter {
+        /// True when the port is an output, so the meter is in the left half.
+        output: bool,
+        /// The port whose row it is in, on its side.
+        port: usize,
+    },
     /// A scope: a frame, and the trace the app sets in
     /// [`crate::ScopeTraces`].
     Scope {
@@ -527,7 +535,7 @@ impl WidgetView {
             } => (*width, *height + u8::from(*status)),
             WidgetViewKind::Meter { .. } => (3, 6),
             // It stands in a port row, not on the panel's grid.
-            WidgetViewKind::PortMeter { .. } => (0, 0),
+            WidgetViewKind::PortMeter { .. } | WidgetViewKind::PartsMeter { .. } => (0, 0),
             WidgetViewKind::Scope { .. } => (9, 5),
             WidgetViewKind::LevelHistory => (9, 6),
             WidgetViewKind::Spectrum => (9, 5),
@@ -591,6 +599,7 @@ impl WidgetView {
                     | WidgetViewKind::Readout { .. }
                     | WidgetViewKind::Meter { .. }
                     | WidgetViewKind::PortMeter { .. }
+                    | WidgetViewKind::PartsMeter { .. }
                     | WidgetViewKind::Scope { .. }
                     | WidgetViewKind::LevelHistory
                     | WidgetViewKind::Spectrum
@@ -982,7 +991,7 @@ impl ModuleView {
         if let Some(bounds) = self.port_widget_bounds(&widget.kind) {
             return bounds;
         }
-        if let WidgetViewKind::PortMeter { output, port } = widget.kind {
+        if let WidgetViewKind::PortMeter { output, port } | WidgetViewKind::PartsMeter { output, port } = widget.kind {
             return Some(self.port_meter_bounds(output, port));
         }
         let origin = self.panel_origin();

@@ -995,6 +995,16 @@ impl CanvasModel<'_> {
                     {
                         (label_px, self.style.surfaces.text_dim, Weight::Regular)
                     }
+                    // The letters of a mid and side meter name its bars, so
+                    // they are quieter than the bars.
+                    TextKind::Option(widget, _)
+                        if matches!(
+                            module.panel.widgets.get(widget).map(|w| &w.kind),
+                            Some(WidgetViewKind::PartsMeter { .. })
+                        ) =>
+                    {
+                        (item.size * zoom, self.style.surfaces.text_dim, Weight::Regular)
+                    }
                     TextKind::Option(..) => (label_px, self.style.surfaces.text, Weight::Regular),
                     // A grid with chord lists and nothing in its lane asks
                     // for a root in its caption row while the scrollbar

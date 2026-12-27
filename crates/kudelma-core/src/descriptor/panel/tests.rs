@@ -1094,6 +1094,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             | WidgetKind::Ring { .. }
             | WidgetKind::Readout { .. }
             | WidgetKind::Meter
+            | WidgetKind::PartsMeter { .. }
             | WidgetKind::Scope
             | WidgetKind::LevelHistory
             | WidgetKind::Spectrum
@@ -1146,6 +1147,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             lines: 0,
         },
         WidgetKind::Meter,
+        WidgetKind::PartsMeter { side: None },
         WidgetKind::Scope,
         WidgetKind::LevelHistory,
         WidgetKind::Spectrum,

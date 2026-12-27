@@ -28,11 +28,17 @@ Makes a stereo cable from a mid part and a side part: left is mid plus side, rig
 
 None.
 
+## Panel
+
+- Mid and side meter: the two parts of **Out** (`out`)
+
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 
 Use it after [Mid/Side Split](core.mix.mid-side-split.md), to turn a mid and a side part back into left and right. Split then Join gives the stereo cable back. A mid alone, with nothing on **Side**, gives the same signal on both sides.
+
+The meter beside **Side** shows both parts of the sound it makes: **M** is the mid and **S** the side. The longer S is against M, the wider the sound. An empty S means the sound is mono.
 
 ## Example patch
 
