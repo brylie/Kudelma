@@ -310,3 +310,67 @@ fn a_hanging_dot_keeps_its_lift_for_the_drag() {
     drag(&mut ui, 0.8, Some(Lift::Below), None);
     drag(&mut ui, 0.0, None, Some(Lift::Below));
 }
+
+/// A time trace's axis holds still from the first move of its handle to the
+/// release: a trace that asks for a wider one meanwhile finds it held, and the
+/// handle goes to the trace's own axis when it is let go (module-faces.md,
+/// Handles on a time trace).
+#[test]
+fn a_drag_holds_a_time_traces_axis() {
+    use crate::Message;
+    use kudelma_canvas::{CanvasEvent, ControlPart};
+    use kudelma_modules::logic::COMPARE;
+    let mut ui = Ui::open("sine.ron");
+    let module = ui.app_mut().session.controller.add_module(&COMPARE).unwrap();
+    ui.app_mut().commit();
+    let _ = ui.redraw();
+    ui.centre_on(module.0);
+    let widgets = &COMPARE.panel.widgets;
+    let face = widgets.iter().position(|w| w.face_spec().is_some()).unwrap();
+    let knob = widgets.iter().position(|w| w.is_twin_of("threshold")).unwrap();
+    let place = |ui: &Ui| {
+        let value = ui.app().session.values.get(module.0, face).unwrap();
+        value.face.as_ref().unwrap().handles[0].y
+    };
+    let trace = |side: f32| {
+        let trace = kudelma_canvas::Trace {
+            axis: Some([-side, side]),
+            ..Default::default()
+        };
+        vec![((module.0, face), trace)]
+    };
+    let threshold = COMPARE.param_index("threshold").unwrap();
+    let set = |ui: &Ui| {
+        let graph = ui.app().session.controller.graph();
+        graph.node(module).unwrap().params[threshold]
+    };
+    ui.app_mut().take_time_traces(trace(2.0));
+    assert!(
+        (place(&ui) - (0.5 + set(&ui) / 4.0)).abs() < 1e-5,
+        "on the trace's axis"
+    );
+    let part = ControlPart::Main;
+    let send = |ui: &mut Ui, event| drop(ui.app_mut().send(Message::Canvas(event)));
+    send(&mut ui, CanvasEvent::GestureStart);
+    send(
+        &mut ui,
+        CanvasEvent::HoldAxis {
+            module: module.0,
+            widget: knob,
+            part,
+        },
+    );
+    send(
+        &mut ui,
+        CanvasEvent::SetControl {
+            module: module.0,
+            widget: knob,
+            part,
+            position: 0.75,
+        },
+    );
+    ui.app_mut().take_time_traces(trace(5.0));
+    assert!((place(&ui) - (0.5 + set(&ui) / 4.0)).abs() < 1e-5, "held");
+    send(&mut ui, CanvasEvent::GestureEnd);
+    assert!((place(&ui) - (0.5 + set(&ui) / 10.0)).abs() < 1e-5, "let go");
+}

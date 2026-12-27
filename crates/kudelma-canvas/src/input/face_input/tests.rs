@@ -2103,6 +2103,7 @@ mod shared_axis;
 mod standing;
 mod sweep_handles;
 mod thicker_curve;
+mod trace_handles;
 mod track_handles;
 
 /// Of two handles in one place, the later takes a press, unless it gives

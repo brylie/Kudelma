@@ -496,7 +496,7 @@ impl App {
             }
             CanvasEvent::HoldAxis { module, widget, part } => {
                 if let Some(target) = self.control_target(module, crate::surface::WidgetIndex(widget), part) {
-                    self.hold_fan_axis(target.module);
+                    self.hold_shown_axis(target.module);
                 }
             }
             CanvasEvent::SetControl {

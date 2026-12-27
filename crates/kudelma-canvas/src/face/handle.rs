@@ -220,6 +220,9 @@ pub(crate) fn marks(
     }
     let fill = colour(lit, value.line_colour(style), style);
     let mut shapes = guide(layout, value, (index, place), fill, style);
+    if lit && matches!(value.picture, FacePicture::TimeTrace) {
+        shapes.extend(super::time_trace::level_line(layout, place, fill, style));
+    }
     shapes.extend(tie(layout, place, fill, style));
     // A table's bar shows at rest too, so it keeps its size.
     let share = if lit || value.keeps_handle() {
