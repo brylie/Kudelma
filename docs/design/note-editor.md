@@ -48,7 +48,7 @@ The piano roll: where a player draws and changes the notes of a Note Cycle or a 
 | Drag on an empty place | Draws a note as long as the drag. A click gives one Snap step, or one beat while Snap is Off. The second click of a double-click there keeps the note: the first click drew it, and two quick clicks should not undo what one does. |
 | Drag a note, or its end | Moves it, or changes its length. All selected notes change by the same amount. |
 | Ctrl held (Cmd on a Mac) | Turns snapping the other way, as in the lanes |
-| Shift and a drag on an empty place | Selects with a box. Not built yet. |
+| Shift and a drag on an empty place | Selects with a box: every note it touches, along with those selected before, as Shift and a click add one. Escape puts the selection back. |
 | Shift and a click on a note | Adds it to the selection, or takes it away |
 | Double-click a note | Removes it |
 | Drag a velocity bar | Sets it. All selected notes change by the same amount. With Alt, a drag across draws a ramp. |

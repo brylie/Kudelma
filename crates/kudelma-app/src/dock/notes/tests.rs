@@ -213,6 +213,54 @@ fn shift_and_a_click_select_more() {
     assert!(!can_undo(&ui));
 }
 
+/// Shift and a drag on an empty place add every note the box touches, while it
+/// is drawn. It is no edit, and Escape puts the selection back.
+#[test]
+fn shift_and_a_drag_select_with_a_box() {
+    let notes = vec![
+        note(0.0, 0.0, 1.0),
+        note(4.0, 2.0, 1.0),
+        note(5.0, 4.0, 2.0),
+        note(9.0, 6.0, 1.0),
+    ];
+    let mut ui = opened(notes.clone());
+    let selected = |ui: &Ui| ui.app().session.dock.notes.selected.iter().copied().collect::<Vec<_>>();
+    let (from, to) = (at(&mut ui, 1.5, 3.0), at(&mut ui, 4.5, 6.0));
+    let _ = ui.hold(Modifiers::SHIFT);
+    let _ = ui.move_to(from);
+    let _ = ui.press();
+    let _ = ui.move_to(to);
+    let _ = ui.redraw();
+    assert_eq!(selected(&ui), [0, 1, 2], "the first was selected before");
+    let edge = kudelma_style::DARK.canvas.marquee_edge;
+    let dashes = |ui: &mut Ui| {
+        ui.painted_quads(Layer::Panels)
+            .iter()
+            .filter(|quad| quad.fill == edge)
+            .count()
+    };
+    let drawn = dashes(&mut ui);
+    assert!(drawn > 20, "the box shows");
+    // Back over the last one: it is out again.
+    let less = at(&mut ui, 3.5, 6.0);
+    let _ = ui.move_to(less);
+    let _ = ui.redraw();
+    assert_eq!(selected(&ui), [0, 1]);
+    let _ = ui.release();
+    let _ = ui.redraw();
+    assert_eq!(selected(&ui), [0, 1]);
+    assert!(dashes(&mut ui) < drawn, "the box is gone");
+    let _ = ui.move_to(from);
+    let _ = ui.press();
+    let _ = ui.move_to(to);
+    let _ = ui.tap(Key::Escape, Modifiers::SHIFT);
+    let _ = ui.release();
+    let _ = ui.redraw();
+    assert_eq!(selected(&ui), [0, 1], "Escape puts it back");
+    assert_eq!(notes_of(&ui, 1), notes);
+    assert!(!can_undo(&ui));
+}
+
 /// A double-click removes a note, as one step.
 #[test]
 fn a_double_click_removes_a_note() {

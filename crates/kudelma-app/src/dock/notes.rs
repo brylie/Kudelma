@@ -159,6 +159,9 @@ pub(crate) enum Message {
         /// The note the keys are on.
         at: Option<usize>,
     },
+    /// The box that Shift and a drag draws has these notes selected now. The
+    /// view stays where it is under it.
+    Boxed(BTreeSet<usize>),
     /// A drag makes the phrase these notes. The first of a drag opens its undo
     /// step.
     Put {
@@ -279,7 +282,7 @@ impl Editor for NoteEditor {
     }
 
     fn paint(&self, app: &App, bounds: Rect, painter: &mut dyn TextPainter) {
-        draw::paint(app, bounds, self.pointer.over(), painter);
+        draw::paint(app, bounds, self.pointer.over(), self.pointer.boxed(), painter);
     }
 
     fn cursor(&self, app: &App, moment: &Moment) -> Cursor {
@@ -479,6 +482,14 @@ impl App {
                 view.at = at;
                 self.arrow_event(ArrowEvent::End);
                 self.show_note();
+            }
+            Message::Boxed(notes) => {
+                self.arrow_event(ArrowEvent::End);
+                let view = &mut self.session.dock.notes;
+                view.held = false;
+                let in_time = || edits::in_time(phrase.notes()).into_iter();
+                view.at = (view.at.filter(|at| notes.contains(at))).or_else(|| in_time().find(|at| notes.contains(at)));
+                view.selected = notes;
             }
             Message::Put { notes, first, select } => self.put_notes(&phrase, notes, first, select),
             Message::Bars { bars, first } => self.put_bars(&phrase, bars, first),

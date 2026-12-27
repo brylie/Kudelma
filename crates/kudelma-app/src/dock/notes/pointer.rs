@@ -2,13 +2,13 @@
 //! drag is worked out from the notes as the press found them, so a drag that
 //! comes back undoes itself.
 
-use super::layout::Layout;
+use super::layout::{Layout, cut};
 use super::strip::Strip;
 use super::{Message, Phrase, edits, send};
 use crate::{App, style};
 use kudelma_core::Note;
 use kudelma_ui::{CustomEvent, Moment, Out, Used};
-use kudelma_ui_core::{Cursor, Key, KeyEvent, Point, PointerButton, PointerEvent, ScrollDelta};
+use kudelma_ui_core::{Cursor, Key, KeyEvent, Point, PointerButton, PointerEvent, Rect, ScrollDelta, Size};
 use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 
@@ -43,6 +43,8 @@ enum Doing {
     /// Moves the view by the strip's window, taken hold of this much time after
     /// the left edge of the view.
     Look(f32),
+    /// Selects the notes in a box, along with those that were selected.
+    Box,
 }
 
 /// A drag in flight.
@@ -71,6 +73,26 @@ pub(super) struct Pointer {
     clicked: Option<(usize, Instant)>,
     /// Where it is over the notes.
     over: Option<Point>,
+    /// The box of [`Doing::Box`], from where its drag began.
+    boxed: Option<Rect>,
+}
+
+/// The box between two corners.
+fn between(a: Point, b: Point) -> Rect {
+    Rect::new(
+        Point::new(a.x.min(b.x), a.y.min(b.y)),
+        Size::new((a.x - b.x).abs(), (a.y - b.y).abs()),
+    )
+}
+
+/// The notes that `area` touches, of those in view.
+fn touched(phrase: &Phrase, layout: &Layout, area: Rect) -> impl Iterator<Item = usize> {
+    let notes = phrase.notes().iter().enumerate();
+    notes.filter_map(move |(at, note)| {
+        let bar = layout.note(note);
+        let shows = layout.out_of_view(bar).is_none();
+        (shows && cut(bar, area).is_some()).then_some(at)
+    })
 }
 
 /// What is under `at`: a note and whether its end is, the last drawn first.
@@ -110,6 +132,11 @@ impl Pointer {
         self.over
     }
 
+    /// The box that a drag draws, to select what is in it.
+    pub(super) fn boxed(&self) -> Option<Rect> {
+        self.boxed
+    }
+
     /// True while a drag is on.
     pub(super) fn dragging(&self) -> bool {
         self.drag.is_some()
@@ -134,9 +161,16 @@ impl Pointer {
 
     /// Ends the drag with the notes as the press found them.
     fn give_up(&mut self, out: &mut Out<'_, crate::Message>) {
-        let Some(drag) = self.drag.take().filter(|drag| drag.edited) else {
+        self.boxed = None;
+        let Some(drag) = self.drag.take() else { return };
+        if drag.doing == Doing::Box {
+            out.redraw();
+            send(out, Message::Boxed(drag.chosen));
             return;
-        };
+        }
+        if !drag.edited {
+            return;
+        }
         if let Doing::End(_, was) = drag.doing {
             send(
                 out,
@@ -158,6 +192,7 @@ impl Pointer {
                 Doing::Move(_) | Doing::Look(_) => Cursor::Grabbing,
                 Doing::Draw | Doing::Resize(_) | Doing::End(..) => Cursor::ResizeHorizontal,
                 Doing::Velocity(_) | Doing::Ramp => Cursor::ResizeVertical,
+                Doing::Box => Cursor::Crosshair,
             };
         }
         let (Some(phrase), Some(at)) = (app.phrase(), moment.pointer) else {
@@ -201,6 +236,9 @@ impl Pointer {
                 Used::Yes
             }
             (CustomEvent::Pointer(PointerEvent::Released(PointerButton::Left)), _) => {
+                if self.boxed.take().is_some() {
+                    out.redraw();
+                }
                 if let Some(drag) = self.drag.take().filter(|drag| drag.edited) {
                     let ends = matches!(drag.doing, Doing::End(..));
                     send(out, if ends { Message::BarsDone } else { Message::Release });
@@ -286,8 +324,10 @@ impl Pointer {
                 send(out, Message::Select { notes, at: Some(note) });
                 (if end { Doing::Resize(note) } else { Doing::Move(note) }, chosen)
             }
-            // Shift on an empty place is for a box of notes.
-            None if moment.modifiers.shift => return Used::Yes,
+            None if moment.modifiers.shift => {
+                self.drag = Some(Drag::new(Doing::Box, at, phrase, selected.clone()));
+                return Used::Capture;
+            }
             None => {
                 let step = step(app, phrase, moment);
                 let time = layout.time(at.x).max(0.0);
@@ -395,6 +435,17 @@ impl Pointer {
                 let place = |at: Point| (at.x, layout.velocity(at.y));
                 let xs = layout.bars(&drag.found);
                 edits::ramped(&drag.found, &xs, place(drag.start), place(at))
+            }
+            Doing::Box => {
+                let area = cut(between(drag.start, at), layout.notes);
+                self.boxed = area;
+                out.redraw();
+                let mut notes = drag.chosen.clone();
+                notes.extend(area.into_iter().flat_map(|area| touched(phrase, layout, area)));
+                if notes != app.session.dock.notes.selected {
+                    send(out, Message::Boxed(notes));
+                }
+                return;
             }
             Doing::Look(grab) => {
                 if let Some(strip) = Strip::new(phrase, layout, &app.session.dock.notes) {

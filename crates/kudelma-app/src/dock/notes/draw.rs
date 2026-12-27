@@ -28,7 +28,7 @@ fn fill(rect: Rect, colour: Color, radius: f32) -> Quad {
 }
 
 /// Paints the phrase the dock shows, in `bounds`.
-pub(super) fn paint(app: &App, bounds: Rect, over: Option<Point>, painter: &mut dyn TextPainter) {
+pub(super) fn paint(app: &App, bounds: Rect, over: Option<Point>, boxed: Option<Rect>, painter: &mut dyn TextPainter) {
     let Some(phrase) = app.phrase() else { return };
     let view = &app.session.dock.notes;
     let layout = Layout::new(view, bounds);
@@ -65,6 +65,9 @@ pub(super) fn paint(app: &App, bounds: Rect, over: Option<Point>, painter: &mut 
     let on = view
         .at
         .filter(|_| view.below && app.dock_has_focus() && app.focus_by_key);
+    if let Some(area) = boxed {
+        selection_box(area, painter);
+    }
     velocities(&phrase, view, &layout, |at| now.sounds(at), on, painter);
     ruler(&phrase, &layout, bounds, painter);
     if let Some(loop_strip) = Strip::new(&phrase, &layout, view) {
@@ -84,6 +87,36 @@ pub(super) fn paint(app: &App, bounds: Rect, over: Option<Point>, painter: &mut 
         );
         if layout.notes.x <= tip.x {
             arrow(tip, Way::Down, style::DOCK.mark, DARK.faces.now, layout.ruler, painter);
+        }
+    }
+}
+
+/// The box that a drag draws to select notes: the canvas's own marquee.
+fn selection_box(area: Rect, painter: &mut dyn TextPainter) {
+    let canvas = &DARK.canvas;
+    painter.quad(fill(area, canvas.marquee, 0.0));
+    let wide = canvas.marquee_edge_width;
+    let [on, off] = canvas.marquee_dash;
+    let (right, bottom) = (area.x + area.width, area.y + area.height);
+    for across in [true, false] {
+        let long = if across { area.width } else { area.height };
+        let mut at = 0.0;
+        while at < long {
+            let dash = on.min(long - at);
+            let ends = if across {
+                [(area.x + at, area.y), (area.x + at, bottom - wide)]
+            } else {
+                [(area.x, area.y + at), (right - wide, area.y + at)]
+            };
+            let size = if across {
+                Size::new(dash, wide)
+            } else {
+                Size::new(wide, dash)
+            };
+            for (x, y) in ends {
+                painter.quad(fill(Rect::new(Point::new(x, y), size), canvas.marquee_edge, 0.0));
+            }
+            at += on + off;
         }
     }
 }
