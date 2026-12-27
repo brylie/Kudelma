@@ -106,7 +106,10 @@ impl Layout {
         );
         // The rows stop at the first and the last one, so nothing past them is
         // drawn while there is enough to fill the height.
-        let half = size.height / view.row * 0.5;
+        // A row is whole pixels high and starts on one, so its edges are
+        // sharp.
+        let row = view.row.round();
+        let half = size.height / row * 0.5;
         let (low, high) = (LOWEST - 0.5 + half, HIGHEST + 0.5 - half);
         Self {
             ruler: Rect::new(Point::new(left, bounds.y), Size::new(size.width, dock.ruler)),
@@ -114,11 +117,15 @@ impl Layout {
             notes: Rect::new(Point::new(left, top), size),
             from: view.from,
             span: view.span,
-            row_height: view.row,
-            middle: if low < high {
-                view.middle.clamp(low, high)
-            } else {
-                (low + high) * 0.5
+            row_height: row,
+            middle: {
+                let middle = if low < high {
+                    view.middle.clamp(low, high)
+                } else {
+                    (low + high) * 0.5
+                };
+                let edge = top + size.height * 0.5 + (middle - 0.5) * row;
+                middle + (edge.round() - edge) / row
             },
         }
     }

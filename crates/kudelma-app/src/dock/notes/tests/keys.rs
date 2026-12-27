@@ -178,13 +178,7 @@ fn space_plays_and_stops() {
     let runs = |ui: &Ui| {
         let controller = &ui.app().session.controller;
         let transport = controller.graph().node(controller.transport_module().unwrap()).unwrap();
-        let run = transport
-            .descriptor
-            .params
-            .iter()
-            .position(|param| param.name == "run")
-            .unwrap();
-        transport.params[run] >= 0.5
+        transport.params[kudelma_core::param_index!(kudelma_modules::transport::TRANSPORT, "run")] >= 0.5
     };
     let before = runs(&ui);
     tap(&mut ui, Key::Space, Modifiers::NONE);
@@ -192,4 +186,24 @@ fn space_plays_and_stops() {
     tap(&mut ui, Key::Space, Modifiers::NONE);
     assert_eq!(runs(&ui), before);
     assert_eq!(on(&ui), Some(1));
+}
+
+/// While the keys hold a note, the line says what they do, and the note has
+/// an arrowhead on each side. Both go as Enter lets go.
+#[test]
+fn a_held_note_shows_that_it_is_held() {
+    let mut ui = opened(vec![note(0.0, 1.0, 1.0)]);
+    let quads = |ui: &mut Ui| {
+        let _ = ui.redraw();
+        ui.painted_quads(kudelma_ui::Layer::Panels).len()
+    };
+    let _ = ui.tap(Key::Right, Modifiers::NONE);
+    let before = quads(&mut ui);
+    let _ = ui.tap(Key::Enter, Modifiers::NONE);
+    let held = quads(&mut ui);
+    assert_eq!(held - before, 4 * crate::style::DOCK.arrow as usize);
+    assert!(ui.app().ui_snapshot().status.starts_with("Arrows move the note"));
+    let _ = ui.tap(Key::Enter, Modifiers::NONE);
+    assert_eq!(quads(&mut ui), before);
+    assert!(!ui.app().ui_snapshot().status.starts_with("Arrows move the note"));
 }

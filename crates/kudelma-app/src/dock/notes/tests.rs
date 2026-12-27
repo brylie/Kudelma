@@ -316,3 +316,18 @@ fn the_now_line_moves_once_a_beat_with_reduced_motion() {
         assert!((time - expected).abs() < 0.05, "{reduced}: {time}");
     }
 }
+
+/// Every row starts and ends on a whole pixel, at any zoom and place.
+#[test]
+fn rows_are_whole_pixels() {
+    let mut view = super::View::default();
+    let bounds = kudelma_ui_core::Rect::new(Point::new(0.0, 411.0), kudelma_ui_core::Size::new(900.0, 263.0));
+    for (row, middle) in [(10.0, 0.3), (13.37, 7.21), (19.6, -4.75)] {
+        (view.row, view.middle) = (row, middle);
+        let layout = super::layout::Layout::new(&view, bounds);
+        for semitone in layout.rows() {
+            let top = layout.y(semitone as f32) - layout.row_height * 0.5;
+            assert!((top - top.round()).abs() < 0.01, "{semitone} at {row}: {top}");
+        }
+    }
+}

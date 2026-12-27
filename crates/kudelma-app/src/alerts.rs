@@ -155,6 +155,8 @@ pub(crate) enum CanvasHint {
     Selected,
     /// The note editor in the dock has the keys.
     Notes,
+    /// The keys hold a note in the note editor.
+    HeldNote,
 }
 
 impl CanvasHint {
@@ -165,6 +167,7 @@ impl CanvasHint {
             Self::Control => "Arrows change, Enter types a value, Escape leaves",
             Self::Panel => "Arrows scroll the panel, Escape leaves",
             Self::Selected => "Arrows move the selection. Escape clears it",
+            Self::HeldNote => "Arrows move the note, Shift with Left or Right in finer steps, Enter lets go",
             Self::Notes => "+ adds a note, Enter takes hold of one, Escape goes to the patch",
         }
     }

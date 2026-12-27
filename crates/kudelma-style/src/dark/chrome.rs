@@ -227,6 +227,9 @@ pub(crate) const CHROME: Chrome = Chrome {
         end: 8.0,
         still: 3.0,
         ring: 2.0,
+        ring_gap: 1.0,
+        arrow: 4.0,
         past: 0.4,
+        fine: 0.5,
     },
 };

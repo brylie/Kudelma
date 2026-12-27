@@ -468,11 +468,21 @@ impl App {
         } else if self.arrows_move_the_selection() {
             Some(CanvasHint::Selected)
         } else if self.notes_have_focus() {
-            Some(CanvasHint::Notes)
+            Some(if self.session.dock.notes.held {
+                CanvasHint::HeldNote
+            } else {
+                CanvasHint::Notes
+            })
         } else {
             None
         };
-        let ours = [CanvasHint::Panel, CanvasHint::Selected, CanvasHint::Notes].map(Some);
+        let ours = [
+            CanvasHint::Panel,
+            CanvasHint::Selected,
+            CanvasHint::Notes,
+            CanvasHint::HeldNote,
+        ]
+        .map(Some);
         if hint.is_some() || ours.contains(&self.alerts.canvas_hint) {
             self.alerts.canvas_hint = hint;
         }
@@ -483,7 +493,9 @@ impl App {
         let holds = match self.alerts.canvas_hint {
             Some(CanvasHint::Panel) => self.arrows_scroll_the_pane(),
             Some(CanvasHint::Selected) => self.arrows_move_the_selection(),
-            Some(CanvasHint::Module | CanvasHint::Control | CanvasHint::Notes) | None => return,
+            // The note editor's says whether the keys hold a note.
+            Some(CanvasHint::Notes | CanvasHint::HeldNote) => return self.hint_at_the_pane(),
+            Some(CanvasHint::Module | CanvasHint::Control) | None => return,
         };
         if !holds {
             self.alerts.canvas_hint = None;

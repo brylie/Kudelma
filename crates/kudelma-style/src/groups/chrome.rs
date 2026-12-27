@@ -131,8 +131,15 @@ crate::group! {
         still: Size,
         /// The width of the ring round a selected note.
         ring: Stroke,
+        /// The dark gap between a note and its ring.
+        ring_gap: Size,
+        /// How long an arrowhead is: on a held note, and for a note out of
+        /// view.
+        arrow: Size,
         /// The opacity of what is past the end of the loop.
         past: Ratio,
+        /// The opacity of the lines finer than a beat.
+        fine: Ratio,
     }
 }
 

@@ -6449,10 +6449,40 @@
           }
         }
       },
+      "ring_gap": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "The dark gap between a note and its ring.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "arrow": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "How long an arrowhead is: on a held note, and for a note out of view.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
       "past": {
         "$type": "number",
         "$value": 0.4,
         "$description": "The opacity of what is past the end of the loop.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "fine": {
+        "$type": "number",
+        "$value": 0.5,
+        "$description": "The opacity of the lines finer than a beat.",
         "$extensions": {
           "org.kudelma": {
             "kind": "ratio"

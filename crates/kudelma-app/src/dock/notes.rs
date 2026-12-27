@@ -59,7 +59,7 @@ pub(crate) struct View {
     /// The note the keys are on.
     at: Option<usize>,
     /// True while the arrow keys move the selected notes.
-    held: bool,
+    pub(crate) held: bool,
 }
 
 impl Default for View {
@@ -379,6 +379,7 @@ impl App {
                 self.arrow_event(ArrowEvent::End);
                 self.session.dock.notes.held = held;
                 self.alerts.announce(if held { words::HELD } else { words::LET_GO });
+                self.hint_at_the_pane();
             }
             Message::Add => self.add_note(&phrase),
             Message::Remove => self.remove_notes(&phrase),
