@@ -636,7 +636,7 @@ crate::group! {
         bar: Size,
         /// A line of the band: its centre, its edges, and its ticks.
         line: Size,
-        /// The room kept over and under the widest band, for its handle.
+        /// The room kept over and under the widest band.
         clear: Size,
         /// The length of the ticks at an unchanged width.
         unity_tick: Size,

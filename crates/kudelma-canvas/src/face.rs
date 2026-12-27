@@ -211,10 +211,7 @@ pub enum Archetype {
     Circle,
     /// Where a sound sits between left and right, or how wide it is
     /// (module-faces.md, The stereo field face).
-    Field {
-        /// True for the band, whose handle stands on its top edge.
-        wide: bool,
-    },
+    Field,
     /// The notes that go in and the notes that come out (module-faces.md,
     /// The note picture).
     Notes,
@@ -261,7 +258,7 @@ impl Archetype {
             Self::Parts { .. } => [DARK.faces.parts.width, DARK.faces.parts.height],
             Self::Waveform | Self::Sweep => DARK.faces.min.waveform,
             Self::Circle => DARK.faces.min.circle,
-            Self::Field { .. } => DARK.faces.min.field,
+            Self::Field => DARK.faces.min.field,
             Self::Notes => DARK.faces.min.notes,
             Self::TimeTrace { lane: false } => DARK.faces.min.time_trace,
             Self::TimeTrace { lane: true } => DARK.faces.min.time_trace_lane,
@@ -299,7 +296,7 @@ impl Archetype {
             | Self::Slopes
             | Self::Sweep
             | Self::Circle
-            | Self::Field { .. }
+            | Self::Field
             | Self::Notes
             | Self::StateSpace { .. }
             | Self::Splits => 0,

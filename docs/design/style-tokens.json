@@ -9765,7 +9765,7 @@
       "clear": {
         "$type": "dimension",
         "$value": { "value": 7, "unit": "px" },
-        "$description": "The room kept over and under the widest band, for its handle.",
+        "$description": "The room kept over and under the widest band.",
         "$extensions": {
           "org.kudelma": {
             "kind": "size"

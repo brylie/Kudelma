@@ -960,7 +960,7 @@ fn fill_field(
         new.clone_from(old);
     }
     let live = field::live((id, node), index, face, draw, readings);
-    let now = field::live_words(node, face, draw, &live);
+    let now = field::live_words(node, draw, &live);
     let text = format!("{} {now}", face_value.parts[1..].join(" "));
     let value = WidgetValue {
         face: Some(face_value),
@@ -1146,7 +1146,7 @@ pub(super) fn modulated(
         kudelma_core::FaceDraw::Split(draw) => crate::faces::split::live_points(node.descriptor, draw, set, live),
         kudelma_core::FaceDraw::Slopes(draw) => crate::faces::slopes::live_points(node.descriptor, draw, set, live),
         kudelma_core::FaceDraw::Sweep(draw) => crate::faces::sweep::live_points(draw, set, live),
-        kudelma_core::FaceDraw::Field(draw) => crate::faces::field::live_points(node.descriptor, face, draw, set, live),
+        kudelma_core::FaceDraw::Field(draw) => crate::faces::field::live_points(node.descriptor, draw, set, live),
         kudelma_core::FaceDraw::Taps { .. } => {
             let rate = controller.config().sample_rate;
             crate::faces::taps::live_points(face, (set, live), (tempo_now(controller), rate))

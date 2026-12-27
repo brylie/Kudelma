@@ -5,15 +5,14 @@
 //! overlay.
 
 use super::taps::Side;
-use super::{FaceLayout, HandlePlace, Picture};
+use super::{FaceLayout, Picture};
 use crate::controls::slot;
 use crate::trace::Segment;
 use kudelma_style::{DARK, FaceField, SignalRole, Style};
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
 
-/// The face's geometry: layout, read from `DARK`, so a handle and its press
-/// target sit on the picture.
+/// The face's geometry: layout, read from `DARK`, as every face's is.
 const FIELD: FaceField = DARK.faces.field;
 
 /// The two meters' letters, left then right.
@@ -61,8 +60,7 @@ fn full_reach(layout: &FaceLayout) -> f32 {
 /// The word on a band while the sound has no side part.
 const MONO: &str = "Mono";
 
-/// Where the word stands from left to right: near the band's left end, clear
-/// of the handle in the middle.
+/// Where the word stands from left to right: near the band's left end.
 fn across_word(layout: &FaceLayout) -> [f32; 2] {
     let left = layout.plot.x + FIELD.word;
     [left, left + crate::text_width(MONO, DARK.canvas.text.label)]
@@ -91,18 +89,6 @@ fn breaks(layout: &FaceLayout, reach: f32, live: &[[f32; 2]], style: &Style) -> 
             filled(rect, 0.0, style.surfaces.face_well)
         })
         .collect()
-}
-
-/// Where a handle at `place` stands: on the track, or on the band's top edge,
-/// where its `y` is how far the band reaches.
-pub(crate) fn handle_centre(layout: &FaceLayout, place: HandlePlace, wide: bool) -> Point {
-    let along = place.x.clamp(0.0, 1.0);
-    let x = layout.plot.x + along * layout.plot.width;
-    if wide {
-        Point::new(x, centre(layout) - place.y.clamp(0.0, 1.0) * full_reach(layout))
-    } else {
-        Point::new(x, layout.area.y + FIELD.track)
-    }
 }
 
 /// The meter of side `index` when full, 0 for left and 1 for right.

@@ -235,10 +235,7 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         // No readouts: it has no parameter.
         FaceDraw::Circle(_) => (kudelma_canvas::Archetype::Circle, 0),
         // No readouts: the knob under it shows the value.
-        FaceDraw::Field(draw) => {
-            let wide = matches!(draw, kudelma_core::FieldDraw::Wide { .. });
-            (kudelma_canvas::Archetype::Field { wide }, 0)
-        }
+        FaceDraw::Field(_) => (kudelma_canvas::Archetype::Field, 0),
         FaceDraw::Sweep(_) => (kudelma_canvas::Archetype::Sweep, readout_rows(d, face, width)),
         // Neither has readouts: the controls under it show every value
         // (module-faces.md, The shape form, The split picture).

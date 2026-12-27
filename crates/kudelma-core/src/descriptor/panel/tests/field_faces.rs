@@ -47,34 +47,42 @@ fn check(draw: FieldDraw, handles: &'static [Handle], reads: &'static [&'static 
     module.check_panel()
 }
 
-/// The registry takes a track with one handle along it and a band with one
-/// that moves up and down, and refuses a display value the module lacks or
-/// the face does not read, and a handle on the wrong axis.
+/// The registry takes a track and a band with no handle, and refuses a
+/// display value the module lacks or the face does not read, a parameter the
+/// module lacks, and a handle.
 #[test]
 fn the_registry_refuses_each_bad_stereo_field_face() {
     const PLACE: FieldDraw = FieldDraw::Place {
+        param: "place",
         now: "now",
         sides: ["left", "right"],
     };
     const WIDE: FieldDraw = FieldDraw::Wide {
+        param: "place",
         mid: "left",
         side: "right",
     };
     const ALONG: &[Handle] = &[Handle::along("place")];
-    const LEVEL: &[Handle] = &[Handle::level("place")];
     const READS: &[&str] = &["now", "left", "right"];
-    assert_eq!(check(PLACE, ALONG, READS), Ok(()));
-    assert_eq!(check(WIDE, LEVEL, &["left", "right"]), Ok(()));
+    assert_eq!(check(PLACE, &[], READS), Ok(()));
+    assert_eq!(check(WIDE, &[], &["left", "right"]), Ok(()));
     let refused = |draw, handles, reads, expected: &str| {
         let error = check(draw, handles, reads).unwrap_err();
         assert!(error.contains(expected), "expected {expected:?} in {error}");
     };
     let missing = FieldDraw::Wide {
+        param: "place",
         mid: "left",
         side: "nothing",
     };
-    refused(missing, LEVEL, &["left"], "no display value `nothing`");
-    refused(PLACE, ALONG, &["now", "left"], "`right` is not in its reads");
-    refused(PLACE, LEVEL, READS, "moves along");
-    refused(WIDE, ALONG, &["left", "right"], "moves up and down");
+    let unset = FieldDraw::Wide {
+        param: "nothing",
+        mid: "left",
+        side: "right",
+    };
+    refused(missing, &[], &["left"], "no display value `nothing`");
+    refused(PLACE, &[], &["now", "left"], "`right` is not in its reads");
+    refused(unset, &[], &["left", "right"], "no parameter `nothing`");
+    refused(PLACE, ALONG, READS, "has no handle");
+    refused(WIDE, ALONG, &["left", "right"], "has no handle");
 }
