@@ -3,7 +3,7 @@
 The piano roll: where a player draws and changes the notes of a Note Cycle or a Phrase Sequencer.
 
 - **Kind:** living specification.
-- **Status:** Agreed. Built in part: the dock with its list, Snap, the ruler, the keys and the notes, and drawing, moving, resizing and removing notes by the pointer and by the keyboard. A part that is not built says so.
+- **Status:** Agreed. Built in part: the dock with its list, Snap, the ruler, the keys and the notes, and drawing, moving, resizing and removing notes by the pointer and by the keyboard, Hear, the velocity bars, the number fields, and the end line. A part that is not built says so.
 - **Decisions behind it:** [ADR-0111](../adr/0111-a-note-cycle-plays-one-phrase.md) (the modules, and the editor in the dock), [ADR-0079](../adr/0079-data-editors-live-in-an-editor-host-with-two-placements.md) (the editor host).
 - **Issue:** [#681](https://github.com/brylie/Kudelma/issues/681).
 - **Related:** [Note Cycle](note-cycle.md), [Phrase Sequencer](phrase-sequencer.md), [stored notes](module-data.md#notes), [Automation lanes](automation-lanes.md#the-dock).
@@ -22,7 +22,7 @@ The piano roll: where a player draws and changes the notes of a Note Cycle or a 
 
 ## What it shows
 
-- **The title row:** the tile, the letters, Length, Snap, Rows, Below, Hear, and Follow. Snap and Follow mean what they mean for the lanes. Not built yet: all but the tile and Snap.
+- **The title row:** the tile, the letters, Length, Snap, Rows, Below, Hear, and Follow. Snap and Follow mean what they mean for the lanes. Length is a number field in bars. Not built yet: the letters, Rows, Below, and Follow.
 - **When it opens,** the phrase starts at the left edge, after a little room where the ring of a first note shows, and at most 8 bars show. The rows are 20 pixels high, or as low as 10 where the phrase needs more of them, so its notes are in view. They grow again as the dock gets taller. A row is whole pixels high, so its edges are sharp. A row under 14 pixels has no room for the notes' names.
 - **A selected note** has a ring outside it, with a dark gap between, so the ring reads against any colour of the note. The note that the keys are on has a wider ring in the colour of the focus, and one whole row stays in view on each side of it. While the keys hold it, it has an arrowhead at each end, and the status line says "Holding C4. Arrows move it, Enter lets go".
 - **A note above or below the rows in view** has a small triangle at that edge, at its start, green while it sounds. So has a note with less than half of its height in view, in place of the note. Triangles that would touch are one.
@@ -30,9 +30,9 @@ The piano roll: where a player draws and changes the notes of a Note Cycle or a 
 - **A strip of the whole loop,** with a window you drag to move the view. Not built yet.
 - **A ruler** in bars and beats, a column of keys, and the notes. The "now" line is white. A sounding note is green, and so is its key.
 - **Rows:** a [two-way box](panel-widgets.md#two-way-box), All or Scale. Scale shows only the scale's rows. A row with a note always stays, darker, so no note is ever hidden. Rows follow the patch's tuning. Not built yet: every row is a semitone of 12 equal steps, and a note between two of them is drawn at its own pitch.
-- **Below the notes:** a bar for each velocity, or for each chance. Below, a two-way box, chooses which. A note is also filled up to its chance. Not built yet.
-- **Number fields** for the selected notes: note, start, length, velocity, and chance. *Why:* every drag needs another way (WCAG 2.2, SC 2.5.7). Not built yet: the keys are that other way.
-- **After the end of the loop,** notes stay, dim and silent, on the plain ground of the dock. Drag the end line to change the length (not built yet: the tile's Length changes it).
+- **Below the notes:** a bar for each velocity, or for each chance. Below, a two-way box, chooses which. A note is also filled up to its chance. The bars of notes that start together stand side by side, the lowest note first. In a low dock the notes take the bars' room. Not built yet: the chances.
+- **Number fields** for the selected notes: note, start, length, velocity, and chance. *Why:* every drag needs another way (WCAG 2.2, SC 2.5.7). They stand in a row under the bars, where the dock is high enough for it, and show the note that the keys are on. A change moves all the selected notes by the same amount, as a drag does. A start is a bar, a beat, and a sixteenth, "2.2.3", with hundredths of a sixteenth after that where there are some. A length is a share of a whole note, "1/8", or a number of beats. Not built yet: chance. **Open:** how a start and a length are written, and the steps of the keys on the velocity bars, are proposals.
+- **After the end of the loop,** notes stay, dim and silent, on the plain ground of the dock. Drag the end line, or its grip in the ruler, to change the length in whole bars. The drag is one undo step, and Escape puts the length back.
 
 ## With a pointer
 
@@ -44,11 +44,11 @@ The piano roll: where a player draws and changes the notes of a Note Cycle or a 
 | Shift and a drag on an empty place | Selects with a box. Not built yet. |
 | Shift and a click on a note | Adds it to the selection, or takes it away |
 | Double-click a note | Removes it |
-| Drag a velocity bar | Sets it. With Alt, a drag across draws a ramp. Not built yet. |
+| Drag a velocity bar | Sets it. All selected notes change by the same amount. With Alt, a drag across draws a ramp. |
 | The wheel, Shift and the wheel, Ctrl and the wheel | Scrolls the rows, scrolls time, zooms time |
 
 - **A drag is one undo step.**
-- **Hear** plays a note as you draw or move it, also while the transport is stopped. Not built yet.
+- **Hear** plays a note as you draw or move it, also while the transport is stopped. It is a switch in the title row, and on at first. The note plays through the tile's own cables, for 0.3 seconds, and ends by itself. A note that moves in time only is not played again: it would be struck at each step. A note is played beside the phrase, and takes a voice as any note does. **Open:** the 0.3 seconds, on at first, and no sound for a move in time are proposals.
 - **Escape** during a drag puts the notes back.
 - **A change of Snap moves no notes.**
 
@@ -68,7 +68,8 @@ The focus goes from note to note, not from cell to cell, because a long loop has
 | Alt+Left, Alt+Right, while held | Shorter, longer |
 | Delete | Removes the selected notes |
 | Ctrl+A, C, X, V, D | Selects all, copies, cuts, pastes, and repeats the selection after itself. Not built yet. |
-| Tab | To the velocity bars, then to the number fields. Not built yet: it goes on to the next part of the window. |
+| Tab | To the velocity bars, then to each number field |
+| Up, Down, on the velocity bars | 1% louder or quieter. With Shift a tenth of that, and with Ctrl 10%, as on every number box. |
 | Space | Plays and stops |
 | Escape | Lets go of a note, then goes back to the patch. The dock stays open. |
 

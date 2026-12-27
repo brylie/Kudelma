@@ -95,6 +95,7 @@ impl kudelma_ui::App for App {
     fn slid(&self, id: &UiId, position: f32, phase: kudelma_ui::SlidePhase) -> Option<Message> {
         self.inspector_slid(id, position, phase)
             .or_else(|| self.matrix_slid(id, position, phase))
+            .or_else(|| self.dock_slid(id, position, phase))
     }
 
     /// A value box asking to be typed in: an inspector row's, or a Matrix
@@ -102,6 +103,7 @@ impl kudelma_ui::App for App {
     fn typing(&self, id: &UiId, start: Option<&str>) -> Option<Message> {
         self.inspector_typing(id, start)
             .or_else(|| self.matrix_typing(id, start))
+            .or_else(|| self.dock_typing(id, start))
     }
 
     /// A drag from a drag source: an inspector row's label, which exposes
@@ -237,7 +239,7 @@ impl kudelma_ui::App for App {
             return Vec::new();
         }
         if self.dock_keeps(key) {
-            return Vec::new();
+            return self.dock_escape(key);
         }
         let event = Event::Key(key.clone());
         let mut messages = vec![Message::Key(key.clone())];

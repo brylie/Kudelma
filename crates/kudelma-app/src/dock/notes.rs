@@ -10,6 +10,8 @@ use super::Editor;
 use crate::App;
 use crate::alerts::CanvasHint;
 use crate::edits::{ArrowEvent, GridCell};
+use fields::Field;
+use kudelma_canvas::TypedDraft;
 use kudelma_core::{DataKind, FaceDraw, ModuleId, Note, Notes, PhraseState, SlotData, TimeSignature};
 use kudelma_ui::paint::TextPainter;
 use kudelma_ui::{CustomEvent, CustomNodes, Moment, Out, Used};
@@ -20,6 +22,7 @@ use std::time::Duration;
 
 mod draw;
 mod edits;
+pub(crate) mod fields;
 mod keys;
 mod layout;
 mod pointer;
@@ -56,12 +59,20 @@ pub(crate) struct View {
     rows: f32,
     /// The step that edits go by.
     pub(super) snap: Snap,
+    /// A note sounds as it is drawn or moved.
+    pub(super) hear: bool,
     /// The selected notes, by their place in the phrase.
     selected: BTreeSet<usize>,
     /// The note the keys are on.
     at: Option<usize>,
     /// True while the arrow keys move the selected notes.
     pub(crate) held: bool,
+    /// The keys are on the velocity bars, and not on the notes.
+    pub(super) below: bool,
+    /// The number field that is typed in, and the text.
+    draft: Option<(Field, TypedDraft)>,
+    /// What a number field changes now.
+    slide: Option<fields::Slide>,
 }
 
 impl Default for View {
@@ -72,9 +83,13 @@ impl Default for View {
             middle: 0.0,
             rows: 1.0,
             snap: Snap::Beat,
+            hear: true,
             selected: BTreeSet::new(),
             at: None,
             held: false,
+            below: false,
+            draft: None,
+            slide: None,
         }
     }
 }
@@ -83,6 +98,8 @@ impl View {
     /// Lets go of the notes the keys hold.
     pub(super) fn let_go(&mut self) {
         self.held = false;
+        self.below = false;
+        self.draft = None;
     }
 
     /// Forgets what is past the end of a phrase of `count` notes, as an undo
@@ -99,6 +116,32 @@ impl View {
 pub(crate) enum Message {
     /// Snap to the step at this place in its list.
     Snap(usize),
+    /// Turn Hear on or off.
+    Hear,
+    /// The drag of the loop's end makes it this many bars. The first of a drag
+    /// opens its undo step.
+    Bars {
+        /// The new length.
+        bars: u32,
+        /// The first of its drag.
+        first: bool,
+    },
+    /// That drag is over.
+    BarsDone,
+    /// The keys go to the velocity bars, or back to the notes.
+    Below(bool),
+    /// A number field goes to this place on its travel.
+    Slide(Field, f32),
+    /// The drag of a number field, or its group of keys, is over.
+    SlideDone,
+    /// A number field opens for typing, with this character or its value.
+    Open(Field, Option<String>),
+    /// This is typed in a number field.
+    Type(Field, String),
+    /// Enter in a number field.
+    Enter,
+    /// Escape in a number field: what is typed goes.
+    Forget,
     /// These notes are the selected ones, and the keys are on `at`.
     Select {
         /// The selected notes.
@@ -145,6 +188,8 @@ struct Phrase {
     notes: Arc<Notes>,
     /// Its length in bars.
     bars: u32,
+    /// The most bars it can have.
+    most: u32,
     /// The time signature its bars have.
     signature: TimeSignature,
 }
@@ -185,7 +230,7 @@ impl Editor for NoteEditor {
     }
 
     fn extent(&self, _app: &App) -> f32 {
-        crate::style::DOCK.ruler + (HIGHEST - LOWEST + 1.0) * crate::style::DOCK.row
+        crate::style::DOCK.ruler + crate::style::DOCK.below + (HIGHEST - LOWEST + 1.0) * crate::style::DOCK.row
     }
 
     fn event(&mut self, app: &App, event: &CustomEvent, moment: &Moment, out: &mut Out<'_, crate::Message>) -> Used {
@@ -194,6 +239,11 @@ impl Editor for NoteEditor {
             CustomEvent::Key(key) => {
                 self.pointer.forget_click();
                 keys::key(app, key, out)
+            }
+            CustomEvent::Entered { back } => {
+                // From after it, Tab comes to the velocity bars first.
+                send(out, Message::Below(*back));
+                Used::Yes
             }
             CustomEvent::Pointer(_) | CustomEvent::CaptureLost | CustomEvent::PointerLeft => {
                 self.pointer.event(app, event, moment, out)
@@ -219,7 +269,10 @@ impl Editor for NoteEditor {
     }
 
     fn focused(&self, app: &App) -> Option<Vec<IdKey>> {
-        app.session.dock.notes.at.map(words::path)
+        let view = &app.session.dock.notes;
+        let below = view.below;
+        view.at
+            .map(|at| if below { words::bar_path(at) } else { words::path(at) })
     }
 
     fn focus(&mut self, app: &App, rest: &[IdKey], out: &mut Out<'_, crate::Message>) -> bool {
@@ -289,6 +342,7 @@ impl App {
                 .newest_notes(module, slot)
                 .or_else(|| crate::faces::phrase::clip(&draw, node))?,
             bars: crate::faces::phrase::bars(&draw, node)?,
+            most: node.descriptor.params[crate::faces::phrase::length_index(&draw, node)?].max as u32,
             signature: crate::scene::played_signature(controller),
         })
     }
@@ -318,11 +372,12 @@ impl App {
     }
 
     /// Shows the phrase from its start, with its notes in the middle: all of
-    /// it, or its first bars. Snap stays as it is.
+    /// it, or its first bars. Snap and Hear stay as they are.
     pub(super) fn fit_notes(&mut self) {
-        let snap = self.session.dock.notes.snap;
+        let View { snap, hear, .. } = self.session.dock.notes;
         let mut view = View {
             snap,
+            hear,
             ..View::default()
         };
         if let Some(phrase) = self.phrase() {
@@ -354,6 +409,16 @@ impl App {
 
     /// Carries out a message of the note editor's.
     pub(super) fn notes_message(&mut self, message: Message) {
+        // What ends an undo step does so also when the tile is gone.
+        match message {
+            Message::BarsDone => return self.end_gesture(),
+            Message::SlideDone => return self.end_slide(),
+            Message::Forget => {
+                self.session.dock.notes.draft = None;
+                return;
+            }
+            _ => {}
+        }
         let Some(phrase) = self.phrase() else { return };
         self.session.dock.notes.keep_to(phrase.notes().len());
         match message {
@@ -361,6 +426,10 @@ impl App {
                 if let Some(snap) = Snap::ALL.get(at) {
                     self.session.dock.notes.snap = *snap;
                 }
+            }
+            Message::Hear => {
+                let hear = &mut self.session.dock.notes.hear;
+                *hear = !*hear;
             }
             Message::Select { notes, at } => {
                 let view = &mut self.session.dock.notes;
@@ -371,6 +440,18 @@ impl App {
                 self.show_note();
             }
             Message::Put { notes, first, select } => self.put_notes(&phrase, notes, first, select),
+            Message::Bars { bars, first } => self.put_bars(&phrase, bars, first),
+            Message::BarsDone | Message::SlideDone | Message::Forget => {}
+            Message::Below(below) => {
+                let below = below && self.bars_show();
+                let view = &mut self.session.dock.notes;
+                view.held &= !below;
+                view.below = below;
+            }
+            Message::Slide(field, position) => self.slide_field(&phrase, field, position),
+            Message::Open(field, start) => self.open_field(field, start),
+            Message::Type(field, text) => self.type_field(field, text),
+            Message::Enter => self.submit_field(),
             Message::Release => self.grid_release(true, Duration::ZERO),
             Message::Cancel => self.grid_cancel(),
             Message::Nudge(nudge) => self.nudge_notes(&phrase, nudge),
@@ -411,11 +492,42 @@ impl App {
         if first {
             self.press_slot(Self::note_cell(phrase), false, Some((phrase.module, slot)));
         }
+        // The keys stay on their note while it is one of them.
+        let at = self.session.dock.notes.at.filter(|at| select.contains(at));
+        let at = at.or(select.first().copied());
+        let heard = at.and_then(|at| newly_heard(phrase.notes(), &notes, at));
         let view = &mut self.session.dock.notes;
         view.held = false;
-        view.at = select.first().copied();
+        view.at = at;
         view.selected = select;
         self.send_notes(phrase, notes, true);
+        self.hear(phrase, heard);
+    }
+
+    /// Plays `note` at once, while Hear is on. With the engine's queue full it
+    /// stays silent, as it is only for the moment.
+    fn hear(&mut self, phrase: &Phrase, note: Option<Note>) {
+        if let Some(note) = note.filter(|_| self.session.dock.notes.hear) {
+            let _ = self.session.controller.hear(phrase.module, note);
+        }
+    }
+
+    /// Makes the loop `bars` long, as far as the module can.
+    fn put_bars(&mut self, phrase: &Phrase, bars: u32, first: bool) {
+        let index = self.session.controller.graph().node(phrase.module).and_then(|node| {
+            let FaceDraw::Phrase(draw) = node.descriptor.face()?.1.draws else {
+                return None;
+            };
+            let index = crate::faces::phrase::length_index(&draw, node)?;
+            Some((index, node.descriptor.params[index].clamp(bars as f32)))
+        });
+        let Some((index, value)) = index else { return };
+        if first {
+            self.close_slider_gesture();
+            self.session.edits.start_gesture();
+            self.begin_edit();
+        }
+        self.set_param(phrase.module.0, index, value);
     }
 
     /// The step grid's name for the notes of `phrase`, for its undo step.
@@ -452,8 +564,10 @@ impl App {
         if next == phrase.notes() {
             return;
         }
+        let heard = view.at.and_then(|at| newly_heard(phrase.notes(), &next, at));
         self.arrow_event(ArrowEvent::Step(self.clock.now()));
         self.send_notes(phrase, next, false);
+        self.hear(phrase, heard);
         self.show_note();
         self.say_note(nudge);
     }
@@ -464,6 +578,7 @@ impl App {
         if let Some(note) = (self.session.dock.notes.at).and_then(|at| phrase.notes().get(at)) {
             let said = match nudge {
                 Nudge::Length { .. } => words::length(note.length, phrase.beat()),
+                Nudge::Velocity { .. } => words::velocity(note),
                 _ => words::moved(note, phrase.bar(), phrase.beat()),
             };
             self.alerts.announce(said);
@@ -491,6 +606,7 @@ impl App {
         view.held = true;
         self.show_note();
         self.alerts.announce(words::note(&added, phrase.bar(), phrase.beat()));
+        self.hear(phrase, Some(added));
     }
 
     /// Removes the selected notes, and puts the keys on the one after them.
@@ -522,11 +638,22 @@ impl App {
         CanvasHint::HeldNote
     }
 
+    /// True while there is room for the velocity bars.
+    pub(super) fn bars_show(&self) -> bool {
+        self.under_the_ruler() > self.notes_height()
+    }
+
     /// How high the notes are, under the ruler.
     fn notes_height(&self) -> f32 {
+        layout::notes_height(self.under_the_ruler())
+    }
+
+    /// How high the notes and the velocity bars are.
+    fn under_the_ruler(&self) -> f32 {
         let dock = crate::style::DOCK;
         let height = self.dock_height().unwrap_or(dock.min_height);
-        height - dock.edge - dock.title - dock.ruler
+        let fields = if self.fields_show() { dock.fields } else { 0.0 };
+        height - dock.edge - dock.title - dock.ruler - fields
     }
 
     /// Scrolls so that the note the keys are on is in view.
@@ -544,6 +671,15 @@ impl App {
             view.from = view.from.max(last).min(note.start);
         }
     }
+}
+
+/// Note `at` of `next` where a player is to hear it: it is new, or its pitch is
+/// not the one it had in `was`. A note that moves in time only is not struck
+/// again at each step.
+fn newly_heard(was: &[Note], next: &[Note], at: usize) -> Option<Note> {
+    let note = next.get(at)?;
+    let same = was.get(at).is_some_and(|was| was.pitch == note.pitch);
+    (!same).then_some(*note)
 }
 
 #[cfg(test)]

@@ -2,7 +2,8 @@
 //! keeps from the canvas, and where the focus goes (note-editor.md, Where it
 //! opens; ADR-0079).
 
-use super::{close_id, dock_id, edge_id, editor_id, list_id, snap_id};
+use super::{close_id, dock_id, edge_id, editor_id, hear_id, list_id, snap_id};
+use crate::dock::notes::fields::Field;
 use crate::ui_test::Ui;
 use kudelma_core::{ModuleId, Note, Notes, SlotData};
 use kudelma_ui_core::{Key, Modifiers, Point};
@@ -122,7 +123,7 @@ fn no_key_of_the_dock_reaches_the_canvas() {
     let mut keys: Vec<(Key, Modifiers)> = plain.iter().map(|key| (*key, Modifiers::NONE)).collect();
     keys.extend(['a', 'x', 'c', 'v', 'd', 'g'].map(|letter| (Key::Character(letter), shortcut)));
     keys.extend([Key::Delete, Key::Backspace].map(|key| (key, shortcut)));
-    for part in [editor_id(), edge_id(), close_id(), list_id(), snap_id()] {
+    for part in [editor_id(), edge_id(), close_id(), list_id(), snap_id(), hear_id()] {
         for (key, modifiers) in &keys {
             // Enter on a button or a list is that control's own.
             if *key == Key::Enter && part != editor_id() && part != edge_id() {
@@ -262,7 +263,14 @@ fn tab_goes_through_the_dock() {
     }
     assert_eq!(
         went,
-        [list_id(), snap_id(), editor_id(), snap_id(), list_id(), close_id()]
+        [
+            list_id(),
+            Field::Loop.id(),
+            editor_id(),
+            Field::Loop.id(),
+            list_id(),
+            close_id()
+        ]
     );
     let _ = ui.tap(Key::Enter, Modifiers::NONE);
     let _ = ui.redraw();

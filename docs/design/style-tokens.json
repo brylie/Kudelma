@@ -6247,7 +6247,7 @@
       "$description": "The dock along the bottom, and the note editor in it.",
       "height": {
         "$type": "dimension",
-        "$value": { "value": 320, "unit": "px" },
+        "$value": { "value": 408, "unit": "px" },
         "$description": "Its height in a new patch.",
         "$extensions": {
           "org.kudelma": {
@@ -6332,6 +6332,26 @@
         "$type": "dimension",
         "$value": { "value": 96, "unit": "px" },
         "$description": "The width of the Snap list.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "fields": {
+        "$type": "dimension",
+        "$value": { "value": 36, "unit": "px" },
+        "$description": "The row of number fields under the notes.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "pull": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "How far a drag of a number field goes for one step.",
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
@@ -6425,6 +6445,60 @@
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
+          }
+        }
+      },
+      "end_grip": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The grip of the loop's end in the ruler, on the side after it.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "below": {
+        "$type": "dimension",
+        "$value": { "value": 52, "unit": "px" },
+        "$description": "The velocity bars under the notes. They show where the notes still have twice as much height.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "head": {
+        "$description": "The head of a velocity bar: its width and height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 10, "unit": "px" },
+          "$description": "The head of a velocity bar: its width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 4, "unit": "px" },
+          "$description": "The head of a velocity bar: its width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "stem": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The width of a velocity bar's stem.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
           }
         }
       },

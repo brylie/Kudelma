@@ -109,6 +109,10 @@ crate::group! {
         list: Size,
         /// The width of the Snap list.
         snap: Size,
+        /// The row of number fields under the notes.
+        fields: Size,
+        /// How far a drag of a number field goes for one step.
+        pull: Size,
         /// The ruler over the notes.
         ruler: Size,
         /// The column of keys, with the names beside them.
@@ -127,6 +131,15 @@ crate::group! {
         number_apart: Size,
         /// How far from its end a note is still taken by its end.
         end: Size,
+        /// The grip of the loop's end in the ruler, on the side after it.
+        end_grip: Size,
+        /// The velocity bars under the notes. They show where the notes still
+        /// have twice as much height.
+        below: Size,
+        /// The head of a velocity bar: its width and height.
+        head: [Size; 2],
+        /// The width of a velocity bar's stem.
+        stem: Stroke,
         /// How far a drag may go and still be a click.
         still: Size,
         /// The width of the ring round a selected note.

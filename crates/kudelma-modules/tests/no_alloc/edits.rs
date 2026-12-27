@@ -655,3 +655,28 @@ fn key_track_never_allocates() {
         assert!(left.iter().any(|x| *x != 0.0), "{} plays", d.id);
     }
 }
+
+/// A note that an editor asks for never allocates on the audio thread, as it
+/// starts, as another takes its place, and as it ends.
+#[test]
+fn a_heard_note_never_allocates() {
+    let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
+    let cycle = parts.controller.add_module(&kudelma_modules::seq::NOTE_CYCLE).unwrap();
+    parts.controller.commit().unwrap();
+    let mut left = [0.0; 512];
+    let mut right = [0.0; 512];
+    on_audio_thread(|| parts.engine.process(&mut left, &mut right));
+    for round in 0..40 {
+        if round < 2 {
+            let note = kudelma_core::Note {
+                pitch: 0.0,
+                start: 0.0,
+                length: 1.0,
+                velocity: 1.0,
+                chance: 1.0,
+            };
+            parts.controller.hear(cycle, note).unwrap();
+        }
+        on_audio_thread(|| parts.engine.process(&mut left, &mut right));
+    }
+}

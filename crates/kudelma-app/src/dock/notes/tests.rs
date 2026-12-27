@@ -11,6 +11,7 @@ use kudelma_ui::Layer;
 use kudelma_ui_core::{Key, Modifiers, Point, PointerEvent, ScrollDelta};
 use std::time::Duration;
 
+mod fields;
 mod keys;
 mod words;
 
@@ -339,7 +340,7 @@ fn rows_are_whole_pixels() {
 fn rows_grow_with_the_dock() {
     let mut ui = opened(vec![note(-10.0, 0.0, 1.0), note(10.0, 1.0, 1.0)]);
     let mut heights = Vec::new();
-    for height in [160.0, 340.0, 640.0] {
+    for height in [160.0, 428.0, 740.0] {
         ui.resize(1400.0, 1200.0);
         ui.send(crate::Message::Dock(crate::dock::Message::Height(height)));
         let _ = ui.redraw();
@@ -396,4 +397,158 @@ fn the_note_the_keys_are_on_has_room_around_it() {
         assert!(y - room >= layout.notes.y, "above {pitch}");
         assert!(y + room <= layout.notes.y + layout.notes.height, "below {pitch}");
     }
+}
+
+/// Whether a note sounds on the Note Cycle, after a little of the engine.
+fn sounds(ui: &mut Ui) -> bool {
+    ui.app_mut().run_engine(256);
+    let controller = &ui.app().session.controller;
+    let gate = kudelma_core::display!(kudelma_modules::seq::NOTE_CYCLE, "gate");
+    controller
+        .display(kudelma_core::ModuleId(1), gate.index())
+        .is_some_and(|gate| gate > 0.0)
+}
+
+/// Stops the transport, and lets every note end.
+fn stopped(notes: Vec<Note>) -> Ui {
+    let mut ui = opened(notes);
+    let _ = ui.tap(Key::Space, Modifiers::NONE);
+    for _ in 0..2 {
+        ui.app_mut().run_engine(24_000);
+    }
+    assert!(!sounds(&mut ui), "nothing sounds before");
+    ui
+}
+
+/// A drawn note sounds while the transport is stopped, and so does one that
+/// goes to another row. One that moves in time only does not.
+#[test]
+fn hear_plays_a_drawn_and_a_moved_note() {
+    let mut ui = stopped(Vec::new());
+    let place = at(&mut ui, 2.2, 3.0);
+    click(&mut ui, place);
+    assert!(sounds(&mut ui), "a drawn note");
+    ui.app_mut().run_engine(24_000);
+    assert!(!sounds(&mut ui), "it ends by itself");
+    pause(&mut ui);
+    let (from, later) = (at(&mut ui, 2.4, 3.0), at(&mut ui, 4.4, 3.0));
+    drag(&mut ui, from, later);
+    assert!(!sounds(&mut ui), "a move in time");
+    pause(&mut ui);
+    let (from, higher) = (at(&mut ui, 4.4, 3.0), at(&mut ui, 4.4, 5.0));
+    drag(&mut ui, from, higher);
+    assert!(sounds(&mut ui), "a move to another row");
+}
+
+/// The keys sound a note as the pointer does: as `+` adds it, and as Up moves
+/// it. With Hear off neither does.
+#[test]
+fn hear_follows_the_keys_and_its_switch() {
+    for hear in [true, false] {
+        let mut ui = stopped(vec![note(0.0, 4.0, 1.0)]);
+        if !hear {
+            let switch = ui.box_of(&crate::dock::hear_id()).center();
+            click(&mut ui, switch);
+            let _ = ui.tap(Key::Tab, Modifiers::NONE);
+            let _ = ui.redraw();
+        }
+        assert_eq!(ui.app().session.dock.notes.hear, hear);
+        let _ = ui.typewrite("+");
+        assert_eq!(sounds(&mut ui), hear, "a note is added");
+        ui.app_mut().run_engine(24_000);
+        let _ = ui.tap(Key::Up, Modifiers::NONE);
+        assert_eq!(sounds(&mut ui), hear, "it goes up a row");
+    }
+}
+
+/// Where the head of note `at`'s velocity bar is.
+fn head(ui: &mut Ui, at: usize) -> Point {
+    let notes = notes_of(ui, 1);
+    let layout = layout(ui);
+    Point::new(layout.bars(&notes)[at], layout.velocity_y(notes[at].velocity))
+}
+
+/// The velocities of the phrase, in hundredths.
+fn velocities(ui: &Ui) -> Vec<i32> {
+    let each = notes_of(ui, 1);
+    each.iter().map(|note| (note.velocity * 100.0).round() as i32).collect()
+}
+
+/// A drag of a velocity bar sets it, in one undo step, and changes nothing else
+/// of the note. The bars of a chord are side by side, so each can be taken.
+#[test]
+fn a_drag_of_a_velocity_bar_sets_it() {
+    let mut ui = opened(vec![note(0.0, 0.0, 1.0), note(4.0, 0.0, 1.0)]);
+    let before = phrase(&ui);
+    let from = head(&mut ui, 1);
+    let to = layout(&mut ui).velocity_y(0.2);
+    drag(&mut ui, from, Point::new(from.x, to));
+    assert_eq!(velocities(&ui), [70, 20]);
+    assert_eq!(phrase(&ui), before);
+    undo(&mut ui);
+    assert_eq!(velocities(&ui), [70, 70]);
+    assert!(!can_undo(&ui), "one step");
+}
+
+/// The bars of all selected notes change by the same amount, up to the top.
+#[test]
+fn the_selected_velocities_change_together() {
+    let mut ui = opened(vec![note(0.0, 0.0, 1.0), note(4.0, 1.0, 1.0), note(7.0, 2.0, 1.0)]);
+    let _ = ui.tap(Key::Right, Modifiers::SHIFT);
+    let _ = ui.hold(Modifiers::NONE);
+    let _ = ui.redraw();
+    let from = head(&mut ui, 0);
+    let to = layout(&mut ui).velocity_y(0.5);
+    drag(&mut ui, from, Point::new(from.x, to));
+    assert_eq!(velocities(&ui), [50, 50, 70]);
+}
+
+/// With Alt, a drag across the bars makes a straight line of them.
+#[test]
+fn alt_draws_a_ramp_of_velocities() {
+    let mut ui = opened((0..5_u8).map(|at| note(0.0, f32::from(at), 1.0)).collect());
+    let layout = layout(&mut ui);
+    let (from, to) = (
+        Point::new(layout.x(1.0), layout.velocity_y(0.2)),
+        Point::new(layout.x(3.0), layout.velocity_y(1.0)),
+    );
+    let _ = ui.hold(Modifiers::ALT);
+    drag(&mut ui, from, to);
+    let _ = ui.hold(Modifiers::NONE);
+    assert_eq!(velocities(&ui), [70, 20, 60, 100, 70]);
+    undo(&mut ui);
+    assert_eq!(velocities(&ui), [70; 5]);
+}
+
+/// The bars of the loop.
+fn bars(ui: &Ui) -> u32 {
+    ui.app().phrase().expect("a phrase").bars
+}
+
+/// A drag of the loop's end sets its length in whole bars, in one undo step, and
+/// leaves every note. Escape puts it back.
+#[test]
+fn a_drag_of_the_end_line_sets_the_length() {
+    let mut ui = opened(vec![note(0.0, 5.0, 1.0)]);
+    let notes = phrase(&ui);
+    let grip = |ui: &mut Ui| {
+        let end = ui.app().phrase().unwrap().end();
+        layout(ui).end_grip(end).expect("the end is in view").position()
+    };
+    let from = grip(&mut ui);
+    let from = Point::new(from.x + 3.0, from.y + 6.0);
+    let to = Point::new(at(&mut ui, 4.0, 0.0).x + 3.0, from.y);
+    drag(&mut ui, from, to);
+    assert_eq!((bars(&ui), phrase(&ui)), (1, notes.clone()));
+    undo(&mut ui);
+    assert_eq!(bars(&ui), 2);
+    assert!(!can_undo(&ui), "one step");
+    let _ = ui.move_to(from);
+    let _ = ui.press();
+    let _ = ui.move_to(to);
+    assert_eq!(bars(&ui), 1);
+    let _ = ui.tap(Key::Escape, Modifiers::NONE);
+    let _ = ui.release();
+    assert_eq!((bars(&ui), phrase(&ui)), (2, notes));
+    assert!(!can_undo(&ui), "nothing to undo");
 }

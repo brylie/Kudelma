@@ -16,6 +16,17 @@ impl App {
     pub(crate) fn dock_keeps(&self, key: &KeyEvent) -> bool {
         self.dock_has_focus() && !goes_on(key)
     }
+
+    /// Escape on a number field: what is typed in it goes, and its box is back.
+    pub(crate) fn dock_escape(&self, key: &KeyEvent) -> Vec<crate::Message> {
+        let escape = matches!(key, KeyEvent::Pressed { key: Key::Escape, .. });
+        let forget = super::Message::Notes(super::notes::Message::Forget);
+        if escape && self.field_draft().is_some() {
+            vec![crate::Message::Dock(forget)]
+        } else {
+            Vec::new()
+        }
+    }
 }
 
 /// True for a key that acts on the whole window: a release, the keys that move

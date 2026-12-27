@@ -13,10 +13,22 @@ const VELOCITY: f32 = 0.7;
 pub(super) const SHORTEST: f32 = 0.0625;
 
 /// How much finer a time step is with Shift.
-const FINER: f32 = 10.0;
+pub(super) const FINER: f32 = 10.0;
 
 /// The step of a key while Snap is off, in quarter notes.
-const FREE_STEP: f32 = 0.25;
+pub(super) const FREE_STEP: f32 = 0.25;
+
+/// How far a key moves a velocity, as on every number box: 1%, with Shift a
+/// tenth of that, and with Ctrl (Cmd on a Mac) 10%.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Hundredths {
+    /// A tenth of one.
+    Tenth,
+    /// One.
+    One,
+    /// Ten.
+    Ten,
+}
 
 /// What an arrow key does to the notes it holds.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -30,6 +42,13 @@ pub(crate) enum Nudge {
     },
     /// This many rows up.
     Rows(i8),
+    /// Louder, or quieter with `back`.
+    Velocity {
+        /// Quieter.
+        back: bool,
+        /// How many hundredths.
+        by: Hundredths,
+    },
     /// Longer, or shorter with `back`.
     Length {
         /// Shorter.
@@ -105,6 +124,34 @@ pub(super) fn resized(notes: &[Note], chosen: &BTreeSet<usize>, by: f32) -> Vec<
     })
 }
 
+/// `notes` with the velocity of the `chosen` ones `by` more, each from 0 to 1.
+pub(super) fn louder(notes: &[Note], chosen: &BTreeSet<usize>, by: f32) -> Vec<Note> {
+    changed(notes, chosen, |note| Note {
+        velocity: (note.velocity + by).clamp(0.0, 1.0),
+        ..*note
+    })
+}
+
+/// `notes` with the velocities of those whose bar is between two places on a
+/// straight line from one to the other. A place is an x and a velocity, and
+/// `xs` are where the bars are.
+pub(super) fn ramped(notes: &[Note], xs: &[f32], from: (f32, f32), to: (f32, f32)) -> Vec<Note> {
+    let (left, right) = if from.0 <= to.0 { (from, to) } else { (to, from) };
+    let wide = right.0 - left.0;
+    let each = notes.iter().zip(xs);
+    each.map(|(note, x)| {
+        if *x < left.0 || *x > right.0 {
+            return *note;
+        }
+        let share = if wide > 0.0 { (x - left.0) / wide } else { 1.0 };
+        Note {
+            velocity: (left.1 + (right.1 - left.1) * share).clamp(0.0, 1.0),
+            ..*note
+        }
+    })
+    .collect()
+}
+
 /// `notes` with `change` made to the `chosen` ones.
 fn changed(notes: &[Note], chosen: &BTreeSet<usize>, change: impl Fn(&Note) -> Note) -> Vec<Note> {
     let each = notes.iter().enumerate();
@@ -121,6 +168,14 @@ pub(super) fn nudged(notes: &[Note], chosen: &BTreeSet<usize>, nudge: Nudge, ste
     match nudge {
         Nudge::Time { back, fine } => moved(notes, chosen, by(back, fine), 0.0),
         Nudge::Rows(rows) => moved(notes, chosen, 0.0, f32::from(rows)),
+        Nudge::Velocity { back, by } => {
+            let by = match by {
+                Hundredths::Tenth => 0.001,
+                Hundredths::One => 0.01,
+                Hundredths::Ten => 0.1,
+            };
+            louder(notes, chosen, if back { -by } else { by })
+        }
         Nudge::Length { back, fine } => resized(notes, chosen, by(back, fine)),
     }
 }

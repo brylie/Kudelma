@@ -6,7 +6,7 @@ use super::{Phrase, edits};
 use crate::App;
 use kudelma_core::Note;
 use kudelma_ui::CustomNodes;
-use kudelma_ui::access::{Access, Action, Role, States};
+use kudelma_ui::access::{Access, Action, Role, States, Value};
 use kudelma_ui_core::{IdKey, Rect, Size};
 use std::hash::{Hash, Hasher};
 
@@ -18,6 +18,16 @@ pub(super) const LET_GO: &str = "Let go.";
 /// The path of note `at` under the editor.
 pub(super) fn path(at: usize) -> Vec<IdKey> {
     vec!["note".into(), (at as u64).into()]
+}
+
+/// The path of note `at`'s velocity bar under the editor.
+pub(super) fn bar_path(at: usize) -> Vec<IdKey> {
+    vec!["velocity".into(), (at as u64).into()]
+}
+
+/// How loud a note is: "Velocity 71%."
+pub(super) fn velocity(note: &Note) -> String {
+    format!("Velocity {}%.", (note.velocity * 1000.0).round() / 10.0)
 }
 
 /// A number of beats with up to two decimals, and a half as a word.
@@ -145,6 +155,17 @@ pub(super) fn nodes(app: &App, bounds: Rect, nodes: &mut CustomNodes) {
         let place = shown.unwrap_or(Rect::new(layout.notes.position(), Size::ZERO));
         nodes.add(path(*at), access, place).focusable();
     }
+    // The bar that the keys are on. The others are a key away.
+    if let Some((at, drawn)) = (view.at.filter(|_| view.below)).and_then(|at| Some((at, phrase.notes().get(at)?))) {
+        let name = format!("Velocity of {}", kudelma_core::note_text(drawn.pitch));
+        let access = Access::new(Role::Slider, name).value(Value::Number {
+            value: f64::from(drawn.velocity * 100.0),
+            min: 0.0,
+            max: 100.0,
+            step: Some(1.0),
+        });
+        nodes.add(bar_path(at), access, layout.below).focusable();
+    }
 }
 
 /// A number that changes when [`nodes`] would.
@@ -157,6 +178,6 @@ pub(super) fn version(app: &App) -> u64 {
     }
     let view = &app.session.dock.notes;
     [view.from, view.span, view.middle].map(f32::to_bits).hash(&mut hasher);
-    (&view.selected, view.at).hash(&mut hasher);
+    (&view.selected, view.at, view.below).hash(&mut hasher);
     hasher.finish()
 }

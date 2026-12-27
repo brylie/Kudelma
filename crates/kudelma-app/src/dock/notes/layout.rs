@@ -80,6 +80,13 @@ pub(super) fn row_height(view: &View, height: f32) -> f32 {
     (height / view.rows).clamp(dock.row_min, dock.row).floor()
 }
 
+/// How high the notes are in an editor with `height` under its ruler: less the
+/// velocity bars, where there is room for both.
+pub(super) fn notes_height(height: f32) -> f32 {
+    let below = style::DOCK.below;
+    if height >= below * 3.0 { height - below } else { height }
+}
+
 /// The latest time the left edge can be at.
 pub(super) fn latest(phrase: &Phrase) -> f32 {
     let last = phrase.notes().iter().map(|note| note.start + note.length);
@@ -95,6 +102,8 @@ pub(super) struct Layout {
     pub(super) keys: Rect,
     /// The notes.
     pub(super) notes: Rect,
+    /// The velocity bars under them: no height where there is no room.
+    pub(super) below: Rect,
     from: f32,
     span: f32,
     middle: f32,
@@ -107,10 +116,8 @@ impl Layout {
     pub(super) fn new(view: &View, bounds: Rect) -> Self {
         let dock = style::DOCK;
         let (left, top) = (bounds.x + dock.keys, bounds.y + dock.ruler);
-        let size = Size::new(
-            (bounds.width - dock.keys).max(0.0),
-            (bounds.height - dock.ruler).max(0.0),
-        );
+        let under = (bounds.height - dock.ruler).max(0.0);
+        let size = Size::new((bounds.width - dock.keys).max(0.0), notes_height(under));
         // The rows stop at the first and the last one, so nothing past them is
         // drawn while there is enough to fill the height.
         let row = row_height(view, size.height);
@@ -120,6 +127,10 @@ impl Layout {
             ruler: Rect::new(Point::new(left, bounds.y), Size::new(size.width, dock.ruler)),
             keys: Rect::new(Point::new(bounds.x, top), Size::new(dock.keys, size.height)),
             notes: Rect::new(Point::new(left, top), size),
+            below: Rect::new(
+                Point::new(left, top + size.height),
+                Size::new(size.width, under - size.height),
+            ),
             from: view.from,
             span: view.span,
             row_height: row,
@@ -158,6 +169,49 @@ impl Layout {
     /// The semitone at `y`, not rounded to a row.
     pub(super) fn semitone(&self, y: f32) -> f32 {
         self.middle - (y - self.notes.center_y()) / self.row_height
+    }
+
+    /// Where the velocity bars of `notes` are, across. The bars of notes that
+    /// start together stand side by side, the lowest note first.
+    pub(super) fn bars(&self, notes: &[Note]) -> Vec<f32> {
+        let mut xs = vec![0.0; notes.len()];
+        let mut last: Option<(f32, f32)> = None;
+        for at in super::edits::in_time(notes) {
+            let start = notes[at].start;
+            let beside = last.filter(|(time, _)| *time == start);
+            xs[at] = beside.map_or(self.x(start), |(_, x)| x + style::DOCK.head[0]);
+            last = Some((start, xs[at]));
+        }
+        xs
+    }
+
+    /// The room of the velocity bars, less that of a head at each end.
+    fn velocities(&self) -> (f32, f32) {
+        let head = style::DOCK.head[1];
+        (self.below.y + head, (self.below.height - head * 2.0).max(1.0))
+    }
+
+    /// How high up the middle of a velocity bar's head is.
+    pub(super) fn velocity_y(&self, velocity: f32) -> f32 {
+        let (top, height) = self.velocities();
+        top + (1.0 - velocity) * height
+    }
+
+    /// The velocity at `y`, from 0 to 1.
+    pub(super) fn velocity(&self, y: f32) -> f32 {
+        let (top, height) = self.velocities();
+        (1.0 - (y - top) / height).clamp(0.0, 1.0)
+    }
+
+    /// The grip of the loop's end at `end`: from the top of the ruler to the
+    /// bottom of the notes, on the side after it.
+    pub(super) fn end_grip(&self, end: f32) -> Option<Rect> {
+        let x = self.x(end);
+        let grip = Rect::new(
+            Point::new(x, self.ruler.y),
+            Size::new(style::DOCK.end_grip, self.ruler.height + self.notes.height),
+        );
+        (x >= self.notes.x && x < self.notes.x + self.notes.width).then_some(grip)
     }
 
     /// The rows in view, from the lowest.

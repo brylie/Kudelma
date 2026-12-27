@@ -48,7 +48,7 @@ pub use face::{
 };
 pub use format::{
     CHORD_NAMES, SHARP_NAMES, decibel_text, minus_signs, near_note_text, note_text, note_text_in, number_text,
-    percent_points, percent_text, shown_number,
+    percent_points, percent_text, read_note_name, shown_number,
 };
 pub use key::{DataKey, DisplayKey, InputKey, OutputKey, ParamKey};
 pub use lint::{MissingText, SpecKind, Undocumented, assert_documented};

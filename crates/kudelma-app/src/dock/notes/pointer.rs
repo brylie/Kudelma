@@ -32,6 +32,13 @@ enum Doing {
     Move(usize),
     /// Changes how long they are by this one's end.
     Resize(usize),
+    /// Changes their velocities by this one's bar.
+    Velocity(usize),
+    /// Draws a straight line of velocities.
+    Ramp,
+    /// Moves the end of the loop. It has this many bars now, and had the
+    /// second number.
+    End(u32, u32),
 }
 
 /// A drag in flight.
@@ -79,6 +86,20 @@ fn under(phrase: &Phrase, layout: &Layout, at: Point) -> Option<(usize, bool)> {
         .find_map(|(index, note)| Some((index, hit(note)?)))
 }
 
+/// True on the grip of the loop's end.
+fn at_end(phrase: &Phrase, layout: &Layout, at: Point) -> bool {
+    layout.end_grip(phrase.end()).is_some_and(|grip| grip.contains(at))
+}
+
+/// The note whose velocity bar is under `at`: the nearest one.
+fn bar_under(phrase: &Phrase, layout: &Layout, at: Point) -> Option<usize> {
+    let far = layout.bars(phrase.notes()).into_iter().map(|x| (x - at.x).abs());
+    let near = far.enumerate().filter(|(_, far)| *far <= style::DOCK.head[0] * 0.5);
+    near.filter(|_| layout.below.contains(at))
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(note, _)| note)
+}
+
 impl Pointer {
     /// Where the pointer is over the notes.
     pub(super) fn over(&self) -> Option<Point> {
@@ -109,7 +130,19 @@ impl Pointer {
 
     /// Ends the drag with the notes as the press found them.
     fn give_up(&mut self, out: &mut Out<'_, crate::Message>) {
-        if self.drag.take().is_some_and(|drag| drag.edited) {
+        let Some(drag) = self.drag.take().filter(|drag| drag.edited) else {
+            return;
+        };
+        if let Doing::End(_, was) = drag.doing {
+            send(
+                out,
+                Message::Bars {
+                    bars: was,
+                    first: false,
+                },
+            );
+            send(out, Message::BarsDone);
+        } else {
             send(out, Message::Cancel);
         }
     }
@@ -119,7 +152,8 @@ impl Pointer {
         if let Some(drag) = &self.drag {
             return match drag.doing {
                 Doing::Move(_) => Cursor::Grabbing,
-                Doing::Draw | Doing::Resize(_) => Cursor::ResizeHorizontal,
+                Doing::Draw | Doing::Resize(_) | Doing::End(..) => Cursor::ResizeHorizontal,
+                Doing::Velocity(_) | Doing::Ramp => Cursor::ResizeVertical,
             };
         }
         let (Some(phrase), Some(at)) = (app.phrase(), moment.pointer) else {
@@ -129,6 +163,8 @@ impl Pointer {
         match under(&phrase, &layout, at) {
             Some((_, true)) => Cursor::ResizeHorizontal,
             Some((_, false)) => Cursor::Grab,
+            None if at_end(&phrase, &layout, at) => Cursor::ResizeHorizontal,
+            None if bar_under(&phrase, &layout, at).is_some() => Cursor::ResizeVertical,
             None if layout.notes.contains(at) => Cursor::Crosshair,
             None => Cursor::Default,
         }
@@ -160,8 +196,9 @@ impl Pointer {
                 Used::Yes
             }
             (CustomEvent::Pointer(PointerEvent::Released(PointerButton::Left)), _) => {
-                if self.drag.take().is_some_and(|drag| drag.edited) {
-                    send(out, Message::Release);
+                if let Some(drag) = self.drag.take().filter(|drag| drag.edited) {
+                    let ends = matches!(drag.doing, Doing::End(..));
+                    send(out, if ends { Message::BarsDone } else { Message::Release });
                 }
                 Used::Yes
             }
@@ -188,10 +225,24 @@ impl Pointer {
         moment: &Moment,
         out: &mut Out<'_, crate::Message>,
     ) -> Used {
+        let selected = &app.session.dock.notes.selected;
+        if under(phrase, layout, at).is_none() && at_end(phrase, layout, at) {
+            self.clicked = None;
+            self.drag = Some(Drag::new(
+                Doing::End(phrase.bars, phrase.bars),
+                at,
+                phrase,
+                BTreeSet::new(),
+            ));
+            return Used::Capture;
+        }
+        if layout.below.contains(at) {
+            return self.press_below(selected, phrase, layout, at, moment, out);
+        }
         if !layout.notes.contains(at) {
             return Used::Yes;
         }
-        let selected = &app.session.dock.notes.selected;
+        send(out, Message::Below(false));
         let mut found = phrase.notes().to_vec();
         let hit = under(phrase, layout, at);
         let before = self.clicked.take();
@@ -234,18 +285,44 @@ impl Pointer {
             }
         };
         let mut drag = Drag {
-            doing,
-            start: at,
-            sent: phrase.notes().to_vec(),
             found: found.clone(),
-            chosen,
-            moved: false,
-            edited: false,
+            ..Drag::new(doing, at, phrase, chosen)
         };
         if doing == Doing::Draw {
             drag.send(found, out);
         }
         self.drag = Some(drag);
+        Used::Capture
+    }
+
+    /// A press among the velocity bars: on one it takes hold of it, and with Alt
+    /// anywhere it begins a line of them.
+    fn press_below(
+        &mut self,
+        selected: &BTreeSet<usize>,
+        phrase: &Phrase,
+        layout: &Layout,
+        at: Point,
+        moment: &Moment,
+        out: &mut Out<'_, crate::Message>,
+    ) -> Used {
+        self.clicked = None;
+        send(out, Message::Below(true));
+        let (doing, chosen) = if moment.modifiers.alt {
+            (Doing::Ramp, selected.clone())
+        } else if let Some(note) = bar_under(phrase, layout, at) {
+            let chosen = if selected.contains(&note) {
+                selected.clone()
+            } else {
+                BTreeSet::from([note])
+            };
+            let notes = chosen.clone();
+            send(out, Message::Select { notes, at: Some(note) });
+            (Doing::Velocity(note), chosen)
+        } else {
+            return Used::Yes;
+        };
+        self.drag = Some(Drag::new(doing, at, phrase, chosen));
         Used::Capture
     }
 
@@ -296,12 +373,44 @@ impl Pointer {
                 let to = snapped(end + time).max(was.start + step.unwrap_or(edits::SHORTEST).min(was.length));
                 edits::resized(&drag.found, &drag.chosen, to - end)
             }
+            Doing::Velocity(note) => {
+                // The bar goes to the pointer, and the others by as much.
+                let by = layout.velocity(at.y) - drag.found[note].velocity;
+                edits::louder(&drag.found, &drag.chosen, by)
+            }
+            Doing::Ramp => {
+                let place = |at: Point| (at.x, layout.velocity(at.y));
+                let xs = layout.bars(&drag.found);
+                edits::ramped(&drag.found, &xs, place(drag.start), place(at))
+            }
+            Doing::End(now, was) => {
+                let bars = (layout.time(at.x) / phrase.bar()).round().max(1.0) as u32;
+                if bars != now {
+                    drag.doing = Doing::End(bars, was);
+                    let first = !std::mem::replace(&mut drag.edited, true);
+                    send(out, Message::Bars { bars, first });
+                }
+                return;
+            }
         };
         drag.send(next, out);
     }
 }
 
 impl Drag {
+    /// A drag from `start` that has changed nothing yet.
+    fn new(doing: Doing, start: Point, phrase: &Phrase, chosen: BTreeSet<usize>) -> Self {
+        Self {
+            doing,
+            start,
+            found: phrase.notes().to_vec(),
+            chosen,
+            moved: false,
+            edited: false,
+            sent: phrase.notes().to_vec(),
+        }
+    }
+
     /// Sends `notes` if they differ from the last ones.
     fn send(&mut self, notes: Vec<Note>, out: &mut Out<'_, crate::Message>) {
         if notes == self.sent {

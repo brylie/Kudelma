@@ -39,7 +39,7 @@ pub(super) fn paint(app: &App, bounds: Rect, over: Option<Point>, painter: &mut 
     for chosen in [false, true] {
         for (at, note) in phrase.notes().iter().enumerate() {
             if view.selected.contains(&at) == chosen {
-                let focused = view.at == Some(at) && app.dock_has_focus() && app.focus_by_key;
+                let focused = view.at == Some(at) && !view.below && app.dock_has_focus() && app.focus_by_key;
                 let state = Shown {
                     sounds: now.sounds(at),
                     silent: note.start >= phrase.end(),
@@ -61,7 +61,12 @@ pub(super) fn paint(app: &App, bounds: Rect, over: Option<Point>, painter: &mut 
     let noted = || Some(phrase.notes().get(view.at?)?.pitch);
     let named = over.map(|at| layout.semitone(at.y).round() / SEMITONES).or_else(noted);
     keys(&layout, sounding, named, painter);
+    let on = view
+        .at
+        .filter(|_| view.below && app.dock_has_focus() && app.focus_by_key);
+    velocities(&phrase, view, &layout, |at| now.sounds(at), on, painter);
     ruler(&phrase, &layout, bounds, painter);
+    end_grip(&phrase, &layout, painter);
     if app.phrase_runs() || now.place > 0.0 {
         let place = if app.motion_reduced() {
             (now.place / phrase.beat()).floor() * phrase.beat()
@@ -157,6 +162,99 @@ fn past_the_end(phrase: &Phrase, layout: &Layout, painter: &mut dyn TextPainter)
         painter.quad(fill(shade, style::DOCK_FILL, 0.0));
     }
     upright(layout, phrase.end(), style::TEXT_DIM, style::RULE, true, painter);
+}
+
+/// The grip of the loop's end in the ruler, with two lines across it, so it
+/// looks like a thing to take hold of and not like the now line.
+fn end_grip(phrase: &Phrase, layout: &Layout, painter: &mut dyn TextPainter) {
+    let Some(grip) = layout.end_grip(phrase.end()) else {
+        return;
+    };
+    let Some(grip) = cut(grip, layout.ruler) else { return };
+    painter.quad(fill(grip, style::TEXT_DIM, 0.0));
+    let (middle, half) = (grip.center(), grip.height * 0.2);
+    for x in [middle.x - style::RULE * 1.5, middle.x + style::RULE * 0.5] {
+        let line = Rect::new(
+            Point::new(x.round(), middle.y - half),
+            Size::new(style::RULE, half * 2.0),
+        );
+        if let Some(line) = cut(line, grip) {
+            painter.quad(fill(line, style::DOCK_FILL, 0.0));
+        }
+    }
+}
+
+/// The velocity bars under the notes: a stem as high as the note is loud, with
+/// a head. A selected note's head has a ring, as the note has, and the one the
+/// keys are `on` the ring of the focus.
+fn velocities(
+    phrase: &Phrase,
+    view: &View,
+    layout: &Layout,
+    sounds: impl Fn(usize) -> bool,
+    on: Option<usize>,
+    painter: &mut dyn TextPainter,
+) {
+    let below = layout.below;
+    if below.height <= 0.0 {
+        return;
+    }
+    painter.quad(fill(below, DARK.surfaces.face_well, 0.0));
+    let rule = Rect::new(below.position(), Size::new(below.width, style::RULE));
+    painter.quad(fill(rule, style::EDGE, 0.0));
+    let left = Rect::new(
+        Point::new(layout.keys.x, below.y),
+        Size::new(layout.keys.width, below.height),
+    );
+    painter.quad(fill(left, style::DOCK_FILL, 0.0));
+    for (words, velocity) in [("100", 1.0), ("0", 0.0)] {
+        let y = layout.velocity_y(velocity);
+        let half = style::SMALL_TEXT.size * 0.5;
+        let y = y.clamp(below.y + half, below.y + below.height - half);
+        let at = Point::new(left.x + left.width - style::SPACE_SMALL, y);
+        text(painter, words, at, Align::Right, style::TEXT_DIM, left);
+    }
+    let ([wide, high], stem) = (style::DOCK.head, style::DOCK.stem);
+    let xs = layout.bars(phrase.notes());
+    for chosen in [false, true] {
+        for (at, (note, x)) in phrase.notes().iter().zip(&xs).enumerate() {
+            if view.selected.contains(&at) != chosen {
+                continue;
+            }
+            let colour = if sounds(at) {
+                DARK.roles.light_on
+            } else {
+                DARK.roles.pitch
+            };
+            let silent = note.start >= phrase.end();
+            let colour = if silent { colour.faded(style::DOCK.past) } else { colour };
+            let (x, y) = (x.round(), layout.velocity_y(note.velocity).round());
+            let body = Rect::new(
+                Point::new(x - stem * 0.5, y),
+                Size::new(stem, below.y + below.height - y),
+            );
+            let head = Rect::new(Point::new(x - wide * 0.5, y - high * 0.5), Size::new(wide, high));
+            if let Some(body) = cut(body, below) {
+                painter.quad(fill(body, colour, 0.0));
+            }
+            let (colour_of_ring, ring) = if on == Some(at) {
+                (DARK.roles.focus, style::DOCK.ring_focus)
+            } else {
+                (DARK.roles.selection, style::DOCK.ring)
+            };
+            let out = ring + style::DOCK.ring_gap;
+            if let Some(rect) = cut(around(head, out), below).filter(|_| chosen) {
+                painter.quad(Quad {
+                    border: colour_of_ring,
+                    border_width: ring,
+                    ..fill(rect, DARK.surfaces.slot, high * 0.5 + out)
+                });
+            }
+            if let Some(head) = cut(head, below) {
+                painter.quad(fill(head, colour, high * 0.5));
+            }
+        }
+    }
 }
 
 /// How a note is drawn.

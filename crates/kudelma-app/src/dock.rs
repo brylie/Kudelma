@@ -18,6 +18,7 @@ use kudelma_ui::{
     Select, TabStep, Used,
 };
 use kudelma_ui_core::{Cursor, IdKey, Key, KeyEvent, Rect, UiId};
+use notes::fields::Field;
 
 mod edge;
 mod keys;
@@ -47,6 +48,11 @@ pub(crate) fn list_id() -> UiId {
 /// The Snap list.
 pub(crate) fn snap_id() -> UiId {
     dock_id().with("snap")
+}
+
+/// The switch of Hear.
+pub(crate) fn hear_id() -> UiId {
+    dock_id().with("hear")
 }
 
 /// Its Close button.
@@ -113,6 +119,9 @@ pub(crate) enum Message {
     Height(f32),
     /// Move the focus along the title bar, backwards when true.
     Along(bool),
+    /// Tab inside the editor: the keys go to the velocity bars, or back to the
+    /// notes.
+    Bars(bool),
     /// What the note editor asks.
     Notes(notes::Message),
 }
@@ -148,6 +157,10 @@ struct Model {
     choices: Vec<String>,
     chosen: Option<usize>,
     snap: usize,
+    hear: bool,
+    length: Option<notes::fields::Model>,
+    /// None where there is no room for them.
+    fields: Option<Vec<notes::fields::Model>>,
     height: f32,
     range: (f32, f32),
 }
@@ -174,7 +187,8 @@ impl App {
         let bars = style::TOOLBAR_HEIGHT + style::BREADCRUMB_HEIGHT + style::STATS_BAR_HEIGHT;
         let window = self.window_now.size.height.max(style::WINDOW_MIN.height);
         let least = style::DOCK.min_height;
-        let content = style::DOCK.edge + style::DOCK.title + notes::NoteEditor::default().extent(self);
+        let content =
+            style::DOCK.edge + style::DOCK.title + style::DOCK.fields + notes::NoteEditor::default().extent(self);
         let most = (window - bars - style::DOCK.canvas_min).min(content);
         (least, most.max(least))
     }
@@ -197,6 +211,9 @@ impl App {
             chosen: tiles.iter().position(|(id, _)| Some(*id) == self.session.dock.shown),
             choices: tiles.into_iter().map(|(_, name)| name).collect(),
             snap: self.session.dock.notes.snap.place(),
+            hear: self.session.dock.notes.hear,
+            length: self.field_model(Field::Loop),
+            fields: self.fields_show().then(|| self.note_fields()),
             height,
             range: self.dock_range(),
         };
@@ -206,7 +223,7 @@ impl App {
     /// The stops of its title bar, in order.
     pub(crate) fn dock_title_stops(&self) -> Vec<UiId> {
         if self.dock_open() {
-            vec![list_id(), snap_id(), close_id()]
+            vec![list_id(), Field::Loop.id(), snap_id(), hear_id(), close_id()]
         } else {
             Vec::new()
         }
@@ -220,6 +237,7 @@ impl App {
         let mut stops = vec![edge_id()];
         stops.extend(self.dock_title_stops());
         stops.push(editor_id());
+        stops.extend(self.note_field_stops());
         stops
     }
 
@@ -229,17 +247,24 @@ impl App {
     }
 
     /// Where Tab goes from a part of the dock: the edge, the title bar as one
-    /// stop (the WAI-ARIA toolbar pattern), the editor, and round again to the
-    /// next region.
+    /// stop (the WAI-ARIA toolbar pattern), the notes, their velocity bars, each
+    /// number field, and round again to the next region.
     pub(crate) fn dock_tab(&self, from: &UiId, back: bool) -> Option<TabStep<AppMessage>> {
         if !from.is_under(&dock_id()) {
             return None;
         }
-        let stops = [edge_id(), self.dock_title_entry(), editor_id()];
-        let at = if from.is_under(&editor_id()) {
+        let inside = from.is_under(&editor_id());
+        // The notes and their velocity bars are two stops of one element.
+        if inside && self.session.dock.notes.below == back && (back || self.bars_show()) {
+            return Some(TabStep::Send(AppMessage::Dock(Message::Bars(!back))));
+        }
+        let mut stops = vec![edge_id(), self.dock_title_entry(), editor_id()];
+        stops.extend(self.note_field_stops());
+        let at = if inside {
             2
         } else {
-            usize::from(*from != edge_id())
+            // Any other part is one of the title bar's.
+            stops.iter().position(|stop| stop == from).unwrap_or(1)
         };
         let next = if back { at.checked_sub(1) } else { Some(at + 1) };
         Some(match next.and_then(|next| stops.get(next)) {
@@ -269,7 +294,14 @@ impl App {
 
     /// What a click on a part of the dock means.
     pub(crate) fn dock_click(&self, id: &UiId) -> Option<AppMessage> {
-        (self.dock_open() && *id == close_id()).then_some(AppMessage::Dock(Message::Close))
+        let message = if *id == close_id() {
+            Message::Close
+        } else if *id == hear_id() {
+            Message::Notes(notes::Message::Hear)
+        } else {
+            return None;
+        };
+        self.dock_open().then_some(AppMessage::Dock(message))
     }
 
     /// What a choice in one of its lists means.
@@ -313,6 +345,11 @@ impl App {
                 self.session.dock.height = height.clamp(least, most);
             }
             Message::Along(back) => self.along_the_title(back),
+            Message::Bars(below) => {
+                self.notes_message(notes::Message::Below(below));
+                // The runtime let go of the focus as it sent this.
+                self.effect(Effects::focus(editor_id()));
+            }
             Message::Notes(message) => self.notes_message(message),
         }
     }
@@ -354,6 +391,7 @@ impl App {
         if self.session.dock.shown == Some(module) {
             return;
         }
+        self.end_slide();
         self.session.dock.shown = Some(module);
         self.fit_notes();
     }
@@ -364,12 +402,14 @@ impl App {
         self.session.outline.active = false;
         self.session.outline.inspector_action = None;
         self.first_note();
+        self.session.dock.notes.below = false;
         self.effect(Effects::focus(editor_id()));
     }
 
     /// Closes the dock. With `back`, focus that was in it goes to the canvas.
     pub(crate) fn close_dock(&mut self, back: bool) {
         let inside = self.dock_has_focus();
+        self.end_slide();
         self.session.dock.shown = None;
         self.session.dock.notes.let_go();
         if back && inside {
@@ -446,8 +486,16 @@ fn build(model: &Model) -> Element {
     let snaps = notes::Snap::ALL.iter().map(|snap| snap.label().to_string()).collect();
     let title = Element::row([
         list("Shown", model.choices.clone(), model.chosen, "list", dock.list),
+        Element::text("Length", style::CONTROL_TEXT).colour(style::TEXT_DIM),
+        model.length.as_ref().map_or_else(
+            || Element::space(Length::Shrink, Length::Shrink),
+            notes::fields::element,
+        ),
         Element::text("Snap", style::CONTROL_TEXT).colour(style::TEXT_DIM),
         list("Snap", snaps, Some(model.snap), "snap", dock.snap),
+        crate::switch::switch(style::SWITCH_LOOK, "Hear", "Hear", model.hear)
+            .key("hear")
+            .takes_first([Key::Left, Key::Right]),
         Element::space(Length::FILL, Length::Shrink),
         close,
     ])
@@ -463,7 +511,9 @@ fn build(model: &Model) -> Element {
         .focusable()
         .key("editor")
         .access(Access::new(Role::ListBox, model.title.clone()).selects_many());
-    Element::column([edge, title, editor])
+    let mut parts = vec![edge, title, editor];
+    parts.extend(model.fields.as_deref().map(notes::fields::row));
+    Element::column(parts)
         .width(Length::FILL)
         .height(Length::FILL)
         .background(style::DOCK_FILL)

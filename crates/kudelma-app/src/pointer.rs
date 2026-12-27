@@ -442,7 +442,7 @@ impl App {
                 pane: outside_pane,
             });
         }
-        if self.session.value_draft.is_some() && panels.focused_field().is_none() {
+        if (self.session.value_draft.is_some() || self.field_draft().is_some()) && panels.focused_field().is_none() {
             messages.push(Message::FocusMoved(None));
         }
         messages

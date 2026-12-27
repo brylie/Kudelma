@@ -797,6 +797,21 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "a key's step while Snap is off, in quarter notes: a gesture",
     ),
     behaviour(
+        "crates/kudelma-app/src/dock/notes/fields.rs",
+        "HUNDREDTHS",
+        "hundredths of a sixteenth in a quarter note: how a start is written",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes/fields.rs",
+        "SIXTY_FOURTHS",
+        "1/64 notes in a quarter note: how a length is written",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes/fields.rs",
+        "PARTS",
+        "how fine a time from a field is: the player's data",
+    ),
+    behaviour(
         "crates/kudelma-app/src/dock/notes/layout.rs",
         "LOWEST",
         "the lowest row, MIDI note 0: a pitch",
