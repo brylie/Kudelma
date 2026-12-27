@@ -50,7 +50,8 @@ pub(crate) fn lines_words(d: &ModuleDescriptor, lines: &[TraceLine]) -> Vec<Stri
     }
     if !lane.is_empty() {
         let names = join(lane.iter().map(|line| label(line.from)).collect());
-        words.push(format!("{names} under them."));
+        let them = if plot.len() == 1 { "it" } else { "them" };
+        words.push(format!("{names} under {them}."));
     }
     words
 }
@@ -149,6 +150,19 @@ pub(crate) fn added_by_cable(
 /// shows the level the module uses, not the port.
 fn line_label<'a>(line: &TraceLine, port: &'a str) -> &'a str {
     if line.plus.is_some() { "Level" } else { port }
+}
+
+/// The gap a module publishes: seconds, 0 while no clock runs, and below 0
+/// while it measures (module-faces.md, A clock's gap).
+pub(crate) fn gap(seconds: f32) -> kudelma_canvas::time_trace::Gap {
+    use kudelma_canvas::time_trace::Gap;
+    if seconds > 0.0 {
+        Gap::Every(kudelma_core::seconds_text(f64::from(seconds), None))
+    } else if seconds < 0.0 {
+        Gap::Measuring
+    } else {
+        Gap::Stopped
+    }
 }
 
 #[cfg(test)]

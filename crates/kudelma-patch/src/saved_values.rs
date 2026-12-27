@@ -76,5 +76,23 @@ pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<BTreeMa
     Ok(entries.into_iter().map(|(name, value)| (name, value.0)).collect())
 }
 
+/// The same for a list of values.
+pub mod list {
+    use super::{Entry, SavedValue};
+    use serde::de::{Deserialize, Deserializer};
+    use serde::ser::Serializer;
+
+    /// Writes the list.
+    pub fn serialize<S: Serializer>(values: &[SavedValue], serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_seq(values.iter().map(|value| Entry(value.clone())))
+    }
+
+    /// Reads the list.
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<SavedValue>, D::Error> {
+        let entries = Vec::<Entry>::deserialize(deserializer)?;
+        Ok(entries.into_iter().map(|entry| entry.0).collect())
+    }
+}
+
 #[cfg(test)]
 mod tests;

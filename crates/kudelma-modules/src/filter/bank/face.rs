@@ -26,6 +26,8 @@ pub(super) static FACE: FaceSpec = FaceSpec {
         turns: None,
         whole: Some(levels),
         follows_scale: true,
+        motion: None,
+        ring: None,
         stand: Some(HandleStand {
             param: "spacing",
             at: spacing_stands,

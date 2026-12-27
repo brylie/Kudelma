@@ -21,6 +21,7 @@ pub(crate) const SHOW_HOW: &str =
 /// attributes, an app list that a double-click resets to Value.
 pub(crate) fn picker_view() -> WidgetViewKind {
     WidgetViewKind::Select {
+        words: Default::default(),
         icons: Vec::new(),
         held: &[],
         name: kudelma_canvas::NameSide::Above,

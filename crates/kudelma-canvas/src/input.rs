@@ -51,6 +51,7 @@ mod drag_cancel;
 mod event;
 mod expose_hint;
 mod face_input;
+mod far;
 mod focus;
 mod frame;
 mod grid_input;
@@ -58,7 +59,7 @@ mod grid_keys;
 mod grid_scroll;
 mod handle;
 mod hover_text;
-mod icons;
+mod join;
 mod keys_input;
 pub(crate) mod letter_input;
 mod map;
@@ -87,6 +88,7 @@ pub use curve_keys::{
 };
 pub use event::{BrowserPlacement, CanvasEvent, ControlPart, CurveEdit, FocusedCell, FocusedCurve, GridEdit};
 pub use expose_hint::HINT_DELAY;
+pub use far::{FarPlace, FarTile, FarTiles};
 pub use frame::FrameCache;
 pub use grid_input::{
     BARS_GRAB_HINT, BARS_HINT, BOTH_HINT, BOTH_SCROLL_HINT, CHORD_HINT, CHORD_SCROLL_HINT, GATE_HINT, GATE_SCROLL_HINT,
@@ -96,14 +98,13 @@ pub use grid_keys::{
     BOTH_KEYS_HINT, GATE_KEYS_HINT, GRAB_HINT, REPEAT_GRAB_HINT, VALUE_KEYS_HINT, grab_hint, grid_value_step,
 };
 pub use grid_scroll::{ARROW_WAIT, REDUCED_SCROLL_STEP, SCROLL_STEP, SCROLLS_TAIL};
-pub use icons::{
-    BACK_IN, ICONS_MOVE, IconLine, IconMap, IconStep, IconTile, Side, icons_edge, line_points, tiles_edge,
-};
+pub use join::{JOIN_ZOOM, JoinChoice, JoinEvent, JoinOffer, JoinPair};
 pub use panel_edit::{EditEvent, EditGrab, EditItem, EditKind, PanelEdit, outline_dashes, panel_grip, panel_room};
 pub use reveal::GrownTile;
-use reveal::reveal_clear_of;
+use reveal::{animated, reveal_clear_of};
 // What the widget's text drawing needs from the files below.
 pub(crate) use overlay::learned_label;
+pub use overlay::position::{CurveNow, PlayedNow, PlaysCurve};
 pub(crate) use typed_field::{FIELD_HEIGHT_PX, FIELD_PADDING_PX, FIELD_TEXT_PX, FIELD_WIDTH_PX, typed_reason_bounds};
 pub use typed_field::{REPEAT_NOT_A_NUMBER, cell_field_text, cell_field_value, cell_value, cell_value_text};
 
@@ -267,9 +268,10 @@ pub struct CanvasModel<'a> {
     /// Whether a drag with the key would expose something new. See
     /// [`CanvasModel::expose_check`].
     expose_check: Option<ExposeCheck<'a>>,
-    /// Icons view's map of the level on screen, when the app has worked it
-    /// out (zoom-to-icons.md).
-    icons: Option<&'a IconMap>,
+    /// What each tile of the level on screen shows far out (zoom.md).
+    far: Option<&'a FarTiles>,
+    /// What the app says about joins (`input/join.rs`).
+    join: join::JoinAsk<'a>,
 }
 
 /// Everything a [`CanvasModel`] gives the canvas to show, as one value a
@@ -317,7 +319,7 @@ pub struct DrawKey {
     report_typed: bool,
     typed_request: (u64, Option<TypedRequest>),
     list_request: (u64, Option<ListRequest>),
-    map: Option<(u64, bool, f32)>,
+    map: Option<(u64, bool, u64)>,
     centre_request: (u64, Option<Point>),
     grown_request: (u64, Option<GrownTile>),
     still: Option<Still>,
@@ -328,7 +330,9 @@ pub struct DrawKey {
     larger: bool,
     panel_edit: Option<PanelEdit>,
     expose_tip: Option<String>,
-    icons: Option<(u64, u64, u64)>,
+    /// What the tiles show far out ([`FarTiles::key`]).
+    far: Option<u64>,
+    join_request: u64,
 }
 
 /// The view a framing uses in place of fitting the whole scene. See
@@ -427,9 +431,8 @@ pub struct CanvasView {
     pub bounds: Rect,
     /// The current camera.
     pub camera: Camera,
-    /// Icons view's camera, over the icon map's pixels, while icons view
-    /// is shown (zoom-to-icons.md).
-    pub icons: Option<Camera>,
+    /// True at the far steps, where a tile is one item (zoom.md).
+    pub far: bool,
 }
 
 /// What the pointer is on and what it does, as the canvas sees it. The
@@ -607,16 +610,6 @@ impl CanvasView {
         let b = self.to_window(Point::new(world.x + world.width, world.y + world.height));
         Rect::new(a, Size::new(b.x - a.x, b.y - a.y))
     }
-
-    /// A rectangle of the icon map in window coordinates, while icons view
-    /// is shown: where an icon is, for a screen reader's cursor.
-    pub fn icon_to_window(&self, map: Rect) -> Option<Rect> {
-        let camera = self.icons?;
-        let a = camera.to_screen(Point::new(map.x, map.y));
-        let b = camera.to_screen(Point::new(map.x + map.width, map.y + map.height));
-        let at = Point::new(self.bounds.x + a.x, self.bounds.y + a.y);
-        Some(Rect::new(at, Size::new(b.x - a.x, b.y - a.y)))
-    }
 }
 
 /// The dark theme's fingerprint, taken once: a model that sets no style
@@ -678,7 +671,8 @@ impl<'a> CanvasModel<'a> {
             panel_edit: None,
             expose_tip: None,
             expose_check: None,
-            icons: None,
+            far: None,
+            join: join::JoinAsk::default(),
         }
     }
 
@@ -740,7 +734,8 @@ impl<'a> CanvasModel<'a> {
             panel_edit,
             expose_tip,
             expose_check: _,
-            icons,
+            far,
+            join,
         } = self;
         DrawKey {
             scene: (scene.generation(), scene.overlay_generation(), scene.lists_generation()),
@@ -768,7 +763,7 @@ impl<'a> CanvasModel<'a> {
             report_typed: *report_typed,
             typed_request: (typed_request.0, typed_request.1.cloned()),
             list_request: *list_request,
-            map: map.map(|map| (map.generation, map.auto, map.text_size)),
+            map: map.map(|map| (map.generation, map.auto, map.graph.swaps)),
             centre_request: *centre_request,
             grown_request: *grown_request,
             still: *still,
@@ -779,7 +774,8 @@ impl<'a> CanvasModel<'a> {
             larger: *larger,
             panel_edit: panel_edit.cloned(),
             expose_tip: expose_tip.map(str::to_string),
-            icons: icons.map(|map| (map.key, map.swaps, map.said)),
+            far: far.map(|tiles| tiles.key),
+            join_request: join.request,
         }
     }
 
@@ -787,6 +783,9 @@ impl<'a> CanvasModel<'a> {
     /// face's handle, within its target, wins over the tile under it
     /// (module-faces.md, A face as a focus stop), where the face is drawn.
     fn hit(&self, state: &CanvasInput, world: Point) -> Hit {
+        if self.is_far(state) {
+            return self.far_hit(state, world);
+        }
         let hit = self.scene.hit_at_scale(
             world,
             state.hit_radius(),
@@ -811,7 +810,7 @@ impl<'a> CanvasModel<'a> {
         // The keys take the pointer where a tile draws its controls, as a
         // step grid does.
         if let Hit::Module(module) = hit
-            && self.steps(state).of(module) != Detail::HeaderAndJacks
+            && self.steps(state).of(module).has_parts()
             && let Some((widget, key)) = self.key_at(module, world)
         {
             return Hit::Key { module, widget, key };
@@ -819,7 +818,7 @@ impl<'a> CanvasModel<'a> {
         // A step grid is drawn, and so takes the pointer, where a tile draws
         // its controls.
         if let Hit::Module(module) = hit
-            && self.steps(state).of(module) != Detail::HeaderAndJacks
+            && self.steps(state).of(module).has_parts()
             && let Some((widget, cell)) = self.grid_at(module, world)
         {
             return Hit::Grid { module, widget, cell };
@@ -847,7 +846,7 @@ impl<'a> CanvasModel<'a> {
             let held = match steps.of(module.id) {
                 Detail::Full => true,
                 Detail::Reduced => false,
-                Detail::HeaderAndJacks => continue,
+                Detail::Far | Detail::HeaderAndJacks => continue,
             };
             for (widget, view) in module.panel.widgets.iter().enumerate() {
                 let Some(face) = view.face().filter(|_| !view.hidden) else {
@@ -894,7 +893,13 @@ impl<'a> CanvasModel<'a> {
 
     /// The step each tile draws at now: the zoom's, but the focused tile's.
     pub(crate) fn steps(&self, state: &CanvasInput) -> Steps {
-        Steps::new(state.camera.zoom, state.full_tile(self)).reduced_motion(self.reduced_motion)
+        let (zoom, full) = (state.camera.zoom, state.full_tile(self));
+        let steps = if self.has_far() {
+            Steps::new(zoom, full)
+        } else {
+            Steps::panel(zoom, full)
+        };
+        steps.reduced_motion(self.reduced_motion)
     }
 
     /// Starts the canvas with this camera and focus instead of framing the
@@ -1175,10 +1180,17 @@ impl<'a> CanvasModel<'a> {
     }
 
     /// Moves the camera continuously in a slow loop. For measuring frame
-    /// rate while panning and zooming (ADR-0010 performance gates).
+    /// rate while panning and zooming (ADR-0010 performance gates). Where
+    /// the canvas opened at a zoom that was asked for, it only pans, so the
+    /// numbers are of that zoom.
     pub fn animate(mut self, animate: bool) -> Self {
         self.animate = animate;
         self
+    }
+
+    /// True when the measuring loop keeps the zoom.
+    fn holds_zoom(&self) -> bool {
+        matches!(self.opening, Some(Opening::At { zoom: Some(_), .. }))
     }
 
     /// The window's physical pixels per logical pixel, for cable hit
@@ -1218,11 +1230,10 @@ impl<'a> CanvasModel<'a> {
         self
     }
 
-    /// Icons view's map of the level on screen (zoom-to-icons.md). The
-    /// canvas goes to icons view past the Reduced step only while it has
-    /// one, so an app gives it once the zoom is under [`tiles_edge`].
-    pub fn icons(mut self, map: Option<&'a IconMap>) -> Self {
-        self.icons = map;
+    /// What the level's tiles show far out (zoom.md): each one's icon, name,
+    /// and choice. A tile that is not in it shows its title.
+    pub fn far_tiles(mut self, tiles: Option<&'a FarTiles>) -> Self {
+        self.far = tiles;
         self
     }
 
@@ -1325,24 +1336,19 @@ impl<'a> CanvasModel<'a> {
         // A list that changed while open closes before the event acts, so
         // a pick never lands on rows the player did not see.
         self.sync_popup(state, out);
-        // The keys and the pointer something else owns stay with it in
-        // icons view too: the shared checks in `handle` run first, and the
-        // icons never see the event.
+        // A view opened far out, such as a level the player comes back to,
+        // is known before its first press.
+        self.follow_far(state, out);
+        // The keys something else owns stay with it far out too.
         let owned_elsewhere = self.keys_elsewhere(event)
             || (!self.focus_policy.interactive && matches!(event, Some(Event::Key(_) | Event::Pointer(_))));
-        if state.icons.is_some() && owned_elsewhere {
+        let far_took = !owned_elsewhere && self.far_key(state, event, bounds, out);
+        let over = relative(pointer.filter(|at| bounds.contains(*at)), bounds);
+        if !far_took && (owned_elsewhere || !self.join_event(state, event, over, bounds, now, out)) {
             self.handle(state, event, pointer, bounds, now, out);
-            return;
         }
-        if self.icons_event(state, event, pointer, bounds, now, out) {
-            return;
-        }
-        self.handle(state, event, pointer, bounds, now, out);
-        let over = pointer.filter(|at| bounds.contains(*at));
-        self.follow_icons(state, relative(over, bounds), bounds, now, out);
-        if state.icons.is_some() {
-            return;
-        }
+        self.follow_far(state, out);
+        self.sync_join(state, over, bounds, now, out);
         self.sync_hover_text(state, now, out);
         self.sync_expose_hint(state, now, out);
         self.sync_grid_hint(state, out);
@@ -1790,6 +1796,7 @@ impl Interaction {
             Self::Grid { drag, moved, .. } => match drag {
                 grid_input::GridDrag::Value { drag, .. } => drag_cursor(drag),
                 grid_input::GridDrag::Both { drag, .. } if *moved => drag_cursor(drag),
+                grid_input::GridDrag::Root { .. } => Cursor::ResizeHorizontal,
                 _ => Cursor::Pointer,
             },
             // A bend goes up and down; a point follows the pointer.
@@ -1933,12 +1940,14 @@ pub struct CanvasInput {
     panel_edit: panel_edit::EditState,
     /// The moving faces' pictures under the frame budget (`budget.rs`).
     pub(crate) faces: crate::budget::MovingFaces,
-    /// Icons view, while it is shown (zoom-to-icons.md).
-    icons: Option<icons::IconsView>,
-    /// The move from icons view back to tiles, while it runs.
-    leaving: Option<icons::Leaving>,
+    /// The far steps, while the canvas is in one (zoom.md).
+    far: Option<far::FarView>,
+    /// The view F left, and the one it showed (zoom.md, rule 4).
+    framed: Option<(Camera, Camera)>,
     /// The time of the last event, for a tick due at once.
     last_now: Option<Instant>,
+    /// The suggestion to join two modules (`join.rs`).
+    join: join::JoinState,
     /// The held shortcut key and the expose hint it shows (`expose_hint.rs`).
     expose_hint: expose_hint::HintState,
     /// What the status line says over the step grid cell under the
@@ -2008,12 +2017,6 @@ impl CanvasInput {
             return;
         }
         self.revealed = target;
-        if self.icons.is_some() {
-            if let Some((module, _)) = target.filter(|_| self.keyed) {
-                model.reveal_in_icons(self, module, bounds, out);
-            }
-            return;
-        }
         // The larger view has one widget, and shows its cell instead
         // (`show_larger_cell`).
         let Some((module, widget)) = target.filter(|_| self.keyed && !model.larger) else {
@@ -2030,15 +2033,7 @@ impl CanvasInput {
             return;
         }
         let rect = if panel { part } else { rect };
-        let view = Rect::new(Point::ORIGIN, bounds.size());
-        let map = model.map_in_view(self.camera, bounds);
-        if let Some(camera) = reveal_clear_of(self.camera, rect, part, view, map) {
-            self.camera = camera;
-            self.animation = None;
-            model.hold_panel(self, bounds.size());
-            out.emit(CanvasEvent::Camera(self.camera));
-            out.redraw();
-        }
+        model.reveal(self, rect, part, bounds, out);
     }
 
     /// The shared path of [`CanvasInput::handle`] and [`CanvasInput::pass`].
@@ -2264,7 +2259,7 @@ impl CanvasInput {
         if model.animate {
             let (start, base) = *self.animation.get_or_insert((moment.now, self.camera));
             let t = (moment.now - start).as_secs_f32();
-            self.camera = animated(base, moment.bounds.size(), t);
+            self.camera = animated(base, moment.bounds.size(), t, model.holds_zoom());
             out.redraw();
         }
         if self.grown.step(moment.now) {
@@ -2290,17 +2285,10 @@ impl CanvasInput {
             .flatten();
         let hint = self.expose_hint.due().filter(|_| model.expose_tip.is_some());
         let grid = CanvasModel::grid_due(self);
-        [
-            edit_group,
-            self.hover_text.due(),
-            faces,
-            hint,
-            grid,
-            self.icons_due(model),
-        ]
-        .into_iter()
-        .flatten()
-        .min()
+        [edit_group, self.hover_text.due(), self.join.due(), faces, hint, grid]
+            .into_iter()
+            .flatten()
+            .min()
     }
 
     /// Notes the canvas's last frame: how long the shell measured it took
@@ -2351,6 +2339,7 @@ impl CanvasInput {
         match self.interaction.cursor().filter(|_| !on_panel) {
             Some(gesture) => gesture,
             None if model.edits_panel() && (pointer_over || self.holds_edit()) => model.edit_cursor(self),
+            None if self.join.on_button() => Cursor::Pointer,
             None if pointer_over => model.hover_interaction(self),
             None => Cursor::default(),
         }
@@ -2368,7 +2357,7 @@ impl CanvasInput {
         CanvasView {
             bounds,
             camera: self.camera,
-            icons: self.icons.as_ref().map(|icons| icons.camera),
+            far: self.far.is_some(),
         }
     }
 
@@ -2474,9 +2463,21 @@ pub enum Detail {
     /// The controls, labels, values, and jacks; a face shows its main mark
     /// and a trace display its simple form.
     Reduced,
+    /// The tile's icon, its name while there is room for names, and the
+    /// jacks: a patch's canvas far out (zoom.md).
+    Far,
     /// The header (its icon and name) and the jacks, with their shape and
-    /// fill: no rows, controls, labels, or activity rings.
+    /// fill: no rows, controls, labels, or activity rings. For a panel that
+    /// is edited, which has no far step.
     HeaderAndJacks,
+}
+
+impl Detail {
+    /// True where a tile draws its parts: its port rows, its controls, and
+    /// its displays.
+    pub fn has_parts(self) -> bool {
+        matches!(self, Self::Full | Self::Reduced)
+    }
 }
 
 /// The step a tile at `zoom` draws, unless it is the focused tile, which
@@ -2485,17 +2486,21 @@ pub fn detail(zoom: f32) -> Detail {
     let zooms = DARK.detail_zooms();
     if zoom >= zooms.full {
         Detail::Full
-    } else if zoom >= zooms.reduced {
+    } else if zoom >= zooms.far {
         Detail::Reduced
     } else {
-        Detail::HeaderAndJacks
+        Detail::Far
     }
 }
 
-/// The step `module` draws: Full for the focused tile `full`, else the
-/// zoom's.
-pub(crate) fn tile_detail(zoom: f32, module: u32, full: Option<u32>) -> Detail {
-    Steps::new(zoom, full).of(module)
+/// The step a panel that is edited draws at `zoom`: it has the
+/// header-and-jacks step in place of the far one (zoom.md, rule 24).
+fn panel_detail(zoom: f32) -> Detail {
+    if zoom < DARK.detail_zooms().reduced {
+        Detail::HeaderAndJacks
+    } else {
+        detail(zoom)
+    }
 }
 
 /// The step each tile draws in one frame: the zoom's, but the focused
@@ -2527,11 +2532,23 @@ impl Default for Steps {
 
 impl Steps {
     /// The steps at `zoom`, with `full` the focused tile.
+    ///
+    /// On a patch's canvas. In the far step the focused tile is drawn like
+    /// the others (zoom.md, rule 13).
     pub fn new(zoom: f32, full: Option<u32>) -> Self {
-        let zoom = detail(zoom);
+        Self::at(detail(zoom), full)
+    }
+
+    /// The steps of a panel that is edited, at `zoom`.
+    pub fn panel(zoom: f32, full: Option<u32>) -> Self {
+        Self::at(panel_detail(zoom), full)
+    }
+
+    /// The steps with the zoom's at `zoom` and `full` the focused tile.
+    fn at(zoom: Detail, full: Option<u32>) -> Self {
         Self {
             zoom,
-            full: full.filter(|_| zoom != Detail::Full),
+            full: full.filter(|_| !matches!(zoom, Detail::Full | Detail::Far)),
             reduced_motion: false,
         }
     }
@@ -2565,7 +2582,7 @@ impl Steps {
     /// with motion reduced the cache keys on the steps themselves
     /// (panel-widgets.md, rule 9).
     pub fn for_controls(self, faces: bool) -> Self {
-        if faces || self.reduced_motion || self.zoom == Detail::HeaderAndJacks {
+        if faces || self.reduced_motion || !self.zoom.has_parts() {
             self
         } else {
             Self::default()
@@ -2578,7 +2595,7 @@ impl Steps {
     /// builds and uploads nothing. At that step only the tile at Full draws
     /// one, so the focus counts there.
     pub fn for_grids(self) -> Self {
-        if self.zoom == Detail::HeaderAndJacks {
+        if !self.zoom.has_parts() {
             Self {
                 reduced_motion: false,
                 ..self
@@ -2592,12 +2609,12 @@ impl Steps {
 /// Modules with a live reading on screen, at a step where it is drawn:
 /// every one but at the header-and-jacks step, where only the focused tile
 /// `full` draws them, so its live values still move.
-fn visible_lights(scene: &Scene, camera: &Camera, size: Size, full: Option<u32>) -> Vec<u32> {
+fn visible_lights(scene: &Scene, camera: &Camera, size: Size, steps: Steps) -> Vec<u32> {
     let visible = camera.visible(size);
     scene
         .modules()
         .iter()
-        .filter(|m| tile_detail(camera.zoom, m.id, full) != Detail::HeaderAndJacks)
+        .filter(|m| steps.of(m.id).has_parts())
         .filter(|m| scene.reads_live(m) && m.bounds().intersects(visible))
         .map(|m| m.id)
         .collect()
@@ -2605,30 +2622,15 @@ fn visible_lights(scene: &Scene, camera: &Camera, size: Size, full: Option<u32>)
 
 /// Modules with a control on screen, at a step where controls are drawn:
 /// the ones whose live dots need moving (ui-layer.md, section 2, rule 8).
-fn visible_controls(scene: &Scene, camera: &Camera, size: Size, full: Option<u32>) -> Vec<u32> {
+fn visible_controls(scene: &Scene, camera: &Camera, size: Size, steps: Steps) -> Vec<u32> {
     let visible = camera.visible(size);
     scene
         .modules()
         .iter()
-        .filter(|m| tile_detail(camera.zoom, m.id, full) != Detail::HeaderAndJacks)
+        .filter(|m| steps.of(m.id).has_parts())
         .filter(|m| m.panel.widgets.iter().any(|w| w.is_control()) && m.bounds().intersects(visible))
         .map(|m| m.id)
         .collect()
-}
-
-/// A slow figure-eight pan with a zoom swing, around the starting view.
-fn animated(base: Camera, size: Size, t: f32) -> Camera {
-    let centre = base.to_world(Point::new(size.width * 0.5, size.height * 0.5));
-    let zoom = (base.zoom * (1.0 + 0.4 * (t * 0.45).sin())).clamp(crate::camera::MIN_ZOOM, crate::camera::MAX_ZOOM);
-    let reach = 0.25 * size.width / base.zoom;
-    let target = Point::new(
-        centre.x + reach * (t * 0.31).sin(),
-        centre.y + 0.5 * reach * (t * 0.62).sin(),
-    );
-    Camera {
-        origin: Point::new(target.x - size.width * 0.5 / zoom, target.y - size.height * 0.5 / zoom),
-        zoom,
-    }
 }
 
 #[cfg(test)]

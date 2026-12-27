@@ -184,7 +184,7 @@ Four phrases of 2 bars. Change at is Loop end. Phase Span (Repeat, Bars 16) goes
 |---|---|
 | Nothing | A A B B C C D D |
 | Phase Mirror, Turn at 0% | D D C C B B A A |
-| Phase Warp, Bend, Amount 0.5 | A A A A B B C D |
+| Phase Warp, one line with a bend of −0.5 | A A A A B B C D |
 
 - **The step changes on the line, or just after it,** and both are in time (rule 10).
 - **Phrases of different lengths** still change only at their own loop ends, so a long one can pass a whole step of Select, and that step is not heard.

@@ -13,8 +13,8 @@ use kudelma_modules::filter::{
     CROSSOVER, LADDER, ONEPOLE, SVF, all_pass_stage::ALL_PASS_STAGE, comb::COMB, slope::SLOPE,
 };
 use kudelma_modules::{
-    acoustic, clock, display, distort, env, eq, filter, fx, gate, io, level, lfo, logic, math, note, osc, phase, pitch,
-    rand, time, transport, ui, voice,
+    acoustic, clock, display, distort, env, eq, filter, fx, gate, io, level, lfo, logic, math, mix, note, osc, phase,
+    pitch, rand, time, transport, ui, voice,
 };
 
 /// What [`filter_with_a_ramp`] wires on one filter: its cutoff knob, its
@@ -311,8 +311,9 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 #[test]
 fn the_built_faces_match_their_archetype() {
     use kudelma_core::FaceKind::{
-        Bar, Body, Chain, ChordKeys, Contour, Fan, Fork, Lamps, Notes, NumberLine, Parts, PhaseRing, ResponseCurve,
-        Rows, Slice, Slopes, Split, Splits, StateSpace, Sweep, Taps, TimeTrace, Transfer, Voices, Waveform,
+        Bar, Blend, Body, Chain, ChordKeys, Circle, Contour, Fan, Field, Fork, Lamps, LevelCurve, Notes, NumberLine,
+        Parts, PhaseRing, ResponseCurve, Rows, Slice, Slopes, Split, Splits, StateSpace, Sweep, Taps, TimeTrace,
+        Transfer, Voices, Waveform,
     };
     let built = [
         (env::ENVELOPE.id, Contour),
@@ -341,6 +342,9 @@ fn the_built_faces_match_their_archetype() {
         (ALL_PASS_STAGE.id, ResponseCurve),
         (COMB.id, ResponseCurve),
         (filter::bank::BANK.id, ResponseCurve),
+        (filter::low_pass_gate::LOW_PASS_GATE.id, ResponseCurve),
+        (fx::phaser::PHASER.id, ResponseCurve),
+        (filter::biquad::BIQUAD.id, ResponseCurve),
         (display::SPECTRUM.id, ResponseCurve),
         (math::ADD.id, NumberLine),
         (math::SUB.id, NumberLine),
@@ -356,10 +360,10 @@ fn the_built_faces_match_their_archetype() {
         (phase::MIRROR.id, Waveform),
         (phase::SCALE.id, PhaseRing),
         (phase::SHIFT.id, PhaseRing),
-        (phase::FROM_CLOCK.id, PhaseRing),
+        (phase::FROM_CLOCK.id, TimeTrace),
         (phase::SPLIT.id, PhaseRing),
         (phase::COUPLED.id, PhaseRing),
-        (phase::SPAN.id, PhaseRing),
+        (phase::SPAN.id, Bar),
         (clock::CLOCK.id, PhaseRing),
         (transport::TRANSPORT.id, Bar),
         (logic::COUNTER.id, Bar),
@@ -376,6 +380,7 @@ fn the_built_faces_match_their_archetype() {
         (logic::FROM_BITS.id, Lamps),
         (kudelma_modules::note::NOTE_VALUES.id, Lamps),
         (rand::CHANCE.id, Fork),
+        (level::AMP.id, LevelCurve),
         (logic::LOGIC.id, Lamps),
         (time::DELAY.id, Taps),
         (time::ALLPASS.id, Taps),
@@ -398,6 +403,10 @@ fn the_built_faces_match_their_archetype() {
         (fx::ring::RING.id, Split),
         (osc::NOISE.id, Slopes),
         (osc::SWEEP.id, Sweep),
+        (mix::CROSSFADE.id, Blend),
+        (filter::hilbert::HILBERT.id, Circle),
+        (mix::PAN.id, Field),
+        (mix::WIDTH.id, Field),
         (fx::buffer_repeat::BUFFER_REPEAT.id, Slice),
         (osc::MODAL.id, ResponseCurve),
         (math::MUL.id, TimeTrace),
@@ -644,7 +653,6 @@ fn the_phase_rings_have_exactly_their_handles() {
         (&phase::SPLIT, &[param!(phase::SPLIT, "parts")]),
         (&phase::COUPLED, &[]),
         (&phase::SHIFT, &[param!(phase::SHIFT, "offset")]),
-        (&phase::FROM_CLOCK, &[]),
         (&clock::CLOCK, &[]),
         (&transport::TRANSPORT, &[]),
         (&gate::EUCLID, &[param!(gate::EUCLID, "rotation")]),

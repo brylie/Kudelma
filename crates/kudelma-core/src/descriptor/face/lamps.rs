@@ -2,7 +2,7 @@
 //! column): which ports it stands beside, how many are in use, which are
 //! lit, and how it says so.
 
-use crate::descriptor::{DisplayKind, FaceDraw, FaceSpec, ModuleDescriptor, ModuleRole, Widget, WidgetKind};
+use crate::descriptor::{Channels, DisplayKind, FaceDraw, FaceSpec, ModuleDescriptor, ModuleRole, Widget, WidgetKind};
 
 /// Which cells a lamp column lights, from one display value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -146,6 +146,7 @@ impl ModuleDescriptor {
         match widget.kind {
             WidgetKind::Number { .. } => self.check_row_number(port),
             WidgetKind::Meter => self.check_port_meter(widget, port),
+            WidgetKind::PartsMeter { side } => self.check_parts_meter(widget, side, port),
             _ => self.check_port_lamp(widget, port),
         }
     }
@@ -196,22 +197,53 @@ impl ModuleDescriptor {
         Ok(())
     }
 
-    /// Checks a meter in port `port`'s row: it meters that port, which is an
-    /// output, or an input of the audio output module, and it stands alone
-    /// in the other half of the row (module-faces.md, The meter in a port
-    /// row).
+    /// Checks a meter in port `port`'s row: it meters that port, or on an
+    /// input's row one of the module's outputs, and it stands alone in the
+    /// other half of the row (module-faces.md, The meter in a port row,
+    /// Mute's meter). Only an audio output module meters its input.
     fn check_port_meter(&self, widget: &Widget, port: &str) -> Result<(), String> {
-        if widget.bind() != port {
-            return Err(format!("a meter in the row of `{port}` meters that port"));
+        let metered = widget.bind();
+        let elsewhere = self.output_index(metered).is_some() && self.input_index(port).is_some();
+        if metered != port && !elsewhere {
+            return Err(format!("a meter in the row of `{port}` meters that port, or an output"));
         }
+        if metered == port
+            && self.output_index(port).is_none()
+            && self.input_index(port).is_some()
+            && !matches!(self.role, ModuleRole::AudioOutput(_))
+        {
+            return Err(format!(
+                "`{port}` is an input, and only an audio output module meters its input"
+            ));
+        }
+        self.check_row_half(port)
+    }
+
+    /// Checks a mid and side meter in port `port`'s row: its outputs are the
+    /// module's, a lone one is stereo, and it stands alone in the other half
+    /// of the row (module-faces.md, The mid and side meter).
+    fn check_parts_meter(&self, widget: &Widget, side: Option<&str>, port: &str) -> Result<(), String> {
+        let Some(mid) = self.output_index(widget.bind()) else {
+            return Err("a mid and side meter reads an output".to_string());
+        };
+        match side {
+            Some(side) if side == widget.bind() || self.output_index(side).is_none() => {
+                return Err(format!("the side part `{side}` is another output"));
+            }
+            None if self.outputs[mid].channels != Channels::Stereo => {
+                return Err("a mid and side meter of one output needs a stereo one".to_string());
+            }
+            _ => {}
+        }
+        self.check_row_half(port)
+    }
+
+    /// Checks the half of port `port`'s row that has no port: there is one,
+    /// and only one widget stands in it.
+    fn check_row_half(&self, port: &str) -> Result<(), String> {
         let (across, index) = if let Some(index) = self.output_index(port) {
             (self.inputs.len(), index)
         } else if let Some(index) = self.input_index(port) {
-            if !matches!(self.role, ModuleRole::AudioOutput(_)) {
-                return Err(format!(
-                    "`{port}` is an input, and only an audio output module meters its input"
-                ));
-            }
             (self.outputs.len(), index)
         } else {
             return Err(format!("a meter stands in a port's row: `{port}` is no port"));

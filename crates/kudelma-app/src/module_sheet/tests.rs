@@ -4,7 +4,8 @@ use clap::Parser;
 use kudelma_canvas::{FrameRecord, GridAttribute};
 use kudelma_core::{FaceKind, data, param};
 use kudelma_modules::{
-    clock, display, distort, env, eq, filter, fx, gate, math, mix, note, phase, rand, test_modules, time, transport,
+    clock, display, distort, env, eq, filter, fx, gate, level, math, mix, note, phase, rand, test_modules, time,
+    transport,
 };
 use kudelma_ui::paint::testing::{Painted, Recorder};
 use kudelma_ui_core::TextStyle;
@@ -256,10 +257,12 @@ fn holds(sheet: &Sheet, cells: &[Held<'_>]) {
 #[test]
 fn each_cell_holds_what_its_label_says() {
     use Vision::{Deuteranopia, Normal, Protanopia, Tritanopia};
-    let (wide, reduced, header) = (
+    let edges = kudelma_style::DARK.detail_zooms();
+    let (wide, reduced, far, names) = (
         kudelma_canvas::DEFAULT_ZOOM,
         kudelma_canvas::READABLE_ZOOM,
-        0.75 * kudelma_canvas::READABLE_ZOOM,
+        edges.far,
+        edges.names,
     );
     // Cutoff, Resonance, Key track, and its amount.
     let plain: &[f32] = &[1_000.0, 0.2, 0.0, 1.0];
@@ -271,7 +274,8 @@ fn each_cell_holds_what_its_label_says() {
             ("100%", 1.0, Normal, plain),
             ("Default zoom, 82%", wide, Normal, plain),
             ("Reduced, 54%", reduced, Normal, plain),
-            ("Header and jacks, 40%", header, Normal, plain),
+            ("Reduced, 34%", far, Normal, plain),
+            ("Icon and name, 22%", names, Normal, plain),
             ("Cutoff hover text", 1.0, Normal, plain),
             // The first of the longest texts, where every letter is as wide.
             (
@@ -312,7 +316,8 @@ fn each_cell_holds_what_its_label_says() {
             ("100%", 1.0, Normal, plain),
             ("Default zoom, 82%", wide, Normal, plain),
             ("Reduced, 54%", reduced, Normal, plain),
-            ("Header and jacks, 40%", header, Normal, plain),
+            ("Reduced, 34%", far, Normal, plain),
+            ("Icon and name, 22%", names, Normal, plain),
             ("Source hover text", 1.0, Normal, plain),
             // The first value that reads 100%, where every letter is as wide.
             (
@@ -453,6 +458,23 @@ fn the_hovered_cell_has_its_hover_text() {
     assert_eq!(more[..without.len()], without);
     let hover = &crate::canvas::canvas_style().canvas.hover;
     assert!(sheet.size(&hovered).width >= hover.max_width + 2.0 * hover.gap);
+}
+
+/// The cell at the edge of the icon step holds the whole name, also where it
+/// stands under a low tile in three lines.
+#[test]
+fn the_far_cell_holds_the_whole_name() {
+    let mut sheet = sheet(level::SCALE.id, SHORT);
+    let far = cell(&sheet, "Icon and name");
+    let (still, bounds) = sheet.still(&far);
+    let places = sheet.patches[far.patch].canvas_model().far_places(still.camera);
+    let place = places.iter().find(|place| place.module == MODULE).expect("the module");
+    assert!(place.under, "a low tile: {place:?}");
+    let end = Point::new(place.name.x + place.name.width, place.name.y + place.name.height);
+    assert!(
+        bounds.contains(place.name.position()) && bounds.contains(end),
+        "{place:?} in {bounds:?}"
+    );
 }
 
 /// No cell shows the patch map, though its patch reaches out of view.
@@ -616,7 +638,7 @@ fn the_number_of_cells_follows_the_modes() {
             .map_or(0, |_| module.inputs.len().saturating_sub(1));
         assert_eq!(
             sheet.cells.len(),
-            20 + 3 * handles
+            21 + 3 * handles
                 + in_picture
                 + chosen
                 + cases

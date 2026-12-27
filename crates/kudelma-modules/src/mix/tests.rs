@@ -90,6 +90,24 @@ fn crossfade_laws_at_the_middle() {
     assert_eq!(crossfade_value(1.0, 0.5, 0.0, 1.0), 0.5);
 }
 
+/// Crossfade's face draws the gains the sound uses, bit for bit: the output
+/// for an input of 1.0 on one side is that side's gain, on both laws
+/// (module-faces.md, The blend face).
+#[test]
+fn crossfades_face_draws_the_gains_it_plays() {
+    let kudelma_core::FaceDraw::Blend(draw) = CROSSFADE.face().unwrap().1.draws else {
+        panic!("Crossfade has a blend face");
+    };
+    for law in [0.0, 1.0] {
+        for step in 0..=20 {
+            let mix = step as f32 / 20.0;
+            let [a, b] = (draw.gains)(&[mix, law], mix);
+            assert_eq!(crossfade_value(law, mix, 1.0, 0.0).to_bits(), a.to_bits());
+            assert_eq!(crossfade_value(law, mix, 0.0, 1.0).to_bits(), b.to_bits());
+        }
+    }
+}
+
 /// The ends of the mix are exactly one side, for both laws.
 #[test]
 fn crossfade_ends_are_one_side() {

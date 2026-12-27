@@ -211,11 +211,13 @@ impl CanvasModel<'_> {
     /// outside the larger view.
     pub(super) fn larger_grid(&self) -> Option<Rect> {
         let tile = self.scene.modules().first().filter(|_| self.larger)?;
-        let shown = tile.panel.widgets.iter().position(|widget| !widget.hidden)?;
-        match &tile.panel.widgets[shown].kind {
-            WidgetViewKind::Grid(view) if view.larger => tile.widget_bounds(shown),
-            _ => None,
-        }
+        // The lists that say what its lanes are for stand in the grid's own
+        // column, so the grid is not the only widget shown.
+        let shown =
+            tile.panel.widgets.iter().position(|widget| {
+                !widget.hidden && matches!(&widget.kind, WidgetViewKind::Grid(view) if view.larger)
+            })?;
+        tile.widget_bounds(shown)
     }
 
     /// Where the panel's grip is, while it is edited ([`panel_grip`]).

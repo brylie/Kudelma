@@ -47,7 +47,9 @@ A draft being typed in a field also counts, though it is not in the history ([Te
 
 A patch whose panel was put right when it opened also counts ([saved format](panels.md#saved-format)). *Why:* saving it would change the file.
 
-A change to a lane's height or a group's collapse also counts, though it is not in the history ([automation lanes](automation-lanes.md#lane-heights); not built yet, M3.5). *Why:* they are saved in the patch, as positions are. The dock's height and Snap do not count: they are in the app's [preferences](preferences.md#format). Follow is not saved.
+A patch that an [upgrade](patch-upgrades.md) changed when it opened also counts, for the same reason.
+
+A change to the Automation dock's Show, a lane's height, or a group's collapse also counts, though it is not in the history. Follow does not, and neither does a control that a lane moves: they are not saved ([automation lanes](automation-lanes.md#lane-heights); not built yet, M3.5). *Why:* they are saved in the patch, as positions are. The dock's height and Snap do not count: they are in the app's [preferences](preferences.md#format).
 
 Not counted: selection, pan, zoom, transport start or stop, playing notes, and Hold note. They are not in the patch file. Audio that loads after a patch was opened is not counted either: the patch is the one on disk.
 
@@ -118,7 +120,7 @@ If the replacement device opens but refuses to start after the old stream has fa
 - **Extension:** `.ron`. Save As adds it if the user omits it. The filter shows `.ron` files.
 - **Starting folder:** see [the last folder](#recent-files-the-last-folder-and-dropping-a-file). The Documents folder is the real one the system reports, which may have moved or have a translated name. It is where the default library folder lives.
 - Save As to an existing file uses the dialog's own overwrite confirmation. If Save As adds the extension and that makes the name of another existing file, the app asks in the window: **Replace "<file name>"?** with **[Replace] [Cancel]**. Cancel stops the command that asked, and nothing is written.
-- Save writes the patch where it was opened, except for examples (next).
+- Save writes the patch where it was opened, except for examples (next). When an [upgrade](patch-upgrades.md#the-older-file) changed the patch, the first save keeps the older file beside it.
 - **Library patches open as copies** ([#182](https://github.com/brylie/LoomDSP/issues/182)). A file inside the app's **bundled patches folder**, the [library patches](patch-library.md), opens as an untitled patch with that content, named "<name> (example)" in the title. The app uses `patch-library/patches` beside the release executable (or beside `Kudelma.app` on macOS) when that folder contains patches. Otherwise it uses the checkout's `patch-library/patches`. The Linux release package puts a `.kudelma-bundled-library` marker in its patch folder, which identifies library patches opened from the download folder. The macOS disk image holds no patches ([releases](releases.md#downloads)). A file anywhere else is the player's own, even in a folder called `examples`, and Save writes it as usual. The app finds the folder once at start, and tests give it a temporary one. The copy is clean until edited. Save asks for a place, as Save As does, starting in the last folder used in a dialog, or otherwise the library folder. This applies to File > Open, a path given on the command line, and the control channel's `open`. *Why:* library patches are templates. Saving over one rewrites the file as canonical RON, which drops its comments (`Patch::to_ron` does not keep them) and leaves a diff in the repository. Matching the bundled folder, and not any folder name, keeps a player's own `~/Music/examples/set.ron` working with plain Save. Keeping comments would need a comment-preserving RON editor, which is out of scope. To change a library patch on purpose, use Save As and choose the same path. The `<name>.saved.ron` behaviour went away earlier.
 
 ### When something fails
@@ -191,7 +193,7 @@ A failed save keeps the unsaved mark. A save writes to a temporary file in the s
 
 - Several patches in several windows (later; needs one engine per window).
 - Autosave and crash recovery have their own spec: [autosave.md](autosave.md).
-- Embedded assets (FR-FILE-06) and migrations (FR-FILE-02: in full from 1.0.0, where cheap in the 0.x releases, ADR-0097).
+- Embedded assets (FR-FILE-06).
 - Dropping a file on the window on Wayland, until the window system library reports it ([#572](https://github.com/brylie/LoomDSP/issues/572)).
 
 ## Settled

@@ -11,7 +11,7 @@
     reason = "edge: kudelma-patch works on the names a patch file saves (ADR-0080)"
 )]
 
-use crate::{Patch, PatchCable, PatchError, PatchMidiMapping, PatchModulation, PatchModule};
+use crate::{Patch, PatchCable, PatchError, PatchMidiMapping, PatchModulation, PatchModule, PatchScene};
 use kudelma_core::{KudelmaError, ModuleDescriptor, ModuleKind, Registry, UnknownModule};
 
 /// A borrowed view of one level's lists.
@@ -21,6 +21,7 @@ pub(crate) struct LevelRef<'a> {
     pub(crate) cables: &'a [PatchCable],
     pub(crate) modulation: &'a [PatchModulation],
     pub(crate) midi: &'a [PatchMidiMapping],
+    pub(crate) scenes: &'a [PatchScene],
 }
 
 impl Patch {
@@ -31,6 +32,7 @@ impl Patch {
             cables: &self.cables,
             modulation: &self.modulation,
             midi: &self.midi,
+            scenes: &self.scenes,
         }
     }
 }
@@ -86,6 +88,11 @@ impl LevelRef<'_> {
         for mapping in self.midi {
             if mapping.target.0 == module.id {
                 push(&mut parameters, &mapping.target.1);
+            }
+        }
+        for control in self.scenes.iter().flat_map(|scene| &scene.controls) {
+            if control.target.0 == module.id {
+                push(&mut parameters, &control.target.1);
             }
         }
         Ok(Some(UnknownModule {

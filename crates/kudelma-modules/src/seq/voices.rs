@@ -193,7 +193,7 @@ impl Shown {
 }
 
 /// A note is known by its pitch: two notes of one pitch are one voice
-/// (`docs/design/module-data.md`, Notes).
+/// (`docs/design/module-data.md`, Notes). Adding 0 makes -0 the same pitch as 0.
 fn id_of(pitch: f32) -> NoteId {
-    NoteId(u64::from(pitch.to_bits()))
+    NoteId(u64::from((pitch + 0.0).to_bits()))
 }

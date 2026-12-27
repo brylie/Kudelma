@@ -37,4 +37,43 @@ impl PanelValues {
     pub fn live_curves(&self, module: u32, widget: usize) -> &[Vec<[f32; 2]>] {
         self.live_curves.get(&(module, widget)).map_or(&[], Vec::as_slice)
     }
+
+    /// Sets where a sweep is, as a live value; `None` while nothing is read,
+    /// or motion is reduced, so it is drawn at its start. The generation moves
+    /// only if the lines did.
+    pub fn set_moving_lines(&mut self, module: u32, widget: usize, now: Option<crate::MovingLines>) {
+        if self.moving_lines(module, widget) == now.as_ref() {
+            return;
+        }
+        match now {
+            Some(now) => self.moving_lines.insert((module, widget), now),
+            None => self.moving_lines.remove(&(module, widget)),
+        };
+        self.generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
+        self.live = self.generation;
+    }
+
+    /// Where a sweep is now, if its module has been read.
+    pub fn moving_lines(&self, module: u32, widget: usize) -> Option<&crate::MovingLines> {
+        self.moving_lines.get(&(module, widget))
+    }
+
+    /// Sets whether a filter sings now, as a live value. The generation moves
+    /// only if it changed.
+    pub fn set_singing(&mut self, module: u32, widget: usize, sings: bool) {
+        let changed = if sings {
+            self.singing.insert((module, widget))
+        } else {
+            self.singing.remove(&(module, widget))
+        };
+        if changed {
+            self.generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
+            self.live = self.generation;
+        }
+    }
+
+    /// Whether a filter sings now.
+    pub fn is_singing(&self, module: u32, widget: usize) -> bool {
+        self.singing.contains(&(module, widget))
+    }
 }

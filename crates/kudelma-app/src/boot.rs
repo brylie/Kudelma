@@ -181,7 +181,7 @@ impl App {
         // so it measures what a player sees there (module-faces.md, rule 5).
         // With --module it looks at that module: the middle of the patch is
         // empty.
-        if args.bench.measure {
+        if args.bench.measure || (args.bench.bench && args.view.zoom.is_some()) {
             let asked = args.view.center.as_ref().and_then(|centre| {
                 crate::screenshot::world_point(
                     &app.session.controller,
@@ -329,7 +329,7 @@ impl App {
             test_modules: args.test_modules,
             quit: false,
             rig,
-            alerts: alerts::Alerts::with_notes(status),
+            alerts: alerts::Alerts::with_status(status),
             // The app's tests load the test modules but never list them.
             modules: if args.test_modules {
                 registry(true).browsable().collect()
@@ -355,6 +355,7 @@ impl App {
             motion_seen: None,
             pending_shortcut: None,
             a11y: crate::a11y::Access::default(),
+            join: crate::join::Join::default(),
             effects: kudelma_ui::Effects::none(),
             posted: Vec::new(),
             clock: crate::clock::Clock::default(),
@@ -432,8 +433,11 @@ impl Loaded {
     }
 
     /// What the status line says about this load, if anything.
-    pub(crate) fn status(&self) -> String {
-        crate::file_commands::join_notes(&self.notes)
+    pub(crate) fn status(&self) -> alerts::LoadStatus {
+        crate::file_commands::updated_status(self.file.as_deref(), &self.notes).map_or_else(
+            || alerts::LoadStatus::Warning(crate::file_commands::join_notes(&self.notes)),
+            alerts::LoadStatus::Info,
+        )
     }
 
     /// [`Loaded::load`] of `source`, whose audio is looked at and checked here and

@@ -416,7 +416,8 @@ impl App {
             | CanvasEvent::HandleFocused(_)
             | CanvasEvent::FaceDoubleClicked { .. }
             | CanvasEvent::FacesSimplified(_)
-            | CanvasEvent::IconsView(_) => {}
+            | CanvasEvent::Far(_)
+            | CanvasEvent::Join(_) => {}
         }
     }
 

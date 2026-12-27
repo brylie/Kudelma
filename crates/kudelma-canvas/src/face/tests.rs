@@ -934,6 +934,8 @@ fn a_whole_tick_hangs_under_the_plot_for_each_peak() {
             shown: true,
             lifted: None,
         }],
+        resting: Vec::new(),
+        sings: None,
         ticks: vec![0.25, 0.5, 0.75],
         ..FaceValue::default()
     };

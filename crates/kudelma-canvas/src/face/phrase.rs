@@ -68,6 +68,8 @@ pub struct PhraseNote {
     pub from: f32,
     /// Where it ends, at most 1.
     pub to: f32,
+    /// Where the next note at its pitch starts, if one does.
+    pub next: Option<f32>,
     /// Its height, from 0 for the lowest to 1 for the highest.
     pub y: f32,
 }
@@ -105,7 +107,8 @@ fn height(layout: &FaceLayout, picture: &PhrasePicture, style: &Style) -> f32 {
 }
 
 /// The bar of `note`, or the taller one it has while it sounds. One that follows
-/// it at the same pitch stays apart from it.
+/// it at the same pitch stays apart from it, also where the two stand closer than
+/// the least width: the bar then takes half of the way.
 fn bar(layout: &FaceLayout, picture: &PhrasePicture, note: &PhraseNote, sounds: bool, style: &Style) -> Shape {
     let notes = &style.faces.notes;
     let (colour, more) = if sounds {
@@ -116,6 +119,10 @@ fn bar(layout: &FaceLayout, picture: &PhrasePicture, note: &PhraseNote, sounds: 
     let height = height(layout, picture, style) + more;
     let (from, to) = (layout.at(note.from, note.y), layout.at(note.to, note.y));
     let width = (to.x - from.x - notes.clear).max(notes.thin);
+    let width = note.next.map_or(width, |next| {
+        let room = layout.at(next, note.y).x - from.x;
+        width.min((room - notes.clear).max(room * 0.5))
+    });
     let rect = Rect::new(Point::new(from.x, from.y - height * 0.5), Size::new(width, height));
     Shape::new(rect, notes.radius, colour, Color::TRANSPARENT, 0.0)
 }

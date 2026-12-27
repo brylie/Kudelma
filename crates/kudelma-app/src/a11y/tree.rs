@@ -71,6 +71,10 @@ pub(crate) enum WidgetKey {
     /// A module face: one per panel, keyed `face` (module-faces.md, Its
     /// accessibility nodes).
     Face,
+    /// A module face that takes no focus: a level curve. It is keyed `face`
+    /// too, and is a live value, as a meter is (module-faces.md, The level
+    /// curve in a port row).
+    Picture,
     /// A step grid, keyed by its slot: a group whose lanes and cells are
     /// its pieces (panel-widgets.md, Step grid, Screen reader). It holds no
     /// live value, so it can hold the focus.
@@ -107,7 +111,7 @@ impl WidgetKey {
             Self::Param => "param",
             Self::Exposed => "exposed",
             Self::Display(_) => "display",
-            Self::Face => "face",
+            Self::Face | Self::Picture => "face",
             Self::Grid => "grid",
             Self::Curve => "curve",
             Self::Show => "show",
@@ -514,8 +518,12 @@ impl WidgetIds {
     ) {
         let mut ids: Vec<Option<UiId>> = Vec::new();
         for (kind, name) in widgets {
-            if kind == WidgetKey::Face {
-                ids.push(Some(under.clone().with(kind.word())));
+            if matches!(kind, WidgetKey::Face | WidgetKey::Picture) {
+                let id = under.clone().with(kind.word());
+                if kind == WidgetKey::Picture {
+                    self.live.insert(id.clone());
+                }
+                ids.push(Some(id));
                 continue;
             }
             let id = name.map(|name| {
@@ -525,6 +533,7 @@ impl WidgetIds {
                     WidgetKey::Param
                     | WidgetKey::Exposed
                     | WidgetKey::Face
+                    | WidgetKey::Picture
                     | WidgetKey::Grid
                     | WidgetKey::Curve
                     | WidgetKey::Show

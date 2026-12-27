@@ -63,7 +63,7 @@ fn face_module(handles: Vec<HandleView>) -> ModuleView {
         id: 1,
         title: "SVF".into(),
         hover: crate::scene::HoverText::default(),
-        choice_icon: None,
+        family: None,
         icon: None,
         position: Point::ORIGIN,
         inputs: Vec::new(),
@@ -443,7 +443,7 @@ fn rings_inside(archetype: crate::face::Archetype) {
     let scene = Scene::new(vec![module], Vec::new());
     let selected = BTreeSet::from([1]);
     let area = scene.module(1).unwrap().widget_bounds(0).unwrap();
-    for zoom in [1.0, DARK.default_zoom(), crate::MIN_ZOOM] {
+    for zoom in [1.0, DARK.default_zoom(), DARK.detail_zooms().far] {
         for (place, picked) in [
             (MIDDLE, false),
             (

@@ -385,7 +385,7 @@ fn file_extensions(w: &mut Writer, style: &Style, list: &[Token]) {
     w.open("jacks");
     w.raw(
         "$description",
-        &string("Each signal type's jack at 100% zoom, in px: its shape, its outside size, how far its farthest point reaches, and its activity and hover rings' outer diameters (visual-system.md, How a jack is drawn)."),
+        &string("Each signal type's jack at 100% zoom, in px: its shape, its outside size, how far its farthest point reaches, and its activity and hover rings' outer width and height (visual-system.md, How a jack is drawn)."),
     );
     for role in SignalRole::ALL {
         let shape = role.jack();
@@ -394,8 +394,12 @@ fn file_extensions(w: &mut Writer, style: &Style, list: &[Token]) {
         w.raw("shape", &string(&format!("{shape:?}").to_lowercase()));
         w.raw("size", &format!("[{}, {}]", number(width), number(height)));
         w.raw("reach", &number(style.jack_reach(shape)));
-        w.raw("activity_ring", &number(style.activity_ring(shape)));
-        w.raw("hover_ring", &number(style.hover_ring(shape, 1.0)));
+        for (name, (width, height)) in [
+            ("activity_ring", style.activity_ring(shape)),
+            ("hover_ring", style.hover_ring(shape, 1.0)),
+        ] {
+            w.raw(name, &format!("[{}, {}]", number(width), number(height)));
+        }
         w.close();
     }
     w.close();
@@ -407,7 +411,7 @@ fn file_extensions(w: &mut Writer, style: &Style, list: &[Token]) {
     );
     w.raw(
         "groups",
-        "[\"canvas.selection\", \"chrome.focus\", \"canvas.ring\", \"canvas.hover_ring\"]",
+        "[\"canvas.selection\", \"canvas.focus_glow\", \"chrome.focus\", \"canvas.ring\", \"canvas.hover_ring\"]",
     );
     w.close();
 

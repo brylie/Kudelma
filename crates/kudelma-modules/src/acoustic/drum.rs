@@ -51,6 +51,7 @@ static FACE: FaceSpec = FaceSpec {
     draws: FaceDraw::Body {
         shape: |params| BodyShape::Skin {
             wires: instrument_of(params[Drum::INSTRUMENT]).has_snares(),
+            hand: instrument_of(params[Drum::INSTRUMENT]) == Instrument::HandDrum,
         },
         place,
         glow: None,

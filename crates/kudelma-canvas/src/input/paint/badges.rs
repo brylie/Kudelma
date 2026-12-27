@@ -2,7 +2,7 @@
 //! (visual-system.md, Jacks).
 
 use super::{CanvasModel, one_line, weighted};
-use crate::input::{Detail, Steps};
+use crate::input::Steps;
 use kudelma_ui::paint::{Align, TextPainter};
 use kudelma_ui_core::{Point, Rect};
 
@@ -23,7 +23,7 @@ impl CanvasModel<'_> {
         // its own threshold, a badge could show as an empty pill beside
         // labels. Zoomed out further, the pill alone shows.
         for module in self.scene.modules() {
-            if steps.of(module.id) == Detail::HeaderAndJacks {
+            if !steps.of(module.id).has_parts() {
                 continue;
             }
             // A badge reaches past its tile's right edge by at most this

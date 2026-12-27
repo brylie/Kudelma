@@ -343,6 +343,8 @@ const METERS: &[(&[&ModuleDescriptor], &[&str])] = &[
     // In the row of their one port (module-faces.md, The meter in a port row).
     (&[&crate::io::AUDIO_OUT], &["in"]),
     (&[&crate::io::AUDIO_IN], &["out"]),
+    // In the empty half of its gate's row (module-faces.md, Mute's meter).
+    (&[&route::MUTE], &["out"]),
 ];
 
 /// True for a widget that sets a choice: a switch, a select list, or a

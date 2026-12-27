@@ -29,6 +29,12 @@ A Hilbert pair: splits a signal into two outputs with the same level and a phase
 
 None.
 
+## Panel
+
+11 by 7 grid units.
+
+- Circle face
+
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
@@ -39,6 +45,10 @@ Use the Quarter-Cycle Pair to build things that need two copies of a sound, a qu
 - **A smooth envelope.** The Envelope output follows how loud the sound is, without the ripple that a simpler follower leaves.
 
 **Try this:** play the example patch and turn up the Rate of the LFO, which is how far the sound moves. At 3 Hz the saw beats slowly. At 100 Hz it is no longer in tune with itself.
+
+## The picture
+
+The dot shows both outputs at once: how far right it is gives the 0° output, and how far up gives the 90° output. The circle grows with the sound, and its size is the Envelope output, which the corner gives as a number. The dot turns a thousand times slower than the sound. At its true speed it goes round hundreds of times a second, and you would see only a blur. A higher note still turns faster.
 
 ## Example patch
 

@@ -18,6 +18,8 @@ const STANDS: FaceDraw = FaceDraw::ResponseCurve {
     turns: None,
     whole: None,
     follows_scale: false,
+    motion: None,
+    ring: None,
     stand: Some(crate::HandleStand {
         param: "time",
         at: at_one,

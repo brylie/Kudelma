@@ -925,7 +925,7 @@ pub const ICON_ROW: f32 = DARK.icons.row;
 /// An icon on a button of the window: the toolbar's Undo, Redo, Add
 /// module, and Sidebar.
 pub const ICON_BUTTON: f32 = DARK.icons.button;
-/// A family icon in a header, 16 px: a tile's and the inspector's title
+/// A module's icon in a header, 16 px: a tile's and the inspector's title
 /// (`icons.header`).
 pub const ICON_HEADER: f32 = DARK.icons.header;
 /// The room between a choice's icon and its word in a list: the room between
@@ -941,7 +941,7 @@ pub fn icon_look(name: &str, colour: kudelma_ui_core::Color) -> Option<kudelma_u
 }
 
 /// A drawing as an icon element's look, in `colour`, with the icons' stroke:
-/// a choice's icon, which has no name of its own.
+/// a module's icon, or a choice's, which has no name in `icons`.
 pub fn drawing_look((stroke, fill): kudelma_style::Icon, colour: kudelma_ui_core::Color) -> kudelma_ui::IconLook {
     kudelma_ui::IconLook {
         icon: kudelma_ui::paint::VectorIcon { stroke, fill },

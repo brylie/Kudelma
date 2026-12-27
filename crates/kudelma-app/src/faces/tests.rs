@@ -15,6 +15,7 @@ pub(super) const TEMPO: kudelma_core::Tempo = kudelma_core::Tempo {
 };
 
 mod drag;
+mod filters;
 mod frequency_marks;
 mod modulated_count;
 mod readouts;
@@ -503,6 +504,22 @@ fn s_reads_a_face_once_per_press_into_the_status_line() {
     assert!(status_nodes(&mut ui).is_empty());
 }
 
+/// Where [`every_built_in_face_is_at_least_its_minimum_size`] counts a kind
+/// that stands on its ports' rows and has no panel size to check: a lamp
+/// column, whose cells fit their rows, a fork, between its ports' labels, part
+/// cells, beside their parts' rows, and a level curve, whose room the canvas
+/// checks (module-faces.md, The lamp column, The fork form, The part cells, The
+/// level curve in a port row).
+fn port_row_kind(kind: kudelma_core::FaceKind) -> Option<usize> {
+    match kind {
+        kudelma_core::FaceKind::Lamps => Some(11),
+        kudelma_core::FaceKind::Fork => Some(22),
+        kudelma_core::FaceKind::Parts => Some(23),
+        kudelma_core::FaceKind::LevelCurve => Some(27),
+        _ => None,
+    }
+}
+
 /// Every built-in face's area at 100% zoom is at least its kind's minimum
 /// size, a number line's under its row of notes, and a taps face on its
 /// own panel at least the size that shows its readouts, and a chain face
@@ -519,28 +536,13 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     const { assert!(kudelma_style::DARK.faces.keys.width >= kudelma_style::DARK.faces.lamp.cell) };
     // A part cell fits its part's two rows, as a pair of rows stands.
     const { assert!(kudelma_style::DARK.faces.parts.height <= 2.0 * kudelma_canvas::ROW) };
-    let mut faces = [0; 25];
+    let mut faces = [0; 29];
     for d in kudelma_modules::registry().iter() {
         let Some((index, face)) = d.face() else { continue };
         let widget = &d.panel.widgets[index];
         let (w, h) = d.widget_size(widget);
-        // A lamp column stands on its ports' rows, with no panel size: each
-        // cell fits its row, checked once above (module-faces.md, The lamp
-        // column).
-        if face.kind == kudelma_core::FaceKind::Lamps {
-            faces[11] += 1;
-            continue;
-        }
-        // So does a fork, between its ports' labels (module-faces.md, The
-        // fork form).
-        if face.kind == kudelma_core::FaceKind::Fork {
-            faces[22] += 1;
-            continue;
-        }
-        // And part cells, beside their parts' rows (module-faces.md, The
-        // part cells).
-        if face.kind == kudelma_core::FaceKind::Parts {
-            faces[23] += 1;
+        if let Some(kind) = port_row_kind(face.kind) {
+            faces[kind] += 1;
             continue;
         }
         let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
@@ -590,6 +592,9 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
             kudelma_core::FaceKind::Split => (kudelma_style::DARK.faces.min.taps, 18),
             kudelma_core::FaceKind::Slopes => (kudelma_style::DARK.faces.min.taps, 19),
             kudelma_core::FaceKind::Sweep => (kudelma_style::DARK.faces.min.waveform, 20),
+            kudelma_core::FaceKind::Blend => (kudelma_style::DARK.faces.min.waveform, 28),
+            kudelma_core::FaceKind::Circle => (kudelma_style::DARK.faces.min.circle, 25),
+            kudelma_core::FaceKind::Field => (kudelma_style::DARK.faces.min.field, 26),
             other => panic!("{}: no minimum for {other:?}", d.id),
         };
         let notes = if kind == 1 { notes } else { 0.0 };
@@ -601,8 +606,8 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         faces[kind] += 1;
     }
     assert_eq!(
-        faces[0], 12,
-        "Multimode Filter, Gentle Filter, Ladder, Slope, Comb, Filter Bank, All-Pass Stage, EQ, Crossover, Spectrum, Formant, and Resonant Body"
+        faces[0], 15,
+        "Multimode Filter, Gentle Filter, Ladder, Biquad, Slope, Comb, Filter Bank, All-Pass Stage, EQ, Crossover, Spectrum, Formant, Resonant Body, Phaser, and Low-Pass Gate"
     );
     assert_eq!(
         faces[1], 10,
@@ -618,21 +623,27 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         "Bars, Bells, Bowed String, Cymbal, Drum, Plucked String, Shaker, and String Section"
     );
     assert_eq!(faces[6], 1, "the Envelope");
-    assert_eq!(faces[7], 3, "the Transport, the Counter, and Clock Divide");
+    assert_eq!(faces[7], 4, "the Transport, the Counter, Clock Divide, and Phase Span");
     assert_eq!(
         faces[8], 7,
         "the LFO, Phase Mirror, the Oscillator, the Additive, Wavetable, Subharmonic, and Bit Reducer"
     );
-    assert_eq!(faces[9], 5, "Compare, Slew, Sample and Hold, Random, and Multiply");
+    assert_eq!(
+        faces[9], 6,
+        "Compare, Slew, Sample and Hold, Random, Multiply, and Clock to Phase"
+    );
     assert_eq!(faces[10], 3, "the Dynamics, the Drive, and the Wave Shaper");
     assert_eq!(faces[18], 1, "the Ring Modulator");
     assert_eq!(faces[19], 1, "Noise");
     assert_eq!(faces[20], 1, "the Swept Sine");
+    assert_eq!(faces[28], 1, "Crossfade");
     assert_eq!(
         faces[11], 9,
         "Step Select, the Selector, the Distributor, State Machine, Number to Bits, Bits to Number, Notes to Gates, Logic, and Voice Split"
     );
     assert_eq!(faces[24], 1, "Stutter");
+    assert_eq!(faces[25], 1, "Quarter-Cycle Pair");
+    assert_eq!(faces[26], 2, "Pan and Width");
     assert_eq!(
         faces[12], 7,
         "Strum, Note Hold, Note Repeat, Note Variation, the Arpeggiator, Note Cycle, and Phrase Sequencer"
@@ -648,6 +659,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     assert_eq!(faces[21], 1, "Chord");
     assert_eq!(faces[22], 1, "Chance");
     assert_eq!(faces[23], 1, "Chord Parts");
+    assert_eq!(faces[27], 1, "the Amplifier");
     // The Simple Delay's face is 5 rows, so its readouts fit under its plot.
     // The Diffuser, the one signed face, has half the plot in each half, so
     // its face is a row taller, and a column wider for both its readouts. Each panel has its Quality list under the face (delay.md,
@@ -968,15 +980,15 @@ fn home_on_a_focused_face_frames_the_patch() {
             .any(|m| matches!(m, crate::Message::Canvas(kudelma_canvas::CanvasEvent::Camera(_)))),
         "Home framed the patch: {messages:?}"
     );
-    assert!(!ui.app().session.icons.shown, "the patch fits as tiles");
+    assert!(!ui.app().session.far.shown, "the patch fits as working tiles");
     assert_eq!(ui.app().a11y.focus(), Some((SVF_TILE, 0)), "the face keeps its focus");
 }
 
-/// Home on a focused face in a patch too large for tiles at the edge
-/// shows icons view: the face's module's icon holds the focus, and the
-/// face has it again on the way back in (zoom-to-icons.md, rule 18).
+/// Home on a focused face in a patch too large for working tiles goes far
+/// out: the face's tile holds the focus, and the face has it again on the
+/// way back in (zoom.md, rule 21).
 #[test]
-fn home_on_a_focused_face_in_a_large_patch_gives_the_focus_to_its_icon() {
+fn home_on_a_focused_face_in_a_large_patch_gives_the_focus_to_its_tile() {
     let mut ui = Ui::open("polysynth-large.ron");
     let (module, face) = ui
         .app()
@@ -994,17 +1006,15 @@ fn home_on_a_focused_face_in_a_large_patch_gives_the_focus_to_its_icon() {
     let _ = ui.redraw();
     assert_eq!(ui.app().a11y.focus(), Some((module, face)), "the face has the focus");
     let _ = ui.tap(Key::Home, Modifiers::NONE);
-    let _ = ui.wake_after(kudelma_canvas::ICONS_MOVE * 2);
-    assert!(ui.app().session.icons.shown, "the patch is shown as icons");
+    assert!(ui.app().session.far.shown, "the patch is far out");
     assert_eq!(
         ui.a11y_tree().focused().ui_id(),
         Some(&tile_id(module)),
-        "the icon has the focus"
+        "the tile has the focus"
     );
     ui.zoom_canvas(1.0);
-    let _ = ui.wake_after(kudelma_canvas::ICONS_MOVE * 2);
     let _ = ui.redraw();
-    assert!(!ui.app().session.icons.shown, "tiles view is back");
+    assert!(!ui.app().session.far.shown, "working tiles are back");
     assert_eq!(
         ui.app().a11y.focus(),
         Some((module, face)),
@@ -1067,7 +1077,7 @@ fn each_face_says_its_line() {
     );
     assert_eq!(
         line(ladder),
-        "Ladder response curve, 24 dB slope. Cutoff 1.0 kHz, resonance 0.20."
+        "Ladder response curve, 24 dB slope. Cutoff 1.0 kHz, resonance 0.20, drive 0.00."
     );
     assert!(line(eq).starts_with("EQ response curve. Low cut "), "{}", line(eq));
     assert!(

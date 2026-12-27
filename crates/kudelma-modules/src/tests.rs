@@ -288,6 +288,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "full",
     "g",
     "gain",
+    "gap",
     "gate",
     "h",
     "hair",

@@ -826,6 +826,8 @@ static RANDOM_FACE: FaceSpec = FaceSpec {
         lines: &[TraceLine::output("out"), TraceLine::lane(TraceFrom::Input("trigger"))],
         range: Some(random_range),
         marks: random_marks,
+        step: None,
+        gap: None,
     }),
 };
 
@@ -867,6 +869,8 @@ static SAMPLE_HOLD_FACE: FaceSpec = FaceSpec {
         ],
         range: None,
         marks: kudelma_core::no_marks,
+        step: None,
+        gap: None,
     }),
 };
 
