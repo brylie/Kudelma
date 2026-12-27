@@ -4,6 +4,7 @@
 //! the canvas. The canvas never edits the scene. It reports gestures as
 //! messages, and the application changes its model and the scene.
 
+pub(crate) use cable::{CABLE_SEGMENTS, cable_curve};
 pub use kudelma_style::text::{fit_label, text_width};
 /// Tile geometry is plain arithmetic on the style's tokens, so it lives in
 /// `kudelma-style`, where code with no GPU can use it too.
@@ -112,48 +113,6 @@ impl HoverText {
         Self {
             title: title.to_string(),
             ..self
-        }
-    }
-}
-
-/// One input or output port.
-#[derive(Debug, Clone)]
-pub struct PortView {
-    /// Label shown next to the port when zoomed in.
-    pub label: String,
-    /// Shown below the label when the pointer rests on the port.
-    pub hover: HoverText,
-    /// The signal it carries: the canvas draws its jack and its cables in
-    /// this role's colour, read from the style (ADR-0054).
-    pub signal: SignalRole,
-    /// Marker shape.
-    pub shape: PortShape,
-    /// On an output: how many modulation assignments it drives, counting
-    /// those that are off. 0 shows no badge (`docs/design/modulation.md`,
-    /// Seeing assignments).
-    pub badge: u32,
-    /// On an input with no cable: the transport signal it follows, if its
-    /// default is one. `Some` shows the clock mark (panels.md, Clock mark on
-    /// transport inputs). The app sets it from the descriptor and the cables.
-    pub follows_transport: Option<TransportSignal>,
-    /// True while the module does not use this port as it is set, as an
-    /// output past its count: its label is dim, and so is its jack while it
-    /// has no cable. It still takes one. The app says why in the hover text
-    /// (module-faces.md, Past the count).
-    pub unused: bool,
-}
-
-impl PortView {
-    /// A port in use, with no badge and no clock mark.
-    pub fn new(label: String, hover: HoverText, signal: SignalRole, shape: PortShape) -> Self {
-        Self {
-            label,
-            hover,
-            signal,
-            shape,
-            badge: 0,
-            follows_transport: None,
-            unused: false,
         }
     }
 }
@@ -273,6 +232,8 @@ pub enum WidgetViewKind {
         /// choice the app gives, bound to no parameter (panel-widgets.md,
         /// App list). `None` for a select list of a parameter.
         app: Option<AppList>,
+        /// What it says besides its choices.
+        words: ListWords,
         /// The side its name is on.
         name: NameSide,
     },
@@ -339,6 +300,14 @@ pub enum WidgetViewKind {
     /// A stereo meter in the empty half of a port's row, with its clip
     /// light after it (module-faces.md, The meter in a port row).
     PortMeter {
+        /// True when the port is an output, so the meter is in the left half.
+        output: bool,
+        /// The port whose row it is in, on its side.
+        port: usize,
+    },
+    /// A meter of a stereo sound's mid and side parts, in the empty half of a
+    /// port's row (module-faces.md, The mid and side meter).
+    PartsMeter {
         /// True when the port is an output, so the meter is in the left half.
         output: bool,
         /// The port whose row it is in, on its side.
@@ -412,6 +381,18 @@ impl WidgetViewKind {
         name: NameSide::Above,
         beside: None,
     };
+}
+
+/// What a select list says besides its choices.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ListWords {
+    /// The row of a step grid it says the kind of, counted from 0: the box
+    /// has the row's number before the choice, "2 Pitch" (panel-widgets.md,
+    /// Step grid, What a lane is for).
+    pub lane: Option<u8>,
+    /// A few words for each choice, or empty. The open list has them beside
+    /// the choice.
+    pub notes: &'static [&'static str],
 }
 
 /// What makes a select list an app list (panel-widgets.md, App list): its
@@ -527,7 +508,7 @@ impl WidgetView {
             } => (*width, *height + u8::from(*status)),
             WidgetViewKind::Meter { .. } => (3, 6),
             // It stands in a port row, not on the panel's grid.
-            WidgetViewKind::PortMeter { .. } => (0, 0),
+            WidgetViewKind::PortMeter { .. } | WidgetViewKind::PartsMeter { .. } => (0, 0),
             WidgetViewKind::Scope { .. } => (9, 5),
             WidgetViewKind::LevelHistory => (9, 6),
             WidgetViewKind::Spectrum => (9, 5),
@@ -591,6 +572,7 @@ impl WidgetView {
                     | WidgetViewKind::Readout { .. }
                     | WidgetViewKind::Meter { .. }
                     | WidgetViewKind::PortMeter { .. }
+                    | WidgetViewKind::PartsMeter { .. }
                     | WidgetViewKind::Scope { .. }
                     | WidgetViewKind::LevelHistory
                     | WidgetViewKind::Spectrum
@@ -985,7 +967,7 @@ impl ModuleView {
         if let Some(bounds) = self.port_widget_bounds(&widget.kind) {
             return bounds;
         }
-        if let WidgetViewKind::PortMeter { output, port } = widget.kind {
+        if let WidgetViewKind::PortMeter { output, port } | WidgetViewKind::PartsMeter { output, port } = widget.kind {
             return Some(self.port_meter_bounds(output, port));
         }
         let origin = self.panel_origin();
@@ -1830,15 +1812,7 @@ impl Scene {
             {
                 return None;
             }
-            let mut previous = from;
-            for i in 1..=CABLE_SEGMENTS {
-                let next = bezier(&curve, i as f32 / CABLE_SEGMENTS as f32);
-                if distance_squared_to_segment(point, previous, next) <= t2 {
-                    return Some(index);
-                }
-                previous = next;
-            }
-            None
+            cable::touches(&curve, point, t2).then_some(index)
         })
     }
 
@@ -1921,61 +1895,18 @@ pub enum Hit {
     Nothing,
 }
 
-/// Segments per cable. Must match `SEGMENTS` in `canvas.wgsl`.
-pub(crate) const CABLE_SEGMENTS: u32 = 32;
-
-/// Control points of a cable's cubic Bezier curve.
-///
-/// Must match `vs_cable` in `canvas.wgsl`, so a cable is hit where it is
-/// drawn. Horizontal tangents at both ends; cables that run backwards (right
-/// to left, usually feedback) loop out and sag below the modules.
-pub(crate) fn cable_curve(from: Point, to: Point) -> [Point; 4] {
-    let span = (to.x - from.x).abs();
-    let (reach, sag) = if to.x < from.x {
-        (40.0 + span * 0.15, 30.0 + (span * 0.2).min(120.0))
-    } else {
-        ((span * 0.5).max(30.0), 0.0)
-    };
-    [
-        from,
-        Point::new(from.x + reach, from.y + sag),
-        Point::new(to.x - reach, to.y + sag),
-        to,
-    ]
-}
-
-fn bezier(c: &[Point; 4], t: f32) -> Point {
-    let u = 1.0 - t;
-    let (a, b, cc, d) = (u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t);
-    Point::new(
-        a * c[0].x + b * c[1].x + cc * c[2].x + d * c[3].x,
-        a * c[0].y + b * c[1].y + cc * c[2].y + d * c[3].y,
-    )
-}
-
-fn distance_squared_to_segment(p: Point, a: Point, b: Point) -> f32 {
-    let ab = b - a;
-    let ap = p - a;
-    let length2 = ab.x * ab.x + ab.y * ab.y;
-    let t = if length2 > 0.0 {
-        ((ap.x * ab.x + ap.y * ab.y) / length2).clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
-    let closest = Point::new(a.x + ab.x * t, a.y + ab.y * t);
-    let d = p - closest;
-    d.x * d.x + d.y * d.y
-}
-
 /// Rounds a world point to the snap grid.
 pub fn snap(point: Point) -> Point {
     Point::new((point.x / GRID).round() * GRID, (point.y / GRID).round() * GRID)
 }
 
+mod cable;
 mod driven;
 mod meters;
 mod modulations;
 mod placement;
+mod port_view;
 #[cfg(test)]
 pub(crate) mod tests;
+pub use port_view::PortView;
 mod widget_kind;

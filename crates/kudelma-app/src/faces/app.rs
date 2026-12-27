@@ -349,6 +349,7 @@ impl crate::App {
                 | FaceDraw::Stems(_)
                 | FaceDraw::Waveform(_) => true,
                 FaceDraw::Taps { edge, sweep, .. } => edge.is_some() || sweep.is_some(),
+                FaceDraw::TimeTrace(draw) => draw.gap.is_some(),
                 FaceDraw::NumberLine { .. }
                 | FaceDraw::ResponseCurve { .. }
                 | FaceDraw::Measured { .. }
@@ -357,7 +358,6 @@ impl crate::App {
                 | FaceDraw::Slopes(_)
                 | FaceDraw::Sweep(_)
                 | FaceDraw::ChordKeys { .. }
-                | FaceDraw::TimeTrace(_)
                 | FaceDraw::Notes(_)
                 | FaceDraw::Voices(_)
                 | FaceDraw::Parts(_)
@@ -438,7 +438,12 @@ impl crate::App {
             };
             self.session.controller.graph().source_of(to).is_some()
         });
-        time_trace::live_words(d, draw.lines, now, &adds)
+        let mut words = time_trace::live_words(d, draw.lines, now, &adds);
+        if draw.gap.is_some() {
+            let gap = self.session.values.gap_live(module, widget).unwrap_or_default();
+            words.insert(0, format!("{}.", gap.words()));
+        }
+        words
     }
 
     /// A measured face's description: its words from the spectrum now,

@@ -106,11 +106,36 @@ impl App {
         }
     }
 
+    /// The keys are on another part of a curve, or have left it.
+    fn curve_focused(&mut self, curve: Option<kudelma_canvas::FocusedCurve>) {
+        // A grab and its let-go on the same part are spoken, as on
+        // a step grid's cell (ui-layer.md, section 7, rule 33). A
+        // move that says nothing gives the line back to the keys'
+        // hint.
+        use crate::canvas::access::{curve_grab_said, curve_said};
+        match curve_grab_said(self.a11y.curve, curve) {
+            Some(said) => self.alerts.announce(said),
+            None => self
+                .alerts
+                .uncover_hint_from(&curve_said().each_ref().map(String::as_str)),
+        }
+        // Keys that move from one part to another report the new
+        // part's first slider.
+        if let (Some(before), Some(after)) = (self.a11y.curve, curve)
+            && before.part != after.part
+        {
+            self.a11y.curve_level = None;
+            self.alerts.release_result();
+        }
+        self.a11y.curve = curve;
+    }
+
     /// Does what `event` of `view` says.
     pub(crate) fn apply_canvas_event(&mut self, view: View, event: CanvasEvent) {
         match event {
             // The pane's own (`pane.rs`).
             CanvasEvent::PointerDown | CanvasEvent::Edit(_) => {}
+            CanvasEvent::Join(join) => self.join_event(join),
             CanvasEvent::IconsView(icons) => self.icons_view_changed(icons),
             CanvasEvent::ReadFace { module, widget } => self.read_face(module, widget),
             CanvasEvent::TypedFieldChanged => {}
@@ -188,28 +213,7 @@ impl App {
             }
             CanvasEvent::AddStepFocused(on) => self.a11y.on_add_step = on,
             CanvasEvent::KeyFocused(key) => self.a11y.piano = key,
-            CanvasEvent::CurveFocused(curve) => {
-                // A grab and its let-go on the same part are spoken, as on
-                // a step grid's cell (ui-layer.md, section 7, rule 33). A
-                // move that says nothing gives the line back to the keys'
-                // hint.
-                use crate::canvas::access::{curve_grab_said, curve_said};
-                match curve_grab_said(self.a11y.curve, curve) {
-                    Some(said) => self.alerts.announce(said),
-                    None => self
-                        .alerts
-                        .uncover_hint_from(&curve_said().each_ref().map(String::as_str)),
-                }
-                // Keys that move from one part to another report the new
-                // part's first slider.
-                if let (Some(before), Some(after)) = (self.a11y.curve, curve)
-                    && before.part != after.part
-                {
-                    self.a11y.curve_level = None;
-                    self.alerts.release_result();
-                }
-                self.a11y.curve = curve;
-            }
+            CanvasEvent::CurveFocused(curve) => self.curve_focused(curve),
             // The status line says once that faces are simplified, and the
             // note goes when the last steps back up, if it still shows
             // (module-faces.md, rule 5).

@@ -1046,11 +1046,11 @@ fn a_faces_handle_on_a_whole_number_needs_its_twin() {
     );
 }
 
-/// The registry refuses a phase ring that names an output or a running gate
-/// the module does not have (module-faces.md, Which phase ring is which).
+/// The registry refuses a phase ring that names an output the module does
+/// not have (module-faces.md, Which phase ring is which).
 #[test]
 fn the_registry_refuses_each_bad_phase_ring() {
-    const fn one(output: &'static str, running: Option<&'static str>) -> FaceSpec {
+    const fn one(output: &'static str) -> FaceSpec {
         FaceSpec {
             kind: FaceKind::PhaseRing,
             handles: &[],
@@ -1061,7 +1061,6 @@ fn the_registry_refuses_each_bad_phase_ring() {
                     output,
                     words: "Cycle phase",
                     from_transport: false,
-                    running,
                     follows: None,
                 },
             },
@@ -1075,23 +1074,16 @@ fn the_registry_refuses_each_bad_phase_ring() {
         };
         module.check_panel()
     };
-    static GOOD: FaceSpec = one("low", Some("low"));
+    static GOOD: FaceSpec = one("low");
     static GOOD_PANEL: [Widget; 1] = [Widget::face(0, 0, 8, 4, &GOOD)];
     assert_eq!(check(&GOOD_PANEL), Ok(()));
-    static NO_OUTPUT: FaceSpec = one("nothing", None);
+    static NO_OUTPUT: FaceSpec = one("nothing");
     static NO_OUTPUT_PANEL: [Widget; 1] = [Widget::face(0, 0, 8, 4, &NO_OUTPUT)];
     let error = check(&NO_OUTPUT_PANEL).unwrap_err();
     assert!(error.contains("ring on output `nothing`: no such output"), "{error}");
-    static NO_GATE: FaceSpec = one("low", Some("nothing"));
-    static NO_GATE_PANEL: [Widget; 1] = [Widget::face(0, 0, 8, 4, &NO_GATE)];
-    let error = check(&NO_GATE_PANEL).unwrap_err();
-    assert!(
-        error.contains("ring that runs with `nothing`: no such output"),
-        "{error}"
-    );
-    // Two rings that differ in their running gate alone are not equal.
-    assert!(GOOD.draws == one("low", Some("low")).draws);
-    assert!(GOOD.draws != one("low", None).draws);
+    // Two rings that differ in their output alone are not equal.
+    assert!(GOOD.draws == one("low").draws);
+    assert!(GOOD.draws != one("nothing").draws);
 }
 
 /// A handle's twin may be a fader, a number, or one piece of a range, as
@@ -1133,6 +1125,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             | WidgetKind::Ring { .. }
             | WidgetKind::Readout { .. }
             | WidgetKind::Meter
+            | WidgetKind::PartsMeter { .. }
             | WidgetKind::Scope
             | WidgetKind::LevelHistory
             | WidgetKind::Spectrum
@@ -1185,6 +1178,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             lines: 0,
         },
         WidgetKind::Meter,
+        WidgetKind::PartsMeter { side: None },
         WidgetKind::Scope,
         WidgetKind::LevelHistory,
         WidgetKind::Spectrum,

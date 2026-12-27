@@ -36,9 +36,10 @@ impl Patch {
         config: EngineConfig,
         library: Option<&dyn Library>,
     ) -> Result<PreparedPatch, PatchError> {
+        let upgraded = self.upgraded.take().map(|notes| LoadWarning::Upgraded { notes });
         let repaired = self.settle_panels(&registry);
         let mut prepared = self.refresh_and_install(registry, config, library)?;
-        prepared.notes.splice(0..0, repaired);
+        prepared.notes.splice(0..0, upgraded.into_iter().chain(repaired));
         Ok(prepared)
     }
 

@@ -199,6 +199,30 @@ impl CanvasModel<'_> {
         ));
     }
 
+    /// The gap between two clocks, under the lane, where the trace follows
+    /// one (module-faces.md, A clock's gap).
+    pub(super) fn paint_gap_words(
+        &self,
+        gap: &crate::time_trace::Gap,
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let Some(row) = layout.readouts else {
+            return;
+        };
+        painter.text(&one_line(
+            &gap.words(),
+            label_px,
+            layout.plot.width * zoom,
+            Align::Left,
+            to_screen(Point::new(layout.plot.x, row.center_y())),
+            self.style.surfaces.text,
+            clip,
+        ));
+    }
+
     /// A bar face's words: the bar at the left, and the beat at the right
     /// at the badge's size (module-faces.md, The bar form).
     pub(super) fn paint_bar_words(
@@ -211,7 +235,8 @@ impl CanvasModel<'_> {
         painter: &mut dyn TextPainter,
     ) {
         let [(bar, left), (beat, right)] = crate::face::bar::words(layout, picture, live, self.style);
-        let room = layout.plot.width * 0.5 * zoom;
+        // The left words have the whole row where none stand at the right.
+        let room = layout.plot.width * if beat.is_empty() { 1.0 } else { 0.5 } * zoom;
         painter.text(&one_line(
             &bar,
             label_px,

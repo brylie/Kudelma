@@ -6,16 +6,7 @@ fn scene() -> Scene {
     scene_with(vec![
         (WidgetViewKind::Knob { steps: 0 }, 0),
         (WidgetViewKind::TOGGLE, 3),
-        (
-            WidgetViewKind::Select {
-                icons: Vec::new(),
-                held: &[],
-                options: vec!["a".into(), "b".into(), "c".into()],
-                app: None,
-                name: crate::NameSide::Above,
-            },
-            6,
-        ),
+        (WidgetViewKind::list(&["a", "b", "c"]), 6),
     ])
 }
 
@@ -1049,13 +1040,7 @@ fn an_arrow_step_on_a_toggle_and_a_choice() {
         |kind: &WidgetViewKind, at: f32, up: bool| arrow_step(kind, ControlPart::Main, at, 0.0, up, false).unwrap().0;
     assert_eq!(step(&WidgetViewKind::TOGGLE, 0.0, true), 1.0);
     assert_eq!(step(&WidgetViewKind::TOGGLE, 1.0, false), 0.0);
-    let select = WidgetViewKind::Select {
-        icons: Vec::new(),
-        held: &[],
-        name: crate::NameSide::Above,
-        app: None,
-        options: vec!["a".into(), "b".into(), "c".into()],
-    };
+    let select = WidgetViewKind::list(&["a", "b", "c"]);
     assert_eq!(step(&select, 1.0, true), 2.0);
     assert_eq!(step(&select, 2.0, true), 2.0);
     assert_eq!(step(&select, 0.0, false), 0.0);
@@ -1615,6 +1600,7 @@ fn a_spoken_line_is_a_live_value() {
 #[test]
 fn a_read_only_list_draws_no_down_mark() {
     let list = WidgetViewKind::Select {
+        words: Default::default(),
         icons: Vec::new(),
         held: &[],
         name: crate::NameSide::Above,
@@ -1651,13 +1637,7 @@ fn a_read_only_list_draws_no_down_mark() {
 /// slots).
 #[test]
 fn a_select_on_an_empty_slot_draws_no_down_mark() {
-    let list = || WidgetViewKind::Select {
-        icons: Vec::new(),
-        held: &[],
-        name: crate::NameSide::Above,
-        app: None,
-        options: vec!["a".into(), "b".into()],
-    };
+    let list = || WidgetViewKind::list(&["a", "b"]);
     let style = kudelma_style::DARK;
     let values = PanelValues::new();
     let live = scene_with(vec![(list(), 0)]);
@@ -1996,13 +1976,7 @@ fn a_select_is_one_step_deeper_than_what_it_sits_on() {
     let style = kudelma_style::DARK;
     let values = PanelValues::new();
     let fill_of = |name: NameSide| {
-        let list = WidgetViewKind::Select {
-            icons: Vec::new(),
-            held: &[],
-            name,
-            app: None,
-            options: vec!["ADSR".into(), "AR".into()],
-        };
+        let list = WidgetViewKind::list(&["ADSR", "AR"]).named(name);
         let scene = scene_with(vec![(list, 0)]);
         let geometry = ControlGeometry::build(&scene, &values, crate::Steps::default(), &style);
         geometry.shapes.first().expect("the select's box").fill()

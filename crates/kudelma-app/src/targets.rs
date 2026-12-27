@@ -38,6 +38,7 @@ pub fn display_word(kind: &WidgetKind) -> &'static str {
         WidgetKind::Ring { .. } => "ring",
         WidgetKind::Readout { .. } => "readout",
         WidgetKind::Meter => "meter",
+        WidgetKind::PartsMeter { .. } => "parts_meter",
         WidgetKind::Scope => "scope",
         WidgetKind::LevelHistory => "level_history",
         WidgetKind::Spectrum => "spectrum",

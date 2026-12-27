@@ -578,6 +578,7 @@ impl CanvasModel<'_> {
         overlay
             .shapes
             .extend(self.pressed_fill(state, px).into_iter().flatten().chain(crossing));
+        self.root_mark(state, &mut overlay);
         // Each step grid's playing step.
         self.playing_marks(state, px, &mut overlay);
         // The level each bar of a bars grid sounds at.

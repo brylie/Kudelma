@@ -24,6 +24,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Weak};
 
 mod encoded;
+mod used;
 use encoded::Holder;
 #[cfg(test)]
 pub(crate) use encoded::encode;
@@ -737,7 +738,7 @@ impl AudioStore {
                 // is in none of its files, and may need the room.
                 let all_written = saving.report.unwritten.is_empty() || purpose == Purpose::Recovery;
                 if saving.report.left_behind.is_empty() && all_written && saving.store.unchecked.is_none() {
-                    saving.clean_up(&folder_of(target), &mut patch);
+                    saving.clean_up(target, &mut patch);
                 }
                 saving.folder.settle(&mut saving.ready);
                 for (place, path) in std::mem::take(&mut saving.placed) {
@@ -1290,18 +1291,12 @@ impl Saving<'_> {
         }
     }
 
-    /// Deletes the files in the patch's own folder that `patch`, as written, no
-    /// longer uses.
-    fn clean_up(&mut self, parent: &Path, patch: &mut Patch) {
-        let mut used = BTreeSet::new();
-        patch.each_data(|_, _, entry| {
-            let file = entry.file().map(|(file, _)| file);
-            if let Some((folder, name)) = file.as_deref().and_then(|file| name::split(file).ok())
-                && as_spelled(&parent.join(folder)) == self.folder.path()
-            {
-                used.insert(name.to_ascii_lowercase());
-            }
-        });
+    /// Deletes the files in the patch's own folder that `patch`, as written to
+    /// `target`, no longer uses.
+    fn clean_up(&mut self, target: &Path, patch: &mut Patch) {
+        let Some(mut used) = used::used(target, patch, self.folder.path()) else {
+            return;
+        };
         let here = |path: &&PathBuf| path.parent() == Some(self.folder.path());
         let kept = self.store.kept.iter().filter(here);
         let kept = kept.filter_map(|path| path.file_name()?.to_str());

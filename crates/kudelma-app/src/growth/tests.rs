@@ -2,6 +2,7 @@
 //! (free-places.md, A tile that grows).
 
 use super::moved_text;
+use crate::patch_map::Unit;
 use crate::slots::SwapTarget;
 use crate::ui_test::Ui;
 use crate::{Message, inspector, learn};
@@ -359,4 +360,53 @@ fn the_words_say_the_way() {
         text(by(-4.0, 0.0), 2),
         "Scale grew and moved 4 steps left to stay clear, 2 levels up."
     );
+}
+
+/// A tile that made room is in its new place in the Outline's order too.
+#[test]
+fn the_order_follows_a_tile_that_made_room() {
+    let (_dir, mut ui) = open(kudelma_ui::Motion::Allow);
+    // Four steps above the Quantiser and to its right: read before it, until
+    // the Quantiser goes up into the same row.
+    let to = bounds(&ui, 1).position() + Vector::new(60.0 * GRID, -4.0 * GRID);
+    let delta = to - bounds(&ui, 3).position();
+    ui.send(Message::Canvas(CanvasEvent::Move { ids: vec![3], delta }));
+    ui.send(Message::Canvas(CanvasEvent::GestureEnd));
+    let read_first = |ui: &Ui| {
+        let tiles = ui.app().session.patch_map.order.iter();
+        let mut tiles = tiles.filter(|unit| [Unit::Tile(1), Unit::Tile(3)].contains(unit));
+        *tiles.next().expect("both tiles")
+    };
+    assert_eq!(read_first(&ui), Unit::Tile(3));
+    let start = place(&ui, 1);
+    set_scale(&mut ui, 1.0);
+    assert!(place(&ui, 1).y < start.y, "it went up");
+    assert_eq!(read_first(&ui), Unit::Tile(1));
+}
+
+/// A value from MIDI that is read in just before the player's edit, and is
+/// not on the canvas yet, does not count as the player's.
+#[test]
+fn midi_read_in_before_an_edit_moves_nothing() {
+    let (_dir, mut ui) = open(kudelma_ui::Motion::Allow);
+    put_right(&mut ui, 2, 4);
+    let app = ui.app_mut();
+    let control = MidiControl {
+        channel: 0,
+        controller: 74,
+    };
+    let history = param!(METER, "history").index();
+    app.session.controller.map_midi(control, ModuleId(4), history).unwrap();
+    app.commit();
+    let (start, midi) = (bounds(&ui, 4), ui.app().rig.midi.input.clone().unwrap());
+    let change = MidiEvent::from_bytes(0, &[0xB0, 74, 127]);
+    assert!(kudelma_host_desktop::send_midi(&midi, change));
+    let app = ui.app_mut();
+    app.process(128);
+    assert!(app.sync_midi_values());
+    app.edit(|app| app.shift_positions(&[3], Vector::new(GRID, 0.0)));
+    app.refresh();
+    let grown = bounds(&ui, 4);
+    assert!(grown.width > start.width, "the tile grew");
+    assert_eq!(grown.position(), start.position());
 }

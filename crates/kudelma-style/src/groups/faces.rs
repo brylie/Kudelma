@@ -82,6 +82,8 @@ crate::group! {
         /// The meter in a port row (module-faces.md, The meter in a port
         /// row).
         port_meter: (FacePortMeter),
+        /// The mid and side meter (module-faces.md, The mid and side meter).
+        parts_meter: (FacePartsMeter),
         /// The voice cells (module-faces.md, The voice cells).
         voices: (FaceVoices),
         /// The voice fan (module-faces.md, The voice fan).
@@ -596,6 +598,22 @@ crate::group! {
 }
 
 crate::group! {
+    /// The meter of a stereo sound's two parts in a port row: a well with two
+    /// bars, each after its letter (module-faces.md, The mid and side
+    /// meter). What it does not name it takes from the port row's meter.
+    pub struct FacePartsMeter {
+        /// The well's size.
+        well: [Size; 2],
+        /// A letter's size.
+        letter: Size,
+        /// From the well's left edge to the bars, over the letters.
+        bars: Size,
+        /// From one bar's middle to the other's.
+        pitch: Size,
+    }
+}
+
+crate::group! {
     /// The voice fan (module-faces.md, The voice fan). The fan, its lines, and
     /// its dots are `roles.modulation`.
     pub struct FaceFan {
@@ -741,6 +759,9 @@ crate::group! {
         /// The narrowest a pulse's cell may be for its row to have handles:
         /// closer pulses could not be told apart under a pointer.
         handle_cell: Size,
+        /// The narrowest bar of a span that fills up to a white line; a
+        /// narrower one, which the line would hide, turns white.
+        wide: Size,
     }
 }
 
@@ -786,6 +807,8 @@ crate::group! {
         /// How strongly the span an output can reach is filled: fainter
         /// than a zone (`faces.line.zone_alpha`).
         span_alpha: Ratio,
+        /// The white dot at what comes out now.
+        now: Size,
     }
 }
 

@@ -9,6 +9,7 @@ use kudelma_test::TempDir;
 use std::fs;
 use std::io::Write;
 
+mod older_file;
 mod waits;
 
 /// A full disk.
@@ -29,8 +30,7 @@ fn home(name: &str) -> (TempDir, PathBuf) {
     (dir, path)
 }
 
-/// Some audio, different for each `seed`. Its samples are rounded to 24 bits, as
-/// any audio is.
+/// Some audio, different for each `seed`, rounded to 24 bits as any audio is.
 fn audio(seed: f32) -> Arc<Buffer> {
     Arc::new(Buffer::new(vec![vec![seed, -seed, seed / 3.0, 0.1]], 48_000.0))
 }

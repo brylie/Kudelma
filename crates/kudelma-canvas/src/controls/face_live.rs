@@ -81,6 +81,22 @@ impl PanelValues {
         true
     }
 
+    /// Sets the gap a trace that follows a clock says. Gives whether it
+    /// changed. No generation moves: it is only words.
+    pub fn set_gap_live(&mut self, module: u32, widget: usize, live: crate::time_trace::Gap) -> bool {
+        if self.gap_live.get(&(module, widget)) == Some(&live) {
+            return false;
+        }
+        self.gap_live.insert((module, widget), live);
+        self.marks += 1;
+        true
+    }
+
+    /// The gap a trace that follows a clock says, if it has read any.
+    pub fn gap_live(&self, module: u32, widget: usize) -> Option<crate::time_trace::Gap> {
+        self.gap_live.get(&(module, widget)).cloned()
+    }
+
     /// Where a bar face's transport is, if it has read anything.
     pub fn bar_live(&self, module: u32, widget: usize) -> Option<&crate::BarLive> {
         self.bar_live.get(&(module, widget))

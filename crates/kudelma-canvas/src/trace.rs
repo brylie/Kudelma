@@ -121,6 +121,9 @@ pub enum PathLook {
     Span,
     /// The zero line, in the face's grid colour.
     Zero,
+    /// What comes out now, at the newest place of its line: a white dot at
+    /// its one point.
+    Now,
 }
 
 impl Trace {

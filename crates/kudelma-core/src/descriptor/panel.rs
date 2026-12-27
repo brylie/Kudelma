@@ -1032,6 +1032,26 @@ impl Widget {
         meter
     }
 
+    /// The same meter of output `output`, in the empty half of the row of
+    /// input `row`, for a module whose output shares its own row with an
+    /// input (module-faces.md, Mute's meter).
+    pub const fn port_meter_in_row(output: &'static str, row: &'static str) -> Self {
+        let mut meter = Self::meter(0, 0, output);
+        meter.beside = Some(row);
+        meter
+    }
+
+    /// A meter of the mid and side parts of a stereo sound, in the empty half
+    /// of port `row`'s row (module-faces.md, The mid and side meter). The
+    /// parts are the outputs `mid` and `side`, or with no `side` the half sum
+    /// and the half difference of the stereo output `mid`.
+    pub const fn parts_meter(mid: &'static str, side: Option<&'static str>, row: &'static str) -> Self {
+        let mut meter = Self::meter(0, 0, mid);
+        meter.kind = WidgetKind::PartsMeter { side };
+        meter.beside = Some(row);
+        meter
+    }
+
     /// A scope on output `output`: the signal over time, from a port probe
     /// (`docs/design/panels.md`, Drawing the scope trace).
     pub const fn scope(x: u8, y: u8, output: &'static str) -> Self {
@@ -1239,6 +1259,7 @@ impl Widget {
                 | WidgetKind::Ring { .. }
                 | WidgetKind::Readout { .. }
                 | WidgetKind::Meter
+                | WidgetKind::PartsMeter { .. }
                 | WidgetKind::Scope
                 | WidgetKind::LevelHistory
                 | WidgetKind::Spectrum
@@ -1254,6 +1275,7 @@ impl Widget {
         matches!(
             self.kind,
             WidgetKind::Meter
+                | WidgetKind::PartsMeter { .. }
                 | WidgetKind::Scope
                 | WidgetKind::LevelHistory
                 | WidgetKind::Spectrum
@@ -1332,6 +1354,14 @@ pub enum WidgetKind {
     /// One of the module's outputs over time, from a port probe: a
     /// triggered trace in a frame.
     Scope,
+    /// A meter of the mid and side parts of a stereo sound, in a port row
+    /// (module-faces.md, The mid and side meter).
+    PartsMeter {
+        /// The output that carries the side part, while the bound one
+        /// carries the mid part. `None` where the bound output is stereo,
+        /// and the parts are worked out from its two sides.
+        side: Option<&'static str>,
+    },
     /// One of the module's outputs over the last seconds, from a port probe:
     /// RMS as a filled shape and the peak as a line (panel-widgets.md, Level
     /// history).
@@ -1534,6 +1564,8 @@ impl WidgetKind {
                 width, height, status, ..
             } => (width, height + if status.is_some() { 1 } else { 0 }),
             Self::Meter => (3, 6),
+            // It stands in a port row, not on the panel's grid.
+            Self::PartsMeter { .. } => (0, 0),
             Self::Scope => (9, 5),
             Self::LevelHistory => (9, 6),
             Self::Spectrum => (9, 5),
@@ -2299,8 +2331,10 @@ impl ModuleDescriptor {
                 }
             } else if self.meter_display(widget).is_some() {
                 // A meter on a display value (panel-widgets.md).
-            } else if widget.kind == WidgetKind::Meter && widget.beside.is_some() {
-                // `check_port_meter` has checked its port.
+            } else if widget.beside.is_some()
+                && matches!(widget.kind, WidgetKind::Meter | WidgetKind::PartsMeter { .. })
+            {
+                // `check_beside` has checked its ports.
             } else if let WidgetKind::XyScope {
                 state: true, y, trail, ..
             } = widget.kind

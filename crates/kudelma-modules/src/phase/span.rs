@@ -2,12 +2,11 @@
 //! from bar 1, or once from a trigger
 //! (`docs/design/clock.md`, Phase Span details).
 
-use super::ring_face;
 use kudelma_core::signal::{EdgeDetector, WrapDetector, trigger};
 use kudelma_core::{
-    BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, FaceSpec, Module, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, RingForm, SignalType, TransportInfo,
-    Widget, param_index,
+    BarDraw, BlockFlag, Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec,
+    Handle, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
+    ProcessContext, SignalType, TransportInfo, Widget, param_index,
 };
 use kudelma_dsp::phase::fraction;
 
@@ -124,22 +123,54 @@ pub static SPAN: ModuleDescriptor = ModuleDescriptor {
             range: DisplayRange::UNIT,
             text: None,
         },
+        DisplaySpec {
+            name: "place",
+            label: "Place",
+            description: "How many bars of the span have played. In Once it is -1 before a run and -2 after one.",
+            kind: DisplayKind::Level,
+            range: DisplayRange::UNIT,
+            text: None,
+        },
+        DisplaySpec {
+            name: "bars_now",
+            label: "Bars now",
+            description: "How many bars the span has now: with modulation counted, and in Once as it was at the start of the run.",
+            kind: DisplayKind::Level,
+            range: DisplayRange {
+                min: 1.0,
+                max: BARS_MAX,
+                unit: "",
+                format: DisplayFormat::Number { decimals: 0 },
+            },
+            text: None,
+        },
+        DisplaySpec {
+            name: "running",
+            label: "Running",
+            description: "1 while the transport runs.",
+            kind: DisplayKind::Level,
+            range: DisplayRange::UNIT,
+            text: None,
+        },
     ],
     data: &[],
     roles: &[],
 };
 
-/// Phase Span's face: one ring, the phase it makes from the transport.
-static SPAN_FACE: FaceSpec = ring_face(
-    &[],
-    RingForm::One {
-        output: "phase",
-        words: "Span phase",
-        from_transport: true,
-        running: None,
-        follows: None,
-    },
-);
+/// Phase Span's face: a box for each bar of the span, with a handle for Bars
+/// at the end of the first (module-faces.md, The bars of a span).
+static SPAN_FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::Bar,
+    handles: &[Handle::along("bars")],
+    reads: &["place", "bars_now", "running"],
+    mode: Some("mode"),
+    draws: FaceDraw::Bar(BarDraw::Span {
+        place: "place",
+        now: "bars_now",
+        running: "running",
+        bars: "bars",
+    }),
+};
 
 /// A whole-number parameter's value as a number of bars.
 fn bars(value: f32) -> u32 {
@@ -196,6 +227,19 @@ struct SpanPhase {
     next: f64,
     fired: BlockFlag,
     ended: BlockFlag,
+    /// What the face shows, from the last frame.
+    shown: Shown,
+}
+
+/// What Phase Span publishes for its face.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Shown {
+    /// The bars played so far, [`BarDraw::WAITS`], or [`BarDraw::DONE`].
+    place: f32,
+    /// The bars of the span or the run.
+    bars: u32,
+    /// Whether the transport runs.
+    running: bool,
 }
 
 impl SpanPhase {
@@ -215,6 +259,25 @@ impl SpanPhase {
             next: 0.0,
             fired: BlockFlag::default(),
             ended: BlockFlag::default(),
+            shown: Shown {
+                place: 0.0,
+                bars: 4,
+                running: false,
+            },
+        }
+    }
+
+    /// What the face shows after a frame that played `frame`.
+    fn shows(&self, frame: &Frame, once: bool, running: bool) -> Shown {
+        let place = match self.run {
+            Run::Waiting if once => BarDraw::WAITS,
+            Run::Over { .. } if once => BarDraw::DONE,
+            _ => frame.phase * frame.bar.1 as f32,
+        };
+        Shown {
+            place,
+            bars: frame.bar.1,
+            running,
         }
     }
 
@@ -345,6 +408,7 @@ impl Module for SpanPhase {
             trigger_out[i] = trigger(frame.fired);
             end_out[i] = trigger(frame.ended);
             bar_out[i] = fraction(u64::from(frame.bar.0), u64::from(frame.bar.1));
+            self.shown = self.shows(&frame, once, transport.playing());
         }
         self.next = transport.position_at(frames);
     }
@@ -352,6 +416,9 @@ impl Module for SpanPhase {
     fn displays(&self, values: &mut [f32]) {
         values[0] = self.fired.take();
         values[1] = self.ended.take();
+        values[2] = self.shown.place;
+        values[3] = self.shown.bars as f32;
+        values[4] = trigger(self.shown.running);
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
