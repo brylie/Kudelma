@@ -1,6 +1,7 @@
 //! GPU data and the custom wgpu primitive that draws the canvas.
 
 mod images;
+mod meshes;
 
 use crate::camera::Camera;
 use crate::controls::ControlGeometry;
@@ -610,6 +611,8 @@ pub struct Overlay {
     pub arcs: Vec<Arc>,
     /// Shapes (outlines, highlights).
     pub shapes: Vec<Shape>,
+    /// The lights over faces' meshes, drawn with them (ADR-0119).
+    pub(crate) lights: Vec<crate::face::mesh::MeshLight>,
 }
 
 /// One part of the overlay on the GPU, and the bytes last uploaded to it.
@@ -828,6 +831,8 @@ pub struct CanvasRenderer {
     plan: DrawPlan,
     /// Faces' images, between their wells and their lines.
     images: images::ImageRenderer,
+    /// Faces' meshes, in the same place.
+    meshes: meshes::MeshRenderer,
     /// Painted text and boxes, drawn last.
     paint: PaintRenderer,
 }
@@ -997,6 +1002,7 @@ impl CanvasRenderer {
             markers: 0,
             plan: DrawPlan::default(),
             images: images::ImageRenderer::new(device, format, &layout),
+            meshes: meshes::MeshRenderer::new(device, format, &layout),
             paint: PaintRenderer::new(device, format),
         }
     }
@@ -1086,6 +1092,7 @@ impl CanvasRenderer {
             self.control_lines.upload(device, queue, &controls.lines);
             self.control_over.upload(device, queue, &controls.over);
             self.images.prepare(device, queue, &controls.images);
+            self.meshes.prepare(device, queue, &controls.meshes);
             stats::count(Counter::ControlUploads);
             self.controls_uploaded = Some(controls.key);
         }
@@ -1110,7 +1117,8 @@ impl CanvasRenderer {
         // The overlay is built every frame, but often does not change: a
         // live dot moving under still modulation lines changes only the
         // controls.
-        if self.overlay.upload(device, queue, &frame.overlay) {
+        let lit = self.meshes.light(device, queue, &frame.overlay.lights);
+        if self.overlay.upload(device, queue, &frame.overlay) || lit {
             stats::count(Counter::OverlayUploads);
         }
         self.plan = DrawPlan {
@@ -1227,6 +1235,7 @@ impl CanvasRenderer {
         draw_layers(pass, under);
         if plan.controls {
             self.images.draw(pass);
+            self.meshes.draw(pass);
         }
         let over = [
             (&self.traces, &self.control_lines, 4, 0..lines),

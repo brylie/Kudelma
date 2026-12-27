@@ -1397,6 +1397,7 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | kudelma_core::FaceDraw::Transfer(_)
                     | kudelma_core::FaceDraw::Circle(_)
                     | kudelma_core::FaceDraw::Field(_)
+                    | kudelma_core::FaceDraw::Decay(_)
                     | kudelma_core::FaceDraw::Waveform(_)
                     | kudelma_core::FaceDraw::TimeTrace(_)
                     | kudelma_core::FaceDraw::Slice(_)

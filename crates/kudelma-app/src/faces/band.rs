@@ -132,13 +132,8 @@ pub(crate) fn band_terms(
 ) -> Option<(f32, BandAxis, kudelma_core::ParamSpec)> {
     let spec = node.spec(along)?;
     match face.draws {
-        FaceDraw::Taps { time, axis, stems, .. } => {
+        FaceDraw::Taps { time, axis, .. } => {
             (taps::time_param(node.descriptor, face) == Some(along)).then_some(())?;
-            // A face with a tail marks modulation with its dashed tail, so
-            // it has no band (reverb.md, The taps face).
-            if stems(&node.params, tempo, f64::from(sample_rate)).tail.is_some() {
-                return None;
-            }
             let (seconds, _) = time(&node.params, tempo, f64::from(sample_rate));
             Some((seconds as f32, BandAxis::Seconds { ends: axis }, spec))
         }
@@ -178,6 +173,7 @@ pub(crate) fn band_terms(
         | FaceDraw::Blend(_)
         | FaceDraw::Circle(_)
         | FaceDraw::Field(_)
+        | FaceDraw::Decay(_)
         | FaceDraw::TimeTrace(_)
         | FaceDraw::Slice(_)
         | FaceDraw::Stems(_)

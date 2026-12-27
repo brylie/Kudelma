@@ -185,6 +185,7 @@ impl FaceLayout {
             | Archetype::Blend
             | Archetype::Circle
             | Archetype::Field
+            | Archetype::Decay
             | Archetype::Notes => Self::new(rect, face),
         }
     }
@@ -307,6 +308,7 @@ impl FaceLayout {
             | Archetype::Blend
             | Archetype::Circle
             | Archetype::Field
+            | Archetype::Decay
             | Archetype::Transfer { .. } => self.at(place.x, place.y),
         }
     }

@@ -23,6 +23,7 @@ impl ModuleDescriptor {
             FaceDraw::Blend(draw) => draw.check(self, face)?,
             FaceDraw::Circle(draw) => draw.check(self, face)?,
             FaceDraw::Field(draw) => draw.check(self, face)?,
+            FaceDraw::Decay(draw) => draw.check(self, face)?,
             FaceDraw::StateSpace(draw) => draw.check(self, face)?,
             FaceDraw::Splits(draw) => draw.check(self, face)?,
             FaceDraw::Waveform(_) => self.check_waveform_draw(face)?,
@@ -269,7 +270,6 @@ impl ModuleDescriptor {
             axis,
             follows_tempo,
             beats,
-            edge,
             sweep,
             ..
         } = face.draws
@@ -288,11 +288,6 @@ impl ModuleDescriptor {
         }
         if beats && !follows_tempo {
             return Err("draws beat ticks, but does not follow the tempo".to_string());
-        }
-        if let Some(edge) = edge
-            && !face.reads.contains(&edge)
-        {
-            return Err(format!("a taps face draws its edge from `{edge}`, so it must read it"));
         }
         if !face.reads.contains(&crate::shared_names::taps::TIME_NOW) {
             return Err("a taps face reads `time_now`, the time its band runs to".to_string());

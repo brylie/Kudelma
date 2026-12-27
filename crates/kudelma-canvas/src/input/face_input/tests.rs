@@ -425,8 +425,8 @@ fn every_face_ring_lies_inside_the_face() {
     use crate::face::Archetype;
     for archetype in [
         Archetype::ResponseCurve,
-        Archetype::Taps { signed: false, band: 0 },
-        Archetype::Taps { signed: true, band: 0 },
+        Archetype::Taps { signed: false },
+        Archetype::Taps { signed: true },
     ] {
         rings_inside(archetype);
     }
@@ -1847,7 +1847,7 @@ fn a_taps_face_paints_two_readout_rows_each_whole() {
     };
     let mut module = face_module(vec![labelled(1, "Time"), labelled(3, "Feedback")]);
     if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
-        face.archetype = crate::face::Archetype::Taps { signed: false, band: 0 };
+        face.archetype = crate::face::Archetype::Taps { signed: false };
         (face.width, face.height) = (8, 6);
         for (handle, widest) in face.handles.iter_mut().zip(["8.00 s", "100%"]) {
             handle.axes[0].widest = widest.into();
@@ -1911,7 +1911,7 @@ fn a_taps_readout_too_wide_for_its_row_wraps_after_its_label() {
     };
     let mut module = face_module(vec![labelled(1, "Note length"), labelled(3, "Feedback")]);
     if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
-        face.archetype = crate::face::Archetype::Taps { signed: false, band: 0 };
+        face.archetype = crate::face::Archetype::Taps { signed: false };
         (face.width, face.height) = (8, 7);
         for (handle, widest) in face.handles.iter_mut().zip(["2 bars dotted, held", "100%"]) {
             handle.axes[0].widest = widest.into();
@@ -1985,7 +1985,7 @@ fn a_taps_face_with_two_shown_handles_shows_its_readouts_at_rest() {
     }
     module.panel.width = 24;
     if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
-        face.archetype = crate::face::Archetype::Taps { signed: true, band: 0 };
+        face.archetype = crate::face::Archetype::Taps { signed: true };
         face.width = 24;
     }
     let layout = match &module.panel.widgets[0].kind {

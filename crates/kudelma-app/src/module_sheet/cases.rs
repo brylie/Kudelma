@@ -88,6 +88,8 @@ pub(super) struct Case {
     /// A Chord of this shape, its gate held high, cabled into the module's
     /// pitch and gate.
     pub(super) chord: Option<&'static str>,
+    /// Drawn as with the system's increased-contrast setting on.
+    pub(super) more_contrast: bool,
 }
 
 impl Case {
@@ -115,7 +117,14 @@ impl Case {
             in_major: false,
             level_db: None,
             chord: None,
+            more_contrast: false,
         }
+    }
+
+    /// The case with the system's increased-contrast setting on.
+    const fn more_contrast(mut self) -> Self {
+        self.more_contrast = true;
+        self
     }
 
     /// The case with a held Chord of `shape` cabled into it.
@@ -241,6 +250,7 @@ impl Case {
 mod blend;
 mod circle;
 mod clocks;
+mod decays;
 mod field;
 mod filters;
 mod levels;
@@ -874,6 +884,7 @@ const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&logic::DIVIDE, DIVIDE),
     (&eq::EQ, EQ),
     (&fx::delay::DELAY, DELAY),
+    (&fx::reverb::REVERB, decays::REVERB),
     (&fx::ring::RING, RING_MODULATOR),
     (&osc::NOISE, NOISE),
     (&mix::CROSSFADE, blend::CROSSFADE),

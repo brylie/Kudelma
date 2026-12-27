@@ -350,10 +350,11 @@ impl crate::App {
                 | FaceDraw::Transfer(_)
                 | FaceDraw::Circle(_)
                 | FaceDraw::Field(_)
+                | FaceDraw::Decay(_)
                 | FaceDraw::Slice(_)
                 | FaceDraw::Stems(_)
                 | FaceDraw::Waveform(_) => true,
-                FaceDraw::Taps { edge, sweep, .. } => edge.is_some() || sweep.is_some(),
+                FaceDraw::Taps { sweep, .. } => sweep.is_some(),
                 FaceDraw::TimeTrace(draw) => draw.gap.is_some(),
                 FaceDraw::NumberLine { .. }
                 | FaceDraw::ResponseCurve { .. }
@@ -661,7 +662,7 @@ impl crate::App {
             FaceDraw::Slopes(draw) => {
                 return Some(slopes::whole_line(controller, (id, node), face, draw));
             }
-            FaceDraw::ResponseCurve { .. } | FaceDraw::Taps { .. } => {}
+            FaceDraw::ResponseCurve { .. } | FaceDraw::Taps { .. } | FaceDraw::Decay(_) => {}
         }
         line.extend(self.handle_sentences((id, node), widget, face, tempo));
         Some(line.join(" "))

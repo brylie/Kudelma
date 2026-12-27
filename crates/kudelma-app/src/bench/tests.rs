@@ -11,6 +11,8 @@ fn a_line_is_key_value_pairs() {
             control_builds: 2,
             scene_uploads: 1,
             control_uploads: 2,
+            mesh_builds: 6,
+            mesh_uploads: 5,
             overlay_uploads: 0,
             trace_builds: 3,
             trace_uploads: 3,
@@ -31,7 +33,7 @@ fn a_line_is_key_value_pairs() {
     assert_eq!(
         line(&w),
         "fps=120.0 avg_ms=8.33 worst_ms=9.00 frames=600 panel_builds=7 scene_builds=1 control_builds=2 \
-             scene_uploads=1 control_uploads=2 overlay_uploads=0 trace_uploads=3 \
+             scene_uploads=1 control_uploads=2 mesh_builds=6 mesh_uploads=5 overlay_uploads=0 trace_uploads=3 \
              text_uploads=4 glyph_rasters=50 glyph_skips=0 face_draws=30 face_skips=2 face_unit_ns=950 faces_simplified=1 \
              causes=tick:2,live:70,meters:1,lights:5,control:0,input:3,redraw:0,forced:44,audio:8,lifecycle:1,other:0 cpu=4.1"
     );

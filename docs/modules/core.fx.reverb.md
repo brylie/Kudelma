@@ -44,7 +44,7 @@ Places a sound in a space: a small room, a large hall, a bright, dense plate, a 
 
 20 by 16 grid units.
 
-- Taps face, with handles on **Decay** (`decay`), **Pre-delay** (`pre_delay`)
+- Decay face
 - Select: **Mode** (`mode`)
 - Select: **Interval** (`interval`)
 - Knob: **Size** (`size`)

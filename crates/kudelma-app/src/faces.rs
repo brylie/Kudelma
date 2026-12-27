@@ -23,6 +23,7 @@ pub(crate) mod chain;
 pub(crate) mod chord_keys;
 pub(crate) mod circle;
 pub(crate) mod contour;
+pub(crate) mod decay;
 pub(crate) mod fan;
 pub(crate) mod field;
 pub(crate) mod fork;
@@ -91,7 +92,7 @@ pub(crate) fn hover_how(d: &ModuleDescriptor, face: &FaceSpec) -> String {
         } => RESET_COUNTS_HOW.to_string(),
         FaceDraw::Slopes(draw) => slopes::hover_how(d, draw),
         FaceDraw::Waveform(draw) => draw.note.unwrap_or("").to_string(),
-        FaceDraw::Taps { .. } => taps::hover(face).unwrap_or("").to_string(),
+        FaceDraw::Decay(_) => decay::HOVER.to_string(),
         FaceDraw::LevelCurve(_) => level_curve::HOVER.to_string(),
         _ => String::new(),
     }
@@ -166,10 +167,7 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
             let caption = matches!(form, RingForm::Runners { .. });
             (kudelma_canvas::Archetype::PhaseRing(room), u8::from(caption))
         }
-        FaceDraw::Taps { signed, band, .. } => (
-            kudelma_canvas::Archetype::Taps { signed, band },
-            readout_rows(d, face, width),
-        ),
+        FaceDraw::Taps { signed, .. } => (kudelma_canvas::Archetype::Taps { signed }, readout_rows(d, face, width)),
         // One row: the readout sentence (module-faces.md, The chain form).
         FaceDraw::Chain { .. } => (kudelma_canvas::Archetype::Chain, 1),
         // One row: what goes to the output (module-faces.md, The voice cells).
@@ -257,6 +255,8 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         FaceDraw::Circle(_) => (kudelma_canvas::Archetype::Circle, 0),
         // No readouts: the knob under it shows the value.
         FaceDraw::Field(_) => (kudelma_canvas::Archetype::Field, 0),
+        // No readouts: its two numbers stand in the picture.
+        FaceDraw::Decay(_) => (kudelma_canvas::Archetype::Decay, 0),
         FaceDraw::Sweep(_) => (kudelma_canvas::Archetype::Sweep, readout_rows(d, face, width)),
         // Neither has readouts: the controls under it show every value
         // (module-faces.md, The shape form, The split picture).
@@ -733,6 +733,10 @@ pub(crate) fn value<'c>(
         FaceDraw::Blend(_) => return blend::value(d, face, node),
         FaceDraw::Circle(_) => return circle::value(d, face, node),
         FaceDraw::Field(_) => return field::value(d, face, node),
+        FaceDraw::Decay(draw) => {
+            let key = value_key(d, node, sample_rate, patched);
+            return decay::value(d, &draw, node, (sample_rate, tempo), key);
+        }
         FaceDraw::Sweep(_) => return sweep::value(d, face, node, false),
         // With no controller here, it follows a patch with no Scale module;
         // the panel's live fill reads the patch (`scene::fill_notes`).

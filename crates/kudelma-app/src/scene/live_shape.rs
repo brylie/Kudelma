@@ -84,7 +84,7 @@ pub(super) fn dashed_points(picture: &mut kudelma_canvas::FacePicture) -> Option
         FacePicture::Transfer(picture) => &mut picture.live,
         FacePicture::LevelCurve(picture) => &mut picture.live,
         FacePicture::Wave(picture) => &mut picture.live,
-        FacePicture::Taps(picture) => &mut picture.live,
+        FacePicture::Decay(picture) => &mut picture.live,
         FacePicture::StateSpace(picture) => &mut picture.live,
         FacePicture::Split(picture) => &mut picture.live,
         FacePicture::Slopes(picture) => &mut picture.live,

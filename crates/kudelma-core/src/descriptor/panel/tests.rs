@@ -1662,6 +1662,7 @@ mod band_reads;
 mod blend_faces;
 mod cases;
 mod circle_faces;
+mod decay_faces;
 mod field_faces;
 mod line_faces;
 mod motion;

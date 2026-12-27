@@ -177,6 +177,7 @@ fn face_lights(
         | kudelma_core::FaceDraw::Blend(_)
         | kudelma_core::FaceDraw::Circle(_)
         | kudelma_core::FaceDraw::Field(_)
+        | kudelma_core::FaceDraw::Decay(_)
         | kudelma_core::FaceDraw::TimeTrace(_)
         | kudelma_core::FaceDraw::Slice(_)
         | kudelma_core::FaceDraw::Stems(_)
@@ -739,8 +740,8 @@ pub(crate) fn window_message(event: &kudelma_ui::WindowEvent) -> Option<Message>
 /// light's brightness is, by steps, which reduced motion holds for 250 ms:
 /// a level curve's level;
 /// a body's swing, its wires, and the hand; a contour's voice; the bar's
-/// place, as the transport moves through it; a rows face's step; a taps
-/// face's running edge and the copies of its sweep;
+/// place, as the transport moves through it; a rows face's step; the
+/// light of a decay face; the copies of a taps face's sweep;
 /// a transfer face's level and reduction, which its dot follows, or its
 /// reach; a circle's size and turn; a stereo field's place and levels; a
 /// waveform's phase; and whether a slice face or a stems face
@@ -754,9 +755,8 @@ fn swings(draws: kudelma_core::FaceDraw, name: &str) -> bool {
         kudelma_core::FaceDraw::LevelCurve(draw) => draw.level == name,
         kudelma_core::FaceDraw::Bar(draw) => draw.place() == Some(name),
         kudelma_core::FaceDraw::Rows(draw) => draw.step == name,
-        kudelma_core::FaceDraw::Taps { edge, sweep, .. } => {
-            edge == Some(name) || sweep.is_some_and(|sweep| sweep.copies.contains(&name))
-        }
+        kudelma_core::FaceDraw::Taps { sweep, .. } => sweep.is_some_and(|sweep| sweep.copies.contains(&name)),
+        kudelma_core::FaceDraw::Decay(draw) => draw.edge == name,
         kudelma_core::FaceDraw::Circle(draw) => draw.reads().contains(&name),
         kudelma_core::FaceDraw::Field(draw) => draw.reads().contains(&name),
         kudelma_core::FaceDraw::Transfer(draw) => draw.form.reads().contains(&name),

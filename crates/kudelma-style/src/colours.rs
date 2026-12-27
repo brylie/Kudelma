@@ -287,6 +287,13 @@ impl Style {
         self.surfaces.text_dim
     }
 
+    /// The edge of a decay face's glow, or `None` where it has none: it shows
+    /// when the system asks for more contrast ([`crate::more_contrast`]).
+    pub fn decay_edge(&self) -> Option<Color> {
+        let alpha = self.faces.decay.outline_alpha;
+        (alpha > 0.0).then(|| with_alpha(self.surfaces.text_dim, alpha))
+    }
+
     /// A turned-off assignment's colour: the assignment colour at
     /// `canvas.assignment_off_alpha` of its alpha.
     pub fn assignment_off(&self) -> Color {

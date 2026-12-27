@@ -623,6 +623,27 @@ The values are tokens of their own ([How the definition is built](#how-the-defin
 - **The marquee's fill is an area a drag draws, not a mark,** so ADR-0052's "a selection never fills a mark" holds: no jack, control, or tile is filled white.
 - **Dashes** are drawn as short turned boxes along the outline, built once per frame of the drag from the overlay buffer, like the marquee today; no new shader stage. The dash length and gap are tokens of kind Size.
 
+### A scale of hues
+
+**Status:** Agreed (Brylie, 2026-12-27, on drawings).
+
+A picture may take hues from one scale, to say an order such as low to high, or start to end.
+
+- **One direction everywhere.** Cyan is low, first, or the start, and plum is high, last, or the end. *Why:* a player learns it once and reads every picture with it.
+- **Hue is never the only cue.** The place of a thing in the picture says its order too.
+- **An even blend is allowed where the place says the same,** as pitch in [the decay face](module-faces.md#the-decay-face), where high sounds are both plum and at the top. Nothing in a blend has to be told apart by its hue. *Why:* a soft shape has no line to show its order, and one colour would make it flat.
+- **White is now** (`faces.now`). A live value that a cable or an assignment moves is a dashed line in the modulation colour, as everywhere.
+- **Only inside a face.** A jack, a cable, a lamp, a control, and text never take a hue from the scale, because colour there says what a signal is or what a player can do.
+
+The four stops are `faces.scale.stops`. A place between two stops is a mix of them.
+
+| Stop | Contrast on the well |
+|---|---|
+| 1, cyan | 9.82 |
+| 2 | 7.17 |
+| 3 | 4.99 |
+| 4, plum | 3.63 |
+
 ### Module anatomy
 
 **Status:** Agreed, 2026-11-27 ([ADR-0053](../adr/0053-module-anatomy-and-face-archetypes.md)). The badge wording of item 1 is Agreed at the M2.5 plan sign-off; its header per round G (G1, G3; Brylie, 2026-12-01). The header, the rows, the layout, and the pointer targets are Implemented with [#944](https://github.com/brylie/LoomDSP/issues/944) and [#945](https://github.com/brylie/LoomDSP/issues/945); the face is [#946](https://github.com/brylie/LoomDSP/issues/946)'s.

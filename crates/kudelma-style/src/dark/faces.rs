@@ -1,10 +1,11 @@
 //! The faces' tokens (module-faces.md; the designer's round G answers).
 
 use crate::{
-    CurveLines, CutoffLine, FaceBar, FaceBlend, FaceBody, FaceChain, FaceCircle, FaceContour, FaceCurve, FaceFan,
-    FaceField, FaceFork, FaceHandle, FaceKeys, FaceLamp, FaceLegend, FaceLevelCurve, FaceLevels, FaceLine,
-    FaceMinimums, FaceMotion, FaceNotes, FaceParts, FacePartsMeter, FacePortMeter, FaceRing, FaceRows, FaceSings,
-    FaceSlice, FaceSplits, FaceStack, FaceState, FaceStems, FaceTaps, FaceTrace, FaceVoices, FaceWell, Faces,
+    CurveLines, CutoffLine, FaceBar, FaceBlend, FaceBody, FaceChain, FaceCircle, FaceContour, FaceCurve, FaceDecay,
+    FaceFan, FaceField, FaceFork, FaceHandle, FaceKeys, FaceLamp, FaceLegend, FaceLevelCurve, FaceLevels, FaceLine,
+    FaceMinimums, FaceMotion, FaceNotes, FaceParts, FacePartsMeter, FacePortMeter, FaceRing, FaceRows, FaceScale,
+    FaceSings, FaceSlice, FaceSplits, FaceStack, FaceState, FaceStems, FaceTaps, FaceTrace, FaceVoices, FaceWell,
+    Faces,
 };
 
 use super::hex;
@@ -46,6 +47,9 @@ pub(crate) const FACES: Faces = Faces {
         turn_alpha: 0.45,
         words_gap: 18.0,
         words_line: 22.0,
+    },
+    scale: FaceScale {
+        stops: [hex(0x1DDEE7), hex(0x3CB5FE), hex(0x7F80FF), hex(0xB04BC7)],
     },
     legend: FaceLegend {
         row: 20.0,
@@ -344,6 +348,20 @@ pub(crate) const FACES: Faces = Faces {
         height: 0.125,
         rail: 5.0,
     },
+    decay: FaceDecay {
+        whiten: 0.32,
+        light: 0.55,
+        light_still: 0.35,
+        ahead: 32.0,
+        behind: 64.0,
+        lean: 0.22,
+        outline: 1.5,
+        outline_alpha: 0.0,
+        margin: 14.0,
+        back: 16.0,
+        foot: 12.0,
+        apart: 12.0,
+    },
     splits: FaceSplits {
         dot: 1.2,
         shade: 0.6,
@@ -383,6 +401,7 @@ pub(crate) const FACES: Faces = Faces {
         band_plot: 40.0,
         circle: [120.0, 56.0],
         field: [120.0, 56.0],
+        decay: [160.0, 64.0],
         waveform: [165.0, 60.0],
         notes: [165.0, 60.0],
         bar: [120.0, 64.0],

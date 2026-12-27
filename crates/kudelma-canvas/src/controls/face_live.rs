@@ -177,6 +177,21 @@ impl PanelValues {
         true
     }
 
+    /// Sets the light of a decay face. Gives whether it changed. No
+    /// generation moves: the light is drawn with the mesh on every frame.
+    pub fn set_decay_live(&mut self, module: u32, widget: usize, live: crate::DecayLive) -> bool {
+        if self.decay_live.insert((module, widget), live) == Some(live) {
+            return false;
+        }
+        self.marks += 1;
+        true
+    }
+
+    /// The light of a decay face, if it has read anything.
+    pub fn decay_live(&self, module: u32, widget: usize) -> Option<&crate::DecayLive> {
+        self.decay_live.get(&(module, widget))
+    }
+
     /// Sets what a face of voice cells shows. Gives whether it changed. No
     /// generation moves: the overlay and the paint list draw it on every
     /// frame.
@@ -309,6 +324,7 @@ impl PanelValues {
             FacePicture::Voices(_) => self.voices_live.get(&key).map(Newest::Voices),
             FacePicture::Parts(_) => self.parts_live.get(&key).map(Newest::Parts),
             FacePicture::Taps(_) => self.taps_live.get(&key).filter(|live| live.shows()).map(Newest::Taps),
+            FacePicture::Decay(_) => self.decay_live.get(&key).filter(|live| live.shows()).map(Newest::Decay),
             FacePicture::Circle(_) => self.circle_live.get(&key).map(Newest::Circle),
             FacePicture::Field(_) => self.field_live.get(&key).map(Newest::Field),
             FacePicture::Transfer(_) => self.transfer_live.get(&key).map(Newest::Transfer),

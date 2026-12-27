@@ -1085,8 +1085,8 @@ fn wave_points(
 }
 
 /// The modulated curve of a face drawn with a dashed one, at the live
-/// parameters `live`: a contour's, a transfer face's, a waveform's, a taps
-/// face's tail, a split face's sum, a slopes face's playing line, a sweep's
+/// parameters `live`: a contour's, a transfer face's, a waveform's, a decay's
+/// edge, a split face's sum, a slopes face's playing line, a sweep's
 /// path, and a split picture's line; and where a note picture's or a voice
 /// fan's handle would stand, a fan's on the axis that goes `side` to each
 /// side ([`fan_side`]). `None` for every other face. A wave drawn by hand
@@ -1124,9 +1124,8 @@ pub(super) fn modulated(
             crate::faces::step::live_points(node.descriptor, step, (set, live), None)
         }
         kudelma_core::FaceDraw::Field(draw) => crate::faces::field::live_points(node.descriptor, draw, set, live),
-        kudelma_core::FaceDraw::Taps { .. } => {
-            let rate = controller.config().sample_rate;
-            crate::faces::taps::live_points(face, (set, live), (tempo_now(controller), rate))
+        kudelma_core::FaceDraw::Decay(draw) => {
+            crate::faces::decay::live_points(&draw, (set, live), controller.config().sample_rate)
         }
         kudelma_core::FaceDraw::StateSpace(draw) => return crate::faces::state_space::live_points(draw, set, live),
         _ => return None,
@@ -1164,25 +1163,32 @@ pub(super) fn dashed_curve(
     set_contour_live_shape(values, hierarchy, (id, index), live, as_live);
 }
 
-/// Hands a taps face with a running edge, as the Reverb's, or a sweep, as
-/// the Modulated Delay's, the place of its edge or its copies now, a live value the overlay draws, on its tile and on the slot that
-/// holds it (reverb.md, The running edge). Other faces are left alone.
-pub(super) fn set_running_edge(
+/// Hands a taps face with a sweep, as the Modulated Delay's, the places of its
+/// copies now, and a decay face its light: live values that no build waits
+/// for, on its tile and on the slot that holds it (module-faces.md, A sweep on
+/// the taps face, The decay face). Other faces are left alone.
+pub(super) fn set_running(
     values: &mut PanelValues,
     hierarchy: &Hierarchy,
-    (id, _, index, face): (ModuleId, &Node, usize, &kudelma_core::FaceSpec),
+    (id, node, index, face): (ModuleId, &Node, usize, &kudelma_core::FaceSpec),
     readings: &crate::faces::FaceReadings,
 ) {
-    let kudelma_core::FaceDraw::Taps { edge, sweep, .. } = face.draws else {
-        return;
-    };
-    if edge.is_none() && sweep.is_none() {
-        return;
-    }
-    let live = crate::faces::taps::live(id, index, face, readings);
     let slot = hierarchy.slot_of_part(id);
-    for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
-        values.set_taps_live(tile, index, live);
+    let tiles = slot.map(|s| s.0).into_iter().chain([id.0]);
+    match face.draws {
+        kudelma_core::FaceDraw::Taps { sweep: Some(_), .. } => {
+            let live = crate::faces::taps::live(id, index, face, readings);
+            tiles.for_each(|tile| {
+                values.set_taps_live(tile, index, live);
+            });
+        }
+        kudelma_core::FaceDraw::Decay(draw) => {
+            let live = crate::faces::decay::live((id, node), index, (face, &draw), readings);
+            tiles.for_each(|tile| {
+                values.set_decay_live(tile, index, live);
+            });
+        }
+        _ => {}
     }
 }
 
@@ -1239,7 +1245,7 @@ fn dashes_modulated(draws: &kudelma_core::FaceDraw) -> bool {
     use kudelma_core::FaceDraw;
     match draws {
         FaceDraw::StateSpace(draw) => draw.rule.is_some(),
-        FaceDraw::Taps { .. } | FaceDraw::Slopes(_) | FaceDraw::Blend(_) => true,
+        FaceDraw::Decay(_) | FaceDraw::Slopes(_) | FaceDraw::Blend(_) => true,
         _ => false,
     }
 }
@@ -1299,8 +1305,8 @@ fn fill_undashed(
 /// Fills face `index` of module `id`, whatever its kind: the kinds with a
 /// fill of their own take it, a contour, a transfer face, or a waveform
 /// with its dashed modulated curve, and every other face the general fill
-/// from its stored reading, then a running edge and a taps face's dashed
-/// tail where it has them (module-faces.md, A face as a panel widget).
+/// from its stored reading, then what runs in it and a dashed curve
+/// where it has them (module-faces.md, A face as a panel widget).
 pub(super) fn fill_any_face(
     values: &mut PanelValues,
     (controller, hierarchy): (&Controller, &Hierarchy),
@@ -1415,6 +1421,7 @@ pub(super) fn fill_any_face(
         kudelma_core::FaceDraw::ResponseCurve { .. }
         | kudelma_core::FaceDraw::Measured { .. }
         | kudelma_core::FaceDraw::Taps { .. }
+        | kudelma_core::FaceDraw::Decay(_)
         | kudelma_core::FaceDraw::Slopes(_)
         | kudelma_core::FaceDraw::Blend(_)
         | kudelma_core::FaceDraw::TimeTrace(_)
@@ -1445,7 +1452,7 @@ pub(super) fn fill_any_face(
 }
 
 /// The general fill of [`fill_any_face`]: the face from its stored reading,
-/// then a running edge and a dashed curve where it has them.
+/// then what runs in it and a dashed curve where it has them.
 fn fill_from_reading(
     values: &mut PanelValues,
     (controller, hierarchy): (&Controller, &Hierarchy),
@@ -1461,9 +1468,9 @@ fn fill_from_reading(
     let read = (reading, tempo, readings.ramped_from);
     let motion = (reduced, readings.held_axes.get(&(id.0, index)).copied());
     fill_face(values, controller, hierarchy, face, read, motion);
-    set_running_edge(values, hierarchy, face, readings);
+    set_running(values, hierarchy, face, readings);
     set_gap(values, hierarchy, face, readings);
-    // A taps face's tail, or a map's rule, at the modulated values, dashed
+    // A decay's edge, or a map's rule, at the modulated values, dashed
     // over the set one, and a slopes face's line for the choice that plays.
     if dashes_modulated(&spec.draws) {
         // A wave drawn by hand has returned above, so there is no stroke here.

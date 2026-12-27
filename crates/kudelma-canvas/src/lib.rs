@@ -93,12 +93,14 @@ pub use face::chord_keys::{
 };
 pub use face::circle::CircleLive;
 pub use face::contour::{CONTOUR_DOTS, ContourLive, ContourPicture};
+pub use face::decay::{DecayLive, DecayPicture};
 pub use face::fan::{FanPicture, LEVEL as FAN_LEVEL};
 pub use face::field::{FieldLive, FieldPicture};
 pub use face::fork::{FORK_AT, ForkPicture};
 pub use face::image::FaceImage;
 pub use face::lamps::{KEY_NAMES, LampPicture, LampsLive, MAX_LAMPS, cell_width as lamp_cell_width, is_sharp};
 pub use face::level_curve::{LevelCurvePicture, LevelsLive, MAX_LEVELS};
+pub use face::mesh::FaceMesh;
 pub use face::moving::{MovingLines, MovingPicture};
 pub use face::notes::{LEVELS, NoteMark, NotesPicture, StepMarks};
 pub use face::number_line::{End, Levels, LineLive, LineMark, LinePicture, MarkKind, RulerView, Tick, ZoneEnds};
@@ -112,9 +114,7 @@ pub use face::splits::SplitsPicture;
 pub use face::state_space::{PathForm, ShapeLook, ShapeRun, StatePicture};
 pub use face::stems::{StemTone, StemsLive, StemsPicture, ring_height};
 pub use face::sweep::SweepPicture;
-pub use face::taps::{
-    BEFORE_AXIS, Decade, EchoKind, EchoNames, EchoPicture, EchoStem, EchoSweep, EchoTail, MAX_COPIES, TapsLive,
-};
+pub use face::taps::{BEFORE_AXIS, Decade, EchoKind, EchoPicture, EchoStem, EchoSweep, MAX_COPIES, TapsLive};
 pub use face::transfer::{TransferLive, TransferPicture};
 pub use face::voices::{MAX_VOICE_CELLS, VoiceMark, VoiceState, VoicesLive, VoicesPicture};
 pub use face::wave::{WaveMark, WavePicture, stack, stack::StackPicture};

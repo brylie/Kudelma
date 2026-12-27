@@ -8463,6 +8463,64 @@
         }
       }
     },
+    "scale": {
+      "$description": "The hues that say the order of a picture's parts (visual-system.md, A scale of hues).",
+      "stops": {
+        "$description": "Its stops, from the first to the last: a place between two is their mix.",
+        "0": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.1137, 0.8706, 0.9059], "alpha": 1.0000, "hex": "#1ddee7" },
+          "$description": "Its stops, from the first to the last: a place between two is their mix.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "colour",
+              "use": "mark",
+              "checked_on": [{ "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 9.82 }],
+              "nearest_role": { "role": "roles.audio", "delta_e": 3.2, "vision": "tritanopia" }
+            }
+          }
+        },
+        "1": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.2353, 0.7098, 0.9961], "alpha": 1.0000, "hex": "#3cb5fe" },
+          "$description": "Its stops, from the first to the last: a place between two is their mix.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "colour",
+              "use": "mark",
+              "checked_on": [{ "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 7.17 }],
+              "nearest_role": { "role": "roles.focus", "delta_e": 1.9, "vision": "tritanopia" }
+            }
+          }
+        },
+        "2": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.4980, 0.5020, 1.0000], "alpha": 1.0000, "hex": "#7f80ff" },
+          "$description": "Its stops, from the first to the last: a place between two is their mix.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "colour",
+              "use": "mark",
+              "checked_on": [{ "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 4.99 }],
+              "nearest_role": { "role": "roles.modulation", "delta_e": 8.4, "vision": "tritanopia" }
+            }
+          }
+        },
+        "3": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.6902, 0.2941, 0.7804], "alpha": 1.0000, "hex": "#b04bc7" },
+          "$description": "Its stops, from the first to the last: a place between two is their mix.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "colour",
+              "use": "mark",
+              "checked_on": [{ "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 3.63 }],
+              "nearest_role": { "role": "roles.modulation", "delta_e": 17.5, "vision": "deuteranopia" }
+            }
+          }
+        }
+      }
+    },
     "legend": {
       "$description": "The legend under a face with more than one response (H3).",
       "row": {
@@ -11296,6 +11354,130 @@
         }
       }
     },
+    "decay": {
+      "$description": "A decay face's light, its edge, and its two numbers.",
+      "whiten": {
+        "$type": "number",
+        "$value": 0.32,
+        "$description": "How far the brightest part turns to white.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "light": {
+        "$type": "number",
+        "$value": 0.55,
+        "$description": "How far the light turns the glow to `faces.now` at its middle.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "light_still": {
+        "$type": "number",
+        "$value": 0.35,
+        "$description": "How far it does so over the whole glow while motion is reduced.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "ahead": {
+        "$type": "dimension",
+        "$value": { "value": 32, "unit": "px" },
+        "$description": "How far the light reaches ahead of its middle.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "behind": {
+        "$type": "dimension",
+        "$value": { "value": 64, "unit": "px" },
+        "$description": "How far it reaches behind.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "lean": {
+        "$type": "number",
+        "$value": 0.22,
+        "$description": "How far the light leans, across for each step up.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "outline": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The width of the glow's edge.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "outline_alpha": {
+        "$type": "number",
+        "$value": 0,
+        "$description": "How much of the edge shows: none, and all of it when the system asks for more contrast ([`crate::more_contrast`]).",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "margin": {
+        "$type": "dimension",
+        "$value": { "value": 14, "unit": "px" },
+        "$description": "The room between the well's sides and the numbers.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "back": {
+        "$type": "dimension",
+        "$value": { "value": 16, "unit": "px" },
+        "$description": "How far before the start its number begins.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "foot": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "How far over the well's foot the numbers' middle is.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "apart": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "The least room between the two numbers.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      }
+    },
     "splits": {
       "$description": "A split picture's dots and its upright line (module-faces.md, The split picture).",
       "dot": {
@@ -11795,6 +11977,29 @@
           "$type": "dimension",
           "$value": { "value": 56, "unit": "px" },
           "$description": "A stereo field face: width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "decay": {
+        "$description": "A decay face: width and height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 160, "unit": "px" },
+          "$description": "A decay face: width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 64, "unit": "px" },
+          "$description": "A decay face: width and height.",
           "$extensions": {
             "org.kudelma": {
               "kind": "size"

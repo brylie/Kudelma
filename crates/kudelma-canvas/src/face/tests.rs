@@ -847,7 +847,7 @@ fn no_part_of_a_taps_face_is_white() {
     let rect = Rect::new(Point::ORIGIN, Size::new(360.0, 90.0));
     for signed in [false, true] {
         let face = FaceView {
-            archetype: crate::face::Archetype::Taps { signed, band: 0 },
+            archetype: crate::face::Archetype::Taps { signed },
             width: 24,
             height: 6,
             handles: vec![HandleView::default(); 3],
@@ -885,9 +885,6 @@ fn no_part_of_a_taps_face_is_white() {
             hollow: Some(1),
             past: vec![None, None, Some(End::High)],
             first_echo: 0,
-            tail: None,
-            floor: None,
-            live: Vec::new(),
             ..EchoPicture::default()
         };
         let place = |x: f32, y: f32| HandlePlace {

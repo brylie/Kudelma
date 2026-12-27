@@ -5102,7 +5102,7 @@ fn a_reverb_face_says_its_settings_and_the_side_it_shows() {
     let words = node(&tree_update, reverb).description().unwrap().to_string();
     assert!(words.contains("Amplifier"), "the neighbours: {words}");
     let tree = ui.a11y_tree();
-    let face = tree.node("Reverb taps, Hall mode");
+    let face = tree.node("Reverb decay, Hall mode");
     let said = face.description().expect("a description").to_string();
     assert!(said.contains("Decay 3.5 s, pre-delay 30.0 ms, size 70%."), "{said}");
     assert!(said.contains("Left side shown."), "{said}");

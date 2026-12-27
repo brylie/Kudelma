@@ -30,6 +30,20 @@ pub fn xorshift32(state: &mut u32) -> u32 {
     x
 }
 
+/// The 32-bit finaliser of MurmurHash3 (A. Appleby, public domain): a fixed
+/// word for each word, so that similar words give unrelated ones. For a
+/// pattern that is looked up by place, where a stream has no order to draw in.
+#[inline]
+#[must_use]
+pub fn scatter(word: u32) -> u32 {
+    let mut x = word;
+    x ^= x >> 16;
+    x = x.wrapping_mul(0x85EB_CA6B);
+    x ^= x >> 13;
+    x = x.wrapping_mul(0xC2B2_AE35);
+    x ^ (x >> 16)
+}
+
 /// A seeded stream of numbers from 0 up to but not including 1. The same word
 /// gives the same numbers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -40,14 +54,8 @@ impl Rng {
     /// unrelated streams.
     #[inline]
     pub fn new(word: u32) -> Self {
-        let mut x = word;
-        x ^= x >> 16;
-        x = x.wrapping_mul(0x85EB_CA6B);
-        x ^= x >> 13;
-        x = x.wrapping_mul(0xC2B2_AE35);
-        x ^= x >> 16;
         // The finaliser maps exactly one word to 0, where xorshift would stay.
-        Self(x.max(1))
+        Self(scatter(word).max(1))
     }
 
     /// A stream started from a 64-bit `word`, folded to 32 bits by

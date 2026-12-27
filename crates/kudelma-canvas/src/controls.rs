@@ -416,6 +416,8 @@ pub struct PanelValues {
     /// Where each taps face's running edge is now (module-faces.md, The
     /// running edge).
     taps_live: HashMap<(u32, usize), crate::TapsLive>,
+    /// The light of each decay face.
+    decay_live: HashMap<(u32, usize), crate::DecayLive>,
     /// Where each transfer face's input lands now (module-faces.md, The
     /// level form).
     transfer_live: HashMap<(u32, usize), crate::TransferLive>,
@@ -506,6 +508,7 @@ impl PanelValues {
             body_live: HashMap::new(),
             contour_live: HashMap::new(),
             taps_live: HashMap::new(),
+            decay_live: HashMap::new(),
             transfer_live: HashMap::new(),
             circle_live: HashMap::new(),
             field_live: HashMap::new(),
@@ -822,6 +825,8 @@ pub(crate) struct ControlGeometry {
     pub over: Vec<Shape>,
     /// Faces' images, over the shapes and under the lines (ADR-0107).
     pub images: Vec<crate::face::image::DrawnImage>,
+    /// Faces' meshes, over the shapes and under the lines (ADR-0119).
+    pub meshes: Vec<crate::face::mesh::DrawnMesh>,
 }
 
 impl ControlGeometry {
@@ -839,7 +844,7 @@ impl ControlGeometry {
         let mut shapes = Vec::new();
         let mut lines = Vec::new();
         let mut over = Vec::new();
-        let mut images = Vec::new();
+        let (mut images, mut meshes) = (Vec::new(), Vec::new());
         // A tile at the header-and-jacks step draws no control
         // (visual-system.md, Level of detail).
         for module in scene.modules().iter().filter(|m| steps.of(m.id).has_parts()) {
@@ -1449,6 +1454,7 @@ impl ControlGeometry {
                         lines.extend(crate::face::live_lines(&layout, values, (module.id, index), style));
                         let key = (module.id, index);
                         images.extend(crate::face::face_image(&layout, key, value, values, style));
+                        meshes.extend(crate::face::decay::mesh(&layout, key, value, style));
                     }
                 }
                 if let Some(beyond) = values.get(module.id, index).and_then(|v| v.beyond) {
@@ -1489,6 +1495,7 @@ impl ControlGeometry {
             lines,
             over,
             images,
+            meshes,
         }
     }
 }

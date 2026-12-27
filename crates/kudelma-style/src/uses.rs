@@ -452,6 +452,11 @@ pub const COLOUR_USES: &[ColourUse] = &[
     colour("swatches.base.green", Use::Swatch, NONE),
     colour("swatches.base.grey", Use::Swatch, NONE),
     colour("faces.curve.unheard", Use::Mark, &[("surfaces.face_well", Floor::Mark)]),
+    // The scale of hues, on the well (visual-system.md, A scale of hues).
+    colour("faces.scale.stops.0", Use::Mark, &[("surfaces.face_well", Floor::Mark)]),
+    colour("faces.scale.stops.1", Use::Mark, &[("surfaces.face_well", Floor::Mark)]),
+    colour("faces.scale.stops.2", Use::Mark, &[("surfaces.face_well", Floor::Mark)]),
+    colour("faces.scale.stops.3", Use::Mark, &[("surfaces.face_well", Floor::Mark)]),
     colour("faces.grid", Use::Decoration, NONE),
     colour("faces.now", Use::Mark, &[("surfaces.face_well", Floor::Mark)]),
     colour("faces.line.axis", Use::Decoration, NONE),
