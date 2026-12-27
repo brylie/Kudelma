@@ -789,9 +789,8 @@ impl CanvasModel<'_> {
 
     /// Paints each tile's header icon before its name, in `icons.colour`,
     /// while the icon is at least `canvas.detail.icon` across on screen,
-    /// whatever the title does: zoomed out, its shape is the last cue to a
-    /// module's family that stays readable (visual-system.md, Family
-    /// icons, How an icon is drawn).
+    /// whatever the title does: zoomed out, its shape is the last cue to
+    /// which module it is (visual-system.md, How an icon is drawn).
     fn paint_header_icons(&self, state: &CanvasInput, bounds: Rect, painter: &mut dyn Painter) {
         let zoom = state.camera.zoom;
         if zoom < DARK.detail_zooms().icon {
@@ -811,9 +810,7 @@ impl CanvasModel<'_> {
             if self.has_far() && !self.header_name(module, zoom).icon {
                 continue;
             }
-            // A choice's icon stands for the family's (ADR-0110).
-            let family = || module.icon.and_then(|name| self.style.icon(name));
-            let Some((stroke, fill)) = module.choice_icon.or_else(family) else {
+            let Some((stroke, fill)) = module.icon else {
                 continue;
             };
             let at = state.camera.to_screen(rect.position());

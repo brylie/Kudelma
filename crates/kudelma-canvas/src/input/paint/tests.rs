@@ -73,7 +73,7 @@ fn scene_with_ports_at(widgets: Vec<WidgetView>, hover: HoverText, position: Poi
             id: 1,
             title: "Osc".into(),
             hover: HoverText::default(),
-            choice_icon: None,
+            family: None,
             icon: None,
             position,
             inputs: vec![port("in")],
@@ -587,10 +587,11 @@ fn the_canvas_painter_measures_inside_a_layer_without_a_borrow_clash() {
     assert!(text.try_borrow_mut().is_ok());
 }
 
-/// A tile's family icon is painted before its name, in the icon colour,
+/// A tile's icon is painted before its name, in the icon colour,
 /// with the 1.5 px stroke at every zoom; while it is at least
 /// `canvas.detail.icon` across on screen, and not below, whatever the
-/// title does (visual-system.md, Family icons; criterion 956's own edge).
+/// title does (visual-system.md, How an icon is drawn; criterion 956's own
+/// edge).
 #[test]
 fn the_header_icon_shows_before_the_name_down_to_its_edge() {
     let style = kudelma_style::DARK;
@@ -598,8 +599,8 @@ fn the_header_icon_shows_before_the_name_down_to_its_edge() {
     let module = scene.modules()[0].clone();
     scene = Scene::new(
         vec![ModuleView {
-            choice_icon: None,
-            icon: Some("sources"),
+            family: Some("sources"),
+            icon: Some(style.icons.sources),
             ..module
         }],
         Vec::new(),

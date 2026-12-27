@@ -216,6 +216,22 @@ fn a_moved_level_shows_only_while_it_differs() {
     assert!((moved[0][1] - 0.5).abs() < 1e-5);
 }
 
+/// The Slope Detector counts falling against the same threshold as rising, so
+/// a moved Threshold draws two lines, the same distance from the middle.
+#[test]
+fn a_moved_slope_threshold_shows_on_both_sides() {
+    let d = &env::SLOPE;
+    let (node, face) = with(d, &[("threshold", 1.0)]);
+    assert!(live_levels(&trace_of(face), &node, &node.params).is_empty());
+    let mut live = node.params.clone();
+    live[d.param_index("threshold").unwrap()] = 10.0;
+    let moved = live_levels(&trace_of(face), &node, &live);
+    let heights: Vec<f32> = moved.iter().map(|&[_, height]| height).collect();
+    assert_eq!(heights.len(), 2);
+    assert!(heights[0] > 0.5 && heights[1] < 0.5, "one each side: {heights:?}");
+    assert!((heights[0] + heights[1] - 1.0).abs() < 1e-5, "mirrored: {heights:?}");
+}
+
 /// The Slope Detector's plot runs both ways from the middle, its scale
 /// names every hundredth, and its rows have their ports' names.
 #[test]

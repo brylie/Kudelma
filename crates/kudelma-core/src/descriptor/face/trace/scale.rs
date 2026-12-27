@@ -41,6 +41,15 @@ impl TraceScale {
         }
     }
 
+    /// Every place a setting's value stands at: its own, and on a scale that
+    /// runs both ways also its mirror below the middle, as one setting is the
+    /// limit upward and downward there.
+    pub fn places_of_level(self, value: f32) -> impl Iterator<Item = f32> {
+        let place = self.of_level(value);
+        let mirror = matches!(self, Self::BothWays { .. }).then_some(-place);
+        std::iter::once(place).chain(mirror)
+    }
+
     /// The places of a line that moved from `low` to `high`, low first. On a
     /// dB scale a line that crossed 0 was silent on its way.
     pub fn of_span(self, [low, high]: [f32; 2]) -> [f32; 2] {

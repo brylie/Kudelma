@@ -55,19 +55,29 @@ fn height(value: f32, [low, high]: [f32; 2]) -> f32 {
 
 /// The levels at the `live` parameter values, each `[level, height]`, where
 /// it differs from the set one: what the face draws dashed in the assignment
-/// colour beside the set level while one is modulated (module-faces.md, The
+/// colour beside the set level while one is modulated. On a plot that runs
+/// both ways a moved level has two, as its set one has (module-faces.md, The
 /// time trace).
 pub(crate) fn live_levels(draw: &TraceDraw, node: &Node, live: &[f32]) -> Vec<[f32; 2]> {
     let Some(range) = range(draw, node) else {
         return Vec::new();
     };
-    let moved = draw.levels.iter().enumerate().filter_map(|(place, name)| {
-        let index = node.descriptor.param_index(name)?;
-        let at = |params: &[f32]| Some(height(draw.scale.of_level(*params.get(index)?), range));
-        let (set, now) = (at(&node.params)?, at(live)?);
-        ((set - now).abs() >= 1e-3).then_some([place as f32, now])
-    });
-    moved.collect()
+    let mut moved = Vec::new();
+    for (number, name) in draw.levels.iter().enumerate() {
+        let Some(index) = node.descriptor.param_index(name) else {
+            continue;
+        };
+        let (Some(&set), Some(&now)) = (node.params.get(index), live.get(index)) else {
+            continue;
+        };
+        let places = draw.scale.places_of_level(set).zip(draw.scale.places_of_level(now));
+        for (set, now) in places.map(|(set, now)| (height(set, range), height(now, range))) {
+            if (set - now).abs() >= 1e-3 {
+                moved.push([number as f32, now]);
+            }
+        }
+    }
+    moved
 }
 
 /// The face's words, as parts of its spoken line: its name and mode, what
