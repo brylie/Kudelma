@@ -19,8 +19,8 @@ fn whole_numbers_are_rounded_into_their_range() {
     assert_eq!(ChordPlayer::whole(octave, f32::INFINITY), 4);
 }
 
-/// Every note source starts at one voice in Legato, except Chord and the
-/// note effects that play several notes at once, which start at 8 voices in
+/// Every note source starts at one voice in Legato, except Chord, the
+/// note effects that play several notes at once, and Note Cycle, which start at 8 voices in
 /// Oldest (polyphony, rule 12; note effects, Rules for sources, rule 5).
 #[test]
 #[expect(
@@ -28,7 +28,13 @@ fn whole_numbers_are_rounded_into_their_range() {
     reason = "edge: reads every module's voice count and mode by their shared names (ADR-0080)"
 )]
 fn every_source_starts_at_its_rule_12_voice_count() {
-    const EIGHT: [&str; 4] = [note::CHORD_SEQUENCER.id, note::STRUM.id, note::HOLD.id, note::REPEAT.id];
+    const EIGHT: [&str; 5] = [
+        note::CHORD_SEQUENCER.id,
+        note::STRUM.id,
+        note::HOLD.id,
+        note::REPEAT.id,
+        crate::seq::NOTE_CYCLE.id,
+    ];
     for descriptor in crate::ALL {
         let Some(voices) = descriptor.param_index(kudelma_core::shared_names::VOICES) else {
             continue;

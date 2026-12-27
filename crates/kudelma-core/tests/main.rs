@@ -17,5 +17,6 @@ mod output_warnings;
 mod probes;
 mod reach;
 mod same_bits;
+mod scenes;
 mod stereo;
 mod transport;

@@ -50,7 +50,7 @@ pub(in crate::input) fn scene_played(signal: Option<kudelma_style::SignalRole>) 
         id: TILE,
         title: "Shape".into(),
         hover: HoverText::default(),
-        choice_icon: None,
+        family: None,
         icon: None,
         position: Point::ORIGIN,
         inputs: vec![],

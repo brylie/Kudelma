@@ -173,6 +173,12 @@ pub enum KudelmaError {
     /// A MIDI mapping's options cannot be used. The text says why.
     #[error("invalid MIDI mapping: {0}")]
     InvalidMidiOptions(&'static str),
+    /// The module is not a Scene.
+    #[error("{0} is not a Scene")]
+    NotAScene(ModuleId),
+    /// What a Scene should store cannot be used. The text says why.
+    #[error("{0}")]
+    InvalidScenes(&'static str),
     /// The patch has more modules than the engine was configured for.
     #[error("too many modules (limit is {0})")]
     TooManyModules(usize),

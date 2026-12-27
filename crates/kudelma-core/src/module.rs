@@ -143,6 +143,13 @@ pub trait Module: Send + AsAny {
         let _ = (grid, run_cable);
         crate::TransportRequest::default()
     }
+
+    /// Only for a Scene ([`ModuleRole::Scene`](crate::ModuleRole::Scene)):
+    /// the part of the module that says when the engine sets the controls of
+    /// other modules (`docs/design/scene.md`, In the engine).
+    fn scene(&mut self) -> Option<&mut dyn crate::SceneDriver> {
+        None
+    }
 }
 
 /// Copies `other` into `this` when it is a `T`, for

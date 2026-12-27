@@ -1,12 +1,32 @@
 //! `core.mix.pan` (MT-MIX-03): one strip of the Stereo Mixer alone, with a
 //! jack for its pan. Spec: `docs/design/stereo.md`, The stereo tool.
 
+use super::levels::{Levels, display};
 use super::stereo::PAN_WORDS;
 use super::stereo_port;
 use super::strip::PanStrip;
 use kudelma_core::{
-    Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortSpec, ProcessContext, SignalType, Widget, input_index, output_index, param_index,
+    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, FieldDraw, Module,
+    ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
+    ProcessContext, SignalType, Widget, input_index, output_index, param_index,
+};
+
+/// Its display values: the place in use now, and each side's peak.
+const NOW: &str = "now";
+const SIDES: [&str; 2] = ["left", "right"];
+
+/// The face: the track over the two sides' meters (module-faces.md, The
+/// stereo field face).
+static FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::Field,
+    handles: &[],
+    reads: &[NOW, SIDES[0], SIDES[1]],
+    mode: None,
+    draws: FaceDraw::Field(FieldDraw::Place {
+        param: "pan",
+        now: NOW,
+        sides: SIDES,
+    }),
 };
 
 /// `core.mix.pan` (MT-MIX-03): places a sound between left and right.
@@ -53,8 +73,24 @@ pub static PAN: ModuleDescriptor = ModuleDescriptor {
     .centred(&PAN_WORDS)
     .smooth(0.005)],
     role: ModuleRole::Dsp(|config| Box::new(Pan::new(config))),
-    panel: Panel::new(3, 3, &[Widget::knob(0, 0, "pan")]),
-    displays: &[],
+    panel: Panel::new(9, 6, &[Widget::face(0, 0, 9, 3, &FACE), Widget::knob(3, 3, "pan")]),
+    displays: &[
+        DisplaySpec {
+            name: NOW,
+            label: "Pan now",
+            description: "Where the sound sits now, with the cable and the assignments.",
+            kind: DisplayKind::Level,
+            range: DisplayRange {
+                min: -1.0,
+                max: 1.0,
+                unit: "",
+                format: DisplayFormat::Number { decimals: 2 },
+            },
+            text: None,
+        },
+        display(SIDES[0], "Left", "The peak of the left side of the output."),
+        display(SIDES[1], "Right", "The peak of the right side of the output."),
+    ],
     data: &[],
     roles: &[],
 };
@@ -66,6 +102,10 @@ pub(super) struct Pan {
     /// False until the first call, which sets the law at once, so a patch
     /// that opens with a stereo cable does not glide from a pan.
     started: bool,
+    /// The place in use on the last frame, for the face.
+    place: f32,
+    /// Each side's peak, for the face.
+    levels: Levels,
 }
 
 impl Pan {
@@ -79,6 +119,8 @@ impl Pan {
         Self {
             strip: PanStrip::new(config.sample_rate, PAN.params[Self::PAN].options.smooth_seconds),
             started: false,
+            place: PAN.params[Self::PAN].default,
+            levels: Levels::new(config.sample_rate),
         }
     }
 }
@@ -110,6 +152,8 @@ impl Module for Pan {
             let (gain_left, gain_right) = self.strip.gains(position);
             out_left[i] = in_left[i] * gain_left;
             out_right[i] = in_right[i] * gain_right;
+            self.place = position;
+            self.levels.tick([out_left[i], out_right[i]]);
         }
     }
 
@@ -124,7 +168,14 @@ impl Module for Pan {
         (index == Self::PAN).then(|| self.strip.glide()).flatten()
     }
 
+    /// The place now, and each side's peak.
+    fn displays(&self, values: &mut [f32]) {
+        let [left, right] = self.levels.values();
+        values[..3].copy_from_slice(&[self.place, left, right]);
+    }
+
     fn reset(&mut self) {
         self.strip.reset();
+        self.levels.reset();
     }
 }

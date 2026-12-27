@@ -169,6 +169,40 @@ fn a_setting_goes_with_all_that_named_it() {
     );
 }
 
+/// A setting that goes leaves the Scenes too, inside a sub-patch and around
+/// it, and the player is told. The other controls of a Scene stay, and a Scene
+/// moves what it holds.
+#[test]
+fn a_setting_that_goes_leaves_the_scenes() {
+    let scene = |module: u32, controls: &str| {
+        format!("scenes: [(module: {module}, names: [\"\", \"\"], controls: [{controls}])]")
+    };
+    let inside = scene(
+        8,
+        "(target: (7, \"shape\"), values: [\"Bend\", \"Fold\"]), (target: (7, \"amount\"), values: [0.1, 0.9])",
+    );
+    let around = scene(9, "(target: (1, \"Form\"), values: [\"Bend\", \"Fold\"])");
+    let patch = updated(&format!(
+        "subpatches: {{\"voice\": SubPatch(modules: [(id: 7, kind: \"{KIND}\")], \
+         exposed: [(name: \"Form\", module: 7, param: \"shape\")], {inside})}}, \
+         modules: [(id: 1, kind: \"core.struct.subpatch@1\", subpatch: Some(\"voice\"))], {around}"
+    ));
+    assert!(patch.scenes[0].controls.is_empty(), "around the sub-patch");
+    let kept = &patch.subpatches["voice"].scenes[0].controls;
+    let kept: Vec<&str> = kept.iter().map(|control| control.target.1.as_str()).collect();
+    assert_eq!(kept, ["amount"]);
+    assert_eq!(notes(&patch).len(), 2, "Shape is gone, and a Scene moves Amount");
+
+    let only = updated(&format!(
+        "modules: [(id: 7, kind: \"{KIND}\")], {}",
+        scene(8, "(target: (7, \"shape\"), values: [\"Bend\", \"Fold\"])")
+    ));
+    assert_eq!(
+        notes(&only),
+        ["Phase Bend has no Shape setting now, so what moved it or showed it was left out."]
+    );
+}
+
 /// Copies of a sub-patch that play a setting with different values are found,
 /// also through a second sub-patch and a slot. A copy with no value plays the
 /// one inside, and a sub-patch that does not show the setting hides it.
@@ -397,12 +431,12 @@ fn the_player_is_told() {
 /// ignores a field it does not know, as this does.
 #[test]
 fn the_count_is_in_the_file() {
-    let text = Patch::from_ron("Patch(version: 1, upgrades: 7, not_known: 3)")
+    let text = Patch::from_ron("Patch(version: 1, upgrades: 4000, not_known: 3)")
         .unwrap()
         .to_ron()
         .unwrap();
     assert_eq!(text.contains("upgrades"), count() > 0);
-    assert!(!text.contains("upgrades: 7"), "it says what this build knows");
+    assert!(!text.contains("upgrades: 4000"), "it says what this build knows");
 }
 
 /// Each patch of the library is in the present form: a pull request that adds

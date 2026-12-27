@@ -195,7 +195,7 @@ fn a_tile_with_no_family_is_named_by_its_title() {
     let unknown = scene.module(missing.0).expect("the unknown module's tile").clone();
     let tree = ui.a11y_tree();
     for tile in [slot, unknown] {
-        assert_eq!(tile.icon, None, "{}", tile.title);
+        assert_eq!((tile.family, tile.icon), (None, None), "{}", tile.title);
         let node = tree.node_by_id(&crate::a11y::tree::tile_id(tile.id));
         assert_eq!(node.name(), Some(tile.title.as_str()), "named by its title alone");
     }

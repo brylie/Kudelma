@@ -110,6 +110,27 @@ fn copying_state_never_allocates() {
     }
 }
 
+/// `reset` runs on the audio thread in a panic (panic.md, step 2), so it must not
+/// allocate or free. Checked for every built-in DSP module.
+#[test]
+fn resetting_never_allocates() {
+    let config = kudelma_core::ModuleConfig {
+        sample_rate: 48_000.0,
+        max_block: 512,
+    };
+    let trace = std::env::var_os("KUDELMA_TRACE_NO_ALLOC").is_some();
+    for descriptor in kudelma_modules::ALL {
+        let Some(factory) = descriptor.role.factory() else {
+            continue;
+        };
+        if trace {
+            let _ = writeln!(std::io::stderr(), "resetting_never_allocates: {}", descriptor.id);
+        }
+        let mut module = factory(&config);
+        on_audio_thread(|| module.reset());
+    }
+}
+
 #[test]
 fn audio_thread_never_allocates() {
     for patch in [

@@ -96,12 +96,13 @@ pub use grid_keys::{
     BOTH_KEYS_HINT, GATE_KEYS_HINT, GRAB_HINT, REPEAT_GRAB_HINT, VALUE_KEYS_HINT, grab_hint, grid_value_step,
 };
 pub use grid_scroll::{ARROW_WAIT, REDUCED_SCROLL_STEP, SCROLL_STEP, SCROLLS_TAIL};
-pub use join::{JOIN_ZOOM, JoinChoice, JoinEvent, JoinOffer};
+pub use join::{JOIN_ZOOM, JoinChoice, JoinEvent, JoinOffer, JoinPair};
 pub use panel_edit::{EditEvent, EditGrab, EditItem, EditKind, PanelEdit, outline_dashes, panel_grip, panel_room};
 pub use reveal::GrownTile;
 use reveal::{animated, reveal_clear_of};
 // What the widget's text drawing needs from the files below.
 pub(crate) use overlay::learned_label;
+pub use overlay::position::{CurveNow, PlayedNow, PlaysCurve};
 pub(crate) use typed_field::{FIELD_HEIGHT_PX, FIELD_PADDING_PX, FIELD_TEXT_PX, FIELD_WIDTH_PX, typed_reason_bounds};
 pub use typed_field::{REPEAT_NOT_A_NUMBER, cell_field_text, cell_field_value, cell_value, cell_value_text};
 
@@ -1170,10 +1171,17 @@ impl<'a> CanvasModel<'a> {
     }
 
     /// Moves the camera continuously in a slow loop. For measuring frame
-    /// rate while panning and zooming (ADR-0010 performance gates).
+    /// rate while panning and zooming (ADR-0010 performance gates). Where
+    /// the canvas opened at a zoom that was asked for, it only pans, so the
+    /// numbers are of that zoom.
     pub fn animate(mut self, animate: bool) -> Self {
         self.animate = animate;
         self
+    }
+
+    /// True when the measuring loop keeps the zoom.
+    fn holds_zoom(&self) -> bool {
+        matches!(self.opening, Some(Opening::At { zoom: Some(_), .. }))
     }
 
     /// The window's physical pixels per logical pixel, for cable hit
@@ -2242,7 +2250,7 @@ impl CanvasInput {
         if model.animate {
             let (start, base) = *self.animation.get_or_insert((moment.now, self.camera));
             let t = (moment.now - start).as_secs_f32();
-            self.camera = animated(base, moment.bounds.size(), t);
+            self.camera = animated(base, moment.bounds.size(), t, model.holds_zoom());
             out.redraw();
         }
         if self.grown.step(moment.now) {

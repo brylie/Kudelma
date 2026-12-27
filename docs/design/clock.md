@@ -239,7 +239,7 @@ Every module that gives a phase has a `trigger` output, "Trigger", with a lamp b
 | Phase | its phase wraps, and on each Reset | A reset starts a cycle |
 | Phase Ratio | its output wraps | A Reset on a wrap of the input starts a cycle. One in the middle of a cycle fires nothing by itself |
 | Phase Shift | its output wraps | Offset is the place in the input's cycle where it fires |
-| Phase Warp | its output wraps, on the same frame as the input | |
+| Phase Warp | its input's cycle starts, whatever curve is drawn | |
 | Phase Mirror | its **input** wraps | The output comes back to where it began, so it never wraps. The input's wrap is where the way out starts, at any Turn |
 | Phase Split | `part_phase` wraps: each part starts | The input's own cycle has a trigger where it was made |
 | Clock to Phase | a clock trigger starts a cycle: every one from the second on | It fires even when the clock doubles its speed, where the wrap rule alone would miss it |
