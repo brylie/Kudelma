@@ -74,7 +74,7 @@ The dock is the bottom placement of the editor host ([panel widgets](panel-widge
 ### Opening, and the title bar
 
 - **Opening:** **Automation**, a check box item of the toolbar's View menu (APG [Menu](https://www.w3.org/WAI/ARIA/apg/patterns/menubar/) pattern, `menuitemcheckbox`), checked while the dock shows the lanes, as View › Panel is while it is open ([Toolbar](visual-system.md#toolbar)); or the Edit button on an Automation module's face, which also scrolls to that group and moves focus to its first lane. While the dock shows notes, both change it to the lanes.
-- **The title bar** holds Follow (a Secondary toggle), Snap (a [select list](panel-widgets.md#select-list)), and Add lane (Secondary), beside the host's own controls. It is one Tab stop, the APG [Toolbar](https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/) pattern.
+- **The title bar** holds Follow (a [switch](visual-system.md#switches), as in the [note editor](note-editor.md#what-it-shows)), Snap (a [select list](panel-widgets.md#select-list)), and Add lane (Secondary), beside the host's own controls. It is one Tab stop, the APG [Toolbar](https://www.w3.org/WAI/ARIA/apg/patterns/toolbar/) pattern.
 - **Tab stops inside the dock,** in order: the title bar, the ruler, and the lane list. The first time the region cycle reaches the dock with the lanes in it, focus goes to the lane list.
 - **Inside a lane, Escape steps out one level:** from a grab, from a lane's inside, from a label being typed, then to the lane list. From the lane list it does what the host says. *Why:* Escape already means "step out" inside a composite widget ([panel widgets](panel-widgets.md#shared-rules), rule 4).
 - **With no Automation module,** the dock, when it shows the lanes, has one line and one button: "No automation lanes yet." and **Add lane**, with the Primary role, which works as below.
@@ -100,7 +100,7 @@ The dock is the bottom placement of the editor host ([panel widgets](panel-widge
 ### The playhead and Follow
 
 - **The playhead** is a white line at the song position across every lane ("now", ADR-0052), with a dot where it meets each lane in view.
-- **Follow** is on whenever a patch opens. While on, the view pages to the playhead when it leaves the view: the playhead goes to the left quarter. A scroll or a zoom by the player turns Follow off. The **Follow** toggle in the title bar turns it back on. Follow is a live view mode: it is not saved, and turning it on or off does not mark the patch unsaved. *Why:* where the player is looking now is not part of the piece.
+- **Follow** is on whenever a patch opens. While on, the view pages to the playhead when it leaves the view: the playhead goes to the left quarter. A scroll or a zoom by the player turns Follow off. The **Follow** switch in the title bar turns it back on. Follow is a live view mode: it is not saved, and turning it on or off does not mark the patch unsaved. *Why:* where the player is looking now is not part of the piece.
 - **Reduced motion:** the playhead moves once a beat, and the view pages with no animation ([reduced motion](../learn/reduced-motion.md)).
 
 ### Locate
