@@ -75,7 +75,7 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | [Audio input](audio-input.md) | None (builds on [ADR-0020](../adr/0020-inferred-channel-count.md)) | Agreed, M1 |
 | [Audio QA harness](audio-qa.md) | None (builds on [ADR-0019](../adr/0019-output-safety-stage.md)) | Implemented, developer tooling |
 | [Automatic placement](auto-placement.md) | None (builds on [ADR-0010](../adr/0010-own-patch-canvas.md)) | Implemented, M1 |
-| [Automation lanes](automation-lanes.md) | [ADR-0077](../adr/0077-a-modules-lanes-over-song-time-edited-in-a-bottom-dock.md) | Agreed, 2026-12-08; not built (M3.5) |
+| [Automation lanes](automation-lanes.md) | [ADR-0116](../adr/0116-a-lane-may-belong-to-a-control.md), [ADR-0077](../adr/0077-a-modules-lanes-over-song-time-edited-in-a-bottom-dock.md) | Agreed, 2026-12-27; not built (M3.5) |
 | [Autosave and crash recovery](autosave.md) | None (builds on [ADR-0008](../adr/0008-patch-format-ron.md) and [files](files.md)) | Implemented, M1 |
 | [Bars and Bells](bars-and-bells.md) | None (builds on [Physical instruments](physical-instruments.md)) | Implemented |
 | [Bowed String and String Section](bowed-string.md) | None (builds on [Physical instruments](physical-instruments.md)) | Implemented |
