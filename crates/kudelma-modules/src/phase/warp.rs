@@ -3,11 +3,12 @@
 
 use super::cycle::{CycleStart, FIRED, fired_light, trigger_port};
 use kudelma_core::{
-    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, Module,
-    ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
-    ProcessContext, SignalType, WaveCycle, WaveformDraw, Widget, input_index, param_index,
+    Channels, Curve, CurvePoint, CurveSpec, CurveWidget, DataDefault, DataKind, DataSlotSpec, DisplayKind,
+    DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, Module, ModuleConfig, ModuleDescriptor,
+    ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType,
+    WaveCycle, WaveformDraw, Widget, data_index, display_index, input_index, param_index,
 };
-use kudelma_dsp::phase::{warp, wrap};
+use kudelma_dsp::phase::{LAST, warp, wrap};
 use kudelma_rt::Smoothed;
 
 /// A phase input that follows the bar with no cable.
@@ -36,150 +37,158 @@ const fn phase_output(description: &'static str) -> PortSpec {
     }
 }
 
-/// A readout of where the curve is, as text beside the picture of it.
-const fn point(name: &'static str, label: &'static str, description: &'static str) -> DisplaySpec {
-    DisplaySpec {
-        name,
-        label,
-        description,
-        kind: DisplayKind::Level,
-        range: DisplayRange {
-            min: 0.0,
-            max: 1.0,
-            unit: "",
-            format: DisplayFormat::Number { decimals: 2 },
-        },
-        text: None,
-    }
-}
-
-/// `core.phase.warp` (MT-PHASE-05, bend, S-curve, and skew): moves time inside
-/// the cycle, and keeps its length.
+/// `core.phase.warp` (MT-PHASE-05): moves time inside the cycle along a drawn
+/// curve, and keeps the cycle's length.
 pub static WARP: ModuleDescriptor = ModuleDescriptor {
     id: "core.phase.warp",
     version: 1,
     name: "Phase Warp",
     category: "Phase",
     family: kudelma_core::Family::TimeAndRhythm,
-    description: "Speeds a phase up and slows it down inside its cycle. The cycles still line up.",
+    description: "Speeds a phase up and slows it down inside its cycle, along a curve you draw. The cycles still line up.",
     inputs: &[phase_input("The phase to bend. With no cable, it follows the bar.")],
-    outputs: &[phase_output("The bent phase, from 0 to 1."), trigger_port("Fires at the start of each cycle.")],
-    params: &[
-        ParamSpec {
-            name: "shape",
-            label: "Shape",
-            description: "Bend: one end is faster. S-curve: the middle or the ends are. Skew: the halves differ in length.",
-            min: 0.0,
-            max: 2.0,
-            default: 0.0,
-            unit: "",
-            options: ParamOptions::DEFAULT,
-        }
-        .integer()
-        .choices(&["Bend", "S-curve", "Skew"]),
-        ParamSpec {
-            name: "amount",
-            label: "Amount",
-            description: "Above 0, Bend and S-curve start slow, and Skew makes the first half longer. 0 changes nothing.",
-            min: -1.0,
-            max: 1.0,
-            default: 0.0,
-            unit: "",
-            options: ParamOptions::DEFAULT,
-        }
-.signed()
-        .smooth(0.005),
+    outputs: &[
+        phase_output("The bent phase, from 0 to 1."),
+        trigger_port("Fires at the start of each cycle of the input."),
     ],
+    params: &[ParamSpec {
+        name: "amount",
+        label: "Amount",
+        description: "How much of the curve plays. At 1 it plays as drawn, and at 0 the phase does not change. Below 0 the curve is turned half round, so a slow start becomes a fast one.",
+        min: -1.0,
+        max: 1.0,
+        default: 1.0,
+        unit: "",
+        options: ParamOptions::DEFAULT,
+    }
+    .signed()
+    .smooth(0.005)],
     role: ModuleRole::Dsp(|config| Box::new(PhaseWarp::new(config))),
-    panel: Panel::new(15, 9, &[
-            Widget::shape(0, 0, 15, "phase", "Curve", |params, x, _| warp_preview(params, x)),
-            Widget::select(0, 6, "shape"),
-            Widget::knob(6, 6, "amount"),
-            Widget::readout(9, 6, 3, "quarter"),
-            Widget::readout(12, 6, 3, "three_quarters"),
-            fired_light(),
-        ]),
+    panel: Panel::new(15, 10, &[Widget::curve(0, 0, "curve", &DRAWN), Widget::knob(6, 7, "amount"), fired_light()])
+        .spoken(spoken_line),
     displays: &[
-        point(
-            "quarter",
-            "At 0.25",
-            "The output where the input is a quarter through its cycle.",
-        ),
-        point(
-            "three_quarters",
-            "At 0.75",
-            "The output where the input is three quarters through its cycle.",
-        ),
+        DisplaySpec {
+            name: "phase_now",
+            label: "Phase now",
+            description: "Where the phase that comes in is in its cycle now, from 0 to 1: the line on the curve.",
+            kind: DisplayKind::Level,
+            range: DisplayRange::UNIT,
+            text: None,
+        },
+        DisplaySpec {
+            name: "output_now",
+            label: "Output now",
+            description: "The phase that goes out now, from 0 to 1: the ring on that line.",
+            kind: DisplayKind::Level,
+            range: DisplayRange::UNIT,
+            text: None,
+        },
+        DisplaySpec {
+            name: "amount_now",
+            label: "Amount now",
+            description: "How much of the curve plays now, from \u{2212}1 to 1: away from 1, the dashed line.",
+            kind: DisplayKind::Level,
+            range: DisplayRange {
+                min: -1.0,
+                ..DisplayRange::UNIT
+            },
+            text: None,
+        },
         FIRED,
     ],
-    data: &[],
+    data: &[DataSlotSpec {
+        name: "curve",
+        label: "Curve",
+        description: "The phase that goes out, up, for the phase that comes in, across. Steep is fast, and flat is slow.",
+        kind: DataKind::Curve(CurveSpec {
+            wrap: false,
+            odd: false,
+            pins: Some([0.0, 1.0]),
+            markers: &[],
+        }),
+        saved: true,
+        default: DataDefault::Curve(&DEFAULT_CURVE),
+        shown_when: None,
+    }],
     roles: &[],
 };
 
-/// The curve of the knobs, for the read-only tile preview.
-fn warp_preview(params: &[f32], x: f32) -> f32 {
-    let shape = params.get(PhaseWarp::SHAPE).copied().unwrap_or_default();
-    let amount = params.get(PhaseWarp::AMOUNT).copied().unwrap_or_default();
-    // The right end of the picture is the end of the cycle, not its start.
-    Shape::from_value(shape).apply(x.min(kudelma_dsp::phase::LAST), amount)
+/// The curve of a new module: one line that starts slow, so the module is
+/// heard to work at once.
+static DEFAULT_CURVE: [CurvePoint; 2] = [
+    CurvePoint {
+        bend: -0.4,
+        ..CurvePoint::new(0.0, 0.0)
+    },
+    CurvePoint::new(1.0, 1.0),
+];
+
+/// The curve widget of [`WARP`], coloured as its phase output.
+static DRAWN: CurveWidget = CurveWidget::new(15, 7, "input", "output")
+    .position("phase_now")
+    .played("amount_now", |drawn, x, amount| share_of(drawn, x, amount))
+    .signal_of("phase");
+
+/// "Phase Warp. Amount 1.00. Input 0.25, output 0.16." The curve's own text
+/// names its points.
+fn spoken_line(read: &PanelRead<'_>) -> String {
+    let [input, output] = [PhaseWarp::PHASE_NOW, PhaseWarp::OUTPUT_NOW].map(|index| read.displays[index]);
+    let amount = read.params[PhaseWarp::AMOUNT];
+    format!("Phase Warp. Amount {amount:.2}. Input {input:.2}, output {output:.2}.")
 }
 
-/// Which way the phase bends.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Shape {
-    /// One end of the cycle is faster than the other.
-    Bend,
-    /// The middle and the ends differ in speed.
-    SCurve,
-    /// Two straight lines.
-    Skew,
+/// Where `phase` goes, for `amount` of `curve`.
+fn warped(curve: &Curve, phase: f32, amount: f32) -> f32 {
+    share_of(|x| curve.value_at(x), phase, amount)
 }
 
-impl Shape {
-    /// The choice at a value of the `shape` parameter.
-    fn from_value(value: f32) -> Self {
-        // NaN is under both, as 0 is.
-        if value >= 1.5 {
-            Self::Skew
-        } else if value >= 0.5 {
-            Self::SCurve
-        } else {
-            Self::Bend
-        }
-    }
-
-    /// Where a place in the cycle goes.
-    fn apply(self, phase: f32, amount: f32) -> f32 {
-        match self {
-            Self::Bend => warp::bend(phase, amount),
-            Self::SCurve => warp::s_curve(phase, amount),
-            Self::Skew => warp::skew(phase, amount),
-        }
-    }
+/// `amount` as it plays: from -1 to 1, and 0 for one that is no number.
+fn kept(amount: f32) -> f32 {
+    if amount.is_nan() { 0.0 } else { amount.clamp(-1.0, 1.0) }
 }
 
-/// State for `core.phase.warp`: the glide of its amount, and the shape and the
-/// amount of the last frame for the readouts, and the trigger.
+/// Where `phase` goes, for `amount` of the curve `drawn`: a mix of the phase as it is
+/// and the curve, turned half round where the amount is below 0. A phase that
+/// is not finite counts as 0, and so does an amount that is no number. Never
+/// 1, which is the place 0. The picture draws the curve that plays with it too.
+fn share_of(drawn: impl Fn(f32) -> f32, phase: f32, amount: f32) -> f32 {
+    let x = if phase.is_finite() { wrap(phase) } else { 0.0 };
+    let share = kept(amount);
+    let drawn = if share < 0.0 { 1.0 - drawn(1.0 - x) } else { drawn(x) };
+    // The two products give the phase at 0 and the curve at 1, bit for bit.
+    let share = share.abs();
+    (x * (1.0 - share) + drawn * share).clamp(0.0, LAST)
+}
+
+/// State for `core.phase.warp`: the glide of its amount, the trigger, and
+/// what the picture and the spoken line show.
 #[derive(Clone)]
 struct PhaseWarp {
-    shape: Shape,
     amount: Smoothed,
-    shown: (Shape, f32),
     start: CycleStart,
+    /// The last finite input and its output.
+    now: [f32; 2],
+    /// The amount that played last.
+    amount_now: f32,
 }
 
 impl PhaseWarp {
     const PHASE_IN: usize = input_index!(WARP, "phase");
-    const SHAPE: usize = param_index!(WARP, "shape");
     const AMOUNT: usize = param_index!(WARP, "amount");
+    const CURVE: usize = data_index!(WARP, "curve");
+    const PHASE_NOW: usize = display_index!(WARP, "phase_now");
+    const OUTPUT_NOW: usize = display_index!(WARP, "output_now");
+    const AMOUNT_NOW: usize = display_index!(WARP, "amount_now");
+    const FIRED: usize = display_index!(WARP, "fired");
 
-    /// At the default settings.
+    /// At the default setting.
     fn new(config: &ModuleConfig) -> Self {
+        let amount = &WARP.params[Self::AMOUNT];
         Self {
-            shape: Shape::Bend,
-            amount: Smoothed::new(WARP.params[Self::AMOUNT].default, config.sample_rate, 0.005),
-            shown: (Shape::Bend, WARP.params[Self::AMOUNT].default),
+            amount: Smoothed::new(amount.default, config.sample_rate, amount.options.smooth_seconds),
             start: CycleStart::default(),
+            now: [0.0; 2],
+            amount_now: amount.default,
         }
     }
 }
@@ -192,31 +201,36 @@ impl Module for PhaseWarp {
 
     fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         self.start.begin(ctx, io.uses_default(Self::PHASE_IN));
-        let (shape, amount) = (io.param(Self::SHAPE), io.param(Self::AMOUNT));
+        let curve = io.curve(Self::CURVE);
+        let amount = io.param(Self::AMOUNT);
         let ([phase], [out, trigger_out]) = io.split::<1, 2>();
         for (i, (out, trigger_out)) in out.iter_mut().zip(trigger_out).enumerate() {
-            let shape = shape.map_or(i, self.shape, Shape::from_value);
             // Tick even when modulated, so removing the assignment continues
             // the glide from here.
             let amount = amount.at_or(i, self.amount.tick());
-            *out = shape.apply(phase[i], amount);
-            *trigger_out = self.start.tick(phase[i], *out, |before| shape.apply(before, amount));
-            self.shown = (shape, amount);
+            *out = warped(curve, phase[i], amount);
+            self.amount_now = kept(amount);
+            // A drawn curve may fall or jump in the middle of the cycle. Only
+            // the input says where the cycle starts.
+            *trigger_out = self.start.tick(phase[i], wrap(phase[i]), wrap);
+        }
+        // The last finite phase of the block, so the picture shows the same
+        // whatever the block's size.
+        if let Some((&phase, &out)) = phase.iter().zip(&*out).rfind(|(phase, _)| phase.is_finite()) {
+            self.now = [wrap(phase), out];
         }
     }
 
     fn displays(&self, values: &mut [f32]) {
-        let (shape, amount) = self.shown;
-        values[0] = shape.apply(0.25, amount);
-        values[1] = shape.apply(0.75, amount);
-        values[2] = self.start.shown();
+        values[Self::PHASE_NOW] = self.now[0];
+        values[Self::OUTPUT_NOW] = self.now[1];
+        values[Self::AMOUNT_NOW] = self.amount_now;
+        values[Self::FIRED] = self.start.shown();
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
-        match index {
-            Self::SHAPE => self.shape = Shape::from_value(value),
-            Self::AMOUNT => self.amount.set_target(value),
-            _ => {}
+        if index == Self::AMOUNT {
+            self.amount.set_target(value);
         }
     }
 
@@ -230,8 +244,9 @@ impl Module for PhaseWarp {
 
     fn reset(&mut self) {
         self.amount.reset(self.amount.target());
-        self.shown = (self.shape, self.amount.target());
+        self.amount_now = kept(self.amount.target());
         self.start.reset();
+        self.now = [0.0; 2];
     }
 }
 

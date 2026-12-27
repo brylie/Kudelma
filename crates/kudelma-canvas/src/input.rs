@@ -102,6 +102,7 @@ pub use reveal::GrownTile;
 use reveal::{animated, reveal_clear_of};
 // What the widget's text drawing needs from the files below.
 pub(crate) use overlay::learned_label;
+pub use overlay::position::{CurveNow, PlayedNow, PlaysCurve};
 pub(crate) use typed_field::{FIELD_HEIGHT_PX, FIELD_PADDING_PX, FIELD_TEXT_PX, FIELD_WIDTH_PX, typed_reason_bounds};
 pub use typed_field::{REPEAT_NOT_A_NUMBER, cell_field_text, cell_field_value, cell_value, cell_value_text};
 

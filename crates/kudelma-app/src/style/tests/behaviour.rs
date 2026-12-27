@@ -286,6 +286,16 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "how far a click may wander before it is a drag: hit slop",
     ),
     behaviour(
+        "crates/kudelma-canvas/src/input/overlay/position.rs",
+        "AS_DRAWN",
+        "how near 1 an amount counts as playing the curve as drawn: a number tolerance",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/input/overlay/position.rs",
+        "JUMP",
+        "how far beside a jump of a curve its other height is read, in shares of the curve: a number tolerance",
+    ),
+    behaviour(
         "crates/kudelma-canvas/src/input/paint/badges.rs",
         "BADGE_REACH",
         "how far past its tile a badge can reach, so an off-screen tile is skipped: a rendering detail",

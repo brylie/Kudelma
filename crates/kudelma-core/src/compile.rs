@@ -57,6 +57,7 @@ mod inputs;
 mod keys;
 mod midi_maps;
 mod order;
+mod scenes;
 mod schedule;
 mod steps;
 
@@ -68,6 +69,8 @@ pub(crate) use keys::{FillKey, SourceKey, TapKey};
 use midi_maps::compile_midi_maps;
 pub(crate) use order::{partner, partners};
 use order::{reaches_a_root, tarjan};
+use scenes::compile_scenes;
+pub(crate) use scenes::{NO_FILL, NO_SCENE, SceneOp, SceneParam};
 pub(crate) use schedule::{
     AssignmentRuntime, AssignmentSettings, DownmixKind, DownmixOp, ModSource, ModuleOp, OutputOp, PairOp, ParamFill,
     PlayedOp, ProbeOp, Read, Schedule, Step, Tap, TransportBuffers, VoiceWatch,

@@ -26,7 +26,7 @@ mod twins;
 use cases::check_cases;
 pub use closing::{PanelSpan, closed_lines};
 pub use crossings::{Crossing, CrossingSpec, Turns};
-pub use curve::{CURVE_MIN, CURVE_SNAP, CurveSnap, CurveWidget};
+pub use curve::{CURVE_MIN, CURVE_SNAP, CurvePlayed, CurvePlays, CurveSnap, CurveWidget};
 pub use driven::DrivenBy;
 pub use grid::{
     BAR_UNITS, CELL_UNITS, ChordField, GridLane, GridLayout, GridSpec, GridUnit, MAX_ACROSS, MAX_BARS, MAX_RING_LANES,
