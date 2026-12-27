@@ -27,7 +27,7 @@ A module that plays one phrase of notes, by itself, from a trigger, or along a p
 ## The tile
 
 - **The face** is [the phrase picture](module-faces.md#the-phrase-picture). Under it stand Length (Number), Loop (switch), and Voices (Number).
-- **Opening the editor** from the face, as on the [Phrase Sequencer](phrase-sequencer.md#the-tile): built, but for its corner mark.
+- **Opening the editor** from the face, by a double-click, by the keys, or by [the mark under it](note-editor.md#where-it-opens).
 - **Copy phrase and Paste phrase** in the menu of the face: Not built yet.
 - **A new Note Cycle holds a two-bar phrase,** so it plays as soon as it reaches a synth. It is a small tune over two long bass notes, nine notes in all. Beats count from 1 in each bar, and a length is in beats:
 

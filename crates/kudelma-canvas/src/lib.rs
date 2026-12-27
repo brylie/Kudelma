@@ -122,7 +122,7 @@ pub use face::{
 pub use free_place::{free_growth, free_move, free_size, group_bounds, is_free, nearest_free, next_free};
 pub use gpu::{Cable, CanvasFrame, CanvasRenderer, jack_parts, scene_shapes};
 pub use grid_attribute::{GridAttribute, MOST_REPEAT, REPEAT_STOP, repeat_of, repeat_value};
-pub use hover::{ADD_STEP, HOVER_DELAY, HoverTarget, in_patch_file};
+pub use hover::{ADD_STEP, EDIT_NOTES, HOVER_DELAY, HoverTarget, in_patch_file};
 pub use input::case_input::CASE_HINT;
 pub use input::{
     ARROW_WAIT, BARS_GRAB_HINT, BARS_HINT, BOTH_SCROLL_HINT, CHORD_SCROLL_HINT, GATE_SCROLL_HINT, REDUCED_SCROLL_STEP,

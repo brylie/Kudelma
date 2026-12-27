@@ -153,12 +153,19 @@ fn the_keys_change_a_velocity_on_its_bar() {
     let mut ui = opened(vec![note(0.0, 0.0, 1.0), note(4.0, 1.0, 1.0)]);
     tap(&mut ui, Key::Tab, Modifiers::NONE);
     assert!(ui.app().notes_have_focus());
+    assert!(
+        ui.app()
+            .ui_snapshot()
+            .status
+            .starts_with("Up and Down set the velocity")
+    );
     tap(&mut ui, Key::Up, Modifiers::NONE);
     assert_eq!(velocities(&ui), [71, 70]);
     tap(&mut ui, Key::Right, Modifiers::NONE);
     tap(&mut ui, Key::Down, Modifiers::platform_shortcut());
     assert_eq!(velocities(&ui), [71, 60]);
     tap(&mut ui, Key::Tab, Modifiers::SHIFT);
+    assert!(ui.app().ui_snapshot().status.starts_with("+ adds a note"));
     tap(&mut ui, Key::Up, Modifiers::NONE);
     assert_eq!(velocities(&ui), [71, 60], "on the notes Up goes to another note");
 }

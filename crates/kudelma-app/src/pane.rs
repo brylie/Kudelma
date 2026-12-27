@@ -476,6 +476,7 @@ impl App {
             CanvasHint::Panel,
             CanvasHint::Selected,
             CanvasHint::Notes,
+            CanvasHint::Velocities,
             CanvasHint::HeldNote,
         ]
         .map(Some);
@@ -490,7 +491,7 @@ impl App {
             Some(CanvasHint::Panel) => self.arrows_scroll_the_pane(),
             Some(CanvasHint::Selected) => self.arrows_move_the_selection(),
             // The note editor's says whether the keys hold a note.
-            Some(CanvasHint::Notes | CanvasHint::HeldNote) => return self.hint_at_the_pane(),
+            Some(CanvasHint::Notes | CanvasHint::Velocities | CanvasHint::HeldNote) => return self.hint_at_the_pane(),
             Some(CanvasHint::Module | CanvasHint::Control) | None => return,
         };
         if !holds {

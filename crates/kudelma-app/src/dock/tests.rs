@@ -224,6 +224,102 @@ fn a_double_click_on_the_face_opens_the_dock() {
     assert!(ui.app().notes_have_focus());
 }
 
+/// Where the canvas draws the world point `world`, in the window.
+fn in_window(ui: &mut Ui, world: Point) -> Point {
+    let view = ui.canvas();
+    let at = view.camera.to_screen(world);
+    Point::new(view.bounds.x + at.x, view.bounds.y + at.y)
+}
+
+/// The square that takes a press of the mark under the picture of tile 1.
+fn mark(ui: &Ui) -> kudelma_ui_core::Rect {
+    let tile = ui.app().session.scene.module(1).expect("the tile");
+    let faces = tile.panel.widgets.iter().enumerate();
+    let mut marks = faces.filter_map(|(widget, view)| {
+        let rect = tile.widget_bounds(widget)?;
+        view.face()?.notes_mark_target(rect, crate::canvas::canvas_style())
+    });
+    marks.next().expect("a phrase picture has a mark")
+}
+
+/// The middle of the mark, in the window.
+fn on_the_mark(ui: &mut Ui) -> Point {
+    let middle = mark(ui).center();
+    in_window(ui, middle)
+}
+
+/// A click on the mark under the picture opens the notes on release. With the
+/// dock on this tile already it moves the focus there, and closes nothing.
+#[test]
+fn a_click_on_the_mark_opens_the_dock() {
+    let mut ui = selected(vec![note(0.0, 0.0, 1.0)]);
+    let at = on_the_mark(&mut ui);
+    let _ = ui.move_to(at);
+    let _ = ui.press();
+    let _ = ui.redraw();
+    assert_eq!(ui.app().session.dock.shown, None, "only on release");
+    let _ = ui.release();
+    let _ = ui.redraw();
+    assert_eq!(ui.app().session.dock.shown, Some(1));
+    assert!(ui.app().notes_have_focus());
+    let _ = ui.tap(Key::Tab, Modifiers::CONTROL);
+    let _ = ui.hold(Modifiers::NONE);
+    let _ = ui.redraw();
+    assert!(!ui.app().notes_have_focus(), "the canvas has the keys");
+    // The dock took room from the canvas, so the mark may have moved.
+    let at = on_the_mark(&mut ui);
+    let _ = ui.move_to(at);
+    let _ = ui.press();
+    let _ = ui.release();
+    let _ = ui.redraw();
+    assert_eq!(ui.app().session.dock.shown, Some(1), "still open");
+    assert!(ui.app().notes_have_focus());
+}
+
+/// A drag from the mark moves the tile and opens nothing.
+#[test]
+fn a_drag_from_the_mark_moves_the_tile() {
+    let mut ui = selected(vec![note(0.0, 0.0, 1.0)]);
+    let place = |ui: &Ui| ui.app().session.scene.module(1).expect("the tile").position;
+    let before = place(&ui);
+    let at = on_the_mark(&mut ui);
+    let _ = ui.move_to(at);
+    let _ = ui.press();
+    let _ = ui.move_to(Point::new(at.x + 60.0, at.y));
+    let _ = ui.release();
+    let _ = ui.redraw();
+    assert!(place(&ui).x > before.x, "it moved");
+    assert_eq!(ui.app().session.dock.shown, None);
+}
+
+/// Where the press area of the mark reaches into the Voices box, the box
+/// takes the press.
+#[test]
+fn a_box_under_the_mark_keeps_its_press() {
+    let mut ui = selected(vec![note(0.0, 0.0, 1.0)]);
+    let target = mark(&ui);
+    let low = Point::new(target.center_x(), target.y + target.height - 1.0);
+    let at = in_window(&mut ui, low);
+    let _ = ui.move_to(at);
+    let _ = ui.press();
+    let _ = ui.release();
+    let _ = ui.redraw();
+    assert_eq!(ui.app().session.dock.shown, None);
+}
+
+/// A screen reader meets the mark as an "Edit notes" button, whose Click
+/// opens the dock.
+#[test]
+fn a_screen_reader_opens_the_notes_from_the_mark() {
+    let mut ui = selected(vec![note(0.0, 0.0, 1.0)]);
+    let id = crate::a11y::tree::tile_id(1).with("face").with("expand");
+    let tree = ui.a11y_tree();
+    assert_eq!(tree.node_by_id(&id).name(), Some("Edit notes"));
+    ui.a11y_action(&id, accesskit::Action::Click);
+    let _ = ui.redraw();
+    assert_eq!(ui.app().session.dock.shown, Some(1));
+}
+
 /// Ctrl+Tab goes from the canvas to the dock and on, and back, and the line
 /// says the dock's keys while it is there.
 #[test]

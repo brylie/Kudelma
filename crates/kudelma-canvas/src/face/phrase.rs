@@ -3,10 +3,36 @@
 //! (module-faces.md, The phrase picture). The notes that sound and the "now"
 //! line move, so the overlay draws them.
 
-use super::{FaceLayout, WELL_PADDING};
+use super::{Archetype, FaceLayout, FaceView, WELL_PADDING};
 use kudelma_style::{DARK, Style};
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
+
+impl FaceView {
+    /// Where the mark that opens the notes of a phrase picture at `rect` is
+    /// drawn: under the well, level with the captions of the row there, its
+    /// right edge in line with the well's, so it covers no note
+    /// (note-editor.md, Where it opens). None on any other face.
+    pub fn notes_mark(&self, rect: Rect, style: &Style) -> Option<Rect> {
+        if self.archetype != Archetype::Phrase {
+            return None;
+        }
+        let side = style.canvas.controls.curve_expand;
+        let right = rect.x + rect.width - style.faces.well.inset;
+        let middle = rect.y + rect.height + style.canvas.tile.grid * 0.5;
+        Some(Rect::new(
+            Point::new(right - side, middle - side * 0.5),
+            Size::new(side, side),
+        ))
+    }
+
+    /// The square that takes a press of the mark, centred on it.
+    pub fn notes_mark_target(&self, rect: Rect, style: &Style) -> Option<Rect> {
+        let controls = &style.canvas.controls;
+        let beyond = (controls.curve_expand_target - controls.curve_expand) * 0.5;
+        Some(self.notes_mark(rect, style)?.expand(beyond))
+    }
+}
 
 /// What a phrase picture draws while nothing plays.
 #[derive(Debug, Clone, Default, PartialEq)]

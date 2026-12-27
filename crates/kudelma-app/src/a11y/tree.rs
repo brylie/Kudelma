@@ -478,7 +478,11 @@ pub(crate) fn pieces(kind: &WidgetViewKind) -> Vec<Piece> {
     match kind {
         WidgetViewKind::XyPad { .. } | WidgetViewKind::Range { .. } => vec![Piece::Main, Piece::Second],
         WidgetViewKind::Select { options, .. } => (0..options.len()).map(Piece::Option).collect(),
-        WidgetViewKind::Face(_) => (0..face_axes(kind).len()).map(Piece::Axis).collect(),
+        // A phrase picture's mark is a button after its handles.
+        WidgetViewKind::Face(face) => (0..face_axes(kind).len())
+            .map(Piece::Axis)
+            .chain((face.archetype == kudelma_canvas::Archetype::Phrase).then_some(Piece::Expand))
+            .collect(),
         WidgetViewKind::Keys => (0..kudelma_canvas::KEYS).map(Piece::Key).collect(),
         // A rule square is found by its place, as a key by its pitch.
         WidgetViewKind::Cases => (0..kudelma_canvas::CASES).map(Piece::Key).collect(),

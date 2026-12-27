@@ -477,6 +477,7 @@ fn ruler(phrase: &Phrase, layout: &Layout, bounds: Rect, painter: &mut dyn TextP
         }
         bars
     });
+    let grip = layout.end_grip(phrase.end());
     for at in every(layout, step) {
         let time = at as f32 * step;
         let bars = (time / bar + 1e-3).floor();
@@ -498,6 +499,10 @@ fn ruler(phrase: &Phrase, layout: &Layout, bounds: Rect, painter: &mut dyn TextP
             Size::new(style::RULE, height),
         );
         painter.quad(fill(tick, style::EDGE, 0.0));
+        // The end line's grip stands where the number of its bar would.
+        if grip.is_some_and(|grip| (grip.x - x).abs() < grip.width) {
+            continue;
+        }
         let at = Point::new(x + style::SPACE_SMALL, layout.ruler.center_y());
         text(painter, &words, at, Align::Left, colour, layout.ruler);
     }

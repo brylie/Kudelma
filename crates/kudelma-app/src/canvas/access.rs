@@ -1420,8 +1420,9 @@ fn piece_access(widget: &Widget, detail: &Detail, piece: Piece) -> Access {
         | Piece::Bar
         | Piece::CurvePoint { .. }
         | Piece::CurveSegment(_)
-        | Piece::AddStep
-        | Piece::Expand => Access::label(detail.name.clone()),
+        | Piece::AddStep => Access::label(detail.name.clone()),
+        // A phrase picture's mark. A curve's and a grid's add their own.
+        Piece::Expand => Access::new(Role::Button, kudelma_canvas::EDIT_NOTES.to_owned()).action(Action::Click),
         Piece::Key(place) if matches!(detail.kind, WidgetViewKind::Cases) => cases::square(widget, place),
         // A key is a toggle button with a pressed state. A click latches
         // it, as Enter does, because a click cannot hold
@@ -1461,8 +1462,11 @@ fn piece_bounds(widget: &Widget, detail: &Detail, piece: Piece, rect: WorldRect)
         | Piece::CurvePoint { .. }
         | Piece::CurveSegment(_)
         | Piece::Crossing { .. }
-        | Piece::AddStep
-        | Piece::Expand => None,
+        | Piece::AddStep => None,
+        Piece::Expand => match &detail.kind {
+            WidgetViewKind::Face(face) => face.notes_mark_target(core, crate::canvas::canvas_style()),
+            _ => None,
+        },
         Piece::Key(place) if matches!(detail.kind, WidgetViewKind::Cases) => {
             Some(kudelma_canvas::case_square(core, place, crate::canvas::canvas_style()))
         }

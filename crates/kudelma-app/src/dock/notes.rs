@@ -632,7 +632,13 @@ impl App {
         let view = &self.session.dock.notes;
         let phrase = self.phrase().filter(|_| view.held);
         let held = phrase.and_then(|phrase| phrase.notes().get(view.at?).copied());
-        let Some(note) = held else { return CanvasHint::Notes };
+        let Some(note) = held else {
+            return if view.below {
+                CanvasHint::Velocities
+            } else {
+                CanvasHint::Notes
+            };
+        };
         let name = kudelma_core::note_text(note.pitch);
         self.alerts.held_note = format!("Holding {name}. Arrows move it, Enter lets go");
         CanvasHint::HeldNote

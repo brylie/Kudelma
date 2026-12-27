@@ -3,7 +3,7 @@
 The piano roll: where a player draws and changes the notes of a Note Cycle or a Phrase Sequencer.
 
 - **Kind:** living specification.
-- **Status:** Agreed. Built in part: the dock with its list, Snap, the ruler, the keys and the notes, and drawing, moving, resizing and removing notes by the pointer and by the keyboard, Hear, the velocity bars, the number fields, and the end line. A part that is not built says so.
+- **Status:** Agreed. Built in part: the dock with its list, Snap, the ruler, the keys and the notes, and drawing, moving, resizing and removing notes by the pointer and by the keyboard, Hear, the velocity bars, the number fields, the end line, and the mark on the Note Cycle's tile. A part that is not built says so.
 - **Decisions behind it:** [ADR-0111](../adr/0111-a-note-cycle-plays-one-phrase.md) (the modules, and the editor in the dock), [ADR-0079](../adr/0079-data-editors-live-in-an-editor-host-with-two-placements.md) (the editor host).
 - **Issue:** [#681](https://github.com/brylie/Kudelma/issues/681).
 - **Related:** [Note Cycle](note-cycle.md), [Phrase Sequencer](phrase-sequencer.md), [stored notes](module-data.md#notes), [Automation lanes](automation-lanes.md#the-dock).
@@ -11,7 +11,11 @@ The piano roll: where a player draws and changes the notes of a Note Cycle or a 
 ## Where it opens
 
 - **In the dock along the bottom** ([ADR-0079](../adr/0079-data-editors-live-in-an-editor-host-with-two-placements.md), placement 2). *Why not the larger view:* it covers the patch and blocks it, so you could not turn a filter knob while the notes loop.
-- **Double-click the tile's face,** press its corner mark (not built yet), or press Ctrl+Enter (Cmd+Return on a Mac) on it, as for the larger view of a curve. The same keys inside the dock close it, so one key opens and closes.
+- **Double-click the tile's face,** click the mark under it, or press Ctrl+Enter (Cmd+Return on a Mac) on it, as for the larger view of a curve. The same keys inside the dock close it, so one key opens and closes.
+- **The mark** is the two arrows of a curve's [expand mark](panel-widgets.md#larger-view), the same size and always shown. On the Note Cycle it stands outside the well, at the right end of the row of captions, its right edge in line with the well's. *Why there:* it covers no note, and a curve has its mark in the same place.
+  - It opens the notes on release, and a drag from it moves the tile. Where its press area reaches into the box of a control, the box takes the press.
+  - While the dock shows this tile already, a click moves the focus there. It never closes the dock.
+  - A screen reader finds it as a button, "Edit notes", in the group of the picture. Its hover text adds the keys. *Why not "Larger view":* the dock covers nothing, and shows more than the picture does.
 - **There is one dock, and it shows one thing at a time.** A list at the left end of its title bar chooses it: each Note Cycle and Phrase Sequencer by its name, and Automation, for the [lanes](automation-lanes.md). *Why one:* two docks would leave no room for the patch.
 - **Selecting another tile does not change what the dock shows,** so you keep your place.
 - **Which tile it shows is saved with the patch's view,** with the dock's height and open state, and is not an undo step. Not built yet: a patch opens with the dock closed.
@@ -93,7 +97,7 @@ The focus goes from note to note, not from cell to cell, because a long loop has
 ## Acceptance criteria
 
 - [ ] Each row of the two gesture tables has a headless test, and each drag is one undo step.
-- [ ] Every value a drag can set can also be set with the keyboard and with a number field (test).
+- [x] Every value a drag can set can also be set with the keyboard and with a number field (test).
 - [ ] With Rows on Scale, every note of the phrase has a row (test).
 - [ ] A change of Snap or of the scale changes no stored note (test). Snap: tested. The scale: not built yet.
 - [ ] The editor of B stays on B while A plays, and while another tile is selected (test).

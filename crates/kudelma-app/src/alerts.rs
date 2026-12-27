@@ -155,6 +155,8 @@ pub(crate) enum CanvasHint {
     Selected,
     /// The note editor in the dock has the keys.
     Notes,
+    /// The keys are on the velocity bars of the note editor.
+    Velocities,
     /// The keys hold a note in the note editor.
     HeldNote,
 }
@@ -169,6 +171,7 @@ impl CanvasHint {
             Self::Selected => "Arrows move the selection. Escape clears it",
             // [`Alerts::held_note`] has its words, with the note's name.
             Self::HeldNote => "",
+            Self::Velocities => "Up and Down set the velocity, Left and Right change the note",
             Self::Notes => "+ adds a note, Enter takes hold of one, Escape goes to the patch",
         }
     }

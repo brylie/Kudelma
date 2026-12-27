@@ -292,6 +292,10 @@ fn a_phrase_is_in_view_when_it_opens() {
     }
     let texts = ui.painted_texts(Layer::Panels);
     assert!(texts.iter().any(|(text, _)| text == "2.4"), "the ruler has every beat");
+    assert!(
+        texts.iter().all(|(text, _)| text != "3"),
+        "the end line's grip is there"
+    );
 }
 
 /// The now line moves with the phrase, and with reduced motion once a beat.

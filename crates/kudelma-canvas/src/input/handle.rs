@@ -1206,7 +1206,12 @@ impl CanvasModel<'_> {
         }
         if !matches!(
             hit,
-            Hit::Widget { .. } | Hit::Handle { .. } | Hit::Grid { .. } | Hit::Key { .. } | Hit::Curve { .. }
+            Hit::Widget { .. }
+                | Hit::Handle { .. }
+                | Hit::NotesMark { .. }
+                | Hit::Grid { .. }
+                | Hit::Key { .. }
+                | Hit::Curve { .. }
         ) {
             self.press_off_cells(state);
             if self.is_panel() {
@@ -1221,6 +1226,7 @@ impl CanvasModel<'_> {
             Hit::Grid { module, widget, cell } => {
                 self.press_grid(state, (module, widget, cell), screen, now, out);
             }
+            Hit::NotesMark { module, widget } => self.press_notes_mark(state, (module, widget), screen, out),
             Hit::Key { module, widget, key } => self.press_key(state, (module, widget, key), out),
             Hit::Curve {
                 module, widget, part, ..
@@ -1668,7 +1674,7 @@ impl CanvasModel<'_> {
             // On a control, a display (which the tile takes for a drag), or
             // a curve, the menu is for that widget too (panels.md, Canvas
             // context menu).
-            Hit::Widget { module, widget } | Hit::Curve { module, widget, .. } => {
+            Hit::Widget { module, widget } | Hit::NotesMark { module, widget } | Hit::Curve { module, widget, .. } => {
                 let point = match hit {
                     Hit::Curve {
                         part: crate::input::CurvePart::Point(point),
