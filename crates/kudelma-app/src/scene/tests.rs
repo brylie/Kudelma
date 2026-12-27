@@ -8,6 +8,7 @@ mod displays;
 mod fork_layout;
 mod labels_and_types;
 mod layout;
+mod level_curve_layout;
 mod live_values;
 mod parts_layout;
 

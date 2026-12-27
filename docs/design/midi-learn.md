@@ -58,6 +58,7 @@ The user touches the control on screen, then moves the hardware control. Learn m
 - The value 0 to 127 becomes a position from 0 to 1 (`value / 127`), and then a value with `ParamSpec::denormalize`. So 0 is the minimum, 127 is the maximum, and a logarithmic parameter feels the same on hardware as on screen. Whole-number parameters round, as `denormalize` already does.
 - The tile knob and the inspector follow the hardware, so the screen always shows the value that plays.
 - Moving the knob on screen still works. The last change wins, from either side. An Absolute mapping can jump when the hardware control moves after a screen change. [Pickup](#mapping-modes-fr-midi-09) prevents the jump.
+- **A control with a lane** counts the hardware as a hand: the control follows the hardware, and the [lane waits](automation-lanes.md#your-hand-wins) until the player resumes it. With Pickup, the hardware must first meet the value that the lane plays. Not built yet.
 - A parameter with smoothing (`smooth_seconds`) glides to the new value as it does for a screen knob. *Why:* a 7-bit control change moves in steps of about 0.8 %. Without smoothing, a step on a cutoff or a level can be heard as a click.
 
 ### Seeing and removing mappings

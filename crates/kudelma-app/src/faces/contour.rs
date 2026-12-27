@@ -11,13 +11,16 @@ use kudelma_core::{ContourPart, FaceDraw, FaceSpec, MAX_VOICE_VALUES, ModuleDesc
 /// any face's own reads.
 pub(crate) const VOICE_READS: usize = 1000;
 
-/// The display a contour face reads from each voice: its `place`, when the
-/// module publishes it for each voice.
+/// The display a face reads from each voice, when the module publishes it
+/// for each voice: a contour's `place`, a waveform's note, or a level
+/// curve's level.
 pub(crate) fn voice_reads(face: &FaceSpec, d: &ModuleDescriptor) -> Option<usize> {
     let name = match face.draws {
         FaceDraw::Contour(draw) => draw.place,
         // A waveform face reads each voice's pitch, for its notes.
         FaceDraw::Waveform(draw) => draw.notes?,
+        // A level curve has a dot for each voice, at its level.
+        FaceDraw::LevelCurve(draw) => draw.level,
         _ => return None,
     };
     let index = d.display_index(name)?;

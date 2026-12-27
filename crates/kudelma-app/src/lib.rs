@@ -669,7 +669,7 @@ enum Message {
     Autosave,
     /// Time to check whether a ghost mark has run out.
     MidiGhosts,
-    /// Time to say the live choices of icons view's icons.
+    /// Time to say the live choices of the far tiles' icons.
     ChoiceWords,
     /// A MIDI control change arrived.
     Midi,
@@ -781,12 +781,6 @@ enum Message {
     Licence(licence_chooser::Message),
     /// A message for the open patches browser.
     Patches(patches::Message),
-    /// Icons view's map, built as background work for request `request`
-    /// (`canvas/icons.rs`).
-    IconMap {
-        request: u64,
-        map: Box<kudelma_canvas::IconMap>,
-    },
     /// An answer or a key for the open question (`docs/design/files.md`).
     Question(question::Message),
     /// File › Open recent.
@@ -1031,8 +1025,6 @@ impl Message {
             | Self::WindowRescaled
             | Self::SystemMotion
             | Self::SystemContrast
-            // Icons view's map: what the screen shows.
-            | Self::IconMap { .. }
             | Self::ToolbarMeasured(_)
             // It only says a refused paste in the status line.
             | Self::FieldPasteRefused
@@ -1566,7 +1558,7 @@ impl App {
             self.rig.midi.following_clock.as_deref(),
         );
         self.session.mode_key = scene::mode_key(&self.session.controller);
-        self.refresh_icons();
+        self.refresh_far();
         self.refresh_pane();
         self.release_lost_holds();
         self.refresh_values();
@@ -2441,7 +2433,6 @@ impl App {
         match message {
             Message::Browser(message) => self.browser_message(message),
             Message::Patches(message) => self.patches_message(message),
-            Message::IconMap { request, map } => self.icon_map_built(request, *map),
             Message::Question(message) => {
                 self.question_message(message);
             }
@@ -3075,7 +3066,7 @@ impl App {
             Message::DismissJump => self.session.outline.close_jump(),
             Message::PatchInfo(message) => self.patch_info_message(message),
             Message::Licence(message) => self.licence_message(message),
-            Message::Patches(_) | Message::Question(_) | Message::IconMap { .. } => {}
+            Message::Patches(_) | Message::Question(_) => {}
             // From the runtime this comes as `recent::Message::Open`, which
             // knows the key from the pointer (`runtime_app.rs`); from a
             // script or a test it opens as the pointer would.
