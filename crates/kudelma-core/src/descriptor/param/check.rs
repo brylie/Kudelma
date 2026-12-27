@@ -28,7 +28,9 @@ impl ParamSpec {
     }
 
     /// Checks a count that can stand part way: it is a plain linear number, so
-    /// it has no unit and no other kind of text.
+    /// it has no unit, no other kind of text, no word for 0, and no decimals of
+    /// its own. Its arrow keys go by 1, because one decimal cannot show the
+    /// 1% steps of a short range.
     fn check_part_way(&self) -> Result<(), String> {
         let options = &self.options;
         let other_text = options.centred.is_some()
@@ -36,12 +38,20 @@ impl ParamSpec {
             || options.db_span.is_some()
             || options.whole_one.is_some()
             || options.note_name
+            || options.zero_word.is_some()
+            || options.typed_digits.is_some()
             || self.reads_as_percent()
             || !options.choices.is_empty();
         let plain = !options.integer && !options.signed && options.mapping == ParamMapping::Linear;
         if options.part_way && (other_text || !plain || !self.unit.is_empty()) {
             return Err(format!(
                 "parameter `{}`: a count that can stand part way is a plain linear number with no unit",
+                self.name
+            ));
+        }
+        if options.part_way && options.key_step != Some(1.0) {
+            return Err(format!(
+                "parameter `{}`: a count that can stand part way has a key step of 1",
                 self.name
             ));
         }

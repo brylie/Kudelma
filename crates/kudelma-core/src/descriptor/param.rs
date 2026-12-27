@@ -181,7 +181,7 @@ pub struct ParamOptions {
     /// or `None`. Set with [`ParamSpec::reads_whole`].
     pub whole_one: Option<&'static str>,
     /// True for a count that can stand part way between two whole numbers,
-    /// such as Unison: "7", and "3.4". Set with
+    /// such as a number of bars: "7", and "3.4". Set with
     /// [`ParamSpec::counts_part_way`].
     pub part_way: bool,
     /// True when a number of semitones from middle C reads and is
