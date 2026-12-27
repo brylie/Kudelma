@@ -331,9 +331,11 @@ fn a_canvas_image_draws_a_step_grid_s_data() {
 }
 
 /// The most pixels that may differ between the two pictures. The window's
-/// canvas starts lower, so the letters of a small text can round to other
-/// pixels. A wrong icon, name, or ring differs in many more.
-const TEXT_EDGES: usize = 20;
+/// canvas starts lower, by whole pixels, but the letters of a small text can
+/// still round to other pixels: 3 differ with Metal, and 82 with the software
+/// Vulkan of CI. The wrong icons, names, and rings that this test is for gave
+/// 3,304 pixels and more.
+const TEXT_EDGES: usize = 400;
 
 /// The canvas alone and the canvas in the window are one picture: near, and
 /// at both far steps with a control focused. The two once filled the canvas
@@ -354,6 +356,7 @@ fn both_screenshots_draw_the_same_canvas() {
         &text,
     );
     let place = probe.custom_bounds(&crate::canvas::canvas_id()).expect("a canvas");
+    assert_eq!((place.x.fract(), place.y.fract()), (0.0, 0.0), "on whole pixels");
     args.view.size = Some(format!("{}x{}", place.width, place.height).parse().expect("a size"));
     for zoom in [0.4, 0.3, 0.2] {
         args.view.zoom = Some(zoom);
