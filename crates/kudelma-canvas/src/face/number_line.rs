@@ -55,7 +55,7 @@ pub enum Levels {
     /// With a band on each (Remap): [`LEVELS_BANDS`].
     Bands,
     /// One track, higher than one axis, so the words under its labels keep
-    /// clear of them (a followed value): [`LEVEL_TRACK`].
+    /// clear of them (a followed value): `LEVEL_TRACK`.
     Track,
 }
 

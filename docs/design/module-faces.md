@@ -1830,14 +1830,14 @@ Note names in the voice cells, with [#1352](https://github.com/brylie/Kudelma/is
 - [x] With 16 voices the hover text and the spoken line give the note names (`sixteen_voices_name_their_notes_in_the_hover_text`, `the_note_words_count_the_held_voices`).
 - [x] After a panic every voice shows as not used yet, and a swap rings for nothing (`clearing_forgets_every_voice`, `a_swap_and_a_panic_on_midi_note_do_not_ring`).
 - [x] The tile has one size at every number of voices: the face's size is fixed in the panel, and two rows of cells fit in it (`every_count_fits_in_two_rows`).
-- [ ] Checked by eye on the sheets of MIDI Note and Voice Assigner.
+- [x] Checked by eye on the sheets of MIDI Note and Voice Assigner (2026-12-27).
 
 The followed value, with [#1352](https://github.com/brylie/Kudelma/issues/1352) (Agreed):
 
 - [x] The mark stands at the last value of the chosen source and the fill ends at Out, also while Smoothing moves it (`a_controllers_mark_leads_its_fill`).
 - [x] Before the chosen source's first message there is no mark, and the words say so (`a_controller_says_when_no_message_has_come`).
 - [x] Pitch bend has an axis from −1 to 1, and its fill starts at 0 (`a_pitch_bend_fills_from_the_middle`).
-- [ ] Checked by eye on the sheet.
+- [x] Checked by eye on the sheet (2026-12-27).
 
 The taps face, with [#951](https://github.com/brylie/LoomDSP/issues/951) (Agreed):
 
