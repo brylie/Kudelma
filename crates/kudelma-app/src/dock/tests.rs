@@ -2,7 +2,7 @@
 //! keeps from the canvas, and where the focus goes (note-editor.md, Where it
 //! opens; ADR-0079).
 
-use super::{close_id, dock_id, edge_id, editor_id, hear_id, list_id, snap_id};
+use super::{close_id, dock_id, edge_id, editor_id, follow_id, hear_id, list_id, snap_id};
 use crate::dock::notes::fields::Field;
 use crate::ui_test::Ui;
 use kudelma_core::{ModuleId, Note, Notes, SlotData};
@@ -123,7 +123,15 @@ fn no_key_of_the_dock_reaches_the_canvas() {
     let mut keys: Vec<(Key, Modifiers)> = plain.iter().map(|key| (*key, Modifiers::NONE)).collect();
     keys.extend(['a', 'x', 'c', 'v', 'd', 'g'].map(|letter| (Key::Character(letter), shortcut)));
     keys.extend([Key::Delete, Key::Backspace].map(|key| (key, shortcut)));
-    for part in [editor_id(), edge_id(), close_id(), list_id(), snap_id(), hear_id()] {
+    for part in [
+        editor_id(),
+        edge_id(),
+        close_id(),
+        list_id(),
+        snap_id(),
+        hear_id(),
+        follow_id(),
+    ] {
         for (key, modifiers) in &keys {
             // Enter on a button or a list is that control's own.
             if *key == Key::Enter && part != editor_id() && part != edge_id() {
@@ -294,7 +302,9 @@ fn a_click_on_the_mark_opens_the_dock() {
     let _ = ui.hold(Modifiers::NONE);
     let _ = ui.redraw();
     assert!(!ui.app().notes_have_focus(), "the canvas has the keys");
-    // The dock took room from the canvas, so the mark may have moved.
+    // The dock took room from the canvas, so the mark may be under it.
+    ui.centre_on(1);
+    let _ = ui.redraw();
     let at = on_the_mark(&mut ui);
     let _ = ui.move_to(at);
     let _ = ui.press();

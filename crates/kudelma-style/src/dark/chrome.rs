@@ -208,7 +208,7 @@ pub(crate) const CHROME: Chrome = Chrome {
         larger_padding_ends: 12.0,
     },
     dock: Dock {
-        height: 408.0,
+        height: 436.0,
         min_height: 160.0,
         canvas_min: 60.0,
         canvas_open: 200.0,
@@ -219,6 +219,9 @@ pub(crate) const CHROME: Chrome = Chrome {
         snap: 96.0,
         fields: 36.0,
         pull: 6.0,
+        strip: 28.0,
+        strip_note: 2.0,
+        window: 12.0,
         ruler: 24.0,
         keys: 52.0,
         key_names: 28.0,

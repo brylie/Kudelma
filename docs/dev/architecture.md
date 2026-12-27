@@ -246,6 +246,7 @@ Widget identity: `kudelma-ui` keeps widget state (a scroll offset, a field's car
 - **An edit is a whole new list of notes.** Plain functions make it (`dock/notes/edits.rs`), and the step grid's send path carries it to the engine and to undo (`grid_edits.rs`).
 - **A number field reports to the dock, not to the panel.** The runtime tells the app of a field's drag, its keys, and its typed text by its UI ID, and `dock/notes/fields.rs` turns each into the same edit of notes as a drag in the picture. A whole drag, or a group of key presses, is one undo step.
 - **A heard note is a command, not an edit.** `Controller::hear` sends one `Note` to every copy of the module, whose `Module::hear` plays it, also while the transport is stopped. A module that does not play notes ignores it.
+- **Follow turns the page from a deadline.** A frame may send no message, so the editor notes in a frame that the now line is out of view, and gives a deadline that is due at once. The editor does it and not the app, because only the editor knows whether a drag is on.
 - **The dock keeps every key it does not know.** A tile can be selected on the canvas while the dock has the focus, so a Delete that went on would remove the tile. A key that is to act on the whole window has to be in the list in `dock/keys.rs`.
 
 ## The kind registry

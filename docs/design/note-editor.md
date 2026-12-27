@@ -3,7 +3,7 @@
 The piano roll: where a player draws and changes the notes of a Note Cycle or a Phrase Sequencer.
 
 - **Kind:** living specification.
-- **Status:** Agreed. Built in part: the dock with its list, Snap, the ruler, the keys and the notes, and drawing, moving, resizing and removing notes by the pointer and by the keyboard, Hear, the velocity bars, the number fields, the end line, and the mark on the Note Cycle's tile. A part that is not built says so.
+- **Status:** Agreed. Built in part: the dock with its list, Snap, the ruler, the keys and the notes, and drawing, moving, resizing and removing notes by the pointer and by the keyboard, Hear, the velocity bars, the number fields, the end line, the strip of the whole loop, Follow, and the mark on the Note Cycle's tile. A part that is not built says so.
 - **Decisions behind it:** [ADR-0111](../adr/0111-a-note-cycle-plays-one-phrase.md) (the modules, and the editor in the dock), [ADR-0079](../adr/0079-data-editors-live-in-an-editor-host-with-two-placements.md) (the editor host).
 - **Issue:** [#681](https://github.com/brylie/Kudelma/issues/681).
 - **Related:** [Note Cycle](note-cycle.md), [Phrase Sequencer](phrase-sequencer.md), [stored notes](module-data.md#notes), [Automation lanes](automation-lanes.md#the-dock).
@@ -16,7 +16,7 @@ The piano roll: where a player draws and changes the notes of a Note Cycle or a 
   - It opens the notes on release, and a drag from it moves the tile. Where its press area reaches into the box of a control, the box takes the press.
   - While the dock shows this tile already, a click moves the focus there. It never closes the dock.
   - A screen reader finds it as a button, "Edit notes", in the group of the picture. Its hover text adds the keys. *Why not "Larger view":* the dock covers nothing, and shows more than the picture does.
-- **How high it opens:** 408 pixels, or less in a low window, so that at least 200 pixels of the canvas stay in view over it. Its least height, 160 pixels, comes first. A height that the player sets stays.
+- **How high it opens:** 436 pixels, or less in a low window, so that at least 200 pixels of the canvas stay in view over it. Its least height, 160 pixels, comes first. A height that the player sets stays.
 - **There is one dock, and it shows one thing at a time.** A list at the left end of its title bar chooses it: each Note Cycle and Phrase Sequencer by its name, and Automation, for the [lanes](automation-lanes.md). *Why one:* two docks would leave no room for the patch.
 - **Selecting another tile does not change what the dock shows,** so you keep your place.
 - **Which tile it shows is saved with the patch's view,** with the dock's height and open state, and is not an undo step. Not built yet: a patch opens with the dock closed.
@@ -27,12 +27,14 @@ The piano roll: where a player draws and changes the notes of a Note Cycle or a 
 
 ## What it shows
 
-- **The title row:** the tile, the letters, Length, Snap, Rows, Below, Hear, and Follow. Snap and Follow mean what they mean for the lanes. Length is a number field in bars. Not built yet: the letters, Rows, Below, and Follow.
+- **The title row:** the tile, the letters, Length, Snap, Rows, Below, Hear, and Follow. Snap and Follow mean what they mean for the lanes. Length is a number field in bars. Not built yet: the letters, Rows, and Below.
 - **When it opens,** the phrase starts at the left edge, after a little room where the ring of a first note shows, and at most 8 bars show. The rows are 20 pixels high, or as low as 10 where the phrase needs more of them, so its notes are in view. They grow again as the dock gets taller. A row is whole pixels high, so its edges are sharp. A row under 14 pixels has no room for the notes' names.
 - **A selected note** has a ring outside it, with a dark gap between, so the ring reads against any colour of the note. The note that the keys are on has a wider ring in the colour of the focus, and one whole row stays in view on each side of it. While the keys hold it, it has an arrowhead at each end, and the status line says "Holding C4. Arrows move it, Enter lets go".
 - **A note above or below the rows in view** has a small triangle at that edge, at its start, green while it sounds. So has a note with less than half of its height in view, in place of the note. Triangles that would touch are one.
 - **Beside the keys,** where the rows are too low for names, is the name of the row under the pointer, or else of the note that the keys are on.
-- **A strip of the whole loop,** with a window you drag to move the view. Not built yet.
+- **A strip of the whole loop,** over the ruler, with a window you drag to move the view. It looks as the [patch map](canvas-accessibility.md) does: a sunk well, and a line round what is in view. A sounding note is green in it too. The window stops at the ends of the loop. **Open:** a click beside the window brings the middle of the view there and takes hold of it, as a click on the patch map does.
+- **Follow** is on at first, and works as [for the lanes](automation-lanes.md#the-playhead-and-follow): when the "now" line leaves the view, the view goes on so that the line is at its left quarter. The view never goes on during a drag, which would lose its place. A scroll through time, a zoom, and a drag of the strip turn it off. A scroll of the rows does not. **Open:** a key that goes to a note out of view turns it off too, or the next page would take that note away.
+- **In a low dock,** the velocity bars go first, then the strip, then the number fields. *Why this order:* the keys and the number fields set a velocity too, and the wheel and the keys move the view. The number fields are the one way to change a note's place without a drag or a keyboard, so they stay the longest. **Open:** this order is a proposal.
 - **A ruler** in bars and beats, a column of keys, and the notes. The "now" line is white. A sounding note is green, and so is its key.
 - **Rows:** a [two-way box](panel-widgets.md#two-way-box), All or Scale. Scale shows only the scale's rows. A row with a note always stays, darker, so no note is ever hidden. Rows follow the patch's tuning. Not built yet: every row is a semitone of 12 equal steps, and a note between two of them is drawn at its own pitch.
 - **Below the notes:** a bar for each velocity, or for each chance. Below, a two-way box, chooses which. A note is also filled up to its chance. The bars of notes that start together stand side by side, the lowest note first. They stand closer where the next note starts soon, so none passes its start. In a low dock the notes take the bars' room. Not built yet: the chances.
@@ -50,6 +52,7 @@ The piano roll: where a player draws and changes the notes of a Note Cycle or a 
 | Shift and a click on a note | Adds it to the selection, or takes it away |
 | Double-click a note | Removes it |
 | Drag a velocity bar | Sets it. All selected notes change by the same amount. With Alt, a drag across draws a ramp. |
+| Drag the window on the strip, or click beside it | Moves the view through time |
 | The wheel, Shift and the wheel, Ctrl and the wheel | Scrolls the rows, scrolls time, zooms time |
 
 - **A drag is one undo step.**

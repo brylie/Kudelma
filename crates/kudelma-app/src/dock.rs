@@ -19,6 +19,7 @@ use kudelma_ui::{
 };
 use kudelma_ui_core::{Cursor, IdKey, Key, KeyEvent, Rect, UiId};
 use notes::fields::Field;
+use std::time::Instant;
 
 mod edge;
 mod keys;
@@ -53,6 +54,11 @@ pub(crate) fn snap_id() -> UiId {
 /// The switch of Hear.
 pub(crate) fn hear_id() -> UiId {
     dock_id().with("hear")
+}
+
+/// The switch of Follow.
+pub(crate) fn follow_id() -> UiId {
+    dock_id().with("follow")
 }
 
 /// Its Close button.
@@ -102,6 +108,9 @@ pub(crate) trait Editor {
         self.focus(app, rest, out)
     }
 
+    /// When it next needs a turn, to send what a frame found.
+    fn next_deadline(&self) -> Option<Instant>;
+
     /// True while what it draws moves.
     fn moves(&self, app: &App) -> bool;
 }
@@ -148,6 +157,7 @@ struct Model {
     chosen: Option<usize>,
     snap: usize,
     hear: bool,
+    follow: bool,
     length: Option<notes::fields::Model>,
     /// None where there is no room for them.
     fields: Option<Vec<notes::fields::Model>>,
@@ -210,6 +220,7 @@ impl App {
             choices: tiles.into_iter().map(|(_, name)| name).collect(),
             snap: self.session.dock.notes.snap.place(),
             hear: self.session.dock.notes.hear,
+            follow: self.session.dock.notes.follow,
             length: self.field_model(Field::Loop),
             fields: self.fields_show().then(|| self.note_fields()),
             selected: self.session.dock.notes.selected.len(),
@@ -222,7 +233,14 @@ impl App {
     /// The stops of its title bar, in order.
     pub(crate) fn dock_title_stops(&self) -> Vec<UiId> {
         if self.dock_open() {
-            vec![list_id(), Field::Loop.id(), snap_id(), hear_id(), close_id()]
+            vec![
+                list_id(),
+                Field::Loop.id(),
+                snap_id(),
+                hear_id(),
+                follow_id(),
+                close_id(),
+            ]
         } else {
             Vec::new()
         }
@@ -297,6 +315,8 @@ impl App {
             Message::Close
         } else if *id == hear_id() {
             Message::Notes(notes::Message::Hear)
+        } else if *id == follow_id() {
+            Message::Notes(notes::Message::Follow)
         } else {
             return None;
         };
@@ -495,6 +515,9 @@ fn build(model: &Model) -> Element {
         crate::switch::switch(style::SWITCH_LOOK, "Hear", "Hear", model.hear)
             .key("hear")
             .takes_first([Key::Left, Key::Right]),
+        crate::switch::switch(style::SWITCH_LOOK, "Follow", "Follow", model.follow)
+            .key("follow")
+            .takes_first([Key::Left, Key::Right]),
         Element::space(Length::FILL, Length::Shrink),
         close,
     ])
@@ -578,6 +601,10 @@ impl<E: Editor + 'static> Custom<App> for Host<E> {
         out: &mut Out<'_, AppMessage>,
     ) -> bool {
         request.action == Action::Click && self.0.click(app, rest, out)
+    }
+
+    fn next_deadline(&self, _app: &App) -> Option<Instant> {
+        self.0.next_deadline()
     }
 
     fn animating(&self, app: &App) -> bool {

@@ -18,7 +18,7 @@ use kudelma_ui::{CustomEvent, CustomNodes, Moment, Out, Used};
 use kudelma_ui_core::{Cursor, IdKey, Rect};
 use std::collections::BTreeSet;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 mod draw;
 mod edits;
@@ -26,6 +26,7 @@ pub(crate) mod fields;
 mod keys;
 mod layout;
 mod pointer;
+mod strip;
 mod words;
 
 pub(crate) use edits::Nudge;
@@ -61,6 +62,8 @@ pub(crate) struct View {
     pub(super) snap: Snap,
     /// A note sounds as it is drawn or moved.
     pub(super) hear: bool,
+    /// The view goes with the now line.
+    pub(super) follow: bool,
     /// The selected notes, by their place in the phrase.
     pub(super) selected: BTreeSet<usize>,
     /// The note the keys are on.
@@ -84,6 +87,7 @@ impl Default for View {
             rows: 1.0,
             snap: Snap::Beat,
             hear: true,
+            follow: true,
             selected: BTreeSet::new(),
             at: None,
             held: false,
@@ -118,6 +122,12 @@ pub(crate) enum Message {
     Snap(usize),
     /// Turn Hear on or off.
     Hear,
+    /// Turn Follow on or off.
+    Follow,
+    /// The now line is out of view, and Follow is on.
+    Page,
+    /// The drag of the strip's window: the view starts at this time.
+    Look(f32),
     /// The drag of the loop's end makes it this many bars. The first of a drag
     /// opens its undo step.
     Bars {
@@ -220,6 +230,9 @@ impl Phrase {
 #[derive(Debug, Default)]
 pub(crate) struct NoteEditor {
     pointer: pointer::Pointer,
+    /// When a frame found the now line out of view. A frame sends nothing, so
+    /// the page turns at this deadline.
+    page: Option<Instant>,
 }
 
 impl Editor for NoteEditor {
@@ -230,7 +243,8 @@ impl Editor for NoteEditor {
     }
 
     fn extent(&self, _app: &App) -> f32 {
-        crate::style::DOCK.ruler + crate::style::DOCK.below + (HIGHEST - LOWEST + 1.0) * crate::style::DOCK.row
+        let dock = crate::style::DOCK;
+        dock.strip + dock.ruler + dock.below + (HIGHEST - LOWEST + 1.0) * dock.row
     }
 
     fn event(&mut self, app: &App, event: &CustomEvent, moment: &Moment, out: &mut Out<'_, crate::Message>) -> Used {
@@ -239,6 +253,18 @@ impl Editor for NoteEditor {
             CustomEvent::Key(key) => {
                 self.pointer.forget_click();
                 keys::key(app, key, out)
+            }
+            // A page that turned in a drag would take the place from under it.
+            CustomEvent::Frame => {
+                let due = !self.pointer.dragging() && app.page_is_due();
+                self.page = due.then_some(moment.now);
+                Used::No
+            }
+            CustomEvent::Deadline => {
+                if self.page.take().is_some() && !self.pointer.dragging() {
+                    send(out, Message::Page);
+                }
+                Used::Yes
             }
             CustomEvent::Entered { back } => {
                 // From after it, Tab comes to the velocity bars first.
@@ -288,6 +314,10 @@ impl Editor for NoteEditor {
             },
         );
         true
+    }
+
+    fn next_deadline(&self) -> Option<Instant> {
+        self.page
     }
 
     fn moves(&self, app: &App) -> bool {
@@ -372,12 +402,13 @@ impl App {
     }
 
     /// Shows the phrase from its start, with its notes in the middle: all of
-    /// it, or its first bars. Snap and Hear stay as they are.
+    /// it, or its first bars. Snap, Hear, and Follow stay as they are.
     pub(super) fn fit_notes(&mut self) {
-        let View { snap, hear, .. } = self.session.dock.notes;
+        let View { snap, hear, follow, .. } = self.session.dock.notes;
         let mut view = View {
             snap,
             hear,
+            follow,
             ..View::default()
         };
         if let Some(phrase) = self.phrase() {
@@ -403,7 +434,10 @@ impl App {
         {
             view.at = Some(*first);
             view.selected = BTreeSet::from([*first]);
+            let follow = view.follow;
             self.show_note();
+            // The player went nowhere yet.
+            self.session.dock.notes.follow = follow;
         }
     }
 
@@ -431,6 +465,13 @@ impl App {
                 let hear = &mut self.session.dock.notes.hear;
                 *hear = !*hear;
             }
+            Message::Follow => {
+                let follow = &mut self.session.dock.notes.follow;
+                *follow = !*follow;
+                self.turn_the_page();
+            }
+            Message::Page => self.turn_the_page(),
+            Message::Look(from) => self.look_from(&phrase, from),
             Message::Select { notes, at } => {
                 let view = &mut self.session.dock.notes;
                 view.selected = notes;
@@ -465,17 +506,14 @@ impl App {
             Message::Add => self.add_note(&phrase),
             Message::Remove => self.remove_notes(&phrase),
             Message::Play => self.toggle_run(),
-            Message::Scroll(time, rows) => {
-                let view = &mut self.session.dock.notes;
-                view.from = (view.from + time).clamp(0.0, layout::latest(&phrase));
-                view.middle = (view.middle + rows).clamp(LOWEST, HIGHEST);
-            }
+            Message::Scroll(time, rows) => self.scroll_notes(&phrase, time, rows),
             Message::Zoom(around, by) => {
                 let view = &mut self.session.dock.notes;
                 let span = (view.span * by).clamp(phrase.beat(), layout::latest(&phrase).max(phrase.bar()));
                 let share = (around - view.from) / view.span;
                 view.from = (around - share * span).clamp(0.0, layout::latest(&phrase));
                 view.span = span;
+                view.follow = false;
             }
         }
     }
@@ -659,10 +697,12 @@ impl App {
         let dock = crate::style::DOCK;
         let height = self.dock_height().unwrap_or(dock.min_height);
         let fields = if self.fields_show() { dock.fields } else { 0.0 };
-        height - dock.edge - dock.title - dock.ruler - fields
+        let editor = height - dock.edge - dock.title - fields;
+        editor - layout::strip_height(editor) - dock.ruler
     }
 
-    /// Scrolls so that the note the keys are on is in view.
+    /// Scrolls so that the note the keys are on is in view. Going through time
+    /// for it turns Follow off, or the next page would take the note away.
     fn show_note(&mut self) {
         let Some(phrase) = self.phrase() else { return };
         let height = self.notes_height();
@@ -674,7 +714,9 @@ impl App {
             let pitch = note.pitch * SEMITONES;
             view.middle = view.middle.clamp(pitch - half, pitch + half);
             let last = (note.start + note.length.min(view.span) - view.span).max(0.0);
-            view.from = view.from.max(last).min(note.start);
+            let from = view.from.max(last).min(note.start);
+            view.follow &= from == view.from;
+            view.from = from;
         }
     }
 }

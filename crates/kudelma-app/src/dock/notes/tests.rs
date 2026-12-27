@@ -13,6 +13,7 @@ use std::time::Duration;
 
 mod fields;
 mod keys;
+mod strip;
 mod words;
 
 /// The layout of the editor on screen.
@@ -344,7 +345,7 @@ fn rows_are_whole_pixels() {
 fn rows_grow_with_the_dock() {
     let mut ui = opened(vec![note(-10.0, 0.0, 1.0), note(10.0, 1.0, 1.0)]);
     let mut heights = Vec::new();
-    for height in [160.0, 428.0, 740.0] {
+    for height in [160.0, 456.0, 768.0] {
         ui.resize(1400.0, 1200.0);
         ui.send(crate::Message::Dock(crate::dock::Message::Height(height)));
         let _ = ui.redraw();

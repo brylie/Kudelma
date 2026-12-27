@@ -1,6 +1,7 @@
 //! The note editor's picture (note-editor.md, What it shows).
 
 use super::layout::{Layout, cut};
+use super::strip::Strip;
 use super::{Phrase, SEMITONES, View};
 use crate::{App, style};
 use kudelma_core::Note;
@@ -66,6 +67,9 @@ pub(super) fn paint(app: &App, bounds: Rect, over: Option<Point>, painter: &mut 
         .filter(|_| view.below && app.dock_has_focus() && app.focus_by_key);
     velocities(&phrase, view, &layout, |at| now.sounds(at), on, painter);
     ruler(&phrase, &layout, bounds, painter);
+    if let Some(loop_strip) = Strip::new(&phrase, &layout, view) {
+        strip(&phrase, &loop_strip, |at| now.sounds(at), painter);
+    }
     end_grip(&phrase, &layout, painter);
     if app.phrase_runs() || now.place > 0.0 {
         let place = if app.motion_reduced() {
@@ -82,6 +86,25 @@ pub(super) fn paint(app: &App, bounds: Rect, over: Option<Point>, painter: &mut 
             arrow(tip, Way::Down, style::DOCK.mark, DARK.faces.now, layout.ruler, painter);
         }
     }
+}
+
+/// The strip of the whole loop, a sunk well as the patch map is, with a line
+/// round what is in view.
+fn strip(phrase: &Phrase, strip: &Strip, sounds: impl Fn(usize) -> bool, painter: &mut dyn TextPainter) {
+    painter.quad(fill(strip.rect, DARK.surfaces.face_well, 0.0));
+    for (at, bar) in strip.notes(phrase) {
+        let colour = if sounds(at) {
+            DARK.roles.light_on
+        } else {
+            DARK.roles.pitch
+        };
+        painter.quad(fill(bar, colour, 0.0));
+    }
+    painter.quad(Quad {
+        border: style::TEXT,
+        border_width: DARK.canvas.map.view_edge,
+        ..fill(strip.window(), Color::TRANSPARENT, DARK.canvas.map.radius)
+    });
 }
 
 /// The rows, the black keys' darker.
@@ -474,7 +497,10 @@ fn keys(layout: &Layout, sounding: impl Fn(i32) -> bool, named: Option<f32>, pai
 
 /// The ruler: a number at each bar, and at each beat where there is room.
 fn ruler(phrase: &Phrase, layout: &Layout, bounds: Rect, painter: &mut dyn TextPainter) {
-    let whole = Rect::new(bounds.position(), Size::new(bounds.width, layout.ruler.height));
+    let whole = Rect::new(
+        Point::new(bounds.x, layout.ruler.y),
+        Size::new(bounds.width, layout.ruler.height),
+    );
     painter.quad(fill(whole, style::DOCK_FILL, 0.0));
     let (bar, beat) = (phrase.bar(), phrase.beat());
     let room = style::DOCK.number_apart;

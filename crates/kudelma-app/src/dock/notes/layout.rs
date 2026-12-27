@@ -87,6 +87,16 @@ pub(super) fn notes_height(height: f32) -> f32 {
     if height >= below * 3.0 { height - below } else { height }
 }
 
+/// How much of an editor `height` high the strip of the whole loop takes, with
+/// the room under it. It shows only where the number fields do too, so in a low
+/// dock the strip is the first of the two to go.
+pub(super) fn strip_height(height: f32) -> f32 {
+    let dock = style::DOCK;
+    // The highest an editor is with no fields under it.
+    let alone = dock.min_height + dock.fields - dock.edge - dock.title;
+    if height >= alone { dock.strip } else { 0.0 }
+}
+
 /// The latest time the left edge can be at.
 pub(super) fn latest(phrase: &Phrase) -> f32 {
     let last = phrase.notes().iter().map(|note| note.start + note.length);
@@ -96,6 +106,8 @@ pub(super) fn latest(phrase: &Phrase) -> f32 {
 /// Where everything is in the editor's bounds.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Layout {
+    /// The strip of the whole loop: no height where there is no room.
+    pub(super) strip: Rect,
     /// The ruler over the notes.
     pub(super) ruler: Rect,
     /// The column of keys.
@@ -115,8 +127,9 @@ impl Layout {
     /// The layout of `view` in `bounds`.
     pub(super) fn new(view: &View, bounds: Rect) -> Self {
         let dock = style::DOCK;
-        let (left, top) = (bounds.x + dock.keys, bounds.y + dock.ruler);
-        let under = (bounds.height - dock.ruler).max(0.0);
+        let strip = strip_height(bounds.height);
+        let (left, top) = (bounds.x + dock.keys, bounds.y + strip + dock.ruler);
+        let under = (bounds.height - strip - dock.ruler).max(0.0);
         let size = Size::new((bounds.width - dock.keys).max(0.0), notes_height(under));
         // The rows stop at the first and the last one, so nothing past them is
         // drawn while there is enough to fill the height.
@@ -124,7 +137,14 @@ impl Layout {
         let half = size.height / row * 0.5;
         let (low, high) = (LOWEST - 0.5 + half, HIGHEST + 0.5 - half);
         Self {
-            ruler: Rect::new(Point::new(left, bounds.y), Size::new(size.width, dock.ruler)),
+            strip: Rect::new(
+                Point::new(left, bounds.y),
+                Size::new(
+                    (size.width - style::SPACE_SMALL).max(0.0),
+                    (strip - style::SPACE_SMALL).max(0.0),
+                ),
+            ),
+            ruler: Rect::new(Point::new(left, bounds.y + strip), Size::new(size.width, dock.ruler)),
             keys: Rect::new(Point::new(bounds.x, top), Size::new(dock.keys, size.height)),
             notes: Rect::new(Point::new(left, top), size),
             below: Rect::new(

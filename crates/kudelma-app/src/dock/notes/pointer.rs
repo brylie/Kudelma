@@ -3,6 +3,7 @@
 //! comes back undoes itself.
 
 use super::layout::Layout;
+use super::strip::Strip;
 use super::{Message, Phrase, edits, send};
 use crate::{App, style};
 use kudelma_core::Note;
@@ -39,6 +40,9 @@ enum Doing {
     /// Moves the end of the loop. It has this many bars now, and had the
     /// second number.
     End(u32, u32),
+    /// Moves the view by the strip's window, taken hold of this much time after
+    /// the left edge of the view.
+    Look(f32),
 }
 
 /// A drag in flight.
@@ -151,7 +155,7 @@ impl Pointer {
     pub(super) fn cursor(&self, app: &App, moment: &Moment) -> Cursor {
         if let Some(drag) = &self.drag {
             return match drag.doing {
-                Doing::Move(_) => Cursor::Grabbing,
+                Doing::Move(_) | Doing::Look(_) => Cursor::Grabbing,
                 Doing::Draw | Doing::Resize(_) | Doing::End(..) => Cursor::ResizeHorizontal,
                 Doing::Velocity(_) | Doing::Ramp => Cursor::ResizeVertical,
             };
@@ -166,6 +170,7 @@ impl Pointer {
             None if at_end(&phrase, &layout, at) => Cursor::ResizeHorizontal,
             None if bar_under(&phrase, &layout, at).is_some() => Cursor::ResizeVertical,
             None if layout.notes.contains(at) => Cursor::Crosshair,
+            None if layout.strip.contains(at) => Cursor::Grab,
             None => Cursor::Default,
         }
     }
@@ -234,6 +239,14 @@ impl Pointer {
                 phrase,
                 BTreeSet::new(),
             ));
+            return Used::Capture;
+        }
+        if let Some(strip) = Strip::new(phrase, layout, &app.session.dock.notes).filter(|strip| strip.rect.contains(at))
+        {
+            self.clicked = None;
+            let grab = strip.grab(at.x);
+            self.drag = Some(Drag::new(Doing::Look(grab), at, phrase, BTreeSet::new()));
+            send(out, Message::Look(strip.time(at.x) - grab));
             return Used::Capture;
         }
         if layout.below.contains(at) {
@@ -382,6 +395,12 @@ impl Pointer {
                 let place = |at: Point| (at.x, layout.velocity(at.y));
                 let xs = layout.bars(&drag.found);
                 edits::ramped(&drag.found, &xs, place(drag.start), place(at))
+            }
+            Doing::Look(grab) => {
+                if let Some(strip) = Strip::new(phrase, layout, &app.session.dock.notes) {
+                    send(out, Message::Look(strip.time(at.x) - grab));
+                }
+                return;
             }
             Doing::End(now, was) => {
                 let bars = (layout.time(at.x) / phrase.bar()).round().max(1.0) as u32;

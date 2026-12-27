@@ -6247,7 +6247,7 @@
       "$description": "The dock along the bottom, and the note editor in it.",
       "height": {
         "$type": "dimension",
-        "$value": { "value": 408, "unit": "px" },
+        "$value": { "value": 436, "unit": "px" },
         "$description": "Its height in a new patch.",
         "$extensions": {
           "org.kudelma": {
@@ -6362,6 +6362,36 @@
         "$type": "dimension",
         "$value": { "value": 6, "unit": "px" },
         "$description": "How far a drag of a number field goes for one step.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "strip": {
+        "$type": "dimension",
+        "$value": { "value": 28, "unit": "px" },
+        "$description": "The strip of the whole loop over the ruler, with the room under it. It shows only in a dock that has room for the number fields too.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "strip_note": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "How high a note on that strip is.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "window": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "The least width of the window on that strip.",
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
