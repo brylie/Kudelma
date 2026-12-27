@@ -9279,6 +9279,73 @@
             "kind": "ratio"
           }
         }
+      },
+      "wood": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.2902, 0.3098, 0.3490], "alpha": 1.0000, "hex": "#4a4f59" },
+        "$description": "A wooden bar's fill: decoration, as its outline is `text`.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "colour",
+            "use": "decoration",
+            "checked_on": [],
+            "nearest_role": { "role": "roles.light_off", "delta_e": 18.7, "vision": "deuteranopia" }
+          }
+        }
+      },
+      "head": {
+        "$description": "The radius of a mallet's head: the softest's, then the hardest's.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 13, "unit": "px" },
+          "$description": "The radius of a mallet's head: the softest's, then the hardest's.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 6, "unit": "px" },
+          "$description": "The radius of a mallet's head: the softest's, then the hardest's.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "head_soft": {
+        "$type": "number",
+        "$value": 0.28,
+        "$description": "How full the softest head is, as a share of `surfaces.text_dim`: decoration, as its edge shows whole. The hardest is all `text`.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "stick": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "A mallet's stick, and a bar's tube, disc, and supports.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "stick_long": {
+        "$type": "dimension",
+        "$value": { "value": 44, "unit": "px" },
+        "$description": "How long a stick is beside a bar, from its head.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
       }
     },
     "contour": {
@@ -9828,6 +9895,105 @@
         "$type": "dimension",
         "$value": { "value": 12, "unit": "px" },
         "$description": "From the tile's edge to the meter.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      }
+    },
+    "level_curve": {
+      "$description": "The level curve in a port row (module-faces.md, The level curve in a port row).",
+      "width": {
+        "$type": "dimension",
+        "$value": { "value": 92, "unit": "px" },
+        "$description": "The well's greatest width. It never reaches the port's own half.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "edge": {
+        "$type": "dimension",
+        "$value": { "value": 10, "unit": "px" },
+        "$description": "The room between the well and the tile's edge, where the output's jack is.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "clear": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The room between the well and what the knob under it draws.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "least": {
+        "$description": "The least size of the well that shows the curve.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 60, "unit": "px" },
+          "$description": "The least size of the well that shows the curve.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 30, "unit": "px" },
+          "$description": "The least size of the well that shows the curve.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "inset": {
+        "$description": "The room between the well's sides and the plot, then between its top and bottom and the plot, so a dot at an end stays inside.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 5, "unit": "px" },
+          "$description": "The room between the well's sides and the plot, then between its top and bottom and the plot, so a dot at an end stays inside.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 4, "unit": "px" },
+          "$description": "The room between the well's sides and the plot, then between its top and bottom and the plot, so a dot at an end stays inside.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "fill": {
+        "$type": "number",
+        "$value": 0.16,
+        "$description": "How strongly the area under the curve shows, as a share of the curve's colour.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "dot": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "A voice's dot, across.",
         "$extensions": {
           "org.kudelma": {
             "kind": "size"

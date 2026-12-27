@@ -290,14 +290,16 @@ pub(super) fn fill_body(
     } else {
         now.swing
     };
-    let (played, size) = played_body(controller, (id, node, face), reaches, source);
     let live = kudelma_canvas::BodyLive {
         swing,
         rattle: now.rattle,
         moves: now.moves,
         corner,
-        played,
-        size,
+        ..kudelma_canvas::BodyLive::default()
+    };
+    let live = match played_params(controller, (id, node), reaches, source) {
+        Some(played) => crate::faces::body::with_played(&live, face, node, &played),
+        None => live,
     };
     let slot = hierarchy.slot_of_part(id);
     for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
@@ -307,25 +309,17 @@ pub(super) fn fill_body(
     }
 }
 
-/// At the values a body plays now, while an enabled assignment moves them
-/// away from the knobs': a bell's slowest pair's rate (module-faces.md, The
-/// bells form, The beat), and a shaken shell's size (The body form, A shaken
-/// shell). Both `None` with nothing modulated.
-fn played_body(
+/// The parameters a body plays now, while an enabled assignment moves one of
+/// them; `None` with nothing modulated.
+fn played_params(
     controller: &Controller,
-    (id, node, face): (ModuleId, &kudelma_core::Node, &kudelma_core::FaceSpec),
+    (id, node): (ModuleId, &kudelma_core::Node),
     reaches: &Reaches,
     source: &mut LiveSource<'_>,
-) -> (Option<f32>, Option<u8>) {
+) -> Option<Vec<f32>> {
     let moved =
         (0..node.params.len()).filter(|&p| reaches.get(&(id, p)).is_some_and(|all| all.iter().any(|r| r.enabled)));
-    let Some(live) = super::live_shape::live_params(controller, (id, node), moved, source) else {
-        return (None, None);
-    };
-    (
-        crate::faces::body::played_rate(face, node, &live),
-        crate::faces::body::played_size(face, node, &live),
-    )
+    super::live_shape::live_params(controller, (id, node), moved, source)
 }
 
 /// Sets one contour face's picture, description, and live dot: the

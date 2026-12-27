@@ -149,6 +149,16 @@ impl Style {
         with_alpha(self.faces.body.glow, share.clamp(0.0, 1.0))
     }
 
+    /// The fill of a mallet's head for its `hardness`, from 0, the softest, to
+    /// 1, the hardest: dim and thin to bright and full, laid over the well, so
+    /// nothing under it shows through (module-faces.md, The body form).
+    pub fn mallet_head(&self, hardness: f32) -> Color {
+        let hard = hardness.clamp(0.0, 1.0);
+        let soft = self.faces.body.head_soft;
+        let shade = mix(self.surfaces.text_dim, self.surfaces.text, hard);
+        mix(self.surfaces.face_well, shade, soft + (1.0 - soft) * hard)
+    }
+
     /// The fill of a dragged control's ghost: the control's body at
     /// `canvas.panel_edit.ghost` (visual-system.md, Selection and focus).
     pub const fn ghost_fill(&self) -> Color {

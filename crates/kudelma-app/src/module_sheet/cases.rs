@@ -242,6 +242,7 @@ mod clocks;
 mod levels;
 mod read_outs;
 mod stereo;
+mod struck;
 
 use Set::{Choice, Number};
 use clocks::{FROM_CLOCK, SPAN};
@@ -253,6 +254,7 @@ use kudelma_modules::{
 };
 use levels::AMPLIFIER;
 use read_outs::{RESONANT_BODY, STUTTER};
+use struck::{BARS, DRUM};
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
 /// taps face, Acceptance criteria).
@@ -980,19 +982,6 @@ const TRANSPORT: &[Case] = &[
     ),
 ];
 
-/// The bodies that Bars rings with besides its bar, each while it swings
-/// (module-faces.md, The body form). Velocity is held: the test sources'
-/// velocity is often 0 where a strike at a new pitch replaces the ring, which
-/// would show a silenced bar under the name.
-const BARS: &[Case] = &[
-    Case::of("Struck: marimba", &[("instrument", Choice("Marimba"))])
-        .driven()
-        .holding("velocity", 0.8),
-    Case::of("Plucked: kalimba", &[("instrument", Choice("Kalimba"))])
-        .driven()
-        .holding("velocity", 0.8),
-];
-
 /// The bodies that Bells rings with, each just struck, so its stems stand
 /// taller than at rest (module-faces.md, The bells form, While it sounds).
 /// Velocity is held, as on Bars.
@@ -1038,24 +1027,6 @@ const STRING_SECTION: &[Case] = &[
         &[("players", Choice("12")), ("position", Number(0.25))],
     )
     .driven(),
-];
-
-/// The skin struck at its rim and in its middle, the wires, a muffled bass
-/// drum, and the kick drum.
-const DRUM: &[Case] = &[
-    Case::of("Kick drum", &[("instrument", Choice("Kick drum"))]).driven(),
-    Case::of(
-        "Muffled bass drum",
-        &[("instrument", Choice("Bass drum")), ("damp", Number(0.5))],
-    )
-    .driven(),
-    Case::of(
-        "Struck: snare drum, ringing long",
-        &[("instrument", Choice("Snare drum")), ("ring", Number(3.0))],
-    )
-    .driven(),
-    Case::of("Struck: at the rim", &[("position", Number(0.05))]).driven(),
-    Case::of("Struck: in the middle", &[("position", Number(1.0))]).driven(),
 ];
 
 /// The hi-hat closed, half open, and open: at rest, where the knob is the foot
