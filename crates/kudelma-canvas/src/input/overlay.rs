@@ -706,7 +706,8 @@ impl CanvasModel<'_> {
             }
         }
 
-        // Cables in focus come to the front at full opacity: the cable under
+        // Cables in focus come to full opacity, over the quiet cables and
+        // still behind the tiles (visual-system.md, rule 11): the cable under
         // the cursor, the cables on the port under the cursor, and the cables
         // of the module under the cursor and of selected modules. Everything
         // else stays at the same dim level, so the patch never flickers.
@@ -743,7 +744,7 @@ impl CanvasModel<'_> {
                     index: cable.to.1,
                 };
                 if let (Some(a), Some(b)) = (self.scene.port_position(from), self.scene.port_position(to)) {
-                    overlay.cables.push(Cable::installed(a, b, cable, p));
+                    overlay.lit.push(Cable::installed(a, b, cable, p));
                 }
             }
         }
@@ -775,9 +776,9 @@ impl CanvasModel<'_> {
                 let edge = p.canvas.selection.edge;
                 let gap = p.chrome.focus.gap;
                 let strip = |extra: f32, colour: Color| line.widened(extra, zoom, scale).solid(colour);
-                overlay.cables.push(strip(2.0 * (edge + gap), p.surfaces.canvas));
-                overlay.cables.push(strip(2.0 * edge, p.roles.selection));
-                overlay.cables.push(line);
+                overlay.lit.push(strip(2.0 * (edge + gap), p.surfaces.canvas));
+                overlay.lit.push(strip(2.0 * edge, p.roles.selection));
+                overlay.lit.push(line);
             }
         }
 
@@ -1013,7 +1014,8 @@ impl CanvasModel<'_> {
             *cache = Some((key, lines));
         }
         if let Some((_, lines)) = cache.as_ref() {
-            overlay.cables.extend_from_slice(&lines.cables);
+            overlay.lit.extend_from_slice(&lines.lit);
+            overlay.line_ends.extend_from_slice(&lines.line_ends);
             overlay.shapes.extend_from_slice(&lines.shapes);
         }
     }
@@ -1081,7 +1083,13 @@ impl CanvasModel<'_> {
             if !m.enabled {
                 line = line.half_width();
             }
-            overlay.cables.push(line);
+            // The line lies behind the tiles it passes, as a cable does. Its
+            // end is on the target tile, so that part is drawn again over
+            // the tile, under its controls (modulation.md, Lines).
+            overlay.lit.push(line);
+            if let Some(target) = self.scene.module(m.to) {
+                overlay.line_ends.push(line.inside(target.bounds()));
+            }
             if by_source || by_control {
                 if !targets.contains(&m.to) {
                     targets.push(m.to);
