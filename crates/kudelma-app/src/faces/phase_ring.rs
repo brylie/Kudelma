@@ -515,13 +515,10 @@ pub(crate) fn live_words(form: &RingForm, node: &Node, now: &RingInputs) -> Vec<
         })
     };
     match *form {
-        RingForm::One {
-            words, from_transport, ..
-        } => now
+        RingForm::One { words, .. } => now
             .output
             .map(|v| {
-                let from = if from_transport { ", from the transport" } else { "" };
-                let phase = format!("{words} {}{from}.", said_phase(wrap(v)));
+                let phase = format!("{words} {}.", said_phase(wrap(v)));
                 let follows = now.cabled.then(|| "Following a cable.".to_string());
                 follows.into_iter().chain([phase]).collect()
             })
@@ -574,7 +571,7 @@ pub(crate) fn live_words(form: &RingForm, node: &Node, now: &RingInputs) -> Vec<
 }
 
 /// True when the transport drives the ring at `widget` of module `id`:
-/// Clock's ring, a phase input that reads the bar phase
+/// a phase input that reads the bar phase
 /// with no cable, and one cabled from Transport's or Clock's phase,
 /// directly or through a chain of Phase Generator, Phase Ratio, and Phase Shift,
 /// each of which keeps the transport's timing and the wrap that shows it.
@@ -594,9 +591,6 @@ pub(crate) fn is_driven(controller: &Controller, id: ModuleId, form: &RingForm) 
         return false;
     }
     match *form {
-        RingForm::One {
-            from_transport: true, ..
-        } => true,
         // A ring that can follow a phase is driven only through a cable.
         RingForm::One { .. } if !phase_cabled(graph, id, form) => false,
         _ => form

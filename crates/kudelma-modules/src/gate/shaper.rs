@@ -1,10 +1,13 @@
 //! Gate Shaper (MT-GATE-01): gives a gate another length, delays it, and fires
 //! at its start and its end (docs/design/p2-modules.md, Gate shaper).
 
+mod face;
 mod waiting;
 
 use super::interval::GateInterval;
+use super::watch::{GateWatch, MOVING_DISPLAY};
 use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
+use face::SHAPER_FACE;
 use kudelma_core::signal::{EdgeDetector, GateReader, trigger};
 use kudelma_core::{
     BlockFlag, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
@@ -136,21 +139,22 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
         .shown_when("length_mode", &[3]),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Shaper::new(config))),
-    panel: Panel::new(21, 6, &[
-            Widget::select(0, 0, "length_mode").wide(7),
+    panel: Panel::new(21, 11, &[
+            Widget::face(0, 0, 21, 5, &SHAPER_FACE),
+            Widget::select(0, 5, "length_mode").wide(7),
 
-            Widget::select(7, 0, "delay_mode").wide(7),
-            Widget::toggle(15, 0, "retrigger").wide(5),
+            Widget::select(7, 5, "delay_mode").wide(7),
+            Widget::toggle(15, 5, "retrigger").wide(5),
 
             // At most one knob for each time shows, by its mode (ADR-0030),
             // so the tile can call them all by the same short name.
-            Widget::knob(2, 3, "length"),
+            Widget::knob(2, 8, "length"),
             // Percent stands before Note length, so a hidden Note length passes
             // the focus on to Note delay, beside it (panels.md, Hidden focus).
-            Widget::knob(2, 3, "percent").captioned("Length"),
-            Widget::knob(2, 3, "note").captioned("Length"),
-            Widget::knob(9, 3, "delay"),
-            Widget::knob(9, 3, "delay_note").captioned("Delay"),
+            Widget::knob(2, 8, "percent").captioned("Length"),
+            Widget::knob(2, 8, "note").captioned("Length"),
+            Widget::knob(9, 8, "delay"),
+            Widget::knob(9, 8, "delay_note").captioned("Delay"),
             Widget::light(0, 0, "gate").beside("gate"),
         ]),
     displays: &[DisplaySpec {
@@ -162,7 +166,7 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
         kind: DisplayKind::Gate,
         range: DisplayRange::UNIT,
         text: None,
-    }],
+    }, MOVING_DISPLAY],
     data: &[],
     roles: &[],
 };
@@ -257,6 +261,10 @@ struct Shaper {
     waiting: Waiting,
     /// Whether the gate was high since the light last read it.
     lit: BlockFlag,
+    /// What the face shows. It never reaches the sound.
+    watch: GateWatch,
+    /// The frame the last gate started on, for the face.
+    started: u64,
 }
 
 impl Shaper {
@@ -289,6 +297,8 @@ impl Shaper {
             playing: None,
             waiting: Waiting::new(),
             lit: BlockFlag::default(),
+            watch: GateWatch::new(config.sample_rate),
+            started: 0,
         }
     }
 
@@ -383,6 +393,7 @@ impl Module for Shaper {
             let (rose, fell) = (high && !was_high, !high && was_high);
             // The fall first: a gate with no delay ends on this frame.
             if fell {
+                self.watch.fall(self.now);
                 self.close();
             }
             let ended = self
@@ -398,6 +409,7 @@ impl Module for Shaper {
                 started |= self.begin(gate, ignore);
             }
             if rose {
+                self.watch.rise(self.now);
                 // The gate keeps the settings of its rise, so a knob changes
                 // the next gate and not this one.
                 let times = Times {
@@ -423,6 +435,11 @@ impl Module for Shaper {
                 }
             }
             let on = self.playing.is_some();
+            if started {
+                self.started = self.now;
+                self.watch.start();
+            }
+            self.watch.tick(on || !self.waiting.is_empty());
             self.lit.record(on);
             gate_out[i] = trigger(on);
             start_out[i] = trigger(started);
@@ -433,6 +450,23 @@ impl Module for Shaper {
 
     fn displays(&self, values: &mut [f32]) {
         values[0] = self.lit.take();
+        values[1] = f32::from(u8::from(self.watch.moving()));
+    }
+
+    fn readout_version(&self) -> u32 {
+        self.watch.version()
+    }
+
+    /// The gate that came in and the shaped gate, whose place is the time
+    /// since it started (module-faces.md, Gate Shaper's gate).
+    fn readout(&self, words: &mut [u32]) {
+        // The last frame played, as `now` is the next one.
+        let now = self.now.saturating_sub(1);
+        let place = now.saturating_sub(self.started) as f64 / self.sample_rate;
+        let sounds = (self.playing.is_some(), place as f32);
+        self.watch
+            .state(now, sounds, self.interval.measured(), self.sample_rate)
+            .write(words);
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -458,6 +492,8 @@ impl Module for Shaper {
         self.playing = None;
         self.waiting.clear();
         self.lit.clear();
+        self.watch.clear();
+        self.started = 0;
     }
 }
 
