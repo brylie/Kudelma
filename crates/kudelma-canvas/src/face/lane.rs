@@ -223,6 +223,12 @@ pub(crate) fn marks(
             shapes.push(capsule(Point::new(from + side, y), Point::new(to, y), line, dim));
         }
     }
+    // An event is a point in time, so its square stays whole and the white line
+    // goes behind it. A gate has a length, and the line crosses it.
+    let events = form == LaneLayout::Events;
+    if events {
+        shapes.extend(playhead(layout, live, style));
+    }
     shapes.extend(
         outs(live, form, rows, style)
             .into_iter()
@@ -236,6 +242,7 @@ pub(crate) fn marks(
             LaneLook::Out => {}
             // A square that went out covers the one it came from.
             LaneLook::In if covered(live, mark, form, rows, style) => {}
+            LaneLook::In if events => shapes.push(block(rect, style.surfaces.well, Some(gate), style)),
             LaneLook::In => shapes.extend(hollow(mark, rect, gate, style)),
             LaneLook::Unplayed if handles => shapes.extend(hollow(mark, rect, dim, style)),
             LaneLook::Unplayed => {}
@@ -250,17 +257,22 @@ pub(crate) fn marks(
         }
     }
     shapes.extend(now(live, form, rows, style));
-    if let Some(at) = live.playhead {
-        let (plot, width) = (layout.plot, style.faces.lane.now);
-        let x = plot.x + at.clamp(0.0, 1.0) * plot.width - width * 0.5;
-        shapes.extend(white_line(
-            x.clamp(plot.x, plot.x + plot.width - width),
-            (plot.y, plot.height),
-            style,
-        ));
+    if !events {
+        shapes.extend(playhead(layout, live, style));
     }
     shapes.extend(moved(picture, layout, rows[1], style));
     shapes
+}
+
+/// The white line where now is, on a face that has one.
+fn playhead(layout: &FaceLayout, live: &LaneLive, style: &Style) -> Vec<Shape> {
+    let Some(at) = live.playhead else {
+        return Vec::new();
+    };
+    let (plot, width) = (layout.plot, style.faces.lane.now);
+    let x = plot.x + at.clamp(0.0, 1.0) * plot.width - width * 0.5;
+    let x = x.clamp(plot.x, plot.x + plot.width - width);
+    white_line(x, (plot.y, plot.height), style).into_iter().collect()
 }
 
 /// The box that stands for more gates, which fades away to its end. Its

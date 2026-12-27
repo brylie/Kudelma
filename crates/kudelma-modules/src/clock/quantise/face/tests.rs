@@ -18,6 +18,11 @@ fn at(set: &[(usize, f32)], state: LaneState) -> LaneScene {
     })
 }
 
+/// What the module publishes of a grid.
+fn grid(source: Source, note: usize, clocks: u32) -> u32 {
+    Grid { source, note, clocks }.mode()
+}
+
 /// A frame at `place` of its step.
 fn frame(place: f32) -> Heard {
     Heard {
@@ -32,7 +37,7 @@ fn frame(place: f32) -> Heard {
 fn play(source: Source, frames: &[Heard]) -> Shown {
     let mut shown = Shown::new(1_000.0);
     for &heard in frames {
-        shown.frame(source, heard);
+        shown.frame((source, 6), heard);
     }
     shown
 }
@@ -107,7 +112,10 @@ fn a_short_wait_is_in_steps() {
     assert_eq!(words(&[(Quantise::NOTE, 18.0)]), "Waiting, 0.7 steps to go");
     assert_eq!(words(&[(Quantise::SOURCE, 1.0)]), "Waiting, 0.7 steps to go");
     // A cable in Phase sets the grid in Notes too.
-    let cabled = LaneState { mode: 2, ..waits };
+    let cabled = LaneState {
+        mode: grid(Source::Phase, 6, 0),
+        ..waits
+    };
     assert_eq!(at(&[], cabled).words, "Waiting, 0.7 steps to go");
 }
 
@@ -131,7 +139,7 @@ fn a_late_clock_has_no_line() {
     let waits = LaneState {
         place: 1.0,
         times: [0.5, WAITS],
-        mode: 3,
+        mode: grid(Source::Clock, 6, 3),
         ..LaneState::default()
     };
     let scene = at(&[(Quantise::SOURCE, 2.0)], waits);
@@ -139,4 +147,49 @@ fn a_late_clock_has_no_line() {
     assert_eq!(scene.lines.len(), 3);
     assert_eq!((lit(&scene), scene.wait), (None, None));
     assert_eq!(scene.playhead, Some(3.0));
+}
+
+/// In Clock a line stands only where a clock has come, and none before the
+/// first.
+#[test]
+fn a_line_stands_only_where_a_clock_has_come() {
+    let lines = |clocks| -> Vec<f32> {
+        let state = LaneState {
+            mode: grid(Source::Clock, 6, clocks),
+            ..LaneState::default()
+        };
+        at(&[], state).lines.iter().map(|line| line.at).collect()
+    };
+    assert!(lines(0).is_empty());
+    assert_eq!(lines(1), [2.0]);
+    assert_eq!(lines(3), [0.0, 1.0, 2.0]);
+}
+
+/// The grid comes back from the number the module publishes, and the words
+/// count at the note length that plays, not the one that is set.
+#[test]
+fn the_grid_that_plays_is_the_one_drawn() {
+    for source in [Source::Notes, Source::Phase, Source::Clock] {
+        for (note, clocks) in [(0, 0), (23, 3)] {
+            let mode = grid(source, note, clocks);
+            let ask = LaneAsk {
+                params: &[],
+                tempo: Tempo {
+                    bpm: 120.0,
+                    quarters_per_bar: 4.0,
+                },
+                state: LaneState {
+                    mode,
+                    ..LaneState::default()
+                },
+            };
+            assert_eq!(Grid::of(&ask), Grid { source, note, clocks });
+        }
+    }
+    let waits = LaneState {
+        times: [0.0, WAITS],
+        mode: grid(Source::Notes, 0, 0),
+        ..LaneState::default()
+    };
+    assert_eq!(at(&[(Quantise::NOTE, 6.0)], waits).words, "Waiting, 4.0 bars to go");
 }

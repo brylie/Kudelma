@@ -174,6 +174,9 @@ pub(super) const QUANTISE: &[Case] = &[
     Case::of("Notes, 1 bar", &[]).swept("trigger"),
     Case::of("Notes, 4 bars", &[("note", Choice("4 bars"))]).swept("trigger"),
     Case::of("Notes, 1/8", &[("note", Choice("1/8"))]).swept("trigger"),
+    Case::of("Notes, 1/4: it waited and went out", &[("note", Choice("1/4"))])
+        .swept("trigger")
+        .lasting(1.65),
     Case::of("Phase, 4 steps", &[("source", Choice("Phase")), ("steps", Number(4.0))]).driven(),
     Case::of("Phase, 1 step: went out", &[("source", Choice("Phase"))]).driven_for(4.0),
     Case::of("Clock, before the first clock", &[("source", Choice("Clock"))]).swept("trigger"),

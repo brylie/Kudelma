@@ -180,7 +180,8 @@ fn the_clock_says_its_pulses() {
     let face = CLOCK.face().unwrap().1;
     let mut asked = Asked::at_rest(TEMPO);
     assert_eq!(measured_words(face, &clock, &asked), "Stopped.");
-    asked.state.mode = 1;
+    // 1/8, and running.
+    asked.state.mode = 1 + 2 * 15 + 1;
     asked.state.place = 0.51;
     assert_eq!(measured_words(face, &clock, &asked), "Pulse 5 of 8.");
 }
@@ -193,7 +194,6 @@ fn a_waiting_event_has_a_line_to_go_to() {
     asked.state = LaneState {
         place: 0.6,
         times: [0.4, 1.0],
-        mode: 1,
         ..LaneState::default()
     };
     let face = QUANTISE.face().unwrap().1;

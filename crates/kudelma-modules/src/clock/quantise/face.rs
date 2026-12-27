@@ -22,13 +22,42 @@ const STEP: f32 = 2.0;
 const WAITS: f32 = 1.0;
 const WENT: f32 = 2.0;
 
-/// The source that sets the grid, as the module publishes it: 0 before its
-/// first frame.
-fn source_of(ask: &LaneAsk<'_>) -> Source {
-    match ask.state.mode {
-        0 => Source::from_value(ask.params[Quantise::SOURCE]),
-        // A cable in Phase sets the grid in every mode.
-        mode => Source::from_value((mode - 1) as f32),
+/// The grid that plays: a cable in Phase sets it in every mode, and a cable
+/// can move Note length away from what its list says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Grid {
+    source: Source,
+    /// The note length, by its place in [`NOTE_LENGTHS`].
+    note: usize,
+    /// How many clocks have come, up to [`MOST_CLOCKS`].
+    clocks: u32,
+}
+
+/// The most clocks counted: one for each line left of now.
+const MOST_CLOCKS: u32 = STEP as u32 + 1;
+
+impl Grid {
+    /// The grid in `ask`, or the one its parameters set before the module's
+    /// first frame.
+    fn of(ask: &LaneAsk<'_>) -> Self {
+        let Some(mode) = ask.state.mode.checked_sub(1) else {
+            return Self {
+                source: Source::from_value(ask.params[Quantise::SOURCE]),
+                note: rate_index(ask.params[Quantise::NOTE]),
+                clocks: 0,
+            };
+        };
+        Self {
+            source: Source::from_value((mode % 4) as f32),
+            clocks: mode / 4 % 4,
+            note: rate_index((mode / 16) as f32),
+        }
+    }
+
+    /// The grid as the module publishes it: never 0, which says that no
+    /// frame has played.
+    fn mode(self) -> u32 {
+        1 + self.source as u32 + 4 * self.clocks + 16 * self.note as u32
     }
 }
 
@@ -60,11 +89,11 @@ impl Newest {
 /// How long an event has yet to wait, `left` of a step from now. Bars count
 /// where a step is a bar or longer, since a player counts a shorter wait in
 /// steps. It is rounded up, so it never says 0 while the event waits.
-fn to_go(ask: &LaneAsk<'_>, source: Source, left: f32) -> String {
+fn to_go(ask: &LaneAsk<'_>, grid: Grid, left: f32) -> String {
     let bar = ask.tempo.quarters_per_bar;
-    let bars = rate_beats(rate_index(ask.params[Quantise::NOTE]), bar) / bar;
+    let bars = rate_beats(grid.note, bar) / bar;
     let tenths = |wait: f64| (wait * 10.0 - 1e-3).ceil().max(1.0) / 10.0;
-    match source {
+    match grid.source {
         Source::Clock => "Waiting for a clock".to_string(),
         Source::Notes if bars >= 1.0 => format!("Waiting, {:.1} bars to go", tenths(f64::from(left) * bars)),
         _ => format!("Waiting, {:.1} steps to go", tenths(f64::from(left))),
@@ -74,7 +103,8 @@ fn to_go(ask: &LaneAsk<'_>, source: Source, left: f32) -> String {
 /// The picture: the grid, where the newest event came in and goes out, and
 /// where now is.
 fn scene(ask: &LaneAsk<'_>) -> LaneScene {
-    let source = source_of(ask);
+    let grid = Grid::of(ask);
+    let source = grid.source;
     let newest = Newest::of(&ask.state);
     // Nobody knows when the next clock comes, so no line says it.
     let next = source != Source::Clock;
@@ -83,8 +113,13 @@ fn scene(ask: &LaneAsk<'_>) -> LaneScene {
         Newest::Went(_, out) => Some(out),
         Newest::None => None,
     };
-    let last = if next { WINDOW as usize } else { STEP as usize };
-    let lines = (0..=last).map(|point| LaneLine {
+    // A clock's line stands only where a clock has come.
+    let points = if next {
+        0..WINDOW as u32 + 1
+    } else {
+        MOST_CLOCKS - grid.clocks.min(MOST_CLOCKS)..MOST_CLOCKS
+    };
+    let lines = points.map(|point| LaneLine {
         at: point as f32,
         lit: line == Some(point as f32),
     });
@@ -99,15 +134,12 @@ fn scene(ask: &LaneAsk<'_>) -> LaneScene {
     }
     let place = ask.state.place.clamp(0.0, 1.0);
     let words = match newest {
-        Newest::Waits(_) => to_go(ask, source, 1.0 - place),
+        Newest::Waits(_) => to_go(ask, grid, 1.0 - place),
         Newest::Went(..) => "Went out on the line".to_string(),
         Newest::None => "Nothing waits".to_string(),
     };
-    let grid = match source {
-        Source::Notes => format!(
-            "A grid point each {}.",
-            NOTE_LENGTHS[rate_index(ask.params[Quantise::NOTE])]
-        ),
+    let setting = match source {
+        Source::Notes => format!("A grid point each {}.", NOTE_LENGTHS[grid.note]),
         Source::Phase => match steps(ask.params[Quantise::STEPS]) {
             1 => "1 grid point in each cycle.".to_string(),
             steps => format!("{steps} grid points in each cycle."),
@@ -122,7 +154,7 @@ fn scene(ask: &LaneAsk<'_>) -> LaneScene {
         playhead: Some(STEP + place),
         measured: format!("{words}."),
         words,
-        settings: vec![grid],
+        settings: vec![setting],
         ..LaneScene::default()
     }
 }
@@ -180,8 +212,10 @@ pub(super) struct Shown {
     /// How many events have gone out.
     starts: u32,
     place: f32,
-    /// The source that set the grid on the last frame.
-    source: Option<Source>,
+    /// The grid on the last frame.
+    grid: Option<Grid>,
+    /// How many clocks have come, up to [`MOST_CLOCKS`].
+    clocks: u32,
     /// The frames since the last clock, and between the two before now. The
     /// first is `None` before a clock came.
     since: Option<u64>,
@@ -197,7 +231,8 @@ impl Shown {
             event: None,
             starts: 0,
             place: 0.0,
-            source: None,
+            grid: None,
+            clocks: 0,
             since: None,
             between: None,
         }
@@ -212,6 +247,7 @@ impl Shown {
         if rose {
             self.between = since;
             self.since = Some(0);
+            self.clocks = (self.clocks + 1).min(MOST_CLOCKS);
         } else {
             self.since = since;
         }
@@ -224,7 +260,12 @@ impl Shown {
     /// Takes one frame, in the order the module does: the reset, the event,
     /// then the grid.
     #[inline]
-    pub(super) fn frame(&mut self, source: Source, heard: Heard) {
+    pub(super) fn frame(&mut self, (source, note): (Source, usize), heard: Heard) {
+        let grid = Grid {
+            source,
+            note,
+            clocks: self.clocks,
+        };
         if heard.reset {
             self.event = None;
         }
@@ -247,9 +288,9 @@ impl Shown {
             .event
             .filter(|event| event.out.is_none_or(|out| out as f32 <= STEP));
         self.stirred |= heard.rose || heard.reset || heard.grid || heard.place != self.place;
-        self.stirred |= self.source != Some(source);
+        self.stirred |= self.grid != Some(grid);
         self.place = heard.place;
-        self.source = Some(source);
+        self.grid = Some(grid);
         let stirred = &mut self.stirred;
         self.refresh.tick(|| std::mem::take(stirred));
     }
@@ -274,7 +315,7 @@ impl Shown {
             starts: self.starts,
             place: self.place,
             times,
-            mode: self.source.map_or(0, |source| 1 + source as u32),
+            mode: self.grid.map_or(0, Grid::mode),
         }
     }
 
@@ -284,7 +325,8 @@ impl Shown {
         self.event = None;
         self.starts = 0;
         self.place = 0.0;
-        self.source = None;
+        self.grid = None;
+        self.clocks = 0;
         self.since = None;
         self.between = None;
         self.refresh.touch();

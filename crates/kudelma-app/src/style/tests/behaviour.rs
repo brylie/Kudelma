@@ -740,6 +740,11 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "ROW_APART",
         "how far apart two handles of one gate stand, as a share of the plot: the picture's own shape, not a size in px",
     ),
+    behaviour(
+        "crates/kudelma-app/src/faces/lane.rs",
+        "ONE_ROW_TOP",
+        "where the second handle of a face with one row stands, as a share of the plot: the picture's own shape, not a size in px",
+    ),
     // #1350: the slice and the stems forms.
     behaviour(
         "crates/kudelma-app/src/faces/slice.rs",

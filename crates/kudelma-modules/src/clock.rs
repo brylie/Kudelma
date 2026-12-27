@@ -339,7 +339,8 @@ impl Module for Clock {
                 self.pair = None;
             }
         }
-        self.shown.end(transport, phase_out.len().saturating_sub(1));
+        self.shown
+            .end(transport, phase_out.len().saturating_sub(1), self.active);
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -363,7 +364,7 @@ impl Module for Clock {
     /// Where the transport is in the bars of the picture (module-faces.md,
     /// The Clock's pulses).
     fn readout(&self, words: &mut [u32]) {
-        self.shown.state(self.rate, self.gate).write(words);
+        self.shown.state(self.gate).write(words);
     }
 
     fn reset(&mut self) {

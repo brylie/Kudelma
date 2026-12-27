@@ -142,6 +142,12 @@ impl Case {
         self.driven()
     }
 
+    /// The case played for `seconds`.
+    const fn lasting(mut self, seconds: f32) -> Self {
+        self.seconds = Some(seconds);
+        self
+    }
+
     /// The case played with only what it holds cabled in.
     const fn played(mut self) -> Self {
         self.played = true;

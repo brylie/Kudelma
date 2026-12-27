@@ -329,6 +329,24 @@ fn an_event_goes_out_on_a_yellow_line() {
     assert_eq!(filled(&shapes, DARK.surfaces.text_dim), 1, "the wait");
 }
 
+/// The white line goes behind an event's square, so the square stays whole
+/// while now is on it, both as it comes in and as it goes out.
+#[test]
+fn now_goes_behind_an_events_square() {
+    for look in [LaneLook::In, LaneLook::Out] {
+        let live = LaneLive {
+            marks: vec![mark(look, 0.5, 0.5)],
+            playhead: Some(0.5),
+            ..LaneLive::default()
+        };
+        let shapes = events(&live);
+        let side = DARK.faces.lane.event;
+        let square = shapes.iter().rposition(|shape| (shape.rect()[2] - side).abs() < 0.01);
+        let now = shapes.iter().position(|shape| shape.fill() == packed(DARK.faces.now));
+        assert!(square.unwrap() > now.unwrap(), "{look:?}");
+    }
+}
+
 /// An event that came in just before its line went out leaves one square, not
 /// two that run into each other.
 #[test]

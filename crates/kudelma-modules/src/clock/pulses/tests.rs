@@ -168,7 +168,11 @@ fn at_bar() -> LaneScene {
 fn the_words_say_both_values() {
     let words = |note| at(&params(note, 0.5, 0.62), 4.0, LaneState::default()).words;
     assert_eq!(words(15), "1/8, Width 50%, Swing 62%");
-    assert_eq!(words(20), "Width 50%, Swing 62%");
+    assert_eq!(words(13), "1/4 D, Width 50%, Swing 62%");
+    assert_eq!(words(20), "Width 50%, Swing 62%", "no room for 1/16 T");
+    let even = |note| at(&params(note, 0.5, 0.5), 4.0, LaneState::default()).words;
+    assert_eq!(even(20), "1/16 triplet, Width 50%");
+    assert_eq!(even(8), "1 bar triplet, Width 50%");
 }
 
 /// The state is where the transport is, the same at any block size, and
@@ -192,7 +196,7 @@ fn the_face_follows_the_transport() {
     assert_eq!(states[0], states[2]);
     let (state, _) = states[0];
     assert!(state.high);
-    assert_eq!((state.starts, state.mode), (5, 1));
+    assert_eq!((state.starts, state.mode), (5, mode_of(15, true)));
     assert!((state.place - 2.125 / 4.0).abs() < 1e-6);
     let scene = at(&params, 4.0, state);
     assert_eq!(scene.now.unwrap().0, 4);
@@ -205,4 +209,75 @@ fn a_very_long_bar_is_one_band() {
     let scene = at(&params(23, 0.5, 0.5), 128.0, LaneState::default());
     assert_eq!(scene.boxes.len(), 1);
     assert_eq!(scene.settings[0], "1536 pulses in 1 bar.");
+}
+
+/// Where a cable moves the note length, the whole picture is at the one that
+/// plays: its boxes, its handles, its words, and where now is.
+#[test]
+fn a_moved_note_length_is_the_one_drawn() {
+    let set = params(12, 0.5, 0.5);
+    let plays = LaneState {
+        mode: mode_of(15, true),
+        place: 0.6,
+        ..LaneState::default()
+    };
+    let scene = at(&set, 4.0, plays);
+    assert_eq!(scene.boxes.len(), 8, "1/8 and not 1/4");
+    assert_eq!(scene.handles, [Some(0.25), Some(0.5)]);
+    assert_eq!(scene.words, "1/8, Width 50%, Swing 50%");
+    assert_eq!(scene.measured, "Pulse 5 of 8.");
+}
+
+/// A new note length shows while the transport stands still too.
+#[test]
+fn a_new_note_length_shows_while_stopped() {
+    let stopped = TransportSettings {
+        running: false,
+        ..TransportSettings::default()
+    };
+    let mut module = clock(&params(15, 0.5, 0.5));
+    let run = |module: &mut Clock| {
+        let mut outputs: [Vec<f32>; 3] = std::array::from_fn(|_| vec![0.0; 960]);
+        let mut slices: Vec<&mut [f32]> = outputs.iter_mut().map(Vec::as_mut_slice).collect();
+        let transport = TransportInfo::new(RATE_HZ, stopped, 0.0);
+        run_with_transport(module, RATE_HZ, transport, &[], &[], &mut slices, &[]);
+    };
+    run(&mut module);
+    run(&mut module);
+    let version = module.readout_version();
+    module.set_param(RATE, 6.0);
+    run(&mut module);
+    run(&mut module);
+    assert_ne!(module.readout_version(), version);
+    let mut words = [0; LaneState::WORDS];
+    module.readout(&mut words);
+    assert_eq!(LaneState::read(&words).mode, mode_of(6, false));
+}
+
+/// A cable on Note: the module publishes the length it plays, so the picture
+/// has one box for each gate that sounds, not one for each at the knob's.
+#[test]
+fn a_cable_on_note_moves_the_picture() {
+    use kudelma_core::testing::run_assigned_with_context;
+    use kudelma_core::{ProcessContext, TransportInfo};
+    let set = params(12, 0.5, 0.5);
+    let mut module = clock(&set);
+    let settings = TransportSettings {
+        tempo: 60.0,
+        ..TransportSettings::default()
+    };
+    // One bar of 4/4, with the cable at 1/8 and the knob at 1/4.
+    let bar = 4 * RATE_HZ as usize;
+    let note = vec![15.0; bar];
+    let mut outputs: [Vec<f32>; 3] = std::array::from_fn(|_| vec![0.0; bar]);
+    let mut slices: Vec<&mut [f32]> = outputs.iter_mut().map(Vec::as_mut_slice).collect();
+    let ctx = ProcessContext::new(RATE_HZ, bar, &[]).with_transport(TransportInfo::new(RATE_HZ, settings, 0.0));
+    run_assigned_with_context(&mut module, &ctx, &[], &[], &mut slices, &[(RATE, &note)]);
+    let mut words = [0; LaneState::WORDS];
+    module.readout(&mut words);
+    let rises = outputs[2].iter().fold((0, 0.0), |(count, last), &gate| {
+        (count + usize::from(gate > 0.5 && last <= 0.5), gate)
+    });
+    assert_eq!(rises.0, 8);
+    assert_eq!(at(&set, 4.0, LaneState::read(&words)).boxes.len(), rises.0);
 }

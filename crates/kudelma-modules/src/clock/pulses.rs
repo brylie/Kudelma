@@ -1,7 +1,7 @@
 //! The Clock's face: its gates in the bars after which they repeat
 //! (docs/design/module-faces.md, The Clock's pulses).
 
-use super::{NOTE_LENGTHS, RATE, SWING, WIDTH, held_swing, rate_beats, rate_index};
+use super::{NOTE_LENGTHS, RATE, SWING, SWING_MIN, WIDTH, held_swing, rate_beats, rate_index};
 use crate::gate::watch::MOVING;
 use crate::refresh::Refresh;
 use kudelma_core::{
@@ -35,6 +35,22 @@ fn bars(beats: f64, quarters_per_bar: f64) -> u32 {
     (1..=MOST_BARS).find(whole).unwrap_or(1)
 }
 
+/// The note length that plays, which a cable can move away from the one the
+/// knob sets, or the set one before the module's first frame. Everything in
+/// the picture is on this one.
+fn rate_of(ask: &LaneAsk<'_>) -> usize {
+    match ask.state.mode {
+        0 => rate_index(ask.params[RATE]),
+        mode => rate_index(((mode - 1) / 2) as f32),
+    }
+}
+
+/// What the module publishes as its mode: the note length it plays, and
+/// whether the transport runs.
+fn mode_of(rate: usize, playing: bool) -> u32 {
+    1 + 2 * rate as u32 + u32::from(playing)
+}
+
 /// The Clock's cycles as its settings make them.
 struct Pulses {
     /// The length of one cycle, in quarter notes.
@@ -48,9 +64,10 @@ struct Pulses {
 }
 
 impl Pulses {
-    /// The cycles at `params`.
-    fn of(params: &[f32], quarters_per_bar: f64) -> Self {
-        let beats = rate_beats(rate_index(params[RATE]), quarters_per_bar);
+    /// The cycles that `ask` is about.
+    fn of(ask: &LaneAsk<'_>) -> Self {
+        let (params, quarters_per_bar) = (ask.params, ask.tempo.quarters_per_bar);
+        let beats = rate_beats(rate_of(ask), quarters_per_bar);
         Self {
             beats,
             quarters_per_bar,
@@ -87,15 +104,26 @@ impl Pulses {
     }
 }
 
-/// The words under the pulses: every value a handle sets, after the note
-/// length where there is room for it.
-fn words(params: &[f32], swings: bool) -> String {
-    let mut words = format!("Width {}", percent_text(params[WIDTH]));
-    if swings {
-        words += &format!(", Swing {}", percent_text(held_swing(params[SWING])));
-    }
-    let whole = format!("{}, {words}", NOTE_LENGTHS[rate_index(params[RATE])]);
-    if whole.len() <= MOST_LETTERS { whole } else { words }
+/// The words under the pulses: the note length, then every value a handle
+/// sets. Where that is too long, a dotted or a triplet length takes its short
+/// form. Where that is too long as well, a swing of 50% is left out, as it is
+/// even, and at last the note length.
+fn words(ask: &LaneAsk<'_>, swings: bool) -> String {
+    let note = NOTE_LENGTHS[rate_of(ask)];
+    let width = format!("Width {}", percent_text(ask.params[WIDTH]));
+    let swing = held_swing(ask.params[SWING]);
+    let both = if swings {
+        format!("{width}, Swing {}", percent_text(swing))
+    } else {
+        width.clone()
+    };
+    let short = note.replace(" dotted", " D").replace(" triplet", " T");
+    let even = (swing == SWING_MIN).then(|| format!("{note}, {width}"));
+    [Some(format!("{note}, {both}")), Some(format!("{short}, {both}")), even]
+        .into_iter()
+        .flatten()
+        .find(|words| words.len() <= MOST_LETTERS)
+        .unwrap_or(both)
 }
 
 /// "8 pulses in 1 bar", with an s where there is more than one.
@@ -106,7 +134,7 @@ fn how_many(pulses: usize, bars: u32) -> String {
 
 /// The picture: every gate from bar 1 to where they repeat.
 fn scene(ask: &LaneAsk<'_>) -> LaneScene {
-    let pulses = Pulses::of(ask.params, ask.tempo.quarters_per_bar);
+    let pulses = Pulses::of(ask);
     let (window, count, swings) = (pulses.window(), pulses.count(), pulses.swings());
     let out = |from: f64, to: f64| LaneBox {
         kind: LaneGate::Out,
@@ -141,10 +169,11 @@ fn scene(ask: &LaneAsk<'_>) -> LaneScene {
         handles: vec![Some((first * pulses.width) as f32), swings.then_some(first as f32)],
         cycle: Some(pulses.beats as f32),
         now: Some((index, at as f32)),
-        words: words(ask.params, swings),
+        words: words(ask, swings),
         settings: vec![format!("{}.", how_many(count, pulses.bars)), format!("{settings}.")],
         measured: match ask.state.mode {
-            0 => "Stopped.".to_string(),
+            // An odd mode is one of a transport that stands still.
+            mode if mode == 0 || mode % 2 == 1 => "Stopped.".to_string(),
             _ if count > MOST_PULSES => "Running.".to_string(),
             _ => format!("Pulse {} of {count}.", index + 1),
         },
@@ -156,7 +185,7 @@ fn scene(ask: &LaneAsk<'_>) -> LaneScene {
 /// Width is the end of the first gate as a share of its cycle. Swing is the
 /// start of the second cycle as a share of the pair.
 fn value_at(ask: &LaneAsk<'_>, handle: usize, at: f32) -> f32 {
-    let pulses = Pulses::of(ask.params, ask.tempo.quarters_per_bar);
+    let pulses = Pulses::of(ask);
     let whole = match handle {
         WIDTH_HANDLE => pulses.cycle(0).1,
         _ => 2.0 * pulses.beats,
@@ -192,6 +221,8 @@ pub(super) struct Shown {
     position: f64,
     quarters_per_bar: f64,
     playing: bool,
+    /// The note length that played last.
+    rate: Option<usize>,
 }
 
 impl Shown {
@@ -204,6 +235,7 @@ impl Shown {
             position: 0.0,
             quarters_per_bar: 4.0,
             playing: false,
+            rate: None,
         }
     }
 
@@ -216,10 +248,11 @@ impl Shown {
         self.refresh.tick(|| std::mem::take(stirred));
     }
 
-    /// Keeps where the transport was on frame `last` of a call. A jump shows
-    /// while it stands still too.
-    pub(super) fn end(&mut self, transport: &TransportInfo, last: usize) {
-        self.stirred |= transport.jumped();
+    /// Keeps where the transport was on frame `last` of a call at note length
+    /// `rate`. A jump and a new length show while it stands still too.
+    pub(super) fn end(&mut self, transport: &TransportInfo, last: usize, rate: usize) {
+        self.stirred |= transport.jumped() || self.rate != Some(rate);
+        self.rate = Some(rate);
         self.position = transport.position_at(last);
         self.quarters_per_bar = transport.quarters_per_bar();
         self.playing = transport.playing();
@@ -235,9 +268,12 @@ impl Shown {
         self.refresh.version()
     }
 
-    /// The state, for cycles of rate `rate`: where the transport is in the
-    /// bars of the picture, from its position and never added up.
-    pub(super) fn state(&self, rate: usize, high: bool) -> LaneState {
+    /// The state: where the transport is in the bars of the picture, from its
+    /// position and never added up.
+    pub(super) fn state(&self, high: bool) -> LaneState {
+        let Some(rate) = self.rate else {
+            return LaneState::default();
+        };
         let beats = rate_beats(rate, self.quarters_per_bar);
         let window = f64::from(bars(beats, self.quarters_per_bar)) * self.quarters_per_bar;
         LaneState {
@@ -245,7 +281,7 @@ impl Shown {
             starts: self.starts,
             place: ((self.position / window).rem_euclid(1.0) as f32).min(1.0_f32.next_down()),
             times: [0.0; 2],
-            mode: u32::from(self.playing),
+            mode: mode_of(rate, self.playing),
         }
     }
 
@@ -255,6 +291,7 @@ impl Shown {
         self.starts = 0;
         self.position = 0.0;
         self.playing = false;
+        self.rate = None;
         self.refresh.touch();
     }
 }

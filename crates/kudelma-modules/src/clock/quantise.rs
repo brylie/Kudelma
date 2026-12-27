@@ -353,7 +353,7 @@ impl Module for Quantise {
                 grid,
                 place,
             };
-            self.shown.frame(source, heard);
+            self.shown.frame((source, note), heard);
             trigger_out[i] = trigger(fired);
             gate_out[i] = trigger(self.gate);
         }
