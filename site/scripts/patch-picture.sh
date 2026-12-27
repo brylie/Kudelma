@@ -10,7 +10,7 @@
 set -eu
 P=$1 OUT=$2 W=$3 H=$4 SC=$5 Z=$6 CX=$7 CY=$8
 # Margins right and below the picture, and the toolbar (40) and status bar (28).
-MX=260 MY=220
+MX=420 MY=320
 WW=$((W + MX)) WH=$((H + MY + 68))
 # The canvas centre sits MX/2, MY/2 right of and below the picture's centre.
 CX2=$(echo "$CX + ($MX/2)/$Z" | bc -l)
