@@ -1021,7 +1021,7 @@ A module built on a mathematical system draws the State space archetype in this 
 
 #### Time across
 
-**Status:** Agreed (the drawing of overhaul 4). Code: `StateTime` in `kudelma-core`, `History` in `kudelma-modules/src/history.rs`, and `marks` in `kudelma-app/src/faces/state_space.rs`. Built on Bounce, Wandering Particle, and Fractal Noise.
+**Status:** Agreed (Brylie, 2026-12-24). Code: `StateTime` in `kudelma-core`, `History` in `kudelma-modules/src/history.rs`, and `marks` in `kudelma-app/src/faces/state_space.rs`. Built on Bounce, Wandering Particle, and Fractal Noise.
 
 A system of one number that moves has time across and its number up. *Why:* on a plane its path would be a line. It is a live picture, as Drifting Cells is: the module sends what it played, and the face draws that, so the picture never shows a past that was not played.
 
