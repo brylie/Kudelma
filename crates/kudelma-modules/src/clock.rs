@@ -69,9 +69,11 @@ const fn swing_param(name: &'static str, label: &'static str, description: &'sta
     .percent()
 }
 
+mod pulses;
 mod quantise;
 mod start_reset;
 
+use crate::gate::watch::MOVING_DISPLAY;
 pub use quantise::QUANTISE;
 pub use start_reset::START_RESET;
 
@@ -145,46 +147,33 @@ pub static CLOCK: ModuleDescriptor = ModuleDescriptor {
             "How late the second cycle of each pair starts: 50% is even, about 67% gives a triplet feel. Cycles of a bar or longer are not swung.",
         ),
     ],
-    role: ModuleRole::Dsp(|_| Box::new(Clock::new())),
-    // One row of knobs under the phase ring, and the Fired lamp beside the
+    role: ModuleRole::Dsp(|config| Box::new(Clock::new(config.sample_rate))),
+    // One row of knobs under the pulses, and the Fired lamp beside the
     // Trigger jack (clock.md, Clock details, Panel).
     panel: Panel::new(
         12,
-        7,
+        8,
         &[
-            Widget::face(0, 0, 12, 4, &CLOCK_FACE),
-            Widget::knob(0, 4, "note").captioned("Note"),
-            Widget::knob(4, 4, "width"),
-            Widget::knob(8, 4, "swing"),
+            Widget::face(0, 0, 12, 5, &pulses::CLOCK_FACE),
+            Widget::knob(0, 5, "note").captioned("Note"),
+            Widget::knob(4, 5, "width"),
+            Widget::knob(8, 5, "swing"),
             Widget::light(0, 0, "fired").beside("trigger"),
         ],
     ),
-    displays: &[DisplaySpec {
-        name: "fired",
-        label: "Fired",
-        description: "Flashes on each trigger.",
-        kind: DisplayKind::Trigger,
-        range: DisplayRange::UNIT,
-        text: None,
-    }],
+    displays: &[
+        DisplaySpec {
+            name: "fired",
+            label: "Fired",
+            description: "Flashes on each trigger.",
+            kind: DisplayKind::Trigger,
+            range: DisplayRange::UNIT,
+            text: None,
+        },
+        MOVING_DISPLAY,
+    ],
     data: &[],
     roles: &[],
-};
-
-/// Clock's face: one ring, the phase of its cycle, locked to the
-/// transport; its rate is its mode (module-faces.md, Which phase ring is
-/// which).
-static CLOCK_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
-    mode: Some("note"),
-    ..crate::phase::ring_face(
-        &[],
-        kudelma_core::RingForm::One {
-            output: "phase",
-            words: "Cycle phase",
-            from_transport: true,
-            follows: None,
-        },
-    )
 };
 
 /// Index of `note`.
@@ -260,10 +249,12 @@ struct Clock {
     gate: bool,
     /// Whether a trigger came since the light last read it.
     fired: BlockFlag,
+    /// What the face reads.
+    shown: pulses::Shown,
 }
 
 impl Clock {
-    fn new() -> Self {
+    fn new(sample_rate: f32) -> Self {
         Self {
             rate: QUARTER,
             width: 0.5,
@@ -274,6 +265,7 @@ impl Clock {
             wrap: WrapDetector::new(),
             gate: false,
             fired: BlockFlag::default(),
+            shown: pulses::Shown::new(sample_rate),
         }
     }
 
@@ -335,6 +327,7 @@ impl Module for Clock {
             // so the next start rises again.
             let gate = playing && (fired || (self.gate && phase < width));
             self.fired.record(fired);
+            self.shown.tick(gate && !self.gate, playing);
             self.gate = gate;
             phase_out[i] = phase;
             trigger_out[i] = trigger(fired);
@@ -346,6 +339,8 @@ impl Module for Clock {
                 self.pair = None;
             }
         }
+        self.shown
+            .end(transport, phase_out.len().saturating_sub(1), self.active);
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -358,15 +353,25 @@ impl Module for Clock {
     }
 
     fn displays(&self, values: &mut [f32]) {
-        if let Some(value) = values.first_mut() {
-            *value = self.fired.take();
-        }
+        values[0] = self.fired.take();
+        values[1] = f32::from(u8::from(self.shown.moving()));
+    }
+
+    fn readout_version(&self) -> u32 {
+        self.shown.version()
+    }
+
+    /// Where the transport is in the bars of the picture (module-faces.md,
+    /// The Clock's pulses).
+    fn readout(&self, words: &mut [u32]) {
+        self.shown.state(self.gate).write(words);
     }
 
     fn reset(&mut self) {
         self.rearm();
         self.gate = false;
         self.fired.clear();
+        self.shown.clear();
     }
 }
 

@@ -99,6 +99,7 @@ impl PartialEq for FaceDraw {
             }
             (Self::Slice(a), Self::Slice(b)) => a == b,
             (Self::Stems(a), Self::Stems(b)) => a == b,
+            (Self::Lane(a), Self::Lane(b)) => a == b,
             (Self::Phrase(a), Self::Phrase(b)) => a == b,
             // Every variant named, so a new one fails to build here until
             // it says how it compares.
@@ -124,6 +125,7 @@ impl PartialEq for FaceDraw {
                 | Self::Waveform(_)
                 | Self::Slice(_)
                 | Self::Stems(_)
+                | Self::Lane(_)
                 | Self::TimeTrace(_)
                 | Self::Split(_)
                 | Self::Slopes(_)

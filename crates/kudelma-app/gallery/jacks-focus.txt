@@ -1557,8 +1557,8 @@ canvas.overlay.edges 870.5 76.5 19 19 #2b2e35ff #00000000 9.5 0 1 0 0 0 0 0
 canvas.overlay.edges 870 104 20 20 #2b2e35ff #00000000 10 0 1 0 0 0 0 0
 canvas.overlay.edges 870.5 132.5 19 19 #2b2e35ff #00000000 9.5 0 1 0 0 0 0 0
 canvas.overlay.edges 1110.5 48.5 19 19 #2b2e35ff #00000000 9.5 0 1 0 0 0 0 0
-canvas.overlay.cables 700 58 880 86 #9154f2ff 2.4 0 1.2 1
-canvas.overlay.cables 1120 58 1280 58 #35e6f5ff 2.4 0 1.2 1
+canvas.overlay.lit 700 58 880 86 #9154f2ff 2.4 0 1.2 1
+canvas.overlay.lit 1120 58 1280 58 #35e6f5ff 2.4 0 1.2 1
 canvas.overlay.shapes 408.5 486.5 23 23 #00000000 #7ce08aff 11.5 1.5 1 0 0 0 0 0
 canvas.overlay.shapes -11.5 46.5 23 23 #00000000 #7ce08aff 11.5 1.5 1 0 0 0 0 0
 canvas.overlay.shapes 211.5 46 17 24 #00000000 #7ce08aff 8.5 1.5 1 0 0 0 0 0

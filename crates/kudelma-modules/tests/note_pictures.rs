@@ -382,7 +382,7 @@ fn arpeggiators_picture_is_what_it_plays() {
                 "seed" = seed,
                 "gate_length" = gate,
                 // Retrigger, so notes that last to the next step stay apart.
-                "mode" = 3.0
+                "mode" = 2.0
             );
             let picture = ARPEGGIATOR_PICTURE.picture(set);
             assert_eq!(picture.notes_in.len(), EXAMPLE_KEYS);

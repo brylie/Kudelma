@@ -51,7 +51,6 @@ fn note_chord() {
         .reference_outputs(&[
             output!(note::CHORD_SEQUENCER, "pitch"),
             output!(note::CHORD_SEQUENCER, "gate"),
-            output!(note::CHORD_SEQUENCER, "velocity"),
         ])
         .seconds(0.1)
         .data(data!(note::CHORD_SEQUENCER, "chords"), lane)
@@ -64,10 +63,6 @@ fn note_chord() {
         .input(
             input!(note::CHORD_SEQUENCER, "gate"),
             Signal::from_fn(|frame| if (3_000..3_300).contains(&frame) { 0.0 } else { 1.0 }),
-        )
-        .input(
-            input!(note::CHORD_SEQUENCER, "velocity"),
-            Signal::from_fn(|frame| 0.5 + (frame / 1_200) as f32 * 0.1),
         )
         .check(reference!("note_chord"));
 }

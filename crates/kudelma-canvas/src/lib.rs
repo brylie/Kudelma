@@ -99,6 +99,7 @@ pub use face::field::{FieldLive, FieldPicture};
 pub use face::fork::{FORK_AT, ForkPicture};
 pub use face::image::FaceImage;
 pub use face::lamps::{KEY_NAMES, LampPicture, LampsLive, MAX_LAMPS, cell_width as lamp_cell_width, is_sharp};
+pub use face::lane::{LaneLayout, LaneLive, LaneLook, LaneMark, LanePicture};
 pub use face::level_curve::{LevelCurvePicture, LevelsLive, MAX_LEVELS};
 pub use face::moving::{MovingLines, MovingPicture};
 pub use face::notes::{LEVELS, NoteMark, NotesPicture, StepMarks};

@@ -277,8 +277,6 @@ fn driven(descriptor: &ModuleDescriptor, input: &PortSpec) -> bool {
         true
     } else if descriptor.id == NOTE_CYCLE.id {
         !matches!(input.name, "play" | "reset")
-    } else if descriptor.id == CHORD_SEQUENCER.id {
-        !matches!(input.name, "reset" | "velocity")
     } else {
         input.name != "reset"
     }

@@ -88,7 +88,6 @@ static PHASE_FACE: FaceSpec = ring_face(
     RingForm::One {
         output: "phase",
         words: "Phase",
-        from_transport: false,
         follows: Some("phase"),
     },
 );

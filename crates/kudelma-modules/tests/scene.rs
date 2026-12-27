@@ -475,6 +475,46 @@ fn select_asks_when_its_step_changes() {
     assert_eq!(rig.play(1000, 128)[0].last(), Some(&0.8));
 }
 
+/// An edge into Next or Previous asks for the scene on that side, and each
+/// arrival fires Done and moves the Scene output.
+#[test]
+fn next_and_previous_step_through_the_scenes() {
+    for input in [input!(ui::SCENE, "next"), input!(ui::SCENE, "previous")] {
+        let mut rig = Rig::new();
+        rig.set(param!(ui::SCENE, "morph"), 0.0);
+        rig.set(param!(ui::SCENE, "start_at"), 0.0);
+        let gate = rig.cable(input, 0.0);
+        let c = &mut rig.parts.controller;
+        // The fourth and the fifth probe.
+        for port in [output!(ui::SCENE, "done"), output!(ui::SCENE, "scene")] {
+            let out = c.output(rig.scene, port).unwrap();
+            c.add_probe(out, ProbeKind::Scope).unwrap();
+        }
+        c.commit().unwrap();
+        // Each frame of the Scene's two outputs.
+        let play = |rig: &mut Rig, frames: usize| {
+            let mut heard = [Vec::new(), Vec::new()];
+            let (mut left, mut right) = ([0.0; 100], [0.0; 100]);
+            for _ in 0..frames / 100 {
+                rig.parts.engine.process(&mut left, &mut right);
+                for chunk in rig.parts.telemetry.scope() {
+                    if let Some(out) = (chunk.probe.0 as usize).checked_sub(4) {
+                        heard[out].extend_from_slice(chunk.samples());
+                    }
+                }
+            }
+            heard
+        };
+        let [done, scene] = play(&mut rig, 1000);
+        assert!(done.iter().all(|&v| v == 0.0) && scene.last() == Some(&0.25));
+        let high = param!(math::CONSTANT, "value");
+        rig.parts.controller.set(gate, high, 1.0).unwrap();
+        let [done, scene] = play(&mut rig, 1000);
+        assert!(done.contains(&1.0), "{}", input.name());
+        assert_eq!(scene.last(), Some(&0.75), "{}", input.name());
+    }
+}
+
 /// A MIDI control on the letter sweeps the scenes that exist, and the letter in
 /// the graph is the scene that is there, not the one asked for.
 #[test]

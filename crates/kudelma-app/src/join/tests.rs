@@ -147,7 +147,7 @@ fn undo(ui: &mut Ui) {
 }
 
 /// Two clicks on Join wire a Chord Sequencer, an Arpeggiator, and a Voice
-/// Assigner in a row, with six cables: the ones that were dashed. Each
+/// Assigner in a row, with five cables: the ones that were dashed. Each
 /// click is one undo step.
 #[test]
 fn two_clicks_wire_three_modules_in_a_row() {
@@ -155,21 +155,21 @@ fn two_clicks_wire_three_modules_in_a_row() {
     let mut ui = open(&row(&modules, 2.0));
     rest_between(&mut ui, 1, 2);
     let (from, to, first) = shown(&ui).expect("the gap offers a join");
-    assert_eq!((from, to, first.len()), (1, 2, 3));
+    assert_eq!((from, to, first.len()), (1, 2, 2));
     assert!(cables(&ui).is_empty(), "nothing is wired before the click");
     click_join(&mut ui);
     let made: Vec<_> = first.iter().map(|&(output, input)| ((1, output), (2, input))).collect();
     assert_eq!(cables(&ui), made);
     assert_eq!(
         ui.app().alerts.status(),
-        "Joined Chord Sequencer to Arpeggiator: Pitch, Gate, Velocity"
+        "Joined Chord Sequencer to Arpeggiator: Pitch, Gate"
     );
 
     rest_between(&mut ui, 2, 3);
     click_join(&mut ui);
-    assert_eq!(cables(&ui).len(), 6);
+    assert_eq!(cables(&ui).len(), 5);
     undo(&mut ui);
-    assert_eq!(cables(&ui).len(), 3);
+    assert_eq!(cables(&ui).len(), 2);
     undo(&mut ui);
     assert!(cables(&ui).is_empty());
 }
@@ -205,9 +205,9 @@ fn keys_choose_and_join() {
     select(&mut ui, &[1]);
     press_j(&mut ui);
     let said = |ui: &Ui| ui.app().alerts.status().to_string();
-    assert_eq!(said(&ui), "Arpeggiator, 1 of 2: Pitch, Gate, Velocity");
+    assert_eq!(said(&ui), "Arpeggiator, 1 of 2: Pitch, Gate");
     ui.tap(Key::Right, Modifiers::NONE);
-    assert_eq!(said(&ui), "Voice Assigner, 2 of 2: Pitch, Gate, Velocity");
+    assert_eq!(said(&ui), "Voice Assigner, 2 of 2: Pitch, Gate");
     ui.tap(Key::Escape, Modifiers::NONE);
     assert_eq!(shown(&ui), None);
     assert!(ui.app().session.selection.iter().eq(&[1]));
@@ -218,7 +218,7 @@ fn keys_choose_and_join() {
     ui.tap(Key::Right, Modifiers::NONE);
     ui.tap(Key::Enter, Modifiers::NONE);
     let cables = cables(&ui);
-    assert_eq!(cables.len(), 3);
+    assert_eq!(cables.len(), 2);
     assert!(cables.iter().all(|(from, to)| (from.0, to.0) == (1, 3)));
 }
 
@@ -328,7 +328,7 @@ fn a_reader_finds_the_button_and_joins() {
     ui.reader_starts();
     select(&mut ui, &[1]);
     press_j(&mut ui);
-    let name = "Join Chord Sequencer to Arpeggiator: Pitch, Gate, Velocity";
+    let name = "Join Chord Sequencer to Arpeggiator: Pitch, Gate";
     assert!(ui.a11y_tree().node(name).offers(accesskit::Action::Click));
     let node = ui.node_of(&super::join_id());
     let click = accesskit::ActionRequest {
@@ -339,7 +339,7 @@ fn a_reader_finds_the_button_and_joins() {
     };
     ui.accessibility(kudelma_ui::AccessEvent::Action(click));
     ui.redraw();
-    assert_eq!(cables(&ui).len(), 3);
+    assert_eq!(cables(&ui).len(), 2);
     assert_eq!(shown(&ui), None);
 }
 
@@ -721,7 +721,7 @@ fn drag_to(ui: &mut Ui, at: Point) {
 }
 
 /// A tile dragged into the room between two others offers both sides once
-/// it is let go, and one click makes all six cables in one undo step.
+/// it is let go, and one click makes all five cables in one undo step.
 #[test]
 fn a_drop_between_two_joins_both() {
     let (modules, place) = room_for_an_arpeggiator(4.0);
@@ -730,10 +730,10 @@ fn a_drop_between_two_joins_both() {
     assert!(sides(&ui).is_empty(), "no button while the tile is held");
     ui.release();
     ui.redraw();
-    assert_eq!(sides(&ui), [(1, 2, 3), (2, 3, 3)]);
+    assert_eq!(sides(&ui), [(1, 2, 2), (2, 3, 3)]);
     assert!(cables(&ui).is_empty());
     click_join(&mut ui);
-    assert_eq!(cables(&ui).len(), 6);
+    assert_eq!(cables(&ui).len(), 5);
     undo(&mut ui);
     assert!(cables(&ui).is_empty(), "one step takes both sides back");
 }
@@ -775,7 +775,7 @@ fn j_offers_both_sides_first() {
     let mut ui = open(&modules);
     select(&mut ui, &[2]);
     press_j(&mut ui);
-    assert_eq!(sides(&ui), [(1, 2, 3), (2, 3, 3)]);
+    assert_eq!(sides(&ui), [(1, 2, 2), (2, 3, 3)]);
     assert!(
         ui.app()
             .alerts
@@ -786,7 +786,7 @@ fn j_offers_both_sides_first() {
     assert_eq!(sides(&ui).len(), 1);
     ui.tap(Key::Left, Modifiers::NONE);
     ui.tap(Key::Enter, Modifiers::NONE);
-    assert_eq!(cables(&ui).len(), 6);
+    assert_eq!(cables(&ui).len(), 5);
 }
 
 /// Two sides that would close a loop only together are not made together.

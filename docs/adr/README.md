@@ -163,6 +163,7 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0111](0111-a-note-cycle-plays-one-phrase.md) | A Note Cycle plays one phrase, and a Phrase Sequencer plays several | Accepted |
 | [0112](0112-a-patch-counts-its-upgrades.md) | A patch counts the upgrades it has had | Accepted |
 | [0113](0113-a-module-may-set-the-controls-of-other-modules.md) | A module may set the controls of other modules | Accepted |
+| [0115](0115-a-number-may-hide-a-control.md) | A number may hide a control that it leaves with no effect | Accepted |
 | [0116](0116-a-lane-may-belong-to-a-control.md) | A lane may belong to a control | Accepted |
 | [0117](0117-a-module-shows-its-own-icon-wherever-it-stands-by-itself.md) | A module shows its own icon wherever it stands by itself | Accepted |
 <!-- adr-index end -->

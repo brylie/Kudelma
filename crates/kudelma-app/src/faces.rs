@@ -27,6 +27,7 @@ pub(crate) mod fan;
 pub(crate) mod field;
 pub(crate) mod fork;
 pub(crate) mod lamps;
+pub(crate) mod lane;
 pub(crate) mod level_curve;
 mod live_curve;
 pub(crate) mod moving;
@@ -258,6 +259,8 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         FaceDraw::Slice(_) => (kudelma_canvas::Archetype::Slice, 1),
         // One row: how long the first tone rings, and what sets its pitch.
         FaceDraw::Stems(_) => (kudelma_canvas::Archetype::Stems, 1),
+        // One row: the settings in words (module-faces.md, The lane form).
+        FaceDraw::Lane(_) => (kudelma_canvas::Archetype::Lane, 1),
         FaceDraw::Phrase(_) => (kudelma_canvas::Archetype::Phrase, 0),
     };
     let readout_widths = match face.draws {
@@ -719,6 +722,8 @@ pub(crate) fn value<'c>(
             return slice::value(d, face, node, tempo, axis);
         }
         FaceDraw::Stems(_) => return stems::value(d, face, node),
+        // Nothing is measured here; the live fill reads the module.
+        FaceDraw::Lane(_) => return lane::value(d, face, node, &lane::Asked::at_rest(tempo)),
         FaceDraw::Phrase(_) => return phrase::value(d, face, node, tempo),
         FaceDraw::Waveform(_) => return wave::value(d, face, node, ("", ""), None, None),
         FaceDraw::TimeTrace(draw) => {
@@ -1178,6 +1183,8 @@ pub(crate) struct ReadOutSteps {
     pub(crate) stems: stems::StemsSteps,
     /// The phrase pictures.
     pub(crate) phrase: phrase::PhraseSteps,
+    /// The lane faces.
+    pub(crate) lane: lane::LaneSteps,
 }
 
 /// What the number lines read now, for a refresh of the panel values: each
@@ -1231,6 +1238,9 @@ pub(crate) struct FaceReadings {
     /// What each stems face shows now, held between its steps, by (module,
     /// widget) (module-faces.md, The response curve's stems form).
     pub(crate) stems: std::collections::BTreeMap<(u32, usize), stems::StemsShown>,
+    /// What each lane face shows now, held between its steps, by (module,
+    /// widget) (module-faces.md, The lane form).
+    pub(crate) lanes: std::collections::BTreeMap<(u32, usize), kudelma_core::LaneState>,
     /// Where each phrase picture is now, held between its steps, by (module,
     /// widget) (module-faces.md, The phrase picture).
     pub(crate) phrases: std::collections::BTreeMap<(u32, usize), kudelma_core::PhraseState>,

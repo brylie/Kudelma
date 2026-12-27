@@ -662,6 +662,14 @@ impl CanvasModel<'_> {
                 crate::face::FacePicture::Stems(picture) => {
                     self.paint_beside_readout(&picture.beside, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
+                // The settings under the gates, and the gate that came in
+                // (module-faces.md, The lane form).
+                crate::face::FacePicture::Lane(_) => {
+                    let live = state.faces.lane((module.id, widget));
+                    if let Some(live) = live.or_else(|| values.lane_live(module.id, widget)) {
+                        self.paint_lane_words(live, &layout, (label_px, zoom, clip), to_screen, painter);
+                    }
+                }
                 crate::face::FacePicture::StateSpace(picture) => {
                     self.paint_time_marks(&picture.marks, &layout, (label_px, zoom, clip), to_screen, painter);
                 }

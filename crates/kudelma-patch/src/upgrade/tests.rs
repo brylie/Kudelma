@@ -431,12 +431,12 @@ fn the_player_is_told() {
 /// ignores a field it does not know, as this does.
 #[test]
 fn the_count_is_in_the_file() {
-    let text = Patch::from_ron("Patch(version: 1, upgrades: 7, not_known: 3)")
+    let text = Patch::from_ron("Patch(version: 1, upgrades: 4000, not_known: 3)")
         .unwrap()
         .to_ron()
         .unwrap();
     assert_eq!(text.contains("upgrades"), count() > 0);
-    assert!(!text.contains("upgrades: 7"), "it says what this build knows");
+    assert!(!text.contains("upgrades: 4000"), "it says what this build knows");
 }
 
 /// Each patch of the library is in the present form: a pull request that adds
