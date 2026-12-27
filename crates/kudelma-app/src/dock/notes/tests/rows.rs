@@ -238,3 +238,24 @@ fn a_darker_row_goes_with_its_note() {
         assert!(!octave(&ui).contains(&(6.0, true)), "{keys:?}");
     }
 }
+
+/// With Rows on Scale each row has a line, and the root's is the stronger one.
+#[test]
+fn the_rows_of_the_scale_have_lines() {
+    let lines = |ui: &mut Ui, colour| {
+        let wide = layout(ui).notes.width;
+        let quads = ui.painted_quads(Layer::Panels);
+        let across = quads
+            .iter()
+            .filter(|quad| quad.rect.width == wide && quad.rect.height <= 1.0);
+        across.filter(|quad| quad.fill == colour).count()
+    };
+    let grid = kudelma_style::DARK.faces.grid;
+    let mut ui = on_scale(vec![note(0.0, 0.0, 1.0)]);
+    let scale = lines(&mut ui, grid);
+    let roots = lines(&mut ui, crate::style::EDGE);
+    let choice = ui.box_of(&rows_id()).center();
+    click(&mut ui, choice);
+    let all = lines(&mut ui, grid);
+    assert!(scale >= 6 && roots >= 1 && all < scale, "{scale}, {roots}, {all}");
+}

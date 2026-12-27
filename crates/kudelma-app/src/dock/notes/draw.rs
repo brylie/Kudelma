@@ -63,16 +63,21 @@ pub(super) fn paint(app: &App, bounds: Rect, over: Option<Point>, boxed: Option<
     }
     below_bars(&phrase, view, &layout, |at| now.sounds(at), on, painter);
     ruler(&phrase, &layout, bounds, painter);
-    if let Some(loop_strip) = Strip::new(&phrase, &layout, view) {
-        strip(&phrase, &loop_strip, |at| now.sounds(at), painter);
-    }
-    end_grip(&phrase, &layout, painter);
-    if app.phrase_runs() || now.place > 0.0 {
-        let place = if app.motion_reduced() {
+    let place = (app.phrase_runs() || now.place > 0.0).then(|| {
+        if app.motion_reduced() {
             (now.place / phrase.beat()).floor() * phrase.beat()
         } else {
             now.place
-        };
+        }
+    });
+    if let Some(loop_strip) = Strip::new(&phrase, &layout, view) {
+        strip(&phrase, &loop_strip, |at| now.sounds(at), painter);
+        if let Some(line) = place.and_then(|place| loop_strip.now(place)) {
+            painter.quad(fill(line, DARK.faces.now, 0.0));
+        }
+    }
+    end_grip(&phrase, &layout, painter);
+    if let Some(place) = place {
         upright(&layout, place, DARK.faces.now, style::DOCK.ring, true, painter);
         let tip = Point::new(
             (layout.x(place) + style::DOCK.ring * 0.5).round(),
@@ -146,15 +151,19 @@ fn rows(layout: &Layout, painter: &mut dyn TextPainter) {
         if row.dark {
             painter.quad(fill(area, surfaces.slot, 0.0));
         }
-        // A line under each root, as an octave is what the eye counts in.
-        if row.root {
+        // A line under each root, as an octave is what the eye counts in. Where
+        // no darker rows tell the others apart, each has a line, and that of the
+        // root is the stronger.
+        let few = layout.ladder.few;
+        if row.root || few {
             let y = layout.y(row.semitone) + layout.row_height * 0.5;
             let line = Rect::new(
                 Point::new(layout.notes.x, y),
                 Size::new(layout.notes.width, style::RULE),
             );
             if let Some(line) = cut(line, layout.notes) {
-                painter.quad(fill(line, DARK.faces.grid, 0.0));
+                let colour = if row.root && few { style::EDGE } else { DARK.faces.grid };
+                painter.quad(fill(line, colour, 0.0));
             }
         }
     }
@@ -520,7 +529,13 @@ fn keys(layout: &Layout, sounding: impl Fn(usize) -> bool, named: Option<f32>, p
         .filter(|_| layout.row_height < style::DOCK.row_named)
         .map(|pitch| (pitch, layout.y(pitch * SEMITONES)));
     let line = style::SMALL_TEXT.size;
-    let is_clear = |y: f32| named.is_none_or(|(_, at)| (y - at).abs() >= line);
+    // A name is whole or not there.
+    let (top, bottom) = (
+        layout.keys.y + line * 0.5,
+        layout.keys.y + layout.keys.height - line * 0.5,
+    );
+    let fits = |y: f32| (top..=bottom).contains(&y);
+    let is_clear = |y: f32| fits(y) && named.is_none_or(|(_, at)| (y - at).abs() >= line);
     for at in layout.rows() {
         let left = layout.keys.x + names;
         let key = layout.ladder.row(at);
@@ -548,7 +563,7 @@ fn keys(layout: &Layout, sounding: impl Fn(usize) -> bool, named: Option<f32>, p
             text(painter, &name, at, Align::Right, style::TEXT_DIM, layout.keys);
         }
     }
-    if let Some((pitch, y)) = named {
+    if let Some((pitch, y)) = named.filter(|(_, y)| fits(*y)) {
         let at = Point::new(layout.keys.x + names - style::SPACE_SMALL, y);
         let name = key_name(pitch * SEMITONES);
         text(painter, &name, at, Align::Right, style::TEXT, layout.keys);

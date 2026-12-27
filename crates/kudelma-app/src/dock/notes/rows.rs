@@ -38,6 +38,8 @@ pub(super) struct Rows {
     each: Vec<Row>,
     /// The scale leaves some notes of the tuning out.
     pub(super) scaled: bool,
+    /// Only the rows of the scale are here.
+    pub(super) few: bool,
 }
 
 impl Rows {
@@ -69,7 +71,11 @@ impl Rows {
             // A period wider than the keyboard may have no note on it.
             return Self::new(&Tuning::EQUAL_12, Scale::CHROMATIC);
         }
-        Self { each, scaled }
+        Self {
+            each,
+            scaled,
+            few: false,
+        }
     }
 
     /// Only the rows of `scale`, and those nearest to `pitches`, in semitones,
@@ -79,6 +85,7 @@ impl Rows {
             return self;
         }
         let stay: BTreeSet<usize> = pitches.map(|pitch| self.nearest(pitch)).collect();
+        self.few = true;
         let mut at = 0;
         self.each.retain(|row| {
             at += 1;

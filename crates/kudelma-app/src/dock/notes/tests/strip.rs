@@ -207,3 +207,23 @@ fn the_switch_turns_follow_on_again() {
     assert!(follows(&ui));
     assert!(from(&ui) > 20.0);
 }
+
+/// The strip has the now line too, over its full height, also while the playing
+/// place is out of view.
+#[test]
+fn the_strip_has_the_now_line() {
+    let mut ui = long();
+    ui.send(crate::Message::Dock(DockMessage::Notes(super::super::Message::Follow)));
+    // 20 s at 120 BPM is beat 40, and the view shows 33.
+    play(&mut ui, 20.0);
+    let strip = strip(&mut ui);
+    let quads = ui.painted_quads(kudelma_ui::Layer::Panels);
+    let now = kudelma_style::DARK.faces.now;
+    let mut lines = quads
+        .iter()
+        .filter(|quad| quad.fill == now && quad.rect.width == crate::style::RULE);
+    let line = lines.next().expect("the line is on the strip").rect;
+    assert_eq!((line.y, line.height), (strip.rect.y, strip.rect.height));
+    assert!((strip.time(line.x) - 40.0).abs() < 0.2, "{}", strip.time(line.x));
+    assert!(strip.time(line.x) > from(&ui) + ui.app().session.dock.notes.span);
+}

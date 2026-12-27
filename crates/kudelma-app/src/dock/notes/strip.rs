@@ -39,6 +39,16 @@ impl Strip {
         self.rect.x + time / self.end * self.rect.width
     }
 
+    /// The now line at `time`, while that is in the loop.
+    pub(super) fn now(&self, time: f32) -> Option<Rect> {
+        let last = self.rect.x + self.rect.width - style::RULE;
+        let x = self.x(time).round().min(last);
+        let size = Size::new(style::RULE, self.rect.height);
+        (0.0..=self.end)
+            .contains(&time)
+            .then(|| Rect::new(Point::new(x, self.rect.y), size))
+    }
+
     /// The time at `x`.
     pub(super) fn time(&self, x: f32) -> f32 {
         (x - self.rect.x) / self.rect.width * self.end
