@@ -50,7 +50,8 @@ fn note(start: f32, length: f32, pitch: f32) -> Note {
     }
 }
 
-/// The line says the length, the notes, and what Loop does.
+/// The line says the length, the notes, and what Loop does. With no note that can
+/// sound, the line and the picture say why.
 #[test]
 fn the_line_says_the_phrase_and_the_loop() {
     assert_eq!(
@@ -61,6 +62,14 @@ fn the_line_says_the_phrase_and_the_loop() {
     assert_eq!(still(&one, FOUR).line, "Note Cycle. 1 bar, 1 note. Plays once.");
     let none = node(Some(Vec::new()), 2.0, 1.0);
     assert_eq!(still(&none, FOUR).line, "Note Cycle. 2 bars, no notes. Loops.");
+    assert_eq!(drawn(&none, FOUR).empty, "No notes");
+    let past = node(Some(vec![note(8.0, 1.0, 0.0)]), 2.0, 1.0);
+    assert_eq!(
+        still(&past, FOUR).line,
+        "Note Cycle. 2 bars, no notes. All notes are past the end. Loops."
+    );
+    assert_eq!(drawn(&past, FOUR).empty, "All notes are past the end");
+    assert_eq!(drawn(&one, FOUR).empty, "");
 }
 
 /// The notes fit the height: the lowest at 0, the highest at 1, each with its
@@ -115,7 +124,8 @@ fn the_live_part_says_where_it_is_and_what_sounds() {
 }
 
 /// With reduced motion the picture steps every 250 ms and asks for one more
-/// frame while it is behind; without, it shows every read.
+/// frame while it is behind; without, it shows every read. The line and the lit
+/// notes step together, as one read.
 #[test]
 fn reduced_motion_steps_the_picture() {
     let start = Instant::now();
@@ -123,13 +133,14 @@ fn reduced_motion_steps_the_picture() {
     let state = |place| {
         let mut state = PhraseState::default();
         state.place = place;
+        state.sound((place * 10.0).round() as usize);
         state
     };
     let mut step = PhraseStep::default();
     assert_eq!(step.take(state(0.1), true, at(0)).place, 0.1);
-    assert_eq!(step.take(state(0.2), true, at(100)).place, 0.1);
+    assert_eq!(step.take(state(0.2), true, at(100)), state(0.1));
     assert!(step.behind);
-    assert_eq!(step.take(state(0.3), true, at(250)).place, 0.3);
+    assert_eq!(step.take(state(0.3), true, at(250)), state(0.3));
     assert!(!step.behind);
     assert_eq!(step.take(state(0.4), false, at(260)).place, 0.4);
 }

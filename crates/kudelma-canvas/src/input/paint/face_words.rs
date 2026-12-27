@@ -144,9 +144,9 @@ impl CanvasModel<'_> {
         }
     }
 
-    /// The names of a phrase picture's highest and lowest note, left of them
-    /// (module-faces.md, The phrase picture).
-    pub(super) fn paint_phrase_names(
+    /// The names of a phrase picture's highest and lowest note, left of them, or
+    /// why it has no notes, in the middle (module-faces.md, The phrase picture).
+    pub(super) fn paint_phrase_words(
         &self,
         picture: &crate::face::phrase::PhrasePicture,
         layout: &crate::face::FaceLayout,
@@ -161,6 +161,17 @@ impl CanvasModel<'_> {
                 self.style.faces.phrase.names * zoom,
                 Align::Left,
                 to_screen(at),
+                self.style.surfaces.text_dim,
+                clip,
+            ));
+        }
+        if let Some((words, middle)) = crate::face::phrase::empty(layout, picture) {
+            painter.text(&one_line(
+                words,
+                label_px,
+                layout.area.width * zoom,
+                Align::Center,
+                to_screen(middle),
                 self.style.surfaces.text_dim,
                 clip,
             ));

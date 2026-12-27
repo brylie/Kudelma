@@ -88,6 +88,8 @@ pub(super) struct Case {
     /// A Chord of this shape, its gate held high, cabled into the module's
     /// pitch and gate.
     pub(super) chord: Option<&'static str>,
+    /// What a data slot holds: its name, and the data as a patch file writes it.
+    pub(super) data: Option<(&'static str, &'static str)>,
 }
 
 impl Case {
@@ -115,7 +117,14 @@ impl Case {
             in_major: false,
             level_db: None,
             chord: None,
+            data: None,
         }
+    }
+
+    /// The case with `text`, as a patch file writes it, in the data slot `slot`.
+    const fn storing(mut self, slot: &'static str, text: &'static str) -> Self {
+        self.data = Some((slot, text));
+        self
     }
 
     /// The case with a held Chord of `shape` cabled into it.
@@ -324,6 +333,17 @@ const NOTE_REPEAT: &[Case] = &[
             ("scale_steps", Number(-1.0)),
         ],
     ),
+];
+
+/// Note Cycle's cases: the two phrases that cannot sound.
+const NOTE_CYCLE: &[Case] = &[
+    Case::of("No notes", &[]).storing("clip", "Notes(notes: [])").played(),
+    Case::of("All notes past the end", &[])
+        .storing(
+            "clip",
+            "Notes(notes: [Note(pitch: 0.0, start: 32.0, length: 1.0, velocity: 0.8)])",
+        )
+        .played(),
 ];
 
 /// Note Variation's cases: every control in use, and an LFO on Delay.
@@ -819,7 +839,7 @@ const REMAP: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 71] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 72] = [
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),
@@ -875,6 +895,7 @@ const OWN: [(&ModuleDescriptor, &[Case]); 71] = [
     (&route::SEND, SEND),
     (&route::RECEIVE, RECEIVE),
     (&seq::LANES, LANES),
+    (&seq::NOTE_CYCLE, NOTE_CYCLE),
     (&osc::MODAL, RESONANT_BODY),
     (&fx::buffer_repeat::BUFFER_REPEAT, STUTTER),
     (&mix::MIXER, MIXER),

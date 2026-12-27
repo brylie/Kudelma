@@ -8,6 +8,7 @@ use kudelma_core::{
     input, output, param,
 };
 use kudelma_modules::logic::LOGIC;
+use kudelma_modules::math::CONSTANT;
 use kudelma_modules::osc::OSCILLATOR;
 use kudelma_modules::seq::NOTE_CYCLE;
 use kudelma_modules::{io, phase, transport};
@@ -565,4 +566,46 @@ fn the_read_out_says_the_place_and_the_notes() {
         [true, false],
         "the longer note comes back"
     );
+}
+
+/// The notes a read-out lights are the ones under its place, with a cable in
+/// Phase, forward and backward. While Play is low the place still follows the
+/// cable, and no note is lit.
+#[test]
+fn a_read_out_lights_the_notes_under_its_place() {
+    let config = EngineConfig::with_sample_rate(48_000.0);
+    let mut parts = kudelma_core::create_engine(kudelma_modules::registry(), config);
+    let c = &mut parts.controller;
+    let id = cycle(c, &[(0.0, 0.0, 1.0), (7.0, 0.25, 0.25), (4.0, 0.5, 0.25)]);
+    c.set(id, param!(NOTE_CYCLE, "voices"), 8.0).unwrap();
+    let value = param!(CONSTANT, "value");
+    let [phase, play] = [0.1, 1.0].map(|start| add(c, &CONSTANT, &[(value, start)]));
+    for (source, input) in [(phase, input!(NOTE_CYCLE, "phase")), (play, input!(NOTE_CYCLE, "play"))] {
+        c.connect_ports(source, output!(CONSTANT, "out"), id, input).unwrap();
+    }
+    short_bars(c);
+    c.commit().unwrap();
+    let steps = [
+        (0.1, 1.0, [true, false, false]),
+        (0.3, 1.0, [true, true, false]),
+        (0.6, 1.0, [true, false, true]),
+        (0.9, 1.0, [true, false, false]),
+        (0.6, 1.0, [true, false, true]),
+        (0.6, 0.0, [false; 3]),
+        (0.3, 0.0, [false; 3]),
+        (0.3, 1.0, [true, true, false]),
+    ];
+    for (place, open, lit) in steps {
+        let c = &mut parts.controller;
+        c.set(phase, value, place).unwrap();
+        c.set(play, value, open).unwrap();
+        // Longer than the Constants glide.
+        let (mut left, mut right) = (vec![0.0; BEAT], vec![0.0; BEAT]);
+        parts.engine.process(&mut left, &mut right);
+        let mut words = [0; PhraseState::WORDS];
+        parts.controller.readout(id, &mut words);
+        let state = PhraseState::read(&words);
+        assert!((state.place - place).abs() < 1e-3, "{} at {place}", state.place);
+        assert_eq!([0, 1, 2].map(|note| state.sounds(note)), lit, "at {place}, Play {open}");
+    }
 }

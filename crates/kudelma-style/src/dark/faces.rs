@@ -308,6 +308,7 @@ pub(crate) const FACES: Faces = Faces {
         names: 40.0,
         now: 2.0,
         bar_apart: 16.0,
+        lit: 1.0,
     },
     stems: FaceStems {
         wide: 2.75,

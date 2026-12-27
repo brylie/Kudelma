@@ -34,6 +34,7 @@ fn picture(bars: u32) -> PhrasePicture {
         beats: bars as f32 * 4.0,
         names: ["C5".into(), "C4".into()],
         semitones: 12.0,
+        empty: String::new(),
     }
 }
 
@@ -83,8 +84,8 @@ fn the_bar_lines_never_crowd() {
     }
 }
 
-/// A note that sounds is lit where it stands, and the line at the place is over
-/// it.
+/// A note that sounds is lit where it stands and reaches a little over and under
+/// the others, and the line at the place is over it.
 #[test]
 fn a_note_that_sounds_is_lit_and_the_line_is_on_top() {
     let (layout, picture) = (layout(), picture(2));
@@ -94,7 +95,9 @@ fn a_note_that_sounds_is_lit_and_the_line_is_on_top() {
     };
     let shapes = marks(&layout, &picture, &live, &DARK);
     let lit = coloured(&shapes, DARK.roles.light_on);
-    assert_eq!(lit, [coloured(&still(&picture), DARK.roles.pitch)[2]]);
+    let [x, y, width, height] = coloured(&still(&picture), DARK.roles.pitch)[2];
+    let more = DARK.faces.phrase.lit;
+    assert_eq!(lit, [[x, y - more, width, height + 2.0 * more]]);
     assert_eq!(shapes.last().unwrap().fill(), packed(DARK.faces.now));
     let line = coloured(&shapes, DARK.faces.now)[0];
     assert!((line[0] + line[2] * 0.5 - layout.at(0.75, 0.0).x).abs() < 0.01);
@@ -116,4 +119,19 @@ fn the_names_stand_beside_their_notes() {
     };
     assert_eq!(labels(&layout, &one)[0].1.y, layout.at(0.0, 0.5).y);
     assert!(labels(&layout, &PhrasePicture::default()).is_empty());
+}
+
+/// A phrase with no note that can sound says why in the middle of the well. One
+/// with notes says nothing there.
+#[test]
+fn an_empty_phrase_says_why() {
+    let layout = layout();
+    assert_eq!(empty(&layout, &picture(2)), None);
+    let none = PhrasePicture {
+        empty: "No notes".into(),
+        ..PhrasePicture::default()
+    };
+    let (words, at) = empty(&layout, &none).unwrap();
+    assert_eq!(words, "No notes");
+    assert_eq!((at.x, at.y), (layout.area.width * 0.5, layout.area.height * 0.5));
 }

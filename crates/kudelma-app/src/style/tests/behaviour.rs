@@ -755,4 +755,9 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "HANG",
         "how high the bars hang from, as a share of the plot: the picture's own shape, not a size in px",
     ),
+    behaviour(
+        "crates/kudelma-app/src/faces/phrase.rs",
+        "SEMITONES",
+        "semitones in one unit of pitch: the signal's own scale",
+    ),
 ];

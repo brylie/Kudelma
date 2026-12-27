@@ -10537,6 +10537,16 @@
             "kind": "spacing"
           }
         }
+      },
+      "lit": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "How far a note that sounds reaches over the others, and under them.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
       }
     },
     "min": {

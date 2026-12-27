@@ -276,9 +276,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         note_steps: _,
         // What the slice, stems, and phrase faces hold between steps, read again
         // from the new patch's modules.
-        slice_steps: _,
-        stems_steps: _,
-        phrase_steps: _,
+        read_out_steps: _,
         // The runners' starts, noted again from the new patch's lamps.
         runner_fires: _,
         traces,

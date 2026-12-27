@@ -890,6 +890,8 @@ crate::group! {
         now: Stroke,
         /// The least room between two bar lines.
         bar_apart: Spacing,
+        /// How far a note that sounds reaches over the others, and under them.
+        lit: Spacing,
     }
 }
 

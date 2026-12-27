@@ -321,6 +321,7 @@ fn the_built_faces_match_their_archetype() {
         (note::STRUM.id, Notes),
         (note::VARIATION.id, Notes),
         (note::ARPEGGIATOR.id, Notes),
+        (kudelma_modules::seq::NOTE_CYCLE.id, Notes),
         (acoustic::BARS.id, Body),
         (acoustic::BELLS.id, Body),
         (acoustic::DRUM.id, Body),

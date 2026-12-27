@@ -22,6 +22,9 @@ pub struct PhrasePicture {
     pub names: [String; 2],
     /// How many semitones the highest note stands over the lowest.
     pub semitones: f32,
+    /// Why there is nothing to see, for a phrase with no note that can sound.
+    /// Empty for any other.
+    pub empty: String,
 }
 
 /// One note of a phrase.
@@ -69,10 +72,16 @@ fn height(layout: &FaceLayout, picture: &PhrasePicture, style: &Style) -> f32 {
     (semitone - notes.apart).min(notes.bar).max(notes.thin)
 }
 
-/// The bar of `note`. One that follows it at the same pitch stays apart from it.
-fn bar(layout: &FaceLayout, picture: &PhrasePicture, note: &PhraseNote, colour: Color, style: &Style) -> Shape {
+/// The bar of `note`, or the taller one it has while it sounds. One that follows
+/// it at the same pitch stays apart from it.
+fn bar(layout: &FaceLayout, picture: &PhrasePicture, note: &PhraseNote, sounds: bool, style: &Style) -> Shape {
     let notes = &style.faces.notes;
-    let height = height(layout, picture, style);
+    let (colour, more) = if sounds {
+        (style.roles.light_on, 2.0 * style.faces.phrase.lit)
+    } else {
+        (style.roles.pitch, 0.0)
+    };
+    let height = height(layout, picture, style) + more;
     let (from, to) = (layout.at(note.from, note.y), layout.at(note.to, note.y));
     let width = (to.x - from.x - notes.clear).max(notes.thin);
     let rect = Rect::new(Point::new(from.x, from.y - height * 0.5), Size::new(width, height));
@@ -108,18 +117,23 @@ pub(crate) fn build(layout: &FaceLayout, picture: &PhrasePicture, style: &Style,
         shapes.push(upright(layout, x, style.faces.grid_width, style.faces.grid));
     }
     for note in &picture.notes {
-        shapes.push(bar(layout, picture, note, style.roles.pitch, style));
+        shapes.push(bar(layout, picture, note, false, style));
     }
 }
 
-/// The live marks: the notes that sound, lit, and the "now" line over them.
+/// The live marks: the notes that sound, lit and taller, and the "now" line over them.
 pub(crate) fn marks(layout: &FaceLayout, picture: &PhrasePicture, live: &PhraseLive, style: &Style) -> Vec<Shape> {
     let lit = live.sounding.iter().filter_map(|&index| picture.notes.get(index));
-    let mut shapes: Vec<Shape> = lit
-        .map(|note| bar(layout, picture, note, style.roles.light_on, style))
-        .collect();
+    let mut shapes: Vec<Shape> = lit.map(|note| bar(layout, picture, note, true, style)).collect();
     shapes.push(upright(layout, live.place, style.faces.phrase.now, style.faces.now));
     shapes
+}
+
+/// The words of a phrase with no note that can sound, and the middle of the well,
+/// where they are centred.
+pub(crate) fn empty<'a>(layout: &FaceLayout, picture: &'a PhrasePicture) -> Option<(&'a str, Point)> {
+    let middle = Point::new(layout.area.x + layout.area.width * 0.5, layout.area.center_y());
+    (!picture.empty.is_empty()).then_some((picture.empty.as_str(), middle))
 }
 
 /// The names of the highest and the lowest note, each with the point its line's

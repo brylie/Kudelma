@@ -14,6 +14,11 @@ use std::time::Instant;
 /// Semitones in one unit of pitch, 0.1 per octave.
 const SEMITONES: f32 = 120.0;
 
+/// What a picture says in place of its notes when the phrase has none.
+const NO_NOTES: &str = "No notes";
+/// What it says when every note starts past the end, where none can sound.
+const PAST_THE_END: &str = "All notes are past the end";
+
 /// What `face` draws, if it is a phrase picture.
 fn draw_of(face: &FaceSpec) -> Option<PhraseDraw> {
     match face.draws {
@@ -59,6 +64,7 @@ fn picture(draw: &PhraseDraw, node: &Node, bars: u32, tempo: Tempo) -> PhrasePic
         return PhrasePicture {
             bars,
             beats,
+            empty: if notes.is_empty() { NO_NOTES } else { PAST_THE_END }.to_string(),
             ..PhrasePicture::default()
         };
     };
@@ -78,6 +84,7 @@ fn picture(draw: &PhraseDraw, node: &Node, bars: u32, tempo: Tempo) -> PhrasePic
         beats,
         names: [name(high), if span > 0.0 { name(low) } else { String::new() }],
         semitones: span * SEMITONES,
+        empty: String::new(),
     }
 }
 
@@ -98,11 +105,11 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, tempo: T
         1 => "1 note".to_string(),
         count => format!("{count} notes"),
     };
-    let parts = vec![
-        format!("{}.", d.name),
-        format!("{}, {count}.", length.value_text(bars)),
-        if round >= 0.5 { "Loops." } else { "Plays once." }.to_string(),
-    ];
+    let mut parts = vec![format!("{}.", d.name), format!("{}, {count}.", length.value_text(bars))];
+    if picture.empty == PAST_THE_END {
+        parts.push(format!("{PAST_THE_END}."));
+    }
+    parts.push(if round >= 0.5 { "Loops." } else { "Plays once." }.to_string());
     // The key is the picture itself: it changes when what is drawn or said does.
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     format!("{picture:?}{parts:?}").hash(&mut hasher);
@@ -190,7 +197,13 @@ impl crate::App {
                 read.and_then(|read| self.session.lights.get(&(id.0, widget, read)))
                     .is_some_and(|moving| *moving > 0.0)
             };
-            let behind = || self.session.phrase_steps.get(&(id.0, widget)).is_some_and(|s| s.behind);
+            let behind = || {
+                self.session
+                    .read_out_steps
+                    .phrase
+                    .get(&(id.0, widget))
+                    .is_some_and(|s| s.behind)
+            };
             scope.takes(id, &self.session.hierarchy) && (moves() || behind())
         })
     }
@@ -202,7 +215,7 @@ impl crate::App {
         let read: Vec<_> = faces(controller)
             .map(|(id, widget, ..)| ((id.0, widget), state_now(controller, id)))
             .collect();
-        let steps = &mut self.session.phrase_steps;
+        let steps = &mut self.session.read_out_steps.phrase;
         steps.retain(|key, _| read.iter().any(|(face, _)| face == key));
         read.into_iter()
             .map(|(key, state)| (key, steps.entry(key).or_default().take(state, reduced, now)))

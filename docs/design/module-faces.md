@@ -1392,24 +1392,26 @@ The [note picture](#the-note-picture) in its **phrase form**: a stored phrase ov
 - **The names of the highest and the lowest note** stand at the left, level with their notes, in a column of their own. *Why a column:* a name never covers a note. A phrase with one pitch has one name, and its notes stand in the middle.
 - **Every note is as high as the others:** 8 px, or less where a semitone is closer than that, and never under 3 px. *Why not its velocity, as on the note picture:* the notes here are for reading the tune. The [note editor](note-editor.md) shows velocity in a lane of its own.
 - **Only what can play is drawn.** A note that starts past the end is left out, and a note that crosses the end is cut there.
-- **A note that sounds** is `roles.light_on`, the green of a lamp. It is a note that a voice plays now: one whose voice a newer note took is not lit.
+- **A note that sounds** is `roles.light_on`, the green of a lamp. It is a note that a voice plays now: one whose voice a newer note took is not lit. It is also 2 px higher than the others (`faces.phrase.lit`, 1 px over and 1 px under). With a cable in Phase the line follows the cable also while Play is low. Nothing sounds then, so no note is lit.
 - **The "now" line** is `faces.now`, 2 px wide, over the notes. While a run waits it stands at the beginning. It stands at the beat that plays, also while something modulates Length: the picture is as long as Length was set, and the line stops at its end.
-- *Without colour:* the line crosses each note that sounds, or has just reached its start, so the green is never the only cue.
+- *Without colour:* a note that sounds is higher than the others, so the green is never the only cue. *Why the line is not enough:* it also crosses a note that lost its voice, or that its chance left out.
+- **A phrase with no note that can sound says why,** in the middle of the well, in `surfaces.text_dim`: "No notes", or "All notes are past the end". The line still runs over the words. *Why:* a player who hears nothing can then tell the reason.
 - **It is to look at only.** It has no handle.
 - **Drawing.** The notes, the bar lines, and the names are the still picture, built when the clip, Length, or the quarter notes in a bar change. The lit notes and the line come from the module's [read-out](telemetry.md#module-read-outs), the place and one bit for each note, and the overlay draws them. The app asks for frames only while the module says that its picture moves.
-- **Spoken:** the module, the length, the notes, and what Loop does: "Note Cycle. 2 bars, 9 notes. Loops." The notes past the end are not counted. S adds where it is: "In bar 2, 1 note sounds."
-- **Reduced motion:** the line and the lit notes step every 250 ms.
+- **Spoken:** the module, the length, the notes, and what Loop does: "Note Cycle. 2 bars, 9 notes. Loops." The notes past the end are not counted. If all are, it says so: "Note Cycle. 2 bars, no notes. All notes are past the end. Loops." S adds where it is: "In bar 2, 1 note sounds."
+- **Reduced motion:** the line and the lit notes step every 250 ms, together, from one reading.
 
 Acceptance:
 
 - [x] The notes stand inside the well, right of the names, and two notes of one pitch do not touch (`the_notes_stand_inside_the_well`).
 - [x] The bar lines never crowd, from 2 to 64 bars (`the_bar_lines_never_crowd`).
-- [x] A note that sounds is lit where it stands, and the line is on top (`a_note_that_sounds_is_lit_and_the_line_is_on_top`).
+- [x] A note that sounds is lit where it stands and is higher, and the line is on top (`a_note_that_sounds_is_lit_and_the_line_is_on_top`).
 - [x] The names stand level with their notes (`the_names_stand_beside_their_notes`), and the height fits the notes (`the_height_fits_the_notes`).
 - [x] The picture ends with the phrase (`the_picture_ends_with_the_phrase`).
 - [x] The words say the phrase, the loop, and where it is (`the_line_says_the_phrase_and_the_loop`, `the_live_part_says_where_it_is_and_what_sounds`).
-- [x] Reduced motion steps the picture (`reduced_motion_steps_the_picture`).
-- [x] The read-out lights the notes that a voice plays, and stands still with the phrase (`the_read_out_says_the_place_and_the_notes`).
+- [x] A phrase with no note that can sound says why (`an_empty_phrase_says_why`, `the_line_says_the_phrase_and_the_loop`).
+- [x] Reduced motion steps the line and the lit notes together (`reduced_motion_steps_the_picture`).
+- [x] The read-out lights the notes that a voice plays, and stands still with the phrase (`the_read_out_says_the_place_and_the_notes`). The lit notes are the ones under the line, forward and backward (`a_read_out_lights_the_notes_under_its_place`).
 
 ### The voice fan
 

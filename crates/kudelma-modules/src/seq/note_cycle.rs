@@ -179,7 +179,6 @@ pub(crate) const NOTE_CYCLE_STREAMS: Streams = Streams::of(&NOTE_CYCLE, 1);
 
 /// The notes the module holds: the player of the clip, the voices, and the
 /// chances.
-#[derive(Clone)]
 struct Voices {
     player: NotePlayer,
     allocator: Allocator,
@@ -235,7 +234,6 @@ fn id_of(pitch: f32) -> NoteId {
 }
 
 /// State for `core.seq.note-cycle`.
-#[derive(Clone)]
 struct NoteCycle {
     rate: f32,
     bars: f64,
@@ -400,21 +398,98 @@ impl Module for NoteCycle {
     }
 
     fn reset(&mut self) {
-        *self = Self {
-            bars: self.bars,
-            loops: self.loops,
-            mode: self.mode,
-            seed: self.seed,
-            ..Self::new(&ModuleConfig {
-                sample_rate: self.rate,
-                max_block: 0,
-            })
-        };
-        self.restart(self.seed);
+        // In place, as a panic resets on the audio thread and a new player
+        // allocates. Every field is named, so a new one does not build until it
+        // is reset or kept.
+        let Self {
+            rate: _,
+            bars: _,
+            loops: _,
+            mode: _,
+            seed,
+            active: _,
+            play,
+            reset,
+            own,
+            swept,
+            cabled,
+            voices,
+            lit,
+            ended,
+            place,
+            gates,
+            moving,
+            version,
+        } = self;
+        *play = EdgeDetector::new();
+        *reset = EdgeDetector::new();
+        *own = Own::new();
+        *swept = Swept::default();
+        *cabled = false;
+        voices.player.reset();
+        voices.allocator = Allocator::new(1);
+        *lit = BlockFlag::default();
+        *ended = BlockFlag::default();
+        *place = 0.0;
+        *gates = 0;
+        *moving = false;
+        *version = version.wrapping_add(1);
+        let seed = *seed;
+        self.restart(seed);
     }
 
     fn copy_state_from(&mut self, other: &dyn Module) -> bool {
-        kudelma_core::copy_state(self, other)
+        let Some(other) = other.as_any().downcast_ref::<Self>() else {
+            return false;
+        };
+        // Each field by itself, as a clone of the player allocates. Every one is
+        // named, so a new field does not build until it is copied.
+        let Self {
+            rate,
+            bars,
+            loops,
+            mode,
+            seed,
+            active,
+            play,
+            reset,
+            own,
+            swept,
+            cabled,
+            voices,
+            lit,
+            ended,
+            place,
+            gates,
+            moving,
+            version,
+        } = other;
+        let Voices {
+            player,
+            allocator,
+            chances,
+        } = voices;
+        self.voices.player.clone_from(player);
+        self.voices.allocator.clone_from(allocator);
+        self.voices.chances.clone_from(chances);
+        self.rate.clone_from(rate);
+        self.bars.clone_from(bars);
+        self.loops.clone_from(loops);
+        self.mode.clone_from(mode);
+        self.seed.clone_from(seed);
+        self.active.clone_from(active);
+        self.play.clone_from(play);
+        self.reset.clone_from(reset);
+        self.own.clone_from(own);
+        self.swept.clone_from(swept);
+        self.cabled.clone_from(cabled);
+        self.lit.clone_from(lit);
+        self.ended.clone_from(ended);
+        self.place.clone_from(place);
+        self.gates.clone_from(gates);
+        self.moving.clone_from(moving);
+        self.version.clone_from(version);
+        true
     }
 
     fn readout_version(&self) -> u32 {

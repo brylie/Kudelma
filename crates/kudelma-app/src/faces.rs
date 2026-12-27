@@ -1080,6 +1080,18 @@ pub(crate) fn voices(controller: &kudelma_core::Controller, id: ModuleId) -> u32
 mod counts;
 pub(crate) use counts::CountReset;
 
+/// What each picture of a module's read-out shows, held between its steps
+/// (telemetry.md, Module read-outs).
+#[derive(Debug, Default)]
+pub(crate) struct ReadOutSteps {
+    /// The slice faces.
+    pub(crate) slice: slice::SliceSteps,
+    /// The stems faces.
+    pub(crate) stems: stems::StemsSteps,
+    /// The phrase pictures.
+    pub(crate) phrase: phrase::PhraseSteps,
+}
+
 /// What the number lines read now, for a refresh of the panel values: each
 /// probed output's last sample, and each Divide's counts since its reset,
 /// by module.
