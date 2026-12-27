@@ -2,8 +2,8 @@
 
 use super::{hex, hexa};
 use crate::{
-    Badge, Bands, Cable, Canvas, CanvasText, ClockMark, Controls, Detail, FocusShape, Hover, Jack, Knob, Map,
-    ModulationLines, PanelEdit, Ring, RowHover, SelectPopup, Selection, Shadow, Tile, TraceLines, TypedField,
+    Badge, Bands, Cable, Canvas, CanvasText, ClockMark, Controls, Detail, FocusGlow, FocusShape, Hover, Jack, Knob,
+    Map, ModulationLines, PanelEdit, Ring, RowHover, SelectPopup, Selection, Shadow, Tile, TraceLines, TypedField,
 };
 use kudelma_ui_core::{Color, Weight};
 
@@ -37,12 +37,12 @@ pub(crate) const CANVAS: Canvas = Canvas {
     grid_dot_radius: 1.2,
     grid_dot_fade: 8.0,
     jack: Jack {
-        circle: 12.0,
-        diamond: 13.0,
-        pill: [8.0, 14.0],
-        square: 11.0,
-        stroke: 2.0,
-        hand: 2.0,
+        circle: 15.0,
+        diamond: 16.0,
+        pill: [10.0, 17.0],
+        square: 14.0,
+        stroke: 2.5,
+        hand: 2.5,
         corner: 1.0,
     },
     bands: Bands {
@@ -56,6 +56,10 @@ pub(crate) const CANVAS: Canvas = Canvas {
     ring: Ring { gap: 2.0, width: 1.5 },
     hover_ring: Ring { gap: 2.0, width: 1.5 },
     selection: Selection { edge: 2.0 },
+    focus_glow: FocusGlow {
+        blur: 24.0,
+        strength: 0.55,
+    },
     learn_armed_width: 2.0,
     learn_ready_width: 1.5,
     learn_ready_dash: [4.0, 3.0],

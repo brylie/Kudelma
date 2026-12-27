@@ -2,6 +2,7 @@
 
 use super::*;
 
+mod edges;
 pub(super) mod marks;
 pub(super) mod playing;
 mod pointed;
@@ -616,16 +617,20 @@ impl CanvasModel<'_> {
                     if steps.of(port.module) == Detail::HeaderAndJacks || !drawn.insert(port) {
                         continue;
                     }
-                    // The activity ring: a circle in light on, its gap from
+                    // The activity ring: its shape in light on, its gap from
                     // the jack where smallest (visual-system.md, How a jack
                     // is drawn). It grows with the jack, in world units.
                     if let (Some(centre), Some(view)) = (self.scene.port_position(port), self.scene.port(port)) {
                         // Its size follows the jack's, which is layout.
-                        let r = kudelma_style::DARK.activity_ring(view.shape) * 0.5;
-                        let rect = Rect::new(Point::new(centre.x - r, centre.y - r), Size::new(2.0 * r, 2.0 * r));
-                        overlay
-                            .shapes
-                            .push(marks::ring(rect, r, p.canvas.ring.width, p.roles.light_on));
+                        let layout = &kudelma_style::DARK;
+                        let ring = marks::jack_ring(
+                            centre,
+                            view.shape,
+                            layout.activity_ring(view.shape),
+                            p.canvas.ring.width,
+                            p.roles.light_on,
+                        );
+                        overlay.shapes.push(ring);
                     }
                 }
             }
@@ -708,37 +713,7 @@ impl CanvasModel<'_> {
 
         self.modulation_lines(state, lines, &mut overlay);
 
-        // A selected tile's edge turns white, its token's width on screen,
-        // over the tile's own edge; the tile is not rebuilt. Close up, the
-        // tile's edge is wider on screen than the token, so the white takes
-        // its width and no grey shows inside it.
-        let selected_edge = (p.canvas.selection.edge * px).max(p.canvas.tile.edge);
-        for id in self.selection.iter().filter(|_| !self.is_panel()) {
-            if let Some(module) = self.scene.module(*id) {
-                overlay.shapes.push(marks::ring(
-                    module.bounds(),
-                    p.canvas.tile.radius,
-                    selected_edge,
-                    p.roles.selection,
-                ));
-            }
-        }
-        // The tile the keyboard reached: the focus ring outside its white
-        // edge, with the gap between, unless a part of it has the focus
-        // (one ring at a time).
-        if let Some(id) = self.focused_tile
-            && self.selection.contains(&id)
-            && state.focus.control().is_none_or(|(module, _)| module != id)
-            && let Some(module) = self.scene.module(id)
-        {
-            let reach = (p.chrome.focus.gap + p.chrome.focus.width) * px;
-            overlay.shapes.push(marks::ring(
-                module.bounds().expand(reach),
-                p.canvas.tile.radius + reach,
-                p.chrome.focus.width * px,
-                p.roles.focus,
-            ));
-        }
+        self.tile_edges(state, &mut overlay);
         self.row_marks(state, &mut overlay);
         self.face_marks(state, &mut overlay);
         self.corner_marks(state, &mut overlay);
@@ -1121,14 +1096,11 @@ impl CanvasModel<'_> {
         if steps.of(port.module) == Detail::HeaderAndJacks {
             // Its gap and width are screen pixels, so the gap stays 2 px
             // when zoomed out.
-            let r = kudelma_style::DARK.hover_ring(shape, px) * 0.5;
-            let ring = Rect::new(Point::new(jack.x - r, jack.y - r), Size::new(2.0 * r, 2.0 * r));
-            overlay.shapes.push(marks::ring(
-                ring,
-                r,
-                p.canvas.hover_ring.width * px,
-                p.surfaces.control_edge,
-            ));
+            let size = kudelma_style::DARK.hover_ring(shape, px);
+            let width = p.canvas.hover_ring.width * px;
+            overlay
+                .shapes
+                .push(marks::jack_ring(jack, shape, size, width, p.surfaces.control_edge));
             return;
         }
         // With focus too, the outline sits inside the ring, by the ring's

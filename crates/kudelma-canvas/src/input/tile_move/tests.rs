@@ -45,7 +45,7 @@ fn press(canvas: &CanvasModel<'_>, state: &mut CanvasInput, tile: &ModuleView) -
 fn outline(canvas: &CanvasModel<'_>, state: &CanvasInput) -> Option<Rect> {
     let mut overlay = Overlay::default();
     canvas.landing_outline(state, state.camera.visible(VIEW.size()), &mut overlay);
-    let rects = overlay.shapes.iter().map(|shape| {
+    let rects = overlay.edges.iter().map(|shape| {
         let [x, y, width, height] = shape.rect();
         Rect { x, y, width, height }
     });

@@ -152,7 +152,7 @@ impl CanvasModel<'_> {
         let landing = state.tile_drag.iter().flat_map(TileDrag::landing);
         let landing = landing.chain(self.grown_outline(state));
         for tile in landing.filter(|tile| tile.intersects(visible)) {
-            overlay.shapes.extend(overlay::marks::dashed(
+            overlay.edges.extend(overlay::marks::dashed(
                 tile,
                 p.canvas.selection.edge * px,
                 on * px,

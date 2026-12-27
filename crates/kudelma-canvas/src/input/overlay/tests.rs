@@ -105,12 +105,8 @@ fn at(zoom: f32) -> CanvasInput {
 /// The overlay's shapes whose border is `colour`.
 fn ringed(overlay: &Overlay, colour: Color) -> Vec<Shape> {
     let colour = packed(colour);
-    overlay
-        .shapes
-        .iter()
-        .copied()
-        .filter(|s| s.border() == colour)
-        .collect()
+    let all = overlay.edges.iter().chain(&overlay.shapes);
+    all.copied().filter(|s| s.border() == colour).collect()
 }
 
 /// A shape's box as a `Rect`.
@@ -261,7 +257,7 @@ fn a_carrying_port_has_its_ring_and_an_unconnected_input_none() {
         );
         for ring in &rings {
             let r = rect_of(ring);
-            assert!((r.width - DARK.activity_ring(shape)).abs() < 1e-4, "{shape:?}");
+            assert!((r.width - DARK.activity_ring(shape).0).abs() < 1e-4, "{shape:?}");
             assert_eq!(ring.border_width(), DARK.canvas.ring.width);
             assert_eq!(ring.fill()[3], 0.0);
         }
@@ -675,7 +671,7 @@ fn far_out_hover_rings_the_jack_and_the_activity_ring_drops() {
         let width = rings[0].border_width();
         assert!(on_screen(width, zoom, DARK.canvas.hover_ring.width), "at {zoom}");
         // From the activity ring's outer edge to the hover ring's inner edge.
-        let gap = rect_of(&rings[0]).width * 0.5 - width - DARK.activity_ring(PortShape::Circle) * 0.5;
+        let gap = rect_of(&rings[0]).width * 0.5 - width - DARK.activity_ring(PortShape::Circle).0 * 0.5;
         assert!(on_screen(gap, zoom, DARK.canvas.hover_ring.gap), "gap at {zoom}");
         assert!(
             ringed(&overlay, DARK.roles.light_on).is_empty(),

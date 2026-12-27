@@ -69,6 +69,8 @@ crate::group! {
         hover_ring: (Ring),
         /// A selected tile's or cable's edge.
         selection: (Selection),
+        /// The soft light round the tile the keys are on.
+        focus_glow: (FocusGlow),
         /// The width of a control's outline while MIDI learn has it armed.
         learn_armed_width: Stroke,
         /// The width of the dashed ring round every control MIDI learn can
@@ -231,6 +233,17 @@ crate::group! {
     pub struct Selection {
         /// Its width, on a tile and on each side of a cable.
         edge: Stroke,
+    }
+}
+
+crate::group! {
+    /// The glow round the focus ring of a tile, behind every tile
+    /// (visual-system.md, Selection and focus).
+    pub struct FocusGlow {
+        /// How far its edge fades, half of it outside the ring, on screen.
+        blur: Size,
+        /// The share of the focus colour at the ring.
+        strength: Ratio,
     }
 }
 

@@ -661,3 +661,39 @@ fn a_groups_first_row_shows_with_its_heading() {
         assert!(shown.height >= full - 0.5, "{id}: {shown:?} is cut");
     }
 }
+
+/// The tile a module is added as shows the focus ring only after a key: a
+/// click on its row shows the white edge alone, Enter shows the ring too,
+/// and a drag of the tile by the pointer takes the ring away for good
+/// (visual-system.md, When each shows).
+#[test]
+fn only_a_key_shows_the_ring_on_an_added_tile() {
+    let ring = |ui: &Ui| {
+        assert!(ui.app().canvas_has_focus(), "the canvas has the keys");
+        let tile = *ui.app().session.selection.iter().next().expect("the added tile");
+        (tile, ui.app().canvas_model().tile_with_ring())
+    };
+    let mut ui = open();
+    ui.typewrite("svf");
+    let row = model(&ui).rows[highlight(&ui).unwrap()].id.clone();
+    let at = centre(&mut ui, &row);
+    ui.move_to(at);
+    click(&mut ui, kudelma_ui_core::PointerButton::Left);
+    ui.redraw();
+    assert_eq!(ring(&ui).1, None, "added by a click");
+
+    let mut ui = open();
+    ui.typewrite("svf");
+    tap(&mut ui, Key::Enter);
+    ui.redraw();
+    let (tile, ringed) = ring(&ui);
+    assert_eq!(ringed, Some(tile), "added by Enter");
+    let bounds = ui.app().session.scene.module(tile).unwrap().bounds();
+    let from = ui.canvas().to_window(kudelma_ui_core::Point::new(
+        bounds.center_x(),
+        bounds.y + kudelma_canvas::GRID * 0.5,
+    ));
+    let _ = ui.drag(from, from + kudelma_ui_core::Vector::new(200.0, 60.0), 4);
+    ui.redraw();
+    assert_eq!(ring(&ui), (tile, None), "dropped by the pointer");
+}

@@ -142,6 +142,18 @@ impl CanvasFrame {
                 items: numbers(&traces.fills),
             });
         }
+        for (name, shapes) in [
+            ("overlay.glows", &self.overlay.glows),
+            ("overlay.edges", &self.overlay.edges),
+        ] {
+            if !shapes.is_empty() {
+                lists.push(RecordList {
+                    name,
+                    colours: SHAPE,
+                    items: numbers(shapes),
+                });
+            }
+        }
         lists.push(RecordList {
             name: "overlay.cables",
             colours: CABLE,
