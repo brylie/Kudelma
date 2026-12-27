@@ -20,8 +20,6 @@ Plays a row of chords from its own lane, as notes on several voices, and moves e
 | **Reset** (`reset`) | gate | transport reset | A rising edge goes back to the first step, and in Clock mode the lane then waits for the next clock. With no cable, the transport's return to bar 1 resets it. |
 | **Select** (`select`) | modulation | 0 | 0 to 1 picks a step from the first to the last, in Select mode while the phase input has no cable. |
 | **Gate** (`gate`) | gate | play gate | A rise strikes the chord of the step and a fall releases it, so send a new gate to strike it again, and with no cable it follows play. |
-| **Velocity** (`velocity`) | modulation | 1 | The velocity of each new note, read when it starts. |
-| **Level** (`level`) | modulation | 0 | How loud each voice is, which Quietest mode uses to steal the quietest voice first. |
 
 ## Outputs
 
@@ -29,9 +27,6 @@ Plays a row of chords from its own lane, as notes on several voices, and moves e
 |---|---|---|---|
 | **Pitch** (`pitch`) | pitch | bipolar | The pitch of this voice's note. 0 is middle C. |
 | **Gate** (`gate`) | gate | unipolar | High while this voice holds a note. |
-| **Velocity** (`velocity`) | modulation | unipolar | The velocity of this voice's note, from 0 to 1. |
-| **Pressure** (`pressure`) | modulation | unipolar | Always 0. Chord Sequencer does not send pressure. |
-| **Timbre** (`timbre`) | modulation | unipolar | Always 0. Chord Sequencer does not send timbre. |
 
 ## Parameters
 
@@ -45,7 +40,7 @@ Plays a row of chords from its own lane, as notes on several voices, and moves e
 | **Spread** (`spread`) | 0 to 3, whole numbers | 0 | How far the notes open up over the octaves, for steps with no spread of their own. |
 | **Voice leading** (`voice_leading`) | Off or On | On | On: each chord after the first takes the inversion and octave that move its notes least from the chord before it in the lane. |
 | **Voices** (`voices`) | 1 to 16, whole numbers | 8 | With fewer voices than notes, the oldest note is stolen first, often the 7th. |
-| **Mode** (`mode`) | Oldest, Quietest, Legato, or Retrigger | Oldest | How notes steal voices, or how a single voice articulates notes. |
+| **Mode** (`mode`) | Oldest, Legato, or Retrigger | Oldest | How a single voice articulates notes. With more voices, the oldest note gives way. |
 | **Scale** (`scale`) | Patch or Own | Patch | Patch: scale steps and scale chords follow the patch's scale; Own: this module's own scale. |
 | **Scale root** (`root`) | 0 to 63, whole numbers | 0 | The note the own scale starts on, where Scale step 1 sits. |
 
@@ -82,7 +77,9 @@ Put it in front of a synth in place of MIDI Note, and it plays a row of chords o
 - **Gate**: with no cable, it follows play, so stopping the transport releases the chord. With a cable, a rise strikes the chord of the step and a fall releases it.
 - **Voice leading**, on for a new module, picks each chord's inversion so its notes move as little as they can from the chord before it in the lane. Notes two chords share stay, and the others move by small steps, so chords written by name connect smoothly with no inversions worked out by hand. The first chord of the lane keeps its own inversion, and every chord stays within half an octave of it, so a long row does not drift up or down. A step with its own inversion keeps it. Turn Voice leading off to play every chord as written.
 - **Invert** and **Spread** voice every step that has no voicing of its own; with Voice leading on, Invert reaches only the first chord. Invert moves the lowest notes up an octave; Spread, in the inspector, opens the chord over more octaves. **Octave** moves every chord.
-- **Voices** defaults to 8. With fewer voices than notes, a note is stolen by **Mode**. A stolen note stays silent until the next gate, or until it leaves the chord and comes back.
+- **Voices** defaults to 8. With fewer voices than notes, the oldest note gives way. For a choice of which one gives way, put a [Voice Assigner](core.voice.assign.md) after it. At 1 voice, **Mode** picks Legato or Retrigger.
+- **Velocity**: the row holds none, so each note plays at full velocity. For another one, cable a velocity straight to the module that plays the notes.
+- **A stolen note** stays silent until the next gate, or until it leaves the chord and comes back.
 
 ## Example patch
 

@@ -311,12 +311,16 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 #[test]
 fn the_built_faces_match_their_archetype() {
     use kudelma_core::FaceKind::{
-        Bar, Blend, Body, Chain, ChordKeys, Circle, Contour, Fan, Field, Fork, Lamps, LevelCurve, Notes, NumberLine,
-        Parts, PhaseRing, ResponseCurve, Rows, Slice, Slopes, Split, Splits, StateSpace, Sweep, Taps, TimeTrace,
-        Transfer, Voices, Waveform,
+        Bar, Blend, Body, Chain, ChordKeys, Circle, Contour, Fan, Field, Fork, Lamps, Lane, LevelCurve, Notes,
+        NumberLine, Parts, PhaseRing, ResponseCurve, Rows, Slice, Slopes, Split, Splits, StateSpace, Sweep, Taps,
+        TimeTrace, Transfer, Voices, Waveform,
     };
     let built = [
         (env::ENVELOPE.id, Contour),
+        (gate::REPEATER.id, Lane),
+        (clock::CLOCK.id, Lane),
+        (clock::QUANTISE.id, Lane),
+        (gate::SHAPER.id, Lane),
         (env::FUNCTION_GENERATOR.id, Contour),
         (kudelma_modules::phys::BOUNCE.id, StateSpace),
         (kudelma_modules::phys::BROWNIAN.id, StateSpace),
@@ -367,7 +371,6 @@ fn the_built_faces_match_their_archetype() {
         (phase::SPLIT.id, PhaseRing),
         (phase::COUPLED.id, PhaseRing),
         (phase::SPAN.id, Bar),
-        (clock::CLOCK.id, PhaseRing),
         (transport::TRANSPORT.id, Bar),
         (logic::COUNTER.id, Bar),
         (logic::DIVIDE.id, Bar),
@@ -658,7 +661,6 @@ fn the_phase_rings_have_exactly_their_handles() {
         (&phase::SPLIT, &[param!(phase::SPLIT, "parts")]),
         (&phase::COUPLED, &[]),
         (&phase::SHIFT, &[param!(phase::SHIFT, "offset")]),
-        (&clock::CLOCK, &[]),
         (&transport::TRANSPORT, &[]),
         (&gate::EUCLID, &[param!(gate::EUCLID, "rotation")]),
     ] {

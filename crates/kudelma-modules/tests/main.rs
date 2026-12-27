@@ -44,6 +44,7 @@ mod hot_patch;
 mod join;
 mod keyboard;
 mod live_changes;
+mod live_ports;
 mod markov_learner;
 mod matched_bell;
 mod math_stereo;

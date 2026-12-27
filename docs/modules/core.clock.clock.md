@@ -33,9 +33,9 @@ None.
 
 ## Panel
 
-12 by 7 grid units.
+12 by 8 grid units.
 
-- Phase ring face
+- Gates face
 - Knob: **Note length** (`note`)
 - Knob: **Width** (`width`)
 - Knob: **Swing** (`swing`)
@@ -54,6 +54,8 @@ Use Clock when something should happen at a musical rate: a beat for an envelope
 Note lengths in bars follow the time signature: in 7/8, 1 bar is 3.5 beats. Shorter note lengths do not: 1/4 is always one quarter note. Dotted is one and a half times as long, triplet two thirds as long.
 
 Stop works as a note-off: the gate goes low, the phase holds where it stopped, and the trigger does not fire. Start again from bar 1 and the gate rises on the first frame, so an envelope plays a new note. Start from the middle of a cycle and the gate waits for its next cycle. A reset to bar 1 fires once. Turning Note length moves the phase at once, but never fires a trigger or raises a gate by itself.
+
+The picture shows every gate until the pulses repeat: one bar at most note lengths, three at a dotted 1/4 in 4/4. White is now. **Width** sets how long each gate is, and **Swing** moves every second one.
 
 ## Swing
 
