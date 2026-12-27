@@ -3,7 +3,7 @@ use kudelma_core::{EngineConfig, ModuleId, OutputKey, OutputRef, ProbeKind};
 use std::collections::{BTreeMap, BTreeSet};
 
 mod lists;
-use kudelma_modules::{acoustic, chaos, clock, io, note, osc, phys, sample, transport};
+use kudelma_modules::{acoustic, chaos, clock, io, logic, note, osc, phys, sample, transport};
 use lists::{QUIET, STEADY};
 
 /// The test run: 2.2 seconds at 48 kHz.
@@ -269,4 +269,67 @@ fn the_values_exist() {
     assert!(!midi(&midi::CONTROLLER_IN).is_empty());
     assert!(!midi(&midi::KEY_STATE).is_empty());
     assert_eq!(midi(&kudelma_modules::display::NOTE_MONITOR).len(), 2);
+}
+
+/// Whether Memory's two gates and Out are high at the end of each 10 ms of
+/// its driven patch in mode `mode`, over a sheet's run of 1.1 s.
+fn memory_run(mode: f32) -> Vec<[bool; 3]> {
+    let mut patch = super::super::driven(&logic::MEMORY);
+    let saved = logic::MEMORY.saved("mode", mode);
+    patch.modules[0].params.insert("mode".to_owned(), saved);
+    let sources = ["a", "b"].map(|name| {
+        let cable = patch.cables.iter().find(|c| c.to == (MODULE, name.to_owned()));
+        cable.expect("a source").from.0
+    });
+    let config = EngineConfig::with_sample_rate(48_000.0);
+    let mut parts = patch.prepare(crate::registry(true), config, None).unwrap().parts;
+    let probes = [sources[0], sources[1], MODULE].map(|id| {
+        let output = OutputRef {
+            module: ModuleId(id),
+            port: 0,
+        };
+        parts.controller.add_probe(output, ProbeKind::Meter).unwrap()
+    });
+    parts.controller.commit().unwrap();
+    let step = 480;
+    let (mut left, mut right) = (vec![0.0; step], vec![0.0; step]);
+    let mut now = [false; 3];
+    (0..110)
+        .map(|_| {
+            parts.engine.process(&mut left, &mut right);
+            for reading in parts.telemetry.meters() {
+                if let Some(i) = probes.iter().position(|&probe| probe == reading.probe) {
+                    now[i] = reading.last > 0.5;
+                }
+            }
+            now
+        })
+        .collect()
+}
+
+/// A driven Memory shows its whole rule in a sheet's trace: all is low when
+/// the trace begins, and Out then follows from the rises in the picture, in
+/// each mode.
+#[test]
+fn a_driven_memory_shows_why_out_is_high() {
+    for mode in 0..3_u8 {
+        let run = memory_run(f32::from(mode));
+        assert!(run[..11].iter().all(|now| *now == [false; 3]), "mode {mode} starts low");
+        let (mut out, mut turns) = (false, 0);
+        for pair in run.windows(2) {
+            let [before, now] = [pair[0], pair[1]];
+            let [a, b] = [0, 1].map(|i| now[i] && !before[i]);
+            assert!(!(a && b), "the two never rise together");
+            out = match mode {
+                _ if mode < 2 && b => false,
+                0 if a => true,
+                1 if a => !out,
+                2 if b => now[0],
+                _ => out,
+            };
+            assert_eq!(now[2], out, "mode {mode}");
+            turns += u32::from(now[2] != before[2]);
+        }
+        assert!(turns >= 3, "mode {mode}: Out turned {turns} times");
+    }
 }
