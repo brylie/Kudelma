@@ -214,6 +214,58 @@ fn the_drift_wanders_slowly_by_a_few_cents() {
     assert!((2.2..3.2).contains(&deviation), "{deviation} cents");
 }
 
+/// The drift goes the same way at the same times at every sample rate, so
+/// Drift speed is in cents a second whatever the rate.
+#[test]
+fn the_drift_is_the_same_at_every_sample_rate() {
+    let settings = Settings {
+        drift: 1.0,
+        ..still(4.0, 0.0)
+    };
+    // Where four copies are at each tenth of a second.
+    let path = |rate: f32| -> Vec<f64> {
+        let mut unison = Unison::new(rate, 1);
+        let mut path = Vec::new();
+        for _ in 0..100 {
+            for _ in 0..(rate / 10.0) as usize {
+                unison.tick(settings, 0.001);
+            }
+            path.extend((0..4).filter_map(|copy| unison.shown(copy)).map(|(cents, _)| cents));
+        }
+        path
+    };
+    let at_48 = path(RATE);
+    for rate in [44_100.0, 192_000.0] {
+        let apart = at_48
+            .iter()
+            .zip(path(rate))
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0, f64::max);
+        assert!(apart < 0.05, "{rate} Hz: {apart} cents apart");
+    }
+}
+
+/// A number of copies that jumps, as a square wave on Unison makes it, takes
+/// the gains as long at every sample rate.
+#[test]
+fn the_gains_take_as_long_at_every_sample_rate() {
+    for rate in [44_100.0, RATE, 192_000.0] {
+        let mut unison = Unison::new(rate, 1);
+        unison.tick(still(1.0, 14.0), 0.004);
+        let there = |copies: &Copies| {
+            copies.iter().count() == 8
+                && copies
+                    .iter()
+                    .all(|copy| (copy.gain - 8.0_f32.sqrt().recip()).abs() < 1e-4)
+        };
+        let frames = (0..1_000)
+            .take_while(|_| !there(&unison.tick(still(8.0, 14.0), 0.004)))
+            .count();
+        let seconds = frames as f64 / f64::from(rate);
+        assert!((seconds / TICK_SECONDS - 1.0).abs() < 0.03, "{rate} Hz: {seconds} s");
+    }
+}
+
 /// No place ever jumps, whatever the settings do, a copy that leaves and
 /// comes back included.
 #[test]
@@ -316,8 +368,8 @@ fn one_copy_comes_home_to_the_plain_wave() {
     assert_eq!(unison.tick(still(4.0, 14.0), 0.004), first);
 }
 
-/// A note starts at the level of one sine, within a decibel for two and three
-/// copies and two for more, on every seed: no peak, and no hole.
+/// A note starts at the level of one sine, within 1.5 dB up to three copies
+/// and 2.5 dB for more, on every seed: no peak, and no hole.
 #[test]
 fn a_note_starts_at_the_level_of_one_sine() {
     for copies in counts() {

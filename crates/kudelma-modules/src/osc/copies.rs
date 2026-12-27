@@ -129,7 +129,7 @@ pub(super) struct Copied {
     /// The seed the copies run from: the modulated seed while an
     /// assignment is active, otherwise the knob's.
     active: u32,
-    /// The stream these copies run: the voice and side.
+    /// The stream these copies run, one for each voice.
     channel: usize,
     /// The phase cable's last value, for its step to the next; `None` while
     /// the own phase or the plain wave plays, and after a reset.

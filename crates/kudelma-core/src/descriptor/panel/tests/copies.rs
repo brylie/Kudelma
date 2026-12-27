@@ -42,6 +42,48 @@ fn a_widget_can_wait_for_an_amount() {
     }
 }
 
+/// A display waits for an amount by a check of its own: it may name an amount,
+/// and the registry turns down a choice and a parameter that is not there
+/// (panels.md, An amount as a condition).
+#[test]
+fn a_display_can_wait_for_an_amount() {
+    static PARAMS: [ParamSpec; 2] = [
+        param("count", 1.0, 8.0, 1.0, ""),
+        param("view", 0.0, 1.0, 0.0, "").integer().choices(&["Off", "On"]),
+    ];
+    const fn waits(on: &'static str) -> [Widget; 3] {
+        [
+            Widget::knob(0, 0, "count"),
+            Widget::toggle(3, 0, "view"),
+            Widget::meter(6, 0, "place").shown_above_min(on),
+        ]
+    }
+    static GOOD: [Widget; 3] = waits("count");
+    static A_CHOICE: [Widget; 3] = waits("view");
+    static NOTHING: [Widget; 3] = waits("nothing");
+    let descriptor = |widgets: &'static [Widget]| ModuleDescriptor {
+        params: &PARAMS,
+        panel: Panel::new(12, 6, widgets),
+        displays: &[DisplaySpec {
+            name: "place",
+            label: "Place",
+            description: "Where the contour is.",
+            kind: DisplayKind::Level,
+            range: DisplayRange::UNIT,
+            text: None,
+        }],
+        ..NAMED
+    };
+    let good = descriptor(&GOOD);
+    assert_eq!(good.check_panel(), Ok(()));
+    assert!(!good.is_widget_shown(&GOOD[2], &[1.0, 0.0]));
+    assert!(good.is_widget_shown(&GOOD[2], &[1.01, 0.0]));
+    for (refused, why) in [(&A_CHOICE, "only an amount"), (&NOTHING, "does not have")] {
+        let problem = descriptor(refused).check_panel().unwrap_err();
+        assert!(problem.contains(why), "{problem}");
+    }
+}
+
 /// A copies strip stands among the controls, after the module's own face, once
 /// (module-faces.md, The copies strip).
 #[test]

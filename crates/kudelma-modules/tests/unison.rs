@@ -7,10 +7,11 @@
 //! had no unison, bit for bit, which the reference renders check too.
 
 use kudelma_core::signal::pitch;
-use kudelma_core::{input, output, param};
-use kudelma_modules::osc::OSCILLATOR;
+use kudelma_core::{EngineConfig, OutputSafety, create_engine, input, output, param};
+use kudelma_modules::{io, lfo::LFO, osc::OSCILLATOR, register_all};
 use kudelma_test::{Harness, Signal};
 use std::f64::consts::TAU;
+use std::sync::Arc;
 
 /// The test rate.
 const RATE: f64 = 48_000.0;
@@ -109,6 +110,54 @@ fn block_size_does_not_matter_with_a_phase_cable() {
         .check_block_sizes();
 }
 
+/// The same with an LFO on each unison setting, through the engine. Unison
+/// leaves 1 and comes back to it in the middle of a block, again and again.
+#[test]
+fn block_size_does_not_matter_with_every_setting_modulated() {
+    let render = |block: usize| -> Vec<f32> {
+        let mut registry = kudelma_core::Registry::new();
+        register_all(&mut registry).expect("built-ins");
+        let config = EngineConfig {
+            output_safety: OutputSafety::Off,
+            ..EngineConfig::with_sample_rate(RATE as f32)
+        };
+        let mut parts = create_engine(Arc::new(registry), config);
+        let c = &mut parts.controller;
+        let oscillator = c.add_module(&OSCILLATOR).unwrap();
+        for (key, knob, hz, depth) in [
+            (param!(OSCILLATOR, "unison"), 1.0, 23.0, 0.6),
+            (param!(OSCILLATOR, "detune"), 50.0, 31.0, 0.5),
+            (param!(OSCILLATOR, "drift"), 0.5, 37.0, 0.5),
+            (param!(OSCILLATOR, "drift_speed"), 6.0, 41.0, 0.5),
+            (param!(OSCILLATOR, "seed"), 9.0, 11.0, 0.5),
+        ] {
+            let lfo = c.add_module(&LFO).unwrap();
+            c.set(lfo, param!(LFO, "rate"), hz).unwrap();
+            c.set(oscillator, key, knob).unwrap();
+            c.assign(lfo, output!(LFO, "out"), oscillator, key, depth).unwrap();
+        }
+        let audio = c.add_module(&io::AUDIO_OUT).unwrap();
+        c.connect_ports(
+            oscillator,
+            output!(OSCILLATOR, "out"),
+            audio,
+            input!(io::AUDIO_OUT, "in"),
+        )
+        .unwrap();
+        c.commit().unwrap();
+        let (mut left, mut right) = (vec![0.0; 24_000], vec![0.0; 24_000]);
+        for (left, right) in left.chunks_mut(block).zip(right.chunks_mut(block)) {
+            parts.engine.process(left, right);
+        }
+        left
+    };
+    let one = render(1);
+    assert!(rms(&one) > 0.1, "it plays");
+    for block in [7, 64, 512] {
+        assert_eq!(bits(&one), bits(&render(block)), "blocks of {block}");
+    }
+}
+
 /// From 1 to 8 copies, and between, the level stays within 1 dB. The detune is
 /// wide, so a few seconds hold many beats.
 #[test]
@@ -196,6 +245,55 @@ fn synced_copies_add_no_aliasing() {
         };
         let places: Vec<f64> = (0..4).map(|k| share(1.0, k as f32 / 8.0)).collect();
         let (one, eight) = (places.iter().fold(0.0, |a: f64, &b| a.max(b)), share(8.0, 0.0));
+        println!("{name}: one {places:?}, eight {eight:.1e}");
+        assert!(eight < one * 1.5, "{name}: {eight:e} against {one:e}");
+    }
+}
+
+/// The size of each tone from 20 Hz to 3 kHz, 4 Hz apart, in a quarter of a
+/// second at `rate`, from a Hann window.
+fn lows(samples: &[f32], rate: f64) -> Vec<f64> {
+    let n = samples.len() as f64;
+    (5..750)
+        .map(|bin| {
+            let turn = TAU * f64::from(bin * 4) / rate;
+            let k = 2.0 * turn.cos();
+            let (mut a, mut b) = (0.0, 0.0);
+            for (i, &x) in samples.iter().enumerate() {
+                let windowed = f64::from(x) * (1.0 - (TAU * i as f64 / n).cos());
+                (a, b) = (windowed + k * a - b, a);
+            }
+            2.0 * (a * a + b * b - k * a * b).max(0.0).sqrt() / n
+        })
+        .collect()
+}
+
+/// The same with a detune, whose copies move against the master. The sum
+/// then holds slow tones of its own below the master, which are no aliasing, so
+/// this takes what stands there beside a render at four times the rate.
+#[test]
+fn synced_and_detuned_copies_add_no_aliasing() {
+    for (name, shape) in [("Sine", 0.0), ("Saw", 2.0)] {
+        let folded = |copies: f32, place: f32| {
+            let at = |rate: f64| {
+                let synced = oscillator(shape, 5_000.0, copies)
+                    .sample_rate(rate as f32)
+                    .param(param!(OSCILLATOR, "detune"), 50.0)
+                    .param(param!(OSCILLATOR, "drift"), 0.0)
+                    .input(input!(OSCILLATOR, "sync"), Signal::phase(3_521.0))
+                    .input(input!(OSCILLATOR, "phase_mod"), Signal::constant(place))
+                    .seconds(0.25);
+                lows(&out(&synced), rate)
+            };
+            let (here, above) = (at(RATE), at(4.0 * RATE));
+            here.iter()
+                .zip(&above)
+                .map(|(a, b)| (a - b).powi(2))
+                .sum::<f64>()
+                .sqrt()
+        };
+        let places: Vec<f64> = (0..4).map(|k| folded(1.0, k as f32 / 8.0)).collect();
+        let (one, eight) = (places.iter().fold(0.0, |a: f64, &b| a.max(b)), folded(8.0, 0.0));
         println!("{name}: one {places:?}, eight {eight:.1e}");
         assert!(eight < one * 1.5, "{name}: {eight:e} against {one:e}");
     }

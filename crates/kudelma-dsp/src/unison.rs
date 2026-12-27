@@ -36,8 +36,8 @@
 //! [`HOME`] of its speed. Then [`Unison::is_plain`] is true, and a caller plays
 //! its wave as if there were no unison at all.
 //!
-//! The pitches and the gains are worked out every [`TICK_EVERY`] frames,
-//! counted from the start, so the block size does not matter. A pitch that
+//! The pitches and the gains are worked out every [`TICK_SECONDS`], in whole
+//! frames counted from the start, so the block size does not matter. A pitch that
 //! steps moves no place, so it never clicks. The gains move on straight lines.
 //! The number of copies is taken as it is: a caller that lets it jump smooths
 //! it first, as it does its other parameters.
@@ -84,12 +84,14 @@ pub const MOST_DRIFT: f64 = 20.0;
 /// The slowest and the fastest a copy wanders, in cents a second.
 pub const DRIFT_SPEEDS: [f64; 2] = [0.5, 50.0];
 
-/// How many frames apart the pitches and the gains are worked out: 0.7 ms at
-/// 48 kHz, far faster than any drift.
-pub const TICK_EVERY: u32 = 32;
+/// How far apart the pitches and the gains are worked out, in seconds: 32
+/// frames at 48 kHz, far faster than any drift. A gain takes this long to reach
+/// a new value, so it is a time, and a jump sounds the same at every rate.
+pub const TICK_SECONDS: f64 = 32.0 / 48_000.0;
 
 /// How much faster or slower than the shared phase the last copy runs on its
-/// way home: 5 cents.
+/// way home: 5 cents. Half a cycle, the farthest it can be, takes 172 cycles
+/// of the oscillator: 0.4 s at 440 Hz, and 9 s at 20 Hz.
 pub const HOME: f64 = 0.0029;
 
 /// How far a first place may be from its quarter cycle, in cycles, either way.
@@ -274,7 +276,8 @@ struct Voice {
 pub struct Unison {
     voices: [Voice; MOST_COPIES],
     seed: u32,
-    /// How long a tick is, in seconds.
+    /// How long a tick is, in frames and in seconds.
+    every: u32,
     tick_seconds: f64,
     /// How many copies play since the last tick.
     count: f32,
@@ -298,6 +301,7 @@ impl Unison {
         } else {
             1.0
         };
+        let every = (TICK_SECONDS * f64::from(rate)).round().max(1.0) as u32;
         let mut unison = Self {
             voices: core::array::from_fn(|_| Voice {
                 now: 0.0,
@@ -311,7 +315,8 @@ impl Unison {
                 slide: 0.0,
             }),
             seed,
-            tick_seconds: f64::from(TICK_EVERY) / f64::from(rate),
+            every,
+            tick_seconds: f64::from(every) / f64::from(rate),
             count: 1.0,
             until: 0,
             plain: true,
@@ -424,7 +429,7 @@ impl Unison {
             self.until = 0;
         }
         if self.until == 0 {
-            self.until = TICK_EVERY;
+            self.until = self.every;
             self.work_out(settings.held());
             if self.plain {
                 return Copies::PLAIN;
@@ -458,8 +463,7 @@ impl Unison {
         copies
     }
 
-    /// The number of copies, the pitches, and the gains for the next
-    /// [`TICK_EVERY`] frames.
+    /// The number of copies, the pitches, and the gains for the next tick.
     fn work_out(&mut self, settings: Settings) {
         let jump = self.fresh;
         self.fresh = false;
@@ -503,7 +507,7 @@ impl Unison {
             if jump {
                 voice.gain = voice.aim;
             }
-            voice.slide = (voice.aim - voice.gain) / TICK_EVERY as f32;
+            voice.slide = (voice.aim - voice.gain) / self.every as f32;
         }
     }
 }
