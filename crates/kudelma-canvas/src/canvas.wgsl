@@ -19,9 +19,16 @@
 // ---------------------------------------------------------------------------
 // Cables: cubic Bezier curves, built in the vertex shader.
 
-// Must match `CABLE_SEGMENTS` and `cable_curve` in `scene.rs`, which
-// hit-tests cables along the same curve.
-const SEGMENTS: u32 = 32u;
+// Must match `CABLE_SEGMENTS`, `cable_place`, and `cable_curve` in
+// `scene/cable.rs`, which hit-tests cables along the same curve.
+const SEGMENTS: u32 = 128u;
+
+// Where on the curve segment `i` ends, from 0 to 1. The segments are shorter
+// toward both ends, because that is where a cable bends.
+fn cable_place(i: u32) -> f32 {
+    let s = f32(i) / f32(SEGMENTS);
+    return s * s * (3.0 - 2.0 * s);
+}
 
 struct CableIn {
     // Start and end points in world units.
@@ -49,7 +56,7 @@ struct CableOut {
 fn vs_cable(@builtin(vertex_index) vi: u32, cable: CableIn) -> CableOut {
     let i = vi / 2u;
     let side = f32(vi & 1u) * 2.0 - 1.0;
-    let t = f32(i) / f32(SEGMENTS);
+    let t = cable_place(i);
 
     let p0 = cable.ends.xy;
     let p3 = cable.ends.zw;

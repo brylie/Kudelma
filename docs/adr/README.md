@@ -161,4 +161,5 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0109](0109-one-constant-for-a-number-or-a-level.md) | One Constant for a number or a level | Accepted |
 | [0110](0110-a-choice-may-pick-a-modules-icon.md) | A choice may pick a module's icon | Accepted |
 | [0111](0111-a-note-cycle-plays-one-phrase.md) | A Note Cycle plays one phrase, and a Phrase Sequencer plays several | Accepted |
+| [0112](0112-a-patch-counts-its-upgrades.md) | A patch counts the upgrades it has had | Accepted |
 <!-- adr-index end -->

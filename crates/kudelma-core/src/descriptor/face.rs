@@ -453,9 +453,6 @@ pub enum RingForm {
         /// True when the phase is the transport's, so the line says where
         /// it comes from: "from the transport" (Clock).
         from_transport: bool,
-        /// The gate output that is low while the phase stands still, so the
-        /// line says "Stopped." (Clock to Phase).
-        running: Option<&'static str>,
         /// The phase input whose cable the module follows. While it has
         /// one, a thin ring outside shows the phase that comes in (Phase
         /// Generator).
@@ -545,12 +542,11 @@ impl RingForm {
         }
     }
 
-    /// Every output it reads: its phase, or each runner's, and the gate that
-    /// says whether it runs.
+    /// Every output it reads: its phase, or each runner's.
     pub fn outputs(&self) -> Vec<&'static str> {
         match *self {
             Self::Runners { outputs, .. } => outputs.to_vec(),
-            _ => self.output().into_iter().chain(self.running()).collect(),
+            _ => self.output().into_iter().collect(),
         }
     }
 
@@ -562,14 +558,6 @@ impl RingForm {
             Self::Ratio { turn, .. } => vec![turn],
             Self::Split { parts_now, .. } => vec![parts_now],
             Self::Runners { fired, together, .. } => fired.into_iter().chain([together]).collect(),
-        }
-    }
-
-    /// The gate output that says whether its phase runs, if it has one.
-    pub fn running(&self) -> Option<&'static str> {
-        match *self {
-            Self::One { running, .. } => running,
-            _ => None,
         }
     }
 }
@@ -1082,13 +1070,34 @@ pub enum BarDraw {
         /// means the last. `None` for a plain count.
         fires: Option<&'static str>,
     },
+    /// The bars of a span, a box for each, from Phase Span (module-faces.md,
+    /// The bars of a span).
+    Span {
+        /// The display value of the bars played so far, or
+        /// [`BarDraw::WAITS`] or [`BarDraw::DONE`].
+        place: &'static str,
+        /// The display value of how many bars the span that plays has,
+        /// which modulation and a run already started can make another
+        /// number than the set one.
+        now: &'static str,
+        /// The display value that is 1 while the transport runs.
+        running: &'static str,
+        /// The whole-number parameter that says how many bars there are.
+        bars: &'static str,
+    },
 }
 
 impl BarDraw {
+    /// The place of a span that waits for its start.
+    pub const WAITS: f32 = -1.0;
+
+    /// The place of a span that ran once and is over.
+    pub const DONE: f32 = -2.0;
+
     /// The display value of the transport's place, if it draws one.
     pub const fn place(&self) -> Option<&'static str> {
         match self {
-            Self::Transport { place, .. } => Some(place),
+            Self::Transport { place, .. } | Self::Span { place, .. } => Some(place),
             Self::Steps { .. } => None,
         }
     }
@@ -1097,7 +1106,7 @@ impl BarDraw {
     pub const fn beat(&self) -> Option<&'static str> {
         match self {
             Self::Transport { beat, .. } => *beat,
-            Self::Steps { .. } => None,
+            Self::Steps { .. } | Self::Span { .. } => None,
         }
     }
 
@@ -1108,6 +1117,7 @@ impl BarDraw {
         match self {
             Self::Transport { beat, .. } => *beat,
             Self::Steps { step, .. } => Some(step),
+            Self::Span { .. } => None,
         }
     }
 }

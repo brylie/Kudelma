@@ -59,7 +59,9 @@ impl App {
         });
         let watch = Watch {
             levels: above.chain([(shown.clone(), sizes(&self.session.scene))]).collect(),
-            modes: scene::mode_key(&self.session.controller),
+            // The modes the tiles were built with. The controller can hold a
+            // value from MIDI that is not on the canvas yet.
+            modes: self.session.mode_key.clone(),
         };
         self.session.growth.watch = Some(watch);
     }
@@ -129,6 +131,7 @@ impl App {
                 self.session.scene.move_modules(&[id], by);
                 let growth = &mut self.session.growth;
                 growth.shown = (growth.shown.0 + 1, Some(GrownTile { from: after, to }));
+                self.session.patch_map.reorder(&self.session.scene);
             }
             let name = &names[i];
             let up = self.session.level.0.len().saturating_sub(level.0.len());

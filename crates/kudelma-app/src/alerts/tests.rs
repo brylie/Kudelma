@@ -49,7 +49,7 @@ fn a_stopped_recording_is_reported_once() {
 /// reads.
 #[test]
 fn the_status_line_is_replaced_and_added_to() {
-    let mut alerts = Alerts::with_notes("opened drone.ron".to_string());
+    let mut alerts = Alerts::with_status(LoadStatus::Warning("opened drone.ron".to_string()));
     assert_eq!(alerts.severity(), Severity::Warning);
     alerts.say("opened drone.ron");
     assert_eq!(alerts.severity(), Severity::Normal);
@@ -58,7 +58,10 @@ fn the_status_line_is_replaced_and_added_to() {
     assert_eq!(alerts.severity(), Severity::Normal);
     alerts.append_warning("; table full");
     assert_eq!(alerts.severity(), Severity::Warning);
-    assert_eq!(Alerts::with_notes(String::new()).severity(), Severity::Normal);
+    assert_eq!(
+        Alerts::with_status(LoadStatus::Warning(String::new())).severity(),
+        Severity::Normal
+    );
 }
 
 /// An error stays kept after a later info or warning message, and the bar's
@@ -200,7 +203,7 @@ fn kept_errors_stay_for_the_next_patch() {
     let mut alerts = Alerts::default();
     alerts.error(Cause::AudioOutput, "lost");
     alerts.error(Cause::AudioInput, "old input error");
-    alerts.begin_patch(String::new());
+    alerts.begin_patch(LoadStatus::Warning(String::new()));
     alerts.error(Cause::AudioInput, "new input error");
     alerts.error(Cause::Other, "the recording stopped");
     let kept: Vec<_> = alerts.kept().iter().map(|kept| kept.text.as_str()).collect();
@@ -220,7 +223,7 @@ fn a_new_patch_starts_the_rest_again() {
     assert!(alerts.recording_stopped(), "the first report");
     assert!(!alerts.recording_stopped(), "only once");
 
-    alerts.begin_patch("a load note".to_string());
+    alerts.begin_patch(LoadStatus::Warning("a load note".to_string()));
 
     assert_eq!(alerts.status(), "a load note");
     assert_eq!(alerts.severity(), Severity::Warning);

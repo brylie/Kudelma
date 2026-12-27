@@ -364,3 +364,69 @@ fn repeat_ends_each_span_where_the_next_begins() {
     assert_eq!(played.starts, [0, 2_000, 4_000]);
     assert_eq!(played.ends, [2_000, 4_000]);
 }
+
+/// What `m` publishes for its face: the bars played, the bars it has, and
+/// whether the transport runs.
+fn published(m: &dyn Module) -> [f32; 3] {
+    let mut values = [0.0; 5];
+    m.displays(&mut values);
+    [values[2], values[3], values[4]]
+}
+
+/// In Repeat the face reads how many bars have played, also while the
+/// transport stands, the same at every block size.
+#[test]
+fn the_face_reads_the_bars_played() {
+    for block in [1, 77, 512] {
+        let mut m = module(8.0);
+        // One frame past 2 bars and 1 beat: a beat is 500 frames.
+        play(
+            m.as_mut(),
+            &mut Played::default(),
+            slow(120.0, 0.0, true),
+            4_501,
+            &[],
+            block,
+        );
+        assert_eq!(published(m.as_ref()), [2.25, 8.0, 1.0], "block {block}");
+        play(
+            m.as_mut(),
+            &mut Played::default(),
+            slow(120.0, 9.0, false),
+            100,
+            &[],
+            block,
+        );
+        assert_eq!(published(m.as_ref()), [2.25, 8.0, 0.0], "block {block}");
+    }
+}
+
+/// In Once the face reads that it waits, then the bars of the run with the
+/// length the run began with, and then that it is over. A return to bar 1
+/// makes it wait again.
+#[test]
+fn the_face_reads_a_run() {
+    let mut m = once(1.0);
+    let run = |m: &mut Box<dyn Module>, position: f64, frames: usize, at: &[usize]| {
+        play(
+            m.as_mut(),
+            &mut Played::default(),
+            slow(120.0, position, true),
+            frames,
+            at,
+            77,
+        );
+        published(m.as_ref())
+    };
+    assert_eq!(run(&mut m, 0.0, 500, &[]), [BarDraw::WAITS, 1.0, 1.0]);
+    assert_eq!(run(&mut m, 1.0, 1_001, &[0]), [0.5, 1.0, 1.0]);
+    m.set_param(SpanPhase::BARS, 4.0);
+    assert_eq!(
+        run(&mut m, 1.0 + 1_001.0 / 500.0, 500, &[])[1],
+        1.0,
+        "the run keeps its length"
+    );
+    assert_eq!(run(&mut m, 1.0 + 1_501.0 / 500.0, 600, &[])[0], BarDraw::DONE);
+    m.reset();
+    assert_eq!(run(&mut m, 0.0, 1, &[])[0], BarDraw::WAITS);
+}

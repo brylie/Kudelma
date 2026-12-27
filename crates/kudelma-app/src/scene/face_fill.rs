@@ -449,6 +449,26 @@ pub(super) fn fill_bar(
     }
 }
 
+/// Sets the gap a time trace that follows a clock says (module-faces.md, A
+/// clock's gap), and nothing on any other face.
+fn set_gap(
+    values: &mut PanelValues,
+    hierarchy: &Hierarchy,
+    (id, _, index, face): (ModuleId, &kudelma_core::Node, usize, &kudelma_core::FaceSpec),
+    readings: &crate::faces::FaceReadings,
+) {
+    let Some(name) = face.time_trace().and_then(|draw| draw.gap) else {
+        return;
+    };
+    let read = face.reads.iter().position(|read| *read == name);
+    let seconds = read.and_then(|read| readings.reads.get(&(id.0, index, read)));
+    let gap = seconds.map_or_else(Default::default, |&s| crate::faces::time_trace::gap(s));
+    let slot = hierarchy.slot_of_part(id);
+    for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
+        values.set_gap_live(tile, index, gap.clone());
+    }
+}
+
 /// Sets a lamp column's picture, description, and how lit each cell is
 /// (module-faces.md, The lamp column). The cells are built again only when
 /// the count changes; which is lit is a live value.
@@ -1343,6 +1363,7 @@ pub(super) fn fill_any_face(
     let motion = (reduced, readings.held_axes.get(&(id.0, index)).copied());
     fill_face(values, controller, hierarchy, face, read, motion);
     set_running_edge(values, hierarchy, face, readings);
+    set_gap(values, hierarchy, face, readings);
     // A taps face's tail, or a map's rule, at the modulated values, dashed
     // over the set one, and a slopes face's line for the choice that plays.
     if dashes_modulated(&spec.draws) {

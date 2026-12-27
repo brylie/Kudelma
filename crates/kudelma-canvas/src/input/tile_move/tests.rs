@@ -103,3 +103,57 @@ fn a_drag_back_to_an_old_overlap_moves_nothing() {
     let events = send(&canvas, &mut state, PointerEvent::Released(PointerButton::Left), from);
     assert_eq!(events, [CanvasEvent::GestureEnd]);
 }
+
+/// A tile that MIDI makes larger while another is dragged is not landed on:
+/// the release goes by the sizes of that moment, also for the dragged tile.
+#[test]
+fn a_release_goes_by_the_sizes_of_that_moment() {
+    // A larger panel, as a setting gives it.
+    let larger = |tile: ModuleView| {
+        let mut large = tile.clone();
+        (large.panel.width, large.panel.height) = (30, 20);
+        assert!(large.bounds().width > tile.bounds().width + 2.0 * GRID);
+        large
+    };
+    let step = Vector::new(0.0, GRID);
+    let (near, far) = (tile(1, 0.0), tile(2, 20.0 * GRID));
+    // Beside the other tile, one step from it.
+    let beside = far.bounds().x - GRID - near.bounds().width;
+    let near = tile(1, beside);
+    for grown in [1, 2] {
+        let scene = Scene::new(vec![near.clone(), far.clone()], Vec::new());
+        let selected = BTreeSet::from([1]);
+        let mut state = CanvasInput::default();
+        let canvas = CanvasModel::new(&scene, &selected);
+        let from = press(&canvas, &mut state, &near);
+        send(&canvas, &mut state, PointerEvent::Moved, from + step);
+        assert_eq!(outline(&canvas, &state), None, "a free place");
+        // The canvas is given the larger tile, and the moved one.
+        let mut tiles = vec![near.clone(), far.clone()];
+        tiles[0].position += step;
+        let i = grown - 1;
+        tiles[i] = larger(tiles[i].clone());
+        if grown == 2 {
+            // It grows to the left, over the dragged tile.
+            tiles[i].position -= Vector::new(10.0 * GRID, 0.0);
+        }
+        let scene = Scene::new(tiles.clone(), Vec::new());
+        let canvas = CanvasModel::new(&scene, &selected);
+        let events = send(
+            &canvas,
+            &mut state,
+            PointerEvent::Released(PointerButton::Left),
+            from + step,
+        );
+        let [CanvasEvent::Move { ids, delta }, CanvasEvent::GestureEnd] = events.as_slice() else {
+            panic!("no landing: {events:?}");
+        };
+        assert_eq!(ids, &[1]);
+        let dropped = tiles[0].bounds();
+        let landed = Rect::new(dropped.position() + *delta, dropped.size());
+        assert!(
+            is_free(&[landed], &[tiles[1].bounds()]),
+            "tile {grown} grew: {landed:?}"
+        );
+    }
+}

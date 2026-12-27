@@ -428,6 +428,7 @@ impl CanvasModel<'_> {
             module,
             widget,
             drag,
+            moved,
             due,
             ..
         } = &state.interaction
@@ -435,7 +436,12 @@ impl CanvasModel<'_> {
             return;
         };
         let (module, widget) = (*module, *widget);
-        let painting = matches!(drag, GridDrag::Paint { .. } | GridDrag::Draw { .. });
+        // A press on the root's bar may still be a click, which moves nothing.
+        let painting = match drag {
+            GridDrag::Paint { .. } | GridDrag::Draw { .. } => true,
+            GridDrag::Root { .. } => *moved,
+            _ => false,
+        };
         let side = match (self.grid_now(state, module, widget), world) {
             (Some((view, place, data)), Some(world)) if painting && view.can_scroll(data) => {
                 let side = view.beside(place, world.x);
@@ -502,6 +508,10 @@ impl CanvasModel<'_> {
                 };
                 *last = edge;
                 edit
+            }
+            GridDrag::Root { last } if *last != edge => {
+                *last = edge;
+                GridEdit::Root { lane, step: edge }
             }
             GridDrag::Draw { last } if *last != (edge, value) => {
                 let edit = GridEdit::Draw {

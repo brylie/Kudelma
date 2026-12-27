@@ -326,11 +326,15 @@ pub fn next_free(group: &[Rect], others: &[Rect], by: Vector) -> Vector {
 /// of a neighbour. A tile that already covers another is not held back by
 /// that one.
 pub fn free_size(tile: Rect, wished: Size, others: &[Rect]) -> Size {
-    // The furthest the tile may reach before `other`, on each axis. A gap
-    // that is already smaller than a step stays as it is.
-    let room = |at: f32, length: f32, other: f32| {
+    let hair = HAIR as f32 * GRID;
+    let full = Rect::new(tile.position(), wished);
+    // The furthest the tile may reach before `other`, on each axis. An axis
+    // whose gap is the room the two need, also when that is less than a
+    // step, holds them apart with the length the tile has. On an axis with
+    // a smaller gap, the tile would have to get shorter for that.
+    let room = |at: f32, length: f32, other: f32, needed: f32| {
         let steps = ((other - GRID - at) / GRID + HAIR as f32).floor() * GRID;
-        if other + HAIR as f32 >= at + length {
+        if other - (at + length) >= needed - hair {
             steps.max(length)
         } else {
             steps
@@ -338,11 +342,14 @@ pub fn free_size(tile: Rect, wished: Size, others: &[Rect]) -> Size {
     };
     let limits: Vec<(f32, f32)> = others
         .iter()
-        .filter(|other| {
-            let full = Rect::new(tile.position(), wished);
-            full.expand(GRID - HAIR as f32).intersects(**other)
+        .map(|other| (other, needed(Some(tile), *other)))
+        .filter(|(other, needed)| gap(full, **other) < needed - hair)
+        .map(|(other, needed)| {
+            (
+                room(tile.x, tile.width, other.x, needed),
+                room(tile.y, tile.height, other.y, needed),
+            )
         })
-        .map(|other| (room(tile.x, tile.width, other.x), room(tile.y, tile.height, other.y)))
         .filter(|(width, height)| *width >= tile.width || *height >= tile.height)
         .collect();
     // Growing on neither side always fits.

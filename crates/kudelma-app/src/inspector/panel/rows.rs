@@ -97,9 +97,7 @@ fn last(id: &UiId) -> IdKey {
 /// each parameter's row, Drives, and its ports.
 pub(super) fn module(m: &ModuleRows, shown: Shown) -> Element {
     let looks = shown.looks;
-    let name = Element::text(m.name.clone(), style::HEADING_TEXT)
-        .colour(looks.text)
-        .width(Length::FILL);
+    let name = given_name(&m.name, style::HEADING_TEXT).colour(looks.text);
     // The family icon before the name, or the choice_icon of the header,
     // decorative: the name says the module, and its description the family
     // (round G, G27; ADR-0110).
@@ -338,6 +336,8 @@ fn text_row(row: &TextRow, looks: Looks) -> Element {
         .padding(style::FIELD_PADDING)
         .sunk_field()
         .width(Length::FILL)
+        // A long text scrolls in the field, and never pushes Apply out.
+        .min_width(0.0)
         .key("field")
         .takes_first(ESCAPE)
         .access(Access::new(Role::TextInput, row.label))
@@ -371,6 +371,8 @@ fn drives(groups: &[DrivesGroup], looks: Looks) -> Element {
             let colour = if line.enabled { looks.text } else { looks.quiet };
             lines.push(
                 Element::text(line.text.clone(), style::SMALL_TEXT)
+                    .cut_middle()
+                    .hover_text(line.text.clone())
                     .colour(colour)
                     .padding(Padding::symmetric(style::SPACE_TIGHT, style::SPACE_ROW))
                     .width(Length::FILL)
@@ -630,6 +632,18 @@ fn label(text: &str, full: &str, hover: String, drags: bool, tip: bool, looks: L
         .key(super::super::ids::LABEL)
         .hover_text(hover);
     if drags { label.drag_source() } else { label }
+}
+
+/// A name a player or a patch gives, in the line's own colour, filling the
+/// room its line has left: too long, it is cut in its middle, with the whole
+/// name in its hover text, so what ends the line always fits
+/// (visual-system.md, The inspector, The label gives way first).
+fn given_name(words: &str, text: kudelma_ui_core::TextStyle) -> Element {
+    Element::text(words.to_owned(), text)
+        .cut_middle()
+        .width(Length::FILL)
+        .key(super::super::ids::LABEL)
+        .hover_text(words)
 }
 
 /// The label line: the label, with the description and the patch name in
@@ -944,13 +958,18 @@ fn midi(module: u32, p: &ParamRow, label: &str, learn: Option<(bool, &str)>, loo
             let name = format!("Learn {label} {detail}").trim_end().to_string();
             line.push(
                 Element::row([
-                    Element::text(label.to_string(), style::BODY_TEXT).width(Length::FILL),
+                    // Its hover text is the button's: a part with its own
+                    // would take the button's press.
+                    Element::text(label.to_owned(), style::BODY_TEXT)
+                        .cut_middle()
+                        .width(Length::FILL),
                     Element::text(detail.to_string(), style::BODY_TEXT),
                 ])
                 .padding(style::BUTTON_PADDING)
                 .radius(role.tokens().radius)
                 .looks(role.looks())
                 .width(Length::FILL)
+                .hover_text(label)
                 .key("learn")
                 .focusable()
                 .takes_first(ESCAPE)
@@ -1136,9 +1155,7 @@ fn card(a: &AssignmentRow, pins: usize, looks: Looks) -> Element {
             // The track alone: the source beside it says what it turns on
             // (designer, 2026-12-19).
             crate::switch::switch(style::SWITCH_LOOK, "Modulation on", "", a.enabled).key("on"),
-            Element::text(a.source.clone(), style::BODY_TEXT)
-                .colour(looks.text)
-                .width(Length::FILL),
+            given_name(&a.source, style::BODY_TEXT).colour(looks.text),
             crate::sidebar::remove_button("remove", format!("Remove modulation from {}", a.source)),
         ])
         .spacing(style::SPACE_SMALL)
@@ -1268,6 +1285,8 @@ pub(super) fn unknown(m: &UnknownRows, looks: Looks) -> Element {
         "This version of Kudelma does not have this module. It makes no sound. Its settings are kept and saved.";
     let mut parts = vec![
         Element::text(m.kind.clone(), style::HEADING_TEXT)
+            .cut_middle()
+            .hover_text(m.kind.clone())
             .colour(looks.text)
             .key("kind")
             .access(Access::label(m.kind.clone())),
@@ -1279,6 +1298,7 @@ pub(super) fn unknown(m: &UnknownRows, looks: Looks) -> Element {
                 .padding(style::FIELD_PADDING)
                 .sunk_field()
                 .width(Length::FILL)
+                .min_width(0.0)
                 .key("label")
                 .takes_first(ESCAPE)
                 .access(Access::new(Role::TextInput, "Label")),
@@ -1303,9 +1323,7 @@ pub(super) fn unknown(m: &UnknownRows, looks: Looks) -> Element {
         };
         list.push(
             Element::row([
-                Element::text(words.clone(), style::SMALL_TEXT)
-                    .colour(looks.text)
-                    .width(Length::FILL),
+                given_name(words, style::SMALL_TEXT).colour(looks.text),
                 remove("remove", "Remove link"),
             ])
             .align_y(Align::Center)
@@ -1340,6 +1358,8 @@ pub(super) fn slot(s: &SlotRows, shown: Shown) -> Element {
     let role = format!("Slot for {}", s.role);
     let mut parts = vec![
         Element::text(s.name.clone(), style::HEADING_TEXT)
+            .cut_middle()
+            .hover_text(s.name.clone())
             .colour(looks.text)
             .key("name")
             .access(Access::label(s.name.clone())),
@@ -1350,12 +1370,13 @@ pub(super) fn slot(s: &SlotRows, shown: Shown) -> Element {
     parts.push(
         Element::row([
             Element::text("Part", style::BODY_TEXT).colour(looks.text),
-            Element::select(Select::new("Part", names, current, looks.select))
+            Element::select(Select::new("Part", names, current, looks.select).cut_middle())
                 .width(Length::Shrink)
                 .key("part"),
         ])
         .spacing(style::SPACE_ROW)
-        .align_y(Align::Center),
+        .align_y(Align::Center)
+        .width(Length::FILL),
     );
     if let Some(note) = &s.note {
         parts.push(body(note, looks.quiet).key("note").access(Access::label(note.clone())));
@@ -1533,9 +1554,9 @@ fn remove(key: &'static str, what: &'static str) -> Element {
 }
 
 /// The mode rows (sub-patches.md, The editor for modes): the Mode select;
-/// for a layer or a select, its members, each with Open, Up, Down, and
-/// Remove (`<t>/members/<member>/…`), and Add member; for a stack, Copies,
-/// Stereo spread, and each spread's slider (`<t>/spread/<name>`).
+/// for a layer or a select, its members, each with its name and
+/// under it Open, Up, Down, and Remove, a × (`<t>/members/<member>/…`), and
+/// Add member; for a stack, Copies, Stereo spread, and each spread's slider (`<t>/spread/<name>`).
 fn mode_rows(s: &super::super::SubPatchRows, looks: Looks) -> Vec<Element> {
     let mut parts = Vec::new();
     let modes = kudelma_patch::Mode::ALL;
@@ -1556,10 +1577,9 @@ fn mode_rows(s: &super::super::SubPatchRows, looks: Looks) -> Vec<Element> {
         let mut members = vec![Element::text("Members", style::BODY_TEXT).colour(looks.quiet)];
         for (n, member) in s.members.iter().enumerate() {
             let name = format!("{}. {}", n + 1, member.name);
-            let line = Element::row([
-                Element::text(name.clone(), style::BODY_TEXT)
-                    .colour(looks.text)
-                    .width(Length::FILL),
+            // The buttons go under the name: beside it, they would leave a
+            // name no room.
+            let buttons = Element::row([
                 button_named(
                     "open",
                     "Open",
@@ -1581,19 +1601,17 @@ fn mode_rows(s: &super::super::SubPatchRows, looks: Looks) -> Vec<Element> {
                     ButtonRole::Secondary,
                     n < last,
                 ),
-                button_named(
-                    "remove",
-                    "Remove",
-                    format!("Remove {}", member.name),
-                    ButtonRole::Secondary,
-                    true,
-                ),
+                Element::space(Length::FILL, Length::Shrink),
+                crate::sidebar::remove_button("remove", format!("Remove {}", member.name)),
             ])
-            .spacing(style::SPACE_GAP)
+            .spacing(style::SPACE_SMALL)
             .align_y(Align::Center)
-            .width(Length::FILL)
-            .key(member.id)
-            .access(Access::new(Role::Group, name));
+            .width(Length::FILL);
+            let line = Element::column([given_name(&name, style::BODY_TEXT).colour(looks.text), buttons])
+                .spacing(style::SPACE_TIGHT)
+                .width(Length::FILL)
+                .key(member.id)
+                .access(Access::new(Role::Group, name));
             members.push(line);
         }
         parts.push(
@@ -1641,12 +1659,17 @@ fn mode_rows(s: &super::super::SubPatchRows, looks: Looks) -> Vec<Element> {
                 let percent = crate::modulation::percent_text(spread.amount);
                 spreads.push(
                     Element::row([
-                        Element::text(spread.name.clone(), style::BODY_TEXT).colour(looks.text),
+                        // As wide as its words, and cut when they leave the
+                        // slider less than its least width.
+                        given_name(&spread.name, style::BODY_TEXT)
+                            .colour(looks.text)
+                            .width(Length::Shrink),
                         Element::slider(
                             Slider::new(spread.amount, style::SLIDER)
                                 .key_step(0.01)
                                 .fine_key_step(0.001),
                         )
+                        .min_width(VALUE_FIELD_WIDTH)
                         .key(spread.name.as_str())
                         .access(
                             Access::new(Role::Slider, format!("Spread of {}", spread.name))

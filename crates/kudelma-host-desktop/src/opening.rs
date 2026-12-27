@@ -340,11 +340,12 @@ impl Looked {
     /// what a check found.
     pub fn added(&self, registry: &Arc<Registry>, rate: f32, beside: Amounts, whole: Option<&WholeAudio>) -> Added {
         let Refreshed {
-            patch,
-            notes,
+            mut patch,
+            mut notes,
             total,
             needs_check,
         } = self.refreshed(registry, rate, beside, whole);
+        notes.splice(0..0, LoadWarning::parts(patch.upgraded.take()));
         // Nothing of it is silent, so all of it counts.
         let all = |patch: &Patch| {
             let places = self.store().places(patch.clone(), registry, rate);

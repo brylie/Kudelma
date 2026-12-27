@@ -6,6 +6,7 @@
 
 use crate::DataIssue;
 use crate::PanelRepair;
+use crate::UpgradeNote;
 use crate::data::name::{quoted, shown, visible};
 use kudelma_core::ParamRange;
 use std::collections::BTreeSet;
@@ -42,6 +43,16 @@ pub enum RangeReason {
 /// One thing that loaded differently from the file.
 #[derive(Debug, Clone, PartialEq)]
 pub enum LoadWarning {
+    /// The patch is from an older Kudelma, and an upgrade changed it
+    /// (`docs/design/patch-upgrades.md`). The file keeps its own until the
+    /// patch is saved.
+    Upgraded {
+        /// What could not be kept as it was, in the order it was found.
+        notes: Vec<UpgradeNote>,
+    },
+    /// The same, of one module that came in from another file: a library
+    /// item, or what was pasted.
+    UpgradedPart(UpgradeNote),
     /// Modules whose kind this build does not have load as silent
     /// placeholders (`docs/design/unknown-modules.md`).
     UnknownModules {
@@ -236,7 +247,17 @@ impl LoadWarning {
     /// True for something put right that the next save writes, so the patch
     /// has changed since the file.
     pub fn is_repair(&self) -> bool {
-        matches!(self, Self::PanelRepaired { .. } | Self::ValuesMoved(_))
+        matches!(
+            self,
+            Self::PanelRepaired { .. } | Self::ValuesMoved(_) | Self::Upgraded { .. }
+        )
+    }
+
+    /// What an upgrade could not keep of a file that comes into another patch.
+    /// That patch is not the one that was updated, so only the modules that
+    /// are different are named.
+    pub fn parts(upgraded: Option<Vec<UpgradeNote>>) -> impl Iterator<Item = Self> {
+        upgraded.into_iter().flatten().map(Self::UpgradedPart)
     }
 
     /// The warning about `issues`, if there are any. `lost` when the next save
@@ -260,6 +281,8 @@ impl LoadWarning {
             Self::UnknownModules { .. } | Self::DataNotKept { .. } | Self::Data { .. } | Self::TooLargeToSave => {
                 LoadLevel::Warning
             }
+            Self::Upgraded { notes } if !notes.is_empty() => LoadLevel::Warning,
+            Self::UpgradedPart(_) => LoadLevel::Warning,
             Self::InSubPatch { warning, .. } => warning.level(),
             _ => LoadLevel::Note,
         }
@@ -281,40 +304,9 @@ impl fmt::Display for Text<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         use LoadWarning as Warning;
         match self.0 {
-            Warning::UnknownModules { kinds } => {
-                let mut distinct: Vec<&String> = Vec::new();
-                for kind in kinds {
-                    if !distinct.contains(&kind) {
-                        distinct.push(kind);
-                    }
-                }
-                let names = distinct
-                    .iter()
-                    .take(3)
-                    .map(|kind| format!("`{}`", shown(kind)))
-                    .collect::<Vec<_>>()
-                    .join(", ");
-                let more = distinct.len().saturating_sub(3);
-                let extra = if more > 0 {
-                    format!(" and {more} more")
-                } else {
-                    String::new()
-                };
-                // Modules and kinds are counted apart: five copies of one
-                // missing module read "5 modules of 1 kind".
-                let count = match (kinds.len(), distinct.len()) {
-                    (1, _) => "1 module is".to_string(),
-                    (modules, k) if modules == k => format!("{modules} modules are"),
-                    (modules, 1) => format!("{modules} modules of 1 kind are"),
-                    (modules, k) => format!("{modules} modules of {k} kinds are"),
-                };
-                // No old-to-new lookup: before the first release a module
-                // that was renamed is simply unknown (ADR-0075).
-                write!(
-                    f,
-                    "{count} not in this version: {names}{extra}. They make no sound. Their settings are kept when you save. A newer Kudelma may have them, or they were renamed."
-                )
-            }
+            Warning::Upgraded { notes } => write_upgraded(f, notes),
+            Warning::UpgradedPart(note) => write!(f, "{note}"),
+            Warning::UnknownModules { kinds } => write_unknown(f, kinds),
             Warning::TransportAdded { module } => write!(
                 f,
                 "the patch had no Transport, so one was added as module {module} (120 BPM, 4/4, running)"
@@ -469,6 +461,56 @@ impl fmt::Display for Text<'_> {
             }
         }
     }
+}
+
+/// Says that an upgrade changed the patch, and what it could not keep.
+fn write_upgraded(f: &mut fmt::Formatter<'_>, notes: &[UpgradeNote]) -> fmt::Result {
+    f.write_str("This patch is from an older version and was updated.")?;
+    for note in notes.iter().take(LISTED_REPAIRS) {
+        write!(f, " {note}")?;
+    }
+    match notes.len().saturating_sub(LISTED_REPAIRS) {
+        0 => {}
+        1 => f.write_str(" 1 more thing is different.")?,
+        more => write!(f, " {more} more things are different.")?,
+    }
+    f.write_str(" Save to keep the update.")
+}
+
+/// Says which kinds of module this build does not have.
+fn write_unknown(f: &mut fmt::Formatter<'_>, kinds: &[String]) -> fmt::Result {
+    let mut distinct: Vec<&String> = Vec::new();
+    for kind in kinds {
+        if !distinct.contains(&kind) {
+            distinct.push(kind);
+        }
+    }
+    let names = distinct
+        .iter()
+        .take(3)
+        .map(|kind| format!("`{}`", shown(kind)))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let more = distinct.len().saturating_sub(3);
+    let extra = if more > 0 {
+        format!(" and {more} more")
+    } else {
+        String::new()
+    };
+    // Modules and kinds are counted apart: five copies of one
+    // missing module read "5 modules of 1 kind".
+    let count = match (kinds.len(), distinct.len()) {
+        (1, _) => "1 module is".to_string(),
+        (modules, k) if modules == k => format!("{modules} modules are"),
+        (modules, 1) => format!("{modules} modules of 1 kind are"),
+        (modules, k) => format!("{modules} modules of {k} kinds are"),
+    };
+    // A module that an upgrade step knows was changed before this
+    // (ADR-0112), so what is left has no replacement here.
+    write!(
+        f,
+        "{count} not in this version: {names}{extra}. They make no sound. Their settings are kept when you save. A newer Kudelma may have them, or they were renamed."
+    )
 }
 
 #[cfg(test)]
