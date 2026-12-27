@@ -39,6 +39,7 @@ mod curve_edits;
 mod data_widgets;
 mod devices;
 mod dialogs;
+mod dock;
 mod document;
 mod documents;
 mod drafts;
@@ -160,6 +161,7 @@ mod time_traces;
 mod timers;
 mod toolbar;
 mod tuning_import;
+mod two_way;
 #[cfg(test)]
 mod two_way_tests;
 mod ui_ids;
@@ -811,6 +813,8 @@ enum Message {
     AudioData(audio_data::Message),
     /// A tuning slot: import a Scala file, or clear it (`tuning_import.rs`).
     Tuning(tuning_import::Message),
+    /// The dock along the bottom, and the editor in it (`dock.rs`).
+    Dock(dock::Message),
     /// Ask the crash recovery question, once the window is open.
     AskRecovery,
     /// This check of whole audio files ended (`whole_audio.rs`).
@@ -1093,6 +1097,7 @@ impl Message {
             | Self::AudioData(audio_data::Message::Table { .. })
             | Self::AudioData(audio_data::Message::FrameLength { .. })
             | Self::Tuning(_)
+            | Self::Dock(_)
             | Self::MidiGhosts
             | Self::OpenBrowser
             | Self::CablePort { .. }
@@ -2557,15 +2562,12 @@ impl App {
                     let control = self.a11y.focus_in(canvas::View::Canvas);
                     self.session.outline.leave_canvas(control);
                 }
-                // The line says what the command of a menu did, as the menu
-                // gives the keys back.
-                let menu = pane::menu::menu_id();
-                let from_a_menu = self.focus.as_ref().is_some_and(|old| old.is_under(&menu));
+                let line_stays = self.line_stays(focus.as_ref());
                 self.focus_moved(focus);
                 if !self.view_has_focus(pane) {
                     self.end_held_arrow();
                 }
-                if !from_a_menu {
+                if !line_stays {
                     self.hint_at_the_pane();
                 }
             }
@@ -2881,6 +2883,7 @@ impl App {
     /// which has done the shared work first.
     fn handle(&mut self, message: Message) {
         match message {
+            Message::Dock(message) => self.dock_message(message),
             // `apply` gives these to their own handlers.
             Message::Dialog(_)
             | Message::AudioData(_)

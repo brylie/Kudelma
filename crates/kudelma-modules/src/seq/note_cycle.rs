@@ -7,10 +7,11 @@
 
 use crate::rand::{Streams, seed_from, seed_param};
 use crate::voice::{OLDEST, UNUSED_PITCH, VOICE_OUTPUTS, allocator_mode, mode_param, voices_param};
+use heard::Heard;
 use kudelma_core::signal::{EdgeDetector, trigger};
 use kudelma_core::{
     BlockFlag, Channels, DataDefault, DataKind, DataSlotSpec, DisplayKind, DisplayRange, DisplaySpec, FaceDraw,
-    FaceKind, FaceSpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, NoteEvent, NotePlayer, Notes, Panel,
+    FaceKind, FaceSpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Note, NoteEvent, NotePlayer, Notes, Panel,
     ParamOptions, ParamSpec, PhraseDraw, PhraseState, PortDefault, PortIo, PortRange, PortSpec, ProcessContext,
     SignalType, Widget, data_index, input_index, output_index, param_index,
 };
@@ -18,6 +19,7 @@ use kudelma_dsp::random::Rng;
 use kudelma_dsp::voice::{Allocator, MAX_VOICES, Note as Voiced, NoteId};
 use place::{Gate, Move, Own, Settings, Swept};
 
+mod heard;
 mod phrase;
 pub(in crate::seq) mod place;
 
@@ -249,6 +251,8 @@ struct NoteCycle {
     /// Whether Phase had a cable in the last call.
     cabled: bool,
     voices: Voices,
+    /// The note that the player hears as they draw it.
+    heard: Heard,
     lit: BlockFlag,
     ended: BlockFlag,
     /// The place in the phrase, in quarter notes.
@@ -293,6 +297,7 @@ impl NoteCycle {
                 allocator: Allocator::new(1),
                 chances: NOTE_CYCLE_STREAMS.rng(1, 0, 0),
             },
+            heard: Heard::default(),
             lit: BlockFlag::default(),
             ended: BlockFlag::default(),
             place: 0.0,
@@ -386,6 +391,7 @@ impl Module for NoteCycle {
             let voices = &mut self.voices;
             voices.allocator.configure(capacity, mode, 1);
             voices.allocator.begin_frame(None);
+            self.heard.frame(&mut voices.allocator, self.rate);
             voices.play(clip, settings.length, step.play);
             self.place = (f64::from(step.phase) * settings.length) as f32;
             self.ended.record(step.ended);
@@ -415,6 +421,10 @@ impl Module for NoteCycle {
         }
     }
 
+    fn hear(&mut self, note: Note) {
+        self.heard.ask(note);
+    }
+
     fn reset(&mut self) {
         // In place, as a panic resets on the audio thread and a new player
         // allocates. Every field is named, so a new one does not build until it
@@ -432,6 +442,7 @@ impl Module for NoteCycle {
             swept,
             cabled,
             voices,
+            heard,
             lit,
             ended,
             place,
@@ -446,6 +457,7 @@ impl Module for NoteCycle {
         *cabled = false;
         voices.player.reset();
         voices.allocator = Allocator::new(1);
+        *heard = Heard::default();
         *lit = BlockFlag::default();
         *ended = BlockFlag::default();
         *place = 0.0;
@@ -475,6 +487,7 @@ impl Module for NoteCycle {
             swept,
             cabled,
             voices,
+            heard,
             lit,
             ended,
             place,
@@ -501,6 +514,7 @@ impl Module for NoteCycle {
         self.own.clone_from(own);
         self.swept.clone_from(swept);
         self.cabled.clone_from(cabled);
+        self.heard.clone_from(heard);
         self.lit.clone_from(lit);
         self.ended.clone_from(ended);
         self.place.clone_from(place);

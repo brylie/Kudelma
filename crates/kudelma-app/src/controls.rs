@@ -486,6 +486,7 @@ impl App {
         self.part_authors_focus_moved(focus.as_ref());
         self.authors_focus_moved(focus.as_ref());
         self.credit_focus_moved(focus.as_ref());
+        self.fields_focus_moved(focus.as_ref());
         // Leaving a value field commits its draft, as Enter does: by Tab,
         // a press elsewhere, another field, or a selection change (Brylie's
         // decision, 2026-11-25). Escape drops the draft before the focus

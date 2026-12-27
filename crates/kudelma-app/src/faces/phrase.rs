@@ -37,7 +37,7 @@ pub(crate) fn state_now(controller: &Controller, id: ModuleId) -> PhraseState {
 
 /// The clip that `node` plays: the slot's own first phrase while nothing was
 /// stored in it.
-fn clip(draw: &PhraseDraw, node: &Node) -> Option<Arc<Notes>> {
+pub(crate) fn clip(draw: &PhraseDraw, node: &Node) -> Option<Arc<Notes>> {
     let slot = node.descriptor.data.iter().position(|slot| slot.name == draw.clip)?;
     let played = match node.data(slot)? {
         SlotData::Empty => SlotData::played_default(&node.descriptor.data[slot]),
@@ -47,6 +47,19 @@ fn clip(draw: &PhraseDraw, node: &Node) -> Option<Arc<Notes>> {
         SlotData::Notes(notes) => Some(notes),
         _ => None,
     }
+}
+
+/// The parameter that is the length of the phrase, by its place.
+pub(crate) fn length_index(draw: &PhraseDraw, node: &Node) -> Option<usize> {
+    let mut params = node.descriptor.params.iter();
+    params.position(|param| param.name == draw.length)
+}
+
+/// The length of the phrase that `node` plays, in bars.
+pub(crate) fn bars(draw: &PhraseDraw, node: &Node) -> Option<u32> {
+    let length = length_index(draw, node)?;
+    let spec = &node.descriptor.params[length];
+    Some(spec.clamp(node.params[length]).max(1.0) as u32)
 }
 
 /// The notes of `node` that can sound, over `bars` bars at `tempo`, fitted to

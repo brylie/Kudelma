@@ -352,7 +352,8 @@ pub enum CanvasEvent {
     },
     /// Ctrl+Enter (Cmd+Return on a Mac) on a focused curve or step grid,
     /// or a press on its corner mark: the app opens the widget's larger
-    /// view (panel-widgets.md, Larger view). Sent once per press, never on
+    /// view (panel-widgets.md, Larger view), and for a phrase picture's mark
+    /// its notes in the editor. Sent once per press, never on
     /// repeat, and never from a larger view itself.
     OpenLarger {
         /// Module ID.

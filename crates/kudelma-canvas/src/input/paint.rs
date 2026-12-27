@@ -1445,6 +1445,7 @@ impl CanvasModel<'_> {
             | HoverTarget::Lane(..)
             | HoverTarget::Cell(..)
             | HoverTarget::Thumb(..)
+            | HoverTarget::NotesMark(..)
             | HoverTarget::AddStep(..) => None,
         };
         let inner = crate::hover::text_width(bounds.width, self.style);

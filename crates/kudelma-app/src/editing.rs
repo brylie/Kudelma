@@ -347,6 +347,7 @@ impl App {
     /// press is settled first.
     pub(crate) fn close_slider_gesture(&mut self) {
         self.settle_grid();
+        self.end_slide();
         self.end_panel_change();
         self.close_part_authors_edit();
         if self.session.edits.slider_gesture_open() {

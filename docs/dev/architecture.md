@@ -238,6 +238,17 @@ The inspector is the example (`crates/kudelma-app/src/inspector.rs`, added in PR
 
 Widget identity: `kudelma-ui` keeps widget state (a scroll offset, a field's caret, an open list, a custom element such as the canvas) by UI ID, never by position, so a row keeps its state when rows are added or removed around it ([UI layer](../design/ui-layer.md), section 4; ADR-0021). Key each element by what it shows, such as a module ID or a parameter name.
 
+## The dock
+
+`kudelma-app/src/dock.rs` is the bottom placement of the editor host ([ADR-0079](../adr/0079-data-editors-live-in-an-editor-host-with-two-placements.md)). It owns the title bar, the height, the focus, and which keys go on to the rest of the app (`dock/keys.rs`). An editor in it implements the `Editor` trait: its title, the height it can use, its painting, its events, and its nodes for a screen reader. The [note editor](../design/note-editor.md) is the first (`dock/notes.rs`).
+
+- **What the player sees** (the place, the zoom, the selection) is in the session, because the title bar and the spoken words need it too. The element holds only the drag in flight.
+- **An edit is a whole new list of notes.** Plain functions make it (`dock/notes/edits.rs`), and the step grid's send path carries it to the engine and to undo (`grid_edits.rs`).
+- **A number field reports to the dock, not to the panel.** The runtime tells the app of a field's drag, its keys, and its typed text by its UI ID, and `dock/notes/fields.rs` turns each into the same edit of notes as a drag in the picture. A whole drag, or a group of key presses, is one undo step.
+- **A heard note is a command, not an edit.** `Controller::hear` sends one `Note` to every copy of the module, whose `Module::hear` plays it, also while the transport is stopped. A module that does not play notes ignores it.
+- **Follow turns the page from a deadline.** A frame may send no message, so the editor notes in a frame that the now line is out of view, and gives a deadline that is due at once. The editor does it and not the app, because only the editor knows whether a drag is on.
+- **The dock keeps every key it does not know.** A tile can be selected on the canvas while the dock has the focus, so a Delete that went on would remove the tile. A key that is to act on the whole window has to be in the list in `dock/keys.rs`.
+
 ## The kind registry
 
 Every kind of element in `kudelma-ui` is listed once, in `crates/kudelma-ui/src/kind.rs` (ADR-0073). To see all the kinds, read its `kinds!` call. To see everything about one kind (its configuration, layout, drawing, keys, and lasting state), open the module its line names. Each line gives the kind's variant, its data, and its module.

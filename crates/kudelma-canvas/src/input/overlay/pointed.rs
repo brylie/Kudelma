@@ -80,6 +80,7 @@ impl CanvasModel<'_> {
         let module = match state.hover? {
             Hit::Module(module)
             | Hit::Handle { module, .. }
+            | Hit::NotesMark { module, .. }
             | Hit::Curve { module, .. }
             | Hit::Widget { module, .. } => module,
             _ => return None,

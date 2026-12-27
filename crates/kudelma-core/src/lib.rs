@@ -264,7 +264,7 @@ pub use descriptor::{SplitDots, SplitsDraw};
 pub use descriptor::{StateLive, StateLook, StateNow, StatePath, StatePlace};
 pub use descriptor::{StateRule, StateRun, StateShape, StateView};
 pub use descriptor::{TraceMark, TraceMarks, TraceRange, no_marks};
-pub use descriptor::{minus_signs, near_note_text, note_text, percent_text, shown_number};
+pub use descriptor::{minus_signs, near_note_text, note_text, percent_text, read_note_name, shown_number};
 pub use descriptor::{read_long_time, seconds_text};
 pub use display::BlockFlag;
 pub use display::DisplayReader;

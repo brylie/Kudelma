@@ -67,6 +67,15 @@ pub trait Module: Send + AsAny {
     /// for [`Module::process`] apply.
     fn reset(&mut self) {}
 
+    /// Plays `note` once and at once, for a player who draws or moves it in an
+    /// editor, also while the transport is stopped. The module ends it by
+    /// itself after a short time, so no second message can go missing. Only a
+    /// module with notes for its data does something here. Called on the audio
+    /// thread, so the rules for [`Module::process`] apply.
+    fn hear(&mut self, note: crate::Note) {
+        let _ = note;
+    }
+
     /// Takes the running state of `other`, a module of the same type, so
     /// this one continues exactly where `other` is: filter memory, phase,
     /// envelope stage, parameter smoothing, and buffers. Returns `true` if

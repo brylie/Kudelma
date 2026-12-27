@@ -85,6 +85,7 @@ impl CanvasModel<'_> {
             | HoverTarget::Lane(..)
             | HoverTarget::Cell(..)
             | HoverTarget::Thumb(..)
+            | HoverTarget::NotesMark(..)
             | HoverTarget::AddStep(..) => {
                 return None;
             }

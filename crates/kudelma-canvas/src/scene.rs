@@ -1866,6 +1866,14 @@ pub enum Hit {
         /// The handle's index in the face's handles.
         handle: usize,
     },
+    /// The mark that opens a phrase picture's notes, ahead of the caption row
+    /// it stands in (note-editor.md, Where it opens).
+    NotesMark {
+        /// Module ID.
+        module: u32,
+        /// The face's index in the module's panel widgets.
+        widget: usize,
+    },
     /// A step grid, ahead of the tile under it: a press there never moves
     /// the tile (panel-widgets.md, Step grid).
     Grid {

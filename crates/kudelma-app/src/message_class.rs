@@ -237,6 +237,7 @@ impl Message {
             | Self::A11y(_)
             | Self::Dialog(_)
             | Self::AudioData(_)
+            | Self::Dock(_)
             | Self::Tuning(_) => EDIT,
         }
     }

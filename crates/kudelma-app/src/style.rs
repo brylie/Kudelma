@@ -337,6 +337,10 @@ pub const MENU_SHADOW: kudelma_ui::ShadowStyle = kudelma_ui::ShadowStyle {
     blur: DARK.chrome.menu_shadow.blur,
 };
 
+/// The dock's fill: the tile's surface, as the sidebar's.
+pub const DOCK_FILL: kudelma_ui_core::Color = DARK.surfaces.tile;
+/// The dock's and the note editor's measures.
+pub const DOCK: kudelma_style::Dock = DARK.chrome.dock;
 /// The sidebar's fill: the tile's surface, so it reads as one large module
 /// and its sunk boxes read as they do on a tile (visual-system.md, The
 /// sidebar).
