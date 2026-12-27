@@ -512,17 +512,7 @@ impl crate::App {
         match face.draws {
             FaceDraw::Notes(_) => return Some(notes_line(controller, (id, node), face, tempo)),
             FaceDraw::NumberLine { form } => {
-                let readings = self.face_readings();
-                let now = number_line::inputs_now(controller, id, &form, &readings);
-                match form {
-                    kudelma_core::LineForm::Pitch(draw) => {
-                        let live = notes::live_params(controller, id, node);
-                        let params = live.as_deref().unwrap_or(&node.params);
-                        let scale = pitch_line::scale_now(controller);
-                        line.extend(pitch_line::shown(&draw, node, params, &scale, &now, None).1.words);
-                    }
-                    _ => line.extend(number_line::live_words(d, &form, node, &now)),
-                }
+                line.extend(self.number_line_words((id, node), &form));
                 if voices(controller, id) > 1 {
                     line.push(VOICE_ONE.to_string());
                 }
@@ -646,6 +636,22 @@ impl crate::App {
         }
         line.extend(self.handle_sentences((id, node), widget, face, tempo));
         Some(line.join(" "))
+    }
+
+    /// What the number line `form` of module `id` says of its inputs now.
+    fn number_line_words(&self, (id, node): (ModuleId, &Node), form: &kudelma_core::LineForm) -> Vec<String> {
+        let controller = &self.session.controller;
+        let readings = self.face_readings();
+        let now = number_line::inputs_now(controller, id, form, &readings);
+        match form {
+            kudelma_core::LineForm::Pitch(draw) => {
+                let live = notes::live_params(controller, id, node);
+                let params = live.as_deref().unwrap_or(&node.params);
+                let scale = pitch_line::scale_now(controller);
+                pitch_line::shown(draw, node, params, &scale, &now, None).1.words
+            }
+            _ => number_line::live_words(node.descriptor, form, node, &now),
+        }
     }
 
     /// What moves each handle of the response curve `face` of module `id` now,
