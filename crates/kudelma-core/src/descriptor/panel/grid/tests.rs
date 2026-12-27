@@ -771,6 +771,64 @@ fn a_grid_is_told_apart_by_its_level_function() {
     assert_ne!(BARS, GridSpec { sounding: None, ..BARS });
 }
 
+/// The kind of a lane, level or note, which starts as a level.
+static KINDS: [ParamSpec; 2] = [
+    param("kind", 0.0, 1.0, 0.0, "").integer().choices(&["Level", "Note"]),
+    param("steps", 1.0, 32.0, 16.0, "").integer(),
+];
+
+/// Two lanes of gates and values, 16 steps long.
+static BOTH: [DataSlotSpec; 1] = [pattern("row", &[LaneKind::Both, LaneKind::Both], 16)];
+
+/// A module with lanes that say what they are for, and `widgets` on a panel
+/// with room for its list.
+fn kind_module(widgets: &'static [Widget]) -> ModuleDescriptor {
+    ModuleDescriptor {
+        params: &KINDS,
+        data: &BOTH,
+        panel: Panel::new(36, 9, widgets),
+        ..NAMED
+    }
+}
+
+/// A grid whose lanes say what they are for needs a select list for it
+/// before the grid, starting steps for each choice that agree with the
+/// slot's default, and an output of the module to send to (panel-widgets.md,
+/// Step grid, What a lane is for).
+#[test]
+fn the_registry_refuses_each_bad_lane_kind() {
+    let grid = |lane: GridLane, starts: &'static [bool]| {
+        let lanes = Box::leak(Box::new([lane, lane]));
+        Widget::grid(4, 0, "row", kept(GridSpec::new(lanes, 16).starts(starts)))
+    };
+    let list = || Widget::select(0, 1, "kind").wide(4);
+    let row = GridLane::new("Row").kind("kind");
+    let good = kind_module(panel(vec![list(), grid(row, &[false, true])]));
+    assert!(good.check_panel().is_ok(), "{:?}", good.check_panel());
+    let cases = [
+        (vec![grid(row, &[])], "has a select list on the panel, before"),
+        (vec![grid(row, &[]), list()], "has a select list on the panel, before"),
+        (vec![list(), grid(row, &[false])], "one for each choice"),
+        (
+            vec![list(), grid(GridLane::new("Row"), &[false, true])],
+            "one for each choice",
+        ),
+        (
+            vec![list(), grid(row, &[true, false])],
+            "the steps its kind starts with",
+        ),
+        (
+            vec![list(), grid(row.sends("nothing"), &[])],
+            "sends its value to an output of this module",
+        ),
+        (vec![list(), grid(row.sends("low"), &[])], "says what for each choice"),
+    ];
+    for (widgets, expected) in cases {
+        let error = kind_module(panel(widgets)).check_panel().unwrap_err();
+        assert!(error.contains(expected), "expected {expected:?} in {error}");
+    }
+}
+
 /// A grid with a "+" cell is one step wider, and the registry takes it only
 /// on one chord lane whose length is a parameter.
 #[test]

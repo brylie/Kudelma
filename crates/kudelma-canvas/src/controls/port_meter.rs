@@ -50,9 +50,16 @@ pub(super) fn shapes(rect: Rect, value: Option<&WidgetValue>, style: &Style) -> 
     let Some(value) = value else {
         return shapes;
     };
+    shapes.extend(bars([0, 1].map(|index| bar(well, index, style)), value, style));
+    shapes
+}
+
+/// Two bars in their `places` when full, the left reading in the first and
+/// the right one in the second, each with its peak line.
+pub(super) fn bars(places: [Rect; 2], value: &WidgetValue, style: &Style) -> Vec<Shape> {
+    let mut shapes = Vec::new();
     let left = (value.position, value.peak);
-    for (index, (rms, peak)) in [left, value.right.unwrap_or(left)].into_iter().enumerate() {
-        let full = bar(well, index, style);
+    for (full, (rms, peak)) in places.into_iter().zip([left, value.right.unwrap_or(left)]) {
         let rms = rms.clamp(0.0, 1.0);
         if rms > 0.0 {
             shapes.push(Shape::new(

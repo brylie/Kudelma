@@ -210,7 +210,8 @@ fn a_kept_problem_comes_back_in_silence() {
 fn the_notes_of_a_new_patch_are_announced_again() {
     let (mut ui, mut listener) = listened();
     for _ in 0..2 {
-        ui.app_mut().alerts.begin_patch("One module is unknown".to_string());
+        let status = crate::alerts::LoadStatus::Warning("One module is unknown".to_string());
+        ui.app_mut().alerts.begin_patch(status);
         assert_eq!(listener.hears(&mut ui), ["Warning: One module is unknown"]);
     }
 }

@@ -36,21 +36,42 @@ pub(super) fn build(
         band_shapes(layout, bands, style, shapes);
         shapes.extend(ticks::shapes(layout, &value.ticks, style));
     }
+    if let FacePicture::Moving(moving) = &value.picture {
+        let mut over = Vec::new();
+        let mut out = Picture {
+            shapes,
+            lines,
+            over: &mut over,
+        };
+        moving::build(layout, moving, full, style, &mut out);
+    }
     let audio = style.signal(kudelma_style::SignalRole::Audio);
     let (width, min_px) = (style.faces.curve.width, style.canvas.trace.min_px);
-    let mut draw = |pieces: Vec<(Point, Point)>| {
-        lines.extend(
-            pieces
-                .into_iter()
-                .map(|(from, to)| Segment::with_width(from, to, audio, layout.area, width, min_px)),
-        );
+    // An output with no cable keeps its line style, thin and grey, behind
+    // the ones that are heard.
+    let (thin, grey) = (style.canvas.controls.live_shape_line, style.faces.curve.unheard);
+    let rest = |pieces: Vec<(Point, Point)>| {
+        pieces
+            .into_iter()
+            .map(|(from, to)| Segment::with_width(from, to, grey, layout.area, thin, min_px))
+            .collect::<Vec<_>>()
     };
+    for curve in value.resting.iter().rev().filter(|_| full) {
+        lines.extend(rest(curve_pieces(layout, curve, thin, style)));
+    }
+    let draw = |pieces: Vec<(Point, Point)>| {
+        pieces
+            .into_iter()
+            .map(|(from, to)| Segment::with_width(from, to, audio, layout.area, width, min_px))
+            .collect::<Vec<_>>()
+    };
+    let swept = value.picture.is_swept();
     for curve in &value.curves {
         shapes.extend(column_shapes(layout, curve, style));
     }
     // The last output's first, so the first output's curve is on top (H3).
-    for curve in value.curves.iter().rev() {
-        draw(curve_pieces(layout, curve, width, style));
+    for curve in value.curves.iter().rev().filter(|_| !swept) {
+        lines.extend(draw(curve_pieces(layout, curve, width, style)));
     }
     for (index, slot) in shown_slots(face, value).filter(|_| full) {
         let Some(at) = layout.legend_slot(index) else { continue };
@@ -58,6 +79,8 @@ pub(super) fn build(
         // reach out, so the sample is as long as its token says.
         let from = Point::new(at.x + width * 0.5, at.center_y());
         let to = Point::new(at.x + LEGEND_SAMPLE - width * 0.5, from.y);
-        draw(cut(&[(from, to, true)], line_style(slot.output, style), width));
+        let sample = cut(&[(from, to, true)], line_style(slot.output, style), width);
+        let heard = value.curves.iter().any(|curve| curve.output == slot.output);
+        lines.extend(if heard { draw(sample) } else { rest(sample) });
     }
 }

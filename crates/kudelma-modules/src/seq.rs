@@ -1,8 +1,12 @@
-//! Sequencers: modules that play steps stored in their own pattern data
-//! (`docs/design/p2-modules.md`, Multi-lane sequencer).
+//! Sequencers: modules that play steps stored in their own data
+//! (`docs/design/p2-modules.md`, Multi-lane sequencer) or a phrase of stored
+//! notes (`docs/design/note-cycle.md`).
 
 pub(crate) mod lanes;
 pub use lanes::LANES;
+
+pub(crate) mod note_cycle;
+pub use note_cycle::NOTE_CYCLE;
 
 /// The modules of this set, in the order the registry lists them
 /// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
@@ -11,4 +15,5 @@ pub use lanes::LANES;
 #[rustfmt::skip]
 pub(crate) static MODULES: &[&kudelma_core::ModuleDescriptor] = &[
     &LANES,
+    &NOTE_CYCLE,
 ];

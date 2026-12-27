@@ -210,3 +210,32 @@ fn a_nan_jack_reads_as_the_default() {
     let out = run(&mut biquad(&[]), &input, &jacks, 16);
     assert!(out.iter().all(|y| y.is_finite()), "{out:?}");
 }
+
+/// The face's curve is the level the module plays, and the coefficients it
+/// publishes are the ones in use, the inputs' part in them (module-faces.md,
+/// Biquad's curve).
+#[test]
+fn the_face_draws_the_level_it_plays() {
+    let kudelma_core::FaceDraw::ResponseCurve { magnitude, .. } = FACE.draws else {
+        panic!("a response curve");
+    };
+    let set: Vec<(usize, f32)> = Biquad::ORDER.into_iter().zip(low_pass(1_000.0, 2.0)).collect();
+    for hz in [200.0, 1_000.0, 4_000.0] {
+        let mut module = biquad(&set);
+        let input = sine(hz, 0.25, 1.0);
+        let zeros = vec![0.0; input.len()];
+        let half = vec![0.5; input.len()];
+        let out = process(&mut module, &[&input, &zeros, &zeros, &zeros, &zeros, &zeros], 1, 512).remove(0);
+        let played = 20.0 * (amplitude_at(&out[out.len() / 2..], hz) / 0.25).log10();
+        let drawn = magnitude(&params_with(BIQUAD.params, &set), 0, hz as f32, RATE);
+        assert!(
+            (played as f32 - drawn).abs() < 0.1,
+            "{hz} Hz: plays {played}, draws {drawn}"
+        );
+        process(&mut module, &[&zeros, &half, &zeros, &zeros, &zeros, &zeros], 1, 512);
+        let mut read = [0.0; 6];
+        module.displays(&mut read);
+        assert!((read[1] - (set[0].1 + 0.5)).abs() < 1e-5, "{read:?}");
+        assert!((read[4] - set[3].1).abs() < 1e-5, "{read:?}");
+    }
+}

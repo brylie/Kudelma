@@ -88,6 +88,8 @@ pub(super) struct Case {
     /// A Chord of this shape, its gate held high, cabled into the module's
     /// pitch and gate.
     pub(super) chord: Option<&'static str>,
+    /// What a data slot holds: its name, and the data as a patch file writes it.
+    pub(super) data: Option<(&'static str, &'static str)>,
 }
 
 impl Case {
@@ -115,7 +117,14 @@ impl Case {
             in_major: false,
             level_db: None,
             chord: None,
+            data: None,
         }
+    }
+
+    /// The case with `text`, as a patch file writes it, in the data slot `slot`.
+    const fn storing(mut self, slot: &'static str, text: &'static str) -> Self {
+        self.data = Some((slot, text));
+        self
     }
 
     /// The case with a held Chord of `shape` cabled into it.
@@ -244,16 +253,32 @@ impl Case {
     }
 }
 
+mod blend;
+mod circle;
+mod clocks;
+mod field;
+mod filters;
+mod levels;
+mod modulation;
+mod moving;
 mod read_outs;
+mod stereo;
+mod struck;
+mod systems;
 
 use Set::{Choice, Number};
+use clocks::{FROM_CLOCK, SPAN, WARP};
 use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
     acoustic, chaos, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, mix,
-    note, osc, phase, pitch, rand, route, seq, time, transport, voice,
+    note, osc, phase, phys, pitch, rand, route, seq, time, transport, voice,
 };
+use levels::AMPLIFIER;
+use modulation::{ENVELOPE_FOLLOWER, FUNCTION_GENERATOR, RANDOM, SLOPE};
 use read_outs::{CLOCK, GATE_SHAPER, QUANTISE, REPEATER, RESONANT_BODY, STUTTER};
+use struck::{BARS, DRUM};
+use systems::{BOUNCE, FRACTAL_NOISE, WANDERING_PARTICLE};
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
 /// taps face, Acceptance criteria).
@@ -330,6 +355,17 @@ const NOTE_REPEAT: &[Case] = &[
             ("scale_steps", Number(-1.0)),
         ],
     ),
+];
+
+/// Note Cycle's cases: the two phrases that cannot sound.
+const NOTE_CYCLE: &[Case] = &[
+    Case::of("No notes", &[]).storing("clip", "Notes(notes: [])").played(),
+    Case::of("All notes past the end", &[])
+        .storing(
+            "clip",
+            "Notes(notes: [Note(pitch: 0.0, start: 32.0, length: 1.0, velocity: 0.8)])",
+        )
+        .played(),
 ];
 
 /// Note Variation's cases: every control in use, and an LFO on Delay.
@@ -590,9 +626,9 @@ const WAVETABLE: &[Case] = &[
     Case::of("Position moved by an LFO", &[("position", Number(0.5))]).assigned("position"),
 ];
 
-/// The Number's cases: its longest texts, at 100% and at the lowest zoom
-/// of the Reduced step (68%), where the panel's text is smallest, so a look review sees whether a
-/// long number fits its readout.
+/// The Number's cases: its longest texts, at 100% and at the
+/// zoom where a patch opens farthest out, where a player still reads the
+/// panel, so a look review sees whether a long number fits its readout.
 const NUMBER: &[Case] = &[
     Case::of("Value −1234.567", &[("show", Choice("Value"))]).holding("in", -1234.567),
     Case::of("Value −1234.567, Reduced step", &[("show", Choice("Value"))])
@@ -824,15 +860,30 @@ const REMAP: &[Case] = &[
     .holding("in", 0.8),
 ];
 
-/// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 74] = [
+/// The modules with cases of their own, and their cases. A slice, so there is
+/// no count that two merged changes can leave wrong.
+const OWN: &[(&ModuleDescriptor, &[Case])] = &[
+    (&level::AMP, AMPLIFIER),
+    (&filter::hilbert::HILBERT, circle::PAIR),
+    (&mix::PAN, field::PAN),
+    (&mix::WIDTH, field::WIDTH),
+    (&env::FUNCTION_GENERATOR, FUNCTION_GENERATOR),
+    (&rand::RANDOM, RANDOM),
+    (&phys::BOUNCE, BOUNCE),
+    (&phys::BROWNIAN, WANDERING_PARTICLE),
+    (&rand::FRACTAL_NOISE, FRACTAL_NOISE),
+    (&env::ENVELOPE_FOLLOWER, ENVELOPE_FOLLOWER),
+    (&env::SLOPE, SLOPE),
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),
     (&level::SCALE, SCALE),
+    (&phase::WARP, WARP),
     (&level::REMAP, REMAP),
     (&filter::all_pass_stage::ALL_PASS_STAGE, ALL_PASS_STAGE),
-    (&route::MUTE, MUTE),
+    (&route::MUTE, stereo::MUTE),
+    (&mix::MID_SIDE_SPLIT, stereo::MID_SIDE_SPLIT),
+    (&mix::MID_SIDE_JOIN, stereo::MID_SIDE_JOIN),
     (&logic::COMPARE, COMPARE),
     (&env::ENVELOPE, ENVELOPE),
     (&chaos::CHAOTIC_SOURCE, CHAOTIC_SOURCE),
@@ -861,11 +912,15 @@ const OWN: [(&ModuleDescriptor, &[Case]); 74] = [
     (&fx::delay::DELAY, DELAY),
     (&fx::ring::RING, RING_MODULATOR),
     (&osc::NOISE, NOISE),
+    (&mix::CROSSFADE, blend::CROSSFADE),
+    (&level::SLEW, blend::SLEW),
     (&osc::SWEEP, SWEPT_SINE),
     (&time::DELAY, DELAY_LINE),
     (&time::ALLPASS, ALL_PASS),
     (&display::NUMBER, NUMBER),
     (&filter::formant::FORMANT, FORMANT),
+    (&filter::low_pass_gate::LOW_PASS_GATE, moving::LOW_PASS_GATE),
+    (&fx::phaser::PHASER, moving::PHASER),
     (&filter::bank::BANK, BANK),
     (&lfo::LFO, LFO),
     (&math::CONSTANT, CONSTANT),
@@ -880,20 +935,24 @@ const OWN: [(&ModuleDescriptor, &[Case]); 74] = [
     (&route::SEND, SEND),
     (&route::RECEIVE, RECEIVE),
     (&seq::LANES, LANES),
+    (&seq::NOTE_CYCLE, NOTE_CYCLE),
     (&osc::MODAL, RESONANT_BODY),
     (&fx::buffer_repeat::BUFFER_REPEAT, STUTTER),
     (&gate::REPEATER, REPEATER),
     (&clock::CLOCK, CLOCK),
     (&clock::QUANTISE, QUANTISE),
     (&gate::SHAPER, GATE_SHAPER),
+    (&phase::SPAN, SPAN),
+    (&phase::FROM_CLOCK, FROM_CLOCK),
     (&mix::MIXER, MIXER),
     (&mix::STEREO_MIXER, MIXER),
     (&transport::TRANSPORT, TRANSPORT),
     (&rand::CHANCE, CHANCE),
     (&voice::PARTS, PARTS),
     (&filter::SVF, KEY_TRACK),
-    (&filter::LADDER, KEY_TRACK),
-    (&filter::ONEPOLE, KEY_TRACK),
+    (&filter::LADDER, filters::LADDER),
+    (&filter::ONEPOLE, filters::GENTLE),
+    (&filter::biquad::BIQUAD, filters::BIQUAD),
     (&filter::slope::SLOPE, KEY_TRACK),
     (&filter::comb::COMB, COMB),
     (&logic::LOGIC, LOGIC),
@@ -978,19 +1037,6 @@ const TRANSPORT: &[Case] = &[
     ),
 ];
 
-/// The bodies that Bars rings with besides its bar, each while it swings
-/// (module-faces.md, The body form). Velocity is held: the test sources'
-/// velocity is often 0 where a strike at a new pitch replaces the ring, which
-/// would show a silenced bar under the name.
-const BARS: &[Case] = &[
-    Case::of("Struck: marimba", &[("instrument", Choice("Marimba"))])
-        .driven()
-        .holding("velocity", 0.8),
-    Case::of("Plucked: kalimba", &[("instrument", Choice("Kalimba"))])
-        .driven()
-        .holding("velocity", 0.8),
-];
-
 /// The bodies that Bells rings with, each just struck, so its stems stand
 /// taller than at rest (module-faces.md, The bells form, While it sounds).
 /// Velocity is held, as on Bars.
@@ -1036,24 +1082,6 @@ const STRING_SECTION: &[Case] = &[
         &[("players", Choice("12")), ("position", Number(0.25))],
     )
     .driven(),
-];
-
-/// The skin struck at its rim and in its middle, the wires, a muffled bass
-/// drum, and the kick drum.
-const DRUM: &[Case] = &[
-    Case::of("Kick drum", &[("instrument", Choice("Kick drum"))]).driven(),
-    Case::of(
-        "Muffled bass drum",
-        &[("instrument", Choice("Bass drum")), ("damp", Number(0.5))],
-    )
-    .driven(),
-    Case::of(
-        "Struck: snare drum, ringing long",
-        &[("instrument", Choice("Snare drum")), ("ring", Number(3.0))],
-    )
-    .driven(),
-    Case::of("Struck: at the rim", &[("position", Number(0.05))]).driven(),
-    Case::of("Struck: in the middle", &[("position", Number(1.0))]).driven(),
 ];
 
 /// The hi-hat closed, half open, and open: at rest, where the knob is the foot
@@ -1337,13 +1365,6 @@ const KEY_TRACK: &[Case] = &[
         .holding("pitch", E5)
         .played()
         .zoomed(0.82),
-];
-
-/// Mute's cases: a cable in the gate decides, against the button's own value
-/// both times, so the picture shows that the button shows what sounds.
-const MUTE: &[Case] = &[
-    Case::of("Gate high over a button that is off", &[("mute", Number(0.0))]).holding("gate", 1.0),
-    Case::of("Gate low over a button that is on", &[("mute", Number(1.0))]).holding("gate", 0.0),
 ];
 
 /// The Wave Shaper's cases: its two handles and its cross apart, and played, so

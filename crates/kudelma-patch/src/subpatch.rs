@@ -15,7 +15,9 @@
 
 use crate::level::LevelRef;
 use crate::modes::Mode;
-use crate::{DesignedPanel, Metadata, PatchCable, PatchMidiMapping, PatchModulation, PatchModule, canonicalise_lists};
+use crate::{
+    DesignedPanel, Metadata, PatchCable, PatchMidiMapping, PatchModulation, PatchModule, PatchScene, canonicalise_lists,
+};
 use kudelma_core::Registry;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -85,6 +87,9 @@ pub struct SubPatch {
     /// MIDI mappings. Omitted when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub midi: Vec<PatchMidiMapping>,
+    /// What each Scene stores (`docs/design/scene.md`). Omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scenes: Vec<PatchScene>,
     /// Inner parameters and displays shown as the sub-patch's own
     /// (FR-ENCAP-03). Omitted
     /// when empty.
@@ -132,6 +137,7 @@ impl SubPatch {
             cables: Vec::new(),
             modulation: Vec::new(),
             midi: Vec::new(),
+            scenes: Vec::new(),
             exposed: Vec::new(),
             panel: None,
             library: None,
@@ -142,7 +148,7 @@ impl SubPatch {
     /// Sorts modules, cables, and mappings into canonical order, as
     /// [`crate::Patch::canonicalise`] does. Modulation keeps its order.
     pub fn canonicalise(&mut self) {
-        canonicalise_lists(&mut self.modules, &mut self.cables, &mut self.midi);
+        canonicalise_lists(&mut self.modules, &mut self.cables, &mut self.midi, &mut self.scenes);
     }
 
     /// The saved values that loading ignores because their parameter is
@@ -159,6 +165,7 @@ impl SubPatch {
             cables: &self.cables,
             modulation: &self.modulation,
             midi: &self.midi,
+            scenes: &self.scenes,
         }
     }
 }

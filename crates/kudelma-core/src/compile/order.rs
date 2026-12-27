@@ -27,6 +27,7 @@ pub(crate) fn partners(copies: &[(u32, u32)], slot: usize) -> impl Iterator<Item
 /// - a module that `shown` names: one with a probed output, whose meter or
 ///   scope the user watches (`docs/design/telemetry.md`), or one with a
 ///   modulated parameter, whose knob shows a moving live dot;
+/// - a Scene, which is heard through the controls it sets (ADR-0113);
 /// - a module that publishes display values or has a light or meter on its
 ///   panel (`docs/design/panels.md`). It keeps running
 ///   unconnected, so its lights tell the truth. MIDI Note is one, so it
@@ -53,13 +54,15 @@ pub(super) fn reaches_a_root(
         let descriptor = nodes[v].descriptor;
         matches!(descriptor.role, ModuleRole::AudioOutput(_))
             || shown(v)
+            || descriptor.role.scene_param().is_some()
             || !descriptor.displays.is_empty()
             || descriptor.readout_words() > 0
-            || descriptor
-                .panel
-                .widgets
-                .iter()
-                .any(|w| matches!(w.kind, crate::WidgetKind::Light | crate::WidgetKind::Meter))
+            || descriptor.panel.widgets.iter().any(|w| {
+                matches!(
+                    w.kind,
+                    crate::WidgetKind::Light | crate::WidgetKind::Meter | crate::WidgetKind::PartsMeter { .. }
+                )
+            })
     };
     let mut live = vec![false; n];
     let mut stack: Vec<usize> = (0..n).filter(|&v| is_root(v)).collect();

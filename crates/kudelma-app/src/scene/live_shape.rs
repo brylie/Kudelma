@@ -3,6 +3,7 @@
 //! `docs/learn/modulation-without-cables.md`, Two lines in one picture.
 
 use super::LiveSource;
+use kudelma_canvas::PanelValues;
 use kudelma_core::{Controller, ModuleId, Node};
 
 /// Segments across a result preview: about one world unit per segment
@@ -73,6 +74,69 @@ pub(super) fn live_params(
         }
     }
     params
+}
+
+/// The points `picture` draws dashed, as a contour's, a transfer face's, or a
+/// waveform's modulated curve; `None` for a picture with no such line.
+pub(super) fn dashed_points(picture: &mut kudelma_canvas::FacePicture) -> Option<&mut Vec<[f32; 2]>> {
+    use kudelma_canvas::{FacePicture, FieldPicture};
+    Some(match picture {
+        FacePicture::Contour(picture) => &mut picture.live,
+        FacePicture::Transfer(picture) => &mut picture.live,
+        FacePicture::TimeTrace(picture) => &mut picture.live,
+        FacePicture::LevelCurve(picture) => &mut picture.live,
+        FacePicture::Wave(picture) => &mut picture.live,
+        FacePicture::Taps(picture) => &mut picture.live,
+        FacePicture::StateSpace(picture) => &mut picture.live,
+        FacePicture::Split(picture) => &mut picture.live,
+        FacePicture::Slopes(picture) => &mut picture.live,
+        FacePicture::Sweep(picture) => &mut picture.live,
+        FacePicture::Blend(picture) => &mut picture.live,
+        FacePicture::Field(FieldPicture::Wide { live, .. }) => live,
+        FacePicture::Notes(picture) => &mut picture.live,
+        FacePicture::Fan(picture) => &mut picture.live,
+        FacePicture::Splits(picture) => &mut picture.live,
+        FacePicture::Lane(picture) => &mut picture.live,
+        _ => return None,
+    })
+}
+
+/// The axis a face is drawn on now, which its dashed curve shares.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Drawn {
+    /// How far a voice fan's axis goes to each side, or how long a lane
+    /// face's axis is, in seconds; `None` for another face.
+    pub(super) side: Option<f32>,
+    /// Where a contour's 0 and its 1 stand up the plot.
+    pub(super) ends: [f32; 2],
+}
+
+impl Drawn {
+    /// The axis of a face not drawn yet, or of one whose axis never moves.
+    pub(super) const STILL: Self = Self {
+        side: None,
+        ends: [0.0, 1.0],
+    };
+
+    /// The axis of face `index` of module `id`, from its picture.
+    pub(super) fn of(values: &PanelValues, id: ModuleId, index: usize) -> Self {
+        let face = values.get(id.0, index).and_then(|value| value.face.as_ref());
+        match face.map(|face| &face.picture) {
+            Some(kudelma_canvas::FacePicture::Fan(picture)) => Self {
+                side: Some(picture.side),
+                ..Self::STILL
+            },
+            Some(kudelma_canvas::FacePicture::Lane(picture)) => Self {
+                side: Some(picture.window),
+                ..Self::STILL
+            },
+            Some(kudelma_canvas::FacePicture::Contour(picture)) => Self {
+                ends: picture.ends,
+                ..Self::STILL
+            },
+            _ => Self::STILL,
+        }
+    }
 }
 
 #[cfg(test)]

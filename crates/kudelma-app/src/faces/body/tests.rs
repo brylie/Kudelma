@@ -32,7 +32,7 @@ fn shown_on(module: &'static ModuleDescriptor, list: ParamKey, index: f32, now: 
 #[test]
 fn the_line_reads_in_order() {
     let rest = shown(0.0, BodyNow::default(), 1);
-    assert_eq!(rest.line, "Bars body, Marimba instrument. Position 84%.");
+    assert_eq!(rest.line, "Bars body, Marimba instrument. Position 84%. Hardness 50%.");
     let now = BodyNow {
         swing: 0.4,
         rings: 0.72,
@@ -42,7 +42,7 @@ fn the_line_reads_in_order() {
     assert!(
         rings
             .line
-            .starts_with("Bars body, Marimba instrument. Position 84%. Rings 720 ms."),
+            .starts_with("Bars body, Marimba instrument. Position 84%. Hardness 50%. Rings 720 ms."),
         "{}",
         rings.line
     );
@@ -55,6 +55,83 @@ fn a_kalimba_has_no_place() {
     let value = shown(5.0, BodyNow::default(), 1);
     assert!(!value.handles[0].shown);
     assert!(!value.line.contains("Position"), "{}", value.line);
+    assert!(value.line.contains("Hardness 50%."), "{}", value.line);
+}
+
+/// The mallet shows on every instrument of Bars, also where no handle does, and
+/// a plucked string's ring only with its handle.
+#[test]
+fn every_bar_shows_its_mallet() {
+    let hardness = |value: &FaceValue| match &value.picture {
+        FacePicture::Body(picture) => picture.hardness,
+        _ => None,
+    };
+    for index in 0..6 {
+        assert_eq!(
+            hardness(&shown(index as f32, BodyNow::default(), 1)),
+            Some(0.5),
+            "{index}"
+        );
+    }
+    let string = shown_on(
+        &PLUCKED_STRING,
+        param!(PLUCKED_STRING, "instrument"),
+        0.0,
+        BodyNow::default(),
+        1,
+    );
+    assert!(!string.line.contains("Hardness"), "{}", string.line);
+}
+
+/// On every bar with a place, the value a drag's track gives puts the handle
+/// back under the pointer, and past the bar's middle it holds Position at 100%.
+#[test]
+fn a_bars_handle_stays_under_the_pointer() {
+    let position = param!(BARS, "position");
+    let face = BARS.face().unwrap().1;
+    for instrument in 0..4 {
+        let (mut controller, id) = one(&BARS);
+        controller
+            .set(id, param!(BARS, "instrument"), instrument as f32)
+            .unwrap();
+        let track = super::value(&BARS, face, controller.graph().node(id).unwrap())
+            .tracks
+            .remove(0);
+        let mut followed = 0;
+        for (step, &share) in track.iter().enumerate() {
+            let x = step as f32 / (track.len() - 1) as f32;
+            if x >= 0.5 {
+                assert!((share - 1.0).abs() < 1e-3, "{instrument}: {share} at {x}");
+            }
+            if share <= 1e-4 || share >= 1.0 - 1e-4 {
+                continue;
+            }
+            controller.set(id, position, share).unwrap();
+            let place = super::value(&BARS, face, controller.graph().node(id).unwrap()).handles[0];
+            assert!((place.x - x).abs() < 1e-3, "{instrument}: {x} came back at {}", place.x);
+            followed += 1;
+        }
+        assert!(followed > 50, "{instrument}: only {followed} places follow");
+    }
+}
+
+/// A modulated Resonator gives the tube's disc the place it plays; at the
+/// knob's place, and on a bar with no tube, there is none.
+#[test]
+fn a_tube_plays_at_its_modulated_opening() {
+    let resonator = kudelma_core::param_index!(BARS, "resonator");
+    let face = BARS.face().unwrap().1;
+    let (mut controller, id) = one(&BARS);
+    let played = |controller: &kudelma_core::Controller, open: f32| {
+        let node = controller.graph().node(id).unwrap();
+        let mut live = node.params.clone();
+        live[resonator] = open;
+        played_open(face, node, &live)
+    };
+    assert_eq!(played(&controller, 1.0), None, "at the knob");
+    assert_eq!(played(&controller, 0.3), Some(30));
+    controller.set(id, param!(BARS, "instrument"), 3.0).unwrap();
+    assert_eq!(played(&controller, 0.3), None, "a glockenspiel has no tube");
 }
 
 /// A bell's line names it, then its Beats with the rate one hears where the
@@ -163,13 +240,23 @@ fn spec_choices(module: &ModuleDescriptor, name: &str) -> usize {
 /// Each instrument draws what it is.
 #[test]
 fn each_instrument_has_its_shape() {
-    use kudelma_canvas::BodyShape::{Bar, Bowl, Tine, Tube};
-    for (index, shape) in [Bar, Bar, Bar, Bar, Bar, Tine].into_iter().enumerate() {
+    use kudelma_canvas::BodyShape::{Bowl, Struck, Tine, Tube};
+    // Each bar's own look is the module's to test: here, that it arrives.
+    let mut looks = Vec::new();
+    for index in 0..6 {
         let FacePicture::Body(picture) = shown(index as f32, BodyNow::default(), 1).picture else {
             panic!("not a body");
         };
-        assert_eq!(picture.shape, shape, "bars {index}");
+        match picture.shape {
+            Struck(bar) => assert!(!looks.contains(&bar), "bars {index} looks like another"),
+            Tine => assert_eq!(index, 5, "only the last is a tine"),
+            other => panic!("bars {index}: {other:?}"),
+        }
+        if let Struck(bar) = picture.shape {
+            looks.push(bar);
+        }
     }
+    assert_eq!(looks.len(), 5);
     for (index, shape) in [Tube, Bowl].into_iter().enumerate() {
         let FacePicture::Body(picture) = shown_bell(index as f32).picture else {
             panic!("not a body");

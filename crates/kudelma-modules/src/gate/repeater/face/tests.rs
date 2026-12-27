@@ -117,15 +117,14 @@ fn fit_shares_the_step() {
     assert_eq!(boxes(&at(&many, [0.1, 0.6], 1.0), LaneGate::Out).len(), 64);
 }
 
-/// Before any gate the picture shows what the settings would do, and says
-/// that none has come.
+/// Before any gate the picture shows what the settings would do, and has no
+/// words about a gate that is not there.
 #[test]
 fn the_face_shows_its_settings_before_a_gate() {
     let scene = at(&params(&[]), [0.0; 2], 0.0);
     assert!(boxes(&scene, LaneGate::In).is_empty());
     assert_eq!(boxes(&scene, LaneGate::Out).len(), 8);
-    assert_eq!(scene.came, "No gate yet");
-    assert_eq!(scene.measured, "No gate has come in.");
+    assert_eq!((scene.came.as_str(), scene.measured.as_str()), ("", ""));
 }
 
 /// Notes follow the tempo.

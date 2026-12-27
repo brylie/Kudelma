@@ -134,7 +134,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, asked: &
 }
 
 /// What the spoken line adds of what the module measured: "The last gate in
-/// lasted 84.0 ms."
+/// lasted 84.0 ms." Empty where it measured nothing.
 pub(crate) fn measured_words(face: &FaceSpec, node: &Node, asked: &Asked) -> String {
     draw_of(face)
         .map(|draw| asked.scene(&draw, &node.params).measured)
@@ -146,6 +146,8 @@ pub(crate) fn line_now(controller: &Controller, (id, node): (ModuleId, &Node), f
     let asked = asked_now(controller, id);
     let line = value(node.descriptor, face, node, &asked).line;
     format!("{line} {}", measured_words(face, node, &asked))
+        .trim_end()
+        .to_string()
 }
 
 /// The moving part of the face: its gates on the axis, and what sounds.
@@ -275,7 +277,10 @@ impl crate::App {
                 read.and_then(|read| self.session.lights.get(&(id.0, widget, read)))
                     .is_some_and(|moving| *moving > 0.0)
             };
-            let behind = || self.session.lane_steps.get(&(id.0, widget)).is_some_and(|s| s.behind);
+            let behind = || {
+                let step = self.session.read_out_steps.lane.get(&(id.0, widget));
+                step.is_some_and(|s| s.behind)
+            };
             scope.takes(id, &self.session.hierarchy) && (plays() || behind())
         })
     }
@@ -287,7 +292,7 @@ impl crate::App {
         let read: Vec<_> = faces(controller)
             .map(|(id, widget, ..)| ((id.0, widget), state_now(controller, id)))
             .collect();
-        let steps = &mut self.session.lane_steps;
+        let steps = &mut self.session.read_out_steps.lane;
         steps.retain(|key, _| read.iter().any(|(face, _)| face == key));
         read.into_iter()
             .map(|(key, state)| (key, steps.entry(key).or_default().take(state, reduced, now)))

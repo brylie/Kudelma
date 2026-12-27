@@ -15,25 +15,32 @@
 
 pub mod bar;
 pub mod bells;
+pub mod blend;
 pub mod body;
 pub mod chain;
 pub mod chord_keys;
+pub(crate) mod circle;
 pub mod contour;
 pub mod fan;
+pub(crate) mod field;
 pub mod fork;
 pub(crate) mod handle;
 pub mod image;
 pub mod lamps;
 pub mod lane;
 mod layout;
+pub mod level_curve;
 pub(crate) mod mallet;
+pub(crate) mod moving;
 pub mod notes;
 pub mod number_line;
 pub mod parts;
 pub(crate) mod phase_axis;
 pub mod phase_ring;
+pub mod phrase;
 mod response;
 pub mod rows;
+pub(crate) mod sings;
 pub mod slice;
 pub mod slopes;
 pub mod split;
@@ -92,6 +99,9 @@ pub enum Archetype {
     /// Magnitude on a log-frequency axis.
     #[default]
     ResponseCurve,
+    /// A response curve that sweeps by itself, under a strip of the phase that
+    /// makes its notches (module-faces.md, A curve that moves by itself).
+    SweptResponse,
     /// An axis in the ports' units, or two rulers.
     NumberLine {
         /// True when each ruler has its name at its left, in a column of
@@ -133,6 +143,9 @@ pub enum Archetype {
         /// The title band over the plot, in grid units, where the mode and
         /// Loop stand.
         band: u8,
+        /// Whether the level it falls to has a name left of the plot, so the
+        /// plot keeps a column for it.
+        named: bool,
     },
     /// A cell for each voice a module sees (module-faces.md, The voice
     /// cells).
@@ -175,6 +188,13 @@ pub enum Archetype {
         /// The two outputs it reaches: straight on, then by a curve.
         ways: [u8; 2],
     },
+    /// How the level at an input sets the loudness, in the empty half of
+    /// that input's port row (module-faces.md, The level curve in a port
+    /// row).
+    LevelCurve {
+        /// The input it stands beside.
+        port: u8,
+    },
     /// The input level across and the output level up, with a dot where
     /// the input lands (module-faces.md, The level form).
     Transfer {
@@ -192,9 +212,15 @@ pub enum Archetype {
     /// The last seconds of a module's signals, scrolling to the left
     /// (module-faces.md, The time trace).
     TimeTrace {
-        /// True when a gate is lit in a lane under the plot, which makes
-        /// the face taller at its smallest.
-        lane: bool,
+        /// How many gates are lit in lanes under the plot, which make the
+        /// face taller at its smallest.
+        lanes: u8,
+        /// True when an input has a row of its own over the plot. That row
+        /// and the lanes are then named, in a column at their left.
+        above: bool,
+        /// True when its plot has a fixed scale, whose ends are named in a
+        /// column at its left.
+        scaled: bool,
     },
     /// An example tone and the difference and the sum it splits into
     /// (module-faces.md, The split face).
@@ -205,6 +231,15 @@ pub enum Archetype {
     /// A frequency that moves from a start to an end, time across
     /// (module-faces.md, The sweep face).
     Sweep,
+    /// The gains of two inputs at every place of the control that blends
+    /// them (module-faces.md, The blend face).
+    Blend,
+    /// Two outputs a quarter cycle apart, as a dot on a circle
+    /// (module-faces.md, The circle face).
+    Circle,
+    /// Where a sound sits between left and right, or how wide it is
+    /// (module-faces.md, The stereo field face).
+    Field,
     /// The notes that go in and the notes that come out (module-faces.md,
     /// The note picture).
     Notes,
@@ -215,6 +250,9 @@ pub enum Archetype {
         signal: kudelma_style::SignalRole,
         /// How its path is drawn.
         path: state_space::PathForm,
+        /// True with time across: its plot is then not square, and a row
+        /// under it says where its ends are.
+        timed: bool,
     },
     /// The values a system settles on, at every setting of one control
     /// (module-faces.md, The split picture).
@@ -228,14 +266,24 @@ pub enum Archetype {
     /// Gates that have a length, on a time axis (module-faces.md, The lane
     /// form).
     Lane,
+    /// A stored phrase over its whole length (module-faces.md, The phrase
+    /// picture).
+    Phrase,
 }
 
 impl Archetype {
+    /// True for a face the keys can land on: all but a level curve, which
+    /// has nothing for them to do that the knob under it does not
+    /// (module-faces.md, A face as a focus stop).
+    pub const fn takes_focus(self) -> bool {
+        !matches!(self, Self::LevelCurve { .. })
+    }
+
     /// Its smallest size at 100% zoom, under which it shows its spoken line
     /// as text: layout (module-faces.md, A face on a tile).
     pub const fn min_size(self) -> [f32; 2] {
         match self {
-            Self::ResponseCurve => MIN_SIZE,
+            Self::ResponseCurve | Self::SweptResponse => MIN_SIZE,
             Self::NumberLine { .. } => DARK.faces.min.number_line,
             Self::PhaseRing(phase_ring::RingRoom::Two) => [DARK.faces.min.phase_ring_two; 2],
             Self::PhaseRing(_) => [DARK.faces.min.phase_ring_one; 2],
@@ -251,11 +299,14 @@ impl Archetype {
             Self::Lamps { keys: false, .. } => [DARK.faces.lamp.cell; 2],
             Self::Lamps { keys: true, .. } => [DARK.faces.keys.width, DARK.faces.lamp.cell],
             Self::Fork { .. } => [DARK.faces.lamp.cell; 2],
+            Self::LevelCurve { .. } => DARK.faces.level_curve.least,
             Self::Parts { .. } => [DARK.faces.parts.width, DARK.faces.parts.height],
-            Self::Waveform | Self::Sweep => DARK.faces.min.waveform,
-            Self::Notes => DARK.faces.min.notes,
-            Self::TimeTrace { lane: false } => DARK.faces.min.time_trace,
-            Self::TimeTrace { lane: true } => DARK.faces.min.time_trace_lane,
+            Self::Waveform | Self::Sweep | Self::Blend => DARK.faces.min.waveform,
+            Self::Circle => DARK.faces.min.circle,
+            Self::Field => DARK.faces.min.field,
+            Self::Notes | Self::Phrase => DARK.faces.min.notes,
+            Self::TimeTrace { lanes: 0, .. } => DARK.faces.min.time_trace,
+            Self::TimeTrace { .. } => DARK.faces.min.time_trace_lane,
             Self::StateSpace { .. } => [DARK.faces.min.state_space; 2],
             Self::Splits => DARK.faces.min.splits,
             Self::Slice => DARK.faces.min.slice,
@@ -268,10 +319,12 @@ impl Archetype {
     /// (module-faces.md, The title band).
     pub const fn band(self) -> u8 {
         match self {
-            Self::Contour { band } | Self::Taps { band, .. } | Self::Transfer { band, .. } | Self::Rows { band } => {
-                band
-            }
+            Self::Contour { band, .. }
+            | Self::Taps { band, .. }
+            | Self::Transfer { band, .. }
+            | Self::Rows { band } => band,
             Self::ResponseCurve
+            | Self::SweptResponse
             | Self::NumberLine { .. }
             | Self::PhaseRing(_)
             | Self::Chain
@@ -280,6 +333,7 @@ impl Archetype {
             | Self::Bar
             | Self::Lamps { .. }
             | Self::Fork { .. }
+            | Self::LevelCurve { .. }
             | Self::Parts { .. }
             | Self::Voices
             | Self::Fan
@@ -288,9 +342,13 @@ impl Archetype {
             | Self::Slice
             | Self::Stems
             | Self::Lane
+            | Self::Phrase
             | Self::Split
             | Self::Slopes
             | Self::Sweep
+            | Self::Blend
+            | Self::Circle
+            | Self::Field
             | Self::Notes
             | Self::StateSpace { .. }
             | Self::Splits => 0,
@@ -343,6 +401,13 @@ pub struct FaceView {
 }
 
 impl FaceView {
+    /// Whether its picture leaves a row for its snapshot's age. A trace that
+    /// names its scale does not, so its plot stays beside those names when
+    /// motion is reduced: the age lies over the picture.
+    pub fn keeps_age_row(&self) -> bool {
+        !matches!(self.archetype, Archetype::TimeTrace { scaled: true, .. })
+    }
+
     /// True for a face whose picture has a frequency axis: a measured
     /// response curve, as Spectrum's. Only such a face has the row of
     /// frequency marks under its plot. A time trace measures too, but its
@@ -418,6 +483,13 @@ pub struct AxisView {
 pub struct FaceValue {
     /// The responses it draws, in output order.
     pub curves: Vec<FaceCurve>,
+    /// The responses whose outputs have no cable, drawn thin and grey behind
+    /// the others (module-faces.md, Multimode Filter's responses). Empty for
+    /// a face with one response, or one that draws every response the same.
+    pub resting: Vec<FaceCurve>,
+    /// The height a filter starts to sing at, from 0 to 1, for its tick and
+    /// its word (module-faces.md, Where a filter starts to sing).
+    pub sings: Option<f32>,
     /// Each handle's place, in [`FaceView::handles`] order.
     pub handles: Vec<HandlePlace>,
     /// The spoken line: drawn as text when the face is under its minimum
@@ -517,6 +589,9 @@ pub enum FacePicture {
     /// A response curve that reads a phase: the lines and labels of its axis
     /// under [`FaceValue::curves`] (module-faces.md, The phase axis).
     Phase,
+    /// A response curve that moves by itself, with its faint curves
+    /// (module-faces.md, A curve that moves by itself).
+    Moving(moving::MovingPicture),
     /// A number line's rulers, ticks, zone, guard line, and notes.
     NumberLine(number_line::LinePicture),
     /// A phase ring's one ring or two, its steps, and its fire mark.
@@ -539,6 +614,8 @@ pub enum FacePicture {
     Lamps(lamps::LampPicture),
     /// A fork's rows; its lit branch is live.
     Fork(fork::ForkPicture),
+    /// A level curve's modulated curve; its curve is the face's one curve.
+    LevelCurve(level_curve::LevelCurvePicture),
     /// The voice cells: how many voices there are.
     Voices(voices::VoicesPicture),
     /// The part cells' empty slots; what each part holds is live.
@@ -554,14 +631,22 @@ pub enum FacePicture {
     /// A note picture's bars, its box, and its words.
     Notes(notes::NotesPicture),
     /// A time trace: its lines, lane, and marks are all in its trace, drawn
-    /// in the trace buffer, so the still picture is the well alone.
-    TimeTrace,
+    /// in the trace buffer, so the still picture is the well, the names of
+    /// its scale, and a modulated level.
+    TimeTrace(time_trace::TimeTracePicture),
     /// A split face's axis, stems, and names.
     Split(split::SplitPicture),
     /// A slopes face's other lines and its words.
     Slopes(slopes::SlopesPicture),
     /// A sweep face's axis and its other path.
     Sweep(sweep::SweepPicture),
+    /// The gains of two inputs that one control blends.
+    Blend(blend::BlendPicture),
+    /// A circle face's names: of the outputs across and up, then of the one
+    /// its size is. The circle and its dot are live.
+    Circle([&'static str; 3]),
+    /// A stereo field face's track, or its band.
+    Field(field::FieldPicture),
     /// A state space face's still shape; its path and its dot are in its
     /// trace.
     StateSpace(state_space::StatePicture),
@@ -576,13 +661,21 @@ pub enum FacePicture {
     /// A lane face: its gates follow what its module measures, so the overlay
     /// draws them, and the still picture is the well alone.
     Lane(lane::LanePicture),
+    /// A stored phrase over its whole length.
+    Phrase(phrase::PhrasePicture),
 }
 
 impl FacePicture {
     /// Whether it is a response curve, of a level or of a phase, whose lines
     /// are [`FaceValue::curves`].
     pub fn is_response(&self) -> bool {
-        matches!(self, Self::Response | Self::Phase)
+        matches!(self, Self::Response | Self::Phase | Self::Moving(_))
+    }
+
+    /// Whether it is a sweep, whose curves are drawn where they are now and
+    /// not where they are set.
+    pub fn is_swept(&self) -> bool {
+        matches!(self, Self::Moving(picture) if picture.rest.is_some())
     }
 }
 
@@ -816,11 +909,16 @@ pub fn readouts(face: &FaceView, value: &FaceValue, picked: Option<usize>, rows:
             Some(start)
         })
         .collect();
+    // What the face says after its handles' own, as Ladder's Drive, which no
+    // handle sets.
+    let own: usize = face.handles.iter().map(|handle| handle.axes.len()).sum();
+    let after = if many || taps { 0..0 } else { own..value.readouts.len() };
     let axes: Vec<usize> = handles
         .into_iter()
         .filter(|&h| value.handles.get(h).is_some_and(|place| place.shown))
         // An axis that sets nothing now has no readout.
         .flat_map(|h| starts[h] + usize::from(value.still.contains(&h))..starts[h] + face.handles[h].axes.len())
+        .chain(after)
         // An axis a mode hides has no label, so it takes no place.
         .filter(|&a| value.readouts.get(a).is_some_and(|(label, _)| !label.is_empty()))
         .collect();
@@ -968,15 +1066,36 @@ pub(crate) fn build(
         FacePicture::Fork(picture) => {
             fork::build(layout, picture, style, shapes);
         }
+        FacePicture::LevelCurve(picture) => {
+            level_curve::build(layout, value, picture, style, &mut Picture { shapes, lines, over });
+        }
         FacePicture::Voices(picture) => voices::build(layout, picture, style, shapes),
         FacePicture::Parts(_) => parts::build(layout, style, shapes),
         FacePicture::Fan(picture) => {
             fan::build(layout, picture, style, &mut Picture { shapes, lines, over });
         }
-        FacePicture::TimeTrace | FacePicture::Slice | FacePicture::Lane(_) => {}
+        FacePicture::TimeTrace(picture) => time_trace::build(layout, picture, style, lines),
+        FacePicture::Slice | FacePicture::Lane(_) => {}
         FacePicture::Stems(_) => stems::build(layout, full, style, shapes),
+        FacePicture::Phrase(picture) => phrase::build(layout, picture, style, shapes),
+        FacePicture::Blend(picture) => {
+            blend::build(
+                layout,
+                value,
+                picture,
+                full,
+                style,
+                &mut Picture { shapes, lines, over },
+            );
+        }
         FacePicture::Sweep(picture) => {
             sweep::build(layout, value, picture, style, &mut Picture { shapes, lines, over });
+        }
+        FacePicture::Circle(_) => {
+            circle::build(layout, style, &mut Picture { shapes, lines, over });
+        }
+        FacePicture::Field(picture) => {
+            field::build(layout, picture, style, &mut Picture { shapes, lines, over });
         }
         FacePicture::Slopes(picture) => {
             slopes::build(layout, value, picture, style, &mut Picture { shapes, lines, over });
@@ -1044,7 +1163,9 @@ pub(crate) fn build(
                 &mut Picture { shapes, lines, over },
             );
         }
-        FacePicture::Response | FacePicture::Phase => response::build(layout, face, value, bands, full, style, picture),
+        FacePicture::Response | FacePicture::Phase | FacePicture::Moving(_) => {
+            response::build(layout, face, value, bands, full, style, picture)
+        }
     }
 }
 
@@ -1097,6 +1218,11 @@ fn column_shapes(layout: &FaceLayout, curve: &FaceCurve, style: &Style) -> Vec<S
 /// its well has the scope's top and bottom (module-faces.md, The split
 /// picture).
 fn well_rect(layout: &FaceLayout, face: &FaceView) -> Rect {
+    // A level curve's well is its whole area: it stands on the tile, clear
+    // of the ports.
+    if matches!(face.archetype, Archetype::LevelCurve { .. }) {
+        return layout.area;
+    }
     let mut rect = layout.well();
     if face.archetype == Archetype::Splits {
         let scope = crate::trace::trace_area(layout.area);
@@ -1171,10 +1297,10 @@ pub(crate) fn shown_slots<'a>(
     face: &'a FaceView,
     value: &'a FaceValue,
 ) -> impl Iterator<Item = (usize, &'a LegendSlot)> {
-    face.legend
-        .iter()
-        .enumerate()
-        .filter(|(_, slot)| value.curves.iter().any(|curve| curve.output == slot.output))
+    face.legend.iter().enumerate().filter(|(_, slot)| {
+        let mut drawn = value.curves.iter().chain(&value.resting);
+        drawn.any(|curve| curve.output == slot.output)
+    })
 }
 
 /// The labels a face writes under its plot, each with its text, anchor, and
@@ -1183,11 +1309,17 @@ pub(crate) fn shown_slots<'a>(
 pub(crate) fn axis_labels<'a>(layout: &FaceLayout, value: &'a FaceValue) -> Vec<(&'a str, Point, taps::Side)> {
     match &value.picture {
         FacePicture::Phase => phase_axis::labels(layout, value),
+        FacePicture::Moving(picture) => moving::labels(layout, picture),
+        FacePicture::Response => sings::label(layout, value).into_iter().collect(),
         FacePicture::Taps(picture) => taps::labels(layout, picture),
         FacePicture::Transfer(picture) => transfer::labels(layout, picture),
         FacePicture::Split(picture) => split::labels(layout, picture),
         FacePicture::Slopes(picture) => slopes::labels(layout, picture),
         FacePicture::Sweep(picture) => sweep::labels(layout, picture),
+        FacePicture::TimeTrace(picture) => time_trace::labels(layout, picture),
+        FacePicture::Blend(picture) => blend::labels(layout, picture),
+        FacePicture::Circle(names) => circle::labels(layout, *names),
+        FacePicture::Field(picture) => field::labels(layout, picture),
         _ => Vec::new(),
     }
 }
@@ -1248,8 +1380,21 @@ pub(crate) fn live_lines(
     if picture.is_none_or(|value| !value.picture.is_response()) {
         return Vec::new();
     }
-    let mut lines = live_curve_lines(layout, values.live_curves(module, widget), style);
+    let mut lines = Vec::new();
+    // A sweep is drawn where it is now, and where it starts before the
+    // module has run.
+    if let Some(FacePicture::Moving(moving)) = picture.map(|value| &value.picture)
+        && let Some(rest) = &moving.rest
+    {
+        let now = values.moving_lines(module, widget).unwrap_or(rest);
+        lines.extend(moving::lines(layout, now, style));
+    }
+    lines.extend(live_curve_lines(layout, values.live_curves(module, widget), style));
     lines.extend(live_mark_lines(layout, values.live_marks(module, widget), style));
+    if values.is_singing(module, widget) {
+        let live = values.live_curves(module, widget).first();
+        lines.extend(picture.and_then(|value| sings::dot(layout, value, live.map(Vec::as_slice), style)));
+    }
     lines
 }
 

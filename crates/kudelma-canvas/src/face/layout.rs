@@ -36,6 +36,9 @@ impl FaceLayout {
             _ => 0.0,
         };
         layout.plot.height = (layout.plot.height - band).max(0.0);
+        if matches!(face.archetype, Archetype::LevelCurve { .. }) {
+            layout.plot = level_curve::plot(rect);
+        }
         // Over bars, the wave has the bars' own edges, and a row under it
         // for its words.
         if face.bars_below > 0 {
@@ -51,14 +54,24 @@ impl FaceLayout {
         if let Archetype::NumberLine { named: true } = face.archetype {
             layout.plot = number_line::band_plot(layout.plot, layout.well());
         }
+        // A swept response keeps the strip of its phase over its plot.
+        if matches!(face.archetype, Archetype::SweptResponse) {
+            layout.plot.y += super::moving::BAND;
+            layout.plot.height = (layout.plot.height - super::moving::BAND).max(0.0);
+        }
         // A split face keeps a row over its plot too, for the tone's name.
         if matches!(face.archetype, Archetype::Split) {
             layout.plot.y += split::TOP_BAND;
             layout.plot.height = (layout.plot.height - split::TOP_BAND).max(0.0);
         }
         // A sweep face keeps a column left of its plot for its axis's labels.
-        if matches!(face.archetype, Archetype::Sweep) {
-            let column = sweep::label_column().min(layout.plot.width);
+        // So does a contour that names the level it falls to, and a trace
+        // with a scale.
+        if matches!(
+            face.archetype,
+            Archetype::Sweep | Archetype::Contour { named: true, .. } | Archetype::TimeTrace { scaled: true, .. }
+        ) {
+            let column = time_trace::column(face.archetype).min(layout.plot.width);
             layout.plot.x += column;
             layout.plot.width -= column;
         }
@@ -70,6 +83,9 @@ impl FaceLayout {
         }
         if matches!(face.archetype, Archetype::Lane) {
             layout.plot = lane::plot(&layout);
+        }
+        if matches!(face.archetype, Archetype::Phrase) {
+            layout.plot = phrase::plot(&layout);
         }
         // A signed taps face keeps a column left of its plot for the direct
         // sound, which has no place on a log axis.
@@ -99,8 +115,9 @@ impl FaceLayout {
             }
         }
         // A state space's two coordinates share one scale, so it is square,
-        // in the middle of its room (module-faces.md, The shape form).
-        if matches!(face.archetype, Archetype::StateSpace { .. }) {
+        // in the middle of its room (module-faces.md, The shape form). Time
+        // across has a scale of its own.
+        if matches!(face.archetype, Archetype::StateSpace { timed: false, .. }) {
             layout.plot = crate::trace::square_in(layout.plot);
         }
         // A transfer plot is read by its slopes, so it is square: the same
@@ -151,12 +168,13 @@ impl FaceLayout {
     pub fn reduced(rect: Rect, face: &FaceView) -> Self {
         match face.archetype {
             Archetype::ResponseCurve if face.measured => Self::new(rect, face),
-            Archetype::ResponseCurve => Self::curve(rect, 0),
+            Archetype::ResponseCurve | Archetype::SweptResponse => Self::curve(rect, 0),
             Archetype::NumberLine { .. }
             | Archetype::Bar
             | Archetype::Lamps { .. }
             | Archetype::Parts { .. }
             | Archetype::Fork { .. }
+            | Archetype::LevelCurve { .. }
             | Archetype::Voices
             | Archetype::Fan
             | Archetype::TimeTrace { .. }
@@ -174,9 +192,13 @@ impl FaceLayout {
             | Archetype::Slice
             | Archetype::Stems
             | Archetype::Lane
+            | Archetype::Phrase
             | Archetype::Split
             | Archetype::Slopes
             | Archetype::Sweep
+            | Archetype::Blend
+            | Archetype::Circle
+            | Archetype::Field
             | Archetype::Notes => Self::new(rect, face),
         }
     }
@@ -190,7 +212,7 @@ impl FaceLayout {
         } else {
             Self::reduced(rect, face)
         };
-        layout.plot = crate::trace::over_age_row(layout.plot, aged && face.measured);
+        layout.plot = crate::trace::over_age_row(layout.plot, aged && face.measured && face.keeps_age_row());
         layout
     }
 
@@ -275,10 +297,12 @@ impl FaceLayout {
             Archetype::Sweep => sweep::handle_centre(self, place),
             Archetype::Notes => notes::handle_point(self, place),
             Archetype::ResponseCurve
+            | Archetype::SweptResponse
             | Archetype::Bar
             | Archetype::Lamps { .. }
             | Archetype::Parts { .. }
             | Archetype::Fork { .. }
+            | Archetype::LevelCurve { .. }
             | Archetype::Voices
             | Archetype::Fan
             | Archetype::TimeTrace { .. }
@@ -291,10 +315,14 @@ impl FaceLayout {
             | Archetype::Slice
             | Archetype::Stems
             | Archetype::Lane
+            | Archetype::Phrase
             | Archetype::Rows { .. }
             | Archetype::Contour { .. }
             | Archetype::Split
             | Archetype::Slopes
+            | Archetype::Blend
+            | Archetype::Circle
+            | Archetype::Field
             | Archetype::Transfer { .. } => self.at(place.x, place.y),
         }
     }

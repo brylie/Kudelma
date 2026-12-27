@@ -75,7 +75,7 @@ fn an_event_waits_and_goes_out() {
     }
     frames.push(grid);
     let gone = at(&[], play(Source::Notes, &frames).state());
-    assert_eq!(gone.words, "Nothing waits");
+    assert_eq!(gone.words, "");
     assert!(gone.boxes.is_empty() && lit(&gone).is_none());
 }
 
@@ -96,7 +96,7 @@ fn an_event_on_the_line_does_not_wait() {
         ..frame(0.3)
     };
     let dropped = play(Source::Notes, &[after, reset]);
-    assert_eq!(at(&[], dropped.state()).words, "Nothing waits");
+    assert_eq!(at(&[], dropped.state()).words, "");
 }
 
 /// A wait shorter than a bar is counted in steps, as a phase's is.

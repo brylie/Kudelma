@@ -136,7 +136,8 @@ fn scene(ask: &LaneAsk<'_>) -> LaneScene {
     let words = match newest {
         Newest::Waits(_) => to_go(ask, grid, 1.0 - place),
         Newest::Went(..) => "Went out on the line".to_string(),
-        Newest::None => "Nothing waits".to_string(),
+        // No words about an event that is not there.
+        Newest::None => String::new(),
     };
     let setting = match source {
         Source::Notes => format!("A grid point each {}.", NOTE_LENGTHS[grid.note]),
@@ -152,7 +153,11 @@ fn scene(ask: &LaneAsk<'_>) -> LaneScene {
         boxes,
         wait: came.zip(line).map(|(came, line)| [came, line]),
         playhead: Some(STEP + place),
-        measured: format!("{words}."),
+        measured: if words.is_empty() {
+            String::new()
+        } else {
+            format!("{words}.")
+        },
         words,
         settings: vec![setting],
         ..LaneScene::default()

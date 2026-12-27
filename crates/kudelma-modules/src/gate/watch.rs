@@ -125,20 +125,22 @@ impl GateWatch {
 }
 
 /// What stands beside the gate that came in, which was high for `heard`
-/// seconds: "In 84.0 ms".
+/// seconds: "In 84.0 ms". Empty before any gate, so the picture says nothing
+/// of what is not there.
 pub(super) fn came(heard: f32) -> String {
     if heard > 0.0 {
         format!("In {}", seconds_text(f64::from(heard), None))
     } else {
-        "No gate yet".to_string()
+        String::new()
     }
 }
 
-/// What a screen reader hears of the measured `heard` and `between`.
+/// What a screen reader hears of the measured `heard` and `between`. Empty
+/// before any gate.
 pub(super) fn measured([heard, between]: [f32; 2]) -> String {
     let text = |seconds: f32| seconds_text(f64::from(seconds), None);
     match (heard > 0.0, between > 0.0) {
-        (false, _) => "No gate has come in.".to_string(),
+        (false, _) => String::new(),
         (true, false) => format!("The last gate in lasted {}.", text(heard)),
         (true, true) => format!(
             "The last gate in lasted {}, and gates come {} apart.",

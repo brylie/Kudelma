@@ -159,19 +159,6 @@ fn each_phase_ring_says_its_line() {
         "{}",
         line(&c, euclid, &rest)
     );
-    let from_clock = add(&mut c, &phase::FROM_CLOCK, &[]);
-    let with = |running: bool| RingInputs {
-        running: Some(running),
-        ..out(0.37)
-    };
-    assert_eq!(
-        line(&c, from_clock, &with(true)),
-        "Clock to Phase phase ring. Cycle phase 0.37."
-    );
-    assert_eq!(
-        line(&c, from_clock, &with(false)),
-        "Clock to Phase phase ring. Stopped. Cycle phase 0.37."
-    );
 }
 
 /// An unpatched phase input reads the bar phase from its probe, and the
@@ -203,40 +190,6 @@ fn an_unpatched_phase_input_shows_the_bar_phase() {
     };
     let now = inputs_now(&c, scale, 0, &form_of(&c, scale), &readings);
     assert_eq!(now.input, Some((0.5, false)), "from Clock's phase");
-}
-
-/// Clock to Phase's ring reads its own phase and its `running` gate from the
-/// probes on those outputs, so it says "Stopped." with no display value of its
-/// own. No other ring says it.
-#[test]
-fn clock_to_phase_reads_whether_it_runs() {
-    let mut c = controller();
-    let id = add(&mut c, &phase::FROM_CLOCK, &[]);
-    let phase = c.output(id, output!(phase::FROM_CLOCK, "phase")).unwrap();
-    let running = c.output(id, output!(phase::FROM_CLOCK, "running")).unwrap();
-    assert_eq!(crate::scene::line_outputs(&c, &[id.0]), [phase, running]);
-    for (gate, expected) in [(0.0, false), (1.0, true)] {
-        let readings = crate::faces::FaceReadings {
-            lasts: [(phase, 0.25), (running, gate)].into_iter().collect(),
-            ..Default::default()
-        };
-        let now = inputs_now(&c, id, 0, &form_of(&c, id), &readings);
-        assert_eq!((now.output, now.running), (Some(0.25), Some(expected)));
-    }
-    let other = add(&mut c, &phase::PHASE, &[]);
-    let now = inputs_now(&c, other, 0, &form_of(&c, other), &Default::default());
-    assert_eq!(now.running, None, "Phase Generator");
-    // A stop is said at once under reduced motion, while the hand waits.
-    let mut rings = RingSteps::default();
-    let at = |output: f32, running: bool| RingInputs {
-        output: Some(output),
-        running: Some(running),
-        ..RingInputs::default()
-    };
-    let now = Instant::now();
-    rings.step((1, 0), at(0.2, true), false, (false, false), true, now);
-    let held = rings.step((1, 0), at(0.9, false), false, (false, false), false, now);
-    assert_eq!((held.output, held.running), (Some(0.2), Some(false)));
 }
 
 /// A phase cable into Euclidean Rhythm in Clock mode makes its ring read

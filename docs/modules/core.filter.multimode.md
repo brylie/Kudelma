@@ -55,6 +55,10 @@ Use Multimode Filter to make a sound darker, thinner, or narrower. Low-pass, Ban
 
 **Try this:** drag an Envelope's output onto the Cutoff knob, turn Resonance up, and play. Each note opens the filter and lets it close. Set how far it opens in the inspector.
 
+## The picture
+
+All four curves show at once. The ones you have a cable on are bright, and the others are thin and grey.
+
 ## Following the note
 
 Higher notes have brighter harmonics. Turn Key track on, and the filter opens as the note rises, so every note keeps the same tone. It finds the note that plays this sound and patches it into Pitch. Turn it off to hear the difference. For half the effect, set Key track amount in the inspector to 50%.

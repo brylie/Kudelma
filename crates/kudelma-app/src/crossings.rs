@@ -456,7 +456,7 @@ impl crate::App {
 }
 
 #[cfg(test)]
-mod input_tests;
+pub(crate) mod input_tests;
 #[cfg(test)]
 pub(crate) mod tests;
 #[cfg(test)]

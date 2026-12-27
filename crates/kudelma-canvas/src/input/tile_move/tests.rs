@@ -5,6 +5,7 @@ use super::super::tests::module;
 use super::*;
 use crate::free_place::is_free;
 use crate::scene::ModuleView;
+use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{PointerButton, PointerEvent};
 use std::collections::BTreeSet;
 
@@ -45,7 +46,7 @@ fn press(canvas: &CanvasModel<'_>, state: &mut CanvasInput, tile: &ModuleView) -
 fn outline(canvas: &CanvasModel<'_>, state: &CanvasInput) -> Option<Rect> {
     let mut overlay = Overlay::default();
     canvas.landing_outline(state, state.camera.visible(VIEW.size()), &mut overlay);
-    let rects = overlay.shapes.iter().map(|shape| {
+    let rects = overlay.edges.iter().map(|shape| {
         let [x, y, width, height] = shape.rect();
         Rect { x, y, width, height }
     });
@@ -102,4 +103,79 @@ fn a_drag_back_to_an_old_overlap_moves_nothing() {
     assert_eq!(outline(&canvas, &state), None);
     let events = send(&canvas, &mut state, PointerEvent::Released(PointerButton::Left), from);
     assert_eq!(events, [CanvasEvent::GestureEnd]);
+}
+
+/// The landing outline is under everything else on the tiles' edges, so the
+/// margins of the dragged tile's ports lie over its dashes.
+#[test]
+fn the_dashes_are_under_the_port_margins() {
+    let scene = Scene::new(vec![tile(1, 0.0), tile(2, 20.0 * GRID)], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let canvas = CanvasModel::new(&scene, &selected);
+    let mut state = CanvasInput::default();
+    let from = press(&canvas, &mut state, scene.module(1).unwrap());
+    let visible = state.camera.visible(VIEW.size());
+    let lines = crate::input::LinesCache::default();
+    let rest = canvas.overlay_in(&state, &lines, visible).edges;
+    let over = from + Vector::new(20.0 * GRID, 0.0);
+    send(&canvas, &mut state, PointerEvent::Moved, over);
+    let dragged = canvas.overlay_in(&state, &lines, visible).edges;
+    assert!(!rest.is_empty() && dragged.len() > rest.len());
+    let bytes = |shapes: &[Shape]| bytemuck::cast_slice::<_, u8>(shapes).to_vec();
+    let last = &dragged[dragged.len() - rest.len()..];
+    assert_eq!(bytes(last), bytes(&rest), "the dashes come first");
+}
+
+/// A tile that MIDI makes larger while another is dragged is not landed on:
+/// the release goes by the sizes of that moment, also for the dragged tile.
+#[test]
+fn a_release_goes_by_the_sizes_of_that_moment() {
+    // A larger panel, as a setting gives it.
+    let larger = |tile: ModuleView| {
+        let mut large = tile.clone();
+        (large.panel.width, large.panel.height) = (30, 20);
+        assert!(large.bounds().width > tile.bounds().width + 2.0 * GRID);
+        large
+    };
+    let step = Vector::new(0.0, GRID);
+    let (near, far) = (tile(1, 0.0), tile(2, 20.0 * GRID));
+    // Beside the other tile, one step from it.
+    let beside = far.bounds().x - GRID - near.bounds().width;
+    let near = tile(1, beside);
+    for grown in [1, 2] {
+        let scene = Scene::new(vec![near.clone(), far.clone()], Vec::new());
+        let selected = BTreeSet::from([1]);
+        let mut state = CanvasInput::default();
+        let canvas = CanvasModel::new(&scene, &selected);
+        let from = press(&canvas, &mut state, &near);
+        send(&canvas, &mut state, PointerEvent::Moved, from + step);
+        assert_eq!(outline(&canvas, &state), None, "a free place");
+        // The canvas is given the larger tile, and the moved one.
+        let mut tiles = vec![near.clone(), far.clone()];
+        tiles[0].position += step;
+        let i = grown - 1;
+        tiles[i] = larger(tiles[i].clone());
+        if grown == 2 {
+            // It grows to the left, over the dragged tile.
+            tiles[i].position -= Vector::new(10.0 * GRID, 0.0);
+        }
+        let scene = Scene::new(tiles.clone(), Vec::new());
+        let canvas = CanvasModel::new(&scene, &selected);
+        let events = send(
+            &canvas,
+            &mut state,
+            PointerEvent::Released(PointerButton::Left),
+            from + step,
+        );
+        let [CanvasEvent::Move { ids, delta }, CanvasEvent::GestureEnd] = events.as_slice() else {
+            panic!("no landing: {events:?}");
+        };
+        assert_eq!(ids, &[1]);
+        let dropped = tiles[0].bounds();
+        let landed = Rect::new(dropped.position() + *delta, dropped.size());
+        assert!(
+            is_free(&[landed], &[tiles[1].bounds()]),
+            "tile {grown} grew: {landed:?}"
+        );
+    }
 }

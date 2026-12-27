@@ -96,6 +96,8 @@ The exact wording can change while building. Each step must have a name.
 | Add or remove a modulation assignment | The add or the remove. |
 | Change an assignment's depth, polarity, or on/off | One gesture, like a parameter change. |
 | Map a MIDI control by learning | The new mapping, **and** the parameter value the control change set, together. If the mapping replaced another mapping on the same parameter or the same control, undo brings the old one back. |
+| Make, delete, name, or move a [lane](automation-lanes.md) (not built) | The change. Deleting a lane holds the control's value too, and the cables and assignments that went with a module's lane. |
+| Draw in a lane, or cut, paste, or repeat its bars (not built) | One gesture or one command, over all the lanes it changed. |
 | Move a mapping to another parameter | The move. |
 | Remove a MIDI mapping (the small × button) | The removal. |
 | Change a mapping's mode, range, invert, or encoding | The change. Switching to Relative resets range and invert in the same step. Undo and redo keep a mapping's options wherever a step brings the mapping back. |
@@ -116,6 +118,7 @@ The exact wording can change while building. Each step must have a name.
 | A momentary button hold | A performance action, not an edit. Its value is never saved. |
 | Transport: tempo, time signature, start and stop, position | Performance controls that the user changes while playing. Tempo and time signature are saved in the patch, but in the first version they stay out of the history. *Why:* the user changes them to play, often while the transport runs, and undoing a knob turn should never jump the tempo back. Revisit if users expect them in the history. |
 | Parameter changes that come from a hardware MIDI control | The hardware control is its own undo: move it back. Undo cannot move a physical knob, so taking back a fader move would leave the sound and the fader apart, and the next touch would jump. It would also bury the user's own edits and drop their redo steps. See [Mapped parameters](#mapped-parameters). Pickup (FR-MIDI-09) removes the jump but not the rest of the reason, so hardware moves stay out of undo. |
+| What a lane does to its control, a turn of a control that has a lane, and resuming the lane (not built) | Playing, not writing. The patch does not change ([automation lanes](automation-lanes.md#your-hand-wins)). |
 | Saving | Writes the file; the patch does not change. |
 | Audio that arrives after a patch was opened, and audio converted for another sample rate | The patch is the same. |
 | Audio a module records | A performance action, like playing a note ([module data](module-data.md#undo)). |

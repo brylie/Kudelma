@@ -46,6 +46,8 @@ Use Slew to slow down changes. On a pitch it makes a glide between notes. On a s
 
 Rise and Fall are the times to move up or down by 1.0. That is the same speed on any signal, so a larger jump takes longer: on a pitch, a glide of one octave (0.1) takes a tenth of the time. Set them apart for a slow rise and a fast fall, or the other way round.
 
+With no cable in, the picture shows what Slew does to one step up and down. The way up takes Rise, and the way down takes Fall. With a cable in, it shows the last 2 seconds of the signal instead.
+
 ## Example patch
 
 Adds pitch glide between incoming MIDI notes. At rise and fall 1.0, an octave glides in 100 ms.

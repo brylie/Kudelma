@@ -28,6 +28,11 @@ pub struct CurveWidget {
     /// curve, drawn as a line across it (panel-widgets.md, Curve, Live
     /// position). `None` draws no line.
     pub position: Option<&'static str>,
+    /// How much of the curve plays, for a module with an amount: the curve
+    /// that plays is then drawn dashed beside the drawn one (panel-widgets.md,
+    /// Curve, Played curve). `None` plays the line as drawn. Only with a
+    /// `position`.
+    pub played: Option<CurvePlayed>,
     /// What `x` means, in lowercase plain words, for hover text and a
     /// screen reader: "time" in "point 3 of 7, time 0.25, level 0.80"
     /// (panel-widgets.md, Curve, Screen reader).
@@ -43,6 +48,28 @@ pub struct CurveWidget {
     /// text colour (panel-widgets.md, Curve, On a tile).
     pub signal_of: Option<&'static str>,
 }
+
+/// The curve a module plays at an amount of the one the player draws.
+#[derive(Debug, Clone, Copy)]
+pub struct CurvePlayed {
+    /// The display value with the amount that plays now. At 1 the module
+    /// plays the curve as drawn.
+    pub amount: &'static str,
+    /// What the module plays, by the function it plays with.
+    pub plays: CurvePlays,
+}
+
+/// What a module plays at a place across, from 0 to below 1, given the
+/// height of the drawn curve at any place and the amount.
+pub type CurvePlays = fn(drawn: &dyn Fn(f32) -> f32, x: f32, amount: f32) -> f32;
+
+impl PartialEq for CurvePlayed {
+    fn eq(&self, other: &Self) -> bool {
+        self.amount == other.amount && std::ptr::fn_addr_eq(self.plays, other.plays)
+    }
+}
+
+impl Eq for CurvePlayed {}
 
 /// The grid a curve's dragged point snaps to (panel-widgets.md, Curve,
 /// Snap).
@@ -64,6 +91,7 @@ impl CurveWidget {
             width,
             height,
             position: None,
+            played: None,
             x_word,
             y_word,
             snap: CurveSnap::Even(CURVE_SNAP),
@@ -90,6 +118,15 @@ impl CurveWidget {
     pub const fn position(self, position: &'static str) -> Self {
         Self {
             position: Some(position),
+            ..self
+        }
+    }
+
+    /// This curve, with the curve that `plays` at the display value `amount`
+    /// drawn beside it.
+    pub const fn played(self, amount: &'static str, plays: CurvePlays) -> Self {
+        Self {
+            played: Some(CurvePlayed { amount, plays }),
             ..self
         }
     }
@@ -125,7 +162,7 @@ impl ModuleDescriptor {
     /// Checks the curve at widget `index`: a curve slot of this module, one
     /// curve on it, no caption of its own, at least [`CURVE_MIN`], and a
     /// live position that is a display value of this module from 0 to 1 and
-    /// no trigger, and a colour from an output of this module.
+    /// no trigger, an amount that is one too, and a colour from an output of this module.
     pub(super) fn check_curve(&self, index: usize, spec: &CurveWidget) -> Result<(), &'static str> {
         let (size, position) = (spec.size(), spec.position);
         let widgets = self.panel.widgets;
@@ -163,6 +200,15 @@ impl ModuleDescriptor {
         }
         if !plain_word(spec.x_word) || !plain_word(spec.y_word) {
             return Err("a curve's axis words are one or two plain lowercase words, as \"time\" and \"level\"");
+        }
+        if let Some(played) = spec.played {
+            if position.is_none() {
+                return Err("a curve's played amount needs a live position");
+            }
+            let amount = self.displays.iter().find(|d| d.name == played.amount);
+            if amount.is_none_or(|display| display.kind.latches()) {
+                return Err("a curve's played amount is a display value of this module, and no trigger or gate");
+            }
         }
         if let Some(position) = position {
             let Some(display) = self.displays.iter().find(|d| d.name == position) else {

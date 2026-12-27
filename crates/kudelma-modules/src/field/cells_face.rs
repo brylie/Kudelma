@@ -255,6 +255,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
             draw: now,
         }),
         image: None,
+        time: None,
         rate: "drift",
         place: |_, _| String::new(),
         handle: Some(|params, _| set(params)),

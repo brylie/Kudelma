@@ -2,11 +2,13 @@
 //! fast and half as tall as the last (docs/design/living-systems.md). The
 //! algorithm is `kudelma_dsp::gradient_noise::Fbm`.
 
+mod face;
+
 use super::{Streams, seed_from, seed_param};
 use kudelma_core::signal::EdgeDetector;
 use kudelma_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
+    PortRange, PortSpec, ProcessContext, SignalType, StateSink, Widget, param_index,
 };
 use kudelma_dsp::gradient_noise::{Fbm, MOST_LAYERS};
 
@@ -66,9 +68,13 @@ pub static FRACTAL_NOISE: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(FractalNoise::new(config))),
     panel: Panel::new(
-        6,
-        3,
-        &[Widget::knob(0, 0, "rate"), Widget::number(3, 0, "layers").wide(3)],
+        12,
+        15,
+        &[
+            Widget::face(0, 0, 12, 12, &face::FACE),
+            Widget::knob(1, 12, "rate"),
+            Widget::number(8, 12, "layers").wide(3),
+        ],
     ),
     displays: &[],
     data: &[],
@@ -92,6 +98,13 @@ struct FractalNoise {
     active: u32,
     /// The voice and side the slopes are for.
     channel: usize,
+    /// What the curve played, for the face.
+    past: face::Past,
+    /// The curve at the last frame, for the face.
+    here: f32,
+    /// How far the first layer moved in the last frame, and the layers it
+    /// had, for the face.
+    playing: (f64, u32),
 }
 
 impl FractalNoise {
@@ -110,6 +123,9 @@ impl FractalNoise {
             seed: 1,
             active: 1,
             channel: 0,
+            past: face::past(config.sample_rate),
+            here: 0.0,
+            playing: (0.0, 1),
         }
     }
 
@@ -142,10 +158,28 @@ impl Module for FractalNoise {
             }
             if self.reset.rising(reset[i]) {
                 self.noise.reset();
+                self.past.clear();
             }
             let rate = f64::from(rate.at_or(i, self.rate).clamp(0.01, 50.0));
             let layers = layers.map_or(i, self.layers, |v| v.round().clamp(1.0, MOST_LAYERS as f32) as u32);
-            out[i] = self.noise.tick(rate * frame, layers) as f32;
+            self.playing = (rate * frame, layers);
+            let kept = self.past.due().then(|| face::first_layer(&self.noise, layers));
+            self.here = self.noise.tick(rate * frame, layers) as f32;
+            out[i] = self.here;
+            if let Some(first) = kept {
+                self.past.keep([self.here, first]);
+            }
+        }
+        self.past.played(reset.len());
+    }
+
+    /// Gives the face what the curve played, where it is, and what comes at
+    /// the settings it plays now. What comes is worked out on a copy, about 60
+    /// times a second and only while a face shows it.
+    fn state_points(&mut self, sink: &mut StateSink<'_>) {
+        if self.past.give(sink) {
+            let steps = [self.past.ahead(), self.past.every()];
+            face::give_rest(self.noise, self.here, self.playing, steps, sink);
         }
     }
 
@@ -165,6 +199,8 @@ impl Module for FractalNoise {
     fn reset(&mut self) {
         self.reset.reset();
         self.noise.reset();
+        self.past.clear();
+        self.here = 0.0;
     }
 }
 

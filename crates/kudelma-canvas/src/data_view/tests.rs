@@ -63,7 +63,7 @@ fn tile(id: u32, x: f32, grid: GridView) -> ModuleView {
         id,
         title: "Steps".into(),
         hover: HoverText::default(),
-        choice_icon: None,
+        family: None,
         icon: None,
         position: Point::new(x, 0.0),
         inputs: vec![],
@@ -532,11 +532,11 @@ fn a_lane_name_is_found_in_its_row_of_the_column() {
     assert_eq!(alone.name_at(origin, in_row(0.0)), None, "no column");
 }
 
-/// Above the header-and-jacks step a focus move or reduced motion keeps
-/// the grids' geometry, so nothing builds or uploads. At that step the
-/// focused tile alone draws its grids, so a focus move there counts.
+/// In the working step a focus move or reduced motion keeps the grids'
+/// geometry, so nothing builds or uploads. Far out no tile draws its grid,
+/// the focused one included (zoom.md, rule 13).
 #[test]
-fn a_focus_move_keeps_the_grids_above_the_header_step() {
+fn a_focus_move_keeps_the_grids() {
     let scene = Scene::new(vec![tile(1, 0.0, grid()), tile(2, 400.0, grid())], vec![]);
     let none = BTreeSet::new();
     let mut views = DataViews::default();
@@ -550,24 +550,19 @@ fn a_focus_move_keeps_the_grids_above_the_header_step() {
             .data(&views)
             .focused_tile(focus)
             .reduced_motion(reduced);
-        state.frame(&model, size, &cache).data.expect("grids drawn")
+        state.frame(&model, size, &cache).data
     };
-    state.camera.zoom = 0.75;
-    let first = geometry(&mut state, Some(1), false);
-    assert!(
-        Arc::ptr_eq(&first, &geometry(&mut state, Some(2), false)),
-        "a focus move"
-    );
-    assert!(
-        Arc::ptr_eq(&first, &geometry(&mut state, Some(2), true)),
-        "reduced motion"
-    );
-    state.camera.zoom = 0.5;
-    let one = geometry(&mut state, Some(1), false);
-    assert!(
-        !Arc::ptr_eq(&one, &geometry(&mut state, Some(2), false)),
-        "the focused tile draws"
-    );
+    for zoom in [0.75, 0.4] {
+        state.camera.zoom = zoom;
+        let first = geometry(&mut state, Some(1), false).expect("grids drawn");
+        for (focus, reduced) in [(2, false), (2, true)] {
+            let next = geometry(&mut state, Some(focus), reduced).expect("grids drawn");
+            assert!(Arc::ptr_eq(&first, &next), "at {zoom}, reduced motion {reduced}");
+        }
+    }
+    state.camera.zoom = 0.3;
+    let far = geometry(&mut state, Some(1), false);
+    assert!(far.is_none(), "far out no grid draws");
 }
 
 /// With full motion on, a new playing step changes the draw key, so the

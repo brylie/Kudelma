@@ -729,6 +729,7 @@ struct Level {
     cables: Vec<PatchCable>,
     modulation: Vec<PatchModulation>,
     midi: Vec<PatchMidiMapping>,
+    scenes: Vec<crate::PatchScene>,
 }
 
 /// The definition-side value and range of each parameter that the

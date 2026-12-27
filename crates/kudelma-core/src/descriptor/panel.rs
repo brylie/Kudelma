@@ -26,7 +26,7 @@ mod twins;
 use cases::check_cases;
 pub use closing::{PanelSpan, closed_lines};
 pub use crossings::{Crossing, CrossingSpec, Turns};
-pub use curve::{CURVE_MIN, CURVE_SNAP, CurveSnap, CurveWidget};
+pub use curve::{CURVE_MIN, CURVE_SNAP, CurvePlayed, CurvePlays, CurveSnap, CurveWidget};
 pub use driven::DrivenBy;
 pub use grid::{
     BAR_UNITS, CELL_UNITS, ChordField, GridLane, GridLayout, GridSpec, GridUnit, MAX_ACROSS, MAX_BARS, MAX_RING_LANES,
@@ -1025,6 +1025,26 @@ impl Widget {
         meter
     }
 
+    /// The same meter of output `output`, in the empty half of the row of
+    /// input `row`, for a module whose output shares its own row with an
+    /// input (module-faces.md, Mute's meter).
+    pub const fn port_meter_in_row(output: &'static str, row: &'static str) -> Self {
+        let mut meter = Self::meter(0, 0, output);
+        meter.beside = Some(row);
+        meter
+    }
+
+    /// A meter of the mid and side parts of a stereo sound, in the empty half
+    /// of port `row`'s row (module-faces.md, The mid and side meter). The
+    /// parts are the outputs `mid` and `side`, or with no `side` the half sum
+    /// and the half difference of the stereo output `mid`.
+    pub const fn parts_meter(mid: &'static str, side: Option<&'static str>, row: &'static str) -> Self {
+        let mut meter = Self::meter(0, 0, mid);
+        meter.kind = WidgetKind::PartsMeter { side };
+        meter.beside = Some(row);
+        meter
+    }
+
     /// A scope on output `output`: the signal over time, from a port probe
     /// (`docs/design/panels.md`, Drawing the scope trace).
     pub const fn scope(x: u8, y: u8, output: &'static str) -> Self {
@@ -1232,6 +1252,7 @@ impl Widget {
                 | WidgetKind::Ring { .. }
                 | WidgetKind::Readout { .. }
                 | WidgetKind::Meter
+                | WidgetKind::PartsMeter { .. }
                 | WidgetKind::Scope
                 | WidgetKind::LevelHistory
                 | WidgetKind::Spectrum
@@ -1247,6 +1268,7 @@ impl Widget {
         matches!(
             self.kind,
             WidgetKind::Meter
+                | WidgetKind::PartsMeter { .. }
                 | WidgetKind::Scope
                 | WidgetKind::LevelHistory
                 | WidgetKind::Spectrum
@@ -1325,6 +1347,14 @@ pub enum WidgetKind {
     /// One of the module's outputs over time, from a port probe: a
     /// triggered trace in a frame.
     Scope,
+    /// A meter of the mid and side parts of a stereo sound, in a port row
+    /// (module-faces.md, The mid and side meter).
+    PartsMeter {
+        /// The output that carries the side part, while the bound one
+        /// carries the mid part. `None` where the bound output is stereo,
+        /// and the parts are worked out from its two sides.
+        side: Option<&'static str>,
+    },
     /// One of the module's outputs over the last seconds, from a port probe:
     /// RMS as a filled shape and the peak as a line (panel-widgets.md, Level
     /// history).
@@ -1527,6 +1557,8 @@ impl WidgetKind {
                 width, height, status, ..
             } => (width, height + if status.is_some() { 1 } else { 0 }),
             Self::Meter => (3, 6),
+            // It stands in a port row, not on the panel's grid.
+            Self::PartsMeter { .. } => (0, 0),
             Self::Scope => (9, 5),
             Self::LevelHistory => (9, 6),
             Self::Spectrum => (9, 5),
@@ -1987,6 +2019,14 @@ impl ModuleDescriptor {
                 } else if param.options.choices.len() != unplugged.plays.len() {
                     return problem("needs one entry for each choice name");
                 }
+                let defaults: Vec<f32> = self.params.iter().map(|p| p.default).collect();
+                if unplugged
+                    .plays
+                    .iter()
+                    .any(|plays| self.with_values(plays, &defaults).contains('{'))
+                {
+                    return problem("its words name no parameter of the module");
+                }
                 if unplugged.cabled.trim().is_empty() {
                     return problem("needs words for what a cable does");
                 }
@@ -2199,11 +2239,9 @@ impl ModuleDescriptor {
                     _ => {}
                 }
             } else if let WidgetKind::Face { face, width, height } = widget.kind {
-                if (width == 0 || height == 0)
-                    != matches!(face.draws, FaceDraw::Lamps(_) | FaceDraw::Fork(_) | FaceDraw::Parts(_))
-                {
+                if (width == 0 || height == 0) != face.draws.stands_on_port_rows() {
                     return Err(name(
-                        "a face needs a width and a height; a lamp column, a fork or part cells, on their ports' rows, have neither",
+                        "a face needs a width and a height; a lamp column, a fork, part cells, or a level curve, on their ports' rows, have neither",
                     ));
                 }
                 self.check_face(i, face).map_err(|problem| name(&problem))?;
@@ -2265,8 +2303,12 @@ impl ModuleDescriptor {
                 }
             } else if self.meter_display(widget).is_some() {
                 // A meter on a display value (panel-widgets.md).
-            } else if widget.kind == WidgetKind::Meter && widget.beside.is_some() {
-                // `check_port_meter` has checked its port.
+            } else if widget.beside.is_some()
+                && matches!(widget.kind, WidgetKind::Meter | WidgetKind::PartsMeter { .. })
+            {
+                // `check_beside` has checked its ports.
+            } else if matches!(widget.kind, WidgetKind::PartsMeter { .. }) {
+                return Err(name("a mid and side meter stands in a port's row, so it needs a port"));
             } else if let WidgetKind::XyScope {
                 state: true, y, trail, ..
             } = widget.kind
@@ -2441,9 +2483,10 @@ impl ModuleDescriptor {
             return Err("a panel holds at most one face".to_string());
         }
         // A face that places each choice may have a handle on a choice
-        // (module-faces.md, A choice as a handle's twin). A slice face places
-        // each one by the length its note gives the slice.
-        let places_choices = face.choice_place().is_some() || matches!(face.draws, FaceDraw::Slice(_));
+        // (module-faces.md, A choice as a handle's twin). A slice face and a
+        // contour place each one by the length its note gives.
+        let places_choices =
+            face.choice_place().is_some() || matches!(face.draws, FaceDraw::Slice(_) | FaceDraw::Contour(_));
         let mut seen: Vec<&str> = Vec::new();
         for param in face.handle_params() {
             let Some(spec) = self.param_index(param).map(|i| &self.params[i]) else {
@@ -2548,7 +2591,10 @@ impl ModuleDescriptor {
         {
             return Err("a response curve that follows the scale needs `whole`, which is given the scale".to_string());
         }
+        // A curve that opens uses the place for the way it takes, with no
+        // handle on it (module-faces.md, A curve that moves by itself).
         if let Some(stand) = face.stand()
+            && face.opens() != Some(stand.param)
             && !face.handles.contains(&crate::Handle::along(stand.param))
         {
             return Err(format!(
