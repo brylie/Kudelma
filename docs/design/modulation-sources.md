@@ -61,7 +61,7 @@ A [gate lamp](module-faces.md#a-lamp-beside-one-jack) beside the `gate` jack, a 
 |---|---|
 | Inputs | `trigger` (gate, default 0). `in` (modulation, default 0): where a fall goes, and what the output follows while nothing runs. |
 | Outputs | `out` (modulation): the level. `rising` (gate): high during a rise and while it holds the top. `end` (trigger): one frame when a fall reaches its target. |
-| Displays | `stage`: At rest, Rising (a rise or the top), or Falling, for the spoken line. `place`: where each voice is on the shape. `target`: the input now. The last two are for the face |
+| Displays | `stage`: At rest, Rising (a rise or the top), or Falling, for the spoken line. `place`: where each voice is on the shape. `in`: the input now. The last two are for the face |
 
 | Parameter | Range | Default | Shown |
 |---|---|---|---|
