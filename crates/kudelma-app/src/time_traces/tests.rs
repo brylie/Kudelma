@@ -164,6 +164,74 @@ fn a_step_keeps_its_edge() {
     );
 }
 
+/// The trace of `probe` 1 in a plot drawn at a size, or at one the app does
+/// not know.
+fn sized(traces: &mut TimeTraces, drawn: Option<DrawnSize>) -> Vec<[f32; 2]> {
+    let mut want = want(vec![probe(1, BRIGHT)], Some([-1.0, 1.0]), 0);
+    want.drawn = drawn;
+    path(&one(traces, want, true), BRIGHT).points.clone()
+}
+
+/// Every size from `least` columns across, at four heights, and none.
+fn sizes(least: usize) -> impl Iterator<Item = Option<DrawnSize>> {
+    let known = [47, 94, 188, 376]
+        .into_iter()
+        .flat_map(move |height| (least..=COLUMNS).map(move |width| (width as u32, height)));
+    known
+        .map(|(width, height)| Some(DrawnSize { width, height }))
+        .chain([None])
+}
+
+/// The upright edges of a line, each where it is and how far it goes up.
+fn edges(points: &[[f32; 2]]) -> Vec<[f32; 2]> {
+    let upright = points.windows(2).filter(|pair| pair[0][0] == pair[1][0]);
+    upright.map(|pair| [pair[0][0], pair[1][1] - pair[0][1]]).collect()
+}
+
+/// A slow sine is one smooth line at every size, also where it is steepest
+/// and where a column covers more time than its neighbours, and before the
+/// app knows the plot's size. The phases move its zero crossings over the
+/// columns. In a plot narrower than 96 px it is not slow, since it bends
+/// inside a column. The two end columns are left out: with one neighbour,
+/// they may draw their whole height, which adds half a pixel to the line's
+/// end.
+#[test]
+fn a_slow_sine_has_no_step_at_any_size() {
+    for phase in 0..20 {
+        let mut traces = TimeTraces::default();
+        // More than the window, so its oldest column is full.
+        feed(&mut traces, ProbeId(1), 1.25 * TRACE_SECONDS, |frame| {
+            (std::f32::consts::TAU * (1.3 * frame as f32 / RATE + phase as f32 / 20.0)).sin()
+        });
+        for size in sizes(96) {
+            let mut steps = edges(&sized(&mut traces, size));
+            steps.retain(|[at, _]| *at > 0.0 && *at < 1.0);
+            assert_eq!(steps, [[0.0; 2]; 0], "{size:?}, phase {phase}");
+        }
+    }
+}
+
+/// A square wave and a held value keep each jump as an upright edge at every
+/// size, however much time the column with it covers.
+#[test]
+fn a_jump_is_upright_at_every_size() {
+    // Frame 50 of a column, so no jump falls between two columns.
+    let jumps = [8_050, 17_350, 25_650, 39_950];
+    for levels in [[-1.0, 1.0, -1.0, 1.0, -1.0], [-0.2, 0.3, 0.0, 0.8, 0.4]] {
+        let mut traces = TimeTraces::default();
+        feed(&mut traces, ProbeId(1), TRACE_SECONDS, |frame| {
+            levels[jumps.iter().filter(|&&jump| frame >= jump).count()]
+        });
+        let heights: Vec<f32> = levels.windows(2).map(|pair| pair[1] - pair[0]).collect();
+        for size in sizes(FEWEST) {
+            let found = edges(&sized(&mut traces, size));
+            assert_eq!(found.len(), heights.len(), "{size:?}: {found:?}");
+            let same = |(edge, height): (&[f32; 2], &f32)| (edge[1] - height).abs() < 1e-5;
+            assert!(found.iter().zip(&heights).all(same), "{size:?}: {found:?}");
+        }
+    }
+}
+
 /// A gate lights its lane where it is high, by the module's gate threshold.
 #[test]
 fn a_gate_lights_its_lane_where_it_is_high() {

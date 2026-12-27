@@ -26,9 +26,10 @@ pub const COLUMNS: usize = 480;
 /// The fewest columns a face draws, however small it is drawn.
 const FEWEST: usize = 32;
 
-/// The columns a face draws before the app knows its drawn width: its
-/// smallest width at 100% zoom (`faces.min.time_trace`).
-const UNSIZED: usize = 160;
+/// The size a face draws for before the app knows its drawn size, as in a
+/// picture made without a window: about its smallest at 100% zoom
+/// (`faces.min.time_trace`).
+const UNSIZED: DrawnSize = DrawnSize { width: 160, height: 75 };
 
 /// Where one line of a face comes from, as the UI finds it.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -187,9 +188,7 @@ impl TimeTraceWant {
     /// The columns it draws: one a pixel across, within [`FEWEST`] and
     /// [`COLUMNS`].
     fn columns(&self) -> usize {
-        self.drawn
-            .map_or(UNSIZED, |drawn| drawn.width as usize)
-            .clamp(FEWEST, COLUMNS)
+        (self.drawn.unwrap_or(UNSIZED).width as usize).clamp(FEWEST, COLUMNS)
     }
 
     /// The probes it reads.
@@ -431,9 +430,10 @@ impl TimeTraces {
         let span = (high - low).max(f32::EPSILON);
         let y = |v: f32| 2.0 * (v - low) / span - 1.0;
         let x = |i: usize| i as f32 / (n - 1).max(1) as f32;
-        // One pixel of the plot, which spans 2 from bottom to top; none
-        // before the app knows the plot's height.
-        let pixel = want.drawn.map_or(0.0, |drawn| 2.0 / drawn.height.max(1) as f32);
+        // One pixel of the plot, which spans 2 from bottom to top. A wave
+        // moves less to either side of its steepest place than in it, so
+        // with no pixel to spare that place would draw as a step.
+        let pixel = 2.0 / want.drawn.unwrap_or(UNSIZED).height.max(1) as f32;
         let mut paths = Vec::new();
         // A face that has heard nothing sends no path at all, so it reads
         // as silent, not as a gate held low.
@@ -591,6 +591,12 @@ fn mark_path(
     TracePath { points, look }
 }
 
+/// The history's columns that column `i` of `n` covers. Where `n` does not
+/// divide [`COLUMNS`], some cover one more than others.
+fn covered(i: usize, n: usize) -> std::ops::Range<usize> {
+    i * COLUMNS / n..(i + 1) * COLUMNS / n
+}
+
 /// `n` columns of `history` ending at column `end`, each the join of the
 /// history's columns it covers. Before the engine has run for the whole
 /// window, the columns before its first frame are empty.
@@ -598,10 +604,8 @@ fn decimate(history: &ColumnHistory, end: u64, n: usize) -> Vec<Option<Column>> 
     let first = end as i64 + 1 - COLUMNS as i64;
     (0..n)
         .map(|i| {
-            let from = (i * COLUMNS / n) as i64;
-            let to = ((i + 1) * COLUMNS / n) as i64;
-            (from..to)
-                .filter_map(|k| u64::try_from(first + k).ok())
+            covered(i, n)
+                .filter_map(|k| u64::try_from(first + k as i64).ok())
                 .filter_map(|number| history.get(number))
                 .reduce(Column::join)
         })
@@ -609,13 +613,17 @@ fn decimate(history: &ColumnHistory, end: u64, n: usize) -> Vec<Option<Column>> 
 }
 
 /// The points of a line through `columns`. A column the line only moves
-/// across, its span no more than the move between it and its neighbours'
-/// middles plus `pixel`, gives its middle, so a slope or a slow wave draws
-/// as one smooth line. A column that spans more, an audio band or a step,
-/// gives its low and its high, in the order that meets the line before it.
-/// An empty column breaks nothing: the line goes on past it.
+/// across, its span no more than the line's move over the time it covers
+/// plus `pixel`, gives its middle, so a slope or a slow wave draws as one
+/// smooth line. The move comes from its neighbours' middles, and the time
+/// counts: a column can cover twice what its neighbour does ([`covered`]),
+/// and there a slope spans more than the middles are apart. A column that
+/// spans more, an audio band or a step, gives its low and its high, in the
+/// order that meets the line before it. An empty column breaks nothing: the
+/// line goes on past it.
 fn band(columns: &[Option<Column>], x: &impl Fn(usize) -> f32, y: &impl Fn(f32) -> f32, pixel: f32) -> Vec<[f32; 2]> {
     let middles: Vec<Option<f32>> = columns.iter().map(|c| c.map(|c| y(0.5 * (c.low + c.high)))).collect();
+    let time = |i: usize| covered(i, columns.len()).len() as f32;
     let mut points: Vec<[f32; 2]> = Vec::new();
     for (i, column) in columns.iter().enumerate() {
         let (Some(c), Some(middle)) = (column, middles[i]) else {
@@ -626,8 +634,9 @@ fn band(columns: &[Option<Column>], x: &impl Fn(usize) -> f32, y: &impl Fn(f32) 
         let moves = near
             .into_iter()
             .flatten()
-            .filter_map(|j| middles.get(j).copied().flatten())
-            .map(|other| (other - middle).abs())
+            .filter_map(|j| Some((j, middles.get(j).copied().flatten()?)))
+            // The middles are half of each column's time apart.
+            .map(|(j, other)| (other - middle).abs() * 2.0 * time(i) / (time(i) + time(j)))
             .fold(0.0_f32, f32::max);
         if (high - low).abs() <= moves + pixel {
             points.push([x(i), middle]);
