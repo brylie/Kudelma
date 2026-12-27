@@ -48,6 +48,8 @@ impl CanvasModel<'_> {
         let Some(row) = layout.readouts else {
             return;
         };
+        let at = (state, module.id, widget);
+        self.paint_own_row(at, (value, layout), (label_px, zoom, clip), to_screen, painter);
         let colour = self.style.canvas.port_label;
         let picked = state
             .focus
@@ -175,6 +177,24 @@ impl CanvasModel<'_> {
                 to_screen,
                 painter,
             );
+        }
+    }
+
+    /// Paints what a function curve and a row of stored values say now, in the
+    /// readout row, as they have no readouts of a handle there (module-faces.md,
+    /// The function curve, The value bars). Any other face paints none.
+    fn paint_own_row(
+        &self,
+        at: (&CanvasInput, u32, usize),
+        (value, layout): (&crate::face::FaceValue, &crate::face::FaceLayout),
+        text: (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        match value.picture {
+            crate::face::FacePicture::Function(_) => self.paint_row_now(at, layout, text, to_screen, painter),
+            crate::face::FacePicture::ValueBars(_) => self.paint_bar_ends(at, layout, text, to_screen, painter),
+            _ => {}
         }
     }
 

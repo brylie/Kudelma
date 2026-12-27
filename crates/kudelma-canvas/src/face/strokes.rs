@@ -111,6 +111,7 @@ impl FaceValue {
             FacePicture::Wave(picture) if picture.stack.is_some() => style.faces.now,
             FacePicture::Wave(picture) => picture.colour(style),
             FacePicture::StateSpace(picture) => style.signal(picture.signal),
+            FacePicture::ValueBars(picture) => style.signal(picture.signal),
             FacePicture::Response
             | FacePicture::Phase
             | FacePicture::Transfer(_)

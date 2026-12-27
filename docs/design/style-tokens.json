@@ -7949,6 +7949,16 @@
               }
             }
           }
+        },
+        "edge_gap": {
+          "$type": "dimension",
+          "$value": { "value": 2, "unit": "px" },
+          "$description": "The space a function curve keeps between its line at an end of an axis and the plot's edge.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
         }
       },
       "fill_alpha": {
@@ -9730,6 +9740,122 @@
             "use": "text",
             "checked_on": [{ "surface": "roles.gate", "floor": "text 4.5:1", "contrast": 13.27 }],
             "nearest_role": { "role": "roles.warning", "delta_e": 44.3, "vision": "protanopia" }
+          }
+        }
+      }
+    },
+    "stored": {
+      "$description": "The value bars (module-faces.md, The value bars).",
+      "raise": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The room between the size's handle and the plot under it.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "foot": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The room taken from the plot's foot for the triangle.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "widest": {
+        "$type": "dimension",
+        "$value": { "value": 24, "unit": "px" },
+        "$description": "The widest a bar gets.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "gap": {
+        "$type": "number",
+        "$value": 0.2,
+        "$description": "The gap between two bars, as a share of a place.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "least_gap": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "The least gap between two bars.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "least": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The least height of a stored value's bar.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "empty": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The height of an empty place's mark.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "line": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "The width of the line down from the size's handle.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "triangle": {
+        "$description": "The triangle under the value that leaves next: its width, and its height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 8, "unit": "px" },
+          "$description": "The triangle under the value that leaves next: its width, and its height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 5, "unit": "px" },
+          "$description": "The triangle under the value that leaves next: its width, and its height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "triangle_gap": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The room between a bar's foot and the triangle.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
           }
         }
       }

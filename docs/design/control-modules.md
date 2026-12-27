@@ -45,7 +45,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply. Gate
 | Inputs | `in` (modulation, per channel, default 0). `push`, `pop`, and `clear` (gates, downmixed, default 0) |
 | Outputs | `out` (modulation): the last value taken. `empty` and `full` (gates) |
 | Parameters | `order`: Queue (default, first in first out), Stack (last in first out). `size`: 1 to 64, default 8, a whole number |
-| Panel | A two-way box for `order` and a number for `size` |
+| Panel | The value bars, 12 wide and 6 high, with a handle for `size`. Then a two-way box for `order` and a number for `size` |
 
 - **On each frame, in this order: `clear`, then `pop`, then `push`.** A push stores `in` as it is on that frame. A pop takes the oldest value (Queue) or the newest (Stack) and holds it at `out` until the next pop. *Why pop before push:* a full Queue with one clock on both is then a fixed delay of `size` events, a shift register of values. A Stack with both plays its top and puts the new value in its place.
 - **A pop on an empty store changes nothing,** and `out` holds. **A push on a full store is ignored.** `empty` and `full` say which, so a patch can react.
@@ -53,7 +53,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply. Gate
 - **Changing `order`** keeps the values. Only the end that pops changes.
 - **`clear`** empties the store and leaves `out` as it was. A new module, or a reset, starts empty with `out` at 0.
 - **Memory:** a fixed array of 64 values, made when the module is built, so `process` never allocates. Each stereo side and each voice keeps its own store. A new right side takes the left side's store ([stereo](stereo.md), rule 25).
-- **Face:** event lanes, when that archetype is built.
+- **Face:** the [value bars](module-faces.md#the-value-bars): a bar for each stored value, oldest at the left, and a triangle under the one that leaves next.
 
 ## Number to Bits and Bits to Number (MT-LOGIC-09)
 

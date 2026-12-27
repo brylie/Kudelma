@@ -32,8 +32,9 @@ Applies one chosen function to A, and to B where it takes two values: power, roo
 
 ## Panel
 
-7 by 3 grid units.
+12 by 10 grid units.
 
+- Curve face
 - Select: **Function** (`function`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
@@ -43,6 +44,8 @@ Applies one chosen function to A, and to B where it takes two values: power, roo
 Use Function to bend or reshape a control signal with one mathematical step: Power curves a 0 to 1 envelope or LFO, Round snaps a value to a grid, Minimum and Maximum pick between two signals, and Sine and Cosine turn a phase into a smooth wave. Power and Root keep A's sign, so a signal that swings both ways keeps doing so.
 
 B is the second value: the power, the root, the rounding step, or the other signal. With no cable it reads 1, so Power and Root pass A unchanged, and the roundings go to whole numbers. Exponential, Logarithm, Absolute, Sign, Sine, and Cosine do not use B. No result reaches infinity.
+
+The picture shows Out for each value of A. With a cable on B, the curve bends as B moves. The white dot is where A is now, and an arrow beside it says that a value is past the end of the picture.
 
 ## Example patch
 

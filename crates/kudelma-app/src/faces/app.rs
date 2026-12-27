@@ -89,6 +89,7 @@ impl crate::App {
             reduced: self.motion_reduced(),
             voices: self.session.voice_cells.clone(),
             parts: self.session.part_cells.clone(),
+            stored: self.session.stored_values.clone(),
         }
     }
 
@@ -349,7 +350,8 @@ impl crate::App {
                 | FaceDraw::Waveform(_) => true,
                 FaceDraw::NumberLine { form } => matches!(form, kudelma_core::LineForm::Follow { .. }),
                 FaceDraw::Taps { edge, sweep, .. } => edge.is_some() || sweep.is_some(),
-                FaceDraw::ResponseCurve { .. }
+                FaceDraw::Function(_)
+                | FaceDraw::ResponseCurve { .. }
                 | FaceDraw::Measured { .. }
                 | FaceDraw::Chain { .. }
                 | FaceDraw::Split(_)
@@ -359,6 +361,7 @@ impl crate::App {
                 | FaceDraw::TimeTrace(_)
                 | FaceDraw::Notes(_)
                 | FaceDraw::Voices(_)
+                | FaceDraw::ValueBars(_)
                 | FaceDraw::Parts(_)
                 | FaceDraw::Fan(_)
                 | FaceDraw::StateSpace(_)
@@ -504,21 +507,12 @@ impl crate::App {
         match face.draws {
             FaceDraw::Notes(_) => return Some(notes_line(controller, (id, node), face, tempo)),
             FaceDraw::NumberLine { form } => {
-                let readings = self.face_readings();
-                let now = number_line::inputs_now(controller, (id, widget), &form, &readings);
-                match form {
-                    kudelma_core::LineForm::Pitch(draw) => {
-                        let live = notes::live_params(controller, id, node);
-                        let params = live.as_deref().unwrap_or(&node.params);
-                        let scale = pitch_line::scale_now(controller);
-                        line.extend(pitch_line::shown(&draw, node, params, &scale, &now, None).1.words);
-                    }
-                    _ => line.extend(number_line::live_words(d, &form, node, &now)),
-                }
-                if voices(controller, id) > 1 {
-                    line.push(VOICE_ONE.to_string());
-                }
+                line.extend(self.line_now((id, node), widget, &form));
                 return Some(line.join(" "));
+            }
+            FaceDraw::Function(draw) => {
+                let now = function::now(controller, (id, node), &draw, &self.face_readings());
+                return Some(function::whole_line(controller, (id, node), face, &now));
             }
             FaceDraw::PhaseRing { form } => {
                 let readings = self.face_readings();
@@ -552,6 +546,9 @@ impl crate::App {
                 return Some(value.line);
             }
             FaceDraw::Fan(draw) => return fan::line_now(controller, id, face, &draw),
+            FaceDraw::ValueBars(draw) => {
+                return Some(value_bars::whole_line(controller, (id, node), face, &draw));
+            }
             FaceDraw::Voices(_) | FaceDraw::Parts(_) => {
                 let words = parts::cell_words(controller, id, d, face);
                 return Some(format!("{}. {words}", value.line));
@@ -629,6 +626,26 @@ impl crate::App {
         }
         line.extend(self.handle_sentences((id, node), widget, face, tempo));
         Some(line.join(" "))
+    }
+
+    /// What a number line of module `id` says now: its live values, and that they
+    /// are voice 1's where the module has more voices.
+    fn line_now(&self, (id, node): (ModuleId, &Node), widget: usize, form: &kudelma_core::LineForm) -> Vec<String> {
+        let controller = &self.session.controller;
+        let now = number_line::inputs_now(controller, (id, widget), form, &self.face_readings());
+        let mut words = match form {
+            kudelma_core::LineForm::Pitch(draw) => {
+                let live = notes::live_params(controller, id, node);
+                let params = live.as_deref().unwrap_or(&node.params);
+                let scale = pitch_line::scale_now(controller);
+                pitch_line::shown(draw, node, params, &scale, &now, None).1.words
+            }
+            _ => number_line::live_words(node.descriptor, form, node, &now),
+        };
+        if voices(controller, id) > 1 {
+            words.push(VOICE_ONE.to_string());
+        }
+        words
     }
 
     /// What moves each handle of the response curve `face` of module `id` now,

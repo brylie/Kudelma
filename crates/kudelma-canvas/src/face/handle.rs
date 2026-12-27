@@ -259,6 +259,7 @@ fn guide(
         // follows the handle.
         FacePicture::Splits(_) => shapes.push(super::splits::line(layout, place, colour, style)),
         FacePicture::Stems(_) => shapes.extend(super::stems::level_line(layout, place, style)),
+        FacePicture::ValueBars(_) => shapes.push(super::value_bars::size_line(layout, place, style)),
         // From the pivot to where the handle holds the body.
         FacePicture::StateSpace(picture) => {
             if let Some([x, y]) = picture.tether.filter(|_| index == 0) {

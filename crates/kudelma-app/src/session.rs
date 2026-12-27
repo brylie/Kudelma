@@ -151,6 +151,9 @@ pub(crate) struct PatchSession {
     /// What each face of part cells shows, by module (module-faces.md, The
     /// part cells).
     pub(crate) part_cells: BTreeMap<u32, crate::faces::parts::Shown>,
+    /// What each face of value bars shows, by module (module-faces.md, The
+    /// value bars).
+    pub(crate) stored_values: BTreeMap<u32, crate::faces::value_bars::Shown>,
     /// While motion is reduced, the last second of the faces whose band
     /// follows a modulated parameter, which no light reading brings: EQ's
     /// and Crossover's. A face that reads a display value keeps its ring on
@@ -247,6 +250,22 @@ pub(crate) struct EngineLink {
     /// The watcher threads that read this engine (`watching.rs`). Dropped
     /// with the engine, which stops them.
     pub(crate) watchers: crate::watching::EngineWatchers,
+}
+
+impl EngineLink {
+    /// The link to an engine just started: no note held, nothing seen by a
+    /// control `snapshot`, and no watchers yet.
+    fn start(stream: stream::Stream, monitor: monitor::Monitor, live: Live, midi: Option<SharedMidi>) -> Self {
+        Self {
+            stream,
+            monitor,
+            live,
+            midi,
+            holding: false,
+            control_seen: None,
+            watchers: crate::watching::EngineWatchers::default(),
+        }
+    }
 }
 
 /// Opening the initial device allows one fallback to its default buffer.
@@ -421,6 +440,7 @@ impl PatchSession {
             face_ranges: BTreeMap::new(),
             voice_cells: BTreeMap::new(),
             part_cells: BTreeMap::new(),
+            stored_values: BTreeMap::new(),
             band_rings: std::collections::HashMap::new(),
             held_curves: Default::default(),
             held_positions: scene::HeldPositions::default(),
@@ -444,15 +464,12 @@ impl PatchSession {
             seen: crate::seen::SeenBy::default(),
             shown_triggers: BTreeSet::new(),
             audio: crate::audio_data::Audio::new(audio_store),
-            engine: EngineLink {
-                stream: stream::Stream::new(audio, idle_engine, audio_name, sample_rate, playback, output_safety),
-                monitor: monitor::Monitor::new(telemetry, sample_rate, generation),
-                live: Live::with_activity(rig.store.saved().show_activity),
+            engine: EngineLink::start(
+                stream::Stream::new(audio, idle_engine, audio_name, sample_rate, playback, output_safety),
+                monitor::Monitor::new(telemetry, sample_rate, generation),
+                Live::with_activity(rig.store.saved().show_activity),
                 midi,
-                holding: false,
-                control_seen: None,
-                watchers: crate::watching::EngineWatchers::default(),
-            },
+            ),
         };
         Started {
             session,

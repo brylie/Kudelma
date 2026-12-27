@@ -12,6 +12,8 @@ impl ModuleDescriptor {
     pub(super) fn check_face_draws(&self, face: &FaceSpec) -> Result<(), String> {
         match face.draws {
             FaceDraw::Transfer(_) => self.check_transfer_draw(face)?,
+            FaceDraw::Function(draw) => draw.check(self, face)?,
+            FaceDraw::ValueBars(draw) => draw.check(self, face)?,
             FaceDraw::Bar(_) => self.check_bar_draw(face)?,
             FaceDraw::Lamps(_) => self.check_lamps_draw(face)?,
             FaceDraw::Fork(_) => self.check_fork_draw(face)?,

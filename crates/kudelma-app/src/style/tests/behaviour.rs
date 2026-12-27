@@ -755,4 +755,40 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "HANG",
         "how high the bars hang from, as a share of the plot: the picture's own shape, not a size in px",
     ),
+    // The function curve and the value bars (#1352).
+    behaviour(
+        "crates/kudelma-app/src/faces/function.rs",
+        "BESIDE",
+        "how far beside a jump its two sides are read, as a share of the axis: a number tolerance",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/function.rs",
+        "OFF_LINE",
+        "how far a point stands off a line before the curve keeps it, as a share of the plot: a number tolerance",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/function.rs",
+        "LEAST_CHANGE",
+        "the least change that draws the curve again: a rendering detail",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/function.rs",
+        "LEAST_STEP",
+        "steps closer than this are drawn as one line, since they cannot be seen apart: a rendering detail",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/value_bars.rs",
+        "SHRINK",
+        "how full the step below may be for the scale to go down to it: behaviour (module-faces.md, The value bars)",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/value_bars.rs",
+        "FINE",
+        "the scale at which a value has three decimals: a signal threshold",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/module_view/sources.rs",
+        "VALUES_A_WAVE",
+        "how fast a sheet's test signal changes between two values: a signal, not a look",
+    ),
 ];

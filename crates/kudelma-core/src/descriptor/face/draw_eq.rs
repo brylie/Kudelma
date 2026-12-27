@@ -77,6 +77,8 @@ impl PartialEq for FaceDraw {
             (Self::Transfer(a), Self::Transfer(b)) => {
                 a.range == b.range && a.form.reads() == b.form.reads() && a.band == b.band
             }
+            (Self::Function(a), Self::Function(b)) => a == b,
+            (Self::ValueBars(a), Self::ValueBars(b)) => a == b,
             (Self::Waveform(a), Self::Waveform(b)) => {
                 a.range == b.range
                     && a.phase == b.phase
@@ -112,9 +114,11 @@ impl PartialEq for FaceDraw {
                 | Self::Lamps(_)
                 | Self::Fork(_)
                 | Self::Voices(_)
+                | Self::ValueBars(_)
                 | Self::Parts(_)
                 | Self::Fan(_)
                 | Self::Transfer(_)
+                | Self::Function(_)
                 | Self::Waveform(_)
                 | Self::Slice(_)
                 | Self::Stems(_)

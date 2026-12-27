@@ -54,6 +54,10 @@ pub(super) struct Case {
     pub(super) hover: Option<&'static str>,
     /// An input held at a value by a Constant, so a readout shows it.
     pub(super) held: Option<(&'static str, f32)>,
+    /// A second input held at a value.
+    pub(super) also_held: Option<(&'static str, f32)>,
+    /// Values that a store takes in, from an LFO.
+    pub(super) pushed: Option<value_queue::Pushed>,
     /// An input that a sine plays into, with its peak on the left and the
     /// right side. The case is played for the whole run.
     pub(super) playing: Option<(&'static str, [f32; 2])>,
@@ -108,6 +112,8 @@ impl Case {
             armed: None,
             hover: None,
             held: None,
+            also_held: None,
+            pushed: None,
             playing: None,
             swept: None,
             zoom: None,
@@ -192,6 +198,12 @@ impl Case {
         self
     }
 
+    /// The case with a second input held at `value`.
+    const fn and_holding(mut self, input: &'static str, value: f32) -> Self {
+        self.also_held = Some((input, value));
+        self
+    }
+
     /// The case with a sine of these peaks, left and right, playing into
     /// `input`.
     const fn playing(mut self, input: &'static str, peaks: [f32; 2]) -> Self {
@@ -256,10 +268,13 @@ impl Case {
     }
 }
 
+mod function;
 mod midi;
 mod read_outs;
+mod value_queue;
 
 use Set::{Choice, Number};
+use function::FUNCTION;
 use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
@@ -267,6 +282,7 @@ use kudelma_modules::{
     note, osc, phase, pitch, rand, route, seq, time, transport, voice,
 };
 use read_outs::{RESONANT_BODY, STUTTER};
+use value_queue::VALUE_QUEUE;
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
 /// taps face, Acceptance criteria).
@@ -838,7 +854,8 @@ const REMAP: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 74] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 76] = [
+    (&math::FUNCTION, FUNCTION),
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),
@@ -871,6 +888,7 @@ const OWN: [(&ModuleDescriptor, &[Case]); 74] = [
     (&gate::AUTOMATON, GROWING_PATTERN),
     (&logic::COUNTER, COUNTER),
     (&logic::DIVIDE, DIVIDE),
+    (&logic::VALUE_STACK, VALUE_QUEUE),
     (&eq::EQ, EQ),
     (&fx::delay::DELAY, DELAY),
     (&fx::ring::RING, RING_MODULATOR),

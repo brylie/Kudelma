@@ -90,19 +90,29 @@ pub(crate) fn inputs_now(
         inputs: form
             .inputs()
             .into_iter()
-            .map(|name| {
-                let port = d.input_index(name)?;
-                match graph.source_of(kudelma_core::InputRef { module: id, port }) {
-                    Some(from) => readings.lasts.get(&from).copied(),
-                    None => match d.inputs[port].default {
-                        kudelma_core::PortDefault::Value(value) => Some(value),
-                        _ => None,
-                    },
-                }
-            })
+            .map(|name| input_now(graph, (id, d), name, readings))
             .collect(),
         output: output(form.output()),
         counts: readings.counts.get(&id.0).copied(),
+    }
+}
+
+/// What input `name` of module `id` reads now: the probe on the output its
+/// cable comes from, or its fixed normal with no cable (ADR-0043). `None`
+/// where nothing has arrived yet.
+pub(crate) fn input_now(
+    graph: &kudelma_core::Graph,
+    (id, d): (kudelma_core::ModuleId, &ModuleDescriptor),
+    name: &str,
+    readings: &super::FaceReadings,
+) -> Option<f32> {
+    let port = d.input_index(name)?;
+    match graph.source_of(kudelma_core::InputRef { module: id, port }) {
+        Some(from) => readings.lasts.get(&from).copied(),
+        None => match d.inputs[port].default {
+            kudelma_core::PortDefault::Value(value) => Some(value),
+            _ => None,
+        },
     }
 }
 

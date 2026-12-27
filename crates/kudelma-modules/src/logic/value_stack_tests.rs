@@ -187,3 +187,80 @@ fn clear_then_pop_then_push_on_one_frame() {
     assert_eq!(seen[1], (0.0, false, false), "cleared, so the pop found nothing");
     assert_eq!(seen[2].0, 7.0);
 }
+
+/// What the store reads out for its face.
+fn read_out(m: &dyn Module) -> Vec<f32> {
+    let mut words = [0; kudelma_core::StoredValues::WORDS];
+    m.readout(&mut words);
+    kudelma_core::StoredValues::read(&words).values().to_vec()
+}
+
+/// The face reads the stored values oldest first, in both orders, also past
+/// the end of the fixed array and for a full store, and more values than
+/// `size` keep their place (module-faces.md, The value bars).
+#[test]
+fn the_readout_is_the_store_oldest_first() {
+    for order in [0.0, 1.0] {
+        let mut m = store(&[(ValueStack::ORDER, order), (ValueStack::SIZE, 3.0)]);
+        assert!(read_out(m.as_ref()).is_empty());
+        play(m.as_mut(), &[push(1.0), push(-2.0), push(0.0), push(4.0)]);
+        assert_eq!(read_out(m.as_ref()), [1.0, -2.0, 0.0], "a full store takes no more");
+        m.set_param(ValueStack::SIZE, 1.0);
+        play(m.as_mut(), &[Frame::default()]);
+        assert_eq!(read_out(m.as_ref()), [1.0, -2.0, 0.0]);
+        play(m.as_mut(), &[pop()]);
+        let left: [f32; 2] = if order == 0.0 { [-2.0, 0.0] } else { [1.0, -2.0] };
+        assert_eq!(read_out(m.as_ref()), left);
+        play(m.as_mut(), &[clear()]);
+        assert!(read_out(m.as_ref()).is_empty());
+    }
+    let mut m = store(&[(ValueStack::SIZE, 64.0)]);
+    // 100 values through a store of 64, so it goes round the array.
+    let frames: Vec<Frame> = (0..100)
+        .map(|n| if n < 60 { push(n as f32) } else { both(n as f32) })
+        .collect();
+    play(m.as_mut(), &frames);
+    let expected: Vec<f32> = (40..100).map(|n| n as f32).collect();
+    assert_eq!(read_out(m.as_ref()), expected);
+}
+
+/// The triangle's rule names the value that the next pop gives, in both
+/// orders.
+#[test]
+fn the_value_that_leaves_next_is_the_one_a_pop_gives() {
+    let kudelma_core::FaceDraw::ValueBars(draw) = VALUE_STACK.face().expect("a face").1.draws else {
+        unreachable!()
+    };
+    for order in [0.0, 1.0] {
+        let mut m = store(&[(ValueStack::ORDER, order)]);
+        play(m.as_mut(), &[push(1.0), push(2.0), push(3.0)]);
+        let shown = read_out(m.as_ref());
+        let mut params: Vec<f32> = VALUE_STACK.params.iter().map(|param| param.default).collect();
+        params[ValueStack::ORDER] = order;
+        let next = if (draw.newest_leaves)(&params) {
+            shown.last()
+        } else {
+            shown.first()
+        };
+        assert_eq!(outs(m.as_mut(), &[pop()]), [*next.expect("a value")]);
+    }
+}
+
+/// The version moves on only when the store changes: not on a refused push,
+/// a pop of nothing, or a clear of nothing. A reset moves it on, so the face
+/// goes empty (telemetry.md, Module read-outs).
+#[test]
+fn only_a_change_of_the_store_is_read_again() {
+    let mut m = store(&[(ValueStack::SIZE, 1.0)]);
+    let start = m.readout_version();
+    play(m.as_mut(), &[pop(), clear(), Frame::default()]);
+    assert_eq!(m.readout_version(), start);
+    play(m.as_mut(), &[push(1.0)]);
+    let one = m.readout_version();
+    assert_ne!(one, start);
+    play(m.as_mut(), &[push(2.0)]);
+    assert_eq!(m.readout_version(), one, "refused");
+    m.reset();
+    assert_ne!(m.readout_version(), one);
+    assert!(read_out(m.as_ref()).is_empty());
+}
