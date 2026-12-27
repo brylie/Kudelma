@@ -88,7 +88,7 @@ pub const CURRENT_VERSION: u32 = 1;
 pub struct Patch {
     /// Format version. See [`CURRENT_VERSION`].
     pub version: u32,
-    /// How many [upgrade steps](upgrade) the file has had. A file without it
+    /// How many upgrade steps the file has had. A file without it
     /// had none. [`Patch::from_ron`] and [`Patch::to_ron`] set it, so no
     /// other code needs it.
     #[serde(default, skip_serializing_if = "is_zero")]
