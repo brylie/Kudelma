@@ -1170,5 +1170,4 @@ fn a_long_update_message_can_be_read_in_full() {
     assert!(at.x >= 0.0 && at.x + at.width <= width, "{at:?}");
     assert!(at.y >= 0.0 && at.y + at.height <= height, "{at:?}");
     assert!(at.height > 3.0 * style::BODY, "it wraps: {at:?}");
-    eprintln!("line {line:?} of {} characters, hover {at:?}", whole.chars().count());
 }

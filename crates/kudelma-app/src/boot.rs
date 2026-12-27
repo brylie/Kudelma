@@ -329,7 +329,7 @@ impl App {
             test_modules: args.test_modules,
             quit: false,
             rig,
-            alerts: alerts::Alerts::with_notes(status),
+            alerts: alerts::Alerts::with_status(status),
             // The app's tests load the test modules but never list them.
             modules: if args.test_modules {
                 registry(true).browsable().collect()
@@ -432,8 +432,11 @@ impl Loaded {
     }
 
     /// What the status line says about this load, if anything.
-    pub(crate) fn status(&self) -> String {
-        crate::file_commands::join_notes(&self.notes)
+    pub(crate) fn status(&self) -> alerts::LoadStatus {
+        crate::file_commands::updated_status(self.file.as_deref(), &self.notes).map_or_else(
+            || alerts::LoadStatus::Warning(crate::file_commands::join_notes(&self.notes)),
+            alerts::LoadStatus::Info,
+        )
     }
 
     /// [`Loaded::load`] of `source`, whose audio is looked at and checked here and

@@ -28,6 +28,7 @@ Patch(
 ```
 
 - A file without the field has had none. Kudelma leaves it out while the list has no step.
+- The list is empty until the first module changes its form.
 - When a patch is read, the steps it has not had run in order. When it is written, the field is the number of steps in the list.
 - A patch with more steps than the list is from a newer Kudelma. No step runs, and it opens when this build knows everything in it.
 - A step reads no module description of this build. It holds the defaults of the old form itself, as the present ones may differ. *Why:* a file leaves out a value that is at its default.
@@ -55,7 +56,7 @@ When a step gives a setting a new value, what moves it stays. A range that does 
 
 ### The older file
 
-The first save of an updated patch into its own file keeps the older file beside it, as `Song (before update).ron`. The status line says so: `Saved "Song.ron". The older file is now "Song (before update).ron".` *Why:* an older Kudelma may not open the new file.
+The first save of an updated patch into its own file keeps the older file beside it, as `Song (before update).ron`. The status line says so after the path it saved to: `saved /music/Song.ron. The older file is now "Song (before update).ron".` *Why:* an older Kudelma may not open the new file.
 
 - It is a patch as any other: an older Kudelma opens it, and so does this one.
 - A file with that name is never written over. The next is `Song (before update 2).ron`.
@@ -76,9 +77,10 @@ The first save of an updated patch into its own file keeps the older file beside
 - [x] A patch that no step changes says nothing (`a_patch_that_no_step_changes_is_not_updated`).
 - [x] A step finds a value on a sub-patch and in a slot, and takes a setting out at every level (`the_outermost_value_plays`, `a_setting_goes_with_all_that_named_it`, `a_part_that_a_slot_holds_is_changed`).
 - [x] An updated patch counts as changed and says why (`file_commands/tests.rs`: `an_updated_patch_is_unsaved_and_says_why`).
-- [x] Only an update that lost something is a warning (`file_commands/tests.rs`: `only_an_update_that_lost_something_is_a_warning`).
+- [x] Only an update that lost something is a warning (`file_commands/tests.rs`: `only_an_update_that_lost_something_is_a_warning`, `a_load_says_an_update_that_lost_nothing_as_info`).
 - [x] The longest message can be read in full on hover in the smallest window, and a screen reader hears all of it (`stats_bar/tests.rs`: `a_long_update_message_can_be_read_in_full`).
-- [x] The older file is kept once, and never written over (`older_copy/tests.rs`).
+- [x] An older file is kept beside the patch, and a kept one is never written over (`older_copy/tests.rs`).
+- [ ] A patch that a step changes keeps its older file on the first save and not on the second, and the status line names it. No step exists yet, so the first one brings this test.
 - [x] A clean-up leaves the audio of an older file (`audio_folder/tests/older_file.rs`: `a_clean_up_leaves_the_audio_of_an_older_file`).
 - [x] The patches of the library are in the present form (`upgrade/tests.rs`: `the_library_is_in_the_present_form`).
 
