@@ -61,7 +61,7 @@ pub(super) static OSCILLATOR_FACE: FaceSpec = FaceSpec {
         note: None,
         place: None,
         said: &["width"],
-        copies: Some(("unison", &["detune", "drift"])),
+        copies: Some(("unison", &["detune", "drift", "drift_speed"])),
         capture: None,
         stack: None,
     }),
@@ -81,9 +81,9 @@ static COPIES_STRIP: FaceSpec = FaceSpec {
 /// notes row, then Shape and Unison, then Tune, Octave, and Width. Width shows
 /// only on Pulse. Shape and Unison have their row alone, so neither moves
 /// under the pointer (oscillators.md, The Oscillator). The copies, Detune,
-/// and Drift stand at the bottom, and are there while Unison is above 1 or
+/// Drift, and Drift speed stand at the bottom, and are there while Unison is above 1 or
 /// something is assigned to it, so nothing above them ever moves.
-pub(super) static OSCILLATOR_WIDGETS: [Widget; 9] = [
+pub(super) static OSCILLATOR_WIDGETS: [Widget; 10] = [
     Widget::face(0, 0, 11, 4, &OSCILLATOR_FACE),
     Widget::select(0, 4, "shape").wide(7),
     Widget::number(7, 4, "unison").wide(4),
@@ -91,8 +91,9 @@ pub(super) static OSCILLATOR_WIDGETS: [Widget; 9] = [
     Widget::knob(0, 7, "tune"),
     Widget::number(3, 7, "octave").wide(4),
     Widget::face(0, 10, 11, 2, &COPIES_STRIP).shown_above_min("unison"),
-    Widget::knob(2, 12, "detune"),
-    Widget::knob(6, 12, "drift"),
+    Widget::knob(0, 12, "detune"),
+    Widget::knob(4, 12, "drift"),
+    Widget::knob(8, 12, "drift_speed"),
 ];
 
 /// The parameter `index` of the Oscillator at `params`, or its default.

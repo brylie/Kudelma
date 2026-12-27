@@ -22,8 +22,9 @@
 //!   to 0 with the top one at 1, so the other `n` add up to `−1`, and at `p²`
 //!   of the way to `−p²`. The new copy has the power `p²` at 1, so the centre of
 //!   the pitches, weighted by power, is the oscillator's at every value.
-//! - **The drift.** Each copy wanders slowly on its own, by
-//!   [`crate::random::Drift`].
+//! - **The drift.** Each copy wanders on its own from goal to goal, each trip
+//!   at a speed of its own around the one that is set, so a far goal takes
+//!   longer than a near one. How far and how fast are settings.
 //! - **The places** start a quarter of a cycle from the sum of the copies
 //!   before, give or take a little, by the seed. Two sines a quarter apart add
 //!   in power, exactly, so the sound starts neither with a peak, as it does
@@ -65,7 +66,10 @@
 use crate::blend::spread_offset;
 use crate::exact::exp2_unrounded;
 use crate::hard_sync::Wave;
-use crate::random::{Drift, Rng, fold_wide};
+use crate::random::{Rng, fold_wide};
+
+mod wander;
+use wander::Wander;
 
 /// The most copies a [`Unison`] plays.
 pub const MOST_COPIES: usize = 8;
@@ -74,12 +78,11 @@ pub const MOST_COPIES: usize = 8;
 pub const MOST_DETUNE: f64 = 100.0;
 
 /// How far a copy wanders at the most, in cents, with the drift at 1. Its
-/// goals are even from this below to this above, so at 0.3 they have a
-/// standard deviation of 3.5 cents.
+/// goals are even from this below to this above.
 pub const MOST_DRIFT: f64 = 20.0;
 
-/// How long a copy takes from one goal of its drift to the next, in seconds.
-pub const DRIFT_PERIOD: f64 = 0.8;
+/// The slowest and the fastest a copy wanders, in cents a second.
+pub const DRIFT_SPEEDS: [f64; 2] = [0.5, 50.0];
 
 /// How many frames apart the pitches and the gains are worked out: 0.7 ms at
 /// 48 kHz, far faster than any drift.
@@ -116,6 +119,8 @@ pub struct Settings {
     pub detune: f64,
     /// How far each copy wanders, from 0 to 1 ([`MOST_DRIFT`]).
     pub drift: f64,
+    /// How fast each copy wanders, in cents a second, within [`DRIFT_SPEEDS`].
+    pub drift_speed: f64,
 }
 
 impl Settings {
@@ -124,6 +129,7 @@ impl Settings {
         copies: 1.0,
         detune: 14.0,
         drift: 0.3,
+        drift_speed: 6.0,
     };
 
     /// The settings with each value held in its range. A value that is not a
@@ -138,6 +144,7 @@ impl Settings {
             copies: self.copies.max(1.0).min(MOST_COPIES as f32),
             detune: self.detune.max(0.0).min(MOST_DETUNE),
             drift: self.drift.max(0.0).min(1.0),
+            drift_speed: self.drift_speed.max(DRIFT_SPEEDS[0]).min(DRIFT_SPEEDS[1]),
         }
     }
 }
@@ -244,7 +251,7 @@ struct Voice {
     extra: f64,
     /// Its distance from the oscillator's pitch, in cents.
     cents: f64,
-    drift: Drift,
+    drift: Wander,
     /// How far it is in, from 0 to 1.
     presence: f32,
     /// Its gain now, the one it is on a straight line to, and how far it moves
@@ -264,6 +271,8 @@ struct Voice {
 pub struct Unison {
     voices: [Voice; MOST_COPIES],
     seed: u32,
+    /// How long a tick is, in seconds.
+    tick_seconds: f64,
     /// How many copies play since the last tick.
     count: f32,
     /// Frames until the next tick.
@@ -286,20 +295,20 @@ impl Unison {
         } else {
             1.0
         };
-        let tick_rate = rate / TICK_EVERY as f32;
         let mut unison = Self {
             voices: core::array::from_fn(|_| Voice {
                 now: 0.0,
                 before: 0.0,
                 extra: 0.0,
                 cents: 0.0,
-                drift: Drift::new(0, DRIFT_PERIOD, tick_rate),
+                drift: Wander::new(0),
                 presence: 0.0,
                 gain: 0.0,
                 aim: 0.0,
                 slide: 0.0,
             }),
             seed,
+            tick_seconds: f64::from(TICK_EVERY) / f64::from(rate),
             count: 1.0,
             until: 0,
             plain: true,
@@ -316,8 +325,7 @@ impl Unison {
         // Where the sum of the copies before this one stands, in cycles.
         let mut sum = 0.0;
         for (copy, voice) in self.voices.iter_mut().enumerate() {
-            voice.drift.reseed(word(self.seed, copy, 1));
-            voice.drift.reset();
+            voice.drift = Wander::new(word(self.seed, copy, 1));
             voice.now = 0.0;
             if let Some(before) = copy.checked_sub(1) {
                 let mut rng = Rng::new(word(self.seed, copy, 0));
@@ -482,8 +490,10 @@ impl Unison {
                 // Alone, the first copy is on the pitch, so its drift goes as
                 // the second copy does.
                 let share = if copy == 0 { (self.count - 1.0).min(1.0) } else { 1.0 };
-                let drift = settings.drift * MOST_DRIFT * f64::from(share);
-                voice.cents = offset * settings.detune + voice.drift.tick() * drift;
+                let wander = voice
+                    .drift
+                    .tick(settings.drift * MOST_DRIFT, settings.drift_speed, self.tick_seconds);
+                voice.cents = offset * settings.detune + wander * f64::from(share);
                 voice.extra = exp2_unrounded(voice.cents / 1200.0) - 1.0;
             }
             voice.aim = voice.presence * level;

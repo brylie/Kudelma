@@ -14,6 +14,7 @@ fn still(copies: f32, detune: f64) -> Settings {
         copies,
         detune,
         drift: 0.0,
+        ..Settings::DEFAULT
     }
 }
 
@@ -199,10 +200,9 @@ fn the_drift_wanders_slowly_by_a_few_cents() {
             }
             for (k, last) in last.iter_mut().enumerate() {
                 let (cents, _) = unison.shown(k).expect("eight copies play");
-                assert!(cents.abs() <= 6.0, "{cents}");
+                assert!(cents.abs() <= 6.01, "{cents}");
                 if let Some(last) = last.replace(cents) {
-                    // The steepest a raised cosine between -6 and 6 cents goes.
-                    let most = 12.0 * core::f64::consts::FRAC_PI_2 / (DRIFT_PERIOD * 1_500.0);
+                    let most = 1.3 * Settings::DEFAULT.drift_speed / 1_500.0;
                     assert!((cents - last).abs() <= most * 1.001, "a step of {}", cents - last);
                 }
                 squares += cents * cents;
@@ -211,7 +211,7 @@ fn the_drift_wanders_slowly_by_a_few_cents() {
         }
     }
     let deviation = f64::sqrt(squares / count);
-    assert!((2.5..3.6).contains(&deviation), "{deviation} cents");
+    assert!((2.2..3.2).contains(&deviation), "{deviation} cents");
 }
 
 /// No place ever jumps, whatever the settings do, a copy that leaves and
@@ -225,6 +225,7 @@ fn no_change_moves_a_place() {
             copies: [6.0, 1.0, 3.5, 8.0][i / 1_100 % 4],
             detune: if i / 500 % 2 == 0 { 0.0 } else { MOST_DETUNE },
             drift: if i / 700 % 2 == 0 { 0.0 } else { 1.0 },
+            drift_speed: DRIFT_SPEEDS[i / 900 % 2],
         };
         for copy in unison.tick(settings, step).iter() {
             let moved = copy.now - copy.before;
@@ -244,6 +245,7 @@ fn a_new_seed_moves_no_place() {
         copies: 8.0,
         detune: 14.0,
         drift: 1.0,
+        ..Settings::DEFAULT
     };
     let (mut kept, step) = (Unison::new(RATE, 5), 0.01);
     for _ in 0..1_000 {
@@ -382,6 +384,7 @@ fn wild_values_stay_finite() {
                 copies: value as f32,
                 detune: value,
                 drift: value,
+                drift_speed: value,
             };
             for copy in unison.tick(settings, value).iter() {
                 assert!((0.0..1.0).contains(&copy.now), "{copy:?}");

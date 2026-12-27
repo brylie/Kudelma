@@ -6,7 +6,7 @@
 use super::stream_channel;
 use crate::own_phase::{PhaseIn, PitchedPhase};
 use kudelma_core::{CopiesNow, Param, ParamOptions, ParamSpec, PortIo, ProcessContext, param_index};
-use kudelma_dsp::unison::{Copies, MOST_COPIES, MOST_DETUNE, Settings, Unison};
+use kudelma_dsp::unison::{Copies, DRIFT_SPEEDS, MOST_COPIES, MOST_DETUNE, Settings, Unison};
 use kudelma_rt::Smoothed;
 
 /// How long a jump of `unison` takes to settle, in seconds.
@@ -44,7 +44,7 @@ pub(super) const DETUNE_PARAM: ParamSpec = ParamSpec {
 pub(super) const DRIFT_PARAM: ParamSpec = ParamSpec {
     name: "drift",
     label: "Drift",
-    description: "Lets each copy's pitch wander slowly on its own, so the copies never settle into one beat.",
+    description: "How far each copy's pitch wanders on its own, so the copies never settle into one beat. Drift speed sets how fast.",
     min: 0.0,
     max: 1.0,
     default: Settings::DEFAULT.drift as f32,
@@ -52,6 +52,20 @@ pub(super) const DRIFT_PARAM: ParamSpec = ParamSpec {
     options: ParamOptions::DEFAULT,
 }
 .percent()
+.shown_above_min("unison");
+
+/// `drift_speed`: how fast each copy wanders.
+pub(super) const DRIFT_SPEED_PARAM: ParamSpec = ParamSpec {
+    name: "drift_speed",
+    label: "Drift speed",
+    description: "How fast each copy wanders. Slow is a calm sway, and fast is a flutter. A copy with far to go takes longer, not faster.",
+    min: DRIFT_SPEEDS[0] as f32,
+    max: DRIFT_SPEEDS[1] as f32,
+    default: Settings::DEFAULT.drift_speed as f32,
+    unit: "cents/s",
+    options: ParamOptions::DEFAULT,
+}
+.logarithmic()
 .shown_above_min("unison");
 
 /// `seed`: where the copies start, and how they wander.
@@ -74,6 +88,7 @@ pub(crate) const STREAMS: crate::rand::Streams = crate::rand::Streams::of(&super
 const UNISON: usize = param_index!(super::OSCILLATOR, "unison");
 const DETUNE: usize = param_index!(super::OSCILLATOR, "detune");
 const DRIFT: usize = param_index!(super::OSCILLATOR, "drift");
+const DRIFT_SPEED: usize = param_index!(super::OSCILLATOR, "drift_speed");
 const SEED: usize = param_index!(super::OSCILLATOR, "seed");
 
 /// The unison parameters of one call.
@@ -82,6 +97,7 @@ pub(super) struct CopiesIn<'a> {
     count: Param<'a>,
     detune: Param<'a>,
     drift: Param<'a>,
+    drift_speed: Param<'a>,
     seed: Param<'a>,
 }
 
@@ -92,6 +108,7 @@ impl<'a> CopiesIn<'a> {
             count: io.param(UNISON),
             detune: io.param(DETUNE),
             drift: io.param(DRIFT),
+            drift_speed: io.param(DRIFT_SPEED),
             seed: io.param(SEED),
         }
     }
@@ -103,9 +120,10 @@ pub(super) struct Copied {
     unison: Unison,
     /// How many copies the knob asks for.
     count: Smoothed,
-    /// The Detune and Drift knobs. Their steps never click.
+    /// The Detune, Drift, and Drift speed knobs. Their steps never click.
     detune: f64,
     drift: f64,
+    drift_speed: f64,
     /// The knob's seed. Only `set_param` writes it.
     seed: u32,
     /// The seed the copies run from: the modulated seed while an
@@ -127,6 +145,7 @@ impl Copied {
             count: Smoothed::new(UNISON_PARAM.default, sample_rate, UNISON_GLIDE),
             detune: Settings::DEFAULT.detune,
             drift: Settings::DEFAULT.drift,
+            drift_speed: Settings::DEFAULT.drift_speed,
             seed,
             active: seed,
             channel: 0,
@@ -189,6 +208,9 @@ impl Copied {
             copies: input.count.at_or(i, self.count.tick()),
             detune: input.detune.map_or(i, self.detune, |v| finite_or(v, self.detune)),
             drift: input.drift.map_or(i, self.drift, |v| finite_or(v, self.drift)),
+            drift_speed: input
+                .drift_speed
+                .map_or(i, self.drift_speed, |v| finite_or(v, self.drift_speed)),
         };
         self.unison.tick(settings, step)
     }
@@ -200,6 +222,7 @@ impl Copied {
             UNISON => self.count.set_target(within(&UNISON_PARAM, value, self.count.target())),
             DETUNE => self.detune = finite_or(value, self.detune),
             DRIFT => self.drift = finite_or(value, self.drift),
+            DRIFT_SPEED => self.drift_speed = finite_or(value, self.drift_speed),
             // `tick` hands the copies a seed only when it changes.
             SEED => self.seed = seed_from(value, self.seed),
             _ => return false,

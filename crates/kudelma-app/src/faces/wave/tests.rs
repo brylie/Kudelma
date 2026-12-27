@@ -671,10 +671,10 @@ fn the_line_says_the_copies() {
     assert_eq!(line(&[("shape", 2.0)]), "Oscillator waveform, Saw shape. C4, E4.");
     assert_eq!(
         line(&[("shape", 2.0), ("unison", 7.0)]),
-        "Oscillator waveform, Saw shape. Unison 7 copies, detune 14 cents, drift 30%. C4, E4."
+        "Oscillator waveform, Saw shape. Unison 7 copies, detune 14 cents, drift 30%, drift speed 6 cents/s. C4, E4."
     );
     assert_eq!(
         line(&[("shape", 3.0), ("unison", 3.4)]),
-        "Oscillator waveform, Pulse shape. Width 50%. Unison 3.4 copies, detune 14 cents, drift 30%. C4, E4."
+        "Oscillator waveform, Pulse shape. Width 50%. Unison 3.4 copies, detune 14 cents, drift 30%, drift speed 6 cents/s. C4, E4."
     );
 }

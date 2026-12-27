@@ -704,7 +704,7 @@ fn the_copies_show_while_unison_is_in_use() {
     let id = c.add_module(d).unwrap();
     let source = c.add_module(&math::CONSTANT).unwrap();
     c.commit().unwrap();
-    // The panel's height, how many of the three show, and the places of the
+    // The panel's height, how many of the strip and its knobs show, and the places of the
     // widgets over them.
     let look = |c: &Controller| {
         let panel = panel_for(d, &c.graph().shown_params(id));
@@ -712,7 +712,7 @@ fn the_copies_show_while_unison_is_in_use() {
         let above: Vec<_> = panel.widgets[..6].iter().map(|w| (w.x, w.y)).collect();
         ((panel.height, shown), above)
     };
-    let (closed, open) = ((10, 0), (15, 3));
+    let (closed, open) = ((10, 0), (15, 4));
     let (first, places) = look(c);
     assert_eq!(first, closed);
     let key = mode_key(c);

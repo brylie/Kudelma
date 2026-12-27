@@ -54,6 +54,7 @@ fn one_copy_is_the_plain_wave() {
         let set = oscillator(shape, 220.0, 1.0)
             .param(param!(OSCILLATOR, "detune"), 80.0)
             .param(param!(OSCILLATOR, "drift"), 1.0)
+            .param(param!(OSCILLATOR, "drift_speed"), 50.0)
             .param(param!(OSCILLATOR, "seed"), 77.0)
             .seconds(0.2);
         assert_eq!(bits(&plain), bits(&out(&set)), "{name}");
@@ -78,6 +79,7 @@ fn block_size_does_not_matter() {
                 .param_at(0.03, param!(OSCILLATOR, "unison"), 3.4)
                 .param_at(0.04, param!(OSCILLATOR, "detune"), 40.0)
                 .param_at(0.05, param!(OSCILLATOR, "drift"), 1.0)
+                .param_at(0.06, param!(OSCILLATOR, "drift_speed"), 50.0)
                 .param_at(0.06, param!(OSCILLATOR, "unison"), 1.0)
                 .param_at(0.09, param!(OSCILLATOR, "unison"), 8.0)
                 .param_at(0.11, param!(OSCILLATOR, "seed"), 9.0)
@@ -209,6 +211,7 @@ fn a_change_does_not_click() {
         (param!(OSCILLATOR, "unison"), [8.0, 1.0, 3.0]),
         (param!(OSCILLATOR, "detune"), [0.0, 100.0, 5.0]),
         (param!(OSCILLATOR, "drift"), [0.0, 1.0, 0.0]),
+        (param!(OSCILLATOR, "drift_speed"), [0.5, 50.0, 1.5]),
         (param!(OSCILLATOR, "seed"), [1.0, 9.0, 77.0]),
     ] {
         let changed = oscillator(0.0, 110.0, 5.0)

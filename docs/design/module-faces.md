@@ -1455,14 +1455,14 @@ A form of the Voice lanes archetype for Voice Spread: one dot for each voice, at
 
 **Code:** `FaceDraw::Copies` in `kudelma-core`, `face/copies.rs` in `kudelma-canvas`, `faces/copies.rs` in `kudelma-app`.
 
-A form of the Voice lanes archetype for a module that plays copies of one wave: a mark for each copy, at its pitch now. The Oscillator's [Unison](oscillators.md#unison) draws it, 11 × 2 grid units, above Detune and Drift. It is a second picture beside the module's face.
+A form of the Voice lanes archetype for a module that plays copies of one wave: a mark for each copy, at its pitch now. The Oscillator's [Unison](oscillators.md#unison) draws it, 11 × 2 grid units, above Detune, Drift, and Drift speed. It is a second picture beside the module's face.
 
 - **The axis** is a thin level line of cents from the pitch, the same for every setting. It is bent: a place is `sign(c) × ln(1 + |c| / 10) / ln(13)`, so it ends at 120 cents. *Why bent:* a usual detune is 5 to 20 cents and the widest is 100, and both must be read. *Why 120:* the widest detune and the widest drift together.
 - **The marks** are upright bars in the wave's colour, `faces.copies.line` (2 px) wide. A full copy's is `faces.copies.mark` (14 px) high. A copy that is part way in has a mark as high as its level, and never under `faces.copies.least` (3 px). *Why height:* a player sees a copy grow in as Unison opens.
 - **The pitch** is one longer, thinner line in `surfaces.text_dim`, behind the marks. Ticks stand at 10, 50, and 100 cents on both sides. The numbers 0, 10, and 100 stand under the line, on the right side only.
 - **What is live.** The marks are the module's own [read-out](telemetry.md#module-read-outs): each copy's cents, drift and modulation with them, and its level. So the picture is what sounds. Before the module has run, no mark shows.
 - **More than one voice.** The copies are voice 1's ([One voice](#one-voice)), and the row of numbers says "voice 1" at its left.
-- **No handle.** Detune and Drift stand right under it.
+- **No handle.** Detune, Drift, and Drift speed stand right under it.
 - **Its name** in the [control channel](control-channel.md) and in its UI ID is `copies`, because the module's own face is `face`.
 - **Reduced motion.** The marks step every 250 ms.
 - **Reduced zoom (68%).** The marks, the axis, and the line at the pitch stay. The numbers and "voice 1" drop.

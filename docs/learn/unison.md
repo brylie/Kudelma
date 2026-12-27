@@ -72,7 +72,7 @@ A stack copies a whole sub-patch: its filters and envelopes too. The Oscillator 
 
 **Detune is in cents,** so the beats of a high note are faster than those of a low one: 14 cents is 1.8 Hz at 220 Hz, and 7 Hz at 880 Hz.
 
-**Drift keeps the beats from repeating.** Two fixed tones make one steady beat, and the ear soon finds its cycle. With Drift, each copy's pitch wanders a few cents on its own, as the players of a string section do, so the beats speed up, slow down, and never come round the same way.
+**Drift keeps the beats from repeating.** Two fixed tones make one steady beat, and the ear soon finds its cycle. With Drift, each copy's pitch wanders a few cents on its own, as the players of a string section do, so the beats speed up, slow down, and never come round the same way. **Drift speed** says how fast they wander. A copy with far to go takes longer, not faster, so a wide drift can still be a slow sway. And no two moves have quite the same speed: things that all move at one speed look like a machine.
 
 **How they read the phase.** All the copies read one phase. Copy `k` reads it a little ahead, at `phase + place`, and the place grows by `r - 1` times the step of the phase, where `r` is the copy's pitch over the oscillator's. Adding the places up is the same as running eight phases, but the sum is still a wave of one phase, so phase modulation, a phase cable, and hard sync work on all the copies at once.
 

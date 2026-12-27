@@ -9,6 +9,9 @@ pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[
     param!(osc::OSCILLATOR, "seed"),
 ];
 
+/// The osc set's part of [`super::MULTIPLES`].
+pub(super) const MULTIPLES: &[ParamKey] = &[param!(osc::OSCILLATOR, "drift_speed")];
+
 /// The osc set's part of [`super::NON_KNOB`].
 pub(super) const NON_KNOB: &[ParamKey] = &[
     param!(osc::OSCILLATOR, "shape"),

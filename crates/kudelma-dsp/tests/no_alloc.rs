@@ -1006,6 +1006,7 @@ fn unison_never_allocates() {
                 copies: 1.0 + (i / 700 % 71) as f32 / 10.0,
                 detune: 100.0 * along,
                 drift: 1.0 - along,
+                drift_speed: 0.5 + 49.5 * along,
             };
             let copies = unison.tick(settings, 0.001);
             let _ = reader.tick_copies(&table, &wave, along as f32, &copies);

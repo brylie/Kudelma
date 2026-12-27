@@ -1,7 +1,7 @@
 //! `core.osc.oscillator`: the four basic waves in one module, chosen by
 //! Shape (ADR-0103, `docs/design/oscillators.md`, The Oscillator).
 
-use super::copies::{Copied, CopiesIn, DETUNE_PARAM, DRIFT_PARAM, SEED_PARAM, UNISON_PARAM};
+use super::copies::{Copied, CopiesIn, DETUNE_PARAM, DRIFT_PARAM, DRIFT_SPEED_PARAM, SEED_PARAM, UNISON_PARAM};
 use super::face::{self, NOTE_DISPLAYS};
 use super::saw_table;
 use crate::own_phase::{
@@ -79,6 +79,7 @@ pub static OSCILLATOR: ModuleDescriptor = ModuleDescriptor {
         UNISON_PARAM,
         DETUNE_PARAM,
         DRIFT_PARAM,
+        DRIFT_SPEED_PARAM,
         SEED_PARAM,
     ],
     role: ModuleRole::Dsp(|config| Box::new(Oscillator::new(config))),
