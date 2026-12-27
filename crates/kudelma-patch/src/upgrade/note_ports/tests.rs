@@ -74,6 +74,18 @@ fn a_velocity_in_use_is_told() {
     );
 }
 
+/// A Chord Sequencer of 0.1.0 holds the notes that two chords share, as it
+/// did, and the player is not told, as nothing sounds different.
+#[test]
+fn an_older_chord_sequencer_holds_shared_notes() {
+    let patch = Patch::from_ron(&format!(
+        "Patch(version: 1, upgrades: 6, modules: [(id: 1, kind: \"{CHORDS}\")])"
+    ))
+    .unwrap();
+    assert_eq!(patch.modules[0].params["hold_shared"], "On".into());
+    assert_eq!(cabled(CHORDS, "", &[]), NO_NOTES);
+}
+
 /// The Arpeggiator keeps Velocity, with its cables.
 #[test]
 fn the_arpeggiator_keeps_its_velocity() {

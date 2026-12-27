@@ -298,6 +298,26 @@ fn chord_change_keeps_shared_pitches() {
     assert!(a.voices()[0].gate && a.voices()[2].gate);
 }
 
+/// A chord struck again starts as one: the note that sounds, on its own voice,
+/// and the note on a free voice are low on the frame and high on the next. A
+/// note that was not struck sounds on.
+#[test]
+fn a_chord_struck_on_the_next_frame_rises_as_one() {
+    let mut a = Allocator::new(4);
+    frame(&mut a);
+    a.note_on(note(60));
+    a.note_on(note(64));
+    frame(&mut a);
+    a.note_on_next(note(64));
+    a.note_on_next(note(69));
+    let gates = |a: &Allocator| a.voices().iter().map(|voice| voice.gate).collect::<Vec<_>>();
+    assert_eq!(gates(&a), [true, false, false, false]);
+    frame(&mut a);
+    assert_eq!(gates(&a), [true, true, true, false]);
+    assert_eq!(a.voices_for(NoteId(64)).collect::<Vec<_>>(), [1]);
+    assert_eq!(a.voices_for(NoteId(69)).collect::<Vec<_>>(), [2]);
+}
+
 /// A note-cycle script grouped into chunks, with the same sample clock and event order.
 fn cycle(block: usize) -> Vec<Vec<Voice>> {
     let mut a = Allocator::new(2);

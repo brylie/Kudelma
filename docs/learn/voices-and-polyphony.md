@@ -69,11 +69,13 @@ A voice's gate is high while its note is held. An envelope restarts on a **risin
 
 So the stolen voice's gate goes low for exactly one sample, then high again. That sample cannot be in the past: the engine has already written it. It has to be the note's own frame, and the note sounds from the next one. One sample at 48 kHz is 21 microseconds, far below anything a player can hear, and it is the same at every block size, which is what matters ([block-size invariance](block-size-invariance.md)). A note that lands on a free voice has no such delay.
 
-## Why a chord change keeps the shared notes
+## Why a chord change can keep the shared notes
 
-C major is C, E, G. A minor 7 is A, C, E, G. If the chord sequencer sent "all notes off, then four notes on" at the change, every voice would restart, and the player would hear the whole chord re-attack, which is not how a pianist moves between those chords.
+C major is C, E, G. A minor 7 is A, C, E, G. If the chord sequencer sent "all notes off, then four notes on" at the change, every voice would restart, and the player would hear the whole chord re-attack.
 
-Kudelma puts the rule on the source, not the allocator: a chord change is note-offs for the pitches that left and note-ons for the pitches that arrived. G and C and E are never re-sent, so their voices never see an edge, and their envelopes carry on. A, which arrived, takes a free voice. That is voice leading, and it falls out of two rules that a keyboard needed anyway: a held pitch keeps its voice, and a voice only changes on an edge.
+For a pad, that is wrong. For a pluck, it is right: a held note has faded, and only a new strike brings it back. So the player chooses, with Hold shared notes on the Chord Sequencer.
+
+Kudelma puts the choice on the source, not the allocator. With the shared notes held, a chord change is note-offs for the pitches that left and note-ons for the pitches that arrived. G and C and E are never re-sent, so their voices never see an edge, and their envelopes carry on. A, which arrived, takes a free voice. That is voice leading, and it falls out of two rules that a keyboard needed anyway: a held pitch keeps its voice, and a voice only changes on an edge.
 
 ## A note belongs to its input
 

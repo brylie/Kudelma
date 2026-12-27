@@ -87,13 +87,14 @@ fn worked_pitches() -> [Vec<f32>; 4] {
     ]
 }
 
-/// A Chord Sequencer at its defaults, voice leading on, over `entries`, in
-/// Clock mode, clocked on `clocks`, with `gate` held high.
+/// A Chord Sequencer with voice leading on, its default, and shared notes
+/// held, over `entries`, in Clock mode, clocked on `clocks`, with `gate` held high.
 fn clocked(entries: &[(usize, ChordEntry)], clocks: &[usize]) -> Harness {
     Harness::new(&CHORD_SEQUENCER)
         .sample_rate(1_000.0)
         .frames(FRAMES)
         .data(data!(CHORD_SEQUENCER, "chords"), lane(entries))
+        .param(param!(CHORD_SEQUENCER, "hold_shared"), 1.0)
         .param(param!(CHORD_SEQUENCER, "read"), 1.0)
         .input(input!(CHORD_SEQUENCER, "clock"), pulses(clocks))
         .input(input!(CHORD_SEQUENCER, "gate"), Signal::constant(1.0))

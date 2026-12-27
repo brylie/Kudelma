@@ -23,39 +23,35 @@ fn lane(entries: &[(usize, Option<ChordEntry>)]) -> Pattern {
 /// An empty cell with no chord before it shows "No chord" in the Root
 /// list, on its Continue choice, and Shape and Inversion ask for a root
 /// first; one after a chord shows Continue, and they say Continue uses the
-/// chord before it. The Shape and Inversion lists are inert either way:
-/// their box says "Not used", and the reason is apart from it.
+/// chord before it. The Shape and Inversion lists are not used either way.
 #[test]
-fn an_empty_cell_continues_and_its_other_lists_are_inert() {
+fn an_empty_cell_continues_and_its_other_lists_are_not_used() {
     let pattern = Pattern::empty();
     let root = list_state(ChordField::Root, &pattern, 0, 0, 8, 12);
-    assert_eq!((root.current, root.text.as_str(), root.inert), (0, NO_CHORD, None));
+    assert_eq!((root.current, root.text.as_str(), root.used), (0, NO_CHORD, true));
     for field in [ChordField::Shape, ChordField::Inversion] {
-        let list = list_state(field, &pattern, 0, 0, 8, 12);
-        assert_eq!(list.inert, Some(WHY_NO_CHORD));
-        assert_eq!(list.text, NOT_USED);
+        assert!(!list_state(field, &pattern, 0, 0, 8, 12).used);
     }
     let after = lane(&[(0, Some(chord("A", ChordShape::Minor, None)))]);
     let root = list_state(ChordField::Root, &after, 0, 3, 8, 12);
     assert_eq!((root.current, root.text.as_str()), (0, "Continue"));
     for field in [ChordField::Shape, ChordField::Inversion] {
-        let list = list_state(field, &after, 0, 3, 8, 12);
-        assert_eq!((list.inert, list.text.as_str()), (Some(WHY_CONTINUE), NOT_USED));
+        assert!(!list_state(field, &after, 0, 3, 8, 12).used);
     }
     // The lane wraps, so a cell before the first chord continues the last.
     let root = list_state(ChordField::Root, &lane(&[(2, Some(ChordEntry::Rest))]), 0, 0, 8, 12);
     assert_eq!(root.text, "Continue");
 }
 
-/// A Rest shows Rest in the Root list, and the others say they are not
-/// used for Rest.
+/// A Rest shows Rest in the Root list, and the others are not used.
 #[test]
-fn a_rest_makes_shape_and_inversion_inert() {
+fn a_rest_has_no_shape_and_no_inversion() {
     let pattern = lane(&[(0, Some(ChordEntry::Rest))]);
     let root = list_state(ChordField::Root, &pattern, 0, 0, 8, 12);
     assert_eq!((root.current, root.text.as_str()), (1, "Rest"));
-    let shape = list_state(ChordField::Shape, &pattern, 0, 0, 8, 12);
-    assert_eq!((shape.inert, shape.text.as_str()), (Some(WHY_REST), NOT_USED));
+    for field in [ChordField::Shape, ChordField::Inversion] {
+        assert!(!list_state(field, &pattern, 0, 0, 8, 12).used);
+    }
 }
 
 /// The Root list offers Continue, Rest, the twelve names, then one scale
@@ -104,7 +100,7 @@ fn the_inversion_list_follows_the_shape() {
     let list = list_state(ChordField::Inversion, &pattern, 0, 0, 8, 12);
     assert_eq!(list.choices.len(), 4);
     assert_eq!(list.writes[list.current], Write::Inversion(Some(1)));
-    assert_eq!(list.inert, None);
+    assert!(list.used);
 }
 
 /// A root picked on an empty cell takes the shape and the inversion of the

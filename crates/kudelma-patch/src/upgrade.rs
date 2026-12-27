@@ -31,6 +31,7 @@ const STEPS: &[Step] = &[
     note_ports::HOLD,
     note_ports::STRUM,
     note_ports::REPEAT,
+    note_ports::CHORD_SEQUENCER_HOLDS,
 ];
 
 /// One change of one kind of module.

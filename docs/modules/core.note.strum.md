@@ -75,7 +75,7 @@ Patch(
     metadata: Metadata(name: "Strummed chords"),
     modules: [
         PatchModule(id: 1, kind: "core.clock.transport@1"),
-        PatchModule(id: 2, kind: "core.seq.chords@1", params: {"steps": 8, "division": 2}, data: {
+        PatchModule(id: 2, kind: "core.seq.chords@1", params: {"steps": 8, "division": 2, "hold_shared": "On"}, data: {
             "chords": Pattern(lanes: [Chords(chords: {
                 0: Chord(root: Name("C"), shape: "major"),
                 2: Chord(root: Name("A"), shape: "minor"),

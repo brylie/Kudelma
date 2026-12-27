@@ -1226,7 +1226,7 @@ impl ControlGeometry {
                         } else {
                             shapes.push(sunk(box_rect, radius, style));
                         }
-                        // A read-only list opens nothing, so it draws no
+                        // A list on an empty slot opens nothing, so it draws no
                         // down mark (panel-widgets.md, App list).
                         if !opens_nothing(widget) {
                             let controls = &style.canvas.controls;
@@ -2830,12 +2830,12 @@ pub fn ring_shapes(rect: Rect, steps: u16, step: f32, style: &Style, arcs: &mut 
     Some(crate::face::phase_ring::segment(inner, hand, width, style.faces.now))
 }
 
-/// True for a select list that is drawn but opens for nobody: an app list
-/// with nothing to choose, or a control with nothing behind it on an empty
-/// slot. It draws no down mark, so it does not look like it opens, and
-/// keeps its text colour, since its text is information.
+/// True for a select list that is drawn but opens for nobody: a control with
+/// nothing behind it on an empty slot. It draws no down mark, so it does not
+/// look like it opens, and keeps its text colour, since its text is
+/// information.
 pub(crate) fn opens_nothing(widget: &WidgetView) -> bool {
-    widget.inert || widget.app_list().is_some_and(|list| list.inert.is_some())
+    widget.inert
 }
 
 /// A readout's box in its cell.

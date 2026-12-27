@@ -533,16 +533,6 @@ impl CanvasModel<'_> {
                         module.widget_bounds(widget)?,
                     ));
                 }
-                // A read-only app list says why it is not used, as its value
-                // line (panel-widgets.md, App list).
-                if let Some(why) = view.app_list().and_then(|list| list.inert) {
-                    return Some((
-                        view.hover_title().into(),
-                        &view.hover,
-                        Some(why.into()),
-                        module.widget_bounds(widget)?,
-                    ));
-                }
                 // A toggle a cable decides over says which cable, as its
                 // value line (panel-widgets.md, A toggle a cable drives).
                 let shown = self.values.and_then(|values| values.get(id, widget));

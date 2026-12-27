@@ -525,8 +525,8 @@ fn octaves_play_the_held_set_pass_by_pass() {
 
 /// The Chord Sequencer's four voices with voice leading off over `chords`, a
 /// root and a shape each, one every 200 frames: pitch and gate, a signal for
-/// each voice.
-fn sequencer(chords: &[(&str, &str)]) -> [Vec<Signal>; 2] {
+/// each voice. `hold_shared` is its Hold shared notes.
+fn sequencer(chords: &[(&str, &str)], hold_shared: f32) -> [Vec<Signal>; 2] {
     let mut steps = vec![None; 64];
     for (step, (root, shape)) in steps.iter_mut().zip(chords) {
         *step = Some(ChordEntry::Chord(Chord {
@@ -543,6 +543,7 @@ fn sequencer(chords: &[(&str, &str)]) -> [Vec<Signal>; 2] {
         .param(param!(CHORD_SEQUENCER, "read"), 1.0)
         .param(param!(CHORD_SEQUENCER, "voices"), 4.0)
         .param(param!(CHORD_SEQUENCER, "voice_leading"), 0.0)
+        .param(param!(CHORD_SEQUENCER, "hold_shared"), hold_shared)
         .input(input!(CHORD_SEQUENCER, "clock"), clock_every(200))
         .input(input!(CHORD_SEQUENCER, "gate"), Signal::constant(1.0))
         .render();
@@ -558,27 +559,29 @@ fn clock_every(period: usize) -> Signal {
     Signal::from_fn(move |f| if f % period < 10 { 1.0 } else { 0.0 })
 }
 
-/// A chord change on the frame of a step takes two frames when a new note
-/// needs a voice that still sounds: the step waits for the whole chord, so
+/// A chord change on the frame of a step takes two frames when the chord is
+/// struck, and when a new note needs a voice that still sounds: the step waits for the whole chord, so
 /// it starts on the lowest note of A minor and then of G 7.
 #[test]
 fn a_step_waits_for_a_chord_that_changes_on_its_frame() {
-    let [pitches, gates] = sequencer(&[("C", "major"), ("A", "minor"), ("G", "7")]);
-    let render = Harness::new(&ARPEGGIATOR)
-        .frames(600)
-        .param(param!(ARPEGGIATOR, "read"), 1.0)
-        .transport(TransportSettings::default())
-        .param(param!(ARPEGGIATOR, "mode"), RETRIGGER)
-        .bundle_input(input!(ARPEGGIATOR, "pitch"), pitches)
-        .bundle_input(input!(ARPEGGIATOR, "gate"), gates)
-        .input(input!(ARPEGGIATOR, "clock"), clock_every(50))
-        .check_block_sizes();
-    assert_eq!(
-        melody(&render),
-        // The place in the pattern goes on over a chord change: the fifth
-        // step plays the second note of A minor, the ninth the first of G 7.
-        vec![0, 4, 7, 0, 12, 16, 9, 12, 7, 11, 14, 17]
-    );
+    for hold_shared in [0.0, 1.0] {
+        let [pitches, gates] = sequencer(&[("C", "major"), ("A", "minor"), ("G", "7")], hold_shared);
+        let render = Harness::new(&ARPEGGIATOR)
+            .frames(600)
+            .param(param!(ARPEGGIATOR, "read"), 1.0)
+            .transport(TransportSettings::default())
+            .param(param!(ARPEGGIATOR, "mode"), RETRIGGER)
+            .bundle_input(input!(ARPEGGIATOR, "pitch"), pitches)
+            .bundle_input(input!(ARPEGGIATOR, "gate"), gates)
+            .input(input!(ARPEGGIATOR, "clock"), clock_every(50))
+            .check_block_sizes();
+        assert_eq!(
+            melody(&render),
+            // The place in the pattern goes on over a chord change: the fifth
+            // step plays the second note of A minor, the ninth the first of G 7.
+            vec![0, 4, 7, 0, 12, 16, 9, 12, 7, 11, 14, 17]
+        );
+    }
 }
 
 /// A step waits one frame and no more: with a step and a key let go on every

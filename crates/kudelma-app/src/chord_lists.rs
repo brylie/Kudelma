@@ -60,21 +60,6 @@ thread_local! {
     static EMPTY: Arc<Pattern> = Arc::new(Pattern::empty());
 }
 
-/// What an inert Shape or Inversion list shows in its box. Why it is not
-/// used is its hover text's value line and its screen reader description.
-pub(crate) const NOT_USED: &str = "Not used";
-
-/// Why Shape and Inversion are not used while the cell is empty and
-/// continues an entry before it.
-pub(crate) const WHY_CONTINUE: &str = "Continue uses the chord before it";
-
-/// Why Shape and Inversion are not used while the cell is empty and no
-/// entry comes before it, where Root says "No chord".
-pub(crate) const WHY_NO_CHORD: &str = "Pick a root first";
-
-/// Why Shape and Inversion are not used while the cell is a Rest.
-pub(crate) const WHY_REST: &str = "A rest has no shape";
-
 /// What the Root list shows for an empty cell with no chord before it,
 /// where "Continue" would name a chord that is not there. Its current
 /// choice is still Continue.
@@ -101,7 +86,7 @@ pub(crate) enum Write {
 }
 
 /// A chord list as the app gives it for one cell: its choices, what each
-/// writes, the current one, what its box shows, and why it is inert.
+/// writes, the current one, what its box shows, and whether it is used.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct ListState {
     /// The choices, as written, in sentence case.
@@ -111,11 +96,11 @@ pub(crate) struct ListState {
     /// The choice the cell holds, which the open list highlights.
     pub(crate) current: usize,
     /// What the box shows: the current choice, a spelling as written ("A#",
-    /// on the Bb choice), "No chord", or "Not used" on an inert list.
+    /// on the Bb choice), or "No chord".
     pub(crate) text: String,
-    /// Why the list has nothing to choose, which its hover text and a
-    /// screen reader's description give. `None` for a list in use.
-    pub(crate) inert: Option<&'static str>,
+    /// False for a Shape or an Inversion list while the cell holds no chord:
+    /// it is hidden.
+    pub(crate) used: bool,
 }
 
 /// The canvas view of a chord list before the app works out its cell: an
@@ -133,7 +118,6 @@ pub(crate) fn list_view(field: ChordField) -> kudelma_canvas::WidgetViewKind {
         app: Some(AppList {
             reset: None,
             generation: 0,
-            inert: state.inert,
         }),
     }
 }
@@ -182,21 +166,12 @@ pub(crate) fn list_state(
             list
         }
         ChordField::Shape | ChordField::Inversion => {
-            let inert = match cell {
-                None if no_chord => Some(WHY_NO_CHORD),
-                None => Some(WHY_CONTINUE),
-                Some(ChordEntry::Rest) => Some(WHY_REST),
-                Some(ChordEntry::Chord(_)) => None,
-            };
             let chord = cell.and_then(ChordEntry::chord);
             let mut list = match field {
                 ChordField::Shape => shape_list(pattern, chord),
                 _ => inversion_list(chord),
             };
-            if let Some(reason) = inert {
-                list.text = NOT_USED.to_owned();
-                list.inert = Some(reason);
-            }
+            list.used = chord.is_some();
             list
         }
     }
@@ -211,7 +186,7 @@ fn chosen(choices: Vec<String>, writes: Vec<Write>, current: usize) -> ListState
         writes,
         current,
         text,
-        inert: None,
+        used: true,
     }
 }
 
@@ -531,7 +506,6 @@ impl Published {
         AppList {
             reset: None,
             generation: self.generation,
-            inert: self.state.inert,
         }
     }
 
@@ -688,9 +662,13 @@ impl App {
             if let Some(kept) = kept {
                 // Only the canvas draws a chord list: the Panel pane shows
                 // exposed parameters, displays, and outputs, never a list.
-                self.session
-                    .scene
-                    .set_app_list(found.tile, found.widget, &kept.state.choices, kept.app_list());
+                self.session.scene.set_app_list(
+                    found.tile,
+                    found.widget,
+                    &kept.state.choices,
+                    kept.app_list(),
+                    kept.state.used,
+                );
                 let shown = self.session.values.get(found.tile, found.widget);
                 if shown
                     .is_none_or(|value| value.position != kept.state.current as f32 || value.text != kept.state.text)
@@ -709,7 +687,7 @@ impl App {
                 Some(before)
                     if before.state.choices == state.choices
                         && before.cell == cell
-                        && before.state.inert == state.inert =>
+                        && before.state.used == state.used =>
                 {
                     before.generation
                 }
@@ -727,9 +705,13 @@ impl App {
                 steps,
                 notes,
             };
-            self.session
-                .scene
-                .set_app_list(found.tile, found.widget, &published.state.choices, published.app_list());
+            self.session.scene.set_app_list(
+                found.tile,
+                found.widget,
+                &published.state.choices,
+                published.app_list(),
+                published.state.used,
+            );
             self.session
                 .values
                 .set(found.tile, found.widget, published.widget_value());
