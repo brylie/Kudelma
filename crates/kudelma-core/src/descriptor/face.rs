@@ -21,6 +21,7 @@ mod split;
 mod splits;
 mod state;
 mod stems;
+mod struck_bar;
 mod sweep;
 mod taps;
 mod trace;
@@ -48,6 +49,7 @@ pub use state::{
     StateNow, StatePath, StatePlace, StateRule, StateRun, StateShape, StateView,
 };
 pub use stems::{MAX_TONES, StemTones, StemsDraw, StemsState, Tone};
+pub use struck_bar::{StruckBar, UnderBar};
 pub use sweep::SweepDraw;
 pub use taps::{ChoicePlace, Stem, StemKind, Tail, TapsPicture, TapsStems, TapsSweep};
 pub use trace::{
@@ -754,8 +756,8 @@ pub enum FaceDraw {
         /// The display value of where the hand or the stick is, from 0 at the
         /// left to 1 at the right, on a module that a hand moves.
         moves: Option<&'static str>,
-        /// The parameter of the mallet, which the ring round the handle
-        /// shows, on a module that has a handle and a mallet.
+        /// The parameter of the mallet, which its head shows, or on a string
+        /// the ring round the handle, on a module that has a mallet.
         hardness: Option<&'static str>,
         /// The words at its corner, by the module's parameters.
         words: fn(&[f32]) -> BodyWords,
@@ -1168,6 +1170,8 @@ pub enum BodyWords {
 pub enum BodyShape {
     /// A bar free at both ends, over two cords.
     Bar,
+    /// A struck bar seen from the side, as its instrument makes it.
+    Struck(StruckBar),
     /// A tube hung by its top.
     Tube,
     /// A bowl on its foot.
@@ -1180,6 +1184,8 @@ pub enum BodyShape {
     Skin {
         /// Whether wires lie under it, as a snare drum's do.
         wires: bool,
+        /// Whether a bare hand plays it, so its mallet has no stick.
+        hand: bool,
     },
     /// A closed shell that a hand shakes, with beads in it.
     Shell {

@@ -3,7 +3,7 @@
 A module that plays one phrase of notes, by itself, from a trigger, or along a phase.
 
 - **Kind:** living specification.
-- **Status:** Built, except what says "Not built yet".
+- **Status:** Agreed. Built, except what says "Not built yet".
 - **Decision behind it:** [ADR-0111](../adr/0111-a-note-cycle-plays-one-phrase.md). Builds on [ADR-0012](../adr/0012-arrangement-from-phase-driven-primitives.md), [ADR-0043](../adr/0043-unpatched-means-normalled.md), and [ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md).
 - **Use cases and requirements:** UC10; FR-LIB-19, FR-LIB-20.
 - **Background:** [Phase and cycles](../learn/phase-and-cycles.md).
