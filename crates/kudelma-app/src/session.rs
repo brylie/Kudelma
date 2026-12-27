@@ -294,13 +294,14 @@ impl FirstViews {
         positions: &BTreeMap<u32, (f32, f32)>,
         sizes: &BTreeMap<u32, (u8, u8)>,
     ) -> Self {
-        let scene = scene::build(controller, hierarchy, &ModulePath::root(), positions, sizes);
+        let mut scene = scene::build(controller, hierarchy, &ModulePath::root(), positions, sizes);
         let patch_map = crate::patch_map::PatchMap::new(controller, hierarchy, &ModulePath::root(), &scene);
         let mode_key = scene::mode_key(controller);
         let mut values = PanelValues::new();
         scene::update_panel_values(&mut values, controller, hierarchy, &BTreeMap::new());
         let data_widgets = crate::data_widgets::DataWidgets::new(controller, hierarchy);
         data_widgets.fill_pickers(&mut values, controller, hierarchy);
+        crate::chord_lists::fill_first(&mut scene, &mut values, controller, hierarchy);
         Self {
             scene,
             patch_map,

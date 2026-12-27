@@ -213,6 +213,31 @@ fn a_cell_with_no_chord_shows_only_root() {
     assert!(!there(&mut ui, ChordField::Shape) && !there(&mut ui, ChordField::Inversion));
 }
 
+/// A patch that opens with a chord in step 1 shows it in the lists at once,
+/// before anything is clicked, and so does a canvas image, which has no app
+/// behind it.
+#[test]
+fn an_opened_patch_shows_the_chord_of_step_1() {
+    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.seq.chords@1", data: {
+        "chords": Pattern(lanes: [Chords(chords: {0: Chord(root: Name("A"), shape: "minor")})]),
+    })])"#;
+    let mut app = crate::tests::app_with_text(text);
+    let lists: Vec<usize> = (note::CHORD_SEQUENCER.panel.widgets.iter().enumerate())
+        .filter_map(|(index, widget)| widget.picks_chord().map(|_| index))
+        .collect();
+    let shown = |values: &kudelma_canvas::PanelValues| -> Vec<String> {
+        (lists.iter())
+            .map(|&list| values.get(1, list).map(|value| value.text.clone()).unwrap_or_default())
+            .collect()
+    };
+    assert_eq!(shown(&app.session.values), ["A", "Minor", "Auto"]);
+
+    let mut values = kudelma_canvas::PanelValues::new();
+    let session = &mut app.session;
+    fill_first(&mut session.scene, &mut values, &session.controller, &session.hierarchy);
+    assert_eq!(shown(&values), ["A", "Minor", "Auto"]);
+}
+
 /// An undo that takes the chord away while Shape has the keys gives them to
 /// Root, never to a list that is not there.
 #[test]
@@ -224,7 +249,7 @@ fn a_shape_list_that_goes_hands_its_keys_to_root() {
     write(&mut ui, 0, None, 0);
     let tree = ui.a11y_tree();
     assert_eq!(tree.focused().name(), Some("Root, step 1"));
-    assert_eq!(tree.focused().value(), Some(NO_CHORD));
+    assert_eq!(tree.focused().value(), Some("Continue"));
 }
 
 /// The app with one Chord on a stepped clock, in an engine with room for
@@ -799,8 +824,7 @@ fn a_sync_with_nothing_new_rebuilds_no_list() {
 }
 
 /// A closed chord list shows the text the app gives it, not its choice's
-/// name: "No chord", whose choice is Continue, and a spelling no choice holds
-/// (A#, whose choice is Bb). Of a list that is not used it shows nothing.
+/// name: a spelling no choice holds (A#, whose choice is Bb). Of a list that is not used it shows nothing.
 #[test]
 fn a_closed_list_shows_the_app_s_text() {
     let mut ui = chord_window();
@@ -815,7 +839,7 @@ fn a_closed_list_shows_the_app_s_text() {
         .collect()
     };
     let shown = painted(&mut ui);
-    assert!(shown.iter().any(|text| text == NO_CHORD), "{shown:?}");
+    assert!(shown.iter().any(|text| text == "Continue"), "{shown:?}");
     for gone in ["Shape", "Major", "Inversion", "Auto"] {
         assert!(!shown.iter().any(|text| text == gone), "{gone} in {shown:?}");
     }

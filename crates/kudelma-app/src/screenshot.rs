@@ -350,7 +350,7 @@ fn canvas_pixels(args: &crate::Args) -> Result<(Physical, Vec<u8>), String> {
     crate::audio_data::load_now(&mut loaded);
     let options = &args.view;
     let logical = options.size.map_or(CANVAS, ImageSize::logical);
-    let (scene, shown) = shown(
+    let (mut scene, shown) = shown(
         args,
         &mut loaded.controller,
         &loaded.hierarchy,
@@ -376,6 +376,7 @@ fn canvas_pixels(args: &crate::Args) -> Result<(Physical, Vec<u8>), String> {
     // the patch holds, as on the window's canvas.
     let data = crate::data_widgets::DataWidgets::new(&loaded.controller, &loaded.hierarchy);
     data.fill_pickers(&mut values, &loaded.controller, &loaded.hierarchy);
+    crate::chord_lists::fill_first(&mut scene, &mut values, &loaded.controller, &loaded.hierarchy);
     let physical = physical_size(logical, options.scale)?;
     let selection = shown.selected.into_iter().collect();
     let drawn = Drawn {

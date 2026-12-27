@@ -20,26 +20,25 @@ fn lane(entries: &[(usize, Option<ChordEntry>)]) -> Pattern {
     })
 }
 
-/// An empty cell with no chord before it shows "No chord" in the Root
-/// list, on its Continue choice, and Shape and Inversion ask for a root
-/// first; one after a chord shows Continue, and they say Continue uses the
-/// chord before it. The Shape and Inversion lists are not used either way.
+/// An empty cell shows Continue in the Root list, with a chord before it or
+/// none, as that is the choice that is set. The Shape and Inversion lists are
+/// not used either way.
 #[test]
 fn an_empty_cell_continues_and_its_other_lists_are_not_used() {
     let pattern = Pattern::empty();
-    let root = list_state(ChordField::Root, &pattern, 0, 0, 8, 12);
-    assert_eq!((root.current, root.text.as_str(), root.used), (0, NO_CHORD, true));
+    let root = list_state(ChordField::Root, &pattern, 0, 0, 12);
+    assert_eq!((root.current, root.text.as_str(), root.used), (0, "Continue", true));
     for field in [ChordField::Shape, ChordField::Inversion] {
-        assert!(!list_state(field, &pattern, 0, 0, 8, 12).used);
+        assert!(!list_state(field, &pattern, 0, 0, 12).used);
     }
     let after = lane(&[(0, Some(chord("A", ChordShape::Minor, None)))]);
-    let root = list_state(ChordField::Root, &after, 0, 3, 8, 12);
+    let root = list_state(ChordField::Root, &after, 0, 3, 12);
     assert_eq!((root.current, root.text.as_str()), (0, "Continue"));
     for field in [ChordField::Shape, ChordField::Inversion] {
-        assert!(!list_state(field, &after, 0, 3, 8, 12).used);
+        assert!(!list_state(field, &after, 0, 3, 12).used);
     }
     // The lane wraps, so a cell before the first chord continues the last.
-    let root = list_state(ChordField::Root, &lane(&[(2, Some(ChordEntry::Rest))]), 0, 0, 8, 12);
+    let root = list_state(ChordField::Root, &lane(&[(2, Some(ChordEntry::Rest))]), 0, 0, 12);
     assert_eq!(root.text, "Continue");
 }
 
@@ -47,10 +46,10 @@ fn an_empty_cell_continues_and_its_other_lists_are_not_used() {
 #[test]
 fn a_rest_has_no_shape_and_no_inversion() {
     let pattern = lane(&[(0, Some(ChordEntry::Rest))]);
-    let root = list_state(ChordField::Root, &pattern, 0, 0, 8, 12);
+    let root = list_state(ChordField::Root, &pattern, 0, 0, 12);
     assert_eq!((root.current, root.text.as_str()), (1, "Rest"));
     for field in [ChordField::Shape, ChordField::Inversion] {
-        assert!(!list_state(field, &pattern, 0, 0, 8, 12).used);
+        assert!(!list_state(field, &pattern, 0, 0, 12).used);
     }
 }
 
@@ -58,7 +57,7 @@ fn a_rest_has_no_shape_and_no_inversion() {
 /// step for each note of the scale, and each choice writes its own root.
 #[test]
 fn the_root_list_counts_the_scale_steps() {
-    let list = list_state(ChordField::Root, &Pattern::empty(), 0, 0, 8, 7);
+    let list = list_state(ChordField::Root, &Pattern::empty(), 0, 0, 7);
     assert_eq!(list.choices.len(), 2 + 12 + 7);
     assert_eq!(list.choices[..3], ["Continue", "Rest", "C"]);
     assert_eq!(list.choices.last().unwrap(), "Scale step 7");
@@ -71,7 +70,7 @@ fn the_root_list_counts_the_scale_steps() {
 #[test]
 fn a_sharp_shows_as_written_on_its_flat() {
     let pattern = lane(&[(0, Some(chord("A#", ChordShape::Major, None)))]);
-    let list = list_state(ChordField::Root, &pattern, 0, 0, 8, 12);
+    let list = list_state(ChordField::Root, &pattern, 0, 0, 12);
     assert_eq!(list.text, "A#");
     assert_eq!(list.choices[list.current], "Bb");
 }
@@ -86,7 +85,7 @@ fn a_scale_step_past_the_count_gets_its_own_choice() {
         inversion: None,
         octave_spread: None,
     });
-    let list = list_state(ChordField::Root, &lane(&[(0, Some(entry))]), 0, 0, 8, 7);
+    let list = list_state(ChordField::Root, &lane(&[(0, Some(entry))]), 0, 0, 7);
     assert_eq!(list.current, list.choices.len() - 1);
     assert_eq!(list.text, "Scale step 9");
     assert_eq!(list.writes[list.current], Write::Root(ChordRoot::Degree(9)));
@@ -97,7 +96,7 @@ fn a_scale_step_past_the_count_gets_its_own_choice() {
 #[test]
 fn the_inversion_list_follows_the_shape() {
     let pattern = lane(&[(0, Some(chord("A", ChordShape::Minor, Some(1))))]);
-    let list = list_state(ChordField::Inversion, &pattern, 0, 0, 8, 12);
+    let list = list_state(ChordField::Inversion, &pattern, 0, 0, 12);
     assert_eq!(list.choices.len(), 4);
     assert_eq!(list.writes[list.current], Write::Inversion(Some(1)));
     assert!(list.used);
@@ -184,7 +183,7 @@ fn choices_and_writes_line_up() {
     ]);
     for step in 0..3 {
         for field in ChordField::ALL {
-            let list = list_state(field, &pattern, 0, step, 8, 7);
+            let list = list_state(field, &pattern, 0, step, 7);
             assert_eq!(list.choices.len(), list.writes.len(), "{field:?} step {step}");
             assert!(list.current < list.choices.len());
         }
