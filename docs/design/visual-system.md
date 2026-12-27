@@ -427,6 +427,11 @@ stroke in the same proportion. The inspector names the exact voice count
 and stereo sides. The dashed stroke continues to mark an inserted
 one-sample delay, and the signal colours continue to show the port types.
 
+A cable is drawn as 128 straight segments. They are shorter toward both
+ends, because that is where a cable bends. *Why:* fewer segments, or
+segments spread evenly, show as corners on a long cable seen close up. The
+pointer finds a cable by the same segments, so it is hit where it is drawn.
+
 ### Signal colours and shapes
 
 **Status:** Implemented ([ADR-0052](../adr/0052-signal-colour-and-shape.md); [#942](https://github.com/brylie/LoomDSP/issues/942), [#943](https://github.com/brylie/LoomDSP/issues/943), [#944](https://github.com/brylie/LoomDSP/issues/944)): the role colours with their tests and pairs table, the jacks' shapes, and the neutral headers with their family icons. Measurements: [UI redesign research](../research/2026-11-ui-redesign.md#the-colour-roles-measured).

@@ -4,6 +4,7 @@
 //! the canvas. The canvas never edits the scene. It reports gestures as
 //! messages, and the application changes its model and the scene.
 
+pub(crate) use cable::{CABLE_SEGMENTS, cable_curve};
 pub use kudelma_style::text::{fit_label, text_width};
 /// Tile geometry is plain arithmetic on the style's tokens, so it lives in
 /// `kudelma-style`, where code with no GPU can use it too.
@@ -1827,15 +1828,7 @@ impl Scene {
             {
                 return None;
             }
-            let mut previous = from;
-            for i in 1..=CABLE_SEGMENTS {
-                let next = bezier(&curve, i as f32 / CABLE_SEGMENTS as f32);
-                if distance_squared_to_segment(point, previous, next) <= t2 {
-                    return Some(index);
-                }
-                previous = next;
-            }
-            None
+            cable::touches(&curve, point, t2).then_some(index)
         })
     }
 
@@ -1918,57 +1911,12 @@ pub enum Hit {
     Nothing,
 }
 
-/// Segments per cable. Must match `SEGMENTS` in `canvas.wgsl`.
-pub(crate) const CABLE_SEGMENTS: u32 = 32;
-
-/// Control points of a cable's cubic Bezier curve.
-///
-/// Must match `vs_cable` in `canvas.wgsl`, so a cable is hit where it is
-/// drawn. Horizontal tangents at both ends; cables that run backwards (right
-/// to left, usually feedback) loop out and sag below the modules.
-pub(crate) fn cable_curve(from: Point, to: Point) -> [Point; 4] {
-    let span = (to.x - from.x).abs();
-    let (reach, sag) = if to.x < from.x {
-        (40.0 + span * 0.15, 30.0 + (span * 0.2).min(120.0))
-    } else {
-        ((span * 0.5).max(30.0), 0.0)
-    };
-    [
-        from,
-        Point::new(from.x + reach, from.y + sag),
-        Point::new(to.x - reach, to.y + sag),
-        to,
-    ]
-}
-
-fn bezier(c: &[Point; 4], t: f32) -> Point {
-    let u = 1.0 - t;
-    let (a, b, cc, d) = (u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t);
-    Point::new(
-        a * c[0].x + b * c[1].x + cc * c[2].x + d * c[3].x,
-        a * c[0].y + b * c[1].y + cc * c[2].y + d * c[3].y,
-    )
-}
-
-fn distance_squared_to_segment(p: Point, a: Point, b: Point) -> f32 {
-    let ab = b - a;
-    let ap = p - a;
-    let length2 = ab.x * ab.x + ab.y * ab.y;
-    let t = if length2 > 0.0 {
-        ((ap.x * ab.x + ap.y * ab.y) / length2).clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
-    let closest = Point::new(a.x + ab.x * t, a.y + ab.y * t);
-    let d = p - closest;
-    d.x * d.x + d.y * d.y
-}
-
 /// Rounds a world point to the snap grid.
 pub fn snap(point: Point) -> Point {
     Point::new((point.x / GRID).round() * GRID, (point.y / GRID).round() * GRID)
 }
 
+mod cable;
 mod driven;
 mod meters;
 mod modulations;
