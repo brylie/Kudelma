@@ -514,7 +514,7 @@ fn port_row_kind(kind: kudelma_core::FaceKind) -> Option<usize> {
         kudelma_core::FaceKind::Lamps => Some(11),
         kudelma_core::FaceKind::Fork => Some(22),
         kudelma_core::FaceKind::Parts => Some(23),
-        kudelma_core::FaceKind::LevelCurve => Some(25),
+        kudelma_core::FaceKind::LevelCurve => Some(27),
         _ => None,
     }
 }
@@ -656,7 +656,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     assert_eq!(faces[21], 1, "Chord");
     assert_eq!(faces[22], 1, "Chance");
     assert_eq!(faces[23], 1, "Chord Parts");
-    assert_eq!(faces[25], 1, "the Amplifier");
+    assert_eq!(faces[27], 1, "the Amplifier");
     // The Simple Delay's face is 5 rows, so its readouts fit under its plot.
     // The Diffuser, the one signed face, has half the plot in each half, so
     // its face is a row taller, and a column wider for both its readouts. Each panel has its Quality list under the face (delay.md,
