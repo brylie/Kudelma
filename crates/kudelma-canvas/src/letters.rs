@@ -158,18 +158,19 @@ fn outline(rect: Rect, radius: f32) -> Vec<Point> {
 
 /// The buttons: the phrase that plays lit green, the marked one in a dashed
 /// green ring, and a line under the one that is edited, where there are two or
-/// more. The letters themselves are text.
+/// more. They go on `shapes` and `lines`. The letters themselves are text.
 pub(crate) fn shapes(
     rect: Rect,
     view: LettersView,
-    value: Option<&LettersValue>,
+    value: Option<&crate::WidgetValue>,
     style: &Style,
-) -> (Vec<Shape>, Vec<Segment>) {
+    shapes: &mut Vec<Shape>,
+    lines: &mut Vec<Segment>,
+) {
     let controls = &style.canvas.controls;
     let radius = controls.button_radius;
-    let (mut shapes, mut lines) = (Vec::new(), Vec::new());
     let empty = LettersValue::default();
-    let value = value.unwrap_or(&empty);
+    let value = value.and_then(|value| value.letters.as_ref()).unwrap_or(&empty);
     let bar = |centre: Point, wide: f32, high: f32, colour: Color| {
         let at = Point::new(centre.x - wide * 0.5, centre.y - high * 0.5);
         Shape::new(
@@ -243,7 +244,6 @@ pub(crate) fn shapes(
             }
         }
     }
-    (shapes, lines)
 }
 
 #[cfg(test)]

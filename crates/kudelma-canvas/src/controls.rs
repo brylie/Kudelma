@@ -8,7 +8,7 @@ use crate::gpu::Arc as ArcShape;
 use crate::input::ControlPart;
 use crate::scene::{GRID, NameSide, SHAPE_ROWS, Scene, SymbolLines, WidgetView, WidgetViewKind};
 use crate::trace::Segment;
-use crate::{cases, crossings};
+use crate::{cases, crossings, letters};
 use kudelma_style::Style;
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
@@ -1430,21 +1430,16 @@ impl ControlGeometry {
                         lines.extend(live_line(plot, live, style));
                     }
                     // A note is text only: its caption is the whole widget.
-                    // A step grid's cells are in a buffer of their own
-                    // (`data_view.rs`).
-                    // A curve's picture is in that buffer too.
+                    // The cells of a step grid and the picture of a curve are
+                    // in a buffer of their own (`data_view.rs`).
                     WidgetViewKind::Note { .. } | WidgetViewKind::Grid(_) | WidgetViewKind::Curve(_) => {}
                     WidgetViewKind::Crossings(view) => shapes.extend(crossings::shapes(rect, view, value, style)),
                     WidgetViewKind::Cases => shapes.extend(cases::shapes(rect, position, steps.of(module.id), style)),
                     WidgetViewKind::Letters(view) => {
-                        let letters = value.and_then(|v| v.letters.as_ref());
-                        let (buttons, rings) = crate::letters::shapes(rect, *view, letters, style);
-                        shapes.extend(buttons);
-                        lines.extend(rings);
+                        letters::shapes(rect, *view, value, style, &mut shapes, &mut lines)
                     }
                     WidgetViewKind::Keys => {
-                        let keys = values.get(module.id, index).and_then(|v| v.keys.as_ref());
-                        shapes.extend(keys_shapes(rect, keys, style));
+                        shapes.extend(keys_shapes(rect, value.and_then(|v| v.keys.as_ref()), style));
                     }
                     WidgetViewKind::Face(face) => {
                         let value = values.get(module.id, index).and_then(|v| v.face.as_ref());
