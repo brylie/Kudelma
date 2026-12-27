@@ -228,6 +228,7 @@ pub(crate) const CHROME: Chrome = Chrome {
         still: 3.0,
         ring: 2.0,
         ring_gap: 1.0,
+        ring_focus: 3.0,
         lead: 8.0,
         arrow: 4.0,
         mark: [8.0, 5.0],

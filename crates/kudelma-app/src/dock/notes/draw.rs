@@ -268,12 +268,16 @@ fn note_bar(layout: &Layout, note: &Note, shown: Shown, painter: &mut dyn TextPa
         colour
     };
     if shown.chosen || shown.focused {
-        let ring = if shown.focused { roles.focus } else { roles.selection };
-        let out = style::DOCK.ring + style::DOCK.ring_gap;
+        let (ring, wide) = if shown.focused {
+            (roles.focus, style::DOCK.ring_focus)
+        } else {
+            (roles.selection, style::DOCK.ring)
+        };
+        let out = wide + style::DOCK.ring_gap;
         if let Some(outer) = cut(around(rect, out), layout.notes) {
             painter.quad(Quad {
                 border: ring,
-                border_width: style::DOCK.ring,
+                border_width: wide,
                 ..fill(outer, DARK.surfaces.slot, radius + out)
             });
         }
