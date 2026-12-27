@@ -66,7 +66,7 @@ Drum, `core.acoustic.drum`, in the category Acoustic.
 
 ### Face
 
-The skin from above, as a true circle. A dot is Position, and drags across from the left rim to the middle. A ring round it is the mallet: wide and faint for a soft one, small and bright for a hard one. Rings spread from the dot as far as the skin swings, up to the rim, and shrink back as the sound dies. On the snare drum, two straight lines across the skin are the wires, and they grow thick when they rattle. The readout is Position alone. The kick drum is drawn as the other skins, until the designer gives it its own look. The words at the top right are how long the skin rings, with Ring and Damp counted in ([the body form](module-faces.md#the-body-form)).
+The skin from above, as a true circle. A dot is Position, and drags across from the left rim to the middle. The mallet lies there too, seen from above, with its stick over the rim: a large dim head for a soft one, a small bright head for a hard one. While the dot shows, the head opens to a ring round it. A drum played with bare hands has no stick. Rings spread from the dot as far as the skin swings, up to the rim, and shrink back as the sound dies. On the snare drum, two straight lines across the skin are the wires, and they grow thick when they rattle. The readout is Position alone. The kick drum is drawn as the other skins, until the designer gives it its own look. The words at the top right are how long the skin rings, with Ring and Damp counted in ([the body form](module-faces.md#the-body-form)).
 
 ## Recipe
 

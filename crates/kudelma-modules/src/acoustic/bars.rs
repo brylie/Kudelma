@@ -8,7 +8,8 @@ use kudelma_core::signal::{EdgeDetector, pitch};
 use kudelma_core::{
     BodyShape, BodyTone, BodyTones, BodyWords, Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec,
     FaceDraw, FaceKind, FaceSpec, Handle, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
+    ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, StruckBar, UnderBar, Widget,
+    param_index,
 };
 use kudelma_dsp::solids::{Instrument, Settings, Solid};
 
@@ -39,11 +40,77 @@ fn choice(instruments: &[Instrument], value: f32) -> Instrument {
     instruments[(value.round() as usize).min(instruments.len() - 1)]
 }
 
+/// The second mode of a plain bar, as a ratio to its first, and the highest one
+/// that an arch tunes here. The first is the square of the ratio of the first two
+/// roots of cos x cosh x = 1, the equation of a bar free at both ends: 4.7300 and
+/// 7.8532 (how-struck-things-ring.md).
+const SECOND: [f32; 2] = [2.76, 4.0];
+
+/// The share of its thickness that the deepest arch cuts away under a bar's
+/// middle: a drawing choice.
+const DEEPEST: f32 = 0.68;
+
+/// How deep the arch under `instrument`'s bars is, in percent of their
+/// thickness: from its second mode, which the arch tunes, in the table that its
+/// sound is made from (how-struck-things-ring.md). A plain bar has none.
+fn arch(instrument: Instrument) -> u8 {
+    // The bars of one instrument differ, and the picture shows one. The table
+    // tunes the second mode of the marimba's low bars, and that of the
+    // glockenspiel's top bar is close to a plain bar's.
+    let hz = if instrument == Instrument::Glockenspiel {
+        4186.0
+    } else {
+        130.8
+    };
+    let [plain, deepest] = SECOND;
+    let second = instrument.partials(hz).nth(1).map_or(plain, |(ratio, _)| ratio);
+    let way = ((second - plain) / (deepest - plain)).clamp(0.0, 1.0);
+    (way * DEEPEST * 100.0).round() as u8
+}
+
+/// How `instrument`'s bar looks from the side, with its tube open by
+/// `resonator`. The lengths, the thicknesses, and the tubes' widths are typical
+/// proportions, chosen for the picture and not measured, and they do not change
+/// with the note (bars-and-bells.md, Face).
+fn look(instrument: Instrument, resonator: f32) -> StruckBar {
+    let tube = |wide: u8, shaft: bool| UnderBar::Tube {
+        wide,
+        open: (resonator.clamp(0.0, 1.0) * 100.0).round() as u8,
+        shaft,
+    };
+    let (long, thick, wood, under) = match instrument {
+        Instrument::Marimba => (93, 20, true, tube(12, false)),
+        Instrument::Xylophone => (65, 17, true, tube(8, false)),
+        Instrument::Vibraphone => (81, 11, false, tube(9, true)),
+        Instrument::Celesta => (46, 7, false, UnderBar::Box),
+        _ => (52, 10, false, UnderBar::Nothing),
+    };
+    StruckBar {
+        long,
+        thick,
+        arch: arch(instrument),
+        wood,
+        under,
+    }
+}
+
 /// What the face of Bars draws for its parameters.
 fn bar_body(params: &[f32]) -> BodyShape {
     match choice(BAR_INSTRUMENTS, params[Struck::<false>::INSTRUMENT]) {
         Instrument::Kalimba => BodyShape::Tine,
-        _ => BodyShape::Bar,
+        instrument => BodyShape::Struck(look(instrument, params[Struck::<false>::THIRD])),
+    }
+}
+
+/// Where Bars is struck, as a share of what rings from its left end, for its
+/// parameters: Position on a bar that has it, near the middle on a celesta,
+/// whose hammers have one place, and at the tip of a tine.
+fn bar_place(params: &[f32]) -> f32 {
+    match choice(BAR_INSTRUMENTS, params[Struck::<false>::INSTRUMENT]) {
+        Instrument::Celesta => 0.42,
+        Instrument::Kalimba => 0.96,
+        // The two halves of a bar sound the same.
+        _ => 0.5 * params[Struck::<false>::POSITION],
     }
 }
 
@@ -64,14 +131,13 @@ static BAR_FACE: FaceSpec = FaceSpec {
     mode: Some("instrument"),
     draws: FaceDraw::Body {
         shape: bar_body,
-        // The two halves of a bar sound the same.
-        place: |params| 0.5 * params[Struck::<false>::POSITION],
+        place: bar_place,
         glow: None,
         swing: "swing",
         rings: "rings",
         rattle: None,
         moves: None,
-        hardness: None,
+        hardness: Some("hardness"),
         words: |_| BodyWords::Time("Rings"),
         tones: None,
     },
