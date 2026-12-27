@@ -1593,7 +1593,7 @@ A time trace draws the last 2 seconds of a module's signals, newest at the right
   - The description adds the settings: "Low +0.00, high +1.00."
 - **Silence.** A face that has heard no sample from any probe it reads draws no path, not even its lane, its zero line, or a fixed mark such as Random's span, and shows the no-signal text, as Spectrum's face does. A gate that is heard and held low draws its empty lane.
 - **Drawing.** The whole picture is the face's trace, built on the telemetry thread and drawn in the trace buffer, so a scrolling trace builds no tile again. From bottom to top: the span and zones, the zero line, the lane, the inputs, the edges, the outputs, and the thresholds last, so a dashed B shows over an output's band. A moving trace waits for the frame budget's tick, as Spectrum's face does.
-- **Reduced motion.** Each trace is a still snapshot each second, with "1 s ago" in its age row under the picture, as every snapshot. The lane is part of the picture.
+- **Reduced motion.** Each trace is a still snapshot each second, with "1 s ago" in its age row under the picture, as every snapshot. A face that names its scale keeps no row for it, so its plot stays beside those names: the age lies over the plot's lower right corner, above the lane. The lane is part of the picture.
 - **Reduced zoom (the Reduced step).** Only the module's own outputs are drawn, whatever their look: Compare keeps its gate lane. Inputs, marks, and the zero line drop.
 - **Screen reader.** The name is the module, "time trace", and the mode where there is one (rule 2). The description says what the plot shows, as "A and Level over the last 2 seconds. Gate under them.", then the live values:
   - each line on the plot says its newest value, or for audio its peak in the window, as "A 0.50, Level minus 0.25." or "In peak 0.85, Out peak 0.34.";
@@ -1926,12 +1926,11 @@ The time trace, with [#951](https://github.com/brylie/LoomDSP/issues/951) (Agree
 Levels on a time trace, and a rise and a fall (Agreed):
 
 - [x] Random's plot spans all its Low and High can be, with a little room past each end, so a moved level keeps the scale (`the_plot_spans_what_the_levels_can_be`).
-- [x] Each of Random's bars stands on its level, and its track gives the knob's place for each height (`each_bar_stands_on_its_level`, `a_track_follows_the_plot`).
-- [x] Two bars on one level stand apart (`two_bars_on_one_level_stand_apart`).
+- [x] The scale names the lowest and the highest value that Random's Low and High can be, and the face has no handles (`the_scale_names_what_the_levels_can_be`).
 - [x] A moved level is drawn only while it differs from the set one (`a_moved_level_shows_only_while_it_differs`).
 - [x] A dB scale puts an amplitude at its level and a two-way scale mirrors its decades (`an_amplitude_stands_at_its_level`, `a_two_way_scale_mirrors_its_decades`); a mark and a line on the same value meet (`a_mark_shares_its_lines_scale`).
 - [x] A sound fills up to its level and silence fills nothing (`a_sound_fills_up_to_its_level_in_db`, `silence_has_no_fill`). The row above fits its line (`the_row_above_fits_its_line`). The rows stand clear of each other, each with its name (`the_rows_stand_clear_of_each_other`, `the_rows_are_named_beside_them`).
-- [x] The bars stay on the plot, over the lane, and the names of the scale stand left of it (`the_bars_stay_over_the_lane`, `the_scale_is_named_left_of_the_plot`).
+- [x] A level stays on the plot, over the lane, and the names of the scale stand left of it, also under a snapshot's age (`a_level_stays_over_the_lane`, `the_scale_is_named_left_of_the_plot`, `an_age_keeps_the_plot_beside_its_names`).
 - [x] Centred fills its middle brighter than its ends (`a_centred_span_is_brightest_in_its_middle`).
 - [x] The Function Generator's shape rises to 1 and falls back, holds with Hold, and starts again with Loop (`crates/kudelma-modules/src/env/function/face/tests.rs`).
 - [x] The shape stands on the input's level, and the plot reaches down only when the input is below 0 (`a_shape_stands_on_its_input`).

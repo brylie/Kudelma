@@ -170,12 +170,18 @@ fn scaled() -> FaceLayout {
 
 /// The layout of a trace with a scale and these rows, `height` px tall.
 fn with_rows(lanes: u8, above: bool, height: f32) -> FaceLayout {
-    let face = crate::FaceView {
-        archetype: crate::face::Archetype::TimeTrace {
-            lanes,
-            above,
-            scaled: true,
-        },
+    FaceLayout::new(well(height), &face(lanes, above, true))
+}
+
+/// The well of a face 12 grid units wide and `height` px tall.
+fn well(height: f32) -> Rect {
+    Rect::new(Point::new(0.0, 0.0), Size::new(240.0, height))
+}
+
+/// A trace with these rows, and with a scale beside it or not.
+fn face(lanes: u8, above: bool, scaled: bool) -> crate::FaceView {
+    crate::FaceView {
+        archetype: crate::face::Archetype::TimeTrace { lanes, above, scaled },
         width: 12,
         height: 6,
         handles: Vec::new(),
@@ -185,8 +191,16 @@ fn with_rows(lanes: u8, above: bool, height: f32) -> FaceLayout {
         measured: true,
         bars_below: 0,
         name: String::new(),
-    };
-    FaceLayout::new(Rect::new(Point::new(0.0, 0.0), Size::new(240.0, height)), &face)
+    }
+}
+
+/// A snapshot's age moves no plot that has names beside it, as those stay
+/// where they are. A plot with none makes room for the age.
+#[test]
+fn an_age_keeps_the_plot_beside_its_names() {
+    let plot = |scaled: bool, aged: bool| FaceLayout::drawn(well(120.0), &face(1, false, scaled), true, aged).plot;
+    assert_eq!(plot(true, true), plot(true, false));
+    assert!(plot(false, true).height < plot(false, false).height);
 }
 
 /// The bottom of a trace's plot is over its lane.

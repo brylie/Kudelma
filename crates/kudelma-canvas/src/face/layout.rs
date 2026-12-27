@@ -192,7 +192,7 @@ impl FaceLayout {
         } else {
             Self::reduced(rect, face)
         };
-        layout.plot = crate::trace::over_age_row(layout.plot, aged && face.measured);
+        layout.plot = crate::trace::over_age_row(layout.plot, aged && face.measured && face.keeps_age_row());
         layout
     }
 
