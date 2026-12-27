@@ -20,7 +20,6 @@ fn triggers(outputs: &[Vec<f32>]) -> Vec<usize> {
 const MULTIPLY: usize = param_index!(SCALE, "multiply");
 const DIVIDE: usize = param_index!(SCALE, "divide");
 const OFFSET: usize = param_index!(SHIFT, "offset");
-const SHAPE: usize = param_index!(WARP, "shape");
 const AMOUNT: usize = param_index!(WARP, "amount");
 const TURN: usize = param_index!(MIRROR, "turn");
 const PARTS: usize = param_index!(SPLIT, "parts");
@@ -35,10 +34,8 @@ fn settings() -> Vec<Setting> {
     for (multiply, divide) in [(1.0, 1.0), (4.0, 1.0), (1.0, 3.0), (3.0, 2.0), (16.0, 5.0)] {
         all.push((&SCALE, vec![(MULTIPLY, multiply), (DIVIDE, divide)]));
     }
-    for shape in [0.0, 1.0, 2.0] {
-        for amount in [-1.0, 0.0, 0.6] {
-            all.push((&WARP, vec![(SHAPE, shape), (AMOUNT, amount)]));
-        }
+    for amount in [-1.0, 0.0, 0.6] {
+        all.push((&WARP, vec![(AMOUNT, amount)]));
     }
     for parts in [2.0, 5.0, 8.0] {
         all.push((&SPLIT, vec![(PARTS, parts)]));
@@ -85,11 +82,10 @@ fn a_swap_goes_on() {
 /// output.
 #[test]
 fn a_moved_setting_never_fires() {
-    let turns: [(&'static ModuleDescriptor, usize, Vec<f32>); 7] = [
+    let turns: [(&'static ModuleDescriptor, usize, Vec<f32>); 6] = [
         (&SCALE, MULTIPLY, (1..=16).map(|v| v as f32).collect()),
         (&SCALE, DIVIDE, (1..=16).map(|v| v as f32).collect()),
         (&WARP, AMOUNT, vec![1.0, -1.0, 1.0]),
-        (&WARP, SHAPE, vec![1.0, 2.0, 0.0]),
         (&SPLIT, PARTS, (2..=8).map(|v| v as f32).collect()),
         (&SHIFT, OFFSET, vec![1.0, -1.0, 0.4]),
         (&MIRROR, TURN, vec![0.0, 1.0, 0.3]),

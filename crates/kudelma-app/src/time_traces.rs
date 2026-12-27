@@ -100,6 +100,14 @@ pub fn trace_faces(controller: &Controller, visible: &[u32]) -> Vec<TraceFace> {
             let Some(draw) = w.face_spec().and_then(|face| face.time_trace()) else {
                 continue;
             };
+            // With no cable in, it draws the answer to one step, which is
+            // no trace (module-faces.md, The step answer).
+            if draw
+                .step
+                .is_some_and(|step| !crate::faces::is_fed(graph, id, d, step.input))
+            {
+                continue;
+            }
             let mut lines = Vec::new();
             for line in draw.lines {
                 let (source, signal) = match line.from {
@@ -525,23 +533,7 @@ impl TimeTraces {
             })
             .collect::<Vec<LineNow>>();
         if want.dot && heard_any {
-            let bright = want
-                .lines
-                .iter()
-                .position(|line| matches!(line.look, PathLook::Bright(_)));
-            if let Some(value) = bright.and_then(|line| now[line].value) {
-                let point = [1.0, y(value)];
-                // The line ends at its last whole column, so it goes on to
-                // the newest value, and the dot is never apart from it.
-                let line = paths.iter_mut().find(|path| matches!(path.look, PathLook::Bright(_)));
-                if let Some(line) = line {
-                    line.points.push(point);
-                }
-                paths.push(TracePath {
-                    points: vec![point],
-                    look: PathLook::Now,
-                });
-            }
+            dot_at_now(&mut paths, want, &now, y);
         }
         kudelma_canvas::Trace {
             paths,
@@ -549,6 +541,25 @@ impl TimeTraces {
             ..Default::default()
         }
     }
+}
+
+/// Adds the white dot at the newest value of the bright line, at now.
+fn dot_at_now(paths: &mut Vec<TracePath>, want: &TimeTraceWant, now: &[LineNow], y: impl Fn(f32) -> f32) {
+    let is_bright = |look: PathLook| matches!(look, PathLook::Bright(_));
+    let bright = want.lines.iter().position(|line| is_bright(line.look));
+    let Some(value) = bright.and_then(|line| now[line].value) else {
+        return;
+    };
+    let point = [1.0, y(value)];
+    // The line ends at its last whole column, so it goes on to the newest
+    // value, and the dot is never apart from it.
+    if let Some(line) = paths.iter_mut().find(|path| is_bright(path.look)) {
+        line.points.push(point);
+    }
+    paths.push(TracePath {
+        points: vec![point],
+        look: PathLook::Now,
+    });
 }
 
 /// The largest value a fitted face draws: its lines' and its marks' reach,

@@ -51,7 +51,7 @@ Every panel uses the same widget set.
 
 The widgets after M1, with their bindings, modulation display, keyboard use, and the catalogue entries that need them, are specified in [Panel widgets](panel-widgets.md) (Agreed, [ADR-0024](../adr/0024-widgets-follow-the-kind-of-value.md)). It adds a number, a readout, an XY scope, and a waveform.
 
-The [read-only shape preview](panel-widgets.md#read-only-shape-preview) is an agreed first slice of the curve widget. LFO, Dynamics, and Phase Warp place it above their controls. Each puts its choices in a row under the shape ([Panel layout](#panel-layout), principle 2). The Envelope shows its contour face in its place, with its Mode select list in the row under it ([envelope](envelope.md#panel)). The preview shows a schematic result from parameters, keeps the tile's drag gesture, and has no editing handles. Built-in tiles use knobs for single ranged parameters by default; a fader needs a specific task such as comparing mixer levels.
+The [read-only shape preview](panel-widgets.md#read-only-shape-preview) is an agreed first slice of the curve widget. LFO and Dynamics place it above their controls. Each puts its choices in a row under the shape ([Panel layout](#panel-layout), principle 2). The Envelope shows its contour face in its place, with its Mode select list in the row under it ([envelope](envelope.md#panel)). The preview shows a schematic result from parameters, keeps the tile's drag gesture, and has no editing handles. Built-in tiles use knobs for single ranged parameters by default; a fader needs a specific task such as comparing mixer levels.
 
 ## Bindings
 

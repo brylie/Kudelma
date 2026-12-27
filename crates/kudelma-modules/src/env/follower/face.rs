@@ -27,6 +27,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
         marks,
         levels: &["threshold"],
         scale: TraceScale::Decibels,
+        step: None,
         gap: None,
     }),
 };

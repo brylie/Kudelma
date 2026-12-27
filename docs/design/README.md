@@ -138,6 +138,7 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | [Routing modules](routing.md) | None (builds on [ADR-0036](../adr/0036-a-seeded-route-keeps-both-sides-together.md) and [ADR-0043](../adr/0043-unpatched-means-normalled.md)) | Agreed, M3 |
 | [Sampling](sampling.md) | None (builds on [ADR-0069](../adr/0069-a-buffer-reader-owns-its-audio.md) and [ADR-0081](../adr/0081-a-module-does-its-job-once.md)) | Slice Map: Agreed, M3 |
 | [Scale and tuning](scale-and-tuning.md) | [ADR-0033](../adr/0033-one-scale-and-tuning-per-patch.md) | Agreed, M3 |
+| [Scene](scene.md) | [ADR-0113](../adr/0113-a-module-may-set-the-controls-of-other-modules.md) | Agreed, M3; the engine and the file part are built, the module is not |
 | [Shaker](shaker.md) | None (builds on [Physical instruments](physical-instruments.md)) | Implemented |
 | [Shapers and Drive](shapers.md) | None (builds on [ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md), [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md), and [ADR-0043](../adr/0043-unpatched-means-normalled.md)) | Agreed, M3 |
 | [Sound source built-ins](sound-source-built-ins.md) | None (built-ins are sub-patches, [built-in abstractions](sub-patches.md#built-in-abstractions-agreed-2026-11-14)) | Implemented, M3 |

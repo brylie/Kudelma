@@ -158,6 +158,9 @@ impl crate::App {
                     let Some(mark) = mark else { continue };
                     mark as f32
                 }
+                Some(FaceDraw::TimeTrace(kudelma_core::TraceDraw { step: Some(step), .. })) => {
+                    step::seconds(node.descriptor, step, &node.params)
+                }
                 _ => continue,
             };
             self.session.gestures.hold_axis((module.0, widget), seconds);
@@ -359,6 +362,7 @@ impl crate::App {
                 | FaceDraw::Split(_)
                 | FaceDraw::Slopes(_)
                 | FaceDraw::Sweep(_)
+                | FaceDraw::Blend(_)
                 | FaceDraw::ChordKeys { .. }
                 | FaceDraw::Notes(_)
                 | FaceDraw::Voices(_)
@@ -393,6 +397,9 @@ impl crate::App {
     /// trace's lines' readings, a state space's point, or a spectrum's peak.
     pub(crate) fn measured_words(&self, module: u32, widget: usize, node: &Node) -> Vec<String> {
         let d = node.descriptor;
+        if let Some(words) = self.step_words(module, widget, node) {
+            return words;
+        }
         if let Some(draw) = d.panel.widgets.get(widget).and_then(|w| w.face_spec()?.time_trace()) {
             let mut words = time_trace::lines_words(d, draw.lines);
             words.extend(self.trace_live_words(module, widget, node));
@@ -415,6 +422,21 @@ impl crate::App {
             is_on(node, param!(display::SPECTRUM, "tilt")),
             is_on(node, param!(display::SPECTRUM, "peak_hold")),
         )
+    }
+
+    /// The words of a time trace that shows the answer to one step, as its
+    /// input has no cable (module-faces.md, The step answer); `None` for
+    /// every other face.
+    fn step_words(&self, module: u32, widget: usize, node: &Node) -> Option<Vec<String>> {
+        let (graph, d) = (self.session.controller.graph(), node.descriptor);
+        let face = d.panel.widgets.get(widget)?.face_spec()?;
+        let step = face.time_trace()?.step?;
+        // A slot's tile draws its part's face under the slot's id.
+        let part = self.session.hierarchy.slot(ModuleId(module)).and_then(|slot| slot.part);
+        if is_fed(graph, part.map_or(ModuleId(module), ModuleId), d, step.input) {
+            return None;
+        }
+        Some(step::value(d, face, step, node, None).parts.split_off(1))
     }
 
     /// A time trace's or a state space's live words, from its trace now:
@@ -454,8 +476,10 @@ impl crate::App {
     /// second while motion is reduced.
     pub(crate) fn measured_text(&self, module: u32, widget: usize, node: &Node) -> String {
         let mut words = self.measured_words(module, widget, node);
-        // A state space's point steps, so it is no snapshot with an age.
-        if self.motion_reduced() && state_space_at(node.descriptor, widget).is_none() {
+        // A state space's point steps, and a step answer stands still, so
+        // neither is a snapshot with an age.
+        let snapshot = state_space_at(node.descriptor, widget).is_none();
+        if self.motion_reduced() && snapshot && self.step_words(module, widget, node).is_none() {
             words.push(format!("{}.", kudelma_canvas::Trace::SNAPSHOT_AGE));
             words.push(kudelma_canvas::Trace::REDUCED_MOTION.to_string());
         }
@@ -528,6 +552,7 @@ impl crate::App {
                 line.extend(self.measured_words(module, widget, node));
                 return Some(line.join(" "));
             }
+            FaceDraw::TimeTrace(_) if self.step_words(module, widget, node).is_some() => return Some(line.join(" ")),
             FaceDraw::TimeTrace(_) | FaceDraw::StateSpace(_) => {
                 line.extend(self.trace_live_words(module, widget, node));
                 if voices(controller, id) > 1 {
@@ -622,6 +647,9 @@ impl crate::App {
                     &self.face_readings(),
                 ));
             }
+            FaceDraw::Blend(draw) => {
+                return Some(blend::whole_line(controller, (id, node), face, draw));
+            }
             FaceDraw::Circle(draw) => {
                 let shown = (widget, face, draw);
                 return Some(circle::whole_line(controller, (id, node), shown, &self.face_readings()));
@@ -672,8 +700,8 @@ impl crate::App {
         let mut words = Vec::new();
         let reading = self.session.lights.get(&(id.0, widget, 0)).copied();
         let rate = controller.config().sample_rate;
-        for handle in face.placed_handles() {
-            let Some(along) = d.param_index(handle.along) else {
+        for name in face.banded() {
+            let Some(along) = d.param_index(name) else {
                 continue;
             };
             // What shows: with reduced motion, the last second's range.
@@ -683,7 +711,7 @@ impl crate::App {
                 .get(&(id.0, widget, along))
                 .copied()
                 .or_else(|| {
-                    let used = if face.reads.is_empty() {
+                    let used = if !face.reads_bands() {
                         modulated_hz(controller, id, node, along)
                     } else {
                         reading
@@ -695,6 +723,9 @@ impl crate::App {
             if let Some((anchor, axis, spec)) = band_terms(face, node, along, rate, tempo) {
                 words.extend(band_sentence(sources, &spec, anchor, used, axis));
             }
+        }
+        if self.session.values.is_singing(id.0, widget) {
+            words.push("Singing now.".to_string());
         }
         words
     }

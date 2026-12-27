@@ -829,6 +829,7 @@ static RANDOM_FACE: FaceSpec = FaceSpec {
         marks: random_marks,
         levels: &["low", "high"],
         scale: kudelma_core::TraceScale::Even,
+        step: None,
         gap: None,
     }),
 };
@@ -869,6 +870,7 @@ static SAMPLE_HOLD_FACE: FaceSpec = FaceSpec {
         marks: kudelma_core::no_marks,
         levels: &[],
         scale: kudelma_core::TraceScale::Even,
+        step: None,
         gap: None,
     }),
 };

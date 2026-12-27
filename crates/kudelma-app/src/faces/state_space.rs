@@ -124,6 +124,23 @@ fn port<'d>(d: &'d ModuleDescriptor, name: &str) -> Option<&'d PortSpec> {
     d.outputs.iter().chain(d.inputs).find(|port| port.name == name)
 }
 
+/// The room a state space face takes, and its rows of words: one with time
+/// across, for its ends, and else none, as the controls under it show every
+/// value (module-faces.md, The shape form, Time across).
+pub(super) fn archetype(
+    d: &ModuleDescriptor,
+    draw: &kudelma_core::StateDraw,
+    values: &[f32],
+) -> (kudelma_canvas::Archetype, u8) {
+    let view = draw.view_at(values);
+    let archetype = kudelma_canvas::Archetype::StateSpace {
+        signal: signal(d, &view),
+        path: form(view.path),
+        timed: draw.time.is_some(),
+    };
+    (archetype, u8::from(draw.time.is_some()))
+}
+
 /// The colour of a face's path and shape: that of the port it draws across.
 pub(crate) fn signal(d: &ModuleDescriptor, view: &StateView) -> SignalRole {
     port(d, view.x).map_or(SignalRole::Audio, |port| crate::scene::signal_role(port.signal))

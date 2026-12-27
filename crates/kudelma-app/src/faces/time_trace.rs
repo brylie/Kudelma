@@ -9,6 +9,18 @@ use kudelma_core::{
     FaceSpec, ModuleDescriptor, Node, SignalType, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceScale,
 };
 
+/// The room a time trace takes, and its rows of words: one where it says a
+/// clock's gap, and else none, as the knobs under it show every value
+/// (module-faces.md, The time trace).
+pub(super) fn archetype(draw: &TraceDraw) -> (kudelma_canvas::Archetype, u8) {
+    let archetype = kudelma_canvas::Archetype::TimeTrace {
+        lanes: draw.lanes() as u8,
+        above: draw.has_above(),
+        scaled: !draw.levels.is_empty(),
+    };
+    (archetype, u8::from(draw.gap.is_some()))
+}
+
 /// The share of the control range kept clear past each end of a plot with
 /// levels, so a level at an end draws whole.
 const END_ROOM: f32 = 0.04;

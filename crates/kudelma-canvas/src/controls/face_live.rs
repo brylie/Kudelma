@@ -315,11 +315,13 @@ impl PanelValues {
             FacePicture::Slice => self.slice_live.get(&key).map(Newest::Slice),
             FacePicture::Stems(_) => self.stems_live.get(&key).map(Newest::Stems),
             FacePicture::Response
+            | FacePicture::Moving(_)
             | FacePicture::Phase
             | FacePicture::TimeTrace(_)
             | FacePicture::Chain(_)
             | FacePicture::Split(_)
             | FacePicture::Slopes(_)
+            | FacePicture::Blend(_)
             | FacePicture::ChordKeys(_)
             | FacePicture::Notes(_)
             | FacePicture::Fan(_)
@@ -344,8 +346,13 @@ impl PanelValues {
     }
 
     /// The bands of the face at `key`: one for each handle whose first axis
-    /// has one.
+    /// has one, and on a face with no handle every one it has, as that of a
+    /// curve that moves by itself.
     pub(super) fn face_bands(&self, key: (u32, usize), face: &crate::face::FaceView) -> Vec<[f32; 2]> {
+        if face.handles.is_empty() {
+            let bands = self.bands.get(&key).into_iter().flatten();
+            return bands.map(|&(_, band)| band).collect();
+        }
         let axes = face.handles.iter().filter_map(|handle| handle.axes.first());
         axes.filter_map(|axis| self.band(key.0, key.1, &axis.param)).collect()
     }

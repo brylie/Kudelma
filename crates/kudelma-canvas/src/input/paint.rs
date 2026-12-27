@@ -326,7 +326,9 @@ impl CanvasModel<'_> {
                 .traces
                 .and_then(|traces| crate::trace::drawn_trace(module.id, widget, traces, &state.faces, self.newest))
                 .is_none_or(|trace| trace.is_empty());
-            if face.measured && layout.fits && silent {
+            // A step answer is a still picture in the trace's place, not
+            // silence (module-faces.md, The step answer).
+            if face.measured && layout.fits && silent && !value.stands_for_a_trace() {
                 painter.text(&one_line(
                     crate::face::NO_SIGNAL,
                     label_px,
@@ -536,6 +538,8 @@ impl CanvasModel<'_> {
                 // ends and a phase axis's parts of a cycle (module-faces.md,
                 // The taps face, The level form, The phase axis).
                 crate::face::FacePicture::Phase
+                | crate::face::FacePicture::Moving(_)
+                | crate::face::FacePicture::Response
                 | crate::face::FacePicture::Taps(_)
                 | crate::face::FacePicture::Transfer(_)
                 | crate::face::FacePicture::Split(_)
@@ -543,8 +547,14 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Circle(_)
                 | crate::face::FacePicture::Field(_)
                 | crate::face::FacePicture::Sweep(_)
-                | crate::face::FacePicture::TimeTrace(_) => {
-                    for (text, anchor, side) in crate::face::axis_labels(&layout, value) {
+                | crate::face::FacePicture::TimeTrace(_)
+                | crate::face::FacePicture::Blend(_) => {
+                    // A response's one word is about its handle, so it comes
+                    // and goes with it.
+                    let quiet = matches!(value.picture, crate::face::FacePicture::Response)
+                        && !self.shows_points(state, (module.id, widget));
+                    let labels = crate::face::axis_labels(&layout, value);
+                    for (text, anchor, side) in labels.into_iter().filter(|_| !quiet) {
                         let align = match side {
                             crate::face::taps::Side::Start => Align::Left,
                             crate::face::taps::Side::Centre => Align::Center,
@@ -652,8 +662,7 @@ impl CanvasModel<'_> {
                 crate::face::FacePicture::StateSpace(picture) => {
                     self.paint_time_marks(&picture.marks, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
-                crate::face::FacePicture::Response
-                | crate::face::FacePicture::Rows(_)
+                crate::face::FacePicture::Rows(_)
                 | crate::face::FacePicture::Splits(_)
                 | crate::face::FacePicture::Fork(_)
                 | crate::face::FacePicture::LevelCurve(_) => {}
@@ -664,13 +673,15 @@ impl CanvasModel<'_> {
                 let Some(at) = layout.legend_slot(index) else { continue };
                 let indent = crate::face::LEGEND_SAMPLE + crate::face::LEGEND_GAP;
                 let width = (at.width - indent).max(0.0);
+                let heard = value.curves.iter().any(|curve| curve.output == slot.output);
+                let text = [self.style.surfaces.text_dim, self.style.surfaces.text][usize::from(heard)];
                 painter.text(&one_line(
                     &crate::scene::fit_label(&slot.name, width, LABEL_SIZE),
                     label_px,
                     width * zoom,
                     Align::Left,
                     to_screen(Point::new(at.x + indent, at.center_y())),
-                    self.style.surfaces.text,
+                    text,
                     clip,
                 ));
             }
@@ -707,7 +718,11 @@ impl CanvasModel<'_> {
         let height = LABEL_SIZE * crate::face::LINE_HEIGHT;
         let pad = crate::face::CORNER_PAD;
         for (widget, view) in module.panel.widgets.iter().enumerate() {
-            let aged = self.reduced_motion && view.is_snapshot();
+            let shown = self
+                .values
+                .and_then(|values| values.get(module.id, widget)?.face.as_ref());
+            let still = shown.is_some_and(crate::face::FaceValue::stands_for_a_trace);
+            let aged = self.reduced_motion && view.is_snapshot() && !still;
             let text = if aged {
                 crate::Trace::SNAPSHOT_AGE
             } else if view.face().is_some() && state.is_simplified(module.id, widget) {

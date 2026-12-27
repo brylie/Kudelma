@@ -20,6 +20,7 @@ const DRAW: TraceDraw = TraceDraw {
     marks: no_marks,
     levels: &["threshold"],
     scale: TraceScale::Even,
+    step: None,
     gap: None,
 };
 

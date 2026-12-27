@@ -368,6 +368,10 @@ pub(crate) struct MidiMapOp {
     /// parameter): the copies of a stacked sub-patch. Allocated on the
     /// control thread with the schedule.
     pub followers: Vec<(u32, u16)>,
+    /// The Scene whose letter it moves, as an index into the schedule's.
+    pub scene: Option<u32>,
+    /// The parameter as a Scene knows it, when one can set it.
+    pub picked: Option<u32>,
 }
 
 /// What the engine reports to the controller. See the module docs.
@@ -449,6 +453,13 @@ impl MidiFeedback {
         self.published.store(sequence, Ordering::Release);
     }
 
+    /// Engine: a Scene set parameters, whose values are in its own table
+    /// (`docs/design/scene.md`). It only tells a reader that polls the
+    /// sequence to look.
+    pub fn publish(&self, sequence: u32) {
+        self.published.store(sequence, Ordering::Release);
+    }
+
     /// One entry, without the waiting bit.
     fn pack(id: MidiMappingId, sequence: u32, value: u8) -> u64 {
         (u64::from(id.0) << 32) | (u64::from(sequence & 0x00FF_FFFF) << 8) | u64::from(value & 0x7F)
@@ -523,6 +534,7 @@ pub(crate) fn later(a: u32, b: u32) -> bool {
 #[derive(Clone)]
 pub struct MidiReader {
     feedback: Arc<MidiFeedback>,
+    scenes: Arc<crate::scene::SceneTable>,
 }
 
 impl fmt::Debug for MidiReader {
@@ -532,8 +544,13 @@ impl fmt::Debug for MidiReader {
 }
 
 impl MidiReader {
-    pub(crate) fn new(feedback: Arc<MidiFeedback>) -> Self {
-        Self { feedback }
+    pub(crate) fn new(feedback: Arc<MidiFeedback>, scenes: Arc<crate::scene::SceneTable>) -> Self {
+        Self { feedback, scenes }
+    }
+
+    /// Changes when a Scene moves a control in the engine.
+    pub fn scene_sequence(&self) -> u32 {
+        self.scenes.written()
     }
 
     /// The last control change the engine received, or `None` before the

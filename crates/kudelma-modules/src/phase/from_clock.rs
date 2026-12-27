@@ -104,6 +104,7 @@ static FROM_CLOCK_FACE: FaceSpec = FaceSpec {
         marks: no_marks,
         levels: &[],
         scale: kudelma_core::TraceScale::Even,
+        step: None,
         gap: Some("gap"),
     }),
 };

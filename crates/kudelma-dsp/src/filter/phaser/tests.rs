@@ -151,3 +151,76 @@ fn reset_clears_the_chain() {
     chain.reset();
     assert_eq!(chain, Phaser::new());
 }
+
+/// The mixed response is what the running chain and the dry signal give,
+/// with feedback of either sign and at each end of the mix.
+#[test]
+fn mixed_db_matches_the_running_chain() {
+    for (stages, feedback, mix) in [
+        (4, 0.0, 0.5),
+        (4, 0.6, 0.5),
+        (6, -0.9, 0.5),
+        (12, 0.9, 1.0),
+        (2, 0.5, 0.0),
+    ] {
+        for hz in [50.0, 332.0, 800.0, 1_925.0, 5_208.0, 14_000.0] {
+            let coefficients = Coefficients::new(800.0, RATE);
+            let mut chain = Phaser::new();
+            let measured = crate::testing::tone_gain(hz, 1.0, |x| {
+                (1.0 - mix) * x + mix * chain.tick(x, coefficients, stages, feedback)
+            });
+            let measured = 20.0 * measured.max(1e-12).log10();
+            let computed = f64::from(mixed_db(800.0, stages, feedback, mix, hz as f32, RATE));
+            if measured > -40.0 {
+                assert!(
+                    (measured - computed).abs() < 0.05,
+                    "{stages} stages, feedback {feedback}, mix {mix}, {hz} Hz: {measured} against {computed}"
+                );
+            }
+        }
+    }
+}
+
+/// With no feedback and an even mix the response is at its floor at each of
+/// [`notch_hz`]'s frequencies.
+#[test]
+fn mixed_db_has_its_notches_at_notch_hz() {
+    for stages in [2, 4, 8, 12] {
+        for k in 0..stages / 2 {
+            let hz = notch_hz(k, 800.0, stages, RATE).unwrap();
+            let level = mixed_db(800.0, stages, 0.0, 0.5, hz, RATE);
+            assert!(level < -50.0, "{stages} stages, notch {k} at {hz} Hz: {level} dB");
+        }
+    }
+}
+
+/// With strong feedback either way, the response has a peak at each of
+/// [`loop_turned_hz`]'s places: no lower than a little to either side, and
+/// far over the dry sound's own level. High sweeps are where the delay moves
+/// the peaks most.
+#[test]
+fn the_peaks_are_where_the_loop_turns() {
+    for (cutoff, stages) in [(800.0, 4), (800.0, 12), (5_000.0, 12)] {
+        for (feedback, first) in [(0.9, 2), (-0.9, 1)] {
+            for halves in (first..stages).step_by(2) {
+                let hz = loop_turned_hz(halves, cutoff, stages, RATE).unwrap();
+                let level = |hz: f32| mixed_db(cutoff, stages, feedback, 1.0, hz, RATE);
+                let (at, below, above) = (level(hz), level(hz * 0.995), level(hz * 1.005));
+                assert!(
+                    at >= below && at >= above,
+                    "{cutoff}, {stages}, {halves}: {below} {at} {above}"
+                );
+                assert!((at - 20.0).abs() < 0.1, "{cutoff}, {stages}, {halves}: {at} dB");
+            }
+        }
+    }
+}
+
+/// A loop with no sections, no turn, or more turns than it has names no
+/// place.
+#[test]
+fn a_loop_turns_no_further_than_it_can() {
+    assert_eq!(loop_turned_hz(0, 800.0, 4, RATE), None);
+    assert_eq!(loop_turned_hz(1, 800.0, 0, RATE), None);
+    assert_eq!(loop_turned_hz(5, 800.0, 4, RATE), None);
+}

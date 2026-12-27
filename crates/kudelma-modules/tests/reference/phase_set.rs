@@ -5,7 +5,7 @@
 //! `src/phase/cycle/tests.rs` check the triggers.
 
 use super::*;
-use kudelma_core::{input, output, param};
+use kudelma_core::{Curve, CurvePoint, SlotData, data, input, output, param};
 
 #[test]
 fn phase() {
@@ -105,12 +105,24 @@ fn phase_mirror_late_turn() {
         .check(reference!("phase_mirror_late_turn"));
 }
 
+/// A curve for Phase Warp through `points`, each `(x, y, bend)`.
+fn warp_curve(points: &[(f32, f32, f32)]) -> SlotData {
+    let points = points.iter().map(|&(x, y, bend)| CurvePoint {
+        bend,
+        ..CurvePoint::new(x, y)
+    });
+    SlotData::Curve(std::sync::Arc::new(Curve::of_points(points.collect(), Vec::new())))
+}
+
 /// Reference render for `core.phase.warp` with a bend.
 #[test]
 fn phase_warp() {
     Harness::new(&phase::WARP)
         .seconds(0.1)
-        .param(param!(phase::WARP, "amount"), 0.6)
+        .data(
+            data!(phase::WARP, "curve"),
+            warp_curve(&[(0.0, 0.0, -0.6), (1.0, 1.0, 0.0)]),
+        )
         .input(input!(phase::WARP, "phase"), Signal::phase(40.0))
         .reference_outputs(&[output!(phase::WARP, "phase")])
         .check(reference!("phase_warp"));
@@ -121,8 +133,10 @@ fn phase_warp() {
 fn phase_warp_s_curve() {
     Harness::new(&phase::WARP)
         .seconds(0.1)
-        .param(param!(phase::WARP, "shape"), 1.0)
-        .param(param!(phase::WARP, "amount"), -0.8)
+        .data(
+            data!(phase::WARP, "curve"),
+            warp_curve(&[(0.0, 0.0, 0.8), (0.5, 0.5, -0.8), (1.0, 1.0, 0.0)]),
+        )
         .input(input!(phase::WARP, "phase"), Signal::phase(40.0))
         .reference_outputs(&[output!(phase::WARP, "phase")])
         .check(reference!("phase_warp_s_curve"));
@@ -133,8 +147,10 @@ fn phase_warp_s_curve() {
 fn phase_warp_skew() {
     Harness::new(&phase::WARP)
         .seconds(0.1)
-        .param(param!(phase::WARP, "shape"), 2.0)
-        .param(param!(phase::WARP, "amount"), 0.3)
+        .data(
+            data!(phase::WARP, "curve"),
+            warp_curve(&[(0.0, 0.0, 0.0), (0.5 + 0.4375 * 0.3, 0.5, 0.0), (1.0, 1.0, 0.0)]),
+        )
         .input(input!(phase::WARP, "phase"), Signal::phase(40.0))
         .reference_outputs(&[output!(phase::WARP, "phase")])
         .check(reference!("phase_warp_skew"));

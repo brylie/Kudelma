@@ -12,9 +12,9 @@ use crate::clock::{NOTE_LENGTHS, rate_beats, rate_index};
 use crate::fade::Fading;
 use crate::mix::stereo_port;
 use kudelma_core::{
-    Channels, FillsRole, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec,
-    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, input_index, output_index,
-    param_index, roles,
+    Channels, DisplayKind, DisplayRange, DisplaySpec, FillsRole, Module, ModuleConfig, ModuleDescriptor, ModuleRole,
+    Panel, PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType,
+    Widget, input_index, output_index, param_index, roles,
 };
 use kudelma_dsp::filter::one_pole::Coefficients;
 use kudelma_dsp::filter::phaser::{MOST_FEEDBACK, Phaser as Chain};
@@ -23,6 +23,8 @@ use kudelma_dsp::phase::Phasor;
 use kudelma_rt::Smoothed;
 
 use super::{OUTPUT_TOP, output_level};
+
+mod face;
 
 /// The stage counts, in choice order (rule 1).
 const STAGES: &[&str] = &["2", "4", "6", "8", "10", "12"];
@@ -180,28 +182,40 @@ pub static PHASER: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(Phaser::new(config))),
     panel: Panel::new(
         22,
-        6,
+        14,
         &[
-            Widget::select(0, 0, "stages").wide(7),
-            Widget::two_way(7, 0, "rate_mode").wide(7),
-            Widget::select(15, 0, "note").wide(7),
-            Widget::knob(0, 3, "rate"),
-            Widget::knob(3, 3, "centre"),
-            Widget::knob(6, 3, "depth"),
-            Widget::knob(9, 3, "feedback"),
-            Widget::knob(12, 3, "stereo_offset").captioned("Stereo"),
-            Widget::knob(16, 3, "mix"),
-            Widget::knob(19, 3, "output"),
+            Widget::face(0, 0, 22, 8, &face::FACE),
+            Widget::select(0, 8, "stages").wide(7),
+            Widget::two_way(7, 8, "rate_mode").wide(7),
+            Widget::select(15, 8, "note").wide(7),
+            Widget::knob(0, 11, "rate"),
+            Widget::knob(3, 11, "centre"),
+            Widget::knob(6, 11, "depth"),
+            Widget::knob(9, 11, "feedback"),
+            Widget::knob(12, 11, "stereo_offset").captioned("Stereo"),
+            Widget::knob(16, 11, "mix"),
+            Widget::knob(19, 11, "output"),
         ],
     )
     .spoken(spoken_line),
-    displays: &[],
+    displays: &[
+        sweep_display(
+            "sweep_left",
+            "Sweep left",
+            "How far the left side's sweep is, from its low end to its high end.",
+        ),
+        sweep_display(
+            "sweep_right",
+            "Sweep right",
+            "How far the right side's sweep is, from its low end to its high end.",
+        ),
+    ],
     data: &[],
     roles: &[FillsRole::of(&roles::EFFECT)],
 };
 
-/// The tile's spoken line until its face is built (rule 10): "Phaser, 4
-/// stages. Centre 800 Hz, depth 2 oct, rate 0.5 Hz. Feedback 50%." In
+/// The face's own words (rule 10): "Phaser, 4 stages, 2 notches.
+/// Centre 800 Hz, depth 2 oct, rate 0.5 Hz. Feedback 50%." In
 /// Notes the rate is the note length, and with a cable in `phase` it says
 /// "swept by a cable".
 fn spoken_line(read: &PanelRead<'_>) -> String {
@@ -215,12 +229,33 @@ fn spoken_line(read: &PanelRead<'_>) -> String {
         format!("rate {}", text(Phaser::RATE))
     };
     format!(
-        "Phaser, {} stages. Centre {}, depth {}, {rate}. Feedback {}.",
-        stage_count(params[Phaser::STAGES]),
+        "Phaser, {}. Centre {}, depth {}, {rate}. Feedback {}.",
+        face::count_words(params),
         text(Phaser::CENTRE),
         text(Phaser::DEPTH),
         text(Phaser::FEEDBACK),
     )
+}
+
+/// The display value of one side's sweep.
+const fn sweep_display(name: &'static str, label: &'static str, description: &'static str) -> DisplaySpec {
+    DisplaySpec {
+        name,
+        label,
+        description,
+        kind: DisplayKind::Level,
+        range: DisplayRange::UNIT,
+        text: None,
+    }
+}
+
+/// The frequency of the stages in Hz for sweep value `w` (-1 to 1) at
+/// `centre_hz` and `depth` octaves (rule 2). A value that is no number keeps
+/// the centre.
+#[inline]
+fn swept_hz(centre_hz: f32, depth: f32, w: f32) -> f32 {
+    let hz = centre_hz * (depth * w).exp2();
+    if hz.is_nan() { centre_hz } else { hz }
 }
 
 /// A stage count's chains, one per side. A change of count fades to fresh
@@ -266,6 +301,8 @@ struct Phaser {
     /// The own phase in Hertz. While the sweep follows the transport or a
     /// cable it holds the last phase used, so Hertz goes on from there.
     phasor: Phasor,
+    /// Where each side's sweep was on the last frame, from -1 to 1.
+    swept: [f32; 2],
 }
 
 impl Phaser {
@@ -306,6 +343,7 @@ impl Phaser {
             mix: smoothed(Self::MIX),
             output: smoothed(Self::OUTPUT),
             phasor: Phasor::new(),
+            swept: [0.0; 2],
         }
     }
 
@@ -314,8 +352,7 @@ impl Phaser {
     /// (rule 2).
     #[inline]
     fn coefficients(&self, centre_hz: f32, depth: f32, w: f32) -> Coefficients {
-        let hz = centre_hz * (depth * w).exp2();
-        let hz = if hz.is_nan() { centre_hz } else { hz };
+        let hz = swept_hz(centre_hz, depth, w);
         Coefficients::new(hz.clamp(LOWEST_HZ, HIGHEST_SHARE * self.sample_rate), self.sample_rate)
     }
 }
@@ -381,6 +418,7 @@ impl Module for Phaser {
             };
             let offset = held(offset_p.at_or(i, self.offset.tick()), 0.0, 0.0, 180.0) / 360.0;
             let sweeps = [sine(p as f32), sine((p + f64::from(offset)) as f32)];
+            self.swept = sweeps;
 
             let centre = centre_p.map_or(i, self.centre.tick(), kudelma_core::signal::pitch::from_hz);
             let centre_hz = held(
@@ -440,6 +478,14 @@ impl Module for Phaser {
         }
     }
 
+    /// How far each side's sweep is (module-faces.md, A curve that moves by
+    /// itself).
+    fn displays(&self, values: &mut [f32]) {
+        for (value, w) in values.iter_mut().zip(self.swept) {
+            *value = (0.5 + 0.5 * w).clamp(kudelma_core::ResponseMotion::LEAST, 1.0);
+        }
+    }
+
     fn param_glide(&self, index: usize) -> Option<f32> {
         match index {
             Self::CENTRE => self.centre.gliding().map(kudelma_core::signal::pitch::to_hz),
@@ -457,6 +503,7 @@ impl Module for Phaser {
     fn reset(&mut self) {
         self.chains.reset(Chains::new(stage_count(self.stages)));
         self.phasor = Phasor::new();
+        self.swept = [0.0; 2];
         for smoothed in [
             &mut self.centre,
             &mut self.depth,

@@ -6,7 +6,7 @@ mod edges;
 pub(super) mod marks;
 pub(super) mod playing;
 mod pointed;
-mod position;
+pub(super) mod position;
 mod selected;
 mod sounding;
 
@@ -244,10 +244,12 @@ impl CanvasModel<'_> {
             }
             (
                 crate::face::FacePicture::Response
+                | crate::face::FacePicture::Moving(_)
                 | crate::face::FacePicture::Phase
                 | crate::face::FacePicture::TimeTrace(_)
                 | crate::face::FacePicture::Split(_)
                 | crate::face::FacePicture::Slopes(_)
+                | crate::face::FacePicture::Blend(_)
                 | crate::face::FacePicture::Notes(_)
                 | crate::face::FacePicture::Fan(_)
                 | crate::face::FacePicture::Splits(_)
@@ -395,7 +397,8 @@ impl CanvasModel<'_> {
                         .flatten()
                         .any(|port| port.module == module.id && port.output && port.index == curve.output);
                     let handles_sit_here = index == 0 && !value.handles.is_empty();
-                    if on_row || (has_focus && handles_sit_here) {
+                    // A sweep's curve is not where its settings are.
+                    if !value.picture.is_swept() && (on_row || (has_focus && handles_sit_here)) {
                         overlay
                             .shapes
                             .extend(crate::face::emphasis(&layout, value, curve, self.style));
@@ -404,6 +407,12 @@ impl CanvasModel<'_> {
                 // What happens now goes over the thicker curve too, as it
                 // does over the picture at rest.
                 overlay.shapes.extend(live);
+                // The height a filter sings from, while a player looks for it.
+                if self.shows_points(state, (module.id, widget)) {
+                    overlay
+                        .shapes
+                        .extend(crate::face::sings::tick(&layout, value, self.style));
+                }
                 // The handles, on top of every curve (H3), while a player is
                 // in the picture (module-faces.md, The look of a handle).
                 overlay

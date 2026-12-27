@@ -38,6 +38,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
         scale: TraceScale::BothWays {
             least: SLOPE.params[Slope::THRESHOLD].min,
         },
+        step: None,
         gap: None,
     }),
 };
