@@ -58,7 +58,7 @@ pub(super) const DRIFT_PARAM: ParamSpec = ParamSpec {
 pub(super) const SEED_PARAM: ParamSpec = ParamSpec {
     name: "seed",
     label: "Seed",
-    description: "Picks where the copies start and how they drift. The same seed plays the same way.",
+    description: "Picks where the copies start and how they drift. The same seed plays the same way. A new one takes effect on the drift at once, and on where the copies start the next time the patch does.",
     min: 1.0,
     max: 65_535.0,
     default: 1.0,
@@ -108,7 +108,7 @@ pub(super) struct Copied {
     drift: f64,
     /// The knob's seed. Only `set_param` writes it.
     seed: u32,
-    /// The seed the copies last started from: the modulated seed while an
+    /// The seed the copies run from: the modulated seed while an
     /// assignment is active, otherwise the knob's.
     active: u32,
     /// The stream these copies run: the voice and side.
@@ -174,10 +174,13 @@ impl Copied {
     ) -> Copies {
         let seed = input.seed.map_or(i, self.seed, |value| seed_from(value, self.seed));
         if seed != self.active {
-            self.restart(seed);
+            self.active = seed;
+            self.unison.reseed(self.word());
         }
         let now = phase_in.cable_at(i);
-        let last = core::mem::replace(&mut self.cable, now);
+        // The plain wave keeps no step, so the first copies after it do the
+        // same whether this or `rests` played it: a block may begin anywhere.
+        let last = core::mem::replace(&mut self.cable, now).filter(|_| !self.unison.is_plain());
         let step = match now {
             Some(now) => last.map_or(0.0, |last| step_between(last, now)),
             None => phase_in.own_step(i, speed),
@@ -197,8 +200,7 @@ impl Copied {
             UNISON => self.count.set_target(within(&UNISON_PARAM, value, self.count.target())),
             DETUNE => self.detune = finite_or(value, self.detune),
             DRIFT => self.drift = finite_or(value, self.drift),
-            // `tick` starts the copies again only when the seed they run
-            // with changes.
+            // `tick` hands the copies a seed only when it changes.
             SEED => self.seed = seed_from(value, self.seed),
             _ => return false,
         }
@@ -234,7 +236,12 @@ impl Copied {
     /// Starts the copies again from `seed` on this voice's stream.
     fn restart(&mut self, seed: u32) {
         self.active = seed;
-        self.unison.restart(STREAMS.word(seed, self.channel, 0));
+        self.unison.restart(self.word());
+    }
+
+    /// The word the copies run from: of the active seed on this voice's stream.
+    fn word(&self) -> u32 {
+        STREAMS.word(self.active, self.channel, 0)
     }
 }
 

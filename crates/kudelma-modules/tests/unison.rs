@@ -91,6 +91,22 @@ fn block_size_does_not_matter() {
     }
 }
 
+/// The same with a phase cable, whose steps the copies take: Unison opens in
+/// the middle of a block, closes, and opens again after the last copy is home.
+#[test]
+fn block_size_does_not_matter_with_a_phase_cable() {
+    oscillator(0.0, 220.0, 1.0)
+        .input(input!(OSCILLATOR, "phase"), Signal::phase(220.0))
+        .param(param!(OSCILLATOR, "seed"), 9.0)
+        .param(param!(OSCILLATOR, "detune"), 100.0)
+        .param_at(100.0 / RATE, param!(OSCILLATOR, "unison"), 5.0)
+        .param_at(0.1, param!(OSCILLATOR, "unison"), 1.0)
+        .param_at(1.0, param!(OSCILLATOR, "unison"), 4.0)
+        .param_at(1.05, param!(OSCILLATOR, "seed"), 3.0)
+        .seconds(1.1)
+        .check_block_sizes();
+}
+
 /// From 1 to 8 copies, and between, the level stays within 1 dB. The detune is
 /// wide, so a few seconds hold many beats.
 #[test]
@@ -160,6 +176,29 @@ fn copies_add_no_aliasing() {
     }
 }
 
+/// With hard sync the copies restart as one filtered edge, so eight of them
+/// alias no more than one does. How much one does depends on where in its cycle
+/// it is cut, so the worst of four places stands for it. With no detune the
+/// copies stand still, and every partial is one of the 3521 Hz master's.
+#[test]
+fn synced_copies_add_no_aliasing() {
+    for (name, shape) in [("Sine", 0.0), ("Saw", 2.0)] {
+        let share = |copies: f32, place: f32| {
+            let synced = oscillator(shape, 5_000.0, copies)
+                .param(param!(OSCILLATOR, "detune"), 0.0)
+                .param(param!(OSCILLATOR, "drift"), 0.0)
+                .input(input!(OSCILLATOR, "sync"), Signal::phase(3_521.0))
+                .input(input!(OSCILLATOR, "phase_mod"), Signal::constant(place))
+                .seconds(1.0);
+            share_below(&out(&synced), 3_000)
+        };
+        let places: Vec<f64> = (0..4).map(|k| share(1.0, k as f32 / 8.0)).collect();
+        let (one, eight) = (places.iter().fold(0.0, |a: f64, &b| a.max(b)), share(8.0, 0.0));
+        println!("{name}: one {places:?}, eight {eight:.1e}");
+        assert!(eight < one * 1.5, "{name}: {eight:e} against {one:e}");
+    }
+}
+
 /// No change of a unison setting on a sine steps farther than the sine and
 /// its copies do by themselves.
 #[test]
@@ -170,6 +209,7 @@ fn a_change_does_not_click() {
         (param!(OSCILLATOR, "unison"), [8.0, 1.0, 3.0]),
         (param!(OSCILLATOR, "detune"), [0.0, 100.0, 5.0]),
         (param!(OSCILLATOR, "drift"), [0.0, 1.0, 0.0]),
+        (param!(OSCILLATOR, "seed"), [1.0, 9.0, 77.0]),
     ] {
         let changed = oscillator(0.0, 110.0, 5.0)
             .param(key, values[0])
@@ -248,11 +288,13 @@ fn a_phase_cable_carries_the_copies() {
 }
 
 /// A phase cable that jumps back, as a sequencer's does at its reset, takes
-/// the copies back with it: after 400 rounds they stand as after the first.
+/// the copies back with it: after 400 rounds they stand as after the first. A
+/// jump of more than half a cycle is the shorter way round a wrap, so it moves
+/// them on, as each cycle of a phase does.
 #[test]
 fn a_phase_that_jumps_does_not_pull_the_copies_apart() {
     const ROUND: usize = 120;
-    for top in [0.3, 0.45] {
+    for (top, back) in [(0.3, true), (0.45, true), (0.7, false)] {
         let y = out(&oscillator(0.0, 220.0, 7.0)
             .param(param!(OSCILLATOR, "detune"), 100.0)
             .param(param!(OSCILLATOR, "drift"), 0.0)
@@ -263,7 +305,7 @@ fn a_phase_that_jumps_does_not_pull_the_copies_apart() {
             .seconds(1.0));
         let (first, last) = (&y[ROUND..2 * ROUND], &y[398 * ROUND..399 * ROUND]);
         let apart = first.iter().zip(last).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
-        assert!(apart < 1e-4, "up to {top}: {apart} apart");
+        assert_eq!(apart < 1e-4, back, "up to {top}: {apart} apart");
     }
 }
 

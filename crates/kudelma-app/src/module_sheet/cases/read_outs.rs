@@ -97,7 +97,7 @@ pub(super) const OSCILLATOR: &[Case] = &[
         "Unison 7, a chord: the copies of voice 1",
         &[("shape", Choice("Saw")), ("unison", Number(7.0))],
     )
-    .chorded("Major")
+    .chorded("Major 7")
     .played(),
     Case::of("Unison set to 1, raised by an LFO", &[]).assigned("unison"),
     Case::of("Unison 7 at the readable zoom", &[("unison", Number(7.0))])

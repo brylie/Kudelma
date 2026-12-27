@@ -242,9 +242,9 @@ fn unison_makes_room_when_it_is_assigned_and_then_holds_still() {
             ui.app_mut().process(48_000);
             ui.redraw();
             assert_eq!(bounds(&ui, osc), grown, "{way}");
-            ui.app_mut().undo();
-            assert_eq!(bounds(&ui, osc), start, "{way}: one step takes both back");
         }
+        ui.app_mut().undo();
+        assert_eq!(bounds(&ui, osc), start, "{way}: one step takes both back");
     }
 }
 

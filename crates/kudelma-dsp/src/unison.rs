@@ -7,7 +7,7 @@
 //! frame the sum of the copies is still a function of `φ` alone. Phase
 //! modulation moves every copy, a phase from anywhere is detuned by its own
 //! speed, and hard sync restarts the sum in one run ([`Together`]). The
-//! partials of [`crate::additive`] drift in the same way.
+//! partials of [`crate::additive`] gather their places in the same way.
 //!
 //! **The number of copies is continuous.** At `n + p`, with `p` from 0 to 1,
 //! `n` copies are full and one more is at `p` of their level.
@@ -26,8 +26,9 @@
 //!   [`crate::random::Drift`].
 //! - **The places** start a quarter of a cycle from the sum of the copies
 //!   before, give or take a little, by the seed. Two sines a quarter apart add
-//!   in power, exactly, so a note starts neither with a peak, as it does when
-//!   the copies start together, nor in a hole where they cancel.
+//!   in power, exactly, so the sound starts neither with a peak, as it does
+//!   when the copies start together, nor in a hole where they cancel. From
+//!   there on they beat, so the level at any later moment is any of theirs.
 //!
 //! A copy that is not heard costs nothing and keeps its place, so nothing ever
 //! restarts. Back at one copy, that copy's place creeps home to 0, by
@@ -315,12 +316,11 @@ impl Unison {
         // Where the sum of the copies before this one stands, in cycles.
         let mut sum = 0.0;
         for (copy, voice) in self.voices.iter_mut().enumerate() {
-            let word = |lane: u64| fold_wide(u64::from(self.seed) << 32 | (copy as u64) << 1 | lane);
-            voice.drift.reseed(word(1));
+            voice.drift.reseed(word(self.seed, copy, 1));
             voice.drift.reset();
             voice.now = 0.0;
             if let Some(before) = copy.checked_sub(1) {
-                let mut rng = Rng::new(word(0));
+                let mut rng = Rng::new(word(self.seed, copy, 0));
                 // The second copy starts behind the first and is the higher
                 // of the two, so they swell before they first cancel.
                 let side = if copy == 1 || rng.draw() < 0.5 { -1.0 } else { 1.0 };
@@ -350,6 +350,25 @@ impl Unison {
     pub fn restart(&mut self, seed: u32) {
         self.seed = seed;
         self.reset();
+    }
+
+    /// Takes a new seed with no click. While copies play they keep their
+    /// places, and each one's drift goes on to where it was going and follows
+    /// `seed` from there; the first places of `seed` wait for the next reset.
+    /// While the plain wave plays, no copy is heard, so they start again from
+    /// `seed` at once.
+    #[inline]
+    pub fn reseed(&mut self, seed: u32) {
+        if self.plain {
+            let fresh = self.fresh;
+            self.restart(seed);
+            self.fresh = fresh;
+            return;
+        }
+        self.seed = seed;
+        for (copy, voice) in self.voices.iter_mut().enumerate() {
+            voice.drift.reseed(word(seed, copy, 1));
+        }
     }
 
     /// True while the plain wave plays alone, so a caller whose settings ask
@@ -474,6 +493,13 @@ impl Unison {
             voice.slide = (voice.aim - voice.gain) / TICK_EVERY as f32;
         }
     }
+}
+
+/// The seed of copy `copy` from the whole unison's: of its first place on lane
+/// 0, and of its drift on lane 1.
+#[inline]
+fn word(seed: u32, copy: usize, lane: u64) -> u32 {
+    fold_wide(u64::from(seed) << 32 | (copy as u64) << 1 | lane)
 }
 
 /// Where copy `copy` stands between the lowest pitch, -1, and the highest, 1,

@@ -235,6 +235,39 @@ fn no_change_moves_a_place() {
     }
 }
 
+/// A new seed moves no place while copies play, and changes how they drift.
+/// While the plain wave plays, it starts the copies again where a new unison of
+/// that seed does.
+#[test]
+fn a_new_seed_moves_no_place() {
+    let settings = Settings {
+        copies: 8.0,
+        detune: 14.0,
+        drift: 1.0,
+    };
+    let (mut kept, step) = (Unison::new(RATE, 5), 0.01);
+    for _ in 0..1_000 {
+        kept.tick(settings, step);
+    }
+    let mut other = kept;
+    other.reseed(6);
+    assert_eq!(kept.tick(settings, step), other.tick(settings, step), "a jump");
+    let mut apart = false;
+    for i in 0..frames(2.0) {
+        let copies = other.tick(settings, step);
+        apart |= copies != kept.tick(settings, step);
+        for copy in copies.iter() {
+            let moved = copy.now - copy.before;
+            assert!((moved - moved.round()).abs() <= 0.072 * step, "frame {i}: {moved}");
+        }
+    }
+    assert!(apart, "the new seed drifts its own way");
+
+    let mut plain = Unison::new(RATE, 5);
+    plain.reseed(6);
+    assert_eq!(plain, Unison::new(RATE, 6));
+}
+
 /// While the number of copies glides, no gain steps.
 #[test]
 fn the_gains_glide_with_the_number() {

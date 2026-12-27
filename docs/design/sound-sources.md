@@ -124,7 +124,7 @@ Rules:
 | Slope (`slope`) | −2 to 2 | 0 | Tilts the drawing: partial `k` times `k^slope`. Up is brighter: 1 is 6 dB more for each octave, and −1 is 6 dB less. Over the default drawing, 1 is flat, and −1 falls as `1/k²`, which with Balance at −1 (odd partials only) is a triangle's magnitude spectrum. |
 | Balance (`balance`) | −1 to 1 | 0 | Odd partials times `min(1, 1 − balance)`, even ones times `min(1, 1 + balance)`: −1 plays the odd ones only, 1 the even ones only. |
 | Stretch (`stretch`) | 0 to 1 | 0 | `B = 0.01 × stretch²`. At 1 the 10th partial is `√2` times as high as a harmonic, a bell-like spread; a piano's strings lie near `B` = 0.0001 to 0.001. The first partial rises too, by 9 cents at 1. |
-| Drift (`drift`) | 0 to 1 | 0.3 | Each partial's frequency wanders by up to `drift × 1%`. |
+| Drift (`drift`) | 0 to 1, shown as a percent | 0.3 | Each partial's frequency wanders by up to `drift × 1%`. |
 | Seed (`seed`) | 1 to 65535, whole, in the inspector | 1 | Picks the drift. |
 
 Data slot: **Partial levels** (`levels`), a pattern of one value lane with 64 steps. Step `k` is partial `k`'s level, a plain gain from 0 to 1. Its default is `1/k`, a saw's spectrum.

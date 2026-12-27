@@ -587,6 +587,7 @@ fn a_widget_can_wait_for_an_amount() {
     static GOOD: [ParamSpec; 3] = waits("count");
     static NOTHING: [ParamSpec; 3] = waits("nothing");
     static A_CHOICE: [ParamSpec; 3] = waits("view");
+    static AND_ANOTHER: [ParamSpec; 3] = [COUNT, VIEW, waits("count")[2].or_when("view", &[1])];
     static WIDGETS: [Widget; 3] = [
         Widget::knob(0, 0, "count"),
         Widget::toggle(3, 0, "view"),
@@ -599,7 +600,7 @@ fn a_widget_can_wait_for_an_amount() {
     };
     let good = descriptor(&GOOD);
     assert!(good.check_panel().is_ok());
-    for bad in [&NOTHING, &A_CHOICE] {
+    for bad in [&NOTHING, &A_CHOICE, &AND_ANOTHER] {
         assert!(descriptor(bad).check_panel().unwrap_err().contains("shown when"));
     }
     for (count, shown, size) in [(1.0, false, (6, 3)), (1.01, true, (6, 6)), (8.0, true, (6, 6))] {

@@ -1956,6 +1956,9 @@ impl ModuleDescriptor {
                     return problem("no such parameter");
                 };
                 if param.options.shown_when.is_some_and(|when| when.above_min) {
+                    if param.options.shown_when.is_some_and(|when| when.or.is_some()) {
+                        return problem("a condition on an amount has no second one");
+                    }
                     if !mode.options.choices.is_empty() {
                         return problem("only an amount has a lowest value, not a choice");
                     }
