@@ -13,7 +13,7 @@ use kudelma_ui_core::{Point, Rect, Size};
 pub struct MovingPicture {
     /// The faint curves behind.
     pub faint: Vec<Vec<[f32; 2]>>,
-    /// The way of a handle that stands on the curve; empty on a sweep.
+    /// The way the curve's corner takes as it opens; empty on a sweep.
     pub path: Vec<[f32; 2]>,
     /// A sweep's lines while nothing is read, or motion is reduced. `None`
     /// on a curve that opens, whose own curve is the one set.
@@ -47,7 +47,7 @@ fn strip(layout: &FaceLayout) -> Option<Rect> {
     })
 }
 
-/// The faint curves and the handle's way, under the curve that is set.
+/// The faint curves and the corner's way, under the curve that is set.
 pub(super) fn build(layout: &FaceLayout, picture: &MovingPicture, full: bool, style: &Style, out: &mut Picture<'_>) {
     let thin = style.canvas.controls.live_shape_line;
     let faint = style.trace_faint(SignalRole::Audio);

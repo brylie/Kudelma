@@ -401,6 +401,7 @@ static COMPARE_FACE: FaceSpec = FaceSpec {
         range: None,
         marks: compare_marks,
         step: None,
+        gap: None,
     }),
 };
 

@@ -5,8 +5,8 @@ use super::levels::{Levels, display};
 use super::stereo_port;
 use kudelma_core::signal::hold_finite;
 use kudelma_core::{
-    Channels, FaceDraw, FaceKind, FaceSpec, FieldDraw, Handle, Module, ModuleConfig, ModuleDescriptor, ModuleRole,
-    Panel, ParamOptions, ParamSpec, PortIo, ProcessContext, Widget, input_index, output_index, param_index,
+    Channels, FaceDraw, FaceKind, FaceSpec, FieldDraw, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
+    ParamOptions, ParamSpec, PortIo, ProcessContext, Widget, input_index, output_index, param_index,
 };
 use kudelma_rt::Smoothed;
 
@@ -17,10 +17,11 @@ const PARTS: [&str; 2] = ["mid", "side"];
 /// stereo field face).
 static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Field,
-    handles: &[Handle::level("width")],
+    handles: &[],
     reads: &PARTS,
     mode: None,
     draws: FaceDraw::Field(FieldDraw::Wide {
+        param: "width",
         mid: PARTS[0],
         side: PARTS[1],
     }),

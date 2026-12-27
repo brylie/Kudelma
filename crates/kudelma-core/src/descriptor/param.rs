@@ -102,6 +102,11 @@ pub struct ParamOptions {
     /// steps of 1, or empty. Set with [`ParamSpec::choices`].
     /// Spec: `docs/design/panels.md`, Choice names.
     pub choices: &'static [&'static str],
+    /// A few words for each of `choices`, or empty: an open list shows them
+    /// beside the choice, and a screen reader hears them as its
+    /// description. Set with [`ParamSpec::choice_notes`].
+    /// Spec: `docs/design/panel-widgets.md`, Select list.
+    pub choice_notes: &'static [&'static str],
     /// The choices held back, as places in `choices` counted from 0, or
     /// empty. A held choice is a valid value with its own name and place,
     /// so a patch that holds it plays, but no list offers it. Set with
@@ -180,6 +185,10 @@ pub struct ParamOptions {
     /// whole units, such as the Bit Reducer's Bits, "8 bits" and "1 bit",
     /// or `None`. Set with [`ParamSpec::reads_whole`].
     pub whole_one: Option<&'static str>,
+    /// True for a count that can stand part way between two whole numbers,
+    /// such as a number of bars: "7", and "3.4". Set with
+    /// [`ParamSpec::counts_part_way`].
+    pub part_way: bool,
     /// True when a number of semitones from middle C reads and is
     /// typed as a note name: 0 is "C4", 4 is "E4". Set with
     /// [`ParamSpec::reads_as_note`].
@@ -373,6 +382,7 @@ impl ParamOptions {
         mapping: ParamMapping::Linear,
         smooth_seconds: 0.0,
         choices: &[],
+        choice_notes: &[],
         held_back: &[],
         count_choices: None,
         ranges: &[],
@@ -391,6 +401,7 @@ impl ParamOptions {
         bounds: None,
         arc_from_minimum: false,
         whole_one: None,
+        part_way: false,
         note_name: false,
         zero_word: None,
         one_word: None,
@@ -1028,6 +1039,14 @@ impl ParamSpec {
         self
     }
 
+    /// Reads as a count that can stand part way: a whole number as itself,
+    /// "7", and any other value with one decimal, "3.4", so 3.97 reads "4.0"
+    /// and only a true 4 reads "4" (control-ranges.md, Showing the value).
+    pub const fn counts_part_way(mut self) -> Self {
+        self.options.part_way = true;
+        self
+    }
+
     /// Reads and is typed as a note name: semitones from middle C, so 0
     /// reads "C4", 4 reads "E4", and 4.3 reads "E4 +30¢". A plain number typed in
     /// is still semitones. The value is saved as the number.
@@ -1191,6 +1210,14 @@ impl ParamSpec {
     /// an empty name. Spec: `docs/design/panels.md`, Choice names.
     pub const fn choices(mut self, names: &'static [&'static str]) -> Self {
         self.options.choices = names;
+        self
+    }
+
+    /// Says a few words about each choice, in the order of its names: what it
+    /// does, where the name alone does not say it. The registry refuses
+    /// another count than the choices', and an empty note.
+    pub const fn choice_notes(mut self, notes: &'static [&'static str]) -> Self {
+        self.options.choice_notes = notes;
         self
     }
 

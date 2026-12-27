@@ -14,7 +14,7 @@ pub struct BlendDraw {
     pub gains: fn(&[f32], f32) -> [f32; 2],
     /// The two inputs, first the one heard with the control at 0.
     pub inputs: [&'static str; 2],
-    /// The control, from 0 to 1: the face's one handle.
+    /// The control, from 0 to 1.
     pub mix: &'static str,
     /// The parameter whose list picks the law.
     pub law: &'static str,
@@ -28,8 +28,8 @@ impl PartialEq for BlendDraw {
 }
 
 impl BlendDraw {
-    /// Checks the face against its module: two inputs, a control from 0 to 1
-    /// with the one handle along it, and a list of laws.
+    /// Checks the face against its module: two inputs, a control from 0 to 1,
+    /// a list of laws, and no handle.
     pub(crate) fn check(&self, d: &ModuleDescriptor, face: &FaceSpec) -> Result<(), String> {
         for name in self.inputs {
             if d.input_index(name).is_none() {
@@ -43,9 +43,9 @@ impl BlendDraw {
         if !find(self.law).is_some_and(|p| !p.options.choices.is_empty()) {
             return Err(format!("a blend's law `{}`: no such parameter with choices", self.law));
         }
-        match face.handles {
-            [mix] if mix.along == self.mix && !mix.level && mix.across.is_none() => Ok(()),
-            _ => Err("a blend face has one handle, along its control".to_string()),
+        if !face.handles.is_empty() {
+            return Err("a blend face has no handles: its control sets it".to_string());
         }
+        Ok(())
     }
 }

@@ -31,7 +31,7 @@ impl CanvasModel<'_> {
             let Some(module) = self.scene.module(port.module) else {
                 continue;
             };
-            if self.steps(state).of(module.id) == Detail::HeaderAndJacks {
+            if !self.steps(state).of(module.id).has_parts() {
                 continue;
             }
             for (widget, view) in module.panel.widgets.iter().enumerate() {
@@ -192,6 +192,18 @@ impl CanvasModel<'_> {
                     shapes.extend(crate::face::fork::lit_marks(layout, &value.picture, live, self.style));
                 }
             }
+            (crate::face::FacePicture::LevelCurve(picture), Some(values)) => {
+                let live = state.faces.levels((module, widget));
+                if let Some(live) = live.or_else(|| values.levels_live(module, widget)) {
+                    shapes.extend(crate::face::level_curve::marks(
+                        layout,
+                        value,
+                        picture,
+                        live,
+                        self.style,
+                    ));
+                }
+            }
             (crate::face::FacePicture::Voices(_) | crate::face::FacePicture::Parts(_), Some(values)) => {
                 shapes.extend(self.cell_marks(state, (module, widget), layout, &value.picture, values));
             }
@@ -220,23 +232,8 @@ impl CanvasModel<'_> {
                     shapes.extend(crate::face::taps::marks(layout, picture, live, self.style));
                 }
             }
-            (crate::face::FacePicture::Circle(_), Some(values)) => {
-                if let Some(live) = state
-                    .faces
-                    .circle((module, widget))
-                    .or_else(|| values.circle_live(module, widget))
-                {
-                    shapes.extend(crate::face::circle::marks(layout, live, self.style));
-                }
-            }
-            (crate::face::FacePicture::Field(picture), Some(values)) => {
-                if let Some(live) = state
-                    .faces
-                    .field((module, widget))
-                    .or_else(|| values.field_live(module, widget))
-                {
-                    shapes.extend(crate::face::field::marks(layout, picture, live, full, self.style));
-                }
+            (crate::face::FacePicture::Circle(_) | crate::face::FacePicture::Field(_), Some(values)) => {
+                shapes.extend(self.measured_marks(state, (module, widget), (layout, value), values, full));
             }
             (crate::face::FacePicture::Transfer(_), Some(values)) => {
                 shapes.extend(self.transfer_marks(state, (module, widget), (layout, value), values, full));
@@ -268,6 +265,7 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Rows(_)
                 | crate::face::FacePicture::Lamps(_)
                 | crate::face::FacePicture::Fork(_)
+                | crate::face::FacePicture::LevelCurve(_)
                 | crate::face::FacePicture::Voices(_)
                 | crate::face::FacePicture::Parts(_)
                 | crate::face::FacePicture::Taps(_)
@@ -336,6 +334,29 @@ impl CanvasModel<'_> {
         shapes
     }
 
+    /// What a face that measures the module's outputs shows: a circle face's
+    /// circle and dot, or a stereo field face's meters, mark, and band
+    /// (module-faces.md, The circle face, The stereo field face).
+    fn measured_marks(
+        &self,
+        state: &CanvasInput,
+        face: (u32, usize),
+        (layout, value): (&crate::face::FaceLayout, &crate::face::FaceValue),
+        values: &PanelValues,
+        full: bool,
+    ) -> Vec<Shape> {
+        let mut shapes = Vec::new();
+        if let Some(live) = state.faces.circle(face).or_else(|| values.circle_live(face.0, face.1)) {
+            shapes.extend(crate::face::circle::marks(layout, live, self.style));
+        }
+        if let crate::face::FacePicture::Field(picture) = &value.picture
+            && let Some(live) = state.faces.field(face).or_else(|| values.field_live(face.0, face.1))
+        {
+            shapes.extend(crate::face::field::marks(layout, picture, live, full, self.style));
+        }
+        shapes
+    }
+
     /// A face's marks over the scene (module-faces.md): the thicker curve
     /// of the response the handles sit on while the face has the focus, and
     /// of a response whose output's row has the focus or the pointer; and,
@@ -350,7 +371,7 @@ impl CanvasModel<'_> {
         let ports = [Self::hovered_port(state), self.focused_port];
         for module in self.scene.modules() {
             let step = self.steps(state).of(module.id);
-            if step == Detail::HeaderAndJacks {
+            if !step.has_parts() {
                 continue;
             }
             let full = step == Detail::Full;
@@ -595,6 +616,7 @@ impl CanvasModel<'_> {
         overlay
             .shapes
             .extend(self.pressed_fill(state, px).into_iter().flatten().chain(crossing));
+        self.root_mark(state, &mut overlay);
         // Each step grid's playing step.
         self.playing_marks(state, px, &mut overlay);
         // The level each bar of a bars grid sounds at.
@@ -623,7 +645,7 @@ impl CanvasModel<'_> {
         // activity ring is the first mark a jack drops: not drawn at the
         // header-and-jacks step, but on the focused tile (visual-system.md,
         // Jacks).
-        let steps = Steps::new(state.camera.zoom, state.full_tile(self));
+        let steps = self.steps(state);
         {
             let mut drawn = std::collections::HashSet::new();
             for cable in self.scene.cables() {
@@ -642,7 +664,7 @@ impl CanvasModel<'_> {
                         index: cable.to.1,
                     },
                 ] {
-                    if steps.of(port.module) == Detail::HeaderAndJacks || !drawn.insert(port) {
+                    if !steps.of(port.module).has_parts() || !drawn.insert(port) {
                         continue;
                     }
                     // The activity ring: a circle in light on, its gap from
@@ -1114,7 +1136,7 @@ impl CanvasModel<'_> {
     fn row_marks(&self, state: &CanvasInput, overlay: &mut Overlay) {
         let p = &self.style;
         let px = 1.0 / state.camera.zoom;
-        let steps = Steps::new(state.camera.zoom, state.full_tile(self));
+        let steps = self.steps(state);
         let row_box = |port: PortRef| {
             let module = self.scene.module(port.module)?;
             let view = self.scene.port(port)?;
@@ -1147,7 +1169,7 @@ impl CanvasModel<'_> {
             return;
         };
         let width = p.canvas.row_hover.width * px;
-        if steps.of(port.module) == Detail::HeaderAndJacks {
+        if !steps.of(port.module).has_parts() {
             // Its gap and width are screen pixels, so the gap stays 2 px
             // when zoomed out.
             let r = kudelma_style::DARK.hover_ring(shape, px) * 0.5;

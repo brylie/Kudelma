@@ -33,7 +33,8 @@ fn linear(mix: f32) -> BlendPicture {
 }
 
 /// Each name stands under its own curve's loud end, clear of both lines of a
-/// linear blend, the one that falls away fastest there.
+/// linear blend, the one that falls away fastest there, and of the upright
+/// line at either end.
 #[test]
 fn each_name_is_clear_of_the_lines() {
     let layout = layout();
@@ -44,7 +45,7 @@ fn each_name_is_clear_of_the_lines() {
     for (text, at, side) in labels {
         let width = crate::scene::text_width(text, crate::tile_text::LABEL_SIZE);
         // The falling line at the name's far edge, and the rising one there.
-        let share = width / layout.plot.width;
+        let share = (DARK.faces.blend.ring + width) / layout.plot.width;
         let over = layout.at(share, 1.0 - share).y + DARK.faces.curve.width * 0.5;
         let under = layout.at(share, share).y;
         assert!(at.y - half * 0.8 >= over, "{text}: {} under {over}", at.y);
@@ -53,10 +54,10 @@ fn each_name_is_clear_of_the_lines() {
     }
 }
 
-/// The Full step draws the two rings; the Reduced step keeps
-/// the curves alone, and a modulated control adds its dashed line to both.
+/// The Full step draws the two rings; the Reduced step keeps the curves and
+/// the control's line, and a modulated control adds its dashed line to both.
 #[test]
-fn the_reduced_step_keeps_the_curves() {
+fn the_reduced_step_keeps_the_curves_and_the_line() {
     let layout = layout();
     let drawn = |picture: BlendPicture, full: bool| {
         let value = FaceValue {
@@ -78,28 +79,11 @@ fn the_reduced_step_keeps_the_curves() {
         build(&layout, &value, &picture, full, &DARK, &mut out);
         (lines.len(), over.len())
     };
-    assert_eq!(drawn(linear(0.5), true), (2, 2));
-    assert_eq!(drawn(linear(0.5), false), (2, 0));
+    assert_eq!(drawn(linear(0.5), true), (3, 2));
+    assert_eq!(drawn(linear(0.5), false), (3, 0));
     let moved = BlendPicture {
         live: vec![[0.8, 0.0], [0.8, 1.0]],
         ..linear(0.5)
     };
-    assert!(drawn(moved, true).0 > 2, "the dashed line");
-}
-
-/// With the focus neither curve stands out, since Mix moves both, and the
-/// handle at rest has the curves' colour.
-#[test]
-fn neither_curve_stands_out() {
-    let value = FaceValue {
-        picture: FacePicture::Blend(linear(0.5)),
-        curves: vec![FaceCurve {
-            points: vec![[0.0, 1.0], [1.0, 0.0]],
-            ..FaceCurve::default()
-        }],
-        ..FaceValue::default()
-    };
-    let thick = crate::face::strokes::emphasis(&layout(), &value, &value.curves[0], &DARK);
-    assert!(thick.is_empty());
-    assert_eq!(value.line_colour(&DARK), DARK.signal(SignalRole::Audio));
+    assert!(drawn(moved, true).0 > 3, "the dashed line");
 }

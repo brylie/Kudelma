@@ -2,7 +2,7 @@
 //! and one down, and what a module that limits its input's speed makes of
 //! them. A time trace draws it while its input has no cable.
 
-use kudelma_canvas::{FaceCurve, FacePicture, FaceValue, HandlePlace, WaveMark, WavePicture};
+use kudelma_canvas::{FaceCurve, FacePicture, FaceValue, WavePicture};
 use kudelma_core::{FaceSpec, ModuleDescriptor, Node, StepDraw};
 use kudelma_style::SignalRole;
 
@@ -32,17 +32,15 @@ pub(crate) fn seconds(d: &ModuleDescriptor, step: StepDraw, params: &[f32]) -> f
     fits.unwrap_or(steps[3]) as f32
 }
 
-/// The answer to the step on an axis of `axis` seconds, as points, and where
-/// its two slopes end. A slope too slow for the axis is cut where the step
+/// The answer to the step on an axis of `axis` seconds, as points. A slope too slow for the axis is cut where the step
 /// turns, and the way down starts from the height it reached.
-fn answer([up, down]: [f32; 2], axis: f32) -> (Vec<[f32; 2]>, [[f32; 2]; 2]) {
+fn answer([up, down]: [f32; 2], axis: f32) -> Vec<[f32; 2]> {
     let [rises, falls] = EDGES;
     let reached = ((falls - rises) * axis / up).min(1.0);
     let top = [rises + reached * up / axis, reached];
     let left = (reached - (1.0 - falls) * axis / down).max(0.0);
     let foot = [falls + (reached - left) * down / axis, left];
-    let points = vec![[0.0, 0.0], [rises, 0.0], top, [falls, reached], foot, [1.0, left]];
-    (points, [top, foot])
+    vec![[0.0, 0.0], [rises, 0.0], top, [falls, reached], foot, [1.0, left]]
 }
 
 /// The answer at the parameters `live`, on the axis of the ones at `set` or
@@ -54,7 +52,7 @@ pub(crate) fn live_points(
     held: Option<f32>,
 ) -> Vec<[f32; 2]> {
     let axis = held.unwrap_or_else(|| seconds(d, step, set));
-    let [(a, _), (b, _)] = [set, live].map(|params| answer(times(d, step, params), axis));
+    let [a, b] = [set, live].map(|params| answer(times(d, step, params), axis));
     // A difference under a thousandth of the face is not seen.
     let same = a
         .iter()
@@ -63,9 +61,23 @@ pub(crate) fn live_points(
     if same { Vec::new() } else { b }
 }
 
+/// Both times in words: "Rise 50 ms", "fall 50 ms".
+fn settings(step: StepDraw, node: &Node) -> Vec<String> {
+    let specs = step.times.into_iter().enumerate();
+    specs
+        .filter_map(|(n, name)| {
+            let index = node.descriptor.param_index(name)?;
+            let spec = node.spec(index)?;
+            let label = [spec.label.to_string(), spec.label.to_lowercase()];
+            let words = super::value_words(&spec, node.params[index]);
+            Some(format!("{} {words}", label[n]))
+        })
+        .collect()
+}
+
 /// The still picture and its words: "One step up and down, 200 ms across.
-/// Rise 50 ms, fall 50 ms." `held` is the axis while a drag holds it, so a
-/// handle stays under the pointer.
+/// Rise 50 ms, fall 50 ms." `held` is the axis while a drag of a
+/// knob holds it, so the slope alone moves.
 pub(crate) fn value(
     d: &ModuleDescriptor,
     face: &FaceSpec,
@@ -75,7 +87,7 @@ pub(crate) fn value(
 ) -> FaceValue {
     use std::hash::{Hash, Hasher};
     let axis = held.unwrap_or_else(|| seconds(d, step, &node.params));
-    let (points, ends) = answer(times(d, step, &node.params), axis);
+    let points = answer(times(d, step, &node.params), axis);
     let across = d
         .param_index(step.times[0])
         .and_then(|i| node.spec(i))
@@ -84,7 +96,7 @@ pub(crate) fn value(
     let parts = vec![
         format!("{}.", super::name(d, face, &node.params)),
         format!("One step up and down, {across} across."),
-        format!("{}.", super::settings(d, face, node).join(", ")),
+        format!("{}.", settings(step, node).join(", ")),
     ];
     let [rises, falls] = EDGES;
     let under = vec![
@@ -104,14 +116,6 @@ pub(crate) fn value(
         line: parts.join(" "),
         key: hasher.finish(),
         parts,
-        handles: ends
-            .map(|[x, y]| HandlePlace {
-                x,
-                y,
-                shown: true,
-                lifted: None,
-            })
-            .to_vec(),
         curves: vec![FaceCurve {
             name: String::new(),
             output: 0,
@@ -124,7 +128,6 @@ pub(crate) fn value(
                 .first()
                 .map_or(SignalRole::Modulation, |port| crate::scene::signal_role(port.signal)),
             zero: 0.0,
-            marks: vec![WaveMark::Sideways; 2],
             under,
             ..WavePicture::default()
         }),

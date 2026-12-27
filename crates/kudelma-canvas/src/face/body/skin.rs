@@ -66,25 +66,32 @@ pub(super) fn wire_lines(plot: Rect, width: f32, color: Color) -> [Shape; 2] {
     })
 }
 
-/// The rim made smaller by `by`, from 1, round the place `struck`: at 0 it is that
-/// place. Every size lies inside the larger ones, as a wave that spreads from
-/// there does, so it stays inside the rim.
-pub(super) fn spread(rim: &[Station], struck: Point, by: f32) -> Vec<Point> {
+/// The edge of the area at the swing `by`: at 1 the rim, and at 0 the circle of
+/// radius `from` round the place `struck`, which is the head's, cut off where
+/// the rim is nearer. So the head never hides a small swing. Every size lies
+/// inside the larger ones, as a wave that spreads from there does, so it stays
+/// inside the rim.
+pub(super) fn spread(rim: &[Station], struck: Point, from: f32, by: f32) -> Vec<Point> {
     rim.iter()
         .map(|station| {
             let out = station.at - struck;
-            Point::new(struck.x + out.x * by, struck.y + out.y * by)
+            let far = out.x.hypot(out.y);
+            // On the rim itself there is no way to go.
+            let least = if far > from { from / far } else { 1.0 };
+            let share = least + (1.0 - least) * by;
+            Point::new(struck.x + out.x * share, struck.y + out.y * share)
         })
         .collect()
 }
 
 /// The overlay's shapes of a struck skin: its wires, thicker the more they are
 /// thrown, and over them an area round the place it is struck, with a ring at
-/// its edge and one halfway, which reach farther the more it swings.
+/// its edge and one halfway, which reach farther the more it swings, from the
+/// edge of the head that lies there, `from` px round the place.
 pub(super) fn marks(
     plot: Rect,
     rim: &[Station],
-    struck: Point,
+    (struck, from): (Point, f32),
     live: &BodyLive,
     full: bool,
     style: &Style,
@@ -97,7 +104,7 @@ pub(super) fn marks(
     if thrown > body.edge {
         shapes.extend(wire_lines(plot, thrown, audio));
     }
-    let edge = spread(rim, struck, swing);
+    let edge = spread(rim, struck, from, swing);
     // The rim goes round once from the left, so the same step from either end is
     // the same place across, above and below.
     for n in 0..PIECES / 2 {
@@ -114,7 +121,7 @@ pub(super) fn marks(
         ));
     }
     if full {
-        for ring in [edge, spread(rim, struck, swing * 0.5)] {
+        for ring in [edge, spread(rim, struck, from, swing * 0.5)] {
             for pair in ring.windows(2) {
                 shapes.push(super::super::chain::segment(pair[0], pair[1], body.edge, audio));
             }

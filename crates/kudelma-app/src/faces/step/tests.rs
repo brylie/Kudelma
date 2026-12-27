@@ -43,21 +43,19 @@ fn the_axis_steps_and_fits_both_slopes() {
     }
 }
 
-/// Each slope takes its share of the axis, and each handle stands where its
-/// slope ends: Rise's at the top, Fall's on the floor.
+/// Each slope takes its share of the axis: Rise's arrives at the top, and
+/// Fall's on the floor. The face has no handle.
 #[test]
-fn each_handle_stands_at_the_end_of_its_slope() {
+fn each_slope_takes_its_share_of_the_axis() {
     let value = at(0.12, 0.2, None);
-    let [rise, fall] = [value.handles[0], value.handles[1]];
-    assert!((rise.x - (EDGES[0] + 0.24)).abs() < 1e-5 && rise.y == 1.0);
-    assert!((fall.x - (EDGES[1] + 0.4)).abs() < 1e-5 && fall.y.abs() < 1e-6);
-    assert!(rise.shown && fall.shown);
+    assert!(value.handles.is_empty());
     let points = &value.curves[0].points;
-    assert_eq!(points[2], [rise.x, rise.y]);
-    assert_eq!(points[4], [fall.x, fall.y]);
-    // A drag's axis stays, so the handle moves along it.
+    let (top, foot) = (points[2], points[4]);
+    assert!((top[0] - (EDGES[0] + 0.24)).abs() < 1e-5 && top[1] == 1.0);
+    assert!((foot[0] - (EDGES[1] + 0.4)).abs() < 1e-5 && foot[1].abs() < 1e-6);
+    // A drag's axis stays, so the slope alone moves.
     let held = at(0.06, 0.2, Some(0.5));
-    assert!((held.handles[0].x - (EDGES[0] + 0.12)).abs() < 1e-5);
+    assert!((held.curves[0].points[2][0] - (EDGES[0] + 0.12)).abs() < 1e-5);
 }
 
 /// A slope too slow for a held axis is cut where the step turns, and the way
@@ -91,8 +89,7 @@ fn modulated_times_share_the_set_axis() {
 }
 
 /// The step stands while nothing is cabled into Slew; a cable brings the
-/// trace in its place, with no handle, and taking the cable away brings the
-/// step back.
+/// trace in its place, and taking the cable away brings the step back.
 #[test]
 fn a_cable_in_brings_the_trace() {
     use crate::faces::{Port, cabled};
@@ -115,15 +112,14 @@ fn a_cable_in_brings_the_trace() {
     controller.connect_named(source, "out", slew, "in").unwrap();
     let trace = shown(&controller);
     assert!(matches!(trace.picture, FacePicture::TimeTrace));
-    assert!(trace.handles.iter().all(|handle| !handle.shown));
     let input = kudelma_core::InputRef { module: slew, port: 0 };
     controller.disconnect(input).unwrap();
     assert!(matches!(shown(&controller).picture, FacePicture::Wave(_)));
 }
 
-/// During a drag of Rise's handle the axis keeps the width it had, as an
-/// Envelope's does, so the handle stays under the pointer. It is chosen again
-/// when the handle is let go, not before.
+/// During a drag of Rise's knob the axis keeps the width it had, as an
+/// Envelope's does, so the slope alone moves. It is chosen again when the
+/// knob is let go, not before.
 #[test]
 fn the_axis_holds_still_during_a_drag() {
     use crate::ui_test::Ui;
@@ -140,14 +136,15 @@ fn the_axis_holds_still_during_a_drag() {
     };
     let snapshot = ui.app().ui_snapshot();
     let tile = snapshot.tiles.iter().find(|t| t.id == slew.0).unwrap();
-    let target = tile.widgets[0].handles[0];
-    let middle = Point::new(target.x + target.width / 2.0, target.y + target.height / 2.0);
-    let handle = crate::faces::tests::on_screen(&mut ui, middle);
+    let rise = SLEW.panel.widgets.iter().position(|w| w.bind() == "rise").unwrap();
+    let knob = tile.widgets[rise].bounds.expect("a shown knob");
+    let middle = Point::new(knob.x + knob.width / 2.0, knob.y + knob.height / 2.0);
+    let knob = crate::faces::tests::on_screen(&mut ui, middle);
     let (first, before) = (across(&ui), seconds(&SLEW, step(), &params(&ui)));
-    ui.move_to(handle);
+    ui.move_to(knob);
     ui.press();
     for n in 1..=8 {
-        ui.move_to(Point::new(handle.x + 15.0 * n as f32, handle.y));
+        ui.move_to(Point::new(knob.x, knob.y - 15.0 * n as f32));
         assert_eq!(across(&ui), first, "move {n}");
     }
     let after = seconds(&SLEW, step(), &params(&ui));

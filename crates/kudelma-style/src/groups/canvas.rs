@@ -103,6 +103,8 @@ crate::group! {
         clock_mark: (ClockMark),
         /// The zoom edges of what a tile draws, as sizes on screen.
         detail: (Detail),
+        /// How a tile is drawn far out.
+        far: (Far),
         /// The room between a tile's left and right edges and its
         /// header's parts.
         header_pad: Spacing,
@@ -133,6 +135,8 @@ crate::group! {
         cable: (Cable),
         /// The list a select opens over the canvas, in screen pixels.
         select: (SelectPopup),
+        /// The button that joins two modules, in screen pixels.
+        join: (JoinButton),
         /// The field that types a value on a control, in screen pixels.
         typed_field: (TypedField),
         /// The outlines that pick out a modulation line's ends.
@@ -156,6 +160,25 @@ crate::group! {
         tile_radius: Radius,
         /// A miniature tile's edge: it separates the tile from the well.
         tile_edge: Rule,
+        /// The map's largest width.
+        width: Size,
+        /// The map's largest height.
+        height: Size,
+        /// Its largest width on a level whose icons would be hard to tell
+        /// apart.
+        wide_width: Size,
+        /// Its largest height there.
+        wide_height: Size,
+        /// The least side at which icons are easy to tell apart: where they
+        /// would be smaller, the map takes its wide size.
+        icon_clear: Size,
+        /// The largest side of a module's icon on the map.
+        icon: Size,
+        /// The least side at which the icons can be told apart: where they
+        /// would be smaller, the map draws none.
+        icon_least: Size,
+        /// The width of an icon's stroke, at every size.
+        icon_stroke: Stroke,
         /// The mark on a module in a feedback loop, on a side.
         loop_mark: Size,
         /// The frame of the box that shows the canvas's view: a mark, the
@@ -169,9 +192,6 @@ crate::group! {
         dash: Size,
         /// A turned-off modulation line's dot.
         off_dash: Size,
-        /// The line height of a miniature tile's name, as a multiple of
-        /// its size.
-        line_height: Ratio,
     }
 }
 
@@ -308,6 +328,11 @@ crate::group! {
         /// The room in a select list before its text, and the room its text
         /// leaves to the box's far edge for the mark.
         box_text: [Spacing; 2],
+        /// The down mark of a list that says what a step grid's row is for,
+        /// the room before its text, and the room its text leaves to the
+        /// box's far edge for the mark.
+        lane_list_arrow: Size,
+        lane_list_text: [Spacing; 2],
         /// The room before the text of a number as narrow as a knob.
         box_text_narrow: Spacing,
         /// A number's small arrows: how wide, and each stroke's thickness.
@@ -739,8 +764,9 @@ crate::group! {
         opening: Size,
         /// Port labels at least this on screen: the Full step.
         full: Size,
-        /// Port labels at least this on screen: the Reduced step. Under it,
-        /// the header-and-jacks step.
+        /// Port labels at least this on screen: the Reduced step of a panel
+        /// that is edited, which has the header-and-jacks step under it. A
+        /// patch opens no farther out than this either.
         reduced: Size,
         /// A header's title is drawn as text while it is at least this on
         /// screen, and as a bar below, at every step.
@@ -748,6 +774,39 @@ crate::group! {
         /// A header's icon is drawn while it is at least this across on
         /// screen, at every step.
         icon: Size,
+    }
+}
+
+crate::group! {
+    /// How a tile is drawn far out: its icon and its name, in its own place
+    /// (zoom.md). The two edges are zooms, the same on the way out and in.
+    pub struct Far {
+        /// Under this zoom a tile shows its icon in place of its parts.
+        tiles: Ratio,
+        /// Under this zoom a tile's name is left out too.
+        names: Ratio,
+        /// The least size of a module's name on screen, in a header too.
+        name: Size,
+        /// The least size of a far name that has no room of its own under
+        /// its tile and is too long for the tile.
+        name_least: Size,
+        /// The height of one line of a name.
+        name_line: Size,
+        /// The largest side of the icon.
+        icon: Size,
+        /// The least side of an icon that shares its tile with a name: in a
+        /// tile too low for that, the name stands under the tile.
+        icon_least: Size,
+        /// The width of the icon's stroke at its largest side.
+        icon_stroke: Stroke,
+        /// The room round the icon and the name inside the tile.
+        pad: Spacing,
+        /// The gap between the icon and the name.
+        gap: Spacing,
+        /// The room round a name's words on its own box.
+        box_pad: Spacing,
+        /// The corners of that box.
+        box_radius: Radius,
     }
 }
 
@@ -880,6 +939,33 @@ crate::group! {
 }
 
 crate::group! {
+    /// The button that joins two modules, and the room the pointer has for
+    /// it, in screen pixels (join.md, In the gap).
+    pub struct JoinButton {
+        /// Its width and height at every zoom.
+        size: [Size; 2],
+        /// Its corners.
+        radius: Radius,
+        /// Its edge.
+        edge: Stroke,
+        /// Its word's size.
+        text: Size,
+        /// Its word's weight.
+        weight: Weight,
+        /// The room between it and the jack above it.
+        clear: Spacing,
+        /// The least width of a gap that the pointer can rest in.
+        gap: Size,
+        /// How far the pointer may drift outside the gap and the button
+        /// before the suggestion goes.
+        reach: Size,
+        /// The least size of a port's name on screen at which a join is
+        /// offered: a player reads what the cables are for.
+        names: Size,
+    }
+}
+
+crate::group! {
     /// The list a select opens over the canvas, in screen pixels.
     pub struct SelectPopup {
         /// One row's height: a pointer target.
@@ -895,6 +981,13 @@ crate::group! {
         /// The highlighted row's edge, which marks it: its fill is close to
         /// the list's own.
         highlight_edge: Stroke,
+        /// The size of its text.
+        text: Size,
+        /// The room before the column of check marks.
+        lead: Spacing,
+        /// The room between a choice's name and the words beside it, and
+        /// after those words.
+        note_gap: Spacing,
         /// The column before every name that holds the chosen one's check
         /// mark.
         mark_column: Size,

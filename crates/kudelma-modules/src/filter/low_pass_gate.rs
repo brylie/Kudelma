@@ -10,9 +10,9 @@
 use super::svf_damping;
 use kudelma_core::signal::EdgeDetector;
 use kudelma_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, HandleStand, Module,
-    ModuleConfig, ModuleDescriptor, ModuleRole, MotionForm, Panel, PanelRead, ParamOptions, ParamSpec, PortDefault,
-    PortIo, PortRange, PortSpec, ProcessContext, ResponseAxis, ResponseMotion, SignalType, Widget, param_index,
+    Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, HandleStand, Module, ModuleConfig,
+    ModuleDescriptor, ModuleRole, MotionForm, Panel, PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo,
+    PortRange, PortSpec, ProcessContext, ResponseAxis, ResponseMotion, SignalType, Widget, param_index,
 };
 use kudelma_dsp::blend::{Law, MemberFade};
 use kudelma_dsp::filter::flushed;
@@ -181,7 +181,7 @@ pub static LOW_PASS_GATE: ModuleDescriptor = ModuleDescriptor {
 /// moves along the way the corner takes as it opens (rule 25).
 static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::ResponseCurve,
-    handles: &[Handle::along("open")],
+    handles: &[],
     reads: &["open_now"],
     mode: None,
     draws: FaceDraw::ResponseCurve {

@@ -15,6 +15,7 @@ impl ModuleDescriptor {
             FaceDraw::Bar(_) => self.check_bar_draw(face)?,
             FaceDraw::Lamps(_) => self.check_lamps_draw(face)?,
             FaceDraw::Fork(_) => self.check_fork_draw(face)?,
+            FaceDraw::LevelCurve(draw) => draw.check(self, face)?,
             FaceDraw::TimeTrace(draw) => draw.check(self, face)?,
             FaceDraw::Split(draw) => draw.check(self, face)?,
             FaceDraw::Slopes(draw) => draw.check(self, face)?,
@@ -83,30 +84,7 @@ impl ModuleDescriptor {
                     return Err("a chord keyboard has no handles: its controls set the chord".to_string());
                 }
             }
-            FaceDraw::ResponseCurve {
-                responses,
-                motion,
-                ring,
-                ..
-            } => {
-                if let Some(motion) = motion {
-                    self.check_motion(face, motion)?;
-                }
-                if let Some(ring) = ring {
-                    if !face.reads.contains(&ring.now) {
-                        return Err(format!("a filter that rings reads `{}`", ring.now));
-                    }
-                    if self.param_index(ring.also).is_none() {
-                        return Err(format!("a readout of `{}`: no such parameter", ring.also));
-                    }
-                }
-                if responses.is_empty() {
-                    return Err("a response curve names at least one response".to_string());
-                }
-                if let Some(missing) = responses.iter().find(|r| !self.outputs.iter().any(|p| p.name == **r)) {
-                    return Err(format!("response `{missing}`: no such output"));
-                }
-            }
+            FaceDraw::ResponseCurve { .. } => self.check_response_draw(face)?,
             FaceDraw::Measured { output } => {
                 if !self.outputs.iter().any(|p| p.name == output) {
                     return Err(format!("measures `{output}`: no such output"));
@@ -142,9 +120,6 @@ impl ModuleDescriptor {
                 if let Some(input) = form.input().filter(|i| !self.inputs.iter().any(|p| p.name == *i)) {
                     return Err(format!("ring on input `{input}`: no such input"));
                 }
-                if let Some(gate) = form.running().filter(|g| !self.outputs.iter().any(|p| p.name == *g)) {
-                    return Err(format!("ring that runs with `{gate}`: no such output"));
-                }
                 if let Some(output) = form
                     .outputs()
                     .into_iter()
@@ -162,6 +137,38 @@ impl ModuleDescriptor {
                     ));
                 }
             }
+        }
+        Ok(())
+    }
+
+    /// Checks a response curve: its responses are outputs, how it moves by
+    /// itself, and what it reads where it can ring.
+    fn check_response_draw(&self, face: &FaceSpec) -> Result<(), String> {
+        let FaceDraw::ResponseCurve {
+            responses,
+            motion,
+            ring,
+            ..
+        } = face.draws
+        else {
+            return Ok(());
+        };
+        if let Some(motion) = motion {
+            self.check_motion(face, motion)?;
+        }
+        if let Some(ring) = ring {
+            if !face.reads.contains(&ring.now) {
+                return Err(format!("a filter that rings reads `{}`", ring.now));
+            }
+            if self.param_index(ring.also).is_none() {
+                return Err(format!("a readout of `{}`: no such parameter", ring.also));
+            }
+        }
+        if responses.is_empty() {
+            return Err("a response curve names at least one response".to_string());
+        }
+        if let Some(missing) = responses.iter().find(|r| !self.outputs.iter().any(|p| p.name == **r)) {
+            return Err(format!("response `{missing}`: no such output"));
         }
         Ok(())
     }
@@ -398,8 +405,11 @@ impl ModuleDescriptor {
             return Ok(());
         };
         let reads = match draw {
-            BarDraw::Transport { place, running, .. } => [place, running],
-            BarDraw::Steps { step, .. } => [step, step],
+            BarDraw::Transport { place, running, .. } => [place, running, running],
+            BarDraw::Steps { step, .. } => [step, step, step],
+            BarDraw::Span {
+                place, running, now, ..
+            } => [place, running, now],
         };
         for name in reads {
             if !face.reads.contains(&name) {
@@ -415,7 +425,7 @@ impl ModuleDescriptor {
                 "a bar face stands for `{beat}`, which must be a trigger display"
             ));
         }
-        if let BarDraw::Steps { steps, .. } = draw
+        if let BarDraw::Steps { steps, .. } | BarDraw::Span { bars: steps, .. } = draw
             && self
                 .param_index(steps)
                 .is_none_or(|i| !self.params[i].options.integer || self.params[i].min < 1.0)
@@ -434,6 +444,7 @@ impl ModuleDescriptor {
         let held = match draw {
             BarDraw::Transport { .. } => [None, None],
             BarDraw::Steps { steps, fires, .. } => [Some(steps), fires],
+            BarDraw::Span { bars, .. } => [Some(bars), None],
         };
         if let Some(handle) = face
             .handles
@@ -556,7 +567,7 @@ impl ModuleDescriptor {
 
     /// Checks a curve that moves by itself: a parameter its reading stands in
     /// for, faint curves within the reading's range, one display value for
-    /// each side of a sweep, and for an opening one, with a handle on its
+    /// each side of a sweep, and for an opening one, a place for its
     /// parameter that stands on the curve.
     fn check_motion(&self, face: &FaceSpec, motion: crate::ResponseMotion) -> Result<(), String> {
         if self.param_index(motion.param).is_none() {
@@ -576,7 +587,7 @@ impl ModuleDescriptor {
             ));
         }
         if !stands {
-            return Err(format!("no handle stands on the curve for `{}`", motion.param));
+            return Err(format!("no place stands on the curve for `{}`", motion.param));
         }
         Ok(())
     }

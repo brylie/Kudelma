@@ -10,6 +10,8 @@ use crate::input::grid_input::{BOTH_SCROLL_HINT, CHORD_SCROLL_HINT, GATE_SCROLL_
 use crate::scene::{HoverText, ModuleView, PanelView, WidgetView};
 use kudelma_style::DARK;
 
+mod root;
+
 /// The tile's ID.
 const TILE: u32 = 1;
 /// The grid's widget index: a knob comes first.
@@ -689,7 +691,7 @@ fn the_hints_on_a_grid_that_scrolls() {
     }
     assert_eq!(
         BOTH_SCROLL_HINT,
-        "Click to flip. Drag up or down to change the value. Alt-drag to draw. Shift and the wheel scrolls."
+        "Click to flip. Drag up or down to set the value and turn it on. Alt-drag to draw values. Shift and the wheel scrolls."
     );
     let rig = Rig::new(12);
     let model = CanvasModel::new(&rig.scene, &rig.selected).data(&rig.views);

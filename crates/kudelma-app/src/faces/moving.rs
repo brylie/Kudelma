@@ -101,8 +101,8 @@ pub(super) fn picture(
     })
 }
 
-/// The way of the handle that stands on the curve, over the whole of its
-/// parameter: where it stands, and the curve's height there.
+/// The way of the corner on the curve, over the whole of its parameter: where
+/// it stands, and the curve's height there.
 fn path(
     d: &ModuleDescriptor,
     face: &FaceSpec,
@@ -123,7 +123,7 @@ fn path(
         .collect()
 }
 
-/// The band of a curve that opens, with reduced motion: from the handle's
+/// The band of a curve that opens, with reduced motion: from the set
 /// place to the places it had over the last second, whose lowest and highest
 /// readings are `range`. `None` where it stayed at what is set, or before
 /// the module has run.

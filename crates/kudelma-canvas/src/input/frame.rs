@@ -29,8 +29,6 @@ pub struct FrameCache {
     /// The canvas's text and its layouts. Borrowed only inside each call
     /// that sets text (`kudelma_ui::paint::ListPainter`).
     text: RefCell<Typesetter>,
-    /// Icons view's squares and lines (zoom-to-icons.md).
-    pub(super) icons: RefCell<Option<Arc<Geometry>>>,
 }
 
 impl FrameCache {
@@ -48,9 +46,6 @@ impl CanvasInput {
     /// the overlay, and the camera. Give it to
     /// [`CanvasRenderer::prepare`](crate::CanvasRenderer::prepare).
     pub fn frame(&self, model: &CanvasModel<'_>, size: Size, cache: &FrameCache) -> CanvasFrame {
-        if let Some(frame) = model.icons_frame(self, size, cache) {
-            return frame;
-        }
         let camera = self.camera;
         let mut built = 0_usize;
 
@@ -75,7 +70,7 @@ impl CanvasInput {
         let values = model.values.unwrap_or(&empty);
         // With every tile at the header-and-jacks step, none draws a
         // control or a trace.
-        let any = steps.zoom != Detail::HeaderAndJacks || steps.full.is_some();
+        let any = steps.zoom.has_parts() || steps.full.is_some();
         let controls = any.then(|| {
             let key = BuildKey::new(
                 model.scene.controls_generation(),
@@ -141,10 +136,12 @@ impl CanvasInput {
         });
 
         // A title too small to draw leaves a bar in its place, but on the
-        // focused tile, which draws at Full.
-        let titles = camera.zoom < DARK.detail_zooms().title;
+        // focused tile, which draws at Full, and on a patch's canvas, where
+        // a name never gets that small (zoom.md, rule 8).
+        let titles = !model.has_far() && camera.zoom < DARK.detail_zooms().title;
         let bars = geometry.bars(steps.zoom, titles, steps.full);
-        let overlay = model.overlay_in(self, &cache.lines, camera.visible(size));
+        let mut overlay = model.overlay_in(self, &cache.lines, camera.visible(size));
+        model.draw_join(self, &mut overlay);
         // The overlay is built every frame.
         built += overlay.cables.len() + overlay.arcs.len() + overlay.shapes.len();
         cache.built.set(u32::try_from(built).unwrap_or(u32::MAX));

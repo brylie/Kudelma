@@ -186,7 +186,6 @@ pub(crate) fn outline(
         },
         FacePicture::Taps(picture) => return super::taps::handle_shape(layout, picture, index, place, style),
         FacePicture::Stems(_) => [long, short],
-        FacePicture::Blend(_) => [short, long],
         _ => return Outline::dot(layout.handle_rect(place)),
     };
     Outline::centred(layout.handle_centre(place), size, style.canvas.controls.handle_radius)
@@ -240,7 +239,12 @@ pub(crate) fn marks(
                 style,
             ));
         }
-        _ => shapes.extend(mark.mark(fill, style.surfaces.face_well, style)),
+        picture => {
+            if let FacePicture::Body(body) = picture {
+                shapes.extend(body::opened(layout, body, place, style));
+            }
+            shapes.extend(mark.mark(fill, style.surfaces.face_well, style));
+        }
     }
     shapes
 }
@@ -258,10 +262,7 @@ fn guide(
     match &value.picture {
         // A split's own line is part of the picture, and only its colour
         // follows the handle.
-        // So is a blend's.
-        FacePicture::Splits(_) | FacePicture::Blend(_) => {
-            shapes.push(super::splits::line(layout, place, colour, style))
-        }
+        FacePicture::Splits(_) => shapes.push(super::splits::line(layout, place, colour, style)),
         FacePicture::Stems(_) => shapes.extend(super::stems::level_line(layout, place, style)),
         // From the pivot to where the handle holds the body.
         FacePicture::StateSpace(picture) => {

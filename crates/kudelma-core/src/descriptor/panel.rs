@@ -2231,11 +2231,9 @@ impl ModuleDescriptor {
                     _ => {}
                 }
             } else if let WidgetKind::Face { face, width, height } = widget.kind {
-                if (width == 0 || height == 0)
-                    != matches!(face.draws, FaceDraw::Lamps(_) | FaceDraw::Fork(_) | FaceDraw::Parts(_))
-                {
+                if (width == 0 || height == 0) != face.draws.stands_on_port_rows() {
                     return Err(name(
-                        "a face needs a width and a height; a lamp column, a fork or part cells, on their ports' rows, have neither",
+                        "a face needs a width and a height; a lamp column, a fork, part cells, or a level curve, on their ports' rows, have neither",
                     ));
                 }
                 self.check_face(i, face).map_err(|problem| name(&problem))?;
@@ -2584,7 +2582,10 @@ impl ModuleDescriptor {
         {
             return Err("a response curve that follows the scale needs `whole`, which is given the scale".to_string());
         }
+        // A curve that opens uses the place for the way it takes, with no
+        // handle on it (module-faces.md, A curve that moves by itself).
         if let Some(stand) = face.stand()
+            && face.opens() != Some(stand.param)
             && !face.handles.contains(&crate::Handle::along(stand.param))
         {
             return Err(format!(

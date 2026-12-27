@@ -89,7 +89,6 @@ static PHASE_FACE: FaceSpec = ring_face(
         output: "phase",
         words: "Phase",
         from_transport: false,
-        running: None,
         follows: Some("phase"),
     },
 );

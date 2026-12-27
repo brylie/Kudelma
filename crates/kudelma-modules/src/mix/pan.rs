@@ -6,8 +6,8 @@ use super::stereo::PAN_WORDS;
 use super::stereo_port;
 use super::strip::PanStrip;
 use kudelma_core::{
-    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, FieldDraw, Handle,
-    Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
+    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, FieldDraw, Module,
+    ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
     ProcessContext, SignalType, Widget, input_index, output_index, param_index,
 };
 
@@ -19,10 +19,14 @@ const SIDES: [&str; 2] = ["left", "right"];
 /// stereo field face).
 static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Field,
-    handles: &[Handle::along("pan")],
+    handles: &[],
     reads: &[NOW, SIDES[0], SIDES[1]],
     mode: None,
-    draws: FaceDraw::Field(FieldDraw::Place { now: NOW, sides: SIDES }),
+    draws: FaceDraw::Field(FieldDraw::Place {
+        param: "pan",
+        now: NOW,
+        sides: SIDES,
+    }),
 };
 
 /// `core.mix.pan` (MT-MIX-03): places a sound between left and right.

@@ -2,7 +2,7 @@
 //! of a module that blends two inputs, at every place of its control.
 
 use super::{VOICE_ONE, voices};
-use kudelma_canvas::{BlendPicture, FaceCurve, FacePicture, FaceValue, HandlePlace};
+use kudelma_canvas::{BlendPicture, FaceCurve, FacePicture, FaceValue};
 use kudelma_core::{BlendDraw, Controller, FaceDraw, FaceSpec, ModuleDescriptor, ModuleId, Node};
 
 /// Pieces of a curve: enough that equal power's bend is smooth at the largest
@@ -77,7 +77,12 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
     };
     let params = &node.params;
     let mix = place(d, draw, params);
-    let mut settings = super::settings(d, face, node);
+    let mut settings: Vec<String> = d
+        .param_index(draw.mix)
+        .and_then(|i| node.spec(i))
+        .map(|spec| format!("{} {}", spec.label, super::value_words(&spec, mix)))
+        .into_iter()
+        .collect();
     if let Some((spec, &law)) = d
         .param_index(draw.law)
         .and_then(|i| Some((&d.params[i], params.get(i)?)))
@@ -107,12 +112,6 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
         line: parts.join(" "),
         key: hasher.finish(),
         parts,
-        handles: vec![HandlePlace {
-            x: mix,
-            y: 0.0,
-            shown: true,
-            lifted: None,
-        }],
         curves: vec![FaceCurve {
             name: String::new(),
             output: 0,

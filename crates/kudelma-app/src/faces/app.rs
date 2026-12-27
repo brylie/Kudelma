@@ -346,6 +346,7 @@ impl crate::App {
                 | FaceDraw::Bar(_)
                 | FaceDraw::Lamps(_)
                 | FaceDraw::Fork(_)
+                | FaceDraw::LevelCurve(_)
                 | FaceDraw::Transfer(_)
                 | FaceDraw::Circle(_)
                 | FaceDraw::Field(_)
@@ -353,6 +354,7 @@ impl crate::App {
                 | FaceDraw::Stems(_)
                 | FaceDraw::Waveform(_) => true,
                 FaceDraw::Taps { edge, sweep, .. } => edge.is_some() || sweep.is_some(),
+                FaceDraw::TimeTrace(draw) => draw.gap.is_some(),
                 FaceDraw::NumberLine { .. }
                 | FaceDraw::ResponseCurve { .. }
                 | FaceDraw::Measured { .. }
@@ -362,7 +364,6 @@ impl crate::App {
                 | FaceDraw::Sweep(_)
                 | FaceDraw::Blend(_)
                 | FaceDraw::ChordKeys { .. }
-                | FaceDraw::TimeTrace(_)
                 | FaceDraw::Notes(_)
                 | FaceDraw::Voices(_)
                 | FaceDraw::Parts(_)
@@ -460,7 +461,12 @@ impl crate::App {
             };
             self.session.controller.graph().source_of(to).is_some()
         });
-        time_trace::live_words(d, draw.lines, now, &adds)
+        let mut words = time_trace::live_words(d, draw.lines, now, &adds);
+        if draw.gap.is_some() {
+            let gap = self.session.values.gap_live(module, widget).unwrap_or_default();
+            words.insert(0, format!("{}.", gap.words()));
+        }
+        words
     }
 
     /// A measured face's description: its words from the spectrum now,
@@ -610,6 +616,11 @@ impl crate::App {
                 line.push(fork::now_words(controller, (id, d, face), &live));
                 return Some(line.join(" "));
             }
+            FaceDraw::LevelCurve(draw) => {
+                let live = level_curve::live(controller, (id, node, widget, face), &draw, &self.face_readings());
+                line.push(level_curve::live_words(&draw, &node.params, live.as_ref()));
+                return Some(line.join(" "));
+            }
             FaceDraw::Transfer(_) => {
                 line.push(transfer::live_words(
                     face,
@@ -689,8 +700,8 @@ impl crate::App {
         let mut words = Vec::new();
         let reading = self.session.lights.get(&(id.0, widget, 0)).copied();
         let rate = controller.config().sample_rate;
-        for handle in face.placed_handles() {
-            let Some(along) = d.param_index(handle.along) else {
+        for name in face.banded() {
+            let Some(along) = d.param_index(name) else {
                 continue;
             };
             // What shows: with reduced motion, the last second's range.

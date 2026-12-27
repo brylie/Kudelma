@@ -233,8 +233,8 @@ pub const COLOUR_USES: &[ColourUse] = &[
     // Text on a tile, and a curve widget's line and dots, which lie on
     // the tile's colour in the curve's box: the text floor there covers
     // them (panel-widgets.md, Curve, On a tile). On the canvas's own
-    // colour, it is icons view's names, each in a box of that colour
-    // (zoom-to-icons.md, rule 5).
+    // colour, it is the names under far tiles, each on a box of that colour
+    // (zoom.md, rule 9).
     colour(
         "surfaces.text",
         Use::Text,
@@ -461,6 +461,7 @@ pub const COLOUR_USES: &[ColourUse] = &[
     colour("faces.chain.web", Use::Decoration, NONE),
     colour("faces.body.band", Use::Decoration, NONE),
     colour("faces.body.glow", Use::Decoration, NONE),
+    colour("faces.body.wood", Use::Decoration, NONE),
     // A played beat is also said by its place and the words under the row.
     colour("faces.bar.past", Use::Decoration, NONE),
     colour(

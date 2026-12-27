@@ -35,7 +35,7 @@ Blends two signals. Equal power keeps the loudness of audio steady; linear is ex
 
 11 by 11 grid units.
 
-- Blend face, with handles on **Mix** (`mix`)
+- Blend face
 - Fader: **Mix** (`mix`)
 - Two-way box: **Curve** (`curve`)
 
@@ -45,7 +45,7 @@ Blends two signals. Equal power keeps the loudness of audio steady; linear is ex
 
 Use Crossfade to blend two signals with one control: Mix at 0 is all A and at 1 is all B.
 
-The picture shows how loud A and B are at every place of Mix. Drag the line to set Mix. The two rings show how loud each one is there.
+The picture shows how loud A and B are at every place of Mix. The upright line stands at Mix, and the two rings show how loud each one is there.
 
 The equal power law keeps audio at the same loudness through the middle of the blend. The linear law gives exact in-between values, which suits control signals.
 

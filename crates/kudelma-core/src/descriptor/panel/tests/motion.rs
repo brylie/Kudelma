@@ -4,13 +4,13 @@
 use super::*;
 use crate::{DisplayRange, DisplaySpec, HandleStand, MotionForm, ResponseMotion};
 
-/// Where the test's handle stands: at 1 kHz.
+/// Where the test's place stands: at 1 kHz.
 fn at_one(_: &[f32], _: &crate::ResponseContext<'_>, _: Option<usize>) -> Option<(usize, f32)> {
     Some((0, 1_000.0))
 }
 
 /// The panel check of a module whose curve opens by `param`, with faint
-/// curves at `faint`, `reads` display values, and a handle that stands on it
+/// curves at `faint`, `reads` display values, and a place that stands on it
 /// or not.
 fn check(
     param: &'static str,
@@ -18,10 +18,8 @@ fn check(
     reads: &'static [&'static str],
     stands: bool,
 ) -> Result<(), String> {
-    /// The one handle of the test's face.
-    static HANDLES: [Handle; 1] = [Handle::along("cutoff")];
     let face: &'static FaceSpec = Box::leak(Box::new(FaceSpec {
-        handles: &HANDLES,
+        handles: &[],
         reads,
         draws: FaceDraw::ResponseCurve {
             responses: &["low"],
@@ -66,7 +64,7 @@ fn check(
     module.check_panel()
 }
 
-/// The registry takes a curve that opens with one reading and a handle that
+/// The registry takes a curve that opens with one reading and a place that
 /// stands on it, and refuses each part that is wrong, by name.
 #[test]
 fn the_registry_refuses_each_bad_moving_curve() {
@@ -79,5 +77,5 @@ fn the_registry_refuses_each_bad_moving_curve() {
     refused(check("nothing", &[0.5], READS, true), "`nothing`: no such parameter");
     refused(check("cutoff", &[1.5], READS, true), "lie from 0 to 1");
     refused(check("cutoff", &[0.5], &[], true), "reads 1 display values, not 0");
-    refused(check("cutoff", &[0.5], READS, false), "no handle stands on the curve");
+    refused(check("cutoff", &[0.5], READS, false), "no place stands on the curve");
 }

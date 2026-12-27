@@ -118,10 +118,12 @@ impl FaceValue {
             FacePicture::Wave(picture) if picture.stack.is_some() => style.faces.now,
             FacePicture::Wave(picture) => picture.colour(style),
             FacePicture::StateSpace(picture) => style.signal(picture.signal),
+            FacePicture::Bar(picture) if picture.span => style.signal(kudelma_style::SignalRole::Phase),
             FacePicture::Response
             | FacePicture::Moving(_)
             | FacePicture::Phase
             | FacePicture::Transfer(_)
+            | FacePicture::LevelCurve(_)
             | FacePicture::Sweep(_)
             | FacePicture::Circle(_)
             | FacePicture::Field(_)
@@ -147,11 +149,6 @@ impl FaceValue {
 /// pointer (G13), in its line style (H2): one turned capsule per piece, for
 /// the overlay.
 pub(crate) fn emphasis(layout: &FaceLayout, value: &FaceValue, curve: &FaceCurve, style: &Style) -> Vec<Shape> {
-    // A blend's one handle moves both of its curves, so neither stands out
-    // (module-faces.md, The blend face).
-    if matches!(value.picture, FacePicture::Blend(_)) {
-        return Vec::new();
-    }
     let width = style.faces.curve.focus_width;
     let colour = value.line_colour(style);
     // A contour's line past the plot's edge is cut there, as its picture

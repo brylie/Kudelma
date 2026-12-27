@@ -30,6 +30,7 @@ fn check(step: Option<StepDraw>, handles: &'static [Handle]) -> Result<(), Strin
             range: None,
             marks: crate::no_marks,
             step,
+            gap: None,
         }),
     }));
     let widgets: &'static [Widget] = Box::leak(Box::new([
@@ -50,24 +51,19 @@ fn check(step: Option<StepDraw>, handles: &'static [Handle]) -> Result<(), Strin
     module.check_panel()
 }
 
-/// The registry takes a step answer with one handle along each of its times,
-/// and refuses a bad input, time, or handle, and a handle on a plain trace.
+/// The registry takes a step answer with no handle, and refuses a bad input or
+/// time, and a handle with a step answer and without one.
 #[test]
 fn the_registry_refuses_each_bad_step_answer() {
-    const BOTH: &[Handle] = &[Handle::along("rise"), Handle::along("fall")];
-    assert_eq!(check(Some(STEP), BOTH), Ok(()));
+    const RISE: &[Handle] = &[Handle::along("rise")];
+    assert_eq!(check(Some(STEP), &[]), Ok(()));
     let refused = |step: Option<StepDraw>, handles: &'static [Handle], expected: &str| {
         let error = check(step, handles).unwrap_err();
         assert!(error.contains(expected), "expected {expected:?} in {error}");
     };
-    refused(Some(StepDraw { input: "key", ..STEP }), BOTH, "a step answer to `key`");
+    refused(Some(StepDraw { input: "key", ..STEP }), &[], "a step answer to `key`");
     let times = ["rise", "depth"];
-    refused(Some(StepDraw { times, ..STEP }), BOTH, "a step answer takes `depth`");
-    refused(Some(STEP), const { &[Handle::along("rise")] }, "one handle along each");
-    refused(
-        Some(STEP),
-        const { &[Handle::level("rise"), Handle::level("fall")] },
-        "one handle along each",
-    );
-    refused(None, BOTH, "handles only on a step answer");
+    refused(Some(StepDraw { times, ..STEP }), &[], "a step answer takes `depth`");
+    refused(Some(STEP), RISE, "no handles");
+    refused(None, RISE, "no handles");
 }

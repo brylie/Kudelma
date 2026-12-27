@@ -3,8 +3,7 @@
 //! the module's settings and its display values.
 
 use super::{FaceReadings, VOICE_ONE, voices};
-use crate::chord_words::capitalised;
-use kudelma_canvas::{FacePicture, FaceValue, FieldLive, FieldPicture, HandlePlace};
+use kudelma_canvas::{FacePicture, FaceValue, FieldLive, FieldPicture};
 use kudelma_core::{Controller, FaceDraw, FaceSpec, FieldDraw, ModuleDescriptor, ModuleId, Node};
 
 /// How far the place or the width in use must be from the set one, as a share
@@ -14,25 +13,27 @@ const APART: f32 = 0.01;
 /// The words while nothing comes in.
 const SILENT: &str = "No input.";
 
-/// The value of the face's one handle at `params`, as a share of its range.
-fn share(d: &ModuleDescriptor, face: &FaceSpec, params: &[f32]) -> f32 {
-    let index = face.handles.first().and_then(|handle| d.param_index(handle.along));
+/// The value of the parameter that `draw` shows at `params`, as a share of
+/// its range.
+fn share(d: &ModuleDescriptor, draw: FieldDraw, params: &[f32]) -> f32 {
+    let index = d.param_index(draw.param());
     index.map_or(0.0, |index| d.params[index].normalize(params[index]))
 }
 
-/// The still picture and its words: the one value the handle sets.
+/// The still picture and its words: the one value the knob sets.
 pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceValue {
     use std::hash::{Hash, Hasher};
     let FaceDraw::Field(draw) = face.draws else {
         return FaceValue::default();
     };
-    let at = share(d, face, &node.params);
+    let at = share(d, draw, &node.params);
     let wide = matches!(draw, FieldDraw::Wide { .. });
-    let settings = super::settings(d, face, node).join(", ");
-    let parts = vec![
-        format!("{}.", super::name(d, face, &node.params)),
-        format!("{}.", capitalised(&settings)),
-    ];
+    let setting = d
+        .param_index(draw.param())
+        .and_then(|index| Some((node.spec(index)?, node.params[index])))
+        .map(|(spec, value)| format!("{} {}.", spec.label, super::value_words(&spec, value)));
+    let mut parts = vec![format!("{}.", super::name(d, face, &node.params))];
+    parts.extend(setting);
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     parts.hash(&mut hasher);
     at.to_bits().hash(&mut hasher);
@@ -40,12 +41,6 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
         line: parts.join(" "),
         key: hasher.finish(),
         parts,
-        handles: vec![HandlePlace {
-            x: if wide { 0.5 } else { at },
-            y: at,
-            shown: true,
-            lifted: None,
-        }],
         picture: FacePicture::Field(if wide {
             FieldPicture::Wide {
                 reach: at,
@@ -60,14 +55,8 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
 
 /// The band's edge at the modulated values, to draw dashed; empty where it
 /// lies on the set one, and for a track, whose white mark says it.
-pub(crate) fn live_points(
-    d: &ModuleDescriptor,
-    face: &FaceSpec,
-    draw: FieldDraw,
-    set: &[f32],
-    live: &[f32],
-) -> Vec<[f32; 2]> {
-    let (set, live) = (share(d, face, set), share(d, face, live));
+pub(crate) fn live_points(d: &ModuleDescriptor, draw: FieldDraw, set: &[f32], live: &[f32]) -> Vec<[f32; 2]> {
+    let (set, live) = (share(d, draw, set), share(d, draw, live));
     if matches!(draw, FieldDraw::Place { .. }) || (set - live).abs() < APART {
         return Vec::new();
     }
@@ -92,18 +81,18 @@ pub(crate) fn live(
     let level = |name| crate::live::normalise(read(id, widget, face, name, readings).unwrap_or(0.0));
     let d = node.descriptor;
     match draw {
-        FieldDraw::Place { now, sides } => {
+        FieldDraw::Place { now, sides, .. } => {
             let place = read(id, widget, face, now, readings).and_then(|value| {
-                let index = d.param_index(face.handles.first()?.along)?;
+                let index = d.param_index(draw.param())?;
                 Some(d.params[index].normalize(value))
             });
             FieldLive {
-                now: Some(place.unwrap_or_else(|| share(d, face, &node.params))),
+                now: Some(place.unwrap_or_else(|| share(d, draw, &node.params))),
                 levels: sides.map(level),
                 mono: false,
             }
         }
-        FieldDraw::Wide { mid, side } => {
+        FieldDraw::Wide { mid, side, .. } => {
             let levels = [mid, side].map(level);
             FieldLive {
                 now: None,
@@ -116,7 +105,7 @@ pub(crate) fn live(
 
 /// What the module does now, in words: the place where it differs from the
 /// set one, and the levels.
-pub(crate) fn live_words(node: &Node, face: &FaceSpec, draw: FieldDraw, live: &FieldLive) -> String {
+pub(crate) fn live_words(node: &Node, draw: FieldDraw, live: &FieldLive) -> String {
     let d = node.descriptor;
     let db = |level: f32| {
         if level > 0.0 {
@@ -126,9 +115,9 @@ pub(crate) fn live_words(node: &Node, face: &FaceSpec, draw: FieldDraw, live: &F
         }
     };
     let mut words = Vec::new();
-    let set = share(d, face, &node.params);
+    let set = share(d, draw, &node.params);
     if let Some(now) = live.now.filter(|now| (now - set).abs() >= APART)
-        && let Some(index) = face.handles.first().and_then(|handle| d.param_index(handle.along))
+        && let Some(index) = d.param_index(draw.param())
     {
         let spec = &d.params[index];
         words.push(format!("Now {}.", super::value_words(spec, spec.denormalize(now))));
@@ -153,7 +142,7 @@ pub(super) fn whole_line(
 ) -> String {
     let d = node.descriptor;
     let now = live((id, node), widget, face, draw, readings);
-    let mut words = vec![value(d, face, node).line, live_words(node, face, draw, &now)];
+    let mut words = vec![value(d, face, node).line, live_words(node, draw, &now)];
     if voices(controller, id) > 1 {
         words.push(VOICE_ONE.to_string());
     }

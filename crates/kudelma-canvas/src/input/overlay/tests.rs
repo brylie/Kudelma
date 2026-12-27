@@ -397,6 +397,7 @@ fn learn_mode_keeps_the_focus_ring_outermost() {
 #[test]
 fn an_armed_and_focused_list_has_a_bar_at_each_end() {
     let select = widget(WidgetViewKind::Select {
+        words: Default::default(),
         icons: Vec::new(),
         held: &[],
         name: crate::NameSide::Above,
@@ -597,9 +598,8 @@ fn the_row_marks_take_the_one_box() {
                     (true, true, false),
                     (true, true, true),
                 ] {
-                    // Far out only the focused tile draws its rows; an
-                    // unfocused one rings the jack (the next test).
-                    if !focus && detail(zoom) == Detail::HeaderAndJacks {
+                    // Far out no tile draws its rows (zoom.md, rule 7).
+                    if detail(zoom) == Detail::Far {
                         continue;
                     }
                     let mut model = CanvasModel::new(&scene, &none).focused_port(focus.then_some(port));
@@ -649,10 +649,9 @@ fn the_row_marks_take_the_one_box() {
     }
 }
 
-/// At the header-and-jacks step the row is not drawn, so hover rings the
-/// jack, outside where its activity ring sits: a mark only, at its tokens'
-/// gap and width on screen. The activity ring is not drawn there, but on
-/// the focused tile, which is at Full (visual-system.md, Jacks).
+/// Where a tile draws no rows, a mark on a port rings its jack, outside
+/// where its activity ring sits, at its tokens' gap and width on screen. The
+/// activity ring is not drawn there (visual-system.md, Jacks).
 #[test]
 fn far_out_hover_rings_the_jack_and_the_activity_ring_drops() {
     let scene = pair();
@@ -662,7 +661,7 @@ fn far_out_hover_rings_the_jack_and_the_activity_ring_drops() {
         output: true,
         index: 0,
     };
-    for zoom in [MIN_ZOOM, READABLE_ZOOM.next_down()] {
+    for zoom in [MIN_ZOOM, DARK.detail_zooms().far.next_down()] {
         let mut model = CanvasModel::new(&scene, &none);
         model.activity = vec![(1, 0)];
         let state = CanvasInput {
@@ -685,10 +684,9 @@ fn far_out_hover_rings_the_jack_and_the_activity_ring_drops() {
         let mut focused = focused;
         focused.activity = vec![(1, 0)];
         let overlay = focused.overlay(&at(zoom), &LinesCache::default());
-        assert_eq!(
-            ringed(&overlay, DARK.roles.light_on).len(),
-            1,
-            "the focused tile's at {zoom}"
+        assert!(
+            ringed(&overlay, DARK.roles.light_on).is_empty(),
+            "nor on the focused tile at {zoom}"
         );
     }
 }

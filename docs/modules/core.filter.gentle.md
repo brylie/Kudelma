@@ -53,7 +53,7 @@ Low-pass and High-pass come from the same cutoff, so together they split a signa
 
 ## The picture
 
-The two halves cross at the cutoff. Drag the crossing sideways to move it. A half with no cable is thin and grey.
+The two halves cross at the cutoff. A half with no cable is thin and grey.
 
 ## Following the note
 

@@ -615,7 +615,7 @@ pub static CROSSFADE: ModuleDescriptor = ModuleDescriptor {
 /// blend face).
 static CROSSFADE_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
     kind: kudelma_core::FaceKind::Blend,
-    handles: &[kudelma_core::Handle::along("mix")],
+    handles: &[],
     reads: &[],
     mode: None,
     draws: kudelma_core::FaceDraw::Blend(kudelma_core::BlendDraw {

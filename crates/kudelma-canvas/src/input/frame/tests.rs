@@ -57,7 +57,7 @@ fn at_zoom(model: &CanvasModel<'_>, zoom: f32) -> CanvasInput {
 }
 
 /// A frame carries the camera and the cable opacity, and draws controls at
-/// Full and Reduced but not at the header-and-jacks step.
+/// Full and Reduced but not far out, where no bar stands in for a name.
 #[test]
 fn a_frame_carries_the_camera_and_the_detail_the_zoom_shows() {
     let scene = scene();
@@ -78,7 +78,7 @@ fn a_frame_carries_the_camera_and_the_detail_the_zoom_shows() {
 
     let far = at_zoom(&model, 0.2).frame(&model, size, &FrameCache::default());
     assert!(far.controls.is_none());
-    assert!(!far.bars.is_empty(), "a bar stands in for the title");
+    assert!(far.bars.is_empty(), "the icon is what shows");
 }
 
 /// With the same cache, a second frame reuses the scene's shapes and the
@@ -384,10 +384,8 @@ fn two_tiles() -> Scene {
 /// Every cache whose content depends on the step keys on the step and on
 /// the focused tile (visual-system.md, Level of detail): a focus move at
 /// Reduced rebuilds the traces, where the newly focused tile draws in
-/// full, and not the controls, which draw the same at Full and Reduced. At
-/// the header-and-jacks step it rebuilds the controls, which only the
-/// focused tile draws, and the title bars, which it leaves out. A second
-/// frame with nothing changed rebuilds nothing.
+/// full, and not the controls, which draw the same at Full and Reduced. Far
+/// out no tile draws either, so it rebuilds nothing.
 #[test]
 fn a_focus_move_rebuilds_only_what_its_step_draws() {
     let scene = two_tiles();
@@ -409,26 +407,16 @@ fn a_focus_move_rebuilds_only_what_its_step_draws() {
     let again = frame(2, 0.6, &cache);
     assert!(same(&moved.controls, &again.controls) && same(&moved.traces, &again.traces));
 
-    let cache = FrameCache::default();
     let first = frame(1, 0.3, &cache);
     let moved = frame(2, 0.3, &cache);
-    assert!(!same(&first.controls, &moved.controls), "far out: the controls rebuild");
-    assert_ne!(
-        first.bars, moved.bars,
-        "far out: the title bars leave the focused tile out"
+    assert!(
+        first.controls.is_none() && moved.controls.is_none(),
+        "far out: no controls"
     );
-    let again = frame(2, 0.3, &cache);
-    assert!(same(&moved.controls, &again.controls) && same(&moved.traces, &again.traces));
-    assert!(Arc::ptr_eq(&moved.geometry, &again.geometry));
-    // Only the focused tile draws its knob far out.
-    // An arc's first number is its centre's x.
-    let knob_at = |frame: &CanvasFrame| {
-        let arcs = &frame.controls.as_ref().unwrap().arcs;
-        arcs.first()
-            .map(|arc| bytemuck::cast_slice::<_, f32>(std::slice::from_ref(arc))[0])
-    };
-    assert!(knob_at(&moved).is_some_and(|x| x > 400.0), "tile 2's knob");
-    assert!(knob_at(&first).is_some_and(|x| x < 400.0), "tile 1's knob");
+    assert!(
+        Arc::ptr_eq(&first.geometry, &moved.geometry),
+        "far out: nothing rebuilds"
+    );
 }
 
 /// Reduced motion turned on or off changes the next frame's pictures: the

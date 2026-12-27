@@ -4,13 +4,13 @@
 //! sweep, so the picture is the sound.
 
 use super::{HIGHEST_SHARE, LOWEST_HZ, PHASER, Phaser, held, spoken_line, stage_count, swept_hz};
-use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, MotionForm, ResponseAxis, ResponseContext, ResponseMotion};
+use kudelma_core::{FaceDraw, FaceKind, FaceSpec, MotionForm, ResponseAxis, ResponseContext, ResponseMotion};
 use kudelma_dsp::filter::phaser::{MOST_FEEDBACK, loop_turned_hz, mixed_db, phase, turned_hz};
 
-/// The face: the curve with one handle, for Centre and Feedback.
+/// The face: the curve where the sweep is.
 pub(super) static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::ResponseCurve,
-    handles: &[Handle::both("centre", "feedback")],
+    handles: &[],
     reads: &["sweep_left", "sweep_right"],
     mode: None,
     draws: FaceDraw::ResponseCurve {

@@ -44,7 +44,7 @@ Sweeps a chain of all-pass stages and mixes it with the dry sound, so notches mo
 
 22 by 14 grid units.
 
-- Response curve face, with handles on **Centre** (`centre`), **Feedback** (`feedback`)
+- Response curve face
 - Select: **Stages** (`stages`)
 - Two-way box: **Rate mode** (`rate_mode`)
 - Select: **Note length** (`note`)
@@ -68,7 +68,7 @@ Use the Phaser to make a held sound swirl. It cuts a few narrow notches into the
 
 The curve shows which frequencies pass now, and it moves with the sweep. The two faint curves are the ends of the sweep. The strip on top shows the phase the stages turn, with a dot wherever the copy is opposite to the sound that came in. With Feedback at 0, each dot is a notch.
 
-The solid line is the left side and the dashed one is the right. The curve shows the sound before Output. Drag the handle sideways for Centre, and up or down for Feedback.
+The solid line is the left side and the dashed one is the right. The curve shows the sound before Output.
 
 ## Example patch
 

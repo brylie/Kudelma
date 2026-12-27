@@ -36,6 +36,9 @@ impl FaceLayout {
             _ => 0.0,
         };
         layout.plot.height = (layout.plot.height - band).max(0.0);
+        if matches!(face.archetype, Archetype::LevelCurve { .. }) {
+            layout.plot = level_curve::plot(rect);
+        }
         // Over bars, the wave has the bars' own edges, and a row under it
         // for its words.
         if face.bars_below > 0 {
@@ -159,6 +162,7 @@ impl FaceLayout {
             | Archetype::Lamps { .. }
             | Archetype::Parts { .. }
             | Archetype::Fork { .. }
+            | Archetype::LevelCurve { .. }
             | Archetype::Voices
             | Archetype::Fan
             | Archetype::TimeTrace { .. }
@@ -180,7 +184,7 @@ impl FaceLayout {
             | Archetype::Sweep
             | Archetype::Blend
             | Archetype::Circle
-            | Archetype::Field { .. }
+            | Archetype::Field
             | Archetype::Notes => Self::new(rect, face),
         }
     }
@@ -277,7 +281,6 @@ impl FaceLayout {
             Archetype::Waveform => wave::handle_centre(self, place),
             Archetype::Body { round: true } => body::handle_centre(self, place),
             Archetype::Sweep => sweep::handle_centre(self, place),
-            Archetype::Field { wide } => field::handle_centre(self, place, wide),
             Archetype::Notes => notes::handle_point(self, place),
             Archetype::ResponseCurve
             | Archetype::SweptResponse
@@ -285,6 +288,7 @@ impl FaceLayout {
             | Archetype::Lamps { .. }
             | Archetype::Parts { .. }
             | Archetype::Fork { .. }
+            | Archetype::LevelCurve { .. }
             | Archetype::Voices
             | Archetype::Fan
             | Archetype::TimeTrace { .. }
@@ -302,6 +306,7 @@ impl FaceLayout {
             | Archetype::Slopes
             | Archetype::Blend
             | Archetype::Circle
+            | Archetype::Field
             | Archetype::Transfer { .. } => self.at(place.x, place.y),
         }
     }

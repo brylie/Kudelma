@@ -6,8 +6,9 @@ use crate::math;
 use crate::math::{DEFAULT_RANGE, line_face};
 use kudelma_core::signal::hold_finite;
 use kudelma_core::{
-    Channels, FaceSpec, Handle, LineForm, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamRange,
-    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, param_index,
+    Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, LevelCurveDraw, LineForm,
+    Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamRange, ParamSpec, PortDefault, PortIo, PortSpec,
+    ProcessContext, SignalType, Widget, param_index,
 };
 use kudelma_rt::Smoothed;
 
@@ -84,14 +85,23 @@ pub static AMP: ModuleDescriptor = ModuleDescriptor {
         Box::new(Amp {
             gain: Smoothed::new(1.0, config.sample_rate, AMP.params[Amp::GAIN].options.smooth_seconds),
             exponential: false,
+            level: 0.0,
         })
     }),
     // The list at the left end of the row of the knob it changes.
     panel: Panel::new(10, 3, &[
+            Widget::face(0, 0, 0, 0, &AMP_FACE),
             Widget::two_way(0, 0, "response").wide(7),
             Widget::knob(7, 0, "gain"),
         ]),
-    displays: &[],
+    displays: &[DisplaySpec {
+        name: "level",
+        label: "Level",
+        description: "The level each voice has now, before the response curve.",
+        kind: DisplayKind::Voices,
+        range: DisplayRange::UNIT,
+        text: None,
+    }],
     data: &[],
     roles: &[],
 };
@@ -100,6 +110,9 @@ pub static AMP: ModuleDescriptor = ModuleDescriptor {
 struct Amp {
     gain: Smoothed,
     exponential: bool,
+    /// The level at the last frame, for the face's dot. The sound does not
+    /// read it.
+    level: f32,
 }
 
 impl Amp {
@@ -109,9 +122,12 @@ impl Amp {
     /// The factor for a level: 0 below zero, the chosen curve up to 1, and
     /// the level itself above 1 in both responses, so the exponential curve
     /// meets the linear one at 1 and goes on as it does (audit A-04).
-    fn curve(&self, level: f32) -> f32 {
+    ///
+    /// The face draws this same function (module-faces.md, The level curve
+    /// in a port row).
+    fn curve(exponential: bool, level: f32) -> f32 {
         let level = level.max(0.0);
-        if !self.exponential || level >= 1.0 {
+        if !exponential || level >= 1.0 {
             level
         } else if level == 0.0 {
             // The curve never reaches zero, so silence is set apart.
@@ -136,13 +152,23 @@ impl Module for Amp {
             let finite = input.is_finite() && level.is_finite();
             // With no cable `level` reads its default, 1, which the curve
             // keeps at 1 (unity gain).
-            let level = self.curve(level);
+            let level = Self::curve(self.exponential, level);
             let gain = modulated.at_or(i, self.gain.tick());
             *out = if finite {
                 hold_finite(hold_finite(input * hold_finite(level)) * gain)
             } else {
                 input * level * gain
             };
+        }
+        if let Some(&level) = level.last() {
+            self.level = if level.is_finite() { level.max(0.0) } else { 0.0 };
+        }
+    }
+
+    /// Voice values (telemetry.md): this voice's level.
+    fn displays(&self, values: &mut [f32]) {
+        if let [level] = values {
+            *level = self.level;
         }
     }
 
@@ -161,8 +187,26 @@ impl Module for Amp {
     fn reset(&mut self) {
         let target = self.gain.target();
         self.gain.reset(target);
+        self.level = 0.0;
     }
 }
+
+/// The Amplifier's face: how Level sets the loudness, in Level's own port row
+/// (module-faces.md, The level curve in a port row).
+static AMP_FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::LevelCurve,
+    handles: &[],
+    reads: &["level"],
+    mode: Some("response"),
+    draws: FaceDraw::LevelCurve(LevelCurveDraw {
+        port: "level",
+        curve: |params, level| Amp::curve(params[Amp::RESPONSE] >= 0.5, level) * params[Amp::GAIN],
+        // Gain's highest value, about +6 dB.
+        top: 2.0,
+        gain: "gain",
+        level: "level",
+    }),
+};
 
 /// `core.level.clamp` (MT-LEVEL-05): limits a signal to a range.
 pub static CLAMP: ModuleDescriptor = ModuleDescriptor {
@@ -765,7 +809,7 @@ pub static SLEW: ModuleDescriptor = ModuleDescriptor {
 /// (module-faces.md, The step answer).
 static SLEW_FACE: FaceSpec = FaceSpec {
     kind: kudelma_core::FaceKind::TimeTrace,
-    handles: &[kudelma_core::Handle::along("rise"), kudelma_core::Handle::along("fall")],
+    handles: &[],
     reads: &[],
     mode: None,
     draws: kudelma_core::FaceDraw::TimeTrace(kudelma_core::TraceDraw {
@@ -779,6 +823,7 @@ static SLEW_FACE: FaceSpec = FaceSpec {
             input: "in",
             times: ["rise", "fall"],
         }),
+        gap: None,
     }),
 };
 

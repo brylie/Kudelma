@@ -196,6 +196,7 @@ static MUL_FACE: FaceSpec = FaceSpec {
         range: None,
         marks: kudelma_core::no_marks,
         step: None,
+        gap: None,
     }),
 };
 

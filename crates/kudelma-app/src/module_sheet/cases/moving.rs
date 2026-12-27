@@ -5,7 +5,7 @@ use super::Case;
 use super::Set::{Choice, Number};
 
 /// The Phaser's sweep: with both sides apart and together, its most and
-/// fewest notches, Feedback at both ends, and its handle.
+/// fewest notches, and Feedback at one end.
 pub(super) const PHASER: &[Case] = &[
     Case::of("Sweeping, the default", &[]).driven(),
     Case::of("Stereo offset 0: one line", &[("stereo_offset", Number(0.0))]).driven(),
@@ -18,7 +18,7 @@ pub(super) const PHASER: &[Case] = &[
         "Mix 100%: no notches",
         &[("mix", Number(1.0)), ("feedback", Number(0.0))],
     ),
-    Case::of("Notes, the handle focused", &[("rate_mode", Choice("Notes"))]).focused("centre"),
+    Case::of("Notes", &[("rate_mode", Choice("Notes"))]),
 ];
 
 /// Low-Pass Gate held open, struck, and in its two other modes.
@@ -31,11 +31,9 @@ pub(super) const LOW_PASS_GATE: &[Case] = &[
     Case::of(
         "Filter only, 40%",
         &[("mode", Choice("Filter only")), ("open", Number(0.4))],
-    )
-    .hovered("open"),
+    ),
     Case::of(
         "Amplifier only, 40%",
         &[("mode", Choice("Amplifier only")), ("open", Number(0.4))],
-    )
-    .focused("open"),
+    ),
 ];

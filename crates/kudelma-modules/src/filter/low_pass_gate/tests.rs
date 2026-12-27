@@ -249,11 +249,11 @@ fn the_face_draws_the_level_the_gate_passes() {
     }
 }
 
-/// The handle stands at the corner the filter uses: 20 Hz closed, and half
+/// The curve's place stands at the corner the filter uses: 20 Hz closed, and half
 /// way up the axis, in octaves, at half open.
 #[test]
-fn the_handle_stands_at_the_corner() {
-    let stand = FACE.stand().expect("a handle on the curve");
+fn the_place_stands_at_the_corner() {
+    let stand = FACE.stand().expect("a place on the curve");
     let context = kudelma_core::ResponseContext::from(RATE);
     for (open, corner) in [(0.0, 20.0), (0.5, 632.46), (1.0, 20_000.0)] {
         let params = params_with(LOW_PASS_GATE.params, &[(LowPassGate::OPEN, open)]);

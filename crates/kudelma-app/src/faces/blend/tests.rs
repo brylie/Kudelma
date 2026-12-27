@@ -44,11 +44,11 @@ fn the_two_laws_meet_at_their_own_height() {
     }
 }
 
-/// The handle stands on the floor at Mix, and the rings on both curves there.
+/// The rings stand on both curves at Mix, and the face has no handle.
 #[test]
 fn the_line_stands_at_mix() {
     let (value, picture) = at(0.25, true);
-    assert_eq!((value.handles[0].x, value.handles[0].y), (0.25, 0.0));
+    assert!(value.handles.is_empty());
     assert_eq!(picture.crossings, [[0.25, 0.75], [0.25, 0.25]]);
     assert_eq!(picture.names, ["A", "B"]);
 }
@@ -70,8 +70,6 @@ fn the_words_say_how_loud_each_input_is() {
 /// one.
 #[test]
 fn a_modulated_mix_draws_its_line() {
-    let params = |mix| at(mix, true).0.handles[0].x;
-    assert_eq!(params(0.25), 0.25);
     let (set, live) = ([0.25, 1.0], [0.75, 1.0]);
     assert!(live_points(&CROSSFADE, draw(), &set, &set).is_empty());
     assert_eq!(live_points(&CROSSFADE, draw(), &set, &live), [[0.75, 0.0], [0.75, 1.0]]);

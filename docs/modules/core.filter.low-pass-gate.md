@@ -38,7 +38,7 @@ Closes a low-pass filter and an amplifier together with one control, so a sound 
 
 13 by 12 grid units.
 
-- Response curve face, with handles on **Open** (`open`)
+- Response curve face
 - Select: **Mode** (`mode`)
 - Knob: **Open** (`open`)
 - Knob: **Decay** (`decay`)
@@ -58,7 +58,7 @@ Filter only keeps the level and moves only the brightness. Amplifier only keeps 
 
 ## The picture
 
-The solid curve is the gate at the Open you set. The grey line is the way the filter's cutoff goes as the gate opens: up and to the right, louder and brighter. Drag the handle along it to open the gate. The faint curves show the gate at 30, 60, and 100% open: brighter and louder together. The dashed curve shows how far the gate is open now, after a strike or an envelope.
+The solid curve is the gate at the Open you set. The grey line is the way the filter's cutoff goes as the gate opens: up and to the right, louder and brighter. The faint curves show the gate at 30, 60, and 100% open: brighter and louder together. The dashed curve shows how far the gate is open now, after a strike or an envelope.
 
 ## Example patch
 

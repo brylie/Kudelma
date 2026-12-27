@@ -20,18 +20,18 @@ fn at(d: &'static ModuleDescriptor, value: f32, reads: &[f32]) -> (FaceValue, Fi
         readings.reads.insert((id.0, widget, index), read);
     }
     let live = live((id, &node), widget, face, draw, &readings);
-    let words = live_words(&node, face, draw, &live);
+    let words = live_words(&node, draw, &live);
     (super::value(d, face, &node), live, words)
 }
 
-/// Pan's handle runs along the track. Its white mark always stands where the
+/// Pan's white mark always stands where the
 /// sound sits, from the first frame, and the word "now" shows only while that
 /// differs from the set place.
 #[test]
 fn the_mark_stands_where_the_sound_sits() {
     let (value, live, words) = at(&PAN, 0.2, &[0.5, 1.0, 0.1]);
     assert_eq!(value.line, "Pan stereo field. Pan R 20%.");
-    assert!((value.handles[0].x - 0.6).abs() < 1e-6);
+    assert!(value.handles.is_empty());
     assert!((live.now.unwrap() - 0.75).abs() < 1e-6);
     assert_eq!(words, "Now R 50%. Left 0 dB, right \u{2212}20 dB.");
     let (_, live, words) = at(&PAN, 0.2, &[0.2, 1.0, 0.0]);
@@ -59,7 +59,10 @@ fn silence_is_not_mono() {
 fn a_sound_with_no_side_part_is_mono() {
     let (value, live, words) = at(&WIDTH, 1.2, &[0.5, 0.0]);
     assert_eq!(value.line, "Width stereo field. Width 120%.");
-    assert!((value.handles[0].y - 0.6).abs() < 1e-6);
+    let FacePicture::Field(FieldPicture::Wide { reach, .. }) = value.picture else {
+        panic!("a band");
+    };
+    assert!((reach - 0.6).abs() < 1e-6);
     assert!(live.mono);
     assert_eq!(words, "Mono.");
     let (_, live, words) = at(&WIDTH, 1.2, &[0.5, 0.1]);
@@ -76,7 +79,7 @@ fn a_modulated_width_dashes_the_band_in_use() {
         let FaceDraw::Field(draw) = face.draws else {
             panic!("a stereo field face");
         };
-        live_points(d, face, draw, &[set], &[live])
+        live_points(d, draw, &[set], &[live])
     };
     assert_eq!(points(&WIDTH, 1.0, 1.5), [[0.0, 0.75], [1.0, 0.75]]);
     assert!(points(&WIDTH, 1.0, 1.0).is_empty());

@@ -2,9 +2,9 @@
 
 use crate::{
     CurveLines, CutoffLine, FaceBar, FaceBlend, FaceBody, FaceChain, FaceCircle, FaceContour, FaceCurve, FaceFan,
-    FaceField, FaceFork, FaceHandle, FaceKeys, FaceLamp, FaceLegend, FaceLevels, FaceLine, FaceMinimums, FaceMotion,
-    FaceNotes, FaceParts, FacePartsMeter, FacePortMeter, FaceRing, FaceRows, FaceSings, FaceSlice, FaceSplits,
-    FaceStack, FaceState, FaceStems, FaceTaps, FaceTrace, FaceVoices, FaceWell, Faces,
+    FaceField, FaceFork, FaceHandle, FaceKeys, FaceLamp, FaceLegend, FaceLevelCurve, FaceLevels, FaceLine,
+    FaceMinimums, FaceMotion, FaceNotes, FaceParts, FacePartsMeter, FacePortMeter, FaceRing, FaceRows, FaceSings,
+    FaceSlice, FaceSplits, FaceStack, FaceState, FaceStems, FaceTaps, FaceTrace, FaceVoices, FaceWell, Faces,
 };
 
 use super::hex;
@@ -148,6 +148,11 @@ pub(crate) const FACES: Faces = Faces {
         bead: 2.0,
         strings: [1.5, 4.0],
         mallet: 0.6,
+        wood: hex(0x4A4F59),
+        head: [13.0, 6.0],
+        head_soft: 0.28,
+        stick: 2.0,
+        stick_long: 44.0,
     },
     contour: FaceContour {
         dot: 9.0,
@@ -178,6 +183,7 @@ pub(crate) const FACES: Faces = Faces {
         now: hex(0x8A6E3A),
         edge: 2.0,
         handle_cell: 12.0,
+        wide: 40.0,
     },
     levels: FaceLevels {
         body: hex(0x8A682D),
@@ -216,7 +222,7 @@ pub(crate) const FACES: Faces = Faces {
     blend: FaceBlend {
         ring: 8.0,
         ring_line: 1.5,
-        name: 16.0,
+        name: 19.0,
     },
     motion: FaceMotion {
         strip: 18.0,
@@ -244,6 +250,15 @@ pub(crate) const FACES: Faces = Faces {
         unity_tick: 5.0,
         word: 12.0,
         word_gap: 4.0,
+    },
+    level_curve: FaceLevelCurve {
+        width: 92.0,
+        edge: 10.0,
+        clear: 4.0,
+        least: [60.0, 30.0],
+        inset: [5.0, 4.0],
+        fill: 0.16,
+        dot: 8.0,
     },
     // As wide as the port row's meter with its light.
     parts_meter: FacePartsMeter {
@@ -300,6 +315,7 @@ pub(crate) const FACES: Faces = Faces {
         edge_width: 1.5,
         edge_clear: 4.0,
         span_alpha: 0.10,
+        now: 7.0,
     },
     state: FaceState {
         shape: 0.25,

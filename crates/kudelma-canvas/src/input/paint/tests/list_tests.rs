@@ -9,6 +9,7 @@ use super::*;
 fn an_open_choice_list_paints_in_its_own_layer_over_the_tile_text() {
     let scene = scene(vec![widget(
         WidgetViewKind::Select {
+            words: Default::default(),
             icons: Vec::new(),
             held: &[],
             name: crate::NameSide::Above,
@@ -77,6 +78,7 @@ fn a_list_that_leaves_choices_out_ticks_the_chosen_one() {
     let options: Vec<String> = ["A", "B", "C", "D"].map(String::from).into();
     let scene = scene(vec![widget(
         WidgetViewKind::Select {
+            words: Default::default(),
             icons: Vec::new(),
             held: &[0, 1],
             name: crate::NameSide::Above,
@@ -130,6 +132,7 @@ fn a_list_shows_its_choices_icons() {
     let icons: Vec<kudelma_style::Icon> = vec![("M1 1L15 15", ""), ("M1 15L15 1", "")];
     let scene = scene(vec![widget(
         WidgetViewKind::Select {
+            words: Default::default(),
             held: &[],
             icons: icons.clone(),
             name: crate::NameSide::Above,

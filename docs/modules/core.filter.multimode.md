@@ -57,7 +57,7 @@ Use Multimode Filter to make a sound darker, thinner, or narrower. Low-pass, Ban
 
 ## The picture
 
-All four curves show at once. The ones you have a cable on are bright, and the others are thin and grey. Drag the handle sideways for Cutoff, and up or down for Resonance.
+All four curves show at once. The ones you have a cable on are bright, and the others are thin and grey.
 
 ## Following the note
 

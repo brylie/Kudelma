@@ -52,22 +52,18 @@ fn check(draw: BlendDraw, handles: &'static [Handle]) -> Result<(), String> {
     module.check_panel()
 }
 
-/// The registry takes a blend face with one handle along its control, and
-/// refuses a bad input, control, law, or handle, each by name.
+/// The registry takes a blend face with no handle, and refuses a bad input,
+/// control, or law, and any handle, each by name.
 #[test]
 fn the_registry_refuses_each_bad_blend_face() {
-    const MIX: &[Handle] = &[Handle::along("mix")];
-    assert_eq!(check(DRAW, MIX), Ok(()));
+    assert_eq!(check(DRAW, &[]), Ok(()));
     let refused = |draw: BlendDraw, handles: &'static [Handle], expected: &str| {
         let error = check(draw, handles).unwrap_err();
         assert!(error.contains(expected), "expected {expected:?} in {error}");
     };
     let inputs = ["a", "c"];
-    refused(BlendDraw { inputs, ..DRAW }, MIX, "a blend of `c`");
-    let wide: &'static [Handle] = const { &[Handle::along("wide")] };
-    refused(BlendDraw { mix: "wide", ..DRAW }, wide, "a blend by `wide`");
-    refused(BlendDraw { law: "wide", ..DRAW }, MIX, "a blend's law `wide`");
-    refused(DRAW, &[], "one handle");
-    refused(DRAW, const { &[Handle::level("mix")] }, "one handle");
-    refused(DRAW, wide, "one handle");
+    refused(BlendDraw { inputs, ..DRAW }, &[], "a blend of `c`");
+    refused(BlendDraw { mix: "wide", ..DRAW }, &[], "a blend by `wide`");
+    refused(BlendDraw { law: "wide", ..DRAW }, &[], "a blend's law `wide`");
+    refused(DRAW, const { &[Handle::along("mix")] }, "no handles");
 }

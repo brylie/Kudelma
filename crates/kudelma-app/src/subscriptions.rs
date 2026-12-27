@@ -165,6 +165,7 @@ fn face_lights(
         | kudelma_core::FaceDraw::Bar(_)
         | kudelma_core::FaceDraw::Lamps(_)
         | kudelma_core::FaceDraw::Fork(_)
+        | kudelma_core::FaceDraw::LevelCurve(_)
         | kudelma_core::FaceDraw::Voices(_)
         | kudelma_core::FaceDraw::Parts(_)
         | kudelma_core::FaceDraw::Fan(_)
@@ -265,6 +266,7 @@ fn steps(
                 | kudelma_core::FaceDraw::Bar(_)
                 | kudelma_core::FaceDraw::Lamps(_)
                 | kudelma_core::FaceDraw::Fork(_)
+                | kudelma_core::FaceDraw::LevelCurve(_)
                 | kudelma_core::FaceDraw::Rows(_)
         )
     });
@@ -503,8 +505,7 @@ impl App {
             let Some(face) = d.panel.widgets.get(*widget).and_then(|w| w.face_spec()) else {
                 continue;
             };
-            let moved = face.placed_handles().map(|handle| handle.along).chain(face.opens());
-            for along in moved.filter_map(|along| d.param_index(along)) {
+            for along in face.banded().filter_map(|along| d.param_index(along)) {
                 self.session.face_ranges.insert((*module, *widget, along), *range);
             }
         }
@@ -732,6 +733,7 @@ pub(crate) fn window_message(event: &kudelma_ui::WindowEvent) -> Option<Message>
 
 /// True for a face's read that moves all the time, so it is read as a
 /// light's brightness is, by steps, which reduced motion holds for 250 ms:
+/// a level curve's level;
 /// a body's swing, its wires, and the hand; a contour's voice; the bar's
 /// place, as the transport moves through it; a rows face's step; a taps
 /// face's running edge and the copies of its sweep;
@@ -745,6 +747,7 @@ fn swings(draws: kudelma_core::FaceDraw, name: &str) -> bool {
             swing, rattle, moves, ..
         } => swing == name || rattle == Some(name) || moves == Some(name),
         kudelma_core::FaceDraw::Contour(draw) => draw.place == name,
+        kudelma_core::FaceDraw::LevelCurve(draw) => draw.level == name,
         kudelma_core::FaceDraw::Bar(draw) => draw.place() == Some(name),
         kudelma_core::FaceDraw::Rows(draw) => draw.step == name,
         kudelma_core::FaceDraw::Taps { edge, sweep, .. } => {
@@ -764,8 +767,8 @@ fn swings(draws: kudelma_core::FaceDraw, name: &str) -> bool {
 
 /// True for a face whose reads are compared in their own range, by steps:
 /// a contour's place and a bar's place run past 1 (a bar's by steps of its
-/// unit range, 1/256 of a bar), and a transfer face's levels are in dB, and a stereo field's place
-/// runs from -1.
+/// unit range, 1/256 of a bar), a transfer face's levels are in dB,
+/// a level curve's level can pass 1, and a stereo field's place runs from -1.
 fn in_own_range(draws: kudelma_core::FaceDraw) -> bool {
     matches!(
         draws,
@@ -774,6 +777,7 @@ fn in_own_range(draws: kudelma_core::FaceDraw) -> bool {
             | kudelma_core::FaceDraw::Rows(_)
             | kudelma_core::FaceDraw::Transfer(_)
             | kudelma_core::FaceDraw::Field(_)
+            | kudelma_core::FaceDraw::LevelCurve(_)
     )
 }
 

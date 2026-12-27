@@ -151,10 +151,10 @@ fn with_reduced_motion_a_gate_has_a_band() {
     assert!(app.session.values.live_curves(gate.0, 0).is_empty());
 }
 
-/// The handle's way runs from the bottom left of the graph to its right end,
+/// The corner's way runs from the bottom left of the graph to its right end,
 /// and the faint curves are the gate at three places on it.
 #[test]
-fn the_handles_way_is_drawn() {
+fn the_corners_way_is_drawn() {
     let (app, gate) = app_with(&filter::low_pass_gate::LOW_PASS_GATE);
     let picture = still(&app, gate);
     assert_eq!(picture.faint.len(), 3);
