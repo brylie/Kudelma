@@ -116,7 +116,7 @@ pub use face::wave::{WaveMark, WavePicture, stack, stack::StackPicture};
 pub use face::{
     AXIS_HIGH_HZ, AXIS_LOW_HZ, Archetype, AxisView, FaceCurve, FaceLayout, FacePicture, FaceValue, FaceView,
     HandlePlace, HandleStop, HandleView, LEGEND_COLUMNS, LegendSlot, Lift, axis_hz, axis_position, log_position,
-    number_line, octave_lines, phase_ring, rows_for, stand_apart, taps,
+    number_line, octave_lines, phase_ring, rows_for, stand_apart, taps, time_trace,
 };
 pub use free_place::{free_growth, free_move, free_size, group_bounds, is_free, nearest_free, next_free};
 pub use gpu::{Cable, CanvasFrame, CanvasRenderer, jack_parts, scene_shapes};
@@ -142,12 +142,13 @@ pub use input::{
     cell_value_text, detail, grab_hint, grid_value_step, outline_dashes, panel_grip, panel_room,
 };
 pub use input::{CROSSING_GRAB_HINT, CROSSING_HINT, CROSSING_KEYS_HINT, CROSSING_LEARN_HINT};
+pub use input::{JOIN_ZOOM, JoinChoice, JoinEvent, JoinOffer};
 pub use reaction::Reaction;
 pub use record::{FrameRecord, RecordList};
 pub use scene::{
     AppList, BESIDE_COLUMNS, BandsView, CableView, CableWidth, FrameView, GRID, HEADER, Hit, HoverText, LABEL_COLUMNS,
-    LabelView, MIN_COLUMNS, ModulationView, ModuleView, NameSide, PORT_HIT_RADIUS, PanelView, PartText, PortRef,
-    PortShape, PortSymbol, PortView, ROW, Scene, SymbolLines, TARGET, TILE_WIDTH, TransportSignal, WidgetView,
+    LabelView, ListWords, MIN_COLUMNS, ModulationView, ModuleView, NameSide, PORT_HIT_RADIUS, PanelView, PartText,
+    PortRef, PortShape, PortSymbol, PortView, ROW, Scene, SymbolLines, TARGET, TILE_WIDTH, TransportSignal, WidgetView,
     WidgetViewKind, at_least_target, beside_columns, fit_label, grip_target, snap, text_width, tile_size, tile_size_of,
 };
 pub use slot::CanvasDrawing;

@@ -52,6 +52,7 @@ impl CanvasModel<'_> {
         let anchor = state.camera.to_screen(box_rect.position());
         let width = (box_rect.width * state.camera.zoom)
             .max(SELECT_WIDTH_PX)
+            .max(self.noted_width(module, widget))
             .min(bounds.width);
         let height = SELECT_ROW_PX * select_rows(bounds.height, count) as f32;
         let x = anchor.x.clamp(0.0, (bounds.width - width).max(0.0));
@@ -64,6 +65,27 @@ impl CanvasModel<'_> {
         // The box can be panned off either edge. The list stays in the canvas.
         let y = y.clamp(0.0, (bounds.height - height).max(0.0));
         Some(Rect::new(Point::new(x, y), Size::new(width, height)))
+    }
+
+    /// The width the open list needs for its choices and the words beside
+    /// them, in screen pixels. 0 for a list without such words.
+    fn noted_width(&self, module: u32, widget: usize) -> f32 {
+        let Some(WidgetViewKind::Select { options, words, .. }) = self.widget_kind(module, widget) else {
+            return 0.0;
+        };
+        if words.notes.is_empty() {
+            return 0.0;
+        }
+        let list = &self.style.canvas.select;
+        let notes = words.notes.iter().map(|note| crate::scene::text_width(note, list.text));
+        (self.note_start(options) + notes.fold(0.0, f32::max) + list.note_gap).ceil()
+    }
+
+    /// Where the words beside a choice start, from the list's left edge.
+    pub(super) fn note_start(&self, options: &[String]) -> f32 {
+        let list = &self.style.canvas.select;
+        let names = options.iter().map(|name| crate::scene::text_width(name, list.text));
+        list.lead + list.mark_column + names.fold(0.0, f32::max) + list.note_gap
     }
 
     /// Opens a select list at its current value. An inert app list opens

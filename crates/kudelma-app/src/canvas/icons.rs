@@ -246,11 +246,13 @@ impl App {
         }
     }
 
-    /// Shows each icon as its module and its choice are set now, in the map
-    /// there is: the places and the lines stay, so nothing is worked out
-    /// again (rule 4). Modulation of the choice swaps nothing. A choice that
-    /// nothing moves any more says no live one.
+    /// Shows each icon as its module and its choice are set now, on the small
+    /// map and in icons view's map if there is one: the places and the lines
+    /// stay, so nothing is worked out again (rule 4). Modulation of the choice
+    /// swaps nothing. A choice that nothing moves any more says no live one.
     pub(crate) fn swap_icons(&mut self) {
+        let session = &mut self.session;
+        session.patch_map.swap_icons(&session.controller, &session.hierarchy);
         let Some(map) = &mut self.session.icons.map else {
             return;
         };

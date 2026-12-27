@@ -214,6 +214,42 @@ fn a_parameters_values_read_alike() {
     assert_eq!(format_exact(&hertz, 5.0), "5.00", "the typed field keeps its digits");
 }
 
+/// A count that can stand part way shows a whole number with no decimals and
+/// any other value with one, so only a true 4 reads "4". The typed field
+/// keeps what was typed (control-ranges.md, Showing the value).
+#[test]
+fn a_count_part_way_shows_one_decimal() {
+    let copies = param("copies", 1.0, 8.0, 1.0, "").key_step(1.0).counts_part_way();
+    for (value, text, typed) in [
+        (1.0, "1", "1"),
+        (7.0, "7", "7"),
+        (3.4, "3.4", "3.4"),
+        (3.97, "4.0", "3.97"),
+        (4.0, "4", "4"),
+        (3.45, "3.5", "3.45"),
+    ] {
+        assert_eq!(format(&copies, value), text);
+        assert_eq!(format_exact(&copies, value), typed);
+        assert_eq!(copies.read_value_text(typed), Ok(value));
+    }
+}
+
+/// A count on a front panel with a narrower range reads as a percent of that
+/// range, on the tile and in the field alike (panels.md, Values on the front
+/// panel). With its whole range it still counts.
+#[test]
+fn a_narrowed_count_reads_as_a_percent() {
+    let copies = param("copies", 1.0, 8.0, 1.0, "").key_step(1.0).counts_part_way();
+    let shown = |min, max| {
+        let spec = copies
+            .in_range(kudelma_core::ParamRange::new(min, max))
+            .as_share(&copies);
+        (format(&spec, 3.0), format_exact(&spec, 3.0))
+    };
+    assert_eq!(shown(2.0, 4.0), ("50%".to_owned(), "50%".to_owned()));
+    assert_eq!(shown(1.0, 8.0), ("3".to_owned(), "3".to_owned()));
+}
+
 /// A whole number shows no decimals on any range, fine or not.
 #[test]
 fn a_whole_number_shows_no_decimals_on_any_range() {

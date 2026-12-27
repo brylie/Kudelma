@@ -151,6 +151,11 @@ impl CanvasModel<'_> {
     /// The port, control, or other part under the pointer that has hover
     /// text, if any.
     fn pointer_target(&self, state: &CanvasInput) -> Option<HoverTarget> {
+        // Between two tiles that can be joined, the suggestion shows and no
+        // port's text (join.md, In the gap).
+        if state.join.hides_hover_text() {
+            return None;
+        }
         // The resize grip, where a press would take it: the same test as
         // the press and the cursor, so a control in the grip's corner keeps
         // its own hover text.
@@ -270,7 +275,10 @@ impl CanvasModel<'_> {
             .and_then(|m| m.panel.widgets.get(widget))
             .is_some_and(|w| {
                 w.is_control()
-                    || matches!(w.kind, WidgetViewKind::Curve(_) | WidgetViewKind::PortMeter { .. })
+                    || matches!(
+                        w.kind,
+                        WidgetViewKind::Curve(_) | WidgetViewKind::PortMeter { .. } | WidgetViewKind::PartsMeter { .. }
+                    )
                     || !w.hover.description.is_empty()
                     || (self.reduced_motion && w.is_snapshot())
                     || state.is_simplified(module, widget)
@@ -346,6 +354,7 @@ impl CanvasModel<'_> {
                 Some(kind) if kind.is_one_number() => drag_cursor(&self.value_drag(module, widget, state.camera.zoom)),
                 _ => Cursor::Pointer,
             },
+            Some(Hit::Grid { .. }) if self.lit_root(state).is_some() => Cursor::ResizeHorizontal,
             // A grid's expand mark is a button, and so is its "+" cell.
             Some(Hit::Grid {
                 module,
@@ -467,7 +476,7 @@ impl CanvasModel<'_> {
                     Some(badge) => marker.union(badge),
                     None => marker,
                 };
-                Some((view.label.as_str().into(), &view.hover, None, anchor))
+                Some((view.hover_title().into(), &view.hover, None, anchor))
             }
             HoverTarget::Second(id, widget) => {
                 let module = self.scene.module(id)?;

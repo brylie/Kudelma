@@ -106,6 +106,18 @@ pub fn load(path: impl AsRef<Path>) -> Result<Patch, PatchFileError> {
     of_text(text, path)
 }
 
+/// What the file at `path` holds, or `None` when there is no file.
+///
+/// # Errors
+///
+/// When it is there and cannot be read, or is larger than a patch can be.
+pub(crate) fn bytes(path: &Path) -> Result<Option<Vec<u8>>, PatchFileError> {
+    match read_text(path, MAX_PATCH_BYTES) {
+        Err(PatchFileError::Io { source, .. }) if source.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        found => found,
+    }
+}
+
 /// Why the file at `path` is not read.
 fn too_large(path: &Path) -> PatchFileError {
     PatchFileError::TooLarge {
@@ -114,7 +126,7 @@ fn too_large(path: &Path) -> PatchFileError {
 }
 
 /// Why the file at `path` could not be read.
-fn io_error(path: &Path, source: std::io::Error) -> PatchFileError {
+pub(crate) fn io_error(path: &Path, source: std::io::Error) -> PatchFileError {
     PatchFileError::Io {
         path: path.display().to_string(),
         source,
