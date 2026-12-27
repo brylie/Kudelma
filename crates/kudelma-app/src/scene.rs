@@ -1268,23 +1268,9 @@ fn set_contour_live_shape(
         return;
     };
     let mut next = value.clone();
-    // A contour's, a transfer face's, and a waveform's modulated curve,
-    // dashed over it.
-    let shown = match next.face.as_mut().map(|f| &mut f.picture) {
-        Some(kudelma_canvas::FacePicture::Contour(picture)) => &mut picture.live,
-        Some(kudelma_canvas::FacePicture::Transfer(picture)) => &mut picture.live,
-        Some(kudelma_canvas::FacePicture::LevelCurve(picture)) => &mut picture.live,
-        Some(kudelma_canvas::FacePicture::Wave(picture)) => &mut picture.live,
-        Some(kudelma_canvas::FacePicture::Taps(picture)) => &mut picture.live,
-        Some(kudelma_canvas::FacePicture::StateSpace(picture)) => &mut picture.live,
-        Some(kudelma_canvas::FacePicture::Split(picture)) => &mut picture.live,
-        Some(kudelma_canvas::FacePicture::Slopes(picture)) => &mut picture.live,
-        Some(kudelma_canvas::FacePicture::Sweep(picture)) => &mut picture.live,
-        Some(kudelma_canvas::FacePicture::Field(kudelma_canvas::FieldPicture::Wide { live, .. })) => live,
-        Some(kudelma_canvas::FacePicture::Notes(picture)) => &mut picture.live,
-        Some(kudelma_canvas::FacePicture::Fan(picture)) => &mut picture.live,
-        Some(kudelma_canvas::FacePicture::Splits(picture)) => &mut picture.live,
-        _ => return,
+    let picture = next.face.as_mut().map(|face| &mut face.picture);
+    let Some(shown) = picture.and_then(live_shape::dashed_points) else {
+        return;
     };
     if *shown == live {
         return;
@@ -1437,6 +1423,7 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | kudelma_core::FaceDraw::Stems(_)
                     | kudelma_core::FaceDraw::Split(_)
                     | kudelma_core::FaceDraw::Slopes(_)
+                    | kudelma_core::FaceDraw::Blend(_)
                     | kudelma_core::FaceDraw::Notes(_)
                     | kudelma_core::FaceDraw::StateSpace(_)
                     | kudelma_core::FaceDraw::Splits(_),
@@ -1483,7 +1470,7 @@ pub fn modulated_faces<'g>(
                 // shows what moves.
                 let face = w.face_spec().filter(|face| {
                     use kudelma_core::FaceDraw::{Fan, Notes};
-                    face.reads.is_empty() && !matches!(face.draws, Notes(_) | Fan(_))
+                    !face.reads_bands() && !matches!(face.draws, Notes(_) | Fan(_))
                 })?;
                 let moved: Vec<usize> = face
                     .handles

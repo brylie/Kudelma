@@ -123,6 +123,13 @@ pub struct Settings {
     pub drift_speed: f64,
 }
 
+/// `value`, or `lowest` for one under it and for a value that is not a number,
+/// which `clamp` would keep.
+#[inline]
+fn at_least<T: PartialOrd>(value: T, lowest: T) -> T {
+    if value > lowest { value } else { lowest }
+}
+
 impl Settings {
     /// One copy, and the detune and drift a second one starts with.
     pub const DEFAULT: Self = Self {
@@ -135,16 +142,12 @@ impl Settings {
     /// The settings with each value held in its range. A value that is not a
     /// number becomes its lowest.
     #[inline]
-    #[expect(
-        clippy::manual_clamp,
-        reason = "`clamp` keeps a NaN, and `max` gives the lowest value for one"
-    )]
     fn held(self) -> Self {
         Self {
-            copies: self.copies.max(1.0).min(MOST_COPIES as f32),
-            detune: self.detune.max(0.0).min(MOST_DETUNE),
-            drift: self.drift.max(0.0).min(1.0),
-            drift_speed: self.drift_speed.max(DRIFT_SPEEDS[0]).min(DRIFT_SPEEDS[1]),
+            copies: at_least(self.copies, 1.0).min(MOST_COPIES as f32),
+            detune: at_least(self.detune, 0.0).min(MOST_DETUNE),
+            drift: at_least(self.drift, 0.0).min(1.0),
+            drift_speed: at_least(self.drift_speed, DRIFT_SPEEDS[0]).min(DRIFT_SPEEDS[1]),
         }
     }
 }

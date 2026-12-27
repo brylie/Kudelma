@@ -15,6 +15,7 @@ pub(super) const TEMPO: kudelma_core::Tempo = kudelma_core::Tempo {
 };
 
 mod drag;
+mod filters;
 mod frequency_marks;
 mod modulated_count;
 mod readouts;
@@ -535,7 +536,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     const { assert!(kudelma_style::DARK.faces.keys.width >= kudelma_style::DARK.faces.lamp.cell) };
     // A part cell fits its part's two rows, as a pair of rows stands.
     const { assert!(kudelma_style::DARK.faces.parts.height <= 2.0 * kudelma_canvas::ROW) };
-    let mut faces = [0; 28];
+    let mut faces = [0; 29];
     for d in kudelma_modules::registry().iter() {
         let Some((index, face)) = d.face() else { continue };
         let widget = &d.panel.widgets[index];
@@ -591,6 +592,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
             kudelma_core::FaceKind::Split => (kudelma_style::DARK.faces.min.taps, 18),
             kudelma_core::FaceKind::Slopes => (kudelma_style::DARK.faces.min.taps, 19),
             kudelma_core::FaceKind::Sweep => (kudelma_style::DARK.faces.min.waveform, 20),
+            kudelma_core::FaceKind::Blend => (kudelma_style::DARK.faces.min.waveform, 28),
             kudelma_core::FaceKind::Circle => (kudelma_style::DARK.faces.min.circle, 25),
             kudelma_core::FaceKind::Field => (kudelma_style::DARK.faces.min.field, 26),
             other => panic!("{}: no minimum for {other:?}", d.id),
@@ -604,8 +606,8 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         faces[kind] += 1;
     }
     assert_eq!(
-        faces[0], 12,
-        "Multimode Filter, Gentle Filter, Ladder, Slope, Comb, Filter Bank, All-Pass Stage, EQ, Crossover, Spectrum, Formant, and Resonant Body"
+        faces[0], 15,
+        "Multimode Filter, Gentle Filter, Ladder, Biquad, Slope, Comb, Filter Bank, All-Pass Stage, EQ, Crossover, Spectrum, Formant, Resonant Body, Phaser, and Low-Pass Gate"
     );
     assert_eq!(
         faces[1], 10,
@@ -634,6 +636,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     assert_eq!(faces[18], 1, "the Ring Modulator");
     assert_eq!(faces[19], 1, "Noise");
     assert_eq!(faces[20], 1, "the Swept Sine");
+    assert_eq!(faces[28], 1, "Crossfade");
     assert_eq!(
         faces[11], 9,
         "Step Select, the Selector, the Distributor, State Machine, Number to Bits, Bits to Number, Notes to Gates, Logic, and Voice Split"
@@ -1074,7 +1077,7 @@ fn each_face_says_its_line() {
     );
     assert_eq!(
         line(ladder),
-        "Ladder response curve, 24 dB slope. Cutoff 1.0 kHz, resonance 0.20."
+        "Ladder response curve, 24 dB slope. Cutoff 1.0 kHz, resonance 0.20, drive 0.00."
     );
     assert!(line(eq).starts_with("EQ response curve. Low cut "), "{}", line(eq));
     assert!(

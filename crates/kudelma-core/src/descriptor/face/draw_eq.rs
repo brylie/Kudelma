@@ -90,6 +90,7 @@ impl PartialEq for FaceDraw {
             (Self::Split(a), Self::Split(b)) => a == b,
             (Self::Slopes(a), Self::Slopes(b)) => a == b,
             (Self::Sweep(a), Self::Sweep(b)) => a == b,
+            (Self::Blend(a), Self::Blend(b)) => a == b,
             (Self::Circle(a), Self::Circle(b)) => a == b,
             (Self::Field(a), Self::Field(b)) => a == b,
             (Self::StateSpace(a), Self::StateSpace(b)) => a == b,
@@ -128,6 +129,7 @@ impl PartialEq for FaceDraw {
                 | Self::Split(_)
                 | Self::Slopes(_)
                 | Self::Sweep(_)
+                | Self::Blend(_)
                 | Self::Circle(_)
                 | Self::Field(_)
                 | Self::Notes(_)

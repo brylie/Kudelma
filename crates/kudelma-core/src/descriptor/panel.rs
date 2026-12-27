@@ -2621,7 +2621,10 @@ impl ModuleDescriptor {
         {
             return Err("a response curve that follows the scale needs `whole`, which is given the scale".to_string());
         }
+        // A curve that opens uses the place for the way it takes, with no
+        // handle on it (module-faces.md, A curve that moves by itself).
         if let Some(stand) = face.stand()
+            && face.opens() != Some(stand.param)
             && !face.handles.contains(&crate::Handle::along(stand.param))
         {
             return Err(format!(

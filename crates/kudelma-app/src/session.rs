@@ -16,7 +16,7 @@ use crate::{
 };
 use kudelma_canvas::{Camera, PanelValues, Scene};
 use kudelma_core::{Controller, ModuleId, OutputRef, OutputSafety, ProbeId};
-use kudelma_host_desktop::{AudioOutput, CallbackStats, SharedMidi};
+use kudelma_host_desktop::{AudioOutput, CallbackStats, RunningAudio, SharedMidi};
 use kudelma_patch::{Hierarchy, Metadata, ModulePath};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -315,6 +315,64 @@ impl FirstViews {
     }
 }
 
+/// How a session's sound starts: the audio stream, or the engine waiting for
+/// one with the reason.
+struct FirstSound {
+    audio: Option<RunningAudio>,
+    /// The device and its rate, or why there is no audio, for the status bar.
+    name: String,
+    idle_engine: Option<kudelma_core::Engine>,
+    /// The device's reason, when it opened but refused the stream.
+    start_error: Option<String>,
+    buffer_note: Option<String>,
+    recording_stopped: Option<String>,
+}
+
+impl FirstSound {
+    /// Starts `engine` on `output`, or keeps it idle when that fails.
+    fn start(
+        output: SessionOutput,
+        engine: kudelma_core::Engine,
+        playback: stream::Playback,
+        rig: &mut settings::Rig,
+    ) -> Self {
+        let (output, boot) = match output {
+            SessionOutput::Boot(output) => (output, true),
+            SessionOutput::Replace(output) => (output, false),
+        };
+        let silent = |reason: &str, engine| Self {
+            audio: None,
+            name: format!("no audio ({reason})"),
+            idle_engine: Some(engine),
+            start_error: None,
+            buffer_note: None,
+            recording_stopped: None,
+        };
+        let output = match output {
+            Ok(output) => output,
+            Err(error) => return silent(&error, engine),
+        };
+        let name = format!("{} at {} Hz", output.name(), output.sample_rate());
+        match rig.start_patch_output(output, engine, playback, boot) {
+            Ok(started) => Self {
+                audio: Some(started.audio),
+                name,
+                idle_engine: None,
+                start_error: None,
+                buffer_note: started.buffer_note,
+                recording_stopped: started.recording_stopped,
+            },
+            Err(failed) => {
+                let (engine, reason) = *failed;
+                Self {
+                    start_error: Some(reason.clone()),
+                    ..silent(&reason, engine)
+                }
+            }
+        }
+    }
+}
+
 impl PatchSession {
     /// Attaches audio and MIDI to a loaded patch. The only way to build a
     /// session: each field is named here, so a new one must say how it starts.
@@ -344,8 +402,6 @@ impl PatchSession {
             audio_store,
         } = loaded;
         let repaired = notes.iter().any(kudelma_patch::LoadWarning::is_repair);
-        let mut recording_stopped = None;
-        let mut start_error = None;
 
         // Every MIDI input plays the patch, and the "Hold note" button works
         // alongside them, so a keyboard is never hidden behind another port.
@@ -353,30 +409,8 @@ impl PatchSession {
         let first_midi = rig.midi.attach(sender);
         let midi = rig.midi.input.clone().expect("Rig::attach always sets midi_in");
 
-        let (output, boot) = match output {
-            SessionOutput::Boot(output) => (output, true),
-            SessionOutput::Replace(output) => (output, false),
-        };
-        let mut buffer_note = None;
-        let (audio, midi, audio_name, idle_engine) = match output {
-            Ok(output) => {
-                let label = format!("{} at {} Hz", output.name(), output.sample_rate());
-                match rig.start_patch_output(output, engine, playback, boot) {
-                    Ok(started) => {
-                        recording_stopped = started.recording_stopped;
-                        buffer_note = started.buffer_note;
-                        (Some(started.audio), Some(midi), label, None)
-                    }
-                    Err(failed) => {
-                        let (engine, reason) = *failed;
-                        let label = format!("no audio ({reason})");
-                        start_error = Some(reason);
-                        (None, None, label, Some(engine))
-                    }
-                }
-            }
-            Err(e) => (None, None, format!("no audio ({e})"), Some(engine)),
-        };
+        let sound = FirstSound::start(output, engine, playback, rig);
+        let midi = sound.audio.is_some().then_some(midi);
 
         let views = FirstViews::new(&controller, &hierarchy, &positions, &sizes);
         // The loaded patch may already have a cable on run, before any
@@ -450,7 +484,14 @@ impl PatchSession {
             shown_triggers: BTreeSet::new(),
             audio: crate::audio_data::Audio::new(audio_store),
             engine: EngineLink {
-                stream: stream::Stream::new(audio, idle_engine, audio_name, sample_rate, playback, output_safety),
+                stream: stream::Stream::new(
+                    sound.audio,
+                    sound.idle_engine,
+                    sound.name,
+                    sample_rate,
+                    playback,
+                    output_safety,
+                ),
                 monitor: monitor::Monitor::new(telemetry, sample_rate, generation),
                 live: Live::with_activity(rig.store.saved().show_activity),
                 midi,
@@ -461,10 +502,10 @@ impl PatchSession {
         };
         Started {
             session,
-            start_error,
-            buffer_note,
+            start_error: sound.start_error,
+            buffer_note: sound.buffer_note,
             first_midi,
-            recording_stopped,
+            recording_stopped: sound.recording_stopped,
             fresh,
             repaired,
         }

@@ -435,18 +435,8 @@ impl Graph {
             return Cow::default();
         };
         let d = node.descriptor;
-        let of_controls = d.params.iter().filter_map(|spec| spec.options.shown_when);
-        let of_displays = d.panel.widgets.iter().filter_map(|widget| widget.shown_when);
         let mut values = Cow::from(&node.params);
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "edge: a condition names its parameter, on any module type (ADR-0080)"
-        )]
-        for amount in of_controls
-            .chain(of_displays)
-            .filter(|when| when.above_min)
-            .filter_map(|when| d.param_index(when.param))
-        {
+        for amount in d.amounts_waited_for() {
             let assigned = || {
                 let mut sources = self.assignments().map(|(_, a)| (a.target, a.param));
                 sources.any(|target| target == (module, amount)) || self.midi_mapping_of(module, amount).is_some()

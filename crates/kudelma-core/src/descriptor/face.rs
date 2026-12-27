@@ -4,6 +4,8 @@
 //! [`ParamSpec`](super::ParamSpec). Spec: `docs/design/module-faces.md`, A
 //! face as a panel widget.
 
+mod blend;
+mod chain;
 mod circle;
 mod contour;
 mod copies;
@@ -29,6 +31,8 @@ mod sweep;
 mod taps;
 mod trace;
 mod voices;
+pub use blend::BlendDraw;
+pub use chain::{CHAIN_NOTES, ChainState};
 pub use circle::CircleDraw;
 pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
 pub use copies::{CopiesNow, CopyNow, MOST_COPIES_SHOWN};
@@ -41,8 +45,10 @@ pub use notes::{NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps,
 pub use parts::{MAX_PARTS, PartCells, PartsDraw};
 pub use pitch_line::{PitchJoin, PitchLine, PitchLineDraw, PitchLineInput};
 pub use response::{
-    HandleStand, Magnitude, ResponseAxis, ResponseContext, ResponseLevels, ResponsePeaks, ResponseTurns, StandAt,
+    HandleStand, Magnitude, ResponseAxis, ResponseContext, ResponseLevels, ResponsePeaks, ResponseRing, ResponseTurns,
+    StandAt,
 };
+pub use response::{MotionForm, ResponseMotion};
 pub use rows::{FACE_ROWS, ROW_STEPS, RowsDraw, RowsState};
 pub use slice::{
     SLICE_AFTER, SLICE_BEFORE, SLICE_COLUMNS, SLICE_SCALES, SliceDraw, SliceMode, SliceState, slice_scale,
@@ -59,8 +65,8 @@ pub use struck_bar::{StruckBar, UnderBar};
 pub use sweep::SweepDraw;
 pub use taps::{ChoicePlace, Stem, StemKind, Tail, TapsPicture, TapsStems, TapsSweep};
 pub use trace::{
-    MAX_TRACE_LINES, MarkLook, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks,
-    TraceRange, no_marks,
+    MAX_TRACE_LINES, MarkLook, StepDraw, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark,
+    TraceMarks, TraceRange, no_marks,
 };
 pub use voices::{Followed, VoiceCell, VoiceCells, VoicesDraw};
 
@@ -145,6 +151,9 @@ pub enum FaceKind {
     /// A frequency that moves from a start to an end, time across
     /// (module-faces.md, The sweep face).
     Sweep,
+    /// How loud each of two inputs is at every place of the control that
+    /// blends them (module-faces.md, The blend face).
+    Blend,
     /// Two outputs a quarter cycle apart, as a dot on a circle
     /// (module-faces.md, The circle face).
     Circle,
@@ -197,6 +206,7 @@ impl FaceKind {
             Self::Split => "sum and difference",
             Self::Slopes => "spectrum slope",
             Self::Sweep => "frequency path",
+            Self::Blend => "blend",
             Self::Circle => "circle",
             Self::Field => "stereo field",
             Self::Notes => "note picture",
@@ -651,6 +661,12 @@ pub enum FaceDraw {
         /// The one handle whose parameter is no frequency, and where it
         /// stands; `None` for a face whose handles all run along a frequency.
         stand: Option<HandleStand>,
+        /// How it moves by itself, as the Phaser's sweeps; `None` for a
+        /// curve only its settings and its inputs move.
+        motion: Option<ResponseMotion>,
+        /// Where it starts to ring by itself, as the Ladder does near full
+        /// Resonance; `None` for a filter that never does.
+        ring: Option<ResponseRing>,
         /// Its own words after its name, through the panel's spoken path,
         /// as Formant lists its peaks; `None` speaks the handle settings
         /// (module-faces.md, A face on a tile).
@@ -844,6 +860,9 @@ pub enum FaceDraw {
     /// A frequency that moves from a start to an end, time across
     /// (module-faces.md, The sweep face).
     Sweep(SweepDraw),
+    /// How loud each of two inputs is at every place of the control that
+    /// blends them (module-faces.md, The blend face).
+    Blend(BlendDraw),
     /// Two outputs a quarter cycle apart, as a dot on a circle
     /// (module-faces.md, The circle face).
     Circle(CircleDraw),
@@ -1277,56 +1296,13 @@ pub struct ChordKeysState {
     pub pitches: [f32; 4],
 }
 
-/// The most notes a chain face draws: as many as a Melody Chain register holds.
-pub const CHAIN_NOTES: usize = 32;
-
-/// What a chain face draws, decoded from a module's read-out: plain data,
-/// so the app needs no module's word layout (module-faces.md, The chain
-/// form).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ChainState {
-    /// How many notes the register has, at most [`CHAIN_NOTES`].
-    pub notes: usize,
-    /// Each register note in cents from middle C, lowest first.
-    pub cents: [i32; CHAIN_NOTES],
-    /// The chance of each move out of the note now, in thousandths: the
-    /// style and the learned moves together, as the pick used them.
-    pub chances: [u16; CHAIN_NOTES],
-    /// `counts[from][to]`: how many times note `to` was learned after note
-    /// `from`. All 0 while the learned moves are set aside.
-    pub counts: [[u16; CHAIN_NOTES]; CHAIN_NOTES],
-    /// The note playing now, by its place in the register.
-    pub now: Option<usize>,
-    /// The note just heard while learning, until the next one.
-    pub heard: Option<usize>,
-    /// True while Learn is on.
-    pub learning: bool,
-    /// True when the last step found no scale note in the register.
-    pub empty: bool,
-}
-
-impl Default for ChainState {
-    /// An empty register with nothing playing.
-    fn default() -> Self {
-        Self {
-            notes: 0,
-            cents: [0; CHAIN_NOTES],
-            chances: [0; CHAIN_NOTES],
-            counts: [[0; CHAIN_NOTES]; CHAIN_NOTES],
-            now: None,
-            heard: None,
-            learning: false,
-            empty: false,
-        }
-    }
-}
-
 impl FaceDraw {
-    /// True for a face the keys can land on: all but a level curve, which has
-    /// nothing for them to do that the knob under it does not
-    /// (module-faces.md, A face as a focus stop).
+    /// True for a face the keys can land on: all but a level curve and
+    /// the strip of an oscillator's copies, which have nothing for them to do
+    /// that the knobs under them do not (module-faces.md, A face as a focus
+    /// stop).
     pub const fn takes_focus(&self) -> bool {
-        !matches!(self, Self::LevelCurve(_))
+        !matches!(self, Self::LevelCurve(_) | Self::Copies)
     }
 
     /// True for a face that stands on its ports' rows, so it has no width
@@ -1369,6 +1345,7 @@ impl FaceDraw {
             | Self::Split(_)
             | Self::Slopes(_)
             | Self::Sweep(_)
+            | Self::Blend(_)
             | Self::Circle(_)
             | Self::Field(_)
             | Self::Notes(_)
@@ -1408,6 +1385,7 @@ impl FaceSpec {
             | FaceDraw::Split(_)
             | FaceDraw::Slopes(_)
             | FaceDraw::Sweep(_)
+            | FaceDraw::Blend(_)
             | FaceDraw::Circle(_)
             | FaceDraw::Field(_)
             | FaceDraw::Notes(_)
@@ -1471,6 +1449,7 @@ impl FaceSpec {
             | FaceDraw::Split(_)
             | FaceDraw::Slopes(_)
             | FaceDraw::Sweep(_)
+            | FaceDraw::Blend(_)
             | FaceDraw::Circle(_)
             | FaceDraw::Field(_)
             | FaceDraw::Notes(_) => &[],
@@ -1486,26 +1465,6 @@ impl FaceSpec {
             FaceDraw::Notes(draw) => draw.choice_place,
             _ => None,
         }
-    }
-
-    /// The handle of a response curve whose parameter is no frequency, and
-    /// where it stands.
-    pub fn stand(&self) -> Option<HandleStand> {
-        match self.draws {
-            FaceDraw::ResponseCurve { stand, .. } => stand,
-            _ => None,
-        }
-    }
-
-    /// The handles whose place is their own `along` parameter: all of them
-    /// but the one of [`FaceSpec::stand`]. Only these have a band, a live
-    /// mark, or a line through them.
-    pub fn placed_handles(&self) -> impl Iterator<Item = &'static Handle> + use<> {
-        let handles: &'static [Handle] = self.handles;
-        let stand = self.stand();
-        handles
-            .iter()
-            .filter(move |handle| stand.is_none_or(|stand| stand.param != handle.along))
     }
 
     /// Every parameter a handle edits, in handle order.

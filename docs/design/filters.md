@@ -102,7 +102,7 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 23. **A strike** is a rising edge on `trigger`, found by `kudelma_core`'s `EdgeDetector`. It sets the strike value to 1, which then falls exponentially to -30 dB (`10^-1.5`) over Decay. The amplifier squares the control, so the output falls to -60 dB over Decay. A new strike sets it to 1 again. So with Open at 0 and nothing in `open`, a trigger gives a pluck.
     - The follower's fixed rise and fall act on the strike too. Below a Decay of about 0.3 s a strike lasts longer than Decay (about 1.2 times at 0.2 s, 1.5 times at 0.1 s), and at the shortest decays the 30 ms close sets the length. The 1 ms rise cannot catch a strike that falls so fast, so a short strike opens the gate only part way, and darker.
 24. **Silence and closing:** in Both and Amplifier only, `c` of 0 settled gives exact zeros. A closed gate passes nothing.
-25. **Face:** none yet; it takes the Time trace, with the control under the audio. **Spoken line:** "Low-Pass Gate, both, closed. Decay 0.4 s." With Open above 0: "Low-Pass Gate, both, 40% open."
+25. **Face:** the Response curve at what Open sets, with no handle, and the curve at how far the gate is open now ([A curve that moves by itself](module-faces.md#a-curve-that-moves-by-itself)). *Why not a time trace:* the module's point is that loudness and brightness fall together, and only a level against frequency shows both. Display value: `open_now`, `r` of rule 21 on the last sample. **Spoken line:** "Low-Pass Gate, both, closed. Decay 0.4 s." With Open above 0: "Low-Pass Gate, both, 40% open."
 
 ## All-Pass Stage (MT-FILTER-12)
 
@@ -222,7 +222,7 @@ The defaults pass the input unchanged. The hover text names each knob's symbol i
 47. **Stability is kept, not assumed.** Each frame both poles are held within radius `R = 0.9999`. The poles of `z² + a1 z + a2` lie strictly inside the unit circle exactly when `|a2| < 1` and `|a1| < 1 + a2`, the stability triangle, found from the two roots; Smith, "Stability Revisited", states the criterion it comes from, every pole strictly inside the circle. Writing `z = R w` scales the triangle to radius `R`, so `a2` is clamped to `±R²` and then `|a1|` to `R + a2 / R`. A pair already within `R` is left alone, so a low cutoff, whose poles lie near 1, is never moved: every cookbook low-pass from 20 Hz at Q 2 is untouched up to 192 kHz. A resonance that would ring longer than about 10,000 samples (0.2 s at 48 kHz) is held. The inspector says "Held stable" while a clamp is active. *What the player hears:* the poles stop at radius `R`, so instead of growing without limit the filter rings or swells with a decay of about 10,000 samples. A pair held near 0 Hz or `f_s / 2` becomes a double pole there, with a gain of up to `(|b0| + |b1| + |b2|) / (1 - R)²`, about 10⁸ times: a slow, very loud swell that the output safety stage catches. *Why:* an unstable setting would grow without limit, and the coefficients come from a patch. Both sums of the filter are also held within ±10³⁰: coefficients that change every frame can grow them even when each set is stable alone, as Back 1 at 1.8 and -1.8 with Back 2 at 0.81 do, about 2.17 times a frame. With the coefficients held still from the start, or since the sums were last within that bound, a sum stays under about 1.2 × 10²⁴ (the gain above times the input guard's 10¹⁵), so the limit never acts then, and the output stays finite. A sum that swapping has already driven toward the limit is not reset when the coefficients stop changing: it decays from there at the held set's pole radius. *Why a radius and not a margin on the triangle's sides:* `0.9999 × (1 + a2)` held every recipe below about `0.00225 × f_s` (108 Hz at 48 kHz), whatever its Q.
 48. **The coefficients do not follow the sample rate.** The same five numbers give a different cutoff at 44.1 kHz than at 48 kHz. The help page says so, and links to the cookbook's low-pass recipe in [the explainer](../learn/poles-and-zeros.md#why-the-numbers-ignore-the-sample-rate) as the way to compute them for a sample rate.
 49. **Coefficients are smoothed** over 10 ms only when a knob moves; a jack is not smoothed, so a patch can change them at audio rate. Each coefficient is its knob plus its jack, held to the knob's range: Forward 0 to Forward 2 at ±4, Back 1 at ±2, and Back 2 at ±1, before the clamp of rule 47.
-50. **Face:** none yet; it takes the Response curve, from `biquad::magnitude_db`. **Spoken line:** "Biquad, low-pass shape, poles at radius 0.95." The shape word comes from the response at 0, `f_s / 4`, and `f_s / 2`: low-pass, high-pass, band-pass, notch, all-pass, or other.
+50. **Face:** the Response curve, from `biquad::magnitude_db`, with no handle ([module faces](module-faces.md#the-response-curves-handle)). **Spoken line:** "Biquad, low-pass shape, poles at radius 0.95." The shape word comes from the response at 0, `f_s / 4`, and `f_s / 2`: low-pass, high-pass, band-pass, notch, all-pass, or other.
 
 ## Key track
 
@@ -264,12 +264,12 @@ Each panel is sized from its sibling and drawn in a module sheet before review. 
 |---|---|---|
 | Slope Filter | Multimode Filter | Face; Response two-way box, 8 units wide so that its longest name fits beside an icon; Slope select; Cutoff knob; Key track switch |
 | Comb Filter | Multimode Filter | Face; Form select; Frequency, Feedback or Depth, Damping knobs |
-| Low-Pass Gate | Amplifier | Mode select; Open, Decay, Resonance knobs |
+| Low-Pass Gate | Multimode Filter | the Response curve face, 13 wide; Mode select; Open, Decay, Resonance knobs in one row |
 | All-Pass Stage | Gentle Filter | Order select; Frequency and Resonance knobs |
 | Formant | Multimode Filter | the Response curve face, 12 wide; Peaks number; Centre, Spacing, Depth, Resonance knobs in one row |
 | Filter Bank | EQ | Tuning select; Frequency, Spacing, Resonance knobs; Bands number |
 | Quarter-Cycle Pair | Multiply | the circle face; no controls |
-| Biquad | EQ | five knobs in one row |
+| Biquad | EQ | the Response curve face, 15 wide; five number boxes in two rows, Forward over Back |
 
 ## Help pages and explainers
 

@@ -238,10 +238,13 @@ impl Case {
     }
 }
 
+mod blend;
 mod circle;
 mod clocks;
 mod field;
+mod filters;
 mod levels;
+mod moving;
 mod read_outs;
 mod stereo;
 mod struck;
@@ -853,11 +856,15 @@ const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&fx::delay::DELAY, DELAY),
     (&fx::ring::RING, RING_MODULATOR),
     (&osc::NOISE, NOISE),
+    (&mix::CROSSFADE, blend::CROSSFADE),
+    (&level::SLEW, blend::SLEW),
     (&osc::SWEEP, SWEPT_SINE),
     (&time::DELAY, DELAY_LINE),
     (&time::ALLPASS, ALL_PASS),
     (&display::NUMBER, NUMBER),
     (&filter::formant::FORMANT, FORMANT),
+    (&filter::low_pass_gate::LOW_PASS_GATE, moving::LOW_PASS_GATE),
+    (&fx::phaser::PHASER, moving::PHASER),
     (&filter::bank::BANK, BANK),
     (&lfo::LFO, LFO),
     (&math::CONSTANT, CONSTANT),
@@ -882,8 +889,9 @@ const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&rand::CHANCE, CHANCE),
     (&voice::PARTS, PARTS),
     (&filter::SVF, KEY_TRACK),
-    (&filter::LADDER, KEY_TRACK),
-    (&filter::ONEPOLE, KEY_TRACK),
+    (&filter::LADDER, filters::LADDER),
+    (&filter::ONEPOLE, filters::GENTLE),
+    (&filter::biquad::BIQUAD, filters::BIQUAD),
     (&filter::slope::SLOPE, KEY_TRACK),
     (&filter::comb::COMB, COMB),
     (&logic::LOGIC, LOGIC),
