@@ -542,12 +542,7 @@ impl crate::App {
                 return Some(line.join(" "));
             }
             FaceDraw::PhaseRing { form } => {
-                let readings = self.face_readings();
-                let now = phase_ring::inputs_now(controller, id, widget, &form, &readings);
-                line.extend(phase_ring::live_words(&form, node, &now));
-                if voices(controller, id) > 1 {
-                    line.push(VOICE_ONE.to_string());
-                }
+                line.extend(self.ring_words((id, node), widget, &form));
                 return Some(line.join(" "));
             }
             FaceDraw::Measured { .. } => {
@@ -671,6 +666,17 @@ impl crate::App {
         }
         line.extend(self.handle_sentences((id, node), widget, face, tempo));
         Some(line.join(" "))
+    }
+
+    /// What a phase ring of module `id` shows now, a sentence each.
+    fn ring_words(&self, (id, node): (ModuleId, &Node), widget: usize, form: &kudelma_core::RingForm) -> Vec<String> {
+        let controller = &self.session.controller;
+        let now = phase_ring::inputs_now(controller, id, widget, form, &self.face_readings());
+        let mut words = Vec::from_iter(phase_ring::live_words(form, node, &now));
+        if voices(controller, id) > 1 {
+            words.push(VOICE_ONE.to_string());
+        }
+        words
     }
 
     /// What a number line of module `id` shows now, a sentence each.

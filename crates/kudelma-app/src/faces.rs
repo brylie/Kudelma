@@ -155,18 +155,7 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
             },
             u8::from(matches!(form, kudelma_core::LineForm::Quotient { .. })),
         ),
-        // A ring that can follow a phase has room for both rings. How many
-        // phases fire together takes a row under the ring.
-        FaceDraw::PhaseRing { form } => {
-            use kudelma_canvas::RingRoom;
-            use kudelma_core::RingForm;
-            let room = match form {
-                RingForm::Two { .. } | RingForm::One { follows: Some(_), .. } => RingRoom::Two,
-                _ => RingRoom::One,
-            };
-            let caption = matches!(form, RingForm::Runners { .. });
-            (kudelma_canvas::Archetype::PhaseRing(room), u8::from(caption))
-        }
+        FaceDraw::PhaseRing { form } => ring_view(&form),
         FaceDraw::Taps { signed, band, .. } => (
             kudelma_canvas::Archetype::Taps { signed, band },
             readout_rows(d, face, width),
@@ -294,6 +283,20 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         bars_below: 0,
         name: name(d, face, values),
     }
+}
+
+/// The room and the readout rows of a phase ring. A ring that can follow a
+/// phase has room for both rings. How many phases fire together takes a row
+/// under the ring.
+fn ring_view(form: &kudelma_core::RingForm) -> (kudelma_canvas::Archetype, u8) {
+    use kudelma_canvas::RingRoom;
+    use kudelma_core::RingForm;
+    let room = match form {
+        RingForm::Two { .. } | RingForm::One { follows: Some(_), .. } => RingRoom::Two,
+        _ => RingRoom::One,
+    };
+    let caption = matches!(form, RingForm::Runners { .. });
+    (kudelma_canvas::Archetype::PhaseRing(room), u8::from(caption))
 }
 
 /// The face's layout at its own size on its panel, for a picture that must
