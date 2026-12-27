@@ -21,7 +21,9 @@ fn capture(ui: &mut Ui) -> Option<Image> {
         assert!(!required, "KUDELMA_REQUIRE_GPU=1, but no GPU adapter was found");
         return None;
     }
-    ui.capture_window().map(|((width, _), rgba)| (width, rgba))
+    // With an adapter, a capture that fails is a fault and never a skip.
+    let ((width, _), rgba) = ui.capture_window().expect("the GPU gives the picture back");
+    Some((width, rgba))
 }
 
 /// How many pixels in `area` of the window differ between `a` and `b`.
