@@ -69,7 +69,13 @@ fn message(
     if modifiers.shift {
         notes.extend(&view.selected);
     }
-    Some(Message::Select { notes, at: Some(to) })
+    // At either end the key stays on its note, which is not struck again.
+    let hear = !view.below && view.at != Some(to);
+    Some(Message::Select {
+        notes,
+        at: Some(to),
+        hear,
+    })
 }
 
 /// What an arrow key does to the notes it holds.

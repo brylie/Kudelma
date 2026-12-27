@@ -253,12 +253,20 @@ impl Pointer {
                     notes.insert(note);
                 }
                 let at = notes.contains(&note).then_some(note).or(notes.first().copied());
-                send(out, Message::Select { notes, at });
+                let hear = notes.contains(&note);
+                send(out, Message::Select { notes, at, hear });
                 return Used::Yes;
             }
             Some((note, _)) if before.is_some_and(|(last, when)| last == note && moment.now - when < DOUBLE_CLICK) => {
                 let notes = BTreeSet::from([note]);
-                send(out, Message::Select { notes, at: Some(note) });
+                send(
+                    out,
+                    Message::Select {
+                        notes,
+                        at: Some(note),
+                        hear: false,
+                    },
+                );
                 send(out, Message::Remove);
                 return Used::Yes;
             }
@@ -270,7 +278,14 @@ impl Pointer {
                     BTreeSet::from([note])
                 };
                 let notes = chosen.clone();
-                send(out, Message::Select { notes, at: Some(note) });
+                send(
+                    out,
+                    Message::Select {
+                        notes,
+                        at: Some(note),
+                        hear: true,
+                    },
+                );
                 (if end { Doing::Resize(note) } else { Doing::Move(note) }, chosen)
             }
             // Shift on an empty place is for a box of notes.
@@ -317,7 +332,14 @@ impl Pointer {
                 BTreeSet::from([note])
             };
             let notes = chosen.clone();
-            send(out, Message::Select { notes, at: Some(note) });
+            send(
+                out,
+                Message::Select {
+                    notes,
+                    at: Some(note),
+                    hear: false,
+                },
+            );
             (Doing::Velocity(note), chosen)
         } else {
             return Used::Yes;

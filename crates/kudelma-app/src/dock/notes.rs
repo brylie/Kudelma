@@ -148,6 +148,8 @@ pub(crate) enum Message {
         notes: BTreeSet<usize>,
         /// The note the keys are on.
         at: Option<usize>,
+        /// Whether Hear plays the note `at`: the player pressed it, or came to it.
+        hear: bool,
     },
     /// A drag makes the phrase these notes. The first of a drag opens its undo
     /// step.
@@ -285,6 +287,7 @@ impl Editor for NoteEditor {
             Message::Select {
                 notes: BTreeSet::from([note]),
                 at: Some(note),
+                hear: false,
             },
         );
         true
@@ -432,13 +435,15 @@ impl App {
                 let hear = &mut self.session.dock.notes.hear;
                 *hear = !*hear;
             }
-            Message::Select { notes, at } => {
+            Message::Select { notes, at, hear } => {
                 let view = &mut self.session.dock.notes;
                 view.selected = notes;
                 view.held &= view.at == at;
                 view.at = at;
                 self.arrow_event(ArrowEvent::End);
                 self.show_note();
+                let pressed = at.filter(|_| hear).and_then(|at| phrase.notes().get(at));
+                self.hear(&phrase, pressed.copied());
             }
             Message::Put { notes, first, select } => self.put_notes(&phrase, notes, first, select),
             Message::Bars { bars, first } => self.put_bars(&phrase, bars, first),
