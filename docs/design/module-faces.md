@@ -1563,7 +1563,7 @@ A time trace draws the last 2 seconds of a module's signals, newest at the right
 
 #### The step answer
 
-**Status:** Implemented for Slew, for a first look ([#1350](https://github.com/brylie/Kudelma/issues/1350)). Code: `StepDraw` in `kudelma-core`, `kudelma-app/src/faces/step.rs`.
+**Status:** Implemented for Slew ([#1350](https://github.com/brylie/Kudelma/issues/1350)). Code: `StepDraw` in `kudelma-core`, `kudelma-app/src/faces/step.rs`.
 
 With no cable in its input, a slew has nothing to trace. Its face then shows what it does to one step: up by 1.0 and down again. So a player sees Rise and Fall as two slopes, and can set them, before patching anything. With a cable in, the trace of the last 2 seconds takes the same place. The handles go with the picture, so while a cable is in, the Rise and Fall knobs set the slopes. *Why not both at once:* the slopes and the trace have different time axes, and one drawn over the other would say that a signal has a slope it does not have.
 
@@ -1629,7 +1629,7 @@ A module whose frequency moves from a start to an end draws that path, so a play
 
 ### The blend face
 
-**Status:** Implemented for Crossfade, for a first look ([#1350](https://github.com/brylie/Kudelma/issues/1350)). Code: `FaceDraw::Blend` and `BlendDraw` in `kudelma-core`, `kudelma-canvas/src/face/blend.rs`, `kudelma-app/src/faces/blend.rs`.
+**Status:** Implemented for Crossfade ([#1350](https://github.com/brylie/Kudelma/issues/1350)). Code: `FaceDraw::Blend` and `BlendDraw` in `kudelma-core`, `kudelma-canvas/src/face/blend.rs`, `kudelma-app/src/faces/blend.rs`.
 
 A module that blends two inputs with one control draws how loud each is at every place of that control. A player sees what the two curves differ in, which is the height at which the inputs meet, before hearing it.
 
