@@ -86,9 +86,12 @@ impl crate::App {
             newest: self.newest_pattern(),
             slices: Default::default(),
             stems: Default::default(),
+            lanes: std::collections::BTreeMap::new(),
+            phrases: Default::default(),
             reduced: self.motion_reduced(),
             voices: self.session.voice_cells.clone(),
             parts: self.session.part_cells.clone(),
+            copies: self.session.copies.clone(),
         }
     }
 
@@ -128,7 +131,7 @@ impl crate::App {
         }
     }
 
-    /// Holds the axis of each contour, slice, and split face and note picture of tile
+    /// Holds the axis of each contour, slice, lane, and split face and note picture of tile
     /// `module`, and the mark of a response curve's handle on `param`, the one
     /// dragged, where they are now for the rest of the drag, so a handle stays
     /// under the pointer (module-faces.md, The contour form, The note picture,
@@ -147,6 +150,7 @@ impl crate::App {
                     let tempo = crate::scene::tempo_now(&self.session.controller);
                     slice::axis(&draw, &state, &node.params, tempo)
                 }
+                Some(FaceDraw::Lane(draw)) => lane::axis(&self.session.controller, (module, node), &draw),
                 Some(FaceDraw::Notes(draw)) => {
                     let controller = &self.session.controller;
                     let around = notes::Around::now(controller, crate::scene::tempo_now(controller));
@@ -352,6 +356,7 @@ impl crate::App {
                 | FaceDraw::Field(_)
                 | FaceDraw::Slice(_)
                 | FaceDraw::Stems(_)
+                | FaceDraw::Lane(_)
                 | FaceDraw::Waveform(_) => true,
                 FaceDraw::Taps { edge, sweep, .. } => edge.is_some() || sweep.is_some(),
                 FaceDraw::TimeTrace(draw) => draw.gap.is_some(),
@@ -365,9 +370,11 @@ impl crate::App {
                 | FaceDraw::Blend(_)
                 | FaceDraw::ChordKeys { .. }
                 | FaceDraw::Notes(_)
+                | FaceDraw::Phrase(_)
                 | FaceDraw::Voices(_)
                 | FaceDraw::Parts(_)
                 | FaceDraw::Fan(_)
+                | FaceDraw::Copies
                 | FaceDraw::StateSpace(_)
                 | FaceDraw::Splits(_) => false,
             })
@@ -461,7 +468,7 @@ impl crate::App {
             };
             self.session.controller.graph().source_of(to).is_some()
         });
-        let mut words = time_trace::live_words(d, draw.lines, now, &adds);
+        let mut words = time_trace::live_words(d, (draw.lines, draw.scale), now, &adds);
         if draw.gap.is_some() {
             let gap = self.session.values.gap_live(module, widget).unwrap_or_default();
             words.insert(0, format!("{}.", gap.words()));
@@ -498,12 +505,7 @@ impl crate::App {
                 if !view.face().is_some_and(|face| face.measured) {
                     continue;
                 }
-                let id = self
-                    .session
-                    .hierarchy
-                    .slot(ModuleId(module.id))
-                    .and_then(|slot| slot.part)
-                    .map_or(ModuleId(module.id), ModuleId);
+                let id = self.drawn_module(module.id);
                 if let Some(node) = graph.node(id) {
                     texts.push((module.id, widget, self.measured_text(module.id, widget, node)));
                 }
@@ -514,19 +516,20 @@ impl crate::App {
         }
     }
 
+    /// The module whose face the tile `module` draws: a slot's tile draws its
+    /// part's face under the slot's id.
+    fn drawn_module(&self, module: u32) -> ModuleId {
+        let slot = self.session.hierarchy.slot(ModuleId(module));
+        ModuleId(slot.and_then(|slot| slot.part).unwrap_or(module))
+    }
+
     /// The face's whole line, with every live value as it is now: what S
     /// reads, and what the face's description holds before its closing
     /// sentence (module-faces.md, Reading a face's whole state).
     pub(crate) fn face_line(&self, module: u32, widget: usize) -> Option<String> {
         let controller = &self.session.controller;
         let graph = controller.graph();
-        // A slot's tile draws its part's face under the slot's id.
-        let id = self
-            .session
-            .hierarchy
-            .slot(ModuleId(module))
-            .and_then(|slot| slot.part)
-            .map_or(ModuleId(module), ModuleId);
+        let id = self.drawn_module(module);
         let node = graph.node(id)?;
         let d = node.descriptor;
         let face = d.panel.widgets.get(widget)?.face_spec()?;
@@ -540,12 +543,7 @@ impl crate::App {
                 return Some(line.join(" "));
             }
             FaceDraw::PhaseRing { form } => {
-                let readings = self.face_readings();
-                let now = phase_ring::inputs_now(controller, id, widget, &form, &readings);
-                line.extend(phase_ring::live_words(&form, node, &now));
-                if voices(controller, id) > 1 {
-                    line.push(VOICE_ONE.to_string());
-                }
+                line.extend(self.ring_words((id, node), widget, &form));
                 return Some(line.join(" "));
             }
             FaceDraw::Measured { .. } => {
@@ -575,6 +573,11 @@ impl crate::App {
             FaceDraw::Voices(_) | FaceDraw::Parts(_) => {
                 let words = parts::cell_words(controller, id, d, face);
                 return Some(format!("{}. {words}", value.line));
+            }
+            FaceDraw::Lane(_) => return Some(lane::line_now(controller, (id, node), face)),
+            FaceDraw::Phrase(_) => {
+                line.push(phrase::live_words(&value.picture, &phrase::state_now(controller, id)));
+                return Some(line.join(" "));
             }
             FaceDraw::Slice(_) | FaceDraw::Stems(_) => {
                 line.push(read_out_words(controller, (id, node), face));
@@ -633,6 +636,8 @@ impl crate::App {
                 }
                 return Some(line.join(" "));
             }
+            // The copies strip is no stop, so it has no line of its own.
+            FaceDraw::Copies => return None,
             FaceDraw::Splits(_) => return Some(line.join(" ")),
             // With a cable its words name no Frequency.
             FaceDraw::Split(_) => {
@@ -665,6 +670,17 @@ impl crate::App {
         }
         line.extend(self.handle_sentences((id, node), widget, face, tempo));
         Some(line.join(" "))
+    }
+
+    /// What a phase ring of module `id` shows now, a sentence each.
+    fn ring_words(&self, (id, node): (ModuleId, &Node), widget: usize, form: &kudelma_core::RingForm) -> Vec<String> {
+        let controller = &self.session.controller;
+        let now = phase_ring::inputs_now(controller, id, widget, form, &self.face_readings());
+        let mut words = Vec::from_iter(phase_ring::live_words(form, node, &now));
+        if voices(controller, id) > 1 {
+            words.push(VOICE_ONE.to_string());
+        }
+        words
     }
 
     /// What a number line of module `id` shows now, a sentence each.

@@ -291,16 +291,16 @@ fn a_selected_cable_has_a_white_edge_at_every_zoom() {
         let overlay = model.overlay(&at(zoom), &LinesCache::default());
         let colour = |c: &Cable| c.colour();
         let white = overlay
-            .cables
+            .lit
             .iter()
             .find(|c| colour(c) == packed(DARK.roles.selection))
             .unwrap();
         let gap = overlay
-            .cables
+            .lit
             .iter()
             .find(|c| colour(c) == packed(DARK.surfaces.canvas))
             .unwrap();
-        let line = overlay.cables.last().unwrap();
+        let line = overlay.lit.last().unwrap();
         assert_eq!(colour(line), packed(DARK.roles.audio), "the cable on top");
         let screen = |c: &Cable| c.widths().0 * zoom;
         let cable_on_screen = (line.widths().0 * zoom).max(line.widths().1);
@@ -316,7 +316,7 @@ fn a_selected_cable_has_a_white_edge_at_every_zoom() {
     }
     let unselected = CanvasModel::new(&scene, &none).overlay(&at(1.0), &LinesCache::default());
     assert!(
-        unselected.cables.is_empty(),
+        unselected.lit.is_empty(),
         "no gesture selects a cable: none is drawn selected"
     );
 }
@@ -856,4 +856,29 @@ fn a_corner_output_s_row_makes_its_tick_bold() {
     let area = xy_area(scene.module(2).unwrap().widget_bounds(0).unwrap(), &DARK);
     let want = crate::controls::corner_tick(area, 1, bold, &DARK);
     assert_eq!(got, want.to_vec(), "the top right tick, bold");
+}
+
+/// An assignment's line lies behind the tiles, whole, and once more over its
+/// target tile alone, on the same curve, so its end at the control shows.
+#[test]
+fn an_assignments_line_shows_over_its_target_tile_only() {
+    let shape = PortShape::Diamond;
+    let tiles = vec![tile(1, 0.0, shape, Vec::new()), tile(2, 300.0, shape, Vec::new())];
+    let scene = Scene::new(tiles, Vec::new()).with_modulations(vec![crate::scene::ModulationView {
+        id: 1,
+        from: (1, 0),
+        to: 2,
+        widget: None,
+        cell: None,
+        enabled: true,
+    }]);
+    let selected = BTreeSet::from([1]);
+    let canvas = CanvasModel::new(&scene, &selected);
+    let overlay = canvas.overlay(&CanvasInput::default(), &LinesCache::default());
+    assert_eq!((overlay.lit.len(), overlay.line_ends.len()), (1, 1));
+    assert_eq!(overlay.lit[0].clip(), None, "the line behind is whole");
+    let target = scene.module(2).unwrap().bounds();
+    assert_eq!(overlay.line_ends[0].clip(), Some(target));
+    assert_eq!(overlay.lit[0].colour(), overlay.line_ends[0].colour());
+    assert_eq!(overlay.lit[0].widths(), overlay.line_ends[0].widths());
 }

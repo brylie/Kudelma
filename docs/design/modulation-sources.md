@@ -51,7 +51,18 @@ How the Envelope follower, the Function generator, the Segment envelope, Note va
 
 ### Panel
 
-A [gate lamp](module-faces.md#a-lamp-beside-one-jack) beside the `gate` jack, a meter on `out` (an output meter, so it reads the level in dB from the bottom), a two-way box for Detect, a select list for Filter, knobs for Attack, Release, Gain, Threshold, and Cutoff, which hides while Filter is Off ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)). Face: none yet; it takes the Time trace archetype ([module faces](module-faces.md#the-archetypes)), input faint, output bright, the threshold dashed. Spoken line: "Envelope follower. Peak, attack 10 ms, release 150 ms. Gate open." Reduced motion: the meter keeps its ballistics, as every meter does.
+15 × 12 grid units. The face, 15 × 6, stands over a select list for Filter and a two-way box for Detect, and under them knobs for Cutoff, which hides while Filter is Off ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)), Gain, Attack, Release, and Threshold.
+
+**The face** is a [time trace](module-faces.md#the-time-trace) of the last 2 seconds in dB, from −60 to 0, which is Threshold's own range. It shows why the gate opened, and how Attack and Release shape the level.
+
+- **In** is a pale fill up to its peak, as it is before Gain and the filter. So the room between it and the level shows what they do.
+- **Out,** the level, is the bright line.
+- **Threshold** is a dashed line. Its knob sets it, and up is higher. While a cable or an assignment moves it, the level in use now is dashed beside the set one.
+- **Gate** is the lane under the plot. It stays lit until the level is 6 dB under the threshold (rule 7).
+
+There is no meter and no gate lamp: the line's newest end is the level now, and the lane's the gate now.
+
+Spoken line: "Envelope follower. Peak, attack 10 ms, release 150 ms. Gate open." The face's description: "In and Out over the last 2 seconds. Gate under them. Threshold −30.0 dB. In peak minus 3.0 dB, Out minus 13.0 dB. Gate high, rose 4 times in the last 2 seconds." Reduced motion: a still snapshot each second.
 
 ## Function generator (MT-ENV-03)
 
@@ -61,7 +72,7 @@ A [gate lamp](module-faces.md#a-lamp-beside-one-jack) beside the `gate` jack, a 
 |---|---|
 | Inputs | `trigger` (gate, default 0). `in` (modulation, default 0): where a fall goes, and what the output follows while nothing runs. |
 | Outputs | `out` (modulation): the level. `rising` (gate): high during a rise and while it holds the top. `end` (trigger): one frame when a fall reaches its target. |
-| Display | `stage`: At rest, Rising (a rise or the top), or Falling, for the spoken line |
+| Displays | `stage`: At rest, Rising (a rise or the top), or Falling, for the spoken line. `place`: where each voice is on the shape. `in`: the input now. The last two are for the face |
 
 | Parameter | Range | Default | Shown |
 |---|---|---|---|
@@ -90,7 +101,7 @@ A [gate lamp](module-faces.md#a-lamp-beside-one-jack) beside the `gate` jack, a 
 
 ### Panel
 
-A shape preview from the parameters, as Envelope's ([panel widgets](panel-widgets.md#read-only-shape-preview)): the rise, a short hold at the top, then the fall, or a flat top with Hold on. A two-way box for Time mode, toggles for Hold and Loop; knobs for Rise, Fall, and Curve, or Rise note and Fall note in Notes. Face: none yet; it takes the Transfer curve archetype. Spoken line: "Function generator. Rise 10 ms, fall 200 ms, falls after the rise. Rising." In Notes the times are note lengths, Hold says "holds at the top", Loop adds "loops", and the last word is the stage. Reduced motion: no change needed, the preview is still.
+23 × 12. The contour face, 23 × 9: a rise to 1 and a fall to the input, and a dot where the level is now ([A rise and a fall](module-faces.md#a-rise-and-a-fall)). Hold and Loop are switches in its title band. Under it, in one row: a two-way box for Time mode, boxes for Rise, Fall, and Curve, or Rise note and Fall note as lists in Notes. Spoken line: "Function generator. Rise 10 ms, fall 200 ms, falls after the rise. Rising." In Notes the times are note lengths, Hold says "holds at the top", Loop adds "loops", and the last word is the stage. Reduced motion: the dot steps every 250 ms.
 
 ## Segment envelope (MT-ENV-02)
 

@@ -15,7 +15,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Cymbal](core.acoustic.cymbal.md) | `core.acoustic.cymbal` | Thin metal plates that are struck, calculated as you play: a hi-hat that a pedal opens and closes. |
 | [Drum](core.acoustic.drum.md) | `core.acoustic.drum` | A struck skin, calculated as you play: tom, bass drum, snare drum, and the kick drum of a drum kit. |
 | [Noise](core.osc.noise.md) | `core.osc.noise` | White, pink, or brown noise. The same Seed value repeats the same noise sequence. |
-| [Oscillator](core.osc.oscillator.md) | `core.osc.oscillator` | A sine, triangle, saw, or pulse wave at the pitch, clean on high notes too. A Phase cable drives it, Phase mod moves where the wave is read, and Sync restarts it when another phase wraps. |
+| [Oscillator](core.osc.oscillator.md) | `core.osc.oscillator` | A sine, triangle, saw, or pulse wave at the pitch, clean on high notes too. Unison adds copies a little out of tune, Phase drives the wave, Phase mod moves where it is read, and Sync restarts it. |
 | [Plucked String](core.acoustic.plucked-string.md) | `core.acoustic.plucked-string` | A plucked string and the body it is tied to, calculated as you play: guitars, harp, lute, koto, and kora. |
 | [Resonant Body](core.acoustic.resonant-body.md) | `core.acoustic.resonant-body` | A modal resonator: a bank of tuned modes that rings like a string, a bar, a plate, a drum skin, or a tube when it is struck or fed a sound. |
 | [Shaker](core.acoustic.shaker.md) | `core.acoustic.shaker` | Many small hits, calculated as you play: maracas, shaker, and sleigh bells. A moving hand plays them. |
@@ -94,6 +94,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Growing Pattern](core.seq.growing-pattern.md) | `core.seq.growing-pattern` | A cellular automaton: plays a row of steps as gates, and each time round grows the next row by a rule over each step and its neighbours. Some rules give order, some look random, and some build moving shapes. |
 | [Melody Chain](core.seq.melody-chain.md) | `core.seq.melody-chain` | A Markov chain of notes: a line in the patch scale, each note picked from a style (Folk, Hymn, Song, or Wide) and from what you teach it. What it learns is not saved: reopening or Panic forgets it. |
 | [Multi-Lane Sequencer](core.seq.lanes.md) | `core.seq.lanes` | Four rows of steps, each with its own length and rate, that drift against each other and line up again. |
+| [Note Cycle](core.seq.note-cycle.md) | `core.seq.note-cycle` | Plays one phrase of stored notes, round and round or once. |
 | [Phase Generator](core.phase.generator.md) | `core.phase.generator` | A phase generator: a ramp from 0 to 1 at a pitch, to share between oscillators or to bend. With a cable in Phase, it follows that phase, and Reset restarts only this copy. |
 | [Phase Mirror](core.phase.mirror.md) | `core.phase.mirror` | Runs a phase to its end and back within one cycle. Turn sets where it turns back, and at 0% it only runs backward. |
 | [Phase Ratio](core.phase.ratio.md) | `core.phase.ratio` | Scales a phase: runs it at a ratio of its speed, multiply / divide, locked to the input. With no cable it follows the bar. |

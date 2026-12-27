@@ -15,6 +15,7 @@ fn layout() -> FaceLayout {
         archetype: crate::face::Archetype::StateSpace {
             signal: SignalRole::Modulation,
             path: PathForm::Stairs,
+            timed: false,
         },
         width: 12,
         height: 12,
@@ -145,6 +146,7 @@ fn the_handle_and_then_the_point_lie_over_the_path() {
             bars: vec![true],
             live: Vec::new(),
             tether: None,
+            marks: Vec::new(),
             moving: false,
             image: false,
         }),
@@ -217,6 +219,7 @@ fn a_reduced_body_stands_where_its_handle_holds_it() {
             bars: vec![false],
             live: Vec::new(),
             tether,
+            marks: Vec::new(),
             moving: false,
             image: false,
         };
@@ -316,4 +319,34 @@ fn only_the_point_now_is_white() {
     let over = |colour| kudelma_style::measure::contrast_ratio(colour, DARK.surfaces.face_well);
     let (newest, now) = (over(DARK.orbit(1.0)), over(DARK.faces.now));
     assert!(newest < now * 0.65, "{newest} against {now}");
+}
+
+/// A wall that runs past the axis ends at the well's edge, which stands
+/// inside the face's own.
+#[test]
+fn a_wall_ends_at_the_well() {
+    let layout = layout();
+    let picture = StatePicture {
+        signal: SignalRole::Modulation,
+        runs: vec![ShapeRun {
+            look: ShapeLook::Wall,
+            points: vec![[-1.0, 0.5], [2.0, 0.5]],
+        }],
+        bars: Vec::new(),
+        live: Vec::new(),
+        tether: None,
+        marks: Vec::new(),
+        moving: false,
+        image: false,
+    };
+    let (mut shapes, mut lines, mut over) = (Vec::new(), Vec::new(), Vec::new());
+    let mut lists = Picture {
+        shapes: &mut shapes,
+        lines: &mut lines,
+        over: &mut over,
+    };
+    build(&layout, &FaceValue::default(), &picture, true, &DARK, &mut lists);
+    assert_eq!(lines.len(), 1);
+    assert_eq!(lines[0].clip(), layout.well());
+    assert!(layout.well().width < layout.area.width);
 }

@@ -88,6 +88,8 @@ pub(super) struct Case {
     /// A Chord of this shape, its gate held high, cabled into the module's
     /// pitch and gate.
     pub(super) chord: Option<&'static str>,
+    /// What a data slot holds: its name, and the data as a patch file writes it.
+    pub(super) data: Option<(&'static str, &'static str)>,
 }
 
 impl Case {
@@ -115,7 +117,14 @@ impl Case {
             in_major: false,
             level_db: None,
             chord: None,
+            data: None,
         }
+    }
+
+    /// The case with `text`, as a patch file writes it, in the data slot `slot`.
+    const fn storing(mut self, slot: &'static str, text: &'static str) -> Self {
+        self.data = Some((slot, text));
+        self
     }
 
     /// The case with a held Chord of `shape` cabled into it.
@@ -140,6 +149,12 @@ impl Case {
     const fn driven_for(mut self, seconds: f32) -> Self {
         self.seconds = Some(seconds);
         self.driven()
+    }
+
+    /// The case played for `seconds`.
+    const fn lasting(mut self, seconds: f32) -> Self {
+        self.seconds = Some(seconds);
+        self
     }
 
     /// The case played with only what it holds cabled in.
@@ -244,10 +259,12 @@ mod clocks;
 mod field;
 mod filters;
 mod levels;
+mod modulation;
 mod moving;
 mod read_outs;
 mod stereo;
 mod struck;
+mod systems;
 
 use Set::{Choice, Number};
 use clocks::{FROM_CLOCK, SPAN, WARP};
@@ -255,11 +272,13 @@ use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
     acoustic, chaos, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, mix,
-    note, osc, phase, pitch, rand, route, seq, time, transport, voice,
+    note, osc, phase, phys, pitch, rand, route, seq, time, transport, voice,
 };
 use levels::AMPLIFIER;
-use read_outs::{RESONANT_BODY, STUTTER};
+use modulation::{ENVELOPE_FOLLOWER, FUNCTION_GENERATOR, RANDOM, SLOPE};
+use read_outs::{CLOCK, GATE_SHAPER, OSCILLATOR, QUANTISE, REPEATER, RESONANT_BODY, STUTTER};
 use struck::{BARS, DRUM};
+use systems::{BOUNCE, FRACTAL_NOISE, WANDERING_PARTICLE};
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
 /// taps face, Acceptance criteria).
@@ -336,6 +355,17 @@ const NOTE_REPEAT: &[Case] = &[
             ("scale_steps", Number(-1.0)),
         ],
     ),
+];
+
+/// Note Cycle's cases: the two phrases that cannot sound.
+const NOTE_CYCLE: &[Case] = &[
+    Case::of("No notes", &[]).storing("clip", "Notes(notes: [])").played(),
+    Case::of("All notes past the end", &[])
+        .storing(
+            "clip",
+            "Notes(notes: [Note(pitch: 0.0, start: 32.0, length: 1.0, velocity: 0.8)])",
+        )
+        .played(),
 ];
 
 /// Note Variation's cases: every control in use, and an LFO on Delay.
@@ -566,26 +596,6 @@ const CHAOTIC_SOURCE: &[Case] = &[
     )
     .assigned("chaos"),
     Case::of("Lorenz, no picture beside it", &[("system", Choice("Lorenz"))]).driven(),
-];
-
-/// The Oscillator's cases: Pulse with Width moved, and at its end; and the
-/// icons of its shapes (ADR-0110), in the open list, beside its longest word
-/// at the default zoom, and with an LFO on Shape, where they stay at the set
-/// one. The sheet draws each shape by itself. Width hides on all but Pulse.
-const OSCILLATOR: &[Case] = &[
-    Case::of(
-        "Pulse, Width 25%",
-        &[("shape", Choice("Pulse")), ("width", Number(0.25))],
-    ),
-    Case::of(
-        "Pulse, Width focused",
-        &[("shape", Choice("Pulse")), ("width", Number(0.99))],
-    )
-    .control("width"),
-    Case::of("Shape list open, on Saw", &[("shape", Choice("Saw"))]).opened("shape"),
-    Case::of("Triangle at the default zoom, 82%", &[("shape", Choice("Triangle"))])
-        .zoomed(kudelma_canvas::DEFAULT_ZOOM),
-    Case::of("Saw, with an LFO on Shape", &[("shape", Choice("Saw"))]).assigned("shape"),
 ];
 
 /// Wavetable's cases: Position between two waves, at the last one with the
@@ -837,6 +847,13 @@ const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&filter::hilbert::HILBERT, circle::PAIR),
     (&mix::PAN, field::PAN),
     (&mix::WIDTH, field::WIDTH),
+    (&env::FUNCTION_GENERATOR, FUNCTION_GENERATOR),
+    (&rand::RANDOM, RANDOM),
+    (&phys::BOUNCE, BOUNCE),
+    (&phys::BROWNIAN, WANDERING_PARTICLE),
+    (&rand::FRACTAL_NOISE, FRACTAL_NOISE),
+    (&env::ENVELOPE_FOLLOWER, ENVELOPE_FOLLOWER),
+    (&env::SLOPE, SLOPE),
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),
@@ -850,7 +867,6 @@ const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&logic::COMPARE, COMPARE),
     (&env::ENVELOPE, ENVELOPE),
     (&chaos::CHAOTIC_SOURCE, CHAOTIC_SOURCE),
-    (&clock::CLOCK, NOTE_LENGTH),
     (&note::HOLD, HOLD),
     (&note::REPEAT, NOTE_REPEAT),
     (&note::VARIATION, NOTE_VARIATION),
@@ -899,8 +915,13 @@ const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&route::SEND, SEND),
     (&route::RECEIVE, RECEIVE),
     (&seq::LANES, LANES),
+    (&seq::NOTE_CYCLE, NOTE_CYCLE),
     (&osc::MODAL, RESONANT_BODY),
     (&fx::buffer_repeat::BUFFER_REPEAT, STUTTER),
+    (&gate::REPEATER, REPEATER),
+    (&clock::CLOCK, CLOCK),
+    (&clock::QUANTISE, QUANTISE),
+    (&gate::SHAPER, GATE_SHAPER),
     (&phase::SPAN, SPAN),
     (&phase::FROM_CLOCK, FROM_CLOCK),
     (&mix::MIXER, MIXER),
@@ -1174,15 +1195,7 @@ const ENVELOPE: &[Case] = &[
     .control("attack"),
 ];
 
-/// A note length's cases: a dotted length focused, which shows its short
-/// form "4 bars D" where the full name does not fit (panel-widgets.md,
-/// Number, Size).
-const NOTE_LENGTH: &[Case] = &[
-    Case::of("Note focused on 4 bars dotted", &[("note", Choice("4 bars dotted"))]).control("note"),
-    Case::of("Note focused on 4 bars triplet", &[("note", Choice("4 bars triplet"))]).control("note"),
-];
-
-/// Note Hold's cases: [`NOTE_LENGTH`]'s, with lengths set in notes, as its
+/// Note Hold's cases: the Clock's two long names, with lengths set in notes, as its
 /// note list shows only then, then a note longer than its key, one with an
 /// LFO, and a latched one (module-faces.md, The note picture).
 const HOLD: &[Case] = &[

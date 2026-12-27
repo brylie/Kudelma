@@ -400,6 +400,13 @@ impl Widget {
         self
     }
 
+    /// The same display widget, shown only while the amount `param` is above
+    /// its lowest value, as [`ParamSpec::shown_above_min`] shows a control.
+    pub const fn shown_above_min(mut self, param: &'static str) -> Self {
+        self.shown_when = Some(ShownWhen::above_min(param));
+        self
+    }
+
     /// An XY scope: output `x_output` across and output `y_output` up, from
     /// one paired probe (panel-widgets.md, XY scope).
     pub const fn xy_scope(x: u8, y: u8, x_output: &'static str, y_output: &'static str) -> Self {
@@ -1798,6 +1805,16 @@ impl ModuleDescriptor {
         self.holds(widget.shown_when, values)
     }
 
+    /// True for a widget that takes its rows with it when it hides, and
+    /// leaves the panel's width: a control, a step grid, a curve, or a copies
+    /// strip. A hidden display of any other kind takes its columns.
+    pub fn keeps_width(&self, widget: &Widget) -> bool {
+        let strip = widget
+            .face_spec()
+            .is_some_and(|face| matches!(face.draws, FaceDraw::Copies));
+        widget.is_control() || widget.data_slot().is_some() || strip
+    }
+
     /// The condition under which `widget` shows: its parameter's
     /// `shown_when` for a control, and its own for a display. `None` shows
     /// always.
@@ -1819,6 +1836,8 @@ impl ModuleDescriptor {
             (Some(a), Some(b)) => {
                 a.or.is_none()
                     && b.or.is_none()
+                    && !a.above_min
+                    && !b.above_min
                     && a.param == b.param
                     && !a.choices.iter().any(|c| b.choices.contains(c))
             }
@@ -1968,6 +1987,15 @@ impl ModuleDescriptor {
                 let Some(mode) = self.param_index(when).map(|i| &self.params[i]) else {
                     return problem("no such parameter");
                 };
+                if param.options.shown_when.is_some_and(|when| when.above_min) {
+                    if param.options.shown_when.is_some_and(|when| when.or.is_some()) {
+                        return problem("a condition on an amount has no second one");
+                    }
+                    if !mode.options.choices.is_empty() {
+                        return problem("only an amount has a lowest value, not a choice");
+                    }
+                    continue;
+                }
                 // Choice names, or an on and off switch (0 or 1).
                 let count = if mode.options.choices.is_empty() {
                     if mode.options.integer && mode.min == 0.0 && mode.max == 1.0 {
@@ -2018,6 +2046,14 @@ impl ModuleDescriptor {
                     }
                 } else if param.options.choices.len() != unplugged.plays.len() {
                     return problem("needs one entry for each choice name");
+                }
+                let defaults: Vec<f32> = self.params.iter().map(|p| p.default).collect();
+                if unplugged
+                    .plays
+                    .iter()
+                    .any(|plays| self.with_values(plays, &defaults).contains('{'))
+                {
+                    return problem("its words name no parameter of the module");
                 }
                 if unplugged.cabled.trim().is_empty() {
                     return problem("needs words for what a cable does");
@@ -2127,6 +2163,12 @@ impl ModuleDescriptor {
                         return Err(name("shown when a parameter this module does not have"));
                     };
                     let count = mode.options.choices.len();
+                    if when.above_min {
+                        if count > 0 {
+                            return Err(name("only an amount has a lowest value, not a choice"));
+                        }
+                        continue;
+                    }
                     if count == 0 || choices.is_empty() || choices.iter().any(|&c| c as usize >= count) {
                         return Err(name("shown when a choice the parameter does not have"));
                     }
@@ -2465,19 +2507,25 @@ impl ModuleDescriptor {
     }
 
     /// Checks the face at widget `index` (module-faces.md, A face as a panel
-    /// widget, The registry checks it): one face per panel, handles on the
+    /// widget, The registry checks it): one face per panel and one
+    /// copies strip after it, handles on the
     /// module's own mapped one-number parameters, each with a twin, reads
     /// among the module's display values, the archetype's own rules, and no
     /// control above it.
     fn check_face(&self, index: usize, face: &FaceSpec) -> Result<(), String> {
         let widgets = self.panel.widgets;
-        if widgets[..index].iter().any(|w| w.face_spec().is_some()) {
-            return Err("a panel holds at most one face".to_string());
+        // The module's own face comes first, so `ModuleDescriptor::face`
+        // finds it.
+        let strip = |face: &FaceSpec| matches!(face.draws, FaceDraw::Copies);
+        let mut before = widgets[..index].iter().filter_map(Widget::face_spec);
+        if before.any(|earlier| !strip(face) || strip(earlier)) {
+            return Err("a panel holds at most one face, and one copies strip after it".to_string());
         }
         // A face that places each choice may have a handle on a choice
-        // (module-faces.md, A choice as a handle's twin). A slice face places
-        // each one by the length its note gives the slice.
-        let places_choices = face.choice_place().is_some() || matches!(face.draws, FaceDraw::Slice(_));
+        // (module-faces.md, A choice as a handle's twin). A slice face and a
+        // contour place each one by the length its note gives.
+        let places_choices =
+            face.choice_place().is_some() || matches!(face.draws, FaceDraw::Slice(_) | FaceDraw::Contour(_));
         let mut seen: Vec<&str> = Vec::new();
         for param in face.handle_params() {
             let Some(spec) = self.param_index(param).map(|i| &self.params[i]) else {
@@ -2614,9 +2662,11 @@ impl ModuleDescriptor {
         // The contour form); the overlap check keeps them inside it.
         let band = u16::from(face_widget.y) + u16::from(face.draws.band());
         let in_band = |w: &Widget| u16::from(w.y) >= u16::from(face_widget.y) && u16::from(w.y) < band;
+        // A copies strip stands among the controls it pictures.
         if let Some(above) = widgets
             .iter()
             .find(|w| w.is_control() && w.beside.is_none() && u16::from(w.y) < bottom && !in_band(w))
+            .filter(|_| !strip(face))
         {
             return Err(format!(
                 "control `{}` sits above or beside the face; a tile reads header, ports, face, controls",

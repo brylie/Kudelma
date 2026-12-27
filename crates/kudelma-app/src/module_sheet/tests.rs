@@ -1135,6 +1135,7 @@ fn each_case_holds_what_it_names() {
         in_major: false,
         level_db: None,
         chord: None,
+        data: None,
     };
     assert!(
         bogus(cases::Case {
@@ -1239,6 +1240,7 @@ fn a_held_input_carries_its_value_past_the_constants_range() {
             in_major: false,
             level_db: None,
             chord: None,
+            data: None,
         };
         let patch = with_case(module, &case).expect("the case builds");
         let mut app = open(patch, ReducedMotion::Off).expect("the patch opens");

@@ -23,11 +23,13 @@ pub(crate) mod chain;
 pub(crate) mod chord_keys;
 pub(crate) mod circle;
 pub(crate) mod contour;
+pub(crate) mod copies;
 pub(crate) mod fan;
 pub(crate) mod field;
 pub(crate) mod fork;
 mod hue;
 pub(crate) mod lamps;
+pub(crate) mod lane;
 pub(crate) mod level_curve;
 mod live_curve;
 pub(crate) use hue::port_response;
@@ -36,6 +38,7 @@ pub(crate) mod notes;
 pub(crate) mod number_line;
 pub(crate) mod parts;
 pub(crate) mod phase_ring;
+pub(crate) mod phrase;
 pub(crate) mod pitch_line;
 mod ring;
 pub(crate) mod rows;
@@ -94,6 +97,7 @@ pub(crate) fn hover_how(d: &ModuleDescriptor, face: &FaceSpec) -> String {
         FaceDraw::Slopes(draw) => slopes::hover_how(d, draw),
         FaceDraw::Waveform(draw) => draw.note.unwrap_or("").to_string(),
         FaceDraw::Taps { .. } => taps::hover(face).unwrap_or("").to_string(),
+        FaceDraw::Copies => copies::HOVER.to_string(),
         FaceDraw::LevelCurve(_) => level_curve::HOVER.to_string(),
         _ => String::new(),
     }
@@ -143,11 +147,10 @@ fn handle_views(d: &ModuleDescriptor, face: &FaceSpec, values: &[f32]) -> Vec<Ha
         .collect()
 }
 
-/// The face's view for the scene: its size, its handles with their knob
-/// twins, whether it has a row of readouts, and its stable name.
-pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8, values: &[f32]) -> FaceView {
-    let handles = handle_views(d, face, values);
-    let (archetype, readout_rows) = match face.draws {
+/// What the canvas draws for the face, and how many rows of readouts stand
+/// under it.
+fn archetype(d: &ModuleDescriptor, face: &FaceSpec, width: u8, values: &[f32]) -> (kudelma_canvas::Archetype, u8) {
+    match face.draws {
         // A number line has no readout row (navigator, #947 plan, question
         // 4); Divide's counts take one row under it.
         FaceDraw::NumberLine { form } => (
@@ -156,18 +159,7 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
             },
             u8::from(matches!(form, kudelma_core::LineForm::Quotient { .. })),
         ),
-        // A ring that can follow a phase has room for both rings. How many
-        // phases fire together takes a row under the ring.
-        FaceDraw::PhaseRing { form } => {
-            use kudelma_canvas::RingRoom;
-            use kudelma_core::RingForm;
-            let room = match form {
-                RingForm::Two { .. } | RingForm::One { follows: Some(_), .. } => RingRoom::Two,
-                _ => RingRoom::One,
-            };
-            let caption = matches!(form, RingForm::Runners { .. });
-            (kudelma_canvas::Archetype::PhaseRing(room), u8::from(caption))
-        }
+        FaceDraw::PhaseRing { form } => ring_view(&form),
         FaceDraw::Taps { signed, band, .. } => (
             kudelma_canvas::Archetype::Taps { signed, band },
             readout_rows(d, face, width),
@@ -180,6 +172,8 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         // One row: how many voices, and the amount (module-faces.md, The voice
         // fan).
         FaceDraw::Fan(_) => (kudelma_canvas::Archetype::Fan, 1),
+        // Its row of numbers is part of its picture.
+        FaceDraw::Copies => (kudelma_canvas::Archetype::Copies, 0),
         // No readout row: the keys draw their own rows for R and the C
         // names, and the chord's notes are the screen reader's line
         // (module-faces.md, The chord keyboard).
@@ -210,7 +204,13 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         }
         // No readouts: the strip of boxes under it shows every value
         // (module-faces.md, The contour form).
-        FaceDraw::Contour(draw) => (kudelma_canvas::Archetype::Contour { band: draw.band }, 0),
+        FaceDraw::Contour(draw) => (
+            kudelma_canvas::Archetype::Contour {
+                band: draw.band,
+                named: draw.target.is_some(),
+            },
+            0,
+        ),
         // Its words stand under the row (module-faces.md, The bar form).
         FaceDraw::Bar(_) => (kudelma_canvas::Archetype::Bar, 0),
         // Its area is its ports' rows (module-faces.md, The lamp column).
@@ -245,12 +245,7 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         // One row: what the picture shows, and how long it is
         // (module-faces.md, The note picture).
         FaceDraw::Notes(_) => (kudelma_canvas::Archetype::Notes, 1),
-        // One row where it says a clock's gap, and else no readouts: the
-        // knobs under it show every value (module-faces.md, The time trace).
-        FaceDraw::TimeTrace(d) => (
-            kudelma_canvas::Archetype::TimeTrace { lane: d.has_lane() },
-            u8::from(d.gap.is_some()),
-        ),
+        FaceDraw::TimeTrace(draw) => time_trace::archetype(&draw),
         FaceDraw::Split(_) => (kudelma_canvas::Archetype::Split, readout_rows(d, face, width)),
         FaceDraw::Slopes(_) => (kudelma_canvas::Archetype::Slopes, 0),
         // No readouts: the controls under it show every value.
@@ -263,21 +258,23 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         // Neither has readouts: the controls under it show every value
         // (module-faces.md, The shape form, The split picture).
         FaceDraw::Splits(_) => (kudelma_canvas::Archetype::Splits, 0),
-        // No readouts: the controls under it show every value
-        // (module-faces.md, The shape form).
-        FaceDraw::StateSpace(draw) => (
-            kudelma_canvas::Archetype::StateSpace {
-                signal: state_space::signal(d, &draw.view_at(values)),
-                path: state_space::form(draw.view_at(values).path),
-            },
-            0,
-        ),
+        FaceDraw::StateSpace(draw) => state_space::archetype(d, &draw, values),
         // One row: the slice's length, and what the module does
         // (module-faces.md, The slice form).
         FaceDraw::Slice(_) => (kudelma_canvas::Archetype::Slice, 1),
         // One row: how long the first tone rings, and what sets its pitch.
         FaceDraw::Stems(_) => (kudelma_canvas::Archetype::Stems, 1),
-    };
+        // One row: the settings in words (module-faces.md, The lane form).
+        FaceDraw::Lane(_) => (kudelma_canvas::Archetype::Lane, 1),
+        FaceDraw::Phrase(_) => (kudelma_canvas::Archetype::Phrase, 0),
+    }
+}
+
+/// The face's view for the scene: its size, its handles with their knob
+/// twins, whether it has a row of readouts, and its stable name.
+pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8, values: &[f32]) -> FaceView {
+    let handles = handle_views(d, face, values);
+    let (archetype, readout_rows) = archetype(d, face, width, values);
     let readout_widths = match face.draws {
         FaceDraw::Taps { .. } => readout_widths(&taps_readouts(d, face)),
         _ => Vec::new(),
@@ -293,6 +290,20 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         bars_below: 0,
         name: name(d, face, values),
     }
+}
+
+/// The room and the readout rows of a phase ring. A ring that can follow a
+/// phase has room for both rings. How many phases fire together takes a row
+/// under the ring.
+fn ring_view(form: &kudelma_core::RingForm) -> (kudelma_canvas::Archetype, u8) {
+    use kudelma_canvas::RingRoom;
+    use kudelma_core::RingForm;
+    let room = match form {
+        RingForm::Two { .. } | RingForm::One { follows: Some(_), .. } => RingRoom::Two,
+        _ => RingRoom::One,
+    };
+    let caption = matches!(form, RingForm::Runners { .. });
+    (kudelma_canvas::Archetype::PhaseRing(room), u8::from(caption))
 }
 
 /// The face's layout at its own size on its panel, for a picture that must
@@ -687,13 +698,14 @@ pub(crate) fn value<'c>(
         // With no controller here, it has no cable; the panel's live fill reads
         // how many voices there are.
         FaceDraw::Fan(_) => return fan::value(d, face, node, 1, None),
+        FaceDraw::Copies => return copies::value(name(d, face, &node.params)),
         // With no controller here, the set values' chord, which the
         // panel's live fill replaces (`scene::fill_chord_keys`).
         FaceDraw::ChordKeys { .. } => return chord_keys::set_value(face, node),
         FaceDraw::Body { .. } => return body::value(d, face, node),
         // Its rows live in the read-out, as a chain's notes do.
         FaceDraw::Rows(_) => return rows::value(d, face, node, &kudelma_core::RowsState::default()),
-        FaceDraw::Contour(_) => return contour::value(d, face, node, None),
+        FaceDraw::Contour(_) => return contour::value(d, face, node, None, contour::Levels::from(0.0)),
         FaceDraw::Bar(_) => return bar::value(d, face, node),
         FaceDraw::Lamps(_) => return lamps::value(d, face, node, patched),
         FaceDraw::Fork(_) => return fork::value(d, face, node),
@@ -706,6 +718,9 @@ pub(crate) fn value<'c>(
             return slice::value(d, face, node, tempo, axis);
         }
         FaceDraw::Stems(_) => return stems::value(d, face, node),
+        // Nothing is measured here; the live fill reads the module.
+        FaceDraw::Lane(_) => return lane::value(d, face, node, &lane::Asked::at_rest(tempo)),
+        FaceDraw::Phrase(_) => return phrase::value(d, face, node, tempo),
         FaceDraw::Waveform(_) => return wave::value(d, face, node, ("", ""), None, None),
         FaceDraw::TimeTrace(draw) => {
             return match draw.step {
@@ -1167,6 +1182,20 @@ pub(crate) fn voices(controller: &kudelma_core::Controller, id: ModuleId) -> u32
 mod counts;
 pub(crate) use counts::CountReset;
 
+/// What each picture of a module's read-out shows, held between its steps
+/// (telemetry.md, Module read-outs).
+#[derive(Debug, Default)]
+pub(crate) struct ReadOutSteps {
+    /// The slice faces.
+    pub(crate) slice: slice::SliceSteps,
+    /// The stems faces.
+    pub(crate) stems: stems::StemsSteps,
+    /// The phrase pictures.
+    pub(crate) phrase: phrase::PhraseSteps,
+    /// The lane faces.
+    pub(crate) lane: lane::LaneSteps,
+}
+
 /// What the number lines read now, for a refresh of the panel values: each
 /// probed output's last sample, and each Divide's counts since its reset,
 /// by module.
@@ -1218,6 +1247,12 @@ pub(crate) struct FaceReadings {
     /// What each stems face shows now, held between its steps, by (module,
     /// widget) (module-faces.md, The response curve's stems form).
     pub(crate) stems: std::collections::BTreeMap<(u32, usize), stems::StemsShown>,
+    /// What each lane face shows now, held between its steps, by (module,
+    /// widget) (module-faces.md, The lane form).
+    pub(crate) lanes: std::collections::BTreeMap<(u32, usize), kudelma_core::LaneState>,
+    /// Where each phrase picture is now, held between its steps, by (module,
+    /// widget) (module-faces.md, The phrase picture).
+    pub(crate) phrases: std::collections::BTreeMap<(u32, usize), kudelma_core::PhraseState>,
     /// True while motion is reduced: a bar face then fills its beat whole
     /// (module-faces.md, The bar form).
     pub(crate) reduced: bool,
@@ -1227,6 +1262,9 @@ pub(crate) struct FaceReadings {
     /// What each face of part cells shows, by module, as the light thread
     /// last woke it (module-faces.md, The part cells).
     pub(crate) parts: std::collections::BTreeMap<u32, parts::Shown>,
+    /// The copies each copies strip shows, by module, as the light thread
+    /// last woke it (module-faces.md, The copies strip).
+    pub(crate) copies: std::collections::BTreeMap<u32, kudelma_core::CopiesNow>,
 }
 
 impl FaceReadings {

@@ -1,6 +1,8 @@
 //! `core.mod.slope` (MT-ENV-05): says whether a signal is rising, falling, or
 //! still. Spec: `docs/design/control-modules.md`, Slope Detector.
 
+mod face;
+
 use kudelma_core::signal::hold_finite;
 use kudelma_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
@@ -79,11 +81,11 @@ pub static SLOPE: ModuleDescriptor = ModuleDescriptor {
         .time(),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Slope::new(config))),
-    // One column between the knobs keeps their captions apart.
-    panel: Panel::new(7, 3, &[
-            Widget::knob(0, 0, "threshold"),
-            Widget::knob(4, 0, "smoothing"),
-        ]).beside_ports(),
+    panel: Panel::new(16, 15, &[
+            Widget::face(0, 0, 16, 12, &face::FACE),
+            Widget::knob(4, 12, "threshold"),
+            Widget::knob(9, 12, "smoothing"),
+        ]),
     displays: &[],
     data: &[],
     roles: &[],

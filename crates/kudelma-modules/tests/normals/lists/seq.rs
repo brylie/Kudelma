@@ -4,7 +4,13 @@ use kudelma_core::{InputKey, input};
 use kudelma_modules::seq;
 
 /// The sequencer set's part of [`super::SWITCHED`].
-pub(super) const SWITCHED: &[(InputKey, &str)] = &[(
-    input!(seq::LANES, "phase"),
-    "Clock and Select modes read their own input while unplugged",
-)];
+pub(super) const SWITCHED: &[(InputKey, &str)] = &[
+    (
+        input!(seq::LANES, "phase"),
+        "Clock and Select modes read their own input while unplugged",
+    ),
+    (
+        input!(seq::NOTE_CYCLE, "phase"),
+        "its own phase counts from where Play or Reset started it, which a phase alone cannot say",
+    ),
+];

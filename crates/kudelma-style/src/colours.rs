@@ -71,7 +71,7 @@ pub enum MeterZone {
 
 /// `a` mixed toward `b` by `t`, every channel and the alpha, `t` from 0
 /// (`a`) to 1 (`b`).
-pub(crate) fn mix(a: Color, b: Color, t: f32) -> Color {
+pub fn mix(a: Color, b: Color, t: f32) -> Color {
     Color::rgba(
         a.r + (b.r - a.r) * t,
         a.g + (b.g - a.g) * t,

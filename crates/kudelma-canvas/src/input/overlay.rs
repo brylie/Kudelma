@@ -105,7 +105,8 @@ impl CanvasModel<'_> {
         shapes
     }
 
-    /// The live fills of voice cells or part cells: what the frame budget
+    /// The live fills of voice cells or part cells, or the marks of a copies
+    /// strip: what the frame budget
     /// let them draw, or the newest.
     fn cell_marks(
         &self,
@@ -121,6 +122,11 @@ impl CanvasModel<'_> {
                 .voices(key)
                 .or_else(|| values.voices_live(key.0, key.1))
                 .map(|live| crate::face::voices::marks(layout, picture, live, self.style)),
+            crate::face::FacePicture::Copies => state
+                .faces
+                .copies(key)
+                .or_else(|| values.copies_live(key.0, key.1))
+                .map(|live| crate::face::copies::marks(layout, live, self.style)),
             crate::face::FacePicture::Parts(_) => state
                 .faces
                 .parts(key)
@@ -205,7 +211,12 @@ impl CanvasModel<'_> {
                     ));
                 }
             }
-            (crate::face::FacePicture::Voices(_) | crate::face::FacePicture::Parts(_), Some(values)) => {
+            (
+                crate::face::FacePicture::Voices(_)
+                | crate::face::FacePicture::Parts(_)
+                | crate::face::FacePicture::Copies,
+                Some(values),
+            ) => {
                 shapes.extend(self.cell_marks(state, (module, widget), layout, &value.picture, values));
             }
             // A waveform's dot, and a sweep's, is a contour's one dot, drawn the same way.
@@ -239,14 +250,25 @@ impl CanvasModel<'_> {
             (crate::face::FacePicture::Transfer(_), Some(values)) => {
                 shapes.extend(self.transfer_marks(state, (module, widget), (layout, value), values, full));
             }
-            (crate::face::FacePicture::Slice | crate::face::FacePicture::Stems(_), Some(values)) => {
+            (crate::face::FacePicture::Phrase(picture), Some(values)) => {
+                let live = state.faces.phrase((module, widget));
+                if let Some(live) = live.or_else(|| values.phrase_live(module, widget)) {
+                    shapes.extend(crate::face::phrase::marks(layout, picture, live, self.style));
+                }
+            }
+            (
+                crate::face::FacePicture::Slice
+                | crate::face::FacePicture::Stems(_)
+                | crate::face::FacePicture::Lane(_),
+                Some(values),
+            ) => {
                 shapes.extend(self.read_out_marks(state, (module, widget), (layout, value), values, full));
             }
             (
                 crate::face::FacePicture::Response
                 | crate::face::FacePicture::Moving(_)
                 | crate::face::FacePicture::Phase
-                | crate::face::FacePicture::TimeTrace
+                | crate::face::FacePicture::TimeTrace(_)
                 | crate::face::FacePicture::Split(_)
                 | crate::face::FacePicture::Slopes(_)
                 | crate::face::FacePicture::Blend(_)
@@ -269,11 +291,14 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::LevelCurve(_)
                 | crate::face::FacePicture::Voices(_)
                 | crate::face::FacePicture::Parts(_)
+                | crate::face::FacePicture::Copies
                 | crate::face::FacePicture::Taps(_)
                 | crate::face::FacePicture::Transfer(_)
                 | crate::face::FacePicture::Wave(_)
                 | crate::face::FacePicture::Slice
                 | crate::face::FacePicture::Stems(_)
+                | crate::face::FacePicture::Lane(_)
+                | crate::face::FacePicture::Phrase(_)
                 | crate::face::FacePicture::Sweep(_)
                 | crate::face::FacePicture::Circle(_)
                 | crate::face::FacePicture::Field(_),
@@ -314,9 +339,9 @@ impl CanvasModel<'_> {
         shapes
     }
 
-    /// The moving part of a slice or a stems face, from its module's
-    /// read-out (module-faces.md, The slice form, The response curve's stems
-    /// form).
+    /// The moving part of a slice, a stems, or a lane face, from its
+    /// module's read-out (module-faces.md, The slice form, The response
+    /// curve's stems form, The lane form).
     fn read_out_marks(
         &self,
         state: &CanvasInput,
@@ -331,6 +356,10 @@ impl CanvasModel<'_> {
         }
         if let Some(live) = state.faces.stems(face).or_else(|| values.stems_live(face.0, face.1)) {
             shapes.extend(crate::face::stems::marks(layout, live, self.style));
+        }
+        let lane = state.faces.lane(face).or_else(|| values.lane_live(face.0, face.1));
+        if let (Some(live), crate::face::FacePicture::Lane(picture)) = (lane, &value.picture) {
+            shapes.extend(crate::face::lane::marks(layout, picture, live, self.style));
         }
         shapes
     }
@@ -692,7 +721,8 @@ impl CanvasModel<'_> {
             }
         }
 
-        // Cables in focus come to the front at full opacity: the cable under
+        // Cables in focus come to full opacity, over the quiet cables and
+        // still behind the tiles (visual-system.md, rule 11): the cable under
         // the cursor, the cables on the port under the cursor, and the cables
         // of the module under the cursor and of selected modules. Everything
         // else stays at the same dim level, so the patch never flickers.
@@ -729,7 +759,7 @@ impl CanvasModel<'_> {
                     index: cable.to.1,
                 };
                 if let (Some(a), Some(b)) = (self.scene.port_position(from), self.scene.port_position(to)) {
-                    overlay.cables.push(Cable::installed(a, b, cable, p));
+                    overlay.lit.push(Cable::installed(a, b, cable, p));
                 }
             }
         }
@@ -761,9 +791,9 @@ impl CanvasModel<'_> {
                 let edge = p.canvas.selection.edge;
                 let gap = p.chrome.focus.gap;
                 let strip = |extra: f32, colour: Color| line.widened(extra, zoom, scale).solid(colour);
-                overlay.cables.push(strip(2.0 * (edge + gap), p.surfaces.canvas));
-                overlay.cables.push(strip(2.0 * edge, p.roles.selection));
-                overlay.cables.push(line);
+                overlay.lit.push(strip(2.0 * (edge + gap), p.surfaces.canvas));
+                overlay.lit.push(strip(2.0 * edge, p.roles.selection));
+                overlay.lit.push(line);
             }
         }
 
@@ -999,7 +1029,8 @@ impl CanvasModel<'_> {
             *cache = Some((key, lines));
         }
         if let Some((_, lines)) = cache.as_ref() {
-            overlay.cables.extend_from_slice(&lines.cables);
+            overlay.lit.extend_from_slice(&lines.lit);
+            overlay.line_ends.extend_from_slice(&lines.line_ends);
             overlay.shapes.extend_from_slice(&lines.shapes);
         }
     }
@@ -1067,7 +1098,13 @@ impl CanvasModel<'_> {
             if !m.enabled {
                 line = line.half_width();
             }
-            overlay.cables.push(line);
+            // The line lies behind the tiles it passes, as a cable does. Its
+            // end is on the target tile, so that part is drawn again over
+            // the tile, under its controls (modulation.md, Lines).
+            overlay.lit.push(line);
+            if let Some(target) = self.scene.module(m.to) {
+                overlay.line_ends.push(line.inside(target.bounds()));
+            }
             if by_source || by_control {
                 if !targets.contains(&m.to) {
                     targets.push(m.to);

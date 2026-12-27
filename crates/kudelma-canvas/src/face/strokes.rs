@@ -104,6 +104,7 @@ impl FaceValue {
             FacePicture::Wave(picture) if picture.stack.is_some() => style.faces.now,
             FacePicture::Wave(picture) => picture.colour(style),
             FacePicture::StateSpace(picture) => style.signal(picture.signal),
+            FacePicture::Lane(_) => style.signal(kudelma_style::SignalRole::Gate),
             FacePicture::Bar(picture) if picture.span => style.signal(kudelma_style::SignalRole::Phase),
             FacePicture::Response
             | FacePicture::Moving(_)
@@ -118,7 +119,7 @@ impl FaceValue {
             | FacePicture::Stems(_)
             | FacePicture::Slopes(_)
             | FacePicture::Blend(_)
-            | FacePicture::TimeTrace => style.signal(kudelma_style::SignalRole::Audio),
+            | FacePicture::TimeTrace(_) => style.signal(kudelma_style::SignalRole::Audio),
             _ => style.surfaces.text,
         }
     }

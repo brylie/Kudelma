@@ -106,10 +106,10 @@ fn shader_names() {
 
 #[test]
 fn instance_sizes_match_the_shader() {
-    // Four vec4 attributes each, three for a cable, and five for a shape,
+    // Four vec4 attributes each, four for a cable, and five for a shape,
     // whose last is a soft shadow's blur (ui-layer.md, section 5, rule 15).
     assert_eq!(std::mem::size_of::<Shape>(), 80);
-    assert_eq!(std::mem::size_of::<Cable>(), 48);
+    assert_eq!(std::mem::size_of::<Cable>(), 64);
     assert_eq!(std::mem::size_of::<Arc>(), 64);
     assert_eq!(std::mem::size_of::<Segment>(), 64);
     assert_eq!(std::mem::size_of::<Globals>(), 32);

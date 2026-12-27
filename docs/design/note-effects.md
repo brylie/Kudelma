@@ -22,7 +22,7 @@ A note effect is one of two kinds. The question that sorts them: does it need to
 | Kind | Ports | What it costs |
 |---|---|---|
 | **Per voice.** No. | Its note inputs are `Downmix`, so a bundle makes it run once per voice ([polyphony](polyphony.md), rule 4). Each copy changes the note on its own voice. | Nothing new: the engine copies it, and it allocates no voice. |
-| **Source.** Yes. | `Channels::Voices` note inputs, the shared allocator, the five outputs, and `voices`, `mode`, and `level` ([polyphony](polyphony.md), rules 12, 18 to 28). | It runs as one instance and hands its notes to its own voices. |
+| **Source.** Yes. | `Channels::Voices` note inputs, the shared allocator, the note outputs, and `voices` and `mode` ([polyphony](polyphony.md), rules 12, 18 to 28). | It runs as one instance and hands its notes to its own voices. |
 
 Pitch math, Note filter, and Note variation are per voice. Note hold, Strum, Arpeggiator, and Note repeat are sources ([rules for sources](#rules-for-sources)).
 
@@ -133,7 +133,7 @@ Note hold, Strum, Arpeggiator, and Note repeat are sources. These rules add to t
 
 | | |
 |---|---|
-| Inputs | `pitch`, `gate`, `velocity`, `pressure`, `timbre`, `level` (`Voices`), as Voice assigner's. `hold` (gate, `Downmix`, default 0). |
+| Inputs | `pitch`, `gate`, `velocity`, `pressure`, `timbre` (`Voices`), as Voice assigner's. `hold` (gate, `Downmix`, default 0). |
 | Outputs | The five note outputs. |
 | Parameters | `length_mode`: 0 From input (default), 1 Seconds, 2 Notes, 3 Scaled. `length`: 0.001 to 10 s, logarithmic, default 0.25 (Seconds only). `note`: one of the Clock's note lengths ([clock](clock.md)), default 1/4 (Notes only). `factor`: 1 to 8, default 2 (Scaled only). `latch`: 0 Off (default), 1 On. `voices` default 8, `mode` default Oldest. |
 | Panel | The [note picture](module-faces.md#the-note-picture) across the top, 16 × 4. Under it `length_mode` and `mode` as selects. On the last row `length` and `factor` as knobs or `note` (captioned "Length") as a select, of which one shows by the mode, then `voices` as a number and `latch` as a switch. 16 × 10. |
@@ -156,7 +156,7 @@ Note hold, Strum, Arpeggiator, and Note repeat are sources. These rules add to t
 
 | | |
 |---|---|
-| Inputs | `pitch`, `gate`, `velocity`, `pressure`, `timbre`, `level` (`Voices`), as Voice assigner's. `reset` (trigger, `Downmix`, default **transport reset**). |
+| Inputs | `pitch`, `gate`, `velocity`, `pressure`, `timbre` (`Voices`), as Voice assigner's. `reset` (trigger, `Downmix`, default **transport reset**). |
 | Outputs | The five note outputs. |
 | Parameters | `time`: 0 to 0.25 s on the [time mapping](modulation.md#parameter-mapping), default 0.03. `direction`: 0 Up (default), 1 Down, 2 Alternate, 3 Random. `seed` (rule 7, Random only). `voices` default 8, `mode` default Oldest. |
 | Panel | The [note picture](module-faces.md#the-note-picture) across the top, 12 × 6. Under it `direction` and `mode` as selects in a row, then `time` as a knob and `seed` and `voices` as numbers, `seed` shown for Random. 12 × 12. |
@@ -176,9 +176,9 @@ Note hold, Strum, Arpeggiator, and Note repeat are sources. These rules add to t
 
 | | |
 |---|---|
-| Inputs | `pitch`, `gate`, `velocity`, `level` (`Voices`), as Voice assigner's. `phase` (phase, default the bar phase), `clock` (trigger, default 0), `reset` (trigger, default **transport reset**), all `Downmix`, as Chord's. |
-| Outputs | The five note outputs. `pressure` and `timbre` are always 0, as on Chord. |
-| Parameters | `read`: 0 Phase (default), 1 Clock, as Chord's step reader. `division`: whole 1 to 64, default 16 (Phase). `pattern`: 0 Up (default), 1 Down, 2 Up and down, 3 As played, 4 Random. `octaves`: whole 1 to 4, default 1. `gate_length`: 0.05 to 1, shown as a percent, default 0.5. `seed` (rule 7, Random only). `voices` default 1, `mode` default Legato. |
+| Inputs | `pitch`, `gate`, `velocity` (`Voices`), as Voice assigner's. `phase` (phase, default the bar phase), `clock` (trigger, default 0), `reset` (trigger, default **transport reset**), all `Downmix`, as Chord's. |
+| Outputs | `pitch`, `gate`, `velocity`. *Why velocity and no more:* each note has the velocity of its own key, which cannot be worked out after the module. It plays no pressure or timbre ([rule for ports](p1-modules.md#rules-for-all-modules-here), rule 8). |
+| Parameters | `read`: 0 Phase (default), 1 Clock, as Chord's step reader. `division`: whole 1 to 64, default 16 (Phase). `pattern`: 0 Up (default), 1 Down, 2 Up and down, 3 As played, 4 Random. `octaves`: whole 1 to 4, default 1. `gate_length`: 0.05 to 1, shown as a percent, default 0.5. `seed` (rule 7, Random only). `voices` default 1. `mode`: Legato (default) or Retrigger, shown at 1 voice; with more, the oldest note gives way ([polyphony](polyphony.md#allocation), rule 20). |
 | Panel | `pattern`, `read`, and `mode` as selects on the top row; `division`, `octaves`, and `voices` as numbers 6 units wide below; `seed` as a number shown for Random, `gate_length` as a knob on the last row, and a [gate lamp](module-faces.md#a-lamp-beside-one-jack) beside the `gate` jack. Above them its [note picture](module-faces.md#the-note-picture), 18 × 6, with a handle on `gate_length`. 18 × 15. |
 | Displays | `gate`, lit while a note plays. `changes`, a count that moves on each step and each change of the held notes, so the picture follows them. |
 
@@ -203,7 +203,7 @@ Note hold, Strum, Arpeggiator, and Note repeat are sources. These rules add to t
 
 | | |
 |---|---|
-| Inputs | `pitch`, `gate`, `velocity`, `pressure`, `timbre`, `level` (`Voices`), as Voice assigner's. |
+| Inputs | `pitch`, `gate`, `velocity`, `pressure`, `timbre` (`Voices`), as Voice assigner's. |
 | Outputs | The five note outputs. |
 | Parameters | `pattern`: 0 Echo (default), 1 Roll, 2 Bounce. `time_mode`: 0 Seconds (default), 1 Notes. `time`: 0.01 to 2 s, logarithmic, default 0.25 (Seconds). `note`: one of the Clock's note lengths ([clock](clock.md)), default 1/8 (Notes). `repeats`: whole 1 to 16, default 4 (Echo and Bounce). `velocity`: 0 to 1, shown as a percent, default 0.7. `ratio`: 0.5 to 2, default 0.75 (Bounce). `scale_steps`: whole −7 to 7, default 0. `gate_length`: 0.05 to 1, shown as a percent, default 0.5. `scale`: 0 Patch (default), 1 Own (rule 5). `voices` default 8, `mode` default Oldest. |
 | Data | `scale`: as on Pitch math (Own only). |
@@ -225,7 +225,7 @@ Note hold, Strum, Arpeggiator, and Note repeat are sources. These rules add to t
 Every source that reads a note bundle shares two pieces of `crates/kudelma-modules/src/note/stream.rs` with Voice assigner, so the sources agree on what a note is:
 
 - **The input half (`NoteReader`)** reads the note inputs of every input voice up to the widest of them, with one gate reader per input voice, and gives each frame's rises, falls, and latest finite values. On the first frame of a call, input voices past a narrower cable are released. This is Voice assigner's input, moved and named, with no change in behaviour.
-- **The output half (`NoteWriter`)** holds the allocator, begins its frame with the `level` input when it has a cable, and writes the five outputs, with a voice that never had a note writing Note input's unused pitch.
+- **The output half (`NoteWriter`)** holds the allocator, begins its frame with the `level` input when the module has one with a cable (Voice assigner does, the note effects do not), and writes the note outputs that the module has, with a voice that never had a note writing Note input's unused pitch.
 
 Voice assigner uses both, and its reference renders are unchanged by the move.
 
@@ -298,13 +298,13 @@ Modules a player plays by hand, or reads to check what a MIDI device sends. XY p
 
 | | |
 |---|---|
-| Inputs | `level` (modulation, `Voices`, default 0), for Quietest, as on MIDI Note. |
-| Outputs | `pitch`, `gate`, `velocity`, `pressure`, `timbre`, per voice, as on MIDI Note. `pressure` and `timbre` are always 0. |
+| Inputs | None. |
+| Outputs | `pitch`, `gate`, `velocity`, per voice, as on MIDI Note. *Why no pressure or timbre:* the keys on the tile make neither ([rule for ports](p1-modules.md#rules-for-all-modules-here), rule 8). |
 | Parameters | `octave`: whole −4 to 4, default 0, so the keys play C4 to B4 moved by `octave` octaves, from C0 to B8. `velocity`: 0.01 to 1, shown as a percent, default 0.8. `voices`: default 1. `mode`: default Legato. Transient: `key1` to `key12`, whole 0 to 1, default 0, each the hold of one key in pitch order from C ([transient parameters](transient-params.md)). |
 | Panel | The [Keys](panel-widgets.md#keys) widget, 14 × 5, one unit in from each side, first. Under it one row: `octave` as a number and `velocity` as a knob. 14 × 8. `voices` and `mode` are in the inspector. *Why:* the keys and what changes how they play come first; voices and mode are set once per patch, not while playing (module designer, 2026-12-13). |
 
 - **A key's rise is a note-on, its fall a note-off.** The note-on takes the key's pitch under `octave` and `velocity` on that frame, and keeps both until the note ends (rule 3), so turning `octave` while a key is held or latched never bends it. Every press plays at the one `velocity`, 80% unless the player turns it: the widget has no way to play softer or harder per key.
-- **The voices** are handed out as on MIDI Note: `voices`, `mode`, and `level` follow [polyphony](polyphony.md), rules 12 and 18 to 28. *Why the default of one voice in Legato:* as on MIDI Note, a monophonic synth is the most common thing to play first.
+- **The voices** are handed out as on MIDI Note, without Quietest: `voices` and `mode` follow [polyphony](polyphony.md), rules 12 and 18 to 28. *Why the default of one voice in Legato:* as on MIDI Note, a monophonic synth is the most common thing to play first.
 - **A tap is at least 10 ms long.** A press and a release before the same buffer reach the module in order before it ([transient parameters](transient-params.md), rule 4), so the module keeps a latch for each key and a tap is never lost. Its gate then stays high for 10 ms, counted in samples, or until the key's next press. *Why 10 ms:* a gate one sample long is too short for an envelope to rise. *Why not one buffer:* a buffer's length changes with the audio settings, and the output must not (block-size invariance).
 - **Keys are applied in pitch order** when several change before one buffer, so the same presses give the same voices at any block size.
 - **Latched keys** are holds the widget keeps after the pointer or key lets go ([Keys](panel-widgets.md#keys)). The module sees them as held keys, so they follow every rule above. Backspace or Delete in the widget, or Panic, releases them.

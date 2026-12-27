@@ -170,6 +170,7 @@ pub(crate) fn band_terms(
         | FaceDraw::Voices(_)
         | FaceDraw::Parts(_)
         | FaceDraw::Fan(_)
+        | FaceDraw::Copies
         | FaceDraw::Transfer(_)
         | FaceDraw::Waveform(_)
         | FaceDraw::Split(_)
@@ -181,6 +182,8 @@ pub(crate) fn band_terms(
         | FaceDraw::TimeTrace(_)
         | FaceDraw::Slice(_)
         | FaceDraw::Stems(_)
+        | FaceDraw::Lane(_)
+        | FaceDraw::Phrase(_)
         | FaceDraw::Notes(_)
         | FaceDraw::StateSpace(_)
         | FaceDraw::Splits(_) => None,

@@ -5,10 +5,11 @@ use super::moved_text;
 use crate::patch_map::Unit;
 use crate::slots::SwapTarget;
 use crate::ui_test::Ui;
-use crate::{Message, inspector};
-use kudelma_canvas::{CanvasEvent, GRID, is_free};
+use crate::{Message, inspector, learn};
+use kudelma_canvas::{CanvasEvent, ControlPart, GRID, PortRef, is_free};
 use kudelma_core::{MidiControl, MidiEvent, ModuleId, param};
 use kudelma_modules::display::METER;
+use kudelma_modules::osc::OSCILLATOR;
 use kudelma_modules::pitch::QUANTISE;
 use kudelma_patch::ModulePath;
 use kudelma_ui_core::{Key, Modifiers, Point, Rect, Vector};
@@ -177,6 +178,74 @@ fn midi_never_moves_a_tile() {
         click_header(&mut ui, 4);
         ui.tap(Key::Up, Modifiers::default());
         assert!(clear(&ui, 4), "the next move puts it right");
+    }
+}
+
+/// The Oscillator's copies show once Unison is in use, so an assignment, a
+/// learned control, and a value above 1 each make the tile taller and make
+/// room, in one undo step. Then neither the modulation nor the control
+/// changes its size or its place (free-places.md, rules 19 to 21).
+#[test]
+fn unison_makes_room_when_it_is_assigned_and_then_holds_still() {
+    let unison = param!(OSCILLATOR, "unison").index();
+    let widget = OSCILLATOR.panel.widgets.iter().position(|w| w.binds("unison")).unwrap();
+    let control = |value| MidiEvent::from_bytes(0, &[0xB0, 74, value]);
+    for way in ["modulation", "learn", "value"] {
+        let (_dir, mut ui) = open(kudelma_ui::Motion::Allow);
+        let at = kudelma_canvas::BrowserPlacement::Pointer(Point::new(1000.0, 0.0));
+        ui.app_mut().add_module(&OSCILLATOR, at);
+        let osc = *ui.app().session.selection.iter().next().unwrap();
+        put_under(&mut ui, 2, osc);
+        let start = bounds(&ui, osc);
+        let midi = ui.app().rig.midi.input.clone().unwrap();
+        let play = |ui: &mut Ui, value| {
+            assert!(kudelma_host_desktop::send_midi(&midi, control(value)));
+            ui.app_mut().process(128);
+            ui.send(Message::Midi);
+        };
+        match way {
+            "modulation" => ui.send(Message::Canvas(CanvasEvent::Assign {
+                from: PortRef {
+                    module: 2,
+                    output: true,
+                    index: 0,
+                },
+                module: osc,
+                widget,
+                part: ControlPart::Main,
+            })),
+            "learn" => {
+                ui.send(Message::Learn(learn::Message::Toggle));
+                ui.send(Message::Learn(learn::Message::Arm((osc, unison))));
+                play(&mut ui, 64);
+                ui.send(Message::Learn(learn::Message::Toggle));
+            }
+            _ => {
+                ui.send(Message::Inspector(inspector::Message::ParamValue {
+                    module: osc,
+                    index: unison,
+                    value: 3.0,
+                }));
+                ui.send(Message::SliderReleased);
+            }
+        }
+        ui.redraw();
+        let grown = bounds(&ui, osc);
+        assert!(grown.height > start.height, "{way}: {start:?} {grown:?}");
+        assert_ne!(place(&ui, osc), start.position(), "{way}");
+        assert!(clear(&ui, osc), "{way}: {grown:?}");
+        if way == "learn" {
+            for value in [127, 0, 40] {
+                play(&mut ui, value);
+                assert_eq!(bounds(&ui, osc), grown, "{way} at {value}");
+            }
+        } else {
+            ui.app_mut().process(48_000);
+            ui.redraw();
+            assert_eq!(bounds(&ui, osc), grown, "{way}");
+        }
+        ui.app_mut().undo();
+        assert_eq!(bounds(&ui, osc), start, "{way}: one step takes both back");
     }
 }
 

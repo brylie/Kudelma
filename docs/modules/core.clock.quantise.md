@@ -37,8 +37,9 @@ Holds a trigger or a gate until the next grid point, so a launch lands on time: 
 
 ## Panel
 
-15 by 3 grid units.
+15 by 8 grid units.
 
+- Gates face
 - Select: **Source** (`source`)
 - Select: **Note length** (`note`)
 - Number: **Steps** (`steps`)
@@ -50,6 +51,8 @@ Holds a trigger or a gate until the next grid point, so a launch lands on time: 
 ## When to use it
 
 Use Clock Quantise when an event arrives at any moment but should land on the beat or the bar: a button pressed by hand, a gate from another patch, a random trigger. The event waits, the Waiting light shows it, and it goes out on the next grid point.
+
+The picture shows the wait. The hollow square is where the event came in, the yellow line is the grid point it goes out on, and the white line is now. The square is filled once the event has gone out.
 
 **Source** says what the grid is:
 
