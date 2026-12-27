@@ -102,7 +102,7 @@ fn a_taken_timer_moves_on_by_one_period_at_a_fixed_rate() {
 
 /// The live choices' words are held for a whole period after each turn that
 /// may set one, a late turn too, so a word is never replaced right after it
-/// was set (zoom-to-icons.md, rule 20). Starting over does the same.
+/// was set (zoom.md, rule 22). Starting over does the same.
 #[test]
 fn a_late_turn_still_holds_the_live_words() {
     let start = Instant::now();

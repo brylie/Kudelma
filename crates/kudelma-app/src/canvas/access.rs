@@ -59,9 +59,9 @@ pub(crate) fn canvas_access(level: Option<&str>, empty: bool) -> Access {
 /// the patch map. In the Panel pane: its panel's widgets. `view` places it
 /// in the window; `typed` is its open value field and `list` its open
 /// choice list, if one is open. `ids` names each widget and port
-/// (`App::a11y_canvas_ids`). In icons view, `icons` is the map shown: each
-/// tile's node is its icon, with no ports or widgets inside, since none is
-/// drawn, and the small map is hidden (zoom-to-icons.md, rules 18 to 24).
+/// (`App::a11y_canvas_ids`). Far out each tile is one item, named by its
+/// entry in `far`, with no ports or widgets inside, since none is drawn
+/// (zoom.md, rules 19 and 22).
 #[expect(
     clippy::too_many_arguments,
     reason = "reads each part of the canvas a screen reader is told about"
@@ -70,7 +70,7 @@ pub(crate) fn canvas_nodes(
     shown: View,
     snapshot: &UiSnapshot,
     view: &CanvasView,
-    icons: Option<&kudelma_canvas::IconMap>,
+    far: &kudelma_canvas::FarTiles,
     typed: Option<&CanvasTyped>,
     list: Option<&CanvasList>,
     ids: &WidgetIds,
@@ -99,20 +99,12 @@ pub(crate) fn canvas_nodes(
         }
         return;
     }
-    let icons = icons.filter(|_| view.icons.is_some());
     for tile in snapshot.tiles.iter().filter(|tile| !covered(tile.id)) {
-        let icon = icons.map(|map| map.icon(tile.id).and_then(|icon| view.icon_to_window(icon.square)));
-        let tile_rect = match icon {
-            Some(Some(icon)) => icon,
-            // A tile with no icon is not drawn in icons view.
-            Some(None) => continue,
-            None => window(tile.bounds),
-        };
         // The family word is in the name, since the header's icon is
         // decorative: "Multimode Filter, Filters and effects" (visual-system.md, Family
         // icons).
-        let icon = icons.and_then(|map| map.icon(tile.id));
-        let title = icon.map_or_else(|| tile.title.clone(), |icon| icon.with_choice(&tile.title));
+        let shown = far.tiles.get(&tile.id).filter(|_| view.far);
+        let title = shown.map_or_else(|| tile.title.clone(), |shown| shown.with_choice(&tile.title));
         let name = tile.family.map_or(title.clone(), |family| format!("{title}, {family}"));
         let mut node = Access::new(Role::Group, name)
             // Click selects the tile's module, so the inspector follows.
@@ -144,8 +136,8 @@ pub(crate) fn canvas_nodes(
         }
         // Focus on a tile changes nothing (section 7, rule 9), but the
         // tile offers it, so a screen reader can put its cursor there.
-        add(nodes, &tile_id(tile.id), node, tile_rect).focusable();
-        if icons.is_some() {
+        add(nodes, &tile_id(tile.id), node, window(tile.bounds)).focusable();
+        if view.far {
             continue;
         }
         // A screen reader meets a tile's parts in the anatomy's order: the
@@ -171,7 +163,7 @@ pub(crate) fn canvas_nodes(
         }
         panel_nodes(tile, true, typed, list, ids, &window, nodes);
     }
-    if let Some(map) = ids.map.filter(|_| icons.is_none()) {
+    if let Some(map) = ids.map {
         let image = Access::new(Role::Image, "Patch map")
             .description("Overview of this level. Open Outline for a text description.");
         add(nodes, &canvas_id().with("patch-map"), image, map);
@@ -1522,10 +1514,19 @@ impl crate::App {
         let view = CanvasView {
             bounds: Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
             camera: kudelma_canvas::Camera::default(),
-            icons: None,
+            far: false,
         };
         let mut parts = CustomNodes::default();
-        canvas_nodes(View::Canvas, snapshot, &view, None, None, None, ids, &mut parts);
+        canvas_nodes(
+            View::Canvas,
+            snapshot,
+            &view,
+            &self.session.far.tiles,
+            None,
+            None,
+            ids,
+            &mut parts,
+        );
         let (nodes, _) = parts.kit_nodes(&canvas_id(), table, 1.0);
         accesskit::TreeUpdate {
             nodes,

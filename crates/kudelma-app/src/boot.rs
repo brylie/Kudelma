@@ -181,7 +181,7 @@ impl App {
         // so it measures what a player sees there (module-faces.md, rule 5).
         // With --module it looks at that module: the middle of the patch is
         // empty.
-        if args.bench.measure {
+        if args.bench.measure || (args.bench.bench && args.view.zoom.is_some()) {
             let asked = args.view.center.as_ref().and_then(|centre| {
                 crate::screenshot::world_point(
                     &app.session.controller,

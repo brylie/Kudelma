@@ -52,7 +52,7 @@ These words are for this document. The app says "Tiles" for the working step and
 
 7. **The parts of a tile leave together, at 34%.** *Why:* a knob with no name can not be used with trust, and a tile that loses one part at each step surprises the player each time.
 8. **A module's name is at least 12 px on screen** (`canvas.far.name`) in the working step and the icon and name step. In a header that is too narrow for that, the header's icon leaves first, and then the name gets as small as it must to fit. *Why:* the name is what a player looks for.
-9. **A far tile keeps its place and its size.** The icon and the name stand together in the middle of the tile. The icon is up to 32 px (`canvas.far.icon`), and as small as it must be to fit in the tile. A name takes up to three lines. Where a tile is too low for both, its name stands under it, on a box in the canvas colour, so a cable behind it still lets it read.
+9. **A far tile keeps its place and its size.** The icon and the name stand together in the middle of the tile. The icon is up to 32 px (`canvas.far.icon`), and as small as it must be to fit in the tile. A name takes up to three lines. Where a tile is too low for its name and an icon of 12 px (`canvas.far.icon_least`), its name stands under it, on a box in the canvas colour, so a cable behind it still lets it read. Where another tile has that place, the icon leaves, and the name takes the middle of its own tile. *Why:* a name on another module's tile names the wrong module, and the name is what a player looks for.
 10. **All names leave together, at 22%.** *Why:* names left out one at a time look like modules with no name.
 11. **A name in the far steps is the name alone, with no number.** It is "Amplifier", not "Amplifier 36". *Why:* the number is the module's ID in the patch, so it looks random to a reader. The library pictures leave it out too ([patch library](patch-library.md#squares-names-and-lines)).
 12. **The icon follows the module's choice,** such as an Oscillator's Shape, at once and however it was changed. It follows what is set, and not modulation of it. A module with no icon, such as an empty slot, shows its name alone.
@@ -62,7 +62,7 @@ These words are for this document. The app says "Tiles" for the working step and
 
 14. **The gestures are the same at every zoom.** The wheel, a pinch, a right-drag, a left-drag, the menus, copy, paste, delete, undo, and adding a module do what they do on working tiles. A drag on a tile moves it, and a drag on empty canvas selects.
 15. **A far tile is one target.** A press on it takes the tile, and not a jack or a control. *Why:* a port row is under 10 px there. The keys C and J still make and follow a cable.
-16. **A cable can be selected and deleted with the pointer at every zoom.** A tile wins over a cable under it.
+16. **A right-click on a cable opens its menu at every zoom.** A tile wins over a cable under it. The app has no gesture that selects a cable, at any zoom.
 17. **Enter or a double-click on a far tile goes to that module:** the working step at the default zoom, with the tile selected and in view. Enter also puts the focus on its first control. A module with no control keeps the focus on its tile.
 18. **Tab and the arrows do the same at every zoom.** Tab goes to the next module, and the arrows move the selected ones.
 
@@ -80,21 +80,22 @@ These words are for this document. The app says "Tiles" for the working step and
 
 ## Acceptance criteria
 
-- [ ] From the default zoom, ten steps out and ten in, which cross both edges, give the same view, to less than 1 px, with the pointer in any place.
-- [ ] No zoom changes a module's place in the patch, the undo history, or the file.
-- [ ] The parts change once at 34% and once at 22%, at the same zoom in both directions.
-- [ ] In the library patches, at most 1 name in 100 meets another name or tile at 22%. The test prints the number.
-- [ ] F, then F, gives the view from before F.
-- [ ] Every gesture in rule 14 is tested in all three steps, a right-drag included.
-- [ ] A focused knob gets its focus back after a trip out and in.
-- [ ] A cable is selected and deleted with the pointer in the far steps, and a tile over it takes the press.
-- [ ] The change is said once, in the words of rule 20.
-- [ ] A new Shape changes the icon at once, and the hover text and a screen reader say it.
-- [ ] An edited panel shows its header and jacks at every zoom below the Reduced step.
+- [x] From the default zoom, ten steps out and ten in, which cross both edges, give the same view, to less than 1 px, with the pointer in any place (`ten_steps_out_and_in_give_the_same_view`).
+- [x] No zoom changes a module's place in the patch, the undo history, or the file (`zooming_out_says_so_once`).
+- [x] The parts change once at 34% and once at 22%, at the same zoom in both directions (`ten_steps_out_and_in_give_the_same_view`, `an_edited_panel_has_no_far_steps`, `a_far_name_stands_in_or_under_its_tile`).
+- [x] In the library patches, at most 1 name in 100 meets another name or tile at 22%. The test prints the number (`library_names_keep_clear_of_each_other`).
+- [x] F, then F, gives the view from before F (`f_goes_back_to_the_view_before`).
+- [x] Every gesture in rule 14 is tested in all three steps, a right-drag included (`gestures_are_the_same_at_every_step`, `edits_are_the_same_at_every_step`).
+- [x] A focused knob gets its focus back after a trip out and in (`a_focused_knob_gives_its_focus_to_the_tile`).
+- [x] A right-click on a cable opens its menu in the far steps, and a tile over it takes the press (`a_cable_has_its_menu_at_every_step`).
+- [x] The change is said once, in the words of rule 20 (`zooming_out_says_so_once`).
+- [x] A new Shape changes the icon at once, and the hover text and a screen reader say it (`a_new_shape_swaps_the_icon_alone`, `the_shape_is_said`).
+- [x] An edited panel shows its header and jacks at every zoom below the Reduced step (`an_edited_panel_has_no_far_steps`).
 - [ ] Working tiles at 36% cost no more than at 54% with the 97-module patch (measured, release build).
 
 ## Out of scope
 
+- Selecting and deleting a cable with the pointer. No step has it yet ([a selected cable](visual-system.md#selection-and-focus)), and when it comes it is the same at every zoom.
 - Groups and comments at these sizes. They are decided with FR-CANVAS-07.
 - Live marks on icons, such as a light on a module that sounds.
 - A picture of the patch with a layout of its own.

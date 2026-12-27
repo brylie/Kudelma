@@ -3659,7 +3659,7 @@
       "reduced": {
         "$type": "dimension",
         "$value": { "value": 7.5, "unit": "px" },
-        "$description": "Port labels at least this on screen: the Reduced step. Under it, the header-and-jacks step.",
+        "$description": "Port labels at least this on screen: the Reduced step of a panel that is edited, which has the header-and-jacks step under it. A patch opens no farther out than this either.",
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
@@ -3683,6 +3683,120 @@
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
+          }
+        }
+      }
+    },
+    "far": {
+      "$description": "How a tile is drawn far out.",
+      "tiles": {
+        "$type": "number",
+        "$value": 0.34,
+        "$description": "Under this zoom a tile shows its icon in place of its parts.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "names": {
+        "$type": "number",
+        "$value": 0.22,
+        "$description": "Under this zoom a tile's name is left out too.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "name": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "The least size of a module's name on screen, in a header too.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "name_line": {
+        "$type": "dimension",
+        "$value": { "value": 14, "unit": "px" },
+        "$description": "The height of one line of a name.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "icon": {
+        "$type": "dimension",
+        "$value": { "value": 32, "unit": "px" },
+        "$description": "The largest side of the icon.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "icon_least": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "The least side of an icon that shares its tile with a name: in a tile too low for that, the name stands under the tile.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "icon_stroke": {
+        "$type": "dimension",
+        "$value": { "value": 2.4, "unit": "px" },
+        "$description": "The width of the icon's stroke at its largest side.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "pad": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The room round the icon and the name inside the tile.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "gap": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The gap between the icon and the name.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "box_pad": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The room round a name's words on its own box.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "box_radius": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The corners of that box.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "radius"
           }
         }
       }
@@ -11126,26 +11240,6 @@
       "$extensions": {
         "org.kudelma": {
           "kind": "size"
-        }
-      }
-    },
-    "apart_column": {
-      "$type": "dimension",
-      "$value": { "value": 40, "unit": "px" },
-      "$description": "The extra space between two columns of icons view whose modules stand apart on the canvas (zoom-to-icons.md, rule 2).",
-      "$extensions": {
-        "org.kudelma": {
-          "kind": "spacing"
-        }
-      }
-    },
-    "apart_row": {
-      "$type": "dimension",
-      "$value": { "value": 44, "unit": "px" },
-      "$description": "The same between two rows.",
-      "$extensions": {
-        "org.kudelma": {
-          "kind": "spacing"
         }
       }
     },

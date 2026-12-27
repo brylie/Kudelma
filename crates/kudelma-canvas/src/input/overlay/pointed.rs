@@ -87,7 +87,7 @@ impl CanvasModel<'_> {
         let step = self.steps(state).of(module);
         let tile = self.scene.module(module)?;
         let widgets = tile.panel.widgets.iter().enumerate();
-        let mut shown = widgets.filter(|(_, view)| !view.hidden && step != Detail::HeaderAndJacks);
+        let mut shown = widgets.filter(|(_, view)| !view.hidden && step.has_parts());
         shown
             .find(|&(widget, view)| match &view.kind {
                 WidgetViewKind::Curve(_) => self

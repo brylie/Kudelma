@@ -111,9 +111,8 @@ pub(crate) struct PatchSession {
     /// starts false.
     pub(crate) one_module: bool,
     pub(crate) scene: Scene,
-    /// Icons view's map of the level on screen, while one is wanted
-    /// (zoom-to-icons.md).
-    pub(crate) icons: crate::canvas::icons::Icons,
+    /// What the tiles of the level on screen show far out (zoom.md).
+    pub(crate) far: crate::canvas::far::Far,
     /// The Panel pane's panel, and what is held in it.
     pub(crate) pane: crate::pane::Pane,
     /// The larger view of a curve or a step grid, and its scene
@@ -281,6 +280,7 @@ static NEXT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new
 struct FirstViews {
     scene: Scene,
     patch_map: crate::patch_map::PatchMap,
+    far: crate::canvas::far::Far,
     mode_key: Vec<(u32, usize, i64)>,
     values: PanelValues,
     data_widgets: crate::data_widgets::DataWidgets,
@@ -304,6 +304,7 @@ impl FirstViews {
         Self {
             scene,
             patch_map,
+            far: crate::canvas::far::Far::new(controller, hierarchy),
             mode_key,
             values,
             data_widgets,
@@ -385,7 +386,7 @@ impl PatchSession {
             level: ModulePath::root(),
             cameras: BTreeMap::new(),
             level_key: 0,
-            icons: crate::canvas::icons::Icons::default(),
+            far: views.far,
             retry_commit: None,
             grid: crate::grid_edits::GridSend::default(),
             clipboard_write: None,

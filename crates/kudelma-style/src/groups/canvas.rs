@@ -103,6 +103,8 @@ crate::group! {
         clock_mark: (ClockMark),
         /// The zoom edges of what a tile draws, as sizes on screen.
         detail: (Detail),
+        /// How a tile is drawn far out.
+        far: (Far),
         /// The room between a tile's left and right edges and its
         /// header's parts.
         header_pad: Spacing,
@@ -739,8 +741,9 @@ crate::group! {
         opening: Size,
         /// Port labels at least this on screen: the Full step.
         full: Size,
-        /// Port labels at least this on screen: the Reduced step. Under it,
-        /// the header-and-jacks step.
+        /// Port labels at least this on screen: the Reduced step of a panel
+        /// that is edited, which has the header-and-jacks step under it. A
+        /// patch opens no farther out than this either.
         reduced: Size,
         /// A header's title is drawn as text while it is at least this on
         /// screen, and as a bar below, at every step.
@@ -748,6 +751,36 @@ crate::group! {
         /// A header's icon is drawn while it is at least this across on
         /// screen, at every step.
         icon: Size,
+    }
+}
+
+crate::group! {
+    /// How a tile is drawn far out: its icon and its name, in its own place
+    /// (zoom.md). The two edges are zooms, the same on the way out and in.
+    pub struct Far {
+        /// Under this zoom a tile shows its icon in place of its parts.
+        tiles: Ratio,
+        /// Under this zoom a tile's name is left out too.
+        names: Ratio,
+        /// The least size of a module's name on screen, in a header too.
+        name: Size,
+        /// The height of one line of a name.
+        name_line: Size,
+        /// The largest side of the icon.
+        icon: Size,
+        /// The least side of an icon that shares its tile with a name: in a
+        /// tile too low for that, the name stands under the tile.
+        icon_least: Size,
+        /// The width of the icon's stroke at its largest side.
+        icon_stroke: Stroke,
+        /// The room round the icon and the name inside the tile.
+        pad: Spacing,
+        /// The gap between the icon and the name.
+        gap: Spacing,
+        /// The room round a name's words on its own box.
+        box_pad: Spacing,
+        /// The corners of that box.
+        box_radius: Radius,
     }
 }
 

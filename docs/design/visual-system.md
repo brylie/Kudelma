@@ -1155,7 +1155,7 @@ Three words are used here. A **hollow** module has no cables. A **driven** modul
    | Group | Cells |
    |---|---|
    | Close | the opening zoom, first and largest, alone in its row |
-   | Level of detail | 100%, default zoom, Reduced, Far |
+   | Level of detail | 100%, default zoom, Reduced at the opening floor and at its farthest zoom, icon and name |
    | Pointer and keys | the hover text of the first control, with the pointer on it; one control focused, at its widest text; each face handle shown, focused; each with the pointer on it; each dragged; one cell of a step grid focused, in view; one port focused; selected and focused together |
    | Values | every control at minimum; at maximum; one cell for each choice of each mode |
    | Widest text | every control at its widest text, at 100%; left out when no control always shows its text |
@@ -1166,7 +1166,7 @@ Three words are used here. A **hollow** module has no cables. A **driven** modul
    | Colour vision | the driven cell in protanopia, deuteranopia, and tritanopia |
    | Step attributes | for each step grid's [attribute picker](panel-widgets.md#step-grid): one driven cell for each view past Value, its steps holding a mix of attributes, on gates and off; the picker focused with its list open |
 
-   That is at most 19 cells, plus three for each face handle shown at default values, two for a taps face at its small sizes (120 × 60 px, and the smallest with its readouts: 120 × 75 px for one row, 120 × 90 px for the Delay's two), one for each mode choice, four for each attribute picker, and one for each named case. The count never grows with the number of controls. A parameter that shapes the graph, such as a voice count, takes no LFO, because no assignment can reach it.
+   That is at most 20 cells, plus three for each face handle shown at default values, two for a taps face at its small sizes (120 × 60 px, and the smallest with its readouts: 120 × 75 px for one row, 120 × 90 px for the Delay's two), one for each mode choice, four for each attribute picker, and one for each named case. The count never grows with the number of controls. A parameter that shapes the graph, such as a voice count, takes no LFO, because no assignment can reach it.
 9. A **mode** is a parameter that decides which controls, choices, or graph show, or which span another value reads in, as Drive's Mode sets the dB span of its Drive. Its cells change one mode at a time, with the others at default. The choice that is the default says so in its label. The minimum, maximum, and widest text cells keep every mode at default, so they do not show the extremes of a hidden control. A transient parameter (a held button) is never set.
 10. The widest text is measured in the real font. Each parameter is tried at 257 even steps, which include both ends. Named choices are all tried. Each different text is measured once. *Why:* a seed has 65,536 values.
 11. Only a number box and a choice box always show their text, unless they are a mode. A module with neither has no widest text cell. *Why:* on knobs and faders that cell looks like the maximum cell, and nobody can tell why it is there. A knob shows its value only while it has the focus. So the focused cell takes the control whose text can be the widest, at that text. Both cells name the control and the text in their label: "Cutoff focused, widest text 20.0 kHz". The text of a face's handles is no part of this: a face's own tests check that it fits ([module faces](module-faces.md)).

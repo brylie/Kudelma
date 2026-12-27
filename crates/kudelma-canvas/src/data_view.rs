@@ -1177,10 +1177,7 @@ impl DataGeometry {
         let mut built = 0;
         // A tile at the header-and-jacks step draws no widget
         // (visual-system.md, Level of detail).
-        let modules = scene
-            .modules()
-            .iter()
-            .filter(|m| steps.of(m.id) != crate::Detail::HeaderAndJacks);
+        let modules = scene.modules().iter().filter(|m| steps.of(m.id).has_parts());
         for module in modules {
             for (index, widget) in module.panel.widgets.iter().enumerate() {
                 if let WidgetViewKind::Curve(view) = &widget.kind {

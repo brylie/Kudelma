@@ -16,7 +16,7 @@ mod type_scale;
 
 pub use buttons::{ButtonRole, ButtonState, Buttons};
 pub use canvas::{
-    Badge, Bands, Cable, Canvas, CanvasText, ClockMark, Controls, Detail, FocusShape, Hover, Jack, Knob, Map,
+    Badge, Bands, Cable, Canvas, CanvasText, ClockMark, Controls, Detail, Far, FocusShape, Hover, Jack, Knob, Map,
     ModulationLines, PanelEdit, Ring, RowHover, SelectPopup, Selection, Tile, TraceLines, TypedField,
 };
 pub use chrome::{

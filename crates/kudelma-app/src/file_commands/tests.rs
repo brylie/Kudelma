@@ -232,8 +232,8 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         run_driven,
         one_module,
         scene,
-        // Worked out again from the new patch's scene, when it is wanted.
-        icons: _,
+        // Read again from the new patch's tiles (`canvas/far/tests.rs`).
+        far: _,
         patch_map,
         outline,
         mode_key,

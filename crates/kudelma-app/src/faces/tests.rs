@@ -968,15 +968,15 @@ fn home_on_a_focused_face_frames_the_patch() {
             .any(|m| matches!(m, crate::Message::Canvas(kudelma_canvas::CanvasEvent::Camera(_)))),
         "Home framed the patch: {messages:?}"
     );
-    assert!(!ui.app().session.icons.shown, "the patch fits as tiles");
+    assert!(!ui.app().session.far.shown, "the patch fits as working tiles");
     assert_eq!(ui.app().a11y.focus(), Some((SVF_TILE, 0)), "the face keeps its focus");
 }
 
-/// Home on a focused face in a patch too large for tiles at the edge
-/// shows icons view: the face's module's icon holds the focus, and the
-/// face has it again on the way back in (zoom-to-icons.md, rule 18).
+/// Home on a focused face in a patch too large for working tiles goes far
+/// out: the face's tile holds the focus, and the face has it again on the
+/// way back in (zoom.md, rule 21).
 #[test]
-fn home_on_a_focused_face_in_a_large_patch_gives_the_focus_to_its_icon() {
+fn home_on_a_focused_face_in_a_large_patch_gives_the_focus_to_its_tile() {
     let mut ui = Ui::open("polysynth-large.ron");
     let (module, face) = ui
         .app()
@@ -994,17 +994,15 @@ fn home_on_a_focused_face_in_a_large_patch_gives_the_focus_to_its_icon() {
     let _ = ui.redraw();
     assert_eq!(ui.app().a11y.focus(), Some((module, face)), "the face has the focus");
     let _ = ui.tap(Key::Home, Modifiers::NONE);
-    let _ = ui.wake_after(kudelma_canvas::ICONS_MOVE * 2);
-    assert!(ui.app().session.icons.shown, "the patch is shown as icons");
+    assert!(ui.app().session.far.shown, "the patch is far out");
     assert_eq!(
         ui.a11y_tree().focused().ui_id(),
         Some(&tile_id(module)),
-        "the icon has the focus"
+        "the tile has the focus"
     );
     ui.zoom_canvas(1.0);
-    let _ = ui.wake_after(kudelma_canvas::ICONS_MOVE * 2);
     let _ = ui.redraw();
-    assert!(!ui.app().session.icons.shown, "tiles view is back");
+    assert!(!ui.app().session.far.shown, "working tiles are back");
     assert_eq!(
         ui.app().a11y.focus(),
         Some((module, face)),
