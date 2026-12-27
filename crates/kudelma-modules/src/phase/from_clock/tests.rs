@@ -188,3 +188,35 @@ fn a_multiplied_clock_is_on_time() {
         }
     }
 }
+
+/// The face reads the gap between the last two clocks in seconds, that it
+/// measures after the first, and nothing before it and once the clock has
+/// stopped, the same at every block size.
+#[test]
+fn the_face_reads_the_gap() {
+    for block in [1, 77, 512] {
+        let mut module = FromClock::default();
+        let mut gap = |frames: usize, at: &[usize]| {
+            let input = clock(frames, at);
+            for input in input.chunks(block) {
+                let mut outs = [vec![0.0; input.len()], vec![0.0; input.len()], vec![0.0; input.len()]];
+                let [phase, running, fired] = &mut outs;
+                run(
+                    &mut module,
+                    48_000.0,
+                    &[input],
+                    &[true],
+                    &mut [phase, running, fired],
+                    &[],
+                );
+            }
+            let mut values = [0.0; 3];
+            module.displays(&mut values);
+            values[1]
+        };
+        assert_eq!(gap(100, &[]), 0.0, "block {block}");
+        assert_eq!(gap(24_000, &[0]), -1.0, "block {block}");
+        assert_eq!(gap(24_000, &[0]), 0.5, "block {block}");
+        assert_eq!(gap(24_100, &[]), 0.0, "stopped, block {block}");
+    }
+}

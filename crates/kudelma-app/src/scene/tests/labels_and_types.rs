@@ -3,6 +3,7 @@
 use super::*;
 use kudelma_core::{param, param_index};
 use kudelma_modules::{distort, dynamics, env, eq, filter, io, lfo, logic, osc, structure, test_modules, time};
+use kudelma_style::module_icon;
 
 /// A tile's header names its family's icon, not a colour, and its hover
 /// text names the family first and the type ID as the name (ADR-0029,
@@ -22,7 +23,7 @@ fn headers_show_their_family() {
     }
     let scene = build_flat(&parts.controller, &BTreeMap::new(), &BTreeMap::new());
     for (tile, (kind, family)) in scene.modules().iter().zip(cases) {
-        assert_eq!(tile.icon, Some(family.icon()), "{kind}");
+        assert_eq!(tile.family, Some(family.icon()), "{kind}");
         assert!(
             tile.hover.description.starts_with(&format!("{}. ", family.label())),
             "{kind}"
@@ -78,34 +79,31 @@ fn an_empty_slot_and_an_unknown_module_have_no_icon() {
         &loaded.sizes,
     );
     let slot = scene.module(2).expect("the slot's tile");
-    assert_eq!(slot.icon, None, "an empty slot");
-    assert_eq!(
-        scene.module(1).and_then(|tile| tile.icon),
-        Some(kudelma_core::Family::Sources.icon())
-    );
+    assert_eq!((slot.family, slot.icon), (None, None), "an empty slot");
+    let oscillator = scene.module(1).expect("the oscillator's tile");
+    assert_eq!(oscillator.family, Some(kudelma_core::Family::Sources.icon()));
+    assert!(oscillator.icon.is_some());
 }
 
-/// Inside a sub-patch, its Patch In and Patch Out tiles show the plug,
-/// the Interface family's icon, and a sub-patch inside it shows the
-/// sub-patch's (visual-system.md, Family icons; the #944 plan's answers 2
-/// and 4).
+/// Inside a sub-patch, its input and output tiles show their own icons, and
+/// a sub-patch inside it shows the sub-patch's (visual-system.md, Module
+/// icons).
 #[test]
-fn patch_in_and_out_show_the_plug() {
+fn a_sub_patch_s_ports_show_their_own_icons() {
     let mut app = crate::ui_test::open_app("nested-subtractive.ron");
     app.show_level(&kudelma_patch::ModulePath::top(2));
     let scene = &app.session.scene;
-    let plug = Some(kudelma_core::Family::Interface.icon());
     let mut seen = (0, 0, 0);
     for tile in scene.modules() {
         let kind = tile.hover.name.as_deref().unwrap_or_default();
         if kind.starts_with(structure::INPUT.id) {
-            assert_eq!(tile.icon, plug, "{}", tile.title);
+            assert_eq!(tile.icon, module_icon(structure::INPUT.id), "{}", tile.title);
             seen.0 += 1;
         } else if kind.starts_with(structure::OUTPUT.id) {
-            assert_eq!(tile.icon, plug, "{}", tile.title);
+            assert_eq!(tile.icon, module_icon(structure::OUTPUT.id), "{}", tile.title);
             seen.1 += 1;
         } else if kind == kudelma_patch::SUBPATCH_KIND {
-            assert_eq!(tile.icon, Some(SUB_PATCH_ICON), "{}", tile.title);
+            assert_eq!(tile.icon, Some(kudelma_style::DARK.icons.sub_patch), "{}", tile.title);
             seen.2 += 1;
         }
     }
@@ -116,9 +114,9 @@ fn patch_in_and_out_show_the_plug() {
     );
 }
 
-/// A filled slot shows its part's family icon: inside the effect chain,
-/// each slot holds an effect and shows that module's family's icon (the
-/// #944 plan's answer 4; visual-system.md, Family icons).
+/// A filled slot shows its part's icon: inside the effect chain, each slot
+/// holds an effect and shows that module's own icon (visual-system.md,
+/// Module icons).
 #[test]
 fn a_filled_slot_shows_its_parts_icon() {
     let mut app = crate::ui_test::open_app("effect-chain.ron");
@@ -138,7 +136,9 @@ fn a_filled_slot_shows_its_parts_icon() {
             .find(|tile| tile.title == title)
             .unwrap_or_else(|| panic!("{title}'s tile"));
         let family = registry.resolve(part).expect("the part's descriptor").family;
-        assert_eq!(tile.icon, Some(family.icon()), "{title}");
+        assert_eq!(tile.family, Some(family.icon()), "{title}");
+        assert!(tile.icon.is_some(), "{title}");
+        assert_eq!(tile.icon, module_icon(part), "{title}");
         seen += 1;
     }
     assert_eq!(seen, 3);
@@ -497,9 +497,43 @@ fn a_short_captions_hover_text_starts_with_the_full_name() {
     assert!(titles.iter().all(|t| t.chars().count() > 1), "{titles:?}");
 }
 
+/// Every module's header has the icon that the patch map and the far zoom
+/// show for it, and no other module's header has the same one, so one module
+/// has one icon at every zoom (ADR-0117).
+#[test]
+fn every_header_shows_the_modules_own_icon() {
+    let registry = kudelma_modules::registry();
+    let kinds: Vec<_> = registry
+        .iter()
+        .filter(|d| !registry.is_internal(d.id) && !d.id.starts_with("test."))
+        .collect();
+    let mut parts = kudelma_core::create_engine(registry, kudelma_core::EngineConfig::default());
+    let mut seen: BTreeMap<kudelma_style::Icon, &str> = BTreeMap::new();
+    for d in kinds {
+        // A slot's role and a sub-patch's parts are no modules of a level.
+        let Ok(module) = parts.controller.add_module(d) else {
+            continue;
+        };
+        let scene = build_flat(&parts.controller, &BTreeMap::new(), &BTreeMap::new());
+        let header = scene.module(module.0).expect("its tile").icon;
+        let map = kudelma_picture::TileIcon::now(&parts.controller, &kudelma_patch::Hierarchy::default(), module.0)
+            .and_then(|icon| icon.drawing(&kudelma_style::DARK));
+        assert!(header.is_some(), "{d}");
+        assert_eq!(header, map, "{d}");
+        if let Some(other) = seen.insert(header.unwrap(), d.id) {
+            assert_eq!(other, d.id, "two modules with one icon");
+        }
+        // A patch keeps its transport.
+        if !d.role.is_transport() {
+            parts.controller.remove_module(module).unwrap();
+        }
+    }
+    assert!(seen.len() > 100, "{} modules", seen.len());
+}
+
 /// The header of an Oscillator, an LFO, and a Slope Filter has the icon of
 /// the choice that is set, a new one at once, and its hover text and family
-/// word stay. Every other header keeps its family icon (ADR-0110).
+/// word stay (ADR-0110).
 #[test]
 fn the_header_shows_the_set_shape() {
     let mut parts = kudelma_core::create_engine(kudelma_modules::registry(), kudelma_core::EngineConfig::default());
@@ -518,10 +552,10 @@ fn the_header_shows_the_set_shape() {
             let tile = scene.module(module.0).unwrap();
             let icon = kudelma_style::choice_icon(d.id, choice);
             assert!(icon.is_some(), "{d} {choice}");
-            assert_eq!(tile.choice_icon, icon, "{d} {choice}");
-            assert_eq!(tile.icon, Some(d.family.icon()));
+            assert_eq!(tile.icon, icon, "{d} {choice}");
+            assert_eq!(tile.family, Some(d.family.icon()));
             assert!(tile.hover.description.starts_with(d.family.label()));
-            assert_eq!(scene.module(other.0).unwrap().choice_icon, None);
+            assert_eq!(scene.module(other.0).unwrap().icon, module_icon(env::ENVELOPE.id));
             let now = Some(mode_key(controller));
             assert_ne!(now, key, "the app builds the tiles again for {d} {choice}");
             key = now;

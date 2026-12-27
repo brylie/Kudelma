@@ -93,7 +93,7 @@ fn the_words_say_what_out_carries() {
         assert_eq!(live(&Shown::first(cells)).words, short);
         assert_eq!(live_words(&cells), long);
     }
-    assert_eq!(live_words(&VoiceCells::default()), "No voices yet.");
+    assert_eq!(live_words(&VoiceCells::default()), "");
     for followed in [Followed::Sum, Followed::Average, Followed::One(0)] {
         let mut one = voices(&[1], &[true]);
         one.followed = followed;
@@ -277,7 +277,7 @@ fn the_note_words_count_the_held_voices() {
     for (voices, short, spoken) in [
         (&chord[..], "3 held of 5", "3 of 5 held: C4, E4, G4."),
         (&[(Some(0), true); 4], "4 held of 4", "4 of 4 held: C4."),
-        (&[(Some(0), false), (None, false)], "0 held of 2", "0 of 2 held."),
+        (&[(Some(0), false), (None, false)], "", "0 of 2 held."),
         (&[(Some(-13), true)], "", "1 of 1 held: B2."),
     ] {
         let cells = notes(voices);
@@ -285,7 +285,7 @@ fn the_note_words_count_the_held_voices() {
         assert_eq!(note_words(&cells), spoken);
     }
     let live = live_notes(&Shown::first(notes(&chord)));
-    assert_eq!(live.names, ["C4", "D4", "E4", "G4", "\u{2013}"]);
+    assert_eq!(live.names, ["C4", "D4", "E4", "G4", ""]);
     assert!(live.voices.iter().all(|voice| !voice.carried), "no bar");
     assert_eq!(live.hover, "", "the cells have the names");
 }
@@ -330,7 +330,7 @@ fn a_played_chord_shows_its_notes() {
     let (mut app, id) = midi_note(4.0);
     let on = |key| MidiEvent::note_on(0, 0, key, 100);
     let (live, line) = after(&mut app, id, &[on(60), on(64), on(67)]);
-    assert_eq!(live.names, ["C4", "E4", "G4", "\u{2013}"]);
+    assert_eq!(live.names, ["C4", "E4", "G4", ""]);
     assert_eq!(live.words, "3 held of 4");
     assert_eq!(line, "MIDI Note voice cells. 3 of 4 held: C4, E4, G4.");
     let pedal = |value| MidiEvent::control_change(0, 0, 64, value);
@@ -349,7 +349,7 @@ fn sixteen_voices_name_their_notes_in_the_hover_text() {
     let (mut app, id) = midi_note(16.0);
     let on = |key| MidiEvent::note_on(0, 0, key, 100);
     let (live, _) = after(&mut app, id, &[]);
-    assert_eq!(live.hover, "No notes held.");
+    assert_eq!((live.hover.as_str(), live.words.as_str()), ("", ""), "nothing is held");
     let (live, line) = after(&mut app, id, &[on(60), on(62), on(64), MidiEvent::note_off(0, 0, 62)]);
     assert_eq!(live.hover, "Held: 1 C4, 3 E4");
     assert_eq!(line, "MIDI Note voice cells. 2 of 16 held: C4, E4.");
@@ -374,6 +374,6 @@ fn a_swap_and_a_panic_on_midi_note_do_not_ring() {
     let _ = app.send(crate::Message::Panic);
     let (live, line) = after(&mut app, id, &[]);
     assert!(live.voices.iter().all(|voice| *voice == VoiceMark::default()));
-    assert_eq!(live.names, ["\u{2013}", "\u{2013}"]);
+    assert_eq!(live.names, ["", ""]);
     assert_eq!(line, "MIDI Note voice cells. 0 of 2 held.");
 }

@@ -62,7 +62,7 @@ pub(crate) fn module(id: u32, x: f32) -> ModuleView {
         id,
         title: String::new(),
         hover: crate::scene::HoverText::default(),
-        choice_icon: None,
+        family: None,
         icon: None,
         position: Point::new(x, 0.0),
         inputs: vec![port()],
@@ -185,8 +185,9 @@ fn tab_moves_focus_over_controls_and_skips_lights() {
 }
 
 /// The steps' edges are zooms compared with no rounding: the default zoom
-/// is Full, one wheel step out is Reduced, and under the Reduced edge is
-/// the header-and-jacks step (visual-system.md, Level of detail).
+/// is Full, farther out is Reduced, and under the far edge a patch's tile
+/// is its icon and an edited panel is its header and jacks (visual-
+/// system.md, Level of detail; zoom.md, rules 3, 13, and 24).
 #[test]
 fn detail_follows_the_steps_edges() {
     assert_eq!(detail(1.0), Detail::Full);
@@ -196,11 +197,13 @@ fn detail_follows_the_steps_edges() {
     assert_eq!(detail(full), Detail::Full);
     assert_eq!(detail(full.next_down()), Detail::Reduced);
     assert_eq!(detail(READABLE_ZOOM), Detail::Reduced);
-    assert_eq!(detail(READABLE_ZOOM.next_down()), Detail::HeaderAndJacks);
-    assert_eq!(detail(0.3), Detail::HeaderAndJacks);
-    // The focused tile draws at Full at every zoom.
+    assert_eq!(detail(READABLE_ZOOM.next_down()), Detail::Reduced);
+    assert_eq!(detail(0.3), Detail::Far);
+    // The focused tile draws at Full in the working step.
+    let steps = Steps::new(0.4, Some(4));
+    assert_eq!((steps.of(4), steps.of(5)), (Detail::Full, Detail::Reduced));
     let steps = Steps::new(0.3, Some(4));
-    assert_eq!((steps.of(4), steps.of(5)), (Detail::Full, Detail::HeaderAndJacks));
+    assert_eq!((steps.of(4), steps.of(5)), (Detail::Far, Detail::Far));
     assert_eq!(Steps::new(1.0, Some(4)).full, None, "at Full every tile is");
 }
 
@@ -219,12 +222,21 @@ fn only_lights_on_screen_are_reported() {
         zoom: 1.0,
     };
     let size = Size::new(800.0, 600.0);
-    assert_eq!(visible_lights(&scene, &camera, size, None), vec![1]);
-    // Zoomed far out, lights are not drawn, so none need reading, but on
-    // the focused tile, whose light still follows its value.
+    assert_eq!(
+        visible_lights(&scene, &camera, size, Steps::panel(camera.zoom, None)),
+        vec![1]
+    );
+    // An edited panel zoomed far out draws no lights, so none need reading,
+    // but on the focused tile, whose light still follows its value. A
+    // patch's tile draws none there.
+    let gone = Steps::new(0.3, Some(1));
     let far = Camera { zoom: 0.3, ..camera };
-    assert!(visible_lights(&scene, &far, size, None).is_empty());
-    assert_eq!(visible_lights(&scene, &far, size, Some(1)), vec![1]);
+    assert!(visible_lights(&scene, &far, size, Steps::panel(far.zoom, None)).is_empty());
+    assert_eq!(
+        visible_lights(&scene, &far, size, Steps::panel(far.zoom, Some(1))),
+        vec![1]
+    );
+    assert!(visible_lights(&scene, &far, size, gone).is_empty());
 }
 
 /// Only tiles with a control on screen, at a zoom where controls are
@@ -245,13 +257,20 @@ fn only_controls_on_screen_are_reported() {
         zoom: 1.0,
     };
     let size = Size::new(800.0, 600.0);
-    assert_eq!(visible_controls(&scene, &camera, size, None), vec![1]);
-    let reduced = Camera { zoom: 0.7, ..camera };
-    assert_eq!(visible_controls(&scene, &reduced, size, None), vec![1], "controls draw");
-    let far = Camera { zoom: 0.3, ..camera };
-    assert!(visible_controls(&scene, &far, size, None).is_empty());
     assert_eq!(
-        visible_controls(&scene, &far, size, Some(1)),
+        visible_controls(&scene, &camera, size, Steps::panel(camera.zoom, None)),
+        vec![1]
+    );
+    let reduced = Camera { zoom: 0.7, ..camera };
+    assert_eq!(
+        visible_controls(&scene, &reduced, size, Steps::panel(reduced.zoom, None)),
+        vec![1],
+        "controls draw"
+    );
+    let far = Camera { zoom: 0.3, ..camera };
+    assert!(visible_controls(&scene, &far, size, Steps::panel(far.zoom, None)).is_empty());
+    assert_eq!(
+        visible_controls(&scene, &far, size, Steps::panel(far.zoom, Some(1))),
         vec![1],
         "the focused tile's do"
     );
@@ -744,7 +763,7 @@ fn activity_rings_connected_ports_from_overlay() {
     let state = CanvasInput::default();
     let before = idle.overlay(&state, &LinesCache::default());
     let after = active.overlay(&state, &LinesCache::default());
-    assert_eq!(after.cables.len(), before.cables.len());
+    assert_eq!(after.lit.len(), before.lit.len());
     assert_eq!(after.shapes.len(), before.shapes.len() + 2);
     let green = kudelma_ui::paint::packed(kudelma_style::DARK.roles.light_on);
     let rings: Vec<_> = after.shapes.iter().filter(|shape| shape.border() == green).collect();
@@ -752,22 +771,26 @@ fn activity_rings_connected_ports_from_overlay() {
     assert!(rings.iter().all(|ring| ring.fill()[3] == 0.0), "a ring, not a fill");
 }
 
+/// A selected module's cables join the lit ones, which lie behind the
+/// tiles, and nothing joins the cables of a gesture, which lie in front.
 #[test]
-fn selected_modules_bring_their_cables_forward() {
+fn selected_modules_light_their_cables() {
     let scene = chain();
     let state = CanvasInput::default();
 
     let none = BTreeSet::new();
     let canvas = CanvasModel::new(&scene, &none);
-    assert!(canvas.overlay(&state, &LinesCache::default()).cables.is_empty());
+    assert!(canvas.overlay(&state, &LinesCache::default()).lit.is_empty());
 
     let first = BTreeSet::from([1]);
     let canvas = CanvasModel::new(&scene, &first);
-    assert_eq!(canvas.overlay(&state, &LinesCache::default()).cables.len(), 1);
+    assert_eq!(canvas.overlay(&state, &LinesCache::default()).lit.len(), 1);
 
     let middle = BTreeSet::from([2]);
     let canvas = CanvasModel::new(&scene, &middle);
-    assert_eq!(canvas.overlay(&state, &LinesCache::default()).cables.len(), 2);
+    let overlay = canvas.overlay(&state, &LinesCache::default());
+    assert_eq!(overlay.lit.len(), 2);
+    assert!(overlay.cables.is_empty(), "none in front of the tiles");
 }
 
 #[test]
@@ -782,7 +805,7 @@ fn tiles_stay_draggable_when_zoomed_out() {
 }
 
 #[test]
-fn hovering_a_module_brings_its_cables_forward() {
+fn hovering_a_module_lights_its_cables() {
     let scene = chain();
     let none = BTreeSet::new();
     let canvas = CanvasModel::new(&scene, &none);
@@ -790,11 +813,11 @@ fn hovering_a_module_brings_its_cables_forward() {
         hover: Some(Hit::Module(3)),
         ..CanvasInput::default()
     };
-    assert_eq!(canvas.overlay(&state, &LinesCache::default()).cables.len(), 1);
+    assert_eq!(canvas.overlay(&state, &LinesCache::default()).lit.len(), 1);
 }
 
 #[test]
-fn hovering_a_port_brings_only_its_cables_forward() {
+fn hovering_a_port_lights_only_its_cables() {
     let scene = chain();
     let none = BTreeSet::new();
     let canvas = CanvasModel::new(&scene, &none);
@@ -807,7 +830,7 @@ fn hovering_a_port_brings_only_its_cables_forward() {
         })),
         ..CanvasInput::default()
     };
-    assert_eq!(canvas.overlay(&state, &LinesCache::default()).cables.len(), 1);
+    assert_eq!(canvas.overlay(&state, &LinesCache::default()).lit.len(), 1);
     // A port with no cable highlights nothing.
     let state = CanvasInput {
         hover: Some(Hit::Port(PortRef {
@@ -817,11 +840,11 @@ fn hovering_a_port_brings_only_its_cables_forward() {
         })),
         ..CanvasInput::default()
     };
-    assert!(canvas.overlay(&state, &LinesCache::default()).cables.is_empty());
+    assert!(canvas.overlay(&state, &LinesCache::default()).lit.is_empty());
 }
 
 #[test]
-fn hovering_a_cable_brings_only_that_cable_forward() {
+fn hovering_a_cable_lights_only_that_cable() {
     let scene = chain();
     let none = BTreeSet::new();
     let canvas = CanvasModel::new(&scene, &none);
@@ -829,7 +852,7 @@ fn hovering_a_cable_brings_only_that_cable_forward() {
         hover: Some(Hit::Cable(1)),
         ..CanvasInput::default()
     };
-    assert_eq!(canvas.overlay(&state, &LinesCache::default()).cables.len(), 1);
+    assert_eq!(canvas.overlay(&state, &LinesCache::default()).lit.len(), 1);
 }
 
 fn button_module() -> ModuleView {
@@ -877,6 +900,7 @@ fn select_popup_preserves_choice_and_tile_gestures() {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                words: Default::default(),
                 icons: Vec::new(),
                 held: &[],
                 name: crate::NameSide::Above,
@@ -963,6 +987,7 @@ fn a_read_only_list_says_why_in_its_hover_text() {
             height: 2,
             widgets: vec![widget(
                 WidgetViewKind::Select {
+                    words: Default::default(),
                     icons: Vec::new(),
                     held: &[],
                     name: crate::NameSide::Above,
@@ -1013,6 +1038,7 @@ fn the_shortcut_arrows_go_to_the_ends_of_an_open_list() {
             height: 2,
             widgets: vec![widget(
                 WidgetViewKind::Select {
+                    words: Default::default(),
                     icons: Vec::new(),
                     held: &[],
                     name: crate::NameSide::Above,
@@ -1081,6 +1107,7 @@ fn select_popup_keyboard_choices_are_explicit() {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                words: Default::default(),
                 icons: Vec::new(),
                 held: &[],
                 name: crate::NameSide::Above,
@@ -1136,6 +1163,7 @@ fn hiding_the_focused_select_closes_it_and_uses_up_the_key() {
     let mut view = module(1, 0.0);
     let mut select = widget(
         WidgetViewKind::Select {
+            words: Default::default(),
             icons: Vec::new(),
             held: &[],
             name: crate::NameSide::Above,
@@ -1257,6 +1285,7 @@ fn stale_select_popup_passes_the_pointer_to_normal_handling() {
 #[test]
 fn select_popup_commits_to_its_own_widget_and_closes_with_no_edit() {
     let select = || WidgetViewKind::Select {
+        words: Default::default(),
         icons: Vec::new(),
         held: &[],
         name: crate::NameSide::Above,
@@ -1322,6 +1351,7 @@ fn long_list(count: usize) -> Scene {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                words: Default::default(),
                 icons: Vec::new(),
                 held: &[],
                 name: crate::NameSide::Above,
@@ -1496,6 +1526,7 @@ fn typing_in_an_open_list_jumps_to_the_next_match() {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                words: Default::default(),
                 icons: Vec::new(),
                 held: &[],
                 name: crate::NameSide::Above,
@@ -3316,7 +3347,7 @@ fn a_still_seeds_pointer_pin_drag_and_hover_text() {
     assert_eq!(state.pinned, Some(OUT));
     assert_eq!(state.hover_text.shown(), Some(HoverTarget::Control(2, 0)));
     assert_eq!(
-        canvas.overlay(&state, &LinesCache::default()).cables.len(),
+        canvas.overlay(&state, &LinesCache::default()).lit.len(),
         1,
         "the modulation line"
     );
@@ -3341,7 +3372,8 @@ fn a_still_seeds_pointer_pin_drag_and_hover_text() {
     ));
     assert_eq!(state.hover_text.shown(), None);
     let overlay = canvas.overlay(&state, &LinesCache::default());
-    assert_eq!(overlay.cables.len(), 2, "the line and the loose cable");
+    assert_eq!(overlay.lit.len(), 1, "the line, behind the tiles");
+    assert_eq!(overlay.cables.len(), 1, "the loose cable, in front");
     let resting = canvas.overlay(
         &canvas.still_state(Still { drag: None, ..wiring }, Instant::now()),
         &LinesCache::default(),
@@ -3379,7 +3411,7 @@ fn modulation_lines_follow_hover_and_the_pinned_badge() {
     let (scene, values) = modulated_scene();
     let none = BTreeSet::new();
     let canvas = CanvasModel::new(&scene, &none).values(&values);
-    let lines = |state: &CanvasInput| canvas.overlay(state, &LinesCache::default()).cables.len();
+    let lines = |state: &CanvasInput| canvas.overlay(state, &LinesCache::default()).lit.len();
     let badge = scene.badge_bounds(1, 0).unwrap().center();
     assert_eq!(scene.hit(badge, PORT_HIT_RADIUS), Hit::Badge(OUT));
     let knob = scene.module(2).unwrap().widget_bounds(0).unwrap().center();
@@ -3444,14 +3476,14 @@ fn modulation_outlines_show_direction_only_for_pointing() {
         },
         &mut pointed,
     );
-    assert_eq!(pointed.cables.len(), 1);
+    assert_eq!(pointed.lit.len(), 1);
     assert_eq!(pointed.shapes.len(), 3, "two source rings and one target ring");
 
     let selected = BTreeSet::from([1]);
     let canvas = CanvasModel::new(&scene, &selected);
     let mut selected_only = Overlay::default();
     canvas.build_modulation_lines(&CanvasInput::default(), &mut selected_only);
-    assert_eq!(selected_only.cables.len(), 1);
+    assert_eq!(selected_only.lit.len(), 1);
     assert!(selected_only.shapes.is_empty());
 }
 
@@ -3471,7 +3503,7 @@ fn disabled_assignment_keeps_a_visible_line() {
         },
         &mut overlay,
     );
-    assert_eq!(overlay.cables.len(), 1);
+    assert_eq!(overlay.lit.len(), 1);
     assert_eq!(overlay.shapes.len(), 3);
 }
 
@@ -3675,9 +3707,9 @@ fn modulation_lines_are_reused_until_their_inputs_change() {
     let canvas = CanvasModel::new(&scene, &selected).values(&values);
     let state = CanvasInput::default();
     let lines = LinesCache::default();
-    let first = canvas.overlay(&state, &lines).cables.len();
+    let first = canvas.overlay(&state, &lines).lit.len();
     let key = lines.0.borrow().as_ref().map(|(k, _)| k.clone());
-    assert_eq!(canvas.overlay(&state, &lines).cables.len(), first);
+    assert_eq!(canvas.overlay(&state, &lines).lit.len(), first);
     assert_eq!(lines.0.borrow().as_ref().map(|(k, _)| k.clone()), key);
     assert_eq!(first, 1, "the selected source's line");
 }
@@ -3692,13 +3724,13 @@ fn matrix_row_shows_one_line_without_pinning() {
     assert!(
         plain
             .overlay(&CanvasInput::default(), &LinesCache::default())
-            .cables
+            .lit
             .is_empty()
     );
     let line = scene.modulations()[0].clone();
     let canvas = CanvasModel::new(&scene, &none).values(&values).matrix_line(Some(line));
     let state = CanvasInput::default();
-    assert_eq!(canvas.overlay(&state, &LinesCache::default()).cables.len(), 1);
+    assert_eq!(canvas.overlay(&state, &LinesCache::default()).lit.len(), 1);
     assert_eq!(state.pinned, None);
 }
 
@@ -3734,10 +3766,10 @@ fn matrix_line_preserves_pinned_and_hovered_lines() {
         pinned: Some(pin),
         ..CanvasInput::default()
     };
-    assert_eq!(canvas.overlay(&state, &LinesCache::default()).cables.len(), 2);
+    assert_eq!(canvas.overlay(&state, &LinesCache::default()).lit.len(), 2);
     state.pinned = None;
     state.hover = Some(Hit::Port(pin));
-    assert_eq!(canvas.overlay(&state, &LinesCache::default()).cables.len(), 2);
+    assert_eq!(canvas.overlay(&state, &LinesCache::default()).lit.len(), 2);
 }
 
 /// Matrix keyboard focus leaves canvas clicks active but owns ordinary keys.
@@ -4715,7 +4747,7 @@ fn a_world_rect_in_the_window() {
     let view = CanvasView {
         bounds: Rect::new(Point::new(100.0, 50.0), Size::new(800.0, 600.0)),
         camera: Camera::default(),
-        icons: None,
+        far: false,
     };
     let world = Rect::new(Point::new(10.0, 20.0), Size::new(30.0, 40.0));
     let found = view.rect_to_window(world);
@@ -5033,6 +5065,7 @@ fn focus_left_by_the_selection_is_dropped_once_an_open_list_closes() {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                words: Default::default(),
                 icons: Vec::new(),
                 held: &[],
                 name: crate::NameSide::Above,
@@ -5219,7 +5252,6 @@ fn the_map_rebuilds_its_marks_when_only_its_graph_changes() {
             graph,
             generation,
             auto: false,
-            text_size: 12.0,
         });
         model.paint_map(&state, bounds, &mut recorder);
         recorder
@@ -5253,7 +5285,6 @@ fn the_maps_tiles_take_the_tile_colour_and_its_edge_only_with_more_contrast() {
             graph: &graph,
             generation: 1,
             auto: false,
-            text_size: 12.0,
         });
         model.paint_map(&state, bounds, &mut recorder);
         let quads: Vec<_> = recorder
@@ -5561,7 +5592,6 @@ fn a_tile_under_the_map_is_revealed_clear_of_it() {
         graph: &graph,
         generation: 1,
         auto: false,
-        text_size: 12.0,
     };
     // The canvas sits below the toolbar, so the map is placed in the
     // window and the reveal works in the canvas's own coordinates.
@@ -5827,10 +5857,9 @@ fn command_minus_on_a_focused_control_zooms_and_types_nothing() {
     assert_eq!(state.camera.zoom, zoom, "the field keeps Cmd+=");
 }
 
-/// A tile at the header-and-jacks step draws no control, so a press where
-/// one sits takes the tile: a drag there moves it and turns no hidden knob.
-/// The same press on the focused tile, which draws at Full, takes the
-/// knob (panels.md, Level of detail).
+/// A far tile draws no control, so a press where one sits takes the tile,
+/// the focused one's too: a drag there moves it and turns no hidden knob. In
+/// the working step the same press takes the knob (zoom.md, rule 15).
 #[test]
 fn far_out_a_press_on_a_hidden_control_takes_the_tile() {
     let mut tile = module(2, 0.0);
@@ -5838,19 +5867,21 @@ fn far_out_a_press_on_a_hidden_control_takes_the_tile() {
     let scene = Scene::new(vec![tile], Vec::new());
     let none = BTreeSet::new();
     let knob = scene.module(2).unwrap().widget_bounds(0).unwrap().center();
-    let press = |canvas: &CanvasModel<'_>| {
+    let press = |canvas: &CanvasModel<'_>, zoom: f32| {
         let mut state = CanvasInput::default();
-        state.camera.zoom = 0.3;
+        state.camera.zoom = zoom;
         let at = state.camera.to_screen(knob);
         let hit = canvas.hit(&state, knob);
         drive(canvas, &mut state, &click(PointerButton::Left), at);
         (hit, state.interaction)
     };
-    let (hit, interaction) = press(&CanvasModel::new(&scene, &none));
-    assert_eq!(hit, Hit::Module(2));
-    assert!(matches!(interaction, Interaction::Moving { .. }), "{interaction:?}");
     let focused = CanvasModel::new(&scene, &none).focused_tile(Some(2));
-    let (hit, interaction) = press(&focused);
+    for canvas in [&CanvasModel::new(&scene, &none), &focused] {
+        let (hit, interaction) = press(canvas, 0.3);
+        assert_eq!(hit, Hit::Module(2));
+        assert!(matches!(interaction, Interaction::Moving { .. }), "{interaction:?}");
+    }
+    let (hit, interaction) = press(&focused, 0.4);
     assert_eq!(hit, Hit::Widget { module: 2, widget: 0 });
     assert!(matches!(interaction, Interaction::Turning { .. }), "{interaction:?}");
 }
@@ -6030,9 +6061,8 @@ fn a_knobs_two_rings_take_separate_presses() {
     assert!(depth > 0 && value > 0, "{depth} depth presses, {value} value presses");
 }
 
-/// At the header-and-jacks step an unfocused tile draws no control, so a
-/// press on a modulated knob's depth ring takes the tile and starts no
-/// depth drag; the focused tile, at Full, keeps it.
+/// A far tile draws no control, so a press on a modulated knob's depth ring
+/// takes the tile and starts no depth drag. In the working step it does.
 #[test]
 fn far_out_a_hidden_depth_ring_takes_no_drag() {
     let (scene, values) = modulated_scene();
@@ -6040,21 +6070,22 @@ fn far_out_a_hidden_depth_ring_takes_no_drag() {
     let rect = scene.module(2).unwrap().widget_bounds(0).unwrap();
     let (centre, radius) = crate::controls::knob_range_ring(rect, &kudelma_style::DARK);
     let ring = Point::new(centre.x + radius, centre.y);
-    let press = |canvas: &CanvasModel<'_>| {
+    let press = |canvas: &CanvasModel<'_>, zoom: f32| {
         let mut state = CanvasInput::default();
-        state.camera.zoom = 0.3;
+        state.camera.zoom = zoom;
         let at = state.camera.to_screen(ring);
         drive(canvas, &mut state, &click(PointerButton::Left), at);
         state.interaction
     };
     let plain = CanvasModel::new(&scene, &none).values(&values);
-    assert!(!matches!(press(&plain), Interaction::Depth { .. }));
+    assert!(!matches!(press(&plain, 0.3), Interaction::Depth { .. }));
     let focused = CanvasModel::new(&scene, &none).values(&values).focused_tile(Some(2));
-    assert!(matches!(press(&focused), Interaction::Depth { .. }));
+    assert!(!matches!(press(&focused, 0.3), Interaction::Depth { .. }));
+    assert!(matches!(press(&focused, 0.4), Interaction::Depth { .. }));
 }
 
-/// A light is not drawn at the header-and-jacks step, so it shows no hover
-/// text there; at Full it does, and so does the focused tile's far out.
+/// A light is not drawn far out, so it shows no hover text there, on the
+/// focused tile either; in the working step it does.
 #[test]
 fn far_out_a_hidden_light_shows_no_hover_text() {
     let mut tile = module(1, 0.0);
@@ -6076,7 +6107,8 @@ fn far_out_a_hidden_light_shows_no_hover_text() {
     assert_eq!(target(&plain, 1.0), Some(HoverTarget::Control(1, 1)));
     assert_eq!(target(&plain, 0.3), None);
     let focused = CanvasModel::new(&scene, &none).focused_tile(Some(1));
-    assert_eq!(target(&focused, 0.3), Some(HoverTarget::Control(1, 1)));
+    assert_eq!(target(&focused, 0.3), None);
+    assert_eq!(target(&focused, 0.4), Some(HoverTarget::Control(1, 1)));
 }
 
 /// A cable's hit tolerance follows the borrowed style: a press just past a
@@ -7019,6 +7051,7 @@ fn a_press_in_learn_mode_arms_no_app_list() {
             height: 2,
             widgets: vec![widget(
                 WidgetViewKind::Select {
+                    words: Default::default(),
                     icons: Vec::new(),
                     held: &[],
                     name: crate::NameSide::Above,

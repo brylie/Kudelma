@@ -229,6 +229,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
         view,
         shape,
         rule: None,
+        time: None,
         rate: "rate",
         place,
         handle: None,

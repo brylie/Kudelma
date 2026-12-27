@@ -105,6 +105,9 @@ pub struct Cable {
     ends: [f32; 4],
     colour: [f32; 4],
     params: [f32; 4],
+    /// The rectangle it is drawn inside: its left, top, right, and bottom
+    /// in world units. All zeros for a cable drawn whole.
+    clip: [f32; 4],
 }
 
 impl Cable {
@@ -116,7 +119,23 @@ impl Cable {
             ends: [from.x, from.y, to.x, to.y],
             colour: packed(colour),
             params: [cable.width, if dashed { 1.0 } else { 0.0 }, cable.min, 1.0],
+            clip: [0.0; 4],
         }
+    }
+
+    /// The same curve, drawn only where it lies inside `area`: the part of
+    /// an assignment's line on its target tile. The dashes stay where they
+    /// are on the whole curve, so the part meets it at the edge.
+    pub(crate) fn inside(mut self, area: Rect) -> Self {
+        self.clip = [area.x, area.y, area.x + area.width, area.y + area.height];
+        self
+    }
+
+    /// The rectangle the cable is drawn inside, or `None` for a cable drawn
+    /// whole.
+    pub(crate) fn clip(&self) -> Option<Rect> {
+        let [left, top, right, bottom] = self.clip;
+        (right > left).then(|| Rect::new(Point::new(left, top), Size::new(right - left, bottom - top)))
     }
 
     /// The colour, packed as the GPU reads it.
@@ -288,7 +307,7 @@ pub struct Geometry {
     /// The scene generation and the style this was built from.
     pub key: BuildKey,
     /// Cables, drawn behind the tiles and dimmed. Focused cables are drawn
-    /// again in front, from the overlay.
+    /// again over these, from the overlay, and still behind the tiles.
     pub cables: Vec<Cable>,
     /// Tiles, then the marks some steps leave out, then ports. Tiles come
     /// first so cables can go between them.
@@ -541,7 +560,7 @@ impl Geometry {
     /// tiles that draw their port rows, and the bars of the titles drawn
     /// too small to read, `titles` true. Ranges that meet are joined.
     pub fn bars(&self, step: crate::Detail, titles: bool, full: Option<u32>) -> Vec<std::ops::Range<u32>> {
-        let rows = |id: u32| step != crate::Detail::HeaderAndJacks || Some(id) == full;
+        let rows = |id: u32| step.has_parts() || Some(id) == full;
         let mut out: Vec<std::ops::Range<u32>> = Vec::new();
         let mut add = |range: &std::ops::Range<u32>| {
             if range.is_empty() {
@@ -596,13 +615,95 @@ fn clock_marks(module: &ModuleView, style: &Style, marks: &mut Vec<Shape>) {
 /// the cable being dragged, the selection box.
 #[derive(Debug, Default, Clone)]
 pub struct Overlay {
-    /// Cables in front of the tiles: those of selected and hovered modules,
-    /// and the one being dragged.
+    /// Soft shapes behind everything, the tiles and their cables too: the
+    /// glow of the tile the keys are on.
+    pub glows: Vec<Shape>,
+    /// Lines on the edges of tiles, over the tiles and `line_ends`, and under
+    /// `cables`, the ports, and the controls: the selected edge, the focus
+    /// ring, and the outline of a landing, then the margin each port keeps from them.
+    pub edges: Vec<Shape>,
+    /// Lines at full opacity over the quiet cables and behind every tile:
+    /// the cables of selected and hovered modules, and the assignments'
+    /// lines.
+    pub lit: Vec<Cable>,
+    /// Cables of a gesture, in front of the tiles and under the ports: the
+    /// one being dragged, and the ones Join offers.
     pub cables: Vec<Cable>,
+    /// The part of each assignment's line on its target tile, over the tile
+    /// and under its face and controls, so it ends at the control's edge.
+    pub line_ends: Vec<Cable>,
     /// Marks on a ring grid's cells, under the shapes.
     pub arcs: Vec<Arc>,
     /// Shapes (outlines, highlights).
     pub shapes: Vec<Shape>,
+}
+
+/// One part of the overlay on the GPU, and the bytes last uploaded to it.
+struct OverlayPart {
+    buffer: InstanceBuffer,
+    kept: Vec<u8>,
+}
+
+impl OverlayPart {
+    /// An empty part named `label`.
+    fn new(device: &wgpu::Device, label: &'static str) -> Self {
+        Self {
+            buffer: InstanceBuffer::new(device, label),
+            kept: Vec::new(),
+        }
+    }
+
+    /// Uploads `items` if they differ from the last upload. Returns whether
+    /// they did.
+    fn upload<T: Pod>(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, items: &[T]) -> bool {
+        let bytes: &[u8] = bytemuck::cast_slice(items);
+        let changed = self.kept != bytes;
+        if changed {
+            self.buffer.upload(device, queue, items);
+            self.kept = bytes.to_vec();
+        }
+        changed
+    }
+}
+
+/// The parts of an [`Overlay`] on the GPU.
+struct OverlayBuffers {
+    glows: OverlayPart,
+    edges: OverlayPart,
+    lit: OverlayPart,
+    cables: OverlayPart,
+    line_ends: OverlayPart,
+    arcs: OverlayPart,
+    shapes: OverlayPart,
+}
+
+impl OverlayBuffers {
+    /// Empty buffers.
+    fn new(device: &wgpu::Device) -> Self {
+        Self {
+            glows: OverlayPart::new(device, "kudelma-canvas glows behind tiles"),
+            edges: OverlayPart::new(device, "kudelma-canvas edges under ports"),
+            lit: OverlayPart::new(device, "kudelma-canvas lit cables behind tiles"),
+            cables: OverlayPart::new(device, "kudelma-canvas overlay cables"),
+            line_ends: OverlayPart::new(device, "kudelma-canvas ends of assignment lines"),
+            arcs: OverlayPart::new(device, "kudelma-canvas overlay arcs"),
+            shapes: OverlayPart::new(device, "kudelma-canvas overlay shapes"),
+        }
+    }
+
+    /// Uploads the parts of `overlay` that changed. Returns whether any did.
+    fn upload(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, overlay: &Overlay) -> bool {
+        let changed = [
+            self.glows.upload(device, queue, &overlay.glows),
+            self.edges.upload(device, queue, &overlay.edges),
+            self.lit.upload(device, queue, &overlay.lit),
+            self.cables.upload(device, queue, &overlay.cables),
+            self.line_ends.upload(device, queue, &overlay.line_ends),
+            self.arcs.upload(device, queue, &overlay.arcs),
+            self.shapes.upload(device, queue, &overlay.shapes),
+        ];
+        changed.contains(&true)
+    }
 }
 
 /// What one frame of the canvas draws: plain data, built by the canvas and
@@ -721,9 +822,6 @@ pub struct CanvasRenderer {
     bind_group: wgpu::BindGroup,
     scene_cables: InstanceBuffer,
     scene_shapes: InstanceBuffer,
-    overlay_cables: InstanceBuffer,
-    overlay_arcs: InstanceBuffer,
-    overlay_shapes: InstanceBuffer,
     control_arcs: InstanceBuffer,
     control_shapes: InstanceBuffer,
     /// Result preview curves, uploaded with the controls.
@@ -754,9 +852,9 @@ pub struct CanvasRenderer {
     controls_uploaded: Option<BuildKey>,
     traces_uploaded: Option<BuildKey>,
     data_uploaded: Option<BuildKey>,
-    /// The overlay last uploaded, as bytes: cables, then shapes. A frame
-    /// whose overlay is the same uploads nothing.
-    overlay_uploaded: (Vec<u8>, Vec<u8>, Vec<u8>),
+    /// The overlay last uploaded. A frame whose overlay is the same uploads
+    /// nothing.
+    overlay: OverlayBuffers,
     tiles: u32,
     markers: u32,
     plan: DrawPlan,
@@ -767,8 +865,8 @@ pub struct CanvasRenderer {
 }
 
 /// A cable's instance: its ends, its colour, and its width and dash.
-const CABLE_ATTRIBUTES: [wgpu::VertexAttribute; 3] =
-    wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4];
+const CABLE_ATTRIBUTES: [wgpu::VertexAttribute; 4] =
+    wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Float32x4, 3 => Float32x4];
 const FILL_ATTRIBUTES: [wgpu::VertexAttribute; 2] = wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4];
 
 impl CanvasRenderer {
@@ -908,9 +1006,7 @@ impl CanvasRenderer {
             bind_group,
             scene_cables: InstanceBuffer::new(device, "kudelma-canvas scene cables"),
             scene_shapes: InstanceBuffer::new(device, "kudelma-canvas scene shapes"),
-            overlay_cables: InstanceBuffer::new(device, "kudelma-canvas overlay cables"),
-            overlay_arcs: InstanceBuffer::new(device, "kudelma-canvas overlay arcs"),
-            overlay_shapes: InstanceBuffer::new(device, "kudelma-canvas overlay shapes"),
+            overlay: OverlayBuffers::new(device),
             control_arcs: InstanceBuffer::new(device, "kudelma-canvas control arcs"),
             control_shapes: InstanceBuffer::new(device, "kudelma-canvas control shapes"),
             control_lines: InstanceBuffer::new(device, "kudelma-canvas control lines"),
@@ -929,7 +1025,6 @@ impl CanvasRenderer {
             controls_uploaded: None,
             traces_uploaded: None,
             data_uploaded: None,
-            overlay_uploaded: (Vec::new(), Vec::new(), Vec::new()),
             tiles: 0,
             markers: 0,
             plan: DrawPlan::default(),
@@ -1047,23 +1142,8 @@ impl CanvasRenderer {
         // The overlay is built every frame, but often does not change: a
         // live dot moving under still modulation lines changes only the
         // controls.
-        let cables: &[u8] = bytemuck::cast_slice(&frame.overlay.cables);
-        let shapes: &[u8] = bytemuck::cast_slice(&frame.overlay.shapes);
-        let arcs: &[u8] = bytemuck::cast_slice(&frame.overlay.arcs);
-        if self.overlay_uploaded.0 != cables || self.overlay_uploaded.1 != shapes || self.overlay_uploaded.2 != arcs {
+        if self.overlay.upload(device, queue, &frame.overlay) {
             stats::count(Counter::OverlayUploads);
-        }
-        if self.overlay_uploaded.0 != cables {
-            self.overlay_cables.upload(device, queue, &frame.overlay.cables);
-            self.overlay_uploaded.0 = cables.to_vec();
-        }
-        if self.overlay_uploaded.1 != shapes {
-            self.overlay_shapes.upload(device, queue, &frame.overlay.shapes);
-            self.overlay_uploaded.1 = shapes.to_vec();
-        }
-        if self.overlay_uploaded.2 != arcs {
-            self.overlay_arcs.upload(device, queue, &frame.overlay.arcs);
-            self.overlay_uploaded.2 = arcs.to_vec();
         }
         self.plan = DrawPlan {
             bars: frame.bars.clone(),
@@ -1098,12 +1178,15 @@ impl CanvasRenderer {
             pass.draw(0..4, 0..1);
         }
 
-        // Cables behind the tiles, so modules read as solid objects. Then
-        // text bars on the tiles, then the focused cables in front, then
-        // ports over every cable end, then panel controls and the preview
-        // curves in their frames, then a face's cutoff lines and handles
-        // over its curves, then scope traces in theirs, then the
-        // selection, hover, and focus outlines.
+        // The focused tile's glow, then cables behind the tiles, the lit
+        // ones over the quiet ones, so modules read as solid objects. Then
+        // text bars on the tiles, then the ends of the assignments' lines on
+        // their target tiles, then the lines on the tiles' edges, then the
+        // cables of a gesture in front, then ports over every cable end,
+        // then panel controls and the preview curves in their frames, then
+        // a face's cutoff lines and handles over its curves, then scope
+        // traces in theirs, then the hover and focus outlines of parts of a
+        // tile.
         let tiles = self.tiles.min(self.scene_shapes.len());
         let markers = self.markers.min(self.scene_shapes.len());
         let (arcs, controls, lines, over_lines) = if plan.controls {
@@ -1142,10 +1225,22 @@ impl CanvasRenderer {
         // A face's image lies over its well and under its lines.
         let under = [
             (
+                &self.shapes,
+                &self.overlay.glows.buffer,
+                4,
+                0..self.overlay.glows.buffer.len(),
+            ),
+            (
                 &self.cables,
                 &self.scene_cables,
                 CABLE_VERTICES,
                 0..self.scene_cables.len(),
+            ),
+            (
+                &self.cables,
+                &self.overlay.lit.buffer,
+                CABLE_VERTICES,
+                0..self.overlay.lit.buffer.len(),
             ),
             (&self.shapes, &self.scene_shapes, 4, 0..tiles),
         ]
@@ -1154,10 +1249,23 @@ impl CanvasRenderer {
         .chain([
             (
                 &self.cables,
-                &self.overlay_cables,
+                &self.overlay.line_ends.buffer,
                 CABLE_VERTICES,
-                0..self.overlay_cables.len(),
+                0..self.overlay.line_ends.buffer.len(),
             ),
+            (
+                &self.shapes,
+                &self.overlay.edges.buffer,
+                4,
+                0..self.overlay.edges.buffer.len(),
+            ),
+            (
+                &self.cables,
+                &self.overlay.cables.buffer,
+                CABLE_VERTICES,
+                0..self.overlay.cables.buffer.len(),
+            ),
+            // The ports lie over the lines on the tiles' edges.
             (&self.shapes, &self.scene_shapes, 4, markers..self.scene_shapes.len()),
             (&self.arcs, &self.control_arcs, 4, 0..arcs),
             (&self.shapes, &self.control_shapes, 4, 0..controls),
@@ -1175,8 +1283,18 @@ impl CanvasRenderer {
             (&self.shapes, &self.data_over, 4, 0..data_over),
             (&self.shapes, &self.trace_fills, 4, 0..fills),
             (&self.traces, &self.trace_segments, 4, 0..traces),
-            (&self.arcs, &self.overlay_arcs, 4, 0..self.overlay_arcs.len()),
-            (&self.shapes, &self.overlay_shapes, 4, 0..self.overlay_shapes.len()),
+            (
+                &self.arcs,
+                &self.overlay.arcs.buffer,
+                4,
+                0..self.overlay.arcs.buffer.len(),
+            ),
+            (
+                &self.shapes,
+                &self.overlay.shapes.buffer,
+                4,
+                0..self.overlay.shapes.buffer.len(),
+            ),
         ];
         draw_layers(pass, over);
         // Text and floating boxes over everything, in the order painted.
@@ -1202,11 +1320,7 @@ impl CanvasRenderer {
             pad: [0.0; 2],
         };
         queue.write_buffer(&self.globals, 0, bytemuck::bytes_of(&globals));
-        let bytes = bytemuck::bytes_of(&cable);
-        if self.overlay_uploaded.0 != bytes {
-            self.overlay_cables.upload(device, queue, &[cable]);
-            self.overlay_uploaded.0 = bytes.to_vec();
-        }
+        self.overlay.cables.upload(device, queue, &[cable]);
     }
 
     /// Draws the cable last given to [`prepare_cable`](Self::prepare_cable)
@@ -1214,7 +1328,7 @@ impl CanvasRenderer {
     pub fn draw_cable(&self, pass: &mut wgpu::RenderPass<'_>) {
         pass.set_bind_group(0, &self.bind_group, &[]);
         pass.set_pipeline(&self.cables);
-        pass.set_vertex_buffer(0, self.overlay_cables.slice());
+        pass.set_vertex_buffer(0, self.overlay.cables.buffer.slice());
         pass.draw(0..CABLE_VERTICES, 0..1);
     }
 }

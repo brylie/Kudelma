@@ -84,3 +84,15 @@ fn a_held_default_is_refused() {
     let refused = Registry::new().register(&BAD).unwrap_err().to_string();
     assert!(refused.contains("the default is held back"), "{refused}");
 }
+
+/// The registry refuses notes for only some of a parameter's choices, and an
+/// empty one, so a list never shows a gap beside a name.
+#[test]
+fn notes_are_one_for_each_choice() {
+    static GOOD: ModuleDescriptor = module("test.good", &[pick(&[]).choice_notes(&["one", "two"])]);
+    static SHORT: ModuleDescriptor = module("test.short", &[pick(&[]).choice_notes(&["one"])]);
+    static BLANK: ModuleDescriptor = module("test.blank", &[pick(&[]).choice_notes(&["one", " "])]);
+    assert!(Registry::new().register(&GOOD).is_ok());
+    assert!(Registry::new().register(&SHORT).is_err());
+    assert!(Registry::new().register(&BLANK).is_err());
+}

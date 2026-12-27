@@ -82,6 +82,23 @@ crate::group! {
         /// The meter in a port row (module-faces.md, The meter in a port
         /// row).
         port_meter: (FacePortMeter),
+        /// The blend face (module-faces.md, The blend face).
+        blend: (FaceBlend),
+        /// A curve that moves by itself (module-faces.md, A curve that moves
+        /// by itself).
+        motion: (FaceMotion),
+        /// Where a filter starts to sing (module-faces.md, Where a filter
+        /// starts to sing).
+        sings: (FaceSings),
+        /// The circle face (module-faces.md, The circle face).
+        circle: (FaceCircle),
+        /// The stereo field face (module-faces.md, The stereo field face).
+        field: (FaceField),
+        /// The level curve in a port row (module-faces.md, The level curve in
+        /// a port row).
+        level_curve: (FaceLevelCurve),
+        /// The mid and side meter (module-faces.md, The mid and side meter).
+        parts_meter: (FacePartsMeter),
         /// The voice cells (module-faces.md, The voice cells).
         voices: (FaceVoices),
         /// The value bars (module-faces.md, The value bars).
@@ -108,6 +125,12 @@ crate::group! {
         /// A stems face's stems and hanging bars (module-faces.md, The
         /// response curve's stems form).
         stems: (FaceStems),
+        /// A lane face's rows, lines, and boxes (module-faces.md, The lane
+        /// form).
+        lane: (FaceLane),
+        /// A phrase picture's names and lines (module-faces.md, The phrase
+        /// picture).
+        phrase: (FacePhrase),
         /// Each face kind's smallest size at 100% zoom, under which it shows
         /// its spoken line as text (module-faces.md, A face on a tile).
         min: (FaceMinimums),
@@ -174,6 +197,10 @@ crate::group! {
         /// sits on, and for a response whose output's row has focus or the
         /// pointer.
         focus_width: Stroke,
+        /// The colour of a response whose output has no cable, behind the
+        /// ones that are heard: a mark of 3:1 on the well, and dimmer than
+        /// text, so the heard ones are seen first.
+        unheard: Colour,
         /// The line styles that tell a face's responses apart (H2).
         lines: (CurveLines),
         /// How strongly the fill under the line of a crowded curve's peaks is
@@ -473,6 +500,17 @@ crate::group! {
         /// share of `surfaces.text_dim`: 3:1 or more on the well, so every
         /// state of the ring reads. The hardest shows it whole.
         mallet: Ratio,
+        /// A wooden bar's fill: decoration, as its outline is `text`.
+        wood: Colour,
+        /// The radius of a mallet's head: the softest's, then the hardest's.
+        head: [Size; 2],
+        /// How full the softest head is, as a share of `surfaces.text_dim`:
+        /// decoration, as its edge shows whole. The hardest is all `text`.
+        head_soft: Ratio,
+        /// A mallet's stick, and a bar's tube, disc, and supports.
+        stick: Stroke,
+        /// How long a stick is beside a bar, from its head.
+        stick_long: Size,
     }
 }
 
@@ -485,6 +523,30 @@ crate::group! {
         /// The ring in the well's colour round the dot, which keeps it clear
         /// of the line and a handle under it.
         dot_edge: Stroke,
+    }
+}
+
+crate::group! {
+    /// The level curve in the empty half of a port row (module-faces.md, The
+    /// level curve in a port row).
+    pub struct FaceLevelCurve {
+        /// The well's greatest width. It never reaches the port's own half.
+        width: Size,
+        /// The room between the well and the tile's edge, where the output's
+        /// jack is.
+        edge: Size,
+        /// The room between the well and what the knob under it draws.
+        clear: Size,
+        /// The least size of the well that shows the curve.
+        least: [Size; 2],
+        /// The room between the well's sides and the plot, then between its
+        /// top and bottom and the plot, so a dot at an end stays inside.
+        inset: [Size; 2],
+        /// How strongly the area under the curve shows, as a share of the
+        /// curve's colour.
+        fill: Ratio,
+        /// A voice's dot, across.
+        dot: Size,
     }
 }
 
@@ -605,6 +667,106 @@ crate::group! {
         light_gap: Size,
         /// From the tile's edge to the meter.
         edge: Size,
+    }
+}
+
+crate::group! {
+    /// The blend face (module-faces.md, The blend face).
+    pub struct FaceBlend {
+        /// The ring where the control's line crosses a curve, across.
+        ring: Size,
+        /// The ring's outline.
+        ring_line: Stroke,
+        /// From the plot's top to the middle of the inputs' names.
+        name: Size,
+    }
+}
+
+crate::group! {
+    /// The strip of the phase over a swept response (module-faces.md, A curve
+    /// that moves by itself).
+    pub struct FaceMotion {
+        /// The strip's height.
+        strip: Size,
+        /// The row of its words, under it.
+        words: Size,
+        /// A dot where the turned copy is opposite, across.
+        dot: Size,
+    }
+}
+
+crate::group! {
+    /// The circle face (module-faces.md, The circle face): a circle as wide as
+    /// the sound is loud, with a dot that goes round it.
+    pub struct FaceCircle {
+        /// The room round the largest circle, for the axes' names.
+        room: Spacing,
+        /// The thickness of the live circle.
+        line: Stroke,
+        /// The dot, across.
+        dot: Size,
+        /// A dash from the dot to an axis, and the gap after it.
+        dash: [Size; 2],
+    }
+}
+
+crate::group! {
+    /// Where a filter starts to sing (module-faces.md, Where a filter starts
+    /// to sing).
+    pub struct FaceSings {
+        /// The tick's length.
+        tick: Size,
+        /// The white dot, across.
+        dot: Size,
+    }
+}
+
+crate::group! {
+    /// The stereo field face (module-faces.md, The stereo field face): a track
+    /// over two meters, or a band round a centre line.
+    pub struct FaceField {
+        /// From the face's top to the track's middle.
+        track: Size,
+        /// The track's thickness.
+        track_width: Size,
+        /// The tick at the track's centre: width and height.
+        centre_tick: [Size; 2],
+        /// The white mark at the place now: width and height.
+        now: [Size; 2],
+        /// From the face's left edge to the meters, over their letters.
+        letters: Size,
+        /// From the face's top to the first meter's middle.
+        meters: Size,
+        /// From one meter's middle to the other's.
+        pitch: Size,
+        /// A meter's thickness.
+        bar: Size,
+        /// A line of the band: its centre, its edges, and its ticks.
+        line: Size,
+        /// The room kept over and under the widest band.
+        clear: Size,
+        /// The length of the ticks at an unchanged width.
+        unity_tick: Size,
+        /// From the band's left end to the word "Mono" on it.
+        word: Size,
+        /// The gap between that word and a line that breaks for it.
+        word_gap: Size,
+    }
+}
+
+crate::group! {
+    /// The meter of a stereo sound's two parts in a port row: a well with two
+    /// bars, each after its letter (module-faces.md, The mid and side
+    /// meter). What it does not name it takes from the port row's meter.
+    pub struct FacePartsMeter {
+        /// The well's size.
+        well: [Size; 2],
+        /// A letter's size.
+        letter: Size,
+        /// From the well's left edge to the bars, over the letters.
+        bars: Size,
+        /// From one bar's middle to the other's.
+        pitch: Size,
     }
 }
 
@@ -766,6 +928,9 @@ crate::group! {
         /// The narrowest a pulse's cell may be for its row to have handles:
         /// closer pulses could not be told apart under a pointer.
         handle_cell: Size,
+        /// The narrowest bar of a span that fills up to a white line; a
+        /// narrower one, which the line would hide, turns white.
+        wide: Size,
     }
 }
 
@@ -794,6 +959,19 @@ crate::group! {
         lane: Size,
         /// The room between the plot and the lane.
         lane_gap: Spacing,
+        /// The room over each lane where there are several, so their names
+        /// stand clear of each other.
+        named_gap: Spacing,
+        /// The height of the row over the plot, where an input that is
+        /// measured on another scale is drawn.
+        above: Size,
+        /// The room between that row and the plot.
+        above_gap: Spacing,
+        /// The column left of a plot whose rows are named.
+        names: Size,
+        /// How much of its signal's colour a filled sound keeps over the
+        /// well: pale, so the level over it is the brightest thing there.
+        sound: Ratio,
         /// The narrowest lit run in the lane, so a pulse one sample long
         /// still shows.
         lane_min: Size,
@@ -811,6 +989,8 @@ crate::group! {
         /// How strongly the span an output can reach is filled: fainter
         /// than a zone (`faces.line.zone_alpha`).
         span_alpha: Ratio,
+        /// The white dot at what comes out now.
+        now: Size,
     }
 }
 
@@ -925,6 +1105,21 @@ crate::group! {
 }
 
 crate::group! {
+    /// A phrase picture's names and lines (module-faces.md, The phrase
+    /// picture). Its notes take their sizes from [`FaceNotes`].
+    pub struct FacePhrase {
+        /// The column left of the notes, for their names.
+        names: Size,
+        /// The width of the line at the place that plays.
+        now: Stroke,
+        /// The least room between two bar lines.
+        bar_apart: Spacing,
+        /// How far a note that sounds reaches over the others, and under them.
+        lit: Spacing,
+    }
+}
+
+crate::group! {
     /// A stems face's stems, ring bars, and lines (module-faces.md, The
     /// response curve's stems form). A stem that would ring takes the Audio
     /// colour, faint by `faces.trace.faint_audio`.
@@ -941,6 +1136,30 @@ crate::group! {
         dash: [Size; 2],
         /// The width of that line and of the floor.
         line: Stroke,
+    }
+}
+
+crate::group! {
+    /// A lane face's rows, lines, and boxes (module-faces.md, The lane form).
+    pub struct FaceLane {
+        /// The room between the upper row and the lower one.
+        gap: Spacing,
+        /// The side of the square that stands for an event with no length.
+        event: Size,
+        /// The room between a box and the word beside it.
+        words: Spacing,
+        /// The width of a hollow box's edge, of the line for a wait, and of
+        /// the line where the next gate comes.
+        line: Stroke,
+        /// The width of the white line where now is.
+        now: Stroke,
+        /// The narrowest a box is drawn, so a short gate shows.
+        least: Stroke,
+        /// Boxes that start closer together than this are one band.
+        band: Spacing,
+        /// From this width a box that sounds keeps its colour, and a white
+        /// line stands in it where now is. A narrower one turns white.
+        wide: Size,
     }
 }
 
@@ -975,6 +1194,10 @@ crate::group! {
         /// a flat strip with its handles stacked says nothing
         /// (module-faces.md, The title band).
         band_plot: Size,
+        /// A circle face: width and height.
+        circle: [Size; 2],
+        /// A stereo field face: width and height.
+        field: [Size; 2],
         /// A waveform face: width and height. As small as an oscillator's
         /// picture, 11 grid units across its tile and 4 high: a plot and
         /// a row for its voices' notes.
@@ -1001,5 +1224,7 @@ crate::group! {
         slice: [Size; 2],
         /// A stems face with its row of readouts: width and height.
         stems: [Size; 2],
+        /// A lane face with its row of words: width and height.
+        lane: [Size; 2],
     }
 }

@@ -2,7 +2,7 @@
 
 use super::*;
 use kudelma_core::param_index;
-use kudelma_modules::{distort, env, midi, test_modules};
+use kudelma_modules::{distort, env, midi, note, test_modules};
 
 #[test]
 fn every_built_in_panel_reaches_the_canvas() {
@@ -404,6 +404,45 @@ fn note_mode_choices_follow_voice_count() {
     );
 }
 
+/// A `mode` that Voices leaves with one choice hides, and shows its stored
+/// choice again at one voice. The Voices box that a player drags stays where
+/// it is, and so does the tile's size (panels.md, Voice-count choice
+/// filtering).
+#[test]
+fn a_mode_with_one_choice_hides_and_voices_stays() {
+    // The Keyboard has both in the inspector.
+    for descriptor in [
+        &note::CHORD_SEQUENCER,
+        &note::ARPEGGIATOR,
+        &note::HOLD,
+        &note::STRUM,
+        &note::REPEAT,
+    ] {
+        let [voices, mode] = ["voices", "mode"].map(|name| descriptor.param_index(name).expect("a source has it"));
+        let mut values: Vec<_> = descriptor.params.iter().map(|p| p.default).collect();
+        values[mode] = descriptor.params[mode].max;
+        let mut at = |count: f32| {
+            values[voices] = count;
+            let panel = panel_for(descriptor, &values);
+            let place = |name: &str| {
+                let widget = panel
+                    .widgets
+                    .iter()
+                    .find(|w| w.hover_title() == name)
+                    .expect("a widget");
+                (widget.x, widget.y, widget.size(), widget.hidden)
+            };
+            assert_eq!(place("Mode").3, count > 1.0, "{} at {count}", descriptor.id);
+            (place("Voices"), panel.width, panel.height)
+        };
+        let one = at(1.0);
+        for count in [2.0, 8.0, 16.0, 1.0] {
+            assert_eq!(at(count), one, "{} at {count}", descriptor.id);
+        }
+        assert_eq!(descriptor.effective_value(mode, &values), 2.0, "Retrigger again");
+    }
+}
+
 /// Every module in the registry, widened, made taller, or both, lays out
 /// where the rule before the far-edge rule put it: none has two trace
 /// displays, or a widget past a trace display's right edge, or a meter below
@@ -440,7 +479,9 @@ fn every_built_in_panel_lays_out_as_before_when_resized() {
                 if let kudelma_canvas::WidgetViewKind::Face(face) = &tile.panel.widgets[index].kind
                     && matches!(
                         face.archetype,
-                        kudelma_canvas::Archetype::Fork { .. } | kudelma_canvas::Archetype::Parts { .. }
+                        kudelma_canvas::Archetype::Fork { .. }
+                            | kudelma_canvas::Archetype::Parts { .. }
+                            | kudelma_canvas::Archetype::LevelCurve { .. }
                     )
                 {
                     // And part cells, beside their parts' rows
@@ -451,7 +492,9 @@ fn every_built_in_panel_lays_out_as_before_when_resized() {
                 }
                 // So does a meter in a port row (module-faces.md, The meter in
                 // a port row).
-                if let kudelma_canvas::WidgetViewKind::PortMeter { .. } = tile.panel.widgets[index].kind {
+                if let kudelma_canvas::WidgetViewKind::PortMeter { .. }
+                | kudelma_canvas::WidgetViewKind::PartsMeter { .. } = tile.panel.widgets[index].kind
+                {
                     let rect = tile.widget_bounds(index).expect("a meter in a port row has bounds");
                     assert_eq!(rect.height, kudelma_canvas::ROW, "{kind} at {size:?}");
                     continue;

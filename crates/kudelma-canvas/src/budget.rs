@@ -266,6 +266,8 @@ pub(crate) enum Newest<'a> {
     Bar(&'a crate::BarLive),
     /// How lit a lamp column's cells are, drawn in the overlay.
     Lamps(&'a crate::LampsLive),
+    /// Each voice's level on a level curve, drawn in the overlay.
+    Levels(&'a crate::LevelsLive),
     /// What each voice does, drawn in the overlay.
     Voices(&'a crate::VoicesLive),
     /// A store's bars, drawn in the overlay.
@@ -278,10 +280,18 @@ pub(crate) enum Newest<'a> {
     Transfer(&'a crate::TransferLive),
     /// A function's curve and its input, drawn in the overlay.
     Function(&'a crate::FunctionLive),
+    /// What a circle face shows, drawn in the overlay.
+    Circle(&'a crate::CircleLive),
+    /// What a stereo field face shows, drawn in the overlay.
+    Field(&'a crate::FieldLive),
     /// The sound and the slice of a slice face, drawn in the overlay.
     Slice(&'a crate::SliceLive),
     /// The tones of a stems face, drawn in the overlay.
     Stems(&'a crate::StemsLive),
+    /// The gates of a lane face, drawn in the overlay.
+    Lane(&'a crate::LaneLive),
+    /// A phrase picture's place and notes.
+    Phrase(&'a crate::PhraseLive),
 }
 
 /// A moving face's picture as drawn: what a [`Newest`] was when a tick let
@@ -302,6 +312,8 @@ pub(crate) enum Picture {
     Bar(crate::BarLive),
     /// How lit a lamp column's cells are.
     Lamps(crate::LampsLive),
+    /// Each voice's level on a level curve.
+    Levels(crate::LevelsLive),
     /// What each voice does.
     Voices(crate::VoicesLive),
     /// A store's bars.
@@ -314,10 +326,17 @@ pub(crate) enum Picture {
     Transfer(crate::TransferLive),
     /// A function's curve and its input.
     Function(crate::FunctionLive),
+    /// What a circle face shows.
+    Circle(crate::CircleLive),
+    /// What a stereo field face shows.
+    Field(crate::FieldLive),
     /// The sound and the slice of a slice face.
     Slice(crate::SliceLive),
     /// The tones of a stems face.
     Stems(crate::StemsLive),
+    /// The gates of a lane face.
+    Lane(crate::LaneLive),
+    Phrase(crate::PhraseLive),
 }
 
 /// About how many shapes a ring's live marks build: two arcs of 48 pieces
@@ -343,14 +362,19 @@ impl Newest<'_> {
             Self::Contour(contour) => Picture::Contour(*contour),
             Self::Bar(bar) => Picture::Bar(*bar),
             Self::Lamps(lamps) => Picture::Lamps(*lamps),
+            Self::Levels(levels) => Picture::Levels(*levels),
             Self::Voices(voices) => Picture::Voices(voices.clone()),
             Self::ValueBars(bars) => Picture::ValueBars(bars.clone()),
             Self::Parts(parts) => Picture::Parts(parts.clone()),
             Self::Taps(taps) => Picture::Taps(*taps),
             Self::Transfer(transfer) => Picture::Transfer(*transfer),
             Self::Function(function) => Picture::Function(function.clone()),
+            Self::Circle(circle) => Picture::Circle(*circle),
+            Self::Field(field) => Picture::Field(*field),
             Self::Slice(slice) => Picture::Slice(slice.clone()),
             Self::Stems(stems) => Picture::Stems(stems.clone()),
+            Self::Lane(lane) => Picture::Lane(lane.clone()),
+            Self::Phrase(phrase) => Picture::Phrase(phrase.clone()),
         }
     }
 
@@ -364,14 +388,19 @@ impl Newest<'_> {
             (Self::Contour(a), Picture::Contour(b)) => a == b,
             (Self::Bar(a), Picture::Bar(b)) => a == b,
             (Self::Lamps(a), Picture::Lamps(b)) => a == b,
+            (Self::Levels(a), Picture::Levels(b)) => a == b,
             (Self::Voices(a), Picture::Voices(b)) => a == b,
             (Self::ValueBars(a), Picture::ValueBars(b)) => a == b,
             (Self::Parts(a), Picture::Parts(b)) => a == b,
             (Self::Taps(a), Picture::Taps(b)) => a == b,
             (Self::Transfer(a), Picture::Transfer(b)) => a == b,
             (Self::Function(a), Picture::Function(b)) => a == b,
+            (Self::Circle(a), Picture::Circle(b)) => a == b,
+            (Self::Field(a), Picture::Field(b)) => a == b,
             (Self::Slice(a), Picture::Slice(b)) => a == b,
             (Self::Stems(a), Picture::Stems(b)) => a == b,
+            (Self::Lane(a), Picture::Lane(b)) => a == b,
+            (Self::Phrase(a), Picture::Phrase(b)) => a == b,
             _ => false,
         }
     }
@@ -388,11 +417,17 @@ impl Newest<'_> {
             Self::Contour(_) | Self::Taps(_) | Self::Transfer(_) => 1,
             Self::Function(function) => function.units(),
             Self::ValueBars(bars) => bars.units(),
+            // The circle, its dot, and the dashes to the axes.
+            Self::Circle(_) => 18,
+            // Two meters and the mark now.
+            Self::Field(_) => 3,
             // The cells played, the fill, and its edge: a bar has at most
             // 32 beats.
             Self::Bar(_) => 34,
             // One fill for each cell lit: a column has at most twelve.
             Self::Lamps(_) => crate::MAX_LAMPS as u32,
+            // One dot for each voice at most.
+            Self::Levels(_) => crate::MAX_LEVELS as u32,
             // A fill, a bar, and a ring for each voice at most.
             Self::Voices(_) => 3 * crate::MAX_VOICE_CELLS as u32,
             // A fill for each part at most.
@@ -402,6 +437,10 @@ impl Newest<'_> {
                 .saturating_add(SLICE_UNITS),
             // Two parts of a stem, and a bar.
             Self::Stems(stems) => u32::try_from(3 * stems.tones.len()).unwrap_or(u32::MAX),
+            // A box for each gate, and the fade, the lines, and what is white.
+            Self::Lane(lane) => u32::try_from(lane.marks.len() + 12).unwrap_or(u32::MAX),
+            // The notes that sound, and the line.
+            Self::Phrase(phrase) => u32::try_from(1 + phrase.sounding.len()).unwrap_or(u32::MAX),
         }
     }
 
@@ -491,6 +530,14 @@ impl MovingFaces {
         }
     }
 
+    /// Each voice's level on `face`'s level curve, when the budget holds it.
+    pub fn levels(&self, face: (u32, usize)) -> Option<&crate::LevelsLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::Levels(levels), _)) => Some(levels),
+            _ => None,
+        }
+    }
+
     /// What `face`'s part cells show, when the budget holds it.
     pub fn parts(&self, face: (u32, usize)) -> Option<&crate::PartsLive> {
         match self.drawn.get(&face) {
@@ -533,10 +580,26 @@ impl MovingFaces {
         }
     }
 
+    /// What `face`'s circle face shows, when the budget holds it.
+    pub fn circle(&self, face: (u32, usize)) -> Option<&crate::CircleLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::Circle(circle), _)) => Some(circle),
+            _ => None,
+        }
+    }
+
     /// What `face`'s value bars draw, when the budget holds it.
     pub fn value_bars(&self, face: (u32, usize)) -> Option<&crate::ValueBarsLive> {
         match self.drawn.get(&face) {
             Some((Picture::ValueBars(bars), _)) => Some(bars),
+            _ => None,
+        }
+    }
+
+    /// What `face`'s stereo field face shows, when the budget holds it.
+    pub fn field(&self, face: (u32, usize)) -> Option<&crate::FieldLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::Field(field), _)) => Some(field),
             _ => None,
         }
     }
@@ -549,10 +612,26 @@ impl MovingFaces {
         }
     }
 
+    /// Where `face`'s phrase picture is, when the budget holds it.
+    pub fn phrase(&self, face: (u32, usize)) -> Option<&crate::PhraseLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::Phrase(phrase), _)) => Some(phrase),
+            _ => None,
+        }
+    }
+
     /// The tones `face`'s stems face draws, when the budget holds them.
     pub fn stems(&self, face: (u32, usize)) -> Option<&crate::StemsLive> {
         match self.drawn.get(&face) {
             Some((Picture::Stems(stems), _)) => Some(stems),
+            _ => None,
+        }
+    }
+
+    /// The gates `face`'s lane face draws, when the budget holds them.
+    pub fn lane(&self, face: (u32, usize)) -> Option<&crate::LaneLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::Lane(lane), _)) => Some(lane),
             _ => None,
         }
     }

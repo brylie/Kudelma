@@ -31,14 +31,14 @@ pub(super) const DISPLAY: DisplaySpec = DisplaySpec {
 
 /// The running peak.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct Reach {
+pub(crate) struct Reach {
     peak: f32,
     fall: f32,
 }
 
 impl Reach {
     /// A peak at 0.
-    pub(super) fn new(sample_rate: f32) -> Self {
+    pub(crate) fn new(sample_rate: f32) -> Self {
         Self {
             peak: 0.0,
             fall: (-1.0 / (FALL_SECONDS * sample_rate)).exp(),
@@ -47,7 +47,7 @@ impl Reach {
 
     /// One frame of the signal that enters the curve, before Drive.
     #[inline]
-    pub(super) fn tick(&mut self, input: f32) {
+    pub(crate) fn tick(&mut self, input: f32) {
         let fallen = self.peak * self.fall;
         let fallen = if fallen < SILENT { 0.0 } else { fallen };
         // `max` passes over an input that is not a number.
@@ -56,12 +56,12 @@ impl Reach {
 
     /// The peak now, held to the face's axis.
     #[inline]
-    pub(super) fn value(&self) -> f32 {
+    pub(crate) fn value(&self) -> f32 {
         self.peak.min(1.0)
     }
 
     /// Back to 0.
-    pub(super) fn reset(&mut self) {
+    pub(crate) fn reset(&mut self) {
         self.peak = 0.0;
     }
 }

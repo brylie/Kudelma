@@ -130,18 +130,13 @@ fn number(value: f32, decimals: usize) -> String {
     crate::param::with_minus_signs(if zero { text.trim_start_matches('-') } else { &text })
 }
 
-/// "8 places", "1 place".
-fn places_text(size: usize) -> String {
-    format!("{size} place{}", if size == 1 { "" } else { "s" })
-}
-
 /// What the bars show for a store of `size`, as it plays now.
 fn live(shown: &Shown, size: usize, newest_leaves: bool) -> ValueBarsLive {
     let top = top(shown.step);
     let values = shown.stored.values();
     let next = shown.next(newest_leaves);
     let words = match next {
-        None => vec![format!("Empty, {}", places_text(size))],
+        None => Vec::new(),
         Some(next) => {
             let count = values.len();
             let next = number(values[next], if top <= FINE { 3 } else { 2 });
@@ -169,7 +164,7 @@ fn live(shown: &Shown, size: usize, newest_leaves: bool) -> ValueBarsLive {
 fn live_words(shown: &Shown, size: usize, newest_leaves: bool) -> String {
     let values = shown.stored.values();
     let Some(next) = shown.next(newest_leaves) else {
-        return format!("Empty, {}.", places_text(size));
+        return format!("0 of {size} stored.");
     };
     let full = if values.len() >= size { ", full" } else { "" };
     format!(

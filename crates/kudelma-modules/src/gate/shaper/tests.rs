@@ -366,13 +366,13 @@ fn bad_values_are_low() {
 #[test]
 fn the_light_shows_the_gate() {
     let mut module = shaper(&[(Shaper::LENGTH, 0.01)]);
-    let mut shown = [9.0];
+    let mut shown = [9.0; 2];
     for (from, expected) in [(0, 1.0), (5, 1.0), (10, 0.0)] {
         let input = spans(5, if from == 0 { &[(0, 1)] } else { &[] });
         play_with(&mut module, &input, &[0.0; 5], 5, &[]);
         module.displays(&mut shown);
         // After frame 4, 9, and 14.
-        assert_eq!(shown, [expected], "from {from}");
+        assert_eq!(shown[0], expected, "from {from}");
     }
 }
 
@@ -381,17 +381,17 @@ fn the_light_shows_the_gate() {
 #[test]
 fn a_gate_shorter_than_a_block_lights_the_light() {
     let mut module = shaper(&[(Shaper::LENGTH, 0.001)]);
-    let mut shown = [9.0];
+    let mut shown = [9.0; 2];
     for (fires, expected) in [(true, 1.0), (false, 0.0)] {
         let input = spans(50, if fires { &[(10, 11)] } else { &[] });
         play_with(&mut module, &input, &[0.0; 50], 50, &[]);
         module.displays(&mut shown);
-        assert_eq!(shown, [expected]);
+        assert_eq!(shown[0], expected);
     }
     play_with(&mut module, &spans(50, &[(10, 11)]), &[0.0; 50], 50, &[]);
     module.reset();
     module.displays(&mut shown);
-    assert_eq!(shown, [0.0], "after a reset");
+    assert_eq!(shown[0], 0.0, "after a reset");
 }
 
 /// Plays a trigger on frame 10 in notes, at a transport, and gives the span of
@@ -600,4 +600,35 @@ fn a_delay_does_not_change_the_share() {
         &[(110, Shaper::PERCENT, 0.9)],
     );
     assert_eq!(played.gates, [(30, 40), (130, 180)]);
+}
+
+/// What `module` publishes for its face.
+fn published(module: &Shaper) -> kudelma_core::LaneState {
+    let mut words = [0; kudelma_core::LaneState::WORDS];
+    module.readout(&mut words);
+    kudelma_core::LaneState::read(&words)
+}
+
+/// The face hears the gate that came in and the time between two, and how
+/// long the shaped gate has played, the same at any block size. A reset
+/// forgets them.
+#[test]
+fn the_face_hears_the_gates() {
+    // One frame is a millisecond: 20 ms high, 100 ms apart, delayed 50.
+    let input = spans(170, &[(0, 20), (100, 120)]);
+    let states = [1, 77, 170].map(|block| {
+        let mut module = shaper(&[(Shaper::LENGTH, 0.04), (Shaper::DELAY, 0.05)]);
+        play_with(&mut module, &input, &[0.0; 170], block, &[]);
+        let state = published(&module);
+        module.reset();
+        assert_eq!(published(&module), kudelma_core::LaneState::default());
+        state
+    });
+    assert_eq!(states[0], states[1]);
+    assert_eq!(states[0], states[2]);
+    let state = states[0];
+    assert!(state.high);
+    assert_eq!(state.starts, 2);
+    assert_eq!(state.times, [0.02, 0.1]);
+    assert!((state.place - 0.019).abs() < 1e-6, "from 150 to 169: {}", state.place);
 }

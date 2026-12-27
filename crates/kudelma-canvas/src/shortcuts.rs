@@ -27,6 +27,12 @@ pub const CABLE: Shortcut = Shortcut {
     help: "C opens the cable picker on the selected tile.",
 };
 
+/// J shows the cables the selected tile could have with the nearest one.
+pub const JOIN: Shortcut = Shortcut {
+    key: kudelma_ui_core::Key::Character('j'),
+    help: "J joins the selected tile to the nearest that fits. Left and Right choose another, Enter joins, Escape leaves.",
+};
+
 /// Space with no control focused toggles the Transport's Run control.
 pub const RUN: Shortcut = Shortcut {
     key: kudelma_ui_core::Key::Space,
@@ -61,4 +67,4 @@ pub const FRAME: Shortcut = Shortcut {
 /// keys work while the canvas holds the keys, wherever the pointer is, and
 /// Cmd+0, Cmd+=, and Cmd+- also from a focused toolbar button
 /// (visual-system.md, Zoom from the keyboard).
-pub const EDITOR_SHORTCUTS: [Shortcut; 7] = [ADD, CABLE, RUN, ZOOM_ACTUAL, ZOOM_IN, ZOOM_OUT, FRAME];
+pub const EDITOR_SHORTCUTS: [Shortcut; 8] = [ADD, CABLE, JOIN, RUN, ZOOM_ACTUAL, ZOOM_IN, ZOOM_OUT, FRAME];

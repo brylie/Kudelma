@@ -12,7 +12,7 @@ use std::fmt;
 mod midi_clock;
 mod swing;
 pub(crate) use midi_clock::MidiClock;
-pub use swing::SwingPlace;
+pub use swing::{SwingPart, SwingPlace};
 
 /// Slowest tempo, in quarter notes per minute.
 pub const MIN_TEMPO: f64 = 20.0;
@@ -335,10 +335,18 @@ impl TransportInfo {
     /// that rounds up to 1 is the next cycle's start. Under a limit it is
     /// held just below 1 instead, since the next cycle has not come.
     fn cycle_at(&self, frame: usize, beats: f64) -> (i64, f32) {
-        let position = self.position_at(frame) / beats;
+        self.cycle_from(frame, 0.0, beats)
+    }
+
+    /// The cycle of `beats` quarter notes at frame `frame` of this call,
+    /// counted from `anchor` and not from bar 1: its number, below 0 before
+    /// the anchor, and the phase within it. With the anchor at 0 the phase is
+    /// [`TransportInfo::phase_at`]'s, bit for bit.
+    pub fn cycle_from(&self, frame: usize, anchor: f64, beats: f64) -> (i64, f32) {
+        let position = (self.position_at(frame) - anchor) / beats;
         let position = self
             .limit
-            .map_or(position, |next| position.min((next / beats).next_down()));
+            .map_or(position, |next| position.min(((next - anchor) / beats).next_down()));
         let (index, p) = cycle(position);
         if self.limit.is_some() && index as f64 > position.floor() {
             // Held below the next cycle, which has not come.

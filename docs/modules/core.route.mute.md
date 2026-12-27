@@ -39,6 +39,7 @@ Silences a signal while its button is on, with a fade out and a fade in so it ne
 - Toggle: **Mute** (`mute`)
 - Knob: **Fade out** (`fade_out`)
 - Knob: **Fade in** (`fade_in`)
+- Level meter: **Out** (`out`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
@@ -47,6 +48,8 @@ Silences a signal while its button is on, with a fade out and a fade in so it ne
 Use it to silence a part on stage without a click. The button mutes by hand. While a cable is in the **Mute gate**, the gate decides instead: high mutes and low plays, so a sequencer or an LFO can mute on time. The button then shows whether the gate mutes now, and takes no press. Pull the cable and the button decides again, as with Transport's **Run**.
 
 **Fade out** and **Fade in** set each direction on its own, from 0 to 30 s. Both are 5 ms by default, long enough that nothing clicks and short enough to sound instant. Set a quick fade out and a long fade in for a cut that swells back. The gain follows a quarter sine, so a fade in is heard at once and ends with no corner. A change part way through a fade turns back from where it is, with no jump. At 0 the change is instant and clicks on audio, which suits chopping a signal with a fast gate. While the signal is fully muted, the output is exactly 0.
+
+The meter beside **Mute gate** shows the level of **Out**, after the fade. It falls as the sound fades and goes dark while it is silent.
 
 ## Example patch
 

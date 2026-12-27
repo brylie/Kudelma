@@ -189,6 +189,15 @@ impl SubPatch {
                 .filter(|m| !dropped_ids.contains(&m.target.0))
                 .cloned()
                 .collect(),
+            scenes: file
+                .scenes
+                .iter()
+                .cloned()
+                .map(|mut scene| {
+                    scene.controls.retain(|c| !dropped_ids.contains(&c.target.0));
+                    scene
+                })
+                .collect(),
             // The patch the item goes into has these modules, not the item.
             exposed: file
                 .exposed
@@ -459,6 +468,7 @@ impl Patch {
         patch.cables = definition.cables.clone();
         patch.modulation = definition.modulation.clone();
         patch.midi = definition.midi.clone();
+        patch.scenes = definition.scenes.clone();
         patch.exposed = definition.exposed.clone();
         patch.panel = definition.panel.clone();
         patch.roles = definition.roles.clone();
@@ -619,6 +629,7 @@ fn refresh_table(
             }
         }
         let cuts = cuts_of(&mut file, registry);
+        let upgraded = LoadWarning::parts(file.upgraded.take());
         let (mut fresh, left_out) = SubPatch::from_patch(&file, registry, Some(&path));
         // The stored copy was settled when the patch loaded, so the file's is
         // too before the two are compared.
@@ -667,6 +678,7 @@ fn refresh_table(
         for dropped in &left_out {
             notes.push(dropped.warning(&fresh_name));
         }
+        notes.extend(upgraded);
         notes.extend(repaired);
         refreshed.push(fresh_name);
     }
@@ -751,6 +763,7 @@ struct LevelMut<'a> {
     cables: &'a mut Vec<PatchCable>,
     modulation: &'a mut Vec<crate::PatchModulation>,
     midi: &'a mut Vec<crate::PatchMidiMapping>,
+    scenes: &'a mut Vec<crate::PatchScene>,
     exposed: &'a mut Vec<Exposed>,
     /// A definition's spreads. The top has none.
     spread: Option<&'a mut BTreeMap<String, f32>>,
@@ -772,6 +785,22 @@ impl LevelMut<'_> {
         numbers
     }
 
+    /// Takes the controls that are `stale` out of the Scenes. Their names.
+    fn drop_scene_controls(&mut self, stale: &dyn Fn(&(u32, String)) -> bool) -> Vec<String> {
+        let mut gone = Vec::new();
+        for control in self.scenes.iter_mut().flat_map(|scene| {
+            let (left, kept) = std::mem::take(&mut scene.controls)
+                .into_iter()
+                .partition(|control| stale(&control.target));
+            scene.controls = kept;
+            let left: Vec<crate::PatchSceneControl> = left;
+            left
+        }) {
+            gone.push(control.target.1);
+        }
+        gone
+    }
+
     /// Forgets the spreads of exposed names that went: a definition that
     /// spreads a name it does not expose does not load.
     fn drop_spreads(&mut self, gone: &BTreeSet<String>) {
@@ -790,6 +819,7 @@ fn level_mut<'a>(patch: &'a mut Patch, key: &Level) -> Option<LevelMut<'a>> {
             cables: &mut patch.cables,
             modulation: &mut patch.modulation,
             midi: &mut patch.midi,
+            scenes: &mut patch.scenes,
             exposed: &mut patch.exposed,
             spread: None,
         });
@@ -801,6 +831,7 @@ fn level_mut<'a>(patch: &'a mut Patch, key: &Level) -> Option<LevelMut<'a>> {
         cables: &mut definition.cables,
         modulation: &mut definition.modulation,
         midi: &mut definition.midi,
+        scenes: &mut definition.scenes,
         exposed: &mut definition.exposed,
         spread: Some(&mut definition.spread),
     })
@@ -878,6 +909,8 @@ fn drop_stale_references(
             }
             !stale
         });
+        let dropped = level.drop_scene_controls(&stale_exposed);
+        notes.extend(dropped.iter().map(|name| note(name, "control of a Scene")));
         let mut gone = BTreeSet::new();
         level.exposed.retain(|entry| {
             let stale =
@@ -918,6 +951,8 @@ fn drop_stale_references(
                 }
                 !goes
             });
+            let dropped = level.drop_scene_controls(&stale);
+            notes.extend(dropped.iter().map(|name| note(name, "control of a Scene")));
             let mut gone = BTreeSet::new();
             level.exposed.retain(|entry| {
                 let goes = instances.contains(&entry.module) && names.contains(&entry.item.name);

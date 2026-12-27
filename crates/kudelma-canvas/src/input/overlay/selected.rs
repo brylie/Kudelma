@@ -6,7 +6,7 @@
 
 use super::marks;
 use crate::data_view::{GridPlace, GridView};
-use crate::input::{CanvasInput, CanvasModel, Detail, Overlay};
+use crate::input::{CanvasInput, CanvasModel, Overlay};
 use crate::scene::WidgetViewKind;
 use kudelma_ui::paint::Shape;
 
@@ -64,7 +64,7 @@ impl CanvasModel<'_> {
     pub(in crate::input) fn selected_marks(&self, state: &CanvasInput, px: f32, overlay: &mut Overlay) {
         let steps = self.steps(state);
         for module in self.scene.modules() {
-            if steps.of(module.id) == Detail::HeaderAndJacks {
+            if !steps.of(module.id).has_parts() {
                 continue;
             }
             for (index, widget) in module.panel.widgets.iter().enumerate() {

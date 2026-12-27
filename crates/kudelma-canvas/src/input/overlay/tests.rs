@@ -35,7 +35,7 @@ fn tile(id: u32, x: f32, shape: PortShape, widgets: Vec<WidgetView>) -> ModuleVi
         id,
         title: "Tile".into(),
         hover: crate::scene::HoverText::default(),
-        choice_icon: None,
+        family: None,
         icon: None,
         position: Point::new(x, 0.0),
         inputs: vec![port(shape, SignalRole::Audio)],
@@ -105,12 +105,8 @@ fn at(zoom: f32) -> CanvasInput {
 /// The overlay's shapes whose border is `colour`.
 fn ringed(overlay: &Overlay, colour: Color) -> Vec<Shape> {
     let colour = packed(colour);
-    overlay
-        .shapes
-        .iter()
-        .copied()
-        .filter(|s| s.border() == colour)
-        .collect()
+    let all = overlay.edges.iter().chain(&overlay.shapes);
+    all.copied().filter(|s| s.border() == colour).collect()
 }
 
 /// A shape's box as a `Rect`.
@@ -261,7 +257,9 @@ fn a_carrying_port_has_its_ring_and_an_unconnected_input_none() {
         );
         for ring in &rings {
             let r = rect_of(ring);
-            assert!((r.width - DARK.activity_ring(shape)).abs() < 1e-4, "{shape:?}");
+            let size = DARK.activity_ring(shape);
+            assert!((r.width - size.0).abs() < 1e-4, "{shape:?}");
+            assert!((r.height - size.1).abs() < 1e-4, "{shape:?}");
             assert_eq!(ring.border_width(), DARK.canvas.ring.width);
             assert_eq!(ring.fill()[3], 0.0);
         }
@@ -292,16 +290,16 @@ fn a_selected_cable_has_a_white_edge_at_every_zoom() {
         let overlay = model.overlay(&at(zoom), &LinesCache::default());
         let colour = |c: &Cable| c.colour();
         let white = overlay
-            .cables
+            .lit
             .iter()
             .find(|c| colour(c) == packed(DARK.roles.selection))
             .unwrap();
         let gap = overlay
-            .cables
+            .lit
             .iter()
             .find(|c| colour(c) == packed(DARK.surfaces.canvas))
             .unwrap();
-        let line = overlay.cables.last().unwrap();
+        let line = overlay.lit.last().unwrap();
         assert_eq!(colour(line), packed(DARK.roles.audio), "the cable on top");
         let screen = |c: &Cable| c.widths().0 * zoom;
         let cable_on_screen = (line.widths().0 * zoom).max(line.widths().1);
@@ -317,7 +315,7 @@ fn a_selected_cable_has_a_white_edge_at_every_zoom() {
     }
     let unselected = CanvasModel::new(&scene, &none).overlay(&at(1.0), &LinesCache::default());
     assert!(
-        unselected.cables.is_empty(),
+        unselected.lit.is_empty(),
         "no gesture selects a cable: none is drawn selected"
     );
 }
@@ -397,6 +395,7 @@ fn learn_mode_keeps_the_focus_ring_outermost() {
 #[test]
 fn an_armed_and_focused_list_has_a_bar_at_each_end() {
     let select = widget(WidgetViewKind::Select {
+        words: Default::default(),
         icons: Vec::new(),
         held: &[],
         name: crate::NameSide::Above,
@@ -597,9 +596,8 @@ fn the_row_marks_take_the_one_box() {
                     (true, true, false),
                     (true, true, true),
                 ] {
-                    // Far out only the focused tile draws its rows; an
-                    // unfocused one rings the jack (the next test).
-                    if !focus && detail(zoom) == Detail::HeaderAndJacks {
+                    // Far out no tile draws its rows (zoom.md, rule 7).
+                    if detail(zoom) == Detail::Far {
                         continue;
                     }
                     let mut model = CanvasModel::new(&scene, &none).focused_port(focus.then_some(port));
@@ -649,10 +647,9 @@ fn the_row_marks_take_the_one_box() {
     }
 }
 
-/// At the header-and-jacks step the row is not drawn, so hover rings the
-/// jack, outside where its activity ring sits: a mark only, at its tokens'
-/// gap and width on screen. The activity ring is not drawn there, but on
-/// the focused tile, which is at Full (visual-system.md, Jacks).
+/// Where a tile draws no rows, a mark on a port rings its jack, outside
+/// where its activity ring sits, at its tokens' gap and width on screen. The
+/// activity ring is not drawn there (visual-system.md, Jacks).
 #[test]
 fn far_out_hover_rings_the_jack_and_the_activity_ring_drops() {
     let scene = pair();
@@ -662,7 +659,7 @@ fn far_out_hover_rings_the_jack_and_the_activity_ring_drops() {
         output: true,
         index: 0,
     };
-    for zoom in [MIN_ZOOM, READABLE_ZOOM.next_down()] {
+    for zoom in [MIN_ZOOM, DARK.detail_zooms().far.next_down()] {
         let mut model = CanvasModel::new(&scene, &none);
         model.activity = vec![(1, 0)];
         let state = CanvasInput {
@@ -675,7 +672,7 @@ fn far_out_hover_rings_the_jack_and_the_activity_ring_drops() {
         let width = rings[0].border_width();
         assert!(on_screen(width, zoom, DARK.canvas.hover_ring.width), "at {zoom}");
         // From the activity ring's outer edge to the hover ring's inner edge.
-        let gap = rect_of(&rings[0]).width * 0.5 - width - DARK.activity_ring(PortShape::Circle) * 0.5;
+        let gap = rect_of(&rings[0]).width * 0.5 - width - DARK.activity_ring(PortShape::Circle).0 * 0.5;
         assert!(on_screen(gap, zoom, DARK.canvas.hover_ring.gap), "gap at {zoom}");
         assert!(
             ringed(&overlay, DARK.roles.light_on).is_empty(),
@@ -685,10 +682,9 @@ fn far_out_hover_rings_the_jack_and_the_activity_ring_drops() {
         let mut focused = focused;
         focused.activity = vec![(1, 0)];
         let overlay = focused.overlay(&at(zoom), &LinesCache::default());
-        assert_eq!(
-            ringed(&overlay, DARK.roles.light_on).len(),
-            1,
-            "the focused tile's at {zoom}"
+        assert!(
+            ringed(&overlay, DARK.roles.light_on).is_empty(),
+            "nor on the focused tile at {zoom}"
         );
     }
 }
@@ -859,4 +855,29 @@ fn a_corner_output_s_row_makes_its_tick_bold() {
     let area = xy_area(scene.module(2).unwrap().widget_bounds(0).unwrap(), &DARK);
     let want = crate::controls::corner_tick(area, 1, bold, &DARK);
     assert_eq!(got, want.to_vec(), "the top right tick, bold");
+}
+
+/// An assignment's line lies behind the tiles, whole, and once more over its
+/// target tile alone, on the same curve, so its end at the control shows.
+#[test]
+fn an_assignments_line_shows_over_its_target_tile_only() {
+    let shape = PortShape::Diamond;
+    let tiles = vec![tile(1, 0.0, shape, Vec::new()), tile(2, 300.0, shape, Vec::new())];
+    let scene = Scene::new(tiles, Vec::new()).with_modulations(vec![crate::scene::ModulationView {
+        id: 1,
+        from: (1, 0),
+        to: 2,
+        widget: None,
+        cell: None,
+        enabled: true,
+    }]);
+    let selected = BTreeSet::from([1]);
+    let canvas = CanvasModel::new(&scene, &selected);
+    let overlay = canvas.overlay(&CanvasInput::default(), &LinesCache::default());
+    assert_eq!((overlay.lit.len(), overlay.line_ends.len()), (1, 1));
+    assert_eq!(overlay.lit[0].clip(), None, "the line behind is whole");
+    let target = scene.module(2).unwrap().bounds();
+    assert_eq!(overlay.line_ends[0].clip(), Some(target));
+    assert_eq!(overlay.lit[0].colour(), overlay.line_ends[0].colour());
+    assert_eq!(overlay.lit[0].widths(), overlay.line_ends[0].widths());
 }

@@ -104,7 +104,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 | Inputs | `gate` (gate, default 0), `reset` (trigger, default 0) |
 | Outputs | `gate`, `start`, `end` |
 | Parameters | `length_mode`, "Length mode": 0 Seconds (default), 1 Notes, 2 From input, 3 Percent. `delay_mode`, "Delay mode": 0 Seconds (default), 1 Notes, 2 Off. With Off, each gate starts at once. `retrigger`: On (default) or Off. In seconds: `length`, 0.001 to 10 s, default 0.01 s, logarithmic, and `delay`, 0 to 2 s, default 0, on the [time mapping](modulation.md#parameter-mapping). In notes: `note`, one of the Clock's rates, default 1/16, and `delay_note`, one of the Clock's rates, default 1/16. In percent: `percent`, "Length percent", 1% to 100%, default 50%. The Gate Shaper is at version 2: "no delay" is the mode Off, not a note ([ADR-0076](../adr/0076-level-names-saved-values-and-parameter-jacks.md)) |
-| Panel | Select lists for `length_mode` and `delay_mode`, and a toggle for `retrigger`. Knobs for the two times, each in the unit of its mode, captioned "Length" and "Delay" in all of them ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)). Everywhere else they are "Note length", "Note delay", and "Length percent", so a list of all five tells them apart. With From input, no length knob shows. A [gate lamp](module-faces.md#a-lamp-beside-one-jack) beside the `gate` jack, of the Gate kind, since a gate can start and end inside one block. Each knob stands under its mode list: Length under Length mode, Delay under Delay mode. The names "Length mode" and "Delay mode" (Brylie, 2026-12-03) keep the lists apart from the knobs, "Length" and "Delay" |
+| Panel | Its [face](module-faces.md#gate-shapers-gate) across the top: the gate that came in, and the shaped gate below. Under it select lists for `length_mode` and `delay_mode`, and a toggle for `retrigger`. Knobs for the two times, each in the unit of its mode, captioned "Length" and "Delay" in all of them ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)). Everywhere else they are "Note length", "Note delay", and "Length percent", so a list of all five tells them apart. With From input, no length knob shows. A [gate lamp](module-faces.md#a-lamp-beside-one-jack) beside the `gate` jack, of the Gate kind, since a gate can start and end inside one block. Each knob stands under its mode list: Length under Length mode, Delay under Delay mode. The names "Length mode" and "Delay mode" (Brylie, 2026-12-03) keep the lists apart from the knobs, "Length" and "Delay" |
 
 - **A rising edge on `gate` starts one shaped gate**, after the delay. So a trigger and a held gate work alike.
 - **Seconds and Notes:** the gate lasts the length, whatever the input does. **From input:** it lasts as long as the input was high, so the whole gate moves later by the delay.
@@ -171,21 +171,22 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 |---|---|
 | Input | `phase` (phase, default **bar phase**) |
 | Outputs | `phase`, `trigger` ([the trigger of a phase module](clock.md#the-trigger-of-a-phase-module)) |
-| Parameters | `shape`: 0 Bend (default), 1 S-curve, 2 Skew. `amount`: −1 to 1, default 0, smoothed |
-| Panel | A read-only [preview](panel-widgets.md#read-only-shape-preview) of the curve, a select list for `shape`, a knob for `amount`, and two readouts, "At 0.25" and "At 0.75": the output where the input is a quarter and three quarters through its cycle |
+| Parameter | `amount`: −1 to 1, default 1, smoothed over 5 ms |
+| Data | `curve` ("Curve"): a [curve](panel-widgets.md#curve) with its ends pinned at 0 and 1. A new one is a single line with a bend of −0.4, which starts slow |
+| Panel | 15 × 10: the [curve](panel-widgets.md#curve), 15 × 7, editable, over a knob for `amount` |
 
-- **Bend:** with a positive amount slow at first, then fast. With a negative one, fast at first.
-- **S-curve:** with a positive amount slow at both ends and fast in the middle. With a negative one, the other way round. The middle stays in the middle.
-- **Skew:** two straight lines that meet where the output is one half. With a positive amount the first half takes longer, with a negative one the second half does.
-- **Why one module for three shapes:** they have the same one knob, so a player can turn through the shapes and keep the amount. Mirror goes back to where it began, which none of the three does, so it is its own module.
-- **At 0 the phase passes through** bit for bit. At −1 and 1, the fastest part runs at 8 times the input's speed. For Bend and S-curve the slowest runs at one eighth of it. For Skew it is 8/15: its two lines each cover half of the output, and the fast one takes 1/16 of the cycle, so the slow one takes the other 15/16. *Why 8:* it is a strong bend, and the output still crosses a wrap in one jump of more than half a cycle, which is how a reader tells a wrap from a step ([phase and cycles](../learn/phase-and-cycles.md#why-more-than-05)).
-- **Each shape starts at 0 and only rises,** so cycles still line up: the output wraps on the same sample as the input. This holds while the amount is steady and the input moves less than 1/16 of a cycle per sample.
-- **The opposite amount undoes Bend and S-curve,** so two in a row give the phase back, to within rounding. Skew has no such pair.
-- **Never 1.** A result that would round up to 1 is the last value below it. The place 1 is the place 0, and a reader would be a whole cycle wrong for a sample.
+- **The curve is the phase out over the phase in.** Its axis words are "input" and "output", and its line has the colour of a phase. A steep part is fast, and a flat part is slow. *Why a drawn curve and no list of shapes:* a bend, an S-curve, and a skew are each one or two lines of it, and a player who wants something between them can draw it. It is the editor of Curve, so nothing new is learned.
+- **The three classic shapes, drawn,** for an amount `a` from −1 to 1. A bend is one line with a bend of `−a`. An S-curve is a bend of `−a` to (0.5, 0.5), then one of `a`. A skew has a corner at (0.5 + 0.4375 `a`, 0.5) and no bend. They play the curves of `kudelma_dsp::phase::warp` ([DSP algorithms](dsp-algorithms.md)). Bend and S-curve are the bias and gain of C. Schlick, "Fast Alternatives to Perlin's Bias and Gain Functions", Graphics Gems IV, 1994, pages 401 to 403.
+- **Amount is the share of the curve that plays.** With input `p`, curve `c`, and amount `a` from 0 to 1, the output is `(1 − a) p + a c(p)`. So 0 passes the phase bit for bit, and 1 plays the curve as drawn. Below 0 the curve is turned half round: `1 − c(1 − p)` takes the place of `c(p)`, and the share is `−a`. *Why:* for one bent line that is the opposite bend, so the two halves of the knob still rush and drag. A curve that looks the same turned half round, as an S-curve does, plays the same on both sides of 0.
+- **A new module starts bent,** with Amount at 1. *Why:* a player hears and sees at once what it does.
+- **The cycles line up** while the ends are pinned: each cycle starts at 0 and ends at 1. A player may unpin them, as on any curve.
+- **The trigger comes from the input,** at the start of its cycle ([turnarounds](../learn/phase-and-cycles.md#turnarounds-look-upstream)). *Why not from the output:* a drawn curve may jump down in the middle of the cycle, which a reader takes for a wrap.
+- **A reader finds the wraps of the output** while no part of the line is steeper than about 8 times and none falls by more than half ([phase and cycles](../learn/phase-and-cycles.md#why-more-than-05)). A bend stays within that on a line from end to end. A nearly upright line drawn by hand does not, and is allowed: the trigger is right there too.
+- **Never 1.** A result that would be 1 is the last value below it. The place 1 is the place 0, and a reader would be a whole cycle wrong for a sample.
 - A non-finite phase gives 0.
-- **The readouts and the preview.** The readouts follow what plays, so they move with modulation. They are text, which a screen reader reads and the curve is not. The preview shows the knobs.
-- The curves are in `kudelma_dsp::phase::warp` ([DSP algorithms](dsp-algorithms.md)). Bend and S-curve are the bias and gain of C. Schlick, "Fast Alternatives to Perlin's Bias and Gain Functions", Graphics Gems IV, 1994, pages 401 to 403.
-- Its face, a transfer curve, waits for its archetype ([#951](https://github.com/brylie/LoomDSP/issues/951)).
+- **The picture shows the phase now:** the upright line stands at the phase that comes in (`phase_now`), and the ring on it is as high as the phase that goes out.
+- **It shows the curve that plays.** The solid line is the one the player draws. While Amount is not 1, the curve that plays is dashed beside it, with the ring on it ([played curve](panel-widgets.md#curve)). At 0 it is the straight line, and below 0 it is the drawn one turned half round. It follows the Amount that plays (`amount_now`), also while a cable moves it. *Why:* a turn of the knob then changes the picture as it changes the sound. Reduced motion moves it all at most once every 250 ms.
+- **Spoken line:** "Phase Warp. Amount 1.00. Input 0.25, output 0.16." The curve's points and bends are sliders, as on every curve.
 - **Out of scope:** smoothing the output phase. It delays the phase, and no use needs it. The amount is smoothed, as the table says.
 
 `core.phase.mirror`: runs a phase to its end and back within one cycle.
@@ -204,6 +205,27 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 - A steep part can move more than half a cycle in one frame, which a reader takes for a wrap. It needs a part shorter than two frames.
 - **Its top is the last value below 1.** *Why:* 1 is the place 0, so a reader would be a whole cycle wrong for a sample.
 - The curve is `kudelma_dsp::phase::warp::turn`.
+
+### Phase Warp patches from 0.1.0
+
+In 0.1.0 Phase Warp had a list `shape` (Bend, S-curve, Skew) and an `amount` that bent the shape further, with a default of 0. An [upgrade step](patch-upgrades.md) draws the old shape as a curve, takes `shape` out, and keeps the sound where it can.
+
+| In the file | What the step writes | The sound |
+|---|---|---|
+| Nothing moves `amount` | The [classic shape](#phase-warp-and-phase-mirror-mt-phase-05) at the old amount, and an `amount` of 1 | The same, to the last rounding (1e-6 of a cycle) |
+| An assignment, a MIDI mapping, or the spread of a stack moves `amount` | The whole shape, as it was at 1. `amount` and what moves it stay | The same at 0 and at both ends. Between them, a bend is within 0.09 of a cycle and a skew within 0.21 |
+| The same, on an S-curve | The whole S-curve, as it was on the side of 0 that the saved amount is on | Within 0.05 of a cycle on that side. On the other side the old S-curve turned inside out, and this one does not |
+| Copies of a sub-patch have different values | The whole shape of one copy. Each keeps its `amount` | As when something moves it, and the copies share one shape |
+
+*Why the whole shape for a moved amount:* the amount then still goes from no change to the full shape, over the same travel.
+
+The player reads one sentence for each thing that is not the same:
+
+- Phase Warp may sound a little different, because something moves its Amount. (An S-curve and a skew leave out "a little".)
+- Phase Warp may sound different in some copies, because they now share one curve.
+- Phase Warp has no Shape setting now, so what moved it or showed it was left out.
+
+Checked in `kudelma-patch`, `upgrade/phase_warp/tests.rs`: `a_still_shape_plays_as_it_did`, `a_moved_amount_plays_near_what_it_did`, `copies_with_different_values_share_a_curve`, `what_moved_the_shape_goes`.
 
 ## Macro (MT-UI-02)
 
@@ -257,24 +279,24 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 | Parameters | `read`: 0 Phase (default), 1 Clock, 2 Select. `division`: whole number 1 to 64, default 16 (Phase mode, or any mode with a phase cable). `steps1` to `steps4`: whole number 1 to 64, default 16. `rate1` to `rate4`: 0 ×¼, 1 ×⅓, 2 ×½, 3 ×1 (default), 4 ×2, 5 ×3, 6 ×4. `type1` to `type4`: 0 Gate, 1 Pitch, 2 Value; defaults Gate, Pitch, Value, Gate. `length`: 0.05 to 1, default 0.5. `scale`: 0 Patch (default), 1 Own. `root`: whole number 0 to 63, default 0 (Own only). `seed` (rule 1) |
 | Data | `pattern`: 4 lanes of up to 64 steps, with step attributes ([data kinds](panel-widgets.md#data-kinds)). `scale`: a one-lane gate pattern (Own only) |
 | Displays | `step1` to `step4`: the step each lane plays, from 1; 0 before its first. `cycle`: the place in the line-up cycle, 0 to 1. `cycle_length`: the line-up cycle's length in bars, or in clocks in Clock mode; 0 when there is none to show (see The line-up readout). |
-| Panel | Beside the outputs ([beside the ports](panels.md#tile-layout-68)), 44 × 17, and 43 until [the row's type](#the-rows-type) is built. On top, centred: a select list for `read`, a Number for `division` (counts are Numbers, module audit A-30), and the attribute picker. Under them, a step grid (rows layout) for `pattern`, every lane drawn as a lane of both, 16 steps across, scrolling to 64. A column left of the cells has a select list for each lane's `type<i>`, with the lane's number: "2 Pitch" ([lane names](panel-widgets.md#step-grid), [the row's type](#the-rows-type)). Each lane's outputs stand in a [band](panels.md#output-bands) at the right, joined to the lane by a dotted thread, and the lane's progress shows on its playing step. Right of the grid stand its length `steps<i>` as a Number and `rate<i>` as a select list, each box [level with the lane's cells](panels.md#tile-layout-68). The two columns have one heading each, "Steps" and "Rate", over the first lane; each control's accessible name stays its own, "Steps 2". Under the grid, centred: the line-up readout, as two readouts with their own text, "Line-up" 14 wide and "Now" 6 wide with a [strip](panel-widgets.md#readout), and a knob for `length`. `type1` to `type4`, `scale`, `root`, and `seed` in the inspector. |
+| Panel | Beside the outputs ([beside the ports](panels.md#tile-layout-68)), 44 × 17. On top, centred: a select list for `read`, a Number for `division` (counts are Numbers, module audit A-30), and the attribute picker. Under them, a step grid (rows layout) for `pattern`, every lane drawn as a lane of both, 16 steps across, scrolling to 64. A column left of the cells has a select list for each lane's `type<i>`, with the lane's number: "2 Pitch" ([lane names](panel-widgets.md#step-grid), [the row's type](#the-rows-type)). Each lane's outputs stand in a [band](panels.md#output-bands) at the right, joined to the lane by a dotted thread, and the lane's progress shows on its playing step. Right of the grid stand its length `steps<i>` as a Number and `rate<i>` as a select list, each box [level with the lane's cells](panels.md#tile-layout-68). The two columns have one heading each, "Steps" and "Rate", over the first lane; each control's accessible name stays its own, "Steps 2". Under the grid, centred: the line-up readout, as two readouts with their own text, "Line-up" 14 wide and "Now" 6 wide with a [strip](panel-widgets.md#readout), and a knob for `length`. `type1` to `type4`, `scale`, `root`, and `seed` in the inspector. |
 
 #### The row's type
 
-**Status:** Agreed. **Not built yet:** the type is set in the inspector, the tile is 43 units wide, and its column of names takes no press.
+**Status:** Implemented (`kudelma-app/src/row_types.rs`, `GridSpec::starts`, `GridSpec::sent`).
 
-- **The label is the control.** A click on "2 Pitch" opens a list: Gate, Pitch, Value. With the lists, the tile is 44 units wide.
+- **The label is the control.** A click on "2 Pitch" opens a list, with what the row is for beside each choice, in dim text: Gate, "hits, each with a level"; Pitch, "a note of the scale"; Value, "a level for each step". No two say the same. *Why:* two choices with the same words make a player ask what the difference is. The tile is 44 units wide. The larger view has the same lists beside its first block of rows.
 - **The steps stay.** A row stores its gates and its values apart, so a new type changes only what the Value output means. Going back gives the same row. The change is one undo step, and is heard from the next step the row enters.
-- **A row that nobody has edited takes the new type's starting steps.** *Why:* Pitch and Value rows start with every step on, and Gate rows with every step off. Without this, rows 2 and 3 of a new sequencer would play on every step as soon as they become drums. A row still counts as not edited when its steps equal its type's starting steps.
+- **A row that nobody has edited takes the new type's starting steps.** *Why:* Pitch and Value rows start with every step on, and Gate rows with every step off. Without this, rows 2 and 3 of a new sequencer would play on every step as soon as they become drums. A row still counts as not edited when its steps equal its type's starting steps. The type and the steps are one undo step. A reset of a cell gives it its row's type's starting step. A MIDI controller mapped to the type changes the type alone, and the steps stay.
 - **The jacks and cables stay.** Every row has Gate, Value, and Accent outputs, whatever its type. A cable from Value then carries another kind of value, and a Pitch input reads a level of 0 to 1 as up to 10 octaves. The jack's hover text says what it sends: "Row 2 value: a note of the scale".
 - **Spoken:** "Row 2 type, Pitch, combo box". The row's group is "Row 2, Pitch".
 
 Acceptance criteria:
 
-- [ ] A change of type and back gives the same steps, and each change is one undo step (test).
-- [ ] A row with its starting steps takes those of the new type, and a row with one edit keeps every step (test).
-- [ ] The list opens and chooses with the keys of a select list, and a reader hears the row, the type, and the new choice (headless `Ui` test).
-- [ ] No cable is removed when a type changes (test).
+- [x] A change of type and back gives the same steps, and each change is one undo step (`an_edited_row_keeps_its_steps`).
+- [x] A row with its starting steps takes those of the new type, and a row with one edit keeps every step (`a_row_nobody_edited_takes_the_new_types_steps`, `an_edited_row_keeps_its_steps`).
+- [x] The list opens and chooses with the keys of a select list, and a reader hears the row, the type, and the new choice (`a_reader_hears_the_row_the_type_and_the_new_choice`, `a_click_on_the_label_opens_the_list`, `the_larger_view_has_the_lists`).
+- [x] No cable is removed when a type changes (`a_new_type_keeps_the_cables`).
 
 **Settled:** four fixed lanes, each with its own length, so lanes can run in polymeter. *Why four:* ports are static in a descriptor. *Why own lengths from the start:* a 5-step lane against a 16-step lane is one of the quickest ways to make a pattern that keeps changing; so own lengths ship with the first sequencer, in M3 (FR-LIB-14). Per-lane rate ships with it (below). Per-lane direction comes later (FR-LIB-14).
 
@@ -337,13 +359,13 @@ Acceptance criteria:
 
 | | |
 |---|---|
-| Inputs | `phase` (phase, default **bar phase**), `clock` (trigger, default 0), `reset` (trigger, default **transport reset**), `select` (default 0), `gate` (gate, default **play gate**), `velocity` (modulation, default 1), `level` (modulation, `Channels::Voices`, default 0). Every input but `level` is `Downmix`. |
-| Outputs | `pitch`, `gate`, `velocity`, `pressure`, `timbre` (`Channels::Voices`) |
-| Parameters | `read`: 0 Phase (default), 1 Clock, 2 Select. `division`: whole number 1 to 64, default 1 (Phase mode, or any mode with a phase cable). `steps`: whole number 1 to 64, default 4. `octave`: whole number −4 to 4, unit `oct`, default 0. `inversion`, labelled "Invert": whole number 0 to 3, default 0, for steps set to Auto. With Voice leading on, it reaches only the first chord of the lane, and its description says so. *Why "Invert":* it does not share a name with the step's Inversion list, and with Voice leading on it does not invert all the chords. `spread`: whole number 0 to 3, default 0. `voice_leading`, labelled "Voice leading": Off or On, default **On**. `voices`: 1 to 16, default **8**. `mode` ([polyphony](polyphony.md#rules), rule 20), default Oldest. `scale`: 0 Patch (default), 1 Own. `root`: whole number 0 to 63, default 0 (Own only) |
+| Inputs | `phase` (phase, default **bar phase**), `clock` (trigger, default 0), `reset` (trigger, default **transport reset**), `select` (default 0), `gate` (gate, default **play gate**). All `Downmix`. |
+| Outputs | `pitch`, `gate` (`Channels::Voices`) |
+| Parameters | `read`: 0 Phase (default), 1 Clock, 2 Select. `division`: whole number 1 to 64, default 1 (Phase mode, or any mode with a phase cable). `steps`: whole number 1 to 64, default 4. `octave`: whole number −4 to 4, unit `oct`, default 0. `inversion`, labelled "Invert": whole number 0 to 3, default 0, for steps set to Auto. With Voice leading on, it reaches only the first chord of the lane, and its description says so. *Why "Invert":* it does not share a name with the step's Inversion list, and with Voice leading on it does not invert all the chords. `spread`: whole number 0 to 3, default 0. `voice_leading`, labelled "Voice leading": Off or On, default **On**. `voices`: 1 to 16, default **8**. `mode`: Legato (default) or Retrigger, shown at 1 voice; with more, the oldest note gives way ([polyphony](polyphony.md#rules), rule 20). `scale`: 0 Patch (default), 1 Own. `root`: whole number 0 to 63, default 0 (Own only) |
 | Data | `chords`: one [chord lane](module-data.md#chords) of up to 64 steps. `scale`: a one-lane gate pattern (Own only) |
-| Panel | A [step grid](panel-widgets.md#step-grid) of one chord row for `chords`, 8 steps across, which scrolls through the 64 steps, with a [+ cell](panel-widgets.md#step-grid) that adds a step, in a ninth place, and a unit of room above it for the focus ring. Under it the chord picker: the Root and Shape lists side by side, 9 units wide each, then the Inversion list, 15 wide, beside the `gate` light. Then a row of `read` as a select list, and `division`, `steps` and `voices` as numbers, 4 wide each; then `octave` and `inversion` as numbers, the `voice_leading` switch, and `mode` as a select list. The panel is 18 × 18. `spread`, `scale` and `root` are in the inspector. *Why Spread moves to the inspector:* Voice leading is the module's main idea, and the row has room for four controls. |
+| Panel | A [step grid](panel-widgets.md#step-grid) of one chord row for `chords`, 8 steps across, which scrolls through the 64 steps, with a [+ cell](panel-widgets.md#step-grid) that adds a step, in a ninth place, and a unit of room above it for the focus ring. Under it the chord picker: the Root and Shape lists side by side, 9 units wide each, then the Inversion list, 15 wide, beside the `gate` light. Then a row of `read` as a select list, and `division`, `steps` and `voices` as numbers, 4 wide each; then `octave` and `inversion` as numbers, the `voice_leading` switch, and, at 1 voice, `mode` as a select list. The panel is 18 × 18. `spread`, `scale` and `root` are in the inspector. *Why Spread moves to the inspector:* Voice leading is the module's main idea, and the row has room for four controls. |
 
-- **`voices` defaults to 8, and `mode` to Oldest.** Chord is the one source whose count does not start at 1 (polyphony, rule 12). *Why:* a chord needs voices; at 1 it plays one note of each chord.
+- **`voices` defaults to 8.** Chord is the one source whose count does not start at 1 (polyphony, rule 12). *Why:* a chord needs voices; at 1 it plays one note of each chord.
 - `voices` is described as "With fewer voices than notes, the oldest note is stolen first, often the 7th." The [explainer](../learn/chords-and-voicings.md#voices-and-stolen-notes) says when a stolen note sounds again.
 - `gate` is described as "A rise strikes the chord of the step and a fall releases it, so to strike a chord again, send a new gate. With no cable it follows play."
 
@@ -412,10 +434,11 @@ With `voice_leading` Off, every chord plays its own inversion or the module's, a
 
 ### Voices and the other inputs
 
-- More notes than voices steal by `mode` (rule 25). The module runs as one instance, as Voice assigner does.
+- With more notes than voices, the oldest gives way (rule 25). The module runs as one instance, as Voice assigner does.
 - **A stolen pitch stays silent** while Chord holds it, as on Voice assigner: it is not sent again when the next step keeps it, and it sounds again at the next `gate` rise. *Why:* a returning note would sound like a new note the player did not play.
-- `level` is read per output voice, for Quietest (rule 20). Every other input is `Downmix` and read from its first voice, so a polyphonic cable into `phase` or `gate` drives the whole module from voice 1.
-- `velocity` is read at each note-on, clamped to 0 to 1, and the voice keeps it until its next note (rule 24). A non-finite `velocity` or `select` reads its port default. `pressure` and `timbre` are always 0, and their descriptions say so. *Why five outputs:* every source gives the same five (rule 28), so Chord replaces Note input cable for cable.
+- Every input is `Downmix` and read from its first voice, so a polyphonic cable into `phase` or `gate` drives the whole module from voice 1.
+- A non-finite `select` reads its port default.
+- **It has no velocity, pressure, or timbre.** *Why:* the row holds none, so the module would only pass one on or send 0 ([rule for ports](p1-modules.md#rules-for-all-modules-here), rule 8). With nothing in it, a `velocity` input after the module reads 1, so its notes play at full velocity. For another one, cable a velocity straight to the module that plays the notes.
 - A voice that has never had a note writes what Note input writes for one, from the same shared constant (polyphony, Voice assigner).
 
 ### The chord picker
@@ -567,11 +590,13 @@ Phase shift:
 
 Phase warp and Phase mirror:
 
-- [x] Each shape plays its curve, and amount 0 passes the phase bit for bit (test).
-- [x] The wraps stay on the same samples at every shape, at amounts −1, −0.5, 0.5, and 1, on a rising and a falling phase (test).
-- [x] A Warp after a Warp with the opposite amount gives the phase back, for Bend and S-curve (test).
-- [x] No output is 1: one half into Mirror, and the last values below 1 into Warp at −1 and −0.5 among others (test).
-- [x] The amount glides over 5 ms, and the readouts follow it (test).
+- [x] Each classic shape, drawn, plays its curve (`a_drawn_shape_plays_its_curve`), and amount 0 passes the phase bit for bit (`amount_zero_passes_the_phase`).
+- [x] Amount is the share of the curve, and below 0 one bent line plays the opposite bend (`the_amount_is_a_share_of_the_curve`).
+- [x] The wraps stay on the same samples for every classic shape, on a rising and a falling phase (`the_wraps_stay_where_they_were`), and the trigger follows the input also where a curve jumps down (`the_trigger_follows_the_input`).
+- [x] The picture and the spoken line read the last finite phase and its output (`the_picture_reads_the_phase_and_its_output`).
+- [x] While Amount is not 1, the curve that plays is dashed with the ring on it (`the_curve_that_plays_is_dashed_with_the_ring_on_it`), by the function of the sound (`the_picture_plays_the_curve_as_the_module_does`), at the amount that plays (`a_curve_plays_at_its_module_s_amount`).
+- [x] No output is 1: one half into Mirror, and the last values below 1 into Warp at several amounts and curves (test).
+- [x] The amount glides over 5 ms (`the_amount_glides`).
 - [x] Mirror goes up and back, and its output never wraps while its input moves smoothly (test).
 - [x] At a Turn of 50% the output is `1 − |2p − 1|`, at 100% the wrapped input, and at 0% the input run backward, bit for bit (`the_ends_of_turn_are_exact`).
 - [x] The output at the turn is the top of the cycle, and it stays inside the cycle for every Turn from 0% to 100%. A turned knob glides (`turn_glides_inside_the_cycle`).

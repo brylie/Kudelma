@@ -25,6 +25,7 @@ mod phase;
 mod phys;
 mod pitch;
 mod rand;
+mod seq;
 mod voice;
 
 /// The entries of [`EXCEPTIONS`]'s sets.
@@ -51,6 +52,7 @@ const EXCEPTIONS_PARTS: &[&[(kudelma_core::InputKey, &str)]] = &[
     phase::EXCEPTIONS,
     phys::EXCEPTIONS,
     rand::EXCEPTIONS,
+    seq::EXCEPTIONS,
     voice::EXCEPTIONS,
     // keep-sorted end
 ];
@@ -136,6 +138,7 @@ const ALL_INPUT_EXCEPTIONS_PARTS: &[&[AllInputException]] = &[
     phys::ALL_INPUT_EXCEPTIONS,
     pitch::ALL_INPUT_EXCEPTIONS,
     rand::ALL_INPUT_EXCEPTIONS,
+    seq::ALL_INPUT_EXCEPTIONS,
     // keep-sorted end
 ];
 

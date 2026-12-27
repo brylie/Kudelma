@@ -2,6 +2,9 @@
 //! trace): the signals it draws over the last seconds, how each looks, the
 //! values its axis spans, and the dashed marks its settings make.
 
+mod scale;
+pub use scale::TraceScale;
+
 /// How many seconds every time trace shows, from its left edge to now at its
 /// right: what the picture means, so part of the face, not a token
 /// (module-faces.md, The time trace).
@@ -45,6 +48,13 @@ pub enum TraceLook {
     /// the Modulation tint, so two inputs differ by line and lightness,
     /// never by hue (G24).
     Threshold,
+    /// A sound: filled from the plot's foot up to its peak, pale, so the
+    /// level that follows it reads over it. Only on a dB scale, whose foot
+    /// is near silence.
+    Sound,
+    /// What goes in, in a row of its own over the plot, where its height
+    /// means something else than the plot's.
+    Above,
 }
 
 /// One line of a time trace: where it comes from and how it looks.
@@ -84,6 +94,24 @@ impl TraceLine {
         Self {
             from: TraceFrom::Input(name),
             look: TraceLook::Bright,
+            plus: None,
+        }
+    }
+
+    /// A sound from an input, filled up to its peak.
+    pub const fn sound(name: &'static str) -> Self {
+        Self {
+            from: TraceFrom::Input(name),
+            look: TraceLook::Sound,
+            plus: None,
+        }
+    }
+
+    /// An input in a row of its own over the plot.
+    pub const fn above(name: &'static str) -> Self {
+        Self {
+            from: TraceFrom::Input(name),
+            look: TraceLook::Above,
             plus: None,
         }
     }
@@ -130,6 +158,12 @@ pub enum MarkLook {
     },
     /// The span the output can reach, filled more faintly than a zone.
     Span {
+        /// The other side of the span, measured as `level` is.
+        to: f32,
+    },
+    /// A span whose middle comes up more often than its ends, as with
+    /// Random's Centred: filled brighter toward its middle.
+    Middle {
         /// The other side of the span, measured as `level` is.
         to: f32,
     },
@@ -187,12 +221,23 @@ impl TraceMark {
         }
     }
 
+    /// A flat span from `from` to `to`, filled brighter toward its middle.
+    pub const fn middle(from: f32, to: f32) -> Self {
+        Self {
+            level: from,
+            follows: None,
+            look: MarkLook::Middle { to },
+        }
+    }
+
     /// The values it reaches past its line, or itself when flat: one for a
     /// level, both sides for a band.
     pub fn reach(&self) -> [f32; 2] {
         match self.look {
             MarkLook::Threshold | MarkLook::Edge => [self.level, self.level],
-            MarkLook::Zone { to } | MarkLook::Span { to } => [self.level.min(to), self.level.max(to)],
+            MarkLook::Zone { to } | MarkLook::Span { to } | MarkLook::Middle { to } => {
+                [self.level.min(to), self.level.max(to)]
+            }
         }
     }
 }
@@ -213,24 +258,85 @@ pub struct TraceDraw {
     /// Its lines, drawn in this order, so a bright line goes after the faint
     /// ones it reads over. The registry checks each names a port.
     pub lines: &'static [TraceLine],
-    /// The values its plot spans, from the parameters; `None` fits the plot
-    /// to what the lines and marks reach, in the 1, 2, 5 steps of a bench
-    /// scope, so it does not jump on every frame.
+    /// The values its plot spans, for a line with ends of its own, as a phase
+    /// has. A face with `levels` takes its span from them, and `None` with no
+    /// levels fits the plot to what the lines and marks reach, in the 1, 2, 5
+    /// steps of a bench scope, so it does not jump on every frame.
     pub range: Option<TraceRange>,
-    /// Its marks, from the parameters.
+    /// Its marks, from the parameters. Each is a setting on the scale.
     pub marks: TraceMarks,
+    /// The parameters whose values are levels on the plot, in the order of
+    /// their dashed marks, as Random's Low and High. The plot spans all they
+    /// can be, so its scale stays while they move. With none, it fits its
+    /// lines.
+    pub levels: &'static [&'static str],
+    /// How its plot measures the lines and the marks.
+    pub scale: TraceScale,
+    /// What it draws in place of the trace while its input has no cable:
+    /// the answer to one step; `None` keeps the trace.
+    pub step: Option<StepDraw>,
+    /// The display value of the gap between two clocks, in seconds, for a
+    /// face that follows a clock: 0 while none runs, and below 0 while only
+    /// one has come. Its words stand in a row under the lane, and a white dot
+    /// marks what comes out now (module-faces.md, A clock's gap). `None` for
+    /// every other trace.
+    pub gap: Option<&'static str>,
+}
+
+/// The answer to one step up and one down, for a module that limits how fast
+/// its input moves (module-faces.md, The step answer). Each slope is
+/// straight and takes its time for a change of 1, the step's height.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StepDraw {
+    /// The input whose cable brings the trace back.
+    pub input: &'static str,
+    /// The parameters of the time up and the time down, in seconds.
+    pub times: [&'static str; 2],
+}
+
+impl StepDraw {
+    /// Checks the answer against its module: its input, and its two times,
+    /// which are in seconds.
+    fn check(&self, d: &crate::ModuleDescriptor) -> Result<(), String> {
+        if d.input_index(self.input).is_none() {
+            return Err(format!("a step answer to `{}`: no such input", self.input));
+        }
+        for name in self.times {
+            if !d.params.iter().any(|p| p.name == name && p.unit == "s" && p.min > 0.0) {
+                return Err(format!("a step answer takes `{name}`: no such time in seconds"));
+            }
+        }
+        Ok(())
+    }
 }
 
 impl TraceDraw {
     /// True when a line is drawn in the lane under the plot.
     pub fn has_lane(&self) -> bool {
-        self.lines.iter().any(|line| line.look == TraceLook::Lane)
+        self.lanes() > 0
+    }
+
+    /// How many lanes stand under the plot.
+    pub fn lanes(&self) -> usize {
+        self.lines.iter().filter(|line| line.look == TraceLook::Lane).count()
+    }
+
+    /// True when an input has a row of its own over the plot.
+    pub fn has_above(&self) -> bool {
+        self.lines.iter().any(|line| line.look == TraceLook::Above)
+    }
+
+    /// True when the rows round the plot are named at their left: more than
+    /// one lane, or a row above, which only a name tells apart.
+    pub fn names_rows(&self) -> bool {
+        self.lanes() > 1 || self.has_above()
     }
 
     /// The registry's rules for a time trace on `d`'s panel: 1 to
     /// [`MAX_TRACE_LINES`] lines, each naming a port of `d`; something that
-    /// comes out, bright or in its lane; a threshold only from an input; no
-    /// handles; and the time trace kind (module-faces.md, The time trace).
+    /// comes out, bright or in its lane; a threshold only from an input;
+    /// no handles, as the controls set what it shows; levels that are
+    /// parameters; and the time trace kind (module-faces.md, The time trace).
     pub(crate) fn check(&self, d: &crate::ModuleDescriptor, face: &crate::FaceSpec) -> Result<(), String> {
         if self.lines.is_empty() || self.lines.len() > MAX_TRACE_LINES {
             return Err(format!(
@@ -269,8 +375,31 @@ impl TraceDraw {
         {
             return Err("a time trace's threshold is an input it measures against".to_string());
         }
+        if self.lines.iter().any(|line| line.look == TraceLook::Sound) && self.scale != TraceScale::Decibels {
+            return Err("a time trace fills a sound only on a dB scale, whose foot is near silence".to_string());
+        }
+        if self.lines.iter().filter(|line| line.look == TraceLook::Above).count() > 1 {
+            return Err("a time trace has one row over its plot".to_string());
+        }
+        if self.scale != TraceScale::Even && self.levels.is_empty() {
+            return Err("a time trace's scale spans what its levels can be: it has none".to_string());
+        }
+        if self.range.is_some() && !self.levels.is_empty() {
+            return Err("a time trace spans what its levels can be, or a range of its own, not both".to_string());
+        }
+        if let Some(level) = self.levels.iter().find(|level| d.param_index(level).is_none()) {
+            return Err(format!("a time trace has the level `{level}`: no such parameter"));
+        }
+        if let Some(gap) = self.gap
+            && (!face.reads.contains(&gap) || d.display_index(gap).is_none())
+        {
+            return Err(format!("a time trace says `{gap}`, so it must read that display"));
+        }
+        if let Some(step) = self.step {
+            step.check(d)?;
+        }
         if !face.handles.is_empty() {
-            return Err("a time trace has no handles yet: its knobs set what it shows".to_string());
+            return Err("a time trace has no handles: its controls set what it shows".to_string());
         }
         if face.kind != crate::FaceKind::TimeTrace {
             return Err("a time trace face is of the time trace kind".to_string());
@@ -283,7 +412,12 @@ impl PartialEq for TraceDraw {
     /// Compares the visible form. Function addresses are not stable
     /// identities across codegen units.
     fn eq(&self, other: &Self) -> bool {
-        self.lines == other.lines && self.range.is_some() == other.range.is_some()
+        self.lines == other.lines
+            && self.range.is_some() == other.range.is_some()
+            && self.levels == other.levels
+            && self.scale == other.scale
+            && self.step == other.step
+            && self.gap == other.gap
     }
 }
 

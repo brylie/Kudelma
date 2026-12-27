@@ -93,8 +93,8 @@ fn the_words_say_how_full_it_is_and_what_is_next() {
     let (shown, said) = words(&some, 3, true);
     assert_eq!(shown, ["3 of 3, full, next \u{2212}0.30", "3 of 3, next \u{2212}0.30"]);
     assert_eq!(said, "3 of 3 stored, full. Next minus 0.30.");
-    assert_eq!(words(&[], 8, false).0, ["Empty, 8 places"]);
-    assert_eq!(words(&[], 1, false).1, "Empty, 1 place.");
+    assert!(words(&[], 8, false).0.is_empty());
+    assert_eq!(words(&[], 1, false).1, "0 of 1 stored.");
     assert_eq!(words(&[0.0083, 0.1], 8, false).0, ["2 of 8, next 0.008"]);
     assert_eq!(live(&first(&some), 8, false).scale, "\u{b1}1");
     assert_eq!(live(&first(&[0.15]), 8, false).scale, "top 0.2");
@@ -156,7 +156,7 @@ fn a_push_shows_and_builds_no_picture() {
     app.refresh_values();
     let generation = app.session.values.generation();
     let words = |app: &crate::App| app.session.values.value_bars_live(id.0, 0).unwrap().words.clone();
-    assert_eq!(words(&app), ["Empty, 8 places"]);
+    assert!(words(&app).is_empty(), "nothing is stored");
     push(&mut app, trigger);
     app.take_stored(&[(id.0, Wake::Moved)]);
     app.refresh_values();

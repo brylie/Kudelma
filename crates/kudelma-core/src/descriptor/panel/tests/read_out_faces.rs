@@ -1,9 +1,9 @@
 //! The registry's checks of the faces that draw their module's read-out: a
-//! slice face and a stems face (module-faces.md, The slice form, The
-//! response curve's stems form).
+//! slice face, a stems face, and a lane face (module-faces.md, The slice
+//! form, The response curve's stems form, The lane form).
 
 use super::*;
-use crate::{SliceDraw, SliceState, StemsDraw, StemsState, Tone};
+use crate::{LaneAsk, LaneDraw, LaneRows, LaneScene, LaneState, SliceDraw, SliceState, StemsDraw, StemsState, Tone};
 
 /// A slice's length for the registry tests: its parameter.
 fn length(params: &[f32], _: crate::Tempo) -> f32 {
@@ -69,6 +69,27 @@ static STEMS: FaceSpec = FaceSpec {
     draws: FaceDraw::Stems(TONES),
 };
 
+/// No gates, for the registry tests.
+fn no_gates(_: &LaneAsk<'_>) -> LaneScene {
+    LaneScene::default()
+}
+
+/// What the lane face below draws.
+const GATES: LaneDraw = LaneDraw {
+    rows: LaneRows::Two,
+    scene: no_gates,
+    moving: "moves",
+};
+
+/// A lane face the registry takes.
+static LANE: FaceSpec = FaceSpec {
+    kind: FaceKind::Lane,
+    handles: &[],
+    reads: &["moves"],
+    mode: None,
+    draws: FaceDraw::Lane(GATES),
+};
+
 /// A module whose panel holds `face` over its parameter's knob.
 fn module(face: &'static FaceSpec) -> ModuleDescriptor {
     let widgets: &'static [Widget] = Box::leak(Box::new([Widget::face(0, 0, 9, 5, face), Widget::knob(0, 5, "time")]));
@@ -80,11 +101,15 @@ fn module(face: &'static FaceSpec) -> ModuleDescriptor {
     }
 }
 
-/// Both faces pass, and each asks for a read-out as long as its state, so
+/// Every such face passes, and each asks for a read-out as long as its state, so
 /// the app never reads a short one.
 #[test]
 fn a_read_out_face_has_room_for_its_state() {
-    for (face, words) in [(&SLICE, SliceState::WORDS), (&STEMS, StemsState::WORDS)] {
+    for (face, words) in [
+        (&SLICE, SliceState::WORDS),
+        (&STEMS, StemsState::WORDS),
+        (&LANE, LaneState::WORDS),
+    ] {
         let module = module(face);
         assert!(module.check_panel().is_ok(), "{:?}", module.check_panel());
         assert_eq!(module.readout_words(), words);
@@ -108,6 +133,8 @@ fn the_registry_refuses_each_bad_read_out_face() {
         },
         "is a time, along the axis",
     );
+    refused(FaceSpec { reads: &[], ..LANE }, "moves by `moves`");
+    refused(FaceSpec { handles: LEVEL, ..LANE }, "has no handles");
     refused(
         FaceSpec {
             reads: &["moves"],

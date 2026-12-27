@@ -41,11 +41,15 @@ fn zoom_to_sets_the_zoom_about_the_anchor() {
     }
 }
 
+/// A step that would pass the closest or the farthest zoom does nothing, so
+/// a step out and one in give the same view (zoom.md, rule 2).
 #[test]
-fn zoom_is_clamped() {
-    let mut camera = Camera::default();
-    camera.zoom_at(Point::ORIGIN, 1000.0);
-    assert_eq!(camera.zoom, MAX_ZOOM);
+fn a_step_past_the_end_does_nothing() {
+    for factor in [1000.0, 0.001] {
+        let mut camera = Camera::default();
+        camera.zoom_at(Point::new(7.0, 3.0), factor);
+        assert_eq!(camera, Camera::default());
+    }
 }
 
 /// Explicit framing can fit a patch wider than the manual zoom range.

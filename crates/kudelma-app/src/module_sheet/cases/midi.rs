@@ -62,9 +62,7 @@ pub(super) const MIDI_NOTE: &[Case] = &[
     Case::of("16 voices, 5 held, with the hover text", SIXTEEN)
         .sent([&[On(48), On(55), On(60), On(64), On(67), On(70), Off(55)], &[]])
         .face_hovered(),
-    Case::of("16 voices, none held, with the hover text", SIXTEEN)
-        .sent([&[On(48), Off(48)], &[]])
-        .face_hovered(),
+    Case::of("16 voices, none held", SIXTEEN).sent([&[On(48), Off(48)], &[]]),
 ];
 
 /// All the voices there can be.
@@ -94,7 +92,7 @@ pub(super) const VOICE_ASSIGNER: &[Case] = &[
 /// MIDI Controller's track: before any message, at rest, on the way to a
 /// new value, and the pitch bend below 0.
 pub(super) const MIDI_CONTROLLER: &[Case] = &[
-    Case::of("No message yet", &[]).sent([&[], &[]]),
+    Case::of("Before any message", &[]).sent([&[], &[]]),
     Case::of("CC 1 at 100", &[]).sent([&[Control(1, 100)], &[]]),
     Case::of("Smoothing 500 ms: Out on its way up", &[("smoothing", Number(0.5))])
         .sent([&[Control(1, 20)], &[Control(1, 110)]]),

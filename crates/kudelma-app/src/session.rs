@@ -111,9 +111,8 @@ pub(crate) struct PatchSession {
     /// starts false.
     pub(crate) one_module: bool,
     pub(crate) scene: Scene,
-    /// Icons view's map of the level on screen, while one is wanted
-    /// (zoom-to-icons.md).
-    pub(crate) icons: crate::canvas::icons::Icons,
+    /// What the tiles of the level on screen show far out (zoom.md).
+    pub(crate) far: crate::canvas::far::Far,
     /// The Panel pane's panel, and what is held in it.
     pub(crate) pane: crate::pane::Pane,
     /// The larger view of a curve or a step grid, and its scene
@@ -202,12 +201,8 @@ pub(crate) struct PatchSession {
     pub(crate) ring_steps: crate::faces::phase_ring::RingSteps,
     /// When each phase of a ring of runners last started a cycle.
     pub(crate) runner_fires: crate::faces::phase_ring::RunnerFires,
-    /// What each slice face shows, held between its steps (module-faces.md,
-    /// The slice form).
-    pub(crate) slice_steps: crate::faces::slice::SliceSteps,
-    /// What each stems face shows, held between its steps (module-faces.md,
-    /// The response curve's stems form).
-    pub(crate) stems_steps: crate::faces::stems::StemsSteps,
+    /// What each picture of a module's read-out shows, held between its steps.
+    pub(crate) read_out_steps: crate::faces::ReadOutSteps,
     /// The traces of the scopes on screen (`docs/design/panels.md`, Drawing
     /// the scope trace).
     pub(crate) traces: kudelma_canvas::ScopeTraces,
@@ -252,26 +247,60 @@ pub(crate) struct EngineLink {
     pub(crate) watchers: crate::watching::EngineWatchers,
 }
 
-impl EngineLink {
-    /// The link to an engine just started: no note held, nothing seen by a
-    /// control `snapshot`, and no watchers yet.
-    fn start(stream: stream::Stream, monitor: monitor::Monitor, live: Live, midi: Option<SharedMidi>) -> Self {
-        Self {
-            stream,
-            monitor,
-            live,
-            midi,
-            holding: false,
-            control_seen: None,
-            watchers: crate::watching::EngineWatchers::default(),
-        }
-    }
-}
-
 /// Opening the initial device allows one fallback to its default buffer.
 pub(crate) enum SessionOutput {
     Boot(Result<AudioOutput, String>),
     Replace(Result<AudioOutput, String>),
+}
+
+/// What came of opening the output for a patch: the sound, or the engine that
+/// waits without one.
+struct Playing {
+    audio: Option<kudelma_host_desktop::RunningAudio>,
+    idle_engine: Option<kudelma_core::Engine>,
+    /// The device and its rate, or why there is no audio.
+    label: String,
+    start_error: Option<String>,
+    buffer_note: Option<String>,
+    recording_stopped: Option<String>,
+}
+
+impl SessionOutput {
+    /// Starts the engine on this output. A device that is missing or refuses
+    /// leaves the engine idle, so the patch still opens.
+    fn play(self, engine: kudelma_core::Engine, playback: stream::Playback, rig: &mut settings::Rig) -> Playing {
+        let (output, boot) = match self {
+            Self::Boot(output) => (output, true),
+            Self::Replace(output) => (output, false),
+        };
+        let silent = |engine, reason: &str, start_error| Playing {
+            audio: None,
+            idle_engine: Some(engine),
+            label: format!("no audio ({reason})"),
+            start_error,
+            buffer_note: None,
+            recording_stopped: None,
+        };
+        let output = match output {
+            Ok(output) => output,
+            Err(reason) => return silent(engine, &reason, None),
+        };
+        let label = format!("{} at {} Hz", output.name(), output.sample_rate());
+        match rig.start_patch_output(output, engine, playback, boot) {
+            Ok(started) => Playing {
+                audio: Some(started.audio),
+                idle_engine: None,
+                label,
+                start_error: None,
+                buffer_note: started.buffer_note,
+                recording_stopped: started.recording_stopped,
+            },
+            Err(failed) => {
+                let (engine, reason) = *failed;
+                silent(engine, &reason.clone(), Some(reason))
+            }
+        }
+    }
 }
 
 /// A session just built, and what `App::settle_session` needs to finish it.
@@ -300,6 +329,7 @@ static NEXT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new
 struct FirstViews {
     scene: Scene,
     patch_map: crate::patch_map::PatchMap,
+    far: crate::canvas::far::Far,
     mode_key: Vec<(u32, usize, i64)>,
     values: PanelValues,
     data_widgets: crate::data_widgets::DataWidgets,
@@ -323,6 +353,7 @@ impl FirstViews {
         Self {
             scene,
             patch_map,
+            far: crate::canvas::far::Far::new(controller, hierarchy),
             mode_key,
             values,
             data_widgets,
@@ -359,8 +390,6 @@ impl PatchSession {
             audio_store,
         } = loaded;
         let repaired = notes.iter().any(kudelma_patch::LoadWarning::is_repair);
-        let mut recording_stopped = None;
-        let mut start_error = None;
 
         // Every MIDI input plays the patch, and the "Hold note" button works
         // alongside them, so a keyboard is never hidden behind another port.
@@ -368,30 +397,9 @@ impl PatchSession {
         let first_midi = rig.midi.attach(sender);
         let midi = rig.midi.input.clone().expect("Rig::attach always sets midi_in");
 
-        let (output, boot) = match output {
-            SessionOutput::Boot(output) => (output, true),
-            SessionOutput::Replace(output) => (output, false),
-        };
-        let mut buffer_note = None;
-        let (audio, midi, audio_name, idle_engine) = match output {
-            Ok(output) => {
-                let label = format!("{} at {} Hz", output.name(), output.sample_rate());
-                match rig.start_patch_output(output, engine, playback, boot) {
-                    Ok(started) => {
-                        recording_stopped = started.recording_stopped;
-                        buffer_note = started.buffer_note;
-                        (Some(started.audio), Some(midi), label, None)
-                    }
-                    Err(failed) => {
-                        let (engine, reason) = *failed;
-                        let label = format!("no audio ({reason})");
-                        start_error = Some(reason);
-                        (None, None, label, Some(engine))
-                    }
-                }
-            }
-            Err(e) => (None, None, format!("no audio ({e})"), Some(engine)),
-        };
+        let playing = output.play(engine, playback, rig);
+        // With no sound there is nothing to play, so the inputs stay out.
+        let midi = playing.audio.is_some().then_some(midi);
 
         let views = FirstViews::new(&controller, &hierarchy, &positions, &sizes);
         // The loaded patch may already have a cable on run, before any
@@ -404,7 +412,7 @@ impl PatchSession {
             level: ModulePath::root(),
             cameras: BTreeMap::new(),
             level_key: 0,
-            icons: crate::canvas::icons::Icons::default(),
+            far: views.far,
             retry_commit: None,
             grid: crate::grid_edits::GridSend::default(),
             clipboard_write: None,
@@ -454,8 +462,7 @@ impl PatchSession {
             trace_words: crate::motion::Gate::default(),
             path_words: crate::motion::Gate::default(),
             face_tempo: crate::faces::FaceTempo::default(),
-            slice_steps: Default::default(),
-            stems_steps: Default::default(),
+            read_out_steps: Default::default(),
             ring_steps: crate::faces::phase_ring::RingSteps::default(),
             runner_fires: crate::faces::phase_ring::RunnerFires::default(),
             traces: kudelma_canvas::ScopeTraces::new(),
@@ -464,19 +471,29 @@ impl PatchSession {
             seen: crate::seen::SeenBy::default(),
             shown_triggers: BTreeSet::new(),
             audio: crate::audio_data::Audio::new(audio_store),
-            engine: EngineLink::start(
-                stream::Stream::new(audio, idle_engine, audio_name, sample_rate, playback, output_safety),
-                monitor::Monitor::new(telemetry, sample_rate, generation),
-                Live::with_activity(rig.store.saved().show_activity),
+            engine: EngineLink {
+                stream: stream::Stream::new(
+                    playing.audio,
+                    playing.idle_engine,
+                    playing.label,
+                    sample_rate,
+                    playback,
+                    output_safety,
+                ),
+                monitor: monitor::Monitor::new(telemetry, sample_rate, generation),
+                live: Live::with_activity(rig.store.saved().show_activity),
                 midi,
-            ),
+                holding: false,
+                control_seen: None,
+                watchers: crate::watching::EngineWatchers::default(),
+            },
         };
         Started {
             session,
-            start_error,
-            buffer_note,
+            start_error: playing.start_error,
+            buffer_note: playing.buffer_note,
             first_midi,
-            recording_stopped,
+            recording_stopped: playing.recording_stopped,
             fresh,
             repaired,
         }

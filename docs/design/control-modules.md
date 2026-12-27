@@ -28,13 +28,17 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply. Gate
 | Input | `in` (modulation, downmixed, default 0) |
 | Outputs | `rising`, `falling`, `still` (gates). `slope` (modulation): how fast the input moves, in units per second |
 | Parameters | `threshold`: 0.001 to 100 per second, default 0.1, logarithmic: the slowest change that counts as moving. `smoothing`: 0 to 1 s, default 0.01 s, on the time mapping: how long a change must last to count |
-| Panel | A knob for each parameter |
+| Panel | 16 × 15: the face, 16 × 12, over a knob for each parameter |
 
 - **The slope** is the backward difference times the sample rate, `(x[n] − x[n−1]) · fs`, the simplest estimate of a derivative (A. V. Oppenheim and R. W. Schafer, *Discrete-Time Signal Processing*, 3rd ed., 2010, on the discrete-time differentiator). It goes through a one-pole low-pass with time constant `smoothing`: `a = exp(−1 / (smoothing · fs))`, and at 0 there is no smoothing. The `slope` output is this smoothed value, held finite (ADR-0037). *Why smoothing:* noise and ripple at audio rate would flip the gates on every sample.
 - **The gates** switch with hysteresis, as gate inputs do. `rising` goes high when the slope is above `threshold`, and low again when it falls below half of it. `falling` mirrors it below `−threshold`. `still` is high while neither is. **Exactly one of the three is high on every frame.** *Why:* a patch can use any one of them alone, and the three never disagree.
 - **The first frame** has no sample before it, so it is still and the slope is 0. A reset does the same. *Why:* a module added during play must not fire `rising` from a jump out of 0.
 - **An input that is not finite** holds the slope and the gates where they are. A slope too large for `f32` holds at the largest finite value ([ADR-0037](../adr/0037-finite-inputs-hold-at-the-largest-finite-value.md)), and Smoothing then brings it back, as from any other step.
-- **Face:** time trace (the input faint, the slope bright, the threshold dashed), when that archetype is built ([#951](https://github.com/brylie/LoomDSP/issues/951)).
+- **Face:** a [time trace](module-faces.md#the-time-trace) of the last 2 seconds of the slope. Above the middle the input rises, and below it falls. The scale is logarithmic both ways, from 0.001 at the middle to 100 per second at each end, as the Threshold knob is.
+  - **In** has a row of its own above, as its height is a value and the plot's a speed.
+  - **Threshold** is a dashed line above the middle and its mirror below, with the band between them filled faintly: there the input counts as still.
+  - **Rising, Falling, and Still** are three named lanes, of which one is always lit. A gate that is high stays high down to half of Threshold, so its lane ends a little after the line enters the band.
+  - The description: "Slope over the last 2 seconds. In above it. Rising, Falling and Still under it. Threshold 0.10 /s. In 0.50, Slope 1.20. Rising high, rose 2 times in the last 2 seconds." and so on for the other gates.
 
 ## Value Queue (MT-LOGIC-08)
 

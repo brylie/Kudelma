@@ -110,12 +110,7 @@ fn a_name_fits_beside_its_number_up_to_8_voices() {
     let look = &DARK.faces.voices;
     let wide = |text: &str| crate::text_width(text, crate::tile_text::LABEL_SIZE);
     for count in 1..=MAX_VOICE_CELLS {
-        for (name, beside) in [
-            ("C#4", true),
-            ("G#9", true),
-            ("\u{2013}", true),
-            ("C#\u{2212}1", count == 1),
-        ] {
+        for (name, beside) in [("C#4", true), ("G#9", true), ("C#\u{2212}1", count == 1)] {
             let picture = VoicesPicture { count };
             let live = VoicesLive {
                 names: vec![name.to_string(); count],

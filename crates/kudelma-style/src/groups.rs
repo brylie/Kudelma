@@ -16,17 +16,19 @@ mod type_scale;
 
 pub use buttons::{ButtonRole, ButtonState, Buttons};
 pub use canvas::{
-    Badge, Bands, Cable, Canvas, CanvasText, ClockMark, Controls, Detail, FocusShape, Hover, Jack, Knob, Map,
-    ModulationLines, PanelEdit, Ring, RowHover, SelectPopup, Selection, Tile, TraceLines, TypedField,
+    Badge, Bands, Cable, Canvas, CanvasText, ClockMark, Controls, Detail, Far, FocusGlow, FocusShape, Hover, Jack,
+    JoinButton, Knob, Map, ModulationLines, PanelEdit, Ring, RowHover, SelectPopup, Selection, Tile, TraceLines,
+    TypedField,
 };
 pub use chrome::{
     Bars, Button, Check, Chrome, Dialog, Field, Focus, Hint, Menu, Panels, Radii, Scroll, Select, Shadow, Sidebar,
     Slider, Space, Stats, Toolbar, Window,
 };
 pub use faces::{
-    CurveLines, CutoffLine, FaceBar, FaceBody, FaceChain, FaceContour, FaceCurve, FaceFan, FaceFork, FaceHandle,
-    FaceKeys, FaceLamp, FaceLegend, FaceLevels, FaceLine, FaceMinimums, FaceNotes, FaceParts, FacePortMeter, FaceRing,
-    FaceRows, FaceSlice, FaceSplits, FaceStack, FaceState, FaceStems, FaceStored, FaceTaps, FaceTrace, FaceVoices,
+    CurveLines, CutoffLine, FaceBar, FaceBlend, FaceBody, FaceChain, FaceCircle, FaceContour, FaceCurve, FaceFan,
+    FaceField, FaceFork, FaceHandle, FaceKeys, FaceLamp, FaceLane, FaceLegend, FaceLevelCurve, FaceLevels, FaceLine,
+    FaceMinimums, FaceMotion, FaceNotes, FaceParts, FacePartsMeter, FacePhrase, FacePortMeter, FaceRing, FaceRows,
+    FaceSings, FaceSlice, FaceSplits, FaceStack, FaceState, FaceStems, FaceStored, FaceTaps, FaceTrace, FaceVoices,
     FaceWell, Faces,
 };
 pub use icons::Icons;

@@ -19,6 +19,7 @@ const fn face(kind: FaceKind, views: &'static [StateView], rate: &'static str) -
         reads: &[],
         mode: None,
         draws: FaceDraw::StateSpace(StateDraw {
+            time: None,
             views,
             view: |_| 0,
             shape: |_| Vec::new(),
@@ -90,6 +91,7 @@ fn a_view_past_the_last_is_the_last() {
         view: |_| 9,
         shape: |_| Vec::new(),
         rule: None,
+        time: None,
         rate: "cutoff",
         place: |_, _| String::new(),
         handle: None,

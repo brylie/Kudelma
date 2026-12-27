@@ -223,7 +223,7 @@ fn the_spoken_line_says_the_sweep() {
     };
     assert_eq!(
         line(&[], false),
-        "Phaser, 4 stages. Centre 800 Hz, depth 2 oct, rate 0.5 Hz. Feedback 50%."
+        "Phaser, 4 stages, 2 notches. Centre 800 Hz, depth 2 oct, rate 0.5 Hz. Feedback 50%."
     );
     assert!(line(&[(Phaser::RATE_MODE, 1.0)], false).contains("one sweep per 1 bar"));
     assert!(line(&[], true).contains("swept by a cable"));

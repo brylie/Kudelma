@@ -102,7 +102,7 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 23. **A strike** is a rising edge on `trigger`, found by `kudelma_core`'s `EdgeDetector`. It sets the strike value to 1, which then falls exponentially to -30 dB (`10^-1.5`) over Decay. The amplifier squares the control, so the output falls to -60 dB over Decay. A new strike sets it to 1 again. So with Open at 0 and nothing in `open`, a trigger gives a pluck.
     - The follower's fixed rise and fall act on the strike too. Below a Decay of about 0.3 s a strike lasts longer than Decay (about 1.2 times at 0.2 s, 1.5 times at 0.1 s), and at the shortest decays the 30 ms close sets the length. The 1 ms rise cannot catch a strike that falls so fast, so a short strike opens the gate only part way, and darker.
 24. **Silence and closing:** in Both and Amplifier only, `c` of 0 settled gives exact zeros. A closed gate passes nothing.
-25. **Face:** none yet; it takes the Time trace, with the control under the audio. **Spoken line:** "Low-Pass Gate, both, closed. Decay 0.4 s." With Open above 0: "Low-Pass Gate, both, 40% open."
+25. **Face:** the Response curve at what Open sets, with no handle, and the curve at how far the gate is open now ([A curve that moves by itself](module-faces.md#a-curve-that-moves-by-itself)). *Why not a time trace:* the module's point is that loudness and brightness fall together, and only a level against frequency shows both. Display value: `open_now`, `r` of rule 21 on the last sample. **Spoken line:** "Low-Pass Gate, both, closed. Decay 0.4 s." With Open above 0: "Low-Pass Gate, both, 40% open."
 
 ## All-Pass Stage (MT-FILTER-12)
 
@@ -200,7 +200,7 @@ No parameters.
 42. **The design:** the 14 coefficients are fixed digital constants, the same at every sample rate. They minimise the largest error of the phase difference over the band from `1.04e-4 × f_s` to `0.45 × f_s`, an equiripple fit: 20 Hz to 86 kHz at 192 kHz, and 4.6 Hz to 19.8 kHz at 44.1 kHz. So the band covers 20 Hz to `0.45 × f_s` at every sample rate up to 192 kHz. The coefficients are computed once, by `scripts/hilbert_pair_fit.py`, whose output is the same on every run (a fixed start and no random search), and stored as constants in `hilbert.rs` with the script's command. Over the band, the phase difference is 90 degrees within 0.501 degree (the fit reaches 0.5007), and a test checks it, with both magnitudes flat within 0.01 dB. The fit is equiripple: the error touches ±0.501 degree 15 times across the band. *Why seven sections in each chain:* six reach only ±1.19 degrees, and a frequency shifter's mirror image is about 40 dB down at 1.19 degrees and about 47 dB down at 0.501 degree. *Why fixed digital constants:* a fixed analogue design mapped by the bilinear transform is warped, so its band in Hz would move with the sample rate.
 43. **Outside the band** the difference drifts from 90 degrees, and the help page says that a shifter then lets some of the mirror image through.
 44. **Neither output is the input delayed:** both have their phase moved. *Why:* that is the price of an all-pass design without latency; a linear-phase FIR would add a delay of many milliseconds to reach 20 Hz.
-45. **Face:** none yet; it takes the Time trace, with the two outputs and the envelope. **Spoken line:** "Quarter-Cycle Pair. 90 degrees from 20 Hz up."
+45. **Face:** [the circle face](module-faces.md#the-circle-face), 11 by 7 units: the two outputs are the two coordinates of one dot, and the circle's size is the envelope. The module publishes `level`, the last sample's envelope, and `turn`, how far the dot has gone round, one turn for every 1000 of the sound's. *Why the outputs do not change:* it only counts when the point crosses the circle's right end. **Spoken line:** "Quarter-Cycle Pair. 90 degrees from 20 Hz up."
 
 ## Biquad (MT-FILTER-11)
 
@@ -222,7 +222,7 @@ The defaults pass the input unchanged. The hover text names each knob's symbol i
 47. **Stability is kept, not assumed.** Each frame both poles are held within radius `R = 0.9999`. The poles of `z² + a1 z + a2` lie strictly inside the unit circle exactly when `|a2| < 1` and `|a1| < 1 + a2`, the stability triangle, found from the two roots; Smith, "Stability Revisited", states the criterion it comes from, every pole strictly inside the circle. Writing `z = R w` scales the triangle to radius `R`, so `a2` is clamped to `±R²` and then `|a1|` to `R + a2 / R`. A pair already within `R` is left alone, so a low cutoff, whose poles lie near 1, is never moved: every cookbook low-pass from 20 Hz at Q 2 is untouched up to 192 kHz. A resonance that would ring longer than about 10,000 samples (0.2 s at 48 kHz) is held. The inspector says "Held stable" while a clamp is active. *What the player hears:* the poles stop at radius `R`, so instead of growing without limit the filter rings or swells with a decay of about 10,000 samples. A pair held near 0 Hz or `f_s / 2` becomes a double pole there, with a gain of up to `(|b0| + |b1| + |b2|) / (1 - R)²`, about 10⁸ times: a slow, very loud swell that the output safety stage catches. *Why:* an unstable setting would grow without limit, and the coefficients come from a patch. Both sums of the filter are also held within ±10³⁰: coefficients that change every frame can grow them even when each set is stable alone, as Back 1 at 1.8 and -1.8 with Back 2 at 0.81 do, about 2.17 times a frame. With the coefficients held still from the start, or since the sums were last within that bound, a sum stays under about 1.2 × 10²⁴ (the gain above times the input guard's 10¹⁵), so the limit never acts then, and the output stays finite. A sum that swapping has already driven toward the limit is not reset when the coefficients stop changing: it decays from there at the held set's pole radius. *Why a radius and not a margin on the triangle's sides:* `0.9999 × (1 + a2)` held every recipe below about `0.00225 × f_s` (108 Hz at 48 kHz), whatever its Q.
 48. **The coefficients do not follow the sample rate.** The same five numbers give a different cutoff at 44.1 kHz than at 48 kHz. The help page says so, and links to the cookbook's low-pass recipe in [the explainer](../learn/poles-and-zeros.md#why-the-numbers-ignore-the-sample-rate) as the way to compute them for a sample rate.
 49. **Coefficients are smoothed** over 10 ms only when a knob moves; a jack is not smoothed, so a patch can change them at audio rate. Each coefficient is its knob plus its jack, held to the knob's range: Forward 0 to Forward 2 at ±4, Back 1 at ±2, and Back 2 at ±1, before the clamp of rule 47.
-50. **Face:** none yet; it takes the Response curve, from `biquad::magnitude_db`. **Spoken line:** "Biquad, low-pass shape, poles at radius 0.95." The shape word comes from the response at 0, `f_s / 4`, and `f_s / 2`: low-pass, high-pass, band-pass, notch, all-pass, or other.
+50. **Face:** the Response curve, from `biquad::magnitude_db`, with no handle ([module faces](module-faces.md#the-response-curves-handle)). **Spoken line:** "Biquad, low-pass shape, poles at radius 0.95." The shape word comes from the response at 0, `f_s / 4`, and `f_s / 2`: low-pass, high-pass, band-pass, notch, all-pass, or other.
 
 ## Key track
 
@@ -264,12 +264,12 @@ Each panel is sized from its sibling and drawn in a module sheet before review. 
 |---|---|---|
 | Slope Filter | Multimode Filter | Face; Response two-way box, 8 units wide so that its longest name fits beside an icon; Slope select; Cutoff knob; Key track switch |
 | Comb Filter | Multimode Filter | Face; Form select; Frequency, Feedback or Depth, Damping knobs |
-| Low-Pass Gate | Amplifier | Mode select; Open, Decay, Resonance knobs |
+| Low-Pass Gate | Multimode Filter | the Response curve face, 13 wide; Mode select; Open, Decay, Resonance knobs in one row |
 | All-Pass Stage | Gentle Filter | Order select; Frequency and Resonance knobs |
 | Formant | Multimode Filter | the Response curve face, 12 wide; Peaks number; Centre, Spacing, Depth, Resonance knobs in one row |
 | Filter Bank | EQ | Tuning select; Frequency, Spacing, Resonance knobs; Bands number |
-| Quarter-Cycle Pair | Multiply | no controls; the ports only |
-| Biquad | EQ | five knobs in one row |
+| Quarter-Cycle Pair | Multiply | the circle face; no controls |
+| Biquad | EQ | the Response curve face, 15 wide; five number boxes in two rows, Forward over Back |
 
 ## Help pages and explainers
 

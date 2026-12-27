@@ -1,9 +1,10 @@
 //! The faces' tokens (module-faces.md; the designer's round G answers).
 
 use crate::{
-    CurveLines, CutoffLine, FaceBar, FaceBody, FaceChain, FaceContour, FaceCurve, FaceFan, FaceFork, FaceHandle,
-    FaceKeys, FaceLamp, FaceLegend, FaceLevels, FaceLine, FaceMinimums, FaceNotes, FaceParts, FacePortMeter, FaceRing,
-    FaceRows, FaceSlice, FaceSplits, FaceStack, FaceState, FaceStems, FaceStored, FaceTaps, FaceTrace, FaceVoices,
+    CurveLines, CutoffLine, FaceBar, FaceBlend, FaceBody, FaceChain, FaceCircle, FaceContour, FaceCurve, FaceFan,
+    FaceField, FaceFork, FaceHandle, FaceKeys, FaceLamp, FaceLane, FaceLegend, FaceLevelCurve, FaceLevels, FaceLine,
+    FaceMinimums, FaceMotion, FaceNotes, FaceParts, FacePartsMeter, FacePhrase, FacePortMeter, FaceRing, FaceRows,
+    FaceSings, FaceSlice, FaceSplits, FaceStack, FaceState, FaceStems, FaceStored, FaceTaps, FaceTrace, FaceVoices,
     FaceWell, Faces,
 };
 
@@ -34,6 +35,7 @@ pub(crate) const FACES: Faces = Faces {
     curve: FaceCurve {
         width: 2.75,
         focus_width: 4.0,
+        unheard: hex(0x777D88),
         lines: CurveLines {
             dash: [8.0, 4.0],
             dot: [0.0, 5.0],
@@ -152,6 +154,11 @@ pub(crate) const FACES: Faces = Faces {
         bead: 2.0,
         strings: [1.5, 4.0],
         mallet: 0.6,
+        wood: hex(0x4A4F59),
+        head: [13.0, 6.0],
+        head_soft: 0.28,
+        stick: 2.0,
+        stick_long: 44.0,
     },
     contour: FaceContour {
         dot: 9.0,
@@ -182,6 +189,7 @@ pub(crate) const FACES: Faces = Faces {
         now: hex(0x8A6E3A),
         edge: 2.0,
         handle_cell: 12.0,
+        wide: 40.0,
     },
     levels: FaceLevels {
         body: hex(0x8A682D),
@@ -216,6 +224,54 @@ pub(crate) const FACES: Faces = Faces {
         gap: 2.0,
         light_gap: 6.0,
         edge: 12.0,
+    },
+    blend: FaceBlend {
+        ring: 8.0,
+        ring_line: 1.5,
+        name: 19.0,
+    },
+    motion: FaceMotion {
+        strip: 18.0,
+        words: 18.0,
+        dot: 7.0,
+    },
+    sings: FaceSings { tick: 10.0, dot: 8.0 },
+    circle: FaceCircle {
+        room: 20.0,
+        line: 2.0,
+        dot: 9.0,
+        dash: [5.0, 4.0],
+    },
+    field: FaceField {
+        track: 14.0,
+        track_width: 6.0,
+        centre_tick: [1.5, 14.0],
+        now: [3.0, 16.0],
+        letters: 22.0,
+        meters: 35.0,
+        pitch: 14.0,
+        bar: 6.0,
+        line: 1.5,
+        clear: 7.0,
+        unity_tick: 5.0,
+        word: 12.0,
+        word_gap: 4.0,
+    },
+    level_curve: FaceLevelCurve {
+        width: 92.0,
+        edge: 10.0,
+        clear: 4.0,
+        least: [60.0, 30.0],
+        inset: [5.0, 4.0],
+        fill: 0.16,
+        dot: 8.0,
+    },
+    // As wide as the port row's meter with its light.
+    parts_meter: FacePartsMeter {
+        well: [98.0, 24.0],
+        letter: 12.0,
+        bars: 18.0,
+        pitch: 11.0,
     },
     voices: FaceVoices {
         cell: 20.0,
@@ -271,6 +327,11 @@ pub(crate) const FACES: Faces = Faces {
         input: 1.5,
         lane: 12.0,
         lane_gap: 4.0,
+        named_gap: 8.0,
+        above: 32.0,
+        above_gap: 10.0,
+        names: 48.0,
+        sound: 0.25,
         lane_min: 2.0,
         threshold_dash: [8.0, 4.0],
         threshold_width: 2.0,
@@ -278,6 +339,7 @@ pub(crate) const FACES: Faces = Faces {
         edge_width: 1.5,
         edge_clear: 4.0,
         span_alpha: 0.10,
+        now: 7.0,
     },
     state: FaceState {
         shape: 0.25,
@@ -322,6 +384,12 @@ pub(crate) const FACES: Faces = Faces {
         raise: 4.0,
         past_gap: 4.0,
     },
+    phrase: FacePhrase {
+        names: 40.0,
+        now: 2.0,
+        bar_apart: 16.0,
+        lit: 1.0,
+    },
     stems: FaceStems {
         wide: 2.75,
         thin: 1.5,
@@ -329,6 +397,16 @@ pub(crate) const FACES: Faces = Faces {
         bar_min: 2.0,
         dash: [4.0, 3.0],
         line: 1.5,
+    },
+    lane: FaceLane {
+        gap: 6.0,
+        event: 14.0,
+        words: 6.0,
+        line: 1.5,
+        now: 3.0,
+        least: 2.0,
+        band: 3.0,
+        wide: 40.0,
     },
     min: FaceMinimums {
         response_curve: [160.0, 64.0],
@@ -343,6 +421,8 @@ pub(crate) const FACES: Faces = Faces {
         rows: [160.0, 96.0],
         contour: [160.0, 64.0],
         band_plot: 40.0,
+        circle: [120.0, 56.0],
+        field: [120.0, 56.0],
         waveform: [165.0, 60.0],
         notes: [165.0, 60.0],
         bar: [120.0, 64.0],
@@ -353,6 +433,7 @@ pub(crate) const FACES: Faces = Faces {
         state_space: 96.0,
         splits: [120.0, 90.0],
         slice: [160.0, 85.25],
+        lane: [160.0, 85.25],
         stems: [160.0, 85.25],
     },
 };

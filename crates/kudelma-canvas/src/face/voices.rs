@@ -72,7 +72,7 @@ pub struct VoicesLive {
     /// Each voice's marks, first to last.
     pub voices: [VoiceMark; MAX_VOICE_CELLS],
     /// Each voice's note name, for a module that names them; empty for one
-    /// that does not, and "–" for a voice not used yet (module-faces.md,
+    /// that does not, and for a voice not used yet (module-faces.md,
     /// Note names in the voice cells).
     pub names: Vec<String>,
     /// The words at the bottom right, such as "Out: voice 4".
@@ -210,7 +210,8 @@ pub fn numbers(
 }
 
 /// Each voice's note name, with the place of its right end and its number's
-/// colour. None from 9 voices, where a cell has room for its number alone.
+/// colour. None for a voice not used yet, and from 9 voices, where a cell has
+/// room for its number alone.
 pub fn names(
     layout: &FaceLayout,
     picture: &VoicesPicture,
@@ -222,6 +223,7 @@ pub fn names(
     };
     let cells = cells(layout, picture, style);
     (live.names.iter().zip(cells).zip(live.voices))
+        .filter(|((name, _), _)| !name.is_empty())
         .map(|((name, cell), voice)| {
             let right = cell.x + cell.width - style.faces.voices.pad;
             let at = Point::new(right, cell.center_y());

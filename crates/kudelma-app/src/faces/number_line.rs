@@ -752,10 +752,10 @@ pub(crate) fn live_words(d: &ModuleDescriptor, form: &LineForm, node: &Node, now
                 words.push(format!("In {}, output phase {}.", v(i), said_phase(out)));
             }
         }
-        LineForm::Follow { .. } => words.push(match (input(0), now.output) {
-            (Some(i), Some(out)) => format!("In {}, out {}.", v(i), v(out)),
-            (None, Some(out)) if still_sends(out) => format!("{NO_MESSAGE}, out {}.", v(out)),
-            _ => format!("{NO_MESSAGE}."),
+        LineForm::Follow { .. } => words.extend(match (input(0), now.output) {
+            (Some(i), Some(out)) => Some(format!("In {}, out {}.", v(i), v(out))),
+            (None, Some(out)) if still_sends(out) => Some(format!("Out {}.", v(out))),
+            _ => None,
         }),
         LineForm::Pitch(_) => {}
         LineForm::Constant { .. } => {
@@ -776,9 +776,6 @@ pub(crate) fn live_words(d: &ModuleDescriptor, form: &LineForm, node: &Node, now
     words
 }
 
-/// What a followed value's face says before any value has arrived.
-const NO_MESSAGE: &str = "No message yet";
-
 /// True for an output that does not read as 0.00: one that a followed value
 /// still sends after its source has changed.
 fn still_sends(out: f32) -> bool {
@@ -788,7 +785,8 @@ fn still_sends(out: f32) -> bool {
 /// The notes under a line. Divide's are its two counts, each with "+" at the
 /// cap. Before the engine reports any, both read 0, since nothing has been
 /// guarded or clipped yet, so the room under the line is never empty. A
-/// followed value's are the value that arrives and the output.
+/// followed value's are the value that arrives and the output, each only once
+/// it is there.
 pub(crate) fn notes(form: &LineForm, now: &LineInputs) -> Vec<String> {
     let none = [(0.0, false); 2];
     match (form, now.counts) {
@@ -802,11 +800,12 @@ pub(crate) fn notes(form: &LineForm, now: &LineInputs) -> Vec<String> {
         }
         (LineForm::Follow { .. }, _) => {
             let shown = |value: f32| kudelma_core::minus_signs(&format!("{value:.2}"));
-            vec![match (now.inputs.first().copied().flatten(), now.output) {
-                (Some(i), Some(out)) => format!("In {}, out {}", shown(i), shown(out)),
-                (None, Some(out)) if still_sends(out) => format!("{NO_MESSAGE}, out {}", shown(out)),
-                _ => NO_MESSAGE.to_string(),
-            }]
+            let words = match (now.inputs.first().copied().flatten(), now.output) {
+                (Some(i), Some(out)) => Some(format!("In {}, out {}", shown(i), shown(out))),
+                (None, Some(out)) if still_sends(out) => Some(format!("Out {}", shown(out))),
+                _ => None,
+            };
+            Vec::from_iter(words)
         }
         _ => Vec::new(),
     }

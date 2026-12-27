@@ -4,7 +4,7 @@
 //! set, and the line what the module's other parameters make of it.
 
 use crate::data_view::{GridData, GridPlace, GridView, bar_height, bars};
-use crate::input::{CanvasInput, CanvasModel, Detail, Overlay};
+use crate::input::{CanvasInput, CanvasModel, Overlay};
 use kudelma_style::Style;
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Point, Rect, Size};
@@ -44,9 +44,9 @@ impl CanvasModel<'_> {
         let Some(values) = self.values else {
             return;
         };
-        let steps = crate::Steps::new(state.camera.zoom, state.full_tile(self));
+        let steps = self.steps(state);
         for ((module, widget), levels) in values.grids_sounding() {
-            if steps.of(module) == Detail::HeaderAndJacks {
+            if !steps.of(module).has_parts() {
                 continue;
             }
             if let Some((view, place, data)) = self.grid_parts(module, widget).filter(|(.., data)| data.is_bars()) {

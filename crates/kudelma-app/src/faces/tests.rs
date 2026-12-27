@@ -15,7 +15,9 @@ pub(super) const TEMPO: kudelma_core::Tempo = kudelma_core::Tempo {
 };
 
 mod drag;
+mod filters;
 mod frequency_marks;
+mod minimum_size;
 mod modulated_count;
 mod readouts;
 mod snapshot_age;
@@ -503,165 +505,6 @@ fn s_reads_a_face_once_per_press_into_the_status_line() {
     assert!(status_nodes(&mut ui).is_empty());
 }
 
-/// Every built-in face's area at 100% zoom is at least its kind's minimum
-/// size, a number line's under its row of notes, and a taps face on its
-/// own panel at least the size that shows its readouts, and a chain face
-/// at least its own minimum, and a time trace at least its own, taller
-/// with a lane (module-faces.md,
-/// The registry checks it: the size check lives here, beside the style
-/// definition; The taps face, open point 14).
-#[test]
-fn every_built_in_face_is_at_least_its_minimum_size() {
-    let grid = kudelma_style::DARK.canvas.tile.grid;
-    // A lamp cell fits the port row it stands on.
-    const { assert!(kudelma_style::DARK.faces.lamp.cell <= kudelma_canvas::ROW) };
-    // A key is wider than a cell, so the name "C#" fits inside it.
-    const { assert!(kudelma_style::DARK.faces.keys.width >= kudelma_style::DARK.faces.lamp.cell) };
-    // A part cell fits its part's two rows, as a pair of rows stands.
-    const { assert!(kudelma_style::DARK.faces.parts.height <= 2.0 * kudelma_canvas::ROW) };
-    let mut faces = [0; 27];
-    for d in kudelma_modules::registry().iter() {
-        let Some((index, face)) = d.face() else { continue };
-        let widget = &d.panel.widgets[index];
-        let (w, h) = d.widget_size(widget);
-        // A lamp column stands on its ports' rows, with no panel size: each
-        // cell fits its row, checked once above (module-faces.md, The lamp
-        // column).
-        if face.kind == kudelma_core::FaceKind::Lamps {
-            faces[11] += 1;
-            continue;
-        }
-        // So does a fork, between its ports' labels (module-faces.md, The
-        // fork form).
-        if face.kind == kudelma_core::FaceKind::Fork {
-            faces[22] += 1;
-            continue;
-        }
-        // And part cells, beside their parts' rows (module-faces.md, The
-        // part cells).
-        if face.kind == kudelma_core::FaceKind::Parts {
-            faces[23] += 1;
-            continue;
-        }
-        let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
-        let view = view(d, face, w, h, &values);
-        let notes = f32::from(view.readout_rows) * kudelma_style::DARK.faces.readout_row
-            + f32::from(view.legend_rows()) * kudelma_style::DARK.faces.legend.row;
-        let ([width, height], kind) = match face.kind {
-            kudelma_core::FaceKind::ResponseCurve if matches!(face.draws, kudelma_core::FaceDraw::Stems(_)) => {
-                (kudelma_style::DARK.faces.min.stems, 0)
-            }
-            kudelma_core::FaceKind::ResponseCurve => (kudelma_style::DARK.faces.min.response_curve, 0),
-            kudelma_core::FaceKind::Slice => (kudelma_style::DARK.faces.min.slice, 24),
-            kudelma_core::FaceKind::NumberLine => (kudelma_style::DARK.faces.min.number_line, 1),
-            kudelma_core::FaceKind::PhaseRing => {
-                let two = matches!(
-                    face.draws,
-                    kudelma_core::FaceDraw::PhaseRing {
-                        form: kudelma_core::RingForm::Two { .. }
-                    }
-                );
-                let across = if two {
-                    kudelma_style::DARK.faces.min.phase_ring_two
-                } else {
-                    kudelma_style::DARK.faces.min.phase_ring_one
-                };
-                ([across, across], 2)
-            }
-            kudelma_core::FaceKind::Taps if view.readout_rows > 0 => (kudelma_style::DARK.faces.min.taps_readouts, 3),
-            kudelma_core::FaceKind::Taps => (kudelma_style::DARK.faces.min.taps, 3),
-            kudelma_core::FaceKind::Chain => (kudelma_style::DARK.faces.min.chain, 4),
-            kudelma_core::FaceKind::ChordKeys => (kudelma_style::DARK.faces.min.chord_keys, 21),
-            kudelma_core::FaceKind::Body => (kudelma_style::DARK.faces.min.body, 5),
-            kudelma_core::FaceKind::Contour => (kudelma_style::DARK.faces.min.contour, 6),
-            kudelma_core::FaceKind::Bar => (kudelma_style::DARK.faces.min.bar, 7),
-            kudelma_core::FaceKind::Waveform => (kudelma_style::DARK.faces.min.waveform, 8),
-            kudelma_core::FaceKind::TimeTrace if face.time_trace().is_some_and(|t| t.has_lane()) => {
-                (kudelma_style::DARK.faces.min.time_trace_lane, 9)
-            }
-            kudelma_core::FaceKind::TimeTrace => (kudelma_style::DARK.faces.min.time_trace, 9),
-            kudelma_core::FaceKind::Transfer => (kudelma_style::DARK.faces.min.contour, 10),
-            kudelma_core::FaceKind::ValueBars => (kudelma_style::DARK.faces.min.voices, 26),
-            kudelma_core::FaceKind::Function => (kudelma_style::DARK.faces.min.waveform, 25),
-            kudelma_core::FaceKind::Notes => (kudelma_style::DARK.faces.min.notes, 12),
-            kudelma_core::FaceKind::StateSpace => ([kudelma_style::DARK.faces.min.state_space; 2], 13),
-            kudelma_core::FaceKind::Voices => (kudelma_style::DARK.faces.min.voices, 14),
-            kudelma_core::FaceKind::Fan => (kudelma_style::DARK.faces.min.fan, 15),
-            kudelma_core::FaceKind::Splits => (kudelma_style::DARK.faces.min.splits, 16),
-            kudelma_core::FaceKind::Rows => (kudelma_style::DARK.faces.min.rows, 17),
-            kudelma_core::FaceKind::Split => (kudelma_style::DARK.faces.min.taps, 18),
-            kudelma_core::FaceKind::Slopes => (kudelma_style::DARK.faces.min.taps, 19),
-            kudelma_core::FaceKind::Sweep => (kudelma_style::DARK.faces.min.waveform, 20),
-            other => panic!("{}: no minimum for {other:?}", d.id),
-        };
-        let notes = if kind == 1 { notes } else { 0.0 };
-        assert!(
-            f32::from(w) * grid >= width && f32::from(h) * grid - notes >= height,
-            "{}: {w} by {h} units",
-            d.id
-        );
-        faces[kind] += 1;
-    }
-    assert_eq!(
-        faces[0], 12,
-        "Multimode Filter, Gentle Filter, Ladder, Slope, Comb, Filter Bank, All-Pass Stage, EQ, Crossover, Spectrum, Formant, and Resonant Body"
-    );
-    assert_eq!(
-        faces[1], 11,
-        "the number lines of module-faces.md's table, with Phase Wrap and Fold, Pitch Math, Pitch Quantiser, and MIDI Controller; Clamp has its range"
-    );
-    assert_eq!(
-        faces[3], 5,
-        "the Delay, the Simple Delay, the Diffuser, the Modulated Delay, and the Reverb"
-    );
-    assert_eq!(faces[4], 1, "Melody Chain");
-    assert_eq!(
-        faces[5], 8,
-        "Bars, Bells, Bowed String, Cymbal, Drum, Plucked String, Shaker, and String Section"
-    );
-    assert_eq!(faces[6], 1, "the Envelope");
-    assert_eq!(faces[7], 3, "the Transport, the Counter, and Clock Divide");
-    assert_eq!(
-        faces[8], 7,
-        "the LFO, Phase Mirror, the Oscillator, the Additive, Wavetable, Subharmonic, and Bit Reducer"
-    );
-    assert_eq!(faces[9], 5, "Compare, Slew, Sample and Hold, Random, and Multiply");
-    assert_eq!(faces[10], 3, "the Dynamics, the Drive, and the Wave Shaper");
-    assert_eq!(faces[18], 1, "the Ring Modulator");
-    assert_eq!(faces[19], 1, "Noise");
-    assert_eq!(faces[20], 1, "the Swept Sine");
-    assert_eq!(
-        faces[11], 9,
-        "Step Select, the Selector, the Distributor, State Machine, Number to Bits, Bits to Number, Notes to Gates, Logic, and Voice Split"
-    );
-    assert_eq!(faces[24], 1, "Stutter");
-    assert_eq!(faces[25], 1, "Function");
-    assert_eq!(faces[26], 1, "Value Queue");
-    assert_eq!(
-        faces[12], 5,
-        "Strum, Note Hold, Note Repeat, Note Variation, and the Arpeggiator"
-    );
-    assert_eq!(
-        faces[13], 5,
-        "Attractor, Chaos Steps, Pendulum, Drifting Cells, and the fractal"
-    );
-    assert_eq!(faces[14], 3, "Voice Merge, Voice Assigner, and MIDI Note");
-    assert_eq!(faces[15], 1, "Voice Spread");
-    assert_eq!(faces[16], 1, "the Chaotic Source");
-    assert_eq!(faces[17], 1, "Growing Pattern");
-    assert_eq!(faces[21], 1, "Chord");
-    assert_eq!(faces[22], 1, "Chance");
-    assert_eq!(faces[23], 1, "Chord Parts");
-    // The Simple Delay's face is 5 rows, so its readouts fit under its plot.
-    // The Diffuser, the one signed face, has half the plot in each half, so
-    // its face is a row taller, and a column wider for both its readouts. Each panel has its Quality list under the face (delay.md,
-    // rule 11).
-    for (id, size) in [(time::DELAY.id, (13, 11)), (time::ALLPASS.id, (12, 12))] {
-        let d = kudelma_modules::registry().get(id).expect(id);
-        assert_eq!((d.panel.width, d.panel.height), size, "{id}'s panel");
-    }
-}
-
 /// Every lookup of the control for a handle's parameter lands on its knob
 /// twin, never on the face, and the control channel names the face `face`
 /// (module-faces.md, A face is not a control).
@@ -972,15 +815,15 @@ fn home_on_a_focused_face_frames_the_patch() {
             .any(|m| matches!(m, crate::Message::Canvas(kudelma_canvas::CanvasEvent::Camera(_)))),
         "Home framed the patch: {messages:?}"
     );
-    assert!(!ui.app().session.icons.shown, "the patch fits as tiles");
+    assert!(!ui.app().session.far.shown, "the patch fits as working tiles");
     assert_eq!(ui.app().a11y.focus(), Some((SVF_TILE, 0)), "the face keeps its focus");
 }
 
-/// Home on a focused face in a patch too large for tiles at the edge
-/// shows icons view: the face's module's icon holds the focus, and the
-/// face has it again on the way back in (zoom-to-icons.md, rule 18).
+/// Home on a focused face in a patch too large for working tiles goes far
+/// out: the face's tile holds the focus, and the face has it again on the
+/// way back in (zoom.md, rule 21).
 #[test]
-fn home_on_a_focused_face_in_a_large_patch_gives_the_focus_to_its_icon() {
+fn home_on_a_focused_face_in_a_large_patch_gives_the_focus_to_its_tile() {
     let mut ui = Ui::open("polysynth-large.ron");
     let (module, face) = ui
         .app()
@@ -998,17 +841,15 @@ fn home_on_a_focused_face_in_a_large_patch_gives_the_focus_to_its_icon() {
     let _ = ui.redraw();
     assert_eq!(ui.app().a11y.focus(), Some((module, face)), "the face has the focus");
     let _ = ui.tap(Key::Home, Modifiers::NONE);
-    let _ = ui.wake_after(kudelma_canvas::ICONS_MOVE * 2);
-    assert!(ui.app().session.icons.shown, "the patch is shown as icons");
+    assert!(ui.app().session.far.shown, "the patch is far out");
     assert_eq!(
         ui.a11y_tree().focused().ui_id(),
         Some(&tile_id(module)),
-        "the icon has the focus"
+        "the tile has the focus"
     );
     ui.zoom_canvas(1.0);
-    let _ = ui.wake_after(kudelma_canvas::ICONS_MOVE * 2);
     let _ = ui.redraw();
-    assert!(!ui.app().session.icons.shown, "tiles view is back");
+    assert!(!ui.app().session.far.shown, "working tiles are back");
     assert_eq!(
         ui.app().a11y.focus(),
         Some((module, face)),
@@ -1071,7 +912,7 @@ fn each_face_says_its_line() {
     );
     assert_eq!(
         line(ladder),
-        "Ladder response curve, 24 dB slope. Cutoff 1.0 kHz, resonance 0.20."
+        "Ladder response curve, 24 dB slope. Cutoff 1.0 kHz, resonance 0.20, drive 0.00."
     );
     assert!(line(eq).starts_with("EQ response curve. Low cut "), "{}", line(eq));
     assert!(

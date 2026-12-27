@@ -103,6 +103,13 @@ pub(super) fn crossings(y0: f32, y1: f32) -> [f32; 2] {
 }
 
 impl FaceValue {
+    /// True for a still picture that a measured face shows in its trace's
+    /// place, as a step answer: it is no snapshot, so it has no age and is not
+    /// silent (module-faces.md, The step answer).
+    pub fn stands_for_a_trace(&self) -> bool {
+        matches!(self.picture, FacePicture::Wave(_))
+    }
+
     /// The colour of the picture's main line, which its curves and its
     /// handles at rest take (module-faces.md, The look of a handle).
     pub(super) fn line_colour(&self, style: &Style) -> Color {
@@ -112,15 +119,22 @@ impl FaceValue {
             FacePicture::Wave(picture) => picture.colour(style),
             FacePicture::StateSpace(picture) => style.signal(picture.signal),
             FacePicture::ValueBars(picture) => style.signal(picture.signal),
+            FacePicture::Lane(_) => style.signal(kudelma_style::SignalRole::Gate),
+            FacePicture::Bar(picture) if picture.span => style.signal(kudelma_style::SignalRole::Phase),
             FacePicture::Response
+            | FacePicture::Moving(_)
             | FacePicture::Phase
             | FacePicture::Transfer(_)
+            | FacePicture::LevelCurve(_)
             | FacePicture::Sweep(_)
+            | FacePicture::Circle(_)
+            | FacePicture::Field(_)
             | FacePicture::Split(_)
             | FacePicture::Taps(_)
             | FacePicture::Stems(_)
             | FacePicture::Slopes(_)
-            | FacePicture::TimeTrace => style.signal(kudelma_style::SignalRole::Audio),
+            | FacePicture::Blend(_)
+            | FacePicture::TimeTrace(_) => style.signal(kudelma_style::SignalRole::Audio),
             _ => style.surfaces.text,
         }
     }

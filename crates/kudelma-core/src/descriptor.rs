@@ -31,20 +31,23 @@ pub use data::{
 };
 pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DISPLAYS, MAX_VOICE_VALUES};
 pub use face::{
-    BarDraw, BodyShape, BodyTone, BodyTones, BodyWords, CHAIN_NOTES, ChainState, ChoicePlace, ChordKeysState, Contour,
-    ContourAxis, ContourDraw, ContourPart, ContourStage, DrawnCycle, FACE_ROWS, FaceDraw, FaceKind, FaceSpec, FanDraw,
-    Followed, ForkDraw, FunctionDraw, FunctionShape, Handle, HandleStand, ImageView, LampCells, LampLit, LampWords,
-    LampsDraw, LevelForm, LineForm, LineValue, MAX_PARTS, MAX_STORED, MAX_TONES, MAX_TRACE_LINES, Magnitude, MarkLook,
-    NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput, PartCells,
-    PartOf, PartsDraw, PitchJoin, PitchLine, PitchLineDraw, PitchLineInput, ROW_STEPS, RUNNERS, ResponseAxis,
-    ResponseContext, ResponseLevels, ResponsePeaks, ResponseTurns, RingForm, RowsDraw, RowsState, Ruler, RulerUnit,
-    SLICE_AFTER, SLICE_BEFORE, SLICE_COLUMNS, SLICE_SCALES, STATE_PATH_POINTS, STATE_PATH_STEP, SignalForm, SliceDraw,
-    SliceMode, SliceState, Slope, SlopesDraw, SplitDots, SplitDraw, SplitsDraw, StandAt, StateArms, StateDraw,
-    StateHandle, StateImage, StateLive, StateLook, StateNow, StatePath, StatePlace, StateRule, StateRun, StateShape,
-    StateView, Stem, StemKind, StemTones, StemsDraw, StemsState, StepPattern, StoredValues, SweepDraw, TRACE_SECONDS,
-    Tail, TapsPicture, TapsStems, TapsSweep, TapsTime, Tempo, Tone, TraceDraw, TraceFrom, TraceLine, TraceLook,
-    TraceMark, TraceMarks, TraceRange, TransferDraw, TransferForm, ValueBarsDraw, VoiceCell, VoiceCells, VoiceFan,
-    VoicesDraw, WaveCapture, WaveCycle, WaveStack, WaveformDraw, no_marks, slice_scale,
+    BarDraw, BlendDraw, BodyShape, BodyTone, BodyTones, BodyWords, CHAIN_NOTES, ChainState, ChoicePlace,
+    ChordKeysState, CircleDraw, Contour, ContourAxis, ContourDraw, ContourPart, ContourStage, DrawnCycle, FACE_ROWS,
+    FaceDraw, FaceKind, FaceSpec, FanDraw, FieldDraw, Followed, ForkDraw, FunctionDraw, FunctionShape, Handle,
+    HandleStand, ImageView, LampCells, LampLit, LampWords, LampsDraw, LaneAsk, LaneBox, LaneDraw, LaneGate, LaneLine,
+    LaneRows, LaneScene, LaneState, LevelCurveDraw, LevelForm, LineForm, LineValue, MAX_PARTS, MAX_STORED, MAX_TONES,
+    MAX_TRACE_LINES, Magnitude, MarkLook, MotionForm, NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps,
+    NoteWords, NotesDraw, NotesInput, PartCells, PartOf, PartsDraw, PhraseDraw, PhraseState, PitchJoin, PitchLine,
+    PitchLineDraw, PitchLineInput, ROW_STEPS, RUNNERS, ResponseAxis, ResponseContext, ResponseLevels, ResponseMotion,
+    ResponsePeaks, ResponseRing, ResponseTurns, RingForm, RowsDraw, RowsState, Ruler, RulerUnit, SLICE_AFTER,
+    SLICE_BEFORE, SLICE_COLUMNS, SLICE_SCALES, STATE_PATH_POINTS, STATE_PATH_STEP, SignalForm, SliceDraw, SliceMode,
+    SliceState, Slope, SlopesDraw, SplitDots, SplitDraw, SplitsDraw, StandAt, StateArms, StateDraw, StateHandle,
+    StateImage, StateLive, StateLook, StateNow, StatePath, StatePlace, StateRule, StateRun, StateShape, StateTime,
+    StateView, Stem, StemKind, StemTones, StemsDraw, StemsState, StepDraw, StepPattern, StoredValues, StruckBar,
+    SweepDraw, TRACE_SECONDS, Tail, TapsPicture, TapsStems, TapsSweep, TapsTime, Tempo, Tone, TraceDraw, TraceFrom,
+    TraceLine, TraceLook, TraceMark, TraceMarks, TraceRange, TraceScale, TransferDraw, TransferForm, UnderBar,
+    ValueBarsDraw, VoiceCell, VoiceCells, VoiceFan, VoicesDraw, WaveCapture, WaveCycle, WaveStack, WaveformDraw,
+    lane_window, no_marks, slice_scale,
 };
 pub use format::{
     CHORD_NAMES, SHARP_NAMES, decibel_text, minus_signs, near_note_text, note_text, note_text_in, number_text,
@@ -53,10 +56,10 @@ pub use format::{
 pub use key::{DataKey, DisplayKey, InputKey, OutputKey, ParamKey};
 pub use lint::{MissingText, SpecKind, Undocumented, assert_documented};
 pub use panel::{
-    BAR_UNITS, ButtonMode, CELL_UNITS, CURVE_MIN, CURVE_SNAP, ChordField, Crossing, CrossingSpec, CurveSnap,
-    CurveWidget, DrivenBy, GridLane, GridLayout, GridSpec, GridUnit, KEYS_IN_WIDGET, LabelSpec, MAX_ACROSS, MAX_BARS,
-    MAX_RING_LANES, MAX_RING_STEPS, MAX_SELECT_VALUES, OutputBands, Panel, PanelRead, PanelSpan, PanelStatus,
-    PanelText, PortSymbol, SoundingLevel, StatusLine, Symbol, Turns, Widget, WidgetKind, XY_LONGEST_TRAIL,
+    BAR_UNITS, ButtonMode, CELL_UNITS, CURVE_MIN, CURVE_SNAP, ChordField, Crossing, CrossingSpec, CurvePlayed,
+    CurvePlays, CurveSnap, CurveWidget, DrivenBy, GridLane, GridLayout, GridSpec, GridUnit, KEYS_IN_WIDGET, LabelSpec,
+    MAX_ACROSS, MAX_BARS, MAX_RING_LANES, MAX_RING_STEPS, MAX_SELECT_VALUES, OutputBands, Panel, PanelRead, PanelSpan,
+    PanelStatus, PanelText, PortSymbol, SoundingLevel, StatusLine, Symbol, Turns, Widget, WidgetKind, XY_LONGEST_TRAIL,
     XY_SHORTEST_TRAIL, XyTrail, closed_lines, control_takes_modulation,
 };
 pub use param::{
@@ -106,6 +109,14 @@ pub enum ModuleRole {
         /// Builds the patch's tables from the module's parameters and data.
         tables: crate::ScaleTablesFn,
     },
+    /// A Scene, which sets the controls of other modules (ADR-0113). Its
+    /// module answers through [`Module::scene`](crate::Module::scene).
+    Scene {
+        /// Creates the module.
+        create: ModuleFactory,
+        /// The parameter that holds the scene that is there.
+        param: usize,
+    },
     /// A one-sample delay, handled by the engine itself. It can break
     /// feedback loops without adding extra delay (ADR-0002).
     /// It has one input and one output. With no instance of its own, it
@@ -147,6 +158,7 @@ impl ModuleRole {
             Self::Dsp(create)
             | Self::Transport { create, .. }
             | Self::Scale { create, .. }
+            | Self::Scene { create, .. }
             | Self::Link { create, .. } => Some(create),
             Self::AudioOutput(create) => create,
             Self::UnitDelay => None,
@@ -157,6 +169,14 @@ impl ModuleRole {
     pub const fn transport_run_input(self) -> Option<usize> {
         match self {
             Self::Transport { run_input, .. } => Some(run_input),
+            _ => None,
+        }
+    }
+
+    /// The parameter that holds the scene that is there, for a Scene.
+    pub const fn scene_param(self) -> Option<usize> {
+        match self {
+            Self::Scene { param, .. } => Some(param),
             _ => None,
         }
     }
@@ -195,6 +215,7 @@ impl std::fmt::Debug for ModuleRole {
             ModuleRole::Dsp(_) => f.write_str("Dsp"),
             ModuleRole::Transport { .. } => f.write_str("Transport"),
             ModuleRole::Scale { .. } => f.write_str("Scale"),
+            ModuleRole::Scene { .. } => f.write_str("Scene"),
             ModuleRole::UnitDelay => f.write_str("UnitDelay"),
             ModuleRole::AudioOutput(_) => f.write_str("AudioOutput"),
             ModuleRole::Link { end, .. } => write!(f, "Link({end:?})"),
@@ -327,6 +348,8 @@ impl ModuleDescriptor {
             .find_map(|widget| match widget.face_spec()?.draws {
                 FaceDraw::Slice(_) => Some(SliceState::WORDS),
                 FaceDraw::Stems(_) => Some(StemsState::WORDS),
+                FaceDraw::Lane(_) => Some(LaneState::WORDS),
+                FaceDraw::Phrase(_) => Some(PhraseState::WORDS),
                 FaceDraw::Chain { words, .. }
                 | FaceDraw::ChordKeys { words, .. }
                 | FaceDraw::Voices(crate::VoicesDraw { words, .. })
@@ -493,9 +516,19 @@ impl ModuleDescriptor {
     /// True when parameter `index` shows its widget for these values
     /// (ADR-0030): always, unless it is `shown_when` a choice that is not
     /// the current one. With a second condition ([`ParamSpec::or_when`]),
-    /// either one shows it.
+    /// either one shows it. A list that a count leaves with one choice
+    /// ([`ParamSpec::choices_by_count`]) hides too, as it sets nothing.
     pub fn is_shown(&self, index: usize, values: &[f32]) -> bool {
-        self.holds(self.params.get(index).and_then(|p| p.options.shown_when), values)
+        self.lone_choice(index, values).is_none()
+            && self.holds(self.params.get(index).and_then(|p| p.options.shown_when), values)
+    }
+
+    /// The count parameter that leaves the list of parameter `index` with one
+    /// choice for these values, or `None` when there is something to choose.
+    pub fn lone_choice(&self, index: usize, values: &[f32]) -> Option<&'static ParamSpec> {
+        let by = self.params.get(index)?.options.count_choices?;
+        let offered = self.control_spec(index, values)?.options.choices.len();
+        self.params.iter().find(|p| p.name == by.param && offered == 1)
     }
 
     /// True when data slot `index` shows its row and its controls for these
@@ -584,9 +617,22 @@ impl ModuleDescriptor {
             (!plays.is_empty()).then_some(*plays)
         });
         match plays {
-            Some(plays) => plays.to_string(),
+            Some(plays) => self.with_values(plays, values),
             None => format!("reads {}", spec.default.text()),
         }
+    }
+
+    /// `words` with each parameter name in braces as that parameter's value
+    /// ([`crate::Unplugged::plays`]).
+    fn with_values(&self, words: &str, values: &[f32]) -> String {
+        let mut text = words.to_string();
+        for (index, param) in self.params.iter().enumerate() {
+            let name = format!("{{{}}}", param.name);
+            if text.contains(&name) {
+                text = text.replace(&name, &param.value_text(self.effective_value(index, values)));
+            }
+        }
+        text
     }
 
     /// What a cable in input `input` does, in words that follow

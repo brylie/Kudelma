@@ -1023,21 +1023,18 @@ fn a_controllers_mark_leads_its_fill() {
     }
 }
 
-/// Before the chosen source's first message there is no mark, and the words
-/// say so.
+/// Before the chosen source's first message there is no mark, and nothing is
+/// said about it.
 #[test]
-fn a_controller_says_when_no_message_has_come() {
+fn a_controller_says_nothing_before_a_message_has_come() {
     let (_, marks, said, note) = followed(false, None, 0.0);
     assert!(marks.iter().all(|mark| mark.kind != MarkKind::Arriving));
-    assert_eq!(
-        (said.as_str(), note),
-        ("No message yet.", vec!["No message yet".to_string()])
-    );
+    assert_eq!((said.as_str(), note), ("", Vec::new()));
     // Out still sends the value from before a change of the source.
     let (_, marks, said, note) = followed(false, None, 0.79);
     assert!(marks.iter().all(|mark| mark.kind != MarkKind::Arriving));
-    assert_eq!(said, "No message yet, out 0.79.");
-    assert_eq!(note, ["No message yet, out 0.79"]);
+    assert_eq!(said, "Out 0.79.");
+    assert_eq!(note, ["Out 0.79"]);
 }
 
 /// The pitch bend's axis goes from -1 to 1 with a line at 0, where its fill
@@ -1053,8 +1050,8 @@ fn a_pitch_bend_fills_from_the_middle() {
     assert_eq!(note, ["In \u{2212}0.50, out \u{2212}0.50"]);
 }
 
-/// From the engine to the app: MIDI Controller says that no message has
-/// come, then shows its own controller's value at once and Out on its way,
+/// From the engine to the app: MIDI Controller says nothing before a
+/// message, then shows its own controller's value at once and Out on its way,
 /// and never another controller's.
 #[test]
 fn a_moved_controller_reaches_its_face() {
@@ -1072,7 +1069,7 @@ fn a_moved_controller_reaches_its_face() {
     let note = |app: &crate::App| app.session.values.line_live(id, 0).expect("live").notes.clone();
     app.play_events([MidiEvent::control_change(0, 0, 7, 127)]);
     app.run_engine(4_800);
-    assert_eq!(note(&app), ["No message yet"], "another controller");
+    assert!(note(&app).is_empty(), "another controller");
     app.play_events([MidiEvent::control_change(0, 0, 1, 127)]);
     app.run_engine(4_800);
     let live = app.session.values.line_live(id, 0).expect("live");

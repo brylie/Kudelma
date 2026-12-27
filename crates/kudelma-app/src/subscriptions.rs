@@ -165,6 +165,7 @@ fn face_lights(
         | kudelma_core::FaceDraw::Bar(_)
         | kudelma_core::FaceDraw::Lamps(_)
         | kudelma_core::FaceDraw::Fork(_)
+        | kudelma_core::FaceDraw::LevelCurve(_)
         | kudelma_core::FaceDraw::Voices(_)
         | kudelma_core::FaceDraw::ValueBars(_)
         | kudelma_core::FaceDraw::Parts(_)
@@ -175,9 +176,14 @@ fn face_lights(
         | kudelma_core::FaceDraw::Split(_)
         | kudelma_core::FaceDraw::Slopes(_)
         | kudelma_core::FaceDraw::Sweep(_)
+        | kudelma_core::FaceDraw::Blend(_)
+        | kudelma_core::FaceDraw::Circle(_)
+        | kudelma_core::FaceDraw::Field(_)
         | kudelma_core::FaceDraw::TimeTrace(_)
         | kudelma_core::FaceDraw::Slice(_)
         | kudelma_core::FaceDraw::Stems(_)
+        | kudelma_core::FaceDraw::Lane(_)
+        | kudelma_core::FaceDraw::Phrase(_)
         | kudelma_core::FaceDraw::StateSpace(_)
         | kudelma_core::FaceDraw::Splits(_) => false,
     };
@@ -200,7 +206,8 @@ fn face_lights(
             // the axis, so Comb Filter's feedback is none.
             let on_axis = !matches!(face.draws, kudelma_core::FaceDraw::ResponseCurve { .. })
                 || face.placed_handles().any(|handle| handle.along == *name);
-            let band = band && !swings && on_axis;
+            // How far a gate is open keeps its last second too.
+            let band = (band && !swings && on_axis) || face.opens().is_some();
             let readout = (!spec.kind.latches() && !swings).then_some(spec.range);
             let range = in_own_range(face.draws).then_some(spec.range);
             Some(((id, index, read), (module, display), range, readout, band))
@@ -263,6 +270,7 @@ fn steps(
                 | kudelma_core::FaceDraw::Bar(_)
                 | kudelma_core::FaceDraw::Lamps(_)
                 | kudelma_core::FaceDraw::Fork(_)
+                | kudelma_core::FaceDraw::LevelCurve(_)
                 | kudelma_core::FaceDraw::Rows(_)
         )
     });
@@ -330,16 +338,20 @@ impl App {
                             .collect::<Vec<_>>();
                     }
                     // A curve reads its live position, a display value
-                    // from 0 to 1, under its own widget, as a light at its
+                    // from 0 to 1, and the amount that plays, in its own
+                    // range, under its own widget, as a light at its
                     // brightness is read: 256 steps, and while motion is
                     // reduced at most once a quarter second
                     // (panel-widgets.md, Curve, Live position).
                     if let kudelma_core::WidgetKind::Curve { spec } = w.kind {
-                        return spec
-                            .position
-                            .and_then(|name| d.display_index(name))
-                            .map(|display| ((id, index, 0), (module, display), None, None, false))
+                        return [spec.position, spec.played.map(|played| played.amount)]
                             .into_iter()
+                            .enumerate()
+                            .filter_map(|(read, name)| {
+                                let display = d.display_index(name?)?;
+                                let range = (read == 1).then(|| d.displays[display].range);
+                                Some(((id, index, read), (module, display), range, None, false))
+                            })
                             .collect::<Vec<_>>();
                     }
                     // A toggle a cable decides over shows the state now, on
@@ -501,7 +513,7 @@ impl App {
             let Some(face) = d.panel.widgets.get(*widget).and_then(|w| w.face_spec()) else {
                 continue;
             };
-            for along in face.placed_handles().filter_map(|handle| d.param_index(handle.along)) {
+            for along in face.banded().filter_map(|along| d.param_index(along)) {
                 self.session.face_ranges.insert((*module, *widget, along), *range);
             }
         }
@@ -610,6 +622,8 @@ impl App {
         );
         self.update_slices(now);
         self.update_stems(now);
+        self.update_lanes(now);
+        self.update_phrases(now);
     }
 
     /// Works out every response curve's live curve after a refresh, which may
@@ -730,34 +744,45 @@ pub(crate) fn window_message(event: &kudelma_ui::WindowEvent) -> Option<Message>
 
 /// True for a face's read that moves all the time, so it is read as a
 /// light's brightness is, by steps, which reduced motion holds for 250 ms:
+/// a level curve's level;
 /// a body's swing, its wires, and the hand; a contour's voice; the bar's
 /// place, as the transport moves through it; a rows face's step; a taps
 /// face's running edge and the copies of its sweep;
 /// a transfer face's level and reduction, which its dot follows, or its
-/// reach; a waveform's phase; and whether a slice face or a stems face
-/// moves.
+/// reach; a circle's size and turn; a stereo field's place and levels; a
+/// waveform's phase; and whether a slice face, a stems face, or a phrase
+/// waveform's phase; and whether a slice face, a stems face, a phrase
+/// picture, or a lane face moves.
 fn swings(draws: kudelma_core::FaceDraw, name: &str) -> bool {
     match draws {
         kudelma_core::FaceDraw::Body {
             swing, rattle, moves, ..
         } => swing == name || rattle == Some(name) || moves == Some(name),
         kudelma_core::FaceDraw::Contour(draw) => draw.place == name,
+        kudelma_core::FaceDraw::LevelCurve(draw) => draw.level == name,
         kudelma_core::FaceDraw::Bar(draw) => draw.place() == Some(name),
         kudelma_core::FaceDraw::Rows(draw) => draw.step == name,
         kudelma_core::FaceDraw::Taps { edge, sweep, .. } => {
             edge == Some(name) || sweep.is_some_and(|sweep| sweep.copies.contains(&name))
         }
+        kudelma_core::FaceDraw::Circle(draw) => draw.reads().contains(&name),
+        kudelma_core::FaceDraw::Field(draw) => draw.reads().contains(&name),
         kudelma_core::FaceDraw::Transfer(draw) => draw.form.reads().contains(&name),
         kudelma_core::FaceDraw::Waveform(draw) => draw.phase == Some(name),
         kudelma_core::FaceDraw::Slice(draw) => draw.moving == name,
+        // How far a curve that moves by itself is.
+        kudelma_core::FaceDraw::ResponseCurve { motion, .. } => motion.is_some(),
         kudelma_core::FaceDraw::Stems(draw) => draw.moving == name,
+        kudelma_core::FaceDraw::Lane(draw) => draw.moving == name,
+        kudelma_core::FaceDraw::Phrase(draw) => draw.moving == name,
         _ => false,
     }
 }
 
 /// True for a face whose reads are compared in their own range, by steps:
 /// a contour's place and a bar's place run past 1 (a bar's by steps of its
-/// unit range, 1/256 of a bar), and a transfer face's levels are in dB.
+/// unit range, 1/256 of a bar), a transfer face's levels are in dB,
+/// a level curve's level can pass 1, and a stereo field's place runs from -1.
 fn in_own_range(draws: kudelma_core::FaceDraw) -> bool {
     matches!(
         draws,
@@ -765,6 +790,8 @@ fn in_own_range(draws: kudelma_core::FaceDraw) -> bool {
             | kudelma_core::FaceDraw::Bar(_)
             | kudelma_core::FaceDraw::Rows(_)
             | kudelma_core::FaceDraw::Transfer(_)
+            | kudelma_core::FaceDraw::Field(_)
+            | kudelma_core::FaceDraw::LevelCurve(_)
     )
 }
 

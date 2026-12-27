@@ -1132,3 +1132,42 @@ fn a_screen_reader_never_hears_the_bars_arrows() {
     let midi = tree.node_by_id(&stats_id().with("midi"));
     assert_eq!(midi.value(), Some("MIDI: no inputs"));
 }
+
+/// The longest message about an updated patch, with three modules named, is
+/// longer than the bar. All of it is in the hover text, inside the smallest
+/// window, and a screen reader hears all of it
+/// (patch-upgrades.md, What the player is told).
+#[test]
+fn a_long_update_message_can_be_read_in_full() {
+    let note = |label: &str| kudelma_patch::UpgradeNote {
+        title: "Phase Warp",
+        label: Some(label.to_string()),
+        inside: Some("A lead with a long name".to_string()),
+        what: "may sound a little different, because something moves its Amount.".to_string(),
+    };
+    let notes = ["First", "Second", "Third", "Fourth", "Fifth"].map(note).to_vec();
+    let path = std::path::Path::new("/music/live/2026/patches/Song.ron");
+    let said = crate::file_commands::opened_status(path, &[kudelma_patch::LoadWarning::Upgraded { notes }]);
+    let mut ui = Ui::open("subtractive.ron");
+    let min = kudelma_ui::App::window(ui.app()).min_size.expect("a minimum size");
+    let (width, height) = (min.width, min.height);
+    ui.resize(width, height);
+    ui.app_mut().alerts.warn(said.clone());
+    ui.redraw();
+    let whole = format!("Warning: {said}");
+    let tree = ui.a11y_tree();
+    let status = tree.node_by_id(&status_node(ui.app().alerts.spoken()));
+    assert_eq!(status.role(), KitRole::Status);
+    assert_eq!(status.name(), Some(whole.as_str()), "a screen reader hears all of it");
+    let line = ui.runtime().bounds(&stats_id().with("status")).expect("the status");
+    ui.move_to(Point::new(line.x + 4.0, line.center_y()));
+    ui.lay_out_panels();
+    let hover = ui.painted_texts(kudelma_ui::Layer::Overlays);
+    let (_, at) = hover
+        .iter()
+        .find(|(text, _)| *text == whole)
+        .expect("all of it on hover");
+    assert!(at.x >= 0.0 && at.x + at.width <= width, "{at:?}");
+    assert!(at.y >= 0.0 && at.y + at.height <= height, "{at:?}");
+    assert!(at.height > 3.0 * style::BODY, "it wraps: {at:?}");
+}

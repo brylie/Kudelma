@@ -402,15 +402,10 @@ pub enum UnknownLink {
 pub struct ModuleRows {
     pub id: u32,
     pub name: String,
-    /// The family icon before the name, 16 px, decorative: the name's text
-    /// and the description say the family (visual-system.md, Module
-    /// families; round G, G27).
-    pub icon: &'static str,
-    /// The drawing in place of [`icon`](Self::icon)'s, as on the tile's
-    /// header: the set choice's, for a module whose icon follows one
-    /// (ADR-0110).
+    /// The icon before the name, 16 px, decorative: the name says the module.
+    /// The same drawing as on the tile's header (ADR-0117).
     #[serde(skip)]
-    pub choice_icon: Option<kudelma_style::Icon>,
+    pub icon: Option<kudelma_style::Icon>,
     /// The module's kind and ID, under its name.
     pub kind: String,
     pub description: &'static str,
@@ -1558,10 +1553,13 @@ impl App {
     }
 
     /// True when the panel of the tile that owns its widgets `owner` has a
-    /// meter on an output, whose clip light **Reset clip** clears.
+    /// meter with a clip light, which **Reset clip** clears. A mid and side
+    /// meter has none.
     fn resets_clip(&self, owner: ModuleId) -> bool {
         let session = &self.session;
-        !crate::scene::meter_targets(&session.controller, &session.hierarchy, &[owner.0]).is_empty()
+        crate::surface::tile_displays(session.controller.graph(), &session.hierarchy, &[owner.0]).any(|display| {
+            matches!(display.widget.kind, kudelma_core::WidgetKind::Meter) && display.metered().is_some()
+        })
     }
 
     /// The inspector's content for the current selection, with the tile's
@@ -1781,8 +1779,7 @@ impl App {
         Inspector::Module(ModuleRows {
             id,
             name: names.module(ModuleId(id)),
-            icon: d.family.icon(),
-            choice_icon: kudelma_picture::set_choice_icon(node),
+            icon: crate::scene::header_icon(node),
             kind: format!("{} #{id}", d.kind()),
             description: d.description,
             displays: self.module_displays(id, &ids::panel(id)),
@@ -2088,6 +2085,11 @@ pub(crate) fn unused_text(graph: &kudelma_core::Graph, id: ModuleId, index: usiz
     };
     let by_cable = d.cable_unused_text(spec.name, cabled);
     by_cable.or_else(|| {
+        if let Some(count) = d.lone_choice(index, &node.params) {
+            let is_many = d.param_index(count.name).is_some_and(|i| node.params[i] > 1.0);
+            let how = if is_many { "1" } else { "above 1" };
+            return Some(format!("Used only while {} is {how}", count.label));
+        }
         (!d.is_shown(index, &node.params)).then(|| {
             let mode = spec.options.shown_when.and_then(|w| d.param_index(w.param));
             match mode.map(|m| (&d.params[m], d.effective_value(m, &node.params))) {

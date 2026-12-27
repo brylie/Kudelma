@@ -4,6 +4,7 @@
 
 use super::{NOTE_LENGTHS, rate_beats, rate_index};
 use crate::gate::step_follower::{StepFollower, StepFrame, StepSource};
+use crate::gate::watch::MOVING_DISPLAY;
 use crate::gate::{gate_input, gate_output};
 use kudelma_core::signal::{EdgeDetector, WrapDetector, trigger};
 use kudelma_core::{
@@ -11,6 +12,9 @@ use kudelma_core::{
     ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TransportInfo, Widget,
     input_index, param_index,
 };
+use kudelma_dsp::phase::wrap;
+
+mod face;
 
 /// The most grid points in one cycle of the phase.
 const STEPS_MAX: f32 = 64.0;
@@ -106,14 +110,15 @@ pub static QUANTISE: ModuleDescriptor = ModuleDescriptor {
         .choices(NOTE_LENGTHS)
         .shown_when("source", &[0]),
     ],
-    role: ModuleRole::Dsp(|_| Box::new(Quantise::new())),
-    panel: Panel::new(15, 3, &[
-            Widget::select(0, 0, "source").wide(5),
+    role: ModuleRole::Dsp(|config| Box::new(Quantise::new(config.sample_rate))),
+    panel: Panel::new(15, 8, &[
+            Widget::face(0, 0, 15, 5, &face::QUANTISE_FACE),
+            Widget::select(0, 5, "source").wide(5),
             // At most one of the pair shows, by Source (ADR-0030). Both are
             // boxes, so the row stands at one height whichever shows.
-            Widget::select(5, 0, "note").wide(7),
-            Widget::number(5, 0, "steps").wide(4),
-            Widget::light(12, 0, "waiting"),
+            Widget::select(5, 5, "note").wide(7),
+            Widget::number(5, 5, "steps").wide(4),
+            Widget::light(12, 5, "waiting"),
             Widget::light(0, 0, "fired").beside("trigger"),
         ]),
     displays: &[
@@ -133,6 +138,7 @@ pub static QUANTISE: ModuleDescriptor = ModuleDescriptor {
             range: DisplayRange::UNIT,
             text: None,
         },
+        MOVING_DISPLAY,
     ],
     data: &[],
     roles: &[],
@@ -141,6 +147,16 @@ pub static QUANTISE: ModuleDescriptor = ModuleDescriptor {
 /// A whole-number parameter's value as a number of steps.
 fn steps(value: f32) -> u32 {
     value.round().clamp(1.0, STEPS_MAX) as u32
+}
+
+/// How far the step that `phase` points at has come, from 0 up to 1, with
+/// `steps` steps in a cycle. A bad phase gives 0.
+fn step_place(phase: f32, steps: u32) -> f32 {
+    if phase.is_finite() {
+        (wrap(phase) * steps as f32).fract()
+    } else {
+        0.0
+    }
 }
 
 /// Where the grid comes from while `phase` has no cable: the choices of
@@ -224,6 +240,8 @@ struct Quantise {
     clock: EdgeDetector,
     reset: EdgeDetector,
     fired: BlockFlag,
+    /// What the face reads.
+    shown: face::Shown,
 }
 
 impl Quantise {
@@ -233,7 +251,7 @@ impl Quantise {
     const PHASE_IN: usize = input_index!(QUANTISE, "phase");
 
     /// A module with every parameter at its default, holding nothing.
-    fn new() -> Self {
+    fn new(sample_rate: f32) -> Self {
         Self {
             source: Source::Notes,
             steps: 1,
@@ -246,6 +264,7 @@ impl Quantise {
             clock: EdgeDetector::new(),
             reset: EdgeDetector::new(),
             fired: BlockFlag::default(),
+            shown: face::Shown::new(sample_rate),
         }
     }
 }
@@ -322,6 +341,19 @@ impl Module for Quantise {
                 self.waiting = false;
             }
             self.fired.record(fired);
+            let clocked = self.shown.clock(clock_rose);
+            let place = match source {
+                Source::Notes => transport.phase_at(i, rate_beats(note, transport.quarters_per_bar())),
+                Source::Phase => step_place(phase[i], steps),
+                Source::Clock => clocked,
+            };
+            let heard = face::Heard {
+                rose: input_rose,
+                reset: reset_rose,
+                grid,
+                place,
+            };
+            self.shown.frame((source, note), heard);
             trigger_out[i] = trigger(fired);
             gate_out[i] = trigger(self.gate);
         }
@@ -330,6 +362,17 @@ impl Module for Quantise {
     fn displays(&self, values: &mut [f32]) {
         values[0] = if self.waiting { 1.0 } else { 0.0 };
         values[1] = self.fired.take();
+        values[2] = f32::from(u8::from(self.shown.moving()));
+    }
+
+    fn readout_version(&self) -> u32 {
+        self.shown.version()
+    }
+
+    /// The newest event and where the grid step is (module-faces.md, Clock
+    /// Quantise's wait).
+    fn readout(&self, words: &mut [u32]) {
+        self.shown.state().write(words);
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -350,6 +393,7 @@ impl Module for Quantise {
         self.input.reset();
         self.clock.reset();
         self.reset.reset();
+        self.shown.clear();
     }
 }
 
