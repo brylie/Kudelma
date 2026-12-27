@@ -421,6 +421,8 @@ pub struct PanelValues {
     /// How lit each lamp column's cells are now (module-faces.md, The lamp
     /// column).
     lamps_live: HashMap<(u32, usize), crate::LampsLive>,
+    /// Each voice's level on a level curve.
+    levels_live: HashMap<(u32, usize), crate::LevelsLive>,
     /// What each face of voice cells shows now, by module and widget.
     voices_live: HashMap<(u32, usize), crate::VoicesLive>,
     /// What each face of part cells shows now, by module and widget.
@@ -496,6 +498,7 @@ impl PanelValues {
             bar_live: HashMap::new(),
             gap_live: HashMap::new(),
             lamps_live: HashMap::new(),
+            levels_live: HashMap::new(),
             voices_live: HashMap::new(),
             parts_live: HashMap::new(),
             slice_live: HashMap::new(),
@@ -825,11 +828,7 @@ impl ControlGeometry {
         let mut images = Vec::new();
         // A tile at the header-and-jacks step draws no control
         // (visual-system.md, Level of detail).
-        for module in scene
-            .modules()
-            .iter()
-            .filter(|m| steps.of(m.id) != crate::Detail::HeaderAndJacks)
-        {
+        for module in scene.modules().iter().filter(|m| steps.of(m.id).has_parts()) {
             // A group is a border, under its widgets (panels.md, Groups).
             for rect in (0..module.panel.frames.len()).filter_map(|i| module.frame_bounds(i)) {
                 shapes.push(Shape::new(

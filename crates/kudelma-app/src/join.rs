@@ -303,9 +303,8 @@ impl App {
         let far = camera.is_some_and(|camera| camera.zoom < JOIN_ZOOM);
         if let Some(why) = self.session.hierarchy.level_refusal(&self.session.level) {
             self.alerts.warn(why);
-        } else if far || self.session.icons.shown {
-            // Nobody makes cables that they cannot see named. Icons view
-            // stays a little past that zoom on the way back in.
+        } else if far {
+            // Nobody makes cables that they cannot see named.
             self.alerts.announce(ZOOM_IN);
         } else if self.session.selection.len() > 2 {
             self.alerts.announce(NOTHING);

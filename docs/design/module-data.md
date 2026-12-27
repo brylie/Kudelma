@@ -112,7 +112,7 @@ PatchModule(id: 9, kind: "core.mod.automation@1", data: {
 
 ### Lanes
 
-**Status:** Agreed (2026-12-08, [ADR-0077](../adr/0077-a-modules-lanes-over-song-time-edited-in-a-bottom-dock.md)). Not built: M3.5. The Automation module is the only user ([automation lanes](automation-lanes.md)).
+**Status:** Agreed (2026-12-08, [ADR-0077](../adr/0077-a-modules-lanes-over-song-time-edited-in-a-bottom-dock.md)). Not built: M3.5. The Automation module is the only user ([automation lanes](automation-lanes.md)). A control's own lane is not module data: it stands in the patch's list of lanes ([in the patch file](automation-lanes.md#in-the-patch-file)).
 
 A Lanes slot holds up to 8 lanes of values over song position. It is a kind of its own, `Lanes`, beside `Curve`, `Pattern`, `Buffer`, `Notes`, and `Tuning`.
 

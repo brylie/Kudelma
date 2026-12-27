@@ -239,7 +239,12 @@ pub(crate) fn marks(
                 style,
             ));
         }
-        _ => shapes.extend(mark.mark(fill, style.surfaces.face_well, style)),
+        picture => {
+            if let FacePicture::Body(body) = picture {
+                shapes.extend(body::opened(layout, body, place, style));
+            }
+            shapes.extend(mark.mark(fill, style.surfaces.face_well, style));
+        }
     }
     shapes
 }

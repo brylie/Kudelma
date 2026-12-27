@@ -172,14 +172,29 @@ impl Level {
         Self::of(&prepared.parts.controller, &prepared.hierarchy, ModulePath::root())
     }
 
-    /// Reads the level `level` of a running patch: the one the app shows,
-    /// for icons view (zoom-to-icons.md).
+    /// Reads the level `level` of a running patch, such as the one the app
+    /// shows.
     pub fn of(controller: &Controller, hierarchy: &Hierarchy, level: ModulePath) -> Self {
         let reader = Reader::new(controller, hierarchy, level);
         Self {
             tiles: reader.tiles(),
             links: reader.links(),
         }
+    }
+
+    /// The tiles of `level` alone, as [`Self::of`] reads them, for a caller
+    /// that draws no cables.
+    pub fn tiles_of(controller: &Controller, hierarchy: &Hierarchy, level: ModulePath) -> Vec<LevelTile> {
+        let graph = controller.graph();
+        let reader = Reader {
+            controller,
+            graph,
+            hierarchy,
+            hidden: hierarchy.hidden(),
+            behind: Behind::new(hierarchy, graph),
+            level,
+        };
+        reader.tiles()
     }
 }
 

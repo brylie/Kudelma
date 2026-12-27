@@ -668,7 +668,7 @@ impl CanvasModel<'_> {
             self.close_join(state, out);
             self.step_join(state, 0, bounds, out);
         }
-        let ours = self.focus_policy.interactive && !state.focus.has_overlay() && state.icons.is_none();
+        let ours = self.focus_policy.interactive && !state.focus.has_overlay();
         let moved = state.join.camera.replace(state.camera) != Some(state.camera);
         if !self.join_stays(state, screen, bounds, ours, moved) {
             self.close_join(state, out);

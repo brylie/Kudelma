@@ -103,7 +103,7 @@ An agent reads the printed summary first, then the `.png` for the whole shape, t
 Frame rate, rebuilds, and CPU load ([M1 canvas benchmarks](../benchmarks/p1-canvas.md), [frame meter](../design/frame-meter.md)).
 
 ```sh
-cargo run --release -p kudelma-app -- --generate 300 --bench            # canvas frame-rate test
+cargo run --release -p kudelma-app -- --generate 300 --bench            # canvas frame-rate test, at a set zoom with --zoom 0.36
 cargo run --release -p kudelma-app -- patch-library/patches/fm-feedback.ron --measure --bench-seconds 10   # frame rate as text, camera still, then exit
 cargo run --release -p kudelma-app -- patch-library/patches/subtractive.ron --measure-idle --bench-seconds 10   # frames, rebuild counts, causes, and process CPU percent
 cargo run --release -p kudelma-app -- --generate 300 --measure-idle --measure-tree --bench-seconds 10   # the same with the accessibility tree forced on: its build count

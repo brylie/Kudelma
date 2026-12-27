@@ -245,7 +245,7 @@ pub use descriptor::{DrawnCycle, WaveCapture, WaveCycle, WaveStack, WaveformDraw
 pub use descriptor::{FACE_ROWS, ROW_STEPS, RowsDraw, RowsState};
 pub use descriptor::{FanDraw, VoiceFan};
 pub use descriptor::{Followed, MAX_PARTS, PartCells, PartsDraw, VoiceCell, VoiceCells, VoicesDraw};
-pub use descriptor::{ForkDraw, LampCells, LampLit, LampWords, LampsDraw};
+pub use descriptor::{ForkDraw, LampCells, LampLit, LampWords, LampsDraw, LevelCurveDraw};
 pub use descriptor::{HandleStand, StandAt};
 pub use descriptor::{ImageView, STATE_PATH_POINTS, STATE_PATH_STEP, StateArms, StateDraw, StateHandle, StateImage};
 pub use descriptor::{InputLabels, Unplugged};
@@ -264,6 +264,7 @@ pub use descriptor::{Slope, SlopesDraw, SplitDraw, SweepDraw};
 pub use descriptor::{SplitDots, SplitsDraw};
 pub use descriptor::{StateLive, StateLook, StateNow, StatePath, StatePlace};
 pub use descriptor::{StateRule, StateRun, StateShape, StateView};
+pub use descriptor::{StruckBar, UnderBar};
 pub use descriptor::{TraceMark, TraceMarks, TraceRange, no_marks};
 pub use descriptor::{minus_signs, near_note_text, note_text, percent_text, shown_number};
 pub use descriptor::{read_long_time, seconds_text};

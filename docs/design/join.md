@@ -40,10 +40,10 @@ Connect two modules with one click: the canvas shows the cables they could have,
 
 10. **While one tile is dragged,** the dashed cables show by themselves, with no wait, to the nearest neighbour that fits on each side. There is no button yet. A drag of several tiles shows none.
 11. **The range** is 200 units between the tiles, which is five squares of the canvas's dots, and 200 units up or down between the ports that would be joined, for the pair of them that is most level. It is measured in canvas units, so it is the same number of squares at every zoom. The numbers are tokens, `canvas.join.magnet` and, for point 13, `canvas.join.magnet_near` and `canvas.join.faint`. *Why so wide:* a patch needs room to breathe, and a player should not have to aim.
-12. **The nearest that fits wins** on each side. A tile between the two ports blocks the offer. The tile that is dragged counts as standing where it will land ([free places](free-places.md#dragging)).
+12. **The nearest that fits wins** on each side. A tile between the two ports blocks the offer, also one that MIDI makes larger during the drag. The tile that is dragged counts as standing where it will land ([free places](free-places.md#dragging)).
 13. **The cables are faint at the edge of the range** and full from 100 units on, so the player feels a neighbour come near. With reduced motion they show in full or not at all.
 14. **On letting go,** Join shows at once. One press makes the cables of both sides.
-15. **The button stands just above the tile,** centred on the pointer, so the hand hardly moves. With no free room there it goes under the header, clear of ports and controls, and else under the tile. It is never under the pointer. *Why:* a double-click would join by accident.
+15. **The button stands just above the tile,** centred on the pointer, so the hand hardly moves. With no free room there it goes under the header, clear of ports and controls, and else under the tile. At the edge of the view it moves inside, and looks for free room there. It is never under the pointer. *Why:* a double-click would join by accident.
 16. **It goes away** on Escape, on a press or a key that is not its own, and when the wheel scrolls a step grid. A wheel that pans or zooms the canvas leaves it, down to 54% zoom. It does not come back until the tile is moved or clicked again. *Why:* a selected tile must not carry a button all the time. Enter alone does what it always does on a tile, and does not join. J opens the same offer for the keys.
 17. **A click on a control** offers nothing, and neither does a pointer that only passes over a tile.
 
@@ -87,7 +87,9 @@ A module says what its ports are for: note pitch, note gate, note velocity, note
 - [x] The cables fade with the distance, and with reduced motion they do not (`the_cables_fade_with_the_distance`).
 - [x] The button finds free room beside the tile (`the_button_goes_where_there_is_room`), and goes away when the wheel scrolls a step grid (`a_wheel_that_scrolls_a_grid_takes_the_button_away`).
 - [x] Zoomed out below 54%, a tile still moves and the magnet is off (`zoomed_out_the_magnet_is_off`).
-- [x] J offers both sides first (`j_offers_both_sides_first`), and two sides that close a loop only together are not made together (`two_sides_close_no_loop_together`).
+- [x] A tile that MIDI makes larger during a drag still offers its join, and one that grows into the way takes the offer away (`a_tile_that_grew_in_the_drag_still_offers`, `a_tile_that_grows_between_takes_the_offer_away`).
+- [x] At the edge of the view the button covers no other tile (`a_button_pushed_into_the_view_covers_no_tile`).
+- [x] J offers both sides first (`j_offers_both_sides_first`), and two sides that close a loop only together are not made together, also through a sub-patch that passes a note straight on (`two_sides_close_no_loop_together`, `a_loop_through_a_plain_sub_patch_is_seen`).
 - [x] Every module with several audio inputs or outputs marks its main ones, or is listed with the reason it has none. So does every module with a pitch and a gate on one side (`crates/kudelma-modules/tests/join.rs`).
 - [x] A sub-patch that sends or takes a pitch and a gate joins as a note, and one with a pitch alone does not (`a_sub_patch_takes_a_note`, `a_melody_sub_patch_plays_a_voice`, `a_pitch_alone_is_not_a_note`).
 
