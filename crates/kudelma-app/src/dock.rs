@@ -575,7 +575,11 @@ fn letters(model: &Model) -> Element {
         (button, line)
     });
     let (buttons, lines): (Vec<_>, Vec<_>) = buttons.unzip();
+    // As much room above as the line takes below, so the letters stand on the
+    // centre line of the title bar.
+    let above = Element::space(Length::Shrink, Length::Fixed(controls.letter_line));
     Element::column([
+        above,
         Element::row(buttons).spacing(controls.letter_gap).key("letter"),
         Element::row(lines).spacing(controls.letter_gap),
     ])
