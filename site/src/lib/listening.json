@@ -16,6 +16,7 @@
   "core.control.button": "Listen for the clear gaps between the rounded notes. The button holds the sound path open while an envelope shapes each note.",
   "core.control.keyboard": "Follow the four repeating notes. Raise [Octave] by one and listen for the same pattern higher up.",
   "core.control.macro": "Slowly raise [Value]. Listen for the muffled saw to brighten and grow gritty as the filter opens and the drive increases.",
+  "core.control.scene": "Listen to the held note. Every fourth bar it opens and grows louder over one bar, or closes and gets quieter again.",
   "core.control.xy-pad": "Listen for both a smooth tone and a buzzy edge on each note. The pad holds a blend of four wave shapes.",
   "core.display.meter": "Watch the waveform shrink as each pure note fades. The meter in the patch measures the sine wave before the fade.",
   "core.display.note-monitor": "Follow the gaps between the buzzy notes. Each new attack marks a note arriving at the monitor.",
