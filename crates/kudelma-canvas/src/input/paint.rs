@@ -651,7 +651,7 @@ impl CanvasModel<'_> {
                     self.paint_beside_readout(&picture.beside, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
                 crate::face::FacePicture::GateLanes(names) => {
-                    self.paint_lane_names(names, &layout, (label_px, zoom, clip), to_screen, painter);
+                    self.paint_lane_names(names, plot, (label_px, zoom, clip), to_screen, painter);
                 }
                 crate::face::FacePicture::Response
                 | crate::face::FacePicture::TimeTrace

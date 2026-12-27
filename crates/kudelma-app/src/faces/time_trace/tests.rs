@@ -181,3 +181,40 @@ fn the_lanes_of_memory_have_the_jacks_names() {
         assert_eq!(said[0], format!("{a} high, rose once in the last 2 seconds."));
     }
 }
+
+/// Each lane's name stands level with its lane, at the lanes' left edge, and
+/// so inside the frame. With motion reduced the lanes leave a row for the
+/// snapshot's age, and the names go with them (module-faces.md, Gates
+/// alone).
+#[test]
+fn a_gates_name_stands_beside_its_lane() {
+    use kudelma_ui_core::Point;
+    for (motion, aged) in [(kudelma_ui::Motion::Allow, false), (kudelma_ui::Motion::Reduce, true)] {
+        let app = crate::surface::app_tests::app_of(
+            r#"Patch(version: 1, name: "Gates", modules: [
+                PatchModule(id: 1, kind: "core.logic.memory@1", position: Some((0.0, 0.0))),
+            ])"#,
+        );
+        let id = 1;
+        let mut ui = crate::ui_test::Ui::with_app_and_motion(app, motion);
+        ui.centre_on(id);
+        let _ = ui.redraw();
+        let area = {
+            let tile = ui.app().session.scene.module(id).expect("the tile");
+            let face = tile.panel.widgets.iter().position(|w| w.face().is_some()).unwrap();
+            let rect = tile.widget_bounds(face).unwrap();
+            kudelma_canvas::trace_draw_area(rect, &tile.panel.widgets[face].kind, aged)
+        };
+        let canvas = ui.canvas();
+        let painted = ui.view_text(crate::canvas::View::Canvas, &[]).expect("the canvas");
+        for (lane, name) in ["Set", "Reset", "Out"].into_iter().enumerate() {
+            let middle = area.y + (lane as f32 + 0.5) * area.height / 3.0;
+            let place = canvas.to_window(Point::new(area.x, middle));
+            let beside = painted.iter().any(|painted| {
+                matches!(painted, kudelma_ui::paint::testing::Painted::Text { text, run }
+                    if text == name && (run.anchor.x - place.x).abs() < 0.5 && (run.anchor.y - place.y).abs() < 0.5)
+            });
+            assert!(beside, "{name} at {place:?}, aged {aged}");
+        }
+    }
+}

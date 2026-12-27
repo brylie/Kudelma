@@ -58,18 +58,18 @@ impl CanvasModel<'_> {
         }
     }
 
-    /// The names of a time trace's gates, each at the left of its lane
-    /// (module-faces.md, Gates alone).
+    /// The names of a time trace's gates, each at the left of its lane in
+    /// `area`, which its trace is drawn in (module-faces.md, Gates alone).
     pub(super) fn paint_lane_names(
         &self,
         names: &[&'static str],
-        layout: &crate::face::FaceLayout,
+        area: Rect,
         (label_px, zoom, clip): (f32, f32, Rect),
         to_screen: &dyn Fn(Point) -> Point,
         painter: &mut dyn TextPainter,
     ) {
         for (i, name) in names.iter().enumerate() {
-            let (at, lane) = crate::face::time_trace::stacked(layout.area, (i, names.len()), self.style);
+            let (at, lane) = crate::face::time_trace::stacked(area, (i, names.len()), self.style);
             painter.text(&one_line(
                 name,
                 label_px,
