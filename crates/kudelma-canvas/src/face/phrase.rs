@@ -110,7 +110,12 @@ fn bars_apart(layout: &FaceLayout, bars: u32, style: &Style) -> u32 {
 }
 
 /// The still picture: the bar lines inside the phrase, and the notes over them.
+/// A phrase that says why it is empty has no bar lines, as they would run through
+/// the words.
 pub(crate) fn build(layout: &FaceLayout, picture: &PhrasePicture, style: &Style, shapes: &mut Vec<Shape>) {
+    if !picture.empty.is_empty() {
+        return;
+    }
     let apart = bars_apart(layout, picture.bars, style);
     for bar in (apart..picture.bars).step_by(apart as usize) {
         let x = bar as f32 / picture.bars as f32;

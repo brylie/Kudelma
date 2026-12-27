@@ -253,9 +253,9 @@ struct NoteCycle {
     ended: BlockFlag,
     /// The place in the phrase, in quarter notes.
     place: f32,
-    /// One bit for each voice whose gate is high.
-    gates: u32,
-    /// Whether the place or the gates changed in the last call.
+    /// What the read-out says since the last call.
+    shown: PhraseState,
+    /// Whether the read-out changed in the last call.
     moving: bool,
     /// Moves on when the read-out changes.
     version: u32,
@@ -296,7 +296,7 @@ impl NoteCycle {
             lit: BlockFlag::default(),
             ended: BlockFlag::default(),
             place: 0.0,
-            gates: 0,
+            shown: PhraseState::default(),
             moving: false,
             version: 0,
         }
@@ -317,6 +317,23 @@ impl NoteCycle {
         self.active = seed;
         self.voices.chances = NOTE_CYCLE_STREAMS.rng(seed, 0, 0);
     }
+
+    /// The place, and the notes that a voice plays now: not one that a newer
+    /// note took the voice of.
+    fn state(&self) -> PhraseState {
+        let mut state = PhraseState::default();
+        state.place = self.place;
+        let voices = self.voices.allocator.voices();
+        for (index, pitch) in self.voices.player.sounding() {
+            let plays = |voice: &kudelma_dsp::voice::Voice| {
+                voice.gate && voice.note.is_some_and(|note| note.id == id_of(pitch))
+            };
+            if voices.iter().any(plays) {
+                state.sound(index);
+            }
+        }
+        state
+    }
 }
 
 impl Module for NoteCycle {
@@ -333,7 +350,6 @@ impl Module for NoteCycle {
             self.own.resume();
         }
         let [length, loops, mode, seed] = [Self::LENGTH, Self::LOOP, Self::MODE, Self::SEED].map(|at| io.param(at));
-        let from = self.place;
         for frame in 0..io.frames() {
             let seed = seed.map_or(frame, self.seed, seed_from);
             if seed != self.active {
@@ -354,11 +370,14 @@ impl Module for NoteCycle {
                 fell: was_high && !high,
             };
             let reset = self.reset.rising(io.input(Self::RESET_IN)[frame]);
-            if reset || frame == 0 && transport.was_reset() {
+            // A Phase cable leaves the Reset input unused. The song's own reset
+            // still counts, so the song plays the same each time from bar 1.
+            if reset && !phase_cabled || frame == 0 && transport.was_reset() {
                 self.restart(seed);
             }
             let step = if phase_cabled {
                 let phase = io.input(Self::PHASE_IN)[frame];
+                self.own.wait_out(gate);
                 self.swept.frame(&transport, frame, settings, gate, phase)
             } else {
                 self.own.frame(&transport, frame, settings, gate, reset)
@@ -379,11 +398,10 @@ impl Module for NoteCycle {
                 io.voice_output(Self::VELOCITY_OUT, voice, 0)[frame] = note.map_or(0.0, |note| note.velocity);
             }
         }
-        let voices = self.voices.allocator.voices().iter().enumerate();
-        let gates = voices.fold(0, |gates, (at, voice)| gates | u32::from(voice.gate) << at);
         // A phrase that stands still costs the app nothing.
-        self.moving = self.place != from || gates != self.gates;
-        self.gates = gates;
+        let state = self.state();
+        self.moving = state != self.shown;
+        self.shown = state;
         self.version = self.version.wrapping_add(u32::from(self.moving));
     }
 
@@ -417,7 +435,7 @@ impl Module for NoteCycle {
             lit,
             ended,
             place,
-            gates,
+            shown,
             moving,
             version,
         } = self;
@@ -431,7 +449,7 @@ impl Module for NoteCycle {
         *lit = BlockFlag::default();
         *ended = BlockFlag::default();
         *place = 0.0;
-        *gates = 0;
+        *shown = PhraseState::default();
         *moving = false;
         *version = version.wrapping_add(1);
         let seed = *seed;
@@ -460,7 +478,7 @@ impl Module for NoteCycle {
             lit,
             ended,
             place,
-            gates,
+            shown,
             moving,
             version,
         } = other;
@@ -486,7 +504,7 @@ impl Module for NoteCycle {
         self.lit.clone_from(lit);
         self.ended.clone_from(ended);
         self.place.clone_from(place);
-        self.gates.clone_from(gates);
+        self.shown.clone_from(shown);
         self.moving.clone_from(moving);
         self.version.clone_from(version);
         true
@@ -496,21 +514,8 @@ impl Module for NoteCycle {
         self.version
     }
 
-    /// The place, and the notes that a voice plays now: not one that a newer
-    /// note took the voice of.
     fn readout(&self, words: &mut [u32]) {
-        let mut state = PhraseState::default();
-        state.place = self.place;
-        let voices = self.voices.allocator.voices();
-        for (index, pitch) in self.voices.player.sounding() {
-            let plays = |voice: &kudelma_dsp::voice::Voice| {
-                voice.gate && voice.note.is_some_and(|note| note.id == id_of(pitch))
-            };
-            if voices.iter().any(plays) {
-                state.sound(index);
-            }
-        }
-        state.write(words);
+        self.shown.write(words);
     }
 
     fn displays(&self, values: &mut [f32]) {

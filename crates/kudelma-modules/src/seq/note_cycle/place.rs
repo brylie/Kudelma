@@ -138,6 +138,23 @@ impl Own {
         }
     }
 
+    /// A frame that a cable in Phase plays. The edges of Play still count for
+    /// when the cable is taken out: the own phase is then silent while Play is
+    /// low, and starts from its beginning if Play rose meanwhile.
+    pub fn wait_out(&mut self, gate: Gate) {
+        if gate.rose && gate.cabled {
+            self.once = false;
+            self.run = Run::Due;
+        } else if gate.rose {
+            self.home(Run::Joins);
+        } else if gate.fell {
+            self.run = Run::Idle;
+        }
+        if gate.rose || gate.fell {
+            self.rose = None;
+        }
+    }
+
     /// Frame `i` of a call. `reset` is a trigger in the module's Reset.
     pub fn frame(&mut self, transport: &TransportInfo, i: usize, set: Settings, gate: Gate, reset: bool) -> Step {
         let jumped = i == 0 && transport.jumped();
@@ -241,10 +258,12 @@ impl Own {
         if set.length == self.length {
             return false;
         }
-        let (_, before) = transport.cycle_from(i, self.anchor, self.length);
+        let (past, before) = transport.cycle_from(i, self.anchor, self.length);
         let (turn, now) = transport.cycle_from(i, self.anchor, set.length);
         let shift = f64::from(before) * self.length - f64::from(now) * set.length;
-        self.turn = turn;
+        // Where the old length ends on this very frame, the turn before is still
+        // to be ended, so End fires.
+        self.turn = turn - i64::from(past > self.turn);
         self.length = set.length;
         shift.abs() > 1e-3 || (turn > 0 && (self.once || !set.loops))
     }

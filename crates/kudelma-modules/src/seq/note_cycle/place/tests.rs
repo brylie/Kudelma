@@ -91,3 +91,54 @@ fn loop_turned_on_goes_on_with_a_held_gate() {
     let still = own.frame(&at(13.0, false), 0, set(true), Gate { fell: false, ..low }, false);
     assert_eq!(still.play, Move::Silent);
 }
+
+/// `held`, with Play low, on the frame it falls or later.
+fn low(fell: bool) -> Gate {
+    Gate {
+        high: false,
+        fell,
+        ..held(false)
+    }
+}
+
+/// While a cable plays the phrase, the own phase still hears Play. With the cable
+/// out again it is silent if Play fell, starts if Play rose, and goes on if Play
+/// stayed high.
+#[test]
+fn the_own_phase_hears_play_under_a_cable() {
+    let after = |heard: &[Gate], gate: Gate| {
+        let mut own = started(true);
+        own.resume();
+        for &gate in heard {
+            own.wait_out(gate);
+        }
+        own.resume();
+        own.frame(&at(13.0, false), 0, set(true), gate, false)
+    };
+    assert_eq!(after(&[low(true), low(false)], low(false)).play, Move::Silent);
+    let again = after(&[low(true), held(true)], held(false));
+    assert_eq!(again.phase, 0.0);
+    assert!(matches!(again.play, Move::Start { from: 0.0, .. }));
+    let on = after(&[held(false)], held(false));
+    assert_eq!(on.phase, 0.25);
+    assert!(matches!(on.play, Move::Start { .. }));
+}
+
+/// A length that changes on a line that both lengths share does not lose the End
+/// of the round there. Between the lines a change fires none.
+#[test]
+fn a_new_length_on_a_shared_line_keeps_the_end() {
+    let of = |length: f64, loops: bool| Settings { length, ..set(loops) };
+    let ends = |from: f64, to: f64, position: f64, loops: bool| {
+        let mut own = started(loops);
+        // The run began at 8, so this frame is in the round that ends there.
+        own.frame(&at(position - 0.01, true), 0, of(from, loops), held(false), false);
+        let changed = own.frame(&at(position, false), 0, of(to, loops), held(false), false);
+        let after = own.frame(&at(position + 0.01, false), 0, of(to, loops), held(false), false);
+        (changed.ended, after.ended)
+    };
+    assert_eq!(ends(4.0, 8.0, 16.0, true), (true, false));
+    assert_eq!(ends(8.0, 4.0, 16.0, true), (true, false));
+    assert_eq!(ends(4.0, 2.0, 12.0, false), (true, false));
+    assert_eq!(ends(4.0, 8.0, 9.0, true), (false, false));
+}

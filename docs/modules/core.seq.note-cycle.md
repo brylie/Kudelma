@@ -93,7 +93,7 @@ Patch(
 
 - **A jump into a long note plays the rest of that note.** Pads and bass notes then sound at once when you start the song in the middle of a phrase.
 - **A gate of 1 ms or less counts as a trigger.** Triggers are one sample long, and no gate you hear as a gate is that short.
-- **Two Note Cycles can start each other:** patch each one's **End** into the other's **Play**. They stay on the bar lines however long they play, because each phrase is counted from its line and not from the frame the trigger came.
+- **Two Note Cycles can start each other:** patch each one's **End** into the other's **Play**. Neither starts by itself, so the first one also needs a trigger: patch your start trigger and the second one's **End** into a [Logic](core.logic.logic.md) set to Or, and its output into the first one's **Play**. They stay on the bar lines however long they play, because each phrase is counted from its line and not from the frame the trigger came.
 
 ## See also
 

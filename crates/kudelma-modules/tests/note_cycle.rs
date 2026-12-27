@@ -2,6 +2,7 @@
 //! Acceptance criteria).
 
 use crate::clock_logic::{Port, add, play_with, rises, song_of, spans};
+use kudelma_core::audio_input::input_ring;
 use kudelma_core::testing::output_high;
 use kudelma_core::{
     Controller, EngineConfig, ModuleId, Note, Notes, PhraseState, SlotData, TimeSignature, TransportSettings, data,
@@ -533,6 +534,37 @@ fn a_new_cycle_holds_two_bars() {
     assert_eq!(ends(&render), [192_000]);
 }
 
+/// A chance of half on each of 32 notes, along a cable in Phase: the Reset input
+/// is not used there, so a trigger in it changes no note.
+#[test]
+fn a_reset_does_nothing_under_a_phase_cable() {
+    let (clip, _) = Notes::new(
+        (0..32_u8)
+            .map(|index| Note {
+                pitch: 0.0,
+                start: f32::from(index) / 32.0,
+                length: 0.02,
+                velocity: 1.0,
+                chance: 0.5,
+            })
+            .collect(),
+    );
+    let play = |resets: &'static [(usize, usize)]| {
+        let render = bench(&[], 3_200)
+            .data(data!(NOTE_CYCLE, "clip"), SlotData::Notes(Arc::new(clip.clone())))
+            .input(
+                input!(NOTE_CYCLE, "phase"),
+                Signal::from_fn(|frame| frame as f32 / 3_200.0),
+            )
+            .input(input!(NOTE_CYCLE, "reset"), gate(resets))
+            .check_block_sizes();
+        notes(&render)
+    };
+    let without = play(&[]);
+    assert!((8..=24).contains(&without.len()), "{without:?}");
+    assert_eq!(play(&[(1_010, 1_011), (1_710, 1_711)]), without);
+}
+
 /// The read-out says the place, and which notes a voice plays: with one voice,
 /// only the newer of two. It stands still with the transport.
 #[test]
@@ -608,4 +640,88 @@ fn a_read_out_lights_the_notes_under_its_place() {
         assert!((state.place - place).abs() < 1e-3, "{} at {place}", state.place);
         assert_eq!([0, 1, 2].map(|note| state.sounds(note)), lit, "at {place}, Play {open}");
     }
+}
+
+/// Another note under a gate that stays high reaches the read-out, though the
+/// place ends each block where it was: one block takes the phase on until the
+/// first note is out, and back into it, so the first is now the newer one.
+#[test]
+fn a_read_out_follows_the_note_while_the_place_stands() {
+    const BLOCK: usize = 512;
+    let ramp = |from: f32, to: f32, frames: usize| {
+        (1..=frames).map(move |frame| from + (to - from) * frame as f32 / frames as f32)
+    };
+    let sweep: Vec<f32> = ramp(0.0, 0.5, BLOCK)
+        .chain(ramp(0.5, 0.8, BLOCK / 2))
+        .chain(ramp(0.8, 0.5, BLOCK / 2))
+        .collect();
+    let config = EngineConfig {
+        // The whole sweep is one call of the module.
+        max_block: BLOCK,
+        ..EngineConfig::with_sample_rate(48_000.0)
+    };
+    let mut parts = kudelma_core::create_engine(kudelma_modules::registry(), config);
+    let (mut writer, reader) = input_ring(sweep.len(), 1);
+    assert!(sweep.iter().all(|&phase| writer.push([phase; 8])));
+    let c = &mut parts.controller;
+    c.set_audio_input(Some(reader)).unwrap();
+    let source = c.add_module(&io::AUDIO_IN).unwrap();
+    let id = cycle(c, &[(0.0, 0.0, 0.6), (7.0, 0.3, 0.7)]);
+    c.connect_ports(source, output!(io::AUDIO_IN, "out"), id, input!(NOTE_CYCLE, "phase"))
+        .unwrap();
+    short_bars(c);
+    c.commit().unwrap();
+    let mut block = || {
+        let (mut left, mut right) = (vec![0.0; BLOCK], vec![0.0; BLOCK]);
+        parts.engine.process(&mut left, &mut right);
+        let mut words = [0; PhraseState::WORDS];
+        parts.controller.readout(id, &mut words);
+        let state = PhraseState::read(&words);
+        (state.place, [state.sounds(0), state.sounds(1)])
+    };
+    assert_eq!(block(), (0.5, [false, true]));
+    assert_eq!(block(), (0.5, [true, false]));
+}
+
+/// Play falls while a cable plays the phrase. With that cable taken out the
+/// phrase is silent, and it plays again when Play rises.
+#[test]
+fn a_phase_cable_taken_out_leaves_a_low_play_silent() {
+    let config = EngineConfig::with_sample_rate(48_000.0);
+    let mut parts = kudelma_core::create_engine(kudelma_modules::registry(), config);
+    let c = &mut parts.controller;
+    let id = cycle(c, &[(0.0, 0.0, 1.0)]);
+    let value = param!(CONSTANT, "value");
+    let [phase, play] = [0.5, 1.0].map(|start| add(c, &CONSTANT, &[(value, start)]));
+    c.connect_ports(play, output!(CONSTANT, "out"), id, input!(NOTE_CYCLE, "play"))
+        .unwrap();
+    short_bars(c);
+    c.commit().unwrap();
+    let mut sounds_after = |change: &dyn Fn(&mut Controller)| {
+        change(&mut parts.controller);
+        // Longer than the Constants glide.
+        let (mut left, mut right) = (vec![0.0; BEAT], vec![0.0; BEAT]);
+        parts.engine.process(&mut left, &mut right);
+        let mut words = [0; PhraseState::WORDS];
+        parts.controller.readout(id, &mut words);
+        PhraseState::read(&words).sounds(0)
+    };
+    let (from, to) = (output!(CONSTANT, "out"), input!(NOTE_CYCLE, "phase"));
+    assert!(sounds_after(&|_| {}), "its own phase plays");
+    let cable = |c: &mut Controller| {
+        c.connect_ports(phase, from, id, to).unwrap();
+        c.commit().unwrap();
+    };
+    assert!(sounds_after(&cable), "the cable plays");
+    let set = |c: &mut Controller, open: f32| {
+        c.set(play, value, open).unwrap();
+    };
+    assert!(!sounds_after(&|c| set(c, 0.0)), "Play fell");
+    let out = |c: &mut Controller| {
+        let input = c.input(id, to).unwrap();
+        c.disconnect(input).unwrap();
+        c.commit().unwrap();
+    };
+    assert!(!sounds_after(&out), "the cable is out, and Play is low");
+    assert!(sounds_after(&|c| set(c, 1.0)), "Play rose");
 }
