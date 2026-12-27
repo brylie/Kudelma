@@ -2,7 +2,7 @@
 //! keeps from the canvas, and where the focus goes (note-editor.md, Where it
 //! opens; ADR-0079).
 
-use super::{close_id, dock_id, edge_id, editor_id, follow_id, hear_id, list_id, snap_id};
+use super::{below_id, close_id, dock_id, edge_id, editor_id, follow_id, hear_id, list_id, snap_id};
 use crate::dock::notes::fields::Field;
 use crate::ui_test::Ui;
 use kudelma_core::{ModuleId, Note, Notes, SlotData};
@@ -129,6 +129,7 @@ fn no_key_of_the_dock_reaches_the_canvas() {
         close_id(),
         list_id(),
         snap_id(),
+        below_id(),
         hear_id(),
         follow_id(),
     ] {
@@ -428,4 +429,17 @@ fn the_keys_that_opened_it_close_it() {
     enter(&mut ui);
     assert!(!ui.app().dock_open());
     assert!(ui.app().canvas_has_focus());
+}
+
+/// A screen reader's Click presses the controls of the title bar, as the pointer
+/// does.
+#[test]
+fn a_screen_reader_presses_the_title_bar() {
+    let mut ui = opened(vec![note(0.0, 0.0, 1.0)]);
+    let hear = ui.app().session.dock.notes.hear;
+    ui.a11y_action(&hear_id(), accesskit::Action::Click);
+    assert_eq!(ui.app().session.dock.notes.hear, !hear);
+    let _ = ui.redraw();
+    ui.a11y_action(&close_id(), accesskit::Action::Click);
+    assert!(!ui.app().dock_open());
 }

@@ -52,6 +52,24 @@ fn the_tree_has_each_note_in_order() {
     assert_eq!(ui.app().focus.as_ref(), Some(&editor_id().with("note").with(1_u64)));
 }
 
+/// The box Below is a button that says its choice, and what a press does.
+#[test]
+fn the_two_way_box_says_its_choice() {
+    let mut ui = opened(vec![note(0.0, 0.0, 1.0)]);
+    let id = crate::dock::below_id();
+    for (name, says) in [
+        ("Below: Velocity", "Press for Chance."),
+        ("Below: Chance", "Press for Velocity."),
+    ] {
+        let tree = ui.a11y_tree();
+        let choice = tree.node_by_id(&id);
+        assert_eq!((choice.role(), choice.name()), (Role::Button, Some(name)));
+        assert_eq!(choice.description(), Some(says));
+        ui.a11y_action(&id, Action::Click);
+        let _ = ui.redraw();
+    }
+}
+
 /// A screen reader's Focus and Click on a note go to it.
 #[test]
 fn a_screen_reader_reaches_a_note() {

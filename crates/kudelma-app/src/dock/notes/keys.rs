@@ -1,6 +1,6 @@
 //! The note editor's keys (note-editor.md, With the keyboard).
 
-use super::edits::Hundredths;
+use super::edits::{Below, Hundredths};
 use super::{Message, Nudge, Phrase, View, edits, send};
 use crate::App;
 use kudelma_core::Note;
@@ -52,7 +52,7 @@ fn message(
         Key::Escape if plain && view.held => return Some(Message::Hold(false)),
         // A held Space or Enter does its one thing once.
         Key::Space if plain && !repeat => return Some(Message::Play),
-        Key::Up | Key::Down if view.below => return louder(key, modifiers).map(Message::Nudge),
+        Key::Up | Key::Down if view.below => return raised(view.shows, key, modifiers).map(Message::Nudge),
         Key::Enter if plain && !repeat && !view.below && view.at.is_some() => return Some(Message::Hold(!view.held)),
         Key::Delete | Key::Backspace if plain && !repeat => return Some(Message::Remove),
         _ if adds && !repeat && !view.below => return Some(Message::Add),
@@ -115,8 +115,8 @@ fn nudge(key: &Key, modifiers: Modifiers) -> Option<Nudge> {
     })
 }
 
-/// What Up and Down do on the velocity bars.
-fn louder(key: &Key, modifiers: Modifiers) -> Option<Nudge> {
+/// What Up and Down do on the bars, which show `of`.
+fn raised(of: Below, key: &Key, modifiers: Modifiers) -> Option<Nudge> {
     let by = if modifiers.none() {
         Hundredths::One
     } else if modifiers == Modifiers::SHIFT {
@@ -126,7 +126,8 @@ fn louder(key: &Key, modifiers: Modifiers) -> Option<Nudge> {
     } else {
         return None;
     };
-    Some(Nudge::Velocity {
+    Some(Nudge::Share {
+        of,
         back: *key == Key::Down,
         by,
     })

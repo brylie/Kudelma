@@ -1,10 +1,12 @@
 //! The number fields and the keys of the velocity bars (note-editor.md).
 
 use super::{can_undo, phrase, undo, velocities};
+use crate::dock::below_id;
+use crate::dock::notes::Below;
 use crate::dock::notes::fields::{Field, length_text, read_length, read_start, start_text};
 use crate::dock::tests::{note, opened};
 use crate::ui_test::Ui;
-use kudelma_ui_core::{Key, Modifiers};
+use kudelma_ui_core::{Key, Modifiers, Point};
 use std::time::Duration;
 
 /// Presses and lets go of a key.
@@ -79,12 +81,14 @@ fn every_value_can_be_typed() {
     assert_eq!(phrase(&ui), [(4.0, 5.5, 0.5)]);
     type_in(&mut ui, Field::Velocity, "35");
     assert_eq!(velocities(&ui), [35]);
-    for _ in 0..4 {
+    type_in(&mut ui, Field::Chance, "60%");
+    assert_eq!(chances(&ui), [60]);
+    for _ in 0..5 {
         assert!(can_undo(&ui));
         undo(&mut ui);
     }
     assert_eq!((phrase(&ui), velocities(&ui)), (vec![(0.0, 0.0, 1.0)], vec![70]));
-    assert!(!can_undo(&ui), "four steps");
+    assert!(!can_undo(&ui), "five steps");
 }
 
 /// The keys of a field change all the selected notes by the same amount, and a
@@ -170,6 +174,86 @@ fn the_keys_change_a_velocity_on_its_bar() {
     assert!(ui.app().ui_snapshot().status.starts_with("+ adds a note"));
     tap(&mut ui, Key::Up, Modifiers::NONE);
     assert_eq!(velocities(&ui), [71, 60], "on the notes Up goes to another note");
+}
+
+/// The chances in hundredths.
+fn chances(ui: &Ui) -> Vec<i32> {
+    let notes = crate::dock::tests::notes_of(ui, 1);
+    notes.iter().map(|note| (note.chance * 100.0).round() as i32).collect()
+}
+
+/// The box Below makes the bars show the chances: by a click, and by Up and
+/// Down. A drag of a bar, its keys, and a ramp then change the chance, and no
+/// velocity.
+#[test]
+fn the_bars_show_and_set_the_chances() {
+    let mut ui = opened(vec![note(0.0, 0.0, 1.0), note(4.0, 1.0, 1.0), note(7.0, 2.0, 1.0)]);
+    let shows = |ui: &Ui| ui.app().session.dock.notes.shows;
+    let choice = ui.box_of(&below_id()).center();
+    super::click(&mut ui, choice);
+    assert_eq!(shows(&ui), Below::Chance);
+    tap(&mut ui, Key::Tab, Modifiers::SHIFT);
+    for _ in 0..3 {
+        tap(&mut ui, Key::Right, Modifiers::NONE);
+    }
+    assert_eq!(ui.app().focus, Some(below_id()));
+    tap(&mut ui, Key::Up, Modifiers::NONE);
+    assert_eq!(shows(&ui), Below::Velocity);
+    for _ in 0..2 {
+        tap(&mut ui, Key::Down, Modifiers::NONE);
+        assert_eq!(shows(&ui), Below::Chance);
+    }
+    let layout = super::layout(&mut ui);
+    let head = Point::new(layout.x(0.0), layout.share_y(1.0));
+    super::drag(&mut ui, head, Point::new(head.x, layout.share_y(0.6)));
+    assert_eq!(chances(&ui), [60, 100, 100]);
+    assert!(ui.app().ui_snapshot().status.starts_with("Up and Down set the chance"));
+    tap(&mut ui, Key::Down, Modifiers::platform_shortcut());
+    assert_eq!(chances(&ui), [50, 100, 100]);
+    let _ = ui.hold(Modifiers::ALT);
+    let (from, to) = (
+        Point::new(layout.x(1.0), layout.share_y(0.2)),
+        Point::new(layout.x(2.0), layout.share_y(0.4)),
+    );
+    super::drag(&mut ui, from, to);
+    let _ = ui.hold(Modifiers::NONE);
+    assert_eq!(chances(&ui), [50, 20, 40]);
+    assert_eq!(velocities(&ui), [70; 3]);
+    for _ in 0..3 {
+        undo(&mut ui);
+    }
+    assert_eq!(chances(&ui), [100; 3]);
+    assert!(!can_undo(&ui), "three steps");
+}
+
+/// A note is filled up to its chance, in an outline as large as the note.
+#[test]
+fn a_note_is_filled_up_to_its_chance() {
+    let mut half = note(0.0, 0.0, 2.0);
+    half.chance = 0.5;
+    let mut ui = opened(vec![half]);
+    let bar = super::layout(&mut ui).note(&half);
+    let colour = kudelma_style::DARK.roles.pitch;
+    let quads = ui.painted_quads(kudelma_ui::Layer::Panels);
+    let at = |quad: &&kudelma_ui::paint::Quad| (quad.rect.x - bar.x).abs() < 0.01 && quad.rect.width == bar.width;
+    let outline = quads
+        .iter()
+        .filter(at)
+        .find(|quad| quad.border == colour)
+        .expect("the outline");
+    let filled = quads
+        .iter()
+        .filter(at)
+        .find(|quad| quad.fill == colour)
+        .expect("the fill");
+    assert_eq!(outline.rect.height, bar.height);
+    let inside = bar.height - crate::style::RULE * 2.0;
+    assert!((filled.rect.height - inside * 0.5).abs() < 0.01);
+    let foot = filled.rect.y + filled.rect.height;
+    assert!(
+        (foot - bar.y - bar.height + crate::style::RULE).abs() < 0.01,
+        "from below"
+    );
 }
 
 /// With several notes selected the row says how many, since its fields show one

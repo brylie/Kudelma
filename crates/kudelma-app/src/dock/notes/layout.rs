@@ -81,7 +81,7 @@ pub(super) fn row_height(view: &View, height: f32) -> f32 {
 }
 
 /// How high the notes are in an editor with `height` under its ruler: less the
-/// velocity bars, where there is room for both.
+/// bars, where there is room for both.
 pub(super) fn notes_height(height: f32) -> f32 {
     let below = style::DOCK.below;
     if height >= below * 3.0 { height - below } else { height }
@@ -114,7 +114,7 @@ pub(super) struct Layout {
     pub(super) keys: Rect,
     /// The notes.
     pub(super) notes: Rect,
-    /// The velocity bars under them: no height where there is no room.
+    /// The bars under them: no height where there is no room.
     pub(super) below: Rect,
     from: f32,
     span: f32,
@@ -191,7 +191,7 @@ impl Layout {
         self.middle - (y - self.notes.center_y()) / self.row_height
     }
 
-    /// Where the velocity bars of `notes` are, across. The bars of notes that
+    /// Where the bars of `notes` are, across. The bars of notes that
     /// start together stand side by side, the lowest note first. They stand
     /// closer where the next note starts soon, so none passes its start.
     pub(super) fn bars(&self, notes: &[Note]) -> Vec<f32> {
@@ -210,21 +210,21 @@ impl Layout {
         xs
     }
 
-    /// The room of the velocity bars, less that of a head at each end.
-    fn velocities(&self) -> (f32, f32) {
+    /// The room of the bars, less that of a head at each end.
+    fn bar_room(&self) -> (f32, f32) {
         let head = style::DOCK.head[1];
         (self.below.y + head, (self.below.height - head * 2.0).max(1.0))
     }
 
-    /// How high up the middle of a velocity bar's head is.
-    pub(super) fn velocity_y(&self, velocity: f32) -> f32 {
-        let (top, height) = self.velocities();
-        top + (1.0 - velocity) * height
+    /// Where the middle of the head of a bar is that shows `share`.
+    pub(super) fn share_y(&self, share: f32) -> f32 {
+        let (top, height) = self.bar_room();
+        top + (1.0 - share) * height
     }
 
-    /// The velocity at `y`, from 0 to 1.
-    pub(super) fn velocity(&self, y: f32) -> f32 {
-        let (top, height) = self.velocities();
+    /// The share that a bar with its head at `y` shows, from 0 to 1.
+    pub(super) fn share(&self, y: f32) -> f32 {
+        let (top, height) = self.bar_room();
         (1.0 - (y - top) / height).clamp(0.0, 1.0)
     }
 

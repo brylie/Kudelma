@@ -30,7 +30,7 @@ mod pointer;
 mod strip;
 mod words;
 
-pub(crate) use edits::Nudge;
+pub(crate) use edits::{Below, Nudge};
 pub(crate) use layout::Snap;
 use layout::{HIGHEST, LOWEST};
 
@@ -71,8 +71,10 @@ pub(crate) struct View {
     at: Option<usize>,
     /// True while the arrow keys move the selected notes.
     pub(crate) held: bool,
-    /// The keys are on the velocity bars, and not on the notes.
+    /// The keys are on the bars, and not on the notes.
     pub(super) below: bool,
+    /// What the bars show.
+    pub(super) shows: Below,
     /// The number field that is typed in, and the text.
     draft: Option<(Field, TypedDraft)>,
     /// What a number field changes now.
@@ -93,6 +95,7 @@ impl Default for View {
             at: None,
             held: false,
             below: false,
+            shows: Below::default(),
             draft: None,
             slide: None,
         }
@@ -139,8 +142,10 @@ pub(crate) enum Message {
     },
     /// That drag is over.
     BarsDone,
-    /// The keys go to the velocity bars, or back to the notes.
+    /// The keys go to the bars, or back to the notes.
     Below(bool),
+    /// The bars show this.
+    Shows(Below),
     /// A number field goes to this place on its travel.
     Slide(Field, f32),
     /// The drag of a number field, or its group of keys, is over.
@@ -286,7 +291,7 @@ impl Editor for NoteEditor {
                 Used::Yes
             }
             CustomEvent::Entered { back } => {
-                // From after it, Tab comes to the velocity bars first.
+                // From after it, Tab comes to the bars first.
                 send(out, Message::Below(*back));
                 Used::Yes
             }
@@ -421,13 +426,20 @@ impl App {
     }
 
     /// Shows the phrase from its start, with its notes in the middle: all of
-    /// it, or its first bars. Snap, Hear, and Follow stay as they are.
+    /// it, or its first bars. What the title bar sets stays as it is.
     pub(super) fn fit_notes(&mut self) {
-        let View { snap, hear, follow, .. } = self.session.dock.notes;
+        let View {
+            snap,
+            hear,
+            follow,
+            shows,
+            ..
+        } = self.session.dock.notes;
         let mut view = View {
             snap,
             hear,
             follow,
+            shows,
             ..View::default()
         };
         if let Some(phrase) = self.phrase() {
@@ -518,6 +530,7 @@ impl App {
                 view.below = below;
                 self.hint_at_the_pane();
             }
+            Message::Shows(shows) => self.session.dock.notes.shows = shows,
             Message::Slide(field, position) => self.slide_field(&phrase, field, position),
             Message::Open(field, start) => self.open_field(field, start),
             Message::Type(field, text) => self.type_field(field, text),
@@ -656,7 +669,7 @@ impl App {
         if let Some(note) = (self.session.dock.notes.at).and_then(|at| phrase.notes().get(at)) {
             let said = match nudge {
                 Nudge::Length { .. } => words::length(note.length, phrase.beat()),
-                Nudge::Velocity { .. } => words::velocity(note),
+                Nudge::Share { of, .. } => words::share(of, note),
                 _ => words::moved(note, phrase.bar(), phrase.beat()),
             };
             self.alerts.announce(said);
@@ -711,7 +724,10 @@ impl App {
         let held = phrase.and_then(|phrase| phrase.notes().get(view.at?).copied());
         let Some(note) = held else {
             return if view.below {
-                CanvasHint::Velocities
+                match view.shows {
+                    Below::Velocity => CanvasHint::Velocities,
+                    Below::Chance => CanvasHint::Chances,
+                }
             } else {
                 CanvasHint::Notes
             };
@@ -721,7 +737,7 @@ impl App {
         CanvasHint::HeldNote
     }
 
-    /// True while there is room for the velocity bars.
+    /// True while there is room for the bars.
     pub(super) fn bars_show(&self) -> bool {
         self.under_the_ruler() > self.notes_height()
     }
@@ -731,7 +747,7 @@ impl App {
         layout::notes_height(self.under_the_ruler())
     }
 
-    /// How high the notes and the velocity bars are.
+    /// How high the notes and the bars are.
     fn under_the_ruler(&self) -> f32 {
         let dock = crate::style::DOCK;
         let height = self.dock_height().unwrap_or(dock.min_height);

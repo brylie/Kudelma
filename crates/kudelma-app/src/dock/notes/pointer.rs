@@ -33,9 +33,9 @@ enum Doing {
     Move(usize),
     /// Changes how long they are by this one's end.
     Resize(usize),
-    /// Changes their velocities by this one's bar.
-    Velocity(usize),
-    /// Draws a straight line of velocities.
+    /// Changes their velocities, or their chances, by this one's bar.
+    Bar(usize),
+    /// Draws a straight line of them.
     Ramp,
     /// Moves the end of the loop. It has this many bars now, and had the
     /// second number.
@@ -117,7 +117,7 @@ fn at_end(phrase: &Phrase, layout: &Layout, at: Point) -> bool {
     layout.end_grip(phrase.end()).is_some_and(|grip| grip.contains(at))
 }
 
-/// The note whose velocity bar is under `at`: the nearest one.
+/// The note whose bar is under `at`: the nearest one.
 fn bar_under(phrase: &Phrase, layout: &Layout, at: Point) -> Option<usize> {
     let far = layout.bars(phrase.notes()).into_iter().map(|x| (x - at.x).abs());
     let near = far.enumerate().filter(|(_, far)| *far <= style::DOCK.head[0] * 0.5);
@@ -191,7 +191,7 @@ impl Pointer {
             return match drag.doing {
                 Doing::Move(_) | Doing::Look(_) => Cursor::Grabbing,
                 Doing::Draw | Doing::Resize(_) | Doing::End(..) => Cursor::ResizeHorizontal,
-                Doing::Velocity(_) | Doing::Ramp => Cursor::ResizeVertical,
+                Doing::Bar(_) | Doing::Ramp => Cursor::ResizeVertical,
                 Doing::Box => Cursor::Crosshair,
             };
         }
@@ -348,7 +348,7 @@ impl Pointer {
         Used::Capture
     }
 
-    /// A press among the velocity bars: on one it takes hold of it, and with Alt
+    /// A press among the bars: on one it takes hold of it, and with Alt
     /// anywhere it begins a line of them.
     fn press_below(
         &mut self,
@@ -371,7 +371,7 @@ impl Pointer {
             };
             let notes = chosen.clone();
             send(out, Message::Select { notes, at: Some(note) });
-            (Doing::Velocity(note), chosen)
+            (Doing::Bar(note), chosen)
         } else {
             return Used::Yes;
         };
@@ -426,15 +426,22 @@ impl Pointer {
                 let to = snapped(end + time).max(was.start + step.unwrap_or(edits::SHORTEST).min(was.length));
                 edits::resized(&drag.found, &drag.chosen, to - end)
             }
-            Doing::Velocity(note) => {
+            Doing::Bar(note) => {
                 // The bar goes to the pointer, and the others by as much.
-                let by = layout.velocity(at.y) - drag.found[note].velocity;
-                edits::louder(&drag.found, &drag.chosen, by)
+                let shows = app.session.dock.notes.shows;
+                let by = layout.share(at.y) - shows.of(&drag.found[note]);
+                edits::raised(&drag.found, &drag.chosen, shows, by)
             }
             Doing::Ramp => {
-                let place = |at: Point| (at.x, layout.velocity(at.y));
+                let place = |at: Point| (at.x, layout.share(at.y));
                 let xs = layout.bars(&drag.found);
-                edits::ramped(&drag.found, &xs, place(drag.start), place(at))
+                edits::ramped(
+                    &drag.found,
+                    &xs,
+                    app.session.dock.notes.shows,
+                    place(drag.start),
+                    place(at),
+                )
             }
             Doing::Box => {
                 let area = cut(between(drag.start, at), layout.notes);

@@ -18,6 +18,7 @@ use kudelma_ui::{
     Select, TabStep, Used,
 };
 use kudelma_ui_core::{Cursor, IdKey, Key, KeyEvent, Rect, UiId};
+use notes::Below;
 use notes::fields::Field;
 use std::time::Instant;
 
@@ -59,6 +60,11 @@ pub(crate) fn hear_id() -> UiId {
 /// The switch of Follow.
 pub(crate) fn follow_id() -> UiId {
     dock_id().with("follow")
+}
+
+/// The two-way box that chooses what the bars show.
+pub(crate) fn below_id() -> UiId {
+    dock_id().with("below")
 }
 
 /// Its Close button.
@@ -128,7 +134,7 @@ pub(crate) enum Message {
     Height(f32),
     /// Move the focus along the title bar, backwards when true.
     Along(bool),
-    /// Tab inside the editor: the keys go to the velocity bars, or back to the
+    /// Tab inside the editor: the keys go to the bars, or back to the
     /// notes.
     Bars(bool),
     /// What the note editor asks.
@@ -156,6 +162,7 @@ struct Model {
     choices: Vec<String>,
     chosen: Option<usize>,
     snap: usize,
+    shows: Below,
     hear: bool,
     follow: bool,
     length: Option<notes::fields::Model>,
@@ -225,6 +232,7 @@ impl App {
             chosen: tiles.iter().position(|(id, _)| Some(*id) == self.session.dock.shown),
             choices: tiles.into_iter().map(|(_, name)| name).collect(),
             snap: self.session.dock.notes.snap.place(),
+            shows: self.session.dock.notes.shows,
             hear: self.session.dock.notes.hear,
             follow: self.session.dock.notes.follow,
             length: self.field_model(Field::Loop),
@@ -243,6 +251,7 @@ impl App {
                 list_id(),
                 Field::Loop.id(),
                 snap_id(),
+                below_id(),
                 hear_id(),
                 follow_id(),
                 close_id(),
@@ -270,14 +279,14 @@ impl App {
     }
 
     /// Where Tab goes from a part of the dock: the edge, the title bar as one
-    /// stop (the WAI-ARIA toolbar pattern), the notes, their velocity bars, each
+    /// stop (the WAI-ARIA toolbar pattern), the notes, their bars, each
     /// number field, and round again to the next region.
     pub(crate) fn dock_tab(&self, from: &UiId, back: bool) -> Option<TabStep<AppMessage>> {
         if !from.is_under(&dock_id()) {
             return None;
         }
         let inside = from.is_under(&editor_id());
-        // The notes and their velocity bars are two stops of one element.
+        // The notes and their bars are two stops of one element.
         if inside && self.session.dock.notes.below == back && (back || self.bars_show()) {
             return Some(TabStep::Send(AppMessage::Dock(Message::Bars(!back))));
         }
@@ -321,6 +330,12 @@ impl App {
             Message::Close
         } else if *id == hear_id() {
             Message::Notes(notes::Message::Hear)
+        } else if *id == below_id() {
+            let shows = self.session.dock.notes.shows;
+            Message::Notes(notes::Message::Shows(match shows {
+                Below::Velocity => Below::Chance,
+                Below::Chance => Below::Velocity,
+            }))
         } else if *id == follow_id() {
             Message::Notes(notes::Message::Follow)
         } else {
@@ -342,7 +357,8 @@ impl App {
         }
     }
 
-    /// Left and Right move along the title bar.
+    /// Left and Right move along the title bar. Up and Down pick the first and the
+    /// second choice of a two-way box.
     pub(crate) fn dock_panel_key(&self, id: &UiId, key: &KeyEvent) -> Option<AppMessage> {
         let KeyEvent::Pressed { key, modifiers, .. } = key else {
             return None;
@@ -350,6 +366,14 @@ impl App {
         let back = match key {
             Key::Left => true,
             Key::Right => false,
+            Key::Up | Key::Down if modifiers.none() && *id == below_id() => {
+                let shows = if *key == Key::Up {
+                    Below::Velocity
+                } else {
+                    Below::Chance
+                };
+                return Some(AppMessage::Dock(Message::Notes(notes::Message::Shows(shows))));
+            }
             _ => return None,
         };
         (modifiers.none() && self.dock_title_stops().contains(id)).then_some(AppMessage::Dock(Message::Along(back)))
@@ -518,6 +542,10 @@ fn build(model: &Model) -> Element {
         ),
         Element::text("Snap", style::CONTROL_TEXT).colour(style::TEXT_DIM),
         list("Snap", snaps, Some(model.snap), "snap", dock.snap),
+        Element::text("Below", style::CONTROL_TEXT).colour(style::TEXT_DIM),
+        crate::two_way::two_way("Below", Below::NAMES, model.shows == Below::Chance, dock.two_way)
+            .key("below")
+            .takes_first([Key::Left, Key::Right, Key::Up, Key::Down]),
         crate::switch::switch(style::SWITCH_LOOK, "Hear", "Hear", model.hear)
             .key("hear")
             .takes_first([Key::Left, Key::Right]),

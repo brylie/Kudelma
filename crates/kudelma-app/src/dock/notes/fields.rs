@@ -1,7 +1,8 @@
 //! The number fields of the note editor (note-editor.md, Number fields): the
-//! loop's Length in the title bar, and the note, start, length, and velocity of
-//! the selected notes under the notes. A drag, the keys, and typing change them.
+//! loop's Length in the title bar, and the note, start, length, velocity,
+//! and chance of the selected notes under the notes. A drag, the keys, and typing change them.
 
+use super::edits::Below;
 use super::layout::{HIGHEST, LOWEST};
 use super::{Message, Phrase, SEMITONES, View, edits};
 use crate::dock::{Message as DockMessage, dock_id};
@@ -41,6 +42,8 @@ pub(crate) enum Field {
     Length,
     /// How loud they are.
     Velocity,
+    /// How often they play.
+    Chance,
 }
 
 /// What a drag or a group of keys on a field changes, while it goes on.
@@ -75,10 +78,17 @@ pub(crate) struct Model {
 
 impl Field {
     /// The fields of the selected notes, in their order.
-    pub(crate) const OF_NOTES: [Self; 4] = [Self::Note, Self::Start, Self::Length, Self::Velocity];
+    pub(crate) const OF_NOTES: [Self; 5] = [Self::Note, Self::Start, Self::Length, Self::Velocity, Self::Chance];
 
     /// Every field.
-    const ALL: [Self; 5] = [Self::Loop, Self::Note, Self::Start, Self::Length, Self::Velocity];
+    const ALL: [Self; 6] = [
+        Self::Loop,
+        Self::Note,
+        Self::Start,
+        Self::Length,
+        Self::Velocity,
+        Self::Chance,
+    ];
 
     /// Its key in the dock.
     fn key(self) -> &'static str {
@@ -88,6 +98,7 @@ impl Field {
             Self::Start => "note-start",
             Self::Length => "note-length",
             Self::Velocity => "note-velocity",
+            Self::Chance => "note-chance",
         }
     }
 
@@ -108,6 +119,7 @@ impl Field {
             Self::Note => "Note",
             Self::Start => "Start",
             Self::Velocity => "Velocity",
+            Self::Chance => "Chance",
         }
     }
 
@@ -127,7 +139,7 @@ impl Field {
             Self::Note => "Type a note, as C4",
             Self::Start => "Type a bar, a beat and a sixteenth, as 2.1.3",
             Self::Length => "Type a note length, as 1/8, or a number of beats",
-            Self::Velocity => "Type a number from 0 to 100",
+            Self::Velocity | Self::Chance => "Type a number from 0 to 100",
         }
     }
 
@@ -142,6 +154,7 @@ impl Field {
             Self::Start => note.start,
             Self::Length => note.length,
             Self::Loop | Self::Velocity => note.velocity,
+            Self::Chance => note.chance,
         })
     }
 
@@ -151,7 +164,7 @@ impl Field {
             Self::Loop => (1.0, phrase.most as f32),
             Self::Note => (LOWEST, HIGHEST),
             Self::Start | Self::Length => (0.0, phrase.most as f32 * phrase.bar()),
-            Self::Velocity => (0.0, 1.0),
+            Self::Velocity | Self::Chance => (0.0, 1.0),
         }
     }
 
@@ -164,7 +177,7 @@ impl Field {
                 let step = view.snap.step(phrase.bar(), phrase.beat());
                 (step.unwrap_or(edits::FREE_STEP), phrase.bar(), true)
             }
-            Self::Velocity => (0.01, 0.1, true),
+            Self::Velocity | Self::Chance => (0.01, 0.1, true),
         }
     }
 
@@ -176,7 +189,7 @@ impl Field {
             Self::Note => kudelma_core::note_text(value / SEMITONES),
             Self::Start => start_text(value, phrase.bar(), phrase.beat()),
             Self::Length => length_text(value, phrase.beat()),
-            Self::Velocity => kudelma_core::percent_text(value),
+            Self::Velocity | Self::Chance => kudelma_core::percent_text(value),
         }
     }
 
@@ -191,7 +204,7 @@ impl Field {
             Self::Note => kudelma_core::read_note_name(text),
             Self::Start => read_start(text, phrase.bar(), phrase.beat()),
             Self::Length => read_length(text, phrase.beat()),
-            Self::Velocity => number(text.trim_end_matches('%')).map(|percent| percent / 100.0),
+            Self::Velocity | Self::Chance => number(text.trim_end_matches('%')).map(|percent| percent / 100.0),
         };
         let (least, most) = self.range(phrase);
         value.filter(|value| (least..=most).contains(value))
@@ -206,7 +219,8 @@ impl Field {
             Self::Note => edits::moved(notes, chosen, 0.0, value - now.pitch * SEMITONES),
             Self::Start => edits::moved(notes, chosen, value - now.start, 0.0),
             Self::Length => edits::resized(notes, chosen, value - now.length),
-            Self::Velocity => edits::louder(notes, chosen, value - now.velocity),
+            Self::Velocity => edits::raised(notes, chosen, Below::Velocity, value - now.velocity),
+            Self::Chance => edits::raised(notes, chosen, Below::Chance, value - now.chance),
         }
     }
 
@@ -214,7 +228,7 @@ impl Field {
     fn rounded(self, value: f32) -> f32 {
         match self {
             Self::Loop | Self::Note => value.round(),
-            Self::Start | Self::Length | Self::Velocity => (value * PARTS).round() / PARTS,
+            Self::Start | Self::Length | Self::Velocity | Self::Chance => (value * PARTS).round() / PARTS,
         }
     }
 }
@@ -303,7 +317,7 @@ pub(crate) fn element(model: &Model) -> Element {
     }
     let [value, least, most, step] = model.number;
     let share = |part: f32| part / (most - least);
-    let throw = if field == Field::Velocity {
+    let throw = if matches!(field, Field::Velocity | Field::Chance) {
         style::PANELS.value_throw
     } else {
         style::DOCK.pull / share(step)

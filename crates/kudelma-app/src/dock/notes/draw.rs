@@ -68,7 +68,7 @@ pub(super) fn paint(app: &App, bounds: Rect, over: Option<Point>, boxed: Option<
     if let Some(area) = boxed {
         selection_box(area, painter);
     }
-    velocities(&phrase, view, &layout, |at| now.sounds(at), on, painter);
+    below_bars(&phrase, view, &layout, |at| now.sounds(at), on, painter);
     ruler(&phrase, &layout, bounds, painter);
     if let Some(loop_strip) = Strip::new(&phrase, &layout, view) {
         strip(&phrase, &loop_strip, |at| now.sounds(at), painter);
@@ -242,10 +242,10 @@ fn end_grip(phrase: &Phrase, layout: &Layout, painter: &mut dyn TextPainter) {
     }
 }
 
-/// The velocity bars under the notes: a stem as high as the note is loud, with
-/// a head. A selected note's head has a ring, as the note has, and the one the
+/// The bars under the notes: a stem as high as the note is loud, or as its
+/// chance is, with a head. A selected note's head has a ring, as the note has, and the one the
 /// keys are `on` the ring of the focus.
-fn velocities(
+fn below_bars(
     phrase: &Phrase,
     view: &View,
     layout: &Layout,
@@ -273,8 +273,8 @@ fn velocities(
         Size::new(layout.keys.width, below.height),
     );
     painter.quad(fill(left, style::DOCK_FILL, 0.0));
-    for (words, velocity) in [("100", 1.0), ("0", 0.0)] {
-        let y = layout.velocity_y(velocity);
+    for (words, share) in [("100", 1.0), ("0", 0.0)] {
+        let y = layout.share_y(share);
         let half = style::SMALL_TEXT.size * 0.5;
         let y = y.clamp(below.y + half, below.y + below.height - half);
         let at = Point::new(left.x + left.width - style::SPACE_SMALL, y);
@@ -294,7 +294,7 @@ fn velocities(
             };
             let silent = note.start >= phrase.end();
             let colour = if silent { colour.faded(style::DOCK.past) } else { colour };
-            let (x, y) = (x.round(), layout.velocity_y(note.velocity).round());
+            let (x, y) = (x.round(), layout.share_y(view.shows.of(note)).round());
             let body = Rect::new(
                 Point::new(x - stem * 0.5, y),
                 Size::new(stem, below.y + below.height - y),
@@ -455,6 +455,25 @@ fn note_bar(layout: &Layout, note: &Note, shown: Shown, painter: &mut dyn TextPa
                 arrow(tip, way, size, ring, layout.notes, painter);
             }
         }
+    }
+    if note.chance < 1.0 {
+        // Filled up to its chance, so half full plays half the time.
+        painter.quad(Quad {
+            border: colour,
+            border_width: style::RULE,
+            ..fill(rect, DARK.surfaces.slot, radius)
+        });
+        // Inside its edge, so a low chance does not go behind the edge.
+        let up = (whole.height - style::RULE * 2.0) * note.chance;
+        let filled = Rect::new(
+            Point::new(rect.x, whole.y + whole.height - style::RULE - up),
+            Size::new(rect.width, up),
+        );
+        if let Some(filled) = cut(filled, rect) {
+            painter.quad(fill(filled, colour, radius.min(up * 0.5)));
+        }
+        // Its name would stand half on the fill and half beside it.
+        return;
     }
     painter.quad(fill(rect, colour, radius));
     let name = kudelma_core::note_text(note.pitch);

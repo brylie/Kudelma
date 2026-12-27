@@ -6348,6 +6348,16 @@
           }
         }
       },
+      "two_way": {
+        "$type": "dimension",
+        "$value": { "value": 104, "unit": "px" },
+        "$description": "The width of a two-way box in the title bar.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
       "fields": {
         "$type": "dimension",
         "$value": { "value": 36, "unit": "px" },

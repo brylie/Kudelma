@@ -161,6 +161,7 @@ mod time_traces;
 mod timers;
 mod toolbar;
 mod tuning_import;
+mod two_way;
 #[cfg(test)]
 mod two_way_tests;
 mod ui_ids;

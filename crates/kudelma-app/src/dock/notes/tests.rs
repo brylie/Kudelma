@@ -519,7 +519,7 @@ fn hear_follows_the_keys_and_its_switch() {
 fn head(ui: &mut Ui, at: usize) -> Point {
     let notes = notes_of(ui, 1);
     let layout = layout(ui);
-    Point::new(layout.bars(&notes)[at], layout.velocity_y(notes[at].velocity))
+    Point::new(layout.bars(&notes)[at], layout.share_y(notes[at].velocity))
 }
 
 /// The velocities of the phrase, in hundredths.
@@ -535,7 +535,7 @@ fn a_drag_of_a_velocity_bar_sets_it() {
     let mut ui = opened(vec![note(0.0, 0.0, 1.0), note(4.0, 0.0, 1.0)]);
     let before = phrase(&ui);
     let from = head(&mut ui, 1);
-    let to = layout(&mut ui).velocity_y(0.2);
+    let to = layout(&mut ui).share_y(0.2);
     drag(&mut ui, from, Point::new(from.x, to));
     assert_eq!(velocities(&ui), [70, 20]);
     assert_eq!(phrase(&ui), before);
@@ -552,7 +552,7 @@ fn the_selected_velocities_change_together() {
     let _ = ui.hold(Modifiers::NONE);
     let _ = ui.redraw();
     let from = head(&mut ui, 0);
-    let to = layout(&mut ui).velocity_y(0.5);
+    let to = layout(&mut ui).share_y(0.5);
     drag(&mut ui, from, Point::new(from.x, to));
     assert_eq!(velocities(&ui), [50, 50, 70]);
 }
@@ -563,8 +563,8 @@ fn alt_draws_a_ramp_of_velocities() {
     let mut ui = opened((0..5_u8).map(|at| note(0.0, f32::from(at), 1.0)).collect());
     let layout = layout(&mut ui);
     let (from, to) = (
-        Point::new(layout.x(1.0), layout.velocity_y(0.2)),
-        Point::new(layout.x(3.0), layout.velocity_y(1.0)),
+        Point::new(layout.x(1.0), layout.share_y(0.2)),
+        Point::new(layout.x(3.0), layout.share_y(1.0)),
     );
     let _ = ui.hold(Modifiers::ALT);
     drag(&mut ui, from, to);

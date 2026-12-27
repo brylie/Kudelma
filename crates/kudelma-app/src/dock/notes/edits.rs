@@ -18,7 +18,47 @@ pub(super) const FINER: f32 = 10.0;
 /// The step of a key while Snap is off, in quarter notes.
 pub(super) const FREE_STEP: f32 = 0.25;
 
-/// How far a key moves a velocity, as on every number box: 1%, with Shift a
+/// What the bars under the notes show, and what they and their keys change.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub(crate) enum Below {
+    /// How loud each note is.
+    #[default]
+    Velocity,
+    /// How often each note plays.
+    Chance,
+}
+
+impl Below {
+    /// The names of both, in the order of their box.
+    pub(crate) const NAMES: [&'static str; 2] = ["Velocity", "Chance"];
+
+    /// Its name.
+    pub(crate) fn name(self) -> &'static str {
+        Self::NAMES[usize::from(self == Self::Chance)]
+    }
+
+    /// Its value of `note`, from 0 to 1.
+    pub(super) fn of(self, note: &Note) -> f32 {
+        match self {
+            Self::Velocity => note.velocity,
+            Self::Chance => note.chance,
+        }
+    }
+
+    /// `note` with `value` for it, from 0 to 1.
+    fn with(self, note: &Note, value: f32) -> Note {
+        let value = value.clamp(0.0, 1.0);
+        match self {
+            Self::Velocity => Note {
+                velocity: value,
+                ..*note
+            },
+            Self::Chance => Note { chance: value, ..*note },
+        }
+    }
+}
+
+/// How far a key moves a velocity or a chance, as on every number box: 1%, with Shift a
 /// tenth of that, and with Ctrl (Cmd on a Mac) 10%.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Hundredths {
@@ -42,9 +82,11 @@ pub(crate) enum Nudge {
     },
     /// This many rows up.
     Rows(i8),
-    /// Louder, or quieter with `back`.
-    Velocity {
-        /// Quieter.
+    /// The bars up, or down with `back`.
+    Share {
+        /// Which bars.
+        of: Below,
+        /// Down.
         back: bool,
         /// How many hundredths.
         by: Hundredths,
@@ -141,18 +183,16 @@ pub(super) fn resized(notes: &[Note], chosen: &BTreeSet<usize>, by: f32) -> Vec<
     })
 }
 
-/// `notes` with the velocity of the `chosen` ones `by` more, each from 0 to 1.
-pub(super) fn louder(notes: &[Note], chosen: &BTreeSet<usize>, by: f32) -> Vec<Note> {
-    changed(notes, chosen, |note| Note {
-        velocity: (note.velocity + by).clamp(0.0, 1.0),
-        ..*note
-    })
+/// `notes` with the velocity or the chance of the `chosen` ones `by` more, each
+/// from 0 to 1.
+pub(super) fn raised(notes: &[Note], chosen: &BTreeSet<usize>, of: Below, by: f32) -> Vec<Note> {
+    changed(notes, chosen, |note| of.with(note, of.of(note) + by))
 }
 
-/// `notes` with the velocities of those whose bar is between two places on a
-/// straight line from one to the other. A place is an x and a velocity, and
+/// `notes` with the velocities, or the chances, of those whose bar is between two places on a
+/// straight line from one to the other. A place is an x and a share, and
 /// `xs` are where the bars are.
-pub(super) fn ramped(notes: &[Note], xs: &[f32], from: (f32, f32), to: (f32, f32)) -> Vec<Note> {
+pub(super) fn ramped(notes: &[Note], xs: &[f32], of: Below, from: (f32, f32), to: (f32, f32)) -> Vec<Note> {
     let (left, right) = if from.0 <= to.0 { (from, to) } else { (to, from) };
     let wide = right.0 - left.0;
     let each = notes.iter().zip(xs);
@@ -161,10 +201,7 @@ pub(super) fn ramped(notes: &[Note], xs: &[f32], from: (f32, f32), to: (f32, f32
             return *note;
         }
         let share = if wide > 0.0 { (x - left.0) / wide } else { 1.0 };
-        Note {
-            velocity: (left.1 + (right.1 - left.1) * share).clamp(0.0, 1.0),
-            ..*note
-        }
+        of.with(note, left.1 + (right.1 - left.1) * share)
     })
     .collect()
 }
@@ -185,13 +222,13 @@ pub(super) fn nudged(notes: &[Note], chosen: &BTreeSet<usize>, nudge: Nudge, ste
     match nudge {
         Nudge::Time { back, fine } => moved(notes, chosen, by(back, fine), 0.0),
         Nudge::Rows(rows) => moved(notes, chosen, 0.0, f32::from(rows)),
-        Nudge::Velocity { back, by } => {
+        Nudge::Share { of, back, by } => {
             let by = match by {
                 Hundredths::Tenth => 0.001,
                 Hundredths::One => 0.01,
                 Hundredths::Ten => 0.1,
             };
-            louder(notes, chosen, if back { -by } else { by })
+            raised(notes, chosen, of, if back { -by } else { by })
         }
         Nudge::Length { back, fine } => resized(notes, chosen, by(back, fine)),
     }
