@@ -156,3 +156,118 @@ fn a_grid_s_rows_show_their_crossings_whole_and_apart() {
         );
     }
 }
+
+/// A name longer than the column, as a player can give a sub-patch.
+const LONG: &str = "Slow evening chorus with a soft and rather distant tail";
+
+/// A patch whose inspectors all have [`LONG`] names: a select (1) with two
+/// members, a stack (2) that exposes and spreads a cutoff, an LFO (3) and
+/// a module this version does not have (7) that modulate a filter (4), and
+/// a slot (5) whose part is a sub-patch (6). A Send (8) has a long text.
+fn long_names() -> String {
+    r#"Patch(version: 1, metadata: Metadata(name: "Long names"), subpatches: {
+        "one": SubPatch(metadata: Metadata(name: "NAME"), modules: [
+            PatchModule(id: 1, kind: "core.osc.oscillator@1"),
+            PatchModule(id: 2, kind: "core.struct.output@1", label: Some("out")),
+        ], cables: [PatchCable(from: (1, "out"), to: (2, "in"))]),
+        "two": SubPatch(metadata: Metadata(name: "NAME 2")),
+        "select": SubPatch(metadata: Metadata(name: "NAME"), mode: Select, members: [1, 2], modules: [
+            PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("one")),
+            PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("two")),
+        ]),
+        "stack": SubPatch(metadata: Metadata(name: "NAME"), mode: Stack, copies: 2, modules: [
+            PatchModule(id: 1, kind: "core.filter.multimode@2"),
+        ], exposed: [Exposed(name: "NAME", module: 1, param: "cutoff")], spread: {"NAME": 0.5}),
+        "part": SubPatch(metadata: Metadata(name: "NAME"), modules: [
+            PatchModule(id: 1, kind: "core.struct.input@1", label: Some("in")),
+            PatchModule(id: 2, kind: "core.filter.gentle@1"),
+            PatchModule(id: 3, kind: "core.struct.output@1", label: Some("out")),
+        ], cables: [
+            PatchCable(from: (1, "out"), to: (2, "in")),
+            PatchCable(from: (2, "low_pass"), to: (3, "in")),
+        ], exposed: [Exposed(name: "cutoff", module: 2, param: "cutoff")], roles: ["core.role.filter@1"]),
+    }, modules: [
+        PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("select")),
+        PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("stack")),
+        PatchModule(id: 3, kind: "core.mod.lfo@1", label: Some("NAME")),
+        PatchModule(id: 4, kind: "core.filter.multimode@2", label: Some("NAME")),
+        PatchModule(id: 5, kind: "core.struct.slot@1", label: Some("NAME"),
+            slot: Some(Slot(role: "core.role.filter@1", part: Some(6)))),
+        PatchModule(id: 6, kind: "core.struct.subpatch@1", subpatch: Some("part")),
+        PatchModule(id: 7, kind: "future.effect@1", label: Some("NAME"), params: {"amount": 0.5}),
+        PatchModule(id: 8, kind: "core.route.send@1", data: {"name": Text("WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW")}),
+    ],
+    modulation: [
+        PatchModulation(source: (3, "out"), target: (4, "cutoff"), depth: 0.5),
+        PatchModulation(source: (7, "out"), target: (4, "resonance"), depth: 0.5),
+    ],
+    midi: [PatchMidiMapping(target: (4, "cutoff"), channel: 0, controller: 74)])"#
+        .replace("NAME", LONG)
+}
+
+/// The faults in the inspector's column as it is laid out, not as it is
+/// cut: each part with a UI ID that ends past the column's margin, and each
+/// line of text that is painted past it. The column has one width, 280 px,
+/// so that is its narrowest too.
+fn past_the_edge(ui: &mut Ui) -> Vec<String> {
+    let _ = ui.redraw();
+    ui.lay_out_panels();
+    let column = ui.runtime().bounds(&inspector_id()).expect("the column");
+    let edge = column.x + column.width - CONTENT_PADDING;
+    let tree = ui.a11y_tree();
+    let mut out: Vec<String> = (tree.parts_under(&inspector_id()).iter())
+        // The scroll view is the column itself.
+        .filter(|id| id.keys().len() > inspector_id().keys().len() + 1)
+        .filter_map(|id| {
+            let at = ui.runtime().bounds(id)?;
+            (at.x + at.width > edge + 0.5).then(|| format!("{id} ends at {} past {edge}", at.x + at.width))
+        })
+        .collect();
+    out.sort();
+    let texts = ui.painted_texts(kudelma_ui::Layer::Panels);
+    out.extend(
+        (texts.into_iter())
+            // The status bar runs under the column.
+            .filter(|(_, at)| at.x >= column.x && at.y < column.y + column.height)
+            .filter(|(_, at)| at.x + at.width > edge + 0.5)
+            .map(|(words, at)| format!("the words {words:?} end at {} past {edge}", at.x + at.width)),
+    );
+    out
+}
+
+/// The inspector of each kind of tile, with names longer than the column,
+/// keeps every part of every row inside the column: a select's member rows,
+/// with Remove at their end, a stack's spread, a module's name and Help, a
+/// modulation card, what an LFO drives, a MIDI mapping with and without
+/// MIDI learn, a slot's Part list, and an unknown module's links
+/// (visual-system.md, The inspector: the label gives way first).
+#[test]
+fn a_long_name_pushes_no_part_past_the_columns_edge() {
+    let mut ui = Ui::with_app(crate::tests::app_with_text(&long_names()));
+    ui.app_mut().a11y_event(crate::a11y::Event::Activated);
+    let tiles = [
+        (1, "select", "members"),
+        (2, "stack", "spread"),
+        (3, "LFO", "drives"),
+        (4, "filter", "param/resonance/assignment"),
+        (5, "slot", "part"),
+        (7, "unknown", "link/assignment"),
+        (8, "Send", "data/name/apply"),
+    ];
+    let mut faults = Vec::new();
+    for learn in [false, true] {
+        if learn {
+            ui.send(Message::Learn(crate::learn::Message::Toggle));
+        }
+        for (module, what, shows) in tiles {
+            ui.send(Message::Canvas(CanvasEvent::Select(vec![module])));
+            let past = past_the_edge(&mut ui);
+            faults.extend(past.into_iter().map(|part| format!("{what}, learn {learn}: {part}")));
+            // The row the case is about is there, so no case passes empty.
+            // MIDI learn hides the modulation cards.
+            let row = ids::part(&ids::panel(module), shows);
+            assert!(learn || ui.a11y_tree().has_part_under(&row), "{what}: {row} is shown");
+        }
+    }
+    assert!(faults.is_empty(), "{}", faults.join("\n"));
+}

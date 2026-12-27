@@ -618,12 +618,15 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         "Bars, Bells, Bowed String, Cymbal, Drum, Plucked String, Shaker, and String Section"
     );
     assert_eq!(faces[6], 1, "the Envelope");
-    assert_eq!(faces[7], 3, "the Transport, the Counter, and Clock Divide");
+    assert_eq!(faces[7], 4, "the Transport, the Counter, Clock Divide, and Phase Span");
     assert_eq!(
         faces[8], 7,
         "the LFO, Phase Mirror, the Oscillator, the Additive, Wavetable, Subharmonic, and Bit Reducer"
     );
-    assert_eq!(faces[9], 5, "Compare, Slew, Sample and Hold, Random, and Multiply");
+    assert_eq!(
+        faces[9], 6,
+        "Compare, Slew, Sample and Hold, Random, Multiply, and Clock to Phase"
+    );
     assert_eq!(faces[10], 3, "the Dynamics, the Drive, and the Wave Shaper");
     assert_eq!(faces[18], 1, "the Ring Modulator");
     assert_eq!(faces[19], 1, "Noise");

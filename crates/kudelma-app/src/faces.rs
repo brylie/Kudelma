@@ -226,9 +226,12 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         // One row: what the picture shows, and how long it is
         // (module-faces.md, The note picture).
         FaceDraw::Notes(_) => (kudelma_canvas::Archetype::Notes, 1),
-        // No readouts: the knobs under it show every value
-        // (module-faces.md, The time trace).
-        FaceDraw::TimeTrace(d) => (kudelma_canvas::Archetype::TimeTrace { lane: d.has_lane() }, 0),
+        // One row where it says a clock's gap, and else no readouts: the
+        // knobs under it show every value (module-faces.md, The time trace).
+        FaceDraw::TimeTrace(d) => (
+            kudelma_canvas::Archetype::TimeTrace { lane: d.has_lane() },
+            u8::from(d.gap.is_some()),
+        ),
         FaceDraw::Split(_) => (kudelma_canvas::Archetype::Split, readout_rows(d, face, width)),
         FaceDraw::Slopes(_) => (kudelma_canvas::Archetype::Slopes, 0),
         FaceDraw::Sweep(_) => (kudelma_canvas::Archetype::Sweep, readout_rows(d, face, width)),

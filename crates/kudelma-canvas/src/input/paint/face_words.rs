@@ -7,6 +7,35 @@ use kudelma_ui::paint::{Align, TextPainter};
 use kudelma_ui_core::{Point, Rect};
 
 impl CanvasModel<'_> {
+    /// The legend's names, each after its line sample, in its output's own place
+    /// (module-faces.md, SVF's responses, H3).
+    pub(super) fn paint_legend(
+        &self,
+        (face, value, layout): (
+            &crate::face::FaceView,
+            &crate::face::FaceValue,
+            &crate::face::FaceLayout,
+        ),
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        for (index, slot) in crate::face::shown_slots(face, value) {
+            let Some(at) = layout.legend_slot(index) else { continue };
+            let indent = crate::face::LEGEND_SAMPLE + crate::face::LEGEND_GAP;
+            let width = (at.width - indent).max(0.0);
+            painter.text(&one_line(
+                &crate::scene::fit_label(&slot.name, width, super::LABEL_SIZE),
+                label_px,
+                width * zoom,
+                Align::Left,
+                to_screen(Point::new(at.x + indent, at.center_y())),
+                self.style.surfaces.text,
+                clip,
+            ));
+        }
+    }
+
     /// A waveform face's words, dim, in the row under the picture: where a
     /// slow cycle is now or the module's own readout at the left, and its
     /// voices' notes or its table at the right (module-faces.md, The Waveform face, The row of words).
@@ -233,6 +262,30 @@ impl CanvasModel<'_> {
         ));
     }
 
+    /// The gap between two clocks, under the lane, where the trace follows
+    /// one (module-faces.md, A clock's gap).
+    pub(super) fn paint_gap_words(
+        &self,
+        gap: &crate::time_trace::Gap,
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let Some(row) = layout.readouts else {
+            return;
+        };
+        painter.text(&one_line(
+            &gap.words(),
+            label_px,
+            layout.plot.width * zoom,
+            Align::Left,
+            to_screen(Point::new(layout.plot.x, row.center_y())),
+            self.style.surfaces.text,
+            clip,
+        ));
+    }
+
     /// A bar face's words: the bar at the left, and the beat at the right
     /// at the badge's size (module-faces.md, The bar form).
     pub(super) fn paint_bar_words(
@@ -245,7 +298,8 @@ impl CanvasModel<'_> {
         painter: &mut dyn TextPainter,
     ) {
         let [(bar, left), (beat, right)] = crate::face::bar::words(layout, picture, live, self.style);
-        let room = layout.plot.width * 0.5 * zoom;
+        // The left words have the whole row where none stand at the right.
+        let room = layout.plot.width * if beat.is_empty() { 1.0 } else { 0.5 } * zoom;
         painter.text(&one_line(
             &bar,
             label_px,

@@ -3,11 +3,11 @@
 //! (docs/design/clock.md, Clock to phase).
 
 use super::cycle::{CycleStart, FIRED, fired_light, trigger_port};
-use super::ring_face;
 use kudelma_core::signal::{EdgeDetector, trigger};
 use kudelma_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, FaceSpec, Module, ModuleDescriptor, ModuleRole, Panel,
-    PortDefault, PortIo, PortSpec, ProcessContext, RingForm, SignalType, Widget,
+    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Module,
+    ModuleDescriptor, ModuleRole, Panel, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, TraceDraw,
+    TraceFrom, TraceLine, Widget, no_marks,
 };
 use kudelma_dsp::phase::fraction;
 
@@ -54,9 +54,9 @@ pub static FROM_CLOCK: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(FromClock::default())),
     panel: Panel::new(
         11,
-        4,
+        6,
         &[
-            Widget::face(0, 0, 11, 4, &FROM_CLOCK_FACE),
+            Widget::face(0, 0, 11, 6, &FROM_CLOCK_FACE),
             Widget::light(0, 0, "running").beside("running"),
             fired_light(),
         ],
@@ -70,24 +70,41 @@ pub static FROM_CLOCK: ModuleDescriptor = ModuleDescriptor {
             range: DisplayRange::UNIT,
             text: None,
         },
+        DisplaySpec {
+            name: "gap",
+            label: "Gap",
+            description: "The time between the last two clocks. 0 while no clock runs, and -1 while only one has come.",
+            kind: DisplayKind::Level,
+            range: DisplayRange {
+                min: -1.0,
+                max: 10.0,
+                unit: "s",
+                format: DisplayFormat::Number { decimals: 3 },
+            },
+            text: None,
+        },
         FIRED,
     ],
     data: &[],
     roles: &[],
 };
 
-/// Clock to Phase's face: one ring, the phase it makes, which says when the
-/// clock has stopped (module-faces.md, Which phase ring is which).
-static FROM_CLOCK_FACE: FaceSpec = ring_face(
-    &[],
-    RingForm::One {
-        output: "phase",
-        words: "Cycle phase",
-        from_transport: false,
-        running: Some("running"),
-        follows: None,
-    },
-);
+/// Clock to Phase's face: the phase it makes over the clocks that come in,
+/// and the gap it measured between two (module-faces.md, A clock's gap).
+static FROM_CLOCK_FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::TimeTrace,
+    handles: &[],
+    reads: &["gap"],
+    mode: None,
+    draws: FaceDraw::TimeTrace(TraceDraw {
+        lines: &[TraceLine::output("phase"), TraceLine::lane(TraceFrom::Input("clock"))],
+        // A tenth of the cycle at each end, so the line stands clear of the
+        // plot's edges.
+        range: Some(|_| [-0.1, 1.1]),
+        marks: no_marks,
+        gap: Some("gap"),
+    }),
+};
 
 /// State for `core.phase.from-clock`. Time is a count of samples, so the output
 /// is the same at any block size.
@@ -102,6 +119,8 @@ struct FromClock {
     /// The output phase, which holds where it is when the clock stops.
     phase: f32,
     start: CycleStart,
+    /// The gap the face says, in seconds ([`TraceDraw::gap`]).
+    gap: f32,
 }
 
 impl FromClock {
@@ -137,7 +156,7 @@ impl Module for FromClock {
         kudelma_core::copy_state(self, other)
     }
 
-    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+    fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let ([clock], [phase, running, trigger_out]) = io.split::<1, 3>();
         for (((phase, running), trigger_out), &clock) in phase.iter_mut().zip(running).zip(trigger_out).zip(clock) {
             let fired = self.edge.rising(clock);
@@ -147,11 +166,17 @@ impl Module for FromClock {
             // The first clock has no period yet, so it starts no cycle.
             *trigger_out = self.start.fire(fired && self.period.is_some());
         }
+        self.gap = match (self.since, self.period) {
+            (Some(_), Some(period)) => (period as f64 / f64::from(ctx.sample_rate)) as f32,
+            (Some(_), None) => -1.0,
+            (None, _) => 0.0,
+        };
     }
 
     fn displays(&self, values: &mut [f32]) {
         values[0] = trigger(self.period.is_some());
-        values[1] = self.start.shown();
+        values[1] = self.gap;
+        values[2] = self.start.shown();
     }
 
     fn reset(&mut self) {

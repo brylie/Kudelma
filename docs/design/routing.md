@@ -47,7 +47,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 | Output | `out` |
 | Parameters | `mute`: Off (default), On. `fade_out` ("Fade out") and `fade_in` ("Fade in"): each 0 to 30 s, default 0.005 s, on the time mapping |
 | Display | `muted`: 1 while it mutes, by its button or its gate |
-| Panel | A toggle for `mute`, captioned "Mute", on the knobs' row and level with their captions, as on Audio In. Knobs for `fade_out` and `fade_in`, in that order |
+| Panel | A toggle for `mute`, captioned "Mute", on the knobs' row and level with their captions, as on Audio In. Knobs for `fade_out` and `fade_in`, in that order. A meter of `out` in the free half of the `gate` row ([module faces](module-faces.md#mutes-meter)) |
 
 - **While a cable is in the gate, the gate decides; when it is pulled, `mute` decides.** High mutes and low plays, whatever the button says. The gate is a switched input ([ADR-0043](../adr/0043-unpatched-means-normalled.md), decision 3), as Transport's `run` is: a gate jack on a switch decides over the switch while it is connected. A voice past the end of a narrower gate cable reads the default, so for that voice the gate counts as pulled and the button decides ([ADR-0043](../adr/0043-unpatched-means-normalled.md), decision 1). When a cable goes in, the gate decides from its first frame. *Why:* every module reads "a gate jack on a switch" one way, so a player who knows Transport's Run knows Mute.
 - **The button shows what decides.** While a cable is in the gate, the button shows the gate's state and takes no press ([a toggle a cable drives](panel-widgets.md#a-toggle-a-cable-drives)). It changes with the gate, before the fade ends.

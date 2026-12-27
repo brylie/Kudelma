@@ -55,14 +55,22 @@ pub enum ProbeTarget {
     /// in its cable, before the output safety stage. A meter only
     /// (telemetry.md, How it works, step 3).
     Played(ModuleId),
+    /// Two outputs of one module as one reading, the first as the left side
+    /// and the second as the right. A meter only (telemetry.md, How it works,
+    /// step 3).
+    Both(ModuleId, [usize; 2]),
+    /// The mid and side parts of a stereo output, worked out per frame: half
+    /// the sum of its sides as the left side, and half their difference as
+    /// the right. A meter only.
+    MidSide(OutputRef),
 }
 
 impl ProbeTarget {
-    /// The output it watches, if it watches one.
+    /// The output it watches as it is, if it watches one.
     pub fn output(self) -> Option<OutputRef> {
         match self {
             Self::Output(output) => Some(output),
-            Self::BarPhase | Self::BeatPhase | Self::Played(_) => None,
+            Self::BarPhase | Self::BeatPhase | Self::Played(_) | Self::Both(..) | Self::MidSide(_) => None,
         }
     }
 
@@ -70,8 +78,8 @@ impl ProbeTarget {
     /// the probe.
     pub fn module(self) -> Option<ModuleId> {
         match self {
-            Self::Output(output) => Some(output.module),
-            Self::Played(module) => Some(module),
+            Self::Output(output) | Self::MidSide(output) => Some(output.module),
+            Self::Played(module) | Self::Both(module, _) => Some(module),
             Self::BarPhase | Self::BeatPhase => None,
         }
     }
@@ -278,6 +286,18 @@ pub(crate) fn measure(samples: &[f32]) -> (f32, f32) {
         level.add(x);
     }
     level.peak_and_rms()
+}
+
+/// The peak and RMS of the mid and side parts of a stereo block: half the sum
+/// of its sides, and half their difference, halved first as Mid/Side Split
+/// halves them. It holds no buffer. Runs on the audio thread.
+pub(crate) fn measure_parts(left: &[f32], right: &[f32]) -> ((f32, f32), (f32, f32)) {
+    let (mut mid, mut side) = (Level::default(), Level::default());
+    for (&l, &r) in left.iter().zip(right) {
+        mid.add(l * 0.5 + r * 0.5);
+        side.add(l * 0.5 - r * 0.5);
+    }
+    (mid.peak_and_rms(), side.peak_and_rms())
 }
 
 /// The peak and RMS of samples that come one at a time, so a level can be

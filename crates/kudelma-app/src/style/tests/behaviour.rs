@@ -28,6 +28,12 @@ const fn behaviour(file: &'static str, name: &'static str, reason: &'static str)
 
 /// Every behaviour constant, in blocks by the issue that listed it.
 pub(super) const BEHAVIOUR: &[Behaviour] = &[
+    // Joining two modules (join.md).
+    behaviour(
+        "crates/kudelma-canvas/src/input/join.rs",
+        "APART",
+        "how far apart two tiles still offer a join, in grid units: a gesture",
+    ),
     // #942: the list as the literal rule found the code.
     behaviour(
         "crates/kudelma-app/src/bench.rs",

@@ -102,6 +102,11 @@ pub struct ParamOptions {
     /// steps of 1, or empty. Set with [`ParamSpec::choices`].
     /// Spec: `docs/design/panels.md`, Choice names.
     pub choices: &'static [&'static str],
+    /// A few words for each of `choices`, or empty: an open list shows them
+    /// beside the choice, and a screen reader hears them as its
+    /// description. Set with [`ParamSpec::choice_notes`].
+    /// Spec: `docs/design/panel-widgets.md`, Select list.
+    pub choice_notes: &'static [&'static str],
     /// The choices held back, as places in `choices` counted from 0, or
     /// empty. A held choice is a valid value with its own name and place,
     /// so a patch that holds it plays, but no list offers it. Set with
@@ -180,6 +185,10 @@ pub struct ParamOptions {
     /// whole units, such as the Bit Reducer's Bits, "8 bits" and "1 bit",
     /// or `None`. Set with [`ParamSpec::reads_whole`].
     pub whole_one: Option<&'static str>,
+    /// True for a count that can stand part way between two whole numbers,
+    /// such as a number of bars: "7", and "3.4". Set with
+    /// [`ParamSpec::counts_part_way`].
+    pub part_way: bool,
     /// True when a number of semitones from middle C reads and is
     /// typed as a note name: 0 is "C4", 4 is "E4". Set with
     /// [`ParamSpec::reads_as_note`].
@@ -302,38 +311,6 @@ pub struct InputLabels {
     pub labels: &'static [&'static str],
 }
 
-/// What a cable in an input does when a mode picks the input's unplugged
-/// source (ADR-0066).
-const MODE_CABLED: &str = "drives the module in every mode";
-
-/// What an input plays with no cable: by the choice of a mode parameter
-/// (ADR-0066), such as an LFO that runs at its rate in Hertz, or set
-/// by a parameter with no choices (ADR-0078), such as the Ring
-/// Modulator's own sine at its Frequency. Build it with
-/// [`ParamSpec::unplugged`] or [`ParamSpec::sets_unplugged`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[non_exhaustive]
-pub struct Unplugged {
-    /// The input's name.
-    pub input: &'static str,
-    /// For each choice, from the first: what the module plays with no
-    /// cable, in words that follow "Not connected, ", such as "runs at the
-    /// rate". Empty where the input reads its default. A name in braces is a
-    /// parameter of the module, and reads as its value: "one turn in
-    /// {length}" says "one turn in 2 bars". One entry on a
-    /// parameter with no choice names ([`ParamSpec::sets_unplugged`]).
-    pub plays: &'static [&'static str],
-    /// What a cable in `input` does, in words that follow "Connected, ":
-    /// "drives the module in every mode" for a mode
-    /// ([`ParamSpec::unplugged`], ADR-0066), or the parameter's own words,
-    /// such as "replaces the own sine" (ADR-0078).
-    pub cabled: &'static str,
-    /// The other inputs and parameters, by name, that a cable in `input`
-    /// leaves unused, such as an LFO's rate. The mode parameter itself is
-    /// always one.
-    pub unused: &'static [&'static str],
-}
-
 /// A span a control can cover: the values at the knob's minimum and maximum
 /// (`docs/design/control-ranges.md`). It limits the control, never the
 /// signal on a cable. Its name is its bounds, such as "-0.1 to 0.1".
@@ -375,6 +352,7 @@ impl ParamOptions {
         mapping: ParamMapping::Linear,
         smooth_seconds: 0.0,
         choices: &[],
+        choice_notes: &[],
         held_back: &[],
         count_choices: None,
         ranges: &[],
@@ -393,6 +371,7 @@ impl ParamOptions {
         bounds: None,
         arc_from_minimum: false,
         whole_one: None,
+        part_way: false,
         note_name: false,
         zero_word: None,
         one_word: None,
@@ -1030,6 +1009,14 @@ impl ParamSpec {
         self
     }
 
+    /// Reads as a count that can stand part way: a whole number as itself,
+    /// "7", and any other value with one decimal, "3.4", so 3.97 reads "4.0"
+    /// and only a true 4 reads "4" (control-ranges.md, Showing the value).
+    pub const fn counts_part_way(mut self) -> Self {
+        self.options.part_way = true;
+        self
+    }
+
     /// Reads and is typed as a note name: semitones from middle C, so 0
     /// reads "C4", 4 reads "E4", and 4.3 reads "E4 +30¢". A plain number typed in
     /// is still semitones. The value is saved as the number.
@@ -1196,6 +1183,14 @@ impl ParamSpec {
         self
     }
 
+    /// Says a few words about each choice, in the order of its names: what it
+    /// does, where the name alone does not say it. The registry refuses
+    /// another count than the choices', and an empty note.
+    pub const fn choice_notes(mut self, notes: &'static [&'static str]) -> Self {
+        self.options.choice_notes = notes;
+        self
+    }
+
     /// Holds back the choices at `places`, counted from 0: every list skips
     /// them, and a value that is already there still plays and shows its
     /// name. The registry refuses a place the parameter does not have, a
@@ -1241,66 +1236,6 @@ impl ParamSpec {
     /// Spec: `docs/design/panels.md`, Choice names.
     pub fn is_off_on(&self) -> bool {
         self.options.integer && self.min == 0.0 && self.max == 1.0 && self.options.choices == ["Off", "On"]
-    }
-
-    /// Says what `input` plays while unplugged under each choice of this
-    /// parameter, one entry per choice, empty where the input reads its
-    /// default (ADR-0066). `unused` names the other inputs and parameters
-    /// a cable in `input` leaves unused. The inspector, the port's hover
-    /// text, and the screen reader say both. The registry refuses an input
-    /// the module does not have, a parameter without choice names, a count
-    /// that does not match them, and an unused name the module does not
-    /// have.
-    pub const fn unplugged(
-        mut self,
-        input: &'static str,
-        plays: &'static [&'static str],
-        unused: &'static [&'static str],
-    ) -> Self {
-        self.options.unplugged = Some(Unplugged {
-            input,
-            plays,
-            cabled: MODE_CABLED,
-            unused,
-        });
-        self
-    }
-
-    /// What a cable in the input of [`ParamSpec::unplugged`] does, in words
-    /// that follow "Connected, ", for a choice that is no mode, such as a
-    /// loop switch. Call it after that one.
-    pub const fn cable_does(mut self, words: &'static str) -> Self {
-        if let Some(mut unplugged) = self.options.unplugged {
-            unplugged.cabled = words;
-            self.options.unplugged = Some(unplugged);
-        }
-        self
-    }
-
-    /// Says what `input` plays while unplugged, for a parameter with no
-    /// choice names that sets that source, such as the Ring Modulator's
-    /// Frequency, which sets its own sine (ADR-0078). `plays` has one
-    /// entry, in words that follow "Not connected, ", such as "plays its
-    /// own sine". `cabled` says what a cable does, in words that follow
-    /// "Connected, ", such as "replaces the own sine". `unused` names the
-    /// other inputs and parameters a cable leaves unused; this parameter
-    /// is always one. The registry refuses an input the module does not
-    /// have, a parameter with choice names, a `plays` that is not one
-    /// entry, empty words, and an unused name the module does not have.
-    pub const fn sets_unplugged(
-        mut self,
-        input: &'static str,
-        plays: &'static [&'static str],
-        cabled: &'static str,
-        unused: &'static [&'static str],
-    ) -> Self {
-        self.options.unplugged = Some(Unplugged {
-            input,
-            plays,
-            cabled,
-            unused,
-        });
-        self
     }
 
     /// Makes one arrow key press on a number widget add `step`, in the
@@ -1599,9 +1534,11 @@ impl ParamSpec {
 mod check;
 mod mapper;
 mod shown_when;
+mod unplugged;
 
 pub use mapper::ParamMapper;
 pub use shown_when::ShownWhen;
+pub use unplugged::Unplugged;
 
 #[cfg(test)]
 mod tests;

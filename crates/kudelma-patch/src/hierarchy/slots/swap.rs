@@ -322,10 +322,10 @@ impl Hierarchy {
         // Assignments and mappings move by role name.
         let mut removed = Vec::new();
         if let Some(old_id) = old_id {
-            let (moved, mut gone, fades) =
-                self.move_links_to_new_part(controller, &slot_path, &state, old_id, new_id)?;
-            added.extend(moved);
-            removed.append(&mut gone);
+            let moved = self.move_links_to_new_part(controller, &slot_path, &state, old_id)?;
+            let fades = moved.fades;
+            added.extend(fades.iter().map(|(_, id)| *id));
+            removed.extend(moved.removed);
             let copies = self.add_copy_fades(controller, &slot_path, old_part, &fades)?;
             added.extend(copies.iter().flat_map(|c| c.fades.iter().map(|(_, id)| *id)));
             let record = self.slots.get_mut(&slot_path).expect("checked above");
@@ -470,10 +470,10 @@ impl Hierarchy {
         }
         let mut removed = Vec::new();
         if let Some(old_id) = old_id {
-            let (moved, mut gone, fades) =
-                self.move_links_to_new_part(controller, &slot_path, &state, old_id, new_id)?;
-            added.extend(moved);
-            removed.append(&mut gone);
+            let moved = self.move_links_to_new_part(controller, &slot_path, &state, old_id)?;
+            let fades = moved.fades;
+            added.extend(fades.iter().map(|(_, id)| *id));
+            removed.extend(moved.removed);
             let copies = self.add_copy_fades(controller, &slot_path, old_part, &fades)?;
             added.extend(copies.iter().flat_map(|c| c.fades.iter().map(|(_, id)| *id)));
             let record = self.slots.get_mut(&slot_path).expect("checked above");

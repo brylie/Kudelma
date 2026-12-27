@@ -1617,6 +1617,36 @@
           }
         }
       },
+      "lane_list_arrow": {
+        "$type": "dimension",
+        "$value": { "value": 7, "unit": "px" },
+        "$description": "The down mark of a list that says what a step grid's row is for, the room before its text, and the room its text leaves to the box's far edge for the mark.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "lane_list_text": {
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 6, "unit": "px" },
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "spacing"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 14, "unit": "px" },
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "spacing"
+            }
+          }
+        }
+      },
       "box_text_narrow": {
         "$type": "dimension",
         "$value": { "value": 8, "unit": "px" },
@@ -4248,6 +4278,36 @@
           }
         }
       },
+      "text": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "The size of its text.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "lead": {
+        "$type": "dimension",
+        "$value": { "value": 7, "unit": "px" },
+        "$description": "The room before the column of check marks.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "note_gap": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "The room between a choice's name and the words beside it, and after those words.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
       "mark_column": {
         "$type": "dimension",
         "$value": { "value": 16, "unit": "px" },
@@ -4265,6 +4325,113 @@
         "$extensions": {
           "org.kudelma": {
             "kind": "radius"
+          }
+        }
+      }
+    },
+    "join": {
+      "$description": "The button that joins two modules, in screen pixels.",
+      "size": {
+        "$description": "Its width and height at every zoom.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 58, "unit": "px" },
+          "$description": "Its width and height at every zoom.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 26, "unit": "px" },
+          "$description": "Its width and height at every zoom.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "radius": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "Its corners.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "radius"
+          }
+        }
+      },
+      "edge": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "Its edge.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "text": {
+        "$type": "dimension",
+        "$value": { "value": 13, "unit": "px" },
+        "$description": "Its word's size.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "weight": {
+        "$type": "fontWeight",
+        "$value": 700,
+        "$description": "Its word's weight.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "weight"
+          }
+        }
+      },
+      "clear": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The room between it and the jack above it.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "gap": {
+        "$type": "dimension",
+        "$value": { "value": 24, "unit": "px" },
+        "$description": "The least width of a gap that the pointer can rest in.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "reach": {
+        "$type": "dimension",
+        "$value": { "value": 20, "unit": "px" },
+        "$description": "How far the pointer may drift outside the gap and the button before the suggestion goes.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "names": {
+        "$type": "dimension",
+        "$value": { "value": 7.5, "unit": "px" },
+        "$description": "The least size of a port's name on screen at which a join is offered: a player reads what the cables are for.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
           }
         }
       }
@@ -4483,6 +4650,87 @@
           }
         }
       },
+      "width": {
+        "$type": "dimension",
+        "$value": { "value": 200, "unit": "px" },
+        "$description": "The map's largest width.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "height": {
+        "$type": "dimension",
+        "$value": { "value": 150, "unit": "px" },
+        "$description": "The map's largest height.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "wide_width": {
+        "$type": "dimension",
+        "$value": { "value": 300, "unit": "px" },
+        "$description": "Its largest width on a level whose icons would be hard to tell apart.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "wide_height": {
+        "$type": "dimension",
+        "$value": { "value": 225, "unit": "px" },
+        "$description": "Its largest height there.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "icon_clear": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "The least side at which icons are easy to tell apart: where they would be smaller, the map takes its wide size.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "icon": {
+        "$type": "dimension",
+        "$value": { "value": 16, "unit": "px" },
+        "$description": "The largest side of a module's icon on the map.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "icon_least": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The least side at which the icons can be told apart: where they would be smaller, the map draws none.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "icon_stroke": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The width of an icon's stroke, at every size.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
       "loop_mark": {
         "$type": "dimension",
         "$value": { "value": 4, "unit": "px" },
@@ -4541,16 +4789,6 @@
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
-          }
-        }
-      },
-      "line_height": {
-        "$type": "number",
-        "$value": 1.1,
-        "$description": "The line height of a miniature tile's name, as a multiple of its size.",
-        "$extensions": {
-          "org.kudelma": {
-            "kind": "ratio"
           }
         }
       }
@@ -9349,6 +9587,16 @@
             "kind": "size"
           }
         }
+      },
+      "wide": {
+        "$type": "dimension",
+        "$value": { "value": 40, "unit": "px" },
+        "$description": "The narrowest bar of a span that fills up to a white line; a narrower one, which the line would hide, turns white.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
       }
     },
     "levels": {
@@ -9580,6 +9828,62 @@
         "$type": "dimension",
         "$value": { "value": 12, "unit": "px" },
         "$description": "From the tile's edge to the meter.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      }
+    },
+    "parts_meter": {
+      "$description": "The mid and side meter (module-faces.md, The mid and side meter).",
+      "well": {
+        "$description": "The well's size.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 98, "unit": "px" },
+          "$description": "The well's size.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 24, "unit": "px" },
+          "$description": "The well's size.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "letter": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "A letter's size.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "bars": {
+        "$type": "dimension",
+        "$value": { "value": 18, "unit": "px" },
+        "$description": "From the well's left edge to the bars, over the letters.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "pitch": {
+        "$type": "dimension",
+        "$value": { "value": 11, "unit": "px" },
+        "$description": "From one bar's middle to the other's.",
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
@@ -10016,6 +10320,16 @@
         "$extensions": {
           "org.kudelma": {
             "kind": "ratio"
+          }
+        }
+      },
+      "now": {
+        "$type": "dimension",
+        "$value": { "value": 7, "unit": "px" },
+        "$description": "The white dot at what comes out now.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
           }
         }
       }

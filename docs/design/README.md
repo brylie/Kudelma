@@ -67,8 +67,8 @@ A spec describes the design as it is now, so a reader who never saw how it was b
 One row per specification, sorted by the whole row with case ignored, which is by name except where one name starts another: "Delay line and all-pass" comes before "Delay", because the space sorts before the "]" that ends the shorter name. A new one goes in its place in the order, so two pull requests that each add a spec change different lines (CONTRIBUTING.md, Lists Git can merge).
 
 <!-- keep-sorted start skip_lines=2 case=no -->
+| [Join](join.md) | None (builds on [ADR-0013](../adr/0013-modules-carry-their-own-panel.md)) | Agreed and Implemented |
 | Specification | Decision | Status |
-|---|---|---|
 | [App preferences](preferences.md) | None (builds on [ADR-0019](../adr/0019-output-safety-stage.md)) | Implemented, M1; reduced motion Implemented, M2.5 ([#946](https://github.com/brylie/LoomDSP/issues/946)) |
 | [Arrangement](arrangement.md) | [ADR-0012](../adr/0012-arrangement-from-phase-driven-primitives.md) | Counter ([#175](https://github.com/brylie/Kudelma/issues/175)) and Step Select ([#49](https://github.com/brylie/Kudelma/issues/49)) and the Fade built-in Implemented (M3); [Note Cycle](note-cycle.md) Implemented; [Phrase Sequencer](phrase-sequencer.md) Agreed; rest Draft, M3 |
 | [Audio codecs](audio-codecs.md) | [ADR-0061](../adr/0061-our-own-audio-codecs.md) | Implemented, M3 |
@@ -124,6 +124,7 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | [Panic](panic.md) | None (builds on [ADR-0001](../adr/0001-lock-free-control-audio-boundary.md) and [ADR-0019](../adr/0019-output-safety-stage.md)) | Agreed, M1 |
 | [Patch library](patch-library.md) | [ADR-0084](../adr/0084-the-patch-library-is-served-as-static-files-from-the-project-site.md), [ADR-0085](../adr/0085-a-patch-credits-where-its-idea-came-from-never-as-author.md), [ADR-0088](../adr/0088-each-module-has-an-icon-in-a-file-of-its-own.md) | Agreed, M3.5 |
 | [Patch metadata](patch-metadata.md) | [ADR-0023](../adr/0023-patch-licences-spdx-and-creative-commons.md) | Implemented, M2; the library browser's filters M3.5 |
+| [Patch upgrades](patch-upgrades.md) | [ADR-0112](../adr/0112-a-patch-counts-its-upgrades.md) | Implemented, 0.2 |
 | [Phaser](phaser.md) | None (builds on [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md), [ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md), and [ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md)) | Agreed, M3 |
 | [Phrase Sequencer](phrase-sequencer.md) | [ADR-0111](../adr/0111-a-note-cycle-plays-one-phrase.md) | Agreed, M3; not built |
 | [Physical instruments](physical-instruments.md) | [ADR-0087](../adr/0087-build-from-published-methods-free-of-known-patents.md) | Outcome, limits, and way of working Agreed, 2026-12-15; the recipes and the architecture are open on purpose. The struck, plucked, shaken, and bowed families are built; the blown ones are not (M4) |
@@ -153,4 +154,5 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | [Wavetables](wavetables.md) | [ADR-0065](../adr/0065-wavetables-are-band-limited-by-levels-built-at-load.md) | Agreed, M3 |
 | [Web player](web-player.md) | [ADR-0089](../adr/0089-the-website-plays-a-patch-with-the-real-engine.md) | Implemented |
 | [Zoom to icons](zoom-to-icons.md) | None (builds on [ADR-0088](../adr/0088-each-module-has-an-icon-in-a-file-of-its-own.md)) | Agreed, M3 |
+|---|---|---|
 <!-- keep-sorted end -->
