@@ -175,13 +175,15 @@ impl CanvasModel<'_> {
         let [on, off] = p.canvas.marquee_dash;
         let landing = state.tile_drag.iter().flat_map(TileDrag::landing);
         let landing = landing.chain(self.grown_outline(state));
-        for tile in landing.filter(|tile| tile.intersects(visible)) {
-            // Under the port margins, so the dashes stop short of a port too.
-            overlay.edges.splice(
-                0..0,
-                overlay::marks::dashed(tile, p.canvas.selection.edge * px, on * px, off * px, p.roles.selection),
-            );
-        }
+        let dashes: Vec<_> = landing
+            .filter(|tile| tile.intersects(visible))
+            .flat_map(|tile| {
+                overlay::marks::dashed(tile, p.canvas.selection.edge * px, on * px, off * px, p.roles.selection)
+            })
+            .collect();
+        // Under the port margins, so the dashes stop short of a port too.
+        // They go in at once, so the edges move one time for all tiles.
+        overlay.edges.splice(0..0, dashes);
     }
 }
 
