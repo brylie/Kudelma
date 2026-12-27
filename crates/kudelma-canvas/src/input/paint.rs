@@ -547,6 +547,7 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Circle(_)
                 | crate::face::FacePicture::Field(_)
                 | crate::face::FacePicture::Sweep(_)
+                | crate::face::FacePicture::TimeTrace(_)
                 | crate::face::FacePicture::Blend(_) => {
                     // A response's one word is about its handle, so it comes
                     // and goes with it.
@@ -581,6 +582,10 @@ impl CanvasModel<'_> {
                     if let crate::face::FacePicture::Transfer(picture) = &value.picture {
                         self.paint_transfer_words(picture, &layout, (label_px, zoom, clip), to_screen, painter);
                     }
+                    if let crate::face::FacePicture::TimeTrace(_) = &value.picture {
+                        let gap = values.gap_live(module.id, widget).unwrap_or_default();
+                        self.paint_gap_words(&gap, &layout, (label_px, zoom, clip), to_screen, painter);
+                    }
                 }
                 // A contour's dots say "+N" past the most it draws, or,
                 // for a module that publishes voice 1 only, "voice 1", in
@@ -602,23 +607,12 @@ impl CanvasModel<'_> {
                 crate::face::FacePicture::Fan(picture) => {
                     self.paint_fan_words(picture, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
-                crate::face::FacePicture::Contour(_) => {
-                    let words = state
-                        .faces
-                        .contour((module.id, widget))
-                        .or_else(|| values.contour_live(module.id, widget))
-                        .and_then(|live| crate::face::contour::corner_words(live, module.voices as usize));
-                    if let Some(words) = words {
-                        painter.text(&one_line(
-                            &words,
-                            label_px,
-                            inner.width * zoom,
-                            Align::Center,
-                            to_screen(crate::face::contour::words_place(&layout)),
-                            self.style.surfaces.text_dim,
-                            clip,
-                        ));
-                    }
+                crate::face::FacePicture::Contour(picture) => {
+                    let live = state.faces.contour((module.id, widget));
+                    let live = live.or_else(|| values.contour_live(module.id, widget));
+                    let words = live.and_then(|l| crate::face::contour::corner_words(l, module.voices as usize));
+                    let sizes = (label_px, inner.width * zoom, clip);
+                    self.paint_contour_words((picture, words), &layout, sizes, to_screen, painter);
                 }
                 // A bar face's words under its row: the bar at the left,
                 // the beat at the right (module-faces.md, The bar form).
@@ -662,37 +656,21 @@ impl CanvasModel<'_> {
                     let word = stage.unwrap_or_default().word();
                     self.paint_beside_readout(word, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
+                crate::face::FacePicture::Phrase(picture) => {
+                    self.paint_phrase_words(picture, &layout, (label_px, zoom, clip), to_screen, painter);
+                }
                 crate::face::FacePicture::Stems(picture) => {
                     self.paint_beside_readout(&picture.beside, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
-                crate::face::FacePicture::TimeTrace => {
-                    let gap = values.gap_live(module.id, widget).unwrap_or_default();
-                    self.paint_gap_words(&gap, &layout, (label_px, zoom, clip), to_screen, painter);
+                crate::face::FacePicture::StateSpace(picture) => {
+                    self.paint_time_marks(&picture.marks, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
                 crate::face::FacePicture::Rows(_)
-                | crate::face::FacePicture::StateSpace(_)
                 | crate::face::FacePicture::Splits(_)
                 | crate::face::FacePicture::Fork(_)
                 | crate::face::FacePicture::LevelCurve(_) => {}
             }
-            // The legend's names, each after its line sample, in its output's
-            // own place (module-faces.md, SVF's responses, H3).
-            for (index, slot) in crate::face::shown_slots(face, value) {
-                let Some(at) = layout.legend_slot(index) else { continue };
-                let indent = crate::face::LEGEND_SAMPLE + crate::face::LEGEND_GAP;
-                let width = (at.width - indent).max(0.0);
-                let heard = value.curves.iter().any(|curve| curve.output == slot.output);
-                let text = [self.style.surfaces.text_dim, self.style.surfaces.text][usize::from(heard)];
-                painter.text(&one_line(
-                    &crate::scene::fit_label(&slot.name, width, LABEL_SIZE),
-                    label_px,
-                    width * zoom,
-                    Align::Left,
-                    to_screen(Point::new(at.x + indent, at.center_y())),
-                    text,
-                    clip,
-                ));
-            }
+            self.paint_legend((face, value, &layout), (label_px, zoom, clip), to_screen, painter);
             self.paint_face_readouts(
                 (state, module, widget),
                 (face, value, &layout),
@@ -749,10 +727,17 @@ impl CanvasModel<'_> {
                 ),
                 None => (crate::trace::trace_area(rect), self.style.surfaces.canvas),
             };
+            let rowed = view.face().is_none_or(crate::face::FaceView::keeps_age_row) && crate::trace::has_age_row(area);
             let right = area.x + area.width - pad;
-            let middle = area.y + area.height - pad - height * 0.5;
+            // Over a plot that keeps no row for it, the age stands above
+            // the lane, so it hides no gate.
+            let foot = match view.face() {
+                Some(face) if !face.keeps_age_row() => crate::face::time_trace::plot(area, face.archetype),
+                _ => area,
+            };
+            let middle = foot.y + foot.height - pad - height * 0.5;
             // In its own row the age lies over no trace.
-            if !(aged && crate::trace::has_age_row(area)) {
+            if !(aged && rowed) {
                 let backing = Rect::new(
                     Point::new(right - width, middle - height * 0.5),
                     Size::new(width, height),
@@ -790,9 +775,8 @@ impl CanvasModel<'_> {
 
     /// Paints each tile's header icon before its name, in `icons.colour`,
     /// while the icon is at least `canvas.detail.icon` across on screen,
-    /// whatever the title does: zoomed out, its shape is the last cue to a
-    /// module's family that stays readable (visual-system.md, Family
-    /// icons, How an icon is drawn).
+    /// whatever the title does: zoomed out, its shape is the last cue to
+    /// which module it is (visual-system.md, How an icon is drawn).
     fn paint_header_icons(&self, state: &CanvasInput, bounds: Rect, painter: &mut dyn Painter) {
         let zoom = state.camera.zoom;
         if zoom < DARK.detail_zooms().icon {
@@ -812,9 +796,7 @@ impl CanvasModel<'_> {
             if self.has_far() && !self.header_name(module, zoom).icon {
                 continue;
             }
-            // A choice's icon stands for the family's (ADR-0110).
-            let family = || module.icon.and_then(|name| self.style.icon(name));
-            let Some((stroke, fill)) = module.choice_icon.or_else(family) else {
+            let Some((stroke, fill)) = module.icon else {
                 continue;
             };
             let at = state.camera.to_screen(rect.position());

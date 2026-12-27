@@ -86,6 +86,7 @@ impl crate::App {
             newest: self.newest_pattern(),
             slices: Default::default(),
             stems: Default::default(),
+            phrases: Default::default(),
             reduced: self.motion_reduced(),
             voices: self.session.voice_cells.clone(),
             parts: self.session.part_cells.clone(),
@@ -365,6 +366,7 @@ impl crate::App {
                 | FaceDraw::Blend(_)
                 | FaceDraw::ChordKeys { .. }
                 | FaceDraw::Notes(_)
+                | FaceDraw::Phrase(_)
                 | FaceDraw::Voices(_)
                 | FaceDraw::Parts(_)
                 | FaceDraw::Fan(_)
@@ -461,7 +463,7 @@ impl crate::App {
             };
             self.session.controller.graph().source_of(to).is_some()
         });
-        let mut words = time_trace::live_words(d, draw.lines, now, &adds);
+        let mut words = time_trace::live_words(d, (draw.lines, draw.scale), now, &adds);
         if draw.gap.is_some() {
             let gap = self.session.values.gap_live(module, widget).unwrap_or_default();
             words.insert(0, format!("{}.", gap.words()));
@@ -540,12 +542,7 @@ impl crate::App {
                 return Some(line.join(" "));
             }
             FaceDraw::PhaseRing { form } => {
-                let readings = self.face_readings();
-                let now = phase_ring::inputs_now(controller, id, widget, &form, &readings);
-                line.extend(phase_ring::live_words(&form, node, &now));
-                if voices(controller, id) > 1 {
-                    line.push(VOICE_ONE.to_string());
-                }
+                line.extend(self.ring_words((id, node), widget, &form));
                 return Some(line.join(" "));
             }
             FaceDraw::Measured { .. } => {
@@ -575,6 +572,10 @@ impl crate::App {
             FaceDraw::Voices(_) | FaceDraw::Parts(_) => {
                 let words = parts::cell_words(controller, id, d, face);
                 return Some(format!("{}. {words}", value.line));
+            }
+            FaceDraw::Phrase(_) => {
+                line.push(phrase::live_words(&value.picture, &phrase::state_now(controller, id)));
+                return Some(line.join(" "));
             }
             FaceDraw::Slice(_) | FaceDraw::Stems(_) => {
                 line.push(read_out_words(controller, (id, node), face));
@@ -665,6 +666,17 @@ impl crate::App {
         }
         line.extend(self.handle_sentences((id, node), widget, face, tempo));
         Some(line.join(" "))
+    }
+
+    /// What a phase ring of module `id` shows now, a sentence each.
+    fn ring_words(&self, (id, node): (ModuleId, &Node), widget: usize, form: &kudelma_core::RingForm) -> Vec<String> {
+        let controller = &self.session.controller;
+        let now = phase_ring::inputs_now(controller, id, widget, form, &self.face_readings());
+        let mut words = Vec::from_iter(phase_ring::live_words(form, node, &now));
+        if voices(controller, id) > 1 {
+            words.push(VOICE_ONE.to_string());
+        }
+        words
     }
 
     /// What a number line of module `id` shows now, a sentence each.

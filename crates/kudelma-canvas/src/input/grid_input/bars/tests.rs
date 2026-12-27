@@ -59,7 +59,7 @@ fn scene_of(steps: u8, larger: bool) -> Scene {
         id: TILE,
         title: "Bars".into(),
         hover: HoverText::default(),
-        choice_icon: None,
+        family: None,
         icon: None,
         position: Point::ORIGIN,
         inputs: vec![],

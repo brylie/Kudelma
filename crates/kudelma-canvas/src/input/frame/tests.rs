@@ -14,7 +14,7 @@ fn scene() -> Scene {
             id: 1,
             title: "Osc".into(),
             hover: HoverText::default(),
-            choice_icon: None,
+            family: None,
             icon: None,
             position: Point::ORIGIN,
             inputs: Vec::new(),
@@ -230,7 +230,7 @@ fn restyle_scene() -> Scene {
         id,
         title: "Tile".into(),
         hover: HoverText::default(),
-        choice_icon: None,
+        family: None,
         icon: None,
         position: Point::new(x, 0.0),
         inputs: vec![port()],
@@ -348,10 +348,10 @@ fn a_new_style_reaches_every_build() {
     // assignment colour.
     let assignment = packed(other.roles.assignment);
     assert!(
-        second.overlay.cables.iter().any(|c| c.colour() == assignment),
+        second.overlay.lit.iter().any(|c| c.colour() == assignment),
         "the assignment line"
     );
-    assert!(!first.overlay.cables.iter().any(|c| c.colour() == assignment));
+    assert!(!first.overlay.lit.iter().any(|c| c.colour() == assignment));
 }
 
 /// The scene's ports and cables hold a signal role, never a colour: the

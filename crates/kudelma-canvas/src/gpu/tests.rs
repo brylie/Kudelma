@@ -105,10 +105,10 @@ fn shader_names() {
 
 #[test]
 fn instance_sizes_match_the_shader() {
-    // Four vec4 attributes each, three for a cable, and five for a shape,
+    // Four vec4 attributes each, four for a cable, and five for a shape,
     // whose last is a soft shadow's blur (ui-layer.md, section 5, rule 15).
     assert_eq!(std::mem::size_of::<Shape>(), 80);
-    assert_eq!(std::mem::size_of::<Cable>(), 48);
+    assert_eq!(std::mem::size_of::<Cable>(), 64);
     assert_eq!(std::mem::size_of::<Arc>(), 64);
     assert_eq!(std::mem::size_of::<Segment>(), 64);
     assert_eq!(std::mem::size_of::<Globals>(), 32);
@@ -123,7 +123,7 @@ fn builds_one_instance_per_item() {
         id,
         title: String::new(),
         hover: crate::scene::HoverText::default(),
-        choice_icon: None,
+        family: None,
         icon: None,
         position: Point::new(x, 0.0),
         inputs: vec![port(), port()],
@@ -171,7 +171,7 @@ fn a_badge_is_one_shape_with_the_markers() {
         id: 1,
         title: String::new(),
         hover: crate::scene::HoverText::default(),
-        choice_icon: None,
+        family: None,
         icon: None,
         position: Point::ORIGIN,
         inputs: vec![],
@@ -199,7 +199,7 @@ fn only_a_small_title_leaves_a_bar() {
         id,
         title: "Saw".into(),
         hover: crate::scene::HoverText::default(),
-        choice_icon: None,
+        family: None,
         icon: None,
         position: Point::new(x, 0.0),
         inputs: vec![port()],
@@ -257,8 +257,8 @@ fn a_clock_mark_shows_with_the_port_rows() {
         id: 1,
         title: "LFO".into(),
         hover: crate::scene::HoverText::default(),
-        choice_icon: None,
-        icon: Some("modulation"),
+        family: Some("modulation"),
+        icon: None,
         position: Point::ORIGIN,
         inputs,
         outputs: vec![port()],
@@ -514,7 +514,7 @@ fn the_scene_draws_patched_jacks_filled() {
         id,
         title: String::new(),
         hover: crate::scene::HoverText::default(),
-        choice_icon: None,
+        family: None,
         icon: None,
         position: Point::new(x, 0.0),
         inputs: vec![shaped(PortShape::Diamond, kudelma_style::SignalRole::Modulation)],
@@ -585,15 +585,15 @@ fn every_header_is_neutral() {
     let mut style = kudelma_style::DARK;
     assert_eq!(style.surfaces.header, style.surfaces.tile);
     style.surfaces.header = style.surfaces.face_well;
-    let module = |id, icon| ModuleView {
+    let module = |id, family| ModuleView {
         size: None,
         unknown: false,
         voices: 1,
         id,
         title: "Tile".into(),
         hover: crate::scene::HoverText::default(),
-        icon,
-        choice_icon: None,
+        family,
+        icon: None,
         position: Point::new(id as f32 * 300.0, 0.0),
         inputs: vec![port()],
         outputs: vec![port()],
@@ -825,7 +825,7 @@ fn more_contrast_never_hides_an_unknown_tiles_dashes() {
         id,
         title: String::new(),
         hover: crate::scene::HoverText::default(),
-        choice_icon: None,
+        family: None,
         icon: None,
         position: Point::new(x, 0.0),
         inputs: vec![port()],
@@ -879,8 +879,8 @@ fn an_unused_jack_is_dim_until_it_has_a_cable() {
         id,
         title: String::new(),
         hover: crate::scene::HoverText::default(),
+        family: None,
         icon: None,
-        choice_icon: None,
         position: Point::new(x, 0.0),
         inputs: vec![unused.clone()],
         outputs: vec![port()],

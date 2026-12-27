@@ -3,8 +3,9 @@
 use crate::{
     CurveLines, CutoffLine, FaceBar, FaceBlend, FaceBody, FaceChain, FaceCircle, FaceContour, FaceCurve, FaceFan,
     FaceField, FaceFork, FaceHandle, FaceKeys, FaceLamp, FaceLegend, FaceLevelCurve, FaceLevels, FaceLine,
-    FaceMinimums, FaceMotion, FaceNotes, FaceParts, FacePartsMeter, FacePortMeter, FaceRing, FaceRows, FaceSings,
-    FaceSlice, FaceSplits, FaceStack, FaceState, FaceStems, FaceTaps, FaceTrace, FaceVoices, FaceWell, Faces,
+    FaceMinimums, FaceMotion, FaceNotes, FaceParts, FacePartsMeter, FacePhrase, FacePortMeter, FaceRing, FaceRows,
+    FaceSings, FaceSlice, FaceSplits, FaceStack, FaceState, FaceStems, FaceTaps, FaceTrace, FaceVoices, FaceWell,
+    Faces,
 };
 
 use super::hex;
@@ -308,6 +309,11 @@ pub(crate) const FACES: Faces = Faces {
         input: 1.5,
         lane: 12.0,
         lane_gap: 4.0,
+        named_gap: 8.0,
+        above: 32.0,
+        above_gap: 10.0,
+        names: 48.0,
+        sound: 0.25,
         lane_min: 2.0,
         threshold_dash: [8.0, 4.0],
         threshold_width: 2.0,
@@ -359,6 +365,12 @@ pub(crate) const FACES: Faces = Faces {
         clear: 10.75,
         raise: 4.0,
         past_gap: 4.0,
+    },
+    phrase: FacePhrase {
+        names: 40.0,
+        now: 2.0,
+        bar_apart: 16.0,
+        lit: 1.0,
     },
     stems: FaceStems {
         wide: 2.75,

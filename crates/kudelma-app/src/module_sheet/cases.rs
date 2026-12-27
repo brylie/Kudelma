@@ -88,6 +88,8 @@ pub(super) struct Case {
     /// A Chord of this shape, its gate held high, cabled into the module's
     /// pitch and gate.
     pub(super) chord: Option<&'static str>,
+    /// What a data slot holds: its name, and the data as a patch file writes it.
+    pub(super) data: Option<(&'static str, &'static str)>,
 }
 
 impl Case {
@@ -115,7 +117,14 @@ impl Case {
             in_major: false,
             level_db: None,
             chord: None,
+            data: None,
         }
+    }
+
+    /// The case with `text`, as a patch file writes it, in the data slot `slot`.
+    const fn storing(mut self, slot: &'static str, text: &'static str) -> Self {
+        self.data = Some((slot, text));
+        self
     }
 
     /// The case with a held Chord of `shape` cabled into it.
@@ -244,10 +253,12 @@ mod clocks;
 mod field;
 mod filters;
 mod levels;
+mod modulation;
 mod moving;
 mod read_outs;
 mod stereo;
 mod struck;
+mod systems;
 
 use Set::{Choice, Number};
 use clocks::{FROM_CLOCK, SPAN, WARP};
@@ -255,11 +266,13 @@ use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
     acoustic, chaos, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, mix,
-    note, osc, phase, pitch, rand, route, seq, time, transport, voice,
+    note, osc, phase, phys, pitch, rand, route, seq, time, transport, voice,
 };
 use levels::AMPLIFIER;
+use modulation::{ENVELOPE_FOLLOWER, FUNCTION_GENERATOR, RANDOM, SLOPE};
 use read_outs::{RESONANT_BODY, STUTTER};
 use struck::{BARS, DRUM};
+use systems::{BOUNCE, FRACTAL_NOISE, WANDERING_PARTICLE};
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
 /// taps face, Acceptance criteria).
@@ -336,6 +349,17 @@ const NOTE_REPEAT: &[Case] = &[
             ("scale_steps", Number(-1.0)),
         ],
     ),
+];
+
+/// Note Cycle's cases: the two phrases that cannot sound.
+const NOTE_CYCLE: &[Case] = &[
+    Case::of("No notes", &[]).storing("clip", "Notes(notes: [])").played(),
+    Case::of("All notes past the end", &[])
+        .storing(
+            "clip",
+            "Notes(notes: [Note(pitch: 0.0, start: 32.0, length: 1.0, velocity: 0.8)])",
+        )
+        .played(),
 ];
 
 /// Note Variation's cases: every control in use, and an LFO on Delay.
@@ -837,6 +861,13 @@ const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&filter::hilbert::HILBERT, circle::PAIR),
     (&mix::PAN, field::PAN),
     (&mix::WIDTH, field::WIDTH),
+    (&env::FUNCTION_GENERATOR, FUNCTION_GENERATOR),
+    (&rand::RANDOM, RANDOM),
+    (&phys::BOUNCE, BOUNCE),
+    (&phys::BROWNIAN, WANDERING_PARTICLE),
+    (&rand::FRACTAL_NOISE, FRACTAL_NOISE),
+    (&env::ENVELOPE_FOLLOWER, ENVELOPE_FOLLOWER),
+    (&env::SLOPE, SLOPE),
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),
@@ -899,6 +930,7 @@ const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&route::SEND, SEND),
     (&route::RECEIVE, RECEIVE),
     (&seq::LANES, LANES),
+    (&seq::NOTE_CYCLE, NOTE_CYCLE),
     (&osc::MODAL, RESONANT_BODY),
     (&fx::buffer_repeat::BUFFER_REPEAT, STUTTER),
     (&phase::SPAN, SPAN),

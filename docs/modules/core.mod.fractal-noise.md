@@ -33,8 +33,9 @@ Smooth random curves in layers, each twice as fast and half as tall as the last.
 
 ## Panel
 
-6 by 3 grid units.
+12 by 15 grid units.
 
+- State space face
 - Knob: **Rate** (`rate`)
 - Number: **Layers** (`layers`)
 
@@ -45,6 +46,8 @@ Smooth random curves in layers, each twice as fast and half as tall as the last.
 A smooth random curve with detail at many speeds, like the outline of a mountain range. **Rate** sets the speed of the slowest layer. Each extra layer, up to **Layers**, adds a wiggle twice as fast and half as tall, so one layer drifts and eight make a rough ridge.
 
 Use it where an LFO sounds too regular and Random too jumpy: a filter that breathes, a pitch that wavers, a pan that wanders. A reset plays the same curve again from the start, and the seed picks which curve.
+
+The picture shows 8 seconds back and 8 seconds on. The bright line is what you heard, the dim one is what comes, and the white dot is now. The thin grey line is the first layer alone, so you can see what the other layers add.
 
 ## Example patch
 

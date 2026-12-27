@@ -218,7 +218,7 @@ impl crate::App {
                 ((id.0, widget), state, self.slice_moves(id, widget, &draw, face))
             })
             .collect();
-        let steps = &mut self.session.slice_steps;
+        let steps = &mut self.session.read_out_steps.slice;
         steps.retain(|key, _| read.iter().any(|(face, ..)| face == key));
         read.into_iter()
             .map(|(key, state, moving)| {
