@@ -8,7 +8,7 @@ use kudelma_dsp::phase::wrap;
 /// What the player of the phrase does on one frame. Places are in quarter
 /// notes from the start of the first loop, and go on from loop to loop.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) enum Move {
+pub(in crate::seq) enum Move {
     /// Nothing sounds.
     Silent,
     /// Play goes on from the place `from`, and this frame is at `to`. `origin`
@@ -40,7 +40,7 @@ impl Step {
 
 /// The `play` input on one frame.
 #[derive(Clone, Copy, Debug, Default)]
-pub(super) struct Gate {
+pub(in crate::seq) struct Gate {
     /// Whether it has a cable. Without one it is high.
     pub cabled: bool,
     pub high: bool,

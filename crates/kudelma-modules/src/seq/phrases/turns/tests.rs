@@ -1,0 +1,449 @@
+//! Tests for which phrase plays and where, frame by frame
+//! (`docs/design/phrase-sequencer.md`, Acceptance criteria).
+
+use super::*;
+use kudelma_core::{TimeSignature, TransportSettings};
+
+/// Frames a second in most tests: a bar of 4 beats at 240 BPM is 1,000 frames.
+const RATE: f32 = 1_000.0;
+
+/// Phrases of these lengths, in bars, with the settings of a new tile.
+fn set(bars: &[u32]) -> Settings {
+    let mut lengths = [2.0; PHRASES];
+    for (length, &bars) in lengths.iter_mut().zip(bars) {
+        *length = f64::from(bars);
+    }
+    Settings {
+        phrases: bars.len(),
+        bars: lengths,
+        change_at: ChangeAt::LoopEnd,
+        keep_place: false,
+        stop_after: StopAfter::Never,
+        rate: RATE,
+    }
+}
+
+/// The transport from bar 1, at `tempo` and `rate`.
+fn transport(tempo: f64, rate: f32) -> TransportInfo {
+    let settings = TransportSettings {
+        tempo,
+        running: true,
+        time_signature: TimeSignature::new(4, 4),
+    };
+    TransportInfo::new(rate, settings, 0.0)
+}
+
+/// Play with no cable.
+fn open() -> Heard {
+    Heard {
+        gate: Gate {
+            high: true,
+            ..Gate::default()
+        },
+        ..Heard::default()
+    }
+}
+
+/// Play with a cable that is high from one frame to another.
+fn held(frame: usize, from: usize, to: usize) -> Heard {
+    Heard {
+        gate: Gate {
+            cabled: true,
+            high: (from..to).contains(&frame),
+            rose: frame == from,
+            fell: frame == to,
+        },
+        ..Heard::default()
+    }
+}
+
+/// Plays `frames` frames at 240 BPM, with what `heard` says on each.
+fn run(turns: &mut Turns, set: &Settings, frames: usize, heard: impl Fn(usize) -> Heard) -> Vec<Step> {
+    let transport = transport(240.0, RATE);
+    let frame = |frame| turns.frame(&transport.later(frame), 0, None, set, heard(frame), || 0.0);
+    (0..frames).map(frame).collect()
+}
+
+/// The frames where `is` holds.
+fn frames(steps: &[Step], is: impl Fn(&Step) -> bool) -> Vec<usize> {
+    let of = steps.iter().enumerate().filter(|(_, step)| is(step));
+    of.map(|(frame, _)| frame).collect()
+}
+
+/// Each phrase that starts to play, with its frame.
+fn changes(steps: &[Step]) -> Vec<(usize, usize)> {
+    let mut last = None;
+    let sounds = steps.iter().enumerate().filter(|(_, step)| step.play != Move::Silent);
+    sounds
+        .filter_map(|(frame, step)| (last.replace(step.phrase) != Some(step.phrase)).then_some((frame, step.phrase)))
+        .collect()
+}
+
+/// The table of rule 3: phrases of 8 and 4 bars with Keep place on, a change to B
+/// at bar 5 and back at bar 7.
+#[test]
+fn a_longer_phrase_keeps_its_place() {
+    let set = Settings {
+        keep_place: true,
+        change_at: ChangeAt::Now,
+        ..set(&[8, 4])
+    };
+    let steps = run(&mut Turns::new(), &set, 8_001, |frame| Heard {
+        next: frame == 5_000 || frame == 7_000,
+        ..open()
+    });
+    let at = |frame: usize| (steps[frame].phrase, (steps[frame].place / 4.0).floor() as u32 + 1);
+    assert_eq!(at(4_999), (0, 5));
+    assert_eq!(at(5_000), (1, 2));
+    assert_eq!(at(6_999), (1, 3));
+    assert_eq!(at(7_000), (0, 8));
+    assert_eq!(at(8_000), (0, 1));
+    assert_eq!(frames(&steps, |step| step.start), [0, 8_000]);
+}
+
+/// Next, with the change at each kind of line. With Keep place off the next
+/// phrase starts from its beginning, on the line.
+#[test]
+fn the_marked_phrase_waits_for_its_line() {
+    for (change_at, line) in [
+        (ChangeAt::LoopEnd, 2_000),
+        (ChangeAt::Bar, 1_000),
+        (ChangeAt::Beat, 500),
+        (ChangeAt::Now, 300),
+    ] {
+        let set = Settings {
+            change_at,
+            ..set(&[2, 1])
+        };
+        let steps = run(&mut Turns::new(), &set, 3_100, |frame| Heard {
+            next: frame == 300,
+            ..open()
+        });
+        assert_eq!(changes(&steps), [(0, 0), (line, 1)], "{change_at:?}");
+        assert!(steps[line].start && steps[line].place < 1e-3, "{change_at:?}");
+        assert!(steps[line + 1_000].start, "{change_at:?}: its loop is from the line");
+    }
+}
+
+/// Two presses of Next go two on, Previous goes round, and marking the phrase
+/// that plays takes the mark away.
+#[test]
+fn requests_move_the_mark() {
+    let set = set(&[1, 1, 1]);
+    let mut turns = Turns::new();
+    let mut frame = 0;
+    let mut hear = |turns: &mut Turns, heard: Heard| {
+        turns.frame(&transport(240.0, RATE).later(frame), 0, None, &set, heard, || 0.0);
+        frame += 1;
+        turns.marked()
+    };
+    let next = Heard { next: true, ..open() };
+    let previous = Heard {
+        previous: true,
+        ..open()
+    };
+    assert_eq!(hear(&mut turns, open()), None);
+    assert_eq!(hear(&mut turns, next), Some(1));
+    assert_eq!(hear(&mut turns, next), Some(2));
+    assert_eq!(hear(&mut turns, next), None, "round to the one that plays");
+    assert_eq!(hear(&mut turns, previous), Some(2));
+    turns.press(1);
+    assert_eq!(turns.marked(), Some(1));
+    turns.press(0);
+    assert_eq!(turns.marked(), None);
+}
+
+/// The Transport's Bar phase in the cable gives the same steps as no cable, and
+/// a phase that runs backward plays a loop of 4 bars backward as a whole.
+#[test]
+fn a_cable_in_bar_phase_counts_its_turns() {
+    let set = set(&[3, 2]);
+    let transport = transport(123.0, 48_000.0);
+    let (mut own, mut cabled) = (Turns::new(), Turns::new());
+    let mut forward = Vec::new();
+    for frame in 0..1_000_000 {
+        let at = transport.later(frame);
+        let heard = Heard {
+            next: frame % 170_001 == 170_000,
+            ..open()
+        };
+        let own = own.frame(&at, 0, None, &set, heard, || 0.0);
+        let mut cabled = cabled.frame(&at, 0, Some(at.bar_phase_at(0)), &set, heard, || 0.0);
+        if own.start {
+            forward.push(frame);
+        }
+        // The step differs in its last bits only, which `Start` does not show.
+        cabled.length = own.length;
+        assert_eq!(own, cabled, "at {frame}");
+    }
+    assert!(forward.len() > 3);
+
+    let set = self::set(&[4]);
+    let mut turns = Turns::new();
+    let mut places = Vec::new();
+    for frame in 0..8_001_usize {
+        let phase = (1_000 - frame % 1_000) as f32 / 1_000.0;
+        places.push(turns.frame(&transport, 0, Some(phase), &set, open(), || 0.0).place / 4.0);
+    }
+    let falls = places.windows(2).filter(|pair| pair[1] < pair[0]).count();
+    assert_eq!(
+        (falls, places.len()),
+        (7_998, 8_001),
+        "it rises only at each end of 4 bars"
+    );
+}
+
+/// Select asks when its step changes. Held still, or inside one step, it leaves
+/// a press of Next alone, and "+" asks for nothing.
+#[test]
+fn select_asks_when_its_step_changes() {
+    let set = set(&[1, 1, 1, 1]);
+    let steps = run(&mut Turns::new(), &set, 6_000, |frame| Heard {
+        next: frame == 500,
+        select: Some(match frame {
+            0..3_500 => 0.01 + frame as f32 * 1e-5,
+            _ => 0.6,
+        }),
+        ..open()
+    });
+    // The rate is low, so the wait at a line is one frame.
+    assert_eq!(changes(&steps), [(1, 0), (1_001, 1), (4_001, 2)]);
+
+    let mut turns = Turns::new();
+    let more = Settings { phrases: 5, ..set };
+    for frame in 0..3_000 {
+        let set = if frame < 700 { &set } else { &more };
+        let heard = Heard {
+            select: Some(0.55),
+            ..open()
+        };
+        let step = turns.frame(&transport(240.0, RATE).later(frame), 0, None, set, heard, || 0.0);
+        assert!(frame < 2 || step.phrase == 2, "at {frame}");
+        assert_eq!(turns.marked(), None, "at {frame}");
+    }
+}
+
+/// What stands between a slow phase and Select.
+type Shape = fn(f32) -> f32;
+
+/// The three rows of the Select example, from the first loop: a slow phase
+/// forward, backward, and bent.
+#[test]
+fn a_slow_phase_walks_through_the_phrases() {
+    let forward = |phase: f32| phase;
+    let backward = |phase: f32| if phase == 0.0 { 0.0 } else { 1.0 - phase };
+    // Phase Warp's Bend at 0.5: twice as slow at first.
+    let bend = |phase: f32| {
+        let x = 7.0 / 9.0 * 0.5;
+        let r = (1.0 + x) / (1.0 - x);
+        phase / (r + (1.0 - r) * phase)
+    };
+    let rows: [(Shape, [usize; 8]); 3] = [
+        (forward, [0, 0, 1, 1, 2, 2, 3, 3]),
+        (backward, [3, 3, 2, 2, 1, 1, 0, 0]),
+        (bend, [0, 0, 0, 0, 1, 1, 2, 3]),
+    ];
+    for (rate, tempo) in [
+        (44_100.0, 97.3),
+        (48_000.0, 120.0),
+        (48_000.0, 300.0),
+        (192_000.0, 174.5),
+    ] {
+        for (row, (shape, plays)) in rows.iter().enumerate() {
+            let set = Settings { rate, ..set(&[2; 4]) };
+            let transport = transport(tempo, rate);
+            let mut turns = Turns::new();
+            let bar = 4.0 / transport.beats_per_sample();
+            let mut seen = Vec::new();
+            for frame in 0..(16.0 * bar) as usize {
+                let at = transport.later(frame);
+                let heard = Heard {
+                    select: Some(shape(at.span_at(0, 16).0)),
+                    ..open()
+                };
+                let step = turns.frame(&at, 0, None, &set, heard, || 0.0);
+                if step.start {
+                    let line = ((frame as f64 / (2.0 * bar)).round() * 2.0 * bar).ceil() as usize;
+                    let late = frame - line;
+                    assert_eq!(late, set.wait() as usize, "row {row} at {tempo} and {rate}");
+                    seen.push(step.phrase);
+                }
+            }
+            assert_eq!(seen, plays, "row {row} at {tempo} and {rate}");
+        }
+    }
+}
+
+/// Start into a count of two, and that into Random: each phrase plays exactly
+/// twice, and never follows itself, whatever the lengths.
+#[test]
+fn each_one_twice_then_another() {
+    let set = set(&[2, 1, 4, 2]);
+    let transport = transport(240.0, RATE);
+    let mut turns = Turns::new();
+    let (mut starts, mut random, mut seed) = (0, false, 1_u32);
+    let mut seen = Vec::new();
+    for frame in 0..1_000_000 {
+        let heard = Heard { random, ..open() };
+        let step = turns.frame(&transport.later(frame), 0, None, &set, heard, || {
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            (seed >> 8) as f32 / (1 << 24) as f32
+        });
+        starts += usize::from(step.start);
+        // The Clock Divide answers a frame later, as the loop of cables does.
+        random = step.start && starts % 2 == 0;
+        if step.start {
+            seen.push(step.phrase);
+        }
+    }
+    assert!(seen.len() > 400, "{}", seen.len());
+    let pairs = seen.as_chunks::<2>().0;
+    assert!(pairs.iter().all(|[first, second]| first == second));
+    for change in pairs.windows(2) {
+        assert_ne!(change[0], change[1]);
+    }
+}
+
+/// A trigger in Play plays the marked phrase once, with Never, and fires Done at
+/// its end. A gate goes round, and its fall ends it with no Done.
+#[test]
+fn a_trigger_plays_one_phrase() {
+    let set = set(&[1, 2]);
+    let once = run(&mut Turns::new(), &set, 4_000, |frame| held(frame, 500, 501));
+    assert_eq!(frames(&once, |step| step.start), [500]);
+    assert_eq!(frames(&once, |step| step.done), [1_500]);
+    assert!(once[1_500..].iter().all(|step| step.play == Move::Silent));
+    let gate = run(&mut Turns::new(), &set, 4_000, |frame| held(frame, 500, 2_800));
+    assert_eq!(frames(&gate, |step| step.start), [500, 1_500, 2_500]);
+    assert!(gate.iter().all(|step| !step.done));
+    assert!(gate[2_800..].iter().all(|step| step.play == Move::Silent));
+}
+
+/// Stop after Rounds counts the returns to A, and Bars the bars from the rise of
+/// Play, also from the middle of a bar.
+#[test]
+fn stop_after_ends_the_tile() {
+    let rounds = Settings {
+        stop_after: StopAfter::Rounds(2),
+        ..set(&[1, 1, 1])
+    };
+    let always = |frame: usize| Heard {
+        next: frame % 1_000 == 100,
+        ..held(frame, 0, usize::MAX)
+    };
+    let steps = run(&mut Turns::new(), &rounds, 9_000, always);
+    assert_eq!(frames(&steps, |step| step.done), [6_000]);
+    let one = Settings {
+        stop_after: StopAfter::Rounds(3),
+        ..set(&[2])
+    };
+    let steps = run(&mut Turns::new(), &one, 9_000, |frame| held(frame, 250, 251));
+    assert_eq!(frames(&steps, |step| step.done), [6_250]);
+    let bars = Settings {
+        stop_after: StopAfter::Bars(5),
+        ..set(&[2])
+    };
+    for to in [301, usize::MAX] {
+        let steps = run(&mut Turns::new(), &bars, 9_000, |frame| held(frame, 300, to));
+        assert_eq!(frames(&steps, |step| step.done), [5_300]);
+    }
+}
+
+/// A tile that is done starts again on a reset while Play is high, and stays
+/// silent on one while Play is low, for its own Reset and the Transport's.
+#[test]
+fn a_reset_starts_a_tile_that_is_done() {
+    let set = Settings {
+        stop_after: StopAfter::Bars(1),
+        ..set(&[2])
+    };
+    for song in [false, true] {
+        for (to, sounds) in [(usize::MAX, true), (1, false)] {
+            let mut turns = Turns::new();
+            let start = transport(240.0, RATE);
+            for frame in 0..1_500 {
+                turns.frame(&start.later(frame), 0, None, &set, held(frame, 0, to), || 0.0);
+            }
+            let at = if song {
+                start.with_reset(true)
+            } else {
+                start.later(1_500)
+            };
+            let heard = Heard {
+                reset: !song,
+                ..held(1_500, 0, to)
+            };
+            let step = turns.frame(&at, 0, None, &set, heard, || 0.0);
+            assert_eq!((step.play != Move::Silent, step.start), (sounds, sounds), "song {song}");
+            assert!(!step.done);
+        }
+    }
+}
+
+/// Two tiles, each with Done into the other's Play, a frame late: each ends on
+/// the exact frame of its bar line, 100 times, at tempos with no whole frames.
+#[test]
+fn tiles_hand_over_on_the_line() {
+    const RATE: f32 = 48_000.0;
+    for tempo in [120.0, 123.0, 97.3] {
+        let set = Settings {
+            rate: RATE,
+            ..set(&[1])
+        };
+        let transport = transport(tempo, RATE);
+        let mut tiles = [Turns::new(), Turns::new()];
+        let mut plays = [true, false];
+        let mut were = [false; 2];
+        let mut ends = Vec::new();
+        let bar = 4.0 / transport.beats_per_sample();
+        for frame in 0..(100.5 * bar) as usize {
+            let mut done = [false; 2];
+            for (tile, turns) in tiles.iter_mut().enumerate() {
+                let gate = Gate {
+                    cabled: true,
+                    high: plays[tile],
+                    rose: plays[tile] && !were[tile],
+                    fell: !plays[tile] && were[tile],
+                };
+                let heard = Heard {
+                    gate,
+                    ..Heard::default()
+                };
+                done[tile] = turns.frame(&transport.later(frame), 0, None, &set, heard, || 0.0).done;
+            }
+            were = plays;
+            plays = [done[1], done[0]];
+            if done[0] || done[1] {
+                ends.push(frame);
+            }
+        }
+        let lines: Vec<usize> = (1..=100).map(|n| (f64::from(n) * bar - 1e-6).ceil() as usize).collect();
+        assert_eq!(ends, lines, "at {tempo}");
+    }
+}
+
+/// After 1,000 changes at the loop end, the loop still starts on its bar line.
+#[test]
+fn changes_do_not_add_up() {
+    let set = Settings {
+        rate: 8_000.0,
+        ..set(&[1, 1])
+    };
+    let transport = transport(299.0, 8_000.0);
+    let bar = 4.0 / transport.beats_per_sample();
+    let mut turns = Turns::new();
+    let mut starts = Vec::new();
+    let mut next = false;
+    for frame in 0..(1_000.5 * bar) as usize {
+        let heard = Heard { next, ..open() };
+        let step = turns.frame(&transport.later(frame), 0, None, &set, heard, || 0.0);
+        next = step.start;
+        if step.start {
+            starts.push((frame, step.phrase));
+        }
+    }
+    let lines: Vec<_> = (0..=1_000)
+        .map(|n| ((n as f64 * bar - 1e-6).ceil() as usize, n % 2))
+        .collect();
+    assert_eq!(starts, lines);
+}

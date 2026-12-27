@@ -19,7 +19,7 @@ use kudelma_dsp::voice::{Allocator, MAX_VOICES, Note as Voiced, NoteId};
 use place::{Gate, Move, Own, Settings, Swept};
 
 mod phrase;
-mod place;
+pub(in crate::seq) mod place;
 
 /// What an unplugged Phase plays, whatever Loop says.
 const OWN_PHASE: &str = "its own phase, one turn in {length}";
