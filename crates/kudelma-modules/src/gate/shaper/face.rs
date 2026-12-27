@@ -5,8 +5,8 @@ use super::super::watch::{MOVING, came, measured};
 use super::{DelayMode, LengthMode, Shaper};
 use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
 use kudelma_core::{
-    FaceDraw, FaceKind, FaceSpec, Handle, LaneAsk, LaneBox, LaneDraw, LaneGate, LaneScene, lane_window, percent_text,
-    seconds_text,
+    FaceDraw, FaceKind, FaceSpec, Handle, LaneAsk, LaneBox, LaneDraw, LaneGate, LaneRows, LaneScene, lane_window,
+    percent_text, seconds_text,
 };
 
 /// How much longer than the time between gates the axis is in Percent, so the
@@ -121,6 +121,7 @@ fn scene(ask: &LaneAsk<'_>) -> LaneScene {
         words,
         settings: vec![format!("{settings}.")],
         measured: measured(ask.state.times),
+        ..LaneScene::default()
     }
 }
 
@@ -148,6 +149,7 @@ pub(super) static SHAPER_FACE: FaceSpec = FaceSpec {
     mode: Some("length_mode"),
     draws: FaceDraw::Lane(LaneDraw {
         scene,
+        rows: LaneRows::Two,
         value_at,
         swaps: &[(LENGTH, PERCENT), (PERCENT, LENGTH)],
         moving: MOVING,

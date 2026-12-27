@@ -318,6 +318,8 @@ fn the_built_faces_match_their_archetype() {
     let built = [
         (env::ENVELOPE.id, Contour),
         (gate::REPEATER.id, Lane),
+        (clock::CLOCK.id, Lane),
+        (clock::QUANTISE.id, Lane),
         (gate::SHAPER.id, Lane),
         (note::HOLD.id, Notes),
         (note::REPEAT.id, Notes),
@@ -361,7 +363,6 @@ fn the_built_faces_match_their_archetype() {
         (phase::SPLIT.id, PhaseRing),
         (phase::COUPLED.id, PhaseRing),
         (phase::SPAN.id, PhaseRing),
-        (clock::CLOCK.id, PhaseRing),
         (transport::TRANSPORT.id, Bar),
         (logic::COUNTER.id, Bar),
         (logic::DIVIDE.id, Bar),
@@ -646,7 +647,6 @@ fn the_phase_rings_have_exactly_their_handles() {
         (&phase::COUPLED, &[]),
         (&phase::SHIFT, &[param!(phase::SHIFT, "offset")]),
         (&phase::FROM_CLOCK, &[]),
-        (&clock::CLOCK, &[]),
         (&transport::TRANSPORT, &[]),
         (&gate::EUCLID, &[param!(gate::EUCLID, "rotation")]),
     ] {

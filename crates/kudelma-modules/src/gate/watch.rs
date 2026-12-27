@@ -6,11 +6,11 @@ use crate::refresh::Refresh;
 use kudelma_core::{DisplayKind, DisplayRange, DisplaySpec, LaneState, seconds_text};
 
 /// The display value that is high while a gate moves in the picture.
-pub(super) const MOVING: &str = "picture_moves";
+pub(crate) const MOVING: &str = "picture_moves";
 
 /// That display. The gate kind latches it, so a gate shorter than the time
 /// between two reads still asks for a frame.
-pub(super) const MOVING_DISPLAY: DisplaySpec = DisplaySpec {
+pub(crate) const MOVING_DISPLAY: DisplaySpec = DisplaySpec {
     name: MOVING,
     label: "Picture moves",
     description: "1 while a gate moves in the picture, else 0.",
@@ -109,6 +109,7 @@ impl GateWatch {
             starts: self.starts,
             place,
             times: [seconds(self.heard(now)), seconds(between.unwrap_or(0))],
+            mode: 0,
         }
     }
 

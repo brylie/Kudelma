@@ -43,10 +43,14 @@ fn filled(shapes: &[Shape], colour: Color) -> usize {
 #[test]
 fn what_comes_in_stands_over_what_goes_out() {
     let layout = layout();
-    let [upper, lower] = rows(&layout, &DARK);
+    let [upper, lower] = rows(&layout, LaneLayout::Two, &DARK);
     assert!(upper.y + upper.height < lower.y);
     assert!(lower.y + lower.height <= layout.readouts.unwrap().y + 0.01);
-    let look = |look| place(&mark(look, 0.0, 0.5), [upper, lower], &DARK).unwrap().y;
+    let look = |look| {
+        place(&mark(look, 0.0, 0.5), LaneLayout::Two, [upper, lower], &DARK)
+            .unwrap()
+            .y
+    };
     assert_eq!(look(LaneLook::In), upper.y);
     assert_eq!(look(LaneLook::Next), upper.y);
     assert_eq!(look(LaneLook::Out), lower.y);
@@ -57,7 +61,7 @@ fn what_comes_in_stands_over_what_goes_out() {
 #[test]
 fn the_handles_stand_on_the_lower_row() {
     let layout = layout();
-    let [_, lower] = rows(&layout, &DARK);
+    let [_, lower] = rows(&layout, LaneLayout::Two, &DARK);
     for y in [ROW_MIDDLE, ROW_MIDDLE + ROW_APART, ROW_MIDDLE - ROW_APART] {
         let at = layout.at(0.5, y).y;
         assert!(lower.y < at && at < lower.y + lower.height, "{y} is at {at}");
@@ -69,8 +73,8 @@ fn the_handles_stand_on_the_lower_row() {
 #[test]
 fn a_mark_stays_on_the_axis() {
     let layout = layout();
-    let rows = rows(&layout, &DARK);
-    let at = |from, to| place(&mark(LaneLook::Out, from, to), rows, &DARK);
+    let rows = rows(&layout, LaneLayout::Two, &DARK);
+    let at = |from, to| place(&mark(LaneLook::Out, from, to), LaneLayout::Two, rows, &DARK);
     assert_eq!(at(0.5, 0.5).unwrap().width, DARK.faces.lane.least);
     let long = at(0.5, 3.0).unwrap();
     assert!((long.x + long.width - layout.plot.x - layout.plot.width).abs() < 0.01);
@@ -81,15 +85,15 @@ fn a_mark_stays_on_the_axis() {
 /// stay two.
 #[test]
 fn close_repeats_join() {
-    let rows = rows(&layout(), &DARK);
+    let rows = rows(&layout(), LaneLayout::Two, &DARK);
     let repeats = |count: usize| LaneLive {
         marks: (0..count)
             .map(|n| mark(LaneLook::Out, n as f32 / count as f32, (n + 1) as f32 / count as f32))
             .collect(),
         ..LaneLive::default()
     };
-    assert_eq!(outs(&repeats(200), rows, &DARK).len(), 1);
-    let two = outs(&repeats(2), rows, &DARK);
+    assert_eq!(outs(&repeats(200), LaneLayout::Two, rows, &DARK).len(), 1);
+    let two = outs(&repeats(2), LaneLayout::Two, rows, &DARK);
     assert_eq!(two.len(), 2);
     assert!(two[0].x + two[0].width < two[1].x);
 }
@@ -139,6 +143,7 @@ fn the_other_marks_have_their_looks() {
 #[test]
 fn a_moved_handle_is_dashed() {
     let picture = LanePicture {
+        form: LaneLayout::Two,
         window: 1.0,
         live: vec![[0.5, ROW_MIDDLE]],
     };
@@ -260,6 +265,7 @@ fn an_unplayed_gate_shows_with_its_handle() {
 fn a_moved_handle_past_the_end_is_an_arrow() {
     let layout = layout();
     let picture = LanePicture {
+        form: LaneLayout::Two,
         window: 1.0,
         live: vec![[1.7, ROW_MIDDLE + ROW_APART], [2.5, ROW_MIDDLE - ROW_APART]],
     };
@@ -270,12 +276,67 @@ fn a_moved_handle_past_the_end_is_an_arrow() {
 /// The ninth box, which stands for more, does not touch the eighth.
 #[test]
 fn the_fading_box_stands_apart() {
-    let rows = rows(&layout(), &DARK);
+    let rows = rows(&layout(), LaneLayout::Two, &DARK);
     let live = LaneLive {
         marks: vec![mark(LaneLook::Out, 0.2, 0.4), mark(LaneLook::More, 0.4, 0.6)],
         ..LaneLive::default()
     };
-    let last = outs(&live, rows, &DARK)[0];
-    let more = place(&live.marks[1], rows, &DARK).unwrap();
+    let last = outs(&live, LaneLayout::Two, rows, &DARK)[0];
+    let more = place(&live.marks[1], LaneLayout::Two, rows, &DARK).unwrap();
     assert!(last.x + last.width < more.x);
+}
+
+/// One row fills the plot, and an event is a square with its middle where
+/// the event is, also at the plot's end.
+#[test]
+fn one_row_fills_the_plot() {
+    let layout = layout();
+    let one = rows(&layout, LaneLayout::One, &DARK);
+    assert_eq!(one, [layout.plot; 2]);
+    let events = rows(&layout, LaneLayout::Events, &DARK);
+    let at = |share| place(&mark(LaneLook::Out, share, share), LaneLayout::Events, events, &DARK).unwrap();
+    let square = at(0.5);
+    assert_eq!([square.width, square.height], [DARK.faces.lane.event; 2]);
+    assert!((square.center_x() - layout.plot.center_x()).abs() < 0.01);
+    assert!((square.center_y() - layout.plot.center_y()).abs() < 0.01);
+    assert!((at(1.0).center_x() - layout.plot.x - layout.plot.width).abs() < 0.01);
+}
+
+/// The marks of `live` on a face of events.
+fn events(live: &LaneLive) -> Vec<Shape> {
+    let picture = LanePicture {
+        form: LaneLayout::Events,
+        ..LanePicture::default()
+    };
+    marks(&layout(), &picture, live, false, &DARK)
+}
+
+/// The line an event goes out on is in the gate's colour, the others are the
+/// grid's, and now is one white line over the whole plot.
+#[test]
+fn an_event_goes_out_on_a_yellow_line() {
+    let live = LaneLive {
+        lines: vec![(0.25, false), (0.5, false), (0.75, true)],
+        marks: vec![mark(LaneLook::In, 0.6, 0.6)],
+        wait: Some([0.6, 0.75]),
+        playhead: Some(0.7),
+        ..LaneLive::default()
+    };
+    let shapes = events(&live);
+    assert_eq!(filled(&shapes, DARK.faces.grid), 2);
+    assert_eq!(filled(&shapes, DARK.roles.gate), 1);
+    assert_eq!(filled(&shapes, DARK.faces.now), 1);
+    assert_eq!(filled(&shapes, DARK.surfaces.text_dim), 1, "the wait");
+}
+
+/// An event that came in just before its line went out leaves one square, not
+/// two that run into each other.
+#[test]
+fn a_square_covers_the_one_it_came_from() {
+    let live = |came| LaneLive {
+        marks: vec![mark(LaneLook::In, came, came), mark(LaneLook::Out, 0.5, 0.5)],
+        ..LaneLive::default()
+    };
+    assert_eq!(events(&live(0.49)).len(), 1);
+    assert_eq!(events(&live(0.3)).len(), 2);
 }

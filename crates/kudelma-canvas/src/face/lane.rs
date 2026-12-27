@@ -39,6 +39,19 @@ pub enum LaneLook {
     More,
 }
 
+/// How the boxes stand (module-faces.md, The lane form).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum LaneLayout {
+    /// Two rows: what comes in above, what goes out below.
+    #[default]
+    Two,
+    /// One row as high as the plot.
+    One,
+    /// One row of events with no length, each a square with its middle where
+    /// the event is.
+    Events,
+}
+
 /// One gate on the axis.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LaneMark {
@@ -53,7 +66,10 @@ pub struct LaneMark {
 /// The part of a lane face the app builds with its handles.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct LanePicture {
-    /// How long the axis is, in seconds: what a modulated handle is placed on.
+    /// How the boxes stand.
+    pub form: LaneLayout,
+    /// How long the axis is, in the module's own unit: what a modulated
+    /// handle is placed on.
     pub window: f32,
     /// Where each modulated handle would stand now, on the plot: a dashed
     /// line across the lower row, or an arrow for one past the axis's end.
@@ -65,20 +81,36 @@ pub struct LanePicture {
 pub struct LaneLive {
     /// Every gate, in the order they are drawn.
     pub marks: Vec<LaneMark>,
+    /// The lines of the grid, as shares of the axis. One that is true has an
+    /// event that goes out on it.
+    pub lines: Vec<(f32, bool)>,
     /// The wait before a gate goes out, as shares of the axis.
     pub wait: Option<[f32; 2]>,
     /// The mark that sounds, by its index, and where now is, as a share of
     /// the axis; none while nothing sounds.
     pub now: Option<(usize, f32)>,
+    /// Where now is on a face that shows it all the time, as a share of the
+    /// axis.
+    pub playhead: Option<f32>,
     /// What stands beside the gate that came in: "In 84.0 ms".
     pub came: String,
     /// The words under the rows.
     pub words: String,
 }
 
-/// The upper row and the lower one, over the plot's whole width.
-fn rows(layout: &FaceLayout, style: &Style) -> [Rect; 2] {
+/// The upper row and the lower one, over the plot's whole width. A face with
+/// one row has it twice, and events have one as high as their squares.
+fn rows(layout: &FaceLayout, form: LaneLayout, style: &Style) -> [Rect; 2] {
     let (plot, gap) = (layout.plot, style.faces.lane.gap);
+    match form {
+        LaneLayout::Two => {}
+        LaneLayout::One => return [plot; 2],
+        LaneLayout::Events => {
+            let side = style.faces.lane.event.min(plot.height);
+            let y = plot.y + (plot.height - side) * 0.5;
+            return [Rect::new(Point::new(plot.x, y), Size::new(plot.width, side)); 2];
+        }
+    }
     let height = ((plot.height - gap) * 0.5).max(0.0);
     [plot.y, plot.y + height + gap].map(|y| Rect::new(Point::new(plot.x, y), Size::new(plot.width, height)))
 }
@@ -86,7 +118,14 @@ fn rows(layout: &FaceLayout, style: &Style) -> [Rect; 2] {
 /// Where a mark stands in its row, at least `faces.lane.least` wide, so a
 /// short gate shows. A mark past the axis's end stops there, and one that
 /// starts past it is not drawn.
-fn place(mark: &LaneMark, [upper, lower]: [Rect; 2], style: &Style) -> Option<Rect> {
+fn place(mark: &LaneMark, form: LaneLayout, [upper, lower]: [Rect; 2], style: &Style) -> Option<Rect> {
+    if form == LaneLayout::Events {
+        let middle = lower.x + mark.from * lower.width;
+        let at = Point::new(middle - lower.height * 0.5, lower.y);
+        return (0.0..=1.0)
+            .contains(&mark.from)
+            .then(|| Rect::new(at, Size::new(lower.height, lower.height)));
+    }
     if !(0.0..1.0).contains(&mark.from) {
         return None;
     }
@@ -115,11 +154,11 @@ fn block(rect: Rect, fill: Color, edge: Option<Color>, style: &Style) -> Shape {
 /// The gates that go out. Where they start less than `faces.lane.band`
 /// apart they are one band, and where one runs into the next a hair of the
 /// well stays between them, so they count as two.
-fn outs(live: &LaneLive, rows: [Rect; 2], style: &Style) -> Vec<Rect> {
+fn outs(live: &LaneLive, form: LaneLayout, rows: [Rect; 2], style: &Style) -> Vec<Rect> {
     let mut drawn: Vec<Rect> = Vec::new();
     let mut started = f32::NEG_INFINITY;
     let marks = live.marks.iter().filter(|mark| mark.look == LaneLook::Out);
-    for rect in marks.filter_map(|mark| place(mark, rows, style)) {
+    for rect in marks.filter_map(|mark| place(mark, form, rows, style)) {
         let apart = rect.x - started;
         started = rect.x;
         match drawn.last_mut() {
@@ -135,7 +174,7 @@ fn outs(live: &LaneLive, rows: [Rect; 2], style: &Style) -> Vec<Rect> {
     }
     // The box that stands for more starts where the last may end.
     let more = live.marks.iter().find(|mark| mark.look == LaneLook::More);
-    if let (Some(last), Some(more)) = (drawn.last_mut(), more.and_then(|mark| place(mark, rows, style))) {
+    if let (Some(last), Some(more)) = (drawn.last_mut(), more.and_then(|mark| place(mark, form, rows, style))) {
         last.width = last.width.min(more.x - style.chrome.space.hair - last.x);
     }
     drawn
@@ -166,26 +205,37 @@ pub(crate) fn marks(
     handles: bool,
     style: &Style,
 ) -> Vec<Shape> {
-    let rows = rows(layout, style);
+    let form = picture.form;
+    let rows = rows(layout, form, style);
     let (gate, dim) = (style.roles.gate, style.surfaces.text_dim);
     let line = style.faces.lane.line;
-    let mut shapes = Vec::new();
+    let mut shapes = grid(layout, live, style);
     if let Some(wait) = live.wait {
         let [from, to] = wait.map(|share| rows[1].x + share.clamp(0.0, 1.0) * rows[1].width);
+        // An event's square is hollow, so its wait starts at its side.
+        let side = if form == LaneLayout::Events {
+            rows[1].height * 0.5
+        } else {
+            0.0
+        };
         let y = rows[1].y + rows[1].height * 0.5;
-        shapes.push(capsule(Point::new(from, y), Point::new(to, y), line, dim));
+        if from + side < to {
+            shapes.push(capsule(Point::new(from + side, y), Point::new(to, y), line, dim));
+        }
     }
     shapes.extend(
-        outs(live, rows, style)
+        outs(live, form, rows, style)
             .into_iter()
             .map(|rect| block(rect, gate, None, style)),
     );
     for mark in &live.marks {
-        let Some(rect) = place(mark, rows, style) else {
+        let Some(rect) = place(mark, form, rows, style) else {
             continue;
         };
         match mark.look {
             LaneLook::Out => {}
+            // A square that went out covers the one it came from.
+            LaneLook::In if covered(live, mark, form, rows, style) => {}
             LaneLook::In => shapes.extend(hollow(mark, rect, gate, style)),
             LaneLook::Unplayed if handles => shapes.extend(hollow(mark, rect, dim, style)),
             LaneLook::Unplayed => {}
@@ -199,7 +249,16 @@ pub(crate) fn marks(
             LaneLook::More => shapes.extend(fading(rect, gate, style)),
         }
     }
-    shapes.extend(now(live, rows, style));
+    shapes.extend(now(live, form, rows, style));
+    if let Some(at) = live.playhead {
+        let (plot, width) = (layout.plot, style.faces.lane.now);
+        let x = plot.x + at.clamp(0.0, 1.0) * plot.width - width * 0.5;
+        shapes.extend(white_line(
+            x.clamp(plot.x, plot.x + plot.width - width),
+            (plot.y, plot.height),
+            style,
+        ));
+    }
     shapes.extend(moved(picture, layout, rows[1], style));
     shapes
 }
@@ -224,10 +283,10 @@ fn fading(rect: Rect, colour: Color, style: &Style) -> impl Iterator<Item = Shap
 /// `faces.lane.wide`, and else a line in it where now is. White is hard to
 /// see on a gate's yellow, so the line has a gap of the well round it and
 /// stands a little over and under its box.
-fn now(live: &LaneLive, rows: [Rect; 2], style: &Style) -> Vec<Shape> {
+fn now(live: &LaneLive, form: LaneLayout, rows: [Rect; 2], style: &Style) -> Vec<Shape> {
     let sounds = live.now.and_then(|(index, at)| {
         let mark = live.marks.get(index)?;
-        Some((place(mark, rows, style)?, at))
+        Some((place(mark, form, rows, style)?, at))
     });
     let Some((rect, at)) = sounds else {
         return Vec::new();
@@ -239,15 +298,45 @@ fn now(live: &LaneLive, rows: [Rect; 2], style: &Style) -> Vec<Shape> {
     let x = rows[1].x + at * rows[1].width - lane.now * 0.5;
     let x = x.clamp(rect.x, rect.x + rect.width - lane.now);
     let gap = style.faces.handle.gap;
-    let (top, height) = (rect.y - gap, rect.height + 2.0 * gap);
+    white_line(x, (rect.y - gap, rect.height + 2.0 * gap), style).to_vec()
+}
+
+/// An upright white line from `x`, `height` high from `top`, with a gap of
+/// the well round it.
+fn white_line(x: f32, (top, height): (f32, f32), style: &Style) -> [Shape; 2] {
+    let (width, gap) = (style.faces.lane.now, style.faces.handle.gap);
     let upright = |x: f32, width: f32, colour: Color| {
         let line = Rect::new(Point::new(x, top), Size::new(width, height));
         Shape::new(line, 0.0, colour, Color::TRANSPARENT, 0.0)
     };
-    vec![
-        upright(x - gap, lane.now + 2.0 * gap, style.surfaces.well),
-        upright(x, lane.now, style.faces.now),
+    [
+        upright(x - gap, width + 2.0 * gap, style.surfaces.well),
+        upright(x, width, style.faces.now),
     ]
+}
+
+/// The lines of the grid over the whole plot, in the gate's colour where an
+/// event goes out.
+fn grid(layout: &FaceLayout, live: &LaneLive, style: &Style) -> Vec<Shape> {
+    let (plot, line) = (layout.plot, style.faces.lane.line);
+    let upright = |&(share, lit): &(f32, bool)| {
+        let x = (plot.x + share * plot.width - line * 0.5).clamp(plot.x, plot.x + plot.width - line);
+        let colour = if lit { style.roles.gate } else { style.faces.grid };
+        let rect = Rect::new(Point::new(x, plot.y), Size::new(line, plot.height));
+        Shape::new(rect, 0.0, colour, Color::TRANSPARENT, 0.0)
+    };
+    live.lines.iter().map(upright).collect()
+}
+
+/// True where the event that `mark` came in as went out so close by that the
+/// two squares would touch.
+fn covered(live: &LaneLive, mark: &LaneMark, form: LaneLayout, rows: [Rect; 2], style: &Style) -> bool {
+    let at = |mark: &LaneMark| place(mark, form, rows, style).map(|rect| rect.x);
+    let out = live.marks.iter().find(|mark| mark.look == LaneLook::Out);
+    form == LaneLayout::Events
+        && at(mark)
+            .zip(out.and_then(at))
+            .is_some_and(|(came, went)| went - came < rows[1].height)
 }
 
 /// A dashed line across the lower row where each modulated handle would
@@ -266,7 +355,8 @@ fn moved(picture: &LanePicture, layout: &FaceLayout, row: Rect, style: &Style) -
         shapes.extend(dashes.map(|(from, to)| capsule(from, to, width, colour)));
     }
     if picture.live.iter().any(|[x, _]| *x > 1.0) {
-        super::number_line::head(layout.at(1.0, ROW_MIDDLE), 1.0, colour, &mut shapes);
+        let middle = Point::new(row.x + row.width, row.y + row.height * 0.5);
+        super::number_line::head(middle, 1.0, colour, &mut shapes);
     }
     shapes
 }
@@ -274,15 +364,19 @@ fn moved(picture: &LanePicture, layout: &FaceLayout, row: Rect, style: &Style) -
 /// The words in the upper row: how long the gate that came in was, beside
 /// its box or in it, and "next" after the gate expected next, or before it
 /// where there is no room after. Each only where it has room, with the point
-/// its left end stands on.
+/// its left end stands on. A face with one row has none.
 pub(crate) fn upper_words<'a>(layout: &FaceLayout, live: &'a LaneLive, style: &Style) -> Vec<(&'a str, Point)> {
-    let [upper, _] = rows(layout, style);
+    if live.came.is_empty() {
+        return Vec::new();
+    }
+    let both = rows(layout, LaneLayout::Two, style);
+    let upper = both[0];
     let middle = upper.y + upper.height * 0.5;
     let width = |text: &str| text_width(text, LABEL_SIZE);
     let gap = style.faces.lane.words;
     let found = |look: LaneLook| {
         let mark = live.marks.iter().find(|mark| mark.look == look)?;
-        place(mark, rows(layout, style), style)
+        place(mark, LaneLayout::Two, both, style)
     };
     let end = layout.area.x + layout.area.width - WELL_PADDING;
     let next = found(LaneLook::Next);

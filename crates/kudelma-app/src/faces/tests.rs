@@ -634,7 +634,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         "Step Select, the Selector, the Distributor, State Machine, Number to Bits, Bits to Number, Notes to Gates, Logic, and Voice Split"
     );
     assert_eq!(faces[24], 1, "Stutter");
-    assert_eq!(faces[25], 2, "Repeater and Gate Shaper");
+    assert_eq!(faces[25], 4, "Repeater, Gate Shaper, the Clock, and Clock Quantise");
     assert_eq!(
         faces[12], 5,
         "Strum, Note Hold, Note Repeat, Note Variation, and the Arpeggiator"

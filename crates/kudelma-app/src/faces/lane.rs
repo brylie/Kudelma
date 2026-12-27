@@ -1,12 +1,12 @@
 //! A lane face's picture and words, from its module's own sums and its
 //! read-out (module-faces.md, The lane form; telemetry.md, Module
-//! read-outs). Repeater and Gate Shaper draw it.
+//! read-outs). Repeater, Gate Shaper, the Clock, and Clock Quantise draw it.
 
 use crate::motion::{Gate, STEP};
-use kudelma_canvas::{FacePicture, FaceValue, HandlePlace, LaneLive, LaneLook, LaneMark, LanePicture};
+use kudelma_canvas::{FacePicture, FaceValue, HandlePlace, LaneLayout, LaneLive, LaneLook, LaneMark, LanePicture};
 use kudelma_core::{
-    Controller, FaceDraw, FaceSpec, LaneAsk, LaneDraw, LaneGate, LaneScene, LaneState, ModuleDescriptor, ModuleId,
-    Node, Tempo,
+    Controller, FaceDraw, FaceSpec, LaneAsk, LaneDraw, LaneGate, LaneRows, LaneScene, LaneState, ModuleDescriptor,
+    ModuleId, Node, Tempo,
 };
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
@@ -106,15 +106,36 @@ pub(crate) fn axis(controller: &Controller, (id, node): (ModuleId, &Node), draw:
     asked_now(controller, id).scene(draw, &node.params).window
 }
 
+/// How high the second handle of a face with one row stands, as a share of
+/// the plot: near the top, with room over it for its focus ring.
+const ONE_ROW_TOP: f32 = 0.88;
+
 /// How high handle `index` stands: on the lower row's middle, or, where
 /// `both` ends of a gate have one, the start over it and the end under it.
-fn height(index: usize, both: bool) -> f32 {
+/// On a face with one row the first stands on its middle, and the second near
+/// its top, so the two are clear of each other at every setting.
+fn height(rows: LaneRows, index: usize, both: bool) -> f32 {
     use kudelma_canvas::{ROW_APART, ROW_MIDDLE};
-    match (both, index) {
-        (false, _) => ROW_MIDDLE,
-        (true, 0) => ROW_MIDDLE + ROW_APART,
-        (true, _) => ROW_MIDDLE - ROW_APART,
+    match (rows, both, index) {
+        (LaneRows::Two, false, _) => ROW_MIDDLE,
+        (LaneRows::Two, true, 0) => ROW_MIDDLE + ROW_APART,
+        (LaneRows::Two, true, _) => ROW_MIDDLE - ROW_APART,
+        (_, _, 0) => 0.5,
+        _ => ONE_ROW_TOP,
     }
+}
+
+/// True where the length that the handles divide is wide enough on the tile
+/// to drag in. Under that one pixel is a large step, and the knobs set the
+/// values.
+fn room_to_drag(d: &ModuleDescriptor, face: &FaceSpec, scene: &LaneScene) -> bool {
+    let style = &kudelma_style::DARK;
+    let widget = d.panel.widgets.iter().find(|w| w.face_spec() == Some(face));
+    let (Some(cycle), Some(widget)) = (scene.cycle, widget) else {
+        return true;
+    };
+    let plot = f32::from(widget.kind.size().0) * style.canvas.tile.grid - 2.0 * style.faces.well.padding;
+    cycle / scene.window * plot >= style.faces.lane.handle_cycle
 }
 
 /// The still part of the face: its handles and its words in sentences.
@@ -126,6 +147,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, asked: &
     let params = &node.params;
     let ask = asked.ask(params);
     let scene = asked.scene(&draw, params);
+    let room = room_to_drag(d, face, &scene);
     let mut handles = Vec::new();
     let mut tracks = Vec::new();
     let mut readouts = Vec::new();
@@ -137,8 +159,8 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, asked: &
         let place = scene.handles.get(index).copied().flatten();
         handles.push(HandlePlace {
             x: place.unwrap_or(0.0) / scene.window,
-            y: height(index, face.handles.len() > 1),
-            shown: place.is_some() && d.is_shown(param, params),
+            y: height(draw.rows, index, face.handles.len() > 1),
+            shown: room && place.is_some() && d.is_shown(param, params),
             lifted: None,
         });
         let position = |step: usize| {
@@ -166,6 +188,11 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, asked: &
         tracks,
         readouts,
         picture: FacePicture::Lane(LanePicture {
+            form: match draw.rows {
+                LaneRows::Two => LaneLayout::Two,
+                LaneRows::One => LaneLayout::One,
+                LaneRows::Events => LaneLayout::Events,
+            },
             window: scene.window,
             live: Vec::new(),
         }),
@@ -208,11 +235,13 @@ pub(crate) fn live(face: &FaceSpec, node: &Node, asked: &Asked) -> LaneLive {
     });
     LaneLive {
         marks: marks.collect(),
+        lines: scene.lines.iter().map(|line| (share(line.at), line.lit)).collect(),
         wait: scene.wait.map(|ends| ends.map(share)),
         now: scene
             .now
             .filter(|_| asked.state.high)
             .map(|(index, at)| (index, share(at))),
+        playhead: scene.playhead.map(share),
         came: scene.came,
         words: scene.words,
     }
@@ -234,6 +263,9 @@ pub(crate) fn live_points(
     let asked = asked_now(controller, id);
     let places = |params: &[f32]| asked.scene(&draw, params).handles;
     let d = node.descriptor;
+    if !room_to_drag(d, face, &asked.scene(&draw, &node.params)) {
+        return Vec::new();
+    }
     let pairs = places(&node.params).into_iter().zip(places(live)).enumerate();
     pairs
         .filter_map(|(index, (set, live))| {
@@ -241,7 +273,7 @@ pub(crate) fn live_points(
                 .param_index(face.handles.get(index)?.along)
                 .is_some_and(|param| d.is_shown(param, &node.params));
             let (set, live) = (set? / window, live? / window);
-            (shown && (set - live).abs() > APART).then_some([live, height(index, face.handles.len() > 1)])
+            (shown && (set - live).abs() > APART).then_some([live, height(draw.rows, index, face.handles.len() > 1)])
         })
         .collect()
 }

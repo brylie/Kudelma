@@ -247,7 +247,7 @@ use kudelma_modules::{
     acoustic, chaos, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, mix,
     note, osc, phase, pitch, rand, route, seq, time, transport, voice,
 };
-use read_outs::{GATE_SHAPER, REPEATER, RESONANT_BODY, STUTTER};
+use read_outs::{CLOCK, GATE_SHAPER, QUANTISE, REPEATER, RESONANT_BODY, STUTTER};
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
 /// taps face, Acceptance criteria).
@@ -819,7 +819,7 @@ const REMAP: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 73] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 74] = [
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),
@@ -830,7 +830,6 @@ const OWN: [(&ModuleDescriptor, &[Case]); 73] = [
     (&logic::COMPARE, COMPARE),
     (&env::ENVELOPE, ENVELOPE),
     (&chaos::CHAOTIC_SOURCE, CHAOTIC_SOURCE),
-    (&clock::CLOCK, NOTE_LENGTH),
     (&note::HOLD, HOLD),
     (&note::REPEAT, NOTE_REPEAT),
     (&note::VARIATION, NOTE_VARIATION),
@@ -878,6 +877,8 @@ const OWN: [(&ModuleDescriptor, &[Case]); 73] = [
     (&osc::MODAL, RESONANT_BODY),
     (&fx::buffer_repeat::BUFFER_REPEAT, STUTTER),
     (&gate::REPEATER, REPEATER),
+    (&clock::CLOCK, CLOCK),
+    (&clock::QUANTISE, QUANTISE),
     (&gate::SHAPER, GATE_SHAPER),
     (&mix::MIXER, MIXER),
     (&mix::STEREO_MIXER, MIXER),
@@ -1180,15 +1181,7 @@ const ENVELOPE: &[Case] = &[
     .control("attack"),
 ];
 
-/// A note length's cases: a dotted length focused, which shows its short
-/// form "4 bars D" where the full name does not fit (panel-widgets.md,
-/// Number, Size).
-const NOTE_LENGTH: &[Case] = &[
-    Case::of("Note focused on 4 bars dotted", &[("note", Choice("4 bars dotted"))]).control("note"),
-    Case::of("Note focused on 4 bars triplet", &[("note", Choice("4 bars triplet"))]).control("note"),
-];
-
-/// Note Hold's cases: [`NOTE_LENGTH`]'s, with lengths set in notes, as its
+/// Note Hold's cases: the Clock's two long names, with lengths set in notes, as its
 /// note list shows only then, then a note longer than its key, one with an
 /// LFO, and a latched one (module-faces.md, The note picture).
 const HOLD: &[Case] = &[

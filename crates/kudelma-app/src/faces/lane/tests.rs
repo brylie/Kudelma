@@ -1,5 +1,6 @@
 use super::*;
 use crate::faces::tests::one;
+use kudelma_modules::clock::{CLOCK, QUANTISE};
 use kudelma_modules::gate::{REPEATER, SHAPER};
 
 const TEMPO: Tempo = Tempo {
@@ -151,4 +152,56 @@ fn reduced_motion_steps() {
     step.take(state(50, false), true, last);
     assert!(!step.shown.high);
     assert!(!step.behind);
+}
+
+/// The Clock's handles show where a cycle is wide enough to drag in, Width
+/// on the middle of the row and Swing near its top. A cycle of a bar or more
+/// has no swing.
+#[test]
+fn the_clocks_handles_need_room() {
+    let clock = |note: f32| face_of(&CLOCK, &node(&CLOCK, &[("note", note)]), &Asked::at_rest(TEMPO));
+    let eighths = clock(15.0);
+    assert_eq!(shown(&eighths), [true, true]);
+    assert_eq!([eighths.handles[0].y, eighths.handles[1].y], [0.5, ONE_ROW_TOP]);
+    assert_eq!(shown(&clock(6.0)), [true, false], "1 bar");
+    assert_eq!(shown(&clock(21.0)), [false, false], "1/32");
+}
+
+/// The Clock's line says how many pulses there are in how many bars, and its
+/// live part which one plays.
+#[test]
+fn the_clock_says_its_pulses() {
+    let clock = node(&CLOCK, &[("note", 15.0), ("swing", 0.62)]);
+    let value = face_of(&CLOCK, &clock, &Asked::at_rest(TEMPO));
+    assert_eq!(
+        value.line,
+        "Clock gates, 1/8 note length. 8 pulses in 1 bar. Width 50%, swing 62%."
+    );
+    let face = CLOCK.face().unwrap().1;
+    let mut asked = Asked::at_rest(TEMPO);
+    assert_eq!(measured_words(face, &clock, &asked), "Stopped.");
+    asked.state.mode = 1;
+    asked.state.place = 0.51;
+    assert_eq!(measured_words(face, &clock, &asked), "Pulse 5 of 8.");
+}
+
+/// Clock Quantise has no handle, and its picture shows now all the time.
+#[test]
+fn a_waiting_event_has_a_line_to_go_to() {
+    let quantise = node(&QUANTISE, &[]);
+    let mut asked = Asked::at_rest(TEMPO);
+    asked.state = LaneState {
+        place: 0.6,
+        times: [0.4, 1.0],
+        mode: 1,
+        ..LaneState::default()
+    };
+    let face = QUANTISE.face().unwrap().1;
+    let live = live(face, &quantise, &asked);
+    assert_eq!(live.playhead, Some(0.65));
+    assert_eq!(live.wait, Some([0.6, 0.75]));
+    assert_eq!(live.lines.iter().position(|line| line.1), Some(3));
+    assert_eq!(live.words, "Waiting, 0.4 bars to go");
+    assert_eq!(live.now, None, "no gate sounds in this picture");
+    assert!(face_of(&QUANTISE, &quantise, &asked).handles.is_empty());
 }

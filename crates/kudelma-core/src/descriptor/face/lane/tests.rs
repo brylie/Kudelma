@@ -9,6 +9,7 @@ fn a_state_survives_its_words() {
         starts: u32::MAX,
         place: 3.25,
         times: [0.084, 0.5],
+        mode: 2,
     };
     let mut words = [0; LaneState::WORDS];
     assert_eq!(LaneState::read(&words), LaneState::default());

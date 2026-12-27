@@ -3,7 +3,7 @@
 //! form, The response curve's stems form, The lane form).
 
 use super::*;
-use crate::{LaneAsk, LaneDraw, LaneScene, LaneState, SliceDraw, SliceState, StemsDraw, StemsState, Tone};
+use crate::{LaneAsk, LaneDraw, LaneRows, LaneScene, LaneState, SliceDraw, SliceState, StemsDraw, StemsState, Tone};
 
 /// A slice's length for the registry tests: its parameter.
 fn length(params: &[f32], _: crate::Tempo) -> f32 {
@@ -81,6 +81,7 @@ fn the_time(_: &LaneAsk<'_>, _: usize, at: f32) -> f32 {
 
 /// What the lane face below draws.
 const GATES: LaneDraw = LaneDraw {
+    rows: LaneRows::Two,
     scene: no_gates,
     value_at: the_time,
     swaps: &[],

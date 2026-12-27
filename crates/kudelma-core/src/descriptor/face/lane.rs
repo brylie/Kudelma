@@ -16,14 +16,17 @@ pub struct LaneState {
     pub starts: u32,
     /// Where now is, in the module's own count: its face alone reads it.
     pub place: f32,
-    /// What the module measured, in seconds and in its own order. 0 for a
-    /// time not measured yet.
+    /// What the module measured, in its own order: in seconds, or in the
+    /// unit of its face's axis. 0 for a time not measured yet.
     pub times: [f32; 2],
+    /// How the module runs now, in its own numbers, where its parameters do
+    /// not say it: a transport that stands still, or a cable that decides.
+    pub mode: u32,
 }
 
 impl LaneState {
     /// How many words its read-out has.
-    pub const WORDS: usize = 5;
+    pub const WORDS: usize = 6;
 
     /// Writes the state into a read-out's words. It allocates nothing, so a
     /// module calls it on the audio thread.
@@ -34,6 +37,7 @@ impl LaneState {
             self.place.to_bits(),
             self.times[0].to_bits(),
             self.times[1].to_bits(),
+            self.mode,
         ];
         for (word, value) in words.iter_mut().zip(state) {
             *word = value;
@@ -50,6 +54,7 @@ impl LaneState {
             starts: word(1),
             place: number(2),
             times: [number(3), number(4)],
+            mode: word(5),
         }
     }
 }
@@ -75,10 +80,32 @@ pub enum LaneGate {
 pub struct LaneBox {
     /// What it stands for.
     pub kind: LaneGate,
-    /// Where it starts, in seconds from the left end.
+    /// Where it starts, from the left end of the axis.
     pub from: f32,
-    /// Where it ends, in seconds from the left end.
+    /// Where it ends, from the left end of the axis.
     pub to: f32,
+}
+
+/// How a lane face's boxes stand.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum LaneRows {
+    /// Two rows: what comes in above, what goes out below.
+    #[default]
+    Two,
+    /// One row as high as the picture: every gate goes out.
+    One,
+    /// One row of events, which have no length: each is a small square with
+    /// its middle where the event is.
+    Events,
+}
+
+/// A line across the picture where the grid has a point.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LaneLine {
+    /// Where it stands, from the left end of the axis.
+    pub at: f32,
+    /// True where an event goes out on it.
+    pub lit: bool,
 }
 
 /// What a module's picture is worked out from.
@@ -95,18 +122,26 @@ pub struct LaneAsk<'a> {
 /// The picture of a lane face.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct LaneScene {
-    /// How long the axis is, in seconds.
+    /// How long the axis is, in seconds or in the module's own unit: every
+    /// other place in the picture is in the same one.
     pub window: f32,
     /// Every gate, in the order they are drawn.
     pub boxes: Vec<LaneBox>,
-    /// The wait before a gate goes out, as its start and its end, in seconds.
+    /// The lines of the grid, from left to right.
+    pub lines: Vec<LaneLine>,
+    /// The wait before a gate goes out, as its start and its end.
     pub wait: Option<[f32; 2]>,
-    /// Where each handle stands, in seconds and in handle order: `None` for
-    /// one that sets nothing now.
+    /// Where each handle stands, in handle order: `None` for one that sets
+    /// nothing now.
     pub handles: Vec<Option<f32>>,
+    /// The length that the handles divide, where it can be too short to drag
+    /// in: they show only where it is wide enough on the tile.
+    pub cycle: Option<f32>,
     /// The box that sounds while [`LaneState::high`], by its index, and where
-    /// now is, in seconds.
+    /// now is.
     pub now: Option<(usize, f32)>,
+    /// Where now is in a picture that shows it while nothing sounds too.
+    pub playhead: Option<f32>,
     /// What stands beside the gate that came in: "In 84.0 ms".
     pub came: String,
     /// The words under the rows.
@@ -122,8 +157,10 @@ pub struct LaneScene {
 pub struct LaneDraw {
     /// The picture, on the control thread.
     pub scene: fn(&LaneAsk<'_>) -> LaneScene,
+    /// How the boxes stand.
+    pub rows: LaneRows,
     /// The value of handle `usize`'s parameter that puts the handle at a
-    /// time, in seconds from the left end.
+    /// place on the axis.
     pub value_at: fn(&LaneAsk<'_>, usize, f32) -> f32,
     /// Pairs of handles of which a mode shows one, so the keyboard focus
     /// moves from one to the other.
@@ -152,10 +189,10 @@ impl LaneDraw {
 }
 
 impl PartialEq for LaneDraw {
-    /// By the display it reads and its pairs: a function address is not a
+    /// By the display it reads, its rows, and its pairs: a function address is not a
     /// stable identity across codegen units.
     fn eq(&self, other: &Self) -> bool {
-        self.moving == other.moving && self.swaps == other.swaps
+        self.moving == other.moving && self.swaps == other.swaps && self.rows == other.rows
     }
 }
 

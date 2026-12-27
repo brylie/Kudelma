@@ -5,7 +5,8 @@ use super::super::watch::MOVING;
 use super::{Repeater, TimeMode};
 use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
 use kudelma_core::{
-    FaceDraw, FaceKind, FaceSpec, Handle, LaneAsk, LaneBox, LaneDraw, LaneGate, LaneScene, lane_window, seconds_text,
+    FaceDraw, FaceKind, FaceSpec, Handle, LaneAsk, LaneBox, LaneDraw, LaneGate, LaneRows, LaneScene, lane_window,
+    seconds_text,
 };
 
 /// The most repeats drawn where they do not share a step. With 64 repeats of
@@ -150,6 +151,7 @@ fn scene(ask: &LaneAsk<'_>) -> LaneScene {
         settings: vec![format!("{words}.")],
         words,
         measured: super::super::watch::measured(ask.state.times),
+        ..LaneScene::default()
     }
 }
 
@@ -166,6 +168,7 @@ pub(super) static REPEATER_FACE: FaceSpec = FaceSpec {
     mode: Some("time_mode"),
     draws: FaceDraw::Lane(LaneDraw {
         scene,
+        rows: LaneRows::Two,
         value_at,
         swaps: &[],
         moving: MOVING,

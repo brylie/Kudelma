@@ -1,6 +1,6 @@
 //! The cases of the modules whose faces draw what the module publishes
 //! (telemetry.md, Module read-outs): the Resonant Body, Stutter, Repeater,
-//! and Gate Shaper.
+//! Gate Shaper, the Clock, and Clock Quantise.
 
 use super::Case;
 use super::Set::{Choice, Number};
@@ -142,4 +142,39 @@ pub(super) const GATE_SHAPER: &[Case] = &[
     .hovered("delay"),
     Case::of("Length focused", &[("length", Number(0.19))]).focused("length"),
     Case::of("An LFO on Length", &[("length", Number(0.19))]).assigned("length"),
+];
+
+/// The Clock's pulses: swung, fast, slower than a bar, over three bars, with
+/// no swing to set, and with its handles in reach (module-faces.md, The
+/// Clock's pulses).
+pub(super) const CLOCK: &[Case] = &[
+    Case::of("Note focused on 4 bars dotted", &[("note", Choice("4 bars dotted"))]).control("note"),
+    Case::of("Note focused on 4 bars triplet", &[("note", Choice("4 bars triplet"))]).control("note"),
+    Case::of("1/8, Swing 62%", &[("note", Choice("1/8")), ("swing", Number(0.62))]).driven(),
+    Case::of("1/32: no handles", &[("note", Choice("1/32"))]).driven(),
+    Case::of("4 bars", &[("note", Choice("4 bars"))]).driven_for(3.0),
+    Case::of("1/4 dotted: three bars", &[("note", Choice("1/4 dotted"))]).driven(),
+    Case::of("1/32 dotted: three bars", &[("note", Choice("1/32 dotted"))]).driven(),
+    Case::of(
+        "1/16 triplet, Swing 62%: no room for the length",
+        &[("note", Choice("1/16 triplet")), ("swing", Number(0.62))],
+    ),
+    Case::of(
+        "1/8, Width hovered",
+        &[("note", Choice("1/8")), ("swing", Number(0.62))],
+    )
+    .hovered("width"),
+    Case::of("Swing focused", &[("swing", Number(0.7))]).focused("swing"),
+    Case::of("An LFO on Width", &[]).assigned("width"),
+];
+
+/// Clock Quantise's wait, in each source (module-faces.md, Clock Quantise's
+/// wait).
+pub(super) const QUANTISE: &[Case] = &[
+    Case::of("Notes, 1 bar", &[]).swept("trigger"),
+    Case::of("Notes, 4 bars", &[("note", Choice("4 bars"))]).swept("trigger"),
+    Case::of("Notes, 1/8", &[("note", Choice("1/8"))]).swept("trigger"),
+    Case::of("Phase, 4 steps", &[("source", Choice("Phase")), ("steps", Number(4.0))]).driven(),
+    Case::of("Phase, 1 step: went out", &[("source", Choice("Phase"))]).driven_for(4.0),
+    Case::of("Clock, before the first clock", &[("source", Choice("Clock"))]).swept("trigger"),
 ];
