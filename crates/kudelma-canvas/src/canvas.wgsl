@@ -37,6 +37,9 @@ struct CableIn {
     // width (world), dashed (0 or 1), minimum width (physical px),
     // opacity.
     @location(2) params: vec4<f32>,
+    // The rectangle it is drawn inside, in world units: left, top, right,
+    // bottom. All zeros for a cable drawn whole.
+    @location(3) clip: vec4<f32>,
 };
 
 struct CableOut {
@@ -50,6 +53,9 @@ struct CableOut {
     @location(3) along: f32,
     @location(4) dashed: f32,
     @location(5) opacity: f32,
+    // Where it is, in world units, for the clip.
+    @location(6) place: vec2<f32>,
+    @location(7) @interpolate(flat) clip: vec4<f32>,
 };
 
 @vertex
@@ -89,7 +95,9 @@ fn vs_cable(@builtin(vertex_index) vi: u32, cable: CableIn) -> CableOut {
     let length_estimate = 0.5 * (distance(p0, p3) + distance(p0, p1) + distance(p1, p2) + distance(p2, p3));
 
     var result: CableOut;
-    result.position = to_clip(pos + normal * offset / px);
+    result.place = pos + normal * offset / px;
+    result.position = to_clip(result.place);
+    result.clip = cable.clip;
     result.colour = cable.colour;
     result.across = offset;
     result.half_width = half_width;
@@ -101,6 +109,10 @@ fn vs_cable(@builtin(vertex_index) vi: u32, cable: CableIn) -> CableOut {
 
 @fragment
 fn fs_cable(v: CableOut) -> @location(0) vec4<f32> {
+    let clipped = v.clip.z > v.clip.x;
+    if (clipped && (any(v.place < v.clip.xy) || any(v.place > v.clip.zw))) {
+        discard;
+    }
     var coverage = clamp(v.half_width + 0.5 - abs(v.across), 0.0, 1.0) * v.opacity;
     if (v.dashed > 0.5 && fract(v.along / 10.0) > 0.55) {
         // Gaps stay faintly visible, so the cable never seems to vanish.
