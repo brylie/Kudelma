@@ -174,6 +174,7 @@ fn face_lights(
         | kudelma_core::FaceDraw::Split(_)
         | kudelma_core::FaceDraw::Slopes(_)
         | kudelma_core::FaceDraw::Sweep(_)
+        | kudelma_core::FaceDraw::Blend(_)
         | kudelma_core::FaceDraw::Circle(_)
         | kudelma_core::FaceDraw::Field(_)
         | kudelma_core::FaceDraw::TimeTrace(_)
@@ -202,7 +203,8 @@ fn face_lights(
             // the axis, so Comb Filter's feedback is none.
             let on_axis = !matches!(face.draws, kudelma_core::FaceDraw::ResponseCurve { .. })
                 || face.placed_handles().any(|handle| handle.along == *name);
-            let band = band && !swings && on_axis;
+            // How far a gate is open keeps its last second too.
+            let band = (band && !swings && on_axis) || face.opens().is_some();
             let readout = (!spec.kind.latches() && !swings).then_some(spec.range);
             let range = in_own_range(face.draws).then_some(spec.range);
             Some(((id, index, read), (module, display), range, readout, band))
@@ -333,16 +335,20 @@ impl App {
                             .collect::<Vec<_>>();
                     }
                     // A curve reads its live position, a display value
-                    // from 0 to 1, under its own widget, as a light at its
+                    // from 0 to 1, and the amount that plays, in its own
+                    // range, under its own widget, as a light at its
                     // brightness is read: 256 steps, and while motion is
                     // reduced at most once a quarter second
                     // (panel-widgets.md, Curve, Live position).
                     if let kudelma_core::WidgetKind::Curve { spec } = w.kind {
-                        return spec
-                            .position
-                            .and_then(|name| d.display_index(name))
-                            .map(|display| ((id, index, 0), (module, display), None, None, false))
+                        return [spec.position, spec.played.map(|played| played.amount)]
                             .into_iter()
+                            .enumerate()
+                            .filter_map(|(read, name)| {
+                                let display = d.display_index(name?)?;
+                                let range = (read == 1).then(|| d.displays[display].range);
+                                Some(((id, index, read), (module, display), range, None, false))
+                            })
                             .collect::<Vec<_>>();
                     }
                     // A toggle a cable decides over shows the state now, on
@@ -504,7 +510,7 @@ impl App {
             let Some(face) = d.panel.widgets.get(*widget).and_then(|w| w.face_spec()) else {
                 continue;
             };
-            for along in face.placed_handles().filter_map(|handle| d.param_index(handle.along)) {
+            for along in face.banded().filter_map(|along| d.param_index(along)) {
                 self.session.face_ranges.insert((*module, *widget, along), *range);
             }
         }
@@ -758,6 +764,8 @@ fn swings(draws: kudelma_core::FaceDraw, name: &str) -> bool {
         kudelma_core::FaceDraw::Transfer(draw) => draw.form.reads().contains(&name),
         kudelma_core::FaceDraw::Waveform(draw) => draw.phase == Some(name),
         kudelma_core::FaceDraw::Slice(draw) => draw.moving == name,
+        // How far a curve that moves by itself is.
+        kudelma_core::FaceDraw::ResponseCurve { motion, .. } => motion.is_some(),
         kudelma_core::FaceDraw::Stems(draw) => draw.moving == name,
         kudelma_core::FaceDraw::Phrase(draw) => draw.moving == name,
         _ => false,

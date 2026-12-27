@@ -8297,6 +8297,19 @@
           }
         }
       },
+      "unheard": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.4667, 0.4902, 0.5333], "alpha": 1.0000, "hex": "#777d88" },
+        "$description": "The colour of a response whose output has no cable, behind the ones that are heard: a mark of 3:1 on the well, and dimmer than text, so the heard ones are seen first.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "colour",
+            "use": "mark",
+            "checked_on": [{ "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 3.94 }],
+            "nearest_role": { "role": "roles.light_off", "delta_e": 0.0, "vision": "normal" }
+          }
+        }
+      },
       "lines": {
         "$description": "The line styles that tell a face's responses apart (H2).",
         "dash": {
@@ -10095,6 +10108,96 @@
         "$type": "dimension",
         "$value": { "value": 12, "unit": "px" },
         "$description": "From the tile's edge to the meter.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      }
+    },
+    "blend": {
+      "$description": "The blend face (module-faces.md, The blend face).",
+      "ring": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The ring where the control's line crosses a curve, across.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "ring_line": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The ring's outline.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "name": {
+        "$type": "dimension",
+        "$value": { "value": 19, "unit": "px" },
+        "$description": "From the plot's top to the middle of the inputs' names.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      }
+    },
+    "motion": {
+      "$description": "A curve that moves by itself (module-faces.md, A curve that moves by itself).",
+      "strip": {
+        "$type": "dimension",
+        "$value": { "value": 18, "unit": "px" },
+        "$description": "The strip's height.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "words": {
+        "$type": "dimension",
+        "$value": { "value": 18, "unit": "px" },
+        "$description": "The row of its words, under it.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "dot": {
+        "$type": "dimension",
+        "$value": { "value": 7, "unit": "px" },
+        "$description": "A dot where the turned copy is opposite, across.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      }
+    },
+    "sings": {
+      "$description": "Where a filter starts to sing (module-faces.md, Where a filter starts to sing).",
+      "tick": {
+        "$type": "dimension",
+        "$value": { "value": 10, "unit": "px" },
+        "$description": "The tick's length.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "dot": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The white dot, across.",
         "$extensions": {
           "org.kudelma": {
             "kind": "size"

@@ -24,13 +24,16 @@ impl CanvasModel<'_> {
             let Some(at) = layout.legend_slot(index) else { continue };
             let indent = crate::face::LEGEND_SAMPLE + crate::face::LEGEND_GAP;
             let width = (at.width - indent).max(0.0);
+            // A name whose curve is not drawn now is dim.
+            let heard = value.curves.iter().any(|curve| curve.output == slot.output);
+            let text = [self.style.surfaces.text_dim, self.style.surfaces.text][usize::from(heard)];
             painter.text(&one_line(
                 &crate::scene::fit_label(&slot.name, width, super::LABEL_SIZE),
                 label_px,
                 width * zoom,
                 Align::Left,
                 to_screen(Point::new(at.x + indent, at.center_y())),
-                self.style.surfaces.text,
+                text,
                 clip,
             ));
         }

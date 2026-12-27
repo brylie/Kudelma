@@ -598,16 +598,45 @@ pub static CROSSFADE: ModuleDescriptor = ModuleDescriptor {
     }),
     panel: Panel::new(
         11,
-        6,
+        11,
         &[
-            Widget::two_way(2, 0, "curve").wide(7),
-            Widget::fader_horizontal(0, 3, "mix").wide(11),
+            Widget::face(0, 0, 11, 5, &CROSSFADE_FACE),
+            Widget::fader_horizontal(0, 5, "mix").wide(11),
+            Widget::two_way(2, 8, "curve").wide(7),
         ],
     ),
     displays: &[],
     data: &[],
     roles: &[],
 };
+
+/// Crossfade's face: A's gain falling and B's rising over the whole of Mix,
+/// from the law the sound uses, with Mix as its handle (module-faces.md, The
+/// blend face).
+static CROSSFADE_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
+    kind: kudelma_core::FaceKind::Blend,
+    handles: &[],
+    reads: &[],
+    mode: None,
+    draws: kudelma_core::FaceDraw::Blend(kudelma_core::BlendDraw {
+        gains: |params, mix| gains(mix, params[Crossfade::LAW] >= 0.5),
+        inputs: ["a", "b"],
+        mix: "mix",
+        law: "curve",
+    }),
+};
+
+/// The gains of A and B at `mix`, from 0 to 1.
+fn gains(mix: f32, linear: bool) -> [f32; 2] {
+    if linear {
+        [1.0 - mix, mix]
+    } else {
+        // Audio from two sources adds in power, so the gains follow
+        // a quarter circle and the sum of their squares stays 1.
+        let (sin, cos) = (mix * FRAC_PI_2).sin_cos();
+        [cos, sin]
+    }
+}
 
 #[derive(Clone)]
 struct Crossfade {
@@ -634,14 +663,7 @@ impl Module for Crossfade {
             let mix = modulated.at_or(i, self.mix.tick()).clamp(0.0, 1.0);
             // `clamp` passes NaN through. Use the middle for that frame.
             let mix = if mix.is_nan() { 0.5 } else { mix };
-            let (gain_a, gain_b) = if linear {
-                (1.0 - mix, mix)
-            } else {
-                // Audio from two sources adds in power, so the gains follow
-                // a quarter circle and the sum of their squares stays 1.
-                let (sin, cos) = (mix * FRAC_PI_2).sin_cos();
-                (cos, sin)
-            };
+            let [gain_a, gain_b] = gains(mix, linear);
             let sum = a[i] * gain_a + b[i] * gain_b;
             *out = if a[i].is_finite() && b[i].is_finite() {
                 hold_finite(sum)

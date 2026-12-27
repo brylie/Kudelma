@@ -451,6 +451,7 @@ pub const COLOUR_USES: &[ColourUse] = &[
     colour("swatches.base.olive", Use::Swatch, NONE),
     colour("swatches.base.green", Use::Swatch, NONE),
     colour("swatches.base.grey", Use::Swatch, NONE),
+    colour("faces.curve.unheard", Use::Mark, &[("surfaces.face_well", Floor::Mark)]),
     colour("faces.grid", Use::Decoration, NONE),
     colour("faces.now", Use::Mark, &[("surfaces.face_well", Floor::Mark)]),
     colour("faces.line.axis", Use::Decoration, NONE),

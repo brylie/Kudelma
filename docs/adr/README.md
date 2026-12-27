@@ -104,7 +104,7 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0049](0049-git-hooks-reuse-a-pass-on-the-same-tree.md) | Git hooks reuse a check that passed on the same tree | Accepted |
 | [0050](0050-a-machine-wide-queue-for-test-runs.md) | A machine-wide queue for the test runs of the local check | Accepted |
 | [0051](0051-the-local-check-tests-only-what-a-change-can-reach.md) | The local check tests only the crates a change can reach | Accepted |
-| [0052](0052-signal-colour-and-shape.md) | Signal colour and shape (one Consequences line superseded by ADR-0054) | Accepted |
+| [0052](0052-signal-colour-and-shape.md) | Signal colour and shape (one Consequences line superseded by ADR-0054; the family icon in the header superseded by ADR-0117) | Accepted |
 | [0053](0053-module-anatomy-and-face-archetypes.md) | Module anatomy and face archetypes (the sentence on a handle's arrow step superseded by ADR-0055; the header's family word by ADR-0056; the Curve module's docked editor by ADR-0079) | Accepted |
 | [0054](0054-one-style-definition-in-its-own-crate.md) | One style definition in its own crate (the canvas's layout read from the model superseded by ADR-0057) | Accepted |
 | [0055](0055-a-face-handle-steps-as-its-knob-twin.md) | A face handle steps as its knob twin | Accepted |
@@ -140,7 +140,7 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0085](0085-a-patch-credits-where-its-idea-came-from-never-as-author.md) | A patch credits where its idea came from, never as author | Accepted |
 | [0086](0086-no-module-evaluates-typed-formulas-or-code.md) | No module evaluates typed formulas or code | Accepted |
 | [0087](0087-build-from-published-methods-free-of-known-patents.md) | Build from published methods that are free of known patents | Accepted |
-| [0088](0088-each-module-has-an-icon-in-a-file-of-its-own.md) | Each module has an icon, in a file of its own | Accepted |
+| [0088](0088-each-module-has-an-icon-in-a-file-of-its-own.md) | Each module has an icon, in a file of its own (its point 2, for headers and the inspector, superseded by ADR-0117) | Accepted |
 | [0089](0089-the-website-plays-a-patch-with-the-real-engine.md) | The website plays a patch with the real engine, before any web editor | Accepted |
 | [0090](0090-a-synced-wave-plays-two-samples-late.md) | A synced wave is made faster, filtered, and plays two samples late | Accepted |
 | [0091](0091-a-docs-only-pull-request-skips-the-rust-jobs.md) | A pull request that changes only docs skips the Rust jobs | Accepted |
@@ -159,8 +159,10 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0105](0105-an-unpatched-reset-follows-the-song.md) | An unpatched Reset follows the song | Accepted |
 | [0107](0107-the-canvas-draws-an-image-for-the-fractal.md) | The canvas draws an image, for the fractal's set | Accepted |
 | [0109](0109-one-constant-for-a-number-or-a-level.md) | One Constant for a number or a level | Accepted |
-| [0110](0110-a-choice-may-pick-a-modules-icon.md) | A choice may pick a module's icon | Accepted |
+| [0110](0110-a-choice-may-pick-a-modules-icon.md) | A choice may pick a module's icon (the family icon in every other header superseded by ADR-0117) | Accepted |
 | [0111](0111-a-note-cycle-plays-one-phrase.md) | A Note Cycle plays one phrase, and a Phrase Sequencer plays several | Accepted |
 | [0112](0112-a-patch-counts-its-upgrades.md) | A patch counts the upgrades it has had | Accepted |
+| [0113](0113-a-module-may-set-the-controls-of-other-modules.md) | A module may set the controls of other modules | Accepted |
 | [0116](0116-a-lane-may-belong-to-a-control.md) | A lane may belong to a control | Accepted |
+| [0117](0117-a-module-shows-its-own-icon-wherever-it-stands-by-itself.md) | A module shows its own icon wherever it stands by itself | Accepted |
 <!-- adr-index end -->
