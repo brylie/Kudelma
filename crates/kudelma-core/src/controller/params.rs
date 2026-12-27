@@ -44,15 +44,6 @@ impl Controller {
                     .collect::<Vec<_>>(),
             );
         }
-        // Mapped parameters carry an edit token, as in `set_param`.
-        let mappings: Vec<_> = clamped
-            .iter()
-            .map(|&(index, _)| {
-                self.graph
-                    .midi_mapping_of(module, index)
-                    .map(|(id, mapping)| (id, mapping.control))
-            })
-            .collect();
         if let Some(fresh) = node.slot.and_then(|slot| self.slots.fresh_mut(slot)) {
             // Not in the engine yet: no command, and no edit to order
             // against MIDI.
@@ -65,19 +56,8 @@ impl Controller {
             if self.commands.slots() < clamped.len() {
                 return Err(KudelmaError::QueueFull);
             }
-            for (&(index, value), mapping) in clamped.iter().zip(&mappings) {
-                // The push cannot fail (checked above), so the edit is
-                // recorded before it.
-                let edit = mapping.map(|(id, control)| (control, self.midi.record_edit(id)));
-                let pushed = self
-                    .commands
-                    .push(Command::SetParam {
-                        slot,
-                        index,
-                        value,
-                        edit,
-                    })
-                    .is_ok();
+            for &(index, value) in &clamped {
+                let pushed = self.send_edit(module, slot, index, value);
                 debug_assert!(pushed, "capacity was checked above");
             }
         }
@@ -103,13 +83,6 @@ impl Controller {
             self.set_params(module, &[(index, value)])?;
             return Ok(self.node(module)?.params[index]);
         }
-        // On a mapped parameter, the edit carries a token, so `sync_midi`
-        // can tell whether a control change came before or after it in the
-        // engine (MIDI learn, rule 2).
-        let mapping = self
-            .graph
-            .midi_mapping_of(module, index)
-            .map(|(id, mapping)| (id, mapping.control));
         let node = self
             .graph
             .nodes
@@ -128,25 +101,46 @@ impl Controller {
             node.params[index] = value;
             return Ok(value);
         }
-        let edit = mapping.map(|(_, control)| (control, self.midi.next_token()));
         if let Some(slot) = node.slot
-            && self
-                .commands
-                .push(Command::SetParam {
-                    slot,
-                    index,
-                    value,
-                    edit,
-                })
-                .is_err()
+            && !self.send_edit(module, slot, index, value)
         {
             return Err(KudelmaError::QueueFull);
         }
-        node.params[index] = value;
+        self.graph
+            .nodes
+            .get_mut(&module)
+            .expect("the module was found above")
+            .params[index] = value;
+        Ok(value)
+    }
+
+    /// Sends one screen edit to the engine. False when the queue is full, and
+    /// then nothing is noted.
+    ///
+    /// On a parameter that a MIDI mapping or a Scene can set, the edit carries
+    /// a token, so `sync_midi` can tell whether their change came before or
+    /// after it in the engine (MIDI learn, rule 2, and scene.md, In the
+    /// engine, rule 3).
+    fn send_edit(&mut self, module: ModuleId, slot: usize, index: usize, value: f32) -> bool {
+        let mapping = self
+            .graph
+            .midi_mapping_of(module, index)
+            .map(|(id, mapping)| (id, mapping.control));
+        let command = Command::SetParam {
+            slot,
+            index,
+            value,
+            edit: mapping.map(|(_, control)| (control, self.midi.next_token())),
+            scene: self.scenes.next_token(module, index),
+        };
+        if self.commands.push(command).is_err() {
+            return false;
+        }
         if let Some((id, _)) = mapping {
             self.midi.record_edit(id);
         }
-        Ok(value)
+        self.scenes.record_edit(module, index);
+        true
     }
 
     /// Sets parameters across modules as one transaction, or changes none.

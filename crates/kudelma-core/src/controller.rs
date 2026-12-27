@@ -12,13 +12,14 @@
 //! | Modulation assignments | `controller/assignments.rs` |
 //! | Parameters | `controller/params.rs` |
 //! | MIDI mappings, learn, and inputs | `controller/midi.rs` |
+//! | Scenes | `controller/scenes.rs` |
 //! | Transport | `controller/transport.rs` |
 //! | Display values and probes | `controller/displays.rs` |
 //! | Audio output and input | `controller/audio.rs` |
 //!
 //! State with rules of its own is a typed part with private fields, owned
-//! by the controller: `Slots` (in `modules.rs`), `MidiSync` (`midi.rs`), and
-//! `Probes` and `LiveValues` (`displays.rs`). The methods coordinate parts
+//! by the controller: `Slots` (in `modules.rs`), `MidiSync` (`midi.rs`),
+//! `SceneSync` (`scenes.rs`), and `Probes` and `LiveValues` (`displays.rs`). The methods coordinate parts
 //! and the graph, borrowing them as separate fields. The graph and the
 //! command queue stay shared, because nearly every edit uses both. Helpers
 //! that more than one group uses, such as `send` and the `check_*`
@@ -83,6 +84,7 @@ pub fn create_engine(registry: Arc<Registry>, config: EngineConfig) -> EnginePar
     let displays = Arc::new(DisplayTable::new(config.max_modules));
     let live = Arc::new(LiveTable::new(config.max_live_values));
     let midi_feedback = Arc::new(MidiFeedback::new());
+    let scenes = Arc::new(crate::scene::SceneTable::new(crate::scene::SCENE_CELLS));
     let panic_request = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let midi_releases = Arc::new(crate::midi::releases::Releases::new());
     let engine = Engine::new(
@@ -93,6 +95,7 @@ pub fn create_engine(registry: Arc<Registry>, config: EngineConfig) -> EnginePar
             input: midi_rx,
             config: config_rx,
             feedback: midi_feedback.clone(),
+            scenes: scenes.clone(),
             releases: midi_releases.clone(),
         },
         TelemetrySender {
@@ -111,6 +114,7 @@ pub fn create_engine(registry: Arc<Registry>, config: EngineConfig) -> EnginePar
         slots: Slots::new(config.max_modules),
         pending_copy_params: BTreeMap::new(),
         midi: MidiSync::new(midi_feedback),
+        scenes: SceneSync::new(scenes),
         midi_releases: midi_releases.clone(),
         probes: Probes::new(),
         voice_watched: BTreeSet::new(),
@@ -223,6 +227,8 @@ pub struct Controller {
     pending_copy_params: BTreeMap<usize, Vec<f32>>,
     /// MIDI mapping ids, and the order of screen edits and control changes.
     midi: MidiSync,
+    /// The values that Scenes set, and their order with screen edits.
+    scenes: SceneSync,
     /// The controller prepares each input's release storage before opening it.
     midi_releases: Arc<crate::midi::releases::Releases>,
     /// The ports the UI watches.
@@ -533,6 +539,7 @@ impl Controller {
         }
         schedule.live_release = released;
         report.without_live_value = missing;
+        self.scenes.assign(&mut schedule);
         // Order matters: swap first (the new schedule no longer uses the
         // removed slots), then remove the instances.
         let swapped = self.commands.push(Command::SwapSchedule(Box::new(schedule))).is_ok();
@@ -765,6 +772,7 @@ mod displays;
 mod midi;
 mod modules;
 mod params;
+mod scenes;
 mod transport;
 mod wavetables;
 pub use wavetables::TableKey;
@@ -772,6 +780,7 @@ pub use wavetables::TableKey;
 use displays::{LiveValues, Probes};
 use midi::MidiSync;
 use modules::Slots;
+use scenes::SceneSync;
 
 #[cfg(test)]
 mod tests;

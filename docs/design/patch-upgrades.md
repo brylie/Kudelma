@@ -41,7 +41,7 @@ Steps run where a patch's text is read. So they work for a file, a library item,
 A step sees one module, and names a setting by the module's own name. That covers every place of the setting:
 
 - its value on the module, on each sub-patch around it that [exposes](sub-patches.md) it, and on a slot that holds the module or such a sub-patch. The outermost value is the one that plays, held to the range of each entry that it comes in through;
-- its ranges, its assignments, its MIDI mappings, the spread of a stack, and its widget on a panel, on each of those levels.
+- its ranges, its assignments, its MIDI mappings, its place in a [Scene](scene.md), the spread of a stack, and its widget on a panel, on each of those levels.
 
 When a step gives a setting a new value, what moves it stays. A range that does not hold the new value goes. When a step takes a setting out, all that moved it or showed it goes too.
 
@@ -79,7 +79,7 @@ The first save of an updated patch into its own file keeps the older file beside
 
 - [x] A patch without the field gets every step once, and one with the full count gets none (`upgrade/tests.rs`: `a_patch_gets_the_steps_it_has_not_had`).
 - [x] A patch that no step changes says nothing (`a_patch_that_no_step_changes_is_not_updated`).
-- [x] A step finds a value on a sub-patch and in a slot, and takes a setting out at every level (`the_outermost_value_plays`, `a_setting_goes_with_all_that_named_it`, `a_part_that_a_slot_holds_is_changed`).
+- [x] A step finds a value on a sub-patch and in a slot, and takes a setting out at every level (`the_outermost_value_plays`, `a_setting_goes_with_all_that_named_it`, `a_setting_that_goes_leaves_the_scenes`, `a_part_that_a_slot_holds_is_changed`).
 - [x] A step can tell that copies of a sub-patch play a setting with different values, also through nested sub-patches and slots (`copies_that_play_different_values_are_found`).
 - [x] An updated patch counts as changed and says why (`file_commands/tests.rs`: `an_updated_patch_is_unsaved_and_says_why`).
 - [x] Only an update that lost something is a warning (`file_commands/tests.rs`: `only_an_update_that_lost_something_is_a_warning`, `a_load_says_an_update_that_lost_nothing_as_info`).

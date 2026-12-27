@@ -7,7 +7,9 @@
 
 use super::UpgradeNote;
 use crate::hierarchy::is_span;
-use crate::{DesignedPanel, Exposed, PartKey, Patch, PatchData, PatchMidiMapping, PatchModulation, PatchModule};
+use crate::{
+    DesignedPanel, Exposed, PartKey, Patch, PatchData, PatchMidiMapping, PatchModulation, PatchModule, PatchScene,
+};
 use kudelma_core::SavedValue;
 use std::collections::BTreeMap;
 
@@ -97,9 +99,18 @@ struct ValuesMut<'a> {
 struct LevelMut<'a> {
     modulation: &'a mut Vec<PatchModulation>,
     midi: &'a mut Vec<PatchMidiMapping>,
+    scenes: &'a mut Vec<PatchScene>,
     exposed: &'a mut Vec<Exposed>,
     panel: Option<&'a mut DesignedPanel>,
     spread: Option<&'a mut BTreeMap<String, f32>>,
+}
+
+impl LevelMut<'_> {
+    /// How many assignments, MIDI mappings, and controls of Scenes it has.
+    fn movers(&self) -> usize {
+        let in_scenes: usize = self.scenes.iter().map(|scene| scene.controls.len()).sum();
+        self.modulation.len() + self.midi.len() + in_scenes
+    }
 }
 
 /// Every module of `kind` in `patch`, with those that slots hold.
@@ -210,20 +221,24 @@ impl<'a> OldModule<'a> {
     }
 
     /// Whether something in the patch moves setting `name`: an assignment
-    /// that is on, a MIDI mapping, or the spread of a stack.
+    /// that is on, a MIDI mapping, a Scene, or the spread of a stack.
     pub(crate) fn is_moved(&self, name: &str) -> bool {
         self.places_of(name).iter().any(|setting| {
             let assigned = |a: &PatchModulation| a.enabled && a.depth != 0.0 && setting.is(&a.target);
-            let (modulation, midi) = match self.inside(&setting.at.level) {
-                Some(inside) => (&inside.modulation, &inside.midi),
-                None => (&self.patch.modulation, &self.patch.midi),
+            let (modulation, midi, scenes) = match self.inside(&setting.at.level) {
+                Some(inside) => (&inside.modulation, &inside.midi, &inside.scenes),
+                None => (&self.patch.modulation, &self.patch.midi, &self.patch.scenes),
             };
             let spread = self.inside(&setting.at.level).is_some_and(|inside| {
                 let is_spread = |name: &String| inside.spread.get(name).is_some_and(|amount| *amount > 0.0);
                 // Only a stack has more than one copy.
                 inside.copy_count() > 1 && self.shown_by(setting).any(|exposed| is_spread(&exposed.name))
             });
-            spread || modulation.iter().any(assigned) || midi.iter().any(|m| setting.is(&m.target))
+            let mut in_scenes = scenes.iter().flat_map(|scene| &scene.controls);
+            spread
+                || modulation.iter().any(assigned)
+                || midi.iter().any(|m| setting.is(&m.target))
+                || in_scenes.any(|control| setting.is(&control.target))
         })
     }
 
@@ -262,10 +277,13 @@ impl<'a> OldModule<'a> {
             let Some(mut level) = self.level_mut(&setting.at.level) else {
                 continue;
             };
-            let movers = level.modulation.len() + level.midi.len();
+            let movers = level.movers();
             level.modulation.retain(|a| !setting.is(&a.target));
             level.midi.retain(|m| !setting.is(&m.target));
-            used |= level.modulation.len() + level.midi.len() < movers || !shown.is_empty();
+            for scene in level.scenes.iter_mut() {
+                scene.controls.retain(|control| !setting.is(&control.target));
+            }
+            used |= level.movers() < movers || !shown.is_empty();
             level.exposed.retain(|exposed| !setting.is_shown_by(exposed));
             for name in &shown {
                 if let Some(panel) = &mut level.panel {
@@ -390,6 +408,7 @@ impl<'a> OldModule<'a> {
                 LevelMut {
                     modulation: &mut inside.modulation,
                     midi: &mut inside.midi,
+                    scenes: &mut inside.scenes,
                     exposed: &mut inside.exposed,
                     panel: inside.panel.as_mut(),
                     spread: Some(&mut inside.spread),
@@ -398,6 +417,7 @@ impl<'a> OldModule<'a> {
             None => LevelMut {
                 modulation: &mut self.patch.modulation,
                 midi: &mut self.patch.midi,
+                scenes: &mut self.patch.scenes,
                 exposed: &mut self.patch.exposed,
                 panel: self.patch.panel.as_mut(),
                 spread: None,

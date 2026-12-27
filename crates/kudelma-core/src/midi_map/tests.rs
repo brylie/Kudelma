@@ -41,7 +41,7 @@ fn sequences_compare_across_the_wrap() {
 #[test]
 fn last_note_on_round_trips() {
     let table = Arc::new(MidiFeedback::new());
-    let reader = MidiReader::new(table.clone());
+    let reader = MidiReader::new(table.clone(), Arc::new(crate::scene::SceneTable::new(1)));
     assert_eq!(reader.last_note_on(), None);
     table.record_note(9, 36, 5);
     assert_eq!(

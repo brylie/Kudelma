@@ -162,5 +162,6 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0110](0110-a-choice-may-pick-a-modules-icon.md) | A choice may pick a module's icon | Accepted |
 | [0111](0111-a-note-cycle-plays-one-phrase.md) | A Note Cycle plays one phrase, and a Phrase Sequencer plays several | Accepted |
 | [0112](0112-a-patch-counts-its-upgrades.md) | A patch counts the upgrades it has had | Accepted |
+| [0113](0113-a-module-may-set-the-controls-of-other-modules.md) | A module may set the controls of other modules | Accepted |
 | [0116](0116-a-lane-may-belong-to-a-control.md) | A lane may belong to a control | Accepted |
 <!-- adr-index end -->
