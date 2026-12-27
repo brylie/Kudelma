@@ -143,7 +143,11 @@ impl CanvasInput {
         let mut overlay = model.overlay_in(self, &cache.lines, camera.visible(size));
         model.draw_join(self, &mut overlay);
         // The overlay is built every frame.
-        built += overlay.cables.len() + overlay.arcs.len() + overlay.shapes.len();
+        built += overlay.glows.len()
+            + overlay.edges.len()
+            + overlay.cables.len()
+            + overlay.arcs.len()
+            + overlay.shapes.len();
         cache.built.set(u32::try_from(built).unwrap_or(u32::MAX));
 
         CanvasFrame {

@@ -90,8 +90,10 @@ pub use face::chain::{ChainArc, ChainDot, ChainPicture};
 pub use face::chord_keys::{
     ChordKeysPicture, RootMark as ChordRootMark, c_names as chord_keys_c_names, key_count as chord_keys_count,
 };
+pub use face::circle::CircleLive;
 pub use face::contour::{CONTOUR_DOTS, ContourLive, ContourPicture};
 pub use face::fan::{FanPicture, LEVEL as FAN_LEVEL};
+pub use face::field::{FieldLive, FieldPicture};
 pub use face::fork::{FORK_AT, ForkPicture};
 pub use face::image::FaceImage;
 pub use face::lamps::{KEY_NAMES, LampPicture, LampsLive, MAX_LAMPS, cell_width as lamp_cell_width, is_sharp};
@@ -142,7 +144,7 @@ pub use input::{
 };
 pub use input::{CROSSING_GRAB_HINT, CROSSING_HINT, CROSSING_KEYS_HINT, CROSSING_LEARN_HINT};
 pub use input::{FarPlace, FarTile, FarTiles};
-pub use input::{JOIN_ZOOM, JoinChoice, JoinEvent, JoinOffer};
+pub use input::{JOIN_ZOOM, JoinChoice, JoinEvent, JoinOffer, JoinPair};
 pub use reaction::Reaction;
 pub use record::{FrameRecord, RecordList};
 pub use scene::{

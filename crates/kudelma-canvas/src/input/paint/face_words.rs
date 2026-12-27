@@ -2,7 +2,7 @@
 //! a ring's ratio, a bar's place, and a key column's names (module-faces.md, The Waveform
 //! face, The bar form, The lamp column).
 
-use super::{CanvasModel, one_line};
+use super::{CanvasInput, CanvasModel, PanelValues, one_line};
 use kudelma_ui::paint::{Align, TextPainter};
 use kudelma_ui_core::{Point, Rect};
 
@@ -31,6 +31,58 @@ impl CanvasModel<'_> {
                 Align::Left,
                 to_screen(Point::new(at.x + indent, at.center_y())),
                 self.style.surfaces.text,
+                clip,
+            ));
+        }
+    }
+
+    /// The words that move with what a face measures: a circle face's size as
+    /// a number, and "Mono" on a stereo field face's band (module-faces.md,
+    /// The circle face, The stereo field face).
+    pub(super) fn paint_measured_words(
+        &self,
+        (state, values): (&CanvasInput, &PanelValues),
+        face: (u32, usize),
+        (layout, value): (&crate::face::FaceLayout, &crate::face::FaceValue),
+        (label_px, room, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let dim = self.style.surfaces.text_dim;
+        if let crate::face::FacePicture::Circle(names) = &value.picture {
+            let live = state.faces.circle(face).or_else(|| values.circle_live(face.0, face.1));
+            let (text, at) = crate::face::circle::size_words(layout, *names, live);
+            painter.text(&one_line(&text, label_px, room, Align::Left, to_screen(at), dim, clip));
+        }
+        if let crate::face::FacePicture::Field(picture) = &value.picture {
+            let live = state.faces.field(face).or_else(|| values.field_live(face.0, face.1));
+            if let Some((text, at)) = live.and_then(|live| crate::face::field::mono_word(layout, picture, live)) {
+                painter.text(&one_line(text, label_px, room, Align::Left, to_screen(at), dim, clip));
+            }
+        }
+    }
+
+    /// A transfer face's words beside its plot: the first fact in the text
+    /// colour, the rest dim (module-faces.md, G8).
+    pub(super) fn paint_transfer_words(
+        &self,
+        picture: &crate::face::transfer::TransferPicture,
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let room = layout.words.map_or(0.0, |column| column.width) * zoom;
+        let lines = crate::face::transfer::word_lines(layout, picture);
+        for (n, (text, at)) in lines.into_iter().enumerate() {
+            let colour = [self.style.surfaces.text, self.style.surfaces.text_dim][usize::from(n > 0)];
+            painter.text(&one_line(
+                text,
+                label_px,
+                room,
+                Align::Left,
+                to_screen(at),
+                colour,
                 clip,
             ));
         }

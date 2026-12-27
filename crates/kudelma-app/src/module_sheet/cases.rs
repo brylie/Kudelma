@@ -247,7 +247,9 @@ impl Case {
     }
 }
 
+mod circle;
 mod clocks;
+mod field;
 mod levels;
 mod read_outs;
 mod stereo;
@@ -849,6 +851,9 @@ const REMAP: &[Case] = &[
 /// no count that two merged changes can leave wrong.
 const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&level::AMP, AMPLIFIER),
+    (&filter::hilbert::HILBERT, circle::PAIR),
+    (&mix::PAN, field::PAN),
+    (&mix::WIDTH, field::WIDTH),
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),
