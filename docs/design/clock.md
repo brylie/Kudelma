@@ -239,7 +239,7 @@ Every module that gives a phase has a `trigger` output, "Trigger", with a lamp b
 | Phase | its phase wraps, and on each Reset | A reset starts a cycle |
 | Phase Ratio | its output wraps | A Reset on a wrap of the input starts a cycle. One in the middle of a cycle fires nothing by itself |
 | Phase Shift | its output wraps | Offset is the place in the input's cycle where it fires |
-| Phase Warp | its output wraps, on the same frame as the input | |
+| Phase Warp | its input's cycle starts, whatever curve is drawn | |
 | Phase Mirror | its **input** wraps | The output comes back to where it began, so it never wraps. The input's wrap is where the way out starts, at any Turn |
 | Phase Split | `part_phase` wraps: each part starts | The input's own cycle has a trigger where it was made |
 | Clock to Phase | a clock trigger starts a cycle: every one from the second on | It fires even when the clock doubles its speed, where the wrap rule alone would miss it |
@@ -311,7 +311,7 @@ A phase that runs across a number of bars, again and again from bar 1, or once f
 | Inputs | `start` (trigger, default 0), used in Once |
 | Outputs | `phase` (phase), `trigger` (trigger), `end` (trigger), `bar_number` ("Bar number", phase) |
 | Parameters | `mode` ("Mode"): 0 Repeat (default), 1 Once. `bars` ("Bars"): whole number 1 to 64, default 4 |
-| Panel | 13 by 7 grid units: the phase ring (one ring), a select list for `mode` and a number for `bars`, and the trigger lamps `fired` and `ended` beside the Trigger and End jacks ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). The panel is 2 units wider than the ring needs, so "Bar number" keeps its whole word beside the lamp. |
+| Panel | 13 by 7 grid units: the face, a box for each bar ([The bars of a span](module-faces.md#the-bars-of-a-span)), a select list for `mode` and a number for `bars`, and the trigger lamps `fired` and `ended` beside the Trigger and End jacks ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). The panel is 13 units wide, so "Bar number" keeps its whole word beside the lamp. |
 
 In Repeat:
 
@@ -335,7 +335,7 @@ In Once:
 In both:
 
 - **A change of `mode`** fires nothing. Once then waits at 0 for a start.
-- **Face.** One ring, from the transport. Spoken: "Phase Span. Span phase 0.31, from the transport."
+- **Face.** A box for each bar of the span, with the bar that plays in white ([The bars of a span](module-faces.md#the-bars-of-a-span)).
 - *Why a module of its own:* Phase Ratio with no cable and a divide of N counts bars from bar 1 too, but it counts wraps of whatever is patched into it. In Repeat, Phase Span has no count to disagree, reaches 64 bars, and gives the bar inside the span.
 
 ### Start and Reset Hub details

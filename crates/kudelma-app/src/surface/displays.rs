@@ -43,6 +43,9 @@ impl TileDisplay<'_> {
     /// output module's input, what that module plays. `None` for a meter on
     /// a display value.
     pub fn metered(&self) -> Option<kudelma_core::ProbeTarget> {
+        if let kudelma_core::WidgetKind::PartsMeter { side } = self.widget.kind {
+            return crate::scene::parts_meter::target(self.node.descriptor, self.module, &self.widget, side);
+        }
         let plays = self.widget.beside.is_some() && self.node.descriptor.input_index(self.widget.bind()).is_some();
         match self.output() {
             Some(output) => Some(output.into()),

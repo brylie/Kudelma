@@ -67,6 +67,8 @@ pub struct Registry {
     /// and the engine know them, but the browser and the help pages leave
     /// them out.
     internal: BTreeSet<&'static str>,
+    /// What the ports of the modules that say so are for (`join.rs`).
+    pub(crate) joins: BTreeMap<&'static str, &'static crate::JoinMarks>,
     notes: Vec<RegistryNote>,
 }
 
@@ -174,6 +176,12 @@ impl Registry {
             // hold or a press, which starts in the safe "nothing" state.
             if param.is_transient() && !param.options.integer {
                 return Err(invalid("a transient parameter must be a whole number"));
+            }
+            let notes = param.options.choice_notes;
+            if !notes.is_empty()
+                && (notes.len() != param.options.choices.len() || notes.iter().any(|note| note.trim().is_empty()))
+            {
+                return Err(invalid("a note for each choice, and none empty, or no notes"));
             }
             if param.options.unmodulated && param.options.choices.is_empty() {
                 return Err(invalid("only a parameter with choice names can be unmodulated"));

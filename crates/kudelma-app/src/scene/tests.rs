@@ -8,6 +8,7 @@ mod displays;
 mod fork_layout;
 mod labels_and_types;
 mod layout;
+mod level_curve_layout;
 mod live_values;
 mod parts_layout;
 
@@ -72,8 +73,8 @@ fn tile_of(d: &'static kudelma_core::ModuleDescriptor, values: &[f32]) -> Module
         id: 0,
         title: d.name.to_string(),
         hover: kudelma_canvas::HoverText::default(),
-        choice_icon: None,
-        icon: Some(d.family.icon()),
+        family: Some(d.family.icon()),
+        icon: kind_icon(d),
         position: Point::ORIGIN,
         inputs: d
             .inputs

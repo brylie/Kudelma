@@ -27,7 +27,7 @@ Tiles on top of each other hide ports, controls, and cables, and a stack of them
 
 6. **Dragged tiles follow the pointer,** snapped to the grid, and may pass over other tiles while the button is down.
 7. **An outline shows the landing.** While the dragged tiles are over a place that is not free, a dashed outline of each stands where it will land. Over a free place there is no outline, because the tiles are already where they will be. The outline is dashed so that it differs in shape from the solid outline of a selected tile ([visual system](visual-system.md#selection-and-focus)).
-8. **On release the tiles go to the landing.** A drag that is cut off, as when the window loses the focus, lands in the same way.
+8. **On release the tiles go to the landing.** A drag that is cut off, as when the window loses the focus, lands in the same way. If a tile changed its size during the drag, as MIDI can make it do, the landing is worked out again from the sizes at the release.
 9. **Escape puts everything back** where the drag began, and ends the drag. It leaves no undo step. The selection stays.
 10. **One drag is one undo step,** landing included. Undo returns the tiles to where the drag began ([undo](undo.md)).
 11. **The landing is worked out once for each grid step of the pointer,** from the places the tiles had when the drag began, never once for each frame. The outline is drawn over the canvas, for the tiles on screen only, so no canvas data is rebuilt for it. *Why:* a drag stays smooth in a large patch.
@@ -59,7 +59,7 @@ Tiles on top of each other hide ports, controls, and cables, and a stack of them
 ## Resizing
 
 17. **A drag on the resize corner stops one grid step before a neighbour** ([resizable tiles](panels.md#resizable-tiles)). The outline of the new size stops there too. Alt and an arrow key stops at the same place.
-18. A neighbour never makes a tile smaller than it is.
+18. A neighbour never makes a tile smaller than it is. The gap that is left follows rule 1, also to a neighbour diagonally across from the corner.
 
 ## A tile that grows
 
@@ -85,16 +85,17 @@ All are in `crates/kudelma-app/src/free_place_tests.rs`, through the headless wi
 - [x] A drag to a free place stays there (rule 6; `a_drag_to_a_free_place_stays_there`).
 - [x] The outline shows only over a place that is not free, and stands where the tiles land (rule 7; `crates/kudelma-canvas/src/input/tile_move/tests.rs`: `the_outline_stands_where_the_tile_lands`).
 - [x] Escape puts a drag back and leaves no undo step, and an arrow key during it moves nothing (rules 9 and 14; `escape_puts_a_drag_back`).
-- [x] A drag that is cut off lands (rule 8; `a_drag_cut_off_lands`).
+- [x] A drag that is cut off lands (rule 8; `a_drag_cut_off_lands`), and a landing goes by the sizes at the release (`a_release_goes_by_the_sizes_of_that_moment`).
 - [x] Several selected tiles land as one group (rule 3; `a_group_keeps_its_arrangement`).
 - [x] An arrow goes past a tile in its way, and a screen reader finds the tile there (rules 12 and 13; `an_arrow_goes_past_a_tile`).
 - [x] Paste, duplicate, and an add at the pointer go beside what is there (rule 15; `adds_and_pastes_go_beside_what_is_there`), and so do Add scope and Add meter (`add_scope_goes_beside_what_is_there`), a saved group, a built-in, and a slot (`inserts_go_beside_what_is_there`), and a new member (`a_new_member_goes_beside_the_others`).
 - [x] The rule holds inside a sub-patch, and for Make sub-patch and Dissolve (rules 5 and 15; `the_rule_holds_inside_a_sub_patch_and_around_it`).
-- [x] A resize stops one step before the neighbour, by the corner and by the keys (rule 17; `a_resize_stops_before_the_neighbour`).
+- [x] A resize stops one step before the neighbour, by the corner and by the keys (rule 17; `a_resize_stops_before_the_neighbour`), and keeps every gap it had, compared with a try of every size (rule 18; `growth_keeps_every_gap_it_had`).
 - [x] An old patch with an overlap opens as saved, and only a move puts it right (rules 26 and 27; `an_old_overlap_is_put_right_only_by_a_move`, and `a_drag_back_to_an_old_overlap_moves_nothing` in the canvas's tests).
 - [x] A tile that stood too near keeps its gap: it slides along its neighbour by an arrow and by a drag, in one of our own patches (rule 1; `a_near_tile_of_our_own_patch_slides_along_its_neighbour`, and `a_near_pair_keeps_its_gap` in the rule's tests).
 - [x] A tile that grows from a setting goes to a free place, alone, in the setting's undo step; the control keeps the focus, and the status line says it; smaller moves nothing (rules 19, 20, and 25; in `crates/kudelma-app/src/growth/tests.rs`: `a_tile_that_grows_goes_to_a_free_place`, `a_tile_that_grows_into_free_room_stays`, `the_words_say_the_way`).
-- [x] MIDI never moves a tile, also while the player's own gesture is open (rule 21; `midi_never_moves_a_tile`).
+- [x] MIDI never moves a tile, also while the player's own gesture is open (rule 21; `midi_never_moves_a_tile`, `midi_read_in_before_an_edit_moves_nothing`).
+- [x] The Outline's order follows a tile that made room (rule 19; `the_order_follows_a_tile_that_made_room`).
 - [x] A swapped slot and a sub-patch's tile make room (rules 19 and 22; `a_swapped_slot_makes_room`, `a_sub_patch_tile_makes_room_on_its_own_level`).
 - [x] The outline slides, and with reduced motion it does not (rule 23; `the_move_is_seen_and_reduced_motion_has_no_slide`, and `the_outline_slides_from_the_old_place_to_the_new` in the canvas's tests).
 - [x] The view pans to a tile that leaves it (rule 24; `the_view_follows_a_tile_that_leaves_it`).

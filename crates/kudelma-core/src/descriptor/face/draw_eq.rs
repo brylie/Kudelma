@@ -71,6 +71,7 @@ impl PartialEq for FaceDraw {
             (Self::Bar(a), Self::Bar(b)) => a == b,
             (Self::Lamps(a), Self::Lamps(b)) => a == b,
             (Self::Fork(a), Self::Fork(b)) => a == b,
+            (Self::LevelCurve(a), Self::LevelCurve(b)) => a.form() == b.form(),
             (Self::Voices(a), Self::Voices(b)) => a.words == b.words,
             (Self::Parts(a), Self::Parts(b)) => a.words == b.words && a.first == b.first,
             (Self::Fan(a), Self::Fan(b)) => a.amount == b.amount,
@@ -88,6 +89,9 @@ impl PartialEq for FaceDraw {
             (Self::Split(a), Self::Split(b)) => a == b,
             (Self::Slopes(a), Self::Slopes(b)) => a == b,
             (Self::Sweep(a), Self::Sweep(b)) => a == b,
+            (Self::Blend(a), Self::Blend(b)) => a == b,
+            (Self::Circle(a), Self::Circle(b)) => a == b,
+            (Self::Field(a), Self::Field(b)) => a == b,
             (Self::StateSpace(a), Self::StateSpace(b)) => a == b,
             (Self::Splits(a), Self::Splits(b)) => a == b,
             (Self::Notes(a), Self::Notes(b)) => {
@@ -112,6 +116,7 @@ impl PartialEq for FaceDraw {
                 | Self::Bar(_)
                 | Self::Lamps(_)
                 | Self::Fork(_)
+                | Self::LevelCurve(_)
                 | Self::Voices(_)
                 | Self::Parts(_)
                 | Self::Fan(_)
@@ -123,6 +128,9 @@ impl PartialEq for FaceDraw {
                 | Self::Split(_)
                 | Self::Slopes(_)
                 | Self::Sweep(_)
+                | Self::Blend(_)
+                | Self::Circle(_)
+                | Self::Field(_)
                 | Self::Notes(_)
                 | Self::Phrase(_)
                 | Self::StateSpace(_)

@@ -206,3 +206,33 @@ fn a_rows_faces_step_is_read_as_a_playing_step() {
     assert_eq!(step.len(), 1, "the step alone");
     assert!(step[0].playing && step[0].readout.is_none() && step[0].range.is_some());
 }
+
+/// Clock to Phase's gap is read as a number is, so any change counts: as a
+/// brightness, a gap over a second would never change, and stopped and
+/// measuring would look the same (module-faces.md, A clock's gap).
+#[test]
+fn a_clocks_gap_is_read_as_a_number() {
+    let mut app = crate::tests::app();
+    let d = &kudelma_modules::phase::FROM_CLOCK;
+    let id = app.session.controller.add_module(d).unwrap();
+    app.commit();
+    let _ = app.send(Message::Canvas(kudelma_canvas::CanvasEvent::VisibleDisplays(vec![
+        id.0,
+    ])));
+    let watch = app.watched_lights().expect("the gap is on screen");
+    let face = d.panel.widgets.iter().position(|w| w.face_spec().is_some()).unwrap();
+    let gap: Vec<_> = watch
+        .lights
+        .iter()
+        .filter(|entry| entry.light.0 == id.0 && entry.light.1 == face)
+        .collect();
+    assert_eq!(gap.len(), 1, "the gap alone");
+    assert!(gap[0].readout.is_some() && !gap[0].playing);
+    for [from, to] in [[0.0, -1.0], [1.25, 1.5], [2.0, 9.0]] {
+        let steps = |last: &[Option<i32>], reading| {
+            crate::lights::changed(last, &[reading], &[gap[0].range], &[gap[0].readout])
+        };
+        let last = steps(&[None], from).expect("the first is sent");
+        assert!(steps(&last, to).is_some(), "{from} to {to}");
+    }
+}

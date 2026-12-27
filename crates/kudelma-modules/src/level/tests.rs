@@ -7,6 +7,7 @@ fn amp(response: f32, level: Option<f32>) -> f32 {
     let mut module = Amp {
         gain: Smoothed::new(1.0, 48_000.0, 0.005),
         exponential: false,
+        level: 0.0,
     };
     module.set_param(1, response);
     let input = [0.8_f32; 8];
@@ -98,4 +99,56 @@ fn the_exponential_curve_meets_the_line_at_1_with_no_step() {
 fn scales_ranges_are_the_wide_list_with_a_finer_one_first() {
     assert_eq!(SCALE_RANGES[0], ParamRange::new(-0.01, 0.01));
     assert_eq!(&SCALE_RANGES[1..], math::WIDE_RANGES);
+}
+
+/// The face draws the function the sound runs: at each level, both
+/// responses, and a gain, the picture's factor is the module's.
+#[test]
+fn the_face_draws_the_curve_the_sound_takes() {
+    let kudelma_core::FaceDraw::LevelCurve(draw) = AMP.face().expect("a face").1.draws else {
+        panic!("a level curve");
+    };
+    for response in [0.0, 1.0] {
+        for level in [0.0, 0.1, 0.5, 0.9, 1.0, 1.7] {
+            let factor = (draw.curve)(&[1.0, response], level);
+            assert_eq!(amp(response, Some(level)), 0.8 * factor, "{response} {level}");
+            let twice = (draw.curve)(&[2.0, response], level);
+            assert_eq!(twice, 2.0 * factor);
+        }
+    }
+}
+
+/// The module says the level each voice reads, before the response, and 0
+/// after a reset. A level below 0 or not a number reads 0.
+#[test]
+fn the_level_it_reads_is_a_display_value() {
+    let mut module = Amp {
+        gain: Smoothed::new(1.0, 48_000.0, 0.005),
+        exponential: true,
+        level: 0.0,
+    };
+    let mut read = |level: Option<f32>| {
+        if let Some(level) = level {
+            let mut out = [0.0_f32; 4];
+            run(
+                &mut module,
+                48_000.0,
+                &[&[0.5; 4], &[level; 4]],
+                &[true, true],
+                &mut [&mut out],
+                &[],
+            );
+        } else {
+            module.reset();
+        }
+        let mut values = [9.0];
+        module.displays(&mut values);
+        values[0]
+    };
+    assert_eq!(read(Some(0.25)), 0.25);
+    assert_eq!(read(Some(1.5)), 1.5);
+    assert_eq!(read(Some(-1.0)), 0.0);
+    assert_eq!(read(Some(f32::NAN)), 0.0);
+    assert_eq!(read(Some(0.25)), 0.25);
+    assert_eq!(read(None), 0.0);
 }

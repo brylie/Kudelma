@@ -135,22 +135,38 @@ impl Style {
         }
     }
 
-    /// The activity ring's outer diameter round a jack of `shape`: twice
-    /// the jack's reach, the ring's gap, and its width, so the gap is
-    /// `canvas.ring.gap` where it is smallest.
-    pub fn activity_ring(&self, shape: JackShape) -> f32 {
+    /// The activity ring's outer width and height round a jack of `shape`:
+    /// the jack's own, and the ring's gap and width on each side, so the
+    /// gap is `canvas.ring.gap`. It has the jack's shape, but is a circle
+    /// round the diamond, through whose tips it would come nearer to the
+    /// rows above and below.
+    pub fn activity_ring(&self, shape: JackShape) -> (f32, f32) {
         let ring = &self.canvas.ring;
-        2.0 * (self.jack_reach(shape) + ring.gap + ring.width)
+        let (width, height) = self.jack_size(shape);
+        let more = 2.0 * (ring.gap + ring.width);
+        (width + more, height + more)
     }
 
-    /// The hover ring's outer diameter round a jack of `shape`, in world
-    /// units, when one screen pixel is `px` world units (1 over the zoom):
+    /// The corner radius of a box `width` wide and `height` high round a
+    /// jack of `shape`, so that it runs beside the jack's outline: the
+    /// square's corner and the room between the two, or a full round.
+    pub fn round_jack(&self, shape: JackShape, (width, height): (f32, f32)) -> f32 {
+        match shape {
+            JackShape::Square => self.canvas.jack.corner + (width - self.canvas.jack.square) * 0.5,
+            _ => width.min(height) * 0.5,
+        }
+    }
+
+    /// The hover ring's outer width and height round a jack of `shape`, in
+    /// world units, when one screen pixel is `px` world units (1 over the zoom):
     /// the activity ring's, which grows with the jack, and the hover ring's
     /// gap and width on each side, which are screen pixels, so the gap
     /// stays its token's size at every zoom. At 100%, `px` is 1.
-    pub fn hover_ring(&self, shape: JackShape, px: f32) -> f32 {
+    pub fn hover_ring(&self, shape: JackShape, px: f32) -> (f32, f32) {
         let ring = &self.canvas.hover_ring;
-        self.activity_ring(shape) + 2.0 * (ring.gap + ring.width) * px
+        let (width, height) = self.activity_ring(shape);
+        let more = 2.0 * (ring.gap + ring.width) * px;
+        (width + more, height + more)
     }
 }
 

@@ -48,8 +48,6 @@ const RUN: usize = 52_800;
 /// With no run at all, nothing is measured, so a ring has no hand and a face
 /// says no reading, which the running app never shows.
 const STILL: usize = 12_000;
-/// How far below the Reduced step's edge the Header and jacks cell is.
-const HEADER_SHARE: f32 = 0.75;
 /// How many even steps each parameter's text is tried at.
 const TEXT_STEPS: u16 = 256;
 /// The most cells in a row.
@@ -295,13 +293,14 @@ impl Sheet {
     fn add_steps(&mut self, plain: usize) {
         let close = self.close_zoom(plain);
         let percent = |zoom: f32| format!("{:.0}%", zoom * 100.0);
-        let header = READABLE_ZOOM * HEADER_SHARE;
+        let edges = kudelma_style::DARK.detail_zooms();
         self.cells.extend([
             Cell::new(format!("Close, {}", percent(close)), plain).at(close),
             Cell::new("100%", plain),
             Cell::new(format!("Default zoom, {}", percent(DEFAULT_ZOOM)), plain).at(DEFAULT_ZOOM),
             Cell::new(format!("Reduced, {}", percent(READABLE_ZOOM)), plain).at(READABLE_ZOOM),
-            Cell::new(format!("Header and jacks, {}", percent(header)), plain).at(header),
+            Cell::new(format!("Reduced, {}", percent(edges.far)), plain).at(edges.far),
+            Cell::new(format!("Icon and name, {}", percent(edges.names)), plain).at(edges.names),
         ]);
     }
 
@@ -749,9 +748,31 @@ impl Sheet {
         } else {
             0.0
         };
+        // The tile stays in the middle, so a name past one side takes the
+        // same room on the other.
+        let past = self.far_name_past(cell);
         Size::new(
-            (tile.width * cell.zoom + room).max(least).ceil(),
-            (tile.height * cell.zoom + room).ceil(),
+            (tile.width * cell.zoom + room.max(2.0 * past.width)).max(least).ceil(),
+            (tile.height * cell.zoom + room.max(2.0 * past.height)).ceil(),
+        )
+    }
+
+    /// How far the module's far name reaches past its tile, to each side
+    /// and below, on screen.
+    fn far_name_past(&self, cell: &Cell) -> Size {
+        let tile = self.tile(cell);
+        let camera = Camera {
+            origin: tile.position(),
+            zoom: cell.zoom,
+        };
+        let places = self.patches[cell.patch].canvas_model().far_places(camera);
+        let Some(place) = places.iter().find(|place| place.module == MODULE && place.under) else {
+            return Size::default();
+        };
+        let pad = crate::canvas::canvas_style().canvas.far.box_pad;
+        Size::new(
+            pad - place.name.x,
+            place.name.y + place.name.height + pad - tile.height * cell.zoom,
         )
     }
 

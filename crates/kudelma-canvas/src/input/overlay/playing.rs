@@ -11,7 +11,7 @@ use super::marks;
 use crate::controls::GridPlaying;
 use crate::data_view::{GridData, GridPlace, GridView, keys, ring};
 use crate::gpu::Arc as ArcShape;
-use crate::input::{CanvasInput, CanvasModel, Detail, Overlay};
+use crate::input::{CanvasInput, CanvasModel, Overlay};
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
 
@@ -201,6 +201,19 @@ fn runs(lanes: &[usize]) -> Vec<(usize, usize)> {
 }
 
 impl CanvasModel<'_> {
+    /// The root's bar of a keys grid, lit as a handle is, while the pointer is
+    /// on it or drags it (panel-widgets.md, Step grid, Marks on a key).
+    pub(in crate::input) fn root_mark(&self, state: &CanvasInput, overlay: &mut Overlay) {
+        let Some((module, widget, root)) = self.lit_root(state) else {
+            return;
+        };
+        if let Some((view, place, _)) = self.grid_parts(module, widget) {
+            let (shape, arc) = keys::lit_root(view, place, root, self.style);
+            overlay.shapes.extend(shape);
+            overlay.arcs.extend(arc);
+        }
+    }
+
     /// Every step grid's playing step, at the Full and the Reduced step:
     /// a tile at header-and-jacks draws no grid (rule 9).
     pub(in crate::input) fn playing_marks(&self, state: &CanvasInput, px: f32, overlay: &mut Overlay) {
@@ -210,7 +223,7 @@ impl CanvasModel<'_> {
         // Only the grids that have a playing step, and of those only the
         // ones this scene draws: the Panel pane's has one tile.
         for ((module, widget), playing) in values.grids_playing() {
-            if self.scene.module(module).is_none() || self.steps(state).of(module) == Detail::HeaderAndJacks {
+            if self.scene.module(module).is_none() || !self.steps(state).of(module).has_parts() {
                 continue;
             }
             let Some((view, place, data)) = self.grid_parts(module, widget) else {

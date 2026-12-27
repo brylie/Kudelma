@@ -2,7 +2,7 @@
 //! are connected. Where the canvas has them does not matter here: the
 //! picture has a layout of its own.
 
-use kudelma_core::{Controller, Graph, ModuleId, ModuleNames, ModuleRole, Node, OutputRef, SignalType};
+use kudelma_core::{Controller, Family, Graph, ModuleId, ModuleNames, ModuleRole, Node, OutputRef, SignalType};
 use kudelma_patch::hierarchy::behind::Behind;
 use kudelma_patch::hierarchy::{Hidden, ModuleNumbers};
 use kudelma_patch::{Direction, Hierarchy, ModulePath, PreparedPatch, Tile};
@@ -27,7 +27,7 @@ pub enum TileIcon {
 impl TileIcon {
     /// The icon of `node`, or a question mark's for a module this build does
     /// not have.
-    fn of(node: &Node) -> Self {
+    pub fn of(node: &Node) -> Self {
         match node.unknown {
             None => Self::Module(node.descriptor.id, set_choice(node)),
             Some(_) => Self::Unknown,
@@ -53,18 +53,35 @@ impl TileIcon {
         }
     }
 
-    /// Its drawing. `None` for an empty slot, which has none.
+    /// Its drawing, a question mark's where it has none of its own. `None`
+    /// for an empty slot.
     pub fn drawing(self, style: &Style) -> Option<Icon> {
         match self {
-            Self::Module(id, choice) => Some(
-                choice
-                    .and_then(|choice| kudelma_style::choice_icon(id, choice))
-                    .or_else(|| kudelma_style::module_icon(id))
-                    .unwrap_or(style.icons.unknown),
-            ),
-            Self::SubPatch => Some(style.icons.sub_patch),
-            Self::Unknown => Some(style.icons.unknown),
             Self::Empty => None,
+            Self::Module(..) | Self::SubPatch | Self::Unknown => Some(self.own(style).unwrap_or(style.icons.unknown)),
+        }
+    }
+
+    /// The drawing before the name in a tile's header and in the inspector's
+    /// title: the same one as [`drawing`](Self::drawing)'s, so one module has
+    /// one icon wherever it stands by itself (ADR-0117). A module with no
+    /// drawing of its own, such as one a test makes, shows `family`'s. `None`
+    /// for an empty slot and an unknown module.
+    pub fn header(self, family: Family, style: &Style) -> Option<Icon> {
+        match self {
+            Self::Module(..) => self.own(style).or_else(|| style.icon(family.icon())),
+            Self::SubPatch | Self::Unknown | Self::Empty => self.own(style),
+        }
+    }
+
+    /// The drawing that belongs to it alone, if it has one.
+    fn own(self, style: &Style) -> Option<Icon> {
+        match self {
+            Self::Module(id, choice) => choice
+                .and_then(|choice| kudelma_style::choice_icon(id, choice))
+                .or_else(|| kudelma_style::module_icon(id)),
+            Self::SubPatch => Some(style.icons.sub_patch),
+            Self::Unknown | Self::Empty => None,
         }
     }
 }
@@ -76,12 +93,6 @@ fn set_choice(node: &Node) -> Option<&'static str> {
     let mut params = node.descriptor.params.iter().zip(&node.params);
     let (spec, value) = params.find(|(spec, _)| spec.name == picks)?;
     spec.choice_name(*value)
-}
-
-/// The icon of `node`'s set choice, for a module whose icon follows one, such
-/// as an Oscillator's Shape. `None` for any other (ADR-0110).
-pub fn set_choice_icon(node: &Node) -> Option<Icon> {
-    kudelma_style::choice_icon(node.descriptor.id, set_choice(node)?)
 }
 
 /// One tile of the level.
@@ -172,9 +183,19 @@ impl Level {
         Self::of(&prepared.parts.controller, &prepared.hierarchy, ModulePath::root())
     }
 
-    /// Reads the level `level` of a running patch: the one the app shows,
-    /// for icons view (zoom-to-icons.md).
+    /// Reads the level `level` of a running patch, such as the one the app
+    /// shows.
     pub fn of(controller: &Controller, hierarchy: &Hierarchy, level: ModulePath) -> Self {
+        let reader = Reader::new(controller, hierarchy, level);
+        Self {
+            tiles: reader.tiles(),
+            links: reader.links(),
+        }
+    }
+
+    /// The tiles of `level` alone, as [`Self::of`] reads them, for a caller
+    /// that draws no cables.
+    pub fn tiles_of(controller: &Controller, hierarchy: &Hierarchy, level: ModulePath) -> Vec<LevelTile> {
         let graph = controller.graph();
         let reader = Reader {
             controller,
@@ -184,14 +205,32 @@ impl Level {
             behind: Behind::new(hierarchy, graph),
             level,
         };
-        Self {
-            tiles: reader.tiles(),
-            links: reader.links(),
-        }
+        reader.tiles()
     }
 }
 
-impl Reader<'_> {
+/// What each tile of the level `level` of a running patch shows, by ID: the
+/// icons of [`Level::of`] with no names and no links, for the app's small map
+/// (canvas-accessibility.md, The map).
+pub fn tile_icons(controller: &Controller, hierarchy: &Hierarchy, level: &ModulePath) -> Vec<(u32, TileIcon)> {
+    let tiles = Reader::new(controller, hierarchy, level.clone()).tiles();
+    tiles.into_iter().map(|tile| (tile.id, tile.icon)).collect()
+}
+
+impl<'a> Reader<'a> {
+    /// What reads the level `level` of a running patch.
+    fn new(controller: &'a Controller, hierarchy: &'a Hierarchy, level: ModulePath) -> Self {
+        let graph = controller.graph();
+        Self {
+            controller,
+            graph,
+            hierarchy,
+            hidden: hierarchy.hidden(),
+            behind: Behind::new(hierarchy, graph),
+            level,
+        }
+    }
+
     /// Every tile the level shows, by ID.
     fn tiles(&self) -> Vec<LevelTile> {
         let names = ModuleNumbers::new(self.graph, self.hierarchy);

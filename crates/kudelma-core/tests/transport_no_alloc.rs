@@ -2,7 +2,8 @@
 //! `ProcessContext::transport`, applying transport changes, and sending
 //! meter readings (with their last sample) from probes on outputs and on
 //! the transport's bar and beat phases never allocate or free on the audio
-//! thread.
+//! thread. The same goes for a Scene that sets controls, which runs on the
+//! transport's grid.
 //!
 //! This test binary installs an allocator that aborts if any allocation or
 //! deallocation happens inside `assert_no_alloc`. The check is active in
@@ -15,6 +16,7 @@
 mod common;
 
 use assert_no_alloc::{AllocDisabler, assert_no_alloc};
+use common::scenes::{CHANGE, LEVEL, TARGET, scene_engine};
 use common::*;
 use kudelma_core::{ProbeKind, ProbeTarget, TimeSignature, input, output};
 
@@ -106,4 +108,40 @@ fn midi_clock_never_allocates_on_the_audio_thread() {
         assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
     }
     assert!(output.dropped() > 0);
+}
+
+/// A request, a change, a swap during it, a MIDI control, an edit on screen, and
+/// the arrival of a scene never allocate.
+#[test]
+fn a_scene_never_allocates_on_the_audio_thread() {
+    let (mut parts, scene, target) = scene_engine();
+    let control = kudelma_core::MidiControl {
+        channel: 0,
+        controller: 74,
+    };
+    parts.controller.map_midi(control, target, LEVEL).unwrap();
+    parts.controller.commit().unwrap();
+    let mut left = [0.0; 1000];
+    let mut right = [0.0; 1000];
+    for i in 0..(CHANGE / 1000 + 3) {
+        match i {
+            1 => parts.controller.ask_scene(scene, 1).unwrap(),
+            2 => {
+                parts.controller.add_module(&TARGET).unwrap();
+                parts.controller.commit().unwrap();
+            }
+            3 => assert!(parts.midi.send(kudelma_core::MidiEvent::control_change(0, 0, 74, 9))),
+            4 => {
+                parts.controller.set_param(target, LEVEL, 0.5).unwrap();
+            }
+            _ => {}
+        }
+        assert_no_alloc(|| parts.engine.process(&mut left, &mut right));
+    }
+    parts.controller.sync_midi();
+    assert_eq!(
+        parts.controller.graph().node(scene).unwrap().params[0],
+        1.0,
+        "it arrived"
+    );
 }

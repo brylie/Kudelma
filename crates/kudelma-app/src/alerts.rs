@@ -245,14 +245,32 @@ pub struct Alerts {
     announced_words: Option<String>,
 }
 
+/// What the status line says of a patch that loaded. An empty text says
+/// nothing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LoadStatus {
+    /// Something loaded differently from the file.
+    Warning(String),
+    /// It was updated, and nothing was lost (patch-upgrades.md, What the
+    /// player is told).
+    Info(String),
+}
+
 impl Alerts {
-    /// Starts with `notes` as a warning, or with nothing if it is empty.
-    pub fn with_notes(notes: String) -> Self {
+    /// Starts with what a load says.
+    pub fn with_status(status: LoadStatus) -> Self {
         let mut alerts = Self::default();
-        if !notes.is_empty() {
-            alerts.warn(notes);
-        }
+        alerts.say_load(status);
         alerts
+    }
+
+    /// Says `status`: a warning, or info that is spoken.
+    fn say_load(&mut self, status: LoadStatus) {
+        match status {
+            LoadStatus::Warning(text) if !text.is_empty() => self.warn(text),
+            LoadStatus::Info(text) if !text.is_empty() => self.announce(text),
+            _ => {}
+        }
     }
 
     /// Sets the expose hint's words, once at the end of every update. New
@@ -576,10 +594,10 @@ impl Alerts {
             .join("\n")
     }
 
-    /// Starts again for a new patch, with its load notes as a warning, or with
-    /// nothing if it has none. Only the kept problems stay: they are about the
+    /// Starts again for a new patch, with what its load says, if
+    /// anything. Only the kept problems stay: they are about the
     /// run, and each goes when its cause is gone.
-    pub fn begin_patch(&mut self, notes: String) {
+    pub fn begin_patch(&mut self, status: LoadStatus) {
         let next = Self {
             kept: std::mem::take(&mut self.kept),
             messages: self.messages,
@@ -587,9 +605,7 @@ impl Alerts {
             ..Self::default()
         };
         *self = next;
-        if !notes.is_empty() {
-            self.warn(notes);
-        }
+        self.say_load(status);
     }
 
     /// Adds `more` to the end of the status line. If the line is a kept

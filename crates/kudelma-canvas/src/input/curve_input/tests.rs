@@ -50,7 +50,7 @@ pub(in crate::input) fn scene_played(signal: Option<kudelma_style::SignalRole>) 
         id: TILE,
         title: "Shape".into(),
         hover: HoverText::default(),
-        choice_icon: None,
+        family: None,
         icon: None,
         position: Point::ORIGIN,
         inputs: vec![],
@@ -401,8 +401,7 @@ fn escape_cancels_a_drag() {
     assert!(escape(&mut state).is_empty());
 }
 
-/// A tile far enough out to draw only its header and jacks draws no
-/// curve, so a press there is the tile's and edits nothing.
+/// A far tile draws no curve, so a press there is the tile's and edits nothing.
 #[test]
 fn a_curve_that_is_not_drawn_takes_no_press() {
     let (scene, views, selected) = (scene(), views(), BTreeSet::new());
@@ -410,7 +409,7 @@ fn a_curve_that_is_not_drawn_takes_no_press() {
     let at = place(&canvas, [0.5, 1.0]);
     let mut far = state();
     far.camera.zoom = 0.05;
-    assert_eq!(canvas.steps(&far).of(TILE), crate::Detail::HeaderAndJacks);
+    assert_eq!(canvas.steps(&far).of(TILE), crate::Detail::Far);
     assert!(!matches!(canvas.hit(&far, at), Hit::Curve { .. }));
     assert!(matches!(canvas.hit(&state(), at), Hit::Curve { .. }));
 }

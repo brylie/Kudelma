@@ -40,8 +40,9 @@ A general two-pole, two-zero filter set by its five coefficients, for filters yo
 
 ## Panel
 
-15 by 6 grid units.
+15 by 11 grid units.
 
+- Response curve face
 - Number: **Forward 0** (`forward0`)
 - Number: **Forward 1** (`forward1`)
 - Number: **Forward 2** (`forward2`)
@@ -63,6 +64,10 @@ y[n] = b0 x[n] + b1 x[n-1] + b2 x[n-2] - a1 y[n-1] - a2 y[n-2]
 Forward 0 to Forward 2 are `b0` to `b2`, and Back 1 and Back 2 are `a1` and `a2`. The defaults pass the input unchanged.
 
 **Try this:** play a full sound through it and set Forward 1 to -1. Each output is now the difference between two samples in a row, so the bass almost goes away. Keep the sound quiet, because the highest parts get twice as loud.
+
+## The picture
+
+The curve shows how much of each frequency your five numbers let through. Change a number and watch it move. The dashed curve shows what a cable makes of them now.
 
 ## Example patch
 

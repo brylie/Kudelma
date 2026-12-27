@@ -5,7 +5,7 @@
 use super::stereo_port;
 use kudelma_core::signal::hold_finite;
 use kudelma_core::{
-    Channels, Module, ModuleDescriptor, ModuleRole, Panel, PortIo, ProcessContext, input_index, output_index,
+    Channels, Module, ModuleDescriptor, ModuleRole, Panel, PortIo, ProcessContext, Widget, input_index, output_index,
 };
 
 /// `core.mix.mid-side-split`: the mid and side parts of a stereo cable.
@@ -33,7 +33,7 @@ pub static MID_SIDE_SPLIT: ModuleDescriptor = ModuleDescriptor {
     ],
     params: &[],
     role: ModuleRole::Dsp(|_| Box::new(MidSideSplit)),
-    panel: Panel::EMPTY,
+    panel: Panel::new(0, 0, &[Widget::parts_meter("mid", Some("side"), "side")]),
     displays: &[],
     data: &[],
     roles: &[],
@@ -97,7 +97,7 @@ pub static MID_SIDE_JOIN: ModuleDescriptor = ModuleDescriptor {
     )],
     params: &[],
     role: ModuleRole::Dsp(|_| Box::new(MidSideJoin)),
-    panel: Panel::EMPTY,
+    panel: Panel::new(0, 0, &[Widget::parts_meter("out", None, "side")]),
     displays: &[],
     data: &[],
     roles: &[],
