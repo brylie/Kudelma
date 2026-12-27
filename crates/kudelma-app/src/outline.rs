@@ -1059,7 +1059,7 @@ impl App {
     }
 
     /// Selects and centres a tile without recording a patch edit.
-    fn centre_tile(&mut self, module: u32) {
+    pub(crate) fn centre_tile(&mut self, module: u32) {
         if let Some(tile) = self.session.scene.module(module) {
             self.session.selection = [module].into();
             let request = &mut self.session.outline.centre;

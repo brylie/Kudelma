@@ -1,7 +1,7 @@
 //! The registry's check of a parameter's names and words: which kinds of
 //! text may stand together, and on which ranges.
 
-use super::{DbSpan, ParamSpec};
+use super::{DbSpan, ParamMapping, ParamSpec};
 use crate::descriptor::lint::is_blank;
 
 impl ParamSpec {
@@ -27,6 +27,27 @@ impl ParamSpec {
         Err(format!("parameter `{}`: {why}", self.name))
     }
 
+    /// Checks a count that can stand part way: it is a plain linear number, so
+    /// it has no unit and no other kind of text.
+    fn check_part_way(&self) -> Result<(), String> {
+        let options = &self.options;
+        let other_text = options.centred.is_some()
+            || options.mix_words.is_some()
+            || options.db_span.is_some()
+            || options.whole_one.is_some()
+            || options.note_name
+            || self.reads_as_percent()
+            || !options.choices.is_empty();
+        let plain = !options.integer && !options.signed && options.mapping == ParamMapping::Linear;
+        if options.part_way && (other_text || !plain || !self.unit.is_empty()) {
+            return Err(format!(
+                "parameter `{}`: a count that can stand part way is a plain linear number with no unit",
+                self.name
+            ));
+        }
+        Ok(())
+    }
+
     /// Checks the choice names: only on a whole-number parameter, one per
     /// value, and none empty. Checks centred words too: only on a range from
     /// below 0 to above it, with no names, and no word empty. Checks a value
@@ -34,11 +55,13 @@ impl ParamSpec {
     /// to 1, with a span that is finite and above 0, and with no centred
     /// words, percent, or decibel mapping beside it. Checks a value that
     /// reads in whole units ([`ParamSpec::reads_whole`]): it has a unit and
-    /// a word for one, none of the other kinds of text, and no names. The
+    /// a word for one, none of the other kinds of text, and no names. Checks a
+    /// count that can stand part way ([`ParamSpec::counts_part_way`]). The
     /// registry runs this check. Checks the choices held back too.
     pub fn check_choices(&self) -> Result<(), String> {
         let problem = |text: &str| Err(format!("parameter `{}`: {text}", self.name));
         self.check_held_back()?;
+        self.check_part_way()?;
         let decibels = self.options.mapping.reads_in_decibels();
         let other_text = self.options.centred.is_some()
             || self.options.mix_words.is_some()

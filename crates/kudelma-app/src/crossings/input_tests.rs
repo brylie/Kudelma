@@ -160,7 +160,7 @@ fn learn_mode_arms_nothing_on_a_cell() {
 }
 
 /// Right-clicks the window at `at`.
-fn right_click(ui: &mut Ui, at: Point) {
+pub(crate) fn right_click(ui: &mut Ui, at: Point) {
     use kudelma_ui_core::{PointerButton, PointerEvent};
     let _ = ui.move_to(at);
     ui.step(&[crate::ui_test::Input::pointer(PointerEvent::Pressed(
@@ -173,13 +173,13 @@ fn right_click(ui: &mut Ui, at: Point) {
 }
 
 /// The labels of the open menu.
-fn labels(ui: &Ui) -> Vec<String> {
+pub(crate) fn labels(ui: &Ui) -> Vec<String> {
     let menu = ui.app().menu_model().expect("the tile menu");
     menu.items.iter().map(|item| item.label.clone()).collect()
 }
 
 /// Picks the open menu's item `label`.
-fn pick(ui: &mut Ui, label: &str) {
+pub(crate) fn pick(ui: &mut Ui, label: &str) {
     let menu = ui.app().menu_model().expect("the tile menu");
     let item = menu.items.into_iter().find(|item| item.label == label);
     let message = item
