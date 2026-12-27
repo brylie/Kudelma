@@ -492,8 +492,7 @@ impl CanvasModel<'_> {
                             clip,
                         ));
                     }
-                    let handles = self.shows_points(state, (module.id, widget));
-                    let labels = crate::face::number_line::shown_tick_labels(&layout, picture, voice, marks, handles);
+                    let labels = crate::face::number_line::shown_tick_labels(&layout, picture, voice, marks);
                     self.paint_line_labels(labels, (label_px, inner.width * zoom, clip), to_screen, painter);
                     let notes = values.line_live(module.id, widget).map_or(&[][..], |live| &live.notes);
                     if let Some(row) = layout.readouts {

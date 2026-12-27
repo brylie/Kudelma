@@ -686,15 +686,6 @@ fn state_machines_lamps_say_their_states() {
     assert_eq!(said, want);
 }
 
-/// Each end of Note Split's range has the name of its own setting, though
-/// one control on the tile holds both (module-faces.md, The note range).
-#[test]
-fn a_ranges_two_handles_have_their_own_names() {
-    let panel = panel_view(&kudelma_modules::note::FILTER);
-    let titles: Vec<_> = (0..2).map(|handle| panel.handle_title(0, handle).unwrap()).collect();
-    assert_eq!(titles, ["Lowest note", "Highest note"]);
-}
-
 /// Every face handle in the registry has a title for its hover text, an
 /// envelope's too, whose boxes draw no label, and no two handles of a face
 /// share one (module-faces.md, Handles that overlap).

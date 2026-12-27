@@ -2,10 +2,7 @@
 //! (module-faces.md, The chain form; telemetry.md, Module read-outs).
 //! Melody Chain draws it.
 
-use kudelma_canvas::{
-    ChainArc, ChainDot, ChainPicture, ChainStrip, FacePicture, FaceValue, HandlePlace, HandleStop, STRIP_KEYS,
-    strip_place,
-};
+use kudelma_canvas::{ChainArc, ChainDot, ChainPicture, ChainStrip, FacePicture, FaceValue, STRIP_KEYS};
 use kudelma_core::{CHAIN_NOTES, ChainState, Controller, FaceDraw, FaceSpec, MAX_READOUT, ModuleId, Node};
 
 /// The most moves the readout names after the note now; more read "…".
@@ -150,46 +147,22 @@ fn key_of(semitones: f32) -> Option<usize> {
     usize::try_from(semitones.round() as i32 - FIRST_KEY).ok()
 }
 
-/// What Lowest's handle does beside moving that end.
-const MOVES_BOTH: &str = "and the range moves with it";
-
 /// The range of notes a chain picks from, as `node` sets it: its lowest and
-/// highest note in semitones from middle C, and its handles' parameters.
-fn range(face: &FaceSpec, node: &Node) -> Option<([&'static str; 2], [f32; 2])> {
+/// highest note in semitones from middle C.
+fn range(face: &FaceSpec, node: &Node) -> Option<[f32; 2]> {
     let FaceDraw::Chain { range: Some(ends), .. } = face.draws else {
         return None;
     };
     let [lowest, span] = ends.map(|end| node.descriptor.param_index(end).map_or(0.0, |i| node.params[i]));
-    Some((ends, [lowest, lowest + span]))
+    Some([lowest, lowest + span])
 }
 
-/// The handles on the two ends of a range from key `low` to key `high`, and
-/// their stops: one on each key. An end past the last key has none, so a
-/// drag moves it from the value it has by its knob's throw, with no jump.
-fn handles(
-    node: &Node,
-    [lowest, span]: [&str; 2],
-    [low, high]: [usize; 2],
-) -> (Vec<HandlePlace>, Vec<Vec<HandleStop>>) {
-    let on_keys = |param, first: usize| super::stops(node, param, (first..STRIP_KEYS).map(strip_place));
-    let spans = if high < STRIP_KEYS {
-        // The least span is one semitone.
-        on_keys(span, low + 1)
-    } else {
-        Vec::new()
-    };
-    (
-        vec![strip_place(low), strip_place(high)],
-        vec![on_keys(lowest, 0), spans],
-    )
-}
-
-/// The value of module `node`'s face: [`value`], with the keyboard, its
-/// handles, and the range in words where the face has one.
+/// The value of module `node`'s face: [`value`], with the keyboard and
+/// the range in words where the face has one.
 pub(crate) fn node_value(face: &FaceSpec, node: &Node, state: &ChainState, voices: u32) -> FaceValue {
     let mut words = words(state, voices);
     let name = super::name(node.descriptor, face, &node.params);
-    let Some((ends, notes)) = range(face, node) else {
+    let Some(notes) = range(face, node) else {
         return value(name, words);
     };
     let keys = notes.map(|note| key_of(note).unwrap_or(0));
@@ -204,8 +177,6 @@ pub(crate) fn node_value(face: &FaceSpec, node: &Node, state: &ChainState, voice
     let [low, high] = notes.map(|note| note_name((note * 100.0).round() as i32));
     value.parts.insert(1, format!("Range {low} to {high}."));
     value.line = value.parts.join(" ");
-    (value.handles, value.stops) = handles(node, ends, keys);
-    value.handle_meanings = vec![MOVES_BOTH, ""];
     value
 }
 

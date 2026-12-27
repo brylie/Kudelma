@@ -384,8 +384,8 @@ pub enum LineForm {
     /// the scale the module follows (Pitch Quantiser, Pitch Math;
     /// module-faces.md, The pitch line).
     Pitch(PitchLineDraw),
-    /// A band of notes on the whole MIDI range, with a handle on each end,
-    /// and the last note (Note Split; module-faces.md, The note range).
+    /// A band of notes on the whole MIDI range, and the last note (Note
+    /// Split; module-faces.md, The note range).
     NoteRange(NoteRangeDraw),
 }
 
@@ -720,7 +720,7 @@ pub enum FaceDraw {
         /// module owns the layout of its words; the face reads only this.
         chain: fn(&[u32]) -> ChainState,
         /// The range the notes come from, drawn on a keyboard under the
-        /// chain with a handle on each end: the parameter of its lowest note,
+        /// chain: the parameter of its lowest note,
         /// in semitones from middle C, and the one of its width above that.
         range: Option<[&'static str; 2]>,
     },

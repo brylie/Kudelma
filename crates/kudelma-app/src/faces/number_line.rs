@@ -453,7 +453,6 @@ pub(crate) fn picture(
                     let ruler = usize::from(end.is_some_and(|end| end >= 2));
                     (ruler, place(&rulers[ruler], value).0)
                 }
-                LineForm::NoteRange(_) => (0, note_range::place(value)),
                 _ => (0, place(&first, value).0),
             };
             let shown = d.param_index(handle.along).is_some_and(|i| d.is_shown(i, params));
@@ -764,10 +763,6 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, form: &LineForm, node
     let mut parts = vec![format!("{}.", super::name(d, face, &node.params))];
     parts.extend(settings(d, form, node));
     FaceValue {
-        stops: match form {
-            LineForm::NoteRange(draw) => note_range::stops(draw, node, &handles),
-            _ => Vec::new(),
-        },
         handles,
         line: parts.join(" "),
         parts,

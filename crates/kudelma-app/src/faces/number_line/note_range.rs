@@ -1,10 +1,10 @@
 //! The note range of a number line (module-faces.md, The note range): a band
-//! of notes on the whole MIDI range, a handle on each end, and the last note
+//! of notes on the whole MIDI range, the names of its ends, and the last note
 //! with where it went. Note Split draws it.
 
 use super::LineInputs;
 use kudelma_canvas::number_line::BandNames;
-use kudelma_canvas::{HandlePlace, HandleStop, LineMark, MarkKind, number_line};
+use kudelma_canvas::{LineMark, MarkKind, number_line};
 use kudelma_core::signal::pitch::PER_SEMITONE;
 use kudelma_core::{ModuleDescriptor, ModuleId, Node, NoteRangeDraw, NoteRoute, Ruler, RulerUnit};
 use kudelma_style::SignalRole;
@@ -20,7 +20,7 @@ pub(super) const RULER: Ruler = Ruler {
 };
 
 /// The place of a note on the axis, from its semitones from middle C.
-pub(super) fn place(semitones: f32) -> f32 {
+fn place(semitones: f32) -> f32 {
     super::place(&RULER, semitones * PER_SEMITONE).0
 }
 
@@ -57,20 +57,6 @@ pub(super) fn names(draw: &NoteRangeDraw, node: &Node) -> BandNames {
         format!("{} to {}", ends[0], ends[1])
     };
     BandNames { ends, one }
-}
-
-/// Each handle's stops: one on every whole note, so a drag never leaves an
-/// end between two notes.
-pub(super) fn stops(draw: &NoteRangeDraw, node: &Node, handles: &[HandlePlace]) -> Vec<Vec<HandleStop>> {
-    let at = |handle: &HandlePlace, note: i8| HandlePlace {
-        x: place(f32::from(note)),
-        ..*handle
-    };
-    draw.ends
-        .iter()
-        .zip(handles)
-        .map(|(end, handle)| super::super::stops(node, end, (NOTES[0]..=NOTES[1]).map(|note| at(handle, note))))
-        .collect()
 }
 
 /// The last note and its route, from the display values the face reads.

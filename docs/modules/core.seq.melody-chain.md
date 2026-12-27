@@ -49,7 +49,7 @@ A Markov chain of notes: a line in the patch scale, each note picked from a styl
 
 15 by 21 grid units.
 
-- Chain face, with handles on **Lowest** (`lowest`), **Span** (`span`)
+- Chain face
 - Readout: **Degree** (`degree`): The degree of the scale it is playing, counted from 1 at the root; 0 before the first step.
 - Select: **Style** (`style`)
 - Number: **Seed** (`seed`)
@@ -68,7 +68,7 @@ A Markov chain of notes: a line in the patch scale, each note picked from a styl
 
 Use Melody Chain for a melody that moves as real ones do. With no cables it plays a line in the patch scale at once. **Style** picks how it moves: Folk goes mostly by step, Wide leaps more, and Even treats every note alike.
 
-The keyboard in the picture shows which notes it can pick. Drag the left end to move the whole range, and the right end to make it wider. The key that is lit is the note it plays now.
+The keyboard in the picture shows which notes it can pick. **Lowest** moves the whole range, and **Span** makes it wider. The key that is lit is the note it plays now.
 
 It can also learn from you. Cable a line's pitch to **Pitch** and its gate to **Played**, and turn **Learn** on.
 

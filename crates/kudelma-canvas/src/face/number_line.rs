@@ -708,18 +708,16 @@ fn label_gap() -> f32 {
 ///   band's end. The handle's place stands for it.
 ///
 /// Where the band's ends have names of their own, the row is below every
-/// dot, so only a handle that shows (`handles`) hides a label. The ends'
-/// names always show.
+/// dot and has no handle over it, so it always shows, as the ends' names do.
 pub fn shown_tick_labels<'a>(
     layout: &'a FaceLayout,
     picture: &'a LinePicture,
     voice: Option<Point>,
     marks: &'a [LineMark],
-    handles: bool,
 ) -> impl Iterator<Item = (&'a str, Point)> + 'a {
     let size = crate::tile_text::LABEL_SIZE;
     let half = crate::scene::text_width(VOICE_ONE, size) * 0.5;
-    let hung = handles || picture.band_names.is_none();
+    let handles = picture.band_names.is_none();
     labels(layout, picture)
         .filter(move |(text, anchor, end)| {
             *end || voice.is_none_or(|voice| {
@@ -729,7 +727,8 @@ pub fn shown_tick_labels<'a>(
         })
         .filter(move |(text, anchor, _)| {
             let width = crate::scene::text_width(text, size);
-            !covers(layout, picture, marks, *anchor, width) && !(hung && under_handle(layout, picture, *anchor, width))
+            !covers(layout, picture, marks, *anchor, width)
+                && !(handles && under_handle(layout, picture, *anchor, width))
         })
         .map(|(text, anchor, _)| (text, anchor))
         .chain(band_names::band_names(layout, picture))

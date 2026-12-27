@@ -5,8 +5,7 @@
 
 mod strip;
 
-pub(super) use strip::handle_centre;
-pub use strip::{ChainStrip, STRIP_KEYS, strip_place};
+pub use strip::{ChainStrip, STRIP_KEYS};
 
 use super::FaceLayout;
 use kudelma_style::{SignalRole, Style};

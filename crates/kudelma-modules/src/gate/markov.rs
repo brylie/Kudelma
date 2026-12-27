@@ -12,9 +12,9 @@ use crate::rand::{Streams, seed_from, seed_param};
 use kudelma_core::scale::{Scale, Tuning};
 use kudelma_core::signal::{EdgeDetector, trigger};
 use kudelma_core::{
-    CHAIN_NOTES, ChainState, Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle,
-    Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
-    ProcessContext, SignalType, Widget, data_index, input_index, param_index,
+    CHAIN_NOTES, ChainState, Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Module,
+    ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext,
+    SignalType, Widget, data_index, input_index, param_index,
 };
 use kudelma_dsp::markov::{Chain, MAX_STATES};
 use kudelma_dsp::random::Rng;
@@ -122,7 +122,7 @@ fn chain_state(read: &[u32]) -> ChainState {
 /// chain form).
 static MARKOV_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Chain,
-    handles: &[Handle::along("lowest"), Handle::along("span")],
+    handles: &[],
     reads: &[],
     mode: None,
     draws: FaceDraw::Chain {

@@ -1,10 +1,10 @@
 //! The keyboard under a chain: the range its notes come from as a band over
-//! the keys, a handle on each end, and the key of the note now
+//! the keys, and the key of the note now
 //! (module-faces.md, The chain form, The range).
 
 use super::Side;
+use crate::face::FaceLayout;
 use crate::face::chord_keys::{key_count, key_rect};
-use crate::face::{FaceLayout, HANDLE_SIZE, HandlePlace};
 use crate::keys::{KEYS, is_black};
 use kudelma_style::{DARK, SignalRole, Style};
 use kudelma_ui::paint::Shape;
@@ -30,35 +30,23 @@ pub struct ChainStrip {
 }
 
 /// The keyboard's whole height: the band's row, the keys, and their names.
-/// Layout, so a handle sits where the band is drawn.
 pub(super) fn height() -> f32 {
     let chain = &DARK.faces.chain;
     chain.strip_band + chain.strip_keys + DARK.faces.readout_row
 }
 
 /// The keys' area, at the plot's foot over their names. Past the last key it
-/// leaves a handle's room, so the handle of a range that goes on past C7
-/// stands beside the handle on C7, and the same room before the first, so
-/// the keyboard stands in the middle.
+/// leaves room for the arrow of a range that goes on past C7, and the same
+/// room before the first, so the keyboard stands in the middle.
 fn keys_area(layout: &FaceLayout) -> Rect {
     let plot = layout.plot;
     let top = plot.y + plot.height - height() + DARK.faces.chain.strip_band;
-    let room = HANDLE_SIZE + DARK.faces.handle.gap;
+    let line = &DARK.faces.line;
+    let room = line.arrow_head + line.arrow_width + DARK.faces.handle.gap;
     Rect::new(
         Point::new(plot.x + room.min(plot.width * 0.5), top),
         Size::new((plot.width - 2.0 * room).max(0.0), DARK.faces.chain.strip_keys),
     )
-}
-
-/// A handle's place on key `key`: its share of the keyboard, over 1 past
-/// the last key.
-pub fn strip_place(key: usize) -> HandlePlace {
-    HandlePlace {
-        x: key as f32 / (STRIP_KEYS - 1) as f32,
-        y: 0.0,
-        shown: true,
-        lifted: None,
-    }
 }
 
 /// The middle of key `key` across, or the plot's right edge past the last.
@@ -73,11 +61,6 @@ fn across(layout: &FaceLayout, key: usize) -> f32 {
 fn over(layout: &FaceLayout, key: usize) -> Point {
     let row = keys_area(layout).y - DARK.faces.chain.strip_band * 0.5;
     Point::new(across(layout, key), row)
-}
-
-/// The centre of a handle at `place`, on the band.
-pub(in crate::face) fn handle_centre(layout: &FaceLayout, place: HandlePlace) -> Point {
-    over(layout, (place.x * (STRIP_KEYS - 1) as f32).round().max(0.0) as usize)
 }
 
 /// The keys, the key of the note now lit, and the band over them, with an
@@ -98,18 +81,20 @@ pub(super) fn build(layout: &FaceLayout, strip: &ChainStrip, style: &Style, shap
             shapes.push(Shape::new(rect, 0.0, colour, Color::TRANSPARENT, 0.0));
         }
     }
-    let [from, to] = strip.range.map(|key| over(layout, key));
-    shapes.push(super::segment(
-        from,
-        to,
-        style.faces.line.dot,
-        style.trace_faint(SignalRole::Pitch),
-    ));
-    if strip.range[1] >= STRIP_KEYS {
-        // On the inner side of the handle at the edge, which would cover it.
-        let line = &style.faces.line;
-        let tip = to.x - HANDLE_SIZE * 0.5 - style.faces.handle.gap - line.arrow_width;
-        super::super::number_line::head(Point::new(tip, to.y), 1.0, style.signal(SignalRole::Pitch), shapes);
+    let [from, end] = strip.range.map(|key| over(layout, key));
+    let line = &style.faces.line;
+    let past = strip.range[1] >= STRIP_KEYS;
+    // The arrow's stroke ends at the plot's edge, and the band's round end
+    // inside the arrow, so nothing shows past its tip.
+    let tip = Point::new(end.x - line.arrow_width * 0.5, end.y);
+    let to = if past {
+        Point::new((tip.x - line.dot * 0.5).max(from.x), end.y)
+    } else {
+        end
+    };
+    shapes.push(super::segment(from, to, line.dot, style.trace_faint(SignalRole::Pitch)));
+    if past {
+        super::super::number_line::head(tip, 1.0, style.signal(SignalRole::Pitch), shapes);
     }
 }
 

@@ -115,8 +115,7 @@ fn strip(value: &FaceValue) -> ChainStrip {
 }
 
 /// The keyboard shows the range from Lowest to the end of Span, and the key
-/// of the note now. Each end has a handle with a stop on every key it can
-/// take, and the words say the range.
+/// of the note now, and the words say the range.
 #[test]
 fn a_chains_keyboard_shows_its_range() {
     let value = ranged(-12.0, 24.0);
@@ -128,23 +127,6 @@ fn a_chains_keyboard_shows_its_range() {
             now: Some(43),
         }
     );
-    assert_eq!(value.handles, [strip_place(24), strip_place(48)]);
-    assert_eq!(value.stops[0].len(), STRIP_KEYS);
-    assert_eq!(
-        value.stops[1].len(),
-        STRIP_KEYS - 25,
-        "from a semitone over Lowest to C7"
-    );
+    assert!(value.handles.is_empty(), "the knobs set the range");
     assert!(value.line.contains("Range C3 to C5."), "{}", value.line);
-}
-
-/// A range that ends past C7 keeps its handle at the keyboard's edge, with no
-/// stops, so a drag starts from the value it has.
-#[test]
-fn a_range_past_the_keyboard_stands_at_its_edge() {
-    let value = ranged(36.0, 48.0);
-    assert_eq!(strip(&value).range, [72, 120]);
-    assert!(value.handles[1].x > 1.0);
-    assert!(value.stops[1].is_empty());
-    assert_eq!(value.stops[0].len(), STRIP_KEYS);
 }

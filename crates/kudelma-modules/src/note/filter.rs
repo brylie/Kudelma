@@ -9,9 +9,9 @@
 use core::cmp::Ordering;
 use kudelma_core::signal::GateReader;
 use kudelma_core::{
-    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceSpec, Handle, LineForm, Module,
-    ModuleDescriptor, ModuleRole, NoteRangeDraw, NoteRoute, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortRange, PortSpec, ProcessContext, SignalType, Widget, input_index, output_index, param_index,
+    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceSpec, LineForm, Module, ModuleDescriptor,
+    ModuleRole, NoteRangeDraw, NoteRoute, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec,
+    ProcessContext, SignalType, Widget, input_index, output_index, param_index,
 };
 
 /// A `Downmix` input of Note Split.
@@ -83,7 +83,7 @@ const fn velocity_end(name: &'static str, label: &'static str, description: &'st
 static FILTER_FACE: FaceSpec = FaceSpec {
     reads: &["note", "route"],
     ..crate::math::line_face(
-        &[Handle::along("lowest_note"), Handle::along("highest_note")],
+        &[],
         LineForm::NoteRange(NoteRangeDraw {
             input: "pitch",
             output: "gate",

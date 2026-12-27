@@ -7,14 +7,14 @@ use super::*;
 use crate::{BarDraw, DataKind, WaveCycle};
 
 impl ModuleDescriptor {
-    /// Checks a note range: its two ends are parameters with a handle each,
-    /// and the face reads the note and its route.
+    /// Checks a note range: its two ends are parameters, the face has no
+    /// handles, and it reads the note and its route.
     fn check_note_range(&self, face: &FaceSpec, draw: crate::NoteRangeDraw) -> Result<(), String> {
         if let Some(end) = draw.ends.iter().find(|end| self.param_index(end).is_none()) {
             return Err(format!("a note range ends at `{end}`: no such parameter"));
         }
-        if !face.handles.iter().map(|handle| handle.along).eq(draw.ends) {
-            return Err("a note range has a handle on each end, the lower first".to_string());
+        if !face.handles.is_empty() {
+            return Err("a note range has no handles: the panel's range sets its ends".to_string());
         }
         match [draw.note, draw.route].iter().find(|read| !face.reads.contains(read)) {
             Some(read) => Err(format!("a note range draws `{read}`, so it must read it")),
@@ -71,14 +71,12 @@ impl ModuleDescriptor {
                         crate::MAX_READOUT
                     ));
                 }
-                let ends = range.as_slice().iter().flatten();
-                if let Some(end) = ends.clone().find(|end| self.param_index(end).is_none()) {
+                let mut ends = range.as_slice().iter().flatten();
+                if let Some(end) = ends.find(|end| self.param_index(end).is_none()) {
                     return Err(format!("a chain's range is set by `{end}`: no such parameter"));
                 }
-                if !face.handles.iter().map(|handle| handle.along).eq(ends.copied()) {
-                    return Err(
-                        "a chain face has handles on its range's two ends alone: its table is learned".to_string(),
-                    );
+                if !face.handles.is_empty() {
+                    return Err("a chain face has no handles: its table is learned".to_string());
                 }
             }
             FaceDraw::Rows(draw) => self.check_rows_draw(face, draw)?,

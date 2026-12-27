@@ -188,7 +188,7 @@ fn a_number_gives_way_to_the_handle_over_it() {
     let layout = layout();
     let shown = |to: f32| -> Vec<String> {
         let picture = scale(to);
-        let labels = shown_tick_labels(&layout, &picture, None, &[], true);
+        let labels = shown_tick_labels(&layout, &picture, None, &[]);
         labels.map(|(text, _)| text.to_string()).collect()
     };
     assert_eq!(shown(0.5), ["\u{2212}1", "1"]);
@@ -218,7 +218,7 @@ fn the_inputs_dot_hides_no_number_of_the_output() {
             ..dot(0.5, true)
         };
         let (picture, marks) = (scale(0.5), [link, input, output]);
-        let shown: Vec<&str> = shown_tick_labels(&layout, &picture, None, &marks, true)
+        let shown: Vec<&str> = shown_tick_labels(&layout, &picture, None, &marks)
             .map(|(text, _)| text)
             .collect();
         assert_eq!(shown, ["\u{2212}1", "1"], "the input at {from}");
@@ -520,7 +520,7 @@ fn the_voice_label_sits_beside_the_dot_and_never_hides_an_end_label() {
             if ((anchor.x - dot_x).abs() - beside).abs() < 0.01 {
                 beside_count += 1;
             }
-            let shown: Vec<_> = shown_tick_labels(&layout, &picture, Some(anchor), &[], true).collect();
+            let shown: Vec<_> = shown_tick_labels(&layout, &picture, Some(anchor), &[]).collect();
             for end in ["-1", "1"] {
                 assert!(
                     shown.iter().any(|(text, _)| *text == end),
@@ -545,7 +545,7 @@ fn the_voice_label_sits_beside_the_dot_and_never_hides_an_end_label() {
     let anchor = voice_label(&layout, &picture, &[dot(0.5, true)]).expect("a label");
     assert!(anchor.x < layout.at(0.5, LEVEL_ONE).x, "away from the handle");
     assert_eq!(
-        shown_tick_labels(&layout, &picture, None, &[], true).count(),
+        shown_tick_labels(&layout, &picture, None, &[]).count(),
         3,
         "one voice hides none"
     );
@@ -562,7 +562,7 @@ fn labelled(labels: [&str; 3]) -> LinePicture {
 
 /// The texts of the tick labels that show with `marks` on the face.
 fn shown_texts<'a>(layout: &'a FaceLayout, picture: &'a LinePicture, marks: &'a [LineMark]) -> Vec<&'a str> {
-    shown_tick_labels(layout, picture, None, marks, true)
+    shown_tick_labels(layout, picture, None, marks)
         .map(|(text, _)| text)
         .collect()
 }
@@ -906,7 +906,7 @@ fn a_bands_handles_hide_the_numbers_they_cover() {
         ..LinePicture::default()
     };
     let shown = |band: [f32; 2]| {
-        shown_tick_labels(&layout, &picture(band), None, &[], true)
+        shown_tick_labels(&layout, &picture(band), None, &[])
             .map(|(text, _)| text.to_string())
             .collect::<Vec<_>>()
     };
@@ -979,21 +979,19 @@ fn note_range(band: [f32; 2], names: [&str; 2]) -> LinePicture {
     }
 }
 
-/// A note range names its two ends at all times, and hides an axis name
-/// only while a handle that shows covers it. The last note's dot covers
-/// neither, since the names stand clear of it.
+/// A note range names its two ends and every C of the axis at all times. The
+/// last note's dot covers neither, since the names stand clear of it.
 #[test]
 fn a_note_range_names_its_ends_and_keeps_the_axis_names() {
     let layout = layout();
     let picture = note_range([0.25, 0.5], ["C2", "C4"]);
-    let shown = |marks: &[LineMark], handles| {
-        shown_tick_labels(&layout, &picture, None, marks, handles)
+    let shown = |marks: &[LineMark]| {
+        shown_tick_labels(&layout, &picture, None, marks)
             .map(|(text, _)| text.to_string())
             .collect::<Vec<_>>()
     };
-    assert_eq!(shown(&[], false), ["C0", "C4", "C8", "C2", "C4"]);
-    assert_eq!(shown(&[dot(0.5, true)], false), ["C0", "C4", "C8", "C2", "C4"]);
-    assert_eq!(shown(&[], true), ["C0", "C8", "C2", "C4"]);
+    assert_eq!(shown(&[]), ["C0", "C4", "C8", "C2", "C4"]);
+    assert_eq!(shown(&[dot(0.5, true)]), ["C0", "C4", "C8", "C2", "C4"]);
 }
 
 /// The ends' names never touch each other, the dot, or the axis names, and

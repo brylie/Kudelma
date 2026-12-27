@@ -1021,10 +1021,10 @@ fn split_face(c: &Controller, id: ModuleId) -> FaceValue {
     )
 }
 
-/// The band of a note range goes from its lowest to its highest note, and
-/// each end has a stop on every MIDI note. Crossed ends say the same range.
+/// The band of a note range goes from its lowest to its highest note.
+/// Crossed ends say the same range.
 #[test]
-fn a_note_range_spans_its_ends_and_stops_on_notes() {
+fn a_note_range_spans_its_ends() {
     let (c, id) = split(-12.0, 12.0);
     let value = split_face(&c, id);
     let kudelma_canvas::FacePicture::NumberLine(picture) = &value.picture else {
@@ -1033,8 +1033,7 @@ fn a_note_range_spans_its_ends_and_stops_on_notes() {
     // C3 is MIDI note 48 and C5 is 72, of 0 to 127.
     let [low, high] = picture.bands[0];
     assert!((low - 48.0 / 127.0).abs() < 1e-5 && (high - 72.0 / 127.0).abs() < 1e-5);
-    assert!((value.handles[0].x - low).abs() < 1e-5 && (value.handles[1].x - high).abs() < 1e-5);
-    assert_eq!([value.stops[0].len(), value.stops[1].len()], [128, 128]);
+    assert!(value.handles.is_empty(), "the range under the picture sets the ends");
     assert!(value.line.contains("Notes C3 to C5."), "{}", value.line);
     let (c, id) = split(12.0, -12.0);
     let crossed = split_face(&c, id);
