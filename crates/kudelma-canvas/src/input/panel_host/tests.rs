@@ -55,7 +55,7 @@ fn tile() -> ModuleView {
         id: TILE,
         title: "Voice".into(),
         hover: HoverText::default(),
-        choice_icon: None,
+        family: None,
         icon: None,
         position: Point::new(300.0, 200.0),
         inputs: vec![port(), port()],

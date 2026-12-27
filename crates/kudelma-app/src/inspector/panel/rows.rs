@@ -98,14 +98,9 @@ fn last(id: &UiId) -> IdKey {
 pub(super) fn module(m: &ModuleRows, shown: Shown) -> Element {
     let looks = shown.looks;
     let name = given_name(&m.name, style::HEADING_TEXT).colour(looks.text);
-    // The family icon before the name, or the choice_icon of the header,
-    // decorative: the name says the module, and its description the family
-    // (round G, G27; ADR-0110).
-    let look = match m.choice_icon {
-        Some(drawing) => Some(style::drawing_look(drawing, style::ICON_COLOUR)),
-        None => style::icon_look(m.icon, style::ICON_COLOUR),
-    };
-    let icon = look.map(|look| Element::icon(look, style::ICON_HEADER));
+    // The header's icon before the name, decorative: the name says the
+    // module (round G, G27; ADR-0117).
+    let icon = (m.icon).map(|icon| Element::icon(style::drawing_look(icon, style::ICON_COLOUR), style::ICON_HEADER));
     let mut parts = vec![
         Element::row(icon.into_iter().chain([name, help_button(&m.name, looks)]))
             .spacing(style::SPACE_SMALL)

@@ -63,7 +63,7 @@ pub(crate) fn module(id: u32, x: f32) -> ModuleView {
         id,
         title: String::new(),
         hover: crate::scene::HoverText::default(),
-        choice_icon: None,
+        family: None,
         icon: None,
         position: Point::new(x, 0.0),
         inputs: vec![port()],

@@ -40,7 +40,7 @@ fn module() -> ModuleView {
         id: 1,
         title: "Filter".into(),
         hover: crate::scene::HoverText::default(),
-        choice_icon: None,
+        family: None,
         icon: None,
         position: Point::new(24.0, 36.0),
         inputs: vec![port("In"), port("Cutoff")],
@@ -341,7 +341,7 @@ fn the_header_drops_poly_before_it_cuts_the_name() {
             .collect()
     };
     let mut mono = module();
-    mono.icon = Some("filters");
+    mono.icon = Some(kudelma_style::DARK.icons.filters_and_effects);
     assert_eq!(kinds(&mono), [(TextKind::Title, "Filter".to_string())]);
     let mut poly = mono.clone();
     poly.voices = 4;

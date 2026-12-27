@@ -131,7 +131,7 @@ impl TextItem<'_> {
 
 /// Where a tile's header icon goes, in world units: before the module
 /// name, centred on the header, `icons.header` across at 100% zoom. `None`
-/// for a tile with no icon (visual-system.md, Family icons).
+/// for a tile with no icon (visual-system.md, Module icons).
 pub fn header_icon(module: &ModuleView, style: &Style) -> Option<Rect> {
     module.icon?;
     let tile = module.bounds();
