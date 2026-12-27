@@ -348,6 +348,23 @@ fn a_parts_meter_needs_its_outputs_and_its_room() {
     );
 }
 
+/// A mid and side meter is drawn only in a port's row, so one that names no
+/// row is refused: it would show nothing.
+#[test]
+fn a_parts_meter_needs_a_row() {
+    static NO_ROW: [Widget; 1] = [{
+        let mut meter = Widget::parts_meter("high", None, "cutoff");
+        meter.beside = None;
+        meter
+    }];
+    static STEREO: [PortSpec; 1] = [PortSpec {
+        channels: crate::Channels::Stereo,
+        ..port("high")
+    }];
+    let error = check_port_meter(NAMED.inputs, &STEREO, NAMED.role, &NO_ROW).expect_err("no row");
+    assert!(error.contains("needs a port"), "{error}");
+}
+
 /// A mask of the two outputs' gates, and one of a single gate.
 static GATES: [DisplaySpec; 2] = [
     DisplaySpec {

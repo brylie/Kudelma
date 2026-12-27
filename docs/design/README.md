@@ -67,15 +67,15 @@ A spec describes the design as it is now, so a reader who never saw how it was b
 One row per specification, sorted by the whole row with case ignored, which is by name except where one name starts another: "Delay line and all-pass" comes before "Delay", because the space sorts before the "]" that ends the shorter name. A new one goes in its place in the order, so two pull requests that each add a spec change different lines (CONTRIBUTING.md, Lists Git can merge).
 
 <!-- keep-sorted start skip_lines=2 case=no -->
-| [Join](join.md) | None (builds on [ADR-0013](../adr/0013-modules-carry-their-own-panel.md)) | Agreed and Implemented |
 | Specification | Decision | Status |
+|---|---|---|
 | [App preferences](preferences.md) | None (builds on [ADR-0019](../adr/0019-output-safety-stage.md)) | Implemented, M1; reduced motion Implemented, M2.5 ([#946](https://github.com/brylie/LoomDSP/issues/946)) |
 | [Arrangement](arrangement.md) | [ADR-0012](../adr/0012-arrangement-from-phase-driven-primitives.md) | Counter ([#175](https://github.com/brylie/Kudelma/issues/175)) and Step Select ([#49](https://github.com/brylie/Kudelma/issues/49)) and the Fade built-in Implemented (M3); [Note Cycle](note-cycle.md) Implemented; [Phrase Sequencer](phrase-sequencer.md) Agreed; rest Draft, M3 |
 | [Audio codecs](audio-codecs.md) | [ADR-0061](../adr/0061-our-own-audio-codecs.md) | Implemented, M3 |
 | [Audio input](audio-input.md) | None (builds on [ADR-0020](../adr/0020-inferred-channel-count.md)) | Agreed, M1 |
 | [Audio QA harness](audio-qa.md) | None (builds on [ADR-0019](../adr/0019-output-safety-stage.md)) | Implemented, developer tooling |
 | [Automatic placement](auto-placement.md) | None (builds on [ADR-0010](../adr/0010-own-patch-canvas.md)) | Implemented, M1 |
-| [Automation lanes](automation-lanes.md) | [ADR-0077](../adr/0077-a-modules-lanes-over-song-time-edited-in-a-bottom-dock.md) | Agreed, 2026-12-08; not built (M3.5) |
+| [Automation lanes](automation-lanes.md) | [ADR-0116](../adr/0116-a-lane-may-belong-to-a-control.md), [ADR-0077](../adr/0077-a-modules-lanes-over-song-time-edited-in-a-bottom-dock.md) | Agreed, 2026-12-27; not built (M3.5) |
 | [Autosave and crash recovery](autosave.md) | None (builds on [ADR-0008](../adr/0008-patch-format-ron.md) and [files](files.md)) | Implemented, M1 |
 | [Bars and Bells](bars-and-bells.md) | None (builds on [Physical instruments](physical-instruments.md)) | Implemented |
 | [Bowed String and String Section](bowed-string.md) | None (builds on [Physical instruments](physical-instruments.md)) | Implemented |
@@ -100,6 +100,7 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | [Free places](free-places.md) | None (builds on [ADR-0010](../adr/0010-own-patch-canvas.md)) | Agreed and Implemented |
 | [Generators](generators.md) | None (builds on [ADR-0081](../adr/0081-a-module-does-its-job-once.md)) | Growing Pattern, Melody Chain (a prototype that learns), Scale melody, and Changing melody Implemented, M3; Fugue waits for the Note cycle, M4 |
 | [Instrument lab](instrument-lab.md) | None | Implemented, developer tooling |
+| [Join](join.md) | None (builds on [ADR-0013](../adr/0013-modules-carry-their-own-panel.md)) | Agreed and Implemented |
 | [Living systems](living-systems.md) | None (builds on [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md), [ADR-0037](../adr/0037-finite-inputs-hold-at-the-largest-finite-value.md), and [ADR-0043](../adr/0043-unpatched-means-normalled.md)) | Agreed, M3 |
 | [M1 module ports and parameters](p1-modules.md) | None (builds on [ADR-0007](../adr/0007-polymorphic-signal-model.md)) | Agreed, M1 |
 | [M2 module ports and parameters](p2-modules.md) | None (builds on [ADR-0007](../adr/0007-polymorphic-signal-model.md)) | Random, Chance, Phase reset, Euclidean rhythm, Selector, Phase shift and reverse, Macro, Spectrum Implemented, M2; Gate shaper ([#521](https://github.com/brylie/LoomDSP/issues/521)), Phase warp and mirror ([#576](https://github.com/brylie/LoomDSP/issues/576)) Implemented, M3; Pitch quantiser and Multi-lane sequencer Agreed, M3 |
@@ -153,6 +154,5 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | [Visual system](visual-system.md) | [ADR-0025](../adr/0025-one-design-language-and-derived-panels.md), [ADR-0052](../adr/0052-signal-colour-and-shape.md), [ADR-0053](../adr/0053-module-anatomy-and-face-archetypes.md), [ADR-0054](../adr/0054-one-style-definition-in-its-own-crate.md), [ADR-0055](../adr/0055-a-face-handle-steps-as-its-knob-twin.md), [ADR-0088](../adr/0088-each-module-has-an-icon-in-a-file-of-its-own.md) | Implemented, M1; signal colours and shapes, and module anatomy, Agreed, built in M2.5 ([#942](https://github.com/brylie/LoomDSP/issues/942) to [#945](https://github.com/brylie/LoomDSP/issues/945)); the style definition, surfaces, jacks, selection and focus, marks on controls, level of detail, default zoom, family icons, the inspector, and the token export and gallery Agreed at the M2.5 plan sign-off ([#942](https://github.com/brylie/LoomDSP/issues/942) to [#945](https://github.com/brylie/LoomDSP/issues/945), [#948](https://github.com/brylie/LoomDSP/issues/948), [#949](https://github.com/brylie/LoomDSP/issues/949)); the token export, the gallery, one reference, and the checklist for a new module Implemented with #949; one module at a time Implemented (2026-12-03) |
 | [Wavetables](wavetables.md) | [ADR-0065](../adr/0065-wavetables-are-band-limited-by-levels-built-at-load.md) | Agreed, M3 |
 | [Web player](web-player.md) | [ADR-0089](../adr/0089-the-website-plays-a-patch-with-the-real-engine.md) | Implemented |
-| [Zoom to icons](zoom-to-icons.md) | None (builds on [ADR-0088](../adr/0088-each-module-has-an-icon-in-a-file-of-its-own.md)) | Agreed, M3 |
-|---|---|---|
+| [Zoom](zoom.md) | None (builds on [ADR-0088](../adr/0088-each-module-has-an-icon-in-a-file-of-its-own.md)) | Agreed, M3 |
 <!-- keep-sorted end -->

@@ -182,15 +182,15 @@ Requirements: NFR-UX-06, NFR-UX-07, FR-CANVAS-13, FR-CANVAS-06. Specification: [
 
 Goal: a track several minutes long, for an album, whose sound changes over its whole length along curves the musician draws. The patch still plays and arranges itself; the lanes shape it from bar 1 to the end.
 
-1. Open the Automation dock along the bottom of the window. With no lanes yet, press Add lane. An Automation module appears next to the others, and its first lane waits for a name. Type "Pad filter".
-2. Drag from the lane's header onto the pad filter's Cutoff knob. The lane now drives it, and its header says so.
-3. Fit the song in view, and draw the filter opening slowly over the first 64 bars, then closing at the end.
-4. Add more lanes: "Delay mix", "Drum thin", "Reverb size". Keep the one being drawn large and the others small. Collapse the drum lanes while working on the pads.
-5. Click bar 120 on the ruler, so playback starts there, and listen to the bridge without playing from bar 1.
-6. Months later there are 40 lanes across five Automation modules. They are all in the dock, numbered 1 to 40, with their names.
+1. Right-click the pad's level on the Mixer, and choose Automate. A dock opens along the bottom of the window, with the level's lane, in decibels. Its line is level at the value the control has, so nothing changes in the sound.
+2. Drag from bar 9 to bar 17: the pad comes in. Drag from bar 49 to bar 57: it goes out. While the song plays, the level moves on the Mixer.
+3. Ask the pad filter's Cutoff for its lane, and draw the filter opening slowly over the first 64 bars, then closing at the end.
+4. Add more lanes. Keep the one being drawn large and the others small. Name the level's lane "Pad".
+5. Click bar 120 on the ruler, so playback starts there, and listen to the bridge without playing from bar 1. Turn the Cutoff by hand to try something: its lane waits, until one press gives the control back.
+6. Months later there are 40 lanes. Press the mark on a control, and the dock goes to its lane.
 7. A screen reader user moves through the lanes by name, goes inside one, and moves its points by the beat with the arrow keys.
 
-Requirements: FR-LIB-16, FR-LIB-19, FR-LIB-31, NFR-UX-02. Decision: ADR-0077. Specification: [automation lanes](../design/automation-lanes.md).
+Requirements: FR-LIB-16, FR-LIB-19, FR-LIB-31, NFR-UX-02. Decisions: ADR-0077, ADR-0116. Specification: [automation lanes](../design/automation-lanes.md).
 
 ### UC13. Play an orchestra that is calculated, not recorded (Ilmari, Mira)
 

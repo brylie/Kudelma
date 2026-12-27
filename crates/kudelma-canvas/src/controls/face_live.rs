@@ -118,6 +118,22 @@ impl PanelValues {
         self.lamps_live.get(&(module, widget))
     }
 
+    /// Sets each voice's level on a level curve. Gives whether it changed.
+    /// No generation moves: the overlay draws the dots on every frame.
+    pub fn set_levels_live(&mut self, module: u32, widget: usize, live: crate::LevelsLive) -> bool {
+        if self.levels_live.get(&(module, widget)) == Some(&live) {
+            return false;
+        }
+        self.levels_live.insert((module, widget), live);
+        self.marks += 1;
+        true
+    }
+
+    /// Each voice's level on a level curve, if it has read any.
+    pub fn levels_live(&self, module: u32, widget: usize) -> Option<&crate::LevelsLive> {
+        self.levels_live.get(&(module, widget))
+    }
+
     /// Sets what a slice face shows. Gives whether it changed. No
     /// generation moves: the overlay draws it on every frame.
     pub fn set_slice_live(&mut self, module: u32, widget: usize, live: crate::SliceLive) -> bool {
@@ -277,6 +293,7 @@ impl PanelValues {
             FacePicture::Bar(_) | FacePicture::Rows(_) => self.bar_live.get(&key).map(Newest::Bar),
             // A fork's two ways light as two lamps do.
             FacePicture::Lamps(_) | FacePicture::Fork(_) => self.lamps_live.get(&key).map(Newest::Lamps),
+            FacePicture::LevelCurve(_) => self.levels_live.get(&key).map(Newest::Levels),
             FacePicture::Voices(_) => self.voices_live.get(&key).map(Newest::Voices),
             FacePicture::Parts(_) => self.parts_live.get(&key).map(Newest::Parts),
             FacePicture::Taps(_) => self.taps_live.get(&key).filter(|live| live.shows()).map(Newest::Taps),
