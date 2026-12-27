@@ -458,8 +458,7 @@ pub struct FaceValue {
     pub stops: Vec<Vec<HandleStop>>,
     /// Each handle's travel, in handle order, for a face whose axis is a part
     /// of its twin's: the twin's position at the plot's left end and at its
-    /// right, or at its foot and its top for an upright handle, which may be past
-    /// the twin's own ends. A drag then moves the handle with the pointer along the plot and
+    /// right. A drag then moves the handle with the pointer along the plot and
     /// stops at the ends, and the app holds the axis until the release. `None`
     /// for a handle that moves by its twin's throw, and empty for most faces
     /// (module-faces.md, The voice fan).
@@ -797,13 +796,6 @@ pub fn fit_line(parts: &[String], width: f32, height: f32, size: f32) -> Vec<Str
 /// `rows` is how many rows the layout gives them.
 pub fn readouts(face: &FaceView, value: &FaceValue, picked: Option<usize>, rows: u8) -> Vec<Vec<usize>> {
     let shown = |h: &usize| value.handles.get(*h).is_some_and(|place| place.shown);
-    // A time trace's first handle is on its level, which its row says at rest,
-    // and where a cable moves the level and no handle shows (module-faces.md,
-    // Handles on a time trace).
-    if matches!(face.archetype, Archetype::TimeTrace { .. }) {
-        let picked = picked.filter(shown).unwrap_or(0);
-        return vec![(0..value.readouts.len()).filter(|&axis| axis == picked).collect()];
-    }
     let many = if matches!(face.archetype, Archetype::Taps { .. }) {
         (0..face.handles.len()).filter(shown).count() > 2
     } else {
@@ -983,8 +975,7 @@ pub(crate) fn build(
         }
         FacePicture::Voices(picture) => voices::build(layout, picture, style, shapes),
         FacePicture::ValueBars(picture) => {
-            let size = value.handles.first().copied().filter(|_| full);
-            value_bars::build(layout, picture, size, style, &mut Picture { shapes, lines, over });
+            value_bars::build(layout, picture, full, style, &mut Picture { shapes, lines, over });
         }
         FacePicture::Parts(_) => parts::build(layout, style, shapes),
         FacePicture::Fan(picture) => {

@@ -110,9 +110,7 @@ impl CanvasModel<'_> {
         let face = tile.panel.widgets.get(widget)?.face()?;
         let rect = tile.widget_bounds(widget)?;
         let value = self.values?.get(module, widget)?.face.as_ref()?;
-        // A snapshot's picture stands over its age row, and its handles with
-        // it.
-        Some((face, FaceLayout::drawn(rect, face, true, self.reduced_motion), value))
+        Some((face, FaceLayout::new(rect, face), value))
     }
 
     /// True when handle `handle` of the face at `widget` has an axis shown:
@@ -586,34 +584,18 @@ impl CanvasModel<'_> {
             (true, true) => Vector::new(-moved.x, moved.y),
         };
         if choice.is_none()
-            && let Some((face, layout, value)) = self.face_parts(*module, *widget)
+            && let Some(axis) = axes[0].as_mut()
+            && let Some((_, layout, value)) = self.face_parts(*module, *widget)
             && let Some(ends) = value.travel.get(*handle).copied().flatten()
         {
-            // An upright handle's one axis is its second, and up is more.
-            let [along, up] = axes;
-            let dragged = match (along, up) {
-                (Some(axis), _) => Some((axis, moved.x, layout.plot.width)),
-                (None, Some(axis)) => {
-                    let height = match face.archetype {
-                        crate::face::Archetype::TimeTrace { lane } => {
-                            crate::face::time_trace::plot_height(&layout, lane)
-                        }
-                        _ => layout.plot.height,
-                    };
-                    Some((axis, -moved.y, height))
-                }
-                _ => None,
-            };
-            if let Some((axis, moved, long)) = dragged {
-                self.drag_along(*module, axis, (moved, long * zoom, ends), fine, out);
-                return;
-            }
+            self.drag_along(*module, axis, (moved.x, layout.plot.width * zoom, ends), fine, out);
+            return;
         }
         self.drag_handle(*module, (axes, choice), (moved, pointer), fine, out);
     }
 
     /// A handle dragged by `moved` screen pixels along a plot `wide` pixels
-    /// long that way, whose ends are the positions `ends` of its twin: it follows the
+    /// wide, whose ends are the positions `ends` of its twin: it follows the
     /// pointer and stops at the ends, Shift 10 times finer. The face's axis is
     /// held first, so the ends stay until the release (module-faces.md, The
     /// voice fan).
@@ -629,7 +611,7 @@ impl CanvasModel<'_> {
             return;
         }
         let share = moved / wide.max(f32::EPSILON) * if fine { 0.1 } else { 1.0 };
-        let next = (*position + share * (high - low)).clamp(low.max(0.0), high.min(1.0).max(low.max(0.0)));
+        let next = (*position + share * (high - low)).clamp(low, high);
         if next == *position {
             return;
         }

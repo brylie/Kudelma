@@ -4,9 +4,8 @@
 
 use kudelma_core::signal::{EdgeDetector, trigger};
 use kudelma_core::{
-    Channels, FaceDraw, FaceKind, FaceSpec, Handle, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, StoredValues, ValueBarsDraw, Widget,
-    param_index,
+    Channels, FaceDraw, FaceKind, FaceSpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec,
+    PortDefault, PortIo, PortSpec, ProcessContext, SignalType, StoredValues, ValueBarsDraw, Widget, param_index,
 };
 
 /// The most values a Value Queue holds: the top of `size`.
@@ -16,7 +15,7 @@ const CAPACITY: usize = kudelma_core::MAX_STORED;
 /// that leaves next (module-faces.md, The value bars).
 static STORED_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::ValueBars,
-    handles: &[Handle::along("size")],
+    handles: &[],
     reads: &[],
     mode: Some("order"),
     draws: FaceDraw::ValueBars(ValueBarsDraw {

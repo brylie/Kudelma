@@ -287,15 +287,15 @@ impl FaceLayout {
             Archetype::Body { round: true } => body::handle_centre(self, place),
             Archetype::Sweep => sweep::handle_centre(self, place),
             Archetype::Notes => notes::handle_point(self, place),
-            Archetype::ValueBars => value_bars::handle_centre(self, place),
-            Archetype::TimeTrace { lane } => time_trace::handle_centre(self, lane, place),
             Archetype::ResponseCurve
             | Archetype::Bar
+            | Archetype::ValueBars
             | Archetype::Lamps { .. }
             | Archetype::Parts { .. }
             | Archetype::Fork { .. }
             | Archetype::Voices
             | Archetype::Fan
+            | Archetype::TimeTrace { .. }
             | Archetype::StateSpace { .. }
             | Archetype::Splits
             | Archetype::NumberLine { .. }

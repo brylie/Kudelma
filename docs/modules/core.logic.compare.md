@@ -37,7 +37,7 @@ Compares A with a level, B plus Threshold: a gate while A is above, below, equal
 
 13 by 12 grid units.
 
-- Time trace face, with handles on **Threshold** (`threshold`), **Width** (`width`), **Hysteresis** (`hysteresis`)
+- Time trace face
 - Select: **Mode** (`mode`)
 - Knob: **Threshold** (`threshold`)
 - Knob: **Hysteresis** (`hysteresis`)
@@ -48,8 +48,6 @@ Compares A with a level, B plus Threshold: a gate while A is above, below, equal
 ## When to use it
 
 Use Compare to turn a changing signal into a gate. Set **Threshold** to the level A must pass. A cable in B is added to Threshold, so B can move the level while Threshold shifts it, as a knob and a cable do on a filter's cutoff. With B unconnected, the level is Threshold alone. An assignment on Threshold moves the gate, but the picture draws the level at the knob's value.
-
-With no cable in B, you can also drag the level on the picture up or down. The edge of the window and the edge of the hysteresis band have handles of their own, beside it.
 
 - **Above** and **Below** are high while A is above the level, or below it.
 - **Equal** is high while A and the level are the same value, within 0.00001, so a step that a Counter makes and the same value typed into a knob still match.

@@ -59,6 +59,4 @@ pub(super) const VALUE_QUEUE: &[Case] = &[
         .stored(6.0, 0.5, 0.5)
         .then_size(4.0),
     Case::of("Size assigned", &[]).assigned("size"),
-    Case::of("Size's handle hovered", &[]).hovered("size"),
-    Case::of("Size's handle focused", &[]).focused("size"),
 ];

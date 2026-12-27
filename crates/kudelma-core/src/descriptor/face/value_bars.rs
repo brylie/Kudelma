@@ -84,8 +84,7 @@ impl StoredValues {
 /// [`StoredValues`].
 #[derive(Clone, Copy, Debug)]
 pub struct ValueBarsDraw {
-    /// The whole-number parameter that says how many values the store takes:
-    /// the handle's.
+    /// The whole-number parameter that says how many values the store takes.
     pub size: &'static str,
     /// The output whose signal colour the bars have.
     pub output: &'static str,
@@ -102,8 +101,8 @@ impl PartialEq for ValueBarsDraw {
 }
 
 impl ValueBarsDraw {
-    /// Checks that `d` has what the face names, and the one handle on the
-    /// size.
+    /// Checks that `d` has what the face names, and that the face has
+    /// no handles.
     pub(crate) fn check(&self, d: &ModuleDescriptor, face: &FaceSpec) -> Result<(), String> {
         let size = d.param_index(self.size).map(|index| &d.params[index]);
         if !size.is_some_and(|spec| spec.options.integer && spec.min >= 1.0 && spec.max <= MAX_STORED as f32) {
@@ -118,9 +117,8 @@ impl ValueBarsDraw {
                 self.output
             ));
         }
-        let one = matches!(face.handles, [h] if h.along == self.size && h.across.is_none() && !h.level);
-        if !one {
-            return Err(format!("value bars have one handle, on `{}`", self.size));
+        if !face.handles.is_empty() {
+            return Err("value bars have no handles: the panel's number sets the size".to_string());
         }
         Ok(())
     }

@@ -234,13 +234,9 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         // One row: what the picture shows, and how long it is
         // (module-faces.md, The note picture).
         FaceDraw::Notes(_) => (kudelma_canvas::Archetype::Notes, 1),
-        // One row where it has handles, and else no readouts: the knobs
-        // under it show every value (module-faces.md, The time trace, Handles
-        // on a time trace).
-        FaceDraw::TimeTrace(d) => (
-            kudelma_canvas::Archetype::TimeTrace { lane: d.has_lane() },
-            u8::from(!face.handles.is_empty()),
-        ),
+        // No readouts: the knobs under it show every value
+        // (module-faces.md, The time trace).
+        FaceDraw::TimeTrace(d) => (kudelma_canvas::Archetype::TimeTrace { lane: d.has_lane() }, 0),
         FaceDraw::Split(_) => (kudelma_canvas::Archetype::Split, readout_rows(d, face, width)),
         FaceDraw::Slopes(_) => (kudelma_canvas::Archetype::Slopes, 0),
         FaceDraw::Sweep(_) => (kudelma_canvas::Archetype::Sweep, readout_rows(d, face, width)),
@@ -619,13 +615,11 @@ pub(crate) fn value_key(
     }
     // A lamp column has no slot for an input with no cable, so a cable
     // added or taken away is a new picture (module-faces.md, The lamp column).
-    // A cable also takes away a time trace's handles (Handles on a time trace).
-    let asks = |f: &FaceSpec| match f.draws {
-        FaceDraw::Lamps(_) => true,
-        FaceDraw::TimeTrace(_) => !f.handles.is_empty(),
-        _ => false,
-    };
-    if d.panel.widgets.iter().any(|w| w.face_spec().is_some_and(asks)) {
+    if d.panel
+        .widgets
+        .iter()
+        .any(|w| w.face_spec().is_some_and(|f| matches!(f.draws, FaceDraw::Lamps(_))))
+    {
         for input in d.inputs {
             patched(Port::In(input.name)).hash(&mut hasher);
         }
@@ -713,7 +707,7 @@ pub(crate) fn value<'c>(
         }
         FaceDraw::Stems(_) => return stems::value(d, face, node),
         FaceDraw::Waveform(_) => return wave::value(d, face, node, ("", ""), None, None),
-        FaceDraw::TimeTrace(_) => return time_trace::value(d, face, node, patched, None),
+        FaceDraw::TimeTrace(_) => return time_trace::value(d, face, node),
         FaceDraw::Split(_) => return split::value(d, face, node, false, None),
         FaceDraw::Slopes(_) => return slopes::value(d, face, node),
         FaceDraw::Sweep(_) => return sweep::value(d, face, node, false),

@@ -2,7 +2,7 @@
 //! read-out (module-faces.md, The value bars; telemetry.md, Module
 //! read-outs). Value Queue draws them.
 
-use kudelma_canvas::{FacePicture, FaceValue, HandlePlace, PanelValues, ValueBarsLive, ValueBarsPicture, WidgetValue};
+use kudelma_canvas::{FacePicture, FaceValue, PanelValues, ValueBarsLive, ValueBarsPicture, WidgetValue};
 use kudelma_core::{
     Controller, FaceDraw, FaceSpec, MAX_READOUT, ModuleDescriptor, ModuleId, Node, StoredValues, ValueBarsDraw,
 };
@@ -222,8 +222,8 @@ pub(crate) fn whole_line(
     line.join(" ")
 }
 
-/// The still picture for a row of `places`: the size's handle at the right
-/// edge of the last place it allows.
+/// The still picture for a row of `places`: the size is at the right edge of
+/// the last place it allows.
 pub(crate) fn value(
     d: &ModuleDescriptor,
     face: &FaceSpec,
@@ -240,14 +240,9 @@ pub(crate) fn value(
         line: parts.join(" "),
         key: hasher.finish(),
         parts,
-        handles: vec![HandlePlace {
-            x: size as f32 / places.max(size) as f32,
-            y: 1.0,
-            shown: true,
-            lifted: None,
-        }],
         picture: FacePicture::ValueBars(ValueBarsPicture {
             signal: signal.map_or(kudelma_style::SignalRole::Modulation, crate::scene::signal_role),
+            size: size as f32 / places.max(size) as f32,
             live: Vec::new(),
         }),
         ..FaceValue::default()

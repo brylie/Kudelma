@@ -133,18 +133,6 @@ pub enum MarkLook {
         /// The other side of the span, measured as `level` is.
         to: f32,
     },
-    /// The place of a handle, which draws the handle and no mark. It is
-    /// drawn where the line it follows is only its set value: over a cable
-    /// the line moves by itself (module-faces.md, The time trace, Handles).
-    Handle {
-        /// The parameter it moves.
-        param: &'static str,
-        /// True where the handle goes down as its value rises.
-        falls: bool,
-        /// How many places from the plot's right end it stands, from 0, so
-        /// two handles never lie on each other.
-        place: u8,
-    },
 }
 
 /// A mark on a time trace: a level or a band a setting makes, such as a
@@ -199,42 +187,11 @@ impl TraceMark {
         }
     }
 
-    /// The place of the handle on `param`, `level` past line `line`, `place`
-    /// places from the right end.
-    pub const fn handle(line: usize, level: f32, param: &'static str, place: u8) -> Self {
-        Self {
-            level,
-            follows: Some(line),
-            look: MarkLook::Handle {
-                param,
-                falls: false,
-                place,
-            },
-        }
-    }
-
-    /// The same mark, on a handle that goes down as its value rises.
-    pub const fn falling(mut self) -> Self {
-        if let MarkLook::Handle { param, place, .. } = self.look {
-            self.look = MarkLook::Handle {
-                param,
-                falls: true,
-                place,
-            };
-        }
-        self
-    }
-
-    /// Whether it only places a handle, and draws nothing in the trace.
-    pub const fn is_handle(&self) -> bool {
-        matches!(self.look, MarkLook::Handle { .. })
-    }
-
     /// The values it reaches past its line, or itself when flat: one for a
     /// level, both sides for a band.
     pub fn reach(&self) -> [f32; 2] {
         match self.look {
-            MarkLook::Threshold | MarkLook::Edge | MarkLook::Handle { .. } => [self.level, self.level],
+            MarkLook::Threshold | MarkLook::Edge => [self.level, self.level],
             MarkLook::Zone { to } | MarkLook::Span { to } => [self.level.min(to), self.level.max(to)],
         }
     }
@@ -260,7 +217,7 @@ pub struct TraceDraw {
     /// to what the lines and marks reach, in the 1, 2, 5 steps of a bench
     /// scope, so it does not jump on every frame.
     pub range: Option<TraceRange>,
-    /// Its marks, from the parameters, and the places of its handles.
+    /// Its marks, from the parameters.
     pub marks: TraceMarks,
 }
 
@@ -272,9 +229,8 @@ impl TraceDraw {
 
     /// The registry's rules for a time trace on `d`'s panel: 1 to
     /// [`MAX_TRACE_LINES`] lines, each naming a port of `d`; something that
-    /// comes out, bright or in its lane; a threshold only from an input; each
-    /// handle up and down, with a place among the marks; and the time trace
-    /// kind (module-faces.md, The time trace).
+    /// comes out, bright or in its lane; a threshold only from an input; no
+    /// handles; and the time trace kind (module-faces.md, The time trace).
     pub(crate) fn check(&self, d: &crate::ModuleDescriptor, face: &crate::FaceSpec) -> Result<(), String> {
         if self.lines.is_empty() || self.lines.len() > MAX_TRACE_LINES {
             return Err(format!(
@@ -313,46 +269,11 @@ impl TraceDraw {
         {
             return Err("a time trace's threshold is an input it measures against".to_string());
         }
-        self.check_handles(d, face)?;
+        if !face.handles.is_empty() {
+            return Err("a time trace has no handles yet: its knobs set what it shows".to_string());
+        }
         if face.kind != crate::FaceKind::TimeTrace {
             return Err("a time trace face is of the time trace kind".to_string());
-        }
-        Ok(())
-    }
-
-    /// The registry's rules for a time trace's handles: each goes up and
-    /// down only, since across is time, and has one place among the marks,
-    /// on a line that adds a set value to an input.
-    fn check_handles(&self, d: &crate::ModuleDescriptor, face: &crate::FaceSpec) -> Result<(), String> {
-        let defaults: Vec<f32> = d.params.iter().map(|param| param.default).collect();
-        let marks = (self.marks)(&defaults);
-        let placed = |name: &str| {
-            let of = |mark: &&TraceMark| matches!(mark.look, MarkLook::Handle { param, .. } if param == name);
-            marks.iter().filter(of).collect::<Vec<_>>()
-        };
-        for handle in face.handles {
-            if !handle.level || handle.across.is_some() {
-                return Err(format!(
-                    "a time trace's handle on `{}` goes across: across is time",
-                    handle.along
-                ));
-            }
-            let [mark] = placed(handle.along)[..] else {
-                return Err(format!(
-                    "a time trace's handle on `{}` has not one place among its marks",
-                    handle.along
-                ));
-            };
-            let line = mark.follows.and_then(|line| self.lines.get(line));
-            if line.is_none_or(|line| line.plus.is_none()) {
-                return Err(format!(
-                    "a time trace's handle on `{}` follows no set level",
-                    handle.along
-                ));
-            }
-        }
-        if marks.iter().filter(|mark| mark.is_handle()).count() != face.handles.len() {
-            return Err("a time trace places a handle that its face does not name".to_string());
         }
         Ok(())
     }
@@ -370,6 +291,3 @@ impl PartialEq for TraceDraw {
 pub fn no_marks(_: &[f32]) -> Vec<TraceMark> {
     Vec::new()
 }
-
-#[cfg(test)]
-mod tests;

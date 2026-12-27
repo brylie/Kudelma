@@ -794,9 +794,6 @@ crate::group! {
         lane: Size,
         /// The room between the plot and the lane.
         lane_gap: Spacing,
-        /// How far apart two handles stand along the plot: at least a
-        /// target's 24 px, so a press never takes the wrong one.
-        handle_step: Size,
         /// The narrowest lit run in the lane, so a pulse one sample long
         /// still shows.
         lane_min: Size,

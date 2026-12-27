@@ -284,8 +284,6 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         runner_fires: _,
         traces,
         face_traces,
-        // Goes with the traces: the next ones bring their own axes.
-        trace_axes: _,
         carrying,
         seen,
         shown_triggers,

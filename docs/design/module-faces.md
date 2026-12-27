@@ -12,7 +12,7 @@ What a module tile shows between its ports and its controls, so a player can see
   - The Event lanes archetype's **lamp column** is **Agreed** and built for Step Select, the Selector, the Distributor, State Machine, Number to Bits, and Bits to Number ([The lamp column](#the-lamp-column)).
   - The Event lanes archetype's **fork form** is **Agreed** and built for Chance (Brylie's choice, 2026-12-24; [The fork form](#the-fork-form)).
   - The taps face is **Implemented** with [#951](https://github.com/brylie/LoomDSP/issues/951) on the Delay, the Simple Delay, the Diffuser, and the Reverb ([The taps face](#the-taps-face)). The Transfer curve's level form is **Implemented** for the Dynamics ([The level form](#the-level-form)), and its signal form for the Drive and the Wave Shaper ([The signal form](#the-signal-form)). Its Tape form for the Delay is **Agreed** (Brylie, 2026-12-12; [The Tape form](#the-tape-form)).
-  - The time trace is **Implemented** with #951 on Compare, Slew, Sample and Hold, Random, and Multiply, with handles on Compare ([The time trace](#the-time-trace), [Handles on a time trace](#handles-on-a-time-trace)).
+  - The time trace is **Implemented** with #951 on Compare, Slew, Sample and Hold, Random, and Multiply, with no handles yet ([The time trace](#the-time-trace)).
   - The Voice lanes archetype's **note picture** is **Agreed** (Brylie, 2026-12-24), and built for the Arpeggiator, Note Hold, Note Variation, Strum, and Note Repeat ([The note picture](#the-note-picture)).
   - Not built yet: the other six archetypes ([#951](https://github.com/brylie/LoomDSP/issues/951)).
   - **Implemented with #946 and #947**, as Agreed at the M2.5 plan sign-off (2026-11-30): [A face on a tile](#a-face-on-a-tile), [A face as a panel widget](#a-face-as-a-panel-widget), the new wording of rule 1, [Modes](#modes), [The response curve's handle](#the-response-curves-handle), [Spectrum's face](#spectrums-face), [The band](#the-band), [Reading a face's whole state](#reading-a-faces-whole-state), [Reduced motion](#reduced-motion), [Divide near zero](#divide-near-zero), [Which phase ring is which](#which-phase-ring-is-which), [Handles on the number line and the phase ring](#handles-on-the-number-line-and-the-phase-ring), [One voice](#one-voice), steps 5 and 6 of [Choosing a face for a new module](#choosing-a-face-for-a-new-module), rule 8, the new wording of rules 2, 3, and 7 and of the Continuous redraw policy, and the acceptance criteria marked M2.5. The technical design beside them is Agreed at the same sign-off: the face's data, where its live values come from, its lookups, its frequency axis, and its nodes in [A face as a panel widget](#a-face-as-a-panel-widget), the face as a stop, the handle as a target, their rings, the hidden handle, and the WAI-ARIA departures in [A face as a focus stop](#a-face-as-a-focus-stop), how S is built and checked by ear, how a phase ring steps under reduced motion, how Divide's counts are kept, and open point 13. The Curve module's docked editor is not in M2.5. Questions still open are under [Open points](#open-points).
@@ -1468,16 +1468,17 @@ A form of the Event lanes archetype for a module that stores values: a bar for e
 - **The scale.** The base line is 0. It lies at the foot of the plot while every stored value is 0 or more, and in the middle once one is below 0, and bars then hang down from it. It stays in the middle until the store is empty. The top is a 1, 2, 5 step, from 0.01 up. It grows at once to the smallest step that holds every stored value, and goes down one step only when every value is within 80% of the step below. The right end of the row under the plot says it: "top 0.2" with the base line at the foot, and "±0.2" with it in the middle. An empty store shows none, and the words keep their place (`an_empty_store_shows_no_scale`). *Why:* it measures nothing then, and "0.01" would look like a stored value. Both change only when the stored values do. *Why it shrinks late:* one pop would otherwise make every bar jump. So the same values can show at two scales, by what was stored before them. A tile that comes back on screen and a loaded patch start from the smallest step that fits. *Why it fits the values:* a melody over two octaves is 0 to 0.2, and on an axis of 0 to 1 its notes would look alike.
 - **What leaves next** has a filled triangle under it, pointing up, in `surfaces.text_dim`: under the oldest value in Queue, and under the newest in Stack. Changing Order moves the triangle and no bar. An empty store has none.
 - **After a pop** in Queue, the bars move one place to the left at once. In Stack they stay.
-- **More values than Size.** Lowering Size loses nothing, so the values past it keep their bars, to the right of the handle. The row then has a place for each stored value.
+- **More values than Size.** Lowering Size loses nothing, so the values past it keep their bars, to the right of the line at Size. The row then has a place for each stored value.
 - **Many places.** All places are in one row, up to 64. The gap between two bars gets narrower with them, and is never under 1 px. The triangle is always 8 px wide, centred under its bar, and moved in where the well's edge would cut it.
-- **The handle** is Size's. It stands in a row of its own above the bars, with a thin line down at the right edge of the last place that Size allows, as Voice Spread's handle does. The line shows and hides with the handle, since at the end of the row it says nothing at rest. Where more values are stored than Size allows, it divides the row, so it then shows at rest too (`the_sizes_line_shows_where_it_divides_the_row`). *Why above:* half way up it would cover bars, two or three of them at 64 places. The row always fills the face, so a drag moves it by the number's throw, and its keys step it by one ([A whole number's handle](#a-whole-numbers-handle)).
+- **No handle.** The picture shows what is stored, and the number under it sets Size.
+- **The line at Size.** Where more values are stored than Size allows, a thin line divides the row at the right edge of the last place that Size allows (`the_sizes_line_shows_where_it_divides_the_row`). At the end of the row it would say nothing, so there is none.
 - **Under an assignment** on Size, a dashed line stands at the size that plays now, as on every face.
 - **The words.** At the left of the row under the plot: "5 of 8, next 0.42". With nothing stored it says "Empty, 8 places", and at Size or more it adds "full": "8 of 8, full, next 0.42". Next has two decimals, and three while the scale is 0.2 or less. *Why:* two octaves of notes give a scale of 0.2, and a semitone is 0.0083, so with two decimals neighbouring notes could read the same. Where the row is too short for that, "full" goes first, since "64 of 64" says it too, and then the scale (`the_scale_gives_way_to_the_words`). Next always stays. Speech always says "full".
 - **More than one voice, and stereo:** voice 1 of the left side, as every face ([One voice](#one-voice)). Each voice keeps its own store.
 - **Where it comes from.** The module's read-out ([telemetry](telemetry.md#module-read-outs)): the stored values, oldest first, and how many there are. The module hands over the newest state at most once a block, and only after a push, a pop or a clear changed the store. A state that the app misses is dropped, and the module never waits for it. *Why:* a push can come on every frame, and the face needs only the newest state. A schedule swap keeps it, and a reset empties it.
 - **Redraw.** The empty places are the still picture and change with Size. The bars are live values, so a push builds no tile again.
 - **Reduced motion.** The bars change at most every 250 ms, always to the newest state.
-- **Reduced zoom:** the bars and the triangle, without the handle and the words.
+- **Reduced zoom:** the bars and the triangle, without the line and the words.
 - **Screen reader.** The name is "Value Queue, Queue order" or "Value Queue, Stack order". The description says "5 of 8 stored. Next 0.42." S reads the values too, oldest first, up to 8 of them, and then says how many more there are.
 - **Size.** The tile goes from 9 by 3 to 12 by 9 panel units, with Order and Size under the face.
 
@@ -1640,7 +1641,7 @@ A time trace draws the last 2 seconds of a module's signals, newest at the right
   | Multiply | A, B dashed, Out | None | 11 × 5: the face alone, as it has no parameters |
 
   Multiply draws the envelope band: at audio rate over 2 s, the face shows the level over time, a VCA's envelope, tremolo, or gating. The fine waveform is a Scope's job.
-- **Handles.** Compare's set level and its bands can be dragged ([Handles on a time trace](#handles-on-a-time-trace)). The other modules have no handle: every value keeps its control on the tile. With no handle, nothing on a time trace is orange (rule 4).
+- **No handles yet.** Every value keeps its control on the tile. The archetype row's Drag cell is the plan, not built. With no handle, nothing on a time trace is orange (rule 4).
 - **Silence.** A face that has heard no sample from any probe it reads draws no path, not even its lane, its zero line, or a fixed mark such as Random's span, and shows the no-signal text, as Spectrum's face does. A gate that is heard and held low draws its empty lane.
 - **Drawing.** The whole picture is the face's trace, built on the telemetry thread and drawn in the trace buffer, so a scrolling trace builds no tile again. From bottom to top: the span and zones, the zero line, the lane, the inputs, the edges, the outputs, and the thresholds last, so a dashed B shows over an output's band. A moving trace waits for the frame budget's tick, as Spectrum's face does.
 - **Reduced motion.** Each trace is a still snapshot each second, with "1 s ago" in its age row under the picture, as every snapshot. The lane is part of the picture.
@@ -1652,33 +1653,6 @@ A time trace draws the last 2 seconds of a module's signals, newest at the right
 
   The live values change at most every 250 ms, never through a live region; S reads the whole line.
 - **Not built yet.** The "+1" and "−1" labels at the plot's ends and the "voice 1" label on the plot; the white dot at the output's newest value; Slew's longer window, from 2, 5, and 20 s by its longest time; and the other modules of the archetype row.
-
-### Handles on a time trace
-
-**Status:** Agreed, for Compare ([#1352](https://github.com/brylie/Kudelma/issues/1352)). Code: `MarkLook::Handle` in `kudelma-core`, `handle_centre` in `kudelma-canvas/src/face/time_trace.rs`, `kudelma-app/src/faces/time_trace.rs`.
-
-A level that a player sets can be dragged where the picture draws it. *Why:* how far a signal must rise, and how wide a window is, are distances on the scale the trace is drawn on, so the player sets them against the signal itself.
-
-- **Compare has three.** Each moves up and down only, since across is time, and each is the twin of its knob (ADR-0055).
-
-  | Handle | Where it stands | Up means |
-  |---|---|---|
-  | Threshold | On the level | More |
-  | Width | On the window's upper edge | More |
-  | Hysteresis | On the outer edge of the hold zone: under the level in Above and Rises, over it in Below, Falls, and Equal, and over the window's upper edge in Window | Less in Above and Rises, else more: it always follows the pointer |
-
-- **Each has a column of its own.** Threshold stands at the plot's right end, Width `faces.trace.handle_step` (28 px) to its left, and Hysteresis one step more. The columns are the same at every value. *Why:* a level is flat, so where along it a handle stands says nothing. At 0 all three lie on one line, and side by side each can still be pressed.
-- **At rest they have the grey of the level's line,** not the blue of A (`a_time_traces_handles_have_the_levels_colour`). *Why:* a blue dot where A crosses a level reads as the value of A now. Grey says that it belongs to what the player sets.
-- **The one in use has a line across the whole plot,** at its level, with the dash, the width and the orange of a handle's line on the other faces (`faces.cutoff_line`, `only_the_handle_in_use_has_a_level_line`). Width's is at the edge that it moves. The small ones have none. *Why:* the trace shows the levels of the last 2 seconds, so a new one comes in from the right only. The line says at once where A must pass, also against its past.
-- **Width shows in Window only,** as its knob does.
-- **A cable in B takes all three away.** The level then moves with the cable, so a handle on it would run away from the pointer. The knobs stay on the tile, and the level is the dashed live line.
-- **Modulation.** The handles and the level stay at the set values. The knob's own mark shows the modulated value.
-- **Readouts** (G8). One row under the lane says the handle that is under the pointer, dragged, or chosen, as "Width 0.20". At rest it says Threshold. With a cable in B it says "Threshold +0.50 over B", since the level is then the sum of the two.
-- **The axis holds still during a drag,** as a voice fan's does ([The voice fan](#the-voice-fan)), so the handle stays under the pointer. A drag stops at the plot's top and foot. When the handle is let go, the axis takes the step that holds the new level, so the next drag goes on from there.
-- **The handle stands on its line.** The trace says which axis it was drawn on, and the handles stand on the same one. Before the first trace comes, they stand on the least axis that holds the set levels.
-- **Reduced motion.** The handles move at once with a drag. The trace under them is the still snapshot, so its lines follow with the next one, within a second.
-- **Reduced zoom (68%).** The handles are dropped, as on every face.
-- **Screen reader.** Each handle has its knob's name, value, and keys, as every handle has.
 
 ### The split face
 
@@ -2009,7 +1983,7 @@ The sweep face:
 
 The time trace, with [#951](https://github.com/brylie/LoomDSP/issues/951) (Agreed):
 
-- [x] Compare, Slew, Sample and Hold, Random, and Multiply name the time trace, and the table of built modules matches it; the registry refuses a time trace with no lines or too many, a line that names no port, no output drawn bright or in the lane, a threshold from an output, a handle that goes across, or a handle with no place on a set level (`the_built_faces_match_their_archetype`, `a_time_traces_handle_needs_one_place_on_a_set_level`, and the registry's check of every built-in).
+- [x] Compare, Slew, Sample and Hold, Random, and Multiply name the time trace, and the table of built modules matches it; the registry refuses a time trace with no lines or too many, a line that names no port, no output drawn bright or in the lane, a threshold from an output, or a handle (`the_built_faces_match_their_archetype`, and the registry's check of every built-in).
 - [x] Each line's columns hold the lowest and highest sample, a slow signal draws as its line and an audio one as its band, the lines of two probes stay in step, a history not yet full starts empty, and a clock that starts again starts the history again (`a_steady_value_is_a_flat_line`, `an_audio_signal_fills_its_band`, `the_lines_of_two_probes_stay_in_step`, `a_normal_is_flat_and_the_past_starts_empty`, `a_clock_that_starts_again_starts_the_history_again`).
 - [x] A gate lights its lane where it is high, and a pulse one sample long still shows (`a_gate_lights_its_lane_where_it_is_high`, `a_short_pulse_still_shows`).
 - [x] The range takes the 1, 2, 5 steps, never below ±1, grows at once and shrinks one step only within 80% of the step below, and counts a mark from its line; Random's range is fixed (`a_fitted_plot_takes_the_smallest_step_that_holds_it`, `a_quiet_signal_stays_at_plus_and_minus_one`, `the_range_grows_at_once_and_shrinks_slowly`, `a_window_round_its_line_stays_in_view`).
@@ -2028,7 +2002,7 @@ The time trace, with [#951](https://github.com/brylie/LoomDSP/issues/951) (Agree
 - [x] No axis moves with A or B (`no_axis_moves_with_an_input`).
 - [x] Every jump is upright (`every_jump_is_upright`), and Power with B below 0 has no line across 0 (`a_curve_that_only_touches_the_edge_is_not_drawn`).
 - [x] Maximum with B at 1 is drawn at its whole width (`no_curve_leaves_the_plot`, `a_flat_curve_at_an_end_keeps_its_width`).
-- [x] Checked by eye on the sheet.
+- [ ] Checked by eye on the sheet.
 
 ### Acceptance criteria: the value bars
 
@@ -2040,19 +2014,8 @@ The time trace, with [#951](https://github.com/brylie/LoomDSP/issues/951) (Agree
 - [x] The scale starts from the smallest step that fits, grows at once, and shrinks one step at 80%. The base line stays in the middle until the store is empty (`the_scale_grows_at_once_and_shrinks_late`, `the_base_line_stays_in_the_middle_until_empty`).
 - [x] No bar is wider than 24 px, and the triangle is whole at the first and the last place, for Size 1, 2, 8, and 64 (`bars_and_triangle_fit_at_every_size`).
 - [x] The longest words fit beside the scale (`the_longest_words_fit`).
-- [x] The handle moves Size as its number's arrow keys do, and is reached by the keys alone (`an_arrow_on_the_face_moves_size_as_on_its_number`).
 - [x] A push with no cable on Out shows, and builds no tile's picture again (`a_push_shows_and_builds_no_picture`).
-- [x] Checked by eye on the sheet.
-
-### Acceptance criteria: handles on a time trace
-
-- [x] Compare's handles stand on the level, the window's upper edge, and the hold zone's outer edge, in each mode, on the axis the trace has (`compares_handles_stand_on_its_level_and_its_bands`).
-- [x] Width's handle shows in Window only, and a cable in B hides all three (`width_has_a_handle_in_window_only`, `a_cable_in_b_takes_the_handles_away`).
-- [x] Each has a column of its own, at least 24 px from the next (`trace_handles_stand_apart_at_one_level`).
-- [x] The row says Threshold at rest and the picked handle's value else, and what a cable in B is added to (`the_row_says_what_threshold_is_added_to`, `a_time_traces_row_says_its_level_at_rest`).
-- [x] A drag moves the value as far as the pointer moves on the axis, up is less on a falling handle, and it stops at the plot's ends (`a_trace_handle_follows_the_pointer_up_and_down`).
-- [x] The axis holds still from the first move to the release (`a_drag_holds_a_time_traces_axis`).
-- [x] Checked by eye on the sheet.
+- [ ] Checked by eye on the sheet.
 
 ### Acceptance criteria: the meter in a port row
 

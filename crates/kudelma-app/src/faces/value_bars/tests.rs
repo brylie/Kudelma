@@ -53,7 +53,7 @@ fn the_base_line_stays_in_the_middle_until_empty() {
 }
 
 /// Every stored value keeps its bar when Size is under their count, and the
-/// handle then stands at Size's own place in the longer row.
+/// line then stands at Size's own place in the longer row.
 #[test]
 fn more_values_than_size_keep_their_bars() {
     let shown = first(&[0.1, 0.2, 0.3, 0.4]);
@@ -63,7 +63,7 @@ fn more_values_than_size_keep_their_bars() {
     let mut params: Vec<f32> = VALUE_STACK.params.iter().map(|param| param.default).collect();
     params[param!(VALUE_STACK, "size").index()] = 2.0;
     let value = value(&VALUE_STACK, face, &draw(), &params, live.places);
-    assert_eq!(value.handles[0].x, 0.5);
+    assert!(matches!(value.picture, FacePicture::ValueBars(picture) if picture.size == 0.5));
 }
 
 /// What Value Queue's face draws.
@@ -178,30 +178,4 @@ fn a_swap_keeps_the_bars() {
     app.commit();
     app.process(9_600);
     assert_eq!(read_now(&app.session.controller, id).values(), [0.5]);
-}
-
-/// An arrow on the face moves Size as the same arrow on its number does.
-/// The keys alone reach it.
-#[test]
-fn an_arrow_on_the_face_moves_size_as_on_its_number() {
-    use kudelma_ui_core::{Key, Modifiers};
-    let (face, _) = VALUE_STACK.face().unwrap();
-    let widgets = &VALUE_STACK.panel.widgets;
-    let number = widgets.iter().rposition(|widget| widget.binds("size")).unwrap();
-    assert_ne!(face, number);
-    let moved = |widget: usize, key: Key| {
-        let mut ui = crate::ui_test::Ui::open("../../examples/dev/number-lines.ron");
-        let id = ui.app_mut().session.controller.add_module(&VALUE_STACK).unwrap();
-        ui.app_mut().commit();
-        ui.app_mut().refresh_values();
-        ui.app_mut().session.selection = [id.0].into_iter().collect();
-        ui.app_mut().a11y.request_control(Some((id.0, widget)));
-        let _ = ui.redraw();
-        ui.tap(key, Modifiers::NONE);
-        let node = ui.app().session.controller.graph().node(id).unwrap();
-        node.params[param!(VALUE_STACK, "size").index()]
-    };
-    for (key, size) in [(Key::Right, 9.0), (Key::Left, 7.0)] {
-        assert_eq!((moved(face, key), moved(number, key)), (size, size));
-    }
 }

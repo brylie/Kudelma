@@ -119,10 +119,8 @@ impl FaceValue {
             | FacePicture::Split(_)
             | FacePicture::Taps(_)
             | FacePicture::Stems(_)
-            | FacePicture::Slopes(_) => style.signal(kudelma_style::SignalRole::Audio),
-            // The set level's, not the input's: a dot in the input's colour
-            // reads as a point of the input.
-            FacePicture::TimeTrace => style.surfaces.text_dim,
+            | FacePicture::Slopes(_)
+            | FacePicture::TimeTrace => style.signal(kudelma_style::SignalRole::Audio),
             _ => style.surfaces.text,
         }
     }

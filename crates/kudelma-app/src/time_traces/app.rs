@@ -20,9 +20,6 @@ impl App {
     /// face whose output has no probe yet is left out until it has one.
     pub(crate) fn time_trace_wants(&self) -> HashMap<(u32, usize), TimeTraceWant> {
         let live = &self.session.engine.live;
-        // A drag of a handle holds its axis (module-faces.md, The time trace,
-        // Handles).
-        let held = self.session.gestures.held_axes();
         trace_faces(&self.session.controller, &self.visible_owners())
             .into_iter()
             .filter_map(|face| {
@@ -47,7 +44,7 @@ impl App {
                     face.widget,
                     TimeTraceWant {
                         lines,
-                        range: face.range.or(held.get(&face.widget).map(|&side| [-side, side])),
+                        range: face.range,
                         marks: face.marks,
                         drawn,
                     },
@@ -62,7 +59,6 @@ impl App {
     pub(crate) fn take_time_traces(&mut self, traces: Vec<((u32, usize), kudelma_canvas::Trace)>) {
         let budgeted = !self.motion_reduced();
         let faces: Vec<(u32, usize)> = traces.iter().map(|&(face, _)| face).collect();
-        let moved = self.take_trace_axes(&traces);
         for ((module, widget), trace) in traces {
             let drawn = crate::surface::drawn_tile(&self.session.hierarchy, module);
             let store = if budgeted {
@@ -80,27 +76,6 @@ impl App {
         if !faces.is_empty() && self.session.trace_words.open(self.clock.now(), crate::motion::STEP) {
             self.say_traces(&faces);
         }
-        if moved {
-            self.refresh_values();
-        }
-    }
-
-    /// Keeps the axis of each trace whose face has handles, which stand on
-    /// it. Gives whether one moved, so the handles move with it.
-    fn take_trace_axes(&mut self, traces: &[((u32, usize), kudelma_canvas::Trace)]) -> bool {
-        let graph = self.session.controller.graph();
-        let axes = &mut self.session.trace_axes;
-        axes.retain(|(module, _), _| graph.node(kudelma_core::ModuleId(*module)).is_some());
-        let mut moved = false;
-        for ((module, widget), trace) in traces {
-            let node = graph.node(kudelma_core::ModuleId(*module));
-            let face = node.and_then(|node| node.descriptor.panel.widgets.get(*widget)?.face_spec());
-            let handles = face.is_some_and(|face| face.time_trace().is_some() && !face.handles.is_empty());
-            if let Some([_, high]) = trace.axis.filter(|_| handles) {
-                moved |= axes.insert((*module, *widget), high) != Some(high);
-            }
-        }
-        moved
     }
 
     /// Sets the descriptions of these faces, time traces or state spaces,

@@ -3,26 +3,14 @@
 //! telemetry thread builds (`time_traces.rs`), so the still part is its
 //! name and what its lines mean.
 
-use super::Port;
 use super::number_line::said;
-use kudelma_canvas::{FacePicture, FaceValue, HandlePlace, LineNow};
-use kudelma_core::{
-    FaceSpec, MarkLook, ModuleDescriptor, Node, PortDefault, SignalType, TRACE_SECONDS, TraceDraw, TraceFrom,
-    TraceLine, TraceLook, TraceMark,
-};
+use kudelma_canvas::{FacePicture, FaceValue, LineNow};
+use kudelma_core::{FaceSpec, ModuleDescriptor, Node, SignalType, TRACE_SECONDS, TraceFrom, TraceLine, TraceLook};
 
 /// The face's words, as parts of its spoken line: its name and mode, what
 /// its plot shows over the time it spans, as "In and Out over the last 2
-/// seconds", and what its lane shows, as "Gate under them". Its handles stand
-/// on an axis that goes `side` to each side of 0, or, before a trace has come,
-/// on the one it would start with.
-pub(crate) fn value(
-    d: &ModuleDescriptor,
-    face: &FaceSpec,
-    node: &Node,
-    patched: &dyn Fn(Port<'_>) -> bool,
-    side: Option<f32>,
-) -> FaceValue {
+/// seconds", and what its lane shows, as "Gate under them".
+pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceValue {
     use std::hash::{Hash, Hasher};
     let mut parts = vec![format!("{}.", super::name(d, face, &node.params))];
     if let Some(draw) = face.time_trace() {
@@ -30,127 +18,13 @@ pub(crate) fn value(
     }
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     parts.hash(&mut hasher);
-    let mut value = FaceValue {
+    FaceValue {
         line: parts.join(" "),
         key: hasher.finish(),
         parts,
         picture: FacePicture::TimeTrace,
-        readouts: readouts(d, face, node, patched),
         ..FaceValue::default()
-    };
-    if let Some(draw) = face.time_trace() {
-        let side = side.unwrap_or_else(|| first_side(&draw, node));
-        for handle in face.handles {
-            place(&mut value, node, &draw, handle.along, (patched, side));
-        }
     }
-    value
-}
-
-/// The value of line `line` of `draw` with no cable: its input's normal and
-/// the set value of the parameter it adds. `None` for a line that adds none.
-fn set_level(draw: &TraceDraw, node: &Node, line: usize) -> Option<(usize, f32)> {
-    let d = node.descriptor;
-    let line = draw.lines.get(line)?;
-    let TraceFrom::Input(name) = line.from else {
-        return None;
-    };
-    let port = d.inputs.iter().position(|port| port.name == name)?;
-    let PortDefault::Value(normal) = d.inputs[port].default else {
-        return None;
-    };
-    Some((port, normal + node.params.get(d.param_index(line.plus?)?)?))
-}
-
-/// Each handle's readout, in its knob's words. The level's own says which input
-/// it is added to while that has a cable, as "Threshold +0.50 over B".
-fn readouts(
-    d: &ModuleDescriptor,
-    face: &FaceSpec,
-    node: &Node,
-    patched: &dyn Fn(Port<'_>) -> bool,
-) -> Vec<(String, String)> {
-    let mut readouts = super::handle_readouts(d, face, node);
-    let lines = face.time_trace().map_or(&[][..], |draw| draw.lines);
-    let adds = added_by_cable(d, lines, node, |port| patched(Port::In(d.inputs[port].name)));
-    for (line, added) in lines.iter().zip(adds) {
-        let (Some(_), Some(name)) = (added, line.plus) else {
-            continue;
-        };
-        let Some(at) = face.handles.iter().position(|handle| handle.along == name) else {
-            continue;
-        };
-        let port = d.inputs.iter().find(|port| port.name == line.from.port());
-        if let (Some((_, value)), Some(port)) = (readouts.get_mut(at), port) {
-            // The knob's words have their own sign, above 0 too.
-            *value = format!("{value} over {}", port.label);
-        }
-    }
-    readouts
-}
-
-/// How far the axis goes to each side of 0 before a trace has come: the
-/// least step that holds the set levels and their marks.
-pub(crate) fn first_side(draw: &TraceDraw, node: &Node) -> f32 {
-    let reach = |mark: &TraceMark| {
-        let level = mark.follows.and_then(|line| set_level(draw, node, line));
-        let level = level.map_or(0.0, |(_, level)| level);
-        mark.reach().map(|end| (level + end).abs())
-    };
-    let marks = (draw.marks)(&node.params);
-    let most = marks.iter().flat_map(reach).fold(0.0, f32::max);
-    crate::time_traces::step_range(0.0, most)
-}
-
-/// Adds the handle on `param` to `value`, at its mark's level on an axis that
-/// goes `side` to each side of 0. A drag follows the pointer along that axis. A
-/// cable in the input that the level is measured from takes the handle away:
-/// the line then moves by itself (module-faces.md, The time trace, Handles).
-fn place(
-    value: &mut FaceValue,
-    node: &Node,
-    draw: &TraceDraw,
-    param: &str,
-    (patched, side): (&dyn Fn(Port<'_>) -> bool, f32),
-) {
-    let marks = (draw.marks)(&node.params);
-    let found = marks.iter().find_map(|mark| match mark.look {
-        MarkLook::Handle {
-            param: name,
-            falls,
-            place,
-        } if name == param => Some((mark, falls, place)),
-        _ => None,
-    });
-    let index = node.descriptor.param_index(param);
-    let set = found.and_then(|(mark, ..)| set_level(draw, node, mark.follows?));
-    let (Some((mark, falls, place)), Some(index), Some((port, level))) = (found, index, set) else {
-        value.handles.push(HandlePlace::default());
-        value.falls.push(false);
-        value.travel.push(None);
-        return;
-    };
-    let at = level + mark.level;
-    let shown = node.descriptor.is_shown(index, &node.params) && !patched(Port::In(node.descriptor.inputs[port].name));
-    value.handles.push(HandlePlace {
-        x: f32::from(place),
-        y: ((at + side) / (2.0 * side)).clamp(0.0, 1.0),
-        shown,
-        lifted: None,
-    });
-    value.falls.push(falls);
-    // The parameter's values at the plot's two ends: at the foot and the
-    // top, or the other way round where the handle falls.
-    let now = node.params[index];
-    let ends = if falls {
-        [now + at - side, now + at + side]
-    } else {
-        [now - at - side, now - at + side]
-    };
-    let spec = node.control_spec(index);
-    value
-        .travel
-        .push(spec.map(|spec| ends.map(|end| (end - spec.min) / (spec.max - spec.min))));
 }
 
 /// What the lines show, by their ports' labels: the plot's lines over the

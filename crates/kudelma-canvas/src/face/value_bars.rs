@@ -1,26 +1,29 @@
 //! The value bars: a bar for each value a module stores, in the order they
 //! came, and a triangle under the one that leaves next (module-faces.md, The
-//! value bars). The size and its handle are the still picture. The places,
+//! value bars). The size is the still picture. The places,
 //! the bars, and the words are live, so a push builds no tile again.
 
 use super::taps::Side;
-use super::{FaceLayout, HANDLE_SIZE, HandlePlace, Picture};
+use super::{FaceLayout, Picture};
 use crate::controls::{Pointing, wedge_in};
 use kudelma_style::{DARK, SignalRole, Style};
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
 
-/// The row over the bars that the handle stands in.
-pub(crate) const TOP_BAND: f32 = HANDLE_SIZE * 0.5 + DARK.faces.stored.raise;
+/// The row over the bars for the arrow of an assignment on the size, so it
+/// covers no bar.
+pub(crate) const TOP_BAND: f32 = DARK.faces.line.arrow_head + DARK.faces.stored.raise;
 
 /// The row under the bars for the triangle.
 pub(crate) const FOOT_BAND: f32 = DARK.faces.stored.foot;
 
-/// The still picture: what the handle's size says.
+/// The still picture: what the size says.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ValueBarsPicture {
     /// The colour of the bars.
     pub signal: SignalRole,
+    /// Where the size is set, from 0 to 1 along the row: 1 at its end.
+    pub size: f32,
     /// Where the size is as the module plays now, as one point, while an
     /// assignment moves it: its place from 0 to 1, then 1 where it is past
     /// the last place, or 0. Empty draws none.
@@ -59,12 +62,6 @@ impl ValueBarsLive {
 /// About how many shapes the triangle builds.
 const TRIANGLE_UNITS: usize = 12;
 
-/// The centre of the size's handle: over the bars, so it covers none.
-pub(crate) fn handle_centre(layout: &FaceLayout, place: HandlePlace) -> Point {
-    let top = layout.at(place.x, 1.0);
-    Point::new(top.x, top.y - TOP_BAND)
-}
-
 /// The middle of place `place` of `places`, from the plot's left.
 fn centre(layout: &FaceLayout, place: usize, places: usize) -> f32 {
     let wide = layout.plot.width / places.max(1) as f32;
@@ -80,10 +77,11 @@ fn width(layout: &FaceLayout, places: usize) -> f32 {
     (wide - gap).clamp(0.0, look.widest)
 }
 
-/// The upright line at the size, from its handle at `place` down to the foot
-/// of the plot.
-pub(super) fn size_line(layout: &FaceLayout, place: HandlePlace, style: &Style) -> Shape {
-    let from = handle_centre(layout, place);
+/// The upright line at the size, `x` along the row, from over the bars down
+/// to the foot of the plot.
+fn size_line(layout: &FaceLayout, x: f32, style: &Style) -> Shape {
+    let top = layout.at(x, 1.0);
+    let from = Point::new(top.x, top.y - TOP_BAND);
     let foot = layout.plot.y + layout.plot.height;
     let line = style.faces.stored.line;
     Shape::new(
@@ -97,17 +95,16 @@ pub(super) fn size_line(layout: &FaceLayout, place: HandlePlace, style: &Style) 
 
 /// The size's line where it divides the row, because more is stored than the
 /// size allows, and the dashed one at the size that plays under an
-/// assignment. At the row's end the line says nothing at rest, so it comes
-/// with its handle.
+/// assignment. At the row's end the line would say nothing, so there is none.
 pub(crate) fn build(
     layout: &FaceLayout,
     picture: &ValueBarsPicture,
-    size: Option<HandlePlace>,
+    full: bool,
     style: &Style,
     pictures: &mut Picture<'_>,
 ) {
-    if let Some(place) = size.filter(|place| place.shown && place.x < 1.0) {
-        pictures.shapes.push(size_line(layout, place, style));
+    if full && picture.size < 1.0 {
+        pictures.shapes.push(size_line(layout, picture.size, style));
     }
     if let Some(&[at, past]) = picture.live.first() {
         super::notes::live_line(layout, at, style, pictures);

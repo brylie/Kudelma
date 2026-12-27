@@ -388,11 +388,7 @@ pub static COMPARE: ModuleDescriptor = ModuleDescriptor {
 /// tests filled round B (module-faces.md, The time trace).
 static COMPARE_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::TimeTrace,
-    handles: &[
-        kudelma_core::Handle::level("threshold"),
-        kudelma_core::Handle::level("width"),
-        kudelma_core::Handle::level("hysteresis"),
-    ],
+    handles: &[],
     reads: &[],
     mode: Some("mode"),
     draws: FaceDraw::TimeTrace(TraceDraw {
@@ -413,9 +409,6 @@ static COMPARE_FACE: FaceSpec = FaceSpec {
 /// Above and Rises, over it for Below and Falls, and past the band on both
 /// sides for Equal and Window. Equal's own band is far too narrow to draw
 /// (p1-modules.md, Compare).
-///
-/// The handles stand on the level, on the window's upper edge, and on the
-/// outer edge of the hold zone, each in a column of its own.
 fn compare_marks(params: &[f32]) -> Vec<TraceMark> {
     let mode = params[Compare::MODE].round() as u8;
     let h = params[Compare::HYSTERESIS].max(0.0);
@@ -440,16 +433,6 @@ fn compare_marks(params: &[f32]) -> Vec<TraceMark> {
         Compare::EQUAL_MODE if h > 0.0 => marks.push(TraceMark::zone(1, -h, h)),
         _ => {}
     }
-    let hold = match mode {
-        Compare::ABOVE_MODE | Compare::RISES_MODE => TraceMark::handle(1, -h, "hysteresis", 2).falling(),
-        Compare::WINDOW_MODE => TraceMark::handle(1, width + h, "hysteresis", 2),
-        _ => TraceMark::handle(1, h, "hysteresis", 2),
-    };
-    marks.extend([
-        TraceMark::handle(1, 0.0, "threshold", 0),
-        TraceMark::handle(1, width, "width", 1),
-        hold,
-    ]);
     marks
 }
 

@@ -220,9 +220,6 @@ pub(crate) fn marks(
     }
     let fill = colour(lit, value.line_colour(style), style);
     let mut shapes = guide(layout, value, (index, place), fill, style);
-    if lit && matches!(value.picture, FacePicture::TimeTrace) {
-        shapes.extend(super::time_trace::level_line(layout, place, fill, style));
-    }
     shapes.extend(tie(layout, place, fill, style));
     // A table's bar shows at rest too, so it keeps its size.
     let share = if lit || value.keeps_handle() {
@@ -262,7 +259,6 @@ fn guide(
         // follows the handle.
         FacePicture::Splits(_) => shapes.push(super::splits::line(layout, place, colour, style)),
         FacePicture::Stems(_) => shapes.extend(super::stems::level_line(layout, place, style)),
-        FacePicture::ValueBars(_) => shapes.push(super::value_bars::size_line(layout, place, style)),
         // From the pivot to where the handle holds the body.
         FacePicture::StateSpace(picture) => {
             if let Some([x, y]) = picture.tether.filter(|_| index == 0) {

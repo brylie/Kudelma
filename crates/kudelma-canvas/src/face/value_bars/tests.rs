@@ -37,6 +37,7 @@ fn live(bars: &[f32], places: usize) -> ValueBarsLive {
 /// The marks of `live`.
 fn drawn(live: &ValueBarsLive) -> Vec<Shape> {
     let picture = ValueBarsPicture {
+        size: 1.0,
         signal: SignalRole::Modulation,
         live: Vec::new(),
     };
@@ -137,23 +138,6 @@ fn the_triangle_is_under_what_leaves_next() {
     assert_eq!(drawn(&live(&[], 8)).len(), 8, "marks alone");
 }
 
-/// The handle stands over the plot, so it covers no bar, and inside the
-/// well.
-#[test]
-fn the_handle_covers_no_bar() {
-    let layout = layout();
-    let place = HandlePlace {
-        x: 1.0,
-        y: 1.0,
-        shown: true,
-        lifted: None,
-    };
-    let at = handle_centre(&layout, place);
-    assert!(at.y + HANDLE_SIZE * 0.5 <= layout.plot.y);
-    assert!(at.y - HANDLE_SIZE * 0.5 >= layout.area.y);
-    assert!(at.x + HANDLE_SIZE * 0.5 <= layout.area.x + layout.area.width);
-}
-
 /// The longest words fit beside the scale, without "full" where it has no
 /// room.
 #[test]
@@ -193,44 +177,34 @@ fn the_scale_gives_way_to_the_words() {
     assert_eq!(alone.iter().map(|(text, ..)| *text).collect::<Vec<_>>(), [words]);
 }
 
-/// At rest the size's line shows only where it divides the row. At the row's
-/// end it comes with its handle.
+/// The size's line shows only where it divides the row, and not at the
+/// Reduced step.
 #[test]
 fn the_sizes_line_shows_where_it_divides_the_row() {
     let layout = layout();
-    let picture = ValueBarsPicture {
-        signal: SignalRole::Modulation,
-        live: Vec::new(),
-    };
-    let at = |x: f32| HandlePlace {
-        x,
-        y: 1.0,
-        shown: true,
-        lifted: None,
-    };
-    let still = |x: f32| {
+    let still = |size: f32, full: bool| {
+        let picture = ValueBarsPicture {
+            signal: SignalRole::Modulation,
+            size,
+            live: Vec::new(),
+        };
         let (mut shapes, mut lines, mut over) = (Vec::new(), Vec::new(), Vec::new());
         let mut out = Picture {
             shapes: &mut shapes,
             lines: &mut lines,
             over: &mut over,
         };
-        build(&layout, &picture, Some(at(x)), &DARK, &mut out);
+        build(&layout, &picture, full, &DARK, &mut out);
         shapes
     };
-    assert!(still(1.0).is_empty(), "the row's end");
-    let line = still(4.0 / 6.0);
+    assert!(still(1.0, true).is_empty(), "the row's end");
+    assert!(still(4.0 / 6.0, false).is_empty(), "the Reduced step");
+    let line = still(4.0 / 6.0, true);
     assert_eq!(line.len(), 1);
     let after = layout.plot.x + layout.plot.width * 4.0 / 6.0;
     assert!(
         (place(&line[0]).center_x() - after).abs() < 1e-3,
         "after the fourth of six"
     );
-    let value = crate::face::FaceValue {
-        picture: crate::face::FacePicture::ValueBars(picture.clone()),
-        ..Default::default()
-    };
-    let with_handle = crate::face::handle::marks(&layout, &value, (0, at(1.0)), false, &DARK);
-    let drawn = |s: &Shape| place(s) == place(&size_line(&layout, at(1.0), &DARK));
-    assert!(with_handle.iter().any(drawn), "with its handle");
+    assert!(place(&line[0]).y >= layout.area.y, "inside the well");
 }
