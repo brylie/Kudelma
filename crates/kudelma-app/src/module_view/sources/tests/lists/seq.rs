@@ -8,3 +8,9 @@ pub(super) const QUIET: &[(OutputKey, &str)] = &[(
     output!(seq::PHRASE_SEQUENCER, "done"),
     "with Stop after at Never, a tile with nothing in Play does not end",
 )];
+
+/// The sequencer set's part of [`super::STEADY`].
+pub(super) const STEADY: &[(OutputKey, &str)] = &[(
+    output!(seq::PHRASE_SEQUENCER, "velocity"),
+    "voice 1 plays the two bass notes of the tune, which have one velocity",
+)];

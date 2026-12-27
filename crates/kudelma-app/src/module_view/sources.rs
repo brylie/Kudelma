@@ -248,8 +248,8 @@ fn values(descriptor: &ModuleDescriptor) -> &'static [(&'static str, f32)] {
 /// The Oscillator keeps its own phase, so the pitch source plays it and its
 /// face names the note: a phase cable would leave it no pitch of its own
 /// (module-faces.md, The Waveform face).
-/// The Note Cycle keeps the normal of Play, which is always on: a clock there
-/// would leave it silent half the time, so its picture would show a line over
+/// The Note Cycle and the Phrase Sequencer keep the normal of Play, which is
+/// always on: a clock there would leave it silent half the time, so its picture would show a line over
 /// notes that do not sound.
 /// The Cymbal's Pedal keeps its normal, the knob: a cable there replaces the
 /// knob, so each case's foot would be the cable's, and the cases would show
