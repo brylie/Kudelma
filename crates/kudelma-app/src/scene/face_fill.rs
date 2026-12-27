@@ -62,6 +62,7 @@ pub(super) fn fill_face(
     if let kudelma_core::FaceDraw::Taps { sweep: Some(sweep), .. } = face.draws {
         description.push(super::panel_text(controller, (id, node), sweep.words, None));
     }
+    description.extend(crate::faces::moving::words(d, face, node, reading));
     let mut bands = Vec::new();
     for handle in face.placed_handles() {
         let Some(along) = d.param_index(handle.along) else {
@@ -69,7 +70,7 @@ pub(super) fn fill_face(
         };
         let used = match reduced.and_then(|ranges| ranges.get(&(id.0, index, along))) {
             Some(range) => Some(*range),
-            None => if face.reads.is_empty() {
+            None => if !face.reads_bands() {
                 crate::faces::modulated_hz(controller, id, node, along)
             } else {
                 reading
@@ -93,6 +94,17 @@ pub(super) fn fill_face(
             crate::faces::band(sources, anchor, used, axis)
         };
         bands.push((handle.along, band));
+    }
+    // With reduced motion a gate's band covers how far it was open.
+    if let Some(along) = face.opens() {
+        let range = d.param_index(along).zip(reduced);
+        // Before the first range, the newest reading stands for it.
+        let range = range.and_then(|(param, ranges)| {
+            let kept = ranges.get(&(id.0, index, param)).copied();
+            kept.or_else(|| reading.map(|now| [now, now]))
+        });
+        let band = range.and_then(|range| crate::faces::moving::band(d, face, &node.params, range, &context));
+        bands.push((along, band));
     }
     // A measured face's words come with its spectrum, so they are set only
     // before the first (module-faces.md, Spectrum's face).

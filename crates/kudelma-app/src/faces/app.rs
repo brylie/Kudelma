@@ -656,7 +656,7 @@ impl crate::App {
                 .get(&(id.0, widget, along))
                 .copied()
                 .or_else(|| {
-                    let used = if face.reads.is_empty() {
+                    let used = if !face.reads_bands() {
                         modulated_hz(controller, id, node, along)
                     } else {
                         reading

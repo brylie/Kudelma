@@ -1473,7 +1473,7 @@ pub fn modulated_faces<'g>(
                 // shows what moves.
                 let face = w.face_spec().filter(|face| {
                     use kudelma_core::FaceDraw::{Fan, Notes};
-                    face.reads.is_empty() && !matches!(face.draws, Notes(_) | Fan(_))
+                    !face.reads_bands() && !matches!(face.draws, Notes(_) | Fan(_))
                 })?;
                 let moved: Vec<usize> = face
                     .handles

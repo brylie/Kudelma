@@ -386,6 +386,8 @@ pub struct PanelValues {
     /// Each response curve's live marks: the frequencies in use now, as places
     /// across its graph, on a face that draws several outputs.
     live_marks: HashMap<(u32, usize), Vec<f32>>,
+    /// Where each sweep is, by module and widget; none while nothing is read.
+    moving_lines: HashMap<(u32, usize), crate::face::moving::MovingLines>,
     /// Each face's description: its settings and live values, which move
     /// while audio plays, so a live value apart from the face's picture
     /// (module-faces.md, rule 2).
@@ -481,6 +483,7 @@ impl PanelValues {
             bands: HashMap::new(),
             live_curves: HashMap::new(),
             live_marks: HashMap::new(),
+            moving_lines: HashMap::new(),
             face_texts: HashMap::new(),
             face_images: HashMap::new(),
             spoken: HashMap::new(),

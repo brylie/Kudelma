@@ -9596,6 +9596,39 @@
         }
       }
     },
+    "motion": {
+      "$description": "A curve that moves by itself (module-faces.md, A curve that moves by itself).",
+      "strip": {
+        "$type": "dimension",
+        "$value": { "value": 18, "unit": "px" },
+        "$description": "The strip's height.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "words": {
+        "$type": "dimension",
+        "$value": { "value": 18, "unit": "px" },
+        "$description": "The row of its words, under it.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "dot": {
+        "$type": "dimension",
+        "$value": { "value": 7, "unit": "px" },
+        "$description": "A dot where the turned copy is opposite, across.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      }
+    },
     "voices": {
       "$description": "The voice cells (module-faces.md, The voice cells).",
       "cell": {

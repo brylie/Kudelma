@@ -82,6 +82,9 @@ crate::group! {
         /// The meter in a port row (module-faces.md, The meter in a port
         /// row).
         port_meter: (FacePortMeter),
+        /// A curve that moves by itself (module-faces.md, A curve that moves
+        /// by itself).
+        motion: (FaceMotion),
         /// The voice cells (module-faces.md, The voice cells).
         voices: (FaceVoices),
         /// The voice fan (module-faces.md, The voice fan).
@@ -590,6 +593,19 @@ crate::group! {
         light_gap: Size,
         /// From the tile's edge to the meter.
         edge: Size,
+    }
+}
+
+crate::group! {
+    /// The strip of the phase over a swept response (module-faces.md, A curve
+    /// that moves by itself).
+    pub struct FaceMotion {
+        /// The strip's height.
+        strip: Size,
+        /// The row of its words, under it.
+        words: Size,
+        /// A dot where the turned copy is opposite, across.
+        dot: Size,
     }
 }
 

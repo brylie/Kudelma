@@ -34,6 +34,7 @@ pub use pitch_line::{PitchJoin, PitchLine, PitchLineDraw, PitchLineInput};
 pub use response::{
     HandleStand, Magnitude, ResponseAxis, ResponseContext, ResponseLevels, ResponsePeaks, ResponseTurns, StandAt,
 };
+pub use response::{MotionForm, ResponseMotion};
 pub use rows::{FACE_ROWS, ROW_STEPS, RowsDraw, RowsState};
 pub use slice::{
     SLICE_AFTER, SLICE_BEFORE, SLICE_COLUMNS, SLICE_SCALES, SliceDraw, SliceMode, SliceState, slice_scale,
@@ -636,6 +637,9 @@ pub enum FaceDraw {
         /// The one handle whose parameter is no frequency, and where it
         /// stands; `None` for a face whose handles all run along a frequency.
         stand: Option<HandleStand>,
+        /// How it moves by itself, as the Phaser's sweeps; `None` for a
+        /// curve only its settings and its inputs move.
+        motion: Option<ResponseMotion>,
         /// Its own words after its name, through the panel's spoken path,
         /// as Formant lists its peaks; `None` speaks the handle settings
         /// (module-faces.md, A face on a tile).
@@ -1407,6 +1411,29 @@ impl FaceSpec {
             FaceDraw::ResponseCurve { stand, .. } => stand,
             _ => None,
         }
+    }
+
+    /// How a response curve moves by itself, and `None` on every other face.
+    pub fn motion(&self) -> Option<ResponseMotion> {
+        match self.draws {
+            FaceDraw::ResponseCurve { motion, .. } => motion,
+            _ => None,
+        }
+    }
+
+    /// The handle parameter an opening curve's reading stands in for, whose
+    /// band shows how far it was open (module-faces.md, A curve that moves by
+    /// itself).
+    pub fn opens(&self) -> Option<&'static str> {
+        self.motion()
+            .filter(|motion| matches!(motion.form, MotionForm::Opening))
+            .map(|motion| motion.param)
+    }
+
+    /// Whether the face's reads are the values its bands run to, and not how
+    /// far it has moved by itself.
+    pub fn reads_bands(&self) -> bool {
+        !self.reads.is_empty() && self.motion().is_none()
     }
 
     /// The handles whose place is their own `along` parameter: all of them

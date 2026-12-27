@@ -42,8 +42,9 @@ Sweeps a chain of all-pass stages and mixes it with the dry sound, so notches mo
 
 ## Panel
 
-22 by 6 grid units.
+22 by 14 grid units.
 
+- Response curve face, with handles on **Centre** (`centre`), **Feedback** (`feedback`)
 - Select: **Stages** (`stages`)
 - Two-way box: **Rate mode** (`rate_mode`)
 - Select: **Note length** (`note`)
@@ -62,6 +63,12 @@ Sweeps a chain of all-pass stages and mixes it with the dry sound, so notches mo
 Use the Phaser to make a held sound swirl. It cuts a few narrow notches into the sound and moves them up and down. It works best on sounds with a lot in them, such as a saw pad or noise.
 
 **Try this:** hold a chord of saws and turn Feedback up. Peaks grow between the notches, and the sweep begins to ring. Then turn Feedback far below 0, for a hollower sound.
+
+## The picture
+
+The curve shows which frequencies pass now, and it moves with the sweep. The two faint curves are the ends of the sweep. The strip on top shows the phase the stages turn, with a dot wherever the copy is opposite to the sound that came in. With Feedback at 0, each dot is a notch.
+
+The solid line is the left side and the dashed one is the right. The curve shows the sound before Output. Drag the handle sideways for Centre, and up or down for Feedback.
 
 ## Example patch
 

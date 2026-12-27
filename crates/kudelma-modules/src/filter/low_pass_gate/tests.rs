@@ -223,3 +223,55 @@ fn the_spoken_line_names_the_mode_and_how_open() {
         "Low-Pass Gate, amplifier only, closed. Decay 0.4 s."
     );
 }
+
+/// The face's curve is the level a held gate passes, in each mode, below,
+/// at, and above the corner (module-faces.md, A curve that moves by itself).
+#[test]
+fn the_face_draws_the_level_the_gate_passes() {
+    for mode in [0.0, 1.0, 2.0] {
+        for hz in [200.0, 632.0, 2_000.0] {
+            let set = [
+                (LowPassGate::MODE, mode),
+                (LowPassGate::OPEN, 0.5),
+                (LowPassGate::RESONANCE, 0.4),
+            ];
+            let input = sine(hz, 0.5, 2.0);
+            let zeros = vec![0.0; input.len()];
+            let out = run_gate(&mut gate(&set), &input, &zeros, &zeros);
+            let half = out.len() / 2;
+            let played = 20.0 * (amplitude_at(&out[half..], hz) / 0.5).log10();
+            let drawn = magnitude(&params_with(LOW_PASS_GATE.params, &set), 0, hz as f32, RATE);
+            assert!(
+                (played as f32 - drawn).abs() < 0.2,
+                "mode {mode} at {hz} Hz: plays {played}, draws {drawn}"
+            );
+        }
+    }
+}
+
+/// The handle stands at the corner the filter uses: 20 Hz closed, and half
+/// way up the axis, in octaves, at half open.
+#[test]
+fn the_handle_stands_at_the_corner() {
+    let stand = FACE.stand().expect("a handle on the curve");
+    let context = kudelma_core::ResponseContext::from(RATE);
+    for (open, corner) in [(0.0, 20.0), (0.5, 632.46), (1.0, 20_000.0)] {
+        let params = params_with(LOW_PASS_GATE.params, &[(LowPassGate::OPEN, open)]);
+        let (_, hz) = (stand.at)(&params, &context, None).expect("a place");
+        assert!((hz / corner - 1.0).abs() < 1e-3, "{open} open: {hz} Hz");
+    }
+}
+
+/// The published value is the gate's own opening: what Open settles to, and
+/// never 0 once it has run.
+#[test]
+fn the_display_says_how_far_the_gate_is_open() {
+    for (open, shown) in [(0.0, ResponseMotion::LEAST), (0.5, 0.5)] {
+        let mut module = gate(&[(LowPassGate::OPEN, open)]);
+        let zeros = vec![0.0; frames(1.0)];
+        run_gate(&mut module, &zeros, &zeros, &zeros);
+        let mut read = [0.0];
+        module.displays(&mut read);
+        assert!((read[0] - shown).abs() < 1e-3, "{open}: {read:?}");
+    }
+}

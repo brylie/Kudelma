@@ -283,7 +283,7 @@ fn guide(
 /// beat line, a shell's edge, or a hi-hat's top plate.
 fn lined(value: &FaceValue) -> bool {
     match &value.picture {
-        FacePicture::Response | FacePicture::Phase | FacePicture::Fan(_) => true,
+        FacePicture::Response | FacePicture::Phase | FacePicture::Moving(_) | FacePicture::Fan(_) => true,
         FacePicture::Body(picture) => {
             picture.bells.is_none()
                 && !matches!(

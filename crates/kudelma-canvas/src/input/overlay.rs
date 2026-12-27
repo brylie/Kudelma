@@ -228,6 +228,7 @@ impl CanvasModel<'_> {
             }
             (
                 crate::face::FacePicture::Response
+                | crate::face::FacePicture::Moving(_)
                 | crate::face::FacePicture::Phase
                 | crate::face::FacePicture::TimeTrace
                 | crate::face::FacePicture::Split(_)
@@ -353,7 +354,8 @@ impl CanvasModel<'_> {
                         .flatten()
                         .any(|port| port.module == module.id && port.output && port.index == curve.output);
                     let handles_sit_here = index == 0 && !value.handles.is_empty();
-                    if on_row || (has_focus && handles_sit_here) {
+                    // A sweep's curve is not where its settings are.
+                    if !value.picture.is_swept() && (on_row || (has_focus && handles_sit_here)) {
                         overlay
                             .shapes
                             .extend(crate::face::emphasis(&layout, value, curve, self.style));
