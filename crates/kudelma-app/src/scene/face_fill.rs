@@ -4,6 +4,8 @@
 
 use super::*;
 
+mod level_curve;
+
 /// Each parameter's modulation reaches, by module and parameter, as
 /// `crate::modulation::reaches` gives them.
 type Reaches = BTreeMap<(ModuleId, usize), Vec<crate::modulation::Reach>>;
@@ -1086,6 +1088,7 @@ pub(super) fn modulated(
     Some(match face.draws {
         kudelma_core::FaceDraw::Contour(draw) => crate::faces::contour::live_points(draw, set, live),
         kudelma_core::FaceDraw::Transfer(draw) => crate::faces::transfer::live_points(draw, set, live),
+        kudelma_core::FaceDraw::LevelCurve(draw) => crate::faces::level_curve::live_points(&draw, set, live),
         kudelma_core::FaceDraw::Waveform(draw) => {
             let drawing =
                 crate::faces::wave::drawing(&draw, node, crate::data_widgets::drawn_of(newest, id, &draw, node));
@@ -1288,6 +1291,17 @@ pub(super) fn fill_any_face(
             fill_lit(values, controller, hierarchy, (id, node, index, face), readings);
             return;
         }
+        kudelma_core::FaceDraw::LevelCurve(draw) => {
+            let modulation = (controller, reaches, &mut *source);
+            level_curve::fill(
+                values,
+                hierarchy,
+                (id, node, index, face),
+                (&draw, readings),
+                modulation,
+            );
+            return;
+        }
         kudelma_core::FaceDraw::Transfer(draw) => {
             fill_transfer(values, hierarchy, (id, node, index, face), readings);
             let modulated = |live: &[f32]| crate::faces::transfer::live_points(draw, &node.params, live);
@@ -1355,6 +1369,26 @@ pub(super) fn fill_any_face(
         | kudelma_core::FaceDraw::TimeTrace(_)
         | kudelma_core::FaceDraw::StateSpace(_) => {}
     }
+    fill_from_reading(
+        values,
+        (controller, hierarchy),
+        shown,
+        (id, node, index, face),
+        (reduced, readings),
+        (reaches, source),
+    );
+}
+
+/// The general fill of [`fill_any_face`]: the face from its stored reading,
+/// then a running edge and a dashed curve where it has them.
+fn fill_from_reading(
+    values: &mut PanelValues,
+    (controller, hierarchy): (&Controller, &Hierarchy),
+    shown: &ShownValues,
+    (id, node, index, face): (ModuleId, &Node, usize, &'static kudelma_core::FaceSpec),
+    (reduced, readings): (Option<&FaceRanges>, &crate::faces::FaceReadings),
+    (reaches, source): (&Reaches, &mut LiveSource<'_>),
+) {
     let reading = shown.get(&(id.0, index)).map(|(stored, _, _)| *stored);
     let tempo = readings.tempo.unwrap_or_else(|| tempo_now(controller));
     let spec = face;

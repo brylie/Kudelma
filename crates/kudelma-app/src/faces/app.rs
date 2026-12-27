@@ -343,6 +343,7 @@ impl crate::App {
                 | FaceDraw::Bar(_)
                 | FaceDraw::Lamps(_)
                 | FaceDraw::Fork(_)
+                | FaceDraw::LevelCurve(_)
                 | FaceDraw::Transfer(_)
                 | FaceDraw::Slice(_)
                 | FaceDraw::Stems(_)
@@ -599,6 +600,11 @@ impl crate::App {
             FaceDraw::Fork(_) => {
                 let live = fork::live(id, widget, face, &self.face_readings());
                 line.push(fork::now_words(controller, (id, d, face), &live));
+                return Some(line.join(" "));
+            }
+            FaceDraw::LevelCurve(draw) => {
+                let live = level_curve::live(controller, (id, node, widget, face), &draw, &self.face_readings());
+                line.push(level_curve::live_words(&draw, &node.params, live.as_ref()));
                 return Some(line.join(" "));
             }
             FaceDraw::Transfer(_) => {

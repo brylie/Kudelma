@@ -3712,7 +3712,7 @@
       "reduced": {
         "$type": "dimension",
         "$value": { "value": 7.5, "unit": "px" },
-        "$description": "Port labels at least this on screen: the Reduced step. Under it, the header-and-jacks step.",
+        "$description": "Port labels at least this on screen: the Reduced step of a panel that is edited, which has the header-and-jacks step under it. A patch opens no farther out than this either.",
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
@@ -3736,6 +3736,130 @@
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
+          }
+        }
+      }
+    },
+    "far": {
+      "$description": "How a tile is drawn far out.",
+      "tiles": {
+        "$type": "number",
+        "$value": 0.34,
+        "$description": "Under this zoom a tile shows its icon in place of its parts.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "names": {
+        "$type": "number",
+        "$value": 0.22,
+        "$description": "Under this zoom a tile's name is left out too.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "name": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "The least size of a module's name on screen, in a header too.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "name_least": {
+        "$type": "dimension",
+        "$value": { "value": 9, "unit": "px" },
+        "$description": "The least size of a far name that has no room of its own under its tile and is too long for the tile.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "name_line": {
+        "$type": "dimension",
+        "$value": { "value": 14, "unit": "px" },
+        "$description": "The height of one line of a name.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "icon": {
+        "$type": "dimension",
+        "$value": { "value": 32, "unit": "px" },
+        "$description": "The largest side of the icon.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "icon_least": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "The least side of an icon that shares its tile with a name: in a tile too low for that, the name stands under the tile.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "icon_stroke": {
+        "$type": "dimension",
+        "$value": { "value": 2.4, "unit": "px" },
+        "$description": "The width of the icon's stroke at its largest side.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "pad": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The room round the icon and the name inside the tile.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "gap": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The gap between the icon and the name.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "box_pad": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The room round a name's words on its own box.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "box_radius": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The corners of that box.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "radius"
           }
         }
       }
@@ -9925,6 +10049,105 @@
         }
       }
     },
+    "level_curve": {
+      "$description": "The level curve in a port row (module-faces.md, The level curve in a port row).",
+      "width": {
+        "$type": "dimension",
+        "$value": { "value": 92, "unit": "px" },
+        "$description": "The well's greatest width. It never reaches the port's own half.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "edge": {
+        "$type": "dimension",
+        "$value": { "value": 10, "unit": "px" },
+        "$description": "The room between the well and the tile's edge, where the output's jack is.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "clear": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The room between the well and what the knob under it draws.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "least": {
+        "$description": "The least size of the well that shows the curve.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 60, "unit": "px" },
+          "$description": "The least size of the well that shows the curve.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 30, "unit": "px" },
+          "$description": "The least size of the well that shows the curve.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "inset": {
+        "$description": "The room between the well's sides and the plot, then between its top and bottom and the plot, so a dot at an end stays inside.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 5, "unit": "px" },
+          "$description": "The room between the well's sides and the plot, then between its top and bottom and the plot, so a dot at an end stays inside.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 4, "unit": "px" },
+          "$description": "The room between the well's sides and the plot, then between its top and bottom and the plot, so a dot at an end stays inside.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "fill": {
+        "$type": "number",
+        "$value": 0.16,
+        "$description": "How strongly the area under the curve shows, as a share of the curve's colour.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "dot": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "A voice's dot, across.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      }
+    },
     "parts_meter": {
       "$description": "The mid and side meter (module-faces.md, The mid and side meter).",
       "well": {
@@ -11530,26 +11753,6 @@
       "$extensions": {
         "org.kudelma": {
           "kind": "size"
-        }
-      }
-    },
-    "apart_column": {
-      "$type": "dimension",
-      "$value": { "value": 40, "unit": "px" },
-      "$description": "The extra space between two columns of icons view whose modules stand apart on the canvas (zoom-to-icons.md, rule 2).",
-      "$extensions": {
-        "org.kudelma": {
-          "kind": "spacing"
-        }
-      }
-    },
-    "apart_row": {
-      "$type": "dimension",
-      "$value": { "value": 44, "unit": "px" },
-      "$description": "The same between two rows.",
-      "$extensions": {
-        "org.kudelma": {
-          "kind": "spacing"
         }
       }
     },

@@ -67,9 +67,16 @@ impl Camera {
     }
 
     /// Zooms by `factor`, keeping the world point under `screen` in place.
+    /// A step that would pass the farthest or the closest zoom does nothing:
+    /// cut short, the step back would not give the same view (zoom.md,
+    /// rule 2).
     pub fn zoom_at(&mut self, screen: Point, factor: f32) {
         let anchor = self.to_world(screen);
-        self.zoom = (self.zoom * factor).clamp(self.zoom.min(MIN_ZOOM), MAX_ZOOM);
+        let zoom = self.zoom * factor;
+        if (factor < 1.0 && zoom < MIN_ZOOM) || (factor > 1.0 && zoom > MAX_ZOOM) {
+            return;
+        }
+        self.zoom = zoom;
         self.origin = Point::new(anchor.x - screen.x / self.zoom, anchor.y - screen.y / self.zoom);
     }
 

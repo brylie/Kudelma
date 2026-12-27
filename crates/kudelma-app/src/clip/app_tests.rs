@@ -321,10 +321,10 @@ fn a_reset_of_one_meter_keeps_a_clip_on_another() {
     assert_eq!(drawn(&ui, second), (true, "+6.0 dB".to_string()));
 }
 
-/// Far out the canvas shows icons view, where neither the light nor the
-/// readout is drawn, so a click or a double-click on the meter's icon only
-/// selects the module. The light may be the only record of a clip, because
-/// no probe runs out there (zoom-to-icons.md).
+/// Far out neither the light nor the readout is drawn, so a click on the
+/// meter's tile only selects the module, and a double-click only goes to it.
+/// The light may be the only record of a clip, because no probe runs out
+/// there (zoom.md).
 #[test]
 fn far_zoom_clicks_clear_nothing() {
     let (mut ui, meter) = with_meter();
@@ -338,19 +338,15 @@ fn far_zoom_clicks_clear_nothing() {
             ))],
         );
     }
-    let _ = ui.wake_after(kudelma_canvas::ICONS_MOVE * 2);
-    assert!(ui.app().session.icons.shown, "far out: icons view");
-    let map = ui.app().session.icons.map.clone().expect("the map");
-    let view = ui.canvas();
-    let icon = map.icon(meter).expect("the meter's icon");
-    let at = view.icon_to_window(icon.square).expect("icons view's camera").center();
+    assert!(ui.app().session.far.shown, "far out");
+    let tile = ui.app().session.scene.module(meter).expect("the meter").bounds();
+    let at = ui.canvas().rect_to_window(tile).center();
     click(&mut ui, at);
     assert_eq!(ui.app().session.selection, [meter].into());
     assert_eq!(drawn(&ui, meter), (true, "+6.0 dB".to_string()), "a click");
     let _ = ui.wake_after(std::time::Duration::from_secs(1));
     click(&mut ui, at);
     click(&mut ui, at);
-    let _ = ui.wake_after(kudelma_canvas::ICONS_MOVE * 2);
     assert_eq!(drawn(&ui, meter), (true, "+6.0 dB".to_string()), "a double-click");
 }
 

@@ -2,7 +2,7 @@
 
 use super::{hex, hexa};
 use crate::{
-    Badge, Bands, Cable, Canvas, CanvasText, ClockMark, Controls, Detail, FocusGlow, FocusShape, Hover, Jack,
+    Badge, Bands, Cable, Canvas, CanvasText, ClockMark, Controls, Detail, Far, FocusGlow, FocusShape, Hover, Jack,
     JoinButton, Knob, Map, ModulationLines, PanelEdit, Ring, RowHover, SelectPopup, Selection, Shadow, Tile,
     TraceLines, TypedField,
 };
@@ -109,6 +109,20 @@ pub(crate) const CANVAS: Canvas = Canvas {
         reduced: 7.5,
         title: 6.5,
         icon: 8.0,
+    },
+    far: Far {
+        tiles: 0.34,
+        names: 0.22,
+        name: 12.0,
+        name_least: 9.0,
+        name_line: 14.0,
+        icon: 32.0,
+        icon_least: 12.0,
+        icon_stroke: 2.4,
+        pad: 3.0,
+        gap: 2.0,
+        box_pad: 2.0,
+        box_radius: 2.0,
     },
     header_pad: 12.0,
     header_icon_gap: 6.0,

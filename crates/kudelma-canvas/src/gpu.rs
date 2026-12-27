@@ -541,7 +541,7 @@ impl Geometry {
     /// tiles that draw their port rows, and the bars of the titles drawn
     /// too small to read, `titles` true. Ranges that meet are joined.
     pub fn bars(&self, step: crate::Detail, titles: bool, full: Option<u32>) -> Vec<std::ops::Range<u32>> {
-        let rows = |id: u32| step != crate::Detail::HeaderAndJacks || Some(id) == full;
+        let rows = |id: u32| step.has_parts() || Some(id) == full;
         let mut out: Vec<std::ops::Range<u32>> = Vec::new();
         let mut add = |range: &std::ops::Range<u32>| {
             if range.is_empty() {

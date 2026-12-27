@@ -66,11 +66,6 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "the rate a module sheet's test run plays at: a signal",
     ),
     behaviour(
-        "crates/kudelma-app/src/module_sheet.rs",
-        "HEADER_SHARE",
-        "how far below the Reduced step a module sheet looks: the camera",
-    ),
-    behaviour(
         "crates/kudelma-app/src/module_sheet/cases.rs",
         "E5",
         "the note a filter's sheet holds, to show Key track: a signal",
@@ -502,12 +497,6 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "REPEAT_STOP",
         "one stop of a step's repeat as a cell's value: the data's range",
     ),
-    // Zoom to icons: the gap between the two edges.
-    behaviour(
-        "crates/kudelma-canvas/src/input/icons.rs",
-        "BACK_IN",
-        "how much farther in than the way out the zoom must go to leave icons view: a gesture",
-    ),
     // #1352: the voice fan.
     behaviour(
         "crates/kudelma-app/src/faces/fan.rs",
@@ -518,6 +507,11 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "crates/kudelma-app/src/faces/fan.rs",
         "LEAST",
         "the shortest of Voice Spread's axes, as a share of the control's range: measuring",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/level_curve.rs",
+        "LEAST",
+        "the least level at which a voice sounds, so it has a dot: measuring",
     ),
     // #1352: the pitch line.
     behaviour(

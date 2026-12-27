@@ -6,7 +6,7 @@
 
 use super::marks;
 use crate::curve_view::{CurveData, CurveLayout};
-use crate::input::{CanvasInput, CanvasModel, Detail, Overlay};
+use crate::input::{CanvasInput, CanvasModel, Overlay};
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
 
@@ -85,7 +85,7 @@ impl CanvasModel<'_> {
             return;
         };
         for ((module, widget), x) in values.curve_positions() {
-            if self.scene.module(module).is_none() || self.steps(state).of(module) == Detail::HeaderAndJacks {
+            if self.scene.module(module).is_none() || !self.steps(state).of(module).has_parts() {
                 continue;
             }
             let Some((_, layout, data)) = self.curve_parts(module, widget) else {

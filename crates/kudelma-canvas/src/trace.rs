@@ -421,7 +421,7 @@ impl TraceGeometry {
             let full = match steps.of(module.id) {
                 crate::Detail::Full => true,
                 crate::Detail::Reduced => false,
-                crate::Detail::HeaderAndJacks => continue,
+                crate::Detail::Far | crate::Detail::HeaderAndJacks => continue,
             };
             for (index, widget) in module.panel.widgets.iter().enumerate() {
                 if !widget.kind.draws_a_trace() {

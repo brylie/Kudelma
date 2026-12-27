@@ -11,7 +11,7 @@ use super::marks;
 use crate::controls::GridPlaying;
 use crate::data_view::{GridData, GridPlace, GridView, keys, ring};
 use crate::gpu::Arc as ArcShape;
-use crate::input::{CanvasInput, CanvasModel, Detail, Overlay};
+use crate::input::{CanvasInput, CanvasModel, Overlay};
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
 
@@ -223,7 +223,7 @@ impl CanvasModel<'_> {
         // Only the grids that have a playing step, and of those only the
         // ones this scene draws: the Panel pane's has one tile.
         for ((module, widget), playing) in values.grids_playing() {
-            if self.scene.module(module).is_none() || self.steps(state).of(module) == Detail::HeaderAndJacks {
+            if self.scene.module(module).is_none() || !self.steps(state).of(module).has_parts() {
                 continue;
             }
             let Some((view, place, data)) = self.grid_parts(module, widget) else {

@@ -16,7 +16,7 @@ mod type_scale;
 
 pub use buttons::{ButtonRole, ButtonState, Buttons};
 pub use canvas::{
-    Badge, Bands, Cable, Canvas, CanvasText, ClockMark, Controls, Detail, FocusGlow, FocusShape, Hover, Jack,
+    Badge, Bands, Cable, Canvas, CanvasText, ClockMark, Controls, Detail, Far, FocusGlow, FocusShape, Hover, Jack,
     JoinButton, Knob, Map, ModulationLines, PanelEdit, Ring, RowHover, SelectPopup, Selection, Tile, TraceLines,
     TypedField,
 };
@@ -26,9 +26,9 @@ pub use chrome::{
 };
 pub use faces::{
     CurveLines, CutoffLine, FaceBar, FaceBody, FaceChain, FaceContour, FaceCurve, FaceFan, FaceFork, FaceHandle,
-    FaceKeys, FaceLamp, FaceLegend, FaceLevels, FaceLine, FaceMinimums, FaceNotes, FaceParts, FacePartsMeter,
-    FacePortMeter, FaceRing, FaceRows, FaceSlice, FaceSplits, FaceStack, FaceState, FaceStems, FaceTaps, FaceTrace,
-    FaceVoices, FaceWell, Faces,
+    FaceKeys, FaceLamp, FaceLegend, FaceLevelCurve, FaceLevels, FaceLine, FaceMinimums, FaceNotes, FaceParts,
+    FacePartsMeter, FacePortMeter, FaceRing, FaceRows, FaceSlice, FaceSplits, FaceStack, FaceState, FaceStems,
+    FaceTaps, FaceTrace, FaceVoices, FaceWell, Faces,
 };
 pub use icons::Icons;
 pub use picture::Picture;
