@@ -41,6 +41,7 @@ mod follows_the_bar;
 mod gate_lamps;
 mod gate_thresholds;
 mod hot_patch;
+mod join;
 mod keyboard;
 mod live_changes;
 mod markov_learner;

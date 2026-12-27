@@ -422,9 +422,13 @@ pub struct PanelValues {
     /// field face).
     field_live: HashMap<(u32, usize), crate::FieldLive>,
     bar_live: HashMap<(u32, usize), crate::BarLive>,
+    /// The gap each trace that follows a clock says.
+    gap_live: HashMap<(u32, usize), crate::time_trace::Gap>,
     /// How lit each lamp column's cells are now (module-faces.md, The lamp
     /// column).
     lamps_live: HashMap<(u32, usize), crate::LampsLive>,
+    /// Each voice's level on a level curve.
+    levels_live: HashMap<(u32, usize), crate::LevelsLive>,
     /// What each face of voice cells shows now, by module and widget.
     voices_live: HashMap<(u32, usize), crate::VoicesLive>,
     /// What each face of part cells shows now, by module and widget.
@@ -500,7 +504,9 @@ impl PanelValues {
             circle_live: HashMap::new(),
             field_live: HashMap::new(),
             bar_live: HashMap::new(),
+            gap_live: HashMap::new(),
             lamps_live: HashMap::new(),
+            levels_live: HashMap::new(),
             voices_live: HashMap::new(),
             parts_live: HashMap::new(),
             slice_live: HashMap::new(),
@@ -1236,11 +1242,17 @@ impl ControlGeometry {
                         // down mark (panel-widgets.md, App list).
                         if !opens_nothing(widget) {
                             let controls = &style.canvas.controls;
-                            let arrow_x = box_rect.x + box_rect.width - controls.arrow_inset;
-                            let centre = Point::new(arrow_x + controls.arrow[0] * 0.5, box_rect.center_y());
+                            let end = box_rect.x + box_rect.width;
+                            // A row's list is narrow, so its mark is smaller
+                            // and nearer the edge.
+                            let (x, base) = match widget.kind.list_lane() {
+                                Some(_) => (end - controls.lane_list_text[1] * 0.5, controls.lane_list_arrow),
+                                None => (end - controls.arrow_inset + controls.arrow[0] * 0.5, controls.arrow[0]),
+                            };
+                            let centre = Point::new(x, box_rect.center_y());
                             // A plain triangle: three stacked strokes read as
                             // a filter sign at 200%.
-                            shapes.extend(triangle(centre, Pointing::Down, controls.arrow[0], style));
+                            shapes.extend(triangle(centre, Pointing::Down, base, style));
                         }
                     }
                     WidgetViewKind::TwoWay { .. } => {

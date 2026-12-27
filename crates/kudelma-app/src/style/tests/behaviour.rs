@@ -28,6 +28,12 @@ const fn behaviour(file: &'static str, name: &'static str, reason: &'static str)
 
 /// Every behaviour constant, in blocks by the issue that listed it.
 pub(super) const BEHAVIOUR: &[Behaviour] = &[
+    // Joining two modules (join.md).
+    behaviour(
+        "crates/kudelma-canvas/src/input/join.rs",
+        "APART",
+        "how far apart two tiles still offer a join, in grid units: a gesture",
+    ),
     // #942: the list as the literal rule found the code.
     behaviour(
         "crates/kudelma-app/src/bench.rs",
@@ -513,6 +519,11 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "LEAST",
         "the shortest of Voice Spread's axes, as a share of the control's range: measuring",
     ),
+    behaviour(
+        "crates/kudelma-app/src/faces/level_curve.rs",
+        "LEAST",
+        "the least level at which a voice sounds, so it has a dot: measuring",
+    ),
     // #1352: the pitch line.
     behaviour(
         "crates/kudelma-app/src/faces/pitch_line.rs",
@@ -664,6 +675,41 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "crates/kudelma-canvas/src/face/body.rs",
         "WAY",
         "where the hand's way lies under a shell, as a share of the plot: the picture's own shape, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/body/bar.rs",
+        "LINE",
+        "where a struck bar lies in its plot, as a share: the picture's shape",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/body/bar.rs",
+        "REACH",
+        "the widest swing as a share of the plot: what the picture means",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/body/bar.rs",
+        "FULL",
+        "how an arch rises along a bar: the picture's shape",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/body/bar.rs",
+        "APART",
+        "how far under a bar its tube stands, as a share of the plot: the picture's shape",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/body/bar.rs",
+        "DISC_TALL",
+        "how round a tube's disc looks from the side: the picture's shape",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/mallet.rs",
+        "SINKS_MOST",
+        "how much of a thin bar a head may cover, as a share: the picture's shape",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/module_sheet/cases/struck.rs",
+        "STROKE",
+        "how long a sheet's drum plays, in seconds, to show it just after a stroke",
     ),
     behaviour(
         "crates/kudelma-canvas/src/face/bells.rs",

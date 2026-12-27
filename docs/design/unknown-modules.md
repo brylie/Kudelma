@@ -79,7 +79,7 @@ A module is unknown when its `kind` (`"id@version"`) is not in this build's regi
 
 ## Out of scope
 
-- Unknown parameters or ports on a known module. A known module that gained a parameter in a newer build would keep its version (`@1`) only if the change is compatible; that rule belongs to the patch migration work that starts with the first release (FR-FILE-02, ADR-0008).
+- Unknown parameters or ports on a known module. A known module that gained a parameter in a newer build would keep its version (`@1`) only if the change is compatible; a change that is not needs an [upgrade step](patch-upgrades.md).
 - Saying where a missing module comes from or how to get it (FR-SHARE-02, M4).
 - Placeholders in exported plugins and the web runtime. The export spec decides what an export does with them.
 - Showing unknown modules in the module browser. Only modules this build has are listed.

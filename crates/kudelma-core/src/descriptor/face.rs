@@ -11,6 +11,7 @@ mod fan;
 mod field;
 mod fork;
 mod lamps;
+mod level_curve;
 mod notes;
 mod parts;
 mod pitch_line;
@@ -22,6 +23,7 @@ mod split;
 mod splits;
 mod state;
 mod stems;
+mod struck_bar;
 mod sweep;
 mod taps;
 mod trace;
@@ -32,6 +34,7 @@ pub use fan::{FanDraw, VoiceFan};
 pub use field::FieldDraw;
 pub use fork::ForkDraw;
 pub use lamps::{LampCells, LampLit, LampWords, LampsDraw};
+pub use level_curve::LevelCurveDraw;
 pub use notes::{NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput};
 pub use parts::{MAX_PARTS, PartCells, PartsDraw};
 pub use pitch_line::{PitchJoin, PitchLine, PitchLineDraw, PitchLineInput};
@@ -50,6 +53,7 @@ pub use state::{
     StateNow, StatePath, StatePlace, StateRule, StateRun, StateShape, StateView,
 };
 pub use stems::{MAX_TONES, StemTones, StemsDraw, StemsState, Tone};
+pub use struck_bar::{StruckBar, UnderBar};
 pub use sweep::SweepDraw;
 pub use taps::{ChoicePlace, Stem, StemKind, Tail, TapsPicture, TapsStems, TapsSweep};
 pub use trace::{
@@ -103,6 +107,10 @@ pub enum FaceKind {
     /// can go, as a path that forks, with the way taken lit
     /// (module-faces.md, The fork form).
     Fork,
+    /// The Transfer curve archetype in its port row form: how a level sets
+    /// the loudness, beside the input it comes in at (module-faces.md, The
+    /// level curve in a port row).
+    LevelCurve,
     /// The Event lanes archetype in its voice form: a cell for each voice a
     /// module sees (module-faces.md, The voice cells).
     Voices,
@@ -173,6 +181,7 @@ impl FaceKind {
             Self::Bar => "bar",
             Self::Lamps => "lamp column",
             Self::Fork => "fork",
+            Self::LevelCurve => "level curve",
             Self::Voices => "voice cells",
             Self::Parts => "part cells",
             Self::Fan => "voice fan",
@@ -463,9 +472,6 @@ pub enum RingForm {
         /// True when the phase is the transport's, so the line says where
         /// it comes from: "from the transport" (Clock).
         from_transport: bool,
-        /// The gate output that is low while the phase stands still, so the
-        /// line says "Stopped." (Clock to Phase).
-        running: Option<&'static str>,
         /// The phase input whose cable the module follows. While it has
         /// one, a thin ring outside shows the phase that comes in (Phase
         /// Generator).
@@ -555,12 +561,11 @@ impl RingForm {
         }
     }
 
-    /// Every output it reads: its phase, or each runner's, and the gate that
-    /// says whether it runs.
+    /// Every output it reads: its phase, or each runner's.
     pub fn outputs(&self) -> Vec<&'static str> {
         match *self {
             Self::Runners { outputs, .. } => outputs.to_vec(),
-            _ => self.output().into_iter().chain(self.running()).collect(),
+            _ => self.output().into_iter().collect(),
         }
     }
 
@@ -572,14 +577,6 @@ impl RingForm {
             Self::Ratio { turn, .. } => vec![turn],
             Self::Split { parts_now, .. } => vec![parts_now],
             Self::Runners { fired, together, .. } => fired.into_iter().chain([together]).collect(),
-        }
-    }
-
-    /// The gate output that says whether its phase runs, if it has one.
-    pub fn running(&self) -> Option<&'static str> {
-        match *self {
-            Self::One { running, .. } => running,
-            _ => None,
         }
     }
 }
@@ -776,8 +773,8 @@ pub enum FaceDraw {
         /// The display value of where the hand or the stick is, from 0 at the
         /// left to 1 at the right, on a module that a hand moves.
         moves: Option<&'static str>,
-        /// The parameter of the mallet, which the ring round the handle
-        /// shows, on a module that has a handle and a mallet.
+        /// The parameter of the mallet, which its head shows, or on a string
+        /// the ring round the handle, on a module that has a mallet.
         hardness: Option<&'static str>,
         /// The words at its corner, by the module's parameters.
         words: fn(&[f32]) -> BodyWords,
@@ -799,6 +796,10 @@ pub enum FaceDraw {
     /// row to two outputs' rows, with the way taken lit (module-faces.md,
     /// The fork form).
     Fork(ForkDraw),
+    /// How the level at an input sets the loudness, in the empty half of
+    /// that input's port row, with a dot for each voice (module-faces.md,
+    /// The level curve in a port row).
+    LevelCurve(LevelCurveDraw),
     /// A cell for each voice the module sees: which are held, and which go
     /// to its output (module-faces.md, The voice cells).
     Voices(VoicesDraw),
@@ -1098,13 +1099,34 @@ pub enum BarDraw {
         /// means the last. `None` for a plain count.
         fires: Option<&'static str>,
     },
+    /// The bars of a span, a box for each, from Phase Span (module-faces.md,
+    /// The bars of a span).
+    Span {
+        /// The display value of the bars played so far, or
+        /// [`BarDraw::WAITS`] or [`BarDraw::DONE`].
+        place: &'static str,
+        /// The display value of how many bars the span that plays has,
+        /// which modulation and a run already started can make another
+        /// number than the set one.
+        now: &'static str,
+        /// The display value that is 1 while the transport runs.
+        running: &'static str,
+        /// The whole-number parameter that says how many bars there are.
+        bars: &'static str,
+    },
 }
 
 impl BarDraw {
+    /// The place of a span that waits for its start.
+    pub const WAITS: f32 = -1.0;
+
+    /// The place of a span that ran once and is over.
+    pub const DONE: f32 = -2.0;
+
     /// The display value of the transport's place, if it draws one.
     pub const fn place(&self) -> Option<&'static str> {
         match self {
-            Self::Transport { place, .. } => Some(place),
+            Self::Transport { place, .. } | Self::Span { place, .. } => Some(place),
             Self::Steps { .. } => None,
         }
     }
@@ -1113,7 +1135,7 @@ impl BarDraw {
     pub const fn beat(&self) -> Option<&'static str> {
         match self {
             Self::Transport { beat, .. } => *beat,
-            Self::Steps { .. } => None,
+            Self::Steps { .. } | Self::Span { .. } => None,
         }
     }
 
@@ -1124,6 +1146,7 @@ impl BarDraw {
         match self {
             Self::Transport { beat, .. } => *beat,
             Self::Steps { step, .. } => Some(step),
+            Self::Span { .. } => None,
         }
     }
 }
@@ -1171,6 +1194,8 @@ pub enum BodyWords {
 pub enum BodyShape {
     /// A bar free at both ends, over two cords.
     Bar,
+    /// A struck bar seen from the side, as its instrument makes it.
+    Struck(StruckBar),
     /// A tube hung by its top.
     Tube,
     /// A bowl on its foot.
@@ -1183,6 +1208,8 @@ pub enum BodyShape {
     Skin {
         /// Whether wires lie under it, as a snare drum's do.
         wires: bool,
+        /// Whether a bare hand plays it, so its mallet has no stick.
+        hand: bool,
     },
     /// A closed shell that a hand shakes, with beads in it.
     Shell {
@@ -1280,6 +1307,22 @@ impl Default for ChainState {
 }
 
 impl FaceDraw {
+    /// True for a face the keys can land on: all but a level curve, which has
+    /// nothing for them to do that the knob under it does not
+    /// (module-faces.md, A face as a focus stop).
+    pub const fn takes_focus(&self) -> bool {
+        !matches!(self, Self::LevelCurve(_))
+    }
+
+    /// True for a face that stands on its ports' rows, so it has no width
+    /// and no height on the panel's grid.
+    pub const fn stands_on_port_rows(&self) -> bool {
+        matches!(
+            self,
+            Self::Lamps(_) | Self::Fork(_) | Self::Parts(_) | Self::LevelCurve(_)
+        )
+    }
+
     /// The face's title band, in grid units from its top: the only place a
     /// control may stand on a face, and its plot starts below it. 0 for a
     /// face with none (module-faces.md, The title band).
@@ -1299,6 +1342,7 @@ impl FaceDraw {
             | Self::Bar(_)
             | Self::Lamps(_)
             | Self::Fork(_)
+            | Self::LevelCurve(_)
             | Self::Voices(_)
             | Self::Parts(_)
             | Self::Fan(_)
@@ -1335,6 +1379,7 @@ impl FaceSpec {
             | FaceDraw::Bar(_)
             | FaceDraw::Lamps(_)
             | FaceDraw::Fork(_)
+            | FaceDraw::LevelCurve(_)
             | FaceDraw::Voices(_)
             | FaceDraw::Parts(_)
             | FaceDraw::Fan(_)
@@ -1394,6 +1439,7 @@ impl FaceSpec {
             | FaceDraw::Bar(_)
             | FaceDraw::Lamps(_)
             | FaceDraw::Fork(_)
+            | FaceDraw::LevelCurve(_)
             | FaceDraw::Voices(_)
             | FaceDraw::Parts(_)
             | FaceDraw::Fan(_)

@@ -86,6 +86,9 @@ crate::group! {
         circle: (FaceCircle),
         /// The stereo field face (module-faces.md, The stereo field face).
         field: (FaceField),
+        /// The level curve in a port row (module-faces.md, The level curve in
+        /// a port row).
+        level_curve: (FaceLevelCurve),
         /// The mid and side meter (module-faces.md, The mid and side meter).
         parts_meter: (FacePartsMeter),
         /// The voice cells (module-faces.md, The voice cells).
@@ -464,6 +467,17 @@ crate::group! {
         /// share of `surfaces.text_dim`: 3:1 or more on the well, so every
         /// state of the ring reads. The hardest shows it whole.
         mallet: Ratio,
+        /// A wooden bar's fill: decoration, as its outline is `text`.
+        wood: Colour,
+        /// The radius of a mallet's head: the softest's, then the hardest's.
+        head: [Size; 2],
+        /// How full the softest head is, as a share of `surfaces.text_dim`:
+        /// decoration, as its edge shows whole. The hardest is all `text`.
+        head_soft: Ratio,
+        /// A mallet's stick, and a bar's tube, disc, and supports.
+        stick: Stroke,
+        /// How long a stick is beside a bar, from its head.
+        stick_long: Size,
     }
 }
 
@@ -476,6 +490,30 @@ crate::group! {
         /// The ring in the well's colour round the dot, which keeps it clear
         /// of the line and a handle under it.
         dot_edge: Stroke,
+    }
+}
+
+crate::group! {
+    /// The level curve in the empty half of a port row (module-faces.md, The
+    /// level curve in a port row).
+    pub struct FaceLevelCurve {
+        /// The well's greatest width. It never reaches the port's own half.
+        width: Size,
+        /// The room between the well and the tile's edge, where the output's
+        /// jack is.
+        edge: Size,
+        /// The room between the well and what the knob under it draws.
+        clear: Size,
+        /// The least size of the well that shows the curve.
+        least: [Size; 2],
+        /// The room between the well's sides and the plot, then between its
+        /// top and bottom and the plot, so a dot at an end stays inside.
+        inset: [Size; 2],
+        /// How strongly the area under the curve shows, as a share of the
+        /// curve's colour.
+        fill: Ratio,
+        /// A voice's dot, across.
+        dot: Size,
     }
 }
 
@@ -789,6 +827,9 @@ crate::group! {
         /// The narrowest a pulse's cell may be for its row to have handles:
         /// closer pulses could not be told apart under a pointer.
         handle_cell: Size,
+        /// The narrowest bar of a span that fills up to a white line; a
+        /// narrower one, which the line would hide, turns white.
+        wide: Size,
     }
 }
 
@@ -834,6 +875,8 @@ crate::group! {
         /// How strongly the span an output can reach is filled: fainter
         /// than a zone (`faces.line.zone_alpha`).
         span_alpha: Ratio,
+        /// The white dot at what comes out now.
+        now: Size,
     }
 }
 

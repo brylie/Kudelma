@@ -379,6 +379,12 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
             } else {
                 NameSide::Above
             });
+            // A list that says what a grid's row is for has the row's number.
+            let kind = if w.kind == WidgetKind::Select {
+                kind.in_lane(crate::row_types::list_lane(d, w.bind()))
+            } else {
+                kind
+            };
             let (label, hover) = if matches!(w.kind, WidgetKind::Keys { .. } | WidgetKind::Crossings { .. }) {
                 // No caption and no hover text of the whole: the name on the
                 // C key says where the keys are, and a crossing grid's
@@ -1201,22 +1207,16 @@ fn update_live_shapes(
                 // A bell's beat at the played Beats, dashed over the set
                 // line by the overlay: a live value, which builds no tile
                 // again (module-faces.md, The bells form, The beat).
-                // A shaken shell's size at the played Size, the same way
-                // (module-faces.md, The body form, A shaken shell).
+                // A shaken shell's size and a tube's disc, the same way
+                // (module-faces.md, The body form).
                 if let kudelma_core::FaceDraw::Body { .. } = face.draws {
-                    let played = crate::faces::body::played_rate(face, node, live);
-                    let size = crate::faces::body::played_size(face, node, live);
                     let tiles = hierarchy.slot_of_part(id).map(|slot| slot.0).into_iter().chain([id.0]);
                     for tile in tiles {
-                        if let Some(now) = values
-                            .body_live(tile, index)
-                            .filter(|now| now.played != played || now.size != size)
-                        {
-                            let next = kudelma_canvas::BodyLive {
-                                played,
-                                size,
-                                ..now.clone()
-                            };
+                        let Some(now) = values.body_live(tile, index) else {
+                            continue;
+                        };
+                        let next = crate::faces::body::with_played(now, face, node, live);
+                        if *now != next {
                             values.set_body_live(tile, index, next);
                         }
                     }
@@ -1267,6 +1267,7 @@ fn set_contour_live_shape(
     let shown = match next.face.as_mut().map(|f| &mut f.picture) {
         Some(kudelma_canvas::FacePicture::Contour(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Transfer(picture)) => &mut picture.live,
+        Some(kudelma_canvas::FacePicture::LevelCurve(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Wave(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Taps(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::StateSpace(picture)) => &mut picture.live,
@@ -1416,6 +1417,7 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | kudelma_core::FaceDraw::Bar(_)
                     | kudelma_core::FaceDraw::Lamps(_)
                     | kudelma_core::FaceDraw::Fork(_)
+                    | kudelma_core::FaceDraw::LevelCurve(_)
                     | kudelma_core::FaceDraw::Voices(_)
                     | kudelma_core::FaceDraw::Parts(_)
                     | kudelma_core::FaceDraw::Fan(_)
@@ -2736,6 +2738,7 @@ pub fn build_with_clock(
                         &node.params,
                         controller.last_report().width(OutputRef { module: id, port }),
                     )
+                    .sending(d.lane_sends(port, &node.params))
                 })
                 .collect();
             if let Some(unknown) = &node.unknown {

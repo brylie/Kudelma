@@ -26,6 +26,7 @@ pub(crate) mod fan;
 pub(crate) mod field;
 pub(crate) mod fork;
 pub(crate) mod lamps;
+pub(crate) mod level_curve;
 mod live_curve;
 pub(crate) mod notes;
 pub(crate) mod number_line;
@@ -88,6 +89,7 @@ pub(crate) fn hover_how(d: &ModuleDescriptor, face: &FaceSpec) -> String {
         FaceDraw::Slopes(draw) => slopes::hover_how(d, draw),
         FaceDraw::Waveform(draw) => draw.note.unwrap_or("").to_string(),
         FaceDraw::Taps { .. } => taps::hover(face).unwrap_or("").to_string(),
+        FaceDraw::LevelCurve(_) => level_curve::HOVER.to_string(),
         _ => String::new(),
     }
 }
@@ -211,6 +213,9 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         ),
         // Between its ports' labels (module-faces.md, The fork form).
         FaceDraw::Fork(draw) => (fork::archetype(d, &draw), 0),
+        // No readouts: its knob stands under it (module-faces.md, The level
+        // curve in a port row).
+        FaceDraw::LevelCurve(draw) => (level_curve::archetype(d, &draw), 0),
         // No readouts: its words stand beside the plot (module-faces.md,
         // rule G8 on a transfer face), and the level form's axis ends
         // under it.
@@ -227,9 +232,12 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         // One row: what the picture shows, and how long it is
         // (module-faces.md, The note picture).
         FaceDraw::Notes(_) => (kudelma_canvas::Archetype::Notes, 1),
-        // No readouts: the knobs under it show every value
-        // (module-faces.md, The time trace).
-        FaceDraw::TimeTrace(d) => (kudelma_canvas::Archetype::TimeTrace { lane: d.has_lane() }, 0),
+        // One row where it says a clock's gap, and else no readouts: the
+        // knobs under it show every value (module-faces.md, The time trace).
+        FaceDraw::TimeTrace(d) => (
+            kudelma_canvas::Archetype::TimeTrace { lane: d.has_lane() },
+            u8::from(d.gap.is_some()),
+        ),
         FaceDraw::Split(_) => (kudelma_canvas::Archetype::Split, readout_rows(d, face, width)),
         FaceDraw::Slopes(_) => (kudelma_canvas::Archetype::Slopes, 0),
         // No readouts: it has no parameter.
@@ -687,6 +695,7 @@ pub(crate) fn value<'c>(
         FaceDraw::Bar(_) => return bar::value(d, face, node),
         FaceDraw::Lamps(_) => return lamps::value(d, face, node, patched),
         FaceDraw::Fork(_) => return fork::value(d, face, node),
+        FaceDraw::LevelCurve(draw) => return level_curve::value(d, face, &draw, node),
         FaceDraw::Transfer(_) => return transfer::value(d, face, node),
         // The module's own state picks the axis while a slice is caught,
         // which the live fill reads; with no controller here it listens.

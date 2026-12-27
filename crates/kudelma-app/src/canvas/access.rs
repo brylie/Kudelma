@@ -178,6 +178,13 @@ pub(crate) fn canvas_nodes(
     }
 }
 
+/// Adds the button that joins two modules, at `place` in the window, with
+/// a name that says which cables it makes (join.md, Words).
+pub(crate) fn join_node(name: String, place: Rect, nodes: &mut CustomNodes) {
+    let button = Access::new(Role::Button, name).action(Action::Click);
+    add(nodes, &crate::join::join_id(), button, place);
+}
+
 /// Adds the nodes of a tile's panel: its widgets, the pieces of a widget
 /// that holds several values or options, the typed value field or the choice
 /// list while one is open, and a designed panel's frames and labels, in reading order.

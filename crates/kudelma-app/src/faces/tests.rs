@@ -503,6 +503,22 @@ fn s_reads_a_face_once_per_press_into_the_status_line() {
     assert!(status_nodes(&mut ui).is_empty());
 }
 
+/// Where [`every_built_in_face_is_at_least_its_minimum_size`] counts a kind
+/// that stands on its ports' rows and has no panel size to check: a lamp
+/// column, whose cells fit their rows, a fork, between its ports' labels, part
+/// cells, beside their parts' rows, and a level curve, whose room the canvas
+/// checks (module-faces.md, The lamp column, The fork form, The part cells, The
+/// level curve in a port row).
+fn port_row_kind(kind: kudelma_core::FaceKind) -> Option<usize> {
+    match kind {
+        kudelma_core::FaceKind::Lamps => Some(11),
+        kudelma_core::FaceKind::Fork => Some(22),
+        kudelma_core::FaceKind::Parts => Some(23),
+        kudelma_core::FaceKind::LevelCurve => Some(25),
+        _ => None,
+    }
+}
+
 /// Every built-in face's area at 100% zoom is at least its kind's minimum
 /// size, a number line's under its row of notes, and a taps face on its
 /// own panel at least the size that shows its readouts, and a chain face
@@ -519,28 +535,13 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     const { assert!(kudelma_style::DARK.faces.keys.width >= kudelma_style::DARK.faces.lamp.cell) };
     // A part cell fits its part's two rows, as a pair of rows stands.
     const { assert!(kudelma_style::DARK.faces.parts.height <= 2.0 * kudelma_canvas::ROW) };
-    let mut faces = [0; 27];
+    let mut faces = [0; 28];
     for d in kudelma_modules::registry().iter() {
         let Some((index, face)) = d.face() else { continue };
         let widget = &d.panel.widgets[index];
         let (w, h) = d.widget_size(widget);
-        // A lamp column stands on its ports' rows, with no panel size: each
-        // cell fits its row, checked once above (module-faces.md, The lamp
-        // column).
-        if face.kind == kudelma_core::FaceKind::Lamps {
-            faces[11] += 1;
-            continue;
-        }
-        // So does a fork, between its ports' labels (module-faces.md, The
-        // fork form).
-        if face.kind == kudelma_core::FaceKind::Fork {
-            faces[22] += 1;
-            continue;
-        }
-        // And part cells, beside their parts' rows (module-faces.md, The
-        // part cells).
-        if face.kind == kudelma_core::FaceKind::Parts {
-            faces[23] += 1;
+        if let Some(kind) = port_row_kind(face.kind) {
+            faces[kind] += 1;
             continue;
         }
         let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
@@ -620,12 +621,15 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         "Bars, Bells, Bowed String, Cymbal, Drum, Plucked String, Shaker, and String Section"
     );
     assert_eq!(faces[6], 1, "the Envelope");
-    assert_eq!(faces[7], 3, "the Transport, the Counter, and Clock Divide");
+    assert_eq!(faces[7], 4, "the Transport, the Counter, Clock Divide, and Phase Span");
     assert_eq!(
         faces[8], 7,
         "the LFO, Phase Mirror, the Oscillator, the Additive, Wavetable, Subharmonic, and Bit Reducer"
     );
-    assert_eq!(faces[9], 5, "Compare, Slew, Sample and Hold, Random, and Multiply");
+    assert_eq!(
+        faces[9], 6,
+        "Compare, Slew, Sample and Hold, Random, Multiply, and Clock to Phase"
+    );
     assert_eq!(faces[10], 3, "the Dynamics, the Drive, and the Wave Shaper");
     assert_eq!(faces[18], 1, "the Ring Modulator");
     assert_eq!(faces[19], 1, "Noise");
@@ -652,6 +656,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     assert_eq!(faces[21], 1, "Chord");
     assert_eq!(faces[22], 1, "Chance");
     assert_eq!(faces[23], 1, "Chord Parts");
+    assert_eq!(faces[25], 1, "the Amplifier");
     // The Simple Delay's face is 5 rows, so its readouts fit under its plot.
     // The Diffuser, the one signed face, has half the plot in each half, so
     // its face is a row taller, and a column wider for both its readouts. Each panel has its Quality list under the face (delay.md,

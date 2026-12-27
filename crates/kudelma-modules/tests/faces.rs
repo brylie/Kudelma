@@ -311,9 +311,9 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 #[test]
 fn the_built_faces_match_their_archetype() {
     use kudelma_core::FaceKind::{
-        Bar, Body, Chain, ChordKeys, Circle, Contour, Fan, Field, Fork, Lamps, Notes, NumberLine, Parts, PhaseRing,
-        ResponseCurve, Rows, Slice, Slopes, Split, Splits, StateSpace, Sweep, Taps, TimeTrace, Transfer, Voices,
-        Waveform,
+        Bar, Body, Chain, ChordKeys, Circle, Contour, Fan, Field, Fork, Lamps, LevelCurve, Notes, NumberLine, Parts,
+        PhaseRing, ResponseCurve, Rows, Slice, Slopes, Split, Splits, StateSpace, Sweep, Taps, TimeTrace, Transfer,
+        Voices, Waveform,
     };
     let built = [
         (env::ENVELOPE.id, Contour),
@@ -355,10 +355,10 @@ fn the_built_faces_match_their_archetype() {
         (phase::MIRROR.id, Waveform),
         (phase::SCALE.id, PhaseRing),
         (phase::SHIFT.id, PhaseRing),
-        (phase::FROM_CLOCK.id, PhaseRing),
+        (phase::FROM_CLOCK.id, TimeTrace),
         (phase::SPLIT.id, PhaseRing),
         (phase::COUPLED.id, PhaseRing),
-        (phase::SPAN.id, PhaseRing),
+        (phase::SPAN.id, Bar),
         (clock::CLOCK.id, PhaseRing),
         (transport::TRANSPORT.id, Bar),
         (logic::COUNTER.id, Bar),
@@ -375,6 +375,7 @@ fn the_built_faces_match_their_archetype() {
         (logic::FROM_BITS.id, Lamps),
         (kudelma_modules::note::NOTE_VALUES.id, Lamps),
         (rand::CHANCE.id, Fork),
+        (level::AMP.id, LevelCurve),
         (logic::LOGIC.id, Lamps),
         (time::DELAY.id, Taps),
         (time::ALLPASS.id, Taps),
@@ -646,7 +647,6 @@ fn the_phase_rings_have_exactly_their_handles() {
         (&phase::SPLIT, &[param!(phase::SPLIT, "parts")]),
         (&phase::COUPLED, &[]),
         (&phase::SHIFT, &[param!(phase::SHIFT, "offset")]),
-        (&phase::FROM_CLOCK, &[]),
         (&clock::CLOCK, &[]),
         (&transport::TRANSPORT, &[]),
         (&gate::EUCLID, &[param!(gate::EUCLID, "rotation")]),

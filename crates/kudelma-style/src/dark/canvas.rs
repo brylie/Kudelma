@@ -2,8 +2,8 @@
 
 use super::{hex, hexa};
 use crate::{
-    Badge, Bands, Cable, Canvas, CanvasText, ClockMark, Controls, Detail, FocusShape, Hover, Jack, Knob, Map,
-    ModulationLines, PanelEdit, Ring, RowHover, SelectPopup, Selection, Shadow, Tile, TraceLines, TypedField,
+    Badge, Bands, Cable, Canvas, CanvasText, ClockMark, Controls, Detail, FocusShape, Hover, Jack, JoinButton, Knob,
+    Map, ModulationLines, PanelEdit, Ring, RowHover, SelectPopup, Selection, Shadow, Tile, TraceLines, TypedField,
 };
 use kudelma_ui_core::{Color, Weight};
 
@@ -145,6 +145,8 @@ pub(crate) const CANVAS: Canvas = Canvas {
         button_height: 32.0,
         row_box_height: 20.0,
         box_text: [12.0, 27.0],
+        lane_list_arrow: 7.0,
+        lane_list_text: [6.0, 14.0],
         box_text_narrow: 8.0,
         number_arrow: [7.0, 1.25],
         number_arrow_place: [11.0, 4.5],
@@ -335,6 +337,17 @@ pub(crate) const CANVAS: Canvas = Canvas {
         gap: 4.0,
     },
     cable: Cable { width: 2.4, min: 1.2 },
+    join: JoinButton {
+        size: [58.0, 26.0],
+        radius: 6.0,
+        edge: 1.5,
+        text: 13.0,
+        weight: Weight::Bold,
+        clear: 2.0,
+        gap: 24.0,
+        reach: 20.0,
+        names: 7.5,
+    },
     select: SelectPopup {
         row: 24.0,
         width: 124.0,
@@ -342,6 +355,9 @@ pub(crate) const CANVAS: Canvas = Canvas {
         border: 1.0,
         highlight_radius: 3.0,
         highlight_edge: 1.5,
+        text: 12.0,
+        lead: 7.0,
+        note_gap: 12.0,
         mark_column: 16.0,
         bar_radius: 1.5,
     },
@@ -372,12 +388,19 @@ pub(crate) const CANVAS: Canvas = Canvas {
         border: 1.0,
         tile_radius: 1.0,
         tile_edge: 1.0,
+        width: 200.0,
+        height: 150.0,
+        wide_width: 300.0,
+        wide_height: 225.0,
+        icon_clear: 12.0,
+        icon: 16.0,
+        icon_least: 8.0,
+        icon_stroke: 1.5,
         loop_mark: 4.0,
         view_edge: 2.0,
         line: 1.25,
         stereo_line: 2.0,
         dash: 4.0,
         off_dash: 1.0,
-        line_height: 1.1,
     },
 };

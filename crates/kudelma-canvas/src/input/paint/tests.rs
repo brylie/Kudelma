@@ -513,6 +513,7 @@ fn the_typed_field_scrolls_to_the_caret() {
 fn an_open_list_hides_hover_text() {
     let scene = scene(vec![widget(
         WidgetViewKind::Select {
+            words: Default::default(),
             icons: Vec::new(),
             held: &[],
             name: crate::NameSide::Above,

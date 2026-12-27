@@ -15,6 +15,7 @@ impl ModuleDescriptor {
             FaceDraw::Bar(_) => self.check_bar_draw(face)?,
             FaceDraw::Lamps(_) => self.check_lamps_draw(face)?,
             FaceDraw::Fork(_) => self.check_fork_draw(face)?,
+            FaceDraw::LevelCurve(draw) => draw.check(self, face)?,
             FaceDraw::TimeTrace(draw) => draw.check(self, face)?,
             FaceDraw::Split(draw) => draw.check(self, face)?,
             FaceDraw::Slopes(draw) => draw.check(self, face)?,
@@ -124,9 +125,6 @@ impl ModuleDescriptor {
             FaceDraw::PhaseRing { form } => {
                 if let Some(input) = form.input().filter(|i| !self.inputs.iter().any(|p| p.name == *i)) {
                     return Err(format!("ring on input `{input}`: no such input"));
-                }
-                if let Some(gate) = form.running().filter(|g| !self.outputs.iter().any(|p| p.name == *g)) {
-                    return Err(format!("ring that runs with `{gate}`: no such output"));
                 }
                 if let Some(output) = form
                     .outputs()
@@ -381,8 +379,11 @@ impl ModuleDescriptor {
             return Ok(());
         };
         let reads = match draw {
-            BarDraw::Transport { place, running, .. } => [place, running],
-            BarDraw::Steps { step, .. } => [step, step],
+            BarDraw::Transport { place, running, .. } => [place, running, running],
+            BarDraw::Steps { step, .. } => [step, step, step],
+            BarDraw::Span {
+                place, running, now, ..
+            } => [place, running, now],
         };
         for name in reads {
             if !face.reads.contains(&name) {
@@ -398,7 +399,7 @@ impl ModuleDescriptor {
                 "a bar face stands for `{beat}`, which must be a trigger display"
             ));
         }
-        if let BarDraw::Steps { steps, .. } = draw
+        if let BarDraw::Steps { steps, .. } | BarDraw::Span { bars: steps, .. } = draw
             && self
                 .param_index(steps)
                 .is_none_or(|i| !self.params[i].options.integer || self.params[i].min < 1.0)
@@ -417,6 +418,7 @@ impl ModuleDescriptor {
         let held = match draw {
             BarDraw::Transport { .. } => [None, None],
             BarDraw::Steps { steps, fires, .. } => [Some(steps), fires],
+            BarDraw::Span { bars, .. } => [Some(bars), None],
         };
         if let Some(handle) = face
             .handles

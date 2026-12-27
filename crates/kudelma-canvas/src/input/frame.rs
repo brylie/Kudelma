@@ -144,7 +144,8 @@ impl CanvasInput {
         // focused tile, which draws at Full.
         let titles = camera.zoom < DARK.detail_zooms().title;
         let bars = geometry.bars(steps.zoom, titles, steps.full);
-        let overlay = model.overlay_in(self, &cache.lines, camera.visible(size));
+        let mut overlay = model.overlay_in(self, &cache.lines, camera.visible(size));
+        model.draw_join(self, &mut overlay);
         // The overlay is built every frame.
         built += overlay.cables.len() + overlay.arcs.len() + overlay.shapes.len();
         cache.built.set(u32::try_from(built).unwrap_or(u32::MAX));

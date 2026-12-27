@@ -95,7 +95,18 @@ A bell is struck in one place, so Bells has no Position. It has no tube under it
 
 Bars has the [body form](module-faces.md#the-body-form), and Bells the [bells form](module-faces.md#the-bells-form), which adds the bell's tones and its beat. On Bars a band around the body shows how far it swings, and shrinks as the note dies; on Bells the tones grow with the swing. The ring time is shown in seconds. It is the time that is heard, with Ring, Damp, and the tube counted in. With reduced motion the band steps four times a second. With many voices it shows voice 1, as every face does ([one voice](module-faces.md#one-voice)).
 
-- **Bars.** The body and the place it is hit. A line is the bar or the tine. A dot is Position, and drags. On the celesta and the kalimba, which are struck or plucked in one place, there is no dot, and the body takes its row.
+- **Bars.** The instrument's bar from the side, with the mallet on it ([a struck bar](module-faces.md#the-body-form)). A dot is Position, and drags. The mallet's head is Hardness. The disc in the tube is Resonator. On the celesta and the kalimba, which are struck or plucked in one place, there is no dot, and the body takes its row.
+
+| Instrument | Length | Thickness | Bar | Arch | Under it | Struck by |
+|---|---|---|---|---|---|---|
+| Marimba | 93% | 20% | wood | 68% | a wide tube | a mallet |
+| Xylophone | 65% | 17% | wood | 13% | a tube | a mallet |
+| Vibraphone | 81% | 11% | metal | 68% | a tube with a disc on a shaft | a mallet |
+| Glockenspiel | 52% | 10% | metal | none | nothing | a mallet |
+| Celesta | 46% | 7% | metal | none | a box | a mallet, near the middle |
+| Kalimba | a tine | | metal | none | its block | a thumb, near the tip |
+
+Length is a share of the plot's width, and thickness of its height. Both, and the tubes' widths, are drawing choices, not measured numbers. The arch is a share of the thickness and comes from the second mode in the module's own table: that of C3, where the marimba's bars are tuned, and of the glockenspiel's top bar, which rings close to a plain bar.
 - **Bells.** A tube that hangs by its cord, or a bowl on its foot, with the mallet at its edge. Beside it, a stem for each tone, two close stems for each pair, and below, one line of the slowest pair's beat. A bell is struck in one place, so there is no Position dot; the one dot is Beats, on the beat line, and drags.
 
 ## Recipe
@@ -180,6 +191,8 @@ ring from 180 to 550 ms and later. The recording can include room sound.
 - [ ] Each instrument sounds the same, bit for bit, on its own module as it did on the one module before the split. The reference renders do not change.
 - [ ] Bars offers only its six instruments and Bells only its two, and neither has a control that none of its instruments uses.
 - [ ] Octave 0 plays as before, bit for bit; Octave −1 on middle C plays the C below, within 1 cent where the instrument is in tune; and a note pushed past the range plays as the range rule says.
+- [x] Each instrument of Bars has a picture of its own, and its arch comes from the module's own table (`every_bar_has_its_own_look`, `the_arch_follows_the_second_mode`).
+- [x] The mallet shows Hardness on all six, and on the bars with a Position the handle keeps under the pointer (`every_bar_shows_its_mallet`, `a_bars_handle_stays_under_the_pointer`).
 - [x] The Bells face draws the tones and the beat from the module's own tables and Beats, not from a stored drawing.
 - [x] On both bells a drag keeps the Beats dot under the pointer, and a press on the dot changes nothing.
 - [x] The hover text and the spoken line give Beats and the slowest pair's rate, linked, and the Beats help text says what it sets on each instrument.
