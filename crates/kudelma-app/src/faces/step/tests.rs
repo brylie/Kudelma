@@ -120,3 +120,38 @@ fn a_cable_in_brings_the_trace() {
     controller.disconnect(input).unwrap();
     assert!(matches!(shown(&controller).picture, FacePicture::Wave(_)));
 }
+
+/// During a drag of Rise's handle the axis keeps the width it had, as an
+/// Envelope's does, so the handle stays under the pointer. It is chosen again
+/// when the handle is let go, not before.
+#[test]
+fn the_axis_holds_still_during_a_drag() {
+    use crate::ui_test::Ui;
+    use kudelma_ui_core::Point;
+    let mut app = crate::tests::app();
+    let slew = app.session.controller.add_module(&SLEW).unwrap();
+    app.commit();
+    let mut ui = Ui::with_app(app);
+    ui.centre_on(slew.0);
+    let params = |ui: &Ui| ui.app().session.controller.graph().node(slew).unwrap().params.clone();
+    let across = |ui: &Ui| {
+        let value = ui.app().session.values.get(slew.0, 0).unwrap();
+        value.face.as_ref().unwrap().parts[1].clone()
+    };
+    let snapshot = ui.app().ui_snapshot();
+    let tile = snapshot.tiles.iter().find(|t| t.id == slew.0).unwrap();
+    let target = tile.widgets[0].handles[0];
+    let middle = Point::new(target.x + target.width / 2.0, target.y + target.height / 2.0);
+    let handle = crate::faces::tests::on_screen(&mut ui, middle);
+    let (first, before) = (across(&ui), seconds(&SLEW, step(), &params(&ui)));
+    ui.move_to(handle);
+    ui.press();
+    for n in 1..=8 {
+        ui.move_to(Point::new(handle.x + 15.0 * n as f32, handle.y));
+        assert_eq!(across(&ui), first, "move {n}");
+    }
+    let after = seconds(&SLEW, step(), &params(&ui));
+    assert!(after > before, "far enough to need a longer axis: {after}");
+    ui.release();
+    assert_ne!(across(&ui), first, "chosen again on the release");
+}

@@ -1634,11 +1634,11 @@ A module whose frequency moves from a start to an end draws that path, so a play
 A module that blends two inputs with one control draws how loud each is at every place of that control. A player sees what the two curves differ in, which is the height at which the inputs meet, before hearing it.
 
 - **The axes.** The control goes across, from 0 to 1. The gain goes up, from 0 to 1. There are no numbers: the controls under the face show the value.
-- **The two gains** are the ones the sound uses (`BlendDraw::gains`, the same code). A falls and is solid, at the response curve's width. B rises, and is thinner with a bead at each eighth. *Why beads:* the two cross, so a player must tell them apart after the crossing, and neither colour nor width alone does that. A dashed line already means a live value.
+- **The two gains** are the ones the sound uses (`BlendDraw::gains`, the same code). A falls and is solid, at the response curve's width. B rises, and is thinner. Both lines are plain, and each has its name at its loud end, so a player can tell them apart after they cross. *Why no dots or dashes:* a dot on a line looks like a point to grab, and a dashed line already means a live value.
 - **The names,** "A" and "B", stand at the top left and the top right, each under the loud end of its own curve.
 - **The handle** is on the floor, with an upright line from it to the top: Mix. It moves sideways only, as the Mix fader under the face does. A ring stands where the line crosses each curve, so the two heights to compare are marked. With the focus, the handle and its line are lit and neither curve grows thicker. *Why:* Mix moves both, and one thick curve would say that A is chosen.
 - **A modulated Mix** draws a second upright line, dashed, in the assignment colour, at the place in use. The handle stays on the set one. The line reads voice 1 ([polyphony](polyphony.md), rule 9).
-- **Reduced zoom (68%).** The two curves and the dashed line stay. The names, the beads, the rings, and the handle are dropped.
+- **Reduced zoom (68%).** The two curves and the dashed line stay. The names, the rings, and the handle are dropped.
 - **Screen reader.** The name, Mix, the curve, and the two gains: "Crossfade blend. Mix 0.25, curve Linear. A 75%, B 25%." While Mix is modulated, S adds "Now A 20%, B 80%."
 
 ### A live choice
@@ -1910,7 +1910,7 @@ The blend face:
 The step answer:
 
 - [x] The corners are where Slew's own output arrives (`the_step_answer_is_what_slew_plays`), and each handle stands at the end of its slope (`each_handle_stands_at_the_end_of_its_slope`).
-- [x] The axis steps by 1, 2, and 5 and fits both slopes over the whole range, and a slope too slow for a held axis is cut (`the_axis_steps_and_fits_both_slopes`, `a_slope_too_slow_for_the_axis_is_cut`).
+- [x] The axis steps by 1, 2, and 5 and fits both slopes over the whole range, and a slope too slow for a held axis is cut (`the_axis_steps_and_fits_both_slopes`, `a_slope_too_slow_for_the_axis_is_cut`). It holds still during a drag and is chosen again on the release (`the_axis_holds_still_during_a_drag`).
 - [x] A cable in brings the trace, with no handle, and taking it away brings the step back (`a_cable_in_brings_the_trace`).
 - [x] Modulated times share the set axis (`modulated_times_share_the_set_axis`).
 - [x] The words say the step and both times, and the step answer has no age (`the_words_say_the_step_and_both_times`, `a_step_answer_has_no_age`).

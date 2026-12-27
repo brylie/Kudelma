@@ -12,11 +12,9 @@ use kudelma_ui_core::{Color, Point, Rect, Size};
 /// What a blend face draws beyond its curve, which is the first input's gain.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct BlendPicture {
-    /// The second input's gain, on the curve's axes: thin, with beads on it,
-    /// so the two part without colour.
+    /// The second input's gain, on the curve's axes: thin, where the first
+    /// is thick, so the two part without colour.
     pub second: Vec<[f32; 2]>,
-    /// Where the beads stand on it.
-    pub beads: Vec<[f32; 2]>,
     /// Where the control's line crosses each curve.
     pub crossings: [[f32; 2]; 2],
     /// The two inputs' names, first the one heard with the control at 0.
@@ -33,7 +31,7 @@ fn round(at: Point, across: f32, fill: Color, line: Color, width: f32) -> Shape 
     Shape::new(rect, half, fill, line, width)
 }
 
-/// The still picture: the two gains, and at the Full step the beads and the
+/// The still picture: the two gains, and at the Full step the
 /// rings where the control's line crosses them. The line itself belongs to
 /// the handle, and the names are the tile's words ([`labels`]).
 pub(crate) fn build(
@@ -68,10 +66,6 @@ pub(crate) fn build(
         return;
     }
     let look = &style.faces.blend;
-    for &[x, y] in &picture.beads {
-        out.over
-            .push(round(layout.at(x, y), look.bead, audio, Color::TRANSPARENT, 0.0));
-    }
     for [x, y] in picture.crossings {
         out.over.push(round(
             layout.at(x, y),

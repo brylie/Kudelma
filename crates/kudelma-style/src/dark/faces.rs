@@ -213,7 +213,6 @@ pub(crate) const FACES: Faces = Faces {
         edge: 12.0,
     },
     blend: FaceBlend {
-        bead: 4.0,
         ring: 8.0,
         ring_line: 1.5,
         name: 16.0,

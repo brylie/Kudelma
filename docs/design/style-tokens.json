@@ -9589,16 +9589,6 @@
     },
     "blend": {
       "$description": "The blend face (module-faces.md, The blend face).",
-      "bead": {
-        "$type": "dimension",
-        "$value": { "value": 4, "unit": "px" },
-        "$description": "A bead on the second input's curve, across.",
-        "$extensions": {
-          "org.kudelma": {
-            "kind": "size"
-          }
-        }
-      },
       "ring": {
         "$type": "dimension",
         "$value": { "value": 8, "unit": "px" },

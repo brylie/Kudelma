@@ -26,7 +26,6 @@ fn layout() -> FaceLayout {
 fn linear(mix: f32) -> BlendPicture {
     BlendPicture {
         second: vec![[0.0, 0.0], [1.0, 1.0]],
-        beads: vec![[0.0, 0.0], [0.5, 0.5], [1.0, 1.0]],
         crossings: [[mix, 1.0 - mix], [mix, mix]],
         names: ["A".to_string(), "B".to_string()],
         live: Vec::new(),
@@ -54,7 +53,7 @@ fn each_name_is_clear_of_the_lines() {
     }
 }
 
-/// The Full step draws the beads and the two rings; the Reduced step keeps
+/// The Full step draws the two rings; the Reduced step keeps
 /// the curves alone, and a modulated control adds its dashed line to both.
 #[test]
 fn the_reduced_step_keeps_the_curves() {
@@ -79,7 +78,7 @@ fn the_reduced_step_keeps_the_curves() {
         build(&layout, &value, &picture, full, &DARK, &mut out);
         (lines.len(), over.len())
     };
-    assert_eq!(drawn(linear(0.5), true), (2, 5));
+    assert_eq!(drawn(linear(0.5), true), (2, 2));
     assert_eq!(drawn(linear(0.5), false), (2, 0));
     let moved = BlendPicture {
         live: vec![[0.8, 0.0], [0.8, 1.0]],

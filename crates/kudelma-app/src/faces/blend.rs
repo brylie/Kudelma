@@ -9,9 +9,6 @@ use kudelma_core::{BlendDraw, Controller, FaceDraw, FaceSpec, ModuleDescriptor, 
 /// face's width.
 const PIECES: u8 = 48;
 
-/// The spaces between the beads on the second curve.
-const BEADS: u8 = 8;
-
 /// How far apart the set control and the one in use are when they show as
 /// two, as a share of the control.
 const APART: f32 = 1e-3;
@@ -124,7 +121,6 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
         }],
         picture: FacePicture::Blend(BlendPicture {
             second: points(draw, params, 1, PIECES),
-            beads: points(draw, params, 1, BEADS),
             crossings: gains.map(|gain| [mix, gain]),
             names,
             live: Vec::new(),

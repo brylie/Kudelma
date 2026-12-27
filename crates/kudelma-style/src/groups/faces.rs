@@ -598,8 +598,6 @@ crate::group! {
 crate::group! {
     /// The blend face (module-faces.md, The blend face).
     pub struct FaceBlend {
-        /// A bead on the second input's curve, across.
-        bead: Size,
         /// The ring where the control's line crosses a curve, across.
         ring: Size,
         /// The ring's outline.
