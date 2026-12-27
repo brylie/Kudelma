@@ -189,7 +189,7 @@ fn space_plays_and_stops() {
 }
 
 /// While the keys hold a note, the line says what they do, and the note has
-/// an arrowhead on each side. Both go as Enter lets go.
+/// an arrowhead at each end. Both go as Enter lets go.
 #[test]
 fn a_held_note_shows_that_it_is_held() {
     let mut ui = opened(vec![note(0.0, 1.0, 1.0)]);
@@ -201,9 +201,9 @@ fn a_held_note_shows_that_it_is_held() {
     let before = quads(&mut ui);
     let _ = ui.tap(Key::Enter, Modifiers::NONE);
     let held = quads(&mut ui);
-    assert_eq!(held - before, 4 * crate::style::DOCK.arrow as usize);
-    assert!(ui.app().ui_snapshot().status.starts_with("Arrows move the note"));
+    assert_eq!(held - before, 2 * crate::style::DOCK.arrow as usize);
+    assert!(ui.app().ui_snapshot().status.starts_with("Holding C4"));
     let _ = ui.tap(Key::Enter, Modifiers::NONE);
     assert_eq!(quads(&mut ui), before);
-    assert!(!ui.app().ui_snapshot().status.starts_with("Arrows move the note"));
+    assert!(!ui.app().ui_snapshot().status.starts_with("Holding C4"));
 }

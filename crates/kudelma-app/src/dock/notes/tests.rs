@@ -322,12 +322,50 @@ fn the_now_line_moves_once_a_beat_with_reduced_motion() {
 fn rows_are_whole_pixels() {
     let mut view = super::View::default();
     let bounds = kudelma_ui_core::Rect::new(Point::new(0.0, 411.0), kudelma_ui_core::Size::new(900.0, 263.0));
-    for (row, middle) in [(10.0, 0.3), (13.37, 7.21), (19.6, -4.75)] {
-        (view.row, view.middle) = (row, middle);
+    for (rows, middle) in [(40.0, 0.3), (17.7, 7.21), (13.0, -4.75), (1.0, 2.6)] {
+        (view.rows, view.middle) = (rows, middle);
         let layout = super::layout::Layout::new(&view, bounds);
+        assert_eq!(layout.row_height, layout.row_height.floor());
         for semitone in layout.rows() {
             let top = layout.y(semitone as f32) - layout.row_height * 0.5;
-            assert!((top - top.round()).abs() < 0.01, "{semitone} at {row}: {top}");
+            assert!((top - top.round()).abs() < 0.01, "{semitone} with {rows} rows: {top}");
         }
     }
+}
+
+/// The rows of a wide phrase are low in a low dock, and grow with it up to
+/// their full height.
+#[test]
+fn rows_grow_with_the_dock() {
+    let mut ui = opened(vec![note(-10.0, 0.0, 1.0), note(10.0, 1.0, 1.0)]);
+    let mut heights = Vec::new();
+    for height in [160.0, 340.0, 640.0] {
+        ui.resize(1400.0, 1200.0);
+        ui.send(crate::Message::Dock(crate::dock::Message::Height(height)));
+        let _ = ui.redraw();
+        heights.push(layout(&mut ui).row_height);
+    }
+    assert_eq!(heights[0], crate::style::DOCK.row_min);
+    assert!(heights[0] < heights[1] && heights[1] < heights[2], "{heights:?}");
+    assert_eq!(heights[2], crate::style::DOCK.row);
+}
+
+/// A note above the rows has a mark at the top, and one below at the bottom.
+/// Near ones share a mark, and a note in view has none.
+#[test]
+fn notes_out_of_view_have_marks() {
+    let mut ui = opened(vec![
+        note(0.0, 0.0, 1.0),
+        note(50.0, 1.0, 1.0),
+        note(51.0, 1.01, 1.0),
+        note(50.0, 5.0, 1.0),
+        note(-50.0, 2.0, 1.0),
+    ]);
+    ui.app_mut().session.dock.notes.middle = 0.0;
+    let layout = layout(&mut ui);
+    let phrase = ui.app().phrase().unwrap();
+    let above = super::draw::marks(&phrase, &layout, |at| at == 2, true);
+    let below = super::draw::marks(&phrase, &layout, |at| at == 2, false);
+    assert_eq!(above, [(layout.x(1.0).round(), true), (layout.x(5.0).round(), false)]);
+    assert_eq!(below, [(layout.x(2.0).round(), false)]);
 }

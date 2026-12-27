@@ -23,21 +23,22 @@ The piano roll: where a player draws and changes the notes of a Note Cycle or a 
 ## What it shows
 
 - **The title row:** the tile, the letters, Length, Snap, Rows, Below, Hear, and Follow. Snap and Follow mean what they mean for the lanes. Not built yet: all but the tile and Snap.
-- **When it opens,** the phrase starts at the left edge, and at most 8 bars show. The rows are 20 pixels high, or as low as 10 where the phrase needs more of them, so its notes are in view. A row under 14 pixels has no room for the notes' names. **Open:** this whole point, until the look review.
-- **A selected note** has a ring outside it, with a dark gap between, so the ring reads against any colour of the note. While the keys hold a note, it has an arrowhead on each side, and the status line says what the keys do.
-- **A note above or below the rows in view** has a small triangle at that edge. Where the rows are too low for names, the name of the note that has the focus is beside the keys.
+- **When it opens,** the phrase starts at the left edge, and at most 8 bars show. The rows are 20 pixels high, or as low as 10 where the phrase needs more of them, so its notes are in view. They grow again as the dock gets taller. A row is whole pixels high, so its edges are sharp. A row under 14 pixels has no room for the notes' names.
+- **A selected note** has a ring outside it, with a dark gap between, so the ring reads against any colour of the note. The note that the keys are on has a wider ring in the colour of the focus. While the keys hold it, it has an arrowhead at each end, and the status line says "Holding C4. Arrows move it, Enter lets go".
+- **A note above or below the rows in view** has a small triangle at that edge, at its start, green while it sounds. Triangles that would touch are one.
+- **Beside the keys,** where the rows are too low for names, is the name of the row under the pointer, or else of the note that the keys are on.
 - **A strip of the whole loop,** with a window you drag to move the view. Not built yet.
 - **A ruler** in bars and beats, a column of keys, and the notes. The "now" line is white. A sounding note is green, and so is its key.
 - **Rows:** a [two-way box](panel-widgets.md#two-way-box), All or Scale. Scale shows only the scale's rows. A row with a note always stays, darker, so no note is ever hidden. Rows follow the patch's tuning. Not built yet: every row is a semitone of 12 equal steps, and a note between two of them is drawn at its own pitch.
 - **Below the notes:** a bar for each velocity, or for each chance. Below, a two-way box, chooses which. A note is also filled up to its chance. Not built yet.
 - **Number fields** for the selected notes: note, start, length, velocity, and chance. *Why:* every drag needs another way (WCAG 2.2, SC 2.5.7). Not built yet: the keys are that other way.
-- **After the end of the loop,** notes stay, dim and silent. Drag the end line to change the length (not built yet: the tile's Length changes it).
+- **After the end of the loop,** notes stay, dim and silent, on the plain ground of the dock. Drag the end line to change the length (not built yet: the tile's Length changes it).
 
 ## With a pointer
 
 | Gesture | What it does |
 |---|---|
-| Drag on an empty place | Draws a note as long as the drag. A click gives one Snap step, or one beat while Snap is Off. The second click of a double-click there keeps the note. **Open:** the last two sentences are proposals. |
+| Drag on an empty place | Draws a note as long as the drag. A click gives one Snap step, or one beat while Snap is Off. The second click of a double-click there keeps the note: the first click drew it, and two quick clicks should not undo what one does. |
 | Drag a note, or its end | Moves it, or changes its length. All selected notes change by the same amount. |
 | Ctrl held (Cmd on a Mac) | Turns snapping the other way, as in the lanes |
 | Shift and a drag on an empty place | Selects with a box. Not built yet. |

@@ -27,7 +27,7 @@ fn fill(rect: Rect, colour: Color, radius: f32) -> Quad {
 }
 
 /// Paints the phrase the dock shows, in `bounds`.
-pub(super) fn paint(app: &App, bounds: Rect, painter: &mut dyn TextPainter) {
+pub(super) fn paint(app: &App, bounds: Rect, over: Option<Point>, painter: &mut dyn TextPainter) {
     let Some(phrase) = app.phrase() else { return };
     let view = &app.session.dock.notes;
     let layout = Layout::new(view, bounds);
@@ -57,8 +57,9 @@ pub(super) fn paint(app: &App, bounds: Rect, painter: &mut dyn TextPainter) {
             .clone()
             .any(|(at, note)| now.sounds(at) && (note.pitch * SEMITONES).round() as i32 == semitone)
     };
-    out_of_view(&phrase, &layout, painter);
-    let named = view.at.and_then(|at| phrase.notes().get(at));
+    out_of_view(&phrase, &layout, |at| now.sounds(at), painter);
+    let noted = || Some(phrase.notes().get(view.at?)?.pitch);
+    let named = over.map(|at| layout.semitone(at.y).round() / SEMITONES).or_else(noted);
     keys(&layout, sounding, named, painter);
     ruler(&phrase, &layout, bounds, painter);
     if app.phrase_runs() || now.place > 0.0 {
@@ -68,6 +69,13 @@ pub(super) fn paint(app: &App, bounds: Rect, painter: &mut dyn TextPainter) {
             now.place
         };
         upright(&layout, place, DARK.faces.now, style::DOCK.ring, true, painter);
+        let tip = Point::new(
+            (layout.x(place) + style::DOCK.ring * 0.5).round(),
+            layout.ruler.y + style::DOCK.mark[1],
+        );
+        if layout.notes.x <= tip.x {
+            arrow(tip, Way::Down, style::DOCK.mark, DARK.faces.now, layout.ruler, painter);
+        }
     }
 }
 
@@ -136,7 +144,8 @@ fn lines(phrase: &Phrase, view: &View, layout: &Layout, painter: &mut dyn TextPa
     }
 }
 
-/// The end of the loop, and a shade over what is after it.
+/// The end of the loop. After it is the plain ground of the dock, with no
+/// rows and no lines.
 fn past_the_end(phrase: &Phrase, layout: &Layout, painter: &mut dyn TextPainter) {
     let x = layout.x(phrase.end());
     let right = layout.notes.x + layout.notes.width;
@@ -145,10 +154,9 @@ fn past_the_end(phrase: &Phrase, layout: &Layout, painter: &mut dyn TextPainter)
         Size::new((right - x).max(0.0), layout.notes.height),
     );
     if let Some(shade) = cut(shade, layout.notes) {
-        let ground = style::DOCK_FILL;
-        painter.quad(fill(shade, ground.faded(1.0 - style::DOCK.past), 0.0));
+        painter.quad(fill(shade, style::DOCK_FILL, 0.0));
     }
-    upright(layout, phrase.end(), style::TEXT_DIM, style::DOCK.ring, true, painter);
+    upright(layout, phrase.end(), style::TEXT_DIM, style::RULE, true, painter);
 }
 
 /// How a note is drawn.
@@ -170,11 +178,13 @@ enum Way {
     Down,
 }
 
-/// An arrowhead with its tip at `tip`, inside `clip`.
-fn arrow(tip: Point, way: Way, colour: Color, clip: Rect, painter: &mut dyn TextPainter) {
-    let long = style::DOCK.arrow as u32;
-    for step in 0..long {
-        let (from, half) = (step as f32, step as f32 + 1.0);
+/// An arrowhead with its tip at `tip`, as wide across and as long as `size`,
+/// inside `clip`.
+fn arrow(tip: Point, way: Way, size: [f32; 2], colour: Color, clip: Rect, painter: &mut dyn TextPainter) {
+    let [wide, long] = size;
+    for step in 0..long as u32 {
+        let from = step as f32;
+        let half = ((from + 1.0) / long * wide * 0.5).round();
         let slice = match way {
             Way::Left => Rect::new(Point::new(tip.x + from, tip.y - half), Size::new(1.0, half * 2.0)),
             Way::Right => Rect::new(Point::new(tip.x - from - 1.0, tip.y - half), Size::new(1.0, half * 2.0)),
@@ -195,21 +205,53 @@ fn around(rect: Rect, by: f32) -> Rect {
     )
 }
 
-/// A mark at the top or the bottom for each note above or below the rows.
-fn out_of_view(phrase: &Phrase, layout: &Layout, painter: &mut dyn TextPainter) {
+/// Where the marks for notes out of view are, along the top or the bottom,
+/// from the left, each with whether one of its notes sounds. Marks that would
+/// be too near each other are one.
+pub(super) fn marks(phrase: &Phrase, layout: &Layout, sounds: impl Fn(usize) -> bool, above: bool) -> Vec<(f32, bool)> {
     let notes = layout.notes;
-    for note in phrase.notes() {
-        let bar = layout.note(note);
-        let (left, right) = (bar.x.max(notes.x), (bar.x + bar.width).min(notes.x + notes.width));
-        if right <= left {
-            continue;
+    let out = |bar: Rect| {
+        if above {
+            bar.y + bar.height <= notes.y
+        } else {
+            bar.y >= notes.y + notes.height
         }
-        let x = ((left + right) * 0.5).round();
-        if bar.y + bar.height <= notes.y {
-            arrow(Point::new(x, notes.y + 1.0), Way::Up, DARK.roles.pitch, notes, painter);
-        } else if bar.y >= notes.y + notes.height {
-            let tip = Point::new(x, notes.y + notes.height - 1.0);
-            arrow(tip, Way::Down, DARK.roles.pitch, notes, painter);
+    };
+    let edge = notes.x + style::DOCK.mark[0] * 0.5;
+    let mut all: Vec<(f32, bool)> = phrase
+        .notes()
+        .iter()
+        .enumerate()
+        .map(|(at, note)| (at, layout.note(note)))
+        .filter(|(_, bar)| out(*bar) && bar.x < notes.x + notes.width && bar.x + bar.width > notes.x)
+        .map(|(at, bar)| (bar.x.max(edge).round(), sounds(at)))
+        .collect();
+    all.sort_by(|a, b| a.0.total_cmp(&b.0));
+    all.dedup_by(|next, kept| {
+        let near = next.0 - kept.0 < style::DOCK.mark_apart;
+        kept.1 |= near && next.1;
+        near
+    });
+    all
+}
+
+/// Draws the marks for the notes above and below the rows in view.
+fn out_of_view(phrase: &Phrase, layout: &Layout, sounds: impl Fn(usize) -> bool, painter: &mut dyn TextPainter) {
+    let notes = layout.notes;
+    let ends = [
+        (true, notes.y + 1.0, Way::Up),
+        (false, notes.y + notes.height - 1.0, Way::Down),
+    ];
+    for (above, y, way) in ends {
+        for (x, sounds) in marks(phrase, layout, &sounds, above) {
+            let colour = if sounds { DARK.roles.light_on } else { DARK.roles.pitch };
+            // A dark edge, so the mark shows on a note at the edge too.
+            let [wide, long] = style::DOCK.mark;
+            let edge = style::DOCK.ring;
+            let tip = if above { y - edge } else { y + edge };
+            let size = [wide + edge * 4.0, long + edge * 2.0];
+            arrow(Point::new(x, tip), way, size, DARK.surfaces.slot, notes, painter);
+            arrow(Point::new(x, y), way, style::DOCK.mark, colour, notes, painter);
         }
     }
 }
@@ -228,25 +270,27 @@ fn note_bar(layout: &Layout, note: &Note, shown: Shown, painter: &mut dyn TextPa
         colour
     };
     if shown.chosen || shown.focused {
-        let ring = if shown.focused { roles.focus } else { roles.selection };
-        let out = style::DOCK.ring + style::DOCK.ring_gap;
+        let (ring, wide) = if shown.focused {
+            (roles.focus, style::DOCK.ring_focus)
+        } else {
+            (roles.selection, style::DOCK.ring)
+        };
+        let out = wide + style::DOCK.ring_gap;
         if let Some(outer) = cut(around(rect, out), layout.notes) {
             painter.quad(Quad {
                 border: ring,
-                border_width: style::DOCK.ring,
+                border_width: wide,
                 ..fill(outer, DARK.surfaces.slot, radius + out)
             });
         }
         if shown.held {
             let (middle, apart) = (rect.center(), out + style::DOCK.arrow + 1.0);
-            let (right, bottom) = (rect.x + rect.width, rect.y + rect.height);
+            let (right, size) = (rect.x + rect.width, [style::DOCK.arrow * 2.0, style::DOCK.arrow]);
             for (tip, way) in [
                 (Point::new(rect.x - apart, middle.y), Way::Left),
                 (Point::new(right + apart, middle.y), Way::Right),
-                (Point::new(middle.x, rect.y - apart), Way::Up),
-                (Point::new(middle.x, bottom + apart), Way::Down),
             ] {
-                arrow(tip, way, ring, layout.notes, painter);
+                arrow(tip, way, size, ring, layout.notes, painter);
             }
         }
     }
@@ -283,14 +327,14 @@ fn text(painter: &mut dyn TextPainter, words: &str, at: Point, align: Align, col
 
 /// The column of keys, a sounding one green, with the name of each C beside its
 /// key: on the panel, so no edge of a key goes through it. Where the rows are
-/// too low for names, the name of the note `named` is there instead.
-fn keys(layout: &Layout, sounding: impl Fn(i32) -> bool, named: Option<&Note>, painter: &mut dyn TextPainter) {
+/// too low for names, the name of the pitch `named` is there instead.
+fn keys(layout: &Layout, sounding: impl Fn(i32) -> bool, named: Option<f32>, painter: &mut dyn TextPainter) {
     let surfaces = DARK.surfaces;
     let names = style::DOCK.key_names;
     painter.quad(fill(layout.keys, style::DOCK_FILL, 0.0));
     let named = named
         .filter(|_| layout.row_height < style::DOCK.row_named)
-        .map(|note| (note.pitch, layout.y(note.pitch * SEMITONES)));
+        .map(|pitch| (pitch, layout.y(pitch * SEMITONES)));
     let line = style::SMALL_TEXT.size;
     let is_clear = |y: f32| named.is_none_or(|(_, at)| (y - at).abs() >= line);
     for semitone in layout.rows() {
@@ -300,8 +344,8 @@ fn keys(layout: &Layout, sounding: impl Fn(i32) -> bool, named: Option<&Note>, p
         };
         let colour = match (sounding(semitone), is_black(semitone)) {
             (true, _) => DARK.roles.light_on,
-            (false, true) => surfaces.key_black,
-            (false, false) => DARK.faces.keys.chord_white,
+            (false, true) => surfaces.slot,
+            (false, false) => DARK.faces.keys.natural,
         };
         let face = Rect::new(
             row.position(),

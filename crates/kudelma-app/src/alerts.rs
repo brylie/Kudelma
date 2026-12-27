@@ -167,7 +167,8 @@ impl CanvasHint {
             Self::Control => "Arrows change, Enter types a value, Escape leaves",
             Self::Panel => "Arrows scroll the panel, Escape leaves",
             Self::Selected => "Arrows move the selection. Escape clears it",
-            Self::HeldNote => "Arrows move the note, Shift with Left or Right in finer steps, Enter lets go",
+            // [`Alerts::held_note`] has its words, with the note's name.
+            Self::HeldNote => "",
             Self::Notes => "+ adds a note, Enter takes hold of one, Escape goes to the patch",
         }
     }
@@ -182,6 +183,8 @@ pub struct Alerts {
     status: String,
     /// Temporary keyboard help. A warning or a later message takes precedence.
     pub(crate) canvas_hint: Option<CanvasHint>,
+    /// The words of [`CanvasHint::HeldNote`].
+    pub(crate) held_note: String,
     /// What a drag with the held shortcut key would do, such as "Drag to
     /// the panel to expose Cutoff". It shows over the line while it is
     /// set, never over a warning, and is not spoken (panels.md, Expose by
@@ -273,6 +276,7 @@ impl Alerts {
             self.canvas_hint,
         ) {
             (Some(hint), _) => hint,
+            (None, Some(CanvasHint::HeldNote)) => &self.held_note,
             (None, Some(hint)) => hint.text(),
             (None, None) => &self.status,
         }

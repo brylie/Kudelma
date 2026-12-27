@@ -8,6 +8,7 @@
 
 use super::Editor;
 use crate::App;
+use crate::alerts::CanvasHint;
 use crate::edits::{ArrowEvent, GridCell};
 use kudelma_core::{DataKind, FaceDraw, ModuleId, Note, Notes, PhraseState, SlotData, TimeSignature};
 use kudelma_ui::paint::TextPainter;
@@ -50,8 +51,9 @@ pub(crate) struct View {
     span: f32,
     /// The pitch in the middle, in semitones from middle C.
     middle: f32,
-    /// How high a row is: less where the phrase needs more of them.
-    row: f32,
+    /// How many rows the phrase needs in view. The rows are lower where that
+    /// many do not fit, and grow again with the dock.
+    rows: f32,
     /// The step that edits go by.
     pub(super) snap: Snap,
     /// The selected notes, by their place in the phrase.
@@ -68,7 +70,7 @@ impl Default for View {
             from: 0.0,
             span: 8.0,
             middle: 0.0,
-            row: crate::style::DOCK.row,
+            rows: 1.0,
             snap: Snap::Beat,
             selected: BTreeSet::new(),
             at: None,
@@ -201,7 +203,7 @@ impl Editor for NoteEditor {
     }
 
     fn paint(&self, app: &App, bounds: Rect, painter: &mut dyn TextPainter) {
-        draw::paint(app, bounds, painter);
+        draw::paint(app, bounds, self.pointer.over(), painter);
     }
 
     fn cursor(&self, app: &App, moment: &Moment) -> Cursor {
@@ -330,9 +332,7 @@ impl App {
                 let (low, high) = (pitches().fold(f32::MAX, f32::min), pitches().fold(f32::MIN, f32::max));
                 view.middle = (low + high) * 0.5;
                 // A row more at each end, so no note is at the edge.
-                let rows = high - low + 3.0;
-                let dock = crate::style::DOCK;
-                view.row = (self.notes_height() / rows).clamp(dock.row_min, dock.row);
+                view.rows = high - low + 3.0;
             }
         }
         self.session.dock.notes = view;
@@ -511,6 +511,17 @@ impl App {
         self.alerts.announce(words::removed(gone));
     }
 
+    /// What the status line says while the keys are in the note editor.
+    pub(crate) fn notes_hint(&mut self) -> CanvasHint {
+        let view = &self.session.dock.notes;
+        let phrase = self.phrase().filter(|_| view.held);
+        let held = phrase.and_then(|phrase| phrase.notes().get(view.at?).copied());
+        let Some(note) = held else { return CanvasHint::Notes };
+        let name = kudelma_core::note_text(note.pitch);
+        self.alerts.held_note = format!("Holding {name}. Arrows move it, Enter lets go");
+        CanvasHint::HeldNote
+    }
+
     /// How high the notes are, under the ruler.
     fn notes_height(&self) -> f32 {
         let dock = crate::style::DOCK;
@@ -521,7 +532,8 @@ impl App {
     /// Scrolls so that the note the keys are on is in view.
     fn show_note(&mut self) {
         let Some(phrase) = self.phrase() else { return };
-        let rows = self.notes_height() / self.session.dock.notes.row;
+        let height = self.notes_height();
+        let rows = height / layout::row_height(&self.session.dock.notes, height);
         let view = &mut self.session.dock.notes;
         if let Some(note) = view.at.and_then(|at| phrase.notes().get(at)) {
             let half = (rows * 0.5 - 1.0).max(0.0);

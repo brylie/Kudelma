@@ -133,9 +133,17 @@ crate::group! {
         ring: Stroke,
         /// The dark gap between a note and its ring.
         ring_gap: Size,
-        /// How long an arrowhead is: on a held note, and for a note out of
-        /// view.
+        /// The width of the ring round the note the keys are on.
+        ring_focus: Stroke,
+        /// The room between the keys and the notes.
+        key_gap: Size,
+        /// How long the arrowheads of a held note are.
         arrow: Size,
+        /// The mark for a note out of view: its width and height. The mark on
+        /// the now line is the same.
+        mark: [Size; 2],
+        /// The least room between two of those marks. Nearer ones are one.
+        mark_apart: Size,
         /// The opacity of what is past the end of the loop.
         past: Ratio,
         /// The opacity of the lines finer than a beat.

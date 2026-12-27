@@ -6459,10 +6459,64 @@
           }
         }
       },
+      "ring_focus": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The width of the ring round the note the keys are on.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "key_gap": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The room between the keys and the notes.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
       "arrow": {
         "$type": "dimension",
         "$value": { "value": 4, "unit": "px" },
-        "$description": "How long an arrowhead is: on a held note, and for a note out of view.",
+        "$description": "How long the arrowheads of a held note are.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "mark": {
+        "$description": "The mark for a note out of view: its width and height. The mark on the now line is the same.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 8, "unit": "px" },
+          "$description": "The mark for a note out of view: its width and height. The mark on the now line is the same.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 5, "unit": "px" },
+          "$description": "The mark for a note out of view: its width and height. The mark on the now line is the same.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "mark_apart": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "The least room between two of those marks. Nearer ones are one.",
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
@@ -6481,7 +6535,7 @@
       },
       "fine": {
         "$type": "number",
-        "$value": 0.5,
+        "$value": 0.7,
         "$description": "The opacity of the lines finer than a beat.",
         "$extensions": {
           "org.kudelma": {

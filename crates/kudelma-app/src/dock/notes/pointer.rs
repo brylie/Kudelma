@@ -58,6 +58,8 @@ pub(super) struct Pointer {
     drag: Option<Drag>,
     /// The note last clicked, and when, for a double-click.
     clicked: Option<(usize, Instant)>,
+    /// Where it is over the notes.
+    over: Option<Point>,
 }
 
 /// What is under `at`: a note and whether its end is, the last drawn first.
@@ -77,6 +79,11 @@ fn under(phrase: &Phrase, layout: &Layout, at: Point) -> Option<(usize, bool)> {
 }
 
 impl Pointer {
+    /// Where the pointer is over the notes.
+    pub(super) fn over(&self) -> Option<Point> {
+        self.over
+    }
+
     /// True while a drag is on.
     pub(super) fn dragging(&self) -> bool {
         self.drag.is_some()
@@ -136,6 +143,13 @@ impl Pointer {
     ) -> Used {
         let Some(phrase) = app.phrase() else { return Used::No };
         let layout = Layout::new(&app.session.dock.notes, moment.bounds);
+        let left = matches!(event, CustomEvent::PointerLeft);
+        let over = moment.pointer.filter(|at| !left && layout.notes.contains(*at));
+        let row = |at: Option<Point>| at.map(|at| layout.semitone(at.y).round());
+        if row(over) != row(self.over) {
+            out.redraw();
+        }
+        self.over = over;
         match (event, moment.pointer) {
             (CustomEvent::Pointer(PointerEvent::Pressed(PointerButton::Left)), Some(at)) => {
                 self.press(app, &phrase, &layout, at, moment, out)

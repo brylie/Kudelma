@@ -73,6 +73,13 @@ impl Snap {
     }
 }
 
+/// How high a row of `view` is where the notes are `height` high: as high as
+/// lets the rows of the phrase fit, in whole pixels, so its edges are sharp.
+pub(super) fn row_height(view: &View, height: f32) -> f32 {
+    let dock = style::DOCK;
+    (height / view.rows).clamp(dock.row_min, dock.row).floor()
+}
+
 /// The latest time the left edge can be at.
 pub(super) fn latest(phrase: &Phrase) -> f32 {
     let last = phrase.notes().iter().map(|note| note.start + note.length);
@@ -99,16 +106,12 @@ impl Layout {
     /// The layout of `view` in `bounds`.
     pub(super) fn new(view: &View, bounds: Rect) -> Self {
         let dock = style::DOCK;
-        let (left, top) = (bounds.x + dock.keys, bounds.y + dock.ruler);
-        let size = Size::new(
-            (bounds.width - dock.keys).max(0.0),
-            (bounds.height - dock.ruler).max(0.0),
-        );
+        let aside = dock.keys + dock.key_gap;
+        let (left, top) = (bounds.x + aside, bounds.y + dock.ruler);
+        let size = Size::new((bounds.width - aside).max(0.0), (bounds.height - dock.ruler).max(0.0));
         // The rows stop at the first and the last one, so nothing past them is
         // drawn while there is enough to fill the height.
-        // A row is whole pixels high and starts on one, so its edges are
-        // sharp.
-        let row = view.row.round();
+        let row = row_height(view, size.height);
         let half = size.height / row * 0.5;
         let (low, high) = (LOWEST - 0.5 + half, HIGHEST + 0.5 - half);
         Self {
@@ -170,7 +173,7 @@ impl Layout {
             rect,
             Rect::new(
                 Point::new(self.keys.x, self.notes.y),
-                Size::new(self.keys.width + self.notes.width, self.notes.height),
+                Size::new(self.notes.x + self.notes.width - self.keys.x, self.notes.height),
             ),
         )
     }

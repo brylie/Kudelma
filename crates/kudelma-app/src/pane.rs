@@ -468,11 +468,7 @@ impl App {
         } else if self.arrows_move_the_selection() {
             Some(CanvasHint::Selected)
         } else if self.notes_have_focus() {
-            Some(if self.session.dock.notes.held {
-                CanvasHint::HeldNote
-            } else {
-                CanvasHint::Notes
-            })
+            Some(self.notes_hint())
         } else {
             None
         };
