@@ -759,14 +759,14 @@ pub struct ModuleView {
     /// Shown when the pointer rests on the header: the module's family
     /// and description, and its type ID as the name (ADR-0029).
     pub hover: HoverText,
-    /// The name of the icon on its header (`kudelma_style::Style::icon`): its
-    /// family's, or `sub_patch`. `None` for a tile with no family, such as
-    /// an empty slot or an unknown module (visual-system.md, Family icons).
-    pub icon: Option<&'static str>,
-    /// The drawing its header shows in place of [`icon`](Self::icon)'s, for a
-    /// module whose icon follows a choice: the icon of the choice that is
-    /// set (ADR-0110).
-    pub choice_icon: Option<kudelma_style::Icon>,
+    /// Its family, by the name of the family's icon, or `sub_patch`: what the
+    /// words about the tile say. `None` for a tile with no family, such as an
+    /// empty slot or an unknown module (visual-system.md, Module families).
+    pub family: Option<&'static str>,
+    /// The drawing on its header: its module's own icon (ADR-0117), or the
+    /// one of the choice that is set (ADR-0110). `None` for an empty slot and
+    /// an unknown module.
+    pub icon: Option<kudelma_style::Icon>,
     /// Top-left corner in world coordinates.
     pub position: Point,
     /// Optional tile dimensions in grid units for growable panels.

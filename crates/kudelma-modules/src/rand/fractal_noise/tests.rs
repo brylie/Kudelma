@@ -76,3 +76,36 @@ fn seeds_differ() {
         render(b.as_mut(), &[0.0; 4_800], 64)
     );
 }
+
+/// What the face says is to come is what the module then plays, at the times
+/// it keeps, and giving the points changes nothing.
+#[test]
+fn what_is_to_come_is_what_it_plays() {
+    use kudelma_core::StateSink;
+    let settings = [
+        (param!(FRACTAL_NOISE, "rate"), 2.0),
+        (param!(FRACTAL_NOISE, "layers"), 5.0),
+    ];
+    let (mut m, mut twin) = (noise(&settings), noise(&settings));
+    // 8 s in 160 points at 48 kHz: one each 2400 frames.
+    let (every, before) = (2400, 24_128);
+    let zeros = vec![0.0; before];
+    assert_eq!(render(m.as_mut(), &zeros, 64), render(twin.as_mut(), &zeros, 64));
+    let mut points = Vec::new();
+    m.state_points(&mut StateSink::new(&mut |point, _| points.push(point)));
+    assert_eq!(points.len(), 322);
+    // The newest kept frame was number 24,000 and the last played 24,127.
+    assert!((points[0][0] - 127.0 / 2400.0).abs() < 1e-6);
+    let later = vec![0.0; 10 * every];
+    let heard = render(m.as_mut(), &later, 64);
+    assert_eq!(heard, render(twin.as_mut(), &later, 64));
+    for (i, point) in points[162..172].iter().enumerate() {
+        let frame = 24_000 + (i + 1) * every - before;
+        assert!(
+            (point[0] - heard[frame]).abs() < 1e-5,
+            "{i}: {} {}",
+            point[0],
+            heard[frame]
+        );
+    }
+}

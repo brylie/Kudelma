@@ -400,6 +400,9 @@ static COMPARE_FACE: FaceSpec = FaceSpec {
         ],
         range: None,
         marks: compare_marks,
+        levels: &[],
+        scale: kudelma_core::TraceScale::Even,
+        step: None,
         gap: None,
     }),
 };

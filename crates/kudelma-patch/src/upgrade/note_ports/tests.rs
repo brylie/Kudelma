@@ -79,7 +79,7 @@ fn a_velocity_in_use_is_told() {
 #[test]
 fn an_older_chord_sequencer_holds_shared_notes() {
     let patch = Patch::from_ron(&format!(
-        "Patch(version: 1, upgrades: 6, modules: [(id: 1, kind: \"{CHORDS}\")])"
+        "Patch(version: 1, upgrades: 7, modules: [(id: 1, kind: \"{CHORDS}\")])"
     ))
     .unwrap();
     assert_eq!(patch.modules[0].params["hold_shared"], "On".into());
@@ -242,4 +242,99 @@ fn the_way_goes_through_sub_patch_ports() {
     };
     assert_eq!(through("(2, \"velocity\")"), NO_NOTES);
     assert_eq!(through("(4, \"level\")"), [VELOCITY]);
+}
+
+/// Mode has one choice less, so something that moves it can pick another one.
+/// With several voices there is no choice, so nothing is told there.
+#[test]
+fn a_moved_mode_is_told_at_one_voice() {
+    let moved = |kind: &str| {
+        notes(&format!(
+            "modules: [(id: 1, kind: \"{kind}\", params: {{\"mode\": \"Quietest\"}}), \
+             (id: 2, kind: \"core.mod.envelope@1\")], \
+             modulation: [(source: (2, \"out\"), target: (1, \"mode\"), depth: 0.5)]"
+        ))
+    };
+    assert_eq!(
+        moved(ARPEGGIATOR),
+        ["Arpeggiator has one choice less in Mode now, so what moves Mode may pick another one."]
+    );
+    assert_eq!(moved(CHORDS), NO_NOTES, "it starts at 8 voices");
+}
+
+/// What the player hears of a patch with `fields` that is only read: a slot
+/// may name a part that fits no role, and a patch to insert has no engine.
+fn read(fields: &str) -> Vec<String> {
+    let patch = Patch::from_ron(&format!("Patch(version: 1, {fields})")).expect("it reads");
+    let notes = patch.upgraded.unwrap_or_default();
+    notes.iter().map(ToString::to_string).collect()
+}
+
+/// In a file made by hand, two modules can share one sub-patch. Its inside is
+/// looked at once.
+#[test]
+fn a_shared_sub_patch_is_followed_once() {
+    let copies = |inner: &str| {
+        read(&format!(
+            "subpatches: {{\"synth\": SubPatch(modules: [\
+             (id: 1, kind: \"core.struct.input@1\", label: Some(\"force\")), \
+             (id: 2, kind: \"core.voice.assign@1\"), (id: 4, kind: \"core.level.amplifier@1\")], \
+             cables: [(from: (1, \"out\"), to: {inner})])}}, \
+             modules: [(id: 1, kind: \"{CHORDS}\"), \
+             (id: 2, kind: \"core.struct.subpatch@1\", subpatch: Some(\"synth\")), \
+             (id: 3, kind: \"core.struct.subpatch@1\", subpatch: Some(\"synth\"))], \
+             cables: [(from: (1, \"velocity\"), to: (2, \"force\")), (from: (1, \"velocity\"), to: (3, \"force\"))]"
+        ))
+    };
+    assert_eq!(copies("(2, \"velocity\")"), NO_NOTES);
+    assert_eq!(copies("(4, \"level\")"), [VELOCITY]);
+}
+
+/// The way goes through a slot to the part that plays in it. An empty slot
+/// plays nothing, and neither does a cable to a module that is not there.
+#[test]
+fn the_way_goes_through_a_slot() {
+    let into = |part: &str, input: &str| {
+        read(&format!(
+            "modules: [(id: 1, kind: \"{CHORDS}\"), \
+             (id: 2, kind: \"core.struct.slot@1\", slot: Some((role: \"core.role.filter@1\"{part}))), \
+             (id: 3, kind: \"core.voice.assign@1\"), (id: 4, kind: \"core.level.amplifier@1\")], \
+             cables: [(from: (1, \"velocity\"), to: (2, \"{input}\"))]"
+        ))
+    };
+    assert_eq!(into(", part: Some(3)", "velocity"), NO_NOTES);
+    assert_eq!(into(", part: Some(4)", "level"), [VELOCITY]);
+    assert_eq!(into("", "level"), NO_NOTES, "an empty slot");
+    assert_eq!(into(", part: Some(9)", "level"), NO_NOTES, "a part that is not there");
+}
+
+/// A part that a slot only holds has no cables. Its Mode changes all the same.
+#[test]
+fn a_held_part_has_no_cables_to_lose() {
+    let patch = Patch::from_ron(&format!(
+        "Patch(version: 1, modules: [(id: 1, kind: \"core.struct.slot@1\", slot: Some((role: \"core.role.filter@1\", \
+         held: {{Module(\"{CHORDS}\"): (params: {{\"mode\": \"Quietest\"}})}})))], \
+         cables: [(from: (2, \"out\"), to: (1, \"level\"))])"
+    ))
+    .expect("it reads");
+    let held = &patch.modules[0].slot.as_ref().unwrap().held;
+    let part = &held[&crate::PartKey::Module(CHORDS.to_string())];
+    assert_eq!(part.params["mode"], "Oldest".into());
+    assert_eq!(patch.cables.len(), 1, "a cable of the slot stays");
+    assert_eq!(patch.upgraded, Some(Vec::new()));
+}
+
+/// A patch to insert into others has outputs at its top level. The name of
+/// one says what it is for.
+#[test]
+fn an_output_of_a_patch_to_insert_is_judged_by_its_name() {
+    let named = |label: &str| {
+        read(&format!(
+            "modules: [(id: 1, kind: \"{CHORDS}\"), \
+             (id: 2, kind: \"core.struct.output@1\", label: Some(\"{label}\"))], \
+             cables: [(from: (1, \"velocity\"), to: (2, \"in\"))]"
+        ))
+    };
+    assert_eq!(named("velocity"), NO_NOTES);
+    assert_eq!(named("how hard"), [VELOCITY]);
 }

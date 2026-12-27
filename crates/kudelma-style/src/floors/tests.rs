@@ -331,8 +331,11 @@ fn every_jack_holds_its_floor() {
 fn the_activity_ring_keeps_its_gap() {
     assert_eq!(ring_gap(&DARK), Vec::<String>::new());
     for shape in crate::JackShape::ALL {
-        let gap = DARK.activity_ring(shape) * 0.5 - DARK.canvas.ring.width - DARK.jack_reach(shape);
-        assert!((gap - RING_GAP).abs() < 1e-4, "{shape:?}: {gap}");
+        let (ring, jack) = (DARK.activity_ring(shape), DARK.jack_size(shape));
+        for (ring, jack) in [(ring.0, jack.0), (ring.1, jack.1)] {
+            let gap = (ring - jack) * 0.5 - DARK.canvas.ring.width;
+            assert!((gap - RING_GAP).abs() < 1e-4, "{shape:?}: {gap}");
+        }
     }
     assert_eq!(
         mark_width(&DARK),

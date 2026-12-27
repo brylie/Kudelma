@@ -57,8 +57,8 @@ fn bundles(descriptor: &ModuleDescriptor) -> bool {
 /// Only ordinary DSP and delay modules can be copied per stereo side.
 fn can_copy(descriptor: &ModuleDescriptor) -> bool {
     // The Scale and Tuning module runs as one: the patch has one active
-    // scale.
-    descriptor.role.factory().is_some() && !descriptor.role.is_scale()
+    // scale. A Scene runs as one too: a knob has one value for all voices.
+    descriptor.role.factory().is_some() && !descriptor.role.is_scale() && descriptor.role.scene_param().is_none()
         || matches!(descriptor.role, ModuleRole::UnitDelay)
             && !bundles(descriptor)
             && !descriptor
@@ -158,7 +158,7 @@ pub(crate) fn infer(graph: &Graph) -> Widths {
             if !bundles(target.descriptor)
                 && !matches!(
                     target.descriptor.role,
-                    ModuleRole::AudioOutput(_) | ModuleRole::Scale { .. }
+                    ModuleRole::AudioOutput(_) | ModuleRole::Scale { .. } | ModuleRole::Scene { .. }
                 )
                 && from_width.voices > widths.voices[&to.module]
             {

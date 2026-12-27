@@ -206,7 +206,7 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 | Inputs | `a`, `b` (default 0) |
 | Output | `out` |
 | Parameters | `mix`: 0 to 1, default 0.5. `curve`: 0 Equal power, 1 Linear (default) |
-| Panel | A horizontal fader, and a select list for `curve` |
+| Panel | [The blend face](module-faces.md#the-blend-face), a horizontal fader for `mix`, and a two-way box for `curve` |
 
 - `mix` 0 is all `a`, 1 is all `b`. A [modulation assignment](modulation.md) can drive `mix`, so there is no `mix` input.
 - **Equal power:** `out = a × cos(mix × π/2) + b × sin(mix × π/2)`. **Linear:** `a × (1 - mix) + b × mix`.
@@ -280,6 +280,7 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 | Input | `in` |
 | Output | `out` |
 | Parameters | `rise` and `fall`: 0.0005 to 10 s, logarithmic, default 0.05 s |
+| Panel | [The step answer](module-faces.md#the-step-answer) with a handle on each slope, or the trace while `in` has a cable, and a knob for each time |
 
 - **The time is per unit of change:** `rise` is the time to go up by 1.0, `fall` the time to go down by 1.0. The output moves toward `in` at a constant rate of `1 / time` per second, and stops on arrival. *Why:* cables have no fixed range ([port ranges](port-ranges.md)), so "the full range" has no meaning. Per unit means the same on every signal, and a pitch glide of one octave (0.1) takes a tenth of `rise`.
 - The first frame after the module is created or reset sets `out` to `in`, with no ramp. *Why:* a new slew must not sweep from 0.

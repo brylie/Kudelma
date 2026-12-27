@@ -15,7 +15,7 @@ use crate::monitor::DrawnSize;
 use kudelma_canvas::{LineNow, PathLook, TracePath};
 use kudelma_core::{
     Controller, InputRef, MarkLook, ModuleId, OutputRef, PortDefault, ProbeId, ScopeChunk, TRACE_SECONDS, TraceFrom,
-    TraceLook, TraceMark,
+    TraceLook, TraceMark, TraceScale,
 };
 use std::collections::{HashMap, VecDeque};
 
@@ -61,6 +61,8 @@ pub struct Line<S> {
 pub struct TraceFace {
     /// Module ID and widget index.
     pub widget: (u32, usize),
+    /// How its plot measures its lines and its marks.
+    pub scale: TraceScale,
     /// Its lines, in the face's order.
     pub lines: Vec<Line<Source>>,
     /// The values its plot spans, or `None` to fit what it carries.
@@ -98,6 +100,14 @@ pub fn trace_faces(controller: &Controller, visible: &[u32]) -> Vec<TraceFace> {
             let Some(draw) = w.face_spec().and_then(|face| face.time_trace()) else {
                 continue;
             };
+            // With no cable in, it draws the answer to one step, which is
+            // no trace (module-faces.md, The step answer).
+            if draw
+                .step
+                .is_some_and(|step| !crate::faces::is_fed(graph, id, d, step.input))
+            {
+                continue;
+            }
             let mut lines = Vec::new();
             for line in draw.lines {
                 let (source, signal) = match line.from {
@@ -132,6 +142,8 @@ pub fn trace_faces(controller: &Controller, visible: &[u32]) -> Vec<TraceFace> {
                     (TraceLook::Faint, _) => PathLook::Faint(role),
                     (TraceLook::Bright, _) => PathLook::Bright(role),
                     (TraceLook::Lane, _) => PathLook::Lane(role),
+                    (TraceLook::Sound, _) => PathLook::Sound(role),
+                    (TraceLook::Above, _) => PathLook::Above(role),
                     // A threshold with no cable is only its set value: a
                     // solid dim line, as dashes are for live values.
                     (TraceLook::Threshold, Source::Constant(_)) => PathLook::SetLevel,
@@ -154,8 +166,9 @@ pub fn trace_faces(controller: &Controller, visible: &[u32]) -> Vec<TraceFace> {
             }
             faces.push(TraceFace {
                 widget: (module, index),
+                scale: draw.scale,
                 lines,
-                range: draw.range.map(|range| range(&node.params)),
+                range: crate::faces::time_trace::range(&draw, node),
                 marks: (draw.marks)(&node.params),
                 dot: draw.gap.is_some(),
             });
@@ -180,6 +193,8 @@ pub struct TimeTraceWant {
     pub lines: Vec<Line<LineSource>>,
     /// The values its plot spans, or `None` to fit what it carries.
     pub range: Option<[f32; 2]>,
+    /// How its plot measures its lines and its marks.
+    pub scale: TraceScale,
     /// Its marks.
     pub marks: Vec<TraceMark>,
     /// True where a white dot marks what comes out now.
@@ -223,6 +238,12 @@ impl Column {
             high: value,
             rises: 0,
         }
+    }
+
+    /// The column's places on `scale`.
+    fn scaled(self, scale: TraceScale) -> Self {
+        let [low, high] = scale.of_span([self.low, self.high]);
+        Self { low, high, ..self }
     }
 
     /// The two columns as one.
@@ -329,6 +350,8 @@ pub struct TimeTraces {
     /// Each fitted face's range now, so it grows at once and shrinks only
     /// when the signal uses less than 40% of it.
     ranges: HashMap<(u32, usize), f32>,
+    /// The range now of each row over a plot, which is fitted too.
+    above_scales: HashMap<(u32, usize), f32>,
 }
 
 impl TimeTraces {
@@ -338,6 +361,7 @@ impl TimeTraces {
             .retain(|probe, _| wants.values().any(|want| want.probes().any(|p| p == *probe)));
         self.shown.retain(|face, _| wants.contains_key(face));
         self.ranges.retain(|face, _| wants.contains_key(face));
+        self.above_scales.retain(|face, _| wants.contains_key(face));
     }
 
     /// True when some face reads `probe`.
@@ -422,6 +446,14 @@ impl TimeTraces {
                 }
             })
             .collect();
+        let raw = lines;
+        // On the plot every line stands where its scale puts it.
+        let lines: Vec<Vec<Option<Column>>> = (raw.iter().zip(&want.lines))
+            .map(|(columns, line)| match line.look {
+                PathLook::Lane(_) | PathLook::Above(_) => columns.clone(),
+                _ => columns.iter().map(|c| c.map(|c| c.scaled(want.scale))).collect(),
+            })
+            .collect();
         let [low, high] = match want.range {
             Some(range) => range,
             None => {
@@ -465,6 +497,13 @@ impl TimeTraces {
                         [i as f32 / n as f32, if high { 1.0 } else { 0.0 }]
                     })
                     .collect(),
+                PathLook::Above(_) => {
+                    let current = self.above_scales.get(&face).copied().unwrap_or(1.0);
+                    let range = step_range(current, reach_of(columns));
+                    self.above_scales.insert(face, range);
+                    above_points(columns, range, &x)
+                }
+                PathLook::Sound(_) => filled(columns, &y),
                 _ => band(columns, &x, &y, pixel),
             };
             paths.push(TracePath {
@@ -473,9 +512,10 @@ impl TimeTraces {
             });
         }
         for mark in want.marks.iter().filter(|_| full && heard_any) {
-            paths.push(mark_path(mark, &lines, n, &x, &y));
+            let mark = scaled_mark(mark, want.scale);
+            paths.push(mark_path(&mark, &lines, n, &x, &y));
         }
-        let now = lines
+        let now = raw
             .iter()
             .zip(&want.lines)
             .map(|(columns, line)| {
@@ -493,23 +533,7 @@ impl TimeTraces {
             })
             .collect::<Vec<LineNow>>();
         if want.dot && heard_any {
-            let bright = want
-                .lines
-                .iter()
-                .position(|line| matches!(line.look, PathLook::Bright(_)));
-            if let Some(value) = bright.and_then(|line| now[line].value) {
-                let point = [1.0, y(value)];
-                // The line ends at its last whole column, so it goes on to
-                // the newest value, and the dot is never apart from it.
-                let line = paths.iter_mut().find(|path| matches!(path.look, PathLook::Bright(_)));
-                if let Some(line) = line {
-                    line.points.push(point);
-                }
-                paths.push(TracePath {
-                    points: vec![point],
-                    look: PathLook::Now,
-                });
-            }
+            dot_at_now(&mut paths, want, &now, y);
         }
         kudelma_canvas::Trace {
             paths,
@@ -519,13 +543,32 @@ impl TimeTraces {
     }
 }
 
+/// Adds the white dot at the newest value of the bright line, at now.
+fn dot_at_now(paths: &mut Vec<TracePath>, want: &TimeTraceWant, now: &[LineNow], y: impl Fn(f32) -> f32) {
+    let is_bright = |look: PathLook| matches!(look, PathLook::Bright(_));
+    let bright = want.lines.iter().position(|line| is_bright(line.look));
+    let Some(value) = bright.and_then(|line| now[line].value) else {
+        return;
+    };
+    let point = [1.0, y(value)];
+    // The line ends at its last whole column, so it goes on to the newest
+    // value, and the dot is never apart from it.
+    if let Some(line) = paths.iter_mut().find(|path| is_bright(path.look)) {
+        line.points.push(point);
+    }
+    paths.push(TracePath {
+        points: vec![point],
+        look: PathLook::Now,
+    });
+}
+
 /// The largest value a fitted face draws: its lines' and its marks' reach,
 /// a mark that follows a line counted from that line.
 fn peak(lines: &[Vec<Option<Column>>], want: &TimeTraceWant) -> f32 {
     let drawn = lines
         .iter()
         .zip(&want.lines)
-        .filter(|(_, line)| !matches!(line.look, PathLook::Lane(_)))
+        .filter(|(_, line)| !matches!(line.look, PathLook::Lane(_) | PathLook::Above(_)))
         .flat_map(|(columns, _)| columns.iter().flatten())
         .map(|c| c.low.abs().max(c.high.abs()));
     let marks = want.marks.iter().flat_map(|mark| {
@@ -539,6 +582,67 @@ fn peak(lines: &[Vec<Option<Column>>], want: &TimeTraceWant) -> f32 {
             .map(move |c| (c.low + from).abs().max((c.high + to).abs()))
     });
     drawn.chain(marks).fold(0.0_f32, f32::max)
+}
+
+/// The largest size a line reaches.
+fn reach_of(columns: &[Option<Column>]) -> f32 {
+    let sizes = columns.iter().flatten().map(|c| c.low.abs().max(c.high.abs()));
+    sizes.fold(0.0, f32::max)
+}
+
+/// How far under 0, as a share of its range, the line of the row over a
+/// plot must go before the row shows both sides of 0.
+const BELOW_ZERO: f32 = 0.02;
+
+/// The points of the line in the row over a plot, from the row's foot at -1
+/// to its top at 1. The foot is 0 while the line stays over it, and else
+/// minus `range`, so most signals use the whole height of a low row. A
+/// column gives its middle: the row is too low to show a band.
+fn above_points(columns: &[Option<Column>], range: f32, x: &impl Fn(usize) -> f32) -> Vec<[f32; 2]> {
+    let signed = columns.iter().flatten().any(|c| c.low < -BELOW_ZERO * range);
+    let y = |v: f32| if signed { v / range } else { 2.0 * v / range - 1.0 };
+    let each = columns.iter().enumerate();
+    each.filter_map(|(i, c)| c.map(|c| [x(i), y(0.5 * (c.low + c.high))]))
+        .collect()
+}
+
+/// A sound's fill: a box from the plot's foot to each column's peak, as its
+/// two corners. Columns as high as the one before share its box, and a
+/// column at the foot or under it has none.
+fn filled(columns: &[Option<Column>], y: &impl Fn(f32) -> f32) -> Vec<[f32; 2]> {
+    let n = columns.len().max(1) as f32;
+    let mut points: Vec<[f32; 2]> = Vec::new();
+    for (i, column) in columns.iter().enumerate() {
+        let Some(top) = column.map(|c| y(c.high).min(1.0)).filter(|&top| top > -1.0) else {
+            continue;
+        };
+        let (left, right) = (i as f32 / n, (i + 1) as f32 / n);
+        match points.last_mut() {
+            Some(corner) if corner[1] == top && (corner[0] - left).abs() < 1e-6 => corner[0] = right,
+            _ => points.extend([[left, -1.0], [right, top]]),
+        }
+    }
+    points
+}
+
+/// `mark` where `scale` puts it. One that follows a line keeps its distance
+/// from it.
+fn scaled_mark(mark: &TraceMark, scale: TraceScale) -> TraceMark {
+    if mark.follows.is_some() {
+        return *mark;
+    }
+    let to = |to: f32| scale.of_level(to);
+    TraceMark {
+        level: to(mark.level),
+        look: match mark.look {
+            MarkLook::Zone { to: other } => MarkLook::Zone { to: to(other) },
+            MarkLook::Span { to: other } => MarkLook::Span { to: to(other) },
+            MarkLook::Middle { to: other } => MarkLook::Middle { to: to(other) },
+            MarkLook::Threshold => MarkLook::Threshold,
+            MarkLook::Edge => MarkLook::Edge,
+        },
+        ..*mark
+    }
 }
 
 /// The steps a fitted face's plot spans, as plus and minus: ±1, ±2, ±5,
@@ -582,9 +686,13 @@ fn mark_path(
         MarkLook::Edge => PathLook::Edge,
         MarkLook::Zone { .. } => PathLook::Zone,
         MarkLook::Span { .. } => PathLook::Span,
+        MarkLook::Middle { .. } => PathLook::Middle,
     };
     let [from, to] = mark.reach();
-    let banded = matches!(mark.look, MarkLook::Zone { .. } | MarkLook::Span { .. });
+    let banded = matches!(
+        mark.look,
+        MarkLook::Zone { .. } | MarkLook::Span { .. } | MarkLook::Middle { .. }
+    );
     let points = match (mark.follows.and_then(|line| lines.get(line)), banded) {
         (None, false) => vec![[0.0, y(mark.level)], [1.0, y(mark.level)]],
         (None, true) => vec![[0.0, y(from)], [1.0, y(to)]],

@@ -748,9 +748,31 @@ impl Sheet {
         } else {
             0.0
         };
+        // The tile stays in the middle, so a name past one side takes the
+        // same room on the other.
+        let past = self.far_name_past(cell);
         Size::new(
-            (tile.width * cell.zoom + room).max(least).ceil(),
-            (tile.height * cell.zoom + room).ceil(),
+            (tile.width * cell.zoom + room.max(2.0 * past.width)).max(least).ceil(),
+            (tile.height * cell.zoom + room.max(2.0 * past.height)).ceil(),
+        )
+    }
+
+    /// How far the module's far name reaches past its tile, to each side
+    /// and below, on screen.
+    fn far_name_past(&self, cell: &Cell) -> Size {
+        let tile = self.tile(cell);
+        let camera = Camera {
+            origin: tile.position(),
+            zoom: cell.zoom,
+        };
+        let places = self.patches[cell.patch].canvas_model().far_places(camera);
+        let Some(place) = places.iter().find(|place| place.module == MODULE && place.under) else {
+            return Size::default();
+        };
+        let pad = crate::canvas::canvas_style().canvas.far.box_pad;
+        Size::new(
+            pad - place.name.x,
+            place.name.y + place.name.height + pad - tile.height * cell.zoom,
         )
     }
 

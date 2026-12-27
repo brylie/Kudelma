@@ -22,7 +22,7 @@
 //! ```
 
 use super::one_pole::{self, Coefficients, OnePole};
-use super::{flushed, prewarp};
+use super::{flushed, prewarp, to_db};
 
 /// The most sections a chain holds.
 pub const MOST_STAGES: usize = 12;
@@ -103,12 +103,76 @@ pub fn phase(cutoff_hz: f32, stages: usize, at_hz: f32, sample_rate: f32) -> f32
 /// rate, and the result is `None`.
 #[inline]
 pub fn notch_hz(k: usize, cutoff_hz: f32, stages: usize, sample_rate: f32) -> Option<f32> {
-    if stages == 0 || 2 * k + 1 >= stages {
+    if stages == 0 {
         return None;
     }
-    let angle = (2 * k + 1) as f64 * core::f64::consts::PI / (2 * stages) as f64;
+    turned_hz(2 * k + 1, cutoff_hz, stages, sample_rate)
+}
+
+/// The frequency at which `stages` sections at `cutoff_hz` have turned the
+/// signal by `halves` half cycles. The copy is opposite to the dry signal at
+/// an odd number, and in step with it at an even one. `None` at 0 and at the
+/// chain's whole turn, which it reaches only at half the sample rate.
+#[inline]
+pub fn turned_hz(halves: usize, cutoff_hz: f32, stages: usize, sample_rate: f32) -> Option<f32> {
+    if halves == 0 || halves >= stages {
+        return None;
+    }
+    let angle = halves as f64 * core::f64::consts::PI / (2 * stages) as f64;
     let w = angle.tan() * f64::from(prewarp(cutoff_hz, sample_rate));
     Some((f64::from(sample_rate) / core::f64::consts::PI * w.atan()) as f32)
+}
+
+/// The frequency at which the feedback loop, the sections and the one sample
+/// of delay after them, has turned the signal by `halves` half cycles. The
+/// loop adds to itself at an even number with positive feedback, and at an
+/// odd one with negative feedback, so there the chain has its peaks. `None`
+/// where that is not between 0 Hz and half the sample rate.
+///
+/// The delay turns the signal further the higher it is, so there is no
+/// closed form. The turn only grows with frequency, so halving the interval
+/// finds the place. For pictures and tests, not for the audio thread.
+#[inline]
+pub fn loop_turned_hz(halves: usize, cutoff_hz: f32, stages: usize, sample_rate: f32) -> Option<f32> {
+    // The sections turn half a cycle each in all, and the delay one more.
+    if halves == 0 || stages == 0 || halves > stages {
+        return None;
+    }
+    let wanted = halves as f32 * core::f32::consts::PI;
+    let (mut low, mut high) = (0.0_f32, 0.5 * sample_rate);
+    // 20 halvings leave less than 0.1 Hz.
+    for _ in 0..20 {
+        let middle = 0.5 * (low + high);
+        let delay = core::f32::consts::TAU * middle / sample_rate;
+        if delay - phase(cutoff_hz, stages, middle, sample_rate) < wanted {
+            low = middle;
+        } else {
+            high = middle;
+        }
+    }
+    Some(0.5 * (low + high))
+}
+
+/// The magnitude at `at_hz`, in dB, of the dry signal and the chain mixed:
+/// `(1 - mix) + mix × A / (1 - feedback × z⁻¹ × A)`, where `A` is the chain's
+/// all-pass, a turn by [`phase`], and `z⁻¹` the feedback's one sample of
+/// delay. With no feedback and `mix` at one half its zeros are
+/// [`notch_hz`]'s. First principles, from [`Phaser::tick`]'s own recursion.
+#[inline]
+pub fn mixed_db(cutoff_hz: f32, stages: usize, feedback: f32, mix: f32, at_hz: f32, sample_rate: f32) -> f32 {
+    let turn = f64::from(phase(cutoff_hz, stages, at_hz, sample_rate));
+    let delay = core::f64::consts::TAU * f64::from(at_hz) / f64::from(sample_rate);
+    let (feedback, mix) = (f64::from(feedback), f64::from(mix));
+    // The loop, `1 - feedback × z⁻¹ × A`, then `A` over it.
+    let (loop_sin, loop_cos) = (turn - delay).sin_cos();
+    let (real, imaginary) = (1.0 - feedback * loop_cos, -feedback * loop_sin);
+    let size = real * real + imaginary * imaginary;
+    let (sin, cos) = turn.sin_cos();
+    let wet = [
+        (cos * real + sin * imaginary) / size,
+        (sin * real - cos * imaginary) / size,
+    ];
+    to_db(f64::hypot(1.0 - mix + mix * wet[0], mix * wet[1]) as f32)
 }
 
 #[cfg(test)]

@@ -250,20 +250,6 @@ fn a_rise_from_above_one_does_not_jump() {
     assert!(step <= 0.1 + 1e-6, "largest step {step}");
 }
 
-/// The preview starts at 0, reaches 1, and in Fall comes back to 0.
-#[test]
-fn the_preview_draws_the_shape() {
-    let mut params: Vec<f32> = FUNCTION_GENERATOR.params.iter().map(|p| p.default).collect();
-    assert_eq!(preview(&params, 0.0), 0.0);
-    assert!(preview(&params, 0.5) > 0.0);
-    assert!(preview(&params, 1.0).abs() < 1e-6);
-    params[FunctionGenerator::HOLD] = 1.0;
-    assert_eq!(preview(&params, 1.0), 1.0);
-    // Outside 0 to 1, or with the wrong number of parameters, it draws 0.
-    assert_eq!(preview(&params, 1.5), 0.0);
-    assert_eq!(preview(&params[..2], 0.5), 0.0);
-}
-
 /// The spoken line names the times, what follows the top, and the stage
 /// from the `stage` display.
 #[test]

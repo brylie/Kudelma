@@ -387,6 +387,10 @@ pub struct PanelValues {
     /// Each response curve's live marks: the frequencies in use now, as places
     /// across its graph, on a face that draws several outputs.
     live_marks: HashMap<(u32, usize), Vec<f32>>,
+    /// Where each sweep is, by module and widget; none while nothing is read.
+    moving_lines: HashMap<(u32, usize), crate::face::moving::MovingLines>,
+    /// The filters that sing now, by module and widget.
+    singing: std::collections::HashSet<(u32, usize)>,
     /// Each face's description: its settings and live values, which move
     /// while audio plays, so a live value apart from the face's picture
     /// (module-faces.md, rule 2).
@@ -415,6 +419,12 @@ pub struct PanelValues {
     /// Where each transfer face's input lands now (module-faces.md, The
     /// level form).
     transfer_live: HashMap<(u32, usize), crate::TransferLive>,
+    /// What each circle face shows now (module-faces.md, The stereo
+    /// circle face).
+    circle_live: HashMap<(u32, usize), crate::CircleLive>,
+    /// What each stereo field face shows now (module-faces.md, The stereo
+    /// field face).
+    field_live: HashMap<(u32, usize), crate::FieldLive>,
     bar_live: HashMap<(u32, usize), crate::BarLive>,
     /// The gap each trace that follows a clock says.
     gap_live: HashMap<(u32, usize), crate::time_trace::Gap>,
@@ -432,6 +442,8 @@ pub struct PanelValues {
     /// The tones of each stems face now (module-faces.md, The response
     /// curve's stems form).
     stems_live: HashMap<(u32, usize), crate::StemsLive>,
+    /// Where each phrase picture is, by (module, widget).
+    phrase_live: HashMap<(u32, usize), crate::PhraseLive>,
     /// Each step grid's playing steps, for the overlay, as for the number
     /// lines.
     /// A sorted map, so the overlay draws them in the same order every run.
@@ -442,7 +454,7 @@ pub struct PanelValues {
     /// Each curve's live position, from 0 to 1 across its time axis, for
     /// the overlay, as for the number lines (panel-widgets.md, Curve, Live
     /// position).
-    curve_position: std::collections::BTreeMap<(u32, usize), f32>,
+    curve_position: std::collections::BTreeMap<(u32, usize), crate::CurveNow>,
     /// Moves when a face's live words, a number line's or a ring's live
     /// marks, or a step grid's playing step change: what the draw key reads
     /// for them, and the control buffer's key does not.
@@ -486,6 +498,8 @@ impl PanelValues {
             bands: HashMap::new(),
             live_curves: HashMap::new(),
             live_marks: HashMap::new(),
+            moving_lines: HashMap::new(),
+            singing: Default::default(),
             face_texts: HashMap::new(),
             face_images: HashMap::new(),
             spoken: HashMap::new(),
@@ -495,6 +509,8 @@ impl PanelValues {
             contour_live: HashMap::new(),
             taps_live: HashMap::new(),
             transfer_live: HashMap::new(),
+            circle_live: HashMap::new(),
+            field_live: HashMap::new(),
             bar_live: HashMap::new(),
             gap_live: HashMap::new(),
             lamps_live: HashMap::new(),
@@ -503,6 +519,7 @@ impl PanelValues {
             parts_live: HashMap::new(),
             slice_live: HashMap::new(),
             stems_live: HashMap::new(),
+            phrase_live: HashMap::new(),
             grid_playing: std::collections::BTreeMap::new(),
             grid_sounding: std::collections::BTreeMap::new(),
             curve_position: std::collections::BTreeMap::new(),
@@ -652,7 +669,7 @@ impl PanelValues {
     /// as a live mark: only the marks and playing generations move, and
     /// only when it changed, so no picture is built again (rule 7), and the
     /// window wakes for it at every motion setting.
-    pub fn set_curve_position(&mut self, module: u32, widget: usize, position: Option<f32>) {
+    pub fn set_curve_position(&mut self, module: u32, widget: usize, position: Option<crate::CurveNow>) {
         let key = (module, widget);
         if self.curve_position.get(&key).copied() == position {
             return;
@@ -666,7 +683,7 @@ impl PanelValues {
     }
 
     /// Every curve's live position the app gave, by tile and curve widget.
-    pub fn curve_positions(&self) -> impl Iterator<Item = ((u32, usize), f32)> + '_ {
+    pub fn curve_positions(&self) -> impl Iterator<Item = ((u32, usize), crate::CurveNow)> + '_ {
         self.curve_position.iter().map(|(&key, &position)| (key, position))
     }
 
@@ -1429,6 +1446,7 @@ impl ControlGeometry {
                             lines: &mut lines,
                             over: &mut over,
                         };
+                        let aged = aged && !value.is_some_and(crate::face::FaceValue::stands_for_a_trace);
                         let layout = crate::face::FaceLayout::drawn(rect, face, full, aged);
                         crate::face::build(&layout, face, value, &bands, full, style, &mut picture);
                         lines.extend(crate::face::live_lines(&layout, values, (module.id, index), style));

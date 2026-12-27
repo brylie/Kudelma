@@ -286,6 +286,16 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "how far a click may wander before it is a drag: hit slop",
     ),
     behaviour(
+        "crates/kudelma-canvas/src/input/overlay/position.rs",
+        "AS_DRAWN",
+        "how near 1 an amount counts as playing the curve as drawn: a number tolerance",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/input/overlay/position.rs",
+        "JUMP",
+        "how far beside a jump of a curve its other height is read, in shares of the curve: a number tolerance",
+    ),
+    behaviour(
         "crates/kudelma-canvas/src/input/paint/badges.rs",
         "BADGE_REACH",
         "how far past its tile a badge can reach, so an off-screen tile is skipped: a rendering detail",
@@ -456,6 +466,11 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "BEND_REACH",
         "how far a bend of 1 moves a curve's line at its middle, a share of the section: the bend's mathematics",
     ),
+    behaviour(
+        "crates/kudelma-app/src/faces/time_trace.rs",
+        "END_ROOM",
+        "how much of the control range a time trace with levels shows past each end: the picture's own scale, not a size in px",
+    ),
     // #287: a step grid's keys.
     behaviour(
         "crates/kudelma-canvas/src/input/curve_keys.rs",
@@ -497,6 +512,16 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "REPEAT_STOP",
         "one stop of a step's repeat as a cell's value: the data's range",
     ),
+    behaviour(
+        "crates/kudelma-app/src/faces/blend.rs",
+        "APART",
+        "how far the Mix in use must be from the set one for its line to show, as a share of its range: measuring",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/step.rs",
+        "LONGEST",
+        "the longest slope a new axis of the step answer shows, as a share of the axis: measuring",
+    ),
     // #1352: the voice fan.
     behaviour(
         "crates/kudelma-app/src/faces/fan.rs",
@@ -507,6 +532,11 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "crates/kudelma-app/src/faces/fan.rs",
         "LEAST",
         "the shortest of Voice Spread's axes, as a share of the control's range: measuring",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/moving.rs",
+        "SAME",
+        "how near two readings are for the picture to stay as it is: a number tolerance",
     ),
     behaviour(
         "crates/kudelma-app/src/faces/level_curve.rs",
@@ -761,6 +791,21 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
     ),
     // #1350: the slice and the stems forms.
     behaviour(
+        "crates/kudelma-app/src/faces/circle.rs",
+        "STILL_TURN",
+        "where the dot holds on the circle with reduced motion, as a share of a turn: behaviour",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/circle.rs",
+        "LEAST",
+        "the smallest level that draws a circle: a number tolerance",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/circle.rs",
+        "MOST_DASHES",
+        "how many dashes an arm of the circle has at most: a count",
+    ),
+    behaviour(
         "crates/kudelma-app/src/faces/slice.rs",
         "SCROLLS",
         "the shortest axis whose sound scrolls, in seconds: behaviour (module-faces.md, The slice form)",
@@ -789,5 +834,26 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "crates/kudelma-canvas/src/face/stems.rs",
         "HANG",
         "how high the bars hang from, as a share of the plot: the picture's own shape, not a size in px",
+    ),
+    // #1351: the Envelope Follower and the Slope Detector.
+    behaviour(
+        "crates/kudelma-app/src/faces/time_trace.rs",
+        "SILENT",
+        "the amplitude that a dB reading calls silent: measuring",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/time_traces.rs",
+        "BELOW_ZERO",
+        "how far under 0 a line goes before its row shows both sides: a signal threshold",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/field.rs",
+        "APART",
+        "how far the place or width in use must be from the set one to count as moved, as a share of its range: measuring",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/phrase.rs",
+        "SEMITONES",
+        "semitones in one unit of pitch: the signal's own scale",
     ),
 ];

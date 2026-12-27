@@ -804,7 +804,9 @@ pub static SLEW: ModuleDescriptor = ModuleDescriptor {
 };
 
 /// Slew's time trace: the input faint, and the output bright, a step
-/// softened into a ramp (module-faces.md, The time trace).
+/// softened into a ramp (module-faces.md, The time trace). With no cable in
+/// it draws the answer to one step, and its two slopes are the handles
+/// (module-faces.md, The step answer).
 static SLEW_FACE: FaceSpec = FaceSpec {
     kind: kudelma_core::FaceKind::TimeTrace,
     handles: &[],
@@ -817,6 +819,12 @@ static SLEW_FACE: FaceSpec = FaceSpec {
         ],
         range: None,
         marks: kudelma_core::no_marks,
+        levels: &[],
+        scale: kudelma_core::TraceScale::Even,
+        step: Some(kudelma_core::StepDraw {
+            input: "in",
+            times: ["rise", "fall"],
+        }),
         gap: None,
     }),
 };

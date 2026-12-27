@@ -22,7 +22,7 @@ First, cost. An LFO that sweeps the filter is the same for every voice, and a mi
 
 Second, where the count lives. A patch with a keyboard and a chord sequencer has two things handing out voices, and they may want different counts. A sub-patch used twice may be polyphonic in one place and mono in the other.
 
-So the count lives on the thing that hands out voices, the **source**: Note input, Voice assigner, and later the note cycle and the chord sequencer. The compiler follows the cables from each source and makes every module after it as wide as what reaches it, until a module that reads every voice (Voice merge, Audio Out) turns it back into one. Nothing is marked, and a cable is as wide as it needs to be, exactly as stereo cables are.
+So the count lives on the thing that hands out voices, the **source**: such as MIDI Note, Voice Assigner, Note Cycle, or Chord Sequencer. The compiler follows the cables from each source and makes every module after it as wide as what reaches it, until a module that reads every voice (Voice merge, Audio Out) turns it back into one. Nothing is marked, and a cable is as wide as it needs to be, exactly as stereo cables are.
 
 Here is a chain, with the width of each cable:
 

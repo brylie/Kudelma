@@ -171,21 +171,22 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 |---|---|
 | Input | `phase` (phase, default **bar phase**) |
 | Outputs | `phase`, `trigger` ([the trigger of a phase module](clock.md#the-trigger-of-a-phase-module)) |
-| Parameters | `shape`: 0 Bend (default), 1 S-curve, 2 Skew. `amount`: −1 to 1, default 0, smoothed |
-| Panel | A read-only [preview](panel-widgets.md#read-only-shape-preview) of the curve, a select list for `shape`, a knob for `amount`, and two readouts, "At 0.25" and "At 0.75": the output where the input is a quarter and three quarters through its cycle |
+| Parameter | `amount`: −1 to 1, default 1, smoothed over 5 ms |
+| Data | `curve` ("Curve"): a [curve](panel-widgets.md#curve) with its ends pinned at 0 and 1. A new one is a single line with a bend of −0.4, which starts slow |
+| Panel | 15 × 10: the [curve](panel-widgets.md#curve), 15 × 7, editable, over a knob for `amount` |
 
-- **Bend:** with a positive amount slow at first, then fast. With a negative one, fast at first.
-- **S-curve:** with a positive amount slow at both ends and fast in the middle. With a negative one, the other way round. The middle stays in the middle.
-- **Skew:** two straight lines that meet where the output is one half. With a positive amount the first half takes longer, with a negative one the second half does.
-- **Why one module for three shapes:** they have the same one knob, so a player can turn through the shapes and keep the amount. Mirror goes back to where it began, which none of the three does, so it is its own module.
-- **At 0 the phase passes through** bit for bit. At −1 and 1, the fastest part runs at 8 times the input's speed. For Bend and S-curve the slowest runs at one eighth of it. For Skew it is 8/15: its two lines each cover half of the output, and the fast one takes 1/16 of the cycle, so the slow one takes the other 15/16. *Why 8:* it is a strong bend, and the output still crosses a wrap in one jump of more than half a cycle, which is how a reader tells a wrap from a step ([phase and cycles](../learn/phase-and-cycles.md#why-more-than-05)).
-- **Each shape starts at 0 and only rises,** so cycles still line up: the output wraps on the same sample as the input. This holds while the amount is steady and the input moves less than 1/16 of a cycle per sample.
-- **The opposite amount undoes Bend and S-curve,** so two in a row give the phase back, to within rounding. Skew has no such pair.
-- **Never 1.** A result that would round up to 1 is the last value below it. The place 1 is the place 0, and a reader would be a whole cycle wrong for a sample.
+- **The curve is the phase out over the phase in.** Its axis words are "input" and "output", and its line has the colour of a phase. A steep part is fast, and a flat part is slow. *Why a drawn curve and no list of shapes:* a bend, an S-curve, and a skew are each one or two lines of it, and a player who wants something between them can draw it. It is the editor of Curve, so nothing new is learned.
+- **The three classic shapes, drawn,** for an amount `a` from −1 to 1. A bend is one line with a bend of `−a`. An S-curve is a bend of `−a` to (0.5, 0.5), then one of `a`. A skew has a corner at (0.5 + 0.4375 `a`, 0.5) and no bend. They play the curves of `kudelma_dsp::phase::warp` ([DSP algorithms](dsp-algorithms.md)). Bend and S-curve are the bias and gain of C. Schlick, "Fast Alternatives to Perlin's Bias and Gain Functions", Graphics Gems IV, 1994, pages 401 to 403.
+- **Amount is the share of the curve that plays.** With input `p`, curve `c`, and amount `a` from 0 to 1, the output is `(1 − a) p + a c(p)`. So 0 passes the phase bit for bit, and 1 plays the curve as drawn. Below 0 the curve is turned half round: `1 − c(1 − p)` takes the place of `c(p)`, and the share is `−a`. *Why:* for one bent line that is the opposite bend, so the two halves of the knob still rush and drag. A curve that looks the same turned half round, as an S-curve does, plays the same on both sides of 0.
+- **A new module starts bent,** with Amount at 1. *Why:* a player hears and sees at once what it does.
+- **The cycles line up** while the ends are pinned: each cycle starts at 0 and ends at 1. A player may unpin them, as on any curve.
+- **The trigger comes from the input,** at the start of its cycle ([turnarounds](../learn/phase-and-cycles.md#turnarounds-look-upstream)). *Why not from the output:* a drawn curve may jump down in the middle of the cycle, which a reader takes for a wrap.
+- **A reader finds the wraps of the output** while no part of the line is steeper than about 8 times and none falls by more than half ([phase and cycles](../learn/phase-and-cycles.md#why-more-than-05)). A bend stays within that on a line from end to end. A nearly upright line drawn by hand does not, and is allowed: the trigger is right there too.
+- **Never 1.** A result that would be 1 is the last value below it. The place 1 is the place 0, and a reader would be a whole cycle wrong for a sample.
 - A non-finite phase gives 0.
-- **The readouts and the preview.** The readouts follow what plays, so they move with modulation. They are text, which a screen reader reads and the curve is not. The preview shows the knobs.
-- The curves are in `kudelma_dsp::phase::warp` ([DSP algorithms](dsp-algorithms.md)). Bend and S-curve are the bias and gain of C. Schlick, "Fast Alternatives to Perlin's Bias and Gain Functions", Graphics Gems IV, 1994, pages 401 to 403.
-- Its face, a transfer curve, waits for its archetype ([#951](https://github.com/brylie/LoomDSP/issues/951)).
+- **The picture shows the phase now:** the upright line stands at the phase that comes in (`phase_now`), and the ring on it is as high as the phase that goes out.
+- **It shows the curve that plays.** The solid line is the one the player draws. While Amount is not 1, the curve that plays is dashed beside it, with the ring on it ([played curve](panel-widgets.md#curve)). At 0 it is the straight line, and below 0 it is the drawn one turned half round. It follows the Amount that plays (`amount_now`), also while a cable moves it. *Why:* a turn of the knob then changes the picture as it changes the sound. Reduced motion moves it all at most once every 250 ms.
+- **Spoken line:** "Phase Warp. Amount 1.00. Input 0.25, output 0.16." The curve's points and bends are sliders, as on every curve.
 - **Out of scope:** smoothing the output phase. It delays the phase, and no use needs it. The amount is smoothed, as the table says.
 
 `core.phase.mirror`: runs a phase to its end and back within one cycle.
@@ -204,6 +205,27 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 - A steep part can move more than half a cycle in one frame, which a reader takes for a wrap. It needs a part shorter than two frames.
 - **Its top is the last value below 1.** *Why:* 1 is the place 0, so a reader would be a whole cycle wrong for a sample.
 - The curve is `kudelma_dsp::phase::warp::turn`.
+
+### Phase Warp patches from 0.1.0
+
+In 0.1.0 Phase Warp had a list `shape` (Bend, S-curve, Skew) and an `amount` that bent the shape further, with a default of 0. An [upgrade step](patch-upgrades.md) draws the old shape as a curve, takes `shape` out, and keeps the sound where it can.
+
+| In the file | What the step writes | The sound |
+|---|---|---|
+| Nothing moves `amount` | The [classic shape](#phase-warp-and-phase-mirror-mt-phase-05) at the old amount, and an `amount` of 1 | The same, to the last rounding (1e-6 of a cycle) |
+| An assignment, a MIDI mapping, or the spread of a stack moves `amount` | The whole shape, as it was at 1. `amount` and what moves it stay | The same at 0 and at both ends. Between them, a bend is within 0.09 of a cycle and a skew within 0.21 |
+| The same, on an S-curve | The whole S-curve, as it was on the side of 0 that the saved amount is on | Within 0.05 of a cycle on that side. On the other side the old S-curve turned inside out, and this one does not |
+| Copies of a sub-patch have different values | The whole shape of one copy. Each keeps its `amount` | As when something moves it, and the copies share one shape |
+
+*Why the whole shape for a moved amount:* the amount then still goes from no change to the full shape, over the same travel.
+
+The player reads one sentence for each thing that is not the same:
+
+- Phase Warp may sound a little different, because something moves its Amount. (An S-curve and a skew leave out "a little".)
+- Phase Warp may sound different in some copies, because they now share one curve.
+- Phase Warp has no Shape setting now, so what moved it or showed it was left out.
+
+Checked in `kudelma-patch`, `upgrade/phase_warp/tests.rs`: `a_still_shape_plays_as_it_did`, `a_moved_amount_plays_near_what_it_did`, `copies_with_different_values_share_a_curve`, `what_moved_the_shape_goes`.
 
 ## Macro (MT-UI-02)
 
@@ -590,11 +612,13 @@ Phase shift:
 
 Phase warp and Phase mirror:
 
-- [x] Each shape plays its curve, and amount 0 passes the phase bit for bit (test).
-- [x] The wraps stay on the same samples at every shape, at amounts −1, −0.5, 0.5, and 1, on a rising and a falling phase (test).
-- [x] A Warp after a Warp with the opposite amount gives the phase back, for Bend and S-curve (test).
-- [x] No output is 1: one half into Mirror, and the last values below 1 into Warp at −1 and −0.5 among others (test).
-- [x] The amount glides over 5 ms, and the readouts follow it (test).
+- [x] Each classic shape, drawn, plays its curve (`a_drawn_shape_plays_its_curve`), and amount 0 passes the phase bit for bit (`amount_zero_passes_the_phase`).
+- [x] Amount is the share of the curve, and below 0 one bent line plays the opposite bend (`the_amount_is_a_share_of_the_curve`).
+- [x] The wraps stay on the same samples for every classic shape, on a rising and a falling phase (`the_wraps_stay_where_they_were`), and the trigger follows the input also where a curve jumps down (`the_trigger_follows_the_input`).
+- [x] The picture and the spoken line read the last finite phase and its output (`the_picture_reads_the_phase_and_its_output`).
+- [x] While Amount is not 1, the curve that plays is dashed with the ring on it (`the_curve_that_plays_is_dashed_with_the_ring_on_it`), by the function of the sound (`the_picture_plays_the_curve_as_the_module_does`), at the amount that plays (`a_curve_plays_at_its_module_s_amount`).
+- [x] No output is 1: one half into Mirror, and the last values below 1 into Warp at several amounts and curves (test).
+- [x] The amount glides over 5 ms (`the_amount_glides`).
 - [x] Mirror goes up and back, and its output never wraps while its input moves smoothly (test).
 - [x] At a Turn of 50% the output is `1 − |2p − 1|`, at 100% the wrapped input, and at 0% the input run backward, bit for bit (`the_ends_of_turn_are_exact`).
 - [x] The output at the turn is the top of the cycle, and it stays inside the cycle for every Turn from 0% to 100%. A turned knob glides (`turn_glides_inside_the_cycle`).

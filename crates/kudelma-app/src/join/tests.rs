@@ -113,8 +113,10 @@ type Offered = (u32, u32, Vec<(usize, usize)>);
 
 /// The cables the suggestion shows.
 fn shown(ui: &Ui) -> Option<Offered> {
-    let offer = ui.app().join.shown.as_ref()?;
-    Some((offer.from, offer.to, offer.cables.clone()))
+    match ui.app().join.shown.as_ref()?.pairs.as_slice() {
+        [pair] => Some((pair.from, pair.to, pair.cables.clone())),
+        pairs => panic!("{pairs:?} is not one pair"),
+    }
 }
 
 /// The cables of the level shown, as ends.
@@ -673,4 +675,260 @@ fn a_rest_under_js_suggestion_sets_no_wake() {
     let due = canvas(&ui).next_deadline(&ui.app().canvas_model());
     assert!(due.is_none_or(|due| due > ui.now()), "no wake is overdue");
     assert!(shown(&ui).unwrap().0 == 1);
+}
+
+/// The header of tile `id`, in the window, where a press takes the tile.
+fn header(ui: &mut Ui, id: u32) -> Point {
+    let bounds = ui.app().session.scene.module(id).unwrap().bounds();
+    ui.canvas()
+        .to_window(Point::new(bounds.x + 0.4 * bounds.width, bounds.y + 8.0))
+}
+
+/// Each pair the suggestion shows, as the module that sends, the one that
+/// takes, and how many cables.
+fn sides(ui: &Ui) -> Vec<(u32, u32, usize)> {
+    let offer = ui.app().join.shown.as_ref();
+    offer.map_or_else(Vec::new, |offer| {
+        (offer.pairs.iter())
+            .map(|pair| (pair.from, pair.to, pair.cables.len()))
+            .collect()
+    })
+}
+
+/// An Arpeggiator under the room between a Chord Sequencer and a Voice
+/// Assigner, with `units` grid steps on each side of that room.
+fn room_for_an_arpeggiator(units: f32) -> (Vec<Placed>, Point) {
+    let mut modules = row(&[&note::CHORD_SEQUENCER, &note::ARPEGGIATOR, &voice::ASSIGN], units);
+    let place = Point::new(modules[1].1, modules[1].2);
+    modules[1].2 = 300.0;
+    (modules, place)
+}
+
+/// Drags tile 2 so that its corner lands `at` in the world.
+fn drag_to(ui: &mut Ui, at: Point) {
+    let from = header(ui, 2);
+    let bounds = ui.app().session.scene.module(2).unwrap().bounds();
+    let by = (at - bounds.position()) * ui.canvas().camera.zoom;
+    let to = from + by;
+    ui.move_to(from);
+    ui.press();
+    for step in 1..=8 {
+        ui.move_to(from + by * (step as f32 / 8.0));
+        ui.redraw();
+    }
+    ui.move_to(to);
+    ui.redraw();
+}
+
+/// A tile dragged into the room between two others offers both sides once
+/// it is let go, and one click makes all five cables in one undo step.
+#[test]
+fn a_drop_between_two_joins_both() {
+    let (modules, place) = room_for_an_arpeggiator(4.0);
+    let mut ui = open(&modules);
+    drag_to(&mut ui, place);
+    assert!(sides(&ui).is_empty(), "no button while the tile is held");
+    ui.release();
+    ui.redraw();
+    assert_eq!(sides(&ui), [(1, 2, 2), (2, 3, 3)]);
+    assert!(cables(&ui).is_empty());
+    click_join(&mut ui);
+    assert_eq!(cables(&ui).len(), 5);
+    undo(&mut ui);
+    assert!(cables(&ui).is_empty(), "one step takes both sides back");
+}
+
+/// A click that selects a tile between two others offers both sides. Escape
+/// takes the button away with the tile still selected, and a second click
+/// brings it back. A key that is not its own takes it away too.
+#[test]
+fn a_click_that_selects_offers_and_escape_leaves() {
+    let modules = row(&[&note::CHORD_SEQUENCER, &note::ARPEGGIATOR, &voice::ASSIGN], 4.0);
+    let mut ui = open(&modules);
+    ui.centre_on(2);
+    let at = header(&mut ui, 2);
+    click(&mut ui, 2);
+    assert_eq!(sides(&ui).len(), 2);
+    assert!(ui.app().alerts.status().starts_with("Press J to join Chord Sequencer"));
+    let place = button(&mut ui).unwrap();
+    assert!(!place.expand(4.0).contains(at), "never under the pointer");
+    assert!((place.center_x() - at.x).abs() < 1.0, "centred on the pointer");
+    ui.tap(Key::Escape, Modifiers::NONE);
+    ui.redraw();
+    assert!(sides(&ui).is_empty());
+    assert!(ui.app().session.selection.iter().eq(&[2]));
+    ui.wake_after(REST);
+    ui.redraw();
+    assert!(sides(&ui).is_empty(), "it does not come back by itself");
+    click(&mut ui, 2);
+    assert_eq!(sides(&ui).len(), 2);
+    ui.tap(Key::Down, Modifiers::NONE);
+    ui.redraw();
+    assert!(sides(&ui).is_empty());
+    assert!(cables(&ui).is_empty());
+}
+
+/// J offers both sides first, and then each neighbour by itself.
+#[test]
+fn j_offers_both_sides_first() {
+    let modules = row(&[&note::CHORD_SEQUENCER, &note::ARPEGGIATOR, &voice::ASSIGN], 4.0);
+    let mut ui = open(&modules);
+    select(&mut ui, &[2]);
+    press_j(&mut ui);
+    assert_eq!(sides(&ui), [(1, 2, 2), (2, 3, 3)]);
+    assert!(
+        ui.app()
+            .alerts
+            .status()
+            .starts_with("Both sides, 1 of 3: Chord Sequencer to")
+    );
+    ui.tap(Key::Right, Modifiers::NONE);
+    assert_eq!(sides(&ui).len(), 1);
+    ui.tap(Key::Left, Modifiers::NONE);
+    ui.tap(Key::Enter, Modifiers::NONE);
+    assert_eq!(cables(&ui).len(), 5);
+}
+
+/// Two sides that would close a loop only together are not made together.
+#[test]
+fn two_sides_close_no_loop_together() {
+    let app = crate::tests::app_with_text(&text(&[
+        (&note::ARPEGGIATOR, 0.0, 0.0),
+        (&note::ARPEGGIATOR, 1000.0, 0.0),
+    ]));
+    let pair = |from, to| kudelma_canvas::JoinPair {
+        from,
+        to,
+        cables: app.join_check(from, to),
+    };
+    let (there, back) = (pair(1, 2), pair(2, 1));
+    assert!(!there.cables.is_empty() && !back.cables.is_empty());
+    assert!(app.join_together(std::slice::from_ref(&there)));
+    assert!(!app.join_together(&[there, back]));
+}
+
+/// A sub-patch that passes a note straight on is part of the way round,
+/// also while neither side has a cable yet.
+#[test]
+fn a_loop_through_a_plain_sub_patch_is_seen() {
+    let arpeggiator = note::ARPEGGIATOR.kind();
+    let (input, output) = (structure::INPUT.kind(), structure::OUTPUT.kind());
+    let subpatch = kudelma_patch::SUBPATCH_KIND;
+    let app = crate::tests::app_with_text(&format!(
+        r#"Patch(version: 1, subpatches: {{"through": SubPatch(modules: [
+            PatchModule(id: 1, kind: "{input}", label: Some("pitch")),
+            PatchModule(id: 2, kind: "{input}", label: Some("gate")),
+            PatchModule(id: 3, kind: "{output}", label: Some("pitch")),
+            PatchModule(id: 4, kind: "{output}", label: Some("gate")),
+        ], cables: [
+            PatchCable(from: (1, "out"), to: (3, "in")),
+            PatchCable(from: (2, "out"), to: (4, "in")),
+        ])}}, modules: [
+            PatchModule(id: 1, kind: "{arpeggiator}"),
+            PatchModule(id: 2, kind: "{subpatch}", subpatch: Some("through")),
+            PatchModule(id: 3, kind: "{arpeggiator}"),
+        ], cables: [PatchCable(from: (3, "gate"), to: (1, "reset"))])"#
+    ));
+    let pair = |from, to| kudelma_canvas::JoinPair {
+        from,
+        to,
+        cables: app.join_check(from, to),
+    };
+    let sides = [pair(1, 2), pair(2, 3)];
+    for side in &sides {
+        assert_eq!(side.cables.len(), 2, "each side is offered alone");
+    }
+    assert!(!app.join_together(&sides));
+}
+
+/// A Chord Sequencer with an Arpeggiator `apart` units to its right and
+/// `down` units lower, the Arpeggiator clicked: whether Join is offered.
+fn offered_at(apart: f32, down: f32) -> bool {
+    let x = after(&note::CHORD_SEQUENCER, 0.0) + apart;
+    let mut ui = open(&[(&note::CHORD_SEQUENCER, 0.0, 0.0), (&note::ARPEGGIATOR, x, down)]);
+    ui.centre_on(2);
+    click(&mut ui, 2);
+    !sides(&ui).is_empty()
+}
+
+/// Clicks on the header of tile `id`.
+fn click(ui: &mut Ui, id: u32) {
+    let at = header(ui, id);
+    ui.wake_after(REST);
+    ui.move_to(at);
+    ui.press();
+    ui.release();
+    ui.redraw();
+}
+
+/// The magnet reaches 200 units between the tiles, and 200 units up or down
+/// between the ports, and no further.
+#[test]
+fn the_magnet_has_a_range() {
+    assert!(offered_at(200.0, 0.0));
+    assert!(!offered_at(220.0, 0.0));
+    let ui = open(&[(&note::CHORD_SEQUENCER, 0.0, 0.0), (&note::ARPEGGIATOR, 1000.0, 0.0)]);
+    let scene = &ui.app().session.scene;
+    // The most level pair of the ports to join decides.
+    let level = ui.app().join_check(1, 2).into_iter().map(|(output, input)| {
+        let end = |module, output, index| scene.port_position(PortRef { module, output, index }).unwrap().y;
+        end(2, false, input) - end(1, true, output)
+    });
+    let level: Vec<f32> = level.collect();
+    assert!(
+        level.iter().all(|y| *y == level[0]),
+        "the test wants level ports: {level:?}"
+    );
+    let edge = ((200.0 - level[0]) / GRID).floor() * GRID;
+    assert!(offered_at(100.0, edge));
+    assert!(!offered_at(100.0, edge + GRID));
+}
+
+/// A module that fits and stands behind another one is not reached for.
+#[test]
+fn a_tile_between_blocks_the_magnet() {
+    let far = after(&note::CHORD_SEQUENCER, 9.0);
+    let start = after(&note::CHORD_SEQUENCER, 0.0);
+    let patch = |between: bool| {
+        let mut modules = vec![(&note::CHORD_SEQUENCER, 0.0, 0.0), (&note::ARPEGGIATOR, far, 0.0)];
+        if between {
+            modules.push((&structure::INPUT, start + GRID, 0.0));
+        }
+        let mut ui = open(&modules);
+        ui.centre_on(2);
+        click(&mut ui, 2);
+        sides(&ui).len()
+    };
+    assert_eq!(patch(false), 1);
+    assert_eq!(patch(true), 0);
+}
+
+/// Dropped with nothing near, a tile offers nothing, and no word is said.
+#[test]
+fn a_drop_far_from_all_offers_nothing() {
+    let (modules, _) = room_for_an_arpeggiator(4.0);
+    let mut ui = open(&modules);
+    let start = ui.app().session.scene.module(2).unwrap().bounds().position();
+    drag_to(&mut ui, start + kudelma_ui_core::Vector::new(0.0, 2.0 * GRID));
+    ui.release();
+    ui.redraw();
+    assert!(sides(&ui).is_empty());
+    assert!(!ui.app().alerts.status().contains("join"));
+}
+
+/// Another press takes the button away, and wires nothing.
+#[test]
+fn a_press_elsewhere_takes_the_button_away() {
+    let modules = row(&[&note::CHORD_SEQUENCER, &note::ARPEGGIATOR, &voice::ASSIGN], 4.0);
+    let mut ui = open(&modules);
+    ui.centre_on(2);
+    click(&mut ui, 2);
+    assert_eq!(sides(&ui).len(), 2);
+    let empty = ui.canvas().bounds;
+    ui.move_to(Point::new(empty.x + 10.0, empty.y + empty.height - 10.0));
+    ui.press();
+    ui.release();
+    ui.redraw();
+    assert!(sides(&ui).is_empty());
+    assert!(cables(&ui).is_empty());
 }

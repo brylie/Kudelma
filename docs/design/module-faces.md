@@ -12,7 +12,7 @@ What a module tile shows between its ports and its controls, so a player can see
   - The Event lanes archetype's **lamp column** is **Agreed** and built for Step Select, the Selector, the Distributor, State Machine, Number to Bits, and Bits to Number ([The lamp column](#the-lamp-column)).
   - The Event lanes archetype's **fork form** is **Agreed** and built for Chance (Brylie's choice, 2026-12-24; [The fork form](#the-fork-form)).
   - The taps face is **Implemented** with [#951](https://github.com/brylie/LoomDSP/issues/951) on the Delay, the Simple Delay, the Diffuser, and the Reverb ([The taps face](#the-taps-face)). The Transfer curve's level form is **Implemented** for the Dynamics ([The level form](#the-level-form)), and its signal form for the Drive and the Wave Shaper ([The signal form](#the-signal-form)). Its Tape form for the Delay is **Agreed** (Brylie, 2026-12-12; [The Tape form](#the-tape-form)).
-  - The time trace is **Implemented** with #951 on Compare, Slew, Sample and Hold, Random, and Multiply, with no handles yet ([The time trace](#the-time-trace)).
+  - The time trace is **Implemented** with #951 on Compare, Slew, Sample and Hold, Random, and Multiply, with no handles ([The time trace](#the-time-trace)), and so is Slew's [step answer](#the-step-answer).
   - The Voice lanes archetype's **note picture** is **Agreed** (Brylie, 2026-12-24), and built for the Arpeggiator, Note Hold, Note Variation, Strum, and Note Repeat ([The note picture](#the-note-picture)).
   - Not built yet: the other six archetypes ([#951](https://github.com/brylie/LoomDSP/issues/951)).
   - **Implemented with #946 and #947**, as Agreed at the M2.5 plan sign-off (2026-11-30): [A face on a tile](#a-face-on-a-tile), [A face as a panel widget](#a-face-as-a-panel-widget), the new wording of rule 1, [Modes](#modes), [The response curve's handle](#the-response-curves-handle), [Spectrum's face](#spectrums-face), [The band](#the-band), [Reading a face's whole state](#reading-a-faces-whole-state), [Reduced motion](#reduced-motion), [Divide near zero](#divide-near-zero), [Which phase ring is which](#which-phase-ring-is-which), [Handles on the number line and the phase ring](#handles-on-the-number-line-and-the-phase-ring), [One voice](#one-voice), steps 5 and 6 of [Choosing a face for a new module](#choosing-a-face-for-a-new-module), rule 8, the new wording of rules 2, 3, and 7 and of the Continuous redraw policy, and the acceptance criteria marked M2.5. The technical design beside them is Agreed at the same sign-off: the face's data, where its live values come from, its lookups, its frequency axis, and its nodes in [A face as a panel widget](#a-face-as-a-panel-widget), the face as a stop, the handle as a target, their rings, the hidden handle, and the WAI-ARIA departures in [A face as a focus stop](#a-face-as-a-focus-stop), how S is built and checked by ear, how a phase ring steps under reduced motion, how Divide's counts are kept, and open point 13. The Curve module's docked editor is not in M2.5. Questions still open are under [Open points](#open-points).
@@ -44,21 +44,23 @@ Module names are the built modules' labels, or the catalogue's working names for
 
 | Face | Used by | Draws | Drag | Redraw | Screen reader hears, and when | Reduced motion |
 |---|---|---|---|---|---|---|
-| **Response curve** (build first) | Multimode Filter, Ladder, Gentle Filter, Slope Filter, Comb Filter, Filter Bank, All-Pass Stage, EQ, Crossover, Spectrum, Formant, Resonant Body (the stems form: [The response curve's stems form](#the-response-curves-stems-form)) | Magnitude on a log-Hz axis with an octave grid (Spectrum: lines at 100 Hz, 1 kHz, and 10 kHz), or [the phase](#the-phase-axis) for a module that changes only the phase; a cutoff handle; a dashed curve at the values in use now, while a cable or an assignment moves one ([The live curve](#the-live-curve)) | Cutoff along x; resonance or gain along y | On change. The live curve moves While playing when an input is patched or an assignment moves a parameter ([The live curve](#the-live-curve)). Spectrum is Continuous. | "Multimode Filter: Low-pass and band-pass. Cutoff 1.2 kHz, resonance 0.40. Cutoff input moves the cutoff 1.2 to 1.8 kHz." Name and settings always; the sweep range while focused, at most every 250 ms. Spectrum: "Spectrum. Peak at 220 Hz, minus 12 dB." The peak at most every 250 ms ([Spectrum's face](#spectrums-face)). | No live curve. [The band](#the-band) shows the range of the cutoff over the last second, as a still shape. Spectrum: a still snapshot, refreshed once a second and labelled with its age, as the scope's. |
+| **Response curve** (build first) | Multimode Filter, Ladder, Gentle Filter, Slope Filter, Comb Filter, Filter Bank, All-Pass Stage, Biquad, Phaser, Low-Pass Gate, EQ, Crossover, Spectrum, Formant, Resonant Body (the stems form: [The response curve's stems form](#the-response-curves-stems-form)) | Magnitude on a log-Hz axis with an octave grid (Spectrum: lines at 100 Hz, 1 kHz, and 10 kHz), or [the phase](#the-phase-axis) for a module that changes only the phase; a cutoff handle; a dashed curve at the values in use now, while a cable or an assignment moves one ([The live curve](#the-live-curve)) | Cutoff along x; resonance or gain along y | On change. The live curve moves While playing when an input is patched or an assignment moves a parameter ([The live curve](#the-live-curve)). Spectrum is Continuous. | "Multimode Filter: Low-pass and band-pass. Cutoff 1.2 kHz, resonance 0.40. Cutoff input moves the cutoff 1.2 to 1.8 kHz." Name and settings always; the sweep range while focused, at most every 250 ms. Spectrum: "Spectrum. Peak at 220 Hz, minus 12 dB." The peak at most every 250 ms ([Spectrum's face](#spectrums-face)). | No live curve. [The band](#the-band) shows the range of the cutoff over the last second, as a still shape. Spectrum: a still snapshot, refreshed once a second and labelled with its age, as the scope's. |
 | **Number line** (build first) | Add, Subtract, Divide, Depth and Offset, Remap, Convert, Function, Macro, Phase Wrap and Fold, Pitch Quantiser, Scale and Tuning, Chord ([The chord keyboard](#the-chord-keyboard)) | An axis in the port's units; dots for the inputs and the output; arrows for adding. Depth and Offset, Remap, and Convert draw two rulers, the input above and the output below (G26); Remap draws a band on each | Offset, Remap's four ends, limits, the constant's value | On change, in any transport state, for settings, the equation, and the dots for inputs. | "Add. A 0.64 plus B minus 0.58 equals 0.06." The equation on focus, then at most every 250 ms while it changes. | Dots step every 250 ms; the equation text carries the values. |
 | **Phase ring** (build first) | Phase Generator, Phase Ratio, Phase Shift, Phase Split, Clock, Euclidean Rhythm, Euclidean Rings (the four-ring picture waits until a sub-patch can show a face; the built-in shows the sub-patch tile), Coupled phases | A track ring, an arc from 0, and a hand. Where a face has two rings, the outer is the input and the inner the output. Event modules: marks on the ring | The hand, for shift or rotation; on Phase Shift, the orange arc between its hands; on Phase Ratio and Phase Split, a whole number, from its place on the ring. No scroll gesture ([Handles on the number line and the phase ring](#handles-on-the-number-line-and-the-phase-ring)) | While playing | "Phase Ratio, 3 over 2. Input 0.37, output 0.56. Both meet at 0 every 2 bars." Ratio and meeting point always; positions while focused, at most every 250 ms. | The hand steps instead of sweeping, and the arc fills in steps: once per beat while the transport runs and drives the ring, every 250 ms otherwise ([Reduced motion](#reduced-motion)). |
 | **Waveform** | Oscillator, Wavetable, LFO, Phase Mirror, Scope, Subharmonic, Bit Reducer | One cycle of the shape at the current settings; a dot at the current phase ([The Waveform face](#the-waveform-face)). Wavetable: its table's waves, one behind another ([A table's waves](#a-tables-waves)) | Pulse width; Wavetable's Position; the LFO's Offset, Amount, and Skew; Phase Mirror's Turn; the Subharmonic's Division; the Bit Reducer's Rate and Bits | On change. The phase dot is While playing; Scope is Continuous. | "Oscillator waveform, Saw shape. C4, E4, G4." On focus, and when the voice list changes. | The phase dot steps every 250 ms, and a captured cycle refreshes at most once a second. Scope shows a still snapshot, refreshed once a second and labelled with its age. |
-| **Time trace** | Multiply, Compare, Slew, Sample and Hold, Random, Bounce, Fractal noise, Clock to Phase ([A clock's gap](#a-clocks-gap)), Stutter (the slice form: [The slice form](#the-slice-form)) | The last few seconds: input faint, output bright, thresholds dashed | Thresholds and times on the trace | Continuous. Decimated to the face's width in pixels. | "Compare. Gate high. A crossed B 3 times in the last 2 seconds." Gate state on change while focused; counts on request. | No scrolling: a snapshot that refreshes each second, labelled "1 s ago". |
+| **Time trace** | Multiply, Compare, Slew, Sample and Hold, Random, Envelope Follower, Slope Detector, Bounce, Fractal noise, Clock to Phase ([A clock's gap](#a-clocks-gap)), Stutter (the slice form: [The slice form](#the-slice-form)) | The last few seconds: input faint, output bright, thresholds dashed | A setting that is a level on the plot, such as Random's range | Continuous. Decimated to the face's width in pixels. | "Compare. Gate high. A crossed B 3 times in the last 2 seconds." Gate state on change while focused; counts on request. | No scrolling: a snapshot that refreshes each second, labelled "1 s ago". |
+| **Blend** | Crossfade | How loud each of two inputs is at every place of the control that blends them, and a line where it stands now ([The blend face](#the-blend-face)) | None: the fader under it sets Mix | On change | "Crossfade blend. Mix 0.50, curve Linear. A 50%, B 50%." On focus. | No change needed: nothing moves by itself. |
 | **Split** | Ring Modulator | An example tone on a linear frequency axis, and the difference and the sum it splits into ([The split face](#the-split-face)) | The sum: along for the spacing, up for the mix | On change | "Ring Modulator sum and difference. Frequency 100 Hz, mix Ring." On focus. | No change needed: nothing moves. |
 | **Slopes** | Noise | A line for each choice of a list, from low frequencies to high, the chosen one bright ([The slopes face](#the-slopes-face)) | None: the list picks the line | On change | "Noise spectrum slope. Colour Pink, softer highs." On focus. | No change needed: nothing moves. |
+| **Circle** | Quarter-Cycle Pair | Two outputs a quarter cycle apart as one dot, which goes round a circle as wide as the sound is loud ([The circle face](#the-circle-face)) | None: the module has no parameter | While playing | "Quarter-Cycle Pair circle. 0° goes across and 90° goes up. The circle's size is Envelope." On focus. | The dot holds still, and the circle steps every 250 ms. |
 | **Sweep** | Swept Sine | The path of a frequency from its start to its end, time across and frequency up; a white dot where it is now ([The sweep face](#the-sweep-face)) | Start and End, up and down | While playing | "Swept Sine frequency path. Start 20 Hz, end 20.0 kHz, time 2.0 s, curve Exponential." On focus. | The dot steps every 250 ms. |
-| **Transfer curve** | Envelope, Amplifier, Dynamics, Crossfade, Phase Warp, Curve, Wave Shaper, Drive, Tape | The input-to-output curve, or the contour a gate starts; one dot per active voice. For Curve, the input is its phase: the value over the whole phase span (16 bars, say), drawn left to right, with a white playhead. It is the same picture as any transfer curve whose input is a phase, never an x-to-y shaper of a signal | Breakpoints; threshold and ratio. The Envelope: its stage corners and sustain level ([The contour form](#the-contour-form)). The Dynamics: the knee point and the slope ([The level form](#the-level-form)). The Drive and the Wave Shaper: the shoulder, and the Wave Shaper's Bias ([The signal form](#the-signal-form)) | While playing. The curve is On change; only the voice dots move. | "Envelope contour, ADSR mode. Attack 4.0 ms, decay 180 ms, sustain 0.40, release 220 ms. Voice 1: decay." Settings on focus; the stage when it changes, at most every 250 ms. | The dot steps every 250 ms; the spoken line carries the stage ([The contour form](#the-contour-form)). |
+| **Transfer curve** | Envelope, Function Generator, Amplifier, Dynamics, Phase Warp, Curve, Wave Shaper, Drive, Tape | The input-to-output curve, or the contour a gate starts; one dot per active voice. For Curve, the input is its phase: the value over the whole phase span (16 bars, say), drawn left to right, with a white playhead. It is the same picture as any transfer curve whose input is a phase, never an x-to-y shaper of a signal | Breakpoints; threshold and ratio. The Envelope: its stage corners and sustain level ([The contour form](#the-contour-form)). The Function Generator: its peak and its end ([A rise and a fall](#a-rise-and-a-fall)). The Dynamics: the knee point and the slope ([The level form](#the-level-form)). The Drive and the Wave Shaper: the shoulder, and the Wave Shaper's Bias ([The signal form](#the-signal-form)) | While playing. The curve is On change; only the voice dots move. | "Envelope contour, ADSR mode. Attack 4.0 ms, decay 180 ms, sustain 0.40, release 220 ms. Voice 1: decay." Settings on focus; the stage when it changes, at most every 250 ms. | The dot steps every 250 ms; the spoken line carries the stage ([The contour form](#the-contour-form)). |
 | **Event lanes** | Transport (the bar form: [The bar form](#the-bar-form)), Phase Span ([The bars of a span](#the-bars-of-a-span)), Chance, Clock Divide, Counter, Step Select, Gate Shaper, Logic, Memory, Selector, Button, Clock Quantise, Start and Reset Hub, Repeater, Shift Register, State Machine, Growing Pattern (the rows form: [The rows form](#the-rows-form)), Polymeter, Voice Merge (the voice form: [The voice cells](#the-voice-cells)) | Gate blocks and trigger ticks per lane; a lamp per output. Chance: the two ways an event can go, as a path that forks ([The fork form](#the-fork-form)) | Counts and selection. The lamp column has no handles: what it shows comes from inputs ([The lamp column](#the-lamp-column)) | While playing. A lamp holds at least 100 ms, so a one-sample trigger is visible. | "Clock Divide by 3. Count 2 of 3." The count while focused and changed, at most every 250 ms. | A lamp holds for 250 ms after each event, with no fade, at any tempo and with the transport stopped; one that fires again within the hold stays lit. No flashing. |
-| **Voice lanes** | MIDI Note, Voice Assigner, Voice Merge, Voice Split, Chord Parts ([The part cells](#the-part-cells)), Voice Spread, Phrase, Fugue; in its [note picture](#the-note-picture) form, the Arpeggiator, Note Hold, Note Variation, Note Repeat, and Strum | A row per voice or playhead: note, gate, level. Unused voices are dim | A per-voice offset (Voice Spread) | On change: note events, and changes to a per-voice offset or level | "3 of 8 voices: C4, E4, G4." When the held notes change, while focused. | No change needed: nothing moves between notes. |
+| **Voice lanes** | MIDI Note, Voice Assigner, Voice Merge, Voice Split, Chord Parts ([The part cells](#the-part-cells)), Voice Spread, Phrase, Fugue; in its [note picture](#the-note-picture) form, the Arpeggiator, Note Hold, Note Variation, Note Repeat, and Strum, and in its [phrase form](#the-phrase-picture) the Note Cycle | A row per voice or playhead: note, gate, level. Unused voices are dim | A per-voice offset (Voice Spread) | On change: note events, and changes to a per-voice offset or level. The phrase form is While playing: its line moves | "3 of 8 voices: C4, E4, G4." When the held notes change, while focused. | No change needed: nothing moves between notes. In the phrase form, the line and the lit notes step every 250 ms ([The phrase picture](#the-phrase-picture)). |
 | **Levels** | Mixer, Stereo Mixer, Level Meter, Audio In, Audio Out, Stereo Join, Stereo Split, MIDI Controller | Peak and average meters in dB; on a mixer, each fader's slot is its strip's meter ([The Levels face](#the-levels-face)); mute and solo state | Faders; a click mutes or solos | Continuous for the meters; the fader is On change | "Mixer. Saw minus 3 dB, Pad minus 6 dB muted, Drums 0 dB. Out peak minus 9 dB." Fader values on focus; meter values on request. | Meters keep their ballistics, as on every panel: a meter's bar is information, not decoration ([Reduced motion](#reduced-motion)). A level history beside one takes the still snapshot. Faders and mutes move only when set. |
 | **Taps** | Simple Delay, Diffuser, Delay, Reverb | Stems on a fixed log time axis, at their linear levels; faded stems for feedback repeats, and one falling line where they crowd; a band when modulation moves the time. Reverb: the pre-delay gap, early reflections as stems, the tail as an envelope falling to -60 dB at the decay and dimming by Damping, and a white edge that runs down it while sound comes in ([reverb](reverb.md#the-taps-face-for-the-reverb)). Agreed with #951: [The taps face](#the-taps-face). In the Delay's Tape mode, a loop of tape on a linear time axis, with a write head, a read head for each tap that glides and wobbles with the module, and echoes that travel along the tape and fade by the feedback ([The Tape form](#the-tape-form)) | Time along the axis; Feedback up and down; on Reverb, the decay point and the end of the pre-delay | On change. The band While playing, when modulation moves the time. The Tape form is Continuous while echoes are on its tape, its heads glide, or they wobble while the output sounds. | "Delay, Tape. 375 ms, a dotted eighth. Feedback 50%, 10 echoes above minus 60 dB." ([delay](delay-effect.md#the-taps-face)). "Reverb, Hall. Decay 2.8 s, pre-delay 20.0 ms, size 70%." On focus and on change, the live part at most every 250 ms. | The band steps every 250 ms, as the response curve's does; a tempo ramp redraws at most every 250 ms; an edit redraws at once. The Tape form's tape is a still snapshot each second, labelled with its age; its heads hold still with no wobble, and a glide steps every 250 ms. |
 | **Structure** | Sub-patch Input, Sub-patch Output, the seven slot roles, a closed sub-patch | Boundary rails with port names; dashed slots with their role; a small map of what is inside | A module from the browser into a slot | Never | "Voice sub-patch. Inputs Pitch, Gate. Output Out. Filter slot: Ladder. Envelope slot: empty, passes through." On focus. | No change needed. |
-| **State space** | Attractor, Chaos Steps, Pendulum, Drifting Cells, and Escape-Time Fractal ([The shape form](#the-shape-form)), Chaotic Source ([The split picture](#the-split-picture)), Wandering Particle, XY Scope, Melody Chain, Bars, Bells, Drum, Plucked String, Shaker, Bowed String, String Section | The system's state as a point in a plane, with a trail or the shape it lives on. Melody Chain: its register's notes on a line, its moves as arcs, and the note it plays now ([The chain form](#the-chain-form)). Bars, Bells, Drum, Plucked String, Shaker, Bowed String, and String Section: what rings or moves, and how far it swings ([The body form](#the-body-form)) | The probe or the start point | Continuous. A fixed trail length; still backgrounds (a fractal, an attractor's cloud) are cached and redrawn On change. | "Attractor state space, Lorenz system. Left wing. X minus 0.40, Z 0.53." The place and the values at most every 250 ms. | The point and its path step every 250 ms over the cached shape. |
+| **State space** | Attractor, Chaos Steps, Pendulum, Drifting Cells, and Escape-Time Fractal ([The shape form](#the-shape-form)), Wandering Particle, Bounce, and Fractal Noise ([Time across](#time-across)), Chaotic Source ([The split picture](#the-split-picture)), XY Scope, Melody Chain, Bars, Bells, Drum, Plucked String, Shaker, Bowed String, String Section | The system's state as a point in a plane, with a trail or the shape it lives on. Melody Chain: its register's notes on a line, its moves as arcs, and the note it plays now ([The chain form](#the-chain-form)). Bars, Bells, Drum, Plucked String, Shaker, Bowed String, and String Section: what rings or moves, and how far it swings ([The body form](#the-body-form)) | The probe or the start point | Continuous. A fixed trail length; still backgrounds (a fractal, an attractor's cloud) are cached and redrawn On change. | "Attractor state space, Lorenz system. Left wing. X minus 0.40, Z 0.53." The place and the values at most every 250 ms. | The point and its path step every 250 ms over the cached shape. |
 
 ### Choosing a face for a new module
 
@@ -124,22 +126,25 @@ Which built modules use each of the faces M2.5 builds:
 | Number line | Add, Subtract, Divide, Depth and Offset, Remap, Convert, Macro, Phase Wrap and Fold |
 | Phase ring | Phase Generator, Phase Ratio, Phase Shift, Phase Split, Coupled Phases, Clock, Euclidean Rhythm |
 | Taps | Delay, Simple Delay, Diffuser, Modulated Delay |
+| Transfer curve, the contour form: a rise and a fall | Function Generator |
 | Event lanes, the bar form | Transport |
 | Event lanes, the bar form in rows | Counter, Clock Divide |
 | Event lanes, the bars of a span | Phase Span |
 | Event lanes, the lamp column | Step Select, Selector, Distributor, State Machine, Number to Bits, Bits to Number, Notes to Gates |
 | Event lanes, the fork form | Chance |
 | Event lanes, the voice cells | Voice Merge |
-| Time trace | Compare, Slew, Sample and Hold, Random, Multiply, Clock to Phase |
+| Blend | Crossfade |
+| Time trace | Compare, Slew, Sample and Hold, Random, Multiply, Clock to Phase, Envelope Follower, Slope Detector |
 | Transfer curve, in a port row | Amplifier |
 | Slice | Stutter |
-| State space, the shape form | Attractor, Chaos Steps, Pendulum, Drifting Cells, Escape-Time Fractal |
+| State space, the shape form | Attractor, Chaos Steps, Pendulum, Drifting Cells, Escape-Time Fractal, Bounce, Wandering Particle, Fractal Noise |
 | State space, the split picture | Chaotic Source |
 | Split | Ring Modulator |
 | Slopes | Noise |
+| Circle | Quarter-Cycle Pair |
 | Sweep | Swept Sine |
 
-That is 61 of the built modules. Diffuser sets a time and a feedback, and its magnitude is flat at every frequency, so a magnitude curve would show nothing: it takes the taps face, which draws a time.
+That is 69 of the built modules. Diffuser sets a time and a feedback, and its magnitude is flat at every frequency, so a magnitude curve would show nothing: it takes the taps face, which draws a time.
 
 ### A face as a focus stop
 
@@ -419,7 +424,11 @@ The Filter Bank's Spacing is no place on the frequency axis: it is the distance 
 | Crossover | One handle per split, along x. With Two bands, the High split handle is not there ([Modes](#modes)) |
 | Spectrum | No handle. It draws what it measures, so it redraws as a Continuous face ([Spectrum's face](#spectrums-face)) |
 
-**Multimode Filter's responses.** Multimode Filter has four outputs at once and no mode. Its face draws the response of each patched output. With no output patched, it draws the low-pass response. The curves all take the Audio colour and differ by line style, never by a second hue (designer, 2026-12-03, H2). Gentle Filter's and Crossover's faces do the same with their outputs.
+**Where a filter starts to sing.** Near full Resonance the Ladder's 18 and 24 dB slopes ring by themselves. From about 95% Resonance the readout says "Resonance 0.98, can sing". *Why "can":* a silent filter needs a sound to start it. While the pointer is in the picture, or its handle is focused or dragged, a short grey tick on the graph's left edge, with the word "sings", stands at the height of the handle where singing starts. *Why only then:* it is the height to reach, and says nothing about the sound at rest. **A white dot on the curve's peak shows while it really sings:** while the loop's gain is enough and its output is over -60 dB, which the module publishes as `ringing`. While something moves the cutoff, the dot is on the live curve's peak, since that is what sings. The 12 dB slope never sings, so it has neither. The readouts also say Drive. *Why no mark for Drive on the curve:* it bends the sound and not the response. S adds "Singing now." The dot does not move, so it is the same with reduced motion.
+
+**Biquad's curve.** It is the level its five coefficients give, held stable as the sound is. It has no handle: *why:* no one coefficient sets a place on the curve. A cable into a coefficient moves [the live curve](#the-live-curve), since the module publishes the five values it uses.
+
+**Multimode Filter's responses.** Multimode Filter has four outputs at once and no mode. Its face always draws all four. The response of each patched output is 2 px wide in the Audio colour, and so is the low-pass while no output is patched. The others are thin, in a dim grey of 3:1 on the well (`faces.curve.unheard`), behind them, and their names are in the dim text, so the heard ones are seen first. *Why all four:* the picture then shows what the module can do before a cable is in it, and where the responses meet. Curves differ by line style, never by a second hue (designer, 2026-12-03, H2). Gentle Filter does the same with its two halves: they cross at the cutoff, 3 dB down, and its handle is on the crossing. Crossover draws each of its bands as heard.
 
 - **A line style for each output,** by its place in the module's output list, so a response keeps its style when it is drawn alone:
 
@@ -431,10 +440,10 @@ The Filter Bank's Spacing is no place on the frequency axis: it is the distance 
 | Fourth | Dash and dot | 8 on, 3 off, 2 on, 3 off |
 
   The pattern starts at the graph's left edge, follows the curve, and scales with the zoom. Its lengths are tokens, `faces.curve.lines`. Every curve is 2 px wide. The cutoff line keeps its own look, 1.5 px, 3 on and 3 off, and shows with its handle, in the handle's colour. *Why a line style:* two marks of one type differ by line style, as A and B do on a number line (G24), and it reads in greyscale. A face draws at most four responses, so each style means one output; a test checks every built-in face.
-- **A legend under the graph** (H3) names the lines, so no text and no backing lies inside the graph. It has one fixed slot for each output, in output order, two slots to a 20 px row. A slot is a 21 px sample of the output's line, a 5 px gap, and the output's label at 14 px in `surfaces.text`. A slot shows only while its curve is drawn, and keeps its place. The legend is drawn at the Full step only: at the Reduced step the face draws its main mark, its curves in their line styles, as every face does ([panel widgets](panel-widgets.md), rule 9; navigator, 2026-12-03). There the graph also takes the rows of the legend and the readouts, so it fills the face's box: a zoom step changes the detail, not the size (designer, 2026-12-03; approved by Brylie, 2026-12-03; `a_reduced_response_curve_fills_its_box`). Every response-curve face does this. Its rows are kept for every output the module has, so patching never changes the tile's height: Multimode Filter's and Crossover's faces keep two rows, Gentle Filter's one. The legend lies between the graph and the readouts (navigator, 2026-12-03). A face with one response, as Ladder's and EQ's, has no legend.
-- **Drawn from bottom to top** (H3): the grid, the bands, the curves with the last output's first, so the first output's is on top, the live curves, the cutoff line, the handle, and the focus rings. So the handle is over every curve, thicker ones too: while a curve is drawn thicker, the handle still lies on top. The overlay draws the cutoff lines and the handles, so a pointer that enters the picture builds no tile again.
+- **A legend under the graph** (H3) names the lines, so no text and no backing lies inside the graph. It has one fixed slot for each output, in output order, two slots to a 20 px row. A slot is a 21 px sample of the output's line, a 5 px gap, and the output's label at 14 px in `surfaces.text`. The sample of an output with no cable is thin and grey, as its curve is, and its label is in `surfaces.text_dim`. A slot shows only while its curve is drawn, and keeps its place. The legend is drawn at the Full step only: at the Reduced step the face draws its main mark, its curves in their line styles, as every face does ([panel widgets](panel-widgets.md), rule 9; navigator, 2026-12-03). There the graph also takes the rows of the legend and the readouts, so it fills the face's box: a zoom step changes the detail, not the size (designer, 2026-12-03; approved by Brylie, 2026-12-03; `a_reduced_response_curve_fills_its_box`). Every response-curve face does this. Its rows are kept for every output the module has, so patching never changes the tile's height: Multimode Filter's and Crossover's faces keep two rows, Gentle Filter's one. The legend lies between the graph and the readouts (navigator, 2026-12-03). A face with one response, as Ladder's and EQ's, has no legend.
+- **Drawn from bottom to top** (H3): the grid, the bands, the curves of the outputs with no cable, the other curves with the last output's first, so the first output's is on top, the live curves, the cutoff line, the handle, and the focus rings. So the handle is over every curve, thicker ones too: while a curve is drawn thicker, the handle still lies on top. The overlay draws the cutoff lines and the handles, so a pointer that enters the picture builds no tile again.
 - **The curve of the focused or hovered output** is drawn 3 px wide in its line style, so a player sees which output belongs to which curve. An output is focused when its port row has focus. The first curve drawn is also 3 px wide while the face has focus (G13).
-- **The spoken line names every response drawn,** by its port's label, whatever fits on the face: "Multimode Filter: Low-pass and band-pass. Cutoff 1.2 kHz, resonance 0.40."
+- **The spoken line names every response that is heard,** the ones drawn in the Audio colour, by its port's label, whatever fits on the face: "Multimode Filter: Low-pass and band-pass. Cutoff 1.2 kHz, resonance 0.40."
 - **A face with its own `line`** speaks that instead, from the panel's spoken path as the taps face's does, in sentences: Formant's "Formant. 3 peaks: 780 Hz, 1.4 kHz, 2.5 kHz. Depth 12 dB, resonance 0.40." ([filters, rule 59](filters.md#formant-rules)).
 
 **Where the handle sits** (designer, 2026-11-30, F8). The handle is on the first response drawn, in the order of the outputs, at the cutoff. Its x is the cutoff in Hz on the face's one frequency axis, 20 Hz to 20 kHz, shared by every response-curve face; a cutoff outside it, such as Gentle Filter's lowest, 1 Hz, puts the handle at the edge, and the handle's value still says the real cutoff. Its y is the parameter on that axis through the knob twin's own mapping, so the handle's height means what the twin's turn means. A drag moves each axis through its twin's mapping.
@@ -489,17 +498,42 @@ Acceptance:
 
 **Status:** Agreed (Brylie, 2026-12-24; the module designer's and the navigator's rulings, 2026-12-24). Code: `kudelma-app/src/faces/live_curve.rs`, `kudelma-app/src/scene/live_curves.rs`, and `live_curve_lines` in `kudelma-canvas/src/face.rs`.
 
-The solid response curve shows the knobs' values. While a cable or an assignment moves a parameter, a second curve shows the values in use now, dashed over it in the modulation colour (rule 4), as [a contour](#the-contour-form) and a transfer face draw theirs. It is one rule for every response curve: Multimode Filter, Ladder, Gentle Filter, Slope Filter, Comb Filter, Filter Bank, Formant, EQ, and Crossover. Spectrum measures, so it has none. *Why a curve:* it shows where the frequency is and also what that does to the sound, and it follows every parameter, such as the resonance.
+The solid response curve shows the knobs' values. While a cable or an assignment moves a parameter, a second curve shows the values in use now, dashed over it in the modulation colour (rule 4), as [a contour](#the-contour-form) and a transfer face draw theirs. It is one rule for every response curve: Multimode Filter, Ladder, Gentle Filter, Biquad, Slope Filter, Comb Filter, Filter Bank, Formant, EQ, and Crossover. Spectrum measures, so it has none, and the Phaser and Low-Pass Gate also move with nothing patched ([A curve that moves by itself](#a-curve-that-moves-by-itself)). *Why a curve:* it shows where the frequency is and also what that does to the sound, and it follows every parameter, such as the resonance.
 
 - **It takes the band's place with full motion.** With reduced motion there is no live curve, and [the band](#the-band) shows the range as a still shape. *Why:* a whole curve that jumps four times a second moves more than a band that hardly changes. The description's sentence is the same in both.
 - **Where the values come from.** An assignment's value is `Controller::modulated`, taken on every live frame, as the knob's live dot is. A cable acts inside the module, so while one reaches an input, the value is the display value of the input's name, which has the assignments in it too. A filter's cutoff also moves while [Key track](filters.md#key-track) is on and a cable reaches Pitch. It is read about 30 times a second and taken at most every 100 ms, as a readout is. Voice 1 only ([One voice](#one-voice)).
-- **Only a curve that moved is drawn:** while it is at least 0.5 dB from its solid curve somewhere on the graph. It stays for 250 ms after it comes back, so a curve that crosses the solid one does not flicker. With nothing left to move it, it goes at once.
-- **Where the values come from.** An assignment's value is `Controller::modulated`, taken on every live frame, as the knob's live dot is. A cable acts inside the module, so while one reaches an input, the value is the display value of the input's name, which has the assignments in it too. It is read about 30 times a second and taken at most every 100 ms, as a readout is. Voice 1 only ([One voice](#one-voice)).
 - **Only a curve that moved is drawn:** while it is at least 0.5 dB (on [the phase axis](#the-phase-axis), a hundredth of a cycle) from its solid curve somewhere on the graph. It stays for 250 ms after it comes back, so a curve that crosses the solid one does not flicker. With nothing left to move it, it goes at once.
 - **A face that draws two or more outputs has marks instead** (the module designer's ruling, 2026-12-25). Multimode Filter and Gentle Filter with several outputs patched, and Crossover always, draw no live curve. A solid vertical line in the modulation colour, over the full height of the graph, stands at each frequency in use: the cutoff, or each of Crossover's splits. It is drawn while it is at least 2 px, at 100% zoom, from the knob's place, and stays 250 ms as a curve does. *Why:* the outputs share the frequency, so one mark says it for them all. Outputs are told apart by their line pattern, so a dashed live curve beside them reads as another output, most of all to a player who does not see its colour. The mark is solid, so it is not taken for the dotted line of the knob. A modulated Resonance has no mark here: the live dot on its knob shows it.
 - **On [a curve with many teeth](#a-curve-with-many-teeth)** it goes through the live teeth where they have room, and along their tops where they crowd. It has no fill of its own. *Why:* two fills over each other would hide both depths.
 - **It is cut at the edges of the graph,** as the solid curve is. The handles stay at the knobs' values: they are where a drag starts.
 - **What it costs.** It is a live value in the control buffer, set apart from the still picture, so the solid curve is not sampled again when it moves. Working out 16 live curves takes at most 1 ms in a release build. *Why 16:* it is more than a patch is likely to show at once. A curve that misses the limit gets fewer points, not more time: where a comb's teeth crowd, the live curve has a point only every 4 columns. A module that works out one thing for its whole curve, as Formant's trim, gives all its levels in one call (`whole`). Measured on the development machine: 0.09 to 0.50 ms for 16 of each module at its defaults, and 0.51 ms for 16 mixed, one of them a damped Comb Filter at 20 Hz. **The one case over the limit is 16 damped Comb Filters at 20 Hz at once,** at 4.8 ms: finding a thousand damped teeth takes 0.3 ms for each. It is accepted, because no likely patch shows it.
+
+### A curve that moves by itself
+
+**Status:** Agreed. Code: `ResponseMotion` in `kudelma-core/src/descriptor/face/response.rs`, `kudelma-app/src/faces/moving.rs`, `move_curve` in `kudelma-app/src/scene/live_curves.rs`, and `kudelma-canvas/src/face/moving.rs`.
+
+The other response curves move only when a cable or an assignment moves them. The Phaser sweeps with nothing patched, and a Low-Pass Gate opens when it is struck. Each publishes how far it is, from 0 to 1, as display values, and the face turns that into its curve with the module's own code. A module that has run publishes at least 0.001, so a reading of 0 means that it has not run yet.
+
+**The Phaser: a sweep.**
+
+- **The curve is the sound's:** dry and swept sound together, with Stages, Feedback, and Mix. **Output is left out.** *Why:* it moves the whole curve up or down and says nothing about the notches. The help page says so.
+- **A notch is one point.** The curve has a point at each notch and each peak, and four close beside it, a sixteenth and a quarter of the room between two even points to each side. *Why:* a full notch goes below the axis in a width much smaller than that room, so a straight line from an even point would cross the floor too early, and the notch would read as two upright lines. The peaks are where the feedback loop turns the sound a whole number of times. The loop is one sample late, so they stand a little under the places halfway between two notches.
+- **It is where the sweep is now,** solid and in the Audio colour. *Why solid:* the sweep is the module's own motion, not an input that moves a setting. The curves at the two ends of the sweep are faint behind it, so a player sees how far Depth takes it.
+- **Both sides are drawn** while they are at different places. The right one is dashed, as a second output's line is. With Stereo offset at 0 there is one line.
+- **The strip over the graph is the phase** the stages turn, on the same frequency axis: no turn at the top, the whole turn at the bottom. A dot stands on it wherever the copy is opposite to the sound that came in. Those are the notches at Feedback 0. Its words are "Phase: the copy is opposite at each dot" and, at the right, "4 stages, 2 notches". It shows the left side. No line joins a dot to a notch: *why:* Feedback moves the notches away from the dots, so a line would teach the wrong cause.
+- **No handle.** The knobs under the face set Centre and Feedback, and the picture shows what they do. *Why:* the curve is where the sweep is now, so a handle at the settings would stand beside the curve.
+- **At rest and with reduced motion** the curve stands at the sweep's start: the left side at Centre, and the right where Stereo offset puts it. *Why:* with both at Centre a still picture would hide the offset.
+- A cable or an assignment on another setting, such as Feedback, shows in the moving curve, so there is no second one.
+
+**Low-Pass Gate: an opening.**
+
+- **The solid curve is the gate held at Open.** A tenth more Open moves its corner the same distance everywhere, since the corner rises evenly in octaves. It has no handle: the Open knob sets it.
+- **The way the corner takes is a grey line,** and three faint curves show the gate at 30, 60, and 100% open. *Why:* they show in one still picture that opening makes the sound both louder and brighter.
+- **The dashed curve in the modulation colour is how far the gate is open now,** after Open, its input, a strike, and the gate's own delay. It follows [the live curve](#the-live-curve)'s rules, so it goes when the gate is back at what is set.
+- **By Mode:** in Filter only the curve does not fall as a whole, and in Amplifier only it is a flat line that rises.
+- **With reduced motion** there is no dashed curve. [The band](#the-band) runs from the set corner over the places of the last second.
+
+**In words.** The Phaser's description adds "Now 1.2 kHz.", the left side's frequency, and the gate's "Now 50% open." while that is not what is set.
 
 ### The band
 
@@ -518,6 +552,9 @@ With reduced motion, the response curve's pink band shows how far the module's i
 | Filter Bank | `frequency`, in Hz, as Multimode Filter's `cutoff` | From Frequency to that value |
 | Slope Filter | `cutoff`, in Hz, as Multimode Filter's | From Cutoff to that value |
 | Comb Filter | `frequency`, in Hz, and `feedback`, from -1 to 1: the ones the last sample used | From Frequency to that value. Feedback is not a place on the axis, so it has no band, and only the live curve reads it |
+| Phaser | `sweep_left` and `sweep_right`, from 0 at the sweep's low end to 1 at its high end | No band: the picture stands still ([A curve that moves by itself](#a-curve-that-moves-by-itself)) |
+| Low-Pass Gate | `open_now`, from 0 to 1 | From the corner that Open sets to the corner at that value |
+| Biquad | `forward0` to `forward2`, `back1`, and `back2`: the coefficients the last sample asked for | No band: it has no frequency parameter |
 | Spectrum | None | No band: it has no frequency parameter |
 
 One of a module's eight display values (`MAX_DISPLAYS`) is enough. It is the last sample's value, not a lowest and highest over a block: `Module::displays` takes `&self` and is called once a block, and inside a feedback loop a module runs one sample per call, so a module cannot tell where a block began, and the last sample's value is the same thing at any block size (hard rule 2). The face reads it as lights are read, about 30 times a second, only while it is on screen and drawn ([panels](panels.md), Redraw).
@@ -950,6 +987,25 @@ Growing Pattern's face is the Event lanes archetype in a form for a row of steps
 - **Voices.** Voice 1, as every face ([One voice](#one-voice)).
 - **Tokens.** `faces.rows`: the gap between steps, a tighter one for many steps, the corner radius, and the two shares.
 
+### The circle face
+
+**Status:** Agreed for Quarter-Cycle Pair ([#1350](https://github.com/brylie/Kudelma/issues/1350)). Code: `FaceDraw::Circle` and `CircleDraw` in `kudelma-core`, `kudelma-canvas/src/face/circle.rs`, `kudelma-app/src/faces/circle.rs`.
+
+A module with two outputs a quarter cycle apart draws them as one dot. How far the dot is to the right is the first output, and how far up is the second one, so the two together go round a circle. *Why a circle and not two waves:* two waves show a delay, and a circle shows why the pair is useful: its size never ripples while the dot goes round.
+
+- **The circle** is the sound now, `faces.circle.line` wide in the Audio colour. Its radius is the module's third output, the envelope, from 0 in the middle to 1 at the largest circle, linear as the output is. A level over 1 stays on the largest circle.
+- **The dot** goes round it against the clock, from the first output's axis to the second one's. **It turns once for every 1000 turns of the sound.** *Why slowed:* at 440 turns a second a screen would show the dot at places with no order. *Why not a set speed:* the turns are counted from the sound, so a higher note turns faster, and a sound that stops stops the dot.
+- **Two dashed lines** go from the dot to the axes, where the two outputs are read.
+- **The still part** is the largest circle and the two axes, in the grid's colour. The outputs' names stand at the ends of their axes, "0°" at the right and "90°" at the top, and the circle's size stands in the lower corner by its output's name and as a number, "Envelope 0.88". *Why:* the name alone does not say what it belongs to, and a number that moves with the circle does.
+- **No handle:** the module has no parameter.
+- **In silence** there is no circle and no dot.
+- **Reduced motion.** The dot stays halfway between the axes, and the circle's size steps every 250 ms.
+- **Reduced zoom (68%).** The names are dropped, and the rest stays.
+- **Screen reader.** "Quarter-Cycle Pair circle. 0° goes across and 90° goes up. The circle's size is Envelope. Level 50%.", or "No input." The turning is not said, because it never holds still.
+- **Voices.** Voice 1, as every face ([One voice](#one-voice)).
+- **Drawing.** The still part is the tile's picture. The overlay draws the circle, the dot, and at most 8 dashes to each axis, inside the shared frame budget.
+- **Tokens.** `faces.circle`: the room round the largest circle, the line, the dot, and the dash with its gap.
+
 ### The body form
 
 **Status:** Agreed, from the module designer's board and the [Bars and Bells](bars-and-bells.md#face), [Plucked String](plucked-string.md#face), [Drum](drum.md#face), [Shaker](shaker.md#face), [Cymbal](cymbal.md#face), and [Bowed String](bowed-string.md#face) specifications. Code: `FaceDraw::Body` in `kudelma-core`, `kudelma-canvas/src/face/body.rs`, `kudelma-app/src/faces/body.rs`.
@@ -1011,7 +1067,7 @@ A bell's modes come in pairs a little apart, and each pair beats: the sound swel
 
 ### The shape form
 
-**Status:** Agreed (Brylie, 2026-12, from the pictures in [#1351](https://github.com/brylie/Kudelma/issues/1351)). Code: `FaceDraw::StateSpace` and `StateDraw` in `kudelma-core`, `kudelma-canvas/src/face/state_space.rs`, `kudelma-app/src/faces/state_space.rs`, and `XyTrace::path` in `kudelma-app/src/xy.rs`. Built on Attractor, Chaos Steps, Pendulum, Drifting Cells, and Escape-Time Fractal.
+**Status:** Agreed (Brylie, 2026-12, from the pictures in [#1351](https://github.com/brylie/Kudelma/issues/1351)). Code: `FaceDraw::StateSpace` and `StateDraw` in `kudelma-core`, `kudelma-canvas/src/face/state_space.rs`, `kudelma-app/src/faces/state_space.rs`, and `XyTrace::path` in `kudelma-app/src/xy.rs`. Built on Attractor, Chaos Steps, Pendulum, Drifting Cells, and Escape-Time Fractal, and with [time across](#time-across) on Bounce, Wandering Particle, and Fractal Noise.
 
 A module built on a mathematical system draws the State space archetype in this form: the shape the system lives on, with its point moving over it. A player checks first what the system does at this setting, and then where the point is. *Why the shape and not the path alone:* a path long enough to show the shape hides where the point is, and one short enough to follow hides the shape.
 
@@ -1029,6 +1085,23 @@ A module built on a mathematical system draws the State space archetype in this 
 - **Reduced zoom (the Reduced step).** The still shape alone. A body of arms stands on it in one line, in its grey, from the pivot to the place its handle sets, with no handle, bob, or path. *Why:* the circle alone looks like an empty picture. The line is part of the still picture, so it changes only with the setting.
 - **Screen reader.** The name is the module, "state space", and its system: "Attractor state space, Lorenz system". The description says where the point is: the name the module gives the place, then both coordinates, "Left wing. X minus 0.40, Z 0.53.", or the coordinates alone where a place has no name. Before them come the handles' settings: "Chaos 100%." It changes at most every 250 ms, never through a live region, and S reads the whole line.
 - **Voices.** Voice 1, as every face ([One voice](#one-voice)).
+
+#### Time across
+
+**Status:** Agreed (Brylie, 2026-12-24). Code: `StateTime` in `kudelma-core`, `History` in `kudelma-modules/src/history.rs`, and `marks` in `kudelma-app/src/faces/state_space.rs`. Built on Bounce, Wandering Particle, and Fractal Noise.
+
+A system of one number that moves has time across and its number up. *Why:* on a plane its path would be a line. It is a live picture, as Drifting Cells is: the module sends what it played, and the face draws that, so the picture never shows a past that was not played.
+
+- **The well** is 12 by 12 grid units, with the controls under it. The plot fills it and need not be square, as time and the number have no scale in common. One row under the plot, dim, says what its ends are: "8 s ago", "now", "in 8 s", or "0 s" and "5 s" where 0 is the start.
+- **One rule for played and to come.** What was played is bright, `faces.curve.width` wide. What is to come is dim and thin, `faces.state.edge` (0.6) of the colour, which passes 3:1 against the well. A white dot between the two is now. *Why show what comes:* these systems know it, and a player can then play to it.
+- **Lines that are read** are grey, in `surfaces.text_dim`: a wall or a floor as wide as a body's arm (`StateLook::Wall`), and now's upright line or one part of a sum 1 px wide (`StateLook::Thin`). Walls, floors, and middle lines run to the edges of the well and end there (`a_wall_ends_at_the_well`).
+- **Wandering Particle.** The last 20 s of the particle between its two walls, fading toward its oldest place, with the white dot at the right edge. A reset starts the path again.
+- **Bounce.** The whole fall on its axis: the first fall, then every arc until the ball rests. The axis ends on 1, 2, or 5 times a power of 10 seconds, the first that holds the fall. The knobs set Fall and Keep. While a cable moves Fall or Keep, the arc the ball is in is as high as it plays, and the ones after it follow from it. Before the first drop the ball lies at the start of the floor, and after the last arc at its end.
+- **Fractal Noise.** The curve as a mountain outline, 8 s back and 8 s on, with an upright line and the white dot at now in the middle. The first layer's part of the sum is a thin grey line behind it, so a player sees the slow drift that the other layers roughen. One layer alone is the curve, so nothing lies behind it. What comes is the module's own arithmetic run on at the settings now. If a setting moves, it changes, and what was played does not.
+- **Drawing.** The module keeps its past in a fixed store, at most 200 points, and gives a whole picture about 60 times a second, only while a face shows it. The points it keeps and the ones to come lie at the same times, so the line moves without a shimmer.
+- **Reduced motion.** The picture steps every 250 ms, as every state space does.
+- **Reduced zoom (the Reduced step).** The still shape: Bounce's whole fall and Fractal Noise's curve from its start, both bright, and Wandering Particle's walls.
+- **Screen reader.** The system, then its one output now: "Bounce state space. Height 0.42." The knobs say the settings. A ball that lies still adds "At rest."
 
 ### The split picture
 
@@ -1140,6 +1213,20 @@ The Transfer curve archetype, for a module whose curve is the contour a gate sta
 - **Drawing.** The shape and handles are the tile's picture, built on change. The overlay draws the dots inside the shared frame budget, so a playing note builds no tile again.
 - **Reduced zoom (68%).** The handles are dropped. The shape stays.
 - **Reduced motion.** Each dot steps every 250 ms, as a light does, the dashed modulated shape steps every 250 ms, as a shape preview's does, and the spoken line says the stages (the [One voice](#one-voice) rule). *Why not a voice table:* the spoken line carries each voice's stage.
+
+#### A rise and a fall
+
+**Status:** Agreed and built for the Function Generator. Code: `ContourDraw::target` and `Contour::loops` in `kudelma-core`, `kudelma-modules/src/env/function/face.rs`.
+
+The contour form for a module that rises to 1 and falls back to its input, with no gate stages in between.
+
+- **Where it stands.** The shape starts and ends at the level of `in` now, on a scale from −1 to 1 with only the part in use drawn: from 0 to 1 while the input is 0 or higher, and down to the input below 0. A dashed line in `surfaces.text_dim` marks the input's level, with its name, "In", left of the plot. *Why:* the fall goes to the input, so a picture that always ended at 0 would be wrong whenever a cable moves it. While the input is not 0, a faint line in `faces.grid` marks 0.
+- **No handles.** The boxes under the picture set the times. *Why:* the picture shows, and the controls set, so a player never has two places for one value.
+- **Hold.** With Hold on, the shape rises and stays at the top to the right edge. Fall keeps its box, because the module still smooths its input by it while nothing runs.
+- **Loop.** With Loop on and Hold off, the last quarter of the plot shows the next round begin, dimmed, after a thin upright line where the round ends. *Why:* a loop is told from a single shot at a glance, with no word to read. With Hold on a loop rises once and holds, so no next round is drawn.
+- **The dot.** One white dot for each playing voice, as on the Envelope. While a trigger holds the level at 1, the dot waits on the peak. At rest there is none.
+- **The band.** Hold stands at the left of the title band and Loop at its right, since they say what happens at the top and at the end. Under the face, in one row: Time mode, Rise, Fall, and Curve.
+- **Screen reader.** "Function Generator contour. Rise 10.0 ms, fall 200 ms." With Hold it is "holds at the top", and with Loop "loops".
 
 ### The title band
 
@@ -1456,6 +1543,38 @@ The Voice lanes archetype, for a module that takes notes in and sends other note
 
 **Reduced zoom.** The bars, the strokes and the columns stay. The span, the readouts, the handle and its line drop.
 
+### The phrase picture
+
+**Status:** Built for the tile of the [Note Cycle](note-cycle.md#the-tile). Agreed for the tile of the [Phrase Sequencer](phrase-sequencer.md#the-tile), which is not built yet.
+
+The [note picture](#the-note-picture) in its **phrase form**: a stored phrase over its whole length, and where it plays. It answers "what does this play, and where is it now?". Its marks are the note picture's, so a filled bar in `roles.pitch` is a note here too.
+
+- **Time** runs from left to right over the whole phrase, Length times the quarter notes in a bar. A line in `faces.grid` stands at each bar line inside it. Where two would stand closer than `faces.phrase.bar_apart` (16 px), only every second, fourth, or later one is drawn.
+- **Pitch** runs from bottom to top and fits the notes: the lowest at the bottom, the highest at the top. *Why it fits, and does not run in whole octaves as on the note picture:* a phrase may hold a bass and a tune, and the well is low. The names give the scale back.
+- **The names of the highest and the lowest note** stand at the left, level with their notes, in a column of their own. *Why a column:* a name never covers a note. A phrase with one pitch has one name, and its notes stand in the middle.
+- **Every note is as high as the others:** 8 px, or less where a semitone is closer than that, and never under 3 px. *Why not its velocity, as on the note picture:* the notes here are for reading the tune. The [note editor](note-editor.md) shows velocity in a lane of its own.
+- **Only what can play is drawn.** A note that starts past the end is left out, and a note that crosses the end is cut there.
+- **A note that sounds** is `roles.light_on`, the green of a lamp. It is a note that a voice plays now: one whose voice a newer note took is not lit. It is also 2 px higher than the others (`faces.phrase.lit`, 1 px over and 1 px under). With a cable in Phase the line follows the cable also while Play is low. Nothing sounds then, so no note is lit.
+- **The "now" line** is `faces.now`, 2 px wide, over the notes. While a run waits it stands at the beginning. It stands at the beat that plays, also while something modulates Length: the picture is as long as Length was set, and the line stops at its end.
+- *Without colour:* a note that sounds is higher than the others, so the green is never the only cue. *Why the line is not enough:* it also crosses a note that lost its voice, or that its chance left out.
+- **A phrase with no note that can sound says why,** in the middle of the well, in `surfaces.text_dim`: "No notes", or "All notes are past the end". No bar line is drawn then, as it would run through the words. The "now" line still moves, and is broken at the height of the words, so it does not strike them through. *Why:* a player who hears nothing can then tell the reason.
+- **It is to look at only.** It has no handle.
+- **Drawing.** The notes, the bar lines, and the names are the still picture, built when the clip, Length, or the quarter notes in a bar change. The lit notes and the line come from the module's [read-out](telemetry.md#module-read-outs), the place and one bit for each note, and the overlay draws them. The app asks for frames only while the module says that its picture moves.
+- **Spoken:** the module, the length, the notes, and what Loop does: "Note Cycle. 2 bars, 9 notes. Loops." The notes past the end are not counted. If all are, it says so: "Note Cycle. 2 bars, no notes. All notes are past the end. Loops." S adds where it is: "In bar 2, 1 note sounds."
+- **Reduced motion:** the line and the lit notes step every 250 ms, together, from one reading.
+
+Acceptance:
+
+- [x] The notes stand inside the well, right of the names, and two notes of one pitch do not touch (`the_notes_stand_inside_the_well`).
+- [x] The bar lines never crowd, from 2 to 64 bars (`the_bar_lines_never_crowd`).
+- [x] A note that sounds is lit where it stands and is higher, and the line is on top (`a_note_that_sounds_is_lit_and_the_line_is_on_top`).
+- [x] The names stand level with their notes (`the_names_stand_beside_their_notes`), and the height fits the notes (`the_height_fits_the_notes`).
+- [x] The picture ends with the phrase (`the_picture_ends_with_the_phrase`).
+- [x] The words say the phrase, the loop, and where it is (`the_line_says_the_phrase_and_the_loop`, `the_live_part_says_where_it_is_and_what_sounds`).
+- [x] A phrase with no note that can sound says why (`an_empty_phrase_says_why`, `the_line_says_the_phrase_and_the_loop`).
+- [x] Reduced motion steps the line and the lit notes together (`reduced_motion_steps_the_picture`).
+- [x] The read-out lights the notes that a voice plays, and stands still with the phrase (`the_read_out_says_the_place_and_the_notes`). It changes with the note also where the place does not (`a_read_out_follows_the_note_while_the_place_stands`). The lit notes are the ones under the line, forward and backward (`a_read_out_lights_the_notes_under_its_place`).
+
 ### The voice fan
 
 **Status:** Agreed.
@@ -1600,32 +1719,45 @@ A time trace draws the last 2 seconds of a module's signals, newest at the right
   - What a module is about when what comes out is only a gate in the lane, as Compare's A, is drawn as what comes out is.
   - What goes in is thinner, `faces.trace.input` (1.5 px), and mixed toward the well by the lowest share of its role's colour that keeps 3:1: Audio 0.50, Modulation 0.60, Pitch 0.60, Gate 0.45, Phase 0.85. *Why width as well as strength:* Modulation at 0.60 is only about 2:1 from full, so strength alone would fail SC 1.4.1.
   - A threshold the input is measured against, as Compare's level, or what cuts it, as Multiply's B, is dashed in the Modulation tint (`roles.modulation_text`), 2 px, 8 on and 4 off (G24). An input is never a handle.
-  - **A level that is only its set value is solid, thin, and dim.** A line may add a parameter's set value to its input (`TraceLine::plus`), as Compare's level is B plus Threshold. With no cable in that input, the line is the set value alone: it is drawn solid, at `faces.trace.input` (1.5 px), in `surfaces.text_dim`. *Why:* dashes are for live values, and orange is for what can be dragged, and a time trace has no handle. With a cable in, the line is live and dashed, at B's probe plus the set value, and the set value is not drawn on its own: alone it would mark a level nothing is compared with, and beside a window's edges it would read as one more. Its spoken name is "Level", not the port's. With a cable in, it also says what the parameter adds: "Level 0.80, B plus Threshold 0.50." The face's description, which its hover text shows, has the same words. *Why spoken, not drawn:* a readout row belongs to a handle, and a time trace has none. An assignment on Threshold moves the gate, not the drawn level: the trace reads the set value.
+  - **A level that is only its set value is solid, thin, and dim.** A line may add a parameter's set value to its input (`TraceLine::plus`), as Compare's level is B plus Threshold. With no cable in that input, the line is the set value alone: it is drawn solid, at `faces.trace.input` (1.5 px), in `surfaces.text_dim`. *Why:* dashes are for live values, and orange is for what can be dragged, and a time trace has no handles. With a cable in, the line is live and dashed, at B's probe plus the set value, and the set value is not drawn on its own: alone it would mark a level nothing is compared with, and beside a window's edges it would read as one more. Its spoken name is "Level", not the port's. With a cable in, it also says what the parameter adds: "Level 0.80, B plus Threshold 0.50." The face's description, which its hover text shows, has the same words. *Why spoken, not drawn:* a readout row belongs to a handle, and a time trace has none. An assignment on Threshold moves the gate, not the drawn level: the trace reads the set value.
   - A line's colour is the signal type of the port it shows, as on its jack, never the cable's source's (ADR-0007).
 - **Where a line comes from.** An output reads its scope probe. An input reads the probe of the output its cable comes from. An unpatched input draws its normal as a flat line when the normal is a value (ADR-0043), over the moments the face's probes have, so every line starts at once; one normalled to the transport or to the module's own phase draws no line.
 - **The history.** The telemetry thread keeps, for each probe a face reads, the lowest and highest sample of each of 480 columns over the 2 seconds, and how many times the signal rose over the gate threshold in each. Each column is a fixed run of engine frames, so the columns of every probe line up. A face takes one column a pixel across, from 32 to 480. A column the line only moves across, its span no more than the line's move over the time it covers plus a pixel, draws its middle, so a slope or a slow wave is one smooth line. The move comes from its neighbours' middles, counted by time, because the 480 columns do not divide evenly into every width: one pixel can cover two of them beside a pixel that covers one (`a_slow_sine_has_no_step_at_any_size`, `a_jump_is_upright_at_every_size`). A column that spans more, an audio band or a step, draws its low and its high. A slow signal draws as its line; an audio one as the band it fills. A frame clock that starts again starts the history again.
 - **The lane.** A bar `faces.trace.lane` (12 px) high, `faces.trace.lane_gap` (4 px) under the plot, on a 1 px base line in `faces.grid`, lit in its signal's colour while the gate is over the gate threshold. A lit run is at least `faces.trace.lane_min` (2 px) wide, so a pulse one sample long still shows; at the lane's right end it grows leftward, so it stays in the lane. An unpatched trigger draws an empty lane: its normal is 0, so it never fires.
 - **The range.** A range never moves continuously, so a threshold does not drift because the range moved.
-  - A module may fix it from its parameters (`TraceDraw::range`). Random fixes it from Low to High, whichever is lower, plus a tenth of the span at each end.
+  - A face whose settings are levels on the plot (`TraceDraw::levels`) spans all they can be: the control range of those parameters, with 4% of it clear past each end so a level at an end draws whole. *Why:* the scale then stays while a knob or a cable moves a level, so the player sees the level move. Random's plot spans −1 to 1 at its default control range, wherever Low and High stand.
+  - A line with ends of its own fixes the span (`TraceDraw::range`), as Clock to Phase's phase does. A face has levels or a range, not both: the registry refuses the two together.
   - Otherwise it is symmetric, from the steps ±1, ±2, ±5, ±10, and so on. It grows to the step that holds what is drawn at once, and shrinks one step only when the whole window fits inside 80% of the step below. It never goes below ±1. A mark that follows a line counts from that line, so Compare's window stays in view.
   - The zero line is 1 px in `faces.grid` wherever zero is in view.
-- **Marks.** A module's parameters make its marks (`TraceMark`), each flat or following a line. A level is dashed as a threshold is. A band's edge is dashed thinner, 1.5 px, 4 on and 3 off. An edge nearer its threshold than `faces.trace.edge_clear` (4 px) draws no dashes, so the two do not read as hatching, and its band shows it. A zone is filled in the tint at `faces.line.zone_alpha` (0.18), with no edge. A span is filled at `faces.trace.span_alpha` (0.10).
+- **The scale** (`TraceScale`). It is even, unless the module names another. The lines and the marks always share it, so a level that meets a dashed line meets the setting.
+  - **In dB,** for a level against a threshold in dB. A line's value is an amplitude and stands at its level. A level over the top of the plot is drawn at its top. The live words are in dB too: "In peak minus 3.0 dB, Out minus 13.0 dB.", or "Out silent." under −100 dB.
+  - **Both ways from the middle,** logarithmic, for a value of either sign that matters over many decades. Each decade is as tall as the next, a fall mirrors a rise, and what is nearer 0 than the least stands on the middle line. The names beside the plot are a hundred times apart, "100", "1", and "0.01", in the upper half. *Why not even:* a slope of 0.1 and one of 100 are both common, and on an even scale the bar of a low threshold would lie on the middle line, where no one could take hold of it. *Why the names:* they show that the scale is not even.
+- **A sound** (`TraceLook::Sound`) is filled from the foot of a dB plot to its peak, in its signal's colour at `faces.trace.sound` (0.25) over the well. *Why so pale:* the level that follows it must be the brightest thing in the well. The live words say its peak, so nothing rests on the fill alone.
+- **The row above** (`TraceLook::Above`) holds an input whose height means something else than the plot's, as the Slope Detector's In is a value and its plot a speed. *Why not on the plot:* on one axis the two would invite a false comparison. It is `faces.trace.above` (32 px) high, `faces.trace.above_gap` (10 px) over the plot, thin and faint as every input. Its foot is 0 while the line stays over 0, and else minus its range, in the steps a fitted plot has.
+- **More than one lane, or a row above:** each is named by its port, in `SMALL` and `surfaces.text_dim`, in a column `faces.trace.names` (48 px) wide at the left. *Why:* the lanes are all yellow, so only a name tells them apart. Several lanes stand `faces.trace.named_gap` (8 px) apart, so their names do not touch at the default zoom.
+- **Marks.** A module's parameters make its marks (`TraceMark`), each flat or following a line. A level is dashed as a threshold is. A band's edge is dashed thinner, 1.5 px, 4 on and 3 off. An edge nearer its threshold than `faces.trace.edge_clear` (4 px) draws no dashes, so the two do not read as hatching, and its band shows it. A zone is filled in the tint at `faces.line.zone_alpha` (0.18), with no edge. A span is filled at `faces.trace.span_alpha` (0.10). A span whose values gather in its middle, as with Random's Centred, is filled in steps that grow brighter toward the middle.
 - **The faces.**
 
   | Module | Lines | Marks | Panel |
   |---|---|---|---|
   | Compare | A bright, the level (B plus Threshold) as the threshold, Gate in the lane | Window: the band level ± Width filled with dashed edges. Hysteresis above 0: the hold zone, from level − H to the level in Above and Rises, from the level to level + H in Below and Falls, ± H round the level in Equal, and H past each edge in Window (p1-modules.md, Compare) | 13 × 12: face 13 × 6; Mode alone under it, as wide as the face, so it never moves when Width hides; then Threshold, Hysteresis, and Width, the three controls measured from the level |
-  | Slew | In, Out | None | 11 × 8: face 11 × 5, Rise and Fall under it |
+  | Slew | In, Out; with no cable in In, [the step answer](#the-step-answer) | None | 11 × 8: face 11 × 5, Rise and Fall under it |
   | Sample and Hold | In, Out, Trigger in the lane | None | 11 × 9: face 11 × 6, Mode centred under it |
-  | Random | Out, Trigger in the lane | The span from Low to High, each end dashed | 12 × 12: face 12 × 6, Mode and Distribution, then Range, Walk size, and Glide |
+  | Random | Out, Trigger in the lane | The span from Low to High, each end dashed, and brighter in the middle in Centred | 12 × 12: face 12 × 6, Mode and Distribution, then Range, Walk size, and Glide |
   | Multiply | A, B dashed, Out | None | 11 × 5: the face alone, as it has no parameters |
   | Clock to Phase | Phase, Clock in the lane | None. A white dot at now, and the gap in words ([A clock's gap](#a-clocks-gap)) | 11 × 6: the face alone |
 
+  | Envelope Follower | In as a sound, Out, Gate in the lane, on a dB scale | Threshold, dashed | 15 × 12: face 15 × 6; Filter and Detect, then Cutoff, Gain, Attack, Release, and Threshold |
+  | Slope Detector | In in the row above, Slope, then Rising, Falling, and Still in three lanes, on a scale that runs both ways | The span from minus Threshold to Threshold, each end dashed | 16 × 15: face 16 × 12, Threshold and Smoothing under it |
+
   Multiply draws the envelope band: at audio rate over 2 s, the face shows the level over time, a VCA's envelope, tremolo, or gating. The fine waveform is a Scope's job.
-- **No handles yet.** Every value keeps its control on the tile. The archetype row's Drag cell is the plan, not built. With no handle, nothing on a time trace is orange (rule 4).
+- **Levels.** A setting that is a level on the plot is a dashed line there: Random's Low and High, and the Threshold of the Envelope Follower and the Slope Detector. The control under the face sets it. *Why no handle:* the picture shows, and the controls set. Slew's [step answer](#the-step-answer), which takes the trace's place, has none either.
+  - The lowest and the highest value the levels can be are named left of an even or a dB plot, "1" and "−1", in `surfaces.text_dim`. A face with no levels has no names there.
+  - While an assignment or a cable moves a level, the level in use now is dashed in the assignment colour beside the set one (rule 4). On a scale that runs both ways it is dashed on both sides, as the set one is: the Slope Detector counts rising and falling against the same Threshold.
+  - The description adds the settings: "Low +0.00, high +1.00."
 - **Silence.** A face that has heard no sample from any probe it reads draws no path, not even its lane, its zero line, or a fixed mark such as Random's span, and shows the no-signal text, as Spectrum's face does. A gate that is heard and held low draws its empty lane.
 - **Drawing.** The whole picture is the face's trace, built on the telemetry thread and drawn in the trace buffer, so a scrolling trace builds no tile again. From bottom to top: the span and zones, the zero line, the lane, the inputs, the edges, the outputs, and the thresholds last, so a dashed B shows over an output's band. A moving trace waits for the frame budget's tick, as Spectrum's face does.
-- **Reduced motion.** Each trace is a still snapshot each second, with "1 s ago" in its age row under the picture, as every snapshot. The lane is part of the picture.
+- **Reduced motion.** Each trace is a still snapshot each second, with "1 s ago" in its age row under the picture, as every snapshot. A face that names its scale keeps no row for it, so its plot stays beside those names: the age lies over the plot's lower right corner, above the lane. The lane is part of the picture.
 - **Reduced zoom (the Reduced step).** Only the module's own outputs are drawn, whatever their look: Compare keeps its gate lane. Inputs, marks, and the zero line drop.
 - **Screen reader.** The name is the module, "time trace", and the mode where there is one (rule 2). The description says what the plot shows, as "A and Level over the last 2 seconds. Gate under them.", then the live values:
   - each line on the plot says its newest value, or for audio its peak in the window, as "A 0.50, Level minus 0.25." or "In peak 0.85, Out peak 0.34.";
@@ -1633,7 +1765,7 @@ A time trace draws the last 2 seconds of a module's signals, newest at the right
   - a module with more than one voice adds "voice 1" to the line S reads ([One voice](#one-voice)).
 
   The live values change at most every 250 ms, never through a live region; S reads the whole line.
-- **Not built yet.** The "+1" and "−1" labels at the plot's ends and the "voice 1" label on the plot; the white dot at the output's newest value, except on Clock to Phase; Slew's longer window, from 2, 5, and 20 s by its longest time; and the other modules of the archetype row.
+- **Not built yet.** Names at the ends of a plot that fits its lines, and the "voice 1" label on the plot; the white dot at the output's newest value, except on Clock to Phase; Slew's longer window, from 2, 5, and 20 s by its longest time; and the other modules of the archetype row.
 
 #### A clock's gap
 
@@ -1653,9 +1785,24 @@ Acceptance:
 - [x] The gap is the time between the last two clocks, at any block size (`the_face_reads_the_gap`), and its words say it (`the_gap_says_its_time`, `clock_to_phase_says_its_gap`). Every change of it reaches the face (`a_clocks_gap_is_read_as_a_number`).
 - [x] The dot stands at the newest value (`a_dot_stands_at_the_newest_value`), on the end of its line and over it (`the_dot_stands_at_now`).
 
+#### The step answer
+
+**Status:** Implemented for Slew ([#1350](https://github.com/brylie/Kudelma/issues/1350)). Code: `StepDraw` in `kudelma-core`, `kudelma-app/src/faces/step.rs`.
+
+With no cable in its input, a slew has nothing to trace. Its face then shows what it does to one step: up by 1.0 and down again. So a player sees Rise and Fall as two slopes before patching anything. With a cable in, the trace of the last 2 seconds takes the same place. *Why not both at once:* the slopes and the trace have different time axes, and one drawn over the other would say that a signal has a slope it does not have.
+
+- **The step** goes in: faint, thin, and square, in the input's look on a trace. It rises near the left edge and falls just past the middle.
+- **The answer** comes out: bright, at the response curve's width. It takes Rise to go up and Fall to come down, both as straight lines, because the module moves at a constant rate per 1.0. The corners are where the module's own output reaches the step (`the_step_answer_is_what_slew_plays`).
+- **No handles.** The Rise and Fall knobs set the slopes. *Why:* the picture shows and the knobs set, so a handle would do a knob's work twice.
+- **The axis** is a whole number of milliseconds or seconds wide, in steps of 1, 2, and 5, and always leaves room for the longer slope. While a player turns a knob it holds still, so the slope alone moves. A slope that grows past its room is cut there until the drag ends. *Why one axis for both:* the two slopes compare by eye only on the same axis.
+- **A modulated time** draws its answer dashed in the assignment colour, on the set axis.
+- **It stands still.** It is no snapshot, so it has no age with reduced motion, and no no-signal text.
+- **Reduced zoom (68%).** The two lines stay.
+- **Screen reader.** The name, the width of the axis, and both times: "Slew time trace. One step up and down, 200 ms across. Rise 50 ms, fall 50 ms."
+
 ### The split face
 
-**Status:** Implemented for the Ring Modulator, for Brylie's first look ([#1350](https://github.com/brylie/Kudelma/issues/1350)). Code: `FaceDraw::Split` and `SplitDraw` in `kudelma-core`, `kudelma-canvas/src/face/split.rs`, `kudelma-app/src/faces/split.rs`.
+**Status:** Implemented for the Ring Modulator ([#1350](https://github.com/brylie/Kudelma/issues/1350)). Code: `FaceDraw::Split` and `SplitDraw` in `kudelma-core`, `kudelma-canvas/src/face/split.rs`, `kudelma-app/src/faces/split.rs`.
 
 A module that multiplies a tone by a sine splits it in two: one tone lower and one higher, the sine's frequency away on each side. The face shows that split on an example tone. *Why an example:* it is right at every setting with nothing playing. The module's true output is a different picture for each sound that goes in.
 
@@ -1675,7 +1822,7 @@ A module that multiplies a tone by a sine splits it in two: one tone lower and o
 
 ### The slopes face
 
-**Status:** Implemented for Noise, for Brylie's first look ([#1350](https://github.com/brylie/Kudelma/issues/1350)). Code: `FaceDraw::Slopes` and `SlopesDraw` in `kudelma-core`, `kudelma-canvas/src/face/slopes.rs`, `kudelma-app/src/faces/slopes.rs`.
+**Status:** Implemented for Noise ([#1350](https://github.com/brylie/Kudelma/issues/1350)). Code: `FaceDraw::Slopes` and `SlopesDraw` in `kudelma-core`, `kudelma-canvas/src/face/slopes.rs`, `kudelma-app/src/faces/slopes.rs`.
 
 A module whose list picks how much low and high sound it makes shows each choice as a line, so a player can compare them before picking one. *Why not a response curve:* noise comes from nothing, so there is no input it answers.
 
@@ -1690,7 +1837,7 @@ A module whose list picks how much low and high sound it makes shows each choice
 
 ### The sweep face
 
-**Status:** Implemented for the Swept Sine, for Brylie's first look ([#1350](https://github.com/brylie/Kudelma/issues/1350)). Code: `FaceDraw::Sweep` and `SweepDraw` in `kudelma-core`, `kudelma-canvas/src/face/sweep.rs`, `kudelma-app/src/faces/sweep.rs`.
+**Status:** Implemented for the Swept Sine ([#1350](https://github.com/brylie/Kudelma/issues/1350)). Code: `FaceDraw::Sweep` and `SweepDraw` in `kudelma-core`, `kudelma-canvas/src/face/sweep.rs`, `kudelma-app/src/faces/sweep.rs`.
 
 A module whose frequency moves from a start to an end draws that path, so a player sees what the curve does before hearing it.
 
@@ -1703,6 +1850,53 @@ A module whose frequency moves from a start to an end draws that path, so a play
 - **Reduced motion.** The dot steps every 250 ms.
 - **Reduced zoom (68%).** The words and the handles are dropped. The lines, the paths, and the dot stay.
 - **Screen reader.** The name, both ends, the time, and the curve. With a cable in Phase, Time sets nothing, so the line leaves it out and says "Following the Phase input." S adds the frequency now: "Now 440 Hz."
+
+### The blend face
+
+**Status:** Implemented for Crossfade ([#1350](https://github.com/brylie/Kudelma/issues/1350)). Code: `FaceDraw::Blend` and `BlendDraw` in `kudelma-core`, `kudelma-canvas/src/face/blend.rs`, `kudelma-app/src/faces/blend.rs`.
+
+A module that blends two inputs with one control draws how loud each is at every place of that control. A player sees what the two curves differ in, which is the height at which the inputs meet, before hearing it.
+
+- **The axes.** The control goes across, from 0 to 1. The gain goes up, from 0 to 1. There are no numbers: the controls under the face show the value.
+- **The two gains** are the ones the sound uses (`BlendDraw::gains`, the same code). A falls and is solid, at the response curve's width. B rises, and is thinner. Both lines are plain, and each has its name at its loud end, so a player can tell them apart after they cross. *Why no dots or dashes:* a dot on a line looks like a point to grab, and a dashed line already means a live value.
+- **The names,** "A" and "B", stand at the top left and the top right, each under the loud end of its own curve, and a little inside it, so the line at Mix 0 or 1 does not cross a letter.
+- **An upright white line** stands at Mix. A ring stands where it crosses each curve, so the two heights to compare are marked. There is no handle. *Why:* the picture shows and the Mix fader under it sets, so a handle would do the fader's work twice.
+- **A modulated Mix** draws a second upright line, dashed, in the assignment colour, at the place in use. The white one stays at the set one. The line reads voice 1 ([polyphony](polyphony.md), rule 9).
+- **Reduced zoom (68%).** The two curves and both upright lines stay. The names and the rings are dropped.
+- **Screen reader.** The name, Mix, the curve, and the two gains: "Crossfade blend. Mix 0.25, curve Linear. A 75%, B 25%." While Mix is modulated, S adds "Now A 20%, B 80%."
+
+### The stereo field face
+
+**Status:** Agreed for Pan and Width ([#1350](https://github.com/brylie/Kudelma/issues/1350)). Code: `FaceDraw::Field` and `FieldDraw` in `kudelma-core`, `kudelma-canvas/src/face/field.rs`, `kudelma-app/src/faces/field.rs`.
+
+A module that places a sound between left and right, or makes it wider, shows that place or that width, with what the sound does there now. The face stands over the module's one knob, which sets the value and shows it, so the face has no readouts and no handle. *Why no handle:* the picture shows and the knob sets, so a handle would do the knob's work twice.
+
+**Pan: a track over two meters.**
+
+- **The track** runs from left to right, with a tick at the centre.
+- **The white mark** is where the sound sits now, with the `pan` jack and the assignments added. It always shows, also with nothing coming in, so the picture agrees with the knob.
+- **The meters** are the peak of each side of the output, L over R, from -60 dB to 0 dB. A peak rises at once and falls to 37% in 0.3 s. They show what the place does: a mono sound at the left has an empty R.
+
+**Width: a band round a centre line.**
+
+- **The centre line** is what both sides share, which Width never changes.
+- **The band** reaches as far from the line as Width is set: it closes on the line at 0%, and it is widest at 200%. Short ticks at the right mark 100%, the width that came in.
+- **The side part's level** fills the band from the line out, from -60 dB to 0 dB, after Width. A mono sound has no side part, so its band stays empty at any setting, and the word "Mono" on the centre line says why. It stands near the band's left end, and each line that would touch it breaks for it, with a small gap on both sides. *Why the lines break and the band does not move:* a band that made room for the word would jump each time a sound turns mono. Silence has an empty band and no word.
+- **Modulation.** While Width is modulated, the band's edges at the width in use are dashed in the assignment colour, over the lines of the set band.
+
+**Both.**
+
+- **Reduced motion.** The mark, the meters, and the side part's level step every 250 ms.
+- **Reduced zoom (68%).** The words are dropped. The rest stays.
+- **Under its smallest size,** 120 by 56 px, the face shows its spoken line as text.
+- **Screen reader.** The name and the setting: "Pan stereo field. Pan R 20%." S adds what it does now: "Now R 50%. Left −12 dB, right −3 dB." Width says "Side part −18 dB." or "Mono." With nothing coming in, both say "No input."
+- **The sound is the same.** The module only measures what it writes, so no output changes.
+
+- [x] Pan publishes the place in use and each side's peak, and Width the peaks of the two parts, 0 for the side of a mono sound (`pan_publishes_its_place_and_its_sides`, `width_publishes_the_mid_and_the_side`).
+- [x] The white mark always stands where the sound sits, and the words name that place only while it differs from the set one (`the_mark_stands_where_the_sound_sits`).
+- [x] A mono sound has an empty band and the word "Mono", and silence has no word (`the_side_part_fills_the_band_by_its_level`, `the_word_mono_stands_on_a_band_alone`, `silence_is_not_mono`). The band has the full width of the plot, and its lines break only where the word would touch them (`the_word_stands_inside_the_band`, `a_line_breaks_only_where_the_word_would_touch_it`).
+- [x] The band closes on the centre line at 0% and stays inside the face at 200% (`the_band_closes_at_nothing_and_stays_inside_at_its_widest`).
+- [x] The reference renders of Pan and Width are the same, bit for bit (`crates/kudelma-modules/tests/reference.rs`).
 
 ### A live choice
 
@@ -1819,6 +2013,20 @@ M2.5, for each face it builds:
 - [x] With full motion, a cable or an assignment draws the response at the values in use now, dashed, and no band; with reduced motion there is the band and no live curve; and with nothing moving it there is neither (tests): `a_cable_draws_the_curve_in_use_and_no_band`, `an_assignment_moves_the_live_curve_on_each_live_frame`, `with_reduced_motion_there_is_a_band_and_no_live_curve`.
 - [x] Only the outputs that moved by 0.5 dB have a live curve, a settled one goes after 250 ms, and Comb Filter's follows a cable into Feedback (tests): `only_the_outputs_a_value_reaches_are_moved`, `a_settled_curve_stays_a_quarter_second`, `a_cable_into_the_combs_feedback_moves_its_live_curve`, `a_live_curve_is_dashed_and_cut_at_the_edge`.
 - [x] With two outputs in use there is one solid mark at the cutoff in use and no live curve, and Crossover marks each split, from 2 px away (tests): `several_outputs_share_one_live_mark`, `a_mark_shows_from_two_px_away`, `a_live_mark_is_one_solid_line`.
+- [x] The Phaser's notches are at the closed form's places, its published sweep gives the frequency the stages used, and the strip has a dot for each notch (tests): `the_notches_are_where_the_closed_form_puts_them`, `the_readings_give_the_frequency_the_stages_used`, `the_strip_has_a_dot_for_each_notch`.
+- [x] The Phaser's curve moves with its sweep while its still picture is not built again; one place is one curve; with reduced motion it stands at the start with the offset showing (tests): `the_phasers_curve_moves_with_its_sweep`, `one_place_is_one_curve`, `with_reduced_motion_the_phaser_stands_at_its_start`, `a_still_picture_shows_the_offset`.
+- [x] The two sides differ by their line and not by colour alone, and the strip and its words stand clear of the graph (tests): `the_two_sides_differ_by_their_line`, `the_strip_stands_over_the_plot`.
+- [x] A full notch is one point, and each peak that Feedback makes is drawn at its true place and height (tests): `a_full_notch_is_one_point`, `the_peaks_are_where_the_loop_turns`.
+- [x] Low-Pass Gate's curve is the level the gate passes in each mode, and its corner's way goes through the corner in use (tests): `the_face_draws_the_level_the_gate_passes`, `the_place_stands_at_the_corner`.
+- [x] A strike with nothing in Open shows how far the gate opens, and the curve goes once it has closed; with reduced motion there is a band and no curve (tests): `a_strike_shows_how_far_the_gate_opens`, `with_reduced_motion_a_gate_has_a_band`.
+- [x] At rest Multimode Filter draws four curves and Gentle Filter two; one with no cable is thin and grey, and the line names only the heard ones (tests): `every_response_is_drawn_at_rest`, `an_unheard_response_is_thin_and_grey`.
+- [x] Gentle Filter's two halves cross at the handle, 3 dB down (test): `the_gentle_halves_cross_at_the_handle`.
+- [x] The Ladder's tick is at the Resonance where the loop starts to ring, on the 18 and 24 dB slopes alone; its readouts say Drive and "can sing" (tests): `the_ladder_rings_from_its_tick`, `the_ladder_says_where_it_can_sing`.
+- [x] The white dot shows only while the Ladder rings: not in silence, not under the tick, and not on the 12 dB slope (tests): `the_ladder_publishes_that_it_rings`, `a_singing_ladder_has_a_dot`.
+- [x] Biquad's curve is the level it plays, and a cable into a coefficient moves its live curve (tests): `the_face_draws_the_level_it_plays`, `a_cable_into_a_coefficient_moves_the_live_curve`.
+- [x] The circle face's dot goes from the right to the top, at the level's distance from the middle, and its dashes end on the axes (tests): `the_dot_goes_round_from_the_right_to_the_top`, `the_circle_is_as_wide_as_the_level`, `the_dashes_reach_the_axes_and_stop`.
+- [x] Quarter-Cycle Pair turns its picture once for 1000 turns of the sound, at every block size, and its size is the envelope (tests): `the_picture_turns_a_thousand_times_slower`, `the_picture_is_the_same_at_every_block_size`.
+- [x] With reduced motion the dot holds still and the circle still follows the level (test): `reduced_motion_holds_the_dot_and_not_the_circle`.
 - [x] Working out 16 live curves, of each module or mixed, takes at most 1 ms in a release build (measured by hand: `sixteen_live_curves_fit_a_millisecond`).
 - [x] Spectrum's face draws its probe's spectrum on the 20 Hz to 20 kHz axis, and has no Spectrum widget beside it (test on the canvas frame's instance data). Implemented with #946: `the_built_faces_match_their_archetype`, `a_moving_faces_picture_waits_for_the_shared_tick`.
 - [x] Spectrum's face says "Spectrum. Peak at", a frequency, and a level for a sine, naming a frequency within one bin of the sine's and a level within 1.5 dB of it, the same with Tilt on as off; "Spectrum. Silent." before its first analysis and for a silent input; its description adds "Tilt 4.5 dB per octave." and "Hold on." only while each is on; S reads the name, the peak at the press, and those settings; with reduced motion on, its description speaks the snapshot's peak and changes at most once a second (`ui.a11y_tree()` test). Implemented with #946: `spectrum_says_its_peak_or_silent`, `the_peak_is_the_highest_bin_before_the_tilt`, `with_reduced_motion_a_trace_goes_out_at_most_once_a_second`.
@@ -1962,16 +2170,45 @@ The sweep face:
 - [x] The spoken line says the settings, and the cable in place of Time (`the_line_says_the_sweep`, `the_face_sees_a_cable_in_phase`).
 - [x] The registry refuses a sweep face with a bad axis, output, input, parameter, or handle (`the_registry_refuses_each_bad_sweep_face`).
 
+The blend face:
+
+- [x] The curves are the gains the sound uses, bit for bit, on both laws (`crossfades_face_draws_the_gains_it_plays`), and cross at their own heights (`the_two_laws_meet_at_their_own_height`).
+- [x] The line and the rings stand at Mix, and a modulated Mix has a line of its own (`the_line_stands_at_mix`, `a_modulated_mix_draws_its_line`).
+- [x] The names stand clear of both curves, and the Reduced step keeps the curves and the line (`each_name_is_clear_of_the_lines`, `the_reduced_step_keeps_the_curves_and_the_line`).
+- [x] The spoken line says Mix, the curve, and how loud each input is (`the_words_say_how_loud_each_input_is`).
+- [x] The registry refuses a blend face with a bad input, control, or law, and one with a handle (`the_registry_refuses_each_bad_blend_face`).
+
+The step answer:
+
+- [x] The corners are where Slew's own output arrives (`the_step_answer_is_what_slew_plays`), and each slope takes its share of the axis (`each_slope_takes_its_share_of_the_axis`).
+- [x] The axis steps by 1, 2, and 5 and fits both slopes over the whole range, and a slope too slow for a held axis is cut (`the_axis_steps_and_fits_both_slopes`, `a_slope_too_slow_for_the_axis_is_cut`). It holds still during a drag and is chosen again on the release (`the_axis_holds_still_during_a_drag`).
+- [x] A cable in brings the trace, and taking it away brings the step back (`a_cable_in_brings_the_trace`).
+- [x] Modulated times share the set axis (`modulated_times_share_the_set_axis`).
+- [x] The words say the step and both times, and the step answer has no age (`the_words_say_the_step_and_both_times`, `a_step_answer_has_no_age`).
+- [x] The registry refuses a step answer with a bad input or time, and a time trace with a handle (`the_registry_refuses_each_bad_step_answer`).
+
 The time trace, with [#951](https://github.com/brylie/LoomDSP/issues/951) (Agreed):
 
-- [x] Compare, Slew, Sample and Hold, Random, and Multiply name the time trace, and the table of built modules matches it; the registry refuses a time trace with no lines or too many, a line that names no port, no output drawn bright or in the lane, a threshold from an output, or a handle (`the_built_faces_match_their_archetype`, and the registry's check of every built-in).
+- [x] Compare, Slew, Sample and Hold, Random, and Multiply name the time trace, and the table of built modules matches it; the registry refuses a time trace with no lines or too many, a line that names no port, no output drawn bright or in the lane, a threshold from an output, a level that is no parameter, or a handle (`the_built_faces_match_their_archetype`, and the registry's check of every built-in).
 - [x] Each line's columns hold the lowest and highest sample, a slow signal draws as its line and an audio one as its band, the lines of two probes stay in step, a history not yet full starts empty, and a clock that starts again starts the history again (`a_steady_value_is_a_flat_line`, `an_audio_signal_fills_its_band`, `the_lines_of_two_probes_stay_in_step`, `a_normal_is_flat_and_the_past_starts_empty`, `a_clock_that_starts_again_starts_the_history_again`).
 - [x] A gate lights its lane where it is high, and a pulse one sample long still shows (`a_gate_lights_its_lane_where_it_is_high`, `a_short_pulse_still_shows`).
-- [x] The range takes the 1, 2, 5 steps, never below ±1, grows at once and shrinks one step only within 80% of the step below, and counts a mark from its line; Random's range is fixed (`a_fitted_plot_takes_the_smallest_step_that_holds_it`, `a_quiet_signal_stays_at_plus_and_minus_one`, `the_range_grows_at_once_and_shrinks_slowly`, `a_window_round_its_line_stays_in_view`).
+- [x] The range takes the 1, 2, 5 steps, never below ±1, grows at once and shrinks one step only within 80% of the step below, and counts a mark from its line; Random's range is all its Low and High can be (`a_fitted_plot_takes_the_smallest_step_that_holds_it`, `a_quiet_signal_stays_at_plus_and_minus_one`, `the_range_grows_at_once_and_shrinks_slowly`, `a_window_round_its_line_stays_in_view`).
 - [x] Marks draw flat or follow their line, zones and spans fill, and the zero line shows where zero is in view; every look draws in its colour, the output on top (`marks_are_flat_or_follow_their_line`, `a_span_fills_from_end_to_end`, `the_zero_line_is_drawn_where_zero_is_in_view`, `every_look_draws_in_its_colour`).
 - [x] Every role's input line keeps 3:1 on the well (`every_trace_input_line_keeps_three_to_one`).
 - [x] At the Reduced step only the module's own outputs go (`reduced_sends_the_outputs_only`).
 - [x] The words name the plot's lines and the lane, then each line's value or peak, and each lane's state and rises (`compare_names_its_inputs_and_its_gate`, `compare_says_its_values_and_its_gate`, `no_rise_says_it_did_not_rise`, `with_reduced_motion_a_time_trace_says_its_age_and_why`, `audio_says_its_peak_and_an_empty_line_says_nothing`, `each_line_reports_what_it_reads_now`).
+
+Levels on a time trace, and a rise and a fall (Agreed):
+
+- [x] Random's plot spans all its Low and High can be, with a little room past each end, so a moved level keeps the scale (`the_plot_spans_what_the_levels_can_be`).
+- [x] The scale names the lowest and the highest value that Random's Low and High can be, and the face has no handles (`the_scale_names_what_the_levels_can_be`).
+- [x] A moved level is drawn only while it differs from the set one (`a_moved_level_shows_only_while_it_differs`).
+- [x] A dB scale puts an amplitude at its level and a two-way scale mirrors its decades (`an_amplitude_stands_at_its_level`, `a_two_way_scale_mirrors_its_decades`); a mark and a line on the same value meet (`a_mark_shares_its_lines_scale`).
+- [x] A sound fills up to its level and silence fills nothing (`a_sound_fills_up_to_its_level_in_db`, `silence_has_no_fill`). The row above fits its line (`the_row_above_fits_its_line`). The rows stand clear of each other, each with its name (`the_rows_stand_clear_of_each_other`, `the_rows_are_named_beside_them`).
+- [x] A level stays on the plot, over the lane, and the names of the scale stand left of it, also under a snapshot's age (`a_level_stays_over_the_lane`, `the_scale_is_named_left_of_the_plot`, `an_age_keeps_the_plot_beside_its_names`).
+- [x] Centred fills its middle brighter than its ends (`a_centred_span_is_brightest_in_its_middle`).
+- [x] The Function Generator's shape rises to 1 and falls back, holds with Hold, and starts again with Loop (`crates/kudelma-modules/src/env/function/face/tests.rs`).
+- [x] The shape stands on the input's level, and the plot reaches down only when the input is below 0 (`a_shape_stands_on_its_input`).
 
 ### Acceptance criteria: the meter in a port row
 
@@ -2030,6 +2267,9 @@ The state space's shape form, with [#1351](https://github.com/brylie/Kudelma/iss
 - [ ] A body's arms and tip come from its angles, and its handle is where it is let go (`the_joints_follow_the_angles`, `a_pendulums_angles_become_its_tip_and_arms`, `a_tumble_does_not_cut_the_path`, `a_body_draws_its_arms_under_its_bob`, `the_handle_is_where_the_arms_are_let_go`).
 - [ ] A live picture comes whole from the module, and shows its cells, its lit cell, and its point (`the_face_gets_whole_pictures`, `a_live_picture_waits_until_it_is_whole`, `the_cells_fill_the_plane`, `the_reading_is_the_modules`, `the_dashed_line_goes_the_short_way_around`, `a_fields_points_become_its_cells_and_its_probe`, `a_moving_shape_lights_its_cell_under_its_edges`).
 - [ ] An image comes coarse and then sharp, only for a new view, and shows the count the module plays (`a_coarse_image_comes_before_the_sharp_one`, `only_a_new_view_is_worked_out`, `only_the_view_makes_a_new_image`, `a_places_count_is_the_one_its_orbit_plays`, `the_edges_put_the_plot_where_the_image_has_it`, `the_image_shader_is_valid`).
+- [x] With time across, a module keeps an even stretch of its past, and what it says is to come is what it then plays (`it_keeps_an_even_stretch_of_the_past`, `what_is_to_come_is_what_it_plays`, `past_and_coming_meet_at_now`).
+- [x] Bounce's arcs are the ones the ball takes, and its played part ends at the ball (`the_arcs_are_the_ones_the_ball_takes`, `the_played_part_ends_at_the_ball`, `the_ball_lies_on_its_arc_after_keep_moved`, `every_arc_reaches_its_top`).
+- [x] The ends of a time axis are named (`time_from_now_names_its_ends`, `time_across_has_its_ends_and_one_output`).
 - [x] The still shape stands alone at the Reduced step, with a body at rest on it (`a_reduced_body_stands_where_its_handle_holds_it`; manual, on the module sheet).
 
 **Voice Split and Voice Spread, with [#1352](https://github.com/brylie/Kudelma/issues/1352) (Agreed)**

@@ -33,6 +33,7 @@ ignores:
   - crates/kudelma-patch/src/subpatch.rs
   # An upgrade step names a module as an older release saved it, which no later
   # change of a descriptor may move (docs/design/patch-upgrades.md).
+  - crates/kudelma-patch/src/upgrade.rs
   - crates/kudelma-patch/src/upgrade/**
   # The swap fade's saved kind, checked against kudelma-patch's in a test.
   - crates/kudelma-modules/src/structure.rs

@@ -402,15 +402,10 @@ pub enum UnknownLink {
 pub struct ModuleRows {
     pub id: u32,
     pub name: String,
-    /// The family icon before the name, 16 px, decorative: the name's text
-    /// and the description say the family (visual-system.md, Module
-    /// families; round G, G27).
-    pub icon: &'static str,
-    /// The drawing in place of [`icon`](Self::icon)'s, as on the tile's
-    /// header: the set choice's, for a module whose icon follows one
-    /// (ADR-0110).
+    /// The icon before the name, 16 px, decorative: the name says the module.
+    /// The same drawing as on the tile's header (ADR-0117).
     #[serde(skip)]
-    pub choice_icon: Option<kudelma_style::Icon>,
+    pub icon: Option<kudelma_style::Icon>,
     /// The module's kind and ID, under its name.
     pub kind: String,
     pub description: &'static str,
@@ -1784,8 +1779,7 @@ impl App {
         Inspector::Module(ModuleRows {
             id,
             name: names.module(ModuleId(id)),
-            icon: d.family.icon(),
-            choice_icon: kudelma_picture::set_choice_icon(node),
+            icon: crate::scene::header_icon(node),
             kind: format!("{} #{id}", d.kind()),
             description: d.description,
             displays: self.module_displays(id, &ids::panel(id)),

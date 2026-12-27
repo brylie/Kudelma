@@ -301,7 +301,7 @@ fn the_hover_text_says_the_bend() {
 fn the_live_position_stays_over_the_handle() {
     let (scene, views, selected) = (scene(), views(), BTreeSet::new());
     let mut values = crate::PanelValues::new();
-    values.set_curve_position(TILE, CURVE, Some(0.8));
+    values.set_curve_position(TILE, CURVE, Some(crate::CurveNow { x: 0.8, played: None }));
     let canvas = CanvasModel::new(&scene, &selected).data(&views).values(&values);
     let mut state = state();
     pointer(

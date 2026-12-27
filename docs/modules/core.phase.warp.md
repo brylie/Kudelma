@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-Speeds a phase up and slows it down inside its cycle. The cycles still line up.
+Speeds a phase up and slows it down inside its cycle, along a curve you draw. The cycles still line up.
 
 | | |
 |---|---|
@@ -22,24 +22,20 @@ Speeds a phase up and slows it down inside its cycle. The cycles still line up.
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
 | **Phase** (`phase`) | phase | unipolar | The bent phase, from 0 to 1. |
-| **Trigger** (`trigger`) | gate | unipolar | Fires at the start of each cycle. |
+| **Trigger** (`trigger`) | gate | unipolar | Fires at the start of each cycle of the input. |
 
 ## Parameters
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Shape** (`shape`) | Bend, S-curve, or Skew | Bend | Bend: one end is faster. S-curve: the middle or the ends are. Skew: the halves differ in length. |
-| **Amount** (`amount`) | -1 to 1 | 0 | Above 0, Bend and S-curve start slow, and Skew makes the first half longer. 0 changes nothing. |
+| **Amount** (`amount`) | -1 to 1 | 1 | How much of the curve plays. At 1 it plays as drawn, and at 0 the phase does not change. Below 0 the curve is turned half round, so a slow start becomes a fast one. |
 
 ## Panel
 
-15 by 9 grid units.
+15 by 10 grid units.
 
-- Shape preview: **Curve** (`phase`) (read-only)
-- Select: **Shape** (`shape`)
+- Curve: the points of **Curve** (`curve`), read as input and output
 - Knob: **Amount** (`amount`)
-- Readout: **At 0.25** (`quarter`): The output where the input is a quarter through its cycle.
-- Readout: **At 0.75** (`three_quarters`): The output where the input is three quarters through its cycle.
 - Light: **Fired** (`fired`): Flashes each time the trigger fires.
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
@@ -48,23 +44,23 @@ Speeds a phase up and slows it down inside its cycle. The cycles still line up.
 
 Put it between a phase and what reads it. The cycle keeps its length, and time inside it speeds up and slows down.
 
-- **Bend** makes a pattern slow at the start of the bar and fast at the end, or the other way with a negative **Amount**.
-- **S-curve** eases a sweep in and out. With a negative amount, the sweep rushes at both ends.
-- **Skew** swings: of two steps, the first is longer, or the second.
+Draw how in the picture. The phase that comes in runs across, and the one that goes out runs up. Where the line is steep, time is fast. Where it is flat, time is slow. A straight line changes nothing.
+
+- **Rush or drag:** drag the middle of the line up or down.
+- **Ease in and out:** click the line's middle to add a point, then bend the first half down and the second half up.
+- **Swing:** add a point at half height and move it right. The first of two steps is then longer.
+
+The two ends stay at 0 and 1, so the cycles line up. The line and the ring show the phase now. The ring is at the height that goes out, so it leaves the line when **Amount** is not 1.
+
+**Amount** says how much of the curve plays. At 0 nothing changes. Below 0 the curve is turned half round, so a slow start becomes a fast one.
 
 On an oscillator's phase, it changes the tone, because the wave is read unevenly.
 
-At 0 it changes nothing. The knob's ends make the fastest part 8 times as fast.
-
-**At 0.25** and **At 0.75** say in numbers where the curve is. With **Amount** at 0 they show 0.25 and 0.75.
-
-**Trigger** fires at the start of each cycle, at the same moment as before the bend. Turning **Amount** never fires it.
-
-Two of them with opposite amounts undo each other, for Bend and S-curve.
+**Trigger** fires at the start of each cycle that comes in. Turning **Amount** or drawing never fires it.
 
 ## Example patch
 
-A beat's phase drives two hits, and the skew gives them a swing.
+A beat's phase drives two hits, and a point that is moved right gives them a swing.
 
 ```ron example
 Patch(
@@ -72,7 +68,9 @@ Patch(
     metadata: Metadata(name: "Swung Hits"),
     modules: [
         PatchModule(id: 1, kind: "core.clock.clock@2", params: {"note": "1/4"}),
-        PatchModule(id: 2, kind: "core.phase.warp@1", params: {"shape": "Skew", "amount": 0.4}),
+        PatchModule(id: 2, kind: "core.phase.warp@1", data: {
+            "curve": Curve(points: [(0.0, 0.0, 0.0), (0.675, 0.5, 0.0), (1.0, 1.0, 0.0)]),
+        }),
         PatchModule(id: 3, kind: "core.gate.euclidean@1", params: {"steps": 2, "hits": 2}),
         PatchModule(id: 4, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.001, "decay": 0.06}),
         PatchModule(id: 5, kind: "core.osc.noise@1"),

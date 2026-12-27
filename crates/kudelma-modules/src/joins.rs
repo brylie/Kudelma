@@ -4,7 +4,7 @@
 //! side is the main sound without a mark. The registry checks each entry,
 //! and `tests/join.rs` finds a module that is missing.
 
-use crate::{acoustic, chaos, dynamics, env, filter, fx, gate, midi, mix, note, osc, pitch, route, ui, voice};
+use crate::{acoustic, chaos, dynamics, env, filter, fx, gate, midi, mix, note, osc, pitch, route, seq, ui, voice};
 use kudelma_core::JoinMark::{MainSound, NoteGate, NotePitch, NotePressure, NoteTimbre, NoteVelocity};
 use kudelma_core::{JoinMarks, input_index, output_index};
 
@@ -60,6 +60,7 @@ pub static JOINS: &[JoinMarks] = &[
     marks!(pitch::QUANTISE, in: ["in" => NotePitch], out: ["out" => NotePitch]),
     marks!(route::MATRIX, in: ["in1" => MainSound, "in2" => MainSound, "in3" => MainSound, "in4" => MainSound], out: []),
     marks!(route::SELECTOR, in: ["in1" => MainSound, "in2" => MainSound, "in3" => MainSound, "in4" => MainSound, "in5" => MainSound, "in6" => MainSound, "in7" => MainSound, "in8" => MainSound], out: []),
+    marks!(seq::NOTE_CYCLE, in: [], out: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity]),
     marks!(ui::KEYBOARD, in: [], out: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity]),
     marks!(voice::ASSIGN, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity, "pressure" => NotePressure, "timbre" => NoteTimbre], out: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity, "pressure" => NotePressure, "timbre" => NoteTimbre]),
     marks!(voice::PARTS, in: ["pitch" => NotePitch, "gate" => NoteGate], out: []),

@@ -12,46 +12,46 @@
         "icon": 0.5
       },
       "jacks": {
-        "$description": "Each signal type's jack at 100% zoom, in px: its shape, its outside size, how far its farthest point reaches, and its activity and hover rings' outer diameters (visual-system.md, How a jack is drawn).",
+        "$description": "Each signal type's jack at 100% zoom, in px: its shape, its outside size, how far its farthest point reaches, and its activity and hover rings' outer width and height (visual-system.md, How a jack is drawn).",
         "audio": {
           "shape": "circle",
-          "size": [12, 12],
-          "reach": 6,
-          "activity_ring": 19,
-          "hover_ring": 26
+          "size": [15, 15],
+          "reach": 7.5,
+          "activity_ring": [22, 22],
+          "hover_ring": [29, 29]
         },
         "modulation": {
           "shape": "diamond",
-          "size": [13, 13],
-          "reach": 6.5,
-          "activity_ring": 20,
-          "hover_ring": 27
+          "size": [16, 16],
+          "reach": 8,
+          "activity_ring": [23, 23],
+          "hover_ring": [30, 30]
         },
         "pitch": {
           "shape": "pill",
-          "size": [8, 14],
-          "reach": 7,
-          "activity_ring": 21,
-          "hover_ring": 28
+          "size": [10, 17],
+          "reach": 8.5,
+          "activity_ring": [17, 24],
+          "hover_ring": [24, 31]
         },
         "gate": {
           "shape": "square",
-          "size": [11, 11],
-          "reach": 7.7781744,
-          "activity_ring": 22.556349,
-          "hover_ring": 29.556349
+          "size": [14, 14],
+          "reach": 9.899495,
+          "activity_ring": [21, 21],
+          "hover_ring": [28, 28]
         },
         "phase": {
           "shape": "phasering",
-          "size": [12, 12],
-          "reach": 6,
-          "activity_ring": 19,
-          "hover_ring": 26
+          "size": [15, 15],
+          "reach": 7.5,
+          "activity_ring": [22, 22],
+          "hover_ring": [29, 29]
         }
       },
       "selection_and_focus": {
         "$description": "The groups of tokens that size the selection edge and the focus ring (visual-system.md, Selection and focus).",
-        "groups": ["canvas.selection", "chrome.focus", "canvas.ring", "canvas.hover_ring"]
+        "groups": ["canvas.selection", "canvas.focus_glow", "chrome.focus", "canvas.ring", "canvas.hover_ring"]
       },
       "motion": {
         "$description": "How faces move, how reduced motion steps (module-faces.md, rule 5 and Reduced motion), and how long a tile that grew takes to slide (free-places.md).",
@@ -863,7 +863,7 @@
       "$description": "A jack's sizes at its outside edge, stroke included.",
       "circle": {
         "$type": "dimension",
-        "$value": { "value": 12, "unit": "px" },
+        "$value": { "value": 15, "unit": "px" },
         "$description": "The circle (Audio, and Phase's ring), across.",
         "$extensions": {
           "org.kudelma": {
@@ -874,7 +874,7 @@
       },
       "diamond": {
         "$type": "dimension",
-        "$value": { "value": 13, "unit": "px" },
+        "$value": { "value": 16, "unit": "px" },
         "$description": "The diamond (Modulation), tip to tip.",
         "$extensions": {
           "org.kudelma": {
@@ -887,7 +887,7 @@
         "$description": "The pill (Pitch), wide and high.",
         "0": {
           "$type": "dimension",
-          "$value": { "value": 8, "unit": "px" },
+          "$value": { "value": 10, "unit": "px" },
           "$description": "The pill (Pitch), wide and high.",
           "$extensions": {
             "org.kudelma": {
@@ -898,7 +898,7 @@
         },
         "1": {
           "$type": "dimension",
-          "$value": { "value": 14, "unit": "px" },
+          "$value": { "value": 17, "unit": "px" },
           "$description": "The pill (Pitch), wide and high.",
           "$extensions": {
             "org.kudelma": {
@@ -910,7 +910,7 @@
       },
       "square": {
         "$type": "dimension",
-        "$value": { "value": 11, "unit": "px" },
+        "$value": { "value": 14, "unit": "px" },
         "$description": "The square (Gate), on a side.",
         "$extensions": {
           "org.kudelma": {
@@ -921,7 +921,7 @@
       },
       "stroke": {
         "$type": "dimension",
-        "$value": { "value": 2, "unit": "px" },
+        "$value": { "value": 2.5, "unit": "px" },
         "$description": "The hollow jack's outline.",
         "$extensions": {
           "org.kudelma": {
@@ -932,7 +932,7 @@
       },
       "hand": {
         "$type": "dimension",
-        "$value": { "value": 2, "unit": "px" },
+        "$value": { "value": 2.5, "unit": "px" },
         "$description": "The width of Phase's hand.",
         "$extensions": {
           "org.kudelma": {
@@ -1075,6 +1075,29 @@
           "org.kudelma": {
             "kind": "stroke",
             "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      }
+    },
+    "focus_glow": {
+      "$description": "The soft light round the tile the keys are on.",
+      "blur": {
+        "$type": "dimension",
+        "$value": { "value": 24, "unit": "px" },
+        "$description": "How far its edge fades, half of it outside the ring, on screen.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "strength": {
+        "$type": "number",
+        "$value": 0.55,
+        "$description": "The share of the focus colour at the ring.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
           }
         }
       }
@@ -4556,6 +4579,59 @@
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
+          }
+        }
+      },
+      "lift": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The room between it and the tile it stands beside.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "magnet": {
+        "$description": "How far a dragged tile reaches for a neighbour, in world units: between the tiles, and up or down between the ports.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 200, "unit": "px" },
+          "$description": "How far a dragged tile reaches for a neighbour, in world units: between the tiles, and up or down between the ports.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 200, "unit": "px" },
+          "$description": "How far a dragged tile reaches for a neighbour, in world units: between the tiles, and up or down between the ports.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "magnet_near": {
+        "$type": "dimension",
+        "$value": { "value": 100, "unit": "px" },
+        "$description": "How near a neighbour is when its cables show in full, in world units.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "faint": {
+        "$type": "number",
+        "$value": 0.35,
+        "$description": "How strongly the cables show at the edge of that range.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
           }
         }
       }
@@ -8221,6 +8297,19 @@
           }
         }
       },
+      "unheard": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.4667, 0.4902, 0.5333], "alpha": 1.0000, "hex": "#777d88" },
+        "$description": "The colour of a response whose output has no cable, behind the ones that are heard: a mark of 3:1 on the well, and dimmer than text, so the heard ones are seen first.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "colour",
+            "use": "mark",
+            "checked_on": [{ "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 3.94 }],
+            "nearest_role": { "role": "roles.light_off", "delta_e": 0.0, "vision": "normal" }
+          }
+        }
+      },
       "lines": {
         "$description": "The line styles that tell a face's responses apart (H2).",
         "dash": {
@@ -10026,6 +10115,312 @@
         }
       }
     },
+    "blend": {
+      "$description": "The blend face (module-faces.md, The blend face).",
+      "ring": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The ring where the control's line crosses a curve, across.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "ring_line": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The ring's outline.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "name": {
+        "$type": "dimension",
+        "$value": { "value": 19, "unit": "px" },
+        "$description": "From the plot's top to the middle of the inputs' names.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      }
+    },
+    "motion": {
+      "$description": "A curve that moves by itself (module-faces.md, A curve that moves by itself).",
+      "strip": {
+        "$type": "dimension",
+        "$value": { "value": 18, "unit": "px" },
+        "$description": "The strip's height.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "words": {
+        "$type": "dimension",
+        "$value": { "value": 18, "unit": "px" },
+        "$description": "The row of its words, under it.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "dot": {
+        "$type": "dimension",
+        "$value": { "value": 7, "unit": "px" },
+        "$description": "A dot where the turned copy is opposite, across.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      }
+    },
+    "sings": {
+      "$description": "Where a filter starts to sing (module-faces.md, Where a filter starts to sing).",
+      "tick": {
+        "$type": "dimension",
+        "$value": { "value": 10, "unit": "px" },
+        "$description": "The tick's length.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "dot": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The white dot, across.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      }
+    },
+    "circle": {
+      "$description": "The circle face (module-faces.md, The circle face).",
+      "room": {
+        "$type": "dimension",
+        "$value": { "value": 20, "unit": "px" },
+        "$description": "The room round the largest circle, for the axes' names.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "line": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The thickness of the live circle.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "dot": {
+        "$type": "dimension",
+        "$value": { "value": 9, "unit": "px" },
+        "$description": "The dot, across.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "dash": {
+        "$description": "A dash from the dot to an axis, and the gap after it.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 5, "unit": "px" },
+          "$description": "A dash from the dot to an axis, and the gap after it.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 4, "unit": "px" },
+          "$description": "A dash from the dot to an axis, and the gap after it.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      }
+    },
+    "field": {
+      "$description": "The stereo field face (module-faces.md, The stereo field face).",
+      "track": {
+        "$type": "dimension",
+        "$value": { "value": 14, "unit": "px" },
+        "$description": "From the face's top to the track's middle.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "track_width": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The track's thickness.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "centre_tick": {
+        "$description": "The tick at the track's centre: width and height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 1.5, "unit": "px" },
+          "$description": "The tick at the track's centre: width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 14, "unit": "px" },
+          "$description": "The tick at the track's centre: width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "now": {
+        "$description": "The white mark at the place now: width and height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 3, "unit": "px" },
+          "$description": "The white mark at the place now: width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 16, "unit": "px" },
+          "$description": "The white mark at the place now: width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "letters": {
+        "$type": "dimension",
+        "$value": { "value": 22, "unit": "px" },
+        "$description": "From the face's left edge to the meters, over their letters.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "meters": {
+        "$type": "dimension",
+        "$value": { "value": 35, "unit": "px" },
+        "$description": "From the face's top to the first meter's middle.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "pitch": {
+        "$type": "dimension",
+        "$value": { "value": 14, "unit": "px" },
+        "$description": "From one meter's middle to the other's.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "bar": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "A meter's thickness.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "line": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "A line of the band: its centre, its edges, and its ticks.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "clear": {
+        "$type": "dimension",
+        "$value": { "value": 7, "unit": "px" },
+        "$description": "The room kept over and under the widest band.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "unity_tick": {
+        "$type": "dimension",
+        "$value": { "value": 5, "unit": "px" },
+        "$description": "The length of the ticks at an unchanged width.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "word": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "From the band's left end to the word \"Mono\" on it.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "word_gap": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The gap between that word and a line that breaks for it.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      }
+    },
     "level_curve": {
       "$description": "The level curve in a port row (module-faces.md, The level curve in a port row).",
       "width": {
@@ -10512,6 +10907,56 @@
         "$extensions": {
           "org.kudelma": {
             "kind": "spacing"
+          }
+        }
+      },
+      "named_gap": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The room over each lane where there are several, so their names stand clear of each other.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "above": {
+        "$type": "dimension",
+        "$value": { "value": 32, "unit": "px" },
+        "$description": "The height of the row over the plot, where an input that is measured on another scale is drawn.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "above_gap": {
+        "$type": "dimension",
+        "$value": { "value": 10, "unit": "px" },
+        "$description": "The room between that row and the plot.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "names": {
+        "$type": "dimension",
+        "$value": { "value": 48, "unit": "px" },
+        "$description": "The column left of a plot whose rows are named.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "sound": {
+        "$type": "number",
+        "$value": 0.25,
+        "$description": "How much of its signal's colour a filled sound keeps over the well: pale, so the level over it is the brightest thing there.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
           }
         }
       },
@@ -11109,6 +11554,50 @@
         }
       }
     },
+    "phrase": {
+      "$description": "A phrase picture's names and lines (module-faces.md, The phrase picture).",
+      "names": {
+        "$type": "dimension",
+        "$value": { "value": 40, "unit": "px" },
+        "$description": "The column left of the notes, for their names.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "now": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The width of the line at the place that plays.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "bar_apart": {
+        "$type": "dimension",
+        "$value": { "value": 16, "unit": "px" },
+        "$description": "The least room between two bar lines.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "lit": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "How far a note that sounds reaches over the others, and under them.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      }
+    },
     "min": {
       "$description": "Each face kind's smallest size at 100% zoom, under which it shows its spoken line as text (module-faces.md, A face on a tile).",
       "response_curve": {
@@ -11358,6 +11847,52 @@
           "org.kudelma": {
             "kind": "size",
             "floor": { "name": "face size", "at_least": 32 }
+          }
+        }
+      },
+      "circle": {
+        "$description": "A circle face: width and height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 120, "unit": "px" },
+          "$description": "A circle face: width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 56, "unit": "px" },
+          "$description": "A circle face: width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "field": {
+        "$description": "A stereo field face: width and height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 120, "unit": "px" },
+          "$description": "A stereo field face: width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 56, "unit": "px" },
+          "$description": "A stereo field face: width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
           }
         }
       },

@@ -11,12 +11,12 @@
 
 use crate::offscreen::Offscreen;
 use kudelma_canvas::{
-    Camera, CanvasInput, CanvasModel, FrameCache, MAX_ZOOM, MIN_ZOOM, Opening, PanelValues, PortRef, Scene, Still,
-    StillDrag,
+    Camera, CanvasInput, CanvasModel, FrameCache, MAX_ZOOM, MIN_ZOOM, Moment, Opening, PanelValues, PortRef, Scene,
+    Still, StillDrag,
 };
 use kudelma_core::{AssignmentId, Controller, ModuleId, OutputRef};
-use kudelma_ui_core::{Point, Size};
-use std::collections::{BTreeMap, BTreeSet};
+use kudelma_ui_core::{Point, Rect, Size};
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::str::FromStr;
 
@@ -341,62 +341,78 @@ pub fn run(args: &crate::Args, path: &Path) -> Result<(), String> {
 
 /// The canvas of `args`'s patch, drawn as [`run`] draws it: its size in
 /// physical pixels, and its RGBA pixels, row by row.
+///
+/// The app builds the canvas's model here, as it does for the window, so
+/// the image cannot miss what the window shows.
 fn canvas_pixels(args: &crate::Args) -> Result<(Physical, Vec<u8>), String> {
-    let config = kudelma_core::EngineConfig::with_sample_rate(48_000.0);
-    // A headless run reads no preferences, so it has no library folder:
-    // linked sub-patches draw from their stored copies.
-    let mut loaded = crate::Loaded::read_now(config, args.test_modules, args.source(), &kudelma_patch::NoLibrary)?;
-    loaded.log();
-    crate::audio_data::load_now(&mut loaded);
-    let options = &args.view;
-    let logical = options.size.map_or(CANVAS, ImageSize::logical);
-    let (mut scene, shown) = shown(
-        args,
-        &mut loaded.controller,
-        &loaded.hierarchy,
-        &kudelma_patch::ModulePath::root(),
-        &loaded.positions,
-        &loaded.sizes,
-        logical,
-    )?;
-    let mut values = PanelValues::new();
-    crate::scene::update_panel_values_dragging(
-        &mut values,
-        &loaded.controller,
-        &loaded.hierarchy,
-        &BTreeMap::new(),
-        &crate::scene::TextValues::new(),
-        &crate::clip::ClipHolds::default(),
-        shown.dragging,
-        None,
-        &crate::faces::FaceReadings::default(),
-        &mut crate::scene::LiveSource::Now,
-    );
-    // Step grids, scales, and the other data widgets draw from the data
-    // the patch holds, as on the window's canvas.
-    let data = crate::data_widgets::DataWidgets::new(&loaded.controller, &loaded.hierarchy);
-    data.fill_pickers(&mut values, &loaded.controller, &loaded.hierarchy);
-    crate::chord_lists::fill_first(&mut scene, &mut values, &loaded.controller, &loaded.hierarchy);
-    let physical = physical_size(logical, options.scale)?;
-    let selection = shown.selected.into_iter().collect();
-    let drawn = Drawn {
-        values: &values,
-        data: data.views(),
-        selection: &selection,
-    };
-    let pixels = render(&scene, &drawn, shown.still, physical, options.scale)?;
+    let scale = args.view.scale;
+    let logical = args.view.size.map_or(CANVAS, ImageSize::logical);
+    let physical = physical_size(logical, scale)?;
+    let mut app = still_app(args, logical)?;
+    app.window_scale = scale;
+    let bounds = Rect::new(Point::ORIGIN, logical);
+    let input = settled_input(&mut app, bounds);
+    let drawing = input.drawing(&picture_model(&app), bounds, &FrameCache::default());
+    let mut offscreen = Offscreen::new().ok_or(NO_GPU)?;
+    let background = crate::canvas::canvas_style().surfaces.canvas;
+    let pixels = offscreen
+        .canvas((physical.width, physical.height), scale, background, &drawing)
+        .ok_or(NO_READ_BACK)?;
     Ok((physical, pixels))
 }
 
-/// What a canvas image draws over its scene: the panel controls' values,
-/// the data widgets' data, and the selected tiles.
-pub struct Drawn<'a> {
-    /// The panel controls' values.
-    pub values: &'a PanelValues,
-    /// What each data widget shows, such as a step grid's cells.
-    pub data: &'a kudelma_canvas::DataViews,
-    /// The selected tiles.
-    pub selection: &'a BTreeSet<u32>,
+/// The app's own canvas model, with no patch map: a picture of the canvas
+/// alone shows nothing over the patch. No runtime runs here to say that the
+/// canvas has the keyboard, so the tile of the `--focus` control has it.
+fn picture_model(app: &crate::App) -> CanvasModel<'_> {
+    let focus = app.still.and_then(|still| still.focus);
+    app.canvas_model()
+        .overview(None)
+        .focused_tile(focus.map(|(module, _)| module))
+}
+
+/// The canvas's state for `app`'s still image, after one redraw in a canvas
+/// at `bounds`. The app hears what the canvas reports, as in the window: a
+/// canvas that starts far out says so, and its tile takes the keys from a
+/// control that is not drawn there (zoom.md, rule 21).
+fn settled_input(app: &mut crate::App, bounds: Rect) -> CanvasInput {
+    let now = app.clock.now();
+    let model = picture_model(app);
+    let mut input = app
+        .still
+        .map_or_else(CanvasInput::default, |still| CanvasInput::still(&model, still, now));
+    let moment = Moment {
+        pointer: None,
+        bounds,
+        now,
+    };
+    let reaction = input.handle(&model, &kudelma_ui_core::Event::Redraw, moment);
+    drop(model);
+    for event in reaction.events {
+        app.canvas_event(event);
+    }
+    input
+}
+
+/// The headless app with the canvas options of `args` applied, for a canvas
+/// of `canvas` logical pixels: what both kinds of screenshot draw.
+fn still_app(args: &crate::Args, canvas: Size) -> Result<crate::App, String> {
+    let mut app = crate::snapshot::headless(args)?;
+    let (scene, shown) = shown(
+        args,
+        &mut app.session.controller,
+        &app.session.hierarchy,
+        &app.session.level,
+        &app.session.positions,
+        &app.session.sizes,
+        canvas,
+    )?;
+    app.session.scene = scene;
+    app.session.gestures.show_depth(shown.dragging);
+    app.refresh_values();
+    app.session.selection.extend(shown.selected);
+    app.still = Some(shown.still);
+    Ok(app)
 }
 
 /// `kudelma-app --screenshot-window`: builds the app as `--dump-ui` does, with
@@ -426,21 +442,7 @@ pub fn run_window(args: &crate::Args, path: &Path) -> Result<(), String> {
             .custom_bounds(&crate::canvas::canvas_id())
             .ok_or("the window has no patch canvas")?
     };
-    let mut app = crate::snapshot::headless(args)?;
-    let (scene, shown) = shown(
-        args,
-        &mut app.session.controller,
-        &app.session.hierarchy,
-        &app.session.level,
-        &app.session.positions,
-        &app.session.sizes,
-        canvas.size(),
-    )?;
-    app.session.scene = scene;
-    app.session.gestures.show_depth(shown.dragging);
-    app.refresh_values();
-    app.session.selection.extend(shown.selected);
-    app.still = Some(shown.still);
+    let app = still_app(args, canvas.size())?;
     let pixels = window_pixels(app, &mut offscreen, logical, options.scale).ok_or(NO_READ_BACK)?;
     write_png(path, physical, &pixels)
 }
@@ -727,28 +729,6 @@ fn depth_assignment(
     let selected = focus.map(|(module, _)| ModuleId(module));
     crate::modulation::drag_target(controller.graph(), target.module, target.index, pinned, selected)
         .map_err(|why| format!("no arc drag on {module}: {why}"))
-}
-
-/// Draws the canvas offscreen and returns its pixels, RGBA, row by row.
-/// `size` is in physical pixels.
-pub fn render(scene: &Scene, drawn: &Drawn<'_>, still: Still, size: Physical, scale: f32) -> Result<Vec<u8>, String> {
-    let mut offscreen = Offscreen::new().ok_or(NO_GPU)?;
-    let style = crate::canvas::canvas_style();
-    let model = CanvasModel::new(scene, drawn.selection)
-        .values(drawn.values)
-        .data(drawn.data)
-        .style(style)
-        .still(still);
-    // The canvas's own state, started from the still frame, as the element
-    // starts it; no panel is built, since the image is the canvas alone.
-    let input = CanvasInput::still(&model, still, std::time::Instant::now());
-    let cache = FrameCache::default();
-    let logical = kudelma_ui_core::Size::new(size.width as f32 / scale, size.height as f32 / scale);
-    let bounds = kudelma_ui_core::Rect::new(Point::ORIGIN, logical);
-    let drawing = input.drawing(&model, bounds, &cache);
-    offscreen
-        .canvas((size.width, size.height), scale, style.surfaces.canvas, &drawing)
-        .ok_or_else(|| NO_READ_BACK.to_string())
 }
 
 pub(crate) fn write_png(path: &Path, size: Physical, rgba: &[u8]) -> Result<(), String> {

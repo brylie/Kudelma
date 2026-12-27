@@ -62,7 +62,7 @@ pub(crate) fn module(id: u32, x: f32) -> ModuleView {
         id,
         title: String::new(),
         hover: crate::scene::HoverText::default(),
-        choice_icon: None,
+        family: None,
         icon: None,
         position: Point::new(x, 0.0),
         inputs: vec![port()],
@@ -763,7 +763,7 @@ fn activity_rings_connected_ports_from_overlay() {
     let state = CanvasInput::default();
     let before = idle.overlay(&state, &LinesCache::default());
     let after = active.overlay(&state, &LinesCache::default());
-    assert_eq!(after.cables.len(), before.cables.len());
+    assert_eq!(after.lit.len(), before.lit.len());
     assert_eq!(after.shapes.len(), before.shapes.len() + 2);
     let green = kudelma_ui::paint::packed(kudelma_style::DARK.roles.light_on);
     let rings: Vec<_> = after.shapes.iter().filter(|shape| shape.border() == green).collect();
@@ -771,22 +771,26 @@ fn activity_rings_connected_ports_from_overlay() {
     assert!(rings.iter().all(|ring| ring.fill()[3] == 0.0), "a ring, not a fill");
 }
 
+/// A selected module's cables join the lit ones, which lie behind the
+/// tiles, and nothing joins the cables of a gesture, which lie in front.
 #[test]
-fn selected_modules_bring_their_cables_forward() {
+fn selected_modules_light_their_cables() {
     let scene = chain();
     let state = CanvasInput::default();
 
     let none = BTreeSet::new();
     let canvas = CanvasModel::new(&scene, &none);
-    assert!(canvas.overlay(&state, &LinesCache::default()).cables.is_empty());
+    assert!(canvas.overlay(&state, &LinesCache::default()).lit.is_empty());
 
     let first = BTreeSet::from([1]);
     let canvas = CanvasModel::new(&scene, &first);
-    assert_eq!(canvas.overlay(&state, &LinesCache::default()).cables.len(), 1);
+    assert_eq!(canvas.overlay(&state, &LinesCache::default()).lit.len(), 1);
 
     let middle = BTreeSet::from([2]);
     let canvas = CanvasModel::new(&scene, &middle);
-    assert_eq!(canvas.overlay(&state, &LinesCache::default()).cables.len(), 2);
+    let overlay = canvas.overlay(&state, &LinesCache::default());
+    assert_eq!(overlay.lit.len(), 2);
+    assert!(overlay.cables.is_empty(), "none in front of the tiles");
 }
 
 #[test]
@@ -801,7 +805,7 @@ fn tiles_stay_draggable_when_zoomed_out() {
 }
 
 #[test]
-fn hovering_a_module_brings_its_cables_forward() {
+fn hovering_a_module_lights_its_cables() {
     let scene = chain();
     let none = BTreeSet::new();
     let canvas = CanvasModel::new(&scene, &none);
@@ -809,11 +813,11 @@ fn hovering_a_module_brings_its_cables_forward() {
         hover: Some(Hit::Module(3)),
         ..CanvasInput::default()
     };
-    assert_eq!(canvas.overlay(&state, &LinesCache::default()).cables.len(), 1);
+    assert_eq!(canvas.overlay(&state, &LinesCache::default()).lit.len(), 1);
 }
 
 #[test]
-fn hovering_a_port_brings_only_its_cables_forward() {
+fn hovering_a_port_lights_only_its_cables() {
     let scene = chain();
     let none = BTreeSet::new();
     let canvas = CanvasModel::new(&scene, &none);
@@ -826,7 +830,7 @@ fn hovering_a_port_brings_only_its_cables_forward() {
         })),
         ..CanvasInput::default()
     };
-    assert_eq!(canvas.overlay(&state, &LinesCache::default()).cables.len(), 1);
+    assert_eq!(canvas.overlay(&state, &LinesCache::default()).lit.len(), 1);
     // A port with no cable highlights nothing.
     let state = CanvasInput {
         hover: Some(Hit::Port(PortRef {
@@ -836,11 +840,11 @@ fn hovering_a_port_brings_only_its_cables_forward() {
         })),
         ..CanvasInput::default()
     };
-    assert!(canvas.overlay(&state, &LinesCache::default()).cables.is_empty());
+    assert!(canvas.overlay(&state, &LinesCache::default()).lit.is_empty());
 }
 
 #[test]
-fn hovering_a_cable_brings_only_that_cable_forward() {
+fn hovering_a_cable_lights_only_that_cable() {
     let scene = chain();
     let none = BTreeSet::new();
     let canvas = CanvasModel::new(&scene, &none);
@@ -848,7 +852,7 @@ fn hovering_a_cable_brings_only_that_cable_forward() {
         hover: Some(Hit::Cable(1)),
         ..CanvasInput::default()
     };
-    assert_eq!(canvas.overlay(&state, &LinesCache::default()).cables.len(), 1);
+    assert_eq!(canvas.overlay(&state, &LinesCache::default()).lit.len(), 1);
 }
 
 fn button_module() -> ModuleView {
@@ -3294,7 +3298,7 @@ fn a_still_seeds_pointer_pin_drag_and_hover_text() {
     assert_eq!(state.pinned, Some(OUT));
     assert_eq!(state.hover_text.shown(), Some(HoverTarget::Control(2, 0)));
     assert_eq!(
-        canvas.overlay(&state, &LinesCache::default()).cables.len(),
+        canvas.overlay(&state, &LinesCache::default()).lit.len(),
         1,
         "the modulation line"
     );
@@ -3319,7 +3323,8 @@ fn a_still_seeds_pointer_pin_drag_and_hover_text() {
     ));
     assert_eq!(state.hover_text.shown(), None);
     let overlay = canvas.overlay(&state, &LinesCache::default());
-    assert_eq!(overlay.cables.len(), 2, "the line and the loose cable");
+    assert_eq!(overlay.lit.len(), 1, "the line, behind the tiles");
+    assert_eq!(overlay.cables.len(), 1, "the loose cable, in front");
     let resting = canvas.overlay(
         &canvas.still_state(Still { drag: None, ..wiring }, Instant::now()),
         &LinesCache::default(),
@@ -3357,7 +3362,7 @@ fn modulation_lines_follow_hover_and_the_pinned_badge() {
     let (scene, values) = modulated_scene();
     let none = BTreeSet::new();
     let canvas = CanvasModel::new(&scene, &none).values(&values);
-    let lines = |state: &CanvasInput| canvas.overlay(state, &LinesCache::default()).cables.len();
+    let lines = |state: &CanvasInput| canvas.overlay(state, &LinesCache::default()).lit.len();
     let badge = scene.badge_bounds(1, 0).unwrap().center();
     assert_eq!(scene.hit(badge, PORT_HIT_RADIUS), Hit::Badge(OUT));
     let knob = scene.module(2).unwrap().widget_bounds(0).unwrap().center();
@@ -3422,14 +3427,14 @@ fn modulation_outlines_show_direction_only_for_pointing() {
         },
         &mut pointed,
     );
-    assert_eq!(pointed.cables.len(), 1);
+    assert_eq!(pointed.lit.len(), 1);
     assert_eq!(pointed.shapes.len(), 3, "two source rings and one target ring");
 
     let selected = BTreeSet::from([1]);
     let canvas = CanvasModel::new(&scene, &selected);
     let mut selected_only = Overlay::default();
     canvas.build_modulation_lines(&CanvasInput::default(), &mut selected_only);
-    assert_eq!(selected_only.cables.len(), 1);
+    assert_eq!(selected_only.lit.len(), 1);
     assert!(selected_only.shapes.is_empty());
 }
 
@@ -3449,7 +3454,7 @@ fn disabled_assignment_keeps_a_visible_line() {
         },
         &mut overlay,
     );
-    assert_eq!(overlay.cables.len(), 1);
+    assert_eq!(overlay.lit.len(), 1);
     assert_eq!(overlay.shapes.len(), 3);
 }
 
@@ -3653,9 +3658,9 @@ fn modulation_lines_are_reused_until_their_inputs_change() {
     let canvas = CanvasModel::new(&scene, &selected).values(&values);
     let state = CanvasInput::default();
     let lines = LinesCache::default();
-    let first = canvas.overlay(&state, &lines).cables.len();
+    let first = canvas.overlay(&state, &lines).lit.len();
     let key = lines.0.borrow().as_ref().map(|(k, _)| k.clone());
-    assert_eq!(canvas.overlay(&state, &lines).cables.len(), first);
+    assert_eq!(canvas.overlay(&state, &lines).lit.len(), first);
     assert_eq!(lines.0.borrow().as_ref().map(|(k, _)| k.clone()), key);
     assert_eq!(first, 1, "the selected source's line");
 }
@@ -3670,13 +3675,13 @@ fn matrix_row_shows_one_line_without_pinning() {
     assert!(
         plain
             .overlay(&CanvasInput::default(), &LinesCache::default())
-            .cables
+            .lit
             .is_empty()
     );
     let line = scene.modulations()[0].clone();
     let canvas = CanvasModel::new(&scene, &none).values(&values).matrix_line(Some(line));
     let state = CanvasInput::default();
-    assert_eq!(canvas.overlay(&state, &LinesCache::default()).cables.len(), 1);
+    assert_eq!(canvas.overlay(&state, &LinesCache::default()).lit.len(), 1);
     assert_eq!(state.pinned, None);
 }
 
@@ -3712,10 +3717,10 @@ fn matrix_line_preserves_pinned_and_hovered_lines() {
         pinned: Some(pin),
         ..CanvasInput::default()
     };
-    assert_eq!(canvas.overlay(&state, &LinesCache::default()).cables.len(), 2);
+    assert_eq!(canvas.overlay(&state, &LinesCache::default()).lit.len(), 2);
     state.pinned = None;
     state.hover = Some(Hit::Port(pin));
-    assert_eq!(canvas.overlay(&state, &LinesCache::default()).cables.len(), 2);
+    assert_eq!(canvas.overlay(&state, &LinesCache::default()).lit.len(), 2);
 }
 
 /// Matrix keyboard focus leaves canvas clicks active but owns ordinary keys.

@@ -6,10 +6,10 @@
 use super::MODULE;
 use kudelma_core::{MidiEvent, ModuleDescriptor, ModuleRole, PortSpec, SignalType, param_index};
 use kudelma_modules::{
-    acoustic::CYMBAL,
+    acoustic::{CYMBAL, DRUM},
     chaos,
     clock::{CLOCK, START_RESET},
-    display, gate,
+    display, env, gate,
     lfo::LFO,
     math, midi, mix,
     note::CHORD_SEQUENCER,
@@ -17,7 +17,7 @@ use kudelma_modules::{
     pitch::SCALE,
     rand::RANDOM,
     sample,
-    seq::LANES,
+    seq::{LANES, NOTE_CYCLE},
     transport::TRANSPORT,
     ui,
 };
@@ -35,6 +35,8 @@ pub(crate) const FIRST: u32 = 3;
 const GATE_RATES: [&str; 3] = ["1/8", "1/8 triplet", "1/16"];
 /// The Clock rate that triggers a pitch source.
 const PITCH_RATE: &str = "1/8";
+/// The Clock rate that strikes the drum: slow enough that each hit dies away.
+const STRIKE_RATE: &str = "1/4";
 /// How far a pitch source goes to each side of middle C: one octave.
 const PITCH_REACH: f32 = 0.1;
 /// What the first slow source's rate adds to its input's number, in Hz. The
@@ -248,6 +250,9 @@ fn values(descriptor: &ModuleDescriptor) -> &'static [(&'static str, f32)] {
 /// The Oscillator keeps its own phase, so the pitch source plays it and its
 /// face names the note: a phase cable would leave it no pitch of its own
 /// (module-faces.md, The Waveform face).
+/// The Note Cycle keeps the normal of Play, which is always on: a clock there
+/// would leave it silent half the time, so its picture would show a line over
+/// notes that do not sound.
 /// The Cymbal's Pedal keeps its normal, the knob: a cable there replaces the
 /// knob, so each case's foot would be the cable's, and the cases would show
 /// one picture under different names.
@@ -270,6 +275,8 @@ fn driven(descriptor: &ModuleDescriptor, input: &PortSpec) -> bool {
         input.name != "trigger"
     } else if descriptor.id == START_RESET.id {
         true
+    } else if descriptor.id == NOTE_CYCLE.id {
+        !matches!(input.name, "play" | "reset")
     } else {
         input.name != "reset"
     }
@@ -309,6 +316,14 @@ impl Bench<'_> {
             SignalType::Audio if [display::SCOPE.id, display::XY.id].contains(&descriptor.id) => {
                 let octave = FIRST_OCTAVE + number - 1.0;
                 (self.add(&osc::OSCILLATOR, Side::Left, &[("octave", octave)]), "out")
+            }
+            // Its picture is of a level that rises and falls, and a noise
+            // holds one level: a struck drum.
+            SignalType::Audio if descriptor.id == env::ENVELOPE_FOLLOWER.id => {
+                let clock = self.clock(STRIKE_RATE);
+                let drum = self.add(&DRUM, Side::Left, &[]);
+                self.join((clock, "gate"), (drum, "gate"));
+                (drum, "out")
             }
             SignalType::Audio => (self.add(&osc::NOISE, Side::Left, &[("seed", number)]), "out"),
             // A Clock follows the Transport, so it cannot time its reset.

@@ -157,7 +157,7 @@ pub static RANDOM: ModuleDescriptor = ModuleDescriptor {
             name: "trigger",
             label: "Trigger",
             signal: SignalType::Gate,
-            description: "A rising edge makes a new value on both outputs.",
+            description: "A rising edge makes a new value.",
             default: PortDefault::Value(0.0),
             range: kudelma_core::PortRange::Signal,
             channels: Channels::Downmix,
@@ -815,8 +815,9 @@ impl Module for Chance {
 }
 
 /// Random's time trace: its values bright inside its range, which is
-/// faintly filled with its two ends dashed, with Glide as slopes, and each trigger lit in the lane under
-/// them (module-faces.md, The time trace).
+/// faintly filled between its two dashed ends, with Glide as slopes,
+/// and each trigger lit in the lane under them (module-faces.md,
+/// The time trace).
 static RANDOM_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::TimeTrace,
     handles: &[],
@@ -824,8 +825,11 @@ static RANDOM_FACE: FaceSpec = FaceSpec {
     mode: Some("mode"),
     draws: FaceDraw::TimeTrace(TraceDraw {
         lines: &[TraceLine::output("out"), TraceLine::lane(TraceFrom::Input("trigger"))],
-        range: Some(random_range),
+        range: None,
         marks: random_marks,
+        levels: &["low", "high"],
+        scale: kudelma_core::TraceScale::Even,
+        step: None,
         gap: None,
     }),
 };
@@ -836,20 +840,16 @@ fn random_ends(params: &[f32]) -> [f32; 2] {
     [low.min(high), low.max(high)]
 }
 
-/// Random's plot: its range, fixed, as its output never leaves it, with a
-/// tenth of it spare at each end so the dashed ends stand clear of the
-/// well's edge; a range of no width gets half a unit each side.
-fn random_range(params: &[f32]) -> [f32; 2] {
-    let [low, high] = random_ends(params);
-    let spare = if high > low { (high - low) / 10.0 } else { 0.5 };
-    [low - spare, high + spare]
-}
-
-/// Random's range: the span between its ends faintly filled, and each end
-/// dashed.
+/// Random's range: the span between its ends faintly filled, brighter in
+/// the middle when the values gather there, and each end dashed.
 fn random_marks(params: &[f32]) -> Vec<TraceMark> {
     let [low, high] = random_ends(params);
-    vec![TraceMark::span(low, high), TraceMark::at(low), TraceMark::at(high)]
+    let span = if params[Random::SHAPE] >= 0.5 {
+        TraceMark::middle(low, high)
+    } else {
+        TraceMark::span(low, high)
+    };
+    vec![span, TraceMark::at(low), TraceMark::at(high)]
 }
 
 /// Sample and Hold's time trace: the input faint, the held stairs bright,
@@ -868,6 +868,9 @@ static SAMPLE_HOLD_FACE: FaceSpec = FaceSpec {
         ],
         range: None,
         marks: kudelma_core::no_marks,
+        levels: &[],
+        scale: kudelma_core::TraceScale::Even,
+        step: None,
         gap: None,
     }),
 };
