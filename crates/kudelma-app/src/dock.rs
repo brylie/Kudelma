@@ -127,27 +127,17 @@ pub(crate) enum Message {
 }
 
 /// What the dock shows of the open patch.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct Dock {
     /// The module whose notes it shows, while it is open.
     pub(crate) shown: Option<u32>,
-    /// The height the player gave it. What it has may be less, in a low window.
-    pub(crate) height: f32,
+    /// The height the player gave it, once they did. What it has may be less,
+    /// in a low window.
+    pub(crate) height: Option<f32>,
     /// What the note editor shows of that module.
     pub(crate) notes: notes::View,
     /// The part of the title bar that Tab comes back to.
     title: Option<UiId>,
-}
-
-impl Default for Dock {
-    fn default() -> Self {
-        Self {
-            shown: None,
-            height: style::DOCK.height,
-            notes: notes::View::default(),
-            title: None,
-        }
-    }
 }
 
 /// What the dock's panel is built from.
@@ -161,6 +151,8 @@ struct Model {
     length: Option<notes::fields::Model>,
     /// None where there is no room for them.
     fields: Option<Vec<notes::fields::Model>>,
+    /// How many notes are selected.
+    selected: usize,
     height: f32,
     range: (f32, f32),
 }
@@ -184,20 +176,26 @@ impl App {
     /// The least and the greatest height the dock can have now: what leaves the
     /// canvas its least room, and no more than its editor can use.
     fn dock_range(&self) -> (f32, f32) {
-        let bars = style::TOOLBAR_HEIGHT + style::BREADCRUMB_HEIGHT + style::STATS_BAR_HEIGHT;
-        let window = self.window_now.size.height.max(style::WINDOW_MIN.height);
         let least = style::DOCK.min_height;
         let content =
             style::DOCK.edge + style::DOCK.title + style::DOCK.fields + notes::NoteEditor::default().extent(self);
-        let most = (window - bars - style::DOCK.canvas_min).min(content);
+        let most = (self.room_for_the_dock() - style::DOCK.canvas_min).min(content);
         (least, most.max(least))
     }
 
-    /// How high the dock is, while it is open.
+    /// The height the canvas and the dock share.
+    fn room_for_the_dock(&self) -> f32 {
+        let bars = style::TOOLBAR_HEIGHT + style::BREADCRUMB_HEIGHT + style::STATS_BAR_HEIGHT;
+        self.window_now.size.height.max(style::WINDOW_MIN.height) - bars
+    }
+
+    /// How high the dock is, while it is open. Until the player sets a height it
+    /// leaves a good part of the canvas in view.
     pub(crate) fn dock_height(&self) -> Option<f32> {
         let (least, most) = self.dock_range();
-        self.dock_open()
-            .then(|| self.session.dock.height.clamp(least, most).round())
+        let opens = || (self.room_for_the_dock() - style::DOCK.canvas_open).min(style::DOCK.height);
+        let height = self.session.dock.height.unwrap_or_else(opens);
+        self.dock_open().then(|| height.clamp(least, most).round())
     }
 
     /// Adds the dock's panel, while it is open.
@@ -214,6 +212,7 @@ impl App {
             hear: self.session.dock.notes.hear,
             length: self.field_model(Field::Loop),
             fields: self.fields_show().then(|| self.note_fields()),
+            selected: self.session.dock.notes.selected.len(),
             height,
             range: self.dock_range(),
         };
@@ -342,7 +341,7 @@ impl App {
             Message::Leave => self.leave_dock(),
             Message::Height(height) => {
                 let (least, most) = self.dock_range();
-                self.session.dock.height = height.clamp(least, most);
+                self.session.dock.height = Some(height.clamp(least, most));
             }
             Message::Along(back) => self.along_the_title(back),
             Message::Bars(below) => {
@@ -512,7 +511,8 @@ fn build(model: &Model) -> Element {
         .key("editor")
         .access(Access::new(Role::ListBox, model.title.clone()).selects_many());
     let mut parts = vec![edge, title, editor];
-    parts.extend(model.fields.as_deref().map(notes::fields::row));
+    let fields = model.fields.as_deref();
+    parts.extend(fields.map(|fields| notes::fields::row(fields, model.selected)));
     Element::column(parts)
         .width(Length::FILL)
         .height(Length::FILL)

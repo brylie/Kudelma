@@ -62,7 +62,7 @@ pub(crate) struct View {
     /// A note sounds as it is drawn or moved.
     pub(super) hear: bool,
     /// The selected notes, by their place in the phrase.
-    selected: BTreeSet<usize>,
+    pub(super) selected: BTreeSet<usize>,
     /// The note the keys are on.
     at: Option<usize>,
     /// True while the arrow keys move the selected notes.

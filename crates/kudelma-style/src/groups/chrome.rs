@@ -99,6 +99,8 @@ crate::group! {
         min_height: Size,
         /// The least height of the canvas over it.
         canvas_min: Size,
+        /// The canvas it leaves when it opens, until the player sets a height.
+        canvas_open: Size,
         /// The bar along its top edge that a drag moves.
         edge: Size,
         /// The mark in the middle of that bar: its width and height.

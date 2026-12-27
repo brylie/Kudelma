@@ -172,15 +172,20 @@ impl Layout {
     }
 
     /// Where the velocity bars of `notes` are, across. The bars of notes that
-    /// start together stand side by side, the lowest note first.
+    /// start together stand side by side, the lowest note first. They stand
+    /// closer where the next note starts soon, so none passes its start.
     pub(super) fn bars(&self, notes: &[Note]) -> Vec<f32> {
         let mut xs = vec![0.0; notes.len()];
-        let mut last: Option<(f32, f32)> = None;
-        for at in super::edits::in_time(notes) {
-            let start = notes[at].start;
-            let beside = last.filter(|(time, _)| *time == start);
-            xs[at] = beside.map_or(self.x(start), |(_, x)| x + style::DOCK.head[0]);
-            last = Some((start, xs[at]));
+        let order: Vec<usize> = super::edits::in_time(notes);
+        let mut groups = order.chunk_by(|a, b| notes[*a].start == notes[*b].start).peekable();
+        while let Some(group) = groups.next() {
+            let x = self.x(notes[group[0]].start);
+            let wide = style::DOCK.head[0];
+            let next = groups.peek().map(|next| self.x(notes[next[0]].start));
+            let apart = next.map_or(wide, |next| wide.min((next - x) / group.len() as f32));
+            for (place, &at) in group.iter().enumerate() {
+                xs[at] = x + apart * place as f32;
+            }
         }
         xs
     }

@@ -211,6 +211,7 @@ pub(crate) const CHROME: Chrome = Chrome {
         height: 408.0,
         min_height: 160.0,
         canvas_min: 60.0,
+        canvas_open: 200.0,
         edge: 8.0,
         grip: [40.0, 3.0],
         title: 40.0,

@@ -556,3 +556,21 @@ fn a_drag_of_the_end_line_sets_the_length() {
     assert_eq!((bars(&ui), phrase(&ui)), (2, notes));
     assert!(!can_undo(&ui), "nothing to undo");
 }
+
+/// The bars of notes that start together stand side by side, and closer where
+/// the next note starts soon: none passes its start.
+#[test]
+fn bars_side_by_side_stop_at_the_next_note() {
+    let chord = |start: f32| [0.0, 4.0, 7.0].map(|pitch| note(pitch, start, 1.0));
+    let notes = [chord(0.0).to_vec(), vec![note(0.0, 0.02, 1.0)], chord(4.0).to_vec()].concat();
+    let mut ui = opened(notes.clone());
+    let layout = layout(&mut ui);
+    let xs = layout.bars(&notes);
+    let next = layout.x(0.02);
+    assert!(next - xs[0] < crate::style::DOCK.head[0], "there is little room");
+    assert!(
+        xs[0] < xs[1] && xs[1] < xs[2] && xs[2] < next && xs[3] == next,
+        "{xs:?}"
+    );
+    assert_eq!(xs[5] - xs[4], crate::style::DOCK.head[0]);
+}

@@ -246,18 +246,21 @@ pub(super) fn read_start(text: &str, bar: f32, beat: f32) -> Option<f32> {
     fits.then_some(from_one(0)? * bar + in_bar + in_beat)
 }
 
-/// A length as a share of a whole note, "1/8", or in beats where it is no
-/// number of 1/64 notes: "0.33 beats".
+/// A length in beats, "1.5 beats". Under a beat it is a share of a whole note,
+/// "1/8", where it is a number of 1/64 notes.
 pub(super) fn length_text(length: f32, beat: f32) -> String {
     let parts = length * SIXTY_FOURTHS;
-    if parts >= 1.0 && (parts - parts.round()).abs() < 1e-3 {
+    if length < beat && parts >= 1.0 && (parts - parts.round()).abs() < 1e-3 {
         let (mut over, mut under) = (parts.round() as u32, 64_u32);
         while over.is_multiple_of(2) && under > 1 {
             (over, under) = (over / 2, under / 2);
         }
         return format!("{over}/{under}");
     }
-    format!("{} beats", (length / beat * 100.0).round() / 100.0)
+    match (length / beat * 100.0).round() / 100.0 {
+        1.0 => "1 beat".to_string(),
+        beats => format!("{beats} beats"),
+    }
 }
 
 /// The length that [`length_text`] writes so. A number alone is in beats.
@@ -275,6 +278,8 @@ pub(crate) fn element(model: &Model) -> Element {
     let field = model.field;
     let text = style::CONTROL_TEXT;
     let line = text.size * text.line_height;
+    // As high as the lists in the title bar.
+    let high = line + style::select().padding_y * 2.0;
     let well = |element: Element, above: f32| {
         element
             .padding(Padding::symmetric(above, style::SPACE_SMALL))
@@ -282,11 +287,11 @@ pub(crate) fn element(model: &Model) -> Element {
             .relief(Relief::sunk(style::WELL_SHADE))
             .radius(style::FIELD.radius)
             .width(Length::Fixed(style::PANELS.value_field))
-            .min_height(style::SIDEBAR_ROW)
+            .height(Length::Fixed(high))
             .key(field.key())
     };
     if let Some((typed, valid)) = &model.draft {
-        let above = ((style::SIDEBAR_ROW - line) / 2.0).max(0.0);
+        let above = style::select().padding_y;
         let typed =
             Element::field(typed.clone(), text, style::CARET_MARGIN).placeholder(model.text.clone(), style::TEXT_DIM);
         let typed = well(typed, above).access(Access::new(Role::TextInput, field.name()));
@@ -330,16 +335,20 @@ pub(crate) fn element(model: &Model) -> Element {
 }
 
 /// The row under the notes: the fields of the selected notes, each after its
-/// word.
-pub(crate) fn row(models: &[Model]) -> Element {
+/// word. With several notes `selected` it says so, since it shows one of them
+/// and changes them all.
+pub(crate) fn row(models: &[Model], selected: usize) -> Element {
     let mut parts = Vec::new();
     for model in models {
         parts.push(Element::text(model.field.label(), style::CONTROL_TEXT).colour(style::TEXT_DIM));
         parts.push(element(model));
     }
-    if parts.is_empty() {
-        parts.push(Element::text("No note is selected", style::CONTROL_TEXT).colour(style::TEXT_DIM));
-    }
+    let words = match selected {
+        _ if parts.is_empty() => Some("No note is selected".to_string()),
+        0 | 1 => None,
+        many => Some(format!("{many} notes selected")),
+    };
+    parts.extend(words.map(|words| Element::text(words, style::CONTROL_TEXT).colour(style::TEXT_DIM)));
     Element::row(parts)
         .spacing(style::SPACE_ROW)
         .align_y(Align::Center)

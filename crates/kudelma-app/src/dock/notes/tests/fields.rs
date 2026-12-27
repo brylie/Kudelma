@@ -51,15 +51,17 @@ fn times_read_back_as_they_are_written() {
     }
     for (length, text) in [
         (0.5, "1/8"),
-        (1.5, "3/8"),
-        (4.0, "1/1"),
-        (5.0, "5/4"),
+        (1.5, "1.5 beats"),
+        (1.0, "1 beat"),
+        (4.0, "4 beats"),
+        (5.0, "5 beats"),
         (0.33, "0.33 beats"),
     ] {
         assert_eq!(length_text(length, 1.0), text);
         assert_eq!(read_length(text, 1.0), Some(length));
     }
     assert_eq!(read_length("2", 1.0), Some(2.0), "a number alone is in beats");
+    assert_eq!(read_length("3/2", 1.0), Some(6.0), "a share of a whole note");
     for wrong in ["0", "1/0", "-1", "x"] {
         assert_eq!(read_length(wrong, 1.0), None, "{wrong}");
     }
@@ -168,4 +170,23 @@ fn the_keys_change_a_velocity_on_its_bar() {
     assert!(ui.app().ui_snapshot().status.starts_with("+ adds a note"));
     tap(&mut ui, Key::Up, Modifiers::NONE);
     assert_eq!(velocities(&ui), [71, 60], "on the notes Up goes to another note");
+}
+
+/// With several notes selected the row says how many, since its fields show one
+/// of them.
+#[test]
+fn the_row_says_how_many_notes_are_selected() {
+    let mut ui = opened(vec![note(0.0, 0.0, 1.0), note(4.0, 1.0, 1.0)]);
+    let says = |ui: &mut Ui| {
+        let texts = ui.painted_texts(kudelma_ui::Layer::Panels);
+        texts.iter().any(|(text, _)| text == "2 notes selected")
+    };
+    assert!(!says(&mut ui));
+    let both = crate::dock::notes::Message::Select {
+        notes: [0, 1].into(),
+        at: Some(0),
+    };
+    ui.send(crate::Message::Dock(crate::dock::Message::Notes(both)));
+    let _ = ui.redraw();
+    assert!(says(&mut ui));
 }

@@ -203,6 +203,34 @@ fn the_edge_changes_the_height() {
     assert_eq!(ui.box_of(&dock_id()).height, crate::style::DOCK.min_height);
 }
 
+/// The dock opens lower in a low window, so a good part of the patch stays in
+/// view. A height that the player set stays.
+#[test]
+fn the_dock_opens_lower_in_a_low_window() {
+    let mut ui = opened(Vec::new());
+    let height = |ui: &mut Ui, window: f32| {
+        ui.resize(1200.0, window);
+        let _ = ui.redraw();
+        (ui.box_of(&dock_id()).height, ui.canvas().bounds.height)
+    };
+    let dock = crate::style::DOCK;
+    assert_eq!(height(&mut ui, 900.0).0, dock.height);
+    let (low, canvas) = height(&mut ui, 560.0);
+    assert!(low < dock.height && canvas >= dock.canvas_open, "{low}, {canvas}");
+    assert_eq!(height(&mut ui, 300.0).0, dock.min_height);
+    ui.send(crate::Message::Dock(super::Message::Height(dock.min_height)));
+    assert_eq!(height(&mut ui, 900.0).0, dock.min_height, "as the player set it");
+}
+
+/// The number box in the title bar looks as high as the lists beside it, whose
+/// clear border is outside what is painted.
+#[test]
+fn the_length_is_as_high_as_the_lists() {
+    let mut ui = opened(Vec::new());
+    let list = ui.box_of(&list_id()).height - 2.0 * crate::style::select().border_width;
+    assert_eq!(ui.box_of(&Field::Loop.id()).height, list);
+}
+
 /// A double-click on the tile's face opens its notes.
 #[test]
 fn a_double_click_on_the_face_opens_the_dock() {

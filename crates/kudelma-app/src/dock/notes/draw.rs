@@ -149,18 +149,20 @@ fn lines(phrase: &Phrase, view: &View, layout: &Layout, painter: &mut dyn TextPa
     }
 }
 
+/// The plain ground of the dock after `end`, over `area`.
+fn shade_past(end: f32, layout: &Layout, area: Rect, painter: &mut dyn TextPainter) {
+    let x = layout.x(end);
+    let right = area.x + area.width;
+    let shade = Rect::new(Point::new(x, area.y), Size::new((right - x).max(0.0), area.height));
+    if let Some(shade) = cut(shade, area) {
+        painter.quad(fill(shade, style::DOCK_FILL, 0.0));
+    }
+}
+
 /// The end of the loop. After it is the plain ground of the dock, with no
 /// rows and no lines.
 fn past_the_end(phrase: &Phrase, layout: &Layout, painter: &mut dyn TextPainter) {
-    let x = layout.x(phrase.end());
-    let right = layout.notes.x + layout.notes.width;
-    let shade = Rect::new(
-        Point::new(x, layout.notes.y),
-        Size::new((right - x).max(0.0), layout.notes.height),
-    );
-    if let Some(shade) = cut(shade, layout.notes) {
-        painter.quad(fill(shade, style::DOCK_FILL, 0.0));
-    }
+    shade_past(phrase.end(), layout, layout.notes, painter);
     upright(layout, phrase.end(), style::TEXT_DIM, style::RULE, true, painter);
 }
 
@@ -200,6 +202,14 @@ fn velocities(
         return;
     }
     painter.quad(fill(below, DARK.surfaces.face_well, 0.0));
+    shade_past(phrase.end(), layout, below, painter);
+    let end = Rect::new(
+        Point::new(layout.x(phrase.end()).round(), below.y),
+        Size::new(style::RULE, below.height),
+    );
+    if let Some(end) = cut(end, below) {
+        painter.quad(fill(end, style::TEXT_DIM, 0.0));
+    }
     let rule = Rect::new(below.position(), Size::new(below.width, style::RULE));
     painter.quad(fill(rule, style::EDGE, 0.0));
     let left = Rect::new(

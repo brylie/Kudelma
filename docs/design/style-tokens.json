@@ -6275,6 +6275,16 @@
           }
         }
       },
+      "canvas_open": {
+        "$type": "dimension",
+        "$value": { "value": 200, "unit": "px" },
+        "$description": "The canvas it leaves when it opens, until the player sets a height.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
       "edge": {
         "$type": "dimension",
         "$value": { "value": 8, "unit": "px" },
