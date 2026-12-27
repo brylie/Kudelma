@@ -8,17 +8,15 @@
 
 #![cfg_attr(
     not(test),
-    expect(
-        dead_code,
-        reason = "the first module that changes its form uses the rest (ADR-0112)"
-    )
+    expect(dead_code, reason = "a step that turns a setting into data uses the rest (ADR-0112)")
 )]
 
+mod note_ports;
 mod old_module;
 
 use crate::Patch;
 use crate::data::name::quoted;
-pub(crate) use old_module::OldModule;
+pub(crate) use old_module::{OldModule, Sent};
 use std::fmt;
 
 /// Every step, oldest first.
@@ -26,7 +24,14 @@ use std::fmt;
 /// A step never changes, moves, or goes once it is merged: patches count how
 /// many they have had. A pull request that changes a module's form adds its
 /// step at the end.
-const STEPS: &[Step] = &[];
+const STEPS: &[Step] = &[
+    note_ports::CHORD_SEQUENCER,
+    note_ports::ARPEGGIATOR,
+    note_ports::KEYBOARD,
+    note_ports::HOLD,
+    note_ports::STRUM,
+    note_ports::REPEAT,
+];
 
 /// One change of one kind of module.
 #[derive(Clone, Copy)]

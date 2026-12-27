@@ -245,6 +245,34 @@ fn a_missing_count_counts_as_its_default() {
     assert_eq!(COUNTED.effective_value(COUNTED_MODE, &[]), 2.0);
 }
 
+/// A list that a count leaves with one choice, as on a note source with no
+/// Quietest.
+static COUNTED_THREE: ModuleDescriptor = ModuleDescriptor {
+    params: &[
+        param("voices", 1.0, 16.0, 1.0, "").integer(),
+        param("mode", 0.0, 2.0, 1.0, "")
+            .integer()
+            .choices(&["Oldest", "Legato", "Retrigger"])
+            .choices_by_count("voices", 1),
+    ],
+    panel: Panel::EMPTY,
+    ..COUNTED
+};
+
+/// A list with one choice left hides, and names the count that did it. The
+/// stored choice is there again once the count offers it.
+#[test]
+fn a_list_with_one_choice_hides() {
+    let mode = param_index!(COUNTED_THREE, "mode");
+    let of = |voices: f32| COUNTED_THREE.lone_choice(mode, &[voices, 2.0]).map(|count| count.name);
+    assert_eq!((of(1.0), of(2.0)), (None, Some("voices")));
+    assert!(COUNTED_THREE.is_shown(mode, &[1.0, 2.0]));
+    assert!(!COUNTED_THREE.is_shown(mode, &[2.0, 2.0]));
+    assert_eq!(COUNTED_THREE.effective_value(mode, &[2.0, 2.0]), 0.0);
+    assert_eq!(COUNTED_THREE.effective_value(mode, &[1.0, 2.0]), 2.0);
+    assert!(COUNTED.lone_choice(COUNTED_MODE, &[2.0, 2.0]).is_none(), "two are left");
+}
+
 /// A drive that reads in dB by its mode, as Drive's does: +12, +30, and
 /// +48 dB at 1, with the middle mode the default.
 static BY_MODE: ModuleDescriptor = ModuleDescriptor {

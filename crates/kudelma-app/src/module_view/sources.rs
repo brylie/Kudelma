@@ -270,8 +270,6 @@ fn driven(descriptor: &ModuleDescriptor, input: &PortSpec) -> bool {
         input.name != "trigger"
     } else if descriptor.id == START_RESET.id {
         true
-    } else if descriptor.id == CHORD_SEQUENCER.id {
-        !matches!(input.name, "reset" | "velocity")
     } else {
         input.name != "reset"
     }

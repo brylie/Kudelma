@@ -3,7 +3,7 @@ use kudelma_core::{EngineConfig, ModuleId, OutputKey, OutputRef, ProbeKind};
 use std::collections::{BTreeMap, BTreeSet};
 
 mod lists;
-use kudelma_modules::{acoustic, chaos, clock, io, note, osc, phys, sample, transport};
+use kudelma_modules::{acoustic, chaos, clock, io, osc, phys, sample, transport};
 use lists::{QUIET, STEADY};
 
 /// The test run: 2.2 seconds at 48 kHz.
@@ -173,7 +173,7 @@ fn triggers_and_memory_need_no_exception() {
 }
 
 /// Every input gets a source of its own, except a reset, the Transport's
-/// run, Chord's velocity, the Buffer Reader's trigger, Bounce's drop, and the
+/// run, the Buffer Reader's trigger, Bounce's drop, and the
 /// Cymbal's pedal, and every output
 /// a Scope.
 #[test]
@@ -189,7 +189,6 @@ fn every_input_gets_a_source_of_its_own() {
                 .collect();
             // Written out here, not taken from the code it checks.
             let transport = descriptor.id == transport::TRANSPORT.id;
-            let chord = descriptor.id == note::CHORD_SEQUENCER.id;
             let reader = descriptor.id == sample::READER.id;
             let hub = descriptor.id == clock::START_RESET.id;
             let bounce = descriptor.id == phys::BOUNCE.id;
@@ -198,7 +197,7 @@ fn every_input_gets_a_source_of_its_own() {
             let chaotic = descriptor.id == chaos::CHAOTIC_SOURCE.id;
             let oscillator = descriptor.id == osc::OSCILLATOR.id;
             let cymbal = descriptor.id == acoustic::CYMBAL.id;
-            let left_out: &[&str] = match (transport, chord, reader, bounce) {
+            let left_out: &[&str] = match (transport, reader, bounce) {
                 (true, ..) => &["run"],
                 _ if hub => &[],
                 _ if pendulum => &["release"],
@@ -206,8 +205,7 @@ fn every_input_gets_a_source_of_its_own() {
                 _ if chaotic => &["phase", "sync"],
                 _ if oscillator => &["phase", "reset"],
                 _ if cymbal => &["pedal"],
-                (_, true, ..) => &["reset", "velocity"],
-                (_, _, true, _) => &["trigger"],
+                (_, true, _) => &["trigger"],
                 (.., true) => &["drop"],
                 _ => &["reset"],
             };

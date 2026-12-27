@@ -328,7 +328,7 @@ fn data_past_the_limit_is_not_read() {
         .filter(|e| matches!(e, PatchData::Raw(_)));
     assert_eq!(kept.count(), MAX_ALL_RAW_DATA / long.len());
     // As a patch is read.
-    assert_eq!(patch, Patch::from_ron(&text).unwrap());
+    assert_eq!(patch.modules, Patch::from_ron(&text).unwrap().modules);
 }
 
 /// Text that a new file name would make longer than a patch can hold is not

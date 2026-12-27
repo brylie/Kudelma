@@ -5,10 +5,13 @@
 //! mappings, and panel widgets at any of those levels. A step asks for the
 //! setting by the module's own name, and this finds the places.
 
+mod ports;
+
 use super::UpgradeNote;
 use crate::hierarchy::is_span;
 use crate::{DesignedPanel, Exposed, PartKey, Patch, PatchData, PatchMidiMapping, PatchModulation, PatchModule};
 use kudelma_core::SavedValue;
+pub(crate) use ports::Sent;
 use std::collections::BTreeMap;
 
 /// A level of a patch: the key of a definition, or `None` for the top.
@@ -247,6 +250,22 @@ impl<'a> OldModule<'a> {
                 }
             }
         }
+    }
+
+    /// Puts the choice `new` where the file has the choice `old` of setting
+    /// `name`. Gives whether it had it somewhere.
+    pub(crate) fn replace_choice(&mut self, name: &str, old: &str, new: &str) -> bool {
+        let mut had = false;
+        for setting in self.places_of(name) {
+            let value = self
+                .values_mut(&setting.at)
+                .and_then(|values| values.params.get_mut(&setting.name));
+            if let Some(value) = value.filter(|value| **value == SavedValue::from(old)) {
+                *value = SavedValue::from(new);
+                had = true;
+            }
+        }
+        had
     }
 
     /// Takes setting `name` out, which the player knew as `label`, with all

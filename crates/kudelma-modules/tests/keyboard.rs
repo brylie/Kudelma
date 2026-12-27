@@ -28,11 +28,10 @@ fn key(n: usize) -> usize {
 
 /// Runs one buffer of `frames`; returns pitch, gate, and velocity.
 fn play(m: &mut dyn Module, frames: usize) -> [Vec<f32>; 3] {
-    let level = vec![0.0; frames];
-    let mut outs = vec![vec![0.0; frames]; 5];
+    let mut outs = vec![vec![0.0; frames]; 3];
     {
         let mut refs: Vec<&mut [f32]> = outs.iter_mut().map(Vec::as_mut_slice).collect();
-        run(m, RATE, &[&level], &[false], &mut refs, &[]);
+        run(m, RATE, &[], &[], &mut refs, &[]);
     }
     [outs[0].clone(), outs[1].clone(), outs[2].clone()]
 }

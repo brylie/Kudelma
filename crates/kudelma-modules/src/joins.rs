@@ -20,7 +20,6 @@ macro_rules! marks {
 }
 
 /// Every module with marks, in name order. A new module adds its own line.
-/// An output that always sends 0 has no mark.
 pub static JOINS: &[JoinMarks] = &[
     // keep-sorted start
     marks!(acoustic::BARS, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
@@ -45,7 +44,7 @@ pub static JOINS: &[JoinMarks] = &[
     marks!(mix::MIXER, in: ["in1" => MainSound, "in2" => MainSound, "in3" => MainSound, "in4" => MainSound], out: []),
     marks!(mix::STEREO_MIXER, in: ["in1" => MainSound, "in2" => MainSound, "in3" => MainSound, "in4" => MainSound], out: []),
     marks!(note::ARPEGGIATOR, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity]),
-    marks!(note::CHORD_SEQUENCER, in: [], out: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity]),
+    marks!(note::CHORD_SEQUENCER, in: [], out: ["pitch" => NotePitch, "gate" => NoteGate]),
     marks!(note::FILTER, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(note::HOLD, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity, "pressure" => NotePressure, "timbre" => NoteTimbre], out: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity, "pressure" => NotePressure, "timbre" => NoteTimbre]),
     marks!(note::NOTE_VALUES, in: ["pitch" => NotePitch, "gate" => NoteGate], out: []),
@@ -61,7 +60,7 @@ pub static JOINS: &[JoinMarks] = &[
     marks!(pitch::QUANTISE, in: ["in" => NotePitch], out: ["out" => NotePitch]),
     marks!(route::MATRIX, in: ["in1" => MainSound, "in2" => MainSound, "in3" => MainSound, "in4" => MainSound], out: []),
     marks!(route::SELECTOR, in: ["in1" => MainSound, "in2" => MainSound, "in3" => MainSound, "in4" => MainSound, "in5" => MainSound, "in6" => MainSound, "in7" => MainSound, "in8" => MainSound], out: []),
-    marks!(ui::KEYBOARD, in: [], out: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity, "pressure" => NotePressure, "timbre" => NoteTimbre]),
+    marks!(ui::KEYBOARD, in: [], out: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity]),
     marks!(voice::ASSIGN, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity, "pressure" => NotePressure, "timbre" => NoteTimbre], out: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity, "pressure" => NotePressure, "timbre" => NoteTimbre]),
     marks!(voice::PARTS, in: ["pitch" => NotePitch, "gate" => NoteGate], out: []),
     // keep-sorted end

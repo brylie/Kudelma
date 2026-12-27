@@ -50,38 +50,24 @@ fn every_source_starts_at_its_rule_12_voice_count() {
 #[test]
 fn the_descriptor_helpers_build_what_chord_declares() {
     use kudelma_core::{PortDefault, PortRange, SignalType};
-    let velocity = super::input(
-        "velocity",
-        "Velocity",
-        "The velocity of each new note, read when it starts.",
-        SignalType::Modulation,
-        PortDefault::Value(1.0),
-        PortRange::Span(0.0, 1.0),
+    let clock = super::input(
+        "clock",
+        "Clock",
+        "Each rising edge moves one step, in Clock mode while the phase input has no cable.",
+        SignalType::Gate,
+        PortDefault::Value(0.0),
+        PortRange::Signal,
     );
-    let declared = &CHORD_SEQUENCER.inputs[ChordPlayer::VELOCITY_IN];
-    assert_eq!(format!("{velocity:?}"), format!("{declared:?}"));
+    let declared = &CHORD_SEQUENCER.inputs[ChordPlayer::CLOCK_IN];
+    assert_eq!(format!("{clock:?}"), format!("{declared:?}"));
     let steps = super::whole("steps", "Steps", "How many steps the lane plays.", 1.0, 64.0, 4.0);
     assert_eq!(steps, CHORD_SEQUENCER.params[ChordPlayer::STEPS]);
-    assert_eq!(ChordPlayer::port_default(ChordPlayer::VELOCITY_IN), 1.0);
     assert_eq!(ChordPlayer::port_default(ChordPlayer::SELECT_IN), 0.0);
 }
 
-/// Chord's outputs are Voice assigner's, port for port, and its pressure and
-/// timbre say they are always 0.
+/// Chord's two outputs are Voice assigner's Pitch and Gate, word for word.
 #[test]
-fn the_outputs_match_voice_assigner_and_say_what_chord_sends() {
-    let assigner = &voice::ASSIGN;
-    let names = |d: &kudelma_core::ModuleDescriptor| d.outputs.iter().map(|o| (o.name, o.label)).collect::<Vec<_>>();
-    assert_eq!(names(&CHORD_SEQUENCER), names(assigner));
-    for (chord, theirs) in CHORD_SEQUENCER.outputs.iter().zip(assigner.outputs).take(3) {
-        assert_eq!(chord.description, theirs.description);
-    }
-    assert_eq!(
-        CHORD_SEQUENCER.outputs[3].description,
-        "Always 0. Chord Sequencer does not send pressure."
-    );
-    assert_eq!(
-        CHORD_SEQUENCER.outputs[4].description,
-        "Always 0. Chord Sequencer does not send timbre."
-    );
+fn the_outputs_are_voice_assigners_pitch_and_gate() {
+    let theirs = &voice::ASSIGN.outputs[..2];
+    assert_eq!(format!("{:?}", CHORD_SEQUENCER.outputs), format!("{theirs:?}"));
 }

@@ -55,7 +55,6 @@ const STEADY_PARTS: &[&[(OutputKey, &str)]] = &[
     clock::STEADY,
     env::STEADY,
     midi::STEADY,
-    note::STEADY,
     test_modules::STEADY,
     transport::STEADY,
     ui::STEADY,

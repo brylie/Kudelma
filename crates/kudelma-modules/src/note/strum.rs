@@ -9,7 +9,7 @@
 
 use crate::note::stream::{NotePorts, NoteReader, NoteValues, NoteWriter};
 use crate::rand::{Streams, seed_from, seed_param};
-use crate::voice::{NOTE_INPUTS, OLDEST, VOICE_OUTPUTS, allocator_mode, mode_param, voices_param};
+use crate::voice::{NOTE_INPUTS, OLDEST, VOICE_OUTPUTS, allocator_mode_of_three, mode_param_of_three, voices_param};
 use kudelma_core::signal::EdgeDetector;
 use kudelma_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
@@ -36,7 +36,6 @@ pub static STRUM: ModuleDescriptor = ModuleDescriptor {
         NOTE_INPUTS[2],
         NOTE_INPUTS[3],
         NOTE_INPUTS[4],
-        NOTE_INPUTS[5],
         PortSpec {
             name: "reset",
             label: "Reset",
@@ -74,7 +73,7 @@ pub static STRUM: ModuleDescriptor = ModuleDescriptor {
         .choices(&["Up", "Down", "Alternate", "Random"]),
         seed_param("Picks the random orders. The same seed plays the same way each time.").shown_when("direction", &[3]),
         voices_param(8.0),
-        mode_param(OLDEST),
+        mode_param_of_three(OLDEST),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Strum::new(config))),
     panel: Panel::new(12, 12, &[
@@ -184,7 +183,6 @@ impl Strum {
     const VELOCITY_IN: usize = input_index!(STRUM, "velocity");
     const PRESSURE_IN: usize = input_index!(STRUM, "pressure");
     const TIMBRE_IN: usize = input_index!(STRUM, "timbre");
-    const LEVEL_IN: usize = input_index!(STRUM, "level");
     const RESET_IN: usize = input_index!(STRUM, "reset");
     const PITCH_OUT: usize = output_index!(STRUM, "pitch");
     const GATE_OUT: usize = output_index!(STRUM, "gate");
@@ -200,16 +198,16 @@ impl Strum {
         pitch: Self::PITCH_IN,
         gate: Self::GATE_IN,
         velocity: Self::VELOCITY_IN,
-        pressure: Self::PRESSURE_IN,
-        timbre: Self::TIMBRE_IN,
+        pressure: Some(Self::PRESSURE_IN),
+        timbre: Some(Self::TIMBRE_IN),
     };
     /// The note outputs.
     const NOTE_OUTPUTS: NotePorts = NotePorts {
         pitch: Self::PITCH_OUT,
         gate: Self::GATE_OUT,
         velocity: Self::VELOCITY_OUT,
-        pressure: Self::PRESSURE_OUT,
-        timbre: Self::TIMBRE_OUT,
+        pressure: Some(Self::PRESSURE_OUT),
+        timbre: Some(Self::TIMBRE_OUT),
     };
     /// The note inputs' declared defaults (ADR-0043).
     const DEFAULTS: NoteValues = NoteValues {
@@ -252,12 +250,12 @@ impl Strum {
         }
     }
 
-    /// A `mode` value as a stored choice from 0 to 3. NaN gives the default.
+    /// A `mode` value as a stored choice from 0 to 2. NaN gives the default.
     fn mode_from(value: f32) -> usize {
         if value.is_nan() {
             STRUM.params[Self::MODE].default as usize
         } else {
-            value.round().clamp(0.0, 3.0) as usize
+            value.round().clamp(0.0, 2.0) as usize
         }
     }
 
@@ -310,7 +308,7 @@ impl Module for Strum {
             }
             let mode = mode.map_or(frame, self.mode, Self::mode_from);
             self.writer
-                .begin_frame(io, Self::LEVEL_IN, capacity, allocator_mode(mode), 1, frame);
+                .begin_frame(io, None, capacity, allocator_mode_of_three(mode), 1, frame);
             let edges = self.reader.read(io, Self::NOTE_INPUTS, frame);
             // Note-offs first. A key released before its note starts never
             // plays.

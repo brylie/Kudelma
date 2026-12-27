@@ -26,6 +26,7 @@ Modules in the clock family (Transport, Clock, Phase Ratio) are in [clock.md](cl
 5. **Choices are whole-number parameters with choice names** ([panels](panels.md#choice-names)). The tables list the names in order. A patch file holds the name ([choices go by name](port-and-parameter-text.md#choices-go-by-name)).
 6. **Each module follows the [module checklist](../../CONTRIBUTING.md#adding-a-module)** and has a reference test at block sizes 1, 77, and 512.
 7. **A result of finite inputs that overflows holds at the largest finite value of its sign** ([ADR-0037](../adr/0037-finite-inputs-hold-at-the-largest-finite-value.md)). This covers Amplifier, Mixer, Crossfade, Depth and Offset, and the four arithmetic modules here. A non-finite input still passes through.
+8. **A module has a port only if it makes or changes that value, or if the value cannot be rebuilt later.** No output is always 0, no input is there only to be passed on, and no input serves only a mode that another module gives. *Why:* a port that does nothing makes a player look for a fault, and the tile gets longer. *What cannot be rebuilt:* the Arpeggiator passes velocity on, because each of its notes has the velocity of its own key, and no cable around the module knows which key plays.
 
 ## Constant family (MT-LEVEL-01)
 
