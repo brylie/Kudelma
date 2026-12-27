@@ -11,7 +11,7 @@ The piano roll: where a player draws and changes the notes of a Note Cycle or a 
 ## Where it opens
 
 - **In the dock along the bottom** ([ADR-0079](../adr/0079-data-editors-live-in-an-editor-host-with-two-placements.md), placement 2). *Why not the larger view:* it covers the patch and blocks it, so you could not turn a filter knob while the notes loop.
-- **Double-click the tile's face,** press its corner mark (not built yet), or press Ctrl+Enter (Cmd+Return on a Mac) on it, as for the larger view of a curve. **Open:** the same keys inside the dock close it, a proposal.
+- **Double-click the tile's face,** press its corner mark (not built yet), or press Ctrl+Enter (Cmd+Return on a Mac) on it, as for the larger view of a curve. The same keys inside the dock close it, so one key opens and closes.
 - **There is one dock, and it shows one thing at a time.** A list at the left end of its title bar chooses it: each Note Cycle and Phrase Sequencer by its name, and Automation, for the [lanes](automation-lanes.md). *Why one:* two docks would leave no room for the patch.
 - **Selecting another tile does not change what the dock shows,** so you keep your place.
 - **Which tile it shows is saved with the patch's view,** with the dock's height and open state, and is not an undo step. Not built yet: a patch opens with the dock closed.
@@ -64,7 +64,7 @@ The focus goes from note to note, not from cell to cell, because a long loop has
 | Ctrl+Left, Ctrl+Right (or Home, End) | The first or the last note |
 | `+` or `=` | Adds a note after this one and takes hold of it |
 | Enter | Takes hold of the note, or lets go |
-| Arrows, while held | One Snap step or one row. With Shift, time steps are 10 times finer. **Open:** a time step is a sixteenth note while Snap is Off, a proposal. |
+| Arrows, while held | One Snap step or one row. With Shift, time steps are 10 times finer. A time step is a sixteenth note while Snap is Off, so with Shift a tenth of that. |
 | Alt+Left, Alt+Right, while held | Shorter, longer |
 | Delete | Removes the selected notes |
 | Ctrl+A, C, X, V, D | Selects all, copies, cuts, pastes, and repeats the selection after itself. Not built yet. |
