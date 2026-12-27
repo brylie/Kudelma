@@ -6242,6 +6242,223 @@
           }
         }
       }
+    },
+    "dock": {
+      "$description": "The dock along the bottom, and the note editor in it.",
+      "height": {
+        "$type": "dimension",
+        "$value": { "value": 320, "unit": "px" },
+        "$description": "Its height in a new patch.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "min_height": {
+        "$type": "dimension",
+        "$value": { "value": 160, "unit": "px" },
+        "$description": "Its least height: the title bar, the ruler, and a few rows.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "canvas_min": {
+        "$type": "dimension",
+        "$value": { "value": 60, "unit": "px" },
+        "$description": "The least height of the canvas over it.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "edge": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The bar along its top edge that a drag moves.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "grip": {
+        "$description": "The mark in the middle of that bar: its width and height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 40, "unit": "px" },
+          "$description": "The mark in the middle of that bar: its width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 3, "unit": "px" },
+          "$description": "The mark in the middle of that bar: its width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "title": {
+        "$type": "dimension",
+        "$value": { "value": 40, "unit": "px" },
+        "$description": "Its title bar.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "list": {
+        "$type": "dimension",
+        "$value": { "value": 180, "unit": "px" },
+        "$description": "The width of the list that chooses what it shows.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "snap": {
+        "$type": "dimension",
+        "$value": { "value": 96, "unit": "px" },
+        "$description": "The width of the Snap list.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "ruler": {
+        "$type": "dimension",
+        "$value": { "value": 24, "unit": "px" },
+        "$description": "The ruler over the notes.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "keys": {
+        "$type": "dimension",
+        "$value": { "value": 52, "unit": "px" },
+        "$description": "The column of keys, with the names beside them.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "key_names": {
+        "$type": "dimension",
+        "$value": { "value": 28, "unit": "px" },
+        "$description": "The names' share of that column.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "row": {
+        "$type": "dimension",
+        "$value": { "value": 20, "unit": "px" },
+        "$description": "The highest a row of the notes is.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "row_min": {
+        "$type": "dimension",
+        "$value": { "value": 10, "unit": "px" },
+        "$description": "The least, where a phrase needs more rows than fit.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "row_named": {
+        "$type": "dimension",
+        "$value": { "value": 14, "unit": "px" },
+        "$description": "The least row whose notes have room for their names.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "line_apart": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The least room between two lines of the grid.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "number_apart": {
+        "$type": "dimension",
+        "$value": { "value": 48, "unit": "px" },
+        "$description": "The least room between two numbers on the ruler.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "end": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "How far from its end a note is still taken by its end.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "still": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "How far a drag may go and still be a click.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "ring": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The width of the ring round a selected note.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "past": {
+        "$type": "number",
+        "$value": 0.4,
+        "$description": "The opacity of what is past the end of the loop.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      }
     }
   },
   "buttons": {

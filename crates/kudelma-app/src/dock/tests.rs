@@ -1,0 +1,289 @@
+//! The dock through the headless `Ui`: how it opens and closes, which keys it
+//! keeps from the canvas, and where the focus goes (note-editor.md, Where it
+//! opens; ADR-0079).
+
+use super::{close_id, dock_id, edge_id, editor_id, list_id, snap_id};
+use crate::ui_test::Ui;
+use kudelma_core::{ModuleId, Note, Notes, SlotData};
+use kudelma_ui_core::{Key, Modifiers, Point};
+use std::sync::Arc;
+
+/// Two Note Cycles and an Oscillator, on a clear part of the canvas.
+const PATCH: &str = r#"Patch(version: 1, modules: [
+    PatchModule(id: 1, kind: "core.seq.note-cycle@1", position: Some((0.0, 0.0))),
+    PatchModule(id: 2, kind: "core.seq.note-cycle@1", position: Some((600.0, 0.0))),
+    PatchModule(id: 3, kind: "core.osc.oscillator@1", position: Some((1200.0, 0.0))),
+    PatchModule(id: 4, kind: "core.clock.transport@1", position: Some((0.0, 420.0))),
+])"#;
+
+/// A note of the phrase, `pitch` semitones from middle C.
+pub(super) fn note(pitch: f32, start: f32, length: f32) -> Note {
+    Note {
+        pitch: pitch / 120.0,
+        start,
+        length,
+        velocity: 0.7,
+        chance: 1.0,
+    }
+}
+
+/// The notes of module `id` as the graph has them.
+pub(super) fn notes_of(ui: &Ui, id: u32) -> Vec<Note> {
+    let slot = ui.app().note_slot(id).expect("a module with notes");
+    let node = ui.app().session.controller.graph().node(ModuleId(id)).unwrap();
+    match node.data(slot) {
+        Some(SlotData::Notes(notes)) => notes.notes().to_vec(),
+        other => panic!("no notes: {other:?}"),
+    }
+}
+
+/// [`PATCH`] with `notes` in module 1, which is selected by a press.
+pub(super) fn selected(notes: Vec<Note>) -> Ui {
+    let mut app = crate::tests::app_with_text(PATCH);
+    let slot = app.note_slot(1).expect("a Note Cycle has notes");
+    let data = SlotData::Notes(Arc::new(Notes::new(notes).0));
+    app.session
+        .controller
+        .set_data_all(vec![(ModuleId(1), slot, data)])
+        .unwrap();
+    let mut ui = Ui::with_app(app);
+    ui.resize(1280.0, 800.0);
+    ui.centre_on(1);
+    let _ = ui.redraw();
+    ui.send(crate::Message::Canvas(kudelma_canvas::CanvasEvent::SelectByKey(1)));
+    // The canvas takes Delete only with the pointer over it.
+    let _ = ui.move_to(Point::new(300.0, 90.0));
+    let _ = ui.redraw();
+    ui
+}
+
+/// [`selected`], with the dock opened by Ctrl+Enter (Cmd+Return on a Mac).
+pub(super) fn opened(notes: Vec<Note>) -> Ui {
+    let mut ui = selected(notes);
+    let _ = ui.tap(Key::Enter, Modifiers::platform_shortcut());
+    // The key that opened it comes up.
+    let _ = ui.hold(Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_eq!(ui.app().session.dock.shown, Some(1), "the dock is open");
+    assert!(
+        ui.app()
+            .focus
+            .as_ref()
+            .is_some_and(|focus| focus.is_under(&editor_id()))
+    );
+    ui
+}
+
+/// What a key that leaks would change: the modules, their places, the
+/// selection, and the undo steps.
+fn patch_state(ui: &Ui) -> String {
+    let session = &ui.app().session;
+    let modules: Vec<u32> = session.controller.graph().nodes().map(|(id, _)| id.0).collect();
+    format!(
+        "{modules:?} {:?} {:?} {:?}",
+        session.positions,
+        session.selection,
+        session.edits.history.undo_step().map(|step| step.name().to_string()),
+    )
+}
+
+/// Delete on the canvas removes the selected tile here, so a test in which it
+/// stays says something.
+#[test]
+fn delete_on_the_canvas_removes_the_tile() {
+    let mut ui = selected(Vec::new());
+    let _ = ui.tap(Key::Delete, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert!(ui.app().session.controller.graph().node(ModuleId(1)).is_none());
+}
+
+/// Every key that does something to a selected tile on the canvas does nothing
+/// to it from the dock, with an empty phrase, where the editor has no note to
+/// use the key on: the worst case for a leak.
+#[test]
+fn no_key_of_the_dock_reaches_the_canvas() {
+    let mut ui = opened(Vec::new());
+    assert!(ui.app().session.selection.contains(&1), "the tile is still selected");
+    let before = patch_state(&ui);
+    let shortcut = Modifiers::platform_shortcut();
+    let plain = [
+        Key::Delete,
+        Key::Backspace,
+        Key::Left,
+        Key::Right,
+        Key::Up,
+        Key::Down,
+        Key::Enter,
+        Key::Character('m'),
+        Key::Character('c'),
+        Key::Character('o'),
+        Key::Character('a'),
+    ];
+    let mut keys: Vec<(Key, Modifiers)> = plain.iter().map(|key| (*key, Modifiers::NONE)).collect();
+    keys.extend(['a', 'x', 'c', 'v', 'd', 'g'].map(|letter| (Key::Character(letter), shortcut)));
+    keys.extend([Key::Delete, Key::Backspace].map(|key| (key, shortcut)));
+    for part in [editor_id(), edge_id(), close_id(), list_id(), snap_id()] {
+        for (key, modifiers) in &keys {
+            // Enter on a button or a list is that control's own.
+            if *key == Key::Enter && part != editor_id() && part != edge_id() {
+                continue;
+            }
+            ui.focus(&part);
+            let _ = ui.tap(*key, *modifiers);
+            let _ = ui.redraw();
+            assert_eq!(patch_state(&ui), before, "{key:?} with {modifiers:?} on {part:?}");
+        }
+    }
+    assert!(ui.app().dock_open(), "and none of them closes the dock");
+}
+
+/// Undo still works from the dock.
+#[test]
+fn undo_works_from_the_dock() {
+    let mut ui = opened(vec![note(0.0, 0.0, 1.0)]);
+    let _ = ui.tap(Key::Delete, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_eq!(notes_of(&ui, 1), []);
+    let _ = ui.tap(Key::Character('z'), Modifiers::platform_shortcut());
+    let _ = ui.redraw();
+    assert_eq!(notes_of(&ui, 1).len(), 1);
+}
+
+/// Escape goes back to the tile, and the dock stays open. Then Delete is the
+/// canvas's again.
+#[test]
+fn escape_goes_to_the_patch_and_the_dock_stays() {
+    let mut ui = opened(Vec::new());
+    let _ = ui.tap(Key::Escape, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert!(ui.app().dock_open());
+    assert!(ui.app().canvas_has_focus());
+    let _ = ui.tap(Key::Delete, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert!(ui.app().session.controller.graph().node(ModuleId(1)).is_none());
+    // The tile it showed is gone, so it closed.
+    assert!(!ui.app().dock_open());
+    let _ = ui.tap(Key::Character('z'), Modifiers::platform_shortcut());
+    let _ = ui.redraw();
+    assert!(ui.app().session.controller.graph().node(ModuleId(1)).is_some());
+    assert!(!ui.app().dock_open(), "undo does not bring the dock back");
+}
+
+/// Selecting another tile keeps what the dock shows, and its list changes it.
+#[test]
+fn the_dock_stays_on_its_tile_until_the_list_changes_it() {
+    let mut ui = opened(vec![note(0.0, 0.0, 1.0)]);
+    ui.send(crate::Message::Canvas(kudelma_canvas::CanvasEvent::SelectByKey(2)));
+    let _ = ui.redraw();
+    assert_eq!(ui.app().session.dock.shown, Some(1));
+    ui.focus(&list_id());
+    ui.send(crate::Message::Dock(super::Message::Choose(1)));
+    let _ = ui.redraw();
+    assert_eq!(ui.app().session.dock.shown, Some(2));
+    assert!(ui.app().dock_has_focus(), "the focus stays in the dock");
+}
+
+/// The dock leaves the canvas its least room in the lowest window, and its
+/// edge changes its height by a drag and by a key.
+#[test]
+fn the_edge_changes_the_height() {
+    let mut ui = opened(Vec::new());
+    let before = ui.box_of(&dock_id()).height;
+    let edge = ui.box_of(&edge_id()).center();
+    let _ = ui.drag(edge, Point::new(edge.x, edge.y - 60.0), 4);
+    let _ = ui.redraw();
+    assert_eq!(ui.box_of(&dock_id()).height, before + 60.0);
+    ui.focus(&edge_id());
+    let _ = ui.tap(Key::Down, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_eq!(ui.box_of(&dock_id()).height, before + 40.0);
+    ui.resize(1200.0, 300.0);
+    let _ = ui.redraw();
+    assert_eq!(ui.box_of(&dock_id()).height, crate::style::DOCK.min_height);
+}
+
+/// A double-click on the tile's face opens its notes.
+#[test]
+fn a_double_click_on_the_face_opens_the_dock() {
+    let mut ui = selected(vec![note(0.0, 0.0, 1.0)]);
+    let node = ui.app().session.controller.graph().node(ModuleId(1)).unwrap();
+    let (widget, _) = node.descriptor.face().expect("a phrase picture");
+    let view = ui.canvas();
+    let tile = ui.app().session.scene.module(1).expect("the tile");
+    let world = tile.widget_bounds(widget).expect("the face").center();
+    let face = view.camera.to_screen(world);
+    let face = Point::new(view.bounds.x + face.x, view.bounds.y + face.y);
+    let _ = ui.move_to(face);
+    for _ in 0..2 {
+        let _ = ui.press();
+        let _ = ui.release();
+    }
+    let _ = ui.redraw();
+    assert_eq!(ui.app().session.dock.shown, Some(1));
+    assert!(ui.app().notes_have_focus());
+}
+
+/// Ctrl+Tab goes from the canvas to the dock and on, and back, and the line
+/// says the dock's keys while it is there.
+#[test]
+fn the_region_cycle_reaches_the_dock() {
+    let mut ui = opened(Vec::new());
+    assert!(ui.app().ui_snapshot().status.starts_with("+ adds a note"));
+    let _ = ui.tap(Key::Tab, Modifiers::CONTROL | Modifiers::SHIFT);
+    let _ = ui.redraw();
+    assert!(ui.app().canvas_has_focus(), "the canvas is before it");
+    let _ = ui.tap(Key::Tab, Modifiers::CONTROL);
+    let _ = ui.redraw();
+    assert!(ui.app().notes_have_focus());
+    let _ = ui.tap(Key::Tab, Modifiers::CONTROL);
+    let _ = ui.redraw();
+    assert!(!ui.app().dock_has_focus() && !ui.app().canvas_has_focus());
+    assert!(!ui.app().ui_snapshot().status.starts_with("+ adds a note"));
+}
+
+/// Tab goes from the edge to the title bar, as one stop, and to the editor.
+/// Left and Right move along the title bar.
+#[test]
+fn tab_goes_through_the_dock() {
+    let mut ui = opened(Vec::new());
+    ui.focus(&edge_id());
+    let mut went = Vec::new();
+    for (key, modifiers) in [
+        (Key::Tab, Modifiers::NONE),
+        (Key::Right, Modifiers::NONE),
+        (Key::Tab, Modifiers::NONE),
+        (Key::Tab, Modifiers::SHIFT),
+        (Key::Left, Modifiers::NONE),
+        (Key::Left, Modifiers::NONE),
+    ] {
+        let _ = ui.tap(key, modifiers);
+        let _ = ui.redraw();
+        went.push(ui.app().focus.clone().unwrap());
+    }
+    assert_eq!(
+        went,
+        [list_id(), snap_id(), editor_id(), snap_id(), list_id(), close_id()]
+    );
+    let _ = ui.tap(Key::Enter, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert!(!ui.app().dock_open(), "Enter on Close closes it");
+    assert!(ui.app().canvas_has_focus());
+}
+
+/// The keys that open the dock on its tile go into it while it is open, and
+/// close it from inside.
+#[test]
+fn the_keys_that_opened_it_close_it() {
+    let mut ui = opened(Vec::new());
+    let enter = |ui: &mut Ui| {
+        let _ = ui.tap(Key::Enter, Modifiers::platform_shortcut());
+        let _ = ui.redraw();
+    };
+    let _ = ui.tap(Key::Escape, Modifiers::NONE);
+    let _ = ui.redraw();
+    enter(&mut ui);
+    assert!(ui.app().notes_have_focus());
+    enter(&mut ui);
+    assert!(!ui.app().dock_open());
+    assert!(ui.app().canvas_has_focus());
+}

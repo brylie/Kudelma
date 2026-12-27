@@ -67,7 +67,7 @@ A lane is a curve over song position. It is drawn in the dock, and it reaches th
 
 ## The dock
 
-**Status:** Agreed. Not built.
+**Status:** Agreed. The dock itself is built, with the [note editor](note-editor.md) in it. What lanes add is not built.
 
 The dock is the bottom placement of the editor host ([panel widgets](panel-widgets.md), section "The editor host"; [ADR-0079](../adr/0079-data-editors-live-in-an-editor-host-with-two-placements.md)). The first editor that needs the dock builds it: the lanes, or the [note editor](note-editor.md). The dock shows one of the two at a time, chosen by the list at the left end of its title bar ([where the note editor opens](note-editor.md#where-it-opens)). What lanes add:
 

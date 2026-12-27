@@ -1,0 +1,539 @@
+//! The dock along the bottom of the window: the editor host's second
+//! placement (ADR-0079; automation-lanes.md, The dock).
+//!
+//! The host owns the title bar, the top edge that a drag or a key moves, the
+//! height, where the focus goes, and which keys go on to the rest of the app.
+//! An [`Editor`] inside owns only its content. The note editor is the first
+//! (`notes.rs`).
+//!
+//! What the dock shows lives in the session ([`Dock`]), since the title bar and
+//! the screen reader's words are built from the app. Its one custom element
+//! holds only the gesture in flight.
+
+use crate::{App, Message as AppMessage, style};
+use kudelma_ui::access::{Access, Action, Role, Value};
+use kudelma_ui::paint::TextPainter;
+use kudelma_ui::{
+    AccessRequest, Align, Custom, CustomEvent, CustomKind, CustomNodes, Effects, Element, Layer, Length, Moment, Out,
+    Select, TabStep, Used,
+};
+use kudelma_ui_core::{Cursor, IdKey, Key, KeyEvent, Rect, UiId};
+
+mod edge;
+mod keys;
+pub(crate) mod notes;
+
+/// The dock's editor.
+pub(crate) const EDITOR: CustomKind = CustomKind::new("dock-editor");
+
+/// The dock's top edge.
+pub(crate) const EDGE: CustomKind = CustomKind::new("dock-edge");
+
+/// The dock's panel.
+pub(crate) fn dock_id() -> UiId {
+    UiId::panel("dock")
+}
+
+/// The edge that resizes it.
+pub(crate) fn edge_id() -> UiId {
+    dock_id().with("edge")
+}
+
+/// The list that chooses what it shows.
+pub(crate) fn list_id() -> UiId {
+    dock_id().with("list")
+}
+
+/// The Snap list.
+pub(crate) fn snap_id() -> UiId {
+    dock_id().with("snap")
+}
+
+/// Its Close button.
+pub(crate) fn close_id() -> UiId {
+    dock_id().with("close")
+}
+
+/// The editor in it.
+pub(crate) fn editor_id() -> UiId {
+    dock_id().with("editor")
+}
+
+/// What an editor gives the dock (ADR-0079): its title, how much of the
+/// height it can use, its painting, its events, and its nodes for a screen
+/// reader. The dock owns everything around it.
+pub(crate) trait Editor {
+    /// The name of the dock's region while it shows this editor.
+    fn title(&self, app: &App) -> String;
+
+    /// The height all its content takes, over which the dock need not grow.
+    fn extent(&self, app: &App) -> f32;
+
+    /// One input event. An editor that leaves one leaves it to the dock, which
+    /// decides what of it goes on to the app.
+    fn event(&mut self, app: &App, event: &CustomEvent, moment: &Moment, out: &mut Out<'_, AppMessage>) -> Used;
+
+    /// Paints it at `bounds`.
+    fn paint(&self, app: &App, bounds: Rect, painter: &mut dyn TextPainter);
+
+    /// The pointer's shape at `moment`.
+    fn cursor(&self, app: &App, moment: &Moment) -> Cursor;
+
+    /// Adds a node for each part a player can reach.
+    fn access(&self, app: &App, bounds: Rect, nodes: &mut CustomNodes);
+
+    /// A number that changes when its nodes do.
+    fn access_version(&self, app: &App) -> u64;
+
+    /// The part inside it with the focus, as a path under the editor.
+    fn focused(&self, app: &App) -> Option<Vec<IdKey>>;
+
+    /// Focuses the part at `rest`, for a screen reader. False when it has none.
+    fn focus(&mut self, app: &App, rest: &[IdKey], out: &mut Out<'_, AppMessage>) -> bool;
+
+    /// Clicks the part at `rest`, for a screen reader. False when it has none.
+    fn click(&mut self, app: &App, rest: &[IdKey], out: &mut Out<'_, AppMessage>) -> bool {
+        self.focus(app, rest, out)
+    }
+
+    /// True while what it draws moves.
+    fn moves(&self, app: &App) -> bool;
+}
+
+/// What the dock asks of the app.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Message {
+    /// Show the tile at this place in the list.
+    Choose(usize),
+    /// Close it.
+    Close,
+    /// Escape: the focus goes to the canvas, and the dock stays open.
+    Leave,
+    /// Put its top edge here, as its height.
+    Height(f32),
+    /// Move the focus along the title bar, backwards when true.
+    Along(bool),
+    /// What the note editor asks.
+    Notes(notes::Message),
+}
+
+/// What the dock shows of the open patch.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Dock {
+    /// The module whose notes it shows, while it is open.
+    pub(crate) shown: Option<u32>,
+    /// The height the player gave it. What it has may be less, in a low window.
+    pub(crate) height: f32,
+    /// What the note editor shows of that module.
+    pub(crate) notes: notes::View,
+    /// The part of the title bar that Tab comes back to.
+    title: Option<UiId>,
+}
+
+impl Default for Dock {
+    fn default() -> Self {
+        Self {
+            shown: None,
+            height: style::DOCK.height,
+            notes: notes::View::default(),
+            title: None,
+        }
+    }
+}
+
+/// What the dock's panel is built from.
+#[derive(Debug, Clone, PartialEq)]
+struct Model {
+    title: String,
+    choices: Vec<String>,
+    chosen: Option<usize>,
+    snap: usize,
+    height: f32,
+    range: (f32, f32),
+}
+
+impl App {
+    /// True while the dock is open.
+    pub(crate) fn dock_open(&self) -> bool {
+        self.session.dock.shown.is_some()
+    }
+
+    /// True while the dock, or a part in it, has the focus.
+    pub(crate) fn dock_has_focus(&self) -> bool {
+        self.focus.as_ref().is_some_and(|focus| focus.is_under(&dock_id()))
+    }
+
+    /// True while the editor in the dock has the focus.
+    pub(crate) fn notes_have_focus(&self) -> bool {
+        self.focus.as_ref().is_some_and(|focus| focus.is_under(&editor_id()))
+    }
+
+    /// The least and the greatest height the dock can have now: what leaves the
+    /// canvas its least room, and no more than its editor can use.
+    fn dock_range(&self) -> (f32, f32) {
+        let bars = style::TOOLBAR_HEIGHT + style::BREADCRUMB_HEIGHT + style::STATS_BAR_HEIGHT;
+        let window = self.window_now.size.height.max(style::WINDOW_MIN.height);
+        let least = style::DOCK.min_height;
+        let content = style::DOCK.edge + style::DOCK.title + notes::NoteEditor::default().extent(self);
+        let most = (window - bars - style::DOCK.canvas_min).min(content);
+        (least, most.max(least))
+    }
+
+    /// How high the dock is, while it is open.
+    pub(crate) fn dock_height(&self) -> Option<f32> {
+        let (least, most) = self.dock_range();
+        self.dock_open()
+            .then(|| self.session.dock.height.clamp(least, most).round())
+    }
+
+    /// Adds the dock's panel, while it is open.
+    pub(crate) fn dock_panel(&self, view: &mut kudelma_ui::View) {
+        let Some(height) = self.dock_height() else {
+            return;
+        };
+        let tiles = self.note_tiles();
+        let model = Model {
+            title: notes::NoteEditor::default().title(self),
+            chosen: tiles.iter().position(|(id, _)| Some(*id) == self.session.dock.shown),
+            choices: tiles.into_iter().map(|(_, name)| name).collect(),
+            snap: self.session.dock.notes.snap.place(),
+            height,
+            range: self.dock_range(),
+        };
+        view.panel_with(dock_id(), Layer::Panels, model, build);
+    }
+
+    /// The stops of its title bar, in order.
+    pub(crate) fn dock_title_stops(&self) -> Vec<UiId> {
+        if self.dock_open() {
+            vec![list_id(), snap_id(), close_id()]
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// Every stop of the dock, in order.
+    pub(crate) fn dock_stops(&self) -> Vec<UiId> {
+        if !self.dock_open() {
+            return Vec::new();
+        }
+        let mut stops = vec![edge_id()];
+        stops.extend(self.dock_title_stops());
+        stops.push(editor_id());
+        stops
+    }
+
+    /// The part of the title bar that Tab lands on: the one last used.
+    fn dock_title_entry(&self) -> UiId {
+        self.session.dock.title.clone().unwrap_or_else(list_id)
+    }
+
+    /// Where Tab goes from a part of the dock: the edge, the title bar as one
+    /// stop (the WAI-ARIA toolbar pattern), the editor, and round again to the
+    /// next region.
+    pub(crate) fn dock_tab(&self, from: &UiId, back: bool) -> Option<TabStep<AppMessage>> {
+        if !from.is_under(&dock_id()) {
+            return None;
+        }
+        let stops = [edge_id(), self.dock_title_entry(), editor_id()];
+        let at = if from.is_under(&editor_id()) {
+            2
+        } else {
+            usize::from(*from != edge_id())
+        };
+        let next = if back { at.checked_sub(1) } else { Some(at + 1) };
+        Some(match next.and_then(|next| stops.get(next)) {
+            Some(stop) => TabStep::To(stop.clone()),
+            None if back => self.dock_tab_back(),
+            None => self.dock_tab_on(),
+        })
+    }
+
+    /// Shift+Tab out of the dock: the canvas's last tile, or the top run.
+    fn dock_tab_back(&self) -> TabStep<AppMessage> {
+        let top = self.top_stops().last().cloned();
+        self.enter_canvas(true)
+            .or_else(|| top.map(TabStep::To))
+            .unwrap_or(TabStep::Leave)
+    }
+
+    /// Tab out of the dock: the Panel pane, or the right column, or the bar.
+    fn dock_tab_on(&self) -> TabStep<AppMessage> {
+        if let Some(step) = self.tab_to_pane(false) {
+            return step;
+        }
+        let stops = [self.tabs_stops(), self.bar_stops(), self.top_stops()];
+        let next = stops.iter().find_map(|stops| stops.first().cloned());
+        next.map_or(TabStep::Leave, TabStep::To)
+    }
+
+    /// What a click on a part of the dock means.
+    pub(crate) fn dock_click(&self, id: &UiId) -> Option<AppMessage> {
+        (self.dock_open() && *id == close_id()).then_some(AppMessage::Dock(Message::Close))
+    }
+
+    /// What a choice in one of its lists means.
+    pub(crate) fn dock_chose(&self, id: &UiId, at: usize) -> Option<AppMessage> {
+        if !self.dock_open() {
+            None
+        } else if *id == list_id() {
+            Some(AppMessage::Dock(Message::Choose(at)))
+        } else if *id == snap_id() {
+            Some(AppMessage::Dock(Message::Notes(notes::Message::Snap(at))))
+        } else {
+            None
+        }
+    }
+
+    /// Left and Right move along the title bar.
+    pub(crate) fn dock_panel_key(&self, id: &UiId, key: &KeyEvent) -> Option<AppMessage> {
+        let KeyEvent::Pressed { key, modifiers, .. } = key else {
+            return None;
+        };
+        let back = match key {
+            Key::Left => true,
+            Key::Right => false,
+            _ => return None,
+        };
+        (modifiers.none() && self.dock_title_stops().contains(id)).then_some(AppMessage::Dock(Message::Along(back)))
+    }
+
+    /// Carries out a message of the dock's.
+    pub(crate) fn dock_message(&mut self, message: Message) {
+        match message {
+            Message::Choose(at) => {
+                if let Some(&(module, _)) = self.note_tiles().get(at) {
+                    self.show_in_dock(module);
+                }
+            }
+            Message::Close => self.close_dock(true),
+            Message::Leave => self.leave_dock(),
+            Message::Height(height) => {
+                let (least, most) = self.dock_range();
+                self.session.dock.height = height.clamp(least, most);
+            }
+            Message::Along(back) => self.along_the_title(back),
+            Message::Notes(message) => self.notes_message(message),
+        }
+    }
+
+    /// Moves the focus to the next part of the title bar, round its ends.
+    fn along_the_title(&mut self, back: bool) {
+        let stops = self.dock_title_stops();
+        let Some(at) = stops.iter().position(|stop| Some(stop) == self.focus.as_ref()) else {
+            return;
+        };
+        let by = if back { stops.len() - 1 } else { 1 };
+        let next = stops[(at + by) % stops.len()].clone();
+        self.session.dock.title = Some(next.clone());
+        self.effect(Effects::focus(next));
+    }
+
+    /// Opens the dock on `module`, and gives its editor the focus.
+    pub(crate) fn open_dock(&mut self, module: u32) {
+        if self.note_slot(module).is_none() || !self.no_overlay() {
+            return;
+        }
+        self.show_in_dock(module);
+        self.focus_dock();
+    }
+
+    /// A double-click on a face: a phrase's opens its notes in the dock, and
+    /// Divide's resets its counts.
+    pub(crate) fn face_double_clicked(&mut self, module: u32, widget: usize) {
+        if self.note_slot(module).is_some() {
+            self.open_dock(module);
+        } else if self.counts_face(module, widget).is_some() {
+            self.reset_counts(module);
+        }
+    }
+
+    /// Shows the notes of `module`. The place and the zoom fit its phrase, and
+    /// Snap stays.
+    fn show_in_dock(&mut self, module: u32) {
+        if self.session.dock.shown == Some(module) {
+            return;
+        }
+        self.session.dock.shown = Some(module);
+        self.fit_notes();
+    }
+
+    /// Gives the editor the focus: on its first note, the first time.
+    pub(crate) fn focus_dock(&mut self) {
+        self.a11y.request_control(None);
+        self.session.outline.active = false;
+        self.session.outline.inspector_action = None;
+        self.first_note();
+        self.effect(Effects::focus(editor_id()));
+    }
+
+    /// Closes the dock. With `back`, focus that was in it goes to the canvas.
+    pub(crate) fn close_dock(&mut self, back: bool) {
+        let inside = self.dock_has_focus();
+        self.session.dock.shown = None;
+        self.session.dock.notes.let_go();
+        if back && inside {
+            self.leave_dock();
+        }
+    }
+
+    /// The focus goes from the dock to the canvas: to its tile while one is
+    /// selected.
+    fn leave_dock(&mut self) {
+        if self.canvas_has_a_part() {
+            self.effect(Effects::focus(crate::canvas::canvas_id()));
+        } else {
+            self.effect(Effects::unfocus());
+        }
+    }
+
+    /// Closes the dock when the tile it shows is gone, after an edit or an
+    /// undo.
+    pub(crate) fn dock_follows(&mut self) {
+        if let Some(module) = self.session.dock.shown
+            && self.note_slot(module).is_none()
+        {
+            self.close_dock(true);
+        }
+    }
+
+    /// The state of the dock's elements, the first time a layout finds them.
+    pub(crate) fn make_dock(id: &UiId, kind: CustomKind) -> Option<Box<dyn Custom<Self>>> {
+        if kind == EDITOR && *id == editor_id() {
+            Some(Box::new(Host(notes::NoteEditor::default())))
+        } else if kind == EDGE && *id == edge_id() {
+            Some(Box::new(edge::Edge::default()))
+        } else {
+            None
+        }
+    }
+}
+
+/// The dock: its edge, its title bar, and its editor.
+fn build(model: &Model) -> Element {
+    let dock = style::DOCK;
+    let edge = Element::custom(EDGE)
+        .width(Length::FILL)
+        .height(Length::Fixed(dock.edge))
+        .key("edge")
+        .focusable()
+        .access(
+            Access::new(Role::Slider, "Height of the dock")
+                .value(Value::Number {
+                    value: f64::from(model.height),
+                    min: f64::from(model.range.0),
+                    max: f64::from(model.range.1),
+                    step: Some(f64::from(dock.row)),
+                })
+                .action(Action::Increment)
+                .action(Action::Decrement),
+        );
+    let list = |name: &str, options: Vec<String>, chosen: Option<usize>, key: &'static str, width: f32| {
+        Element::select(Select::new(name, options, chosen, style::select()))
+            .key(key)
+            .takes_first([Key::Left, Key::Right])
+            .width(Length::Fixed(width))
+    };
+    let role = style::Role::Secondary;
+    let close = Element::text("Close", style::CONTROL_TEXT)
+        .padding(style::BUTTON_PADDING)
+        .radius(role.tokens().radius)
+        .looks(role.looks())
+        .key("close")
+        .focusable()
+        .takes_first([Key::Left, Key::Right])
+        .access(Access::new(Role::Button, "Close").action(Action::Click));
+    let snaps = notes::Snap::ALL.iter().map(|snap| snap.label().to_string()).collect();
+    let title = Element::row([
+        list("Shown", model.choices.clone(), model.chosen, "list", dock.list),
+        Element::text("Snap", style::CONTROL_TEXT).colour(style::TEXT_DIM),
+        list("Snap", snaps, Some(model.snap), "snap", dock.snap),
+        Element::space(Length::FILL, Length::Shrink),
+        close,
+    ])
+    .spacing(style::SPACE_ROW)
+    .align_y(Align::Center)
+    .padding(kudelma_ui::Padding::symmetric(0.0, style::SPACE_ROW))
+    .height(Length::Fixed(dock.title))
+    .width(Length::FILL);
+    let editor = Element::custom(EDITOR)
+        .width(Length::FILL)
+        .height(Length::FILL)
+        .min_height(0.0)
+        .focusable()
+        .key("editor")
+        .access(Access::new(Role::ListBox, model.title.clone()).selects_many());
+    Element::column([edge, title, editor])
+        .width(Length::FILL)
+        .height(Length::FILL)
+        .background(style::DOCK_FILL)
+        .panel_node(Access::new(Role::Region, model.title.clone()))
+}
+
+/// The dock's one custom element: an [`Editor`], and the host's rules around it.
+struct Host<E>(E);
+
+impl<E: Editor + 'static> Custom<App> for Host<E> {
+    fn event(&mut self, app: &App, event: &CustomEvent, moment: &Moment, out: &mut Out<'_, AppMessage>) -> Used {
+        let used = self.0.event(app, event, moment, out);
+        let CustomEvent::Key(KeyEvent::Pressed { key, modifiers, .. }) = event else {
+            return used;
+        };
+        if used == Used::Yes {
+            out.send(AppMessage::InputKind { key: true });
+        } else if *key == Key::Escape && modifiers.none() {
+            out.send(AppMessage::Dock(Message::Leave));
+            return Used::Yes;
+        } else if *key == Key::Enter && modifiers.shortcut() {
+            // What opened it closes it.
+            out.send(AppMessage::Dock(Message::Close));
+            return Used::Yes;
+        }
+        used
+    }
+
+    fn cursor(&self, app: &App, moment: &Moment) -> Cursor {
+        self.0.cursor(app, moment)
+    }
+
+    fn paint(&self, app: &App, bounds: Rect, painter: &mut dyn TextPainter) {
+        self.0.paint(app, bounds, painter);
+    }
+
+    fn draws_own_focus(&self, app: &App) -> bool {
+        self.0.focused(app).is_some()
+    }
+
+    fn focused_inner(&self, app: &App) -> Option<Vec<IdKey>> {
+        self.0.focused(app)
+    }
+
+    fn focus_inner(&mut self, app: &App, rest: &[IdKey], out: &mut Out<'_, AppMessage>) -> bool {
+        self.0.focus(app, rest, out)
+    }
+
+    fn access(&self, app: &App, bounds: Rect, nodes: &mut CustomNodes) {
+        self.0.access(app, bounds, nodes);
+    }
+
+    fn access_version(&self, app: &App) -> u64 {
+        self.0.access_version(app)
+    }
+
+    fn access_action(
+        &mut self,
+        app: &App,
+        rest: &[IdKey],
+        request: &AccessRequest,
+        out: &mut Out<'_, AppMessage>,
+    ) -> bool {
+        request.action == Action::Click && self.0.click(app, rest, out)
+    }
+
+    fn animating(&self, app: &App) -> bool {
+        self.0.moves(app)
+    }
+}
+
+#[cfg(test)]
+mod tests;

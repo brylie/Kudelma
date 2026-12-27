@@ -178,6 +178,7 @@ impl App {
     /// Builds the pane's scene again, while it is open: the panel of the
     /// level shown.
     pub(crate) fn refresh_pane(&mut self) {
+        self.dock_follows();
         let session = &mut self.session;
         let tile = session
             .hierarchy
@@ -459,16 +460,19 @@ impl App {
     /// Says in the status line what the arrow keys do when they reach the
     /// pane itself: they scroll the panel, where there is more of it than
     /// fits, and in Edit they move what is selected. Takes that back when the
-    /// keys leave (panels.md, The Panel pane, Scrolling).
+    /// keys leave (panels.md, The Panel pane, Scrolling). It says the note
+    /// editor's keys too, while that has the focus.
     pub(crate) fn hint_at_the_pane(&mut self) {
         let hint = if self.arrows_scroll_the_pane() && self.pane_scrolls() {
             Some(CanvasHint::Panel)
         } else if self.arrows_move_the_selection() {
             Some(CanvasHint::Selected)
+        } else if self.notes_have_focus() {
+            Some(CanvasHint::Notes)
         } else {
             None
         };
-        let ours = [Some(CanvasHint::Panel), Some(CanvasHint::Selected)];
+        let ours = [CanvasHint::Panel, CanvasHint::Selected, CanvasHint::Notes].map(Some);
         if hint.is_some() || ours.contains(&self.alerts.canvas_hint) {
             self.alerts.canvas_hint = hint;
         }
@@ -479,7 +483,7 @@ impl App {
         let holds = match self.alerts.canvas_hint {
             Some(CanvasHint::Panel) => self.arrows_scroll_the_pane(),
             Some(CanvasHint::Selected) => self.arrows_move_the_selection(),
-            Some(CanvasHint::Module | CanvasHint::Control) | None => return,
+            Some(CanvasHint::Module | CanvasHint::Control | CanvasHint::Notes) | None => return,
         };
         if !holds {
             self.alerts.canvas_hint = None;

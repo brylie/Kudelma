@@ -760,4 +760,75 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "SEMITONES",
         "semitones in one unit of pitch: the signal's own scale",
     ),
+    // The note editor in the dock (#681).
+    behaviour(
+        "crates/kudelma-app/src/dock/notes.rs",
+        "SEMITONES",
+        "semitones in one unit of pitch: the signal's own scale",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes.rs",
+        "BARS_AT_FIRST",
+        "how many bars show when the editor opens: a time, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes.rs",
+        "AFTER_THE_END",
+        "the time after the end that shows at first, as a share: the view, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes/edits.rs",
+        "VELOCITY",
+        "how loud a drawn note is: the player's data",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes/edits.rs",
+        "SHORTEST",
+        "the shortest note, in quarter notes: the player's data",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes/edits.rs",
+        "FINER",
+        "how much finer a key's step is with Shift: a gesture",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes/edits.rs",
+        "FREE_STEP",
+        "a key's step while Snap is off, in quarter notes: a gesture",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes/layout.rs",
+        "LOWEST",
+        "the lowest row, MIDI note 0: a pitch",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes/layout.rs",
+        "HIGHEST",
+        "the highest row, MIDI note 127: a pitch",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes/layout.rs",
+        "PAST",
+        "how far past the last bar the view goes, in bars: the camera",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes/pointer.rs",
+        "WHEEL_ROWS",
+        "rows that a step of the wheel scrolls: a gesture",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes/pointer.rs",
+        "WHEEL_TIME",
+        "the share of the time in view that a step of the wheel scrolls: a gesture",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes/pointer.rs",
+        "WHEEL_ZOOM",
+        "how much a step of the wheel zooms: a gesture",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes/pointer.rs",
+        "PAD_ZOOM",
+        "how much a pixel of a touch pad zooms: a gesture",
+    ),
 ];

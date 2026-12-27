@@ -39,6 +39,7 @@ mod curve_edits;
 mod data_widgets;
 mod devices;
 mod dialogs;
+mod dock;
 mod document;
 mod documents;
 mod drafts;
@@ -811,6 +812,8 @@ enum Message {
     AudioData(audio_data::Message),
     /// A tuning slot: import a Scala file, or clear it (`tuning_import.rs`).
     Tuning(tuning_import::Message),
+    /// The dock along the bottom, and the editor in it (`dock.rs`).
+    Dock(dock::Message),
     /// Ask the crash recovery question, once the window is open.
     AskRecovery,
     /// This check of whole audio files ended (`whole_audio.rs`).
@@ -1093,6 +1096,7 @@ impl Message {
             | Self::AudioData(audio_data::Message::Table { .. })
             | Self::AudioData(audio_data::Message::FrameLength { .. })
             | Self::Tuning(_)
+            | Self::Dock(_)
             | Self::MidiGhosts
             | Self::OpenBrowser
             | Self::CablePort { .. }
@@ -2881,6 +2885,7 @@ impl App {
     /// which has done the shared work first.
     fn handle(&mut self, message: Message) {
         match message {
+            Message::Dock(message) => self.dock_message(message),
             // `apply` gives these to their own handlers.
             Message::Dialog(_)
             | Message::AudioData(_)

@@ -153,6 +153,8 @@ pub(crate) enum CanvasHint {
     Panel,
     /// The Panel pane itself has the keys in Edit, with items selected.
     Selected,
+    /// The note editor in the dock has the keys.
+    Notes,
 }
 
 impl CanvasHint {
@@ -163,6 +165,7 @@ impl CanvasHint {
             Self::Control => "Arrows change, Enter types a value, Escape leaves",
             Self::Panel => "Arrows scroll the panel, Escape leaves",
             Self::Selected => "Arrows move the selection. Escape clears it",
+            Self::Notes => "+ adds a note, Enter takes hold of one, Escape goes to the patch",
         }
     }
 }

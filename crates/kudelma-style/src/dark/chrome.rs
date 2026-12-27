@@ -4,8 +4,8 @@
 
 use super::{hex, hexa};
 use crate::{
-    Bars, Button, Check, Chrome, Dialog, Field, Focus, Hint, Menu, Panels, Radii, Scroll, Select, Shadow, Sidebar,
-    Slider, Space, Stats, Toolbar, Window,
+    Bars, Button, Check, Chrome, Dialog, Dock, Field, Focus, Hint, Menu, Panels, Radii, Scroll, Select, Shadow,
+    Sidebar, Slider, Space, Stats, Toolbar, Window,
 };
 use kudelma_ui_core::Color;
 
@@ -206,5 +206,27 @@ pub(crate) const CHROME: Chrome = Chrome {
         padding: 24.0,
         larger_padding: 24.0,
         larger_padding_ends: 12.0,
+    },
+    dock: Dock {
+        height: 320.0,
+        min_height: 160.0,
+        canvas_min: 60.0,
+        edge: 8.0,
+        grip: [40.0, 3.0],
+        title: 40.0,
+        list: 180.0,
+        snap: 96.0,
+        ruler: 24.0,
+        keys: 52.0,
+        key_names: 28.0,
+        row: 20.0,
+        row_min: 10.0,
+        row_named: 14.0,
+        line_apart: 8.0,
+        number_apart: 48.0,
+        end: 8.0,
+        still: 3.0,
+        ring: 2.0,
+        past: 0.4,
     },
 };

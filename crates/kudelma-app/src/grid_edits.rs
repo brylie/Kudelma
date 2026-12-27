@@ -160,6 +160,16 @@ impl GridSend {
         }
     }
 
+    /// The newest notes of `module`'s slot `slot`, if they are not in the
+    /// engine yet: what the note editor and the tile's face draw.
+    pub(crate) fn newest_notes(&self, module: ModuleId, slot: usize) -> Option<Arc<kudelma_core::Notes>> {
+        let unsent = self.unsent.as_ref()?;
+        match &unsent.drawn {
+            SlotData::Notes(notes) if (unsent.module, unsent.slot) == (module, slot) => Some(notes.clone()),
+            _ => None,
+        }
+    }
+
     /// The newest curve of `module`'s slot `slot`, if one is not in the
     /// engine yet: what the curve draws.
     pub(crate) fn newest_curve(&self, module: ModuleId, slot: usize) -> Option<&Arc<kudelma_core::Curve>> {
@@ -391,6 +401,7 @@ impl App {
         Some(match SlotData::played_default(&node.descriptor.data[slot]) {
             SlotData::Empty => match node.descriptor.data[slot].kind {
                 DataKind::Curve(_) => SlotData::Curve(Arc::new(kudelma_core::Curve::straight())),
+                DataKind::Notes => SlotData::Notes(Arc::new(kudelma_core::Notes::empty())),
                 _ => SlotData::Pattern(Arc::new(Pattern::empty())),
             },
             data => data,
@@ -634,7 +645,7 @@ impl App {
             // Nothing reached the patch, so nothing goes back.
             if !unchanged && let Some(default) = self.slot_default(start.module, start.slot) {
                 let drawn = match &start.data {
-                    data @ (SlotData::Pattern(_) | SlotData::Curve(_)) => data.clone(),
+                    data @ (SlotData::Pattern(_) | SlotData::Curve(_) | SlotData::Notes(_)) => data.clone(),
                     _ => default,
                 };
                 self.set_unsent(Some(Unsent {

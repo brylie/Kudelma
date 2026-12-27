@@ -1,0 +1,318 @@
+//! The note editor through the headless `Ui`: each gesture of the pointer and
+//! each key, and that each is one undo step (note-editor.md).
+
+use super::layout::Layout;
+use super::{SEMITONES, Snap};
+use crate::dock::tests::{note, notes_of, opened};
+use crate::dock::{Message as DockMessage, editor_id};
+use crate::ui_test::{Input, Ui};
+use kudelma_core::Note;
+use kudelma_ui::Layer;
+use kudelma_ui_core::{Key, Modifiers, Point, PointerEvent, ScrollDelta};
+use std::time::Duration;
+
+mod keys;
+mod words;
+
+/// The layout of the editor on screen.
+fn layout(ui: &mut Ui) -> Layout {
+    let bounds = ui.box_of(&editor_id());
+    Layout::new(&ui.app().session.dock.notes, bounds)
+}
+
+/// Where a time and a pitch are on screen.
+fn at(ui: &mut Ui, time: f32, pitch: f32) -> Point {
+    let layout = layout(ui);
+    Point::new(layout.x(time), layout.y(pitch))
+}
+
+/// The notes as whole semitones, starts, and lengths.
+fn shape(notes: &[Note]) -> Vec<(f32, f32, f32)> {
+    let round = |value: f32| (value * 1000.0).round() / 1000.0;
+    let each = notes.iter();
+    each.map(|note| (round(note.pitch * SEMITONES), round(note.start), round(note.length)))
+        .collect()
+}
+
+/// The notes of module 1, as [`shape`] gives them.
+fn phrase(ui: &Ui) -> Vec<(f32, f32, f32)> {
+    shape(&notes_of(ui, 1))
+}
+
+/// Drags from one place to another in several moves, and lets go.
+fn drag(ui: &mut Ui, from: Point, to: Point) {
+    let _ = ui.drag(from, to, 6);
+    let _ = ui.redraw();
+}
+
+/// Clicks at a place.
+fn click(ui: &mut Ui, place: Point) {
+    let _ = ui.move_to(place);
+    let _ = ui.press();
+    let _ = ui.release();
+    let _ = ui.redraw();
+}
+
+/// Turns the wheel by `steps`, up when more than 0.
+fn wheel(ui: &mut Ui, steps: f32) {
+    let delta = ScrollDelta::Lines { x: 0.0, y: steps };
+    let _ = ui.step(&[Input::pointer(PointerEvent::Scrolled(delta))]);
+    let _ = ui.redraw();
+}
+
+/// Waits until a next click is no double-click.
+fn pause(ui: &mut Ui) {
+    ui.wait(Duration::from_millis(600));
+}
+
+/// Undoes one step.
+fn undo(ui: &mut Ui) {
+    let _ = ui.tap(Key::Character('z'), Modifiers::platform_shortcut());
+    let _ = ui.redraw();
+}
+
+/// True while there is a step to undo.
+fn can_undo(ui: &Ui) -> bool {
+    ui.app().session.edits.history.undo_step().is_some()
+}
+
+/// Sets Snap.
+fn snap(ui: &mut Ui, snap: Snap) {
+    let message = super::Message::Snap(snap.place());
+    ui.send(crate::Message::Dock(DockMessage::Notes(message)));
+}
+
+/// A click on an empty place draws a note of one Snap step in its cell, as one
+/// undo step.
+#[test]
+fn a_click_draws_one_snap_step() {
+    let mut ui = opened(Vec::new());
+    let place = at(&mut ui, 2.4, 4.0);
+    click(&mut ui, place);
+    assert_eq!(phrase(&ui), [(4.0, 2.0, 1.0)]);
+    undo(&mut ui);
+    assert_eq!(phrase(&ui), []);
+    assert!(!can_undo(&ui), "drawing was one step");
+}
+
+/// A drag on an empty place draws a note as long as the drag, as one step.
+#[test]
+fn a_drag_draws_a_note_as_long_as_itself() {
+    let mut ui = opened(Vec::new());
+    let (from, to) = (at(&mut ui, 1.2, 0.0), at(&mut ui, 3.4, 0.0));
+    drag(&mut ui, from, to);
+    assert_eq!(phrase(&ui), [(0.0, 1.0, 3.0)]);
+    undo(&mut ui);
+    assert_eq!(phrase(&ui), []);
+    assert!(!can_undo(&ui));
+}
+
+/// The second click of a double-click on an empty place keeps the note that
+/// the first one drew.
+#[test]
+fn a_double_click_on_an_empty_place_leaves_a_note() {
+    let mut ui = opened(Vec::new());
+    let place = at(&mut ui, 0.5, 0.0);
+    click(&mut ui, place);
+    click(&mut ui, place);
+    assert_eq!(phrase(&ui), [(0.0, 0.0, 1.0)]);
+}
+
+/// A drag of a note moves it in time and in pitch, as one step, and a click on
+/// it changes nothing.
+#[test]
+fn a_drag_moves_a_note() {
+    let mut ui = opened(vec![note(0.0, 0.5, 2.0), note(7.0, 4.0, 1.0)]);
+    let from = at(&mut ui, 1.0, 0.0);
+    click(&mut ui, from);
+    assert!(!can_undo(&ui), "a click is no edit");
+    pause(&mut ui);
+    let to = at(&mut ui, 2.7, 3.0);
+    drag(&mut ui, from, to);
+    // Its start goes to the grid: 0.5 + 1.7 is nearest to 2.
+    assert_eq!(phrase(&ui), [(3.0, 2.0, 2.0), (7.0, 4.0, 1.0)]);
+    undo(&mut ui);
+    assert_eq!(phrase(&ui)[0], (0.0, 0.5, 2.0));
+    assert!(!can_undo(&ui));
+}
+
+/// A drag straight up keeps the time of a note that is off the grid.
+#[test]
+fn a_drag_straight_up_keeps_the_time() {
+    let mut ui = opened(vec![note(0.0, 0.3, 2.0)]);
+    let (from, to) = (at(&mut ui, 1.0, 0.0), at(&mut ui, 1.0, 2.0));
+    drag(&mut ui, from, to);
+    assert_eq!(phrase(&ui), [(2.0, 0.3, 2.0)]);
+}
+
+/// A drag of a note's end changes its length, as one step.
+#[test]
+fn a_drag_of_the_end_changes_the_length() {
+    let mut ui = opened(vec![note(0.0, 1.0, 1.0)]);
+    let mut from = at(&mut ui, 2.0, 0.0);
+    from.x -= 4.0;
+    let to = at(&mut ui, 4.1, 0.0);
+    drag(&mut ui, from, to);
+    assert_eq!(phrase(&ui), [(0.0, 1.0, 3.0)]);
+    undo(&mut ui);
+    assert_eq!(phrase(&ui), [(0.0, 1.0, 1.0)]);
+    assert!(!can_undo(&ui));
+}
+
+/// All the selected notes move, and grow, by the same amount.
+#[test]
+fn the_selected_notes_change_together() {
+    let mut ui = opened(vec![note(0.0, 0.0, 1.0), note(4.0, 2.0, 1.0), note(7.0, 4.0, 1.0)]);
+    let first = at(&mut ui, 0.4, 0.0);
+    click(&mut ui, first);
+    let _ = ui.tap(Key::Right, Modifiers::SHIFT);
+    let _ = ui.hold(Modifiers::NONE);
+    let _ = ui.redraw();
+    let to = at(&mut ui, 1.4, 1.0);
+    drag(&mut ui, first, to);
+    assert_eq!(phrase(&ui), [(1.0, 1.0, 1.0), (5.0, 3.0, 1.0), (7.0, 4.0, 1.0)]);
+    let mut end = at(&mut ui, 2.0, 1.0);
+    end.x -= 4.0;
+    let to = at(&mut ui, 3.0, 1.0);
+    drag(&mut ui, end, to);
+    assert_eq!(phrase(&ui), [(1.0, 1.0, 2.0), (5.0, 3.0, 2.0), (7.0, 4.0, 1.0)]);
+}
+
+/// The shortcut key turns snapping the other way: off while Snap is on, and on
+/// while it is off.
+#[test]
+fn the_shortcut_key_turns_snapping_the_other_way() {
+    for (choice, snaps) in [(Snap::Beat, false), (Snap::Off, true)] {
+        let mut ui = opened(vec![note(0.0, 0.0, 2.0)]);
+        snap(&mut ui, choice);
+        let (from, to) = (at(&mut ui, 1.0, 0.0), at(&mut ui, 2.3, 0.0));
+        let _ = ui.move_to(from);
+        let _ = ui.press();
+        let _ = ui.hold(Modifiers::platform_shortcut());
+        let _ = ui.move_to(to);
+        let _ = ui.release();
+        let _ = ui.redraw();
+        let start = phrase(&ui)[0].1;
+        assert_eq!(start.fract() == 0.0, snaps, "{choice:?}: {start}");
+        assert!((start - 1.3).abs() < 0.35, "{start}");
+    }
+}
+
+/// Shift and a click on a note add it to the selection, and take it away.
+#[test]
+fn shift_and_a_click_select_more() {
+    let mut ui = opened(vec![note(0.0, 0.0, 1.0), note(4.0, 2.0, 1.0)]);
+    let second = at(&mut ui, 2.4, 4.0);
+    let _ = ui.hold(Modifiers::SHIFT);
+    click(&mut ui, second);
+    assert_eq!(ui.app().session.dock.notes.selected, [0, 1].into());
+    click(&mut ui, second);
+    assert_eq!(ui.app().session.dock.notes.selected, [0].into());
+    assert!(!can_undo(&ui));
+}
+
+/// A double-click removes a note, as one step.
+#[test]
+fn a_double_click_removes_a_note() {
+    let mut ui = opened(vec![note(0.0, 0.0, 1.0), note(4.0, 2.0, 1.0)]);
+    let second = at(&mut ui, 2.4, 4.0);
+    click(&mut ui, second);
+    click(&mut ui, second);
+    assert_eq!(phrase(&ui), [(0.0, 0.0, 1.0)]);
+    undo(&mut ui);
+    assert_eq!(phrase(&ui).len(), 2);
+    assert!(!can_undo(&ui));
+}
+
+/// Escape during a drag puts the notes back, and leaves no step.
+#[test]
+fn escape_gives_up_a_drag() {
+    let mut ui = opened(vec![note(0.0, 0.0, 1.0)]);
+    let (from, to) = (at(&mut ui, 0.4, 0.0), at(&mut ui, 3.4, 5.0));
+    let _ = ui.move_to(from);
+    let _ = ui.press();
+    let _ = ui.move_to(to);
+    let _ = ui.redraw();
+    assert_eq!(phrase(&ui), [(5.0, 3.0, 1.0)]);
+    let _ = ui.tap(Key::Escape, Modifiers::NONE);
+    let _ = ui.redraw();
+    let _ = ui.release();
+    assert_eq!(phrase(&ui), [(0.0, 0.0, 1.0)]);
+    assert!(!can_undo(&ui));
+    assert!(ui.app().dock_has_focus(), "Escape ended only the drag");
+}
+
+/// A change of Snap changes no note.
+#[test]
+fn a_change_of_snap_moves_no_notes() {
+    let notes = vec![note(0.5, 0.3, 0.7)];
+    let mut ui = opened(notes.clone());
+    for choice in Snap::ALL {
+        snap(&mut ui, *choice);
+        assert_eq!(ui.app().session.dock.notes.snap, *choice);
+        assert_eq!(notes_of(&ui, 1), notes);
+    }
+    assert!(!can_undo(&ui));
+}
+
+/// The wheel scrolls the rows, with Shift time, and with the shortcut key it
+/// zooms time around the pointer.
+#[test]
+fn the_wheel_scrolls_and_zooms() {
+    let mut ui = opened(vec![note(0.0, 0.0, 1.0)]);
+    let place = at(&mut ui, 4.0, 0.0);
+    let _ = ui.move_to(place);
+    wheel(&mut ui, 1.0);
+    let before = layout(&mut ui).semitone(place.y);
+    assert!(before > 0.0, "the rows went down");
+    let _ = ui.hold(Modifiers::SHIFT);
+    wheel(&mut ui, -1.0);
+    let time = layout(&mut ui).time(place.x);
+    assert!(time > 4.0, "time went left: {time}");
+    let _ = ui.hold(Modifiers::platform_shortcut());
+    let width = layout(&mut ui).per_quarter();
+    wheel(&mut ui, 1.0);
+    assert!(layout(&mut ui).per_quarter() > width, "it shows less time");
+    let still = layout(&mut ui).time(place.x);
+    assert!((still - time).abs() < 0.01, "around the pointer: {time}, {still}");
+}
+
+/// The whole phrase is in view when the dock opens, also one of two octaves,
+/// and a drawn note keeps its name out of rows too low for it.
+#[test]
+fn a_phrase_is_in_view_when_it_opens() {
+    let notes = vec![note(-12.0, 0.0, 2.0), note(9.0, 6.0, 2.0)];
+    let mut ui = opened(notes.clone());
+    let layout = layout(&mut ui);
+    for drawn in &notes {
+        let bar = layout.note(drawn);
+        let shown = super::layout::cut(bar, layout.notes).expect("it is in view");
+        assert!((shown.height - bar.height).abs() < 0.01 && (shown.width - bar.width).abs() < 0.01);
+    }
+    let texts = ui.painted_texts(Layer::Panels);
+    assert!(texts.iter().any(|(text, _)| text == "2.4"), "the ruler has every beat");
+}
+
+/// The now line moves with the phrase, and with reduced motion once a beat.
+#[test]
+fn the_now_line_moves_once_a_beat_with_reduced_motion() {
+    for reduced in [false, true] {
+        let mut ui = opened(vec![note(0.0, 0.0, 8.0)]);
+        if reduced {
+            ui.system_motion(kudelma_ui::Motion::Reduce);
+        }
+        // 1.3 s at 120 BPM is 2.6 beats.
+        let rate = ui.app().session.controller.config().sample_rate;
+        ui.app_mut().run_engine((rate * 1.3) as usize);
+        let _ = ui.redraw();
+        let layout = layout(&mut ui);
+        let now = kudelma_style::DARK.faces.now;
+        let quads = ui.painted_quads(Layer::Panels);
+        let line = quads
+            .iter()
+            .find(|quad| quad.fill == now && quad.rect.width == crate::style::DOCK.ring && quad.rect.height > 100.0);
+        let time = layout.time(line.expect("the line is drawn").rect.x);
+        let expected = if reduced { 2.0 } else { 2.6 };
+        assert!((time - expected).abs() < 0.05, "{reduced}: {time}");
+    }
+}

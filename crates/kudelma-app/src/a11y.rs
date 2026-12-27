@@ -885,6 +885,7 @@ impl crate::App {
                     .question_click(&id)
                     .or_else(|| self.help_click(&id))
                     .or_else(|| self.larger_click(&id))
+                    .or_else(|| self.dock_click(&id))
                     .or_else(|| self.chooser_click(&id))
                     .or_else(|| self.preferences_click(&id))
                     .or_else(|| self.menu_click(&id))
@@ -953,7 +954,7 @@ impl crate::App {
         // section 7, rule 6). Only a stop that shows now.
         if request.action == accesskit::Action::Focus
             && let Some(id) = Some(target)
-            && self.our_stops().contains(id)
+            && (self.our_stops().contains(id) || (self.dock_open() && id.is_under(&crate::dock::editor_id())))
         {
             let id = id.clone();
             // A focus move ends the screen reader's undo group, as it does

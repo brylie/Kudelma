@@ -1,0 +1,284 @@
+//! The note editor's picture (note-editor.md, What it shows).
+
+use super::layout::{Layout, cut};
+use super::{Phrase, SEMITONES, View};
+use crate::{App, style};
+use kudelma_core::Note;
+use kudelma_style::DARK;
+use kudelma_ui::paint::{Align, Quad, TextPainter, TextRun, Vertical};
+use kudelma_ui_core::{Color, Point, Rect, Size};
+
+/// True for a row of a black key, `semitone` from middle C.
+fn is_black(semitone: i32) -> bool {
+    matches!(semitone.rem_euclid(12), 1 | 3 | 6 | 8 | 10)
+}
+
+/// A box with no border.
+fn fill(rect: Rect, colour: Color, radius: f32) -> Quad {
+    Quad {
+        rect,
+        fill: colour,
+        border: Color::TRANSPARENT,
+        border_width: 0.0,
+        radius,
+        angle: 0.0,
+        relief: Default::default(),
+    }
+}
+
+/// Paints the phrase the dock shows, in `bounds`.
+pub(super) fn paint(app: &App, bounds: Rect, painter: &mut dyn TextPainter) {
+    let Some(phrase) = app.phrase() else { return };
+    let view = &app.session.dock.notes;
+    let layout = Layout::new(view, bounds);
+    let now = app.phrase_now();
+    rows(&layout, painter);
+    lines(&phrase, view, &layout, painter);
+    past_the_end(&phrase, &layout, painter);
+    // The selected notes go over the others, so a ring is never half hidden.
+    for chosen in [false, true] {
+        for (at, note) in phrase.notes().iter().enumerate() {
+            if view.selected.contains(&at) == chosen {
+                let focused = view.at == Some(at) && app.dock_has_focus() && app.focus_by_key;
+                let state = Shown {
+                    sounds: now.sounds(at),
+                    silent: note.start >= phrase.end(),
+                    chosen,
+                    focused,
+                };
+                note_bar(&layout, note, state, painter);
+            }
+        }
+    }
+    let sounding = |semitone: i32| {
+        let notes = phrase.notes().iter().enumerate();
+        notes
+            .clone()
+            .any(|(at, note)| now.sounds(at) && (note.pitch * SEMITONES).round() as i32 == semitone)
+    };
+    keys(&layout, sounding, painter);
+    ruler(&phrase, &layout, bounds, painter);
+    if app.phrase_runs() || now.place > 0.0 {
+        let place = if app.motion_reduced() {
+            (now.place / phrase.beat()).floor() * phrase.beat()
+        } else {
+            now.place
+        };
+        upright(&layout, place, DARK.faces.now, style::DOCK.ring, true, painter);
+    }
+}
+
+/// The rows, the black keys' darker.
+fn rows(layout: &Layout, painter: &mut dyn TextPainter) {
+    let surfaces = DARK.surfaces;
+    painter.quad(fill(layout.notes, surfaces.face_well, 0.0));
+    for semitone in layout.rows() {
+        if is_black(semitone)
+            && let Some(row) = layout.row(semitone as f32, layout.notes.x, layout.notes.width)
+        {
+            painter.quad(fill(row, surfaces.slot, 0.0));
+        }
+        // A line under each C, as an octave is what the eye counts in.
+        if semitone.rem_euclid(12) == 0 {
+            let y = layout.y(semitone as f32) + layout.row_height * 0.5;
+            let line = Rect::new(
+                Point::new(layout.notes.x, y),
+                Size::new(layout.notes.width, style::RULE),
+            );
+            if let Some(line) = cut(line, layout.notes) {
+                painter.quad(fill(line, DARK.faces.grid, 0.0));
+            }
+        }
+    }
+}
+
+/// A line over the notes at `time`, and through the ruler too with `ruler`.
+fn upright(layout: &Layout, time: f32, colour: Color, width: f32, ruler: bool, painter: &mut dyn TextPainter) {
+    let (top, height) = if ruler {
+        (layout.ruler.y, layout.ruler.height + layout.notes.height)
+    } else {
+        (layout.notes.y, layout.notes.height)
+    };
+    let x = layout.x(time);
+    if x >= layout.notes.x && x < layout.notes.x + layout.notes.width {
+        let rect = Rect::new(Point::new(x.round(), top), Size::new(width, height));
+        painter.quad(fill(rect, colour, 0.0));
+    }
+}
+
+/// Every `step` that is in view, by its number from the start.
+fn every(layout: &Layout, step: f32) -> impl Iterator<Item = u32> + use<> {
+    let first = (layout.time(layout.notes.x) / step).ceil().max(0.0) as u32;
+    let last = (layout.time(layout.notes.x + layout.notes.width) / step)
+        .floor()
+        .max(0.0) as u32;
+    first..=last
+}
+
+/// The lines of the bars, of the beats, and of Snap where it is finer, each
+/// kind while there is room for it.
+fn lines(phrase: &Phrase, view: &View, layout: &Layout, painter: &mut dyn TextPainter) {
+    let (bar, beat) = (phrase.bar(), phrase.beat());
+    let grid = DARK.faces.grid;
+    let faint = grid.faded(style::DOCK.past);
+    let snap = view.snap.step(bar, beat).filter(|step| *step < beat);
+    let fits = |step: &f32| step * layout.per_quarter() >= style::DOCK.line_apart;
+    let kinds = [(snap, faint), (Some(beat), grid), (Some(bar), style::EDGE)];
+    for (step, colour) in kinds {
+        if let Some(step) = step.filter(fits) {
+            for at in every(layout, step) {
+                upright(layout, at as f32 * step, colour, style::RULE, false, painter);
+            }
+        }
+    }
+}
+
+/// The end of the loop, and a shade over what is after it.
+fn past_the_end(phrase: &Phrase, layout: &Layout, painter: &mut dyn TextPainter) {
+    let x = layout.x(phrase.end());
+    let right = layout.notes.x + layout.notes.width;
+    let shade = Rect::new(
+        Point::new(x, layout.notes.y),
+        Size::new((right - x).max(0.0), layout.notes.height),
+    );
+    if let Some(shade) = cut(shade, layout.notes) {
+        let ground = style::DOCK_FILL;
+        painter.quad(fill(shade, ground.faded(1.0 - style::DOCK.past), 0.0));
+    }
+    upright(layout, phrase.end(), style::TEXT_DIM, style::DOCK.ring, true, painter);
+}
+
+/// How a note is drawn.
+#[derive(Debug, Clone, Copy)]
+struct Shown {
+    sounds: bool,
+    silent: bool,
+    chosen: bool,
+    focused: bool,
+}
+
+/// One note, with its name where that fits.
+fn note_bar(layout: &Layout, note: &Note, shown: Shown, painter: &mut dyn TextPainter) {
+    let Some(rect) = cut(layout.note(note), layout.notes) else {
+        return;
+    };
+    let roles = DARK.roles;
+    let radius = DARK.faces.notes.radius;
+    let colour = if shown.sounds { roles.light_on } else { roles.pitch };
+    let colour = if shown.silent {
+        colour.faded(style::DOCK.past)
+    } else {
+        colour
+    };
+    let ring = shown.chosen || shown.focused;
+    painter.quad(Quad {
+        border: if shown.focused {
+            roles.focus
+        } else if ring {
+            roles.selection
+        } else {
+            Color::TRANSPARENT
+        },
+        border_width: if ring { style::DOCK.ring } else { 0.0 },
+        ..fill(rect, colour, radius)
+    });
+    let name = kudelma_core::note_text(note.pitch);
+    let room = rect.width - style::SPACE_SMALL * 2.0;
+    let fits = layout.row_height >= style::DOCK.row_named;
+    if !shown.silent && fits && painter.measure(&name, style::SMALL_TEXT, None).width <= room {
+        text(
+            painter,
+            &name,
+            Point::new(rect.x + style::SPACE_SMALL, rect.center_y()),
+            Align::Left,
+            DARK.surfaces.slot,
+            rect,
+        );
+    }
+}
+
+/// One line of small text, `at` its middle in height.
+fn text(painter: &mut dyn TextPainter, words: &str, at: Point, align: Align, colour: Color, clip: Rect) {
+    painter.text(&TextRun {
+        text: words,
+        anchor: at,
+        bounds: Size::new(f32::INFINITY, f32::INFINITY),
+        align,
+        vertical: Vertical::Center,
+        style: style::SMALL_TEXT,
+        wrap: false,
+        colour,
+        clip,
+    });
+}
+
+/// The column of keys, a sounding one green, with the name of each C beside its
+/// key: on the panel, so no edge of a key goes through it.
+fn keys(layout: &Layout, sounding: impl Fn(i32) -> bool, painter: &mut dyn TextPainter) {
+    let surfaces = DARK.surfaces;
+    let names = style::DOCK.key_names;
+    painter.quad(fill(layout.keys, style::DOCK_FILL, 0.0));
+    for semitone in layout.rows() {
+        let left = layout.keys.x + names;
+        let Some(row) = layout.row(semitone as f32, left, layout.keys.width - names) else {
+            continue;
+        };
+        let colour = match (sounding(semitone), is_black(semitone)) {
+            (true, _) => DARK.roles.light_on,
+            (false, true) => surfaces.key_black,
+            (false, false) => surfaces.key_white,
+        };
+        let face = Rect::new(
+            row.position(),
+            Size::new(row.width, (row.height - style::RULE).max(0.0)),
+        );
+        painter.quad(fill(row, surfaces.slot, 0.0));
+        painter.quad(fill(face, colour, 0.0));
+        if semitone.rem_euclid(12) == 0 {
+            let name = kudelma_core::note_text(semitone as f32 / SEMITONES);
+            let at = Point::new(left - style::SPACE_SMALL, layout.y(semitone as f32));
+            text(painter, &name, at, Align::Right, style::TEXT_DIM, layout.keys);
+        }
+    }
+}
+
+/// The ruler: a number at each bar, and at each beat where there is room.
+fn ruler(phrase: &Phrase, layout: &Layout, bounds: Rect, painter: &mut dyn TextPainter) {
+    let whole = Rect::new(bounds.position(), Size::new(bounds.width, layout.ruler.height));
+    painter.quad(fill(whole, style::DOCK_FILL, 0.0));
+    let (bar, beat) = (phrase.bar(), phrase.beat());
+    let room = style::DOCK.number_apart;
+    let beats = (beat * layout.per_quarter() >= room).then_some(beat);
+    let step = beats.unwrap_or_else(|| {
+        // Every bar, or every 2nd, 4th, 8th.
+        let mut bars = bar;
+        while bars * layout.per_quarter() < room {
+            bars *= 2.0;
+        }
+        bars
+    });
+    for at in every(layout, step) {
+        let time = at as f32 * step;
+        let bars = (time / bar + 1e-3).floor();
+        let beat = ((time - bars * bar) / beat).round();
+        let words = if beat == 0.0 {
+            format!("{}", bars + 1.0)
+        } else {
+            format!("{}.{}", bars + 1.0, beat + 1.0)
+        };
+        let colour = if beat == 0.0 { style::TEXT } else { style::TEXT_DIM };
+        let x = layout.x(time);
+        let height = if beat == 0.0 {
+            layout.ruler.height
+        } else {
+            layout.ruler.height * 0.4
+        };
+        let tick = Rect::new(
+            Point::new(x.round(), layout.ruler.y + layout.ruler.height - height),
+            Size::new(style::RULE, height),
+        );
+        painter.quad(fill(tick, style::EDGE, 0.0));
+        let at = Point::new(x + style::SPACE_SMALL, layout.ruler.center_y());
+        text(painter, &words, at, Align::Left, colour, layout.ruler);
+    }
+}
