@@ -81,6 +81,7 @@ const fn bits_face(outputs: bool) -> FaceSpec {
             words: LampWords::Code,
             off: None,
             names: false,
+            arrow: None,
         }),
     }
 }

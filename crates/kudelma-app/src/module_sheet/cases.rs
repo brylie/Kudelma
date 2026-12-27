@@ -238,6 +238,7 @@ impl Case {
     }
 }
 
+mod logic_tools;
 mod notes;
 mod read_outs;
 
@@ -248,6 +249,7 @@ use kudelma_modules::{
     acoustic, chaos, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, mix,
     note, osc, phase, pitch, rand, route, seq, time, transport, voice,
 };
+use logic_tools::{MEMORY, SHIFT_REGISTER, STATE_MACHINE};
 use read_outs::{RESONANT_BODY, STUTTER};
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
@@ -820,7 +822,7 @@ const REMAP: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 72] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 75] = [
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),
@@ -854,6 +856,9 @@ const OWN: [(&ModuleDescriptor, &[Case]); 72] = [
     (&gate::AUTOMATON, GROWING_PATTERN),
     (&logic::COUNTER, COUNTER),
     (&logic::DIVIDE, DIVIDE),
+    (&logic::MEMORY, MEMORY),
+    (&logic::SHIFT_REGISTER, SHIFT_REGISTER),
+    (&logic::STATE_MACHINE, STATE_MACHINE),
     (&eq::EQ, EQ),
     (&fx::delay::DELAY, DELAY),
     (&fx::ring::RING, RING_MODULATOR),

@@ -77,7 +77,7 @@ fn high_columns_join_into_runs() {
 #[test]
 fn every_look_draws_in_its_colour() {
     let (mut segments, mut fills) = (Vec::new(), Vec::new());
-    geometry(area(), &trace(), &DARK, &mut segments, &mut fills);
+    geometry((area(), false), &trace(), &DARK, &mut segments, &mut fills);
     let colours: Vec<[f32; 4]> = segments.iter().map(|s| s.colour()).collect();
     assert!(colours.contains(&packed(DARK.trace_faint(SignalRole::Modulation))));
     assert!(colours.contains(&packed(DARK.signal(SignalRole::Modulation))));
@@ -101,7 +101,7 @@ fn a_short_pulse_still_shows() {
         ..Default::default()
     };
     let (mut segments, mut fills) = (Vec::new(), Vec::new());
-    geometry(area(), &t, &DARK, &mut segments, &mut fills);
+    geometry((area(), false), &t, &DARK, &mut segments, &mut fills);
     assert_eq!(fills.len(), 1);
     assert!(fills[0].rect()[2] >= DARK.faces.trace.lane_min);
 }
@@ -117,7 +117,7 @@ fn a_repeated_point_draws_nothing() {
         ..Default::default()
     };
     let (mut segments, mut fills) = (Vec::new(), Vec::new());
-    geometry(area(), &t, &DARK, &mut segments, &mut fills);
+    geometry((area(), false), &t, &DARK, &mut segments, &mut fills);
     assert_eq!(segments.len(), 1);
 }
 
@@ -135,7 +135,7 @@ fn an_edge_close_to_its_threshold_draws_nothing() {
             ..Default::default()
         };
         let (mut segments, mut fills) = (Vec::new(), Vec::new());
-        geometry(area(), &trace, &DARK, &mut segments, &mut fills);
+        geometry((area(), false), &trace, &DARK, &mut segments, &mut fills);
         segments.len()
     };
     // The plot is 80 high, so 0.05 is 2 px off and 0.5 is 20 px.
@@ -156,8 +156,45 @@ fn a_short_pulse_at_the_end_stays_in_the_lane() {
         ..Default::default()
     };
     let (mut segments, mut fills) = (Vec::new(), Vec::new());
-    geometry(area(), &t, &DARK, &mut segments, &mut fills);
+    geometry((area(), false), &t, &DARK, &mut segments, &mut fills);
     let [x, _, w, _] = fills[0].rect();
     assert!((w - DARK.faces.trace.lane_min).abs() < 1e-3, "{w}");
     assert!(x + w <= area().x + area().width + 1e-3, "{x} + {w}");
+}
+
+/// Gates alone share the height, each in a lane right of its name, and light
+/// where they are high. At the Reduced step the output keeps its own place
+/// (module-faces.md, Gates alone).
+#[test]
+fn gates_alone_share_the_height() {
+    let gate = |points: Vec<[f32; 2]>| TracePath {
+        points,
+        look: PathLook::Lane(SignalRole::Gate),
+    };
+    let mut t = Trace {
+        paths: vec![
+            gate(vec![[0.0, 0.0], [0.5, 1.0], [0.75, 0.0]]),
+            gate(vec![[0.0, 0.0]]),
+            gate(vec![[0.0, 1.0]]),
+        ],
+        now: vec![crate::trace::LineNow::default(); 3],
+        ..Default::default()
+    };
+    let lanes = |t: &Trace| {
+        let (mut segments, mut fills) = (Vec::new(), Vec::new());
+        geometry((area(), true), t, &DARK, &mut segments, &mut fills);
+        (segments.len(), fills)
+    };
+    let (bases, fills) = lanes(&t);
+    assert_eq!((bases, fills.len()), (3, 2), "the second lane is empty");
+    let lane = |i| stacked(area(), (i, 3), &DARK).1;
+    let left = DARK.faces.trace.names;
+    assert_eq!([lane(0).x, lane(0).width], [left, 160.0 - left]);
+    assert!((lane(2).center_y() - 80.0 * 5.0 / 6.0).abs() < 1e-3);
+    let out = Shape::new(lane(2), 0.0, DARK.signal(SignalRole::Gate), Color::TRANSPARENT, 0.0);
+    let quad = |shape: &Shape| (shape.rect(), shape.fill());
+    assert_eq!(quad(&fills[1]), quad(&out));
+    t.paths.drain(..2);
+    let alone: Vec<_> = lanes(&t).1.iter().map(quad).collect();
+    assert_eq!(alone, [quad(&out)], "Out alone, in its own place");
 }

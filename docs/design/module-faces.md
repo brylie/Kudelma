@@ -1208,7 +1208,7 @@ Clock Divide draws the group it counts as a count of steps does, and shows the o
 
 ### The lamp column
 
-**Status:** Agreed. Brylie decided that routing modules show what they route now as cells on the tile, with no history lanes (2026-12-18, overhaul entry 5), and chose the column beside the jacks over a row with threads (2026-12-21). Its colours, its cell size, no handles, and no slot past the count are the module designer's answers (2026-12-21); a column lit by a mask, for the Bits pair, the State Machine's lamps, and the key column for Notes to Gates are the module designer's answers (2026-12-22). A column lit by a gate mask, a fixed group that keeps its names, and no slot for an input with no cable are the module designer's and the navigator's answers for Logic (2026-12-24), whose two inputs Brylie chose. Built for Step Select, the Selector, the Distributor, State Machine, Number to Bits, Bits to Number, Notes to Gates, and Logic. Code: `FaceDraw::Lamps` in `kudelma-core`, `kudelma-canvas/src/face/lamps.rs`, `kudelma-app/src/faces/lamps.rs`.
+**Status:** Agreed. Brylie decided that routing modules show what they route now as cells on the tile, with no history lanes (2026-12-18, overhaul entry 5), and chose the column beside the jacks over a row with threads (2026-12-21). Its colours, its cell size, no handles, and no slot past the count are the module designer's answers (2026-12-21); a column lit by a mask, for the Bits pair, the State Machine's lamps, and the key column for Notes to Gates are the module designer's answers (2026-12-22). A column lit by a gate mask, a fixed group that keeps its names, and no slot for an input with no cable are the module designer's and the navigator's answers for Logic (2026-12-24), whose two inputs Brylie chose. Built for Step Select, the Selector, the Distributor, State Machine, Number to Bits, Bits to Number, Notes to Gates, Logic, Voice Split, and Shift Register. Code: `FaceDraw::Lamps` in `kudelma-core`, `kudelma-canvas/src/face/lamps.rs`, `kudelma-app/src/faces/lamps.rs`.
 
 A form of the Event lanes archetype for a module that routes one of several ports: a lamp beside each of those ports, lit for the one in use now. A player checks which way the signal goes, so the lamp stands by the jack it names.
 
@@ -1272,6 +1272,37 @@ A light may stand beside one output's jack (`Widget::light(..).beside(port)`) in
 - **Flashing.** A lamp is a small area (WCAG 2.2, SC 2.3.1). Even three lamps lit together are about 1,200 px², far under the 21,824 px² the criterion counts at a typical view.
 - **Built for** Memory's Out (`state`, a level), the Counter's Wrap (`wrapped`, a trigger), and State Machine's Changed (`changed`, a trigger); and, with batch 7b, the trigger lamps of Clock and Clock Divide (Trigger), Clock Quantise (Trigger, while Waiting stays on the panel), the Start and Reset Hub (Start, Stop, Reset), Repeater (Trigger), Phase Span (Trigger), Coupled Phases (Fire 1 to Fire 4, one lamp per jack, since each is its own output), Swept Sine (Done), Bounce (Bounce), Drifting Cells (Cross), Attractor and Chaos Steps (Step), and Escape-Time Fractal (Escape); and the level lamps of Clock to Phase (Running) and the hub's Run, which has its own `run` display. Each panel loses the widget it held, and is laid out again with its rows centred. Phase Span's panel is 2 units wider, so "Bar number" is not cut beside the lamp. And the gate lamps, of the Gate kind: Gate Shaper (Gate), Key State (Held and Any), MIDI Note, Voice Assigner, and Arpeggiator (Gate, lit while any voice's gate is high), and Envelope Follower (Gate), and Logic (Out). Chord's gate light stays on the panel, since it names four states ("Lane is empty", "Waiting for play", "Off", "On") and a lamp only says on or off.
 - **A light that stays on the panel.** A light that does not say "this output is on now" keeps its own place: Clock Quantise's Waiting, as no output is high while an event waits, and Audio In's Active, whose output is audio.
+
+#### Levels in the lamps
+
+**Status:** Agreed (2026-12-26, [#1352](https://github.com/brylie/Kudelma/issues/1352)).
+
+**Code:** `LampLit::Levels` in `kudelma-core`, `face/lamps.rs` in `kudelma-canvas`, `faces/lamps.rs` in `kudelma-app`.
+
+Shift Register draws a lamp beside the jack of each of its first eight stages, filled by what that stage sends now. *Why:* a gate or a value goes down the chain by one jack at each trigger, and a player sees it go.
+
+- **The fill** is as high as the value: from the bottom up above 0, and from the top down under 0, in the same colour. At 1 and at -1 the lamp is full, and it stays full past them. At 0 it is the empty slot. In Gates mode a stage is 1 or 0, so its lamp is on or off.
+- **After the end of the loop** the lamps are dimmer, `faces.lamp.past` of the light's strength. *Why not dark:* every stage moves on each trigger and sends to its jack, whatever Length is, so those stages are later copies of the loop. When Source is Input there is no loop, and every lamp has its full strength.
+- **The loop** is [an arrow](#the-arrow-in-a-lamp-column) from its last stage to stage 1.
+- **Where it comes from.** Eight Level displays, `stage1` to `stage8`, one for each lamp.
+- **Screen reader.** "Shift Register lamp column. 8 stages shown. Stage 5 feeds stage 1. Stages 1 to 8: 1, 0, 1, 1, 0, 0, 1, 0." A value that is not whole has two decimals.
+
+#### The arrow in a lamp column
+
+**Status:** Agreed (2026-12-26, [#1352](https://github.com/brylie/Kudelma/issues/1352)).
+
+**Code:** `LampsArrow` in `kudelma-core`, `LampArrow` in `face/lamps.rs` in `kudelma-canvas`.
+
+An arrow beside a lamp column goes from one lamp to another. It stands inward of the cells and of their ports' names, `faces.lamp.arrow` (12 px) wide, in `surfaces.text_dim`: out from its first row, along the column, and back in to its tip. It is not a handle, and nothing on it can be dragged.
+
+- **State Machine: the last move.** The arrow goes from the state that the machine left to the state it is in, with the event's name beside the middle of it, as "Event 2". *Why only the last move:* all the moves of eight states and four events would be a net that nobody can read.
+  - It stays until the next move. It goes away on a reset, since a reset is not a move. Before the first move there is none.
+  - An event that stays, or that goes to the state the machine is in, does not change it.
+  - Every other move is in the hover text of the state's output: "From here, Event 1 goes to State 3, Event 3 goes to State 1." The inspector and the screen reader say the same.
+  - It comes from the `last_move` display, one number for the event and the two states, so the three always belong together. With reduced motion it changes as the lamps do, at most every 250 ms.
+- **Shift Register: the loop.** The arrow goes from the loop's last stage to stage 1. When Length is more than 8, that stage has no lamp, so the arrow comes from under the last one, with the stage's number beside it, as "16". When Source is Input there is no arrow. It follows Length as it is set.
+- **Reduced zoom (68%).** The arrow stays, and its word goes.
+- **Screen reader.** "State 6. Event 2 moved it from state 3."
 
 #### Voice numbers in the lamps
 
@@ -1581,6 +1612,19 @@ A time trace draws the last 2 seconds of a module's signals, newest at the right
   The live values change at most every 250 ms, never through a live region; S reads the whole line.
 - **Not built yet.** The "+1" and "−1" labels at the plot's ends and the "voice 1" label on the plot; the white dot at the output's newest value; Slew's longer window, from 2, 5, and 20 s by its longest time; and the other modules of the archetype row.
 
+#### Gates alone
+
+**Status:** Agreed (2026-12-26, [#1352](https://github.com/brylie/Kudelma/issues/1352)). Code: `TraceDraw::is_lanes` in `kudelma-core`, `stacked` in `kudelma-canvas/src/face/time_trace.rs`.
+
+A time trace whose lines are all gates has no plot. Each gate has a lane of its own, one over another, and the lanes share the height evenly. Memory's face draws its two inputs over Out, so a player sees which edge turned Out on, and which turned it off.
+
+- **The names** stand at the left, outside the lanes, in `surfaces.text_dim`. An input has the name its jack has now: Set and Reset, Toggle and Reset, or Data and Clock. *Why the jacks' names:* a player finds the cable that made the edge.
+- **A pulse one sample long** still shows, at least `faces.trace.lane_min` (2 px) wide.
+- **An input with no cable** has an empty lane, as its normal is 0.
+- **The State light** stays beside Out. It says what the module remembers now, and it shows when the picture does not, at a small zoom.
+- **Reduced motion, reduced zoom, and silence** are those of every time trace. At the reduced zoom Out alone is drawn, in its own place.
+- **Screen reader.** "Memory time trace, Toggle. Toggle, Reset and Out over the last 2 seconds. Toggle low, rose once in the last 2 seconds."
+
 ### The split face
 
 **Status:** Implemented for the Ring Modulator, for Brylie's first look ([#1350](https://github.com/brylie/Kudelma/issues/1350)). Code: `FaceDraw::Split` and `SplitDraw` in `kudelma-core`, `kudelma-canvas/src/face/split.rs`, `kudelma-app/src/faces/split.rs`.
@@ -1735,6 +1779,7 @@ M2.5, for each face it builds:
 - [x] With more than one voice on its inputs, a face shows voice 1, with one dot labelled "voice 1" (test). Done with #947. On the number line its probes read voice 1, and the label sits beside the output's dot, an inner tick label it covers hidden and an end label never (`a_number_line_with_more_than_one_voice_says_voice_1`, `a_polyphonic_number_line_says_voice_1`, `the_voice_label_sits_beside_the_dot_and_never_hides_an_end_label`). On a phase ring the label sits beside the output's hand, clear of the rings (`a_ring_with_more_than_one_voice_says_voice_1`, `a_polyphonic_ring_says_voice_1`, `a_rings_voice_label_sits_beside_its_output_hand_clear_of_the_rings`).
 - [x] Note Split's band goes from its lowest to its highest note, and each end stops on whole notes (`a_note_range_spans_its_ends_and_stops_on_notes`). The last note's dot is filled at Gate and hollow at Rest, and the words say why (`a_note_range_says_where_the_note_went`). The module reports the route at the gate's rise and keeps it after the fall (`the_face_reads_the_last_note_and_why`).
 - [x] Melody Chain's keyboard shows the range from Lowest to the end of Span with a handle on each end, and the note now's key (`a_chains_keyboard_shows_its_range`). A range past C7 keeps its handle at the edge, without stops (`a_range_past_the_keyboard_stands_at_its_edge`).
+- [x] Memory draws its two inputs and Out in a lane each, named as the jacks are in each mode (`the_lanes_of_memory_have_the_jacks_names`, `gates_alone_share_the_height`).
 - [x] Remap draws two bands on one scale, the input's from In low to In high and the output's from Out low to Out high, with a handle on each end; crossed ends flip a band; the scale holds still while an end moves; its spoken line says its four ends, then its input and output. Tests: `remaps_bands_run_between_its_own_ends`, `remaps_scale_holds_still_while_an_end_moves`, `the_number_lines_have_exactly_their_handles`, `each_number_line_says_its_line`, `the_built_faces_match_their_archetype`.
 - [x] A number on a face keeps its width as its value changes, and a value that can be negative shows its sign (test on the paint list). Implemented with #946: `a_readouts_number_keeps_its_place`, `tabular_figures_give_every_digit_one_width`, `each_face_says_its_line` (dB with its sign).
 - [x] The table of built modules for each face matches the archetype each descriptor names (registry test). Implemented with #946: `the_built_faces_match_their_archetype`.
@@ -1783,6 +1828,9 @@ The lamp column, with batch 5 of the module overhaul (Agreed):
 - [x] The sheet shows a lit and an unlit natural side by side in the three colour-vision views (by hand, on the batch 6c sheets, the module designer).
 - [x] State Machine lights the cell of its state and says "State 2." (`state_machine_lights_its_state`).
 - [x] With full motion the lit cell moves with each step, held at least 100 ms; with reduced motion it moves only at a 250 ms step (headless test through the light thread's tracker: `with_reduced_motion_the_lamps_step_every_250_ms`).
+- [x] State Machine's last move is an arrow with the event's name. It stays until the next one and goes on a reset (`it_shows_the_last_move`, `state_machine_shows_its_last_move`), and each state's output says where its events go (`a_state_says_where_its_events_go`).
+- [x] Shift Register fills its lamps by its stages' values, dims the ones after the loop, and its arrow closes the loop (`the_lamps_show_what_the_stages_send`, `a_level_fills_its_cell_by_its_value`, `shift_register_shows_its_stages_and_its_loop`).
+- [x] An arrow stands clear of the cells and the names (`the_arrow_stands_clear_of_the_names`).
 - [ ] Manual check, in the pull request: with VoiceOver, the face is one stop, its line says the lit port, and the ports keep their own names.
 
 A lamp beside one jack, with batch 7 of the module overhaul (Agreed):

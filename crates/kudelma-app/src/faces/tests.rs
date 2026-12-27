@@ -623,14 +623,17 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         faces[8], 7,
         "the LFO, Phase Mirror, the Oscillator, the Additive, Wavetable, Subharmonic, and Bit Reducer"
     );
-    assert_eq!(faces[9], 5, "Compare, Slew, Sample and Hold, Random, and Multiply");
+    assert_eq!(
+        faces[9], 6,
+        "Compare, Slew, Sample and Hold, Random, Multiply, and Memory"
+    );
     assert_eq!(faces[10], 3, "the Dynamics, the Drive, and the Wave Shaper");
     assert_eq!(faces[18], 1, "the Ring Modulator");
     assert_eq!(faces[19], 1, "Noise");
     assert_eq!(faces[20], 1, "the Swept Sine");
     assert_eq!(
-        faces[11], 9,
-        "Step Select, the Selector, the Distributor, State Machine, Number to Bits, Bits to Number, Notes to Gates, Logic, and Voice Split"
+        faces[11], 10,
+        "Step Select, the Selector, the Distributor, Shift Register, State Machine, Number to Bits, Bits to Number, Notes to Gates, Logic, and Voice Split"
     );
     assert_eq!(faces[24], 1, "Stutter");
     assert_eq!(

@@ -73,6 +73,30 @@ impl CanvasModel<'_> {
         }
     }
 
+    /// The names of a time trace's gates, each at the left of its lane in
+    /// `area`, which its trace is drawn in (module-faces.md, Gates alone).
+    pub(super) fn paint_lane_names(
+        &self,
+        names: &[&'static str],
+        area: Rect,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        for (i, name) in names.iter().enumerate() {
+            let (at, lane) = crate::face::time_trace::stacked(area, (i, names.len()), self.style);
+            painter.text(&one_line(
+                name,
+                label_px,
+                (lane.x - at.x) * zoom,
+                Align::Left,
+                to_screen(at),
+                self.style.surfaces.text_dim,
+                clip,
+            ));
+        }
+    }
+
     /// The words of a table's waves, in the row under them: which wave plays
     /// at the left, and the table's name at the right (module-faces.md, A
     /// table's waves).
@@ -323,6 +347,24 @@ impl CanvasModel<'_> {
                 colour,
                 clip,
             ));
+        }
+    }
+
+    /// The word beside a lamp column's arrow (module-faces.md, The arrow in
+    /// a lamp column).
+    pub(super) fn paint_lamp_arrow(
+        &self,
+        picture: &crate::face::lamps::LampPicture,
+        live: Option<&crate::face::lamps::LampsLive>,
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        if let Some((word, at)) = crate::face::lamps::arrow_word(layout, picture, live, self.style) {
+            let room = crate::text_width(word, self.style.canvas.text.label) * 2.0 * zoom;
+            let dim = self.style.surfaces.text_dim;
+            painter.text(&one_line(word, label_px, room, Align::Right, to_screen(at), dim, clip));
         }
     }
 

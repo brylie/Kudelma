@@ -28,7 +28,7 @@ mod voices;
 pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
 pub use fan::{FanDraw, VoiceFan};
 pub use fork::ForkDraw;
-pub use lamps::{LampCells, LampLit, LampWords, LampsDraw};
+pub use lamps::{LampCells, LampLit, LampWords, LampsArrow, LampsDraw};
 pub use note_range::{NoteRangeDraw, NoteRoute};
 pub use notes::{NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput};
 pub use parts::{MAX_PARTS, PartCells, PartsDraw};

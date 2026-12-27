@@ -13,8 +13,12 @@ use kudelma_core::{FaceSpec, ModuleDescriptor, Node, SignalType, TRACE_SECONDS, 
 pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceValue {
     use std::hash::{Hash, Hasher};
     let mut parts = vec![format!("{}.", super::name(d, face, &node.params))];
+    let mut picture = FacePicture::TimeTrace;
     if let Some(draw) = face.time_trace() {
-        parts.extend(lines_words(d, draw.lines));
+        parts.extend(lines_words(d, draw.lines, &node.params));
+        if draw.is_lanes() {
+            picture = FacePicture::GateLanes(draw.lines.iter().map(|l| label(d, l.from, &node.params)).collect());
+        }
     }
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     parts.hash(&mut hasher);
@@ -22,21 +26,25 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
         line: parts.join(" "),
         key: hasher.finish(),
         parts,
-        picture: FacePicture::TimeTrace,
+        picture,
         ..FaceValue::default()
     }
 }
 
+/// The label of a line's port, as the tile shows it: an input's can depend
+/// on a choice in `params`, as Memory's do on its mode.
+fn label(d: &ModuleDescriptor, from: TraceFrom, params: &[f32]) -> &'static str {
+    let label = match from {
+        TraceFrom::Input(name) => (d.inputs.iter().position(|p| p.name == name)).map(|i| d.input_label(i, params)),
+        TraceFrom::Output(name) => d.outputs.iter().find(|p| p.name == name).map(|p| p.label),
+    };
+    label.unwrap_or(from.port())
+}
+
 /// What the lines show, by their ports' labels: the plot's lines over the
 /// time the trace spans, then the lane's under them, each a sentence.
-pub(crate) fn lines_words(d: &ModuleDescriptor, lines: &[TraceLine]) -> Vec<String> {
-    let label = |from: TraceFrom| {
-        let label = match from {
-            TraceFrom::Input(name) => d.inputs.iter().find(|p| p.name == name).map(|p| p.label),
-            TraceFrom::Output(name) => d.outputs.iter().find(|p| p.name == name).map(|p| p.label),
-        };
-        label.unwrap_or(from.port())
-    };
+pub(crate) fn lines_words(d: &ModuleDescriptor, lines: &[TraceLine], params: &[f32]) -> Vec<String> {
+    let label = |from: TraceFrom| label(d, from, params);
     let join = |names: Vec<&str>| match names.as_slice() {
         [] => String::new(),
         [one] => (*one).to_string(),
@@ -50,7 +58,11 @@ pub(crate) fn lines_words(d: &ModuleDescriptor, lines: &[TraceLine]) -> Vec<Stri
     }
     if !lane.is_empty() {
         let names = join(lane.iter().map(|line| label(line.from)).collect());
-        words.push(format!("{names} under them."));
+        words.push(if plot.is_empty() {
+            format!("{names} over the last {TRACE_SECONDS} seconds.")
+        } else {
+            format!("{names} under them.")
+        });
     }
     words
 }
@@ -70,6 +82,7 @@ pub(crate) fn live_words(
     lines: &[TraceLine],
     now: &[LineNow],
     adds: &[Option<f32>],
+    params: &[f32],
 ) -> Vec<String> {
     let port = |from: TraceFrom| match from {
         TraceFrom::Input(name) => d.inputs.iter().find(|p| p.name == name),
@@ -97,7 +110,7 @@ pub(crate) fn live_words(
             };
             lanes.push(format!(
                 "{} {state}, {rose} in the last {TRACE_SECONDS} seconds.",
-                port.label
+                label(d, line.from, params)
             ));
         } else if port.signal == SignalType::Audio {
             if let Some(peak) = now.peak {

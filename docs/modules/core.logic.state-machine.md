@@ -76,7 +76,7 @@ Moves between numbered states when an event rises, by a table of moves, with one
 
 ## Panel
 
-6 by 3 grid units.
+9 by 3 grid units.
 
 - Lamp column face
 - Number: **States** (`states`)
@@ -87,6 +87,8 @@ Moves between numbered states when an event rises, by a table of moves, with one
 ## When to use it
 
 Use State Machine to move a patch between sections on events: intro, verse, and ending, or the moods of a generative piece. Each state has a gate out, high while the machine is in it. Each event has a move from each state, set in the inspector: Stay, or a state to go to. At first, event 1 steps through the states in turn and back to State 1.
+
+The arrow beside the lamps shows the last move, with the event that made it. Point at a state's output to read where each event goes from there.
 
 Only one move happens per frame: when two events rise together, the first in order with a move other than Stay takes the frame. A move to the current state still takes the frame, but does not fire Changed. Changed fires on each move to another state. Reset goes back to State 1 without firing Changed. To make a move that only counts sometimes, patch a Logic module set to AND between an event and a gate, so "go to the ending" counts only while a loop is done. The State output reads the state as a count, so Step Select with as many steps follows it.
 

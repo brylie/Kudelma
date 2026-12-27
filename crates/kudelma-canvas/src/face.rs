@@ -194,6 +194,9 @@ pub enum Archetype {
         /// True when a gate is lit in a lane under the plot, which makes
         /// the face taller at its smallest.
         lane: bool,
+        /// True when every line is a gate, each in a lane of its own with
+        /// its name at the left, and there is no plot.
+        stacked: bool,
     },
     /// An example tone and the difference and the sum it splits into
     /// (module-faces.md, The split face).
@@ -250,8 +253,8 @@ impl Archetype {
             Self::Parts { .. } => [DARK.faces.parts.width, DARK.faces.parts.height],
             Self::Waveform | Self::Sweep => DARK.faces.min.waveform,
             Self::Notes => DARK.faces.min.notes,
-            Self::TimeTrace { lane: false } => DARK.faces.min.time_trace,
-            Self::TimeTrace { lane: true } => DARK.faces.min.time_trace_lane,
+            Self::TimeTrace { lane: false, .. } => DARK.faces.min.time_trace,
+            Self::TimeTrace { lane: true, .. } => DARK.faces.min.time_trace_lane,
             Self::StateSpace { .. } => [DARK.faces.min.state_space; 2],
             Self::Splits => DARK.faces.min.splits,
             Self::Slice => DARK.faces.min.slice,
@@ -550,6 +553,9 @@ pub enum FacePicture {
     /// A time trace: its lines, lane, and marks are all in its trace, drawn
     /// in the trace buffer, so the still picture is the well alone.
     TimeTrace,
+    /// A time trace of gates alone: each lane's name, from the top. Its
+    /// lanes are in its trace.
+    GateLanes(Vec<&'static str>),
     /// A split face's axis, stems, and names.
     Split(split::SplitPicture),
     /// A slopes face's other lines and its words.
@@ -964,7 +970,7 @@ pub(crate) fn build(
         FacePicture::Fan(picture) => {
             fan::build(layout, picture, style, &mut Picture { shapes, lines, over });
         }
-        FacePicture::TimeTrace | FacePicture::Slice => {}
+        FacePicture::TimeTrace | FacePicture::GateLanes(_) | FacePicture::Slice => {}
         FacePicture::Stems(_) => stems::build(layout, full, style, shapes),
         FacePicture::Sweep(picture) => {
             sweep::build(layout, value, picture, style, &mut Picture { shapes, lines, over });

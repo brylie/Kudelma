@@ -45,11 +45,11 @@ Passes gates or values down a chain of stages on each trigger, and adds the firs
 
 ## Panel
 
-17 by 7 grid units.
+10 by 7 grid units.
 
-- Readout: **Stages** (`stages`): Stages 1 to 8: as bits, stage 1 first, in Gates mode, and as the stepped value in Values mode.
-- Knob: **Change** (`change`)
+- Lamp column face
 - Two-way box: **Mode** (`mode`)
+- Knob: **Change** (`change`)
 - Two-way box: **Source** (`source`)
 - Number: **Length** (`length`)
 
@@ -58,6 +58,8 @@ Passes gates or values down a chain of stages on each trigger, and adds the firs
 ## When to use it
 
 Use Shift Register for patterns that repeat and slowly change. When Source is Loop, the last stage of the loop, set by Length, feeds the first again, so with Change at 0 the first Length stages repeat for ever. Turn Change up a little and the pattern changes now and then as it comes round; at 100% in Gates mode it inverts each time round. When Source is Input, stage 1 takes the input on each clock, so each output is the input one clock later than the one before it.
+
+The lamp beside each jack shows what that stage sends: the fuller the lamp, the higher the value. A value under 0 fills its lamp from the top. The arrow shows where the loop closes, and the stages after it are dimmer.
 
 In Gates mode each stage is high or low; Stepped reads the first eight stages as one number, which makes a stepped melody from a gate pattern. In Values mode each stage holds a value: the seed and the changes on the way round give values from 0 to 1, and Source set to Input takes the input as it is. In Loop the stages start from the seed, so a loop plays from the first clock. In Input mode they start with the input's value, so a line passed along starts with its own notes. Reset starts them again either way.
 

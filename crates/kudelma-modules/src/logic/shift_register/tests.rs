@@ -401,3 +401,19 @@ fn seeded_values(seed: f32) -> [f32; STAGES] {
     play(&mut module, &[0.0], &[0.0], &[0.0]);
     module.stages
 }
+
+/// Each of the first eight stages is shown as what its output sends, past
+/// the end of the loop too (module-faces.md, Levels in the lamps).
+#[test]
+fn the_lamps_show_what_the_stages_send() {
+    for mode in [0.0, 1.0] {
+        let mut m = register(&[(ShiftRegister::MODE, mode), (ShiftRegister::LENGTH, 3.0)]);
+        let clock = clocks(5);
+        let still = vec![0.0; clock.len()];
+        let outs = play(&mut m, &still, &clock, &still);
+        let mut shown = [0.0; OUTPUTS];
+        m.displays(&mut shown);
+        let sent: Vec<f32> = outs.iter().take(OUTPUTS).map(|out| out[out.len() - 1]).collect();
+        assert_eq!(shown.as_slice(), sent, "mode {mode}");
+    }
+}

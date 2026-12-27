@@ -613,6 +613,7 @@ impl CanvasModel<'_> {
                         .or_else(|| values.lamps_live(module.id, widget));
                     self.paint_key_names(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
                     self.paint_lamp_voices(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
+                    self.paint_lamp_arrow(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
                 // Each voice's number and what goes to the output
                 // (module-faces.md, The voice cells).
@@ -640,6 +641,9 @@ impl CanvasModel<'_> {
                 }
                 crate::face::FacePicture::Stems(picture) => {
                     self.paint_beside_readout(&picture.beside, &layout, (label_px, zoom, clip), to_screen, painter);
+                }
+                crate::face::FacePicture::GateLanes(names) => {
+                    self.paint_lane_names(names, plot, (label_px, zoom, clip), to_screen, painter);
                 }
                 crate::face::FacePicture::Response
                 | crate::face::FacePicture::TimeTrace
