@@ -22,6 +22,8 @@ mod boot;
 mod breadcrumb;
 mod browser;
 mod builtin;
+#[cfg(test)]
+mod cable_order_tests;
 mod cable_picker;
 mod canvas;
 mod canvas_events;
