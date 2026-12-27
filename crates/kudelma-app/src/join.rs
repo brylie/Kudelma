@@ -6,7 +6,7 @@
 use crate::App;
 use crate::canvas::canvas_id;
 use crate::scene::signal_role;
-use kudelma_canvas::{CanvasEvent, JOIN_ZOOM, JoinEvent, JoinOffer, PortRef};
+use kudelma_canvas::{CanvasEvent, JOIN_ZOOM, JoinEvent, JoinOffer, JoinPair, PortRef};
 use kudelma_core::roles::VOICE;
 use kudelma_core::{InputRef, JoinMark, JoinPort, ModuleId, OutputRef, RolePort, join_cables};
 use kudelma_patch::Tile;
@@ -65,6 +65,12 @@ fn mark_by_voice_names(jacks: &[(String, SignalRole)], marks: &mut [JoinMark]) {
     }
 }
 
+/// The modules that the cables of a pair leave and go into.
+struct JoinWay {
+    sources: BTreeSet<ModuleId>,
+    targets: BTreeSet<ModuleId>,
+}
+
 impl App {
     /// The cables a join makes from tile `from` to tile `to`, as pairs of
     /// an output's index and an input's. The one place that decides it: the
@@ -78,10 +84,18 @@ impl App {
             .into_iter()
             .map(|cable| (cable.output, cable.input))
             .collect();
-        if cables.is_empty() || self.join_closes_loop(from, to, &cables) {
+        let pair = JoinPair { from, to, cables };
+        if pair.cables.is_empty() || !self.join_together(std::slice::from_ref(&pair)) {
             return Vec::new();
         }
-        cables
+        pair.cables
+    }
+
+    /// True when the cables of all `pairs` can be made at once: none of them
+    /// closes a loop, by what is in the patch or by the others.
+    pub(crate) fn join_together(&self, pairs: &[JoinPair]) -> bool {
+        let ways: Vec<_> = pairs.iter().map(|pair| self.join_way(pair)).collect();
+        !ways.iter().any(|way| self.leads_back(way, &ways))
     }
 
     /// The outputs or the inputs of tile `id`, as a join sees them. None
@@ -177,28 +191,34 @@ impl App {
         }
     }
 
-    /// True when a signal that leaves `to` already comes back to `from`, by
-    /// cables or assignments, so these cables would close a loop. It reads
-    /// the whole graph, so a way round outside the sub-patch shown counts.
-    fn join_closes_loop(&self, from: u32, to: u32, cables: &[(usize, usize)]) -> bool {
+    /// The modules of the graph that the cables of `pair` leave, and those
+    /// they go into, through sub-patches.
+    fn join_way(&self, pair: &JoinPair) -> JoinWay {
         let session = &self.session;
         let graph = session.controller.graph();
         let end = |module, output, index| self.level_end(PortRef { module, output, index });
-        let sources: BTreeSet<ModuleId> = cables
-            .iter()
-            .filter_map(|&(output, _)| end(from, true, output))
+        let sources = (pair.cables.iter())
+            .filter_map(|&(output, _)| end(pair.from, true, output))
             .filter_map(|end| session.hierarchy.source_behind(graph, &session.level, &end))
             .map(|(id, _)| id)
             .collect();
-        let mut work: Vec<ModuleId> = cables
-            .iter()
-            .filter_map(|&(_, input)| end(to, false, input))
+        let targets = (pair.cables.iter())
+            .filter_map(|&(_, input)| end(pair.to, false, input))
             .flat_map(|end| session.hierarchy.inputs_behind(graph, &session.level, &end))
             .map(|(id, _)| id)
             .collect();
+        JoinWay { sources, targets }
+    }
+
+    /// True when a signal that goes along `way` comes back to its start, by
+    /// cables, by assignments, or along the other `ways`. It reads the
+    /// whole graph, so a way round outside the sub-patch shown counts.
+    fn leads_back(&self, way: &JoinWay, ways: &[JoinWay]) -> bool {
+        let graph = self.session.controller.graph();
+        let mut work: Vec<ModuleId> = way.targets.iter().copied().collect();
         let mut seen = BTreeSet::new();
         while let Some(id) = work.pop() {
-            if sources.contains(&id) {
+            if way.sources.contains(&id) {
                 return true;
             }
             if !seen.insert(id) {
@@ -212,19 +232,21 @@ impl App {
             );
             let assigned = graph.assignments().filter(|(_, assigned)| assigned.source.module == id);
             work.extend(assigned.map(|(_, assigned)| assigned.target));
+            let new = ways.iter().filter(|way| way.sources.contains(&id));
+            work.extend(new.flat_map(|way| way.targets.iter().copied()));
         }
         false
     }
 
     /// The names of the inputs a join fills: "Pitch, Gate, Velocity".
-    fn join_parts(&self, offer: &JoinOffer) -> String {
+    fn join_parts(&self, pair: &JoinPair) -> String {
         let structure = &self.session.patch_map.structure;
-        let labels: Vec<&str> = offer
+        let labels: Vec<&str> = pair
             .cables
             .iter()
             .map(|&(_, index)| {
                 structure.port_label(PortRef {
-                    module: offer.to,
+                    module: pair.to,
                     output: false,
                     index,
                 })
@@ -234,11 +256,16 @@ impl App {
     }
 
     /// What a join does, after its verb: "Chord Sequencer to Arpeggiator:
-    /// Pitch, Gate, Velocity".
+    /// Pitch, Gate, Velocity". Two sides have "; " between them.
     fn join_words(&self, offer: &JoinOffer) -> String {
         let structure = &self.session.patch_map.structure;
-        let (from, to) = (structure.name(offer.from), structure.name(offer.to));
-        format!("{from} to {to}: {}", self.join_parts(offer))
+        let words: Vec<String> = (offer.pairs.iter())
+            .map(|pair| {
+                let (from, to) = (structure.name(pair.from), structure.name(pair.to));
+                format!("{from} to {to}: {}", self.join_parts(pair))
+            })
+            .collect();
+        words.join("; ")
     }
 
     /// The name of the Join button while it shows.
@@ -287,11 +314,21 @@ impl App {
         match event {
             JoinEvent::Shown(offer) => {
                 if let Some(choice) = offer.choice {
-                    let name = self.session.patch_map.structure.name(choice.module);
-                    let parts = self.join_parts(&offer);
-                    let words = format!("{name}, {} of {}: {parts}", choice.place, choice.count);
+                    let place = format!("{} of {}", choice.place, choice.count);
+                    let words = match (choice.module, offer.pairs.as_slice()) {
+                        (Some(module), [pair]) => {
+                            let name = self.session.patch_map.structure.name(module);
+                            format!("{name}, {place}: {}", self.join_parts(pair))
+                        }
+                        _ => format!("Both sides, {place}: {}", self.join_words(&offer)),
+                    };
                     self.alerts.announce(words);
                 }
+                self.join.shown = Some(offer);
+            }
+            JoinEvent::Offered(offer) => {
+                let words = format!("Press J to join {}", self.join_words(&offer));
+                self.alerts.announce(words);
                 self.join.shown = Some(offer);
             }
             JoinEvent::Closed => {}
@@ -303,61 +340,76 @@ impl App {
     /// Makes the cables of `offer`, all or none, with one swap of the graph.
     fn make_join(&mut self, offer: &JoinOffer) {
         // The patch may have changed since the suggestion was drawn.
-        if self.join_check(offer.from, offer.to) != offer.cables {
+        let same = |pair: &JoinPair| self.join_check(pair.from, pair.to) == pair.cables;
+        if !offer.pairs.iter().all(same) || !self.join_together(&offer.pairs) {
             self.alerts.announce(NOTHING);
             return;
         }
         let words = self.join_words(offer);
         let graph = self.session.controller.graph();
-        let both_modules = [offer.from, offer.to]
-            .iter()
-            .all(|id| graph.node(ModuleId(*id)).is_some());
-        let made = if both_modules {
-            self.join_modules(offer)
-        } else {
-            self.join_through_hierarchy(offer)
+        let in_graph = |pair: &&JoinPair| {
+            let ends = [pair.from, pair.to];
+            ends.iter().all(|id| graph.node(ModuleId(*id)).is_some())
         };
-        if made && self.commit() {
-            for &(_, input) in &offer.cables {
-                self.note_patched(offer.to, input);
+        let (modules, others): (Vec<&JoinPair>, Vec<&JoinPair>) = offer.pairs.iter().partition(in_graph);
+        let Some(made) = self.join_modules(&modules) else {
+            return;
+        };
+        if !others.is_empty() && !self.join_through_hierarchy(&others) {
+            self.unplug(made);
+            return;
+        }
+        if self.commit() {
+            for pair in &offer.pairs {
+                for &(_, input) in &pair.cables {
+                    self.note_patched(pair.to, input);
+                }
             }
             self.alerts.announce(format!("Joined {words}"));
         }
     }
 
-    /// Adds the cables between two modules of the graph. A refusal takes
-    /// back those already made, and is in the status line.
-    fn join_modules(&mut self, offer: &JoinOffer) -> bool {
+    /// Adds the cables between modules of the graph, and returns the inputs
+    /// they go into. A refusal takes back those already made, and is in the
+    /// status line.
+    fn join_modules(&mut self, pairs: &[&JoinPair]) -> Option<Vec<InputRef>> {
         let mut made = Vec::new();
-        for &(output, input) in &offer.cables {
-            let from = OutputRef {
-                module: ModuleId(offer.from),
-                port: output,
-            };
-            let to = InputRef {
-                module: ModuleId(offer.to),
-                port: input,
-            };
-            if let Err(why) = self.session.controller.connect(from, to) {
-                for to in made {
-                    let _ = self.session.controller.disconnect(to);
+        for pair in pairs {
+            for &(output, input) in &pair.cables {
+                let from = OutputRef {
+                    module: ModuleId(pair.from),
+                    port: output,
+                };
+                let to = InputRef {
+                    module: ModuleId(pair.to),
+                    port: input,
+                };
+                if let Err(why) = self.session.controller.connect(from, to) {
+                    self.unplug(made);
+                    self.alerts.warn(why.to_string());
+                    return None;
                 }
-                self.alerts.warn(why.to_string());
-                return false;
+                made.push(to);
             }
-            made.push(to);
         }
-        true
+        Some(made)
+    }
+
+    /// Takes the cables into `made` out again, after a refusal.
+    fn unplug(&mut self, made: Vec<InputRef>) {
+        for to in made {
+            let _ = self.session.controller.disconnect(to);
+        }
     }
 
     /// Adds the cables where one end is a sub-patch or a port: records of
     /// the level, which the graph follows once.
-    fn join_through_hierarchy(&mut self, offer: &JoinOffer) -> bool {
+    fn join_through_hierarchy(&mut self, pairs: &[&JoinPair]) -> bool {
         let end = |module, output, index| self.level_end(PortRef { module, output, index });
-        let ends: Option<Vec<_>> = offer
-            .cables
+        let ends: Option<Vec<_>> = pairs
             .iter()
-            .map(|&(output, input)| end(offer.from, true, output).zip(end(offer.to, false, input)))
+            .flat_map(|pair| pair.cables.iter().map(move |cable| (pair, cable)))
+            .map(|(pair, &(output, input))| end(pair.from, true, output).zip(end(pair.to, false, input)))
             .collect();
         let Some(ends) = ends else {
             self.alerts.warn("Cannot connect: the port is gone".to_string());

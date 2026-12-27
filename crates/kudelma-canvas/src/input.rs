@@ -98,7 +98,7 @@ pub use grid_scroll::{ARROW_WAIT, REDUCED_SCROLL_STEP, SCROLL_STEP, SCROLLS_TAIL
 pub use icons::{
     BACK_IN, ICONS_MOVE, IconLine, IconMap, IconStep, IconTile, Side, icons_edge, line_points, tiles_edge,
 };
-pub use join::{JOIN_ZOOM, JoinChoice, JoinEvent, JoinOffer};
+pub use join::{JOIN_ZOOM, JoinChoice, JoinEvent, JoinOffer, JoinPair};
 pub use panel_edit::{EditEvent, EditGrab, EditItem, EditKind, PanelEdit, outline_dashes, panel_grip, panel_room};
 pub use reveal::GrownTile;
 use reveal::{animated, reveal_clear_of};

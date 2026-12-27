@@ -66,8 +66,9 @@ The FM feedback example above plays while a note is held. Some other patches pla
 | To do this | Do this |
 |---|---|
 | Connect two modules | Drag from an output (right edge of a tile) to an input (left edge), or the other way. |
-| Join two neighbours | Rest the pointer between two modules. The cables they could have show dashed. Click **Join** to make them. |
-| Join by keys | Select a module and press J. Left and Right choose another module, Enter joins, and Escape leaves. **Join…** in the module's right-click menu does the same. |
+| Join neighbours | Drag a module near others. The cables they could have show dashed, on both sides. Let go, and click **Join** to make them. A click on a module offers the same. |
+| Join across a gap | Rest the pointer between two modules, and click **Join**. |
+| Join by keys | Select a module and press J. If it has a neighbour on each side, the first choice joins both. Left and Right choose another module, Enter joins, and Escape leaves. **Join…** in the module's right-click menu does the same. |
 | Move or remove a cable | Drag it out of the input it feeds. Drop it on another input, or on empty canvas to remove it. |
 | Move modules | Drag a tile. Tiles snap to the grid. |
 | Select several modules | Shift-click tiles, or drag a box on empty canvas. Cmd/Ctrl+A selects all. |

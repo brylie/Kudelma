@@ -4434,6 +4434,59 @@
             "kind": "size"
           }
         }
+      },
+      "lift": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The room between it and the tile it stands beside.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "magnet": {
+        "$description": "How far a dragged tile reaches for a neighbour, in world units: between the tiles, and up or down between the ports.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 200, "unit": "px" },
+          "$description": "How far a dragged tile reaches for a neighbour, in world units: between the tiles, and up or down between the ports.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 200, "unit": "px" },
+          "$description": "How far a dragged tile reaches for a neighbour, in world units: between the tiles, and up or down between the ports.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "magnet_near": {
+        "$type": "dimension",
+        "$value": { "value": 100, "unit": "px" },
+        "$description": "How near a neighbour is when its cables show in full, in world units.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "faint": {
+        "$type": "number",
+        "$value": 0.35,
+        "$description": "How strongly the cables show at the edge of that range.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
       }
     },
     "typed_field": {

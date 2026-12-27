@@ -926,6 +926,16 @@ crate::group! {
         /// The least size of a port's name on screen at which a join is
         /// offered: a player reads what the cables are for.
         names: Size,
+        /// The room between it and the tile it stands beside.
+        lift: Spacing,
+        /// How far a dragged tile reaches for a neighbour, in world units:
+        /// between the tiles, and up or down between the ports.
+        magnet: [Size; 2],
+        /// How near a neighbour is when its cables show in full, in world
+        /// units.
+        magnet_near: Size,
+        /// How strongly the cables show at the edge of that range.
+        faint: Ratio,
     }
 }
 

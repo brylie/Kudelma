@@ -347,6 +347,10 @@ pub(crate) const CANVAS: Canvas = Canvas {
         gap: 24.0,
         reach: 20.0,
         names: 7.5,
+        lift: 6.0,
+        magnet: [200.0, 200.0],
+        magnet_near: 100.0,
+        faint: 0.35,
     },
     select: SelectPopup {
         row: 24.0,

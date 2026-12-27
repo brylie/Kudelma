@@ -70,6 +70,23 @@ impl TileDrag {
         }
     }
 
+    /// Where the tile `id` stands once its drag ends `by` from the start,
+    /// in the size it has in `scene` now.
+    pub(super) fn released(&self, scene: &Scene, id: u32, by: Vector) -> Option<Rect> {
+        let mut drag = self.clone();
+        drag.release(scene, &[id], by);
+        drag.stands(by)
+    }
+
+    /// Where the tile of a drag of one stands once it is let go, dragged by
+    /// `by`.
+    pub(super) fn stands(&self, by: Vector) -> Option<Rect> {
+        match self.moved(self.landing.unwrap_or(by)).as_slice() {
+            &[tile] => Some(tile),
+            _ => None,
+        }
+    }
+
     /// Where the tiles land, while they are over a place that is not free.
     pub(super) fn landing(&self) -> Vec<Rect> {
         self.landing.map(|by| self.moved(by)).unwrap_or_default()
