@@ -460,6 +460,7 @@ pub const COLOUR_USES: &[ColourUse] = &[
     colour("faces.chain.web", Use::Decoration, NONE),
     colour("faces.body.band", Use::Decoration, NONE),
     colour("faces.body.glow", Use::Decoration, NONE),
+    colour("faces.body.wood", Use::Decoration, NONE),
     // A played beat is also said by its place and the words under the row.
     colour("faces.bar.past", Use::Decoration, NONE),
     colour(
