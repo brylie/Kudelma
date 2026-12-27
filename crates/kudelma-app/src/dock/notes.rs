@@ -10,9 +10,10 @@ use super::Editor;
 use crate::App;
 use crate::alerts::CanvasHint;
 use crate::edits::{ArrowEvent, GridCell};
+use crate::faces::phrase;
 use fields::Field;
 use kudelma_canvas::TypedDraft;
-use kudelma_core::{DataKind, FaceDraw, ModuleId, Note, Notes, PhraseState, SlotData, TimeSignature};
+use kudelma_core::{ModuleId, Note, Notes, PhraseState, SlotData, TimeSignature};
 use kudelma_ui::paint::TextPainter;
 use kudelma_ui::{CustomEvent, CustomNodes, Moment, Out, Used};
 use kudelma_ui_core::{Cursor, IdKey, Rect};
@@ -231,6 +232,12 @@ pub(crate) enum Message {
 #[derive(Debug, Clone, PartialEq)]
 struct Phrase {
     module: ModuleId,
+    /// Which one of the module's phrases it is, from 0.
+    at: usize,
+    /// The data slot that holds its notes.
+    slot: usize,
+    /// The parameter that is its length.
+    length: usize,
     notes: Arc<Notes>,
     /// Its length in bars.
     bars: u32,
@@ -360,7 +367,7 @@ impl Editor for NoteEditor {
     }
 
     fn moves(&self, app: &App) -> bool {
-        app.phrase().is_some() && app.phrase_runs()
+        app.phrase().is_some() && app.module_runs()
     }
 }
 
@@ -381,36 +388,34 @@ impl App {
             .collect()
     }
 
-    /// The slot of `module` that holds the notes its face shows.
+    /// The slot of `module` that holds the notes that are edited: of its one
+    /// phrase, or of the edited one.
     pub(crate) fn note_slot(&self, module: u32) -> Option<usize> {
         let node = self.session.controller.graph().node(ModuleId(module))?;
-        let (_, face) = node.descriptor.face()?;
-        let FaceDraw::Phrase(draw) = face.draws else {
-            return None;
-        };
-        let slots = &node.descriptor.data;
-        slots
-            .iter()
-            .position(|slot| slot.name == draw.clip && matches!(slot.kind, DataKind::Notes))
+        let draw = phrase::draw_of(node.descriptor.face()?.1)?;
+        phrase::slot(&draw, node, self.edited_phrase(module))
     }
 
     /// The phrase the dock shows, with an edit the engine does not have yet.
     fn phrase(&self) -> Option<Phrase> {
         let module = ModuleId(self.session.dock.shown?);
-        let slot = self.note_slot(module.0)?;
         let controller = &self.session.controller;
         let node = controller.graph().node(module)?;
-        let FaceDraw::Phrase(draw) = node.descriptor.face()?.1.draws else {
-            return None;
-        };
+        let draw = phrase::draw_of(node.descriptor.face()?.1)?;
+        let at = self.edited_phrase(module.0);
+        let slot = phrase::slot(&draw, node, at)?;
+        let length = phrase::length_index(&draw, node, at)?;
         let newest = self.session.grid.newest_notes(module, slot);
-        let notes = newest.or_else(|| crate::faces::phrase::clip(&draw, node))?;
+        let notes = newest.or_else(|| phrase::clip(&draw, node, at))?;
         Some(Phrase {
             module,
+            at,
+            slot,
+            length,
             rows: Rc::new(self.note_rows(notes.notes())),
             notes,
-            bars: crate::faces::phrase::bars(&draw, node)?,
-            most: node.descriptor.params[crate::faces::phrase::length_index(&draw, node)?].max as u32,
+            bars: phrase::bars(&draw, node, at)?,
+            most: node.descriptor.params[length].max as u32,
             signature: crate::scene::played_signature(controller),
         })
     }
@@ -427,22 +432,39 @@ impl App {
         rows.only(scale, pitches.chain(view.kept.iter().copied()))
     }
 
-    /// Where the phrase shown is, and which of its notes sound.
+    /// Where the phrase shown is, and which of its notes sound. While another one
+    /// of the module plays, it is nowhere.
     fn phrase_now(&self) -> PhraseState {
-        self.session.dock.shown.map_or_else(PhraseState::default, |module| {
-            crate::faces::phrase::state_now(&self.session.controller, ModuleId(module))
+        self.session
+            .dock
+            .shown
+            .and_then(|module| {
+                let state = phrase::state_now(&self.session.controller, ModuleId(module));
+                (usize::from(state.phrase) == self.edited_phrase(module)).then_some(state)
+            })
+            .unwrap_or_default()
+    }
+
+    /// True while the phrase shown is the one that plays.
+    fn phrase_shows_its_place(&self) -> bool {
+        self.session.dock.shown.is_some_and(|module| {
+            let state = phrase::state_now(&self.session.controller, ModuleId(module));
+            usize::from(state.phrase) == self.edited_phrase(module)
         })
     }
 
     /// True while the phrase shown goes on.
     fn phrase_runs(&self) -> bool {
+        self.phrase_shows_its_place() && self.module_runs()
+    }
+
+    /// True while the module shown goes on, in any of its phrases.
+    fn module_runs(&self) -> bool {
         let controller = &self.session.controller;
         let moving = || {
             let id = ModuleId(self.session.dock.shown?);
             let descriptor = controller.graph().node(id)?.descriptor;
-            let FaceDraw::Phrase(draw) = descriptor.face()?.1.draws else {
-                return None;
-            };
+            let draw = phrase::draw_of(descriptor.face()?.1)?;
             controller.display(
                 id,
                 descriptor.displays.iter().position(|spec| spec.name == draw.moving)?,
@@ -453,7 +475,7 @@ impl App {
 
     /// Shows the phrase from its start, with its notes in the middle: all of
     /// it, or its first bars. What the title bar sets stays as it is.
-    pub(super) fn fit_notes(&mut self) {
+    pub(crate) fn fit_notes(&mut self) {
         let View {
             snap,
             hear,
@@ -638,11 +660,8 @@ impl App {
             self.alerts.announce(FULL);
             return;
         }
-        let Some(slot) = self.note_slot(phrase.module.0) else {
-            return;
-        };
         if first {
-            self.press_slot(Self::note_cell(phrase), false, Some((phrase.module, slot)));
+            self.press_slot(Self::note_cell(phrase), false, Some((phrase.module, phrase.slot)));
         }
         // The keys stay on their note while it is one of them.
         let at = self.session.dock.notes.at.filter(|at| select.contains(at));
@@ -666,14 +685,11 @@ impl App {
 
     /// Makes the loop `bars` long, as far as the module can.
     fn put_bars(&mut self, phrase: &Phrase, bars: u32, first: bool) {
-        let index = self.session.controller.graph().node(phrase.module).and_then(|node| {
-            let FaceDraw::Phrase(draw) = node.descriptor.face()?.1.draws else {
-                return None;
-            };
-            let index = crate::faces::phrase::length_index(&draw, node)?;
-            Some((index, node.descriptor.params[index].clamp(bars as f32)))
-        });
-        let Some((index, value)) = index else { return };
+        let index = phrase.length;
+        let Some(node) = self.session.controller.graph().node(phrase.module) else {
+            return;
+        };
+        let value = node.descriptor.params[index].clamp(bars as f32);
         if first {
             self.close_slider_gesture();
             self.session.edits.start_gesture();
@@ -687,23 +703,20 @@ impl App {
         GridCell {
             tile: phrase.module.0,
             widget: 0,
-            lane: 0,
+            lane: phrase.at,
             step: 0,
         }
     }
 
     /// Makes `notes` the notes of `phrase`, in the undo step that is open.
     fn send_notes(&mut self, phrase: &Phrase, notes: Vec<Note>, moving: bool) {
-        if let Some(slot) = self.note_slot(phrase.module.0) {
-            let (notes, _) = Notes::new(notes);
-            self.put_unsent(phrase.module, slot, SlotData::Notes(Arc::new(notes)), moving);
-        }
+        let (notes, _) = Notes::new(notes);
+        self.put_unsent(phrase.module, phrase.slot, SlotData::Notes(Arc::new(notes)), moving);
     }
 
     /// An edit that is an undo step of its own.
     fn edit_notes(&mut self, phrase: &Phrase, notes: Vec<Note>) {
-        let slot = self.note_slot(phrase.module.0).map(|slot| (phrase.module, slot));
-        self.press_slot(Self::note_cell(phrase), false, slot);
+        self.press_slot(Self::note_cell(phrase), false, Some((phrase.module, phrase.slot)));
         self.send_notes(phrase, notes, false);
         self.grid_release(true, Duration::ZERO);
     }

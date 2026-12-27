@@ -11,7 +11,7 @@ use kudelma_dsp::phase::wrap;
 const ROUNDING: f64 = 4.0e-8;
 
 /// The count on one frame.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Now {
     /// How far the music has come, in quarter notes.
     pub count: f64,

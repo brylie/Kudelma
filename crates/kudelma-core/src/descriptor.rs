@@ -35,16 +35,16 @@ pub use face::{
     ContourAxis, ContourDraw, ContourPart, ContourStage, DrawnCycle, FACE_ROWS, FaceDraw, FaceKind, FaceSpec, FanDraw,
     Followed, ForkDraw, Handle, HandleStand, ImageView, LampCells, LampLit, LampWords, LampsDraw, LevelForm, LineForm,
     LineValue, MAX_PARTS, MAX_TONES, MAX_TRACE_LINES, Magnitude, MarkLook, NOTE_SPANS, NoteBar, NotePicture, NotePlace,
-    NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput, PartCells, PartOf, PartsDraw, PhraseDraw, PhraseState,
-    PitchJoin, PitchLine, PitchLineDraw, PitchLineInput, ROW_STEPS, RUNNERS, ResponseAxis, ResponseContext,
-    ResponseLevels, ResponsePeaks, ResponseTurns, RingForm, RowsDraw, RowsState, Ruler, RulerUnit, SLICE_AFTER,
-    SLICE_BEFORE, SLICE_COLUMNS, SLICE_SCALES, STATE_PATH_POINTS, STATE_PATH_STEP, SignalForm, SliceDraw, SliceMode,
-    SliceState, Slope, SlopesDraw, SplitDots, SplitDraw, SplitsDraw, StandAt, StateArms, StateDraw, StateHandle,
-    StateImage, StateLive, StateLook, StateNow, StatePath, StatePlace, StateRule, StateRun, StateShape, StateView,
-    Stem, StemKind, StemTones, StemsDraw, StemsState, StepPattern, SweepDraw, TRACE_SECONDS, Tail, TapsPicture,
-    TapsStems, TapsSweep, TapsTime, Tempo, Tone, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks,
-    TraceRange, TransferDraw, TransferForm, VoiceCell, VoiceCells, VoiceFan, VoicesDraw, WaveCapture, WaveCycle,
-    WaveStack, WaveformDraw, no_marks, slice_scale,
+    NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput, PartCells, PartOf, PartsDraw, PhraseDraw, PhraseNext,
+    PhraseOrder, PhrasePress, PhraseSlot, PhraseState, PhraseWait, PitchJoin, PitchLine, PitchLineDraw, PitchLineInput,
+    ROW_STEPS, RUNNERS, ResponseAxis, ResponseContext, ResponseLevels, ResponsePeaks, ResponseTurns, RingForm,
+    RowsDraw, RowsState, Ruler, RulerUnit, SLICE_AFTER, SLICE_BEFORE, SLICE_COLUMNS, SLICE_SCALES, STATE_PATH_POINTS,
+    STATE_PATH_STEP, SignalForm, SliceDraw, SliceMode, SliceState, Slope, SlopesDraw, SplitDots, SplitDraw, SplitsDraw,
+    StandAt, StateArms, StateDraw, StateHandle, StateImage, StateLive, StateLook, StateNow, StatePath, StatePlace,
+    StateRule, StateRun, StateShape, StateView, Stem, StemKind, StemTones, StemsDraw, StemsState, StepPattern,
+    SweepDraw, TRACE_SECONDS, Tail, TapsPicture, TapsStems, TapsSweep, TapsTime, Tempo, Tone, TraceDraw, TraceFrom,
+    TraceLine, TraceLook, TraceMark, TraceMarks, TraceRange, TransferDraw, TransferForm, VoiceCell, VoiceCells,
+    VoiceFan, VoicesDraw, WaveCapture, WaveCycle, WaveStack, WaveformDraw, no_marks, slice_scale,
 };
 pub use format::{
     CHORD_NAMES, SHARP_NAMES, decibel_text, minus_signs, near_note_text, note_text, note_text_in, number_text,
@@ -494,14 +494,24 @@ impl ModuleDescriptor {
     /// (ADR-0030): always, unless it is `shown_when` a choice that is not
     /// the current one. With a second condition ([`ParamSpec::or_when`]),
     /// either one shows it.
+    /// The length of a phrase shows while the module has that many phrases.
     pub fn is_shown(&self, index: usize, values: &[f32]) -> bool {
+        let phrase = self.params.get(index).and_then(|spec| self.phrase_of_length(spec.name));
+        if phrase.is_some_and(|phrase| phrase >= self.phrase_count(values)) {
+            return false;
+        }
         self.holds(self.params.get(index).and_then(|p| p.options.shown_when), values)
     }
 
     /// True when data slot `index` shows its row and its controls for these
     /// values (ADR-0030), as [`ModuleDescriptor::is_shown`] is for a
     /// parameter. A hidden slot still holds its data, and its audio counts.
+    /// So does a phrase the module does not have now.
     pub fn is_slot_shown(&self, index: usize, values: &[f32]) -> bool {
+        let phrase = self.data.get(index).and_then(|slot| self.phrase_of_clip(slot.name));
+        if phrase.is_some_and(|phrase| phrase >= self.phrase_count(values)) {
+            return false;
+        }
         self.holds(self.data.get(index).and_then(|slot| slot.shown_when), values)
     }
 

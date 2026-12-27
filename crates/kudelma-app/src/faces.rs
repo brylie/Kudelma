@@ -691,7 +691,7 @@ pub(crate) fn value<'c>(
             return slice::value(d, face, node, tempo, axis);
         }
         FaceDraw::Stems(_) => return stems::value(d, face, node),
-        FaceDraw::Phrase(_) => return phrase::value(d, face, node, tempo),
+        FaceDraw::Phrase(_) => return phrase::value(d, face, node, tempo, &kudelma_core::PhraseState::default()),
         FaceDraw::Waveform(_) => return wave::value(d, face, node, ("", ""), None, None),
         FaceDraw::TimeTrace(_) => return time_trace::value(d, face, node),
         FaceDraw::Split(_) => return split::value(d, face, node, false, None),

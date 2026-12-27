@@ -27,7 +27,7 @@ The piano roll: where a player draws and changes the notes of a Note Cycle or a 
 
 ## What it shows
 
-- **The title row:** the tile, the letters, Length, Snap, Rows, Below, Hear, and Follow. Snap and Follow mean what they mean for the lanes. Length is a number field in bars. In the boxes Rows and Below, Up and Down pick a choice, and Left and Right go along the title row as everywhere in it. **Open:** this is a proposal, since in a tile Left and Right pick a choice too. Not built yet: the letters.
+- **The title row:** the tile, the letters, Length, Snap, Rows, Below, Hear, and Follow. Snap and Follow mean what they mean for the lanes. Length is a number field in bars. In the boxes Rows and Below, Up and Down pick a choice, and Left and Right go along the title row as everywhere in it. **Open:** this is a proposal, since in a tile Left and Right pick a choice too. The letters show for a tile with two phrases or more, with a white line under the one that is edited. A press on one only edits it ([Phrase Sequencer](phrase-sequencer.md#the-tile)).
 - **When it opens,** the phrase starts at the left edge, after a little room where the ring of a first note shows, and at most 8 bars show. The rows are 20 pixels high, or as low as 10 where the phrase needs more of them, so its notes are in view. They grow again as the dock gets taller. A row is whole pixels high, so its edges are sharp. A row under 14 pixels has no room for the notes' names.
 - **A selected note** has a ring outside it, with a dark gap between, so the ring reads against any colour of the note. The note that the keys are on has a wider ring in the colour of the focus, and one whole row stays in view on each side of it. While the keys hold it, it has an arrowhead at each end, and the status line says "Holding C4. Arrows move it, Enter lets go".
 - **A note above or below the rows in view** has a small triangle at that edge, at its start, green while it sounds. So has a note with less than half of its height in view, in place of the note. Triangles that would touch are one.
@@ -86,7 +86,7 @@ The focus goes from note to note, not from cell to cell, because a long loop has
 | Escape | Lets go of a note, then goes back to the patch. The dock stays open. |
 
 - **Pattern:** the [APG listbox](https://www.w3.org/WAI/ARIA/apg/patterns/listbox/) for choosing several items. *One departure:* there, a key with Space selects. Here Space plays and stops, because a player presses it all the time while writing.
-- **Copy and paste here move notes.** Copy phrase, in the tile's menu, takes the length too. Not built yet: Copy phrase.
+- **Copy and paste here move notes.** Copy phrase, in the tile's menu, takes the length too.
 - **Where copies go.** Pasted and repeated notes come after the selected ones. They move by whole Snap steps, to the first place where they start at or after the end of the selection. With Snap Off they follow at once. *Why whole steps:* a phrase whose last note ends before the line still repeats in time. With nothing selected, as in an empty phrase, pasted notes keep the places they were copied from. The new notes are then the selected ones, so the next Ctrl+D goes on from them. **Open:** this rule is a proposal.
 - **The clipboard** holds the notes as a patch writes them, so they go between tiles, windows, and text files. As for [modules](clipboard.md), a cut takes the notes out once the clipboard took them, and with nothing selected nothing happens.
 - **Each of cut, paste, and repeat is one undo step.** The status line says what was done: "3 notes pasted."
@@ -111,7 +111,7 @@ The focus goes from note to note, not from cell to cell, because a long loop has
 - [x] Every value a drag can set can also be set with the keyboard and with a number field (test).
 - [x] With Rows on Scale, every note of the phrase has a row (test).
 - [x] A change of Snap or of the scale changes no stored note (test).
-- [ ] The editor of B stays on B while A plays, and while another tile is selected (test).
+- [x] The editor of B stays on B while A plays, and while another tile is selected (test).
 - [x] With reduced motion, the "now" line moves once a beat, as in the lanes (test).
 - [x] While the dock has the focus, none of its keys reaches the canvas: Delete never deletes the tile (test).
 - [ ] The list changes between a Note Cycle, a Phrase Sequencer, and Automation, and the focus stays in the dock (test).

@@ -545,6 +545,7 @@ impl App {
             CanvasEvent::KeyUp { module, widget, key } => self.release_key(view, module, widget, key),
             CanvasEvent::KeyLatch { module, widget, key } => self.latch_key(view, module, widget, key),
             CanvasEvent::KeysUnlatch { module, widget } => self.unlatch_keys(module, widget),
+            CanvasEvent::LetterPressed { module, part, .. } => self.press_letter(module, part),
             CanvasEvent::KeysOctave { module, widget, up } => {
                 if let Some((module, _, octave)) = self.keys_target(module, widget) {
                     let node = self.session.controller.graph().node(module);

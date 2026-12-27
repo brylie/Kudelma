@@ -145,6 +145,9 @@ pub struct WidgetValue {
     /// The Keys widget: which keys are held and latched, and its C's name.
     /// `None` for every other widget.
     pub keys: Option<KeysValue>,
+    /// The Letters widget: which phrase plays, comes next, and is edited.
+    /// `None` for every other widget.
+    pub letters: Option<crate::LettersValue>,
     /// A crossing grid: each crossing's level and mute. `None` for every
     /// other widget.
     pub crossings: Option<crate::CrossingsValue>,
@@ -1409,6 +1412,12 @@ impl ControlGeometry {
                     WidgetViewKind::Note { .. } | WidgetViewKind::Grid(_) | WidgetViewKind::Curve(_) => {}
                     WidgetViewKind::Crossings(view) => shapes.extend(crossings::shapes(rect, view, value, style)),
                     WidgetViewKind::Cases => shapes.extend(cases::shapes(rect, position, steps.of(module.id), style)),
+                    WidgetViewKind::Letters(view) => {
+                        let letters = value.and_then(|v| v.letters.as_ref());
+                        let (buttons, rings) = crate::letters::shapes(rect, *view, letters, style);
+                        shapes.extend(buttons);
+                        lines.extend(rings);
+                    }
                     WidgetViewKind::Keys => {
                         let keys = values.get(module.id, index).and_then(|v| v.keys.as_ref());
                         shapes.extend(keys_shapes(rect, keys, style));
@@ -2130,7 +2139,7 @@ pub fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (Rect, f3
         WidgetViewKind::Button => (button_body(rect, style).expand(round.gap), round.radius),
         // Round the whole keyboard; the focused key has its own ring and
         // bar inside (panel-widgets.md, Keys).
-        WidgetViewKind::Keys | WidgetViewKind::Cases => (rect.expand(plain.gap), plain.radius),
+        WidgetViewKind::Keys | WidgetViewKind::Cases | WidgetViewKind::Letters(_) => (rect.expand(plain.gap), plain.radius),
         // Displays and notes never take focus.
         WidgetViewKind::Light { .. }
         | WidgetViewKind::Ring { .. }

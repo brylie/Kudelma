@@ -426,13 +426,13 @@ pub(crate) fn fill_stems(
 
 /// Sets a phrase picture's notes, words, and where it is at `state`, what its
 /// module published (module-faces.md, The phrase picture).
-fn fill_phrase(
+pub(crate) fn fill_phrase(
     values: &mut PanelValues,
     (hierarchy, tempo): (&Hierarchy, kudelma_core::Tempo),
     (id, node, index, face): (ModuleId, &kudelma_core::Node, usize, &kudelma_core::FaceSpec),
     state: &kudelma_core::PhraseState,
 ) {
-    let face_value = crate::faces::phrase::value(node.descriptor, face, node, tempo);
+    let face_value = crate::faces::phrase::value(node.descriptor, face, node, tempo, state);
     let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
     description.push(crate::faces::PRESS_S.to_string());
     let text = description.join(" ");

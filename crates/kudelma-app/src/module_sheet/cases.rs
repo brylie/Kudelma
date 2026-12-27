@@ -247,6 +247,7 @@ impl Case {
     }
 }
 
+mod phrases;
 mod read_outs;
 
 use Set::{Choice, Number};
@@ -256,6 +257,7 @@ use kudelma_modules::{
     acoustic, chaos, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, mix,
     note, osc, phase, pitch, rand, route, seq, time, transport, voice,
 };
+use phrases::{NOTE_CYCLE, PHRASE_SEQUENCER};
 use read_outs::{RESONANT_BODY, STUTTER};
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
@@ -333,17 +335,6 @@ const NOTE_REPEAT: &[Case] = &[
             ("scale_steps", Number(-1.0)),
         ],
     ),
-];
-
-/// Note Cycle's cases: the two phrases that cannot sound.
-const NOTE_CYCLE: &[Case] = &[
-    Case::of("No notes", &[]).storing("clip", "Notes(notes: [])").played(),
-    Case::of("All notes past the end", &[])
-        .storing(
-            "clip",
-            "Notes(notes: [Note(pitch: 0.0, start: 32.0, length: 1.0, velocity: 0.8)])",
-        )
-        .played(),
 ];
 
 /// Note Variation's cases: every control in use, and an LFO on Delay.
@@ -839,7 +830,7 @@ const REMAP: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 72] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 73] = [
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),
@@ -896,6 +887,7 @@ const OWN: [(&ModuleDescriptor, &[Case]); 72] = [
     (&route::RECEIVE, RECEIVE),
     (&seq::LANES, LANES),
     (&seq::NOTE_CYCLE, NOTE_CYCLE),
+    (&seq::PHRASE_SEQUENCER, PHRASE_SEQUENCER),
     (&osc::MODAL, RESONANT_BODY),
     (&fx::buffer_repeat::BUFFER_REPEAT, STUTTER),
     (&mix::MIXER, MIXER),

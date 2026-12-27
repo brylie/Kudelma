@@ -14,8 +14,8 @@ use crate::module_view::{self, MODULE, sources};
 use crate::preferences::ReducedMotion;
 use crate::{App, Loaded, Source, clock::Clock, motion, param, settings};
 use kudelma_canvas::{
-    Camera, CanvasDrawing, CanvasInput, CanvasModel, DEFAULT_ZOOM, FaceLayout, FrameCache, Moment, Opening, PortRef,
-    READABLE_ZOOM, Still, TARGET,
+    Camera, CanvasDrawing, CanvasInput, CanvasModel, DEFAULT_ZOOM, FaceLayout, FrameCache, LetterPart, Moment, Opening,
+    PortRef, READABLE_ZOOM, Still, TARGET,
 };
 use kudelma_core::{DbSpan, EngineConfig, ModuleDescriptor, ParamSpec, WidgetKind, output};
 use kudelma_modules::lfo::LFO;
@@ -252,6 +252,7 @@ impl Sheet {
         sheet.add_steps(plain);
         sheet.add_poses(plain, frames)?;
         sheet.add_keys(frames)?;
+        sheet.add_letters(frames)?;
         sheet.add_values(frames)?;
         sheet.add_cases(frames)?;
         sheet.add_small_faces(plain);
@@ -851,6 +852,34 @@ impl Sheet {
                 ..Pose::default()
             }),
         );
+        Ok(())
+    }
+
+    /// The letters of phrases while one plays and another is next, asked for by a
+    /// hand: a letter that was pressed, with every phrase and the longest words,
+    /// and Next, which leaves the edited phrase alone (panel-widgets.md, Letters).
+    fn add_letters(&mut self, frames: usize) -> Result<(), String> {
+        let Some((draw, count, _)) = self.module.phrases() else {
+            return Ok(());
+        };
+        let count = self.module.param_index(count).ok_or("no count of phrases")?;
+        let most = draw.phrases.len();
+        let first = self.module.param_index(draw.phrases[0].length).ok_or("no length")?;
+        let last = LetterPart::Phrase(most - 1);
+        for (label, phrases, bars, press) in [
+            ("Every phrase, the last pressed: next, and edited", most, 64, last),
+            ("Next pressed: B is next, and A stays edited", 4, 2, LetterPart::Next),
+        ] {
+            let patch = self.add(module_view::hollow(self.module), frames)?;
+            let app = &mut self.patches[patch];
+            app.set_param(MODULE, count, phrases as f32);
+            app.set_param(MODULE, first, bars as f32);
+            app.run_engine(STILL);
+            app.press_letter(MODULE, press);
+            app.run_engine(STILL);
+            app.refresh_values();
+            self.cells.push(Cell::new(label, patch));
+        }
         Ok(())
     }
 

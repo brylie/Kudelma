@@ -108,6 +108,7 @@ mod patch_file;
 mod patch_info;
 mod patch_map;
 mod patches;
+mod phrases;
 mod places;
 mod pointer;
 #[cfg(test)]
@@ -1691,6 +1692,8 @@ impl App {
         self.fill_slot_meters();
         self.fill_crossing_meters();
         self.fill_keys();
+        self.fill_letters();
+        self.show_edited_lengths();
         self.session.data_widgets.refresh(
             &self.session.controller,
             &self.session.hierarchy,

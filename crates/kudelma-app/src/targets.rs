@@ -166,8 +166,11 @@ pub fn find(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -> Re
             .then(|| widgets.iter().position(|w| w.face_spec().is_some()))
             .flatten();
         // A Keys widget is found by its first key's name, as it is named;
-        // it binds no one name (`Widget::binds`).
-        let keys = |w: &kudelma_core::Widget| matches!(w.kind, WidgetKind::Keys { .. }) && w.bind() == name;
+        // it binds no one name (`Widget::binds`). So are the letters of phrases,
+        // by their count.
+        let keys = |w: &kudelma_core::Widget| {
+            matches!(w.kind, WidgetKind::Keys { .. } | WidgetKind::Letters) && w.bind() == name
+        };
         face.or_else(|| {
             widgets
                 .iter()

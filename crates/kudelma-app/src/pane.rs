@@ -367,6 +367,7 @@ impl App {
             | CanvasEvent::KeyLatch { .. }
             | CanvasEvent::KeysUnlatch { .. }
             | CanvasEvent::KeysOctave { .. }
+            | CanvasEvent::LetterPressed { .. }
             | CanvasEvent::SetControl { .. }
             | CanvasEvent::HoldAxis { .. }
             | CanvasEvent::SetValue { .. }

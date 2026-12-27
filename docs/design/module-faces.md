@@ -1383,7 +1383,7 @@ The Voice lanes archetype, for a module that takes notes in and sends other note
 
 ### The phrase picture
 
-**Status:** Built for the tile of the [Note Cycle](note-cycle.md#the-tile). Agreed for the tile of the [Phrase Sequencer](phrase-sequencer.md#the-tile), which is not built yet.
+**Status:** Built for the tiles of the [Note Cycle](note-cycle.md#the-tile) and the [Phrase Sequencer](phrase-sequencer.md#the-tile).
 
 The [note picture](#the-note-picture) in its **phrase form**: a stored phrase over its whole length, and where it plays. It answers "what does this play, and where is it now?". Its marks are the note picture's, so a filled bar in `roles.pitch` is a note here too.
 

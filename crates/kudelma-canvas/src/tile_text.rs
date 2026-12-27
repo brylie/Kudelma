@@ -1031,7 +1031,7 @@ fn caption_y(kind: &WidgetViewKind, rect: Rect, style: &Style) -> f32 {
         // No caption: the name on the C key says where the keys are
         // (panel-widgets.md, Keys).
         // Nor on rule squares: the Rule number under them has the name.
-        WidgetViewKind::Keys | WidgetViewKind::Cases => rect.y + rect.height - GRID * 0.5,
+        WidgetViewKind::Keys | WidgetViewKind::Cases | WidgetViewKind::Letters(_) => rect.y + rect.height - GRID * 0.5,
     }
 }
 

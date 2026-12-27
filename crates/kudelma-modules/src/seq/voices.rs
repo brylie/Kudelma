@@ -151,6 +151,47 @@ impl Voices {
     }
 }
 
+/// What a phrase picture reads, and whether it changed. A phrase that stands still
+/// costs the app nothing.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Shown {
+    state: PhraseState,
+    moving: bool,
+    version: u32,
+}
+
+impl Shown {
+    /// Takes what a call came to.
+    pub fn take(&mut self, state: PhraseState) {
+        self.moving = state != self.state;
+        self.state = state;
+        self.version = self.version.wrapping_add(u32::from(self.moving));
+    }
+
+    /// Goes back to a phrase at rest, as something new to read.
+    pub fn clear(&mut self) {
+        *self = Self {
+            version: self.version.wrapping_add(1),
+            ..Self::default()
+        };
+    }
+
+    /// What the module gives as its read-out.
+    pub fn write(&self, words: &mut [u32]) {
+        self.state.write(words);
+    }
+
+    /// Moves on when the read-out changes.
+    pub fn version(&self) -> u32 {
+        self.version
+    }
+
+    /// 1 while the read-out changes, for the display that asks for frames.
+    pub fn moving(&self) -> f32 {
+        f32::from(u8::from(self.moving))
+    }
+}
+
 /// A note is known by its pitch: two notes of one pitch are one voice
 /// (`docs/design/module-data.md`, Notes).
 fn id_of(pitch: f32) -> NoteId {

@@ -7,18 +7,19 @@
 
 use super::note_cycle::phrase::PHRASE;
 use super::note_cycle::place::Gate;
-use super::voices::{Playing, Voices};
+use super::voices::{Playing, Shown, Voices};
 use crate::rand::{Streams, seed_from, seed_param};
 use crate::voice::{VOICE_OUTPUTS, voices_param};
 use kudelma_core::signal::{EdgeDetector, trigger};
 use kudelma_core::{
-    BlockFlag, Channels, DataDefault, DataKind, DataSlotSpec, DisplayKind, DisplayRange, DisplaySpec, Module,
-    ModuleConfig, ModuleDescriptor, ModuleRole, Note, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange,
+    BlockFlag, Channels, DataDefault, DataKind, DataSlotSpec, DisplayKind, DisplayRange, DisplaySpec, FaceDraw,
+    FaceKind, FaceSpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Note, Panel, ParamOptions, ParamSpec,
+    PhraseDraw, PhraseNext, PhraseOrder, PhrasePress, PhraseSlot, PhraseState, PortDefault, PortIo, PortRange,
     PortSpec, ProcessContext, SignalType, Widget, data_index, input_index, output_index, param_index,
 };
 use kudelma_dsp::random::Rng;
 use kudelma_dsp::voice::{MAX_VOICES, Mode};
-use turns::{Asked, ChangeAt, Heard, PHRASES, Settings, StopAfter, Turns};
+use turns::{ChangeAt, Heard, PHRASES, Settings, StopAfter, Turns};
 
 mod count;
 mod turns;
@@ -29,10 +30,35 @@ const BARS_MAX: f32 = 64.0;
 /// The most rounds or bars that Stop after counts.
 const STOP_MAX: f32 = 256.0;
 
-/// What `by_hand` holds for Previous. Before it come the letters, from 1.
-const PREVIOUS: f32 = PHRASES as f32 + 1.0;
-/// What `by_hand` holds for Next.
-const NEXT: f32 = PREVIOUS + 1.0;
+/// The face: the phrase that plays, where it is, and the notes that sound.
+static FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::Notes,
+    handles: &[],
+    reads: &["moving"],
+    mode: None,
+    draws: FaceDraw::Phrase(PhraseDraw {
+        phrases: &[
+            slot("phrase_a", "length_a"),
+            slot("phrase_b", "length_b"),
+            slot("phrase_c", "length_c"),
+            slot("phrase_d", "length_d"),
+            slot("phrase_e", "length_e"),
+            slot("phrase_f", "length_f"),
+            slot("phrase_g", "length_g"),
+            slot("phrase_h", "length_h"),
+        ],
+        order: PhraseOrder::Turns {
+            count: "phrases",
+            by_hand: "by_hand",
+        },
+        moving: "moving",
+    }),
+};
+
+/// One phrase of the face.
+const fn slot(clip: &'static str, length: &'static str) -> PhraseSlot {
+    PhraseSlot { clip, length }
+}
 
 /// The length of one phrase.
 const fn length_param(name: &'static str, label: &'static str, description: &'static str) -> ParamSpec {
@@ -252,9 +278,9 @@ pub static PHRASE_SEQUENCER: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "by_hand",
             label: "By hand",
-            description: "A press on the tile: 1 to 8 for A to H, 9 for previous, and 10 for next. Not saved.",
+            description: "A press on the tile: 1 to 8 for A to H, 9 for previous, 10 for next, and 11 to 18 for A to H taken out. Not saved.",
             min: 0.0,
-            max: NEXT,
+            max: PhrasePress::last(PHRASES),
             default: 0.0,
             unit: "",
             options: ParamOptions::DEFAULT,
@@ -264,16 +290,25 @@ pub static PHRASE_SEQUENCER: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(PhraseSequencer::new(config))),
     panel: Panel::new(
-        21,
-        6,
+        27,
+        11,
         &[
-            Widget::number(0, 0, "phrases").wide(5),
-            Widget::number(5, 0, "length_a").wide(5),
-            Widget::select(10, 0, "change_at").wide(6),
-            Widget::toggle(18, 0, "keep_place"),
-            Widget::select(0, 3, "stop_after").wide(6),
-            Widget::number(6, 3, "stop_count").wide(5),
-            Widget::number(12, 3, "voices").wide(5),
+            Widget::face(0, 0, 27, 6, &FACE),
+            Widget::letters(0, 6, "phrases"),
+            // One place: the tile shows the length of the phrase that is edited.
+            Widget::number(0, 8, "length_a").wide(5),
+            Widget::number(0, 8, "length_b").wide(5),
+            Widget::number(0, 8, "length_c").wide(5),
+            Widget::number(0, 8, "length_d").wide(5),
+            Widget::number(0, 8, "length_e").wide(5),
+            Widget::number(0, 8, "length_f").wide(5),
+            Widget::number(0, 8, "length_g").wide(5),
+            Widget::number(0, 8, "length_h").wide(5),
+            Widget::select(5, 8, "change_at").wide(6),
+            Widget::toggle(12, 8, "keep_place"),
+            Widget::select(15, 8, "stop_after").wide(5),
+            Widget::number(20, 8, "stop_count").wide(4),
+            Widget::number(24, 8, "voices").wide(3),
             Widget::light(0, 0, "gate").beside("gate"),
             Widget::light(0, 0, "started").beside("start"),
             Widget::light(0, 0, "finished").beside("done"),
@@ -301,6 +336,14 @@ pub static PHRASE_SEQUENCER: ModuleDescriptor = ModuleDescriptor {
             label: "Finished",
             description: "Flashes when the tile ends by itself.",
             kind: DisplayKind::Trigger,
+            range: DisplayRange::UNIT,
+            text: None,
+        },
+        DisplaySpec {
+            name: "moving",
+            label: "Moving",
+            description: "1 while the place in the phrase moves, a note starts or ends, or a phrase is marked.",
+            kind: DisplayKind::Level,
             range: DisplayRange::UNIT,
             text: None,
         },
@@ -366,6 +409,11 @@ struct PhraseSequencer {
     lit: BlockFlag,
     started: BlockFlag,
     finished: BlockFlag,
+    /// The place in the phrase, in quarter notes.
+    place: f32,
+    /// How long the marked phrase waits, as the last frame left it.
+    next: Option<PhraseNext>,
+    shown: Shown,
 }
 
 /// A whole number from a parameter's value.
@@ -450,7 +498,20 @@ impl PhraseSequencer {
             lit: BlockFlag::default(),
             started: BlockFlag::default(),
             finished: BlockFlag::default(),
+            place: 0.0,
+            next: None,
+            shown: Shown::default(),
         }
+    }
+
+    /// What the face reads.
+    fn state(&self) -> PhraseState {
+        let mut state = PhraseState::default();
+        state.place = self.place;
+        state.phrase = self.turns.phrase() as u8;
+        state.next = self.next;
+        self.voices.show(&mut state);
+        state
     }
 
     /// Starts the draws from `seed` again.
@@ -540,12 +601,17 @@ impl Module for PhraseSequencer {
             };
             let mode = voice_mode(mode.map_or(frame, base.mode, |value| choice(value, 2)));
             self.voices.frame(capacity, mode, self.rate, playing);
+            self.place = step.place as f32;
+            if frame + 1 == io.frames() {
+                self.next = self.turns.coming(&set);
+            }
             self.started.record(step.start);
             self.finished.record(step.done);
             io.output(Self::START_OUT)[frame] = trigger(step.start);
             io.output(Self::DONE_OUT)[frame] = trigger(step.done);
             self.lit.record(self.voices.write(io, Self::VOICE_OUTS, frame));
         }
+        self.shown.take(self.state());
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -562,15 +628,12 @@ impl Module for PhraseSequencer {
             // Taken here and not on a frame, so a press and its release before one
             // buffer count.
             Self::BY_HAND => {
-                let hand = whole(value, 0.0, NEXT) as usize;
+                let hand = whole(value, 0.0, PhrasePress::last(PHRASES)) as usize;
                 if hand != self.hand {
                     self.hand = hand;
-                    match hand {
-                        0 => {}
-                        1..=PHRASES if hand <= base.phrases => self.turns.press(Asked::Phrase(hand - 1)),
-                        1..=PHRASES => {}
-                        _ if value.round() < NEXT => self.turns.press(Asked::Previous),
-                        _ => self.turns.press(Asked::Next),
+                    let there = |press: &PhrasePress| !matches!(press, PhrasePress::Phrase(at) if *at >= base.phrases);
+                    if let Some(press) = PhrasePress::from_value(value, PHRASES).filter(there) {
+                        self.turns.press(press);
                     }
                 }
             }
@@ -598,6 +661,9 @@ impl Module for PhraseSequencer {
             lit,
             started,
             finished,
+            place,
+            next,
+            shown,
         } = self;
         *edges = Edges::default();
         *turns = Turns::new();
@@ -605,6 +671,9 @@ impl Module for PhraseSequencer {
         *lit = BlockFlag::default();
         *started = BlockFlag::default();
         *finished = BlockFlag::default();
+        *place = 0.0;
+        *next = None;
+        shown.clear();
         let seed = base.seed;
         self.restart(seed);
     }
@@ -627,6 +696,9 @@ impl Module for PhraseSequencer {
             lit,
             started,
             finished,
+            place,
+            next,
+            shown,
         } = other;
         self.rate.clone_from(rate);
         self.base.clone_from(base);
@@ -639,12 +711,24 @@ impl Module for PhraseSequencer {
         self.lit.clone_from(lit);
         self.started.clone_from(started);
         self.finished.clone_from(finished);
+        self.place.clone_from(place);
+        self.next.clone_from(next);
+        self.shown.clone_from(shown);
         true
+    }
+
+    fn readout_version(&self) -> u32 {
+        self.shown.version()
+    }
+
+    fn readout(&self, words: &mut [u32]) {
+        self.shown.write(words);
     }
 
     fn displays(&self, values: &mut [f32]) {
         values[0] = self.lit.take();
         values[1] = self.started.take();
         values[2] = self.finished.take();
+        values[3] = self.shown.moving();
     }
 }

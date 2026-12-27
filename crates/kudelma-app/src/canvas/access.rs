@@ -665,7 +665,7 @@ pub(crate) fn control_role(kind: &WidgetViewKind) -> Role {
         WidgetViewKind::TwoWay { .. } => Role::Button,
         // A crossing grid groups its rows (panel-widgets.md, Crossing grid).
         WidgetViewKind::XyPad { .. } | WidgetViewKind::Range { .. } | WidgetViewKind::Crossings(_) => Role::Group,
-        WidgetViewKind::Keys | WidgetViewKind::Cases => Role::Toolbar,
+        WidgetViewKind::Keys | WidgetViewKind::Cases | WidgetViewKind::Letters(_) => Role::Toolbar,
         _ => Role::Image,
     }
 }
@@ -741,6 +741,7 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
             return Access::new(Role::Group, detail.name.clone()).description(text);
         }
         WidgetViewKind::Cases => return cases::toolbar(widget, detail),
+        WidgetViewKind::Letters(_) => return letters::toolbar(detail),
         // A toolbar of toggle buttons, one per key, inside; it says how
         // many keys are held (panel-widgets.md, Keys).
         WidgetViewKind::Keys => {
@@ -1428,6 +1429,9 @@ fn piece_access(widget: &Widget, detail: &Detail, piece: Piece) -> Access {
         // it, as Enter does, because a click cannot hold
         // (panel-widgets.md, Keys).
         Piece::Key(key) => {
+            if let WidgetViewKind::Letters(view) = detail.kind {
+                return letters::button(view, detail, key);
+            }
             let keys = detail.keys.clone().unwrap_or_default();
             Access::new(Role::Button, keys.key_words(key))
                 .value(Value::On(keys.is_held(key)))
@@ -1470,7 +1474,10 @@ fn piece_bounds(widget: &Widget, detail: &Detail, piece: Piece, rect: WorldRect)
         Piece::Key(place) if matches!(detail.kind, WidgetViewKind::Cases) => {
             Some(kudelma_canvas::case_square(core, place, crate::canvas::canvas_style()))
         }
-        Piece::Key(key) => Some(kudelma_canvas::key_rect(core, key, crate::canvas::canvas_style())),
+        Piece::Key(key) => Some(match detail.kind {
+            WidgetViewKind::Letters(view) => view.place(core, view.part(key), crate::canvas::canvas_style()),
+            _ => kudelma_canvas::key_rect(core, key, crate::canvas::canvas_style()),
+        }),
         Piece::Main => part_bounds(
             &detail.kind,
             core,
@@ -1502,6 +1509,7 @@ mod axis;
 mod cases;
 mod crossings;
 mod curve;
+mod letters;
 mod level;
 mod meter;
 mod readout;

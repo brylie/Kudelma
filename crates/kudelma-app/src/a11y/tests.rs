@@ -747,8 +747,7 @@ fn a_widget_without_a_detail_or_a_parameter() {
         found.value()
     );
     assert_eq!(found.label(), None);
-    let up = request(Action::Increment, target, None);
-    assert!(bare_events_with(&app, &snapshot, &bare, &up).is_empty());
+    assert!(bare_events_with(&app, &snapshot, &bare, &request(Action::Increment, target, None)).is_empty());
 
     let mut travel = WidgetIds::default();
     named(&mut travel);
@@ -769,6 +768,7 @@ fn a_widget_without_a_detail_or_a_parameter() {
             curve: None,
             about: None,
             keys: None,
+            letters: None,
             crossings: None,
         },
     );

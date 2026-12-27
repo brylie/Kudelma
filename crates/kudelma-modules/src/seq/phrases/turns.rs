@@ -3,7 +3,7 @@
 
 use super::count::{Count, Now};
 use crate::seq::note_cycle::place::{Gate, Move};
-use kudelma_core::TransportInfo;
+use kudelma_core::{PhraseNext, PhrasePress, PhraseWait, TransportInfo};
 
 /// The most phrases.
 pub(super) const PHRASES: usize = 8;
@@ -30,14 +30,6 @@ impl ChangeAt {
             _ => Self::Now,
         }
     }
-}
-
-/// What a press on the tile asks for.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Asked {
-    Phrase(usize),
-    Previous,
-    Next,
 }
 
 /// What ends the tile by itself (rule 15).
@@ -148,9 +140,7 @@ struct Wait {
 pub(super) struct Turns {
     count: Count,
     /// The count of the last frame.
-    last: f64,
-    /// A bar on the last frame, in quarter notes.
-    bar: f64,
+    last: Now,
     run: Run,
     /// The count that stands for the start of bar 1 of a phrase.
     anchor: f64,
@@ -181,8 +171,11 @@ impl Turns {
     pub fn new() -> Self {
         Self {
             count: Count::default(),
-            last: 0.0,
-            bar: 4.0,
+            last: Now {
+                bar: 4.0,
+                beat: 1.0,
+                ..Now::default()
+            },
             run: Run::Idle,
             anchor: 0.0,
             phrase: 0,
@@ -201,18 +194,90 @@ impl Turns {
         }
     }
 
+    /// The phrase that plays, or played last.
+    pub fn phrase(&self) -> usize {
+        self.phrase
+    }
+
     /// The phrase that is marked as next.
     fn marked(&self) -> Option<usize> {
         self.mark.map(|mark| mark.phrase)
     }
 
     /// Takes a press on the tile, before the next frame.
-    pub fn press(&mut self, asked: Asked) {
-        match asked {
-            Asked::Phrase(phrase) => self.ask(phrase, false),
-            Asked::Previous => self.ask_previous(),
-            Asked::Next => self.ask_next(),
+    pub fn press(&mut self, press: PhrasePress) {
+        match press {
+            PhrasePress::Phrase(phrase) => self.ask(phrase, false),
+            PhrasePress::Previous => self.ask_previous(),
+            PhrasePress::Next => self.ask_next(),
+            PhrasePress::Removed(phrase) => self.remove(phrase),
         }
+    }
+
+    /// Phrase `gone` is taken out, and those after it move up. The one that plays
+    /// goes on, and if it is the one that is gone, what comes in its place joins.
+    fn remove(&mut self, gone: usize) {
+        if self.phrases == 1 || gone >= self.phrases {
+            return;
+        }
+        let moved = |phrase: usize| phrase - usize::from(phrase > gone);
+        self.mark = (self.mark.filter(|mark| mark.phrase != gone)).map(|mark| Mark {
+            phrase: moved(mark.phrase),
+            ..mark
+        });
+        if self.phrase == gone {
+            self.join_again();
+        }
+        self.phrase = moved(self.phrase);
+    }
+
+    /// What plays joins at its place on the next frame that the music moves, as
+    /// after a jump. A run that waits to start still starts.
+    fn join_again(&mut self) {
+        if self.run == Run::Plays && self.wait.is_none_or(|wait| !wait.starts) {
+            self.wait = None;
+            self.run = Run::Joins;
+        }
+    }
+
+    /// The marked phrase, and how long after the last frame it comes. It has a time
+    /// only when it comes in this run.
+    pub fn coming(&self, set: &Settings) -> Option<PhraseNext> {
+        let mark = self.mark?;
+        let now = &self.last;
+        let plays = self.run == Run::Plays && now.moving && self.wait.is_none_or(|wait| !wait.starts);
+        // How far the music goes from `place` to the next line, of lines `unit` apart.
+        let to_line = |place: f64, unit: f64| {
+            let past = place.rem_euclid(unit);
+            if now.step < 0.0 { past } else { unit - past }
+        };
+        let loop_end = to_line(now.count - self.anchor, self.length.max(now.beat));
+        let (line, unit) = match set.change_at {
+            ChangeAt::LoopEnd => (loop_end, now.bar),
+            ChangeAt::Bar => (to_line(now.count - now.base, now.bar), now.bar),
+            ChangeAt::Beat | ChangeAt::Now => (to_line(now.count - now.base, now.beat), now.beat),
+        };
+        // Whether the run ends at that line or before it.
+        let ends = match set.stop_after {
+            StopAfter::Never => self.once && loop_end <= line + NEAR,
+            StopAfter::Bars(bars) => {
+                let left = f64::from(bars) * now.bar - (now.count - self.from).abs();
+                left <= line + NEAR
+            }
+            StopAfter::Rounds(rounds) => mark.phrase == 0 && mark.counts && self.rounds + 1 >= rounds,
+        };
+        // On the line itself it is still to come.
+        let units = (line / unit - NEAR).ceil().max(1.0) as u16;
+        let wait = match set.change_at {
+            _ if !plays || ends => PhraseWait::Unknown,
+            ChangeAt::Beat => PhraseWait::Beats(units),
+            ChangeAt::Now => PhraseWait::Unknown,
+            ChangeAt::LoopEnd | ChangeAt::Bar => PhraseWait::Bars(units),
+        };
+        Some(PhraseNext {
+            phrase: mark.phrase as u8,
+            wait,
+        })
     }
 
     /// Marks the phrase before the marked one, or before the one that plays.
@@ -245,7 +310,7 @@ impl Turns {
         self.count_phrases(set, heard.select);
         if now.jumped {
             // The bars that were left are still left.
-            let passed = (self.last - self.from) / self.bar;
+            let passed = (self.last.count - self.from) / self.last.bar;
             self.from = now.count - now.step - passed * now.bar;
         }
         self.hear(&now, home, bar_one, set, heard);
@@ -262,7 +327,7 @@ impl Turns {
             }
             self.silent(&now, set)
         };
-        (self.last, self.bar) = (now.count, now.bar);
+        self.last = now;
         step
     }
 
@@ -276,10 +341,7 @@ impl Turns {
         self.step = select.and_then(|select| self.step_of(select)).or(self.step);
         if self.phrase >= set.phrases {
             self.phrase = set.phrases - 1;
-            if self.run == Run::Plays && self.wait.is_none_or(|wait| !wait.starts) {
-                self.wait = None;
-                self.run = Run::Joins;
-            }
+            self.join_again();
         }
     }
 
@@ -377,9 +439,8 @@ impl Turns {
 
     /// A frame on which the music moves.
     fn play(&mut self, now: &Now, set: &Settings, selects: bool) -> Step {
-        if now.jumped && self.run == Run::Plays && !self.wait.is_some_and(|wait| wait.starts) {
-            self.wait = None;
-            self.run = Run::Joins;
+        if now.jumped {
+            self.join_again();
         }
         match self.run {
             Run::Idle => self.silent(now, set),
@@ -481,8 +542,8 @@ impl Turns {
         }
         let line = match set.change_at {
             ChangeAt::LoopEnd => ended,
-            ChangeAt::Bar => now.passed(self.last, now.bar),
-            ChangeAt::Beat => now.passed(self.last, now.beat),
+            ChangeAt::Bar => now.passed(self.last.count, now.bar),
+            ChangeAt::Beat => now.passed(self.last.count, now.beat),
             ChangeAt::Now => self.mark.map(|_| now.count),
         };
         match line {

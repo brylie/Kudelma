@@ -2792,6 +2792,80 @@
           }
         }
       },
+      "letter": {
+        "$type": "dimension",
+        "$value": { "value": 28, "unit": "px" },
+        "$description": "The side of a button of the Letters widget (panel-widgets.md, Letters).",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "letter_gap": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "Between two of its buttons.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "letter_apart": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "Between previous and next and the letters, and round the words.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "letter_line": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The line under the letter that is edited, the dashed ring of the one that comes next, and the strokes of \"+\".",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "letter_line_gap": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "Between a letter and the line under it.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "letter_wedge": {
+        "$description": "The base and the depth of the triangle on previous and next. \"+\" is as wide as the base.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 12, "unit": "px" },
+          "$description": "The base and the depth of the triangle on previous and next. \"+\" is as wide as the base.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 9, "unit": "px" },
+          "$description": "The base and the depth of the triangle on previous and next. \"+\" is as wide as the base.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
       "key_black": {
         "$description": "A black key's width and height: a 24 px target.",
         "0": {

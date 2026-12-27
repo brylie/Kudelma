@@ -25,6 +25,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 mod driven;
 mod face_fill;
+pub(crate) mod letters;
 mod live_curves;
 mod live_positions;
 mod live_shape;
@@ -34,7 +35,7 @@ mod sounding;
 use driven::{driven_run, driven_tiles};
 pub(crate) use face_fill::update_drawn_waves;
 use face_fill::{fill_any_face, fill_face};
-pub(crate) use face_fill::{fill_slice, fill_stems, move_phrase};
+pub(crate) use face_fill::{fill_phrase, fill_slice, fill_stems, move_phrase};
 use port_view::{output_indexes, port_view};
 
 pub(crate) use driven::{driven_ports, driven_toggle};
@@ -350,6 +351,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 },
                 WidgetKind::ChordField { field } => crate::chord_lists::list_view(field),
                 WidgetKind::Keys { .. } => WidgetViewKind::Keys,
+                WidgetKind::Letters => letters::view(d, values),
                 kind if w.is_control() => {
                     let spec = d.param_index(w.bind()).and_then(|index| d.control_spec(index, values));
                     crate::surface::view_kind(kind, d.id, spec.as_ref())
@@ -382,9 +384,9 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 // C key says where the keys are, and a crossing grid's
                 // headings and cells name its parts (panel-widgets.md).
                 ("", HoverText::default())
-            } else if w.kind == WidgetKind::Cases {
+            } else if matches!(w.kind, WidgetKind::Cases | WidgetKind::Letters) {
                 // No caption: the number for the same parameter has it. Each
-                // square says its own case.
+                // square says its own case, and each letter its own phrase.
                 ("", HoverText::default())
             } else if w.is_control() {
                 let param = d.params.iter().find(|p| p.name == w.bind());
@@ -480,6 +482,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
             let caption = w.caption.or_else(|| d.mode_caption(w, values));
             let short = caption.is_some_and(|caption| caption != label);
             let hover = if marked || short { hover.titled(label) } else { hover };
+            let hover = letters::hover(d, w, hover);
             WidgetView {
                 kind,
                 x: w.x,
@@ -642,7 +645,7 @@ pub fn panel_for(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
         .widgets
         .iter()
         .map(|w| {
-            let control = w.is_control() && d.param_index(w.bind()).is_some_and(|i| !d.is_shown(i, values));
+            let control = w.is_control() && !d.is_widget_shown(w, values);
             // A step grid or a curve closes up as a control does: its rows
             // go, and the tile keeps its width.
             control || (w.data_slot().is_some() && !d.is_widget_shown(w, values))
@@ -651,6 +654,7 @@ pub fn panel_for(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
     if hidden.iter().any(|&h| h) {
         close_up(&mut panel, &hidden);
     }
+    letters::line_up(d, &mut panel);
     panel
 }
 
@@ -951,6 +955,7 @@ pub fn mode_key(controller: &Controller) -> Vec<(u32, usize, i64)> {
             key.push((id.0, count, now.map_or(-1, |now| now as i64)));
         }
         for w in d.panel.widgets {
+            key.extend(letters::key(id.0, node, w));
             // A button's caption says its mode.
             if let WidgetKind::Button { mode, .. } = w.kind
                 && let Some(mode) = d.param_index(mode)

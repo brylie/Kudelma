@@ -147,9 +147,9 @@ fn requests_move_the_mark() {
     assert_eq!(hear(&mut turns, next), Some(2));
     assert_eq!(hear(&mut turns, next), None, "round to the one that plays");
     assert_eq!(hear(&mut turns, previous), Some(2));
-    turns.press(Asked::Phrase(1));
+    turns.press(PhrasePress::Phrase(1));
     assert_eq!(turns.marked(), Some(1));
-    turns.press(Asked::Phrase(0));
+    turns.press(PhrasePress::Phrase(0));
     assert_eq!(turns.marked(), None);
 }
 
@@ -528,4 +528,103 @@ fn changes_do_not_add_up() {
         .map(|n| ((n as f64 * bar - 1e-6).ceil() as usize, n % 2))
         .collect();
     assert_eq!(starts, lines);
+}
+
+/// The marked phrase says how many bars or beats are left, rounded up, forward and
+/// backward. While nothing runs, or the run ends first, it says none.
+#[test]
+fn a_mark_says_how_long_it_waits() {
+    let coming = |change_at, gate: fn(usize) -> Heard, frames: usize| {
+        let set = Settings {
+            change_at,
+            ..set(&[4, 1])
+        };
+        let mut turns = Turns::new();
+        run(&mut turns, &set, frames, |frame| Heard {
+            next: frame == 10,
+            ..gate(frame)
+        });
+        turns.coming(&set).map(|next| (next.phrase, next.wait))
+    };
+    let on = |_| open();
+    assert_eq!(coming(ChangeAt::LoopEnd, on, 5), None);
+    for (frames, bars) in [(20, 4), (1_002, 3), (2_999, 2), (3_999, 1)] {
+        assert_eq!(
+            coming(ChangeAt::LoopEnd, on, frames),
+            Some((1, PhraseWait::Bars(bars))),
+            "{frames}"
+        );
+    }
+    assert_eq!(coming(ChangeAt::LoopEnd, on, 4_002), None, "B plays");
+    assert_eq!(coming(ChangeAt::Bar, on, 20), Some((1, PhraseWait::Bars(1))));
+    assert_eq!(coming(ChangeAt::Beat, on, 20), Some((1, PhraseWait::Beats(1))));
+    let unknown = Some((1, PhraseWait::Unknown));
+    let low = |frame| held(frame, usize::MAX, usize::MAX);
+    assert_eq!(coming(ChangeAt::LoopEnd, low, 20), unknown, "Play is low");
+    let once = |frame| held(frame, 0, 1);
+    assert_eq!(coming(ChangeAt::LoopEnd, once, 20), unknown, "it ends first");
+    let stops = |stop_after, count: usize, frames: usize| {
+        let set = Settings {
+            stop_after,
+            ..set(&[4, 1][..count.min(2)])
+        };
+        let mut turns = Turns::new();
+        run(&mut turns, &set, frames, |frame| Heard {
+            next: frame == 10 || frame == 4_010,
+            ..open()
+        });
+        turns.coming(&set).map(|next| (next.phrase, next.wait))
+    };
+    assert_eq!(stops(StopAfter::Bars(4), 2, 20), unknown, "the bars end first");
+    assert_eq!(stops(StopAfter::Bars(5), 2, 20), Some((1, PhraseWait::Bars(4))));
+    // Back to A after B is the end of the round.
+    assert_eq!(
+        stops(StopAfter::Rounds(1), 2, 4_020),
+        Some((0, PhraseWait::Unknown)),
+        "the round ends the tile"
+    );
+    assert_eq!(stops(StopAfter::Rounds(2), 2, 4_020), Some((0, PhraseWait::Bars(1))));
+}
+
+/// To take a phrase out leaves the one that plays, also where its number changes.
+/// A mark on the phrase that is gone is gone, and what takes the place of the one
+/// that played joins at the same place.
+#[test]
+fn a_phrase_taken_out_leaves_what_plays() {
+    let all = set(&[1, 1, 1]);
+    let less = Settings { phrases: 2, ..all };
+    // Plays B, with C marked, and takes `gone` out.
+    let after = |gone: usize, marked: usize| {
+        let mut turns = Turns::new();
+        run(&mut turns, &all, 1_500, |frame| Heard {
+            next: frame == 100,
+            ..open()
+        });
+        assert_eq!(turns.phrase(), 1);
+        turns.press(PhrasePress::Phrase(marked));
+        turns.press(PhrasePress::Removed(gone));
+        let at = transport(240.0, RATE).later(1_500);
+        let step = turns.frame(&at, 0, None, &less, open(), || 0.0);
+        assert!((step.place - 2.0).abs() < 1e-5, "{step:?}");
+        (step.phrase, matches!(step.play, Move::Start { .. }), turns.marked())
+    };
+    assert_eq!(after(0, 2), (0, false, Some(1)));
+    assert_eq!(after(2, 2), (1, false, None));
+    assert_eq!(after(2, 0), (1, false, Some(0)));
+    assert_eq!(after(1, 2), (1, true, Some(1)));
+    // The last phrase plays and goes: the one before it takes over.
+    let mut turns = Turns::new();
+    run(&mut turns, &less, 1_500, |frame| Heard {
+        next: frame == 100,
+        ..open()
+    });
+    turns.press(PhrasePress::Removed(1));
+    let one = Settings { phrases: 1, ..all };
+    let at = transport(240.0, RATE).later(1_500);
+    let step = turns.frame(&at, 0, None, &one, open(), || 0.0);
+    assert_eq!(step.phrase, 0);
+    assert!(matches!(step.play, Move::Start { .. }));
+    // The only one stays.
+    turns.press(PhrasePress::Removed(0));
+    assert_eq!(turns.phrase(), 0);
 }

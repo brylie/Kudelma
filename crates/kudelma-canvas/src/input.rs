@@ -60,6 +60,7 @@ mod handle;
 mod hover_text;
 mod icons;
 mod keys_input;
+pub(crate) mod letter_input;
 mod map;
 mod notes_mark;
 mod overlay;

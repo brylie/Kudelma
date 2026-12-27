@@ -16,4 +16,7 @@ pub(super) enum ChoiceClick {
     /// A press on a step grid's "+" cell, which adds a step on release
     /// (panel-widgets.md, Step grid, The + cell).
     AddStep(u32, usize),
+    /// A press on a button of a Letters widget, which acts on release
+    /// (panel-widgets.md, Letters).
+    Letter(u32, usize, crate::LetterPart),
 }

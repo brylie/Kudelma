@@ -558,10 +558,7 @@ impl crate::App {
                 let words = parts::cell_words(controller, id, d, face);
                 return Some(format!("{}. {words}", value.line));
             }
-            FaceDraw::Phrase(_) => {
-                line.push(phrase::live_words(&value.picture, &phrase::state_now(controller, id)));
-                return Some(line.join(" "));
-            }
+            FaceDraw::Phrase(_) => return phrase::line_now(controller, id, face, tempo),
             FaceDraw::Slice(_) | FaceDraw::Stems(_) => {
                 line.push(read_out_words(controller, (id, node), face));
                 return Some(line.join(" "));

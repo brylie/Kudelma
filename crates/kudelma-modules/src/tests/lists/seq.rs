@@ -8,15 +8,10 @@ use kudelma_core::{ParamKey, param};
 /// the scale, and the seed are in the inspector (p2-modules.md,
 /// Multi-lane sequencer, Panel).
 pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[
+    // The letters show how many there are, and "+" and their menu change it.
+    param!(seq::PHRASE_SEQUENCER, "phrases"),
     param!(seq::NOTE_CYCLE, "mode"),
     param!(seq::NOTE_CYCLE, "seed"),
-    param!(seq::PHRASE_SEQUENCER, "length_b"),
-    param!(seq::PHRASE_SEQUENCER, "length_c"),
-    param!(seq::PHRASE_SEQUENCER, "length_d"),
-    param!(seq::PHRASE_SEQUENCER, "length_e"),
-    param!(seq::PHRASE_SEQUENCER, "length_f"),
-    param!(seq::PHRASE_SEQUENCER, "length_g"),
-    param!(seq::PHRASE_SEQUENCER, "length_h"),
     param!(seq::PHRASE_SEQUENCER, "mode"),
     param!(seq::PHRASE_SEQUENCER, "seed"),
     param!(seq::PHRASE_SEQUENCER, "by_hand"),

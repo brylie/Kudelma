@@ -21,6 +21,7 @@ mod grid;
 mod half;
 mod input_labels;
 mod kind_eq;
+mod letters;
 mod text;
 mod twins;
 use cases::check_cases;
@@ -351,13 +352,17 @@ impl Widget {
     /// parameters. A button's `mode` and `hold` do not count, because the
     /// button does not show them. A face binds nothing, the empty name
     /// included. Nor do rule squares: they flip the bits of a parameter whose
-    /// control is the number beside them. A step grid binds a data slot, not a parameter: ask
+    /// control is the number beside them, nor the letters of phrases, which
+    /// press buttons. A step grid binds a data slot, not a parameter: ask
     /// [`Widget::data_slot`] for it.
     pub fn binds(&self, name: &str) -> bool {
         if self.face_spec().is_some()
             || self.data_slot().is_some()
             || self.serves_grid().is_some()
-            || matches!(self.kind, WidgetKind::Keys { .. } | WidgetKind::Cases)
+            || matches!(
+                self.kind,
+                WidgetKind::Keys { .. } | WidgetKind::Cases | WidgetKind::Letters
+            )
         {
             return false;
         }
@@ -1224,6 +1229,7 @@ impl Widget {
             self.kind,
             WidgetKind::Face { .. }
                 | WidgetKind::Keys { .. }
+                | WidgetKind::Letters
                 | WidgetKind::Grid { .. }
                 | WidgetKind::Curve { .. }
                 | WidgetKind::GridShow
@@ -1417,6 +1423,10 @@ pub enum WidgetKind {
     /// Eight squares for the eight cases of a rule, one for each bit of a
     /// whole number from 0 to 255 (panel-widgets.md, Rule squares).
     Cases,
+    /// A button for each phrase of a module whose phrases take turns, and what
+    /// is next to play (panel-widgets.md, Letters). The widget's `bind` is the
+    /// parameter that counts them. Not a control.
+    Letters,
     /// Lanes of steps on a pattern data slot (panel-widgets.md, Step grid).
     /// Not a control: the widget's `bind` is the slot, which
     /// [`Widget::data_slot`] gives, and [`Widget::binds`] is false for every
@@ -1542,6 +1552,7 @@ impl WidgetKind {
             Self::Button { .. } => (6, 3),
             Self::Keys { .. } => (14, 5),
             Self::Cases => (16, 3),
+            Self::Letters => (27, 2),
         }
     }
 
@@ -1761,7 +1772,10 @@ impl ModuleDescriptor {
     /// values that are missing count as the defaults.
     pub fn is_widget_shown(&self, widget: &Widget, values: &[f32]) -> bool {
         if widget.is_control() {
-            return self.param_index(widget.bind).is_none_or(|i| self.is_shown(i, values));
+            // The lengths of phrases share one place, where the app shows the
+            // one of the phrase that is edited. Until then it is the first.
+            return self.phrase_of_length(widget.bind).is_none_or(|phrase| phrase == 0)
+                && self.param_index(widget.bind).is_none_or(|i| self.is_shown(i, values));
         }
         self.holds(widget.shown_when, values)
     }
@@ -1782,7 +1796,11 @@ impl ModuleDescriptor {
     /// on the panel (panels.md, A shared place): both show only under
     /// choices of one parameter, and no choice shows both. A widget with a
     /// second condition ([`ParamSpec::or_when`]) shares no place.
+    /// The lengths of phrases that take turns show one at a time too.
     pub fn never_shown_together(&self, a: &Widget, b: &Widget) -> bool {
+        if let (Some(a), Some(b)) = (self.phrase_of_length(a.bind), self.phrase_of_length(b.bind)) {
+            return a != b;
+        }
         match (self.widget_condition(a), self.widget_condition(b)) {
             (Some(a), Some(b)) => {
                 a.or.is_none()
@@ -2217,6 +2235,8 @@ impl ModuleDescriptor {
                 self.check_face(i, face).map_err(|problem| name(&problem))?;
             } else if let WidgetKind::Keys { octave } = widget.kind {
                 self.check_keys(widget.bind, octave).map_err(name)?;
+            } else if let WidgetKind::Letters = widget.kind {
+                self.check_letters(widget.bind).map_err(name)?;
             } else if let WidgetKind::Grid { spec } = widget.kind {
                 self.check_grid(i, spec).map_err(name)?;
             } else if let WidgetKind::Curve { spec } = widget.kind {

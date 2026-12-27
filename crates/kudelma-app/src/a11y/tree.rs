@@ -95,6 +95,9 @@ pub(crate) enum WidgetKey {
     /// squares are its pieces. *Why not `param`:* the number for the same
     /// parameter has that key (panel-widgets.md, Rule squares).
     Cases,
+    /// The letters of phrases, keyed `letters` and their count: a toolbar whose
+    /// buttons are its pieces (panel-widgets.md, Letters).
+    Letters,
 }
 
 impl WidgetKey {
@@ -111,6 +114,7 @@ impl WidgetKey {
             Self::Chord(_) => "chord",
             Self::Keys => "keys",
             Self::Cases => "cases",
+            Self::Letters => "letters",
         }
     }
 }
@@ -216,6 +220,8 @@ pub(crate) struct Detail {
     /// A Keys widget's keys held and latched now. `None` for every other
     /// widget.
     pub keys: Option<kudelma_canvas::KeysValue>,
+    /// What the letters of phrases show now. `None` for every other widget.
+    pub letters: Option<kudelma_canvas::LettersValue>,
     /// A crossing grid's crossings now, and the mapping their levels
     /// share. `None` for every other widget.
     pub crossings: Option<CrossingsDetail>,
@@ -486,6 +492,7 @@ pub(crate) fn pieces(kind: &WidgetViewKind) -> Vec<Piece> {
         WidgetViewKind::Keys => (0..kudelma_canvas::KEYS).map(Piece::Key).collect(),
         // A rule square is found by its place, as a key by its pitch.
         WidgetViewKind::Cases => (0..kudelma_canvas::CASES).map(Piece::Key).collect(),
+        WidgetViewKind::Letters(view) => view.parts().map(|part| Piece::Key(view.number(part))).collect(),
         WidgetViewKind::Crossings(view) => (0..view.rows.len())
             .map(Piece::Lane)
             .chain((0..view.cells()).flat_map(|cell| [false, true].map(|mute| Piece::Crossing { cell, mute })))
@@ -522,7 +529,8 @@ impl WidgetIds {
                     | WidgetKey::Curve
                     | WidgetKey::Show
                     | WidgetKey::Keys
-                    | WidgetKey::Cases => id,
+                    | WidgetKey::Cases
+                    | WidgetKey::Letters => id,
                 }
                 .with(name);
                 // Two widgets of one kind can show the same value, as two

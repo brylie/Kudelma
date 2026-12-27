@@ -53,14 +53,22 @@ Plays up to eight phrases of stored notes that take turns.
 | **Voices** (`voices`) | 1 to 16, whole numbers | 8 | Number of simultaneous voices. |
 | **Mode** (`mode`) | Oldest, Legato, or Retrigger | Oldest | With one voice, whether a note that overlaps the last one is struck again. With more, the oldest note gives way. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks what Random marks, and which notes with a chance below 100% play. The same seed plays the same way each time. |
-| **By hand** (`by_hand`) | 0 to 10, whole numbers, not saved | 0 | A press on the tile: 1 to 8 for A to H, 9 for previous, and 10 for next. Not saved. |
+| **By hand** (`by_hand`) | 0 to 18, whole numbers, not saved | 0 | A press on the tile: 1 to 8 for A to H, 9 for previous, 10 for next, and 11 to 18 for A to H taken out. Not saved. |
 
 ## Panel
 
-21 by 6 grid units.
+27 by 11 grid units.
 
-- Number: **Phrases** (`phrases`)
+- Note picture face
+- Letters: one for each of **Phrases** (`phrases`), previous, next, and add
 - Number: **Length A** (`length_a`)
+- Number: **Length B** (`length_b`)
+- Number: **Length C** (`length_c`)
+- Number: **Length D** (`length_d`)
+- Number: **Length E** (`length_e`)
+- Number: **Length F** (`length_f`)
+- Number: **Length G** (`length_g`)
+- Number: **Length H** (`length_h`)
 - Select: **Change at** (`change_at`)
 - Toggle: **Keep place** (`keep_place`)
 - Select: **Stop after** (`stop_after`)

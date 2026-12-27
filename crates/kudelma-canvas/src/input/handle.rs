@@ -986,6 +986,9 @@ impl CanvasModel<'_> {
                         ChoiceClick::AddStep(module, widget) => {
                             self.emit(out, CanvasEvent::AddStep { module, widget });
                         }
+                        ChoiceClick::Letter(module, widget, part) => {
+                            self.press_letter_part((module, widget), part, out);
+                        }
                     },
                     // A number is its own field: a click that did not move
                     // opens it for typing (panel-widgets.md, Number).
@@ -1695,6 +1698,10 @@ impl CanvasModel<'_> {
                     },
                 );
                 return;
+            }
+            // On a letter, the menu is for its phrase.
+            Hit::Key { module, widget, key } if self.letters_of(module, widget).is_some() => {
+                return self.letter_menu((module, widget, key), (screen, bounds), out);
             }
             // On a step grid, the menu is for the grid, and for the cell
             // under the pointer, but for a chord only where its step can be

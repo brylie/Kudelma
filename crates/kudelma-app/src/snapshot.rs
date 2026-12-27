@@ -739,6 +739,7 @@ fn kind_name(kind: &WidgetViewKind) -> &'static str {
         WidgetViewKind::Button => "button",
         WidgetViewKind::Keys => "keys",
         WidgetViewKind::Cases => "rule_squares",
+        WidgetViewKind::Letters(_) => "letters",
         WidgetViewKind::Face(_) => "face",
         WidgetViewKind::Grid(_) => "step_grid",
         WidgetViewKind::Crossings(_) => "crossing_grid",

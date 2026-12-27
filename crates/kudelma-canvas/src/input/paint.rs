@@ -23,7 +23,15 @@ fn plain(size: f32, line_height: f32) -> TextStyle {
 }
 
 /// One line of tile text, centred top to bottom on its anchor.
-fn one_line(text: &str, size: f32, width: f32, align: Align, anchor: Point, colour: Color, clip: Rect) -> TextRun<'_> {
+pub(super) fn one_line(
+    text: &str,
+    size: f32,
+    width: f32,
+    align: Align,
+    anchor: Point,
+    colour: Color,
+    clip: Rect,
+) -> TextRun<'_> {
     TextRun {
         text,
         anchor,
@@ -1054,6 +1062,11 @@ impl CanvasModel<'_> {
                             colour,
                             clip,
                         ));
+                        return;
+                    }
+                    TextKind::Caption(widget) if self.letters_of(module.id, widget).is_some() => {
+                        let letters = values.get(module.id, widget).and_then(|v| v.letters.as_ref());
+                        self.paint_letters((module.id, widget), letters, (state, bounds, clip), painter);
                         return;
                     }
                     // A button's label is on its face: light on the off

@@ -5,15 +5,15 @@
 //! phrase (`place.rs`), the ends and starts of notes there
 //! ([`NotePlayer`]), and the outputs of the voices.
 
-use super::voices::{Playing, Voices};
+use super::voices::{Playing, Shown, Voices};
 use crate::rand::{Streams, seed_from, seed_param};
 use crate::voice::{OLDEST, VOICE_OUTPUTS, allocator_mode, mode_param, voices_param};
 use kudelma_core::signal::{EdgeDetector, trigger};
 use kudelma_core::{
     BlockFlag, Channels, DataDefault, DataKind, DataSlotSpec, DisplayKind, DisplayRange, DisplaySpec, FaceDraw,
     FaceKind, FaceSpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Note, Panel, ParamOptions, ParamSpec,
-    PhraseDraw, PhraseState, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, data_index,
-    input_index, output_index, param_index,
+    PhraseDraw, PhraseOrder, PhraseSlot, PhraseState, PortDefault, PortIo, PortRange, PortSpec, ProcessContext,
+    SignalType, Widget, data_index, input_index, output_index, param_index,
 };
 use kudelma_dsp::voice::MAX_VOICES;
 use place::{Gate, Own, Settings, Swept};
@@ -34,9 +34,11 @@ static FACE: FaceSpec = FaceSpec {
     reads: &["moving"],
     mode: None,
     draws: FaceDraw::Phrase(PhraseDraw {
-        clip: "clip",
-        length: "length",
-        round: "loop",
+        phrases: &[PhraseSlot {
+            clip: "clip",
+            length: "length",
+        }],
+        order: PhraseOrder::Round("loop"),
         moving: "moving",
     }),
 };
@@ -197,12 +199,7 @@ struct NoteCycle {
     ended: BlockFlag,
     /// The place in the phrase, in quarter notes.
     place: f32,
-    /// What the read-out says since the last call.
-    shown: PhraseState,
-    /// Whether the read-out changed in the last call.
-    moving: bool,
-    /// Moves on when the read-out changes.
-    version: u32,
+    shown: Shown,
 }
 
 impl NoteCycle {
@@ -236,9 +233,7 @@ impl NoteCycle {
             lit: BlockFlag::default(),
             ended: BlockFlag::default(),
             place: 0.0,
-            shown: PhraseState::default(),
-            moving: false,
-            version: 0,
+            shown: Shown::default(),
         }
     }
 
@@ -327,11 +322,7 @@ impl Module for NoteCycle {
             let outputs = [Self::PITCH_OUT, Self::GATE_OUT, Self::VELOCITY_OUT];
             self.lit.record(self.voices.write(io, outputs, frame));
         }
-        // A phrase that stands still costs the app nothing.
-        let state = self.state();
-        self.moving = state != self.shown;
-        self.shown = state;
-        self.version = self.version.wrapping_add(u32::from(self.moving));
+        self.shown.take(self.state());
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -369,8 +360,6 @@ impl Module for NoteCycle {
             ended,
             place,
             shown,
-            moving,
-            version,
         } = self;
         *play = EdgeDetector::new();
         *reset = EdgeDetector::new();
@@ -381,9 +370,7 @@ impl Module for NoteCycle {
         *lit = BlockFlag::default();
         *ended = BlockFlag::default();
         *place = 0.0;
-        *shown = PhraseState::default();
-        *moving = false;
-        *version = version.wrapping_add(1);
+        shown.clear();
         let seed = *seed;
         self.restart(seed);
     }
@@ -411,8 +398,6 @@ impl Module for NoteCycle {
             ended,
             place,
             shown,
-            moving,
-            version,
         } = other;
         self.voices.copy_from(voices);
         self.rate.clone_from(rate);
@@ -430,13 +415,11 @@ impl Module for NoteCycle {
         self.ended.clone_from(ended);
         self.place.clone_from(place);
         self.shown.clone_from(shown);
-        self.moving.clone_from(moving);
-        self.version.clone_from(version);
         true
     }
 
     fn readout_version(&self) -> u32 {
-        self.version
+        self.shown.version()
     }
 
     fn readout(&self, words: &mut [u32]) {
@@ -446,6 +429,6 @@ impl Module for NoteCycle {
     fn displays(&self, values: &mut [f32]) {
         values[0] = self.lit.take();
         values[1] = self.ended.take();
-        values[2] = f32::from(u8::from(self.moving));
+        values[2] = self.shown.moving();
     }
 }

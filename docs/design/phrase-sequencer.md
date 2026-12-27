@@ -3,7 +3,7 @@
 A module that holds up to eight note phrases, A to H, and plays one at a time. The player, or any patched rule, chooses what plays next.
 
 - **Kind:** living specification.
-- **Status:** Agreed. The module is built. Its tile, with the face and the letters, is not built yet.
+- **Status:** Agreed. Built, except what says "Not built yet".
 - **Decision behind it:** [ADR-0111](../adr/0111-a-note-cycle-plays-one-phrase.md) (a Note Cycle plays one phrase, and a Phrase Sequencer plays several). Builds on [ADR-0012](../adr/0012-arrangement-from-phase-driven-primitives.md), [ADR-0015](../adr/0015-one-transport-per-patch.md), [ADR-0043](../adr/0043-unpatched-means-normalled.md), [ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md), and [ADR-0081](../adr/0081-a-module-does-its-job-once.md).
 - **Use cases and requirements:** UC8, UC10; FR-LIB-19 to FR-LIB-22.
 - **Background:** [Phase and cycles](../learn/phase-and-cycles.md).
@@ -31,7 +31,7 @@ A module that holds up to eight note phrases, A to H, and plays one at a time. T
 | Inputs | `bar_phase` (default bar phase), `play` (gate, default high), `reset` (trigger, default the Transport's reset), `next` (trigger), `previous` (trigger), `random` (trigger), `select` (phase, takes no part with no cable) |
 | Outputs | `pitch`, `gate`, `velocity` (bundles, [polyphony](polyphony.md)), `start` (trigger), `done` (trigger) |
 | ID | `core.seq.phrases` |
-| Parameters | `phrases`: how many there are, 1 to 8, default 1. `length_a` to `length_h`: 1 to 64 whole bars, default 2. `change_at`: Loop end (default), Bar, Beat, Now. `keep_place`: off (default), on. `stop_after`: Never (default), Rounds, Bars. `stop_count`: 1 to 256, default 4, shown for Rounds and Bars. `voices`: 1 to 16, default 8. In the inspector: `mode`, which at 1 voice is Legato (default) or Retrigger ([polyphony](polyphony.md#allocation), rule 20) and with more is always Oldest, and `seed`. `by_hand`, a press on the tile: 1 to 8 for a letter, 9 for previous, 10 for next. It is a [transient parameter](transient-params.md), so it is not saved. A press counts also when it is over before one buffer |
+| Parameters | `phrases`: how many there are, 1 to 8, default 1. `length_a` to `length_h`: 1 to 64 whole bars, default 2. `change_at`: Loop end (default), Bar, Beat, Now. `keep_place`: off (default), on. `stop_after`: Never (default), Rounds, Bars. `stop_count`: 1 to 256, default 4, shown for Rounds and Bars. `voices`: 1 to 16, default 8. In the inspector: `mode`, which at 1 voice is Legato (default) or Retrigger ([polyphony](polyphony.md#allocation), rule 20) and with more is always Oldest, and `seed`. `by_hand`, a press on the tile: 1 to 8 for a letter, 9 for previous, 10 for next, and 11 to 18 for a phrase that is taken out. It is a [transient parameter](transient-params.md), so it is not saved. A press counts also when it is over before one buffer |
 | Data | One clip of notes for each phrase, A to H |
 
 With more notes than voices, the oldest gives way. *Why no Quietest:* it needs the loudness of each voice on an input of its own, and the tile has seven inputs already.
@@ -41,12 +41,16 @@ The notes are in the clips. The lengths are parameters, one for each phrase. *Wh
 ## The tile
 
 - **The face** is the notes of the phrase that plays, over its whole length, with the "now" line in white and the sounding notes in the lit green. It fits its height to the notes and names the highest and the lowest. Double-click, the corner mark, or Ctrl+Enter (Cmd+Return on a Mac) opens the [editor](note-editor.md).
-- **Under the face:** previous, next, the letters A to H, and "+". The letter that plays is filled green. The marked one has a dashed green ring, and the words at the right say when: "B in 2 bars". A press on a letter marks it.
-- **"+"** adds a phrase, as a copy of the one being edited. *Why:* a variation is the usual next step. With eight phrases it is not available. A new Phrase Sequencer holds one phrase of two bars, as a Note Cycle does.
-- **Remove phrase** is in the menu of each letter, as one undo step. The phrases after it move up one letter. If it was marked, nothing is marked. If it was playing, the phrase that takes its letter plays on from the same place, as after a jump, or the last one if it had the last letter. The only phrase cannot be removed.
-- **Copy phrase and Paste phrase** are in the menu of the face and of each letter. They take the notes and the length together, also to and from a Note Cycle. Paste replaces the phrase, as one undo step.
-- **The bottom row:** Length (Number), Change at (list), Keep place (switch), Stop after (list), Voices (Number). With Rounds or Bars, a Number stands beside Stop after, and with Never the list takes its place. Length is the length of the phrase being edited.
-- **24 grid units wide,** so the row fits.
+- **Under the face** are the [letters](panel-widgets.md#letters): previous, next, one button for each phrase, and "+". The letter that plays is filled green. The marked one has a dashed green ring, and the words at the right say when: "B in 2 bars", or "B next" if nothing says when, as with a trigger or a stopped transport.
+- **One phrase is the edited one,** with a white line under its letter where there are two or more. The editor shows its notes, and Length is its length. Only a hand changes which it is: a press on a letter, "+", or a command of a menu. Next, Previous, Random, Select, and a change of phrase never do. *Why:* a value or an editor that changes by itself is hard to use.
+- **A press on a letter** marks its phrase and edits it. A press on previous or next only marks. In the title row of the [editor](note-editor.md#where-it-opens) are the same letters, and there a press only edits.
+- **"+"** adds a phrase at the end, as a copy of the edited one, as one undo step. The new one is then the edited one, and nothing is marked. *Why a copy:* a variation is the usual next step. With eight phrases "+" is dimmed, and its hover text says "8 phrases is the most". A new Phrase Sequencer holds one phrase of two bars, as a Note Cycle does.
+- **The menu of each letter** has Edit phrase, Copy phrase, Paste phrase, and Remove phrase, each with the letter: "Remove phrase B".
+  - **Edit phrase** opens the editor on it, and marks nothing.
+  - **Remove phrase** is one undo step. The phrases after it move up one letter. If it was marked, nothing is marked. If it was playing, the phrase that takes its letter plays on from the same place, as after a jump, or the last one if it had the last letter. The phrase that takes its letter is then the edited one, or the last one. The only phrase cannot be removed. **Open:** an undo brings the phrase back, and the phrase that plays goes on, so it can now have another letter. This is a proposal.
+- **Copy phrase and Paste phrase** are in the menu of the face too, for the edited phrase. They take the notes and the length together, also to and from a Note Cycle. Paste replaces the phrase, as one undo step. If the clipboard holds no phrase, nothing changes, and the status line says so.
+- **The bottom row:** Length (Number), Change at (list), Keep place (switch), Stop after (list), Voices (Number). With Rounds or Bars, a Number stands beside Stop after. With Never the row closes up. The hover text and a screen reader say "Length of phrase B", since the caption is only "Length B".
+- **27 grid units wide,** so the row fits with its longest texts, and the name "Keep place" stays clear of the list before it.
 - **Spoken:** "Phrase Sequencer. Phrase A of 3, 2 bars, 9 notes. B next, in 2 bars." A request is spoken once. The change itself is silent, so speech does not cover the music.
 
 ## Rules
@@ -124,7 +128,7 @@ The notes are in the clips. The lengths are parameters, one for each phrase. *Wh
    - Keep place works as in rules 1 to 3, also for phrases of different lengths.
    - When a cable is plugged in, the whole bars stay and the phase comes from the cable. When it is pulled, the count is the transport's again.
    - The Transport's reset, or the tile's, moves the anchor to that frame, so the phrase starts from its beginning.
-   - The cable also plays while the transport is stopped, as in a [Note Cycle](note-cycle.md), so a phase of any source can play the phrases. **Open:** with the Transport's own Bar phase in the cable, a note that sounds is then held while the transport is stopped, and with no cable it ends.
+   - **Open:** the cable also plays while the transport is stopped, as in a [Note Cycle](note-cycle.md), so a phase of any source can play the phrases. *The cost:* with the Transport's own Bar phase in the cable, a note that sounds is held while the transport is stopped, and with no cable it ends. This is a proposal.
 
    *Why a bar and not a loop:* the phrases have different lengths, so only the bar is the same for all of them. And the input reads the bar phase when it is not patched. A cable from the Transport's Bar phase must then change nothing. Phase Ratio counts turns in the same way ([clock](clock.md#phase-ratio-details)). *The cost:* one slow ramp does not sweep a loop of 4 bars. For that, patch the ramp through a Phase Ratio at Multiply 4. A cable that jumps by more than half a turn is read as a wrap, so the count can be wrong after it, until a reset.
 
@@ -224,6 +228,14 @@ Two Phrase Sequencers can play the same voices through a [Note Join](note-join.m
 - [x] After 100 hand-overs between two blocks of 32 bars, at 120, 123, and 97.3 BPM, each block ends on the exact frame of its bar line (test).
 - [x] After 1,000 changes at the loop end, the next loop still starts on the frame of its bar line (test).
 - [x] The output is the same at block sizes 1, 77, and 512 (reference test).
+- [x] "+" copies the edited phrase with its length, as one undo step, edits the copy, and marks nothing. It does nothing with eight phrases (test).
+- [x] Remove phrase moves the phrases after it up with their lengths, as one undo step, and never takes the only one (test).
+- [x] A press on a letter marks and edits. Previous and next only mark. None of them is an undo step (test).
+- [x] Copy phrase and Paste phrase take the notes and the length, also to a Note Cycle, as one undo step. A paste of anything else changes nothing and says so (test).
+- [x] The Length on the tile is that of the edited phrase, in the same place for all eight (test).
+- [x] A request by hand is said once. One by a cable, and a change, are silent (test).
+- [x] The letters are a toolbar with a button for each part, and each letter says its length, and whether it plays, is next, or is edited (test).
+- [ ] By hand: press letters and "+" while a phrase plays, on the tile and in the editor.
 
 ## Out of scope
 
@@ -233,6 +245,5 @@ Two Phrase Sequencers can play the same voices through a [Note Join](note-join.m
 
 ## Details
 
-- **The tile's Length** is that of the phrase being edited, because a value that changes by itself is hard to set.
 - **Chance** is drawn once for a note each time the place comes to it, from the seed. A Reset starts the draws again.
 - **A block that starts off the beat** keeps one frame of delay for each hand-over: about 2 ms in 100, at 48 kHz. A start by hand goes through a Clock Quantise first, as in [arrangement](arrangement.md#rules), rule 4.

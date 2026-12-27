@@ -3,7 +3,7 @@
 use super::*;
 use crate::faces::tests::one;
 use kudelma_core::Note;
-use kudelma_modules::seq::NOTE_CYCLE;
+use kudelma_modules::seq::{NOTE_CYCLE, PHRASE_SEQUENCER};
 use std::time::Duration;
 
 /// 4/4 at 120 BPM.
@@ -28,7 +28,13 @@ fn node(notes: Option<Vec<Note>>, length: f32, round: f32) -> Node {
 
 /// The still face of `node` at `tempo`.
 fn still(node: &Node, tempo: Tempo) -> FaceValue {
-    value(&NOTE_CYCLE, NOTE_CYCLE.face().unwrap().1, node, tempo)
+    value(
+        &NOTE_CYCLE,
+        NOTE_CYCLE.face().unwrap().1,
+        node,
+        tempo,
+        &PhraseState::default(),
+    )
 }
 
 /// The picture of `node` at `tempo`.
@@ -143,4 +149,57 @@ fn reduced_motion_steps_the_picture() {
     assert_eq!(step.take(state(0.3), true, at(250)), state(0.3));
     assert!(!step.behind);
     assert_eq!(step.take(state(0.4), false, at(260)).place, 0.4);
+}
+
+/// A Phrase Sequencer's face shows the phrase that plays, with its own length, and
+/// its line says which one that is and what comes next.
+#[test]
+fn the_face_shows_the_phrase_that_plays() {
+    let (mut controller, id) = one(&PHRASE_SEQUENCER);
+    let slot = |name| PHRASE_SEQUENCER.data.iter().position(|slot| slot.name == name).unwrap();
+    let data = SlotData::Notes(Arc::new(Notes::new(vec![note(0.0, 1.0, 7.0)]).0));
+    controller.set_data(id, slot("phrase_b"), data).unwrap();
+    let mut node = controller.graph().node(id).unwrap().clone();
+    let param = |name| PHRASE_SEQUENCER.param_index(name).unwrap();
+    node.params[param("phrases")] = 3.0;
+    node.params[param("length_b")] = 1.0;
+    let face = PHRASE_SEQUENCER.face().unwrap().1;
+    let mut state = PhraseState::default();
+    let shown = |state: &PhraseState| value(&PHRASE_SEQUENCER, face, &node, FOUR, state);
+    assert_eq!(shown(&state).line, "Phrase Sequencer. Phrase A of 3, 2 bars, 9 notes.");
+    let next = |phrase, wait| Some(PhraseNext { phrase, wait });
+    state.next = next(1, PhraseWait::Bars(2));
+    let a = shown(&state);
+    assert_eq!(
+        a.line,
+        "Phrase Sequencer. Phrase A of 3, 2 bars, 9 notes. B next, in 2 bars."
+    );
+    (state.phrase, state.next) = (1, next(2, PhraseWait::Unknown));
+    let b = shown(&state);
+    assert_eq!(b.line, "Phrase Sequencer. Phrase B of 3, 1 bar, 1 note. C next.");
+    assert_ne!(a.key, b.key);
+    let words = |phrase, wait| next_words(PhraseNext { phrase, wait });
+    assert_eq!(words(1, PhraseWait::Bars(2)), "B in 2 bars");
+    assert_eq!(words(7, PhraseWait::Bars(1)), "H in 1 bar");
+    assert_eq!(words(2, PhraseWait::Beats(1)), "C in 1 beat");
+    assert_eq!(words(0, PhraseWait::Unknown), "A next");
+}
+
+/// The still part of the face is made again when another phrase plays or another
+/// one is marked, and not while the place moves.
+#[test]
+fn the_notes_are_drawn_again_when_the_phrase_changes() {
+    let mut step = PhraseStep::default();
+    let mut state = PhraseState::default();
+    assert!(step.turned(&state));
+    state.place = 1.0;
+    assert!(!step.turned(&state));
+    state.next = Some(PhraseNext {
+        phrase: 1,
+        wait: PhraseWait::Bars(1),
+    });
+    assert!(step.turned(&state));
+    (state.phrase, state.next) = (1, None);
+    assert!(step.turned(&state));
+    assert!(!step.turned(&state));
 }
