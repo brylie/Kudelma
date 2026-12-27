@@ -4,12 +4,6 @@
 //! The list stands beside the MIDI mappings on each level, because it names
 //! other modules of the level, as a mapping does.
 
-#![expect(
-    clippy::disallowed_methods,
-    reason = "edge: resolves the parameter names a patch file holds (ADR-0080)"
-)]
-
-use crate::flatten::Flat;
 use crate::hierarchy::Hierarchy;
 use crate::{ModulePath, PatchError};
 use kudelma_core::{Controller, Graph, KudelmaError, ModuleId, SavedValue, SceneControl, SceneList};
@@ -80,30 +74,6 @@ pub(crate) fn parameters(scenes: &[PatchScene], own: impl Fn(ModuleId) -> Option
         );
     }
     all
-}
-
-impl Flat {
-    /// Gives each Scene its list. Runs after the modules are added.
-    pub(crate) fn add_scenes(
-        &self,
-        controller: &mut Controller,
-        map: &dyn Fn(ModuleId) -> ModuleId,
-    ) -> Result<(), PatchError> {
-        for scene in &self.scenes {
-            let mut controls = Vec::with_capacity(scene.controls.len());
-            for control in &scene.controls {
-                let target = map(ModuleId(control.target.0));
-                controls.push(SceneControl {
-                    target,
-                    param: controller.param_index(target, &control.target.1)?,
-                    values: control.values.clone(),
-                });
-            }
-            let names = scene.names.clone();
-            controller.set_scenes(map(ModuleId(scene.module)), SceneList { names, controls })?;
-        }
-        Ok(())
-    }
 }
 
 /// A control that leaves one module for another, or for nothing.

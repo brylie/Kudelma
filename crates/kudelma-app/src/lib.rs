@@ -3212,15 +3212,7 @@ impl App {
                 self.refresh_values();
             }
             Message::Telemetry(update) => self.take_telemetry(update),
-            Message::Lights(readings) => {
-                self.take_lights(readings);
-                // The letter and the values that go with a scene's arrival.
-                if self.session.controller.graph().scene_lists().next().is_some() {
-                    self.sync_midi_values();
-                }
-                self.sync_audio_input();
-                self.refresh_values();
-            }
+            Message::Lights(readings) => self.lights_arrived(readings),
             Message::Learn(message) => self.learn_message(message),
             Message::Modulation(message) => self.modulation_message(message),
             Message::ChoiceWords => self.say_live_choices(),

@@ -7,6 +7,17 @@
 
 use super::*;
 
+/// Moves controls in every Scene, and returns the labels of those taken out.
+fn move_in_scenes(controller: &mut Controller, moved: &[crate::scene::Moved]) -> Result<Vec<String>, PatchError> {
+    let gone = crate::scene::move_controls(controller, moved)?;
+    let graph = controller.graph();
+    let label = |(target, param)| param_label(graph, target, &crate::param_name(graph, target, param));
+    Ok(gone
+        .into_iter()
+        .map(|one| format!("{} (in a Scene)", label(one)))
+        .collect())
+}
+
 impl Hierarchy {
     /// Removes every assignment onto or from a module under `part`, and
     /// every MIDI mapping onto one, and takes its controls out of the Scenes,
@@ -52,13 +63,7 @@ impl Hierarchy {
         for aid in drops {
             let _ = controller.remove_assignment(aid);
         }
-        for (target, param) in crate::scene::move_controls(controller, &left).unwrap_or_default() {
-            let name = crate::param_name(controller.graph(), target, param);
-            labels.push(format!(
-                "{} (in a Scene)",
-                param_label(controller.graph(), target, &name)
-            ));
-        }
+        labels.extend(move_in_scenes(controller, &left).unwrap_or_default());
         for (target, param, label) in unmaps {
             let _ = controller.unmap_midi(target, param);
             labels.push(label);
@@ -122,10 +127,7 @@ impl Hierarchy {
                 let param = crate::param_name(graph, a.target, a.param);
                 // A role parameter the new part lacks counts as one only
                 // the leaving part had.
-                let behind = self
-                    .role_name_of_param(graph, &level, old_state, a.target, &param)
-                    .and_then(|role_name| self.slot_param_target(slot_path, &role_name))
-                    .and_then(|(id, own)| graph.node(id).and_then(|n| n.parameter_index(&own)).map(|i| (id, i)));
+                let behind = self.param_behind(graph, slot_path, old_state, a.target, &param);
                 match behind {
                     Some(found) => target = found,
                     None => {
@@ -160,11 +162,10 @@ impl Hierarchy {
             .into_iter()
             .map(|(target, param)| {
                 let name = crate::param_name(graph, target, param);
-                let behind = self
-                    .role_name_of_param(graph, &level, old_state, target, &name)
-                    .and_then(|role_name| self.slot_param_target(slot_path, &role_name))
-                    .and_then(|(id, own)| graph.node(id).and_then(|n| n.parameter_index(&own)).map(|i| (id, i)));
-                ((target, param), behind)
+                (
+                    (target, param),
+                    self.param_behind(graph, slot_path, old_state, target, &name),
+                )
             })
             .collect();
         let mut remaps = Vec::new();
@@ -174,10 +175,7 @@ impl Hierarchy {
                 continue;
             }
             let param = crate::param_name(graph, mapping.target, mapping.param);
-            let behind = self
-                .role_name_of_param(graph, &level, old_state, mapping.target, &param)
-                .and_then(|role_name| self.slot_param_target(slot_path, &role_name))
-                .and_then(|(id, own)| graph.node(id).and_then(|n| n.parameter_index(&own)).map(|i| (id, i)));
+            let behind = self.param_behind(graph, slot_path, old_state, mapping.target, &param);
             match behind {
                 Some((id, index)) => {
                     remaps.push((
@@ -195,21 +193,7 @@ impl Hierarchy {
                 }
             }
         }
-        // Fades: one per role output both parts have, unless its signal
-        // switches rather than fades (sub-patches.md, How a swap crossfades,
-        // point 6).
-        let mut fade_outputs = Vec::new();
-        for output in new_state.role.outputs {
-            let old_has = self
-                .part_output_of_state(graph, &level, old_state, output.name)
-                .is_some();
-            let new_has = self
-                .part_output_of_state(graph, &level, &new_state, output.name)
-                .is_some();
-            if old_has && new_has && fades(output) {
-                fade_outputs.push(output.name.to_string());
-            }
-        }
+        let fade_outputs = self.faded_outputs(graph, &level, old_state, &new_state);
         let _ = new_path;
         // The new part's output behind each faded role output, so a
         // modulation from the slot's output goes through its fade while the
@@ -264,14 +248,42 @@ impl Hierarchy {
             let _ = controller.unmap_midi(old_target, old_param);
             controller.map_midi_with(control, target, param, options)?;
         }
-        for (target, param) in crate::scene::move_controls(controller, &moved)? {
-            let name = crate::param_name(controller.graph(), target, param);
-            removed.push(format!(
-                "{} (in a Scene)",
-                param_label(controller.graph(), target, &name)
-            ));
-        }
+        removed.extend(move_in_scenes(controller, &moved)?);
         Ok((added, removed, fades_made))
+    }
+
+    /// The role outputs that fade in a swap: those both parts have, unless
+    /// the signal switches rather than fades (sub-patches.md, How a swap
+    /// crossfades, point 6).
+    fn faded_outputs(
+        &self,
+        graph: &Graph,
+        level: &ModulePath,
+        old_state: &SlotState,
+        new_state: &SlotState,
+    ) -> Vec<String> {
+        let has = |state, name| self.part_output_of_state(graph, level, state, name).is_some();
+        let outputs = new_state.role.outputs.iter();
+        outputs
+            .filter(|output| has(old_state, output.name) && has(new_state, output.name) && fades(output))
+            .map(|output| output.name.to_string())
+            .collect()
+    }
+
+    /// The new part's parameter for one of the leaving part, by role name.
+    /// `None` for one outside the role, or that the new part lacks.
+    fn param_behind(
+        &self,
+        graph: &Graph,
+        slot_path: &ModulePath,
+        old_state: &SlotState,
+        module: ModuleId,
+        param: &str,
+    ) -> Option<(ModuleId, usize)> {
+        let level = slot_path.parent().unwrap_or_else(ModulePath::root);
+        let role_name = self.role_name_of_param(graph, &level, old_state, module, param)?;
+        let (id, own) = self.slot_param_target(slot_path, &role_name)?;
+        Some((id, graph.node(id)?.parameter_index(&own)?))
     }
 
     /// The role name of a parameter of the leaving part: `param` of the

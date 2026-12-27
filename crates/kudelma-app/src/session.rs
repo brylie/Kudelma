@@ -251,6 +251,21 @@ pub(crate) struct EngineLink {
     pub(crate) watchers: crate::watching::EngineWatchers,
 }
 
+impl EngineLink {
+    /// The link as a patch starts with it: nothing held, and nothing watched.
+    fn new(stream: stream::Stream, monitor: monitor::Monitor, live: Live, midi: Option<SharedMidi>) -> Self {
+        Self {
+            stream,
+            monitor,
+            live,
+            midi,
+            holding: false,
+            control_seen: None,
+            watchers: crate::watching::EngineWatchers::default(),
+        }
+    }
+}
+
 /// Opening the initial device allows one fallback to its default buffer.
 pub(crate) enum SessionOutput {
     Boot(Result<AudioOutput, String>),
@@ -448,15 +463,12 @@ impl PatchSession {
             seen: crate::seen::SeenBy::default(),
             shown_triggers: BTreeSet::new(),
             audio: crate::audio_data::Audio::new(audio_store),
-            engine: EngineLink {
-                stream: stream::Stream::new(audio, idle_engine, audio_name, sample_rate, playback, output_safety),
-                monitor: monitor::Monitor::new(telemetry, sample_rate, generation),
-                live: Live::with_activity(rig.store.saved().show_activity),
+            engine: EngineLink::new(
+                stream::Stream::new(audio, idle_engine, audio_name, sample_rate, playback, output_safety),
+                monitor::Monitor::new(telemetry, sample_rate, generation),
+                Live::with_activity(rig.store.saved().show_activity),
                 midi,
-                holding: false,
-                control_seen: None,
-                watchers: crate::watching::EngineWatchers::default(),
-            },
+            ),
         };
         Started {
             session,

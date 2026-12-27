@@ -1700,14 +1700,7 @@ impl App {
                     outputs: shown_ports(&outputs),
                     params,
                     mode: hierarchy.modes_of(ModuleId(id)).map(|m| m.mode).unwrap_or_default(),
-                    members: hierarchy
-                        .members_of(ModuleId(id))
-                        .into_iter()
-                        .map(|member| MemberRow {
-                            id: member.0,
-                            name: hierarchy.tile_name(member).unwrap_or_default(),
-                        })
-                        .collect(),
+                    members: member_rows(hierarchy, ModuleId(id)),
                     copies: hierarchy.modes_of(ModuleId(id)).map_or(1, |m| m.copy_count()),
                     stereo_spread: hierarchy.modes_of(ModuleId(id)).is_some_and(|m| m.stereo_spread),
                     spread: spread_rows(hierarchy, ModuleId(id)),
@@ -2051,6 +2044,17 @@ fn shown_ports<T>(ports: &[(T, String)]) -> Vec<String> {
     ports
         .iter()
         .map(|(_, name)| crate::chord_words::capitalised(name))
+        .collect()
+}
+
+/// The sub-patches a select chooses from, in order.
+fn member_rows(hierarchy: &kudelma_patch::Hierarchy, instance: ModuleId) -> Vec<MemberRow> {
+    let members = hierarchy.members_of(instance).into_iter();
+    members
+        .map(|member| MemberRow {
+            id: member.0,
+            name: hierarchy.tile_name(member).unwrap_or_default(),
+        })
         .collect()
 }
 

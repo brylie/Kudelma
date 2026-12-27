@@ -412,6 +412,15 @@ impl App {
         self.arrow_event(crate::edits::ArrowEvent::Close);
     }
 
+    /// A step of a control by an arrow key. On a chord list whose grid's edit
+    /// waits for room, it joins that edit's step, as its pick does.
+    pub(crate) fn arrow_step(&mut self, view: crate::canvas::View, at: std::time::Instant) {
+        let focus = self.a11y.focus_in(view);
+        if !focus.is_some_and(|(tile, widget)| self.chord_arrow_joins_waiting(tile, widget)) {
+            self.arrow_event(crate::edits::ArrowEvent::Step(at));
+        }
+    }
+
     /// Applies an arrow-group event: ends or opens the gesture as the group
     /// says, then keeps the group's new state (`docs/design/undo.md`).
     pub(crate) fn arrow_event(&mut self, event: crate::edits::ArrowEvent) {

@@ -1154,17 +1154,7 @@ fn flatten_level(
             });
         }
     }
-    // A Scene's controls follow in the same way.
-    let mapped = own_midi
-        .iter()
-        .map(|mapping| (ModuleId(mapping.target.0), mapping.target.1.clone()));
-    let picked = crate::scene::parameters(&own_scenes, |_| None);
-    for target in mapped.chain(picked) {
-        if let Some(copies) = inner.copies.get(&target.0) {
-            let list: Vec<(ModuleId, String)> = copies.iter().map(|(copy, _)| (*copy, target.1.clone())).collect();
-            crate::scene::follow(&mut inner.followers, target, list);
-        }
-    }
+    scenes::follow_copies(&mut inner, &own_midi, &own_scenes);
     inner.midi.append(&mut own_midi);
     inner.scenes.append(&mut own_scenes);
     Ok(inner)

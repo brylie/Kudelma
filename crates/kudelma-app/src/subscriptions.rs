@@ -486,6 +486,17 @@ impl App {
             .is_some_and(|(_, spec)| spec.kind.latches())
     }
 
+    /// Takes new light readings, and shows what goes with them.
+    pub(crate) fn lights_arrived(&mut self, readings: lights::Sent) {
+        self.take_lights(readings);
+        // The letter and the values that go with a scene's arrival.
+        if self.session.controller.graph().scene_lists().next().is_some() {
+            self.sync_midi_values();
+        }
+        self.sync_audio_input();
+        self.refresh_values();
+    }
+
     /// Takes the light readings the watcher thread sent. A reading for a
     /// trigger light off the watched list is ignored: it was sent before the
     /// light left the screen, and would light it again after

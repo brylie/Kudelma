@@ -491,15 +491,12 @@ pub fn diff(before: &Snapshot, after: &Snapshot, touched: &BTreeSet<(u32, usize)
     {
         return None;
     }
-    step.name = name(&step, &after.hierarchy);
+    step.name = scenes::name(&step).unwrap_or_else(|| name(&step, &after.hierarchy));
     Some(step)
 }
 
 /// Names a step in the words the user sees on screen.
 fn name(step: &Step, hierarchy: &Hierarchy) -> String {
-    if let Some(name) = scenes::name(step) {
-        return name;
-    }
     let count = |n: usize, one: String, noun: &str| if n == 1 { one } else { format!("{n} {noun}") };
     if step.modules.is_empty() && step.cables.is_empty() && step.assignments.is_empty() && step.midi.is_empty() {
         // Only tiles moved, or only the hierarchy changed. A command that
