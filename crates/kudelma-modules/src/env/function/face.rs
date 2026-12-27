@@ -1,12 +1,12 @@
 //! The Function Generator's face: the rise and the fall between its input
-//! and 1, a handle on the peak and on the end, and a dot where it is now
+//! and 1, and a dot where it is now
 //! (module-faces.md, The contour form, A rise and a fall).
 
 use super::{FUNCTION_GENERATOR, FunctionGenerator, Stage};
 use crate::clock::{rate_index, rate_seconds};
 use kudelma_core::{
     Contour, ContourDraw, ContourPart, ContourStage, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw,
-    FaceKind, FaceSpec, Handle,
+    FaceKind, FaceSpec,
 };
 use kudelma_dsp::envelope::power;
 
@@ -47,26 +47,15 @@ pub(super) fn contour(params: &[f32]) -> Contour {
     contour
 }
 
-/// The face. The handles of the note lengths stand where the times' do, and
-/// each pair shows while its controls do.
+/// The face: the shape between the input and 1, and the dot.
 pub(super) static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Contour,
-    handles: &[
-        Handle::along("rise"),
-        Handle::along("fall"),
-        Handle::along("rise_note"),
-        Handle::along("fall_note"),
-    ],
+    handles: &[],
     reads: &["place", "in"],
     mode: None,
     draws: FaceDraw::Contour(ContourDraw {
         contour,
-        parts: &[
-            ContourPart::Rise,
-            ContourPart::Fall,
-            ContourPart::Rise,
-            ContourPart::Fall,
-        ],
+        parts: &[],
         place: "place",
         band: 2,
         level: None,

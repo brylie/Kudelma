@@ -201,7 +201,7 @@ pub enum Archetype {
         /// and the lanes are then named, in a column at their left.
         above: bool,
         /// True when its plot has a fixed scale, whose ends are named in a
-        /// column at its left, and handles on it.
+        /// column at its left.
         scaled: bool,
     },
     /// An example tone and the difference and the sum it splits into
@@ -350,13 +350,6 @@ pub struct FaceView {
 }
 
 impl FaceView {
-    /// Whether its picture leaves a row for its snapshot's age. A trace with
-    /// handles does not, so its plot, and each handle on it, stays where it
-    /// is when motion is reduced: the age lies over the picture.
-    pub fn keeps_age_row(&self) -> bool {
-        !matches!(self.archetype, Archetype::TimeTrace { scaled: true, .. })
-    }
-
     /// True for a face whose picture has a frequency axis: a measured
     /// response curve, as Spectrum's. Only such a face has the row of
     /// frequency marks under its plot. A time trace measures too, but its

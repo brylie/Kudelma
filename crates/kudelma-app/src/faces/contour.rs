@@ -146,27 +146,21 @@ pub(crate) fn value(
     // A stage of no length lies on its neighbour's corner, so it gives way
     // to the stage that has length (module-faces.md, Handles that meet).
     let mut yields = Vec::new();
-    let mut choices = Vec::new();
     for (place, (handle, &part)) in face.handles.iter().zip(draw.parts).enumerate() {
         let Some(index) = d.param_index(handle.along) else {
             handles.push(HandlePlace::default());
-            choices.push(Vec::new());
             continue;
         };
         let spec = &d.params[index];
         let shown = d.is_shown(index, params);
-        // A shape without this corner has no place for its handle, as the
-        // end of a rise that holds, though its knob stays.
-        let corner = contour.handle(&axis, part);
-        let [x, y] = corner.unwrap_or([0.0, 0.0]);
+        let [x, y] = contour.handle(&axis, part).unwrap_or([0.0, 0.0]);
         handles.push(HandlePlace {
             x,
             y: levels.up(y),
-            shown: shown && corner.is_some(),
+            shown,
             lifted: None,
         });
-        choices.push(choice_places(&draw, (params, index), spec, (&axis, part)));
-        if part != ContourPart::Sustain && spec.options.choices.is_empty() && params[index] <= 0.0 {
+        if part != ContourPart::Sustain && params[index] <= 0.0 {
             yields.push(place);
         }
         // The delay and the hold are said only when they take time, so the
@@ -181,7 +175,7 @@ pub(crate) fn value(
         }
     }
     // What a rise and a fall does at its top and at its end.
-    if draw.target.is_some() && contour.handle(&axis, ContourPart::Fall).is_none() {
+    if draw.target.is_some() && contour.has_plateau() {
         said.push("holds at the top".to_string());
     }
     if contour.loops {
@@ -236,7 +230,6 @@ pub(crate) fn value(
         key: hasher.finish(),
         parts,
         handles,
-        choices,
         yields,
         curves: vec![FaceCurve {
             name: String::new(),
@@ -247,25 +240,6 @@ pub(crate) fn value(
         picture: FacePicture::Contour(picture),
         ..FaceValue::default()
     }
-}
-
-/// Where each choice of a corner's note length puts that corner along the
-/// axis, so a drag snaps to the nearest (module-faces.md, A choice as a
-/// handle's twin). Empty for a time in seconds.
-fn choice_places(
-    draw: &kudelma_core::ContourDraw,
-    (params, index): (&[f32], usize),
-    spec: &kudelma_core::ParamSpec,
-    (axis, part): (&kudelma_core::ContourAxis, ContourPart),
-) -> Vec<f32> {
-    let mut with = params.to_vec();
-    (0..spec.options.choices.len())
-        .filter_map(|choice| {
-            with[index] = choice as f32;
-            let shape = (draw.contour)(&with);
-            Some(shape.handle(&shape.axis(axis.seconds()), part)?[0])
-        })
-        .collect()
 }
 
 /// Where the face's parts lie at the size its panel gives it, which says

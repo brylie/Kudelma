@@ -10,7 +10,7 @@
 
 use super::{FaceLayout, sweep, taps::Side};
 use crate::trace::{PathLook, Segment, Trace};
-use kudelma_style::{DARK, SignalRole, Style};
+use kudelma_style::{DARK, Style};
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
 
@@ -18,12 +18,10 @@ use kudelma_ui_core::{Color, Point, Rect, Size};
 /// middle: enough that the steps read as one slope of light.
 const MIDDLE_STEPS: usize = 8;
 
-/// What a time trace draws beside its trace: its scale, and a level its
-/// handle does not show.
-#[derive(Debug, Clone, PartialEq)]
+/// What a time trace draws beside its trace: its scale, and a level
+/// that something moves.
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct TimeTracePicture {
-    /// The signal colour of its main line, which its handles take at rest.
-    pub signal: SignalRole,
     /// The names on its scale, left of the plot, and how far up the plot each
     /// stands, from 0 to 1. Empty for a plot fitted to its lines.
     pub scale: Vec<(String, f32)>,
@@ -32,21 +30,9 @@ pub struct TimeTracePicture {
     /// The names of the lanes, top first; empty for one lane, whose signal's
     /// colour says it.
     pub lanes: Vec<String>,
-    /// Each level that a modulated parameter plays at now, `[handle,
+    /// Each level that a modulated parameter plays at now, `[level,
     /// height]`: drawn dashed in the assignment colour beside the set one.
     pub live: Vec<[f32; 2]>,
-}
-
-impl Default for TimeTracePicture {
-    fn default() -> Self {
-        Self {
-            signal: SignalRole::Audio,
-            scale: Vec::new(),
-            above: None,
-            lanes: Vec::new(),
-            live: Vec::new(),
-        }
-    }
 }
 
 /// The rows of a trace of `archetype` in `area`.

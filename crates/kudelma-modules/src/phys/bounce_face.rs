@@ -3,8 +3,7 @@
 
 use super::{Bounce, SHORTEST_ARC};
 use kudelma_core::{
-    FaceDraw, FaceKind, FaceSpec, Handle, StateDraw, StateLive, StateLook, StateNow, StatePath, StateRun, StateTime,
-    StateView,
+    FaceDraw, FaceKind, FaceSpec, StateDraw, StateLive, StateLook, StateNow, StatePath, StateRun, StateTime, StateView,
 };
 
 /// How many points one picture is made from: the settings the ball falls by,
@@ -28,10 +27,6 @@ const WIDE: f32 = 0.12;
 /// How far a height can be from the module's own by the rounding on its way
 /// to the picture.
 const ROUNDED: f32 = 1e-3;
-
-/// How near Keep's handle comes to Fall's, in fall times, so that the two do
-/// not lie on one another when Keep is 0.
-const APART: f32 = 0.3;
 
 /// The first fall, or one arc after it.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -133,8 +128,8 @@ fn set(params: &[f32]) -> [f32; 2] {
 }
 
 /// The seconds across: the first of 1, 2, 5, 10 and so on that holds the
-/// whole fall, and never under two fall times, so Fall's handle has room at
-/// its right.
+/// whole fall, and never under two fall times, so the first landing has room
+/// at its right.
 fn across(params: &[f32]) -> [f32; 2] {
     let [fall, keep] = set(params);
     let whole = end(&arcs(fall, keep)).max(2.0 * fall);
@@ -143,25 +138,8 @@ fn across(params: &[f32]) -> [f32; 2] {
     [0.0, round.unwrap_or(10.0 * step)]
 }
 
-/// The top of the first arc after the first fall.
-fn first_arc([fall, keep]: [f32; 2]) -> [f32; 2] {
-    [fall * (1.0 + keep.sqrt()), keep]
-}
-
-/// Fall's handle is on the first landing, and Keep's on the top of the arc
-/// after it.
-fn handle(params: &[f32], index: usize) -> [f32; 2] {
-    let [fall, keep] = set(params);
-    if index == 0 {
-        [fall, 0.0]
-    } else {
-        let [x, y] = first_arc([fall, keep]);
-        [x.max(fall * (1.0 + APART)), y]
-    }
-}
-
 /// The floor, past both ends of the axis: it runs from edge to edge of the
-/// well, also while a drag holds the axis.
+/// well.
 fn floor(params: &[f32]) -> StateRun {
     let [_, to] = across(params);
     StateRun {
@@ -185,8 +163,7 @@ fn shape(params: &[f32]) -> Vec<StateRun> {
 }
 
 /// The picture now, by the settings the ball falls by: what it has played
-/// bright, what is to come dim, and the ball. While a cable moves a setting,
-/// a dashed line runs from its handle to the place it plays.
+/// bright, what is to come dim, and the ball.
 fn now(params: &[f32], points: &[[f32; 2]]) -> StateNow {
     let &[[fall, keep], [index, along], [height, peak]] = points else {
         return StateNow {
@@ -215,18 +192,6 @@ fn now(params: &[f32], points: &[[f32; 2]]) -> StateNow {
     for (look, points) in [(StateLook::Edge, to_come), (StateLook::Bright, past)] {
         runs.push(StateRun { look, points });
     }
-    let moved = [([played[0], 0.0], 0), (first_arc(played), 1)];
-    for (to, index) in moved {
-        let from = handle(params, index);
-        let set = set(params);
-        // The settings come rounded, so a small difference is none.
-        if (played[index] - set[index]).abs() > 2e-3 * set[index].max(0.5 * index as f32) {
-            runs.push(StateRun {
-                look: StateLook::Shift,
-                points: vec![from, to],
-            });
-        }
-    }
     StateNow {
         runs,
         path: vec![ball],
@@ -245,7 +210,7 @@ fn place(params: &[f32], [seconds, height]: [f32; 2]) -> String {
 /// Bounce's face (module-faces.md, The shape form, Time across).
 pub(super) static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::StateSpace,
-    handles: &[Handle::along("fall"), Handle::level("keep")],
+    handles: &[],
     reads: &[],
     mode: None,
     draws: FaceDraw::StateSpace(StateDraw {
@@ -271,7 +236,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
         }),
         rate: "fall",
         place,
-        handle: Some(handle),
+        handle: None,
         tether: None,
     }),
 };

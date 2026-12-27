@@ -57,17 +57,6 @@ fn the_axis_holds_the_whole_fall() {
     }
 }
 
-/// Fall's handle is on the first landing and Keep's on the next arc's top;
-/// with Keep at 0 the two stay apart.
-#[test]
-fn the_handles_sit_on_the_fall() {
-    let set = params(0.5, 0.64);
-    assert_eq!(handle(&set, 0), [0.5, 0.0]);
-    let [x, y] = handle(&set, 1);
-    assert!((x - 0.9).abs() < 1e-6 && (y - 0.64).abs() < 1e-6);
-    assert!(handle(&params(0.5, 0.0), 1)[0] > 0.6);
-}
-
 /// In the middle of an arc, what was played ends at the ball and what comes
 /// starts there. At rest all of it is played, and before the drop none.
 #[test]
@@ -93,7 +82,6 @@ fn the_played_part_ends_at_the_ball() {
             "{name}"
         );
     }
-    assert!(!picture.runs.iter().any(|run| run.look == StateLook::Shift));
     let rested = now(RESTED, 0.0, 0.0);
     assert!(run(&rested.runs, StateLook::Edge).is_empty());
     assert_eq!(place(&set, rested.path[0]), "At rest");
@@ -102,17 +90,6 @@ fn the_played_part_ends_at_the_ball() {
     assert_eq!(waiting.path, [[0.0, 0.0]]);
     assert_eq!(place(&set, waiting.path[0]), "At rest");
     assert_eq!(place(&set, ball), "");
-}
-
-/// While a cable holds Keep elsewhere, a dashed line runs from its handle to
-/// the arc that plays.
-#[test]
-fn a_moved_setting_ties_its_handle_to_what_plays() {
-    let set = params(0.5, 0.64);
-    let picture = now(&set, &[[-1.0, 0.25], [0.0, 0.5], [0.75, 1.0]]);
-    let line = run(&picture.runs, StateLook::Shift);
-    assert_eq!(line[0], handle(&set, 1));
-    assert!((line[1][0] - 0.75).abs() < 1e-5 && line[1][1] == 0.25);
 }
 
 /// After a cable moved Keep, the ball still lies on its arc, and the arcs to

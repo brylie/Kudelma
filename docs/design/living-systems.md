@@ -51,7 +51,7 @@ Rules:
 3. **Time past a landing carries into the next arc,** so landings fall where the series says at any sample rate, to within one frame.
 4. **Keep stops at 0.95,** so the whole bounce ends within 79 Fall times. **Bound:** height is in 0 to 1 by construction.
 5. **One lamp** beside the Bounce jack flashes at each landing (panels.md, lights for one-sample triggers; [A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)).
-6. **Face:** the whole fall as shrinking arcs, with the ball where it is now, and handles for Fall and Keep ([time across](module-faces.md#time-across)). It draws every arc until rest, by rule 2.
+6. **Face:** the whole fall as shrinking arcs, with the ball where it is now ([time across](module-faces.md#time-across)). It draws every arc until rest, by rule 2.
 
 ## Wandering Particle (MT-MOD-08)
 

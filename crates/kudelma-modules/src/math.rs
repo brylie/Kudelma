@@ -194,6 +194,7 @@ static MUL_FACE: FaceSpec = FaceSpec {
             TraceLine::output("out"),
         ],
         marks: kudelma_core::no_marks,
+        levels: &[],
         scale: kudelma_core::TraceScale::Even,
     }),
 };

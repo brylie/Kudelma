@@ -35,16 +35,6 @@ fn a_two_way_scale_mirrors_its_decades() {
     assert_eq!(SLOPE.reach([0.001, 100.0]).map(f32::round), [-5.0, 5.0]);
 }
 
-/// A handle's place gives back its setting, and the lower half of the plot
-/// the least one.
-#[test]
-fn a_place_gives_its_setting_back() {
-    for value in [0.001, 0.1, 3.0, 100.0] {
-        assert!((SLOPE.level_at(SLOPE.of_level(value)) / value - 1.0).abs() < 1e-4);
-    }
-    assert_eq!(SLOPE.level_at(-2.0), 0.001);
-}
-
 /// The names beside a two-way plot are a hundred times apart, and beside
 /// the others its ends.
 #[test]

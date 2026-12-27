@@ -44,7 +44,7 @@ A rise to 1 and a fall back to its input, started by a trigger or looped, that s
 23 by 12 grid units.
 
 - Toggle: **Hold** (`hold`)
-- Contour face, with handles on **Rise** (`rise`), **Fall** (`fall`), **Rise note** (`rise_note`), **Fall note** (`fall_note`)
+- Contour face
 - Toggle: **Loop** (`loop`)
 - Two-way box: **Time mode** (`time_mode`)
 - Number: **Rise** (`rise`)
@@ -61,7 +61,7 @@ Use the Function generator for a rise and a fall you start with a trigger, such 
 
 Turn Loop on and it starts a new rise each time a fall ends: an LFO whose rise and fall you set apart, such as a slow rise and a fast fall. In Notes the two times follow the tempo. While nothing runs, the output slides toward its input at one unit per rise or fall time, so it also smooths a jumpy control. A trigger during a fall starts the rise from where the level is, so it never jumps. See [Envelopes](../learn/envelopes.md) for the curve.
 
-The picture is the shape you hear. Drag the peak to set Rise and the end to set Fall. In Notes the drag steps from one note length to the next. The dashed line, In, is the level the fall goes to, so it moves with a cable there. A white dot shows where the level is now. With Loop on, the next round shows dimmed after a thin line.
+The picture is the shape you hear. The boxes under it set how long it rises and falls. The dashed line, In, is the level the fall goes to, so it moves with a cable there. A white dot shows where the level is now. With Loop on, the next round shows dimmed after a thin line.
 
 ## Example patch
 

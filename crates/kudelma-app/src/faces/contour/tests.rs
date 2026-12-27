@@ -248,27 +248,16 @@ fn a_shape_stands_on_its_input() {
     assert_ne!(at_zero.key, below.key, "a moved input draws again");
 }
 
-/// Loop draws the next round after a seam, Hold leaves the end's handle out,
-/// and the words say both.
+/// Loop draws the next round after a seam, Hold draws no fall, and the words
+/// say both. The picture has no handles.
 #[test]
 fn a_loop_and_a_hold_show_and_are_said() {
     let once = rise_and_fall(&[], 0.0);
     assert!(picture(&once).seam.is_none() && picture(&once).next.is_empty());
-    assert!(once.line.ends_with("Rise 10.0 ms, fall 200 ms."), "{}", once.line);
+    assert!(once.handles.is_empty());
     let looping = rise_and_fall(&[("loop", 1.0)], 0.0);
     assert!(picture(&looping).seam.is_some() && !picture(&looping).next.is_empty());
-    assert!(looping.line.ends_with("loops."), "{}", looping.line);
+    assert!(looping.line.ends_with("Loops."), "{}", looping.line);
     let held = rise_and_fall(&[("hold", 1.0)], 0.0);
-    assert!(held.handles[0].shown && !held.handles[1].shown);
-    assert!(held.line.ends_with("holds at the top."), "{}", held.line);
-}
-
-/// In Notes the handles of the note lengths take the times' places, each
-/// with a place along the axis for every note.
-#[test]
-fn notes_have_a_place_for_each_length() {
-    let notes = rise_and_fall(&[("time_mode", 1.0)], 0.0);
-    let shown: Vec<bool> = notes.handles.iter().map(|handle| handle.shown).collect();
-    assert_eq!(shown, [false, false, true, true]);
-    assert!(notes.choices[2].len() > 10, "{:?}", notes.choices[2].len());
+    assert!(held.line.ends_with("Holds at the top."), "{}", held.line);
 }

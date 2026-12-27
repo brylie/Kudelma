@@ -94,10 +94,7 @@ pub fn trace_faces(controller: &Controller, visible: &[u32]) -> Vec<TraceFace> {
         };
         let d = node.descriptor;
         for (index, w) in d.panel.widgets.iter().enumerate() {
-            let Some(face) = w.face_spec() else {
-                continue;
-            };
-            let Some(draw) = face.time_trace() else {
+            let Some(draw) = w.face_spec().and_then(|face| face.time_trace()) else {
                 continue;
             };
             let mut lines = Vec::new();
@@ -160,7 +157,7 @@ pub fn trace_faces(controller: &Controller, visible: &[u32]) -> Vec<TraceFace> {
                 widget: (module, index),
                 scale: draw.scale,
                 lines,
-                range: crate::faces::time_trace::range(face, node),
+                range: crate::faces::time_trace::range(&draw, node),
                 marks: (draw.marks)(&node.params),
             });
         }

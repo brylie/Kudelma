@@ -3,7 +3,7 @@
 //! follower, Panel).
 
 use super::EnvelopeFollower;
-use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, TraceDraw, TraceFrom, TraceLine, TraceMark, TraceScale};
+use kudelma_core::{FaceDraw, FaceKind, FaceSpec, TraceDraw, TraceFrom, TraceLine, TraceMark, TraceScale};
 
 /// The threshold's level.
 fn marks(params: &[f32]) -> Vec<TraceMark> {
@@ -11,10 +11,10 @@ fn marks(params: &[f32]) -> Vec<TraceMark> {
 }
 
 /// The last 2 s of the sound and its level, in dB as Threshold is, with
-/// Threshold to drag, and the gate in the lane.
+/// Threshold as a line, and the gate in the lane.
 pub(super) static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::TimeTrace,
-    handles: &[Handle::level("threshold")],
+    handles: &[],
     reads: &[],
     mode: None,
     draws: FaceDraw::TimeTrace(TraceDraw {
@@ -24,6 +24,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
             TraceLine::lane(TraceFrom::Output("gate")),
         ],
         marks,
+        levels: &["threshold"],
         scale: TraceScale::Decibels,
     }),
 };

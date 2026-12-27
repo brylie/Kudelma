@@ -50,19 +50,15 @@ struct Frame {
 }
 
 impl Frame {
-    /// The frame `draw` has at these parameters. `held` is where a drag holds
-    /// the end of its seconds (module-faces.md, The shape form, Time across).
-    fn of(draw: &StateDraw, params: &[f32], held: Option<f32>) -> Self {
+    /// The frame `draw` has at these parameters.
+    fn of(draw: &StateDraw, params: &[f32]) -> Self {
         let up = draw.view_at(params).frame;
         match draw.time {
-            Some(time) => {
-                let [from, to] = (time.across)(params);
-                Self {
-                    across: [from, held.unwrap_or(to)],
-                    up,
-                    timed: true,
-                }
-            }
+            Some(time) => Self {
+                across: (time.across)(params),
+                up,
+                timed: true,
+            },
             None => Self {
                 across: up,
                 up,
@@ -82,12 +78,6 @@ impl Frame {
     }
 }
 
-/// The seconds at the right end of a face with time across: what a drag
-/// holds, so that its handle stays under the pointer.
-pub(crate) fn axis_end(draw: &StateDraw, params: &[f32]) -> Option<f32> {
-    draw.time.map(|time| (time.across)(params)[1])
-}
-
 /// The words under a face with time across, each with its place from 0 to 1:
 /// its two ends, and now where that is between them.
 fn marks(draw: &StateDraw, frame: Frame) -> Vec<(String, f32)> {
@@ -96,7 +86,6 @@ fn marks(draw: &StateDraw, frame: Frame) -> Vec<(String, f32)> {
     };
     let [from, to] = frame.across;
     let said = |seconds: f32| {
-        // A held axis is one of the round ones too.
         let number = (seconds.abs() * 1000.0).round() / 1000.0;
         match (time.from_now, seconds) {
             (false, _) => format!("{number} s"),
@@ -141,17 +130,10 @@ pub(crate) fn signal(d: &ModuleDescriptor, view: &StateView) -> SignalRole {
 }
 
 /// The face at these parameters: its name and mode, its handles, and its
-/// shape, moved from the view's frame onto the plot's 0 to 1. `held` is the
-/// end of the seconds across that a drag holds.
-pub(crate) fn value(
-    d: &ModuleDescriptor,
-    face: &FaceSpec,
-    draw: &StateDraw,
-    node: &Node,
-    (key, held): (u64, Option<f32>),
-) -> FaceValue {
+/// shape, moved from the view's frame onto the plot's 0 to 1.
+pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, draw: &StateDraw, node: &Node, key: u64) -> FaceValue {
     let view = draw.view_at(&node.params);
-    let frame = Frame::of(draw, &node.params, held);
+    let frame = Frame::of(draw, &node.params);
     let runs = placed((draw.shape)(&node.params), frame);
     let handles = face.handles.iter().enumerate().filter_map(|(index, handle)| {
         let [x, y] = frame
@@ -213,12 +195,11 @@ pub(crate) fn live_points(draw: StateDraw, set: &[f32], live: &[f32]) -> Option<
 
 /// Turns a live picture's trace, the points its module gave, into the shape
 /// and the path the face draws. Any other trace is its path already.
-/// `held` is the end of the seconds across that a drag holds.
-pub(crate) fn place_live(draw: &StateDraw, params: &[f32], held: Option<f32>, trace: &mut Trace) {
+pub(crate) fn place_live(draw: &StateDraw, params: &[f32], trace: &mut Trace) {
     let Some(live) = draw.live else {
         return;
     };
-    let frame = Frame::of(draw, params, held);
+    let frame = Frame::of(draw, params);
     let now = (live.draw)(params, &trace.points);
     trace.runs = placed(now.runs, frame);
     trace.named = now.named.map(|p| on_trace(p, frame));
@@ -236,17 +217,12 @@ fn on_trace(point: [f32; 2], frame: Frame) -> [f32; 2] {
 /// "Left wing. X minus 0.40, Z 0.53.", or the coordinates alone where
 /// the place has no name. A face with time across says its one output:
 /// "Position 0.35." Nothing before the module has run.
-pub(crate) fn live_words(
-    d: &ModuleDescriptor,
-    draw: &StateDraw,
-    (params, held): (&[f32], Option<f32>),
-    trace: Option<&Trace>,
-) -> Vec<String> {
+pub(crate) fn live_words(d: &ModuleDescriptor, draw: &StateDraw, params: &[f32], trace: Option<&Trace>) -> Vec<String> {
     let Some([across, up]) = trace.and_then(|trace| trace.named.or(trace.points.last().copied())) else {
         return Vec::new();
     };
     let view = draw.view_at(params);
-    let frame = Frame::of(draw, params, held);
+    let frame = Frame::of(draw, params);
     let value = |share: f32, [low, high]: [f32; 2]| low + share * (high - low);
     // A trace runs from 0 to 1 across and from -1 to 1 up.
     let now = [value(across, frame.across), value((up + 1.0) * 0.5, frame.up)];

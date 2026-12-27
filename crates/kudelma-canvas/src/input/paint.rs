@@ -715,17 +715,10 @@ impl CanvasModel<'_> {
                 ),
                 None => (crate::trace::trace_area(rect), self.style.surfaces.canvas),
             };
-            let rowed = view.face().is_none_or(crate::face::FaceView::keeps_age_row) && crate::trace::has_age_row(area);
             let right = area.x + area.width - pad;
-            // Over a plot that keeps no row for it, the age stands above
-            // the lane, so it hides no gate.
-            let foot = match view.face() {
-                Some(face) if !face.keeps_age_row() => crate::face::time_trace::plot(area, face.archetype),
-                _ => area,
-            };
-            let middle = foot.y + foot.height - pad - height * 0.5;
+            let middle = area.y + area.height - pad - height * 0.5;
             // In its own row the age lies over no trace.
-            if !(aged && rowed) {
+            if !(aged && crate::trace::has_age_row(area)) {
                 let backing = Rect::new(
                     Point::new(right - width, middle - height * 0.5),
                     Size::new(width, height),

@@ -458,7 +458,7 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
     behaviour(
         "crates/kudelma-app/src/faces/time_trace.rs",
         "END_ROOM",
-        "how much of the control range a time trace with handles shows past each end: the picture's own scale, not a size in px",
+        "how much of the control range a time trace with levels shows past each end: the picture's own scale, not a size in px",
     ),
     // #287: a step grid's keys.
     behaviour(

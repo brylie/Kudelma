@@ -3,7 +3,7 @@
 //! Slope Detector).
 
 use super::{SLOPE, Slope};
-use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, TraceDraw, TraceFrom, TraceLine, TraceMark, TraceScale};
+use kudelma_core::{FaceDraw, FaceKind, FaceSpec, TraceDraw, TraceFrom, TraceLine, TraceMark, TraceScale};
 
 /// The threshold upward and its mirror downward, and the band between them,
 /// where the input counts as still.
@@ -16,11 +16,11 @@ fn marks(params: &[f32]) -> Vec<TraceMark> {
     ]
 }
 
-/// The last 2 s of the slope, with the input in a row above, a lane for
-/// each gate, and Threshold to drag on its upper line.
+/// The last 2 s of the slope, with the input in a row above, and a lane
+/// for each gate.
 pub(super) static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::TimeTrace,
-    handles: &[Handle::level("threshold")],
+    handles: &[],
     reads: &[],
     mode: None,
     draws: FaceDraw::TimeTrace(TraceDraw {
@@ -32,6 +32,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
             TraceLine::lane(TraceFrom::Output("still")),
         ],
         marks,
+        levels: &["threshold"],
         // The Threshold knob's own range, so its least is the middle line.
         scale: TraceScale::BothWays {
             least: SLOPE.params[Slope::THRESHOLD].min,

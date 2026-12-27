@@ -5,7 +5,7 @@ use super::Case;
 use super::Set::Number;
 
 /// Bounce's cases: the ball in the middle of a fall, a slow fall, both ends
-/// of Keep, a cable on a setting, and each handle pointed at
+/// of Keep, and a cable on a setting
 /// (module-faces.md, Time across).
 pub(super) const BOUNCE: &[Case] = &[
     Case::of("In the third arc", &[("fall", Number(0.5)), ("keep", Number(0.6))]).driven_for(1.9),
@@ -15,9 +15,6 @@ pub(super) const BOUNCE: &[Case] = &[
     Case::of("An LFO on Keep", &[("fall", Number(0.5))])
         .driven_for(1.2)
         .assigned("keep"),
-    Case::of("The pointer on Fall's handle", &[("fall", Number(0.5))])
-        .driven_for(1.2)
-        .hovered("fall"),
 ];
 
 /// Wandering Particle's cases: a full 20 s of its path, slow and long,

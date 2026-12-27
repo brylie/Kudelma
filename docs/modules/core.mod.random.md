@@ -40,7 +40,7 @@ A new random value on each trigger, within a range, or a random walk. The seed m
 
 12 by 12 grid units.
 
-- Time trace face, with handles on **Low** (`low`), **High** (`high`)
+- Time trace face
 - Two-way box: **Mode** (`mode`)
 - Two-way box: **Distribution** (`distribution`)
 - Range: **Low** (`low`) to **High** (`high`)
@@ -53,7 +53,7 @@ A new random value on each trigger, within a range, or a random walk. The seed m
 
 **Jump** picks a new value on each trigger, for a part that jumps. **Walk** moves a little from the last value, for a part that wanders. **Walk size** sets the largest move of a walk, as a share of the range.
 
-The picture shows the last 2 seconds, with each trigger as a lit bar under them. The two dashed lines are the ends of the range: drag them up and down. In **Centred** the range is brighter in its middle, where most values land.
+The picture shows the last 2 seconds, with each trigger as a lit bar under them. The two dashed lines are the ends of the range. In **Centred** the range is brighter in its middle, where most values land.
 
 For two values that do not follow each other, such as a pitch and a level, patch the same trigger into two Randoms. A Random you add, duplicate, or paste starts on a **Seed** that no other Random in the patch uses, so the two differ. Two Randoms set to the same seed play the same values. To send one value to several places, drag several cables from one output.
 

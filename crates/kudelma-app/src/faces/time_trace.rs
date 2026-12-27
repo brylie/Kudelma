@@ -4,46 +4,33 @@
 //! name and what its lines mean.
 
 use super::number_line::said;
-use kudelma_canvas::{FacePicture, FaceValue, HandlePlace, LineNow, TimeTracePicture};
+use kudelma_canvas::{FacePicture, FaceValue, LineNow, TimeTracePicture};
 use kudelma_core::{
-    FaceSpec, ModuleDescriptor, Node, SignalType, TRACE_SECONDS, TraceFrom, TraceLine, TraceLook, TraceScale,
+    FaceSpec, ModuleDescriptor, Node, SignalType, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceScale,
 };
 
-/// How many places up the plot a handle's track gives the knob for.
-const TRACK: usize = 64;
-
-/// Where the first handle's middle stands across the plot, and how far each
-/// next one stands from the one before: near the left, where the oldest
-/// values are, and apart, so two at one level can both be taken hold of.
-const HANDLES_AT: [f32; 2] = [0.08, 0.14];
-
 /// The share of the control range kept clear past each end of a plot with
-/// handles, so a level at an end draws whole.
+/// levels, so a level at an end draws whole.
 const END_ROOM: f32 = 0.04;
 
-/// The lowest and the highest value a face's handles can take: the whole
-/// control range of their parameters. `None` without handles.
-fn reach(face: &FaceSpec, node: &Node) -> Option<[f32; 2]> {
-    let ends = face.handle_params().filter_map(|name| {
+/// The lowest and the highest value a face's levels can take: the whole
+/// control range of their parameters. `None` without levels.
+fn reach(draw: &TraceDraw, node: &Node) -> Option<[f32; 2]> {
+    let ends = draw.levels.iter().filter_map(|name| {
         let spec = node.control_spec(node.descriptor.param_index(name)?)?;
         Some([spec.min, spec.max])
     });
     ends.reduce(|a, b| [a[0].min(b[0]), a[1].max(b[1])])
 }
 
-/// The values the plot of a face with handles spans, bottom first: all its
-/// handles can reach, with a little room past each end, so a drag never
-/// moves the scale under the pointer. `None`, with no handles, fits the plot
-/// to its lines (module-faces.md, The time trace, Handles).
-pub(crate) fn range(face: &FaceSpec, node: &Node) -> Option<[f32; 2]> {
-    let [low, high] = face.time_trace()?.scale.reach(reach(face, node)?);
+/// The values the plot of a face with levels spans, bottom first: all its
+/// levels can be, with a little room past each end, so the scale stays while
+/// a level moves. `None`, with no levels, fits the plot to its lines
+/// (module-faces.md, The time trace).
+pub(crate) fn range(draw: &TraceDraw, node: &Node) -> Option<[f32; 2]> {
+    let [low, high] = draw.scale.reach(reach(draw, node)?);
     let room = END_ROOM * (high - low);
     Some([low - room, high + room])
-}
-
-/// How the face's plot measures its handles' settings.
-fn scale(face: &FaceSpec) -> TraceScale {
-    face.time_trace().map_or(TraceScale::Even, |draw| draw.scale)
 }
 
 /// Where `value` stands up a plot that spans `range`, from 0 to 1.
@@ -51,62 +38,21 @@ fn height(value: f32, [low, high]: [f32; 2]) -> f32 {
     ((value - low) / (high - low).max(f32::EPSILON)).clamp(0.0, 1.0)
 }
 
-/// The levels of the handles at the `live` parameter values, each `[handle,
-/// height]`, where it differs from the set one: what the face draws dashed in
-/// the assignment colour beside the set level while one is modulated
-/// (module-faces.md, The time trace, Handles).
-pub(crate) fn live_levels(face: &FaceSpec, node: &Node, live: &[f32]) -> Vec<[f32; 2]> {
-    let Some(range) = range(face, node) else {
+/// The levels at the `live` parameter values, each `[level, height]`, where
+/// it differs from the set one: what the face draws dashed in the assignment
+/// colour beside the set level while one is modulated (module-faces.md, The
+/// time trace).
+pub(crate) fn live_levels(draw: &TraceDraw, node: &Node, live: &[f32]) -> Vec<[f32; 2]> {
+    let Some(range) = range(draw, node) else {
         return Vec::new();
     };
-    let scale = scale(face);
-    let moved = face.handles.iter().enumerate().filter_map(|(place, handle)| {
-        let index = node.descriptor.param_index(handle.along)?;
-        let at = |params: &[f32]| Some(height(scale.of_level(*params.get(index)?), range));
+    let moved = draw.levels.iter().enumerate().filter_map(|(place, name)| {
+        let index = node.descriptor.param_index(name)?;
+        let at = |params: &[f32]| Some(height(draw.scale.of_level(*params.get(index)?), range));
         let (set, now) = (at(&node.params)?, at(live)?);
         ((set - now).abs() >= 1e-3).then_some([place as f32, now])
     });
     moved.collect()
-}
-
-/// The handles, each on the level it moves, and each one's track: its
-/// knob's position at even places up the plot.
-fn handles(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, range: [f32; 2]) -> (Vec<HandlePlace>, Vec<Vec<f32>>) {
-    let [first, apart] = HANDLES_AT;
-    let scale = scale(face);
-    let each = face.handles.iter().enumerate().map(|(place, handle)| {
-        let found = d
-            .param_index(handle.along)
-            .and_then(|index| Some((index, node.control_spec(index)?)));
-        let Some((index, spec)) = found else {
-            return (HandlePlace::default(), Vec::new());
-        };
-        let track = (0..=TRACK).map(|step| {
-            let value = scale.level_at(range[0] + (range[1] - range[0]) * step as f32 / TRACK as f32);
-            spec.normalize(value.clamp(spec.min, spec.max))
-        });
-        let place = HandlePlace {
-            x: first + apart * place as f32,
-            y: height(scale.of_level(node.params[index]), range),
-            shown: d.is_shown(index, &node.params),
-            lifted: None,
-        };
-        (place, track.collect())
-    });
-    each.unzip()
-}
-
-/// The signal colour of the face's main line, which its handles take at
-/// rest.
-fn signal(d: &ModuleDescriptor, lines: &[TraceLine]) -> kudelma_style::SignalRole {
-    let bright = lines.iter().find(|line| line.look == TraceLook::Bright);
-    let port = bright.and_then(|line| match line.from {
-        TraceFrom::Input(name) => d.inputs.iter().find(|port| port.name == name),
-        TraceFrom::Output(name) => d.outputs.iter().find(|port| port.name == name),
-    });
-    port.map_or(kudelma_style::SignalRole::Audio, |port| {
-        crate::scene::signal_role(port.signal)
-    })
 }
 
 /// The face's words, as parts of its spoken line: its name and mode, what
@@ -118,10 +64,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
     if let Some(draw) = face.time_trace() {
         parts.extend(lines_words(d, draw.lines));
     }
-    let mut picture = TimeTracePicture {
-        signal: signal(d, face.time_trace().map_or(&[], |draw| draw.lines)),
-        ..TimeTracePicture::default()
-    };
+    let mut picture = TimeTracePicture::default();
     if let Some(draw) = face.time_trace().filter(kudelma_core::TraceDraw::names_rows) {
         let named = |look: TraceLook| draw.lines.iter().filter(move |line| line.look == look);
         picture.above = named(TraceLook::Above)
@@ -131,38 +74,23 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
             .map(|line| port_label(d, line.from).to_string())
             .collect();
     }
-    let (mut places, mut tracks) = (Vec::new(), Vec::new());
-    let mut readouts = Vec::new();
-    if let (Some(range), Some(ends)) = (range(face, node), reach(face, node)) {
-        (places, tracks) = handles(d, face, node, range);
-        let scale = scale(face);
-        let named = scale.named(ends).into_iter();
+    if let Some(draw) = face.time_trace()
+        && let (Some(range), Some(ends)) = (range(&draw, node), reach(&draw, node))
+    {
+        let named = draw.scale.named(ends).into_iter();
         picture.scale = named
-            .map(|value| (number(value), height(scale.of_level(value), range)))
+            .map(|value| (number(value), height(draw.scale.of_level(value), range)))
             .collect();
-        let set = face.handle_params().filter_map(|name| {
-            let index = d.param_index(name)?;
-            let spec = node.spec(index)?;
-            Some((spec.label.to_string(), super::value_words(&spec, node.params[index])))
-        });
-        readouts = set.collect();
-        parts.push(format!("{}.", super::settings(d, face, node).join(", ")));
     }
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     parts.hash(&mut hasher);
     for (text, height) in &picture.scale {
         (text, height.to_bits()).hash(&mut hasher);
     }
-    for place in &places {
-        (place.y.to_bits(), place.shown).hash(&mut hasher);
-    }
     FaceValue {
         line: parts.join(" "),
         key: hasher.finish(),
         parts,
-        handles: places,
-        tracks,
-        readouts,
         picture: FacePicture::TimeTrace(picture),
         ..FaceValue::default()
     }

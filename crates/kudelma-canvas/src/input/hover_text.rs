@@ -22,11 +22,6 @@ impl PanelView {
             let Some(twin) = self.widgets.get(axis.twin) else {
                 continue;
             };
-            // One end of a range box goes by that end's name.
-            if let ([only], Some(ends)) = (axes.unwrap_or_default(), twin.kind.parts()) {
-                names.push((axis.twin, &ends[usize::from(only.second)].label));
-                continue;
-            }
             if names.iter().all(|(named, _)| *named != axis.twin) {
                 let title = twin.hover_title();
                 names.push((axis.twin, if title.is_empty() { &axis.label } else { title }));
@@ -425,23 +420,7 @@ impl CanvasModel<'_> {
         };
         let (hover, words) = match names.as_slice() {
             [] => return None,
-            [(twin, name)] => {
-                let twin_view = module.panel.widgets.get(*twin)?;
-                let end = twin_view
-                    .kind
-                    .parts()
-                    .and_then(|ends| ends.iter().find(|end| end.label == *name));
-                match end {
-                    // One end of a range box: that end's own text, and its
-                    // readout where the face has one.
-                    Some(end) => {
-                        let readout = face_value.readouts.iter().find(|(label, _)| label == name);
-                        let words = readout.map(|(_, words)| words.clone());
-                        (&end.hover, words.or_else(|| value(*twin)))
-                    }
-                    None => (&twin_view.hover, value(*twin)),
-                }
-            }
+            [(twin, _)] => (&module.panel.widgets.get(*twin)?.hover, value(*twin)),
             // Two settings: both values by name. Each knob's own
             // hover text describes it.
             names => {

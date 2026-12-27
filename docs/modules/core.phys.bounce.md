@@ -36,7 +36,7 @@ A ball that keeps a share of its height at each bounce. Its bounces come faster 
 
 12 by 15 grid units.
 
-- State space face, with handles on **Fall** (`fall`), **Keep** (`keep`)
+- State space face
 - Knob: **Fall** (`fall`)
 - Knob: **Keep** (`keep`)
 - Light: **Landed** (`landed`): Flashes each time the ball lands.
@@ -47,7 +47,7 @@ A ball that keeps a share of its height at each bounce. Its bounces come faster 
 
 A ball dropped from the top bounces lower and faster each time until it rests. **Fall** is how long the first fall takes, and **Keep** is the share of height each bounce keeps. **Height** gives the curve, and **Bounce** fires at each landing, so a drum hit or an envelope can follow the ball. **End** fires once when the ball comes to rest.
 
-The picture is the whole fall. What the ball has played is bright, what comes is dim, and the white dot is the ball. Drag the first landing sideways to set Fall, and the top of the next arc up or down to set Keep.
+The picture is the whole fall. What the ball has played is bright, what comes is dim, and the white dot is the ball. Fall sets how long the first landing takes, and Keep how high each arc is beside the one before.
 
 With **Drop** unpatched, the ball drops when the transport starts. To bounce again and again, patch a clock to Drop: each rising edge drops the ball from the top. The timing follows the physics: each arc is shorter than the last by the same factor, so the hits speed up toward the end.
 

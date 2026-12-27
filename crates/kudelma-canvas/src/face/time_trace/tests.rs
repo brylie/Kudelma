@@ -189,10 +189,9 @@ fn with_rows(lanes: u8, above: bool, height: f32) -> FaceLayout {
     FaceLayout::new(Rect::new(Point::new(0.0, 0.0), Size::new(240.0, height)), &face)
 }
 
-/// A handle at the bottom of a trace stands on the plot's foot, over the
-/// lane, and a place is the same place back.
+/// The bottom of a trace's plot is over its lane.
 #[test]
-fn the_bars_stay_over_the_lane() {
+fn a_level_stays_over_the_lane() {
     let layout = scaled();
     let Rows { plot, lanes, .. } = split(layout.plot, 1, false, &DARK);
     let foot = point(&layout, [0.1, 0.0]);

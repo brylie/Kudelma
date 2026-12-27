@@ -152,7 +152,6 @@ impl App {
         // A live picture is its module's state, which becomes what the face
         // draws here, where the module's settings are.
         let graph = self.session.controller.graph();
-        let held = self.session.gestures.held_axes();
         for (scope, (_, showing)) in outputs.iter().zip(&shown).filter(|(scope, _)| scope.points > 0) {
             let (module, widget) = scope.widget;
             let Some(node) = graph.node(kudelma_core::ModuleId(module)) else {
@@ -161,7 +160,7 @@ impl App {
             if let Some(draw) = crate::faces::state_space_at(node.descriptor, widget)
                 && let Some((_, trace)) = traces.iter_mut().find(|(probe, _)| Some(*probe) == *showing)
             {
-                crate::faces::state_space::place_live(&draw, &node.params, held.get(&(module, widget)).copied(), trace);
+                crate::faces::state_space::place_live(&draw, &node.params, trace);
             }
         }
         // The faces whose own path moved, for their words.

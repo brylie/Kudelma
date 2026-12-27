@@ -7,7 +7,7 @@ use kudelma_core::{
     ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext,
     SignalType, Widget, display_index, param_index,
 };
-use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, TraceDraw, TraceFrom, TraceLine, TraceMark};
+use kudelma_core::{FaceDraw, FaceKind, FaceSpec, TraceDraw, TraceFrom, TraceLine, TraceMark};
 use kudelma_dsp::random::Rng;
 use kudelma_rt::Smoothed;
 
@@ -815,17 +815,18 @@ impl Module for Chance {
 }
 
 /// Random's time trace: its values bright inside its range, which is
-/// faintly filled with a handle on each of its two dashed ends, with Glide
-/// as slopes, and each trigger lit in the lane under them (module-faces.md,
+/// faintly filled between its two dashed ends, with Glide as slopes,
+/// and each trigger lit in the lane under them (module-faces.md,
 /// The time trace).
 static RANDOM_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::TimeTrace,
-    handles: &[Handle::level("low"), Handle::level("high")],
+    handles: &[],
     reads: &[],
     mode: Some("mode"),
     draws: FaceDraw::TimeTrace(TraceDraw {
         lines: &[TraceLine::output("out"), TraceLine::lane(TraceFrom::Input("trigger"))],
         marks: random_marks,
+        levels: &["low", "high"],
         scale: kudelma_core::TraceScale::Even,
     }),
 };
@@ -863,6 +864,7 @@ static SAMPLE_HOLD_FACE: FaceSpec = FaceSpec {
             TraceLine::lane(TraceFrom::Input("trigger")),
         ],
         marks: kudelma_core::no_marks,
+        levels: &[],
         scale: kudelma_core::TraceScale::Even,
     }),
 };

@@ -14,7 +14,7 @@ fn params(changes: &[(ParamKey, f32)]) -> Vec<f32> {
 /// The peak stands at the rise's share of the whole time, and the end at
 /// the axis's end, so the shape is at its true proportions.
 #[test]
-fn the_handles_stand_on_the_peak_and_the_end() {
+fn the_peak_and_the_end_stand_at_their_times() {
     let shape = contour(&params(&[
         (param!(FUNCTION_GENERATOR, "rise"), 0.1),
         (param!(FUNCTION_GENERATOR, "fall"), 0.3),

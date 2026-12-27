@@ -2054,37 +2054,6 @@ fn a_taps_face_with_two_shown_handles_shows_its_readouts_at_rest() {
     );
 }
 
-/// A handle on one end of a range box has that end's name, text, and value,
-/// not the first end's (module-faces.md, The time trace, Handles).
-#[test]
-fn a_range_ends_handle_names_its_own_end() {
-    let mut module = face_module(vec![handle(1, None)]);
-    let part = |label: &str| crate::scene::PartText {
-        label: label.into(),
-        hover: HoverText::new(label, &format!("The {label} end."), ""),
-    };
-    module.panel.widgets[1].kind = WidgetViewKind::Range {
-        vertical: false,
-        name: crate::scene::NameSide::Below,
-        parts: Box::new([part("Low"), part("High")]),
-    };
-    let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind else {
-        panic!("a face");
-    };
-    face.handles[0].axes[0].second = true;
-    let scene = Scene::new(vec![module], Vec::new());
-    let selected = BTreeSet::from([1]);
-    let mut values = values(&[MIDDLE]);
-    let mut shown = values.get(1, 0).cloned().unwrap();
-    shown.face.as_mut().unwrap().readouts = vec![("Low".into(), "0.00".into()), ("High".into(), "1.00".into())];
-    values.set(1, 0, shown);
-    let canvas = CanvasModel::new(&scene, &selected).values(&values);
-    let target = crate::HoverTarget::Handle(1, 0, 0);
-    let (title, hover, value, _) = canvas.hover_content(&CanvasInput::default(), target).unwrap();
-    assert_eq!((title.as_ref(), hover.description.as_str()), ("High", "The High end."));
-    assert_eq!(value.as_deref(), Some("1.00"));
-}
-
 /// A handle's hover text says what its readout says, so a held time says
 /// where it is held; with no readout for it, its twin's own text
 /// (module-faces.md, The taps face, The handles).

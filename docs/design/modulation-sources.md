@@ -57,7 +57,7 @@ How the Envelope follower, the Function generator, the Segment envelope, Note va
 
 - **In** is a pale fill up to its peak, as it is before Gain and the filter. So the room between it and the level shows what they do.
 - **Out,** the level, is the bright line.
-- **Threshold** is a dashed line with a handle on it. Up is a higher threshold, as on its knob. While a cable or an assignment moves it, the level in use now is dashed beside the set one.
+- **Threshold** is a dashed line. Its knob sets it, and up is higher. While a cable or an assignment moves it, the level in use now is dashed beside the set one.
 - **Gate** is the lane under the plot. It stays lit until the level is 6 dB under the threshold (rule 7).
 
 There is no meter and no gate lamp: the line's newest end is the level now, and the lane's the gate now.
@@ -101,7 +101,7 @@ Spoken line: "Envelope follower. Peak, attack 10 ms, release 150 ms. Gate open."
 
 ### Panel
 
-23 × 12. The contour face, 23 × 9: a rise to 1 and a fall to the input, a handle on the peak and on the end, and a dot where the level is now ([A rise and a fall](module-faces.md#a-rise-and-a-fall)). Hold and Loop are switches in its title band. Under it, in one row: a two-way box for Time mode, boxes for Rise, Fall, and Curve, or Rise note and Fall note as lists in Notes. Spoken line: "Function generator. Rise 10 ms, fall 200 ms, falls after the rise. Rising." In Notes the times are note lengths, Hold says "holds at the top", Loop adds "loops", and the last word is the stage. Reduced motion: the dot steps every 250 ms.
+23 × 12. The contour face, 23 × 9: a rise to 1 and a fall to the input, and a dot where the level is now ([A rise and a fall](module-faces.md#a-rise-and-a-fall)). Hold and Loop are switches in its title band. Under it, in one row: a two-way box for Time mode, boxes for Rise, Fall, and Curve, or Rise note and Fall note as lists in Notes. Spoken line: "Function generator. Rise 10 ms, fall 200 ms, falls after the rise. Rising." In Notes the times are note lengths, Hold says "holds at the top", Loop adds "loops", and the last word is the stage. Reduced motion: the dot steps every 250 ms.
 
 ## Segment envelope (MT-ENV-02)
 

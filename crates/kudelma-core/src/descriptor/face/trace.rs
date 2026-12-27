@@ -256,7 +256,12 @@ pub struct TraceDraw {
     pub lines: &'static [TraceLine],
     /// Its marks, from the parameters. Each is a setting on the scale.
     pub marks: TraceMarks,
-    /// How its plot measures the lines, the marks, and the handles.
+    /// The parameters whose values are levels on the plot, in the order of
+    /// their dashed marks, as Random's Low and High. The plot spans all they
+    /// can be, so its scale stays while they move. With none, it fits its
+    /// lines.
+    pub levels: &'static [&'static str],
+    /// How its plot measures the lines and the marks.
     pub scale: TraceScale,
 }
 
@@ -285,8 +290,8 @@ impl TraceDraw {
     /// The registry's rules for a time trace on `d`'s panel: 1 to
     /// [`MAX_TRACE_LINES`] lines, each naming a port of `d`; something that
     /// comes out, bright or in its lane; a threshold only from an input;
-    /// handles that only move a level;
-    /// and the time trace kind (module-faces.md, The time trace).
+    /// no handles, as the controls set what it shows; levels that are
+    /// parameters; and the time trace kind (module-faces.md, The time trace).
     pub(crate) fn check(&self, d: &crate::ModuleDescriptor, face: &crate::FaceSpec) -> Result<(), String> {
         if self.lines.is_empty() || self.lines.len() > MAX_TRACE_LINES {
             return Err(format!(
@@ -331,14 +336,14 @@ impl TraceDraw {
         if self.lines.iter().filter(|line| line.look == TraceLook::Above).count() > 1 {
             return Err("a time trace has one row over its plot".to_string());
         }
-        if self.scale != TraceScale::Even && face.handles.is_empty() {
-            return Err("a time trace's scale spans what its handle can reach: it has none".to_string());
+        if self.scale != TraceScale::Even && self.levels.is_empty() {
+            return Err("a time trace's scale spans what its levels can be: it has none".to_string());
         }
-        if let Some(handle) = face.handles.iter().find(|handle| !handle.level) {
-            return Err(format!(
-                "handle on `{}`: a time trace's handle moves a level up and down",
-                handle.along
-            ));
+        if let Some(level) = self.levels.iter().find(|level| d.param_index(level).is_none()) {
+            return Err(format!("a time trace has the level `{level}`: no such parameter"));
+        }
+        if !face.handles.is_empty() {
+            return Err("a time trace has no handles: its controls set what it shows".to_string());
         }
         if face.kind != crate::FaceKind::TimeTrace {
             return Err("a time trace face is of the time trace kind".to_string());
@@ -351,7 +356,7 @@ impl PartialEq for TraceDraw {
     /// Compares the visible form. Function addresses are not stable
     /// identities across codegen units.
     fn eq(&self, other: &Self) -> bool {
-        self.lines == other.lines && self.scale == other.scale
+        self.lines == other.lines && self.levels == other.levels && self.scale == other.scale
     }
 }
 

@@ -154,6 +154,11 @@ fn random(params: &[(&str, f32)]) -> (Node, &'static FaceSpec) {
     with(&kudelma_modules::rand::RANDOM, params)
 }
 
+/// What a time trace face draws.
+fn trace_of(face: &FaceSpec) -> TraceDraw {
+    face.time_trace().expect("a time trace")
+}
+
 /// One `d` with `params` set, and its face.
 fn with(d: &'static ModuleDescriptor, params: &[(&str, f32)]) -> (Node, &'static FaceSpec) {
     let (controller, id) = crate::faces::tests::one(d);
@@ -164,26 +169,29 @@ fn with(d: &'static ModuleDescriptor, params: &[(&str, f32)]) -> (Node, &'static
     (node, d.panel.widgets.iter().find_map(|w| w.face_spec()).unwrap())
 }
 
-/// The plot spans the handles' control range, wherever the handles stand,
-/// with room past each end; a face with no handles fits its plot to its
+/// The plot spans the levels' control range, wherever the levels stand,
+/// with room past each end; a face with no levels fits its plot to its
 /// lines.
 #[test]
-fn the_plot_spans_what_the_handles_reach() {
+fn the_plot_spans_what_the_levels_can_be() {
     let (node, face) = random(&[]);
-    let [low, high] = range(face, &node).unwrap();
+    let [low, high] = range(&trace_of(face), &node).unwrap();
     assert!(low < -1.0 && low > -1.2 && high > 1.0 && high < 1.2, "{low} to {high}");
     let (moved, _) = random(&[("low", -0.7), ("high", 0.1)]);
-    assert_eq!(range(face, &moved), Some([low, high]), "a drag never moves the scale");
+    assert_eq!(
+        range(&trace_of(face), &moved),
+        Some([low, high]),
+        "a moved level keeps the scale"
+    );
 
     let (controller, id) = crate::faces::tests::one(&logic::COMPARE);
     let compare = logic::COMPARE.panel.widgets.iter().find_map(|w| w.face_spec()).unwrap();
-    assert_eq!(range(compare, controller.graph().node(id).unwrap()), None);
+    assert_eq!(range(&trace_of(compare), controller.graph().node(id).unwrap()), None);
 }
 
-/// Each bar stands on its own level, and the scale names what the handles
-/// reach.
+/// The scale names what the levels can be, and the picture has no handles.
 #[test]
-fn each_bar_stands_on_its_level() {
+fn the_scale_names_what_the_levels_can_be() {
     let (node, face) = random(&[("low", -1.0), ("high", 0.0)]);
     let shown = value(&kudelma_modules::rand::RANDOM, face, &node);
     let FacePicture::TimeTrace(picture) = &shown.picture else {
@@ -191,34 +199,7 @@ fn each_bar_stands_on_its_level() {
     };
     let names: Vec<&str> = picture.scale.iter().map(|(name, _)| name.as_str()).collect();
     assert_eq!(names, ["\u{2212}1", "1"]);
-    assert!((shown.handles[0].y - picture.scale[0].1).abs() < 1e-5, "Low at -1");
-    assert!((shown.handles[1].y - 0.5).abs() < 1e-5, "High at 0, the middle");
-    assert!(shown.line.contains("Low \u{2212}1.00, high"), "{}", shown.line);
-}
-
-/// Two bars on one level stand apart, so each can be taken hold of.
-#[test]
-fn two_bars_on_one_level_stand_apart() {
-    let (node, face) = random(&[("low", 0.5), ("high", 0.5)]);
-    let shown = value(&kudelma_modules::rand::RANDOM, face, &node);
-    let [low, high] = shown.handles.as_slice() else {
-        panic!("two handles");
-    };
-    assert_eq!(low.y, high.y);
-    assert!(high.x - low.x > 0.1);
-}
-
-/// A handle's track says where the knob is for each height up the plot: the
-/// middle of the plot is the middle of the range, and each end of the track
-/// is an end of the knob.
-#[test]
-fn a_track_follows_the_plot() {
-    let (node, face) = random(&[]);
-    let shown = value(&kudelma_modules::rand::RANDOM, face, &node);
-    let track = &shown.tracks[0];
-    assert_eq!((track[0], track[TRACK]), (0.0, 1.0));
-    assert!((track[TRACK / 2] - 0.5).abs() < 1e-5);
-    assert!(track.windows(2).all(|pair| pair[0] <= pair[1]));
+    assert!(shown.handles.is_empty());
 }
 
 /// A level an assignment moves is drawn beside the set one, and one that is
@@ -226,12 +207,12 @@ fn a_track_follows_the_plot() {
 #[test]
 fn a_moved_level_shows_only_while_it_differs() {
     let (node, face) = random(&[]);
-    assert!(live_levels(face, &node, &node.params).is_empty());
+    assert!(live_levels(&trace_of(face), &node, &node.params).is_empty());
     let mut live = node.params.clone();
     live[kudelma_modules::rand::RANDOM.param_index("high").unwrap()] = 0.0;
-    let moved = live_levels(face, &node, &live);
+    let moved = live_levels(&trace_of(face), &node, &live);
     assert_eq!(moved.len(), 1);
-    assert_eq!(moved[0][0], 1.0, "the second handle, High");
+    assert_eq!(moved[0][0], 1.0, "the second level, High");
     assert!((moved[0][1] - 0.5).abs() < 1e-5);
 }
 
@@ -241,7 +222,7 @@ fn a_moved_level_shows_only_while_it_differs() {
 fn the_slope_names_its_scale_and_its_rows() {
     let d = &env::SLOPE;
     let (node, face) = with(d, &[("threshold", 1.0)]);
-    let [low, high] = range(face, &node).unwrap();
+    let [low, high] = range(&trace_of(face), &node).unwrap();
     assert!((low + high).abs() < 1e-5, "0 is in the middle");
     let shown = value(d, face, &node);
     let FacePicture::TimeTrace(picture) = &shown.picture else {
@@ -249,29 +230,8 @@ fn the_slope_names_its_scale_and_its_rows() {
     };
     let names: Vec<&str> = picture.scale.iter().map(|(name, _)| name.as_str()).collect();
     assert_eq!(names, ["100", "1", "0.01"]);
-    assert_eq!(shown.handles.len(), 1);
-    assert!(
-        (shown.handles[0].y - picture.scale[1].1).abs() < 1e-5,
-        "the bar is at 1"
-    );
     assert_eq!(picture.above.as_deref(), Some("In"));
     assert_eq!(picture.lanes, ["Rising", "Falling", "Still"]);
-}
-
-/// A drag anywhere up the Slope Detector's plot gives the threshold whose
-/// line stands there, and below the middle the least.
-#[test]
-fn the_slopes_track_follows_its_scale() {
-    let d = &env::SLOPE;
-    let (node, face) = with(d, &[("threshold", 1.0)]);
-    let shown = value(d, face, &node);
-    let track = &shown.tracks[0];
-    assert!(track[..=TRACK / 2].iter().all(|&knob| knob < 1e-4));
-    assert_eq!(track[TRACK], 1.0);
-    let at = shown.handles[0].y * TRACK as f32;
-    let (step, part) = (at as usize, at.fract());
-    let knob = track[step] + (track[step + 1] - track[step]) * part;
-    assert!((knob - node.spec(0).unwrap().normalize(1.0)).abs() < 1e-3, "{knob}");
 }
 
 /// The Envelope Follower's plot is Threshold's own range in dB, and its one
@@ -286,7 +246,6 @@ fn the_followers_plot_is_in_db() {
     };
     let names: Vec<&str> = picture.scale.iter().map(|(name, _)| name.as_str()).collect();
     assert_eq!(names, ["\u{2212}60", "0"]);
-    assert!((shown.handles[0].y - 0.5).abs() < 1e-5, "\u{2212}30 dB is the middle");
     assert!(picture.above.is_none() && picture.lanes.is_empty());
 }
 

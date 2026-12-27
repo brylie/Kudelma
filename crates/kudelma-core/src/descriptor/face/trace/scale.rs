@@ -8,12 +8,12 @@ pub enum TraceScale {
     /// Even: a place is the value itself.
     Even,
     /// Decibels: a line's value is an amplitude, and stands at its level in
-    /// dB. A setting on the plot is in dB already. Needs a handle, whose
+    /// dB. A setting on the plot is in dB already. Needs a level, whose
     /// range the plot spans.
     Decibels,
     /// Logarithmic both ways from the middle, for a value of either sign
     /// that matters over many decades, as a slope does. Everything nearer 0
-    /// than `least` stands on the middle line. Needs a handle.
+    /// than `least` stands on the middle line. Needs a level.
     BothWays {
         /// The smallest size told from 0.
         least: f32,
@@ -33,20 +33,11 @@ impl TraceScale {
         }
     }
 
-    /// Where a setting's value stands, as a handle's or a mark's.
+    /// Where a setting's value stands, as a mark's.
     pub fn of_level(self, value: f32) -> f32 {
         match self {
             Self::Even | Self::Decibels => value,
             Self::BothWays { .. } => self.of_line(value),
-        }
-    }
-
-    /// The setting that stands at `place`: the inverse of [`Self::of_level`].
-    pub fn level_at(self, place: f32) -> f32 {
-        match self {
-            Self::Even | Self::Decibels => place,
-            // A handle's setting is a size, so the lower half is all least.
-            Self::BothWays { least } => least * 10.0_f32.powf(place.max(0.0)),
         }
     }
 
@@ -64,7 +55,7 @@ impl TraceScale {
         [self.of_line(least), self.of_line(low.abs().max(high.abs()))]
     }
 
-    /// The places a plot spans whose handles reach from `low` to `high`:
+    /// The places a plot spans whose levels go from `low` to `high`:
     /// both ways from the middle on a scale that has two sides.
     pub fn reach(self, [low, high]: [f32; 2]) -> [f32; 2] {
         match self {
@@ -73,7 +64,7 @@ impl TraceScale {
         }
     }
 
-    /// The settings whose places are named beside a plot whose handles reach
+    /// The settings whose places are named beside a plot whose levels go
     /// from `low` to `high`: its ends, or, where it runs both ways, every
     /// hundredth of the largest, as the names show that it is not even.
     pub fn named(self, [low, high]: [f32; 2]) -> Vec<f32> {

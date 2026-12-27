@@ -237,7 +237,7 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
             kudelma_canvas::Archetype::TimeTrace {
                 lanes: d.lanes() as u8,
                 above: d.has_above(),
-                scaled: !face.handles.is_empty(),
+                scaled: !d.levels.is_empty(),
             },
             0,
         ),
@@ -714,7 +714,7 @@ pub(crate) fn value<'c>(
         FaceDraw::Notes(_) => return notes::value(d, face, node, &notes::Around::plain(tempo, sample_rate), None),
         FaceDraw::Splits(draw) => return splits::value(d, face, &draw, node),
         FaceDraw::StateSpace(draw) => {
-            return state_space::value(d, face, &draw, node, (value_key(d, node, sample_rate, patched), None));
+            return state_space::value(d, face, &draw, node, value_key(d, node, sample_rate, patched));
         }
         FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {}
     }

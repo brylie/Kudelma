@@ -25,9 +25,9 @@ fn the_words_say_the_wing_and_the_point() {
         points: vec![[0.9, 0.9], [0.3, 0.53]],
         ..Trace::default()
     };
-    let words = live_words(&ATTRACTOR, &draw(), (&params(false), None), Some(&trace));
+    let words = live_words(&ATTRACTOR, &draw(), &params(false), Some(&trace));
     assert_eq!(words, ["Left wing.", "X minus 0.40, Z 0.53."]);
-    let words = live_words(&ATTRACTOR, &draw(), (&params(true), None), Some(&trace));
+    let words = live_words(&ATTRACTOR, &draw(), &params(true), Some(&trace));
     assert_eq!(words, ["Left half.", "X minus 0.40, Y 0.53."]);
 }
 
@@ -41,7 +41,7 @@ fn the_staircase_says_its_values_and_places_its_bar() {
     let node = parts.controller.graph().node(id).expect("the module");
     let (_, face) = ITERATED_MAP.face().expect("a face");
     let draw = face.state_space().expect("a state space face");
-    let value = value(&ITERATED_MAP, face, &draw, node, (0, None));
+    let value = value(&ITERATED_MAP, face, &draw, node, 0);
     assert_eq!(value.line, "Chaos Steps state space. Chaos 100%.");
     let bar = value.handles[0];
     assert!((bar.x - 0.5).abs() < 1e-6 && (bar.y - 1.0).abs() < 1e-6 && bar.shown);
@@ -53,14 +53,14 @@ fn the_staircase_says_its_values_and_places_its_bar() {
         points: vec![[0.36, 0.28]],
         ..Trace::default()
     };
-    let words = live_words(&ITERATED_MAP, &draw, (&node.params, None), Some(&trace));
+    let words = live_words(&ITERATED_MAP, &draw, &node.params, Some(&trace));
     assert_eq!(words, ["Previous 0.36, Out 0.64."]);
 }
 
 /// Before the module has run, there is no point to name.
 #[test]
 fn no_trace_says_nothing() {
-    assert!(live_words(&ATTRACTOR, &draw(), (&params(false), None), None).is_empty());
+    assert!(live_words(&ATTRACTOR, &draw(), &params(false), None).is_empty());
 }
 
 /// While an assignment moves Chaos, the hump at the value played is there to
@@ -120,7 +120,7 @@ fn a_pendulums_words_are_its_tip() {
         ..Trace::default()
     };
     assert_eq!(
-        live_words(&PENDULUM, &draw, (&[], None), Some(&trace)),
+        live_words(&PENDULUM, &draw, &[], Some(&trace)),
         ["X 0.50, Y minus 0.50."]
     );
 }
@@ -137,7 +137,7 @@ fn a_fields_points_become_its_cells_and_its_probe() {
         points: vec![[-0.5, 0.0], [0.5, 0.0], [0.4, -0.2]],
         ..Trace::default()
     };
-    place_live(&draw, &params, None, &mut trace);
+    place_live(&draw, &params, &mut trace);
     assert_eq!(trace.points.len(), 1);
     let count = |look| trace.runs.iter().filter(|run| run.look == look).count();
     assert!(count(ShapeLook::Edge) >= 2 && count(ShapeLook::Lit) >= 1);
@@ -145,7 +145,7 @@ fn a_fields_points_become_its_cells_and_its_probe() {
     let inside = |v: &f32| (0.0..=1.0).contains(v);
     assert!(trace.runs.iter().flat_map(|run| &run.points).flatten().all(inside));
     assert_eq!(signal(&VORONOI, &draw.view_at(&params)), SignalRole::Modulation);
-    let words = live_words(&VORONOI, &draw, (&params, None), Some(&trace));
+    let words = live_words(&VORONOI, &draw, &params, Some(&trace));
     assert_eq!(words, ["X 0.40, Y minus 0.20."]);
 }
 
@@ -161,48 +161,41 @@ fn a_fractals_words_name_the_point_and_its_side() {
         points: vec![[0.0, 0.0], [0.25, 0.0], [0.5, 0.5]],
         ..Trace::default()
     };
-    place_live(&draw, &params, None, &mut trace);
+    place_live(&draw, &params, &mut trace);
     assert_eq!(trace.points, [[0.75, 0.5]]);
-    let words = live_words(&ESCAPE_TIME, &draw, (&params, None), Some(&trace));
+    let words = live_words(&ESCAPE_TIME, &draw, &params, Some(&trace));
     assert_eq!(words, ["Inside the set, Count 1.", "X 0.00, Y 0.00."]);
 }
 
-/// Bounce's words name its ends in seconds and its settings; a drag holds the
-/// right end, so the handle moves and the picture keeps its scale; and the
+/// Bounce's picture names its ends in seconds, the axis follows Fall, and the
 /// words now are its one output.
 #[test]
 fn time_across_has_its_ends_and_one_output() {
     use kudelma_modules::phys::BOUNCE;
-    let mut parts = kudelma_core::create_engine(kudelma_modules::registry(), kudelma_core::EngineConfig::default());
-    let id = parts.controller.add_module(&BOUNCE).expect("the module");
-    let fall = BOUNCE.param_index("fall").expect("Fall");
     let (_, face) = BOUNCE.face().expect("a face");
     let draw = face.state_space().expect("a state space face");
-    let end = {
-        let node = parts.controller.graph().node(id).expect("the module");
-        let value = value(&BOUNCE, face, &draw, node, (0, None));
-        assert_eq!(value.line, "Bounce state space. Fall 500 ms, keep 60%.");
-        let FacePicture::StateSpace(picture) = &value.picture else {
+    let (controller, id) = crate::faces::tests::one(&BOUNCE);
+    let mut node = controller.graph().node(id).expect("the module").clone();
+    let ends = |node: &Node| {
+        let value = value(&BOUNCE, face, &draw, node, 0);
+        assert_eq!(value.line, "Bounce state space.");
+        assert!(value.handles.is_empty());
+        let FacePicture::StateSpace(picture) = value.picture else {
             panic!("a state space's picture");
         };
-        assert_eq!(picture.marks, [("0 s".to_string(), 0.0), ("5 s".to_string(), 1.0)]);
-        assert_eq!(picture.bars, [false, true]);
-        assert!((value.handles[0].x - 0.1).abs() < 1e-6);
-        axis_end(&draw, &node.params)
+        picture.marks
     };
-    assert_eq!(end, Some(5.0));
-    parts.controller.set_param(id, fall, 1.0).expect("a value");
-    let node = parts.controller.graph().node(id).expect("the module");
-    let held = value(&BOUNCE, face, &draw, node, (0, end));
-    assert!((held.handles[0].x - 0.2).abs() < 1e-6, "on the held 5 s, not on 10");
+    assert_eq!(ends(&node), [("0 s".to_string(), 0.0), ("5 s".to_string(), 1.0)]);
+    node.params[BOUNCE.param_index("fall").expect("Fall")] = 1.0;
+    assert_eq!(ends(&node)[1].0, "10 s");
     let mut trace = Trace {
         points: vec![[0.0, 0.6], [0.0, 0.5], [0.75, 0.0]],
         ..Trace::default()
     };
-    place_live(&draw, &node.params, end, &mut trace);
+    place_live(&draw, &node.params, &mut trace);
     let ball = trace.points[0];
-    assert!((ball[0] - 0.1).abs() < 1e-6 && (ball[1] - 0.5).abs() < 1e-6);
-    let words = live_words(&BOUNCE, &draw, (&node.params, end), Some(&trace));
+    assert!((ball[0] - 0.05).abs() < 1e-6 && (ball[1] - 0.5).abs() < 1e-6);
+    let words = live_words(&BOUNCE, &draw, &node.params, Some(&trace));
     assert_eq!(words, ["Height 0.75."]);
 }
 
@@ -214,7 +207,7 @@ fn time_from_now_names_its_ends() {
         let (_, face) = d.face().expect("a face");
         let draw = face.state_space().expect("a state space face");
         let params: Vec<f32> = d.params.iter().map(|p| p.default).collect();
-        marks(&draw, Frame::of(&draw, &params, None))
+        marks(&draw, Frame::of(&draw, &params))
     };
     let named = |marks: &[(&str, f32)]| marks.iter().map(|&(s, x)| (s.to_string(), x)).collect::<Vec<_>>();
     assert_eq!(ends(&BROWNIAN), named(&[("20 s ago", 0.0), ("now", 1.0)]));
