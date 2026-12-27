@@ -1184,7 +1184,7 @@ Clock Divide draws the group it counts as a count of steps does, and shows the o
 
 #### The bars of a span
 
-**Status:** Agreed (the module designer's review, 2026-12-24), for Brylie's first look. Built for Phase Span, which drew a phase ring before. Code: `BarDraw::Span` in `kudelma-core`, `kudelma-canvas/src/face/bar/span.rs`.
+**Status:** Agreed. Built for Phase Span, which drew a phase ring before. Code: `BarDraw::Span` in `kudelma-core`, `kudelma-canvas/src/face/bar/span.rs`.
 
 Phase Span counts bars, so its face is a row of boxes, one for each. *Why not a ring:* a ring shows how far the span has come, and not how many bars it has or which one plays.
 
@@ -1585,7 +1585,7 @@ A time trace draws the last 2 seconds of a module's signals, newest at the right
 
 #### A clock's gap
 
-**Status:** Agreed (the module designer's review, 2026-12-24), for Brylie's first look. Built for Clock to Phase, which drew a phase ring before. Code: `TraceDraw::gap` in `kudelma-core`, `Gap` in `kudelma-canvas/src/face/time_trace.rs`.
+**Status:** Agreed. Built for Clock to Phase, which drew a phase ring before. Code: `TraceDraw::gap` in `kudelma-core`, `Gap` in `kudelma-canvas/src/face/time_trace.rs`.
 
 Clock to Phase turns clocks into a phase. Its face is a time trace: the phase it makes is the line, and the clocks that come in are the lane under it. *Why not a ring:* a ring shows the phase and hides the clocks. Here each ramp starts at a clock, so the picture shows what the module does, and a clock that comes early or late shows as a cut ramp or a flat top.
 
