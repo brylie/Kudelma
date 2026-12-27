@@ -9587,6 +9587,105 @@
         }
       }
     },
+    "level_curve": {
+      "$description": "The level curve in a port row (module-faces.md, The level curve in a port row).",
+      "width": {
+        "$type": "dimension",
+        "$value": { "value": 92, "unit": "px" },
+        "$description": "The well's greatest width. It never reaches the port's own half.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "edge": {
+        "$type": "dimension",
+        "$value": { "value": 10, "unit": "px" },
+        "$description": "The room between the well and the tile's edge, where the output's jack is.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "clear": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The room between the well and what the knob under it draws.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "least": {
+        "$description": "The least size of the well that shows the curve.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 60, "unit": "px" },
+          "$description": "The least size of the well that shows the curve.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 30, "unit": "px" },
+          "$description": "The least size of the well that shows the curve.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "inset": {
+        "$description": "The room between the well's sides and the plot, then between its top and bottom and the plot, so a dot at an end stays inside.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 5, "unit": "px" },
+          "$description": "The room between the well's sides and the plot, then between its top and bottom and the plot, so a dot at an end stays inside.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 4, "unit": "px" },
+          "$description": "The room between the well's sides and the plot, then between its top and bottom and the plot, so a dot at an end stays inside.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "fill": {
+        "$type": "number",
+        "$value": 0.16,
+        "$description": "How strongly the area under the curve shows, as a share of the curve's colour.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "dot": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "A voice's dot, across.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      }
+    },
     "voices": {
       "$description": "The voice cells (module-faces.md, The voice cells).",
       "cell": {

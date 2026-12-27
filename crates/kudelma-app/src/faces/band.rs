@@ -157,6 +157,7 @@ pub(crate) fn band_terms(
         | FaceDraw::Bar(_)
         | FaceDraw::Lamps(_)
         | FaceDraw::Fork(_)
+        | FaceDraw::LevelCurve(_)
         | FaceDraw::Voices(_)
         | FaceDraw::Parts(_)
         | FaceDraw::Fan(_)

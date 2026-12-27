@@ -418,6 +418,8 @@ pub struct PanelValues {
     /// How lit each lamp column's cells are now (module-faces.md, The lamp
     /// column).
     lamps_live: HashMap<(u32, usize), crate::LampsLive>,
+    /// Each voice's level on a level curve.
+    levels_live: HashMap<(u32, usize), crate::LevelsLive>,
     /// What each face of voice cells shows now, by module and widget.
     voices_live: HashMap<(u32, usize), crate::VoicesLive>,
     /// What each face of part cells shows now, by module and widget.
@@ -492,6 +494,7 @@ impl PanelValues {
             transfer_live: HashMap::new(),
             bar_live: HashMap::new(),
             lamps_live: HashMap::new(),
+            levels_live: HashMap::new(),
             voices_live: HashMap::new(),
             parts_live: HashMap::new(),
             slice_live: HashMap::new(),

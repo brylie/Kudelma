@@ -15,6 +15,7 @@ impl ModuleDescriptor {
             FaceDraw::Bar(_) => self.check_bar_draw(face)?,
             FaceDraw::Lamps(_) => self.check_lamps_draw(face)?,
             FaceDraw::Fork(_) => self.check_fork_draw(face)?,
+            FaceDraw::LevelCurve(draw) => draw.check(self, face)?,
             FaceDraw::TimeTrace(draw) => draw.check(self, face)?,
             FaceDraw::Split(draw) => draw.check(self, face)?,
             FaceDraw::Slopes(draw) => draw.check(self, face)?,

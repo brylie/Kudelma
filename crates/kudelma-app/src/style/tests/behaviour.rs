@@ -513,6 +513,11 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "LEAST",
         "the shortest of Voice Spread's axes, as a share of the control's range: measuring",
     ),
+    behaviour(
+        "crates/kudelma-app/src/faces/level_curve.rs",
+        "LEAST",
+        "the least level at which a voice sounds, so it has a dot: measuring",
+    ),
     // #1352: the pitch line.
     behaviour(
         "crates/kudelma-app/src/faces/pitch_line.rs",

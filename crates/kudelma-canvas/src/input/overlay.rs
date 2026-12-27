@@ -192,6 +192,18 @@ impl CanvasModel<'_> {
                     shapes.extend(crate::face::fork::lit_marks(layout, &value.picture, live, self.style));
                 }
             }
+            (crate::face::FacePicture::LevelCurve(picture), Some(values)) => {
+                let live = state.faces.levels((module, widget));
+                if let Some(live) = live.or_else(|| values.levels_live(module, widget)) {
+                    shapes.extend(crate::face::level_curve::marks(
+                        layout,
+                        value,
+                        picture,
+                        live,
+                        self.style,
+                    ));
+                }
+            }
             (crate::face::FacePicture::Voices(_) | crate::face::FacePicture::Parts(_), Some(values)) => {
                 shapes.extend(self.cell_marks(state, (module, widget), layout, &value.picture, values));
             }
@@ -248,6 +260,7 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Rows(_)
                 | crate::face::FacePicture::Lamps(_)
                 | crate::face::FacePicture::Fork(_)
+                | crate::face::FacePicture::LevelCurve(_)
                 | crate::face::FacePicture::Voices(_)
                 | crate::face::FacePicture::Parts(_)
                 | crate::face::FacePicture::Taps(_)

@@ -35,6 +35,7 @@ Scales a signal by a control signal, with a linear or exponential response.
 
 10 by 3 grid units.
 
+- Level curve face
 - Two-way box: **Response** (`response`)
 - Knob: **Gain** (`gain`)
 
@@ -45,6 +46,10 @@ Scales a signal by a control signal, with a linear or exponential response.
 Use Amplifier to make a signal louder or quieter under control of another signal, such as an envelope or an LFO.
 
 Level reads 1 with no cable, so the signal passes at full level until you connect something. The linear response suits control signals. The exponential response follows how we hear loudness, so it suits volume. Gain multiplies the result by a fixed amount.
+
+## What the tile shows
+
+The small curve beside **Level** shows how the level sets the loudness: Level runs across, and what the signal is multiplied by runs up. The thin line half way up is 0 dB. Each note that sounds has a white dot on the curve, at its level.
 
 ## Example patch
 

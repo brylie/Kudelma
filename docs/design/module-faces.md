@@ -107,6 +107,7 @@ These steps are part of the [checklist for a new module](visual-system.md#checkl
   | State space, the shape form | 96 × 96 px |
   | State space, the split picture | 120 × 90 px |
   | Lamp column | Its port rows: one cell beside each jack, so it has no smaller form |
+  | Level curve | 60 × 30 px, in its port's row |
 
 - **Given less room than its minimum,** a face shows its spoken line as text in its area instead of its picture. *Why:* a picture too small to read still costs drawing, and the words say the same. The text:
   - wraps inside the face's area, and is never smaller than `SMALL` at 100% zoom;
@@ -129,6 +130,7 @@ Which built modules use each of the faces M2.5 builds:
 | Event lanes, the fork form | Chance |
 | Event lanes, the voice cells | Voice Merge |
 | Time trace | Compare, Slew, Sample and Hold, Random, Multiply |
+| Transfer curve, in a port row | Amplifier |
 | Slice | Stutter |
 | State space, the shape form | Attractor, Chaos Steps, Pendulum, Drifting Cells, Escape-Time Fractal |
 | State space, the split picture | Chaotic Source |
@@ -136,13 +138,13 @@ Which built modules use each of the faces M2.5 builds:
 | Slopes | Noise |
 | Sweep | Swept Sine |
 
-That is 60 of the built modules. Diffuser sets a time and a feedback, and its magnitude is flat at every frequency, so a magnitude curve would show nothing: it takes the taps face, which draws a time.
+That is 61 of the built modules. Diffuser sets a time and a feedback, and its magnitude is flat at every frequency, so a magnitude curve would show nothing: it takes the taps face, which draws a time.
 
 ### A face as a focus stop
 
 **Status:** Implemented ([#946](https://github.com/brylie/LoomDSP/issues/946), [#947](https://github.com/brylie/LoomDSP/issues/947)).
 
-- **Every face is one focus stop in its tile,** between the ports and the controls, in the tile's reading order ([visual system](visual-system.md#module-anatomy)). Tab reaches it before the controls, because it sits above them ([panels](panels.md#focus-order)). *Why:* anything S can read can take focus.
+- **Every face but [the level curve in a port row](#the-level-curve-in-a-port-row) is one focus stop in its tile,** between the ports and the controls, in the tile's reading order ([visual system](visual-system.md#module-anatomy)). Tab reaches it before the controls, because it sits above them ([panels](panels.md#focus-order)). *Why:* anything S can read can take focus.
 - **With one handle,** the arrows move it, as on an XY pad. **With several,** the face has an inside: Enter goes in, the arrows move between handles, and a grab moves one, as on every composite widget ([panel widgets](panel-widgets.md#shared-rules), rule 4). **With none,** such as Divide's, the face is still a stop: it says its line, and S reads its whole state.
 - **Every face's focus, its own and its handles', is a real stop of the canvas.** Tab and Shift+Tab reach the face in the tile's order, a press on a handle treats the focus as a press on its knob twin treats the twin's, with no ring, since the canvas rings keyboard focus only, and a screen reader's Focus on the face's node or a handle's slider moves the canvas's focus there. A face that holds the focus holds the canvas's keys, as a focused control does, and everything that says what has the focus says the face's name, or the handle's, where it would say a control's. A test tabs from a tile's last port to its face and on to its first control, and presses a handle.
 - **Handles that overlap** (Agreed with #951, for every face). Where the targets of two handles overlap, a press takes the handle whose centre is nearest, and a tie goes to the later one in the face's handle order (`FaceSpec::handles`), unless that one gives way (`FaceValue::yields`), as an envelope's stage of no length does ([The contour form](#the-contour-form)), so the hit test and the hover agree whichever handle is drawn on top. The handle under the pointer, or the one with the keys, is drawn on top of the others, and its hover text names it. The keys need no rule: each handle is its own stop inside the face, in order.
@@ -1070,6 +1072,24 @@ A small stereo meter that lies in the empty half of a port row. Audio Out has it
 - **Zoom.** Whole at the Full and Reduced steps. Not drawn at the header-and-jacks step, as every meter.
 - **Reduced motion** changes nothing, as for every meter.
 - **Out of scope.** The level after the output safety stage and the limiter's activity, for the stats bar. A meter on Stereo Join, Stereo Split (today Join and Split), and Mid/Side (their own items in issue 1350, which can reuse this one). Showing Audio Out's meter on a sub-patch's surface or the front panel.
+
+### The level curve in a port row
+
+**Status:** Agreed. Built for the Amplifier. Code: `FaceDraw::LevelCurve` in `kudelma-core`, `kudelma-canvas/src/face/level_curve.rs`, `kudelma-app/src/faces/level_curve.rs`.
+
+A small picture of how a level sets the loudness, in the empty half of that level's port row. The Amplifier has it at the right of `Level`. *Why there:* the curve belongs to the cable that comes in on that row, and the tile does not grow, so no patch moves.
+
+- **The axes.** The level runs across, from 0 to 1. What the signal is multiplied by runs up, from 0 to 2 (+6 dB, Gain's highest value). A thin line half way up marks a factor of 1, 0 dB: under it the signal leaves quieter than it came. *Why a factor, and not dB:* on this axis Linear is a straight line and Exponential a bent one, so the two look different at once. *What it costs:* under a level of about 0.5, Exponential lies near the floor, as it sounds.
+- **The curve** is the Response with Gain in it, drawn by the function the sound runs, in the audio colour with a faint fill under it. A turn of Gain makes it higher or lower.
+- **A white dot for each voice that sounds,** where its level lands on the curve. The module publishes each voice's level ([telemetry](telemetry.md)). A voice at a level of 0.005 or less has no dot, so a voice that ends does not leave one on the floor. A level over 1 keeps its dot at the right edge and moves it up by its true factor, to the top at most.
+- **With no cable in Level** there is no dot. The input reads 1, and a dot that never moves would say nothing.
+- **Modulated.** The curve at the values in use is dashed, in the assignment colour, over the curve at the knobs, and the dots stand on the dashed one, since that is what sounds.
+- **No handle, and no focus.** Gain's knob and Response stand under it. A press or a drag on it selects or moves the tile. *Why no focus stop:* the keys can do nothing there that they cannot do on the knob.
+- **Sizes,** in `faces.level_curve`: at most 92 px wide, 10 px from the tile's edge, and never in the port's own half, its pointer target and its focus box. It begins at the top of the row and goes on under it, down to 4 px over the range ring of the knob below. On the Amplifier that is 92 by 34.5 px. It is at least 30 px high.
+- **Hover text:** "How Level sets the loudness", then the words below.
+- **Screen reader.** Its name is "Amplifier level curve, Linear response". Its description has the gain and the notes: "Gain +0.0 dB. 3 notes, the loudest at −6 dB.", "1 note at −6 dB.", "No level." while no voice sounds, and "Level reads 1." with no cable. The loudness is after the response and the gain. It is never a live region.
+- **Zoom.** Whole at the Full and Reduced steps, and not drawn at the header-and-jacks step.
+- **Reduced motion.** The dots move by steps, every 250 ms, as every other moving mark does ([Reduced motion](#reduced-motion)).
 
 ### The contour form
 

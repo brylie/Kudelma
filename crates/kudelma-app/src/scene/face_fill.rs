@@ -4,6 +4,8 @@
 
 use super::*;
 
+mod level_curve;
+
 /// Each parameter's modulation reaches, by module and parameter, as
 /// `crate::modulation::reaches` gives them.
 type Reaches = BTreeMap<(ModuleId, usize), Vec<crate::modulation::Reach>>;
@@ -1072,6 +1074,7 @@ pub(super) fn modulated(
     Some(match face.draws {
         kudelma_core::FaceDraw::Contour(draw) => crate::faces::contour::live_points(draw, set, live),
         kudelma_core::FaceDraw::Transfer(draw) => crate::faces::transfer::live_points(draw, set, live),
+        kudelma_core::FaceDraw::LevelCurve(draw) => crate::faces::level_curve::live_points(&draw, set, live),
         kudelma_core::FaceDraw::Waveform(draw) => {
             let drawing =
                 crate::faces::wave::drawing(&draw, node, crate::data_widgets::drawn_of(newest, id, &draw, node));
@@ -1272,6 +1275,25 @@ pub(super) fn fill_any_face(
         }
         kudelma_core::FaceDraw::Lamps(_) | kudelma_core::FaceDraw::Fork(_) => {
             fill_lit(values, controller, hierarchy, (id, node, index, face), readings);
+            return;
+        }
+        kudelma_core::FaceDraw::LevelCurve(draw) => {
+            let points = |live: &[f32]| crate::faces::level_curve::live_points(&draw, &node.params, live);
+            dashed_curve(
+                values,
+                hierarchy,
+                (id, node, index),
+                (controller, reaches, &mut *source),
+                points,
+                true,
+            );
+            level_curve::fill(
+                values,
+                (controller, hierarchy),
+                (id, node, index, face),
+                &draw,
+                readings,
+            );
             return;
         }
         kudelma_core::FaceDraw::Transfer(draw) => {

@@ -82,6 +82,9 @@ crate::group! {
         /// The meter in a port row (module-faces.md, The meter in a port
         /// row).
         port_meter: (FacePortMeter),
+        /// The level curve in a port row (module-faces.md, The level curve in
+        /// a port row).
+        level_curve: (FaceLevelCurve),
         /// The voice cells (module-faces.md, The voice cells).
         voices: (FaceVoices),
         /// The voice fan (module-faces.md, The voice fan).
@@ -470,6 +473,30 @@ crate::group! {
         /// The ring in the well's colour round the dot, which keeps it clear
         /// of the line and a handle under it.
         dot_edge: Stroke,
+    }
+}
+
+crate::group! {
+    /// The level curve in the empty half of a port row (module-faces.md, The
+    /// level curve in a port row).
+    pub struct FaceLevelCurve {
+        /// The well's greatest width. It never reaches the port's own half.
+        width: Size,
+        /// The room between the well and the tile's edge, where the output's
+        /// jack is.
+        edge: Size,
+        /// The room between the well and what the knob under it draws.
+        clear: Size,
+        /// The least size of the well that shows the curve.
+        least: [Size; 2],
+        /// The room between the well's sides and the plot, then between its
+        /// top and bottom and the plot, so a dot at an end stays inside.
+        inset: [Size; 2],
+        /// How strongly the area under the curve shows, as a share of the
+        /// curve's colour.
+        fill: Ratio,
+        /// A voice's dot, across.
+        dot: Size,
     }
 }
 

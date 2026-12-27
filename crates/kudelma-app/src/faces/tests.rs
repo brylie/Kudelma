@@ -519,7 +519,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     const { assert!(kudelma_style::DARK.faces.keys.width >= kudelma_style::DARK.faces.lamp.cell) };
     // A part cell fits its part's two rows, as a pair of rows stands.
     const { assert!(kudelma_style::DARK.faces.parts.height <= 2.0 * kudelma_canvas::ROW) };
-    let mut faces = [0; 25];
+    let mut faces = [0; 26];
     for d in kudelma_modules::registry().iter() {
         let Some((index, face)) = d.face() else { continue };
         let widget = &d.panel.widgets[index];
@@ -541,6 +541,12 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         // part cells).
         if face.kind == kudelma_core::FaceKind::Parts {
             faces[23] += 1;
+            continue;
+        }
+        // And a level curve, in its port's row: the canvas checks its room
+        // (module-faces.md, The level curve in a port row).
+        if face.kind == kudelma_core::FaceKind::LevelCurve {
+            faces[25] += 1;
             continue;
         }
         let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
@@ -648,6 +654,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     assert_eq!(faces[21], 1, "Chord");
     assert_eq!(faces[22], 1, "Chance");
     assert_eq!(faces[23], 1, "Chord Parts");
+    assert_eq!(faces[25], 1, "the Amplifier");
     // The Simple Delay's face is 5 rows, so its readouts fit under its plot.
     // The Diffuser, the one signed face, has half the plot in each half, so
     // its face is a row taller, and a column wider for both its readouts. Each panel has its Quality list under the face (delay.md,
