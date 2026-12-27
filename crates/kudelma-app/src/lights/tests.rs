@@ -934,3 +934,101 @@ fn a_spoken_line_reads_a_gate_as_it_is_now() {
     assert_eq!(kinds(true), [DisplayKind::Level], "the text reads Held as it is now");
     assert!(kinds(false).contains(&DisplayKind::Gate), "the lamp reads Held's latch");
 }
+
+/// An engine with one Function Generator that loops from an input of 0, watched
+/// for its voices, and the lights of its first voice's place and level, with
+/// its controller, which must live as long.
+fn looping_generator() -> (kudelma_core::EngineParts, [Entry; 2]) {
+    use kudelma_modules::env::FUNCTION_GENERATOR;
+    let mut parts = kudelma_core::create_engine(
+        kudelma_modules::registry(),
+        kudelma_core::EngineConfig::with_sample_rate(48_000.0),
+    );
+    let c = &mut parts.controller;
+    let id = c.add_module(&FUNCTION_GENERATOR).unwrap();
+    c.set(id, param!(FUNCTION_GENERATOR, "loop"), 1.0).unwrap();
+    c.set(id, param!(FUNCTION_GENERATOR, "rise"), 0.005).unwrap();
+    c.set(id, param!(FUNCTION_GENERATOR, "fall"), 0.005).unwrap();
+    c.watch_voices(id, true).unwrap();
+    c.commit().unwrap();
+    let entries = [
+        kudelma_core::display_index!(FUNCTION_GENERATOR, "place"),
+        kudelma_core::display_index!(FUNCTION_GENERATOR, "level"),
+    ]
+    .map(|index| {
+        let source = c.display_source(id, index).unwrap().voice(0).unwrap();
+        Entry {
+            light: (id.0, 0, index),
+            source,
+            range: Some(FUNCTION_GENERATOR.displays[index].range),
+            readout: None,
+            face: false,
+            playing: true,
+            reduced: false,
+        }
+    });
+    (parts, entries)
+}
+
+/// The level a linear loop from 0 to 1 and back plays at `place`.
+fn level_at(place: f32) -> f32 {
+    match place {
+        ..7.0 => 0.0,
+        7.0..8.0 => place - 7.0,
+        8.0..9.0 => 1.0,
+        _ => 10.0 - place,
+    }
+}
+
+/// A voice's place and level always come from one block, though the engine
+/// runs on while the light thread reads: a dot never has an old place and a
+/// new height (telemetry.md, Voice values, rule 3). A block moves the level
+/// by more than a quarter, so a mixed pair is far off.
+#[test]
+fn a_voices_place_and_level_are_read_from_one_block() {
+    let (parts, entries) = looping_generator();
+    let (mut engine, reader) = (parts.engine, parts.controller.display_reader());
+    let done = std::sync::atomic::AtomicBool::new(false);
+    let mut moved = 0;
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            let (mut left, mut right) = ([0.0; 64], [0.0; 64]);
+            for _ in 0..20_000 {
+                engine.process(&mut left, &mut right);
+            }
+            done.store(true, std::sync::atomic::Ordering::Release);
+        });
+        let mut last = 0.0;
+        while !done.load(std::sync::atomic::Ordering::Acquire) {
+            let readings = read_all(&reader, &entries);
+            let (place, level) = (readings[0], readings[1]);
+            assert!((level - level_at(place)).abs() < 0.05, "place {place}, level {level}");
+            moved += u32::from(place != last);
+            last = place;
+        }
+    });
+    assert!(moved > 100, "it read while the engine ran: {moved}");
+}
+
+/// With reduced motion on, a voice's place and level step together, so the
+/// dot still stands where the voice was at one moment (module-faces.md, One
+/// voice).
+#[test]
+fn a_voices_place_and_level_step_together() {
+    let (_parts, entries) = looping_generator();
+    let entries = entries.map(reduced);
+    let start = Instant::now();
+    let mut tracker = Tracker::default();
+    let mut shown = Vec::new();
+    for frame in 0..60_u32 {
+        let place = 7.0 + frame as f32 / 60.0;
+        let now = start + INTERVAL * frame;
+        if let Some(change) = tracker.read(&entries, &[place, level_at(place)], now) {
+            tracker.sent(&change);
+            let (place, level) = (change.snapshot[0].1, change.snapshot[1].1);
+            assert_eq!(level, level_at(place));
+            shown.push(place);
+        }
+    }
+    assert!((3..=10).contains(&shown.len()), "it steps: {shown:?}");
+}
