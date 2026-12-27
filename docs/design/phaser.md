@@ -52,7 +52,7 @@ How the Phaser sweeps a chain of all-pass stages and mixes it with the dry sound
 
 ### Panel
 
-Select lists for Stages and Note length (shown in Notes), with a two-way box for Rate mode between them, in the first row; knobs for Rate (shown in Hertz), Centre, Depth, and Feedback in the second; Stereo offset, Mix, and Output in the third. Face: none yet; it takes the Response curve archetype ([module faces](module-faces.md#the-archetypes)), the notches on a log-frequency axis moving with the sweep, the curves at the sweep's two ends drawn faint, and the readout "4 stages, 2 notches", as the design board's Phaser mockup draws it. Spoken line: "Phaser, 4 stages. Centre 800 Hz, depth 2 oct, rate 0.5 Hz. Feedback 50%." In Notes, "one sweep per 1 bar" takes the rate's place, and with a cable in `phase`, "swept by a cable". Reduced motion: the panel has nothing that moves.
+22 by 14 units. The face is on top, over the whole width: the response of the dry and swept sound together, moving with the sweep, under a strip of the phase that makes the notches ([A curve that moves by itself](module-faces.md#a-curve-that-moves-by-itself)). Its handle sets Centre and Feedback. Under it are select lists for Stages and Note length (shown in Notes), with a two-way box for Rate mode between them, then a row of knobs: Rate (shown in Hertz), Centre, Depth, Feedback, Stereo offset, Mix, and Output. Display values: `sweep_left` and `sweep_right`, how far each side's sweep is from its low end to its high end. Spoken line: "Phaser, 4 stages, 2 notches. Centre 800 Hz, depth 2 oct, rate 0.5 Hz. Feedback 50%." In Notes, "one sweep per 1 bar" takes the rate's place, and with a cable in `phase`, "swept by a cable". Reduced motion: the face stands at the sweep's start.
 
 ## Acceptance criteria
 
@@ -69,7 +69,6 @@ Select lists for Stages and Note length (shown in Notes), with a two-way box for
 
 ## Out of scope
 
-- A face: it takes the Response curve, with the faces work.
 - Sweep shapes other than a sine. A cable in `phase` from another module gives any shape.
 - Second-order sections. The All-Pass Stage (MT-FILTER-12) has them, for a phaser built by hand.
 

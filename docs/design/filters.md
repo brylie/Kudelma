@@ -102,7 +102,7 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 23. **A strike** is a rising edge on `trigger`, found by `kudelma_core`'s `EdgeDetector`. It sets the strike value to 1, which then falls exponentially to -30 dB (`10^-1.5`) over Decay. The amplifier squares the control, so the output falls to -60 dB over Decay. A new strike sets it to 1 again. So with Open at 0 and nothing in `open`, a trigger gives a pluck.
     - The follower's fixed rise and fall act on the strike too. Below a Decay of about 0.3 s a strike lasts longer than Decay (about 1.2 times at 0.2 s, 1.5 times at 0.1 s), and at the shortest decays the 30 ms close sets the length. The 1 ms rise cannot catch a strike that falls so fast, so a short strike opens the gate only part way, and darker.
 24. **Silence and closing:** in Both and Amplifier only, `c` of 0 settled gives exact zeros. A closed gate passes nothing.
-25. **Face:** none yet; it takes the Time trace, with the control under the audio. **Spoken line:** "Low-Pass Gate, both, closed. Decay 0.4 s." With Open above 0: "Low-Pass Gate, both, 40% open."
+25. **Face:** the Response curve at what Open sets, with a handle for Open that stands at the corner, and the curve at how far the gate is open now ([A curve that moves by itself](module-faces.md#a-curve-that-moves-by-itself)). *Why not a time trace:* the module's point is that loudness and brightness fall together, and only a level against frequency shows both. Display value: `open_now`, `r` of rule 21 on the last sample. **Spoken line:** "Low-Pass Gate, both, closed. Decay 0.4 s." With Open above 0: "Low-Pass Gate, both, 40% open."
 
 ## All-Pass Stage (MT-FILTER-12)
 
@@ -264,7 +264,7 @@ Each panel is sized from its sibling and drawn in a module sheet before review. 
 |---|---|---|
 | Slope Filter | Multimode Filter | Face; Response two-way box, 8 units wide so that its longest name fits beside an icon; Slope select; Cutoff knob; Key track switch |
 | Comb Filter | Multimode Filter | Face; Form select; Frequency, Feedback or Depth, Damping knobs |
-| Low-Pass Gate | Amplifier | Mode select; Open, Decay, Resonance knobs |
+| Low-Pass Gate | Multimode Filter | the Response curve face, 13 wide; Mode select; Open, Decay, Resonance knobs in one row |
 | All-Pass Stage | Gentle Filter | Order select; Frequency and Resonance knobs |
 | Formant | Multimode Filter | the Response curve face, 12 wide; Peaks number; Centre, Spacing, Depth, Resonance knobs in one row |
 | Filter Bank | EQ | Tuning select; Frequency, Spacing, Resonance knobs; Bands number |

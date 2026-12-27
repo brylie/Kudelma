@@ -199,7 +199,8 @@ fn face_lights(
             // the axis, so Comb Filter's feedback is none.
             let on_axis = !matches!(face.draws, kudelma_core::FaceDraw::ResponseCurve { .. })
                 || face.placed_handles().any(|handle| handle.along == *name);
-            let band = band && !swings && on_axis;
+            // How far a gate is open keeps its last second too.
+            let band = (band && !swings && on_axis) || face.opens().is_some();
             let readout = (!spec.kind.latches() && !swings).then_some(spec.range);
             let range = in_own_range(face.draws).then_some(spec.range);
             Some(((id, index, read), (module, display), range, readout, band))
@@ -500,7 +501,8 @@ impl App {
             let Some(face) = d.panel.widgets.get(*widget).and_then(|w| w.face_spec()) else {
                 continue;
             };
-            for along in face.placed_handles().filter_map(|handle| d.param_index(handle.along)) {
+            let moved = face.placed_handles().map(|handle| handle.along).chain(face.opens());
+            for along in moved.filter_map(|along| d.param_index(along)) {
                 self.session.face_ranges.insert((*module, *widget, along), *range);
             }
         }
@@ -748,6 +750,8 @@ fn swings(draws: kudelma_core::FaceDraw, name: &str) -> bool {
         kudelma_core::FaceDraw::Transfer(draw) => draw.form.reads().contains(&name),
         kudelma_core::FaceDraw::Waveform(draw) => draw.phase == Some(name),
         kudelma_core::FaceDraw::Slice(draw) => draw.moving == name,
+        // How far a curve that moves by itself is.
+        kudelma_core::FaceDraw::ResponseCurve { motion, .. } => motion.is_some(),
         kudelma_core::FaceDraw::Stems(draw) => draw.moving == name,
         _ => false,
     }

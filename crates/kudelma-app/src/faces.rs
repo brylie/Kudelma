@@ -26,6 +26,7 @@ pub(crate) mod fan;
 pub(crate) mod fork;
 pub(crate) mod lamps;
 mod live_curve;
+pub(crate) mod moving;
 pub(crate) mod notes;
 pub(crate) mod number_line;
 pub(crate) mod parts;
@@ -190,6 +191,14 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         }
         // No readouts: its rows say it all (module-faces.md, The rows form).
         FaceDraw::Rows(draw) => (kudelma_canvas::Archetype::Rows { band: draw.band }, 0),
+        FaceDraw::ResponseCurve {
+            motion:
+                Some(kudelma_core::ResponseMotion {
+                    form: kudelma_core::MotionForm::Sweep { .. },
+                    ..
+                }),
+            ..
+        } => (kudelma_canvas::Archetype::SweptResponse, readout_rows(d, face, width)),
         FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {
             (kudelma_canvas::Archetype::ResponseCurve, readout_rows(d, face, width))
         }
@@ -747,7 +756,8 @@ pub(crate) fn value<'c>(
         handles,
         line: parts.join(" "),
         parts,
-        picture: response_picture(face),
+        picture: moving::picture(d, face, params, context)
+            .map_or_else(|| response_picture(face), kudelma_canvas::FacePicture::Moving),
         choices: Vec::new(),
         stops: Vec::new(),
         handle_meanings: Vec::new(),
@@ -848,10 +858,11 @@ fn curve_places(d: &ModuleDescriptor, face: &FaceSpec, params: &[f32], context: 
     let peaks: Vec<f32> = on_axis(peaks).collect();
     let close = peaks.windows(2).filter(|pair| (pair[1] - pair[0]).abs() * last < 2.0);
     let dips: Vec<f32> = close.map(|pair| (pair[0] + pair[1]) * 0.5).collect();
+    let beside = moving::beside(face, &peaks);
     let mut places: Vec<f32> = (0..CURVE_POINTS)
         .map(|i| i as f32 / last)
         .chain(handles.map(|i| axis_position(params[i])))
-        .chain(peaks.into_iter().chain(dips))
+        .chain(peaks.into_iter().chain(dips).chain(beside))
         .collect();
     places.sort_by(f32::total_cmp);
     places.dedup();
@@ -892,7 +903,13 @@ fn on_axis(hz: Vec<f32>) -> impl Iterator<Item = f32> {
 /// module's `peaks` names that lies on the axis (module-faces.md, The
 /// curve's points).
 fn peak_ticks(face: &FaceSpec, params: &[f32], context: &ResponseContext<'_>) -> Vec<f32> {
-    let FaceDraw::ResponseCurve { peaks: Some(peaks), .. } = face.draws else {
+    let FaceDraw::ResponseCurve {
+        peaks: Some(peaks),
+        // A curve that moves would leave its ticks behind.
+        motion: None,
+        ..
+    } = face.draws
+    else {
         return Vec::new();
     };
     on_axis(peaks(params, context)).collect()

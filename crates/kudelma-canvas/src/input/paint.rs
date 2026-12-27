@@ -528,6 +528,7 @@ impl CanvasModel<'_> {
                 // ends and a phase axis's parts of a cycle (module-faces.md,
                 // The taps face, The level form, The phase axis).
                 crate::face::FacePicture::Phase
+                | crate::face::FacePicture::Moving(_)
                 | crate::face::FacePicture::Taps(_)
                 | crate::face::FacePicture::Transfer(_)
                 | crate::face::FacePicture::Split(_)

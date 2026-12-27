@@ -251,6 +251,7 @@ impl PanelValues {
             FacePicture::Slice => self.slice_live.get(&key).map(Newest::Slice),
             FacePicture::Stems(_) => self.stems_live.get(&key).map(Newest::Stems),
             FacePicture::Response
+            | FacePicture::Moving(_)
             | FacePicture::Phase
             | FacePicture::TimeTrace
             | FacePicture::Chain(_)

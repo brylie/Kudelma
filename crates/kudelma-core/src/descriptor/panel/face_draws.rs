@@ -81,7 +81,10 @@ impl ModuleDescriptor {
                     return Err("a chord keyboard has no handles: its controls set the chord".to_string());
                 }
             }
-            FaceDraw::ResponseCurve { responses, .. } => {
+            FaceDraw::ResponseCurve { responses, motion, .. } => {
+                if let Some(motion) = motion {
+                    self.check_motion(face, motion)?;
+                }
                 if responses.is_empty() {
                     return Err("a response curve names at least one response".to_string());
                 }
@@ -534,6 +537,33 @@ impl ModuleDescriptor {
             [handle] if handle.level && handle.along == stack.position => Ok(()),
             _ => Err("a stack of waves has one level handle, on its position".to_string()),
         }
+    }
+
+    /// Checks a curve that moves by itself: a parameter its reading stands in
+    /// for, faint curves within the reading's range, one display value for
+    /// each side of a sweep, and for an opening one, with a handle on its
+    /// parameter that stands on the curve.
+    fn check_motion(&self, face: &FaceSpec, motion: crate::ResponseMotion) -> Result<(), String> {
+        if self.param_index(motion.param).is_none() {
+            return Err(format!("a curve that moves by `{}`: no such parameter", motion.param));
+        }
+        if motion.faint.iter().any(|reading| !(0.0..=1.0).contains(reading)) {
+            return Err("a moving curve's faint readings lie from 0 to 1".to_string());
+        }
+        let (reads, stands) = match motion.form {
+            crate::MotionForm::Sweep { .. } => (2, true),
+            crate::MotionForm::Opening => (1, face.stand().is_some_and(|stand| stand.param == motion.param)),
+        };
+        if face.reads.len() != reads {
+            return Err(format!(
+                "a moving curve reads {reads} display values, not {}",
+                face.reads.len()
+            ));
+        }
+        if !stands {
+            return Err(format!("no handle stands on the curve for `{}`", motion.param));
+        }
+        Ok(())
     }
 }
 

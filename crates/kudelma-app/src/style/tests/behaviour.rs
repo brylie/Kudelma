@@ -523,6 +523,11 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "LEAST",
         "the shortest of Voice Spread's axes, as a share of the control's range: measuring",
     ),
+    behaviour(
+        "crates/kudelma-app/src/faces/moving.rs",
+        "SAME",
+        "how near two readings are for the picture to stay as it is: a number tolerance",
+    ),
     // #1352: the pitch line.
     behaviour(
         "crates/kudelma-app/src/faces/pitch_line.rs",

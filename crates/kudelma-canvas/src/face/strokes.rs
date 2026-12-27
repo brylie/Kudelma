@@ -119,6 +119,7 @@ impl FaceValue {
             FacePicture::Wave(picture) => picture.colour(style),
             FacePicture::StateSpace(picture) => style.signal(picture.signal),
             FacePicture::Response
+            | FacePicture::Moving(_)
             | FacePicture::Phase
             | FacePicture::Transfer(_)
             | FacePicture::Sweep(_)

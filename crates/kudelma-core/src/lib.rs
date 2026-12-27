@@ -254,6 +254,7 @@ pub use descriptor::{LinkEnd, ModuleRole};
 pub use descriptor::{MAX_TONES, StemTones, StemsDraw, StemsState, Tone};
 pub use descriptor::{MAX_TRACE_LINES, MarkLook, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook};
 pub use descriptor::{Magnitude, ResponseAxis, ResponseContext, ResponseLevels, ResponsePeaks, ResponseTurns};
+pub use descriptor::{MotionForm, ResponseMotion};
 pub use descriptor::{NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps};
 pub use descriptor::{NoteWords, NotesDraw, NotesInput};
 pub use descriptor::{OutputBands, PortSymbol};

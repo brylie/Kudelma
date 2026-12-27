@@ -36,6 +36,15 @@ pub(super) fn build(
         band_shapes(layout, bands, style, shapes);
         shapes.extend(ticks::shapes(layout, &value.ticks, style));
     }
+    if let FacePicture::Moving(moving) = &value.picture {
+        let mut over = Vec::new();
+        let mut out = Picture {
+            shapes,
+            lines,
+            over: &mut over,
+        };
+        moving::build(layout, moving, full, style, &mut out);
+    }
     let audio = style.signal(kudelma_style::SignalRole::Audio);
     let (width, min_px) = (style.faces.curve.width, style.canvas.trace.min_px);
     let mut draw = |pieces: Vec<(Point, Point)>| {
@@ -45,11 +54,12 @@ pub(super) fn build(
                 .map(|(from, to)| Segment::with_width(from, to, audio, layout.area, width, min_px)),
         );
     };
+    let swept = value.picture.is_swept();
     for curve in &value.curves {
         shapes.extend(column_shapes(layout, curve, style));
     }
     // The last output's first, so the first output's curve is on top (H3).
-    for curve in value.curves.iter().rev() {
+    for curve in value.curves.iter().rev().filter(|_| !swept) {
         draw(curve_pieces(layout, curve, width, style));
     }
     for (index, slot) in shown_slots(face, value).filter(|_| full) {

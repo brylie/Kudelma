@@ -27,6 +27,7 @@ pub mod image;
 pub mod lamps;
 mod layout;
 pub(crate) mod mallet;
+pub(crate) mod moving;
 pub mod notes;
 pub mod number_line;
 pub mod parts;
@@ -92,6 +93,9 @@ pub enum Archetype {
     /// Magnitude on a log-frequency axis.
     #[default]
     ResponseCurve,
+    /// A response curve that sweeps by itself, under a strip of the phase that
+    /// makes its notches (module-faces.md, A curve that moves by itself).
+    SweptResponse,
     /// An axis in the ports' units, or two rulers.
     NumberLine {
         /// True when each ruler has its name at its left, in a column of
@@ -235,7 +239,7 @@ impl Archetype {
     /// as text: layout (module-faces.md, A face on a tile).
     pub const fn min_size(self) -> [f32; 2] {
         match self {
-            Self::ResponseCurve => MIN_SIZE,
+            Self::ResponseCurve | Self::SweptResponse => MIN_SIZE,
             Self::NumberLine { .. } => DARK.faces.min.number_line,
             Self::PhaseRing(phase_ring::RingRoom::Two) => [DARK.faces.min.phase_ring_two; 2],
             Self::PhaseRing(_) => [DARK.faces.min.phase_ring_one; 2],
@@ -271,6 +275,7 @@ impl Archetype {
                 band
             }
             Self::ResponseCurve
+            | Self::SweptResponse
             | Self::NumberLine { .. }
             | Self::PhaseRing(_)
             | Self::Chain
@@ -516,6 +521,9 @@ pub enum FacePicture {
     /// A response curve that reads a phase: the lines and labels of its axis
     /// under [`FaceValue::curves`] (module-faces.md, The phase axis).
     Phase,
+    /// A response curve that moves by itself, with its faint curves
+    /// (module-faces.md, A curve that moves by itself).
+    Moving(moving::MovingPicture),
     /// A number line's rulers, ticks, zone, guard line, and notes.
     NumberLine(number_line::LinePicture),
     /// A phase ring's one ring or two, its steps, and its fire mark.
@@ -580,7 +588,13 @@ impl FacePicture {
     /// Whether it is a response curve, of a level or of a phase, whose lines
     /// are [`FaceValue::curves`].
     pub fn is_response(&self) -> bool {
-        matches!(self, Self::Response | Self::Phase)
+        matches!(self, Self::Response | Self::Phase | Self::Moving(_))
+    }
+
+    /// Whether it is a sweep, whose curves are drawn where they are now and
+    /// not where they are set.
+    pub fn is_swept(&self) -> bool {
+        matches!(self, Self::Moving(picture) if picture.rest.is_some())
     }
 }
 
@@ -1052,7 +1066,9 @@ pub(crate) fn build(
                 &mut Picture { shapes, lines, over },
             );
         }
-        FacePicture::Response | FacePicture::Phase => response::build(layout, face, value, bands, full, style, picture),
+        FacePicture::Response | FacePicture::Phase | FacePicture::Moving(_) => {
+            response::build(layout, face, value, bands, full, style, picture)
+        }
     }
 }
 
@@ -1191,6 +1207,7 @@ pub(crate) fn shown_slots<'a>(
 pub(crate) fn axis_labels<'a>(layout: &FaceLayout, value: &'a FaceValue) -> Vec<(&'a str, Point, taps::Side)> {
     match &value.picture {
         FacePicture::Phase => phase_axis::labels(layout, value),
+        FacePicture::Moving(picture) => moving::labels(layout, picture),
         FacePicture::Taps(picture) => taps::labels(layout, picture),
         FacePicture::Transfer(picture) => transfer::labels(layout, picture),
         FacePicture::Split(picture) => split::labels(layout, picture),
@@ -1257,7 +1274,16 @@ pub(crate) fn live_lines(
     if picture.is_none_or(|value| !value.picture.is_response()) {
         return Vec::new();
     }
-    let mut lines = live_curve_lines(layout, values.live_curves(module, widget), style);
+    let mut lines = Vec::new();
+    // A sweep is drawn where it is now, and where it starts before the
+    // module has run.
+    if let Some(FacePicture::Moving(moving)) = picture.map(|value| &value.picture)
+        && let Some(rest) = &moving.rest
+    {
+        let now = values.moving_lines(module, widget).unwrap_or(rest);
+        lines.extend(moving::lines(layout, now, style));
+    }
+    lines.extend(live_curve_lines(layout, values.live_curves(module, widget), style));
     lines.extend(live_mark_lines(layout, values.live_marks(module, widget), style));
     lines
 }

@@ -2,7 +2,7 @@
 
 use crate::{
     CurveLines, CutoffLine, FaceBar, FaceBlend, FaceBody, FaceChain, FaceContour, FaceCurve, FaceFan, FaceFork,
-    FaceHandle, FaceKeys, FaceLamp, FaceLegend, FaceLevels, FaceLine, FaceMinimums, FaceNotes, FaceParts,
+    FaceHandle, FaceKeys, FaceLamp, FaceLegend, FaceLevels, FaceLine, FaceMinimums, FaceMotion, FaceNotes, FaceParts,
     FacePortMeter, FaceRing, FaceRows, FaceSlice, FaceSplits, FaceStack, FaceState, FaceStems, FaceTaps, FaceTrace,
     FaceVoices, FaceWell, Faces,
 };
@@ -216,6 +216,11 @@ pub(crate) const FACES: Faces = Faces {
         ring: 8.0,
         ring_line: 1.5,
         name: 16.0,
+    },
+    motion: FaceMotion {
+        strip: 18.0,
+        words: 18.0,
+        dot: 7.0,
     },
     voices: FaceVoices {
         cell: 20.0,
