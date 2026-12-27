@@ -287,3 +287,11 @@ fn the_keys_that_opened_it_close_it() {
     assert!(!ui.app().dock_open());
     assert!(ui.app().canvas_has_focus());
 }
+
+/// A screen reader's Click presses Close, as the pointer does.
+#[test]
+fn a_screen_reader_presses_close() {
+    let mut ui = opened(vec![note(0.0, 0.0, 1.0)]);
+    ui.a11y_action(&close_id(), accesskit::Action::Click);
+    assert!(!ui.app().dock_open());
+}

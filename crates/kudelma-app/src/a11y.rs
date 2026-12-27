@@ -726,8 +726,8 @@ impl crate::App {
     }
 
     /// A screen reader's SetValue on a slider of the inspector or the
-    /// matrix: the messages its item says it sends. `None` for any other
-    /// node or action: the runtime carries out the panels' other actions
+    /// matrix, or its Click on a control of the dock: the messages it sends.
+    /// `None` for any other node or action: the runtime carries out the panels' other actions
     /// itself, and every overlay is the runtime's.
     ///
     /// SetValue joins the screen reader's undo group, as on the canvas
@@ -740,7 +740,16 @@ impl crate::App {
     ) -> Option<Vec<crate::Message>> {
         // Nothing below a panel that owns the input acts (section 7, rules
         // 24 and 27).
-        if request.action != accesskit::Action::SetValue || !self.pointer_reaches_window() {
+        if !self.pointer_reaches_window() {
+            return None;
+        }
+        // A button or a switch of the dock.
+        if request.action == accesskit::Action::Click {
+            let message = self.dock_click(target)?;
+            self.reader_event(crate::edits::ReaderEvent::Close);
+            return Some(vec![message]);
+        }
+        if request.action != accesskit::Action::SetValue {
             return None;
         }
         // A depth box of the runtime's matrix, in percent, as the box
@@ -885,7 +894,6 @@ impl crate::App {
                     .question_click(&id)
                     .or_else(|| self.help_click(&id))
                     .or_else(|| self.larger_click(&id))
-                    .or_else(|| self.dock_click(&id))
                     .or_else(|| self.chooser_click(&id))
                     .or_else(|| self.preferences_click(&id))
                     .or_else(|| self.menu_click(&id))
