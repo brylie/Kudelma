@@ -34,18 +34,19 @@ pub use face::{
     BarDraw, BlendDraw, BodyShape, BodyTone, BodyTones, BodyWords, CHAIN_NOTES, ChainState, ChoicePlace,
     ChordKeysState, CircleDraw, Contour, ContourAxis, ContourDraw, ContourPart, ContourStage, DrawnCycle, FACE_ROWS,
     FaceDraw, FaceKind, FaceSpec, FanDraw, FieldDraw, Followed, ForkDraw, Handle, HandleStand, ImageView, LampCells,
-    LampLit, LampWords, LampsDraw, LevelCurveDraw, LevelForm, LineForm, LineValue, MAX_PARTS, MAX_TONES,
-    MAX_TRACE_LINES, Magnitude, MarkLook, MotionForm, NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps,
-    NoteWords, NotesDraw, NotesInput, PartCells, PartOf, PartsDraw, PhraseDraw, PhraseState, PitchJoin, PitchLine,
-    PitchLineDraw, PitchLineInput, ROW_STEPS, RUNNERS, ResponseAxis, ResponseContext, ResponseLevels, ResponseMotion,
-    ResponsePeaks, ResponseRing, ResponseTurns, RingForm, RowsDraw, RowsState, Ruler, RulerUnit, SLICE_AFTER,
-    SLICE_BEFORE, SLICE_COLUMNS, SLICE_SCALES, STATE_PATH_POINTS, STATE_PATH_STEP, SignalForm, SliceDraw, SliceMode,
-    SliceState, Slope, SlopesDraw, SplitDots, SplitDraw, SplitsDraw, StandAt, StateArms, StateDraw, StateHandle,
-    StateImage, StateLive, StateLook, StateNow, StatePath, StatePlace, StateRule, StateRun, StateShape, StateTime,
-    StateView, Stem, StemKind, StemTones, StemsDraw, StemsState, StepDraw, StepPattern, StruckBar, SweepDraw,
-    TRACE_SECONDS, Tail, TapsPicture, TapsStems, TapsSweep, TapsTime, Tempo, Tone, TraceDraw, TraceFrom, TraceLine,
-    TraceLook, TraceMark, TraceMarks, TraceRange, TraceScale, TransferDraw, TransferForm, UnderBar, VoiceCell,
-    VoiceCells, VoiceFan, VoicesDraw, WaveCapture, WaveCycle, WaveStack, WaveformDraw, no_marks, slice_scale,
+    LampLit, LampWords, LampsDraw, LaneAsk, LaneBox, LaneDraw, LaneGate, LaneLine, LaneRows, LaneScene, LaneState,
+    LevelCurveDraw, LevelForm, LineForm, LineValue, MAX_PARTS, MAX_TONES, MAX_TRACE_LINES, Magnitude, MarkLook,
+    MotionForm, NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput,
+    PartCells, PartOf, PartsDraw, PhraseDraw, PhraseState, PitchJoin, PitchLine, PitchLineDraw, PitchLineInput,
+    ROW_STEPS, RUNNERS, ResponseAxis, ResponseContext, ResponseLevels, ResponseMotion, ResponsePeaks, ResponseRing,
+    ResponseTurns, RingForm, RowsDraw, RowsState, Ruler, RulerUnit, SLICE_AFTER, SLICE_BEFORE, SLICE_COLUMNS,
+    SLICE_SCALES, STATE_PATH_POINTS, STATE_PATH_STEP, SignalForm, SliceDraw, SliceMode, SliceState, Slope, SlopesDraw,
+    SplitDots, SplitDraw, SplitsDraw, StandAt, StateArms, StateDraw, StateHandle, StateImage, StateLive, StateLook,
+    StateNow, StatePath, StatePlace, StateRule, StateRun, StateShape, StateTime, StateView, Stem, StemKind, StemTones,
+    StemsDraw, StemsState, StepDraw, StepPattern, StruckBar, SweepDraw, TRACE_SECONDS, Tail, TapsPicture, TapsStems,
+    TapsSweep, TapsTime, Tempo, Tone, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks, TraceRange,
+    TraceScale, TransferDraw, TransferForm, UnderBar, VoiceCell, VoiceCells, VoiceFan, VoicesDraw, WaveCapture,
+    WaveCycle, WaveStack, WaveformDraw, lane_window, no_marks, slice_scale,
 };
 pub use format::{
     CHORD_NAMES, SHARP_NAMES, decibel_text, minus_signs, near_note_text, note_text, note_text_in, number_text,
@@ -346,6 +347,7 @@ impl ModuleDescriptor {
             .find_map(|widget| match widget.face_spec()?.draws {
                 FaceDraw::Slice(_) => Some(SliceState::WORDS),
                 FaceDraw::Stems(_) => Some(StemsState::WORDS),
+                FaceDraw::Lane(_) => Some(LaneState::WORDS),
                 FaceDraw::Phrase(_) => Some(PhraseState::WORDS),
                 FaceDraw::Chain { words, .. }
                 | FaceDraw::ChordKeys { words, .. }
@@ -512,9 +514,19 @@ impl ModuleDescriptor {
     /// True when parameter `index` shows its widget for these values
     /// (ADR-0030): always, unless it is `shown_when` a choice that is not
     /// the current one. With a second condition ([`ParamSpec::or_when`]),
-    /// either one shows it.
+    /// either one shows it. A list that a count leaves with one choice
+    /// ([`ParamSpec::choices_by_count`]) hides too, as it sets nothing.
     pub fn is_shown(&self, index: usize, values: &[f32]) -> bool {
-        self.holds(self.params.get(index).and_then(|p| p.options.shown_when), values)
+        self.lone_choice(index, values).is_none()
+            && self.holds(self.params.get(index).and_then(|p| p.options.shown_when), values)
+    }
+
+    /// The count parameter that leaves the list of parameter `index` with one
+    /// choice for these values, or `None` when there is something to choose.
+    pub fn lone_choice(&self, index: usize, values: &[f32]) -> Option<&'static ParamSpec> {
+        let by = self.params.get(index)?.options.count_choices?;
+        let offered = self.control_spec(index, values)?.options.choices.len();
+        self.params.iter().find(|p| p.name == by.param && offered == 1)
     }
 
     /// True when data slot `index` shows its row and its controls for these

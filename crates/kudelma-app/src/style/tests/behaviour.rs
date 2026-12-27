@@ -794,6 +794,12 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "LEAST_REACH",
         "the input peak under which no reach is drawn, as silence: measuring",
     ),
+    // #1349: the lane form.
+    behaviour(
+        "crates/kudelma-app/src/faces/lane.rs",
+        "APART",
+        "how far a cable moves a knob's place before its line shows: a rounding, not a look",
+    ),
     // #1350: the slice and the stems forms.
     behaviour(
         "crates/kudelma-app/src/faces/circle.rs",

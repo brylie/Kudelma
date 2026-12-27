@@ -180,6 +180,7 @@ fn face_lights(
         | kudelma_core::FaceDraw::TimeTrace(_)
         | kudelma_core::FaceDraw::Slice(_)
         | kudelma_core::FaceDraw::Stems(_)
+        | kudelma_core::FaceDraw::Lane(_)
         | kudelma_core::FaceDraw::Phrase(_)
         | kudelma_core::FaceDraw::StateSpace(_)
         | kudelma_core::FaceDraw::Splits(_) => false,
@@ -633,6 +634,7 @@ impl App {
         );
         self.update_slices(now);
         self.update_stems(now);
+        self.update_lanes(now);
         self.update_phrases(now);
     }
 
@@ -761,7 +763,8 @@ pub(crate) fn window_message(event: &kudelma_ui::WindowEvent) -> Option<Message>
 /// a transfer face's level and reduction, which its dot follows, or its
 /// reach; a circle's size and turn; a stereo field's place and levels; a
 /// waveform's phase; and whether a slice face, a stems face, or a phrase
-/// picture moves.
+/// waveform's phase; and whether a slice face, a stems face, a phrase
+/// picture, or a lane face moves.
 fn swings(draws: kudelma_core::FaceDraw, name: &str) -> bool {
     match draws {
         kudelma_core::FaceDraw::Body {
@@ -782,6 +785,7 @@ fn swings(draws: kudelma_core::FaceDraw, name: &str) -> bool {
         // How far a curve that moves by itself is.
         kudelma_core::FaceDraw::ResponseCurve { motion, .. } => motion.is_some(),
         kudelma_core::FaceDraw::Stems(draw) => draw.moving == name,
+        kudelma_core::FaceDraw::Lane(draw) => draw.moving == name,
         kudelma_core::FaceDraw::Phrase(draw) => draw.moving == name,
         _ => false,
     }

@@ -43,6 +43,11 @@ impl GateInterval {
         self.measured
     }
 
+    /// The time between gates that counts now, in frames, for a face.
+    pub(crate) fn measured(&self) -> Option<u64> {
+        self.measured
+    }
+
     /// Back to no measure, for `Module::reset`. A trigger on a module's
     /// `reset` input keeps the measure.
     pub(crate) fn clear(&mut self) {

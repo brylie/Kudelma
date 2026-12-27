@@ -22,6 +22,8 @@ mod boot;
 mod breadcrumb;
 mod browser;
 mod builtin;
+#[cfg(test)]
+mod cable_order_tests;
 mod cable_picker;
 mod canvas;
 mod canvas_events;
@@ -1634,6 +1636,7 @@ impl App {
         readings.fired_runners = self.note_runner_fires(&readings.reads, reduced, self.clock.now());
         readings.slices = self.step_slices(self.clock.now());
         readings.stems = self.step_stems(self.clock.now());
+        readings.lanes = self.step_lanes(self.clock.now());
         readings.phrases = self.step_phrases(self.clock.now());
         // The taps faces take an edit of the tempo at once and a ramp at
         // most every 100 ms, or 250 ms with motion reduced.

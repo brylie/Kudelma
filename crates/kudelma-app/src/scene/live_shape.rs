@@ -96,6 +96,7 @@ pub(super) fn dashed_points(picture: &mut kudelma_canvas::FacePicture) -> Option
         FacePicture::Notes(picture) => &mut picture.live,
         FacePicture::Fan(picture) => &mut picture.live,
         FacePicture::Splits(picture) => &mut picture.live,
+        FacePicture::Lane(picture) => &mut picture.live,
         _ => return None,
     })
 }
@@ -103,8 +104,8 @@ pub(super) fn dashed_points(picture: &mut kudelma_canvas::FacePicture) -> Option
 /// The axis a face is drawn on now, which its dashed curve shares.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Drawn {
-    /// How far a voice fan's axis goes to each side; `None` for another
-    /// face.
+    /// How far a voice fan's axis goes to each side, or how long a lane
+    /// face's axis is, in seconds; `None` for another face.
     pub(super) side: Option<f32>,
     /// Where a contour's 0 and its 1 stand up the plot.
     pub(super) ends: [f32; 2],
@@ -123,6 +124,10 @@ impl Drawn {
         match face.map(|face| &face.picture) {
             Some(kudelma_canvas::FacePicture::Fan(picture)) => Self {
                 side: Some(picture.side),
+                ..Self::STILL
+            },
+            Some(kudelma_canvas::FacePicture::Lane(picture)) => Self {
+                side: Some(picture.window),
                 ..Self::STILL
             },
             Some(kudelma_canvas::FacePicture::Contour(picture)) => Self {

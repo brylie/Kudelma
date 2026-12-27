@@ -12,6 +12,7 @@ mod fan;
 mod field;
 mod fork;
 mod lamps;
+mod lane;
 mod level_curve;
 mod notes;
 mod parts;
@@ -38,6 +39,7 @@ pub use fan::{FanDraw, VoiceFan};
 pub use field::FieldDraw;
 pub use fork::ForkDraw;
 pub use lamps::{LampCells, LampLit, LampWords, LampsDraw};
+pub use lane::{LaneAsk, LaneBox, LaneDraw, LaneGate, LaneLine, LaneRows, LaneScene, LaneState, lane_window};
 pub use level_curve::LevelCurveDraw;
 pub use notes::{NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput};
 pub use parts::{MAX_PARTS, PartCells, PartsDraw};
@@ -173,6 +175,9 @@ pub enum FaceKind {
     /// bracket round the part a module caught, and where it plays it
     /// (module-faces.md, The slice form).
     Slice,
+    /// The Event lanes archetype in its lane form: gates that have a length,
+    /// on a time axis (module-faces.md, The lane form).
+    Lane,
 }
 
 impl FaceKind {
@@ -209,6 +214,7 @@ impl FaceKind {
             Self::StateSpace => "state space",
             Self::Splits => "split picture",
             Self::Slice => "slice",
+            Self::Lane => "gates",
         }
     }
 }
@@ -473,17 +479,13 @@ pub type TapsTime = fn(&[f32], Tempo, f64) -> (f64, bool);
 /// parameter, or a display value of the module, which the registry checks.
 #[derive(Debug, Clone, Copy)]
 pub enum RingForm {
-    /// One ring: a phase the module makes, read from its output (Phase,
-    /// Clock, Transport's bar phase). `words` names it in the spoken line,
-    /// as "Cycle phase" or "Bar phase".
+    /// One ring: a phase the module makes, read from its output (Phase
+    /// Generator). `words` names it in the spoken line, as "Phase".
     One {
         /// The output whose phase it shows.
         output: &'static str,
         /// What the spoken line calls the phase.
         words: &'static str,
-        /// True when the phase is the transport's, so the line says where
-        /// it comes from: "from the transport" (Clock).
-        from_transport: bool,
         /// The phase input whose cable the module follows. While it has
         /// one, a thin ring outside shows the phase that comes in (Phase
         /// Generator).
@@ -840,6 +842,9 @@ pub enum FaceDraw {
     /// response curve in its stems form (module-faces.md, The response
     /// curve's stems form).
     Stems(StemsDraw),
+    /// Gates that have a length, on a time axis (module-faces.md, The lane
+    /// form).
+    Lane(LaneDraw),
     /// One cycle of the module's output, its handles, and a dot at the
     /// phase now (module-faces.md, The Waveform face).
     Waveform(WaveformDraw),
@@ -1283,6 +1288,7 @@ impl FaceDraw {
             | Self::Waveform(_)
             | Self::TimeTrace(_)
             | Self::Slice(_)
+            | Self::Lane(_)
             | Self::Stems(_)
             | Self::Split(_)
             | Self::Slopes(_)
@@ -1323,6 +1329,7 @@ impl FaceSpec {
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_)
             | FaceDraw::Slice(_)
+            | FaceDraw::Lane(_)
             | FaceDraw::Stems(_)
             | FaceDraw::Split(_)
             | FaceDraw::Slopes(_)
@@ -1385,6 +1392,7 @@ impl FaceSpec {
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_)
             | FaceDraw::Slice(_)
+            | FaceDraw::Lane(_)
             | FaceDraw::Stems(_)
             | FaceDraw::StateSpace(_)
             | FaceDraw::Splits(_)

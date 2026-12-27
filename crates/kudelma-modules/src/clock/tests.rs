@@ -428,10 +428,10 @@ fn the_descriptor_entries_are_as_the_spec_says() {
     assert!(matches!(gate.default, PortDefault::Value(v) if v == 0.0));
     assert_eq!(gate.channels, Channels::PerChannel);
     assert_eq!(CLOCK.outputs.len(), 3);
-    assert_eq!(CLOCK.displays.len(), 1);
+    assert_eq!(CLOCK.displays.len(), 2);
     assert!(matches!(CLOCK.displays[0].kind, DisplayKind::Trigger));
-    // The ring takes the first 4 rows, then one row of knobs of 3 rows.
-    assert_eq!(CLOCK.panel.height, 7);
+    // The pulses take the first 5 rows, then one row of knobs of 3 rows.
+    assert_eq!(CLOCK.panel.height, 8);
 }
 
 /// While stopped, an assigned swing moving from 50 to 80 moves the phase
@@ -483,14 +483,14 @@ fn a_stopped_swing_follows_its_assignment_at_any_block_size() {
 #[test]
 fn a_stop_flashes_no_light() {
     let mut module = clock(&[]);
-    let mut lights = [0.0; 1];
+    let mut lights = [0.0; 2];
     call(
         module.as_mut(),
         TransportInfo::new(SAMPLE_RATE, running(TimeSignature::FOUR_FOUR), 0.0),
         64,
     );
     module.displays(&mut lights);
-    assert_eq!(lights, [1.0], "the trigger fired on bar 1");
+    assert_eq!(lights[0], 1.0, "the trigger fired on bar 1");
     let stopped = TransportSettings {
         running: false,
         ..running(TimeSignature::FOUR_FOUR)
@@ -502,7 +502,7 @@ fn a_stop_flashes_no_light() {
     );
     assert!(highs(&held[2]).is_empty());
     module.displays(&mut lights);
-    assert_eq!(lights, [0.0]);
+    assert_eq!(lights[0], 0.0);
 }
 
 /// A swing outside its range is held at its ends, and NaN plays even. A
