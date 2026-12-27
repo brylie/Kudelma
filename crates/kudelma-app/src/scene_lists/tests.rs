@@ -23,7 +23,7 @@ pub(crate) fn with_scene() -> (Ui, u32, u32) {
     let scene = session.controller.add_module(&SCENE).expect("a built-in module");
     session.controller.set(target, param!(CONSTANT, "value"), 0.2).unwrap();
     session.controller.set(scene, param!(SCENE, "morph"), 0.0).unwrap();
-    session.controller.set(scene, param!(SCENE, "change_at"), 0.0).unwrap();
+    session.controller.set(scene, param!(SCENE, "start_at"), 0.0).unwrap();
     ui.app_mut().commit();
     let _ = ui.redraw();
     ui.app_mut()

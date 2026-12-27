@@ -90,7 +90,7 @@ impl Style {
     /// not drawn still keeps its room, so a label does not move when a
     /// signal starts.
     pub fn label_start(&self, shape: JackShape) -> f32 {
-        self.activity_ring(shape) * 0.5 + self.canvas.ring.gap + self.chrome.focus.width + self.canvas.label_inset
+        self.activity_ring(shape).0 * 0.5 + self.canvas.ring.gap + self.chrome.focus.width + self.canvas.label_inset
     }
 
     /// The box a port's row draws its hover outline and focus ring on, in
@@ -106,7 +106,7 @@ impl Style {
     pub fn row_box(&self, shape: JackShape, jack: Point, far: f32, row: f32, px: f32) -> Rect {
         let gap = self.chrome.focus.gap * px;
         let across = gap.min(row * 0.25);
-        let near = self.activity_ring(shape) * 0.5 + self.canvas.ring.gap * px;
+        let near = self.activity_ring(shape).0 * 0.5 + self.canvas.ring.gap * px;
         let length = ((far - jack.x).abs() - near - gap).max(0.0);
         let start = if far >= jack.x {
             jack.x + near

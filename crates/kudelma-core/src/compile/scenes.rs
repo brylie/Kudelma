@@ -92,7 +92,7 @@ pub(crate) fn scene_param(node: &crate::Node) -> Option<usize> {
 }
 
 /// The span a MIDI control sweeps on a Scene's Scene parameter: the scenes
-/// that exist (scene.md, Changing scene, rule 15).
+/// that exist (scene.md, Changing scene).
 pub(super) fn scene_span(graph: &Graph, module: ModuleId, spec: ParamSpec) -> ParamSpec {
     let count = graph.scenes.get(&module).map_or(1, crate::SceneList::count);
     spec.in_range(ParamRange::new(0.0, count.saturating_sub(1) as f32))

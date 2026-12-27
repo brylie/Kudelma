@@ -125,6 +125,15 @@ const SCENE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
         .integer()
         .choices(&["A", "B", "C", "D", "E", "F", "G", "H"]),
         param(
+            "start_at",
+            "Start at",
+            "When the morph begins: now, at the next beat, or at the next bar.",
+            2.0,
+            2.0,
+        )
+        .integer()
+        .choices(&["Now", "Next beat", "Next bar"]),
+        param(
             "morph",
             "Morph",
             "How long the controls take to reach the next scene. At 0 they change at once.",
@@ -142,15 +151,6 @@ const SCENE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
         )
         .integer()
         .choices(&["Beats", "Bars", "Seconds"]),
-        param(
-            "change_at",
-            "Change at",
-            "When a scene starts after it is asked for: now, at the next beat, or at the next bar.",
-            2.0,
-            2.0,
-        )
-        .integer()
-        .choices(&["Now", "Beat", "Bar"]),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Scene::new(config.sample_rate))),
     panel: Panel::new(
@@ -158,9 +158,9 @@ const SCENE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
         15,
         &[
             Widget::scenes(0, 0),
-            Widget::number(2, 12, "morph"),
-            Widget::select(7, 12, "unit").wide(6),
-            Widget::select(13, 12, "change_at").wide(5),
+            Widget::select(1, 12, "start_at").wide(7),
+            Widget::number(8, 12, "morph"),
+            Widget::select(13, 12, "unit").wide(6),
         ],
     ),
     displays: &[
@@ -204,9 +204,9 @@ pub static SCENE: ModuleDescriptor = ModuleDescriptor {
 
 /// Parameter indices.
 const THERE: usize = param_index!(SCENE, "scene");
+const START_AT: usize = param_index!(SCENE, "start_at");
 const MORPH: usize = param_index!(SCENE, "morph");
 const UNIT: usize = param_index!(SCENE, "unit");
-const CHANGE_AT: usize = param_index!(SCENE, "change_at");
 /// The input that takes no part with no cable.
 const SELECT_IN: usize = input_index!(SCENE, "select");
 
@@ -225,9 +225,9 @@ enum Unit {
     Seconds,
 }
 
-/// When a scene starts.
+/// When the morph begins.
 #[derive(Clone, Copy, PartialEq)]
-enum ChangeAt {
+enum StartAt {
     Now,
     Beat,
     Bar,
@@ -257,7 +257,7 @@ struct Scene {
     sample_rate: f32,
     morph: f32,
     unit: Unit,
-    change_at: ChangeAt,
+    start_at: StartAt,
     count: usize,
     there: usize,
     /// The scene that was there before.
@@ -288,7 +288,7 @@ impl Scene {
             sample_rate,
             morph: SCENE.params[MORPH].default,
             unit: Unit::Bars,
-            change_at: ChangeAt::Bar,
+            start_at: StartAt::Bar,
             count: 1,
             there: 0,
             before: None,
@@ -325,11 +325,11 @@ impl Scene {
     /// The distance between two lines that a scene can start at, or `None`
     /// when it starts at once.
     fn line(&self, transport: &TransportInfo) -> Option<f64> {
-        match self.change_at {
+        match self.start_at {
             _ if !transport.playing() => None,
-            ChangeAt::Now => None,
-            ChangeAt::Beat => Some(transport.beat_length()),
-            ChangeAt::Bar => Some(transport.quarters_per_bar()),
+            StartAt::Now => None,
+            StartAt::Beat => Some(transport.beat_length()),
+            StartAt::Bar => Some(transport.quarters_per_bar()),
         }
     }
 
@@ -555,11 +555,11 @@ impl Module for Scene {
                     _ => Unit::Seconds,
                 };
             }
-            CHANGE_AT => {
-                self.change_at = match value as usize {
-                    0 => ChangeAt::Now,
-                    1 => ChangeAt::Beat,
-                    _ => ChangeAt::Bar,
+            START_AT => {
+                self.start_at = match value as usize {
+                    0 => StartAt::Now,
+                    1 => StartAt::Beat,
+                    _ => StartAt::Bar,
                 };
             }
             _ => {}

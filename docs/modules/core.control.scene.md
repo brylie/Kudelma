@@ -31,24 +31,24 @@ Stores the values of chosen controls, and goes from one set of values to another
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Scene** (`scene`) | A, B, C, D, E, F, G, or H | A | The scene that is there. |
+| **Start at** (`start_at`) | Now, Next beat, or Next bar | Next bar | When the morph begins: now, at the next beat, or at the next bar. |
 | **Morph** (`morph`) | 0 to 64 | 4 | How long the controls take to reach the next scene. At 0 they change at once. |
 | **Unit** (`unit`) | Beats, Bars, or Seconds | Bars | What Morph counts: beats or bars of the transport, or seconds. |
-| **Change at** (`change_at`) | Now, Beat, or Bar | Bar | When a scene starts after it is asked for: now, at the next beat, or at the next bar. |
 
 ## Panel
 
 20 by 15 grid units.
 
 - Scene list: a line for each chosen control, a letter for each scene, + to add one, and Store
+- Select: **Start at** (`start_at`)
 - Number: **Morph** (`morph`)
 - Select: **Unit** (`unit`)
-- Select: **Change at** (`change_at`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
 
-Use Scene to go between two sounds of the same patch, such as a quiet verse and a loud chorus. It remembers where you set the controls that you choose, and brings them back at a press, at once or over some bars.
+Use Scene to go between two sounds of the same patch, such as a quiet verse and a loud chorus. It remembers where you set the controls that you choose, and brings them back at a press. The controls do not jump: they glide to the new scene over the time in **Morph**. At 0 they change at once.
 
 - Right-click a control and choose **Add to Scene**, or add it in the inspector.
 - Set the sound of the verse, and press **Store**. It is now in scene A.
@@ -95,7 +95,7 @@ Patch(
 - **A turned knob does not change a scene.** A dot on the letter says that something moved. Press **Store** to keep it, or press the letter to go back.
 - **Switches and choices change at the end** of a morph, on the bar line, because they have no way between two values.
 - **A control that you move during a morph stays in your hand.** The others go on. The next scene takes it back.
-- **To get the first note right,** ask for the scene before the bar line, and leave **Change at** on Bar. The new values are there when the first note starts. On Now they come just after the trigger, up to 32 samples late.
+- **To get the first note right,** ask for the scene before the bar line, and leave **Start at** on Next bar. The new values are there when the first note starts. On Now they come just after the trigger, up to 32 samples late.
 - **A cable into Select that has a value when the patch opens changes nothing.** The patch sounds as you saved it. The scene changes when the value next moves to another step.
 - **While the transport is stopped,** a morph in beats or bars is a cut. A morph in seconds always runs.
 - **Each control moves along the travel of its knob,** so a cutoff climbs evenly in pitch, and a level evenly in decibels, as we hear them.

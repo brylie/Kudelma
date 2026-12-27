@@ -27,8 +27,8 @@ Patch(
 )
 ```
 
-- A file without the field has had none. Kudelma leaves it out while the list has no step.
-- The list is empty until the first module changes its form.
+- A file without the field has had none.
+- What a step does to a module is in that module's own specification, as for [Phase Warp](p2-modules.md#phase-warp-patches-from-010).
 - When a patch is read, the steps it has not had run in order. When it is written, the field is the number of steps in the list.
 - A patch with more steps than the list is from a newer Kudelma. No step runs, and it opens when this build knows everything in it.
 - A step reads no module description of this build. It holds the defaults of the old form itself, as the present ones may differ. *Why:* a file leaves out a value that is at its default.
@@ -45,7 +45,7 @@ A step sees one module, and names a setting by the module's own name. That cover
 
 When a step gives a setting a new value, what moves it stays. A range that does not hold the new value goes. When a step takes a setting out, all that moved it or showed it goes too.
 
-A sub-patch can be used more than once, and its copies share the data of the modules in it. When copies play a setting with different values, a step can ask for that. It then leaves each copy's value as it is, and the player is told.
+A sub-patch can be used more than once, and its copies share the data of the modules in it. When copies play a setting with different values, a step can ask for that. It then leaves each copy's value as it is, and the player is told. A module whose default is another now gets the old default written where the file had none.
 
 ### What the player is told
 
@@ -86,7 +86,7 @@ The first save of an updated patch into its own file keeps the older file beside
 - [x] The longest message can be read in full on hover in the smallest window, and a screen reader hears all of it (`stats_bar/tests.rs`: `a_long_update_message_can_be_read_in_full`).
 - [x] An older file is kept beside the patch, and a kept one is never written over (`older_copy/tests.rs`).
 - [x] A save that fails leaves no new copy, a file that cannot be read stops the save, and a kept file has the same permissions (`a_save_that_fails_leaves_no_new_copy`, `a_file_that_cannot_be_read_stops_the_save`, `a_kept_file_has_the_same_permissions`).
-- [ ] A patch that a step changes keeps its older file on the first save and not on the second, and the status line names it. No step exists yet, so the first one brings this test.
+- [ ] A patch that a step changes keeps its older file on the first save and not on the second, and the status line names it.
 - [x] A clean-up leaves the audio of an older file (`audio_folder/tests/older_file.rs`: `a_clean_up_leaves_the_audio_of_an_older_file`).
 - [x] The patches of the library are in the present form (`upgrade/tests.rs`: `the_library_is_in_the_present_form`).
 

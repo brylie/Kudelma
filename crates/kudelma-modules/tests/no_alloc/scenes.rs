@@ -14,7 +14,7 @@ fn a_scene_never_allocates() {
     let scene = c.add_module(&ui::SCENE).unwrap();
     c.set(scene, param!(ui::SCENE, "morph"), 0.05).unwrap();
     c.set(scene, param!(ui::SCENE, "unit"), 2.0).unwrap();
-    c.set(scene, param!(ui::SCENE, "change_at"), 0.0).unwrap();
+    c.set(scene, param!(ui::SCENE, "start_at"), 0.0).unwrap();
     let control = |target| SceneControl {
         target,
         param: level,

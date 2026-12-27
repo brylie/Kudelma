@@ -212,7 +212,7 @@ fn the_block_size_changes_nothing() {
         let mut rig = Rig::new();
         rig.set(param!(ui::SCENE, "morph"), 1.0);
         rig.set(param!(ui::SCENE, "unit"), 0.0);
-        rig.set(param!(ui::SCENE, "change_at"), 1.0);
+        rig.set(param!(ui::SCENE, "start_at"), 1.0);
         let c = &mut rig.parts.controller;
         let ticks = c.add_module(&clock::CLOCK).unwrap();
         c.connect_ports(
@@ -465,7 +465,7 @@ fn a_stopped_transport_gives_a_cut() {
 fn select_asks_when_its_step_changes() {
     let mut rig = Rig::new();
     rig.set(param!(ui::SCENE, "morph"), 0.0);
-    rig.set(param!(ui::SCENE, "change_at"), 0.0);
+    rig.set(param!(ui::SCENE, "start_at"), 0.0);
     let value = rig.cable(input!(ui::SCENE, "select"), 0.75);
     let key = param!(math::CONSTANT, "value");
     assert!(rig.play(1000, 128)[0].iter().all(|&v| v == 0.2), "it opens as saved");

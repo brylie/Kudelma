@@ -99,6 +99,10 @@ fn with_reduced_motion_a_time_trace_says_its_age_and_why() {
         .controller
         .add_module(&kudelma_modules::level::SLEW)
         .unwrap();
+    // With no cable in it shows the answer to one step, a still picture.
+    let controller = &mut ui.app_mut().session.controller;
+    let source = controller.add_module(&kudelma_modules::math::CONSTANT).unwrap();
+    controller.connect_named(source, "out", slew, "in").unwrap();
     ui.app_mut().commit();
     ui.send(crate::Message::Canvas(CanvasEvent::VisibleDisplays(vec![slew.0])));
     let age = |ui: &Ui| -> Option<String> {
@@ -124,4 +128,27 @@ fn with_reduced_motion_a_time_trace_says_its_age_and_why() {
     assert!(face.ends_with(&format!("{why} {PRESS_S}")), "{face}");
     choose(&mut ui, ReducedMotion::Off);
     assert_eq!(age(&ui), None, "Off applies at once");
+}
+
+/// With reduced motion on, a time trace that shows the answer to one step has
+/// no age, as it stands still and is no snapshot: neither on the face nor in
+/// its description (module-faces.md, The step answer).
+#[test]
+fn a_step_answer_has_no_age() {
+    use crate::preferences::ReducedMotion;
+    use kudelma_canvas::{CanvasEvent, Trace};
+    let mut ui = Ui::open("subtractive.ron");
+    let controller = &mut ui.app_mut().session.controller;
+    let slew = controller.add_module(&kudelma_modules::level::SLEW).unwrap();
+    ui.app_mut().commit();
+    ui.send(crate::Message::Canvas(CanvasEvent::VisibleDisplays(vec![slew.0])));
+    ui.send(crate::Message::Preferences(crate::settings::Message::ReducedMotion(
+        ReducedMotion::On,
+    )));
+    let snapshot = ui.app().ui_snapshot();
+    let tile = snapshot.tiles.iter().find(|tile| tile.id == slew.0).unwrap();
+    assert!(tile.widgets.iter().all(|w| w.age.is_none()));
+    let face = ui.app().session.values.face_text(slew.0, 0).unwrap();
+    assert!(face.starts_with("One step up and down, 200 ms across."), "{face}");
+    assert!(!face.contains(Trace::SNAPSHOT_AGE), "{face}");
 }

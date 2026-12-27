@@ -355,9 +355,9 @@ impl App {
                 crate::scene::LiveScope::of(shown.as_deref()),
                 self.session.face_tempo.now(),
             )
-            // Sound or a slice that moves in a slice face, and tones that
-            // ring in a stems face.
-            || (stream.is_playing() && (self.a_slice_moves() || self.a_stem_moves()));
+            // Sound or a slice that moves in a slice face, tones that ring in
+            // a stems face, and a phrase that plays.
+            || (stream.is_playing() && (self.a_slice_moves() || self.a_stem_moves() || self.a_phrase_moves()));
         // While audio plays, the audio watcher reports stalled callbacks.
         // Once a device is lost, reconnection is tried by polling four
         // times a second (device-changes.md, Audio device loss).

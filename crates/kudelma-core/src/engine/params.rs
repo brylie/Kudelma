@@ -86,7 +86,7 @@ impl Engine {
         }
         match asked {
             // A control on a Scene asks for a scene when the letter changes
-            // (scene.md, Changing scene, rule 15).
+            // (scene.md, Changing scene).
             Some((Some(op), _, value, moved)) => self.midi_scene(op, value as usize, moved),
             Some((None, Some(param), value, _)) => self.scene_param_set(param, value),
             _ => {}

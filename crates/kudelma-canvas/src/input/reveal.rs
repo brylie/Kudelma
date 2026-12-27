@@ -131,10 +131,12 @@ impl<'a> CanvasModel<'a> {
     }
 }
 
-/// A slow figure-eight pan with a zoom swing, around the starting view.
-pub(super) fn animated(base: Camera, size: Size, t: f32) -> Camera {
+/// A slow figure-eight pan around the starting view, with a zoom swing
+/// unless the run asked for one zoom (`steady`).
+pub(super) fn animated(base: Camera, size: Size, t: f32, steady: bool) -> Camera {
     let centre = base.to_world(Point::new(size.width * 0.5, size.height * 0.5));
-    let zoom = (base.zoom * (1.0 + 0.4 * (t * 0.45).sin())).clamp(crate::camera::MIN_ZOOM, crate::camera::MAX_ZOOM);
+    let swing = if steady { 0.0 } else { 0.4 * (t * 0.45).sin() };
+    let zoom = (base.zoom * (1.0 + swing)).clamp(crate::camera::MIN_ZOOM, crate::camera::MAX_ZOOM);
     let reach = 0.25 * size.width / base.zoom;
     let target = Point::new(
         centre.x + reach * (t * 0.31).sin(),

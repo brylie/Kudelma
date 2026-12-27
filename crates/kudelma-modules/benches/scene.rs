@@ -90,7 +90,7 @@ fn add_scene(parts: &mut EngineParts, added: Added) -> ModuleId {
     let scene = c.add_module(&ui::SCENE).unwrap();
     c.set(scene, param!(ui::SCENE, "morph"), ui::LONGEST_MORPH).unwrap();
     c.set(scene, param!(ui::SCENE, "unit"), 2.0).unwrap();
-    c.set(scene, param!(ui::SCENE, "change_at"), 0.0).unwrap();
+    c.set(scene, param!(ui::SCENE, "start_at"), 0.0).unwrap();
     let list = SceneList {
         names: vec![String::new(); 2],
         controls: controls

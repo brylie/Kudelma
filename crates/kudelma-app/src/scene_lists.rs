@@ -149,7 +149,7 @@ fn when(node: &Node, now: Now) -> String {
     }
     let value = |key: kudelma_core::ParamKey| node.params[key.index()];
     if now.travel <= 0.0 {
-        return match value(param!(SCENE, "change_at")).round() as i32 {
+        return match value(param!(SCENE, "start_at")).round() as i32 {
             0 => String::new(),
             1 => ": starts at the next beat".to_string(),
             _ => ": starts at the next bar".to_string(),

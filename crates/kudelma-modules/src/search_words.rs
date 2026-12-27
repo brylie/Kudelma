@@ -166,6 +166,7 @@ pub(crate) static WORDS: &[Row] = &[
     (&crate::route::SELECTOR, &["multiplexer", "mux", "sequential switch", "a/b switch"]),
     (&crate::route::SEND, &["wireless", "named cable", "bus"]),
     (&crate::seq::LANES, &["step sequencer", "drum machine", "ratchet", "polymeter", "polyrhythm", "drum sequencer", "note sequencer"]),
+    (&crate::seq::NOTE_CYCLE, &["melody", "clip", "looper", "loop player", "note sequencer"]),
     (&crate::structure::INPUT, &[]),
     (&crate::structure::OUTPUT, &[]),
     (&crate::time::ALLPASS, &["allpass", "smear"]),

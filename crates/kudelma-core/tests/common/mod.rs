@@ -1,4 +1,4 @@
-//! Test modules and helpers for the transport tests.
+//! Test modules and helpers for the transport tests, and for the Scene tests.
 
 #![expect(dead_code, reason = "each test binary that includes this file uses only some of it")]
 
@@ -8,6 +8,8 @@ use kudelma_core::{
 };
 use std::collections::BTreeMap;
 use std::sync::Arc;
+
+pub mod scenes;
 
 pub const SAMPLE_RATE: f32 = 48_000.0;
 

@@ -1,5 +1,4 @@
-//! The Scenes of a level on its flat modules (`docs/design/scene.md`, Undo,
-//! files, and copies).
+//! The Scenes of a level on its flat modules (`docs/design/scene.md`, In the file).
 
 use super::{Flat, Inner, Lookup, Member};
 use crate::{PatchError, PatchMidiMapping, PatchScene, PatchSceneControl};
@@ -7,7 +6,7 @@ use kudelma_core::{Controller, KudelmaError, ModuleId, SceneControl, SceneList};
 
 /// The parameters of one copy of a stack that the same ones of the other
 /// copies follow: those with a MIDI mapping, those that a Scene sets, and the
-/// letter of each Scene (scene.md, In the engine, rule 6).
+/// letter of each Scene (scene.md, In the engine).
 pub(super) fn led_parameters(inner: &Inner) -> Vec<(ModuleId, String)> {
     let letter = |id: ModuleId| {
         let module = inner.modules.iter().find(|module| module.id == id)?;

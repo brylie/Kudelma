@@ -69,6 +69,8 @@ crate::group! {
         hover_ring: (Ring),
         /// A selected tile's or cable's edge.
         selection: (Selection),
+        /// The soft light round the tile the keys are on.
+        focus_glow: (FocusGlow),
         /// The width of a control's outline while MIDI learn has it armed.
         learn_armed_width: Stroke,
         /// The width of the dashed ring round every control MIDI learn can
@@ -253,6 +255,17 @@ crate::group! {
     pub struct Selection {
         /// Its width, on a tile and on each side of a cable.
         edge: Stroke,
+    }
+}
+
+crate::group! {
+    /// The glow round the focus ring of a tile, behind every tile
+    /// (visual-system.md, Selection and focus).
+    pub struct FocusGlow {
+        /// How far its edge fades, half of it outside the ring, on screen.
+        blur: Size,
+        /// The share of the focus colour at the ring.
+        strength: Ratio,
     }
 }
 
@@ -1012,6 +1025,16 @@ crate::group! {
         /// The least size of a port's name on screen at which a join is
         /// offered: a player reads what the cables are for.
         names: Size,
+        /// The room between it and the tile it stands beside.
+        lift: Spacing,
+        /// How far a dragged tile reaches for a neighbour, in world units:
+        /// between the tiles, and up or down between the ports.
+        magnet: [Size; 2],
+        /// How near a neighbour is when its cables show in full, in world
+        /// units.
+        magnet_near: Size,
+        /// How strongly the cables show at the edge of that range.
+        faint: Ratio,
     }
 }
 

@@ -36,9 +36,9 @@ const VERSE: Stored = Stored {
 /// The Scene's cases: the states that its tile was designed in.
 pub(super) const SCENE: &[Case] = &[
     Case::of("No controls yet", &[]).zoomed(1.0),
-    Case::of("Two scenes, at rest", &[]).storing(VERSE).zoomed(1.0),
+    Case::of("Two scenes, at rest", &[]).with_scenes(VERSE).zoomed(1.0),
     Case::of("B is pressed, and waits for the bar", &[])
-        .storing(Stored {
+        .with_scenes(Stored {
             pressed: Some(0.5),
             ..VERSE
         })
@@ -48,19 +48,19 @@ pub(super) const SCENE: &[Case] = &[
         &[
             ("morph", Number(4.0)),
             ("unit", Choice("Seconds")),
-            ("change_at", Choice("Now")),
+            ("start_at", Choice("Now")),
         ],
     )
-    .storing(Stored {
+    .with_scenes(Stored {
         pressed: Some(2.02),
         ..VERSE
     })
     .zoomed(1.0),
     Case::of("The cutoff is turned, so A has changed", &[])
-        .storing(Stored { turned: true, ..VERSE })
+        .with_scenes(Stored { turned: true, ..VERSE })
         .zoomed(1.0),
     Case::of("Eight scenes, a long name", &[])
-        .storing(Stored {
+        .with_scenes(Stored {
             names: &[
                 "The very quiet verse before the last chorus",
                 "",
@@ -75,7 +75,7 @@ pub(super) const SCENE: &[Case] = &[
         })
         .zoomed(1.0),
     Case::of("Seven controls, no names, the keys on B", &[])
-        .storing(Stored {
+        .with_scenes(Stored {
             names: &["", ""],
             seven: true,
             pressed: Some(0.5),
@@ -84,7 +84,7 @@ pub(super) const SCENE: &[Case] = &[
         })
         .zoomed(1.0),
     Case::of("Seven controls, at rest", &[])
-        .storing(Stored {
+        .with_scenes(Stored {
             names: &["", ""],
             seven: true,
             turned: true,

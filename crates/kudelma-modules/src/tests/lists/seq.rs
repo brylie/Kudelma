@@ -8,6 +8,8 @@ use kudelma_core::{ParamKey, param};
 /// the scale, and the seed are in the inspector (p2-modules.md,
 /// Multi-lane sequencer, Panel).
 pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[
+    param!(seq::NOTE_CYCLE, "mode"),
+    param!(seq::NOTE_CYCLE, "seed"),
     param!(seq::LANES, "type1"),
     param!(seq::LANES, "type2"),
     param!(seq::LANES, "type3"),
@@ -21,6 +23,7 @@ pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[
 /// rates are select lists. The division and lengths are numbers, in
 /// `MOVED` of `panels.rs`.
 pub(super) const NON_KNOB: &[ParamKey] = &[
+    param!(seq::NOTE_CYCLE, "loop"),
     param!(seq::LANES, "read"),
     param!(seq::LANES, "rate1"),
     param!(seq::LANES, "rate2"),
@@ -35,4 +38,5 @@ pub(super) const KEYS_NOT_FROM_LABELS: &[AnyKey] = &[
 ];
 
 /// The sequencer set's part of [`super::STREAMS`].
-pub(super) const STREAMS: &[&crate::rand::Streams] = &[&seq::lanes::LANES_STREAMS];
+pub(super) const STREAMS: &[&crate::rand::Streams] =
+    &[&seq::note_cycle::NOTE_CYCLE_STREAMS, &seq::lanes::LANES_STREAMS];

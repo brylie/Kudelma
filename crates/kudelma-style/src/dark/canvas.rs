@@ -2,9 +2,9 @@
 
 use super::{hex, hexa};
 use crate::{
-    Badge, Bands, Cable, Canvas, CanvasText, ClockMark, Controls, Detail, Far, FocusShape, Hover, Jack, JoinButton,
-    Knob, Map, ModulationLines, PanelEdit, Ring, RowHover, SceneListStyle, SelectPopup, Selection, Shadow, Tile,
-    TraceLines, TypedField,
+    Badge, Bands, Cable, Canvas, CanvasText, ClockMark, Controls, Detail, Far, FocusGlow, FocusShape, Hover, Jack,
+    JoinButton, Knob, Map, ModulationLines, PanelEdit, Ring, RowHover, SceneListStyle, SelectPopup, Selection, Shadow,
+    Tile, TraceLines, TypedField,
 };
 use kudelma_ui_core::{Color, Weight};
 
@@ -38,12 +38,12 @@ pub(crate) const CANVAS: Canvas = Canvas {
     grid_dot_radius: 1.2,
     grid_dot_fade: 8.0,
     jack: Jack {
-        circle: 12.0,
-        diamond: 13.0,
-        pill: [8.0, 14.0],
-        square: 11.0,
-        stroke: 2.0,
-        hand: 2.0,
+        circle: 15.0,
+        diamond: 16.0,
+        pill: [10.0, 17.0],
+        square: 14.0,
+        stroke: 2.5,
+        hand: 2.5,
         corner: 1.0,
     },
     bands: Bands {
@@ -57,6 +57,10 @@ pub(crate) const CANVAS: Canvas = Canvas {
     ring: Ring { gap: 2.0, width: 1.5 },
     hover_ring: Ring { gap: 2.0, width: 1.5 },
     selection: Selection { edge: 2.0 },
+    focus_glow: FocusGlow {
+        blur: 24.0,
+        strength: 0.55,
+    },
     learn_armed_width: 2.0,
     learn_ready_width: 1.5,
     learn_ready_dash: [4.0, 3.0],
@@ -383,6 +387,10 @@ pub(crate) const CANVAS: Canvas = Canvas {
         gap: 24.0,
         reach: 20.0,
         names: 7.5,
+        lift: 6.0,
+        magnet: [200.0, 200.0],
+        magnet_near: 100.0,
+        faint: 0.35,
     },
     select: SelectPopup {
         row: 24.0,

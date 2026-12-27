@@ -70,11 +70,6 @@ impl SceneList {
         self.names.len()
     }
 
-    /// The control on a parameter, if it is picked.
-    pub fn control(&self, target: ModuleId, param: usize) -> Option<&SceneControl> {
-        self.controls.iter().find(|c| c.target == target && c.param == param)
-    }
-
     /// Why this list cannot be used, if it cannot. The one check for edits
     /// and for loading a patch.
     pub fn check(&self) -> Result<(), &'static str> {

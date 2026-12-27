@@ -261,6 +261,8 @@ impl CanvasModel<'_> {
                     }
                     state.framed_key = Some(self.frame_key);
                     state.level_key = Some(self.level_key);
+                    // F goes back only to a view of this patch and level.
+                    state.framed = None;
                     state.focus.clear();
                     // A new frame key means a new patch: its lights have to
                     // be reported again, even if the list looks the same.
@@ -385,7 +387,7 @@ impl CanvasModel<'_> {
                 if self.animate {
                     let (start, base) = *state.animation.get_or_insert((now, state.camera));
                     let t = (now - start).as_secs_f32();
-                    state.camera = animated(base, bounds.size(), t);
+                    state.camera = animated(base, bounds.size(), t, self.holds_zoom());
                     out.redraw();
                 } else if let Some((_, base)) = state.animation.take() {
                     state.camera = base;

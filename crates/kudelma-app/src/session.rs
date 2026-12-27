@@ -200,12 +200,8 @@ pub(crate) struct PatchSession {
     pub(crate) ring_steps: crate::faces::phase_ring::RingSteps,
     /// When each phase of a ring of runners last started a cycle.
     pub(crate) runner_fires: crate::faces::phase_ring::RunnerFires,
-    /// What each slice face shows, held between its steps (module-faces.md,
-    /// The slice form).
-    pub(crate) slice_steps: crate::faces::slice::SliceSteps,
-    /// What each stems face shows, held between its steps (module-faces.md,
-    /// The response curve's stems form).
-    pub(crate) stems_steps: crate::faces::stems::StemsSteps,
+    /// What each picture of a module's read-out shows, held between its steps.
+    pub(crate) read_out_steps: crate::faces::ReadOutSteps,
     /// The traces of the scopes on screen (`docs/design/panels.md`, Drawing
     /// the scope trace).
     pub(crate) traces: kudelma_canvas::ScopeTraces,
@@ -454,8 +450,7 @@ impl PatchSession {
             trace_words: crate::motion::Gate::default(),
             path_words: crate::motion::Gate::default(),
             face_tempo: crate::faces::FaceTempo::default(),
-            slice_steps: Default::default(),
-            stems_steps: Default::default(),
+            read_out_steps: Default::default(),
             ring_steps: crate::faces::phase_ring::RingSteps::default(),
             runner_fires: crate::faces::phase_ring::RunnerFires::default(),
             traces: kudelma_canvas::ScopeTraces::new(),

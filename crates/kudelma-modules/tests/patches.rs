@@ -277,6 +277,8 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         Some("shepard-drift") => (48_000, &[]),
         // 1 s holds two beats of the two drums and the start of the riser.
         Some("mandelbrot-kit") => (48_000, &[]),
+        // 2 s holds the first bar of the phrase: four notes over a long bass.
+        Some("nine-notes-round") => (96_000, &[]),
         _ => (DEFAULT_FRAMES, &[NOTE]),
     }
 }
@@ -480,6 +482,8 @@ const SCALE_RANGES: &[ScaleRow] = &[
     ("patch-library/patches/fm-operator.ron", &[3, 13], FIVE, ONE),
     ("patch-library/patches/synth-voice.ron", &[2, 5], ONE, ONE),
     ("patch-library/patches/synth-voice.ron", &[2, 12], ONE, ONE),
+    ("patch-library/patches/nine-notes-round.ron", &[2, 5], ONE, ONE),
+    ("patch-library/patches/nine-notes-round.ron", &[2, 12], ONE, ONE),
     ("patch-library/patches/vibrato.ron", &[3, 8], ONE, ONE),
     ("patch-library/patches/chaos-groove.ron", &[4], ONE, ONE),
     ("patch-library/patches/chaos-groove.ron", &[15, 7], ONE, ONE),

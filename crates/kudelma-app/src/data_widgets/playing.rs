@@ -5,7 +5,7 @@
 //! position comes the same way, as a reading from 0 to 1.
 
 use crate::lights::Light;
-use kudelma_canvas::{GridPlaying, PanelValues};
+use kudelma_canvas::{CurveNow, GridPlaying, PanelValues, PlayedNow};
 use kudelma_core::{Controller, WidgetKind};
 use kudelma_patch::Hierarchy;
 use std::collections::BTreeMap;
@@ -53,8 +53,14 @@ pub(crate) fn fill_playing(
     }
 }
 
+/// What `light` reads now, if it has a finite reading.
+fn read(lights: &BTreeMap<Light, f32>, light: Light) -> Option<f32> {
+    lights.get(&light).copied().filter(|value| value.is_finite())
+}
+
 /// Writes every curve's live position into `values`, from `lights`, keyed
-/// by tile and curve widget, kept from 0 to 1. A curve with no position
+/// by tile and curve widget, kept from 0 to 1, with the amount that plays
+/// where the module has one. A curve with no position
 /// display, or whose light has no reading yet, has none (panel-widgets.md,
 /// Curve, Live position).
 pub(crate) fn fill_positions(
@@ -71,9 +77,15 @@ pub(crate) fn fill_positions(
             };
             let position = spec
                 .position
-                .and_then(|_| lights.get(&(id.0, widget, 0)).copied())
-                .filter(|x| x.is_finite())
-                .map(|x| x.clamp(0.0, 1.0));
+                .and_then(|_| read(lights, (id.0, widget, 0)))
+                .map(|x| CurveNow {
+                    x: x.clamp(0.0, 1.0),
+                    played: spec.played.and_then(|played| {
+                        let amount = read(lights, (id.0, widget, 1))?;
+                        let plays = played.plays;
+                        Some(PlayedNow { amount, plays })
+                    }),
+                });
             values.set_curve_position(tile, widget, position);
         }
     }

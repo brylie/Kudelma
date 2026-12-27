@@ -64,7 +64,8 @@ impl Snapshot {
             || self
                 .scenes
                 .values()
-                .any(|list| list.control(ModuleId(module), index).is_some())
+                .flat_map(|list| &list.controls)
+                .any(|control| control.target == ModuleId(module) && control.param == index)
     }
 
     /// This patch as it will be once `scene` of the Scene `module` is there.

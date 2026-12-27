@@ -90,6 +90,8 @@ pub(super) struct Case {
     pub(super) chord: Option<&'static str>,
     /// What a Scene stores, and what was done with it.
     pub(super) scenes: Option<scene::Stored>,
+    /// What a data slot holds: its name, and the data as a patch file writes it.
+    pub(super) data: Option<(&'static str, &'static str)>,
 }
 
 impl Case {
@@ -118,12 +120,19 @@ impl Case {
             level_db: None,
             chord: None,
             scenes: None,
+            data: None,
         }
     }
 
     /// The case with these scenes and their controls in its patch.
-    const fn storing(mut self, scenes: scene::Stored) -> Self {
+    const fn with_scenes(mut self, scenes: scene::Stored) -> Self {
         self.scenes = Some(scenes);
+        self
+    }
+
+    /// The case with `text`, as a patch file writes it, in the data slot `slot`.
+    const fn storing(mut self, slot: &'static str, text: &'static str) -> Self {
+        self.data = Some((slot, text));
         self
     }
 
@@ -247,15 +256,20 @@ impl Case {
     }
 }
 
+mod blend;
+mod circle;
 mod clocks;
+mod field;
+mod filters;
 mod levels;
+mod moving;
 mod read_outs;
 mod scene;
 mod stereo;
 mod struck;
 
 use Set::{Choice, Number};
-use clocks::{FROM_CLOCK, SPAN};
+use clocks::{FROM_CLOCK, SPAN, WARP};
 use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
@@ -341,6 +355,17 @@ const NOTE_REPEAT: &[Case] = &[
             ("scale_steps", Number(-1.0)),
         ],
     ),
+];
+
+/// Note Cycle's cases: the two phrases that cannot sound.
+const NOTE_CYCLE: &[Case] = &[
+    Case::of("No notes", &[]).storing("clip", "Notes(notes: [])").played(),
+    Case::of("All notes past the end", &[])
+        .storing(
+            "clip",
+            "Notes(notes: [Note(pitch: 0.0, start: 32.0, length: 1.0, velocity: 0.8)])",
+        )
+        .played(),
 ];
 
 /// Note Variation's cases: every control in use, and an LFO on Delay.
@@ -840,10 +865,14 @@ const REMAP: &[Case] = &[
 const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&ui::SCENE, scene::SCENE),
     (&level::AMP, AMPLIFIER),
+    (&filter::hilbert::HILBERT, circle::PAIR),
+    (&mix::PAN, field::PAN),
+    (&mix::WIDTH, field::WIDTH),
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),
     (&level::SCALE, SCALE),
+    (&phase::WARP, WARP),
     (&level::REMAP, REMAP),
     (&filter::all_pass_stage::ALL_PASS_STAGE, ALL_PASS_STAGE),
     (&route::MUTE, stereo::MUTE),
@@ -878,11 +907,15 @@ const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&fx::delay::DELAY, DELAY),
     (&fx::ring::RING, RING_MODULATOR),
     (&osc::NOISE, NOISE),
+    (&mix::CROSSFADE, blend::CROSSFADE),
+    (&level::SLEW, blend::SLEW),
     (&osc::SWEEP, SWEPT_SINE),
     (&time::DELAY, DELAY_LINE),
     (&time::ALLPASS, ALL_PASS),
     (&display::NUMBER, NUMBER),
     (&filter::formant::FORMANT, FORMANT),
+    (&filter::low_pass_gate::LOW_PASS_GATE, moving::LOW_PASS_GATE),
+    (&fx::phaser::PHASER, moving::PHASER),
     (&filter::bank::BANK, BANK),
     (&lfo::LFO, LFO),
     (&math::CONSTANT, CONSTANT),
@@ -897,6 +930,7 @@ const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&route::SEND, SEND),
     (&route::RECEIVE, RECEIVE),
     (&seq::LANES, LANES),
+    (&seq::NOTE_CYCLE, NOTE_CYCLE),
     (&osc::MODAL, RESONANT_BODY),
     (&fx::buffer_repeat::BUFFER_REPEAT, STUTTER),
     (&phase::SPAN, SPAN),
@@ -907,8 +941,9 @@ const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&rand::CHANCE, CHANCE),
     (&voice::PARTS, PARTS),
     (&filter::SVF, KEY_TRACK),
-    (&filter::LADDER, KEY_TRACK),
-    (&filter::ONEPOLE, KEY_TRACK),
+    (&filter::LADDER, filters::LADDER),
+    (&filter::ONEPOLE, filters::GENTLE),
+    (&filter::biquad::BIQUAD, filters::BIQUAD),
     (&filter::slope::SLOPE, KEY_TRACK),
     (&filter::comb::COMB, COMB),
     (&logic::LOGIC, LOGIC),

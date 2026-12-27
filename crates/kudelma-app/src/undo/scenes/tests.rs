@@ -16,7 +16,7 @@ fn rig() -> (EngineParts, ModuleId, ModuleId) {
     // One second, from now on.
     c.set(scene, param!(ui::SCENE, "morph"), 1.0).unwrap();
     c.set(scene, param!(ui::SCENE, "unit"), 2.0).unwrap();
-    c.set(scene, param!(ui::SCENE, "change_at"), 0.0).unwrap();
+    c.set(scene, param!(ui::SCENE, "start_at"), 0.0).unwrap();
     c.set_scenes(scene, list(target)).unwrap();
     c.commit().unwrap();
     (parts, scene, target)

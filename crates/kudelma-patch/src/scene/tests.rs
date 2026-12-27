@@ -1,9 +1,57 @@
-//! Tests of the Scenes in a patch file (`docs/design/scene.md`, Undo, files,
-//! and copies).
+//! Tests of the Scenes in a patch file (`docs/design/scene.md`, In the file).
 
 use crate::{FlatIds, Hierarchy, ModulePath, Patch};
-use kudelma_core::{Controller, EngineConfig, EngineParts, SavedValue, create_engine, param};
-use kudelma_modules::{filter, ui};
+use kudelma_core::{
+    Controller, EngineConfig, EngineParts, Family, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
+    ParamSpec, PortIo, ProcessContext, Registry, SavedValue, create_engine, param,
+};
+use kudelma_modules::{filter, test_modules};
+use std::sync::Arc;
+
+/// A stand-in for a Scene module. A file needs only its role.
+static SCENE: ModuleDescriptor = ModuleDescriptor {
+    id: "test.scene",
+    version: 1,
+    name: "Scene",
+    category: "Test",
+    family: Family::Interface,
+    description: "Has the role of a Scene.",
+    inputs: &[],
+    outputs: &[],
+    params: &[ParamSpec {
+        name: "scene",
+        label: "Scene",
+        description: "The scene that is there.",
+        min: 0.0,
+        max: 7.0,
+        default: 0.0,
+        unit: "",
+        options: ParamOptions::DEFAULT,
+    }],
+    role: ModuleRole::Scene {
+        create: |_| Box::new(Quiet),
+        param: 0,
+    },
+    panel: Panel::EMPTY,
+    displays: &[],
+    data: &[],
+    roles: &[],
+};
+
+struct Quiet;
+
+impl Module for Quiet {
+    fn process(&mut self, _: &ProcessContext<'_>, _: &mut PortIo<'_>) {}
+}
+
+/// The built-in modules, the test modules, and the stand-in.
+fn registry() -> Arc<Registry> {
+    let mut registry = Registry::new();
+    kudelma_modules::register_all(&mut registry).unwrap();
+    test_modules::register(&mut registry).unwrap();
+    registry.register(&SCENE).unwrap();
+    Arc::new(registry)
+}
 
 /// A Scene that holds a level and a choice, and a second one that is new.
 const FLAT: &str = r#"Patch(
@@ -11,8 +59,8 @@ const FLAT: &str = r#"Patch(
     metadata: Metadata(name: "Two parts"),
     modules: [
         (id: 1, kind: "core.filter.ladder@1"),
-        (id: 2, kind: "core.control.scene@1"),
-        (id: 3, kind: "core.control.scene@1"),
+        (id: 2, kind: "test.scene@1"),
+        (id: 3, kind: "test.scene@1"),
         (id: 5, kind: "core.clock.transport@1"),
     ],
     scenes: [
@@ -35,7 +83,7 @@ const STACK: &str = r#"Patch(
             copies: 3,
             modules: [
                 (id: 1, kind: "core.filter.ladder@1"),
-                (id: 2, kind: "core.control.scene@1"),
+                (id: 2, kind: "test.scene@1"),
                 (id: 3, kind: "core.struct.output@1", label: Some("out")),
             ],
             cables: [(from: (1, "out"), to: (3, "in"))],
@@ -48,7 +96,7 @@ const STACK: &str = r#"Patch(
         ),
     },
     modules: [
-        (id: 4, kind: "core.control.scene@1"),
+        (id: 4, kind: "test.scene@1"),
         (id: 5, kind: "core.clock.transport@1"),
         (id: 7, kind: "core.struct.subpatch@1", subpatch: Some("voice")),
     ],
@@ -62,7 +110,7 @@ const STACK: &str = r#"Patch(
 /// Loads `text` and reads its hierarchy.
 fn load(text: &str) -> (Patch, Controller, Hierarchy) {
     let patch = Patch::from_ron(text).unwrap();
-    let EngineParts { mut controller, .. } = create_engine(kudelma_modules::registry(), EngineConfig::default());
+    let EngineParts { mut controller, .. } = create_engine(registry(), EngineConfig::default());
     let mut ids = FlatIds::new();
     patch.load_with_ids(&mut controller, &mut ids).expect("the patch loads");
     let hierarchy = Hierarchy::from_patch(&patch, controller.graph(), ids, controller.registry()).unwrap();
@@ -118,7 +166,7 @@ fn a_stack_saves_one_list_and_its_copies_follow() {
     for (module, param) in [
         (id(&[7, 1]), param!(filter::LADDER, "cutoff").index()),
         (id(&[7, 1]), param!(filter::LADDER, "resonance").index()),
-        (id(&[7, 2]), param!(ui::SCENE, "scene").index()),
+        (id(&[7, 2]), param!(SCENE, "scene").index()),
     ] {
         assert_eq!(graph.midi_followers(module, param).len(), 2, "{module} {param}");
     }
@@ -129,10 +177,7 @@ fn a_stack_saves_one_list_and_its_copies_follow() {
 #[test]
 fn missing_modules_keep_their_scenes() {
     let line = |id: u32, kind: &str| format!("(id: {id}, kind: \"{kind}\")");
-    for (id, known, missing) in [
-        (1, &filter::LADDER, "other.filter.odd@3"),
-        (2, &ui::SCENE, "other.scene@9"),
-    ] {
+    for (id, known, missing) in [(1, &filter::LADDER, "other.filter.odd@3"), (2, &SCENE, "other.scene@9")] {
         let text = FLAT.replace(&line(id, &known.kind()), &line(id, missing));
         assert_ne!(text, FLAT, "{missing}");
         let (patch, controller, hierarchy) = load(&text);
@@ -146,7 +191,7 @@ fn bad_lists_are_refused() {
     let refused = |from: &str, to: &str| {
         let text = FLAT.replace(from, to);
         assert_ne!(text, FLAT, "{from}");
-        let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::default());
+        let mut parts = create_engine(registry(), EngineConfig::default());
         let result = Patch::from_ron(&text).unwrap().load_into(&mut parts.controller);
         assert!(result.is_err(), "{to}");
     };
@@ -162,9 +207,58 @@ fn bad_lists_are_refused() {
 #[test]
 fn a_library_item_keeps_its_scenes() {
     let patch = Patch::from_ron(FLAT).unwrap();
-    let (definition, _) = crate::SubPatch::from_patch(&patch, &kudelma_modules::registry(), None);
+    let (definition, _) = crate::SubPatch::from_patch(&patch, &registry(), None);
     assert_eq!(definition.scenes, patch.scenes);
     let back = Patch::from_definition(&definition, &Default::default());
     assert_eq!(back.scenes, patch.scenes);
     assert_eq!(back.scenes[0].controls[1].values[0], SavedValue::from("12 dB"));
+}
+
+/// A control on the part of a slot goes to the new part of a swap, with its
+/// values. A part without that control takes it out, and the swap names it.
+#[test]
+fn a_swap_moves_the_controls_of_a_part() {
+    let text = r#"Patch(
+        version: 1,
+        metadata: Metadata(name: "Slot"),
+        modules: [(id: 1, kind: "core.mod.lfo@1"), (id: 2, kind: "test.scene@1")],
+        scenes: [(module: 2, names: ["", ""], controls: [(target: (1, "rate"), values: [1.0, 2.0])])],
+    )"#;
+    let constant = r#"Patch(
+        version: 1,
+        metadata: Metadata(name: "Constant"),
+        roles: ["core.role.modulator@1"],
+        modules: [
+            (id: 1, kind: "core.math.constant@1"),
+            (id: 2, kind: "core.struct.output@1", label: Some("out")),
+        ],
+        cables: [(from: (1, "out"), to: (2, "in"))],
+    )"#;
+    let (_, mut controller, mut hierarchy) = load(text);
+    let id = |hierarchy: &Hierarchy, tile| hierarchy.id_at(&ModulePath::root(), tile).unwrap();
+    let (part, scene) = (id(&hierarchy, 1), id(&hierarchy, 2));
+    let slot = hierarchy.make_slot(controller.graph(), part, &kudelma_core::roles::MODULATOR);
+    let slot = slot.unwrap().slot;
+    hierarchy.sync(&mut controller).unwrap();
+    let swapped = hierarchy
+        .swap_to_module(
+            &mut controller,
+            &|_| Default::default(),
+            slot,
+            &test_modules::MODULATOR.kind(),
+        )
+        .unwrap();
+    hierarchy.sync(&mut controller).unwrap();
+    let controls = |controller: &Controller| controller.graph().scenes(scene).unwrap().controls.clone();
+    let moved = controls(&controller);
+    assert_eq!((moved.len(), moved[0].target), (1, swapped.part));
+    assert_eq!(moved[0].values, [1.0.into(), 2.0.into()]);
+    assert!(swapped.removed.is_empty(), "{:?}", swapped.removed);
+
+    let constant = Patch::from_ron(constant).unwrap();
+    let again = hierarchy
+        .swap_to_subpatch(&mut controller, &|_| Default::default(), slot, &constant, None)
+        .unwrap();
+    assert_eq!(again.removed, ["Rate (in a Scene)"]);
+    assert!(controls(&controller).is_empty());
 }

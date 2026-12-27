@@ -26,7 +26,7 @@ mod twins;
 use cases::check_cases;
 pub use closing::{PanelSpan, closed_lines};
 pub use crossings::{Crossing, CrossingSpec, Turns};
-pub use curve::{CURVE_MIN, CURVE_SNAP, CurveSnap, CurveWidget};
+pub use curve::{CURVE_MIN, CURVE_SNAP, CurvePlayed, CurvePlays, CurveSnap, CurveWidget};
 pub use driven::DrivenBy;
 pub use grid::{
     BAR_UNITS, CELL_UNITS, ChordField, GridLane, GridLayout, GridSpec, GridUnit, MAX_ACROSS, MAX_BARS, MAX_RING_LANES,
@@ -2048,6 +2048,14 @@ impl ModuleDescriptor {
                 } else if param.options.choices.len() != unplugged.plays.len() {
                     return problem("needs one entry for each choice name");
                 }
+                let defaults: Vec<f32> = self.params.iter().map(|p| p.default).collect();
+                if unplugged
+                    .plays
+                    .iter()
+                    .any(|plays| self.with_values(plays, &defaults).contains('{'))
+                {
+                    return problem("its words name no parameter of the module");
+                }
                 if unplugged.cabled.trim().is_empty() {
                     return problem("needs words for what a cable does");
                 }
@@ -2615,7 +2623,10 @@ impl ModuleDescriptor {
         {
             return Err("a response curve that follows the scale needs `whole`, which is given the scale".to_string());
         }
+        // A curve that opens uses the place for the way it takes, with no
+        // handle on it (module-faces.md, A curve that moves by itself).
         if let Some(stand) = face.stand()
+            && face.opens() != Some(stand.param)
             && !face.handles.contains(&crate::Handle::along(stand.param))
         {
             return Err(format!(

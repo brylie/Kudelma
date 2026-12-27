@@ -16,7 +16,7 @@ impl Controller {
     ///
     /// Refuses a list that [`SceneList::check`] refuses, a control that MIDI
     /// learn could not map, a control of a Scene or of the Transport
-    /// (scene.md, Choosing the controls, rule 1), and a value that its
+    /// (scene.md, Choosing the controls), and a value that its
     /// control cannot have. A module that this build does not have keeps the
     /// list it is given, for the file.
     pub fn set_scenes(&mut self, module: ModuleId, list: SceneList) -> Result<(), KudelmaError> {
@@ -61,7 +61,7 @@ impl Controller {
     }
 
     /// Asks a Scene module for one of its scenes, as a press on its letter
-    /// does. It starts at Change at. To put the letter somewhere without a
+    /// does. It starts when the module says. To put the letter somewhere without a
     /// change, set the module's Scene parameter.
     pub fn ask_scene(&mut self, module: ModuleId, scene: usize) -> Result<(), KudelmaError> {
         let node = self.node(module)?;

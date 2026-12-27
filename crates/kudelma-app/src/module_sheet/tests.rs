@@ -4,7 +4,8 @@ use clap::Parser;
 use kudelma_canvas::{FrameRecord, GridAttribute};
 use kudelma_core::{FaceKind, data, param};
 use kudelma_modules::{
-    clock, display, distort, env, eq, filter, fx, gate, math, mix, note, phase, rand, test_modules, time, transport,
+    clock, display, distort, env, eq, filter, fx, gate, level, math, mix, note, phase, rand, test_modules, time,
+    transport,
 };
 use kudelma_ui::paint::testing::{Painted, Recorder};
 use kudelma_ui_core::TextStyle;
@@ -457,6 +458,23 @@ fn the_hovered_cell_has_its_hover_text() {
     assert_eq!(more[..without.len()], without);
     let hover = &crate::canvas::canvas_style().canvas.hover;
     assert!(sheet.size(&hovered).width >= hover.max_width + 2.0 * hover.gap);
+}
+
+/// The cell at the edge of the icon step holds the whole name, also where it
+/// stands under a low tile in three lines.
+#[test]
+fn the_far_cell_holds_the_whole_name() {
+    let mut sheet = sheet(level::SCALE.id, SHORT);
+    let far = cell(&sheet, "Icon and name");
+    let (still, bounds) = sheet.still(&far);
+    let places = sheet.patches[far.patch].canvas_model().far_places(still.camera);
+    let place = places.iter().find(|place| place.module == MODULE).expect("the module");
+    assert!(place.under, "a low tile: {place:?}");
+    let end = Point::new(place.name.x + place.name.width, place.name.y + place.name.height);
+    assert!(
+        bounds.contains(place.name.position()) && bounds.contains(end),
+        "{place:?} in {bounds:?}"
+    );
 }
 
 /// No cell shows the patch map, though its patch reaches out of view.
@@ -1118,6 +1136,7 @@ fn each_case_holds_what_it_names() {
         level_db: None,
         chord: None,
         scenes: None,
+        data: None,
     };
     assert!(
         bogus(cases::Case {
@@ -1223,6 +1242,7 @@ fn a_held_input_carries_its_value_past_the_constants_range() {
             level_db: None,
             chord: None,
             scenes: None,
+            data: None,
         };
         let patch = with_case(module, &case).expect("the case builds");
         let mut app = open(patch, ReducedMotion::Off).expect("the patch opens");

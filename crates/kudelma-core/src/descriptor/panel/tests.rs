@@ -722,6 +722,8 @@ static FACE: FaceSpec = FaceSpec {
         turns: None,
         whole: None,
         follows_scale: false,
+        motion: None,
+        ring: None,
         stand: None,
         line: None,
     },
@@ -871,6 +873,8 @@ fn the_registry_refuses_each_bad_face() {
             turns: None,
             whole: None,
             follows_scale: false,
+            motion: None,
+            ring: None,
             stand: None,
             line: None,
         },
@@ -893,6 +897,8 @@ fn the_registry_refuses_each_bad_face() {
             turns: None,
             whole: None,
             follows_scale: false,
+            motion: None,
+            ring: None,
             stand: None,
             line: None,
         },
@@ -915,6 +921,8 @@ fn the_registry_refuses_each_bad_face() {
             turns: None,
             whole: None,
             follows_scale: true,
+            motion: None,
+            ring: None,
             stand: None,
             line: None,
         },
@@ -1652,12 +1660,17 @@ fn a_joined_box_needs_its_partner_beside_it() {
 }
 
 mod band_reads;
+mod blend_faces;
 mod cases;
+mod circle_faces;
+mod field_faces;
 mod line_faces;
+mod motion;
 mod read_out_faces;
 mod shared_axis;
 mod slopes_faces;
 mod split_faces;
 mod stand;
+mod step_faces;
 mod sweep_faces;
 mod taps_faces;

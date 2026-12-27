@@ -22,5 +22,5 @@ pub(super) const SWITCHES: &[ParamKey] = &[param!(ui::BUTTON, "on")];
 pub(super) const NON_KNOB: &[ParamKey] = &[
     param!(ui::MACRO, "range"),
     param!(ui::SCENE, "unit"),
-    param!(ui::SCENE, "change_at"),
+    param!(ui::SCENE, "start_at"),
 ];

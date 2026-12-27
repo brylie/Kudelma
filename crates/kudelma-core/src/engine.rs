@@ -184,7 +184,7 @@ pub(crate) enum Command {
         /// controller can order this edit against control changes.
         edit: Option<(MidiControl, u32)>,
         /// For a parameter a Scene can set: its cell and the edit's token
-        /// (scene.md, In the engine, rule 3).
+        /// (scene.md, In the engine).
         scene: Option<(u32, u32)>,
     },
     /// Asks the Scene module in `slot` for one of its scenes.

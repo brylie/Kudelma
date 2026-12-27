@@ -1,5 +1,5 @@
-//! The cases of the modules that count bars and clocks: Phase Span and Clock
-//! to Phase.
+//! The cases of the modules that work on a phase or a clock: Phase Span,
+//! Clock to Phase, and Phase Warp.
 
 use super::Case;
 use super::Set::{Choice, Number};
@@ -29,3 +29,15 @@ pub(super) const SPAN: &[Case] = &[
 
 /// Clock to Phase's trace with no clock.
 pub(super) const FROM_CLOCK: &[Case] = &[Case::of("No clock: stopped", &[]).driven().holding("clock", 0.0)];
+
+/// Phase Warp's curve that plays, dashed beside the drawn one: half of it,
+/// none, turned half round, and moved by an LFO (p2-modules.md, Phase warp
+/// and Phase mirror).
+pub(super) const WARP: &[Case] = &[
+    Case::of("Amount 0.5", &[("amount", Number(0.5))]).driven(),
+    Case::of("Amount 0", &[("amount", Number(0.0))]).driven(),
+    Case::of("Amount \u{2212}1", &[("amount", Number(-1.0))]).driven(),
+    Case::of("An LFO on Amount", &[("amount", Number(0.0))])
+        .driven()
+        .assigned("amount"),
+];

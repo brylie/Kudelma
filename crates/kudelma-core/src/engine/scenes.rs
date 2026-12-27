@@ -59,7 +59,7 @@ impl Engine {
     }
 
     /// The frames from here to the next grid point where a Scene has work, at
-    /// most `n`. A block ends there (scene.md, In the engine, rule 7).
+    /// most `n`. A block ends there (scene.md, In the engine).
     pub(super) fn until_scene(&mut self, mut n: usize) -> usize {
         if self.schedule.scenes.is_empty() {
             return n;
@@ -87,7 +87,7 @@ impl Engine {
                 let spec = param.mapper.spec();
                 target.from = spec.normalize(param.now);
                 target.to = spec.normalize(target.values[op.to]);
-                // The Scene that started last has the control (rule 12).
+                // The Scene that started last has the control.
                 param.owner = owner;
             }
         }
@@ -149,7 +149,7 @@ impl Engine {
     }
 
     /// A MIDI control set picked parameter `index` to `value`: it leaves the
-    /// morph (rule 10).
+    /// morph (scene.md, Changing scene).
     pub(super) fn scene_param_set(&mut self, index: u32, value: f32) {
         let param = &mut self.schedule.scene_params[index as usize];
         param.now = value;
@@ -161,7 +161,7 @@ impl Engine {
     }
 
     /// A screen edit with `token` set the parameter in `cell`: it leaves the
-    /// morph (rule 10).
+    /// morph (scene.md, Changing scene).
     pub(super) fn scene_param_edited(&mut self, cell: u32, token: u32, value: f32) {
         if let Some(param) = self.schedule.scene_params.iter_mut().find(|param| param.cell == cell) {
             param.now = value;
@@ -211,7 +211,7 @@ impl Engine {
 
     /// After a swap, goes on with the changes that were running in `old`, and
     /// sets again every value that a Scene set after the new schedule was
-    /// compiled (scene.md, In the engine, rule 4). Runs after the MIDI
+    /// compiled (scene.md, In the engine). Runs after the MIDI
     /// mappings are in step, because a Scene's value is newer than what those
     /// find in the compiled schedule.
     pub(super) fn take_scenes_from(&mut self, old: &Schedule) {

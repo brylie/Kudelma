@@ -1,5 +1,4 @@
-//! What a Scene module stores, in a patch file (`docs/design/scene.md`, Undo,
-//! files, and copies).
+//! What a Scene module stores, in a patch file (`docs/design/scene.md`, In the file).
 //!
 //! The list stands beside the MIDI mappings on each level, because it names
 //! other modules of the level, as a mapping does.

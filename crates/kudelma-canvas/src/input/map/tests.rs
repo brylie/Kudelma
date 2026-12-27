@@ -63,7 +63,7 @@ fn tiles(places: &[(f32, f32)]) -> Scene {
         id,
         title: format!("Module {id}"),
         hover: crate::scene::HoverText::default(),
-        choice_icon: None,
+        family: None,
         icon: None,
         position: Point::new(x, y),
         inputs: Vec::new(),

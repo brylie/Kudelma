@@ -31,17 +31,18 @@ pub use data::{
 };
 pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DISPLAYS, MAX_VOICE_VALUES};
 pub use face::{
-    BarDraw, BodyShape, BodyTone, BodyTones, BodyWords, CHAIN_NOTES, ChainState, ChoicePlace, ChordKeysState, Contour,
-    ContourAxis, ContourDraw, ContourPart, ContourStage, DrawnCycle, FACE_ROWS, FaceDraw, FaceKind, FaceSpec, FanDraw,
-    Followed, ForkDraw, Handle, HandleStand, ImageView, LampCells, LampLit, LampWords, LampsDraw, LevelCurveDraw,
-    LevelForm, LineForm, LineValue, MAX_PARTS, MAX_TONES, MAX_TRACE_LINES, Magnitude, MarkLook, NOTE_SPANS, NoteBar,
-    NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput, PartCells, PartOf, PartsDraw,
-    PitchJoin, PitchLine, PitchLineDraw, PitchLineInput, ROW_STEPS, RUNNERS, ResponseAxis, ResponseContext,
-    ResponseLevels, ResponsePeaks, ResponseTurns, RingForm, RowsDraw, RowsState, Ruler, RulerUnit, SLICE_AFTER,
+    BarDraw, BlendDraw, BodyShape, BodyTone, BodyTones, BodyWords, CHAIN_NOTES, ChainState, ChoicePlace,
+    ChordKeysState, CircleDraw, Contour, ContourAxis, ContourDraw, ContourPart, ContourStage, DrawnCycle, FACE_ROWS,
+    FaceDraw, FaceKind, FaceSpec, FanDraw, FieldDraw, Followed, ForkDraw, Handle, HandleStand, ImageView, LampCells,
+    LampLit, LampWords, LampsDraw, LevelCurveDraw, LevelForm, LineForm, LineValue, MAX_PARTS, MAX_TONES,
+    MAX_TRACE_LINES, Magnitude, MarkLook, MotionForm, NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps,
+    NoteWords, NotesDraw, NotesInput, PartCells, PartOf, PartsDraw, PhraseDraw, PhraseState, PitchJoin, PitchLine,
+    PitchLineDraw, PitchLineInput, ROW_STEPS, RUNNERS, ResponseAxis, ResponseContext, ResponseLevels, ResponseMotion,
+    ResponsePeaks, ResponseRing, ResponseTurns, RingForm, RowsDraw, RowsState, Ruler, RulerUnit, SLICE_AFTER,
     SLICE_BEFORE, SLICE_COLUMNS, SLICE_SCALES, STATE_PATH_POINTS, STATE_PATH_STEP, SignalForm, SliceDraw, SliceMode,
     SliceState, Slope, SlopesDraw, SplitDots, SplitDraw, SplitsDraw, StandAt, StateArms, StateDraw, StateHandle,
     StateImage, StateLive, StateLook, StateNow, StatePath, StatePlace, StateRule, StateRun, StateShape, StateView,
-    Stem, StemKind, StemTones, StemsDraw, StemsState, StepPattern, StruckBar, SweepDraw, TRACE_SECONDS, Tail,
+    Stem, StemKind, StemTones, StemsDraw, StemsState, StepDraw, StepPattern, StruckBar, SweepDraw, TRACE_SECONDS, Tail,
     TapsPicture, TapsStems, TapsSweep, TapsTime, Tempo, Tone, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark,
     TraceMarks, TraceRange, TransferDraw, TransferForm, UnderBar, VoiceCell, VoiceCells, VoiceFan, VoicesDraw,
     WaveCapture, WaveCycle, WaveStack, WaveformDraw, no_marks, slice_scale,
@@ -53,10 +54,10 @@ pub use format::{
 pub use key::{DataKey, DisplayKey, InputKey, OutputKey, ParamKey};
 pub use lint::{MissingText, SpecKind, Undocumented, assert_documented};
 pub use panel::{
-    BAR_UNITS, ButtonMode, CELL_UNITS, CURVE_MIN, CURVE_SNAP, ChordField, Crossing, CrossingSpec, CurveSnap,
-    CurveWidget, DrivenBy, GridLane, GridLayout, GridSpec, GridUnit, KEYS_IN_WIDGET, LabelSpec, MAX_ACROSS, MAX_BARS,
-    MAX_RING_LANES, MAX_RING_STEPS, MAX_SELECT_VALUES, OutputBands, Panel, PanelRead, PanelSpan, PanelStatus,
-    PanelText, PortSymbol, SoundingLevel, StatusLine, Symbol, Turns, Widget, WidgetKind, XY_LONGEST_TRAIL,
+    BAR_UNITS, ButtonMode, CELL_UNITS, CURVE_MIN, CURVE_SNAP, ChordField, Crossing, CrossingSpec, CurvePlayed,
+    CurvePlays, CurveSnap, CurveWidget, DrivenBy, GridLane, GridLayout, GridSpec, GridUnit, KEYS_IN_WIDGET, LabelSpec,
+    MAX_ACROSS, MAX_BARS, MAX_RING_LANES, MAX_RING_STEPS, MAX_SELECT_VALUES, OutputBands, Panel, PanelRead, PanelSpan,
+    PanelStatus, PanelText, PortSymbol, SoundingLevel, StatusLine, Symbol, Turns, Widget, WidgetKind, XY_LONGEST_TRAIL,
     XY_SHORTEST_TRAIL, XyTrail, closed_lines, control_takes_modulation,
 };
 pub use param::{
@@ -345,6 +346,7 @@ impl ModuleDescriptor {
             .find_map(|widget| match widget.face_spec()?.draws {
                 FaceDraw::Slice(_) => Some(SliceState::WORDS),
                 FaceDraw::Stems(_) => Some(StemsState::WORDS),
+                FaceDraw::Phrase(_) => Some(PhraseState::WORDS),
                 FaceDraw::Chain { words, .. }
                 | FaceDraw::ChordKeys { words, .. }
                 | FaceDraw::Voices(crate::VoicesDraw { words, .. })
@@ -601,9 +603,22 @@ impl ModuleDescriptor {
             (!plays.is_empty()).then_some(*plays)
         });
         match plays {
-            Some(plays) => plays.to_string(),
+            Some(plays) => self.with_values(plays, values),
             None => format!("reads {}", spec.default.text()),
         }
+    }
+
+    /// `words` with each parameter name in braces as that parameter's value
+    /// ([`crate::Unplugged::plays`]).
+    fn with_values(&self, words: &str, values: &[f32]) -> String {
+        let mut text = words.to_string();
+        for (index, param) in self.params.iter().enumerate() {
+            let name = format!("{{{}}}", param.name);
+            if text.contains(&name) {
+                text = text.replace(&name, &param.value_text(self.effective_value(index, values)));
+            }
+        }
+        text
     }
 
     /// What a cable in input `input` does, in words that follow
