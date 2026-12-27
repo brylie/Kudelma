@@ -1,0 +1,89 @@
+# Patch Upgrades Specification
+
+How a patch that an older Kudelma saved gets the present form of its modules, what the player is told, and what happens to the older file.
+
+- **Kind:** living specification.
+- **Status:** Implemented
+- **Decision behind it:** [ADR-0112](../adr/0112-a-patch-counts-its-upgrades.md).
+- **Use case and requirements:** FR-FILE-02, FR-FILE-01.
+- **Background:** none.
+- **Code:** `crates/kudelma-patch/src/upgrade.rs` (the list of steps), `upgrade/old_module.rs` (what a step can do), `crates/kudelma-host-desktop/src/older_copy.rs` (the older file).
+
+## Goal
+
+> I open a patch that I saved with 0.1.0. It sounds as it did. The status line says that it was updated. I save it, and my old file is still there beside it.
+
+## Behaviour
+
+### Steps
+
+A **step** changes the modules of one kind from their old form to the present one. The steps are one list, oldest first. The file's `upgrades` says how many it has had:
+
+```ron
+Patch(
+    version: 1,
+    upgrades: 1,
+    ...
+)
+```
+
+- A file without the field has had none. Kudelma leaves it out while the list has no step.
+- When a patch is read, the steps it has not had run in order. When it is written, the field is the number of steps in the list.
+- A patch with more steps than the list is from a newer Kudelma. No step runs, and it opens when this build knows everything in it.
+- A step reads no module description of this build. It holds the defaults of the old form itself, as the present ones may differ. *Why:* a file leaves out a value that is at its default.
+- A module whose kind is gone, and that no step knows, opens as an [unknown module](unknown-modules.md), which keeps its settings.
+
+Steps run where a patch's text is read. So they work for a file, a library item, a recovery copy, pasted text, the command line, and the web player.
+
+### What a step reaches
+
+A step sees one module, and names a setting by the module's own name. That covers every place of the setting:
+
+- its value on the module, on each sub-patch around it that [exposes](sub-patches.md) it, and on a slot that holds the module or such a sub-patch. The outermost value is the one that plays;
+- its ranges, its assignments, its MIDI mappings, the spread of a stack, and its widget on a panel, on each of those levels.
+
+When a step gives a setting a new value, what moves it stays. A range that does not hold the new value goes. When a step takes a setting out, all that moved it or showed it goes too.
+
+### What the player is told
+
+- **A patch that no step changes** says nothing. It opens as saved. *Why:* most patches use none of the modules that changed, and a message about nothing would be noise.
+- **A patch that a step changed** says so in the status line: `Opened "Song.ron". This patch is from an older version and was updated. Save to keep the update.` This is plain text and not a warning, and a screen reader speaks it. *Why:* a warning makes the player look for a fault, and here all is well. The patch counts as [changed](files.md#what-counts-as-an-unsaved-change), so the title has its mark.
+- **What could not be kept as it was** comes between those two sentences, one sentence for each thing. It names the module, with the player's label and the sub-patch it is in: `Phase Warp "Wobble" in "Lead" has no Shape setting now, so what moved it or showed it was left out.` The message is then a warning, since the player may want to listen. Three are named, and the rest are counted: "2 more things are different."
+- **A message longer than the status line** is cut there, as every status message is. Its hover text and its accessible text hold all of it ([status bar](visual-system.md#status-bar)).
+- **A library item or pasted text** says only what could not be kept. *Why:* the open patch is not from an older version.
+- The command line prints the same as a note, or as a warning when something could not be kept. The web player says nothing.
+
+### The older file
+
+The first save of an updated patch into its own file keeps the older file beside it, as `Song (before update).ron`. The status line says so: `Saved "Song.ron". The older file is now "Song (before update).ron".` *Why:* an older Kudelma may not open the new file.
+
+- It is a patch as any other: an older Kudelma opens it, and so does this one.
+- A file with that name is never written over. The next is `Song (before update 2).ron`.
+- Whether the file is older is read from the file as the save starts. So it is also kept when the patch came back after a crash.
+- When the older file cannot be kept, the save fails, and the file stays as it was.
+- The older file names audio in the same [audio folder](module-data.md#saving). A save deletes no audio that it names.
+- Save As, a copy of an example, and a library item keep nothing. *Why:* Save As leaves the older file where it is, and the others have no older file of the patch.
+
+## Rules
+
+1. **A merged step never changes.** *Why:* patches count steps, so one that had it would miss the change ([ADR-0112](../adr/0112-a-patch-counts-its-upgrades.md)).
+2. **Opening never writes.** *Why:* the player may want to go back.
+3. **Nothing is lost without a word.** A step that leaves something out, or changes the sound, says so.
+
+## Acceptance criteria
+
+- [x] A patch without the field gets every step once, and one with the full count gets none (`upgrade/tests.rs`: `a_patch_gets_the_steps_it_has_not_had`).
+- [x] A patch that no step changes says nothing (`a_patch_that_no_step_changes_is_not_updated`).
+- [x] A step finds a value on a sub-patch and in a slot, and takes a setting out at every level (`the_outermost_value_plays`, `a_setting_goes_with_all_that_named_it`, `a_part_that_a_slot_holds_is_changed`).
+- [x] An updated patch counts as changed and says why (`file_commands/tests.rs`: `an_updated_patch_is_unsaved_and_says_why`).
+- [x] Only an update that lost something is a warning (`file_commands/tests.rs`: `only_an_update_that_lost_something_is_a_warning`).
+- [x] The longest message can be read in full on hover in the smallest window, and a screen reader hears all of it (`stats_bar/tests.rs`: `a_long_update_message_can_be_read_in_full`).
+- [x] The older file is kept once, and never written over (`older_copy/tests.rs`).
+- [x] A clean-up leaves the audio of an older file (`audio_folder/tests/older_file.rs`: `a_clean_up_leaves_the_audio_of_an_older_file`).
+- [x] The patches of the library are in the present form (`upgrade/tests.rs`: `the_library_is_in_the_present_form`).
+
+## Out of scope
+
+- Names from before 0.1.0.
+- Writing a patch in the form of an older Kudelma.
+- A preview of what an update changes.

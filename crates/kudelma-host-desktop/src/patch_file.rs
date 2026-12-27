@@ -106,6 +106,11 @@ pub fn load(path: impl AsRef<Path>) -> Result<Patch, PatchFileError> {
     of_text(text, path)
 }
 
+/// The text of the patch file at `path`, or `None` when it cannot be read.
+pub(crate) fn text(path: &Path) -> Option<String> {
+    String::from_utf8(read_text(path, MAX_PATCH_BYTES).ok()??).ok()
+}
+
 /// Why the file at `path` is not read.
 fn too_large(path: &Path) -> PatchFileError {
     PatchFileError::TooLarge {

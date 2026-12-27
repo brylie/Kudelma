@@ -609,3 +609,54 @@ fn a_repaired_panel_is_noted_and_saved_only_by_the_player() {
     assert!(!app.unsaved());
     assert!(!app.alerts.status().contains("put right"));
 }
+
+/// A patch that an upgrade changed as it was read opens with words that say
+/// so, and counts as changed until it is saved.
+#[test]
+fn an_updated_patch_is_unsaved_and_says_why() {
+    let mut patch = kudelma_patch::Patch::from_ron("Patch(version: 1)").unwrap();
+    patch.upgraded = Some(Vec::new());
+    let mut app = app();
+    assert!(app.replace(Source::Recovered(Box::new(patch))));
+    let status = app.alerts.status();
+    let said = "This patch is from an older version and was updated. Save to keep the update.";
+    assert!(status.contains(said), "{status}");
+    assert!(app.unsaved());
+}
+
+/// Opening a file says an update that lost nothing as plain, spoken info. One
+/// that could not keep something is a warning, as any other load note is.
+#[test]
+fn only_an_update_that_lost_something_is_a_warning() {
+    let path = std::path::Path::new("/music/Song.ron");
+    let opened = |notes: Vec<kudelma_patch::UpgradeNote>| {
+        let mut patch =
+            kudelma_patch::Patch::from_ron("Patch(version: 1, modules: [(id: 1, kind: \"core.clock.transport@1\")])")
+                .unwrap();
+        patch.upgraded = Some(notes);
+        let mut app = app();
+        assert!(app.replace(Source::Recovered(Box::new(patch))));
+        app.say_opened(path);
+        app
+    };
+    let app = opened(Vec::new());
+    assert_eq!(
+        app.alerts.status(),
+        "Opened \"Song.ron\". This patch is from an older version and was updated. Save to keep the update."
+    );
+    assert_eq!(app.alerts.severity(), alerts::Severity::Normal);
+    assert!(app.alerts.spoken().is_some(), "a screen reader speaks it");
+
+    let app = opened(vec![kudelma_patch::UpgradeNote {
+        title: "Phase Warp",
+        label: None,
+        inside: None,
+        what: "may sound a little different.".to_string(),
+    }]);
+    assert_eq!(app.alerts.severity(), alerts::Severity::Warning);
+    assert_eq!(
+        app.alerts.status(),
+        "opened /music/Song.ron: This patch is from an older version and was updated. \
+         Phase Warp may sound a little different. Save to keep the update."
+    );
+}

@@ -977,8 +977,17 @@ impl App {
     }
 
     /// Says a patch opened: info, or a warning when it loaded differently
-    /// from how it was saved.
+    /// from how it was saved. An update that lost nothing is no fault, so it is
+    /// info, and spoken, since the patch now has a change to save
+    /// (patch-upgrades.md, What the player is told).
     pub(crate) fn say_opened(&mut self, path: &std::path::Path) {
+        if let [note @ kudelma_patch::LoadWarning::Upgraded { notes }] = self.session.document.load_notes()
+            && notes.is_empty()
+        {
+            let name = name::quoted(&files::display_name(Some(path)));
+            self.alerts.announce(format!("Opened {name}. {note}"));
+            return;
+        }
         let status = opened_status(path, self.session.document.load_notes());
         if self.session.document.load_notes().is_empty() {
             self.alerts.say(status);

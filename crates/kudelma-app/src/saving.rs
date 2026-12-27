@@ -15,6 +15,7 @@ use crate::whole_audio::Edits;
 use crate::{App, Message, alerts, files};
 use kudelma_host_desktop::audio_file::{self, Stamp};
 use kudelma_host_desktop::audio_folder::{AudioProblem, AudioStore, Plan, Ready, Saved, Work, WorkError};
+use kudelma_host_desktop::older_copy;
 use kudelma_host_desktop::patch_file::PatchFileError;
 use kudelma_patch::Patch;
 use kudelma_patch::data::name::{self, visible};
@@ -605,7 +606,18 @@ impl App {
         let path = goes.target.path.clone();
         let store = &mut self.session.audio.store;
         store.keep(files_to_keep(&mut self.session.edits.history, &self.copied, store));
-        let write = |patch: &Patch| crate::patch_file::save(patch, &path);
+        // Only the patch's own file is an older form of it.
+        let is_own = self.session.document.file() == Some(path.as_path());
+        let mut older = None;
+        let write = |patch: &Patch| {
+            if is_own {
+                older = older_copy::keep(&path).map_err(|source| PatchFileError::Io {
+                    path: path.display().to_string(),
+                    source,
+                })?;
+            }
+            crate::patch_file::save(patch, &path)
+        };
         let saved = match store.save_ready(patch.clone(), &path, ready, write) {
             Ok(saved) => saved,
             Err(error) => return self.save_failed(goes, &not_saved(&error)),
@@ -614,8 +626,11 @@ impl App {
         self.wrote(&path, goes.order);
         self.alerts.clear(alerts::Cause::File);
         self.run_files.left_behind(&saved.left_behind);
-        let short = format!("Saved {}", file_name(&path));
-        let long = format!("saved {}", visible(&path.display().to_string()));
+        let older = older.map_or_else(String::new, |older| {
+            format!(". The older file is now {}.", file_name(&older))
+        });
+        let short = format!("Saved {}{older}", file_name(&path));
+        let long = format!("saved {}{older}", visible(&path.display().to_string()));
         let waited = goes.before.is_some().then_some(long.as_str());
         self.say_saved(&short, &long, &saved, waited, false);
         self.session.audio.store.patch_saved(&patch);
@@ -680,7 +695,7 @@ impl App {
         let mut said = match (lost.is_empty(), warn) {
             (true, false) => long.to_string(),
             (true, true) => short.to_string(),
-            (false, _) => format!("{short}. {}", lost.join(" ")),
+            (false, _) => format!("{}. {}", short.trim_end_matches('.'), lost.join(" ")),
         };
         if !left.is_empty() {
             let dot = if said.ends_with('.') { "" } else { "." };
