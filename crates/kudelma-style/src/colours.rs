@@ -226,6 +226,13 @@ impl Style {
         with_alpha(self.roles.audio, self.faces.curve.fill_alpha)
     }
 
+    /// The area under a level curve: the well with the Audio colour mixed in
+    /// by `faces.level_curve.fill`. It is opaque, so its slices can overlap
+    /// and show no seams (module-faces.md, The level curve in a port row).
+    pub fn level_curve_fill(&self) -> Color {
+        mix(self.surfaces.face_well, self.roles.audio, self.faces.level_curve.fill)
+    }
+
     /// A face's band: the modulation assignment colour at
     /// `faces.band_alpha` (module-faces.md, The band; G11).
     pub const fn face_band(&self) -> Color {

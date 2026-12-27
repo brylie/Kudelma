@@ -624,7 +624,7 @@ impl WidgetView {
         }
     }
 
-    /// True for a widget the keyboard can land on: a control, or a face, a
+    /// True for a widget the keyboard can land on: a control, or most faces, a
     /// step grid, or a curve, which are focus stops though they are no
     /// controls (module-faces.md, A face as a focus stop; panel-widgets.md,
     /// rule 4). The Keys widget is one stop, with a roving key inside
@@ -632,7 +632,7 @@ impl WidgetView {
     pub fn is_focus_stop(&self) -> bool {
         !self.hidden
             && (self.is_control()
-                || self.face().is_some()
+                || self.face().is_some_and(|face| face.archetype.takes_focus())
                 || matches!(self.kind, WidgetViewKind::Grid(_) | WidgetViewKind::Curve(_))
                 || (matches!(self.kind, WidgetViewKind::Keys) && !self.inert))
     }
@@ -1646,7 +1646,7 @@ impl Scene {
     /// has none, as [`Scene::hit_at_scale`] finds no control there.
     pub(crate) fn widget_under(&self, module: u32, point: Point, steps: crate::Steps) -> Option<usize> {
         let module = self.module(module)?;
-        if steps.of(module.id) == crate::Detail::HeaderAndJacks {
+        if !steps.of(module.id).has_parts() {
             return None;
         }
         (0..module.panel.widgets.len()).find(|&i| module.widget_bounds(i).is_some_and(|b| b.contains(point)))
@@ -1759,7 +1759,7 @@ impl Scene {
                 // belong to the tile, so dragging them moves it. A tile at
                 // the header-and-jacks step draws no control, so its panel
                 // is the tile's.
-                let drawn = steps.of(module.id) != crate::Detail::HeaderAndJacks;
+                let drawn = steps.of(module.id).has_parts();
                 let control = (0..module.panel.widgets.len()).filter(|_| drawn).find(|&i| {
                     module.panel.widgets[i].is_control() && module.widget_bounds(i).is_some_and(|b| b.contains(point))
                 });
@@ -1782,7 +1782,7 @@ impl Scene {
 
     /// The topmost cable within `tolerance` of a world point, or of its
     /// stroke at `widths`, as drawn.
-    fn cable_at(
+    pub(crate) fn cable_at(
         &self,
         point: Point,
         tolerance: f32,

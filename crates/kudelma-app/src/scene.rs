@@ -1261,6 +1261,7 @@ fn set_contour_live_shape(
     let shown = match next.face.as_mut().map(|f| &mut f.picture) {
         Some(kudelma_canvas::FacePicture::Contour(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Transfer(picture)) => &mut picture.live,
+        Some(kudelma_canvas::FacePicture::LevelCurve(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Wave(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Taps(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::StateSpace(picture)) => &mut picture.live,
@@ -1409,6 +1410,7 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | kudelma_core::FaceDraw::Bar(_)
                     | kudelma_core::FaceDraw::Lamps(_)
                     | kudelma_core::FaceDraw::Fork(_)
+                    | kudelma_core::FaceDraw::LevelCurve(_)
                     | kudelma_core::FaceDraw::Voices(_)
                     | kudelma_core::FaceDraw::Parts(_)
                     | kudelma_core::FaceDraw::Fan(_)

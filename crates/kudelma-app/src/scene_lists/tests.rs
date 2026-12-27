@@ -8,7 +8,7 @@ use crate::crossings::tests::steps;
 use crate::ui_test::Ui;
 use kudelma_canvas::{CanvasEvent, SceneAction, SceneListValue, ScenePart, SceneTrack};
 use kudelma_core::{ModuleId, ParamKey, input, output, param};
-use kudelma_modules::{filter::SVF, math::CONSTANT, ui::SCENE};
+use kudelma_modules::{filter::SVF, math::CONSTANT, osc::OSCILLATOR, ui::SCENE};
 use kudelma_ui_core::{Key, Modifiers, Point};
 
 /// The list's widget on a Scene.
@@ -322,6 +322,28 @@ fn a_choice_shows_two_names_only_during_a_change() {
     play(&mut ui, 200);
     assert_eq!(shown(&ui, scene).still.there, 0);
     assert_eq!(track(&ui), SceneTrack::Rest);
+}
+
+/// A scene that changes a choice changes the icon that the choice picks, as a
+/// hand on the control does (zoom.md, rule 12).
+#[test]
+fn a_scene_swaps_the_icon_of_a_choice() {
+    let (mut ui, scene, _) = with_scene();
+    let session = &mut ui.app_mut().session;
+    let osc = session.controller.add_module(&OSCILLATOR).expect("a built-in module");
+    ui.app_mut().commit();
+    let _ = ui.redraw();
+    let shape = param!(OSCILLATOR, "shape").index();
+    ui.app_mut().set_scene_controls(scene, vec![(osc.0, shape)], true);
+    ui.app_mut().turn_param(osc.0, shape, 2.0);
+    ui.app_mut().close_slider_gesture();
+    press(&mut ui, scene, ScenePart::Store);
+    play(&mut ui, 4);
+    let icon = |ui: &Ui| ui.app().session.far.tiles.tiles[&osc.0].choice;
+    assert_eq!(icon(&ui), Some("Saw"));
+    press(&mut ui, scene, ScenePart::Letter(0));
+    play(&mut ui, 8);
+    assert_eq!(icon(&ui), Some("Sine"));
 }
 
 /// Goes to the control `widget` of `module` with the keys: Escape out of the

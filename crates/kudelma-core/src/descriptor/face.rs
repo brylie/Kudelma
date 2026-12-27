@@ -9,6 +9,7 @@ mod draw_eq;
 mod fan;
 mod fork;
 mod lamps;
+mod level_curve;
 mod notes;
 mod parts;
 mod pitch_line;
@@ -29,6 +30,7 @@ pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
 pub use fan::{FanDraw, VoiceFan};
 pub use fork::ForkDraw;
 pub use lamps::{LampCells, LampLit, LampWords, LampsDraw};
+pub use level_curve::LevelCurveDraw;
 pub use notes::{NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput};
 pub use parts::{MAX_PARTS, PartCells, PartsDraw};
 pub use pitch_line::{PitchJoin, PitchLine, PitchLineDraw, PitchLineInput};
@@ -101,6 +103,10 @@ pub enum FaceKind {
     /// can go, as a path that forks, with the way taken lit
     /// (module-faces.md, The fork form).
     Fork,
+    /// The Transfer curve archetype in its port row form: how a level sets
+    /// the loudness, beside the input it comes in at (module-faces.md, The
+    /// level curve in a port row).
+    LevelCurve,
     /// The Event lanes archetype in its voice form: a cell for each voice a
     /// module sees (module-faces.md, The voice cells).
     Voices,
@@ -165,6 +171,7 @@ impl FaceKind {
             Self::Bar => "bar",
             Self::Lamps => "lamp column",
             Self::Fork => "fork",
+            Self::LevelCurve => "level curve",
             Self::Voices => "voice cells",
             Self::Parts => "part cells",
             Self::Fan => "voice fan",
@@ -777,6 +784,10 @@ pub enum FaceDraw {
     /// row to two outputs' rows, with the way taken lit (module-faces.md,
     /// The fork form).
     Fork(ForkDraw),
+    /// How the level at an input sets the loudness, in the empty half of
+    /// that input's port row, with a dot for each voice (module-faces.md,
+    /// The level curve in a port row).
+    LevelCurve(LevelCurveDraw),
     /// A cell for each voice the module sees: which are held, and which go
     /// to its output (module-faces.md, The voice cells).
     Voices(VoicesDraw),
@@ -1278,6 +1289,22 @@ impl Default for ChainState {
 }
 
 impl FaceDraw {
+    /// True for a face the keys can land on: all but a level curve, which has
+    /// nothing for them to do that the knob under it does not
+    /// (module-faces.md, A face as a focus stop).
+    pub const fn takes_focus(&self) -> bool {
+        !matches!(self, Self::LevelCurve(_))
+    }
+
+    /// True for a face that stands on its ports' rows, so it has no width
+    /// and no height on the panel's grid.
+    pub const fn stands_on_port_rows(&self) -> bool {
+        matches!(
+            self,
+            Self::Lamps(_) | Self::Fork(_) | Self::Parts(_) | Self::LevelCurve(_)
+        )
+    }
+
     /// The face's title band, in grid units from its top: the only place a
     /// control may stand on a face, and its plot starts below it. 0 for a
     /// face with none (module-faces.md, The title band).
@@ -1297,6 +1324,7 @@ impl FaceDraw {
             | Self::Bar(_)
             | Self::Lamps(_)
             | Self::Fork(_)
+            | Self::LevelCurve(_)
             | Self::Voices(_)
             | Self::Parts(_)
             | Self::Fan(_)
@@ -1331,6 +1359,7 @@ impl FaceSpec {
             | FaceDraw::Bar(_)
             | FaceDraw::Lamps(_)
             | FaceDraw::Fork(_)
+            | FaceDraw::LevelCurve(_)
             | FaceDraw::Voices(_)
             | FaceDraw::Parts(_)
             | FaceDraw::Fan(_)
@@ -1388,6 +1417,7 @@ impl FaceSpec {
             | FaceDraw::Bar(_)
             | FaceDraw::Lamps(_)
             | FaceDraw::Fork(_)
+            | FaceDraw::LevelCurve(_)
             | FaceDraw::Voices(_)
             | FaceDraw::Parts(_)
             | FaceDraw::Fan(_)

@@ -256,10 +256,12 @@ fn holds(sheet: &Sheet, cells: &[Held<'_>]) {
 #[test]
 fn each_cell_holds_what_its_label_says() {
     use Vision::{Deuteranopia, Normal, Protanopia, Tritanopia};
-    let (wide, reduced, header) = (
+    let edges = kudelma_style::DARK.detail_zooms();
+    let (wide, reduced, far, names) = (
         kudelma_canvas::DEFAULT_ZOOM,
         kudelma_canvas::READABLE_ZOOM,
-        0.75 * kudelma_canvas::READABLE_ZOOM,
+        edges.far,
+        edges.names,
     );
     // Cutoff, Resonance, Key track, and its amount.
     let plain: &[f32] = &[1_000.0, 0.2, 0.0, 1.0];
@@ -271,7 +273,8 @@ fn each_cell_holds_what_its_label_says() {
             ("100%", 1.0, Normal, plain),
             ("Default zoom, 82%", wide, Normal, plain),
             ("Reduced, 54%", reduced, Normal, plain),
-            ("Header and jacks, 40%", header, Normal, plain),
+            ("Reduced, 34%", far, Normal, plain),
+            ("Icon and name, 22%", names, Normal, plain),
             ("Cutoff hover text", 1.0, Normal, plain),
             // The first of the longest texts, where every letter is as wide.
             (
@@ -312,7 +315,8 @@ fn each_cell_holds_what_its_label_says() {
             ("100%", 1.0, Normal, plain),
             ("Default zoom, 82%", wide, Normal, plain),
             ("Reduced, 54%", reduced, Normal, plain),
-            ("Header and jacks, 40%", header, Normal, plain),
+            ("Reduced, 34%", far, Normal, plain),
+            ("Icon and name, 22%", names, Normal, plain),
             ("Source hover text", 1.0, Normal, plain),
             // The first value that reads 100%, where every letter is as wide.
             (
@@ -614,7 +618,7 @@ fn the_number_of_cells_follows_the_modes() {
             .map_or(0, |_| module.inputs.len().saturating_sub(1));
         assert_eq!(
             sheet.cells.len(),
-            20 + 3 * handles + in_picture + chosen + cases + small + 4 * pickers + curve + marks + shown + keys + fork
+            21 + 3 * handles + in_picture + chosen + cases + small + 4 * pickers + curve + marks + shown + keys + fork
                 - left_out,
             "{}",
             module.id

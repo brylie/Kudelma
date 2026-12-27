@@ -135,8 +135,8 @@ impl App {
         match event {
             // The pane's own (`pane.rs`).
             CanvasEvent::PointerDown | CanvasEvent::Edit(_) => {}
+            CanvasEvent::Far(far) => self.far_changed(far),
             CanvasEvent::Join(join) => self.join_event(join),
-            CanvasEvent::IconsView(icons) => self.icons_view_changed(icons),
             CanvasEvent::ReadFace { module, widget } => self.read_face(module, widget),
             CanvasEvent::TypedFieldChanged => {}
             CanvasEvent::AssignDrag { from, start, at, zoom } => {
@@ -662,9 +662,6 @@ impl App {
             // Each level keeps its camera for the session.
             CanvasEvent::Camera(camera) => {
                 self.session.cameras.insert(self.session.level.clone(), camera);
-                // Icons view's map is worked out once the zoom nears the
-                // Reduced step's edge (zoom-to-icons.md).
-                self.refresh_icons();
                 // A scope's drawn size follows the zoom. The list is updated
                 // in place, so no thread restarts.
                 self.publish_watch();

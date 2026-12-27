@@ -210,7 +210,7 @@ impl CanvasModel<'_> {
                 let under = self
                     .scene
                     .module(id)
-                    .filter(|_| self.steps(state).of(id) != Detail::HeaderAndJacks)
+                    .filter(|_| self.steps(state).of(id).has_parts())
                     .and_then(|m| m.display_at(world));
                 let display = under
                     .filter(|&widget| self.has_hover_text(state, id, widget))

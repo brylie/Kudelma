@@ -19,11 +19,6 @@ crate::group! {
         least_column_gap: Spacing,
         /// From the top of one square to the top of the next below it.
         row: Size,
-        /// The extra space between two columns of icons view whose modules
-        /// stand apart on the canvas (zoom-to-icons.md, rule 2).
-        apart_column: Spacing,
-        /// The same between two rows.
-        apart_row: Spacing,
         /// The room round a name, over the box in the canvas colour that
         /// lets it read over a line.
         name_pad: Spacing,

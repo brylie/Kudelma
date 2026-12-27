@@ -82,6 +82,10 @@ impl CanvasModel<'_> {
         let Hit::Module(id) = self.hit(state, point) else {
             return None;
         };
+        // A far tile is one target (zoom.md, rule 15).
+        if self.is_far(state) {
+            return None;
+        }
         self.scene
             .module(id)
             .filter(|tile| crate::scene::grip_target(tile).is_some_and(|grip| grip.contains(point)))
@@ -147,7 +151,7 @@ impl CanvasModel<'_> {
     /// tile that draws its controls at its step.
     pub(super) fn range_ring_at(&self, state: &CanvasInput, world: Point) -> Option<(u32, usize, ControlPart)> {
         let module = self.scene.modules().iter().rev().find(|m| m.bounds().contains(world))?;
-        if self.steps(state).of(module.id) == crate::Detail::HeaderAndJacks {
+        if !self.steps(state).of(module.id).has_parts() {
             return None;
         }
         (0..module.panel.widgets.len()).find_map(|w| Some((module.id, w, self.range_ring_part(module.id, w, world)?)))

@@ -79,7 +79,7 @@ impl<'a> CanvasModel<'a> {
     pub(super) fn show_grown(&self, state: &mut CanvasInput, bounds: Rect, now: Instant, out: &mut Reaction) {
         let (key, tile) = self.grown_request;
         let new = state.grown.key.replace(key).is_some_and(|seen| seen != key);
-        let Some(tile) = tile.filter(|_| new && state.icons.is_none()) else {
+        let Some(tile) = tile.filter(|_| new) else {
             return;
         };
         if !self.reduced_motion {

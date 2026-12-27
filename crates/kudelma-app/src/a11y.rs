@@ -51,7 +51,7 @@ fn widget_key(
     let control =
         crate::surface::is_control(graph, hierarchy, tile, index) || crate::surface::is_inert(hierarchy, tile, index);
     let described = node.and_then(|node| node.descriptor.panel.widgets.get(index));
-    let face = described.is_some_and(|w| w.face_spec().is_some());
+    let face = described.and_then(|w| w.face_spec());
     let grid = described.is_some_and(|w| matches!(w.kind, kudelma_core::WidgetKind::Grid { .. }));
     let curve = described.is_some_and(|w| matches!(w.kind, kudelma_core::WidgetKind::Curve { .. }));
     let keys = described.is_some_and(|w| matches!(w.kind, kudelma_core::WidgetKind::Keys { .. }));
@@ -61,8 +61,12 @@ fn widget_key(
     let chord = described.and_then(|w| w.picks_chord());
     if let Some((_, field)) = chord {
         tree::WidgetKey::Chord(field.word())
-    } else if face {
-        tree::WidgetKey::Face
+    } else if let Some(face) = face {
+        if face.draws.takes_focus() {
+            tree::WidgetKey::Face
+        } else {
+            tree::WidgetKey::Picture
+        }
     } else if grid {
         tree::WidgetKey::Grid
     } else if curve {
@@ -345,12 +349,11 @@ impl crate::App {
         let snapshot = self.ui_snapshot();
         let ids = self.a11y_canvas_ids(&snapshot, Some(view));
         // An open list's rows are not located: a script picks by `set`.
-        let icons = self.session.icons.map.as_ref();
         crate::canvas::canvas_nodes(
             shown,
             &snapshot,
             &view,
-            icons,
+            &self.session.far.tiles,
             places.typed.as_ref(),
             None,
             &ids,
