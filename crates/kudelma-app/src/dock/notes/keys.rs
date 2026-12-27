@@ -75,7 +75,13 @@ fn message(
     if modifiers.shift {
         notes.extend(&view.selected);
     }
-    Some(Message::Select { notes, at: Some(to) })
+    // At either end the key stays on its note, which is not struck again.
+    let hear = !view.below && view.at != Some(to);
+    Some(Message::Select {
+        notes,
+        at: Some(to),
+        hear,
+    })
 }
 
 /// What a letter does with the shortcut key: selects all, copies, cuts, pastes,
@@ -85,6 +91,7 @@ fn on_the_selection(phrase: &Phrase, view: &View, letter: char) -> Option<Messag
         'a' => Message::Select {
             notes: (0..phrase.notes().len()).collect(),
             at: view.at.or_else(|| edits::in_time(phrase.notes()).first().copied()),
+            hear: false,
         },
         'c' => Message::Copy(false),
         'x' => Message::Copy(true),

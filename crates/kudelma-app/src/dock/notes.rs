@@ -95,7 +95,7 @@ impl Default for View {
             span: 8.0,
             middle: 0.0,
             rows: 1.0,
-            snap: Snap::Beat,
+            snap: Snap::default(),
             hear: true,
             follow: true,
             only_scale: false,
@@ -176,6 +176,8 @@ pub(crate) enum Message {
         notes: BTreeSet<usize>,
         /// The note the keys are on.
         at: Option<usize>,
+        /// Whether Hear plays the note `at`: the player pressed it, or came to it.
+        hear: bool,
     },
     /// The box that Shift and a drag draws has these notes selected now. The
     /// view stays where it is under it.
@@ -350,6 +352,7 @@ impl Editor for NoteEditor {
             Message::Select {
                 notes: BTreeSet::from([note]),
                 at: Some(note),
+                hear: false,
             },
         );
         true
@@ -533,6 +536,7 @@ impl App {
             Message::Snap(at) => {
                 if let Some(snap) = Snap::ALL.get(at) {
                     self.session.dock.notes.snap = *snap;
+                    self.keep_editor(|editor| editor.snap = snap.label().into());
                 }
             }
             Message::Hear => {
@@ -546,7 +550,7 @@ impl App {
             }
             Message::Page => self.turn_the_page(),
             Message::Look(from) => self.look_from(&phrase, from),
-            Message::Select { notes, at } => {
+            Message::Select { notes, at, hear } => {
                 let view = &mut self.session.dock.notes;
                 view.selected = notes;
                 view.kept.clear();
@@ -555,6 +559,8 @@ impl App {
                 self.arrow_event(ArrowEvent::End);
                 self.show_note();
                 self.hint_at_the_pane();
+                let pressed = at.filter(|_| hear).and_then(|at| phrase.notes().get(at));
+                self.hear(&phrase, pressed.copied());
             }
             Message::Boxed(notes) => {
                 self.arrow_event(ArrowEvent::End);

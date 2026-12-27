@@ -10,6 +10,7 @@
 //! the screen reader's words are built from the app. Its one custom element
 //! holds only the gesture in flight.
 
+use crate::preferences::NoteEditorPrefs;
 use crate::{App, Message as AppMessage, style};
 use kudelma_ui::access::{Access, Action, Role, Value};
 use kudelma_ui::paint::TextPainter;
@@ -135,6 +136,8 @@ pub(crate) enum Message {
     Close,
     /// Escape: the focus goes to the canvas, and the dock stays open.
     Leave,
+    /// The height it has now is the one to keep: a drag ended, or a key set it.
+    HeightSet,
     /// Put its top edge here, as its height.
     Height(f32),
     /// Move the focus along the title bar, backwards when true.
@@ -158,6 +161,19 @@ pub(crate) struct Dock {
     pub(crate) notes: notes::View,
     /// The part of the title bar that Tab comes back to.
     title: Option<UiId>,
+}
+
+impl Dock {
+    /// The dock of a patch that opens: closed, with the height and the Snap that the
+    /// player left it with.
+    pub(crate) fn as_left(editor: &NoteEditorPrefs) -> Self {
+        let mut dock = Self {
+            height: editor.height.map(|height| height as f32),
+            ..Self::default()
+        };
+        dock.notes.snap = notes::Snap::named(&editor.snap).unwrap_or_default();
+        dock
+    }
 }
 
 /// What the dock's panel is built from.
@@ -393,6 +409,17 @@ impl App {
         (modifiers.none() && self.dock_title_stops().contains(id)).then_some(AppMessage::Dock(Message::Along(back)))
     }
 
+    /// Keeps how the editor is set, in the preferences of this machine.
+    pub(crate) fn keep_editor(&mut self, set: impl FnOnce(&mut NoteEditorPrefs)) {
+        let mut preferences = self.rig.store.saved().clone();
+        set(&mut preferences.note_editor);
+        if preferences != *self.rig.store.saved()
+            && let Err(error) = self.rig.store.save(preferences)
+        {
+            self.alerts.warn(error);
+        }
+    }
+
     /// Carries out a message of the dock's.
     pub(crate) fn dock_message(&mut self, message: Message) {
         match message {
@@ -406,6 +433,10 @@ impl App {
             Message::Height(height) => {
                 let (least, most) = self.dock_range();
                 self.session.dock.height = Some(height.clamp(least, most));
+            }
+            Message::HeightSet => {
+                let height = self.session.dock.height.map(|height| height.round() as u32);
+                self.keep_editor(|editor| editor.height = height);
             }
             Message::Along(back) => self.along_the_title(back),
             Message::Bars(below) => {

@@ -273,6 +273,7 @@ fn the_row_says_how_many_notes_are_selected() {
     let both = crate::dock::notes::Message::Select {
         notes: [0, 1].into(),
         at: Some(0),
+        hear: false,
     };
     ui.send(crate::Message::Dock(crate::dock::Message::Notes(both)));
     let _ = ui.redraw();

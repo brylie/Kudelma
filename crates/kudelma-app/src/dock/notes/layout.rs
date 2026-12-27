@@ -19,13 +19,14 @@ const PAST: f32 = 4.0;
 
 /// The step that a drawn or moved note goes by (note-editor.md; the same list
 /// as the automation lanes').
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) enum Snap {
     /// Any time.
     Off,
     /// A bar of the time signature.
     Bar,
     /// A beat of the time signature.
+    #[default]
     Beat,
     /// A note length: its label, and its share of a quarter note over 12.
     Length(&'static str, u8),
@@ -57,6 +58,11 @@ impl Snap {
             Self::Beat => "Beat",
             Self::Length(label, _) => label,
         }
+    }
+
+    /// The choice with this label, as the preferences file names it.
+    pub(crate) fn named(label: &str) -> Option<Self> {
+        Self::ALL.iter().copied().find(|snap| snap.label() == label)
     }
 
     /// Its place in the list.

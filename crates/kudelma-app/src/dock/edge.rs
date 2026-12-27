@@ -46,7 +46,9 @@ impl Custom<App> for Edge {
                 _ => Used::No,
             },
             CustomEvent::Pointer(PointerEvent::Released(PointerButton::Left)) => {
-                self.drag = None;
+                if self.drag.take().is_some() {
+                    out.send(AppMessage::Dock(Message::HeightSet));
+                }
                 Used::Yes
             }
             CustomEvent::CaptureLost => {
@@ -64,6 +66,7 @@ impl Custom<App> for Edge {
                     return Used::No;
                 };
                 height(to);
+                out.send(AppMessage::Dock(Message::HeightSet));
                 Used::Yes
             }
             _ => Used::No,
@@ -90,6 +93,7 @@ impl Custom<App> for Edge {
             return false;
         };
         out.send(AppMessage::Dock(Message::Height(height)));
+        out.send(AppMessage::Dock(Message::HeightSet));
         true
     }
 

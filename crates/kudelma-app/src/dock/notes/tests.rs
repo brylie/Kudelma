@@ -489,12 +489,98 @@ fn hear_plays_a_drawn_and_a_moved_note() {
     assert!(!sounds(&mut ui), "it ends by itself");
     pause(&mut ui);
     let (from, later) = (at(&mut ui, 2.4, 3.0), at(&mut ui, 4.4, 3.0));
-    drag(&mut ui, from, later);
+    let _ = ui.move_to(from);
+    let _ = ui.press();
+    assert!(sounds(&mut ui), "the press");
+    ui.app_mut().run_engine(24_000);
+    let _ = ui.move_to(later);
     assert!(!sounds(&mut ui), "a move in time");
+    let _ = ui.release();
     pause(&mut ui);
     let (from, higher) = (at(&mut ui, 4.4, 3.0), at(&mut ui, 4.4, 5.0));
-    drag(&mut ui, from, higher);
+    let _ = ui.move_to(from);
+    let _ = ui.press();
+    ui.app_mut().run_engine(24_000);
+    let _ = ui.move_to(higher);
     assert!(sounds(&mut ui), "a move to another row");
+    let _ = ui.release();
+}
+
+/// Whether a note began since the last look, once it has ended again.
+fn struck(ui: &mut Ui) -> bool {
+    let _ = ui.redraw();
+    let struck = sounds(ui);
+    ui.app_mut().run_engine(24_000);
+    assert!(!sounds(ui), "it ends by itself");
+    struck
+}
+
+/// A press on a note plays it, also when it is selected already, so a player can
+/// click through a melody. Shift and a click plays the note it adds and not the one
+/// it takes away. A press on a velocity bar plays nothing.
+#[test]
+fn a_press_on_a_note_plays_it() {
+    let mut ui = stopped(vec![note(0.0, 0.0, 1.0), note(4.0, 2.0, 1.0)]);
+    let (one, two) = (at(&mut ui, 0.4, 0.0), at(&mut ui, 2.4, 4.0));
+    let before = phrase(&ui);
+    for place in [two, one, one] {
+        click(&mut ui, place);
+        assert!(struck(&mut ui), "a press");
+        pause(&mut ui);
+    }
+    let shift = |ui: &mut Ui, place: Point| {
+        let _ = ui.hold(Modifiers::SHIFT);
+        click(ui, place);
+        let _ = ui.hold(Modifiers::NONE);
+    };
+    shift(&mut ui, two);
+    assert!(struck(&mut ui), "Shift adds it");
+    shift(&mut ui, two);
+    assert!(!struck(&mut ui), "Shift takes it away");
+    let bar = head(&mut ui, 1);
+    click(&mut ui, bar);
+    assert!(!struck(&mut ui), "a velocity bar");
+    assert_eq!(phrase(&ui), before, "no note moved");
+}
+
+/// A box and Select all choose many notes at once, so they play none.
+#[test]
+fn a_box_and_select_all_play_nothing() {
+    let mut ui = stopped(vec![note(0.0, 0.0, 1.0), note(4.0, 2.0, 1.0)]);
+    let (from, to) = (at(&mut ui, 1.5, 2.0), at(&mut ui, 4.5, 6.0));
+    let _ = ui.hold(Modifiers::SHIFT);
+    let _ = ui.move_to(from);
+    let _ = ui.press();
+    let _ = ui.move_to(to);
+    assert!(!struck(&mut ui), "a box");
+    let _ = ui.release();
+    let _ = ui.hold(Modifiers::NONE);
+    assert!(ui.app().session.dock.notes.selected.contains(&1));
+    let _ = ui.tap(Key::Character('a'), Modifiers::platform_shortcut());
+    assert_eq!(ui.app().session.dock.notes.selected, [0, 1].into());
+    assert!(!struck(&mut ui), "Select all");
+}
+
+/// The arrows play the note they come to, along the phrase and in a chord. At the
+/// end of the phrase they stay on their note, and it is not struck again.
+#[test]
+fn the_arrows_play_the_note_they_reach() {
+    let mut ui = stopped(vec![note(0.0, 0.0, 1.0), note(4.0, 0.0, 1.0), note(7.0, 2.0, 1.0)]);
+    let _ = ui.tap(Key::Home, Modifiers::NONE);
+    let _ = struck(&mut ui);
+    let first = ui.app().session.dock.notes.at;
+    for (key, plays) in [
+        (Key::Up, true),
+        (Key::Down, true),
+        (Key::Right, true),
+        (Key::Right, true),
+        (Key::Right, false),
+        (Key::Left, true),
+    ] {
+        let _ = ui.tap(key, Modifiers::NONE);
+        assert_eq!(struck(&mut ui), plays, "{key:?}");
+    }
+    assert_ne!(ui.app().session.dock.notes.at, first);
 }
 
 /// The keys sound a note as the pointer does: as `+` adds it, and as Up moves
