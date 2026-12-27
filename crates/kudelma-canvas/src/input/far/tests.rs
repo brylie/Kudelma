@@ -253,6 +253,29 @@ fn f_goes_back_to_the_view_before() {
     assert_eq!(state.camera, whole, "the view moved, so F fits again");
 }
 
+/// F in a new patch or on a new level fits it, also where its whole view is
+/// the one that the last patch had (rule 4).
+#[test]
+fn f_never_goes_back_to_another_patch() {
+    let (scene, none) = (scene(), BTreeSet::new());
+    let (f, now) = (key(Key::Character('f')), Instant::now());
+    for next in [
+        CanvasModel::new(&scene, &none).frame_key(7),
+        CanvasModel::new(&scene, &none).level(7, None),
+    ] {
+        let model = CanvasModel::new(&scene, &none);
+        let mut state = CanvasInput::default();
+        send(&model, &mut state, &Event::Redraw, None, now);
+        send(&model, &mut state, &wheel(3.0), Some(Point::ORIGIN), now);
+        send(&model, &mut state, &f, None, now);
+        let whole = state.camera;
+        send(&next, &mut state, &Event::Redraw, None, now);
+        send(&next, &mut state, &f, None, now);
+        let fitted = state.camera;
+        assert_eq!(fitted, whole, "the whole of the new one");
+    }
+}
+
 /// Every pointer gesture does the same in all three steps: a drag on a tile
 /// moves it, a drag on empty canvas selects, a right-drag pans, and a
 /// right-click opens the tile's menu (rule 14).
@@ -652,4 +675,78 @@ fn a_far_name_wraps_at_its_words() {
     assert_eq!(parts, ["Cross-", "modulated", "pair"], "a hyphen is a place to break");
     assert_eq!(join_name(&parts), "Cross-modulated pair");
     assert_eq!(wrap_name("Multi-Lane", 500.0, 12.0), ["Multi-Lane"]);
+}
+
+/// A name that has more lines than its tile has room for is cut with "…",
+/// and never reaches past the tile, where another one may stand (rule 9).
+#[test]
+fn a_far_name_too_high_for_its_tile_is_cut() {
+    let far = &DARK.canvas.far;
+    let name = FarName::new("Depth and Offset", 36.0, far.name, far);
+    assert_eq!(name.lines.len(), 3);
+    for (high, lines) in [(7.0, 1), (12.0, 1), (24.0, 2), (40.0, 3)] {
+        let shown = name.clone().shrunk(Size::new(36.0, high), far);
+        assert_eq!(shown.lines.len(), lines, "{shown:?} in {high}");
+        assert_eq!(shown.lines.last().is_some_and(|line| line.ends_with('…')), lines < 3);
+        assert!(shown.wide <= 36.0 && (lines == 1 || shown.high <= high), "{shown:?}");
+    }
+    assert!(FarName::default().shrunk(Size::new(36.0, 7.0), far).lines.is_empty());
+}
+
+/// A name under a tile that is just out of view is drawn where it reaches
+/// into the view, at a side too (rule 9).
+#[test]
+fn a_far_name_shows_though_its_tile_is_out_of_view() {
+    let mut tile = module(1, 0.0, 0.0);
+    tile.title = "Synchronisation".into();
+    let scene = Scene::new(vec![tile], Vec::new());
+    let none = BTreeSet::new();
+    let model = CanvasModel::new(&scene, &none);
+    let mut state = at_zoom(&scene, DARK.detail_zooms().names);
+    let place = &model.far_places(state.camera)[0];
+    let right = state
+        .camera
+        .to_screen(Point::new(scene.modules()[0].bounds().width, 0.0))
+        .x;
+    assert!(
+        place.under && place.name.x + place.name.width > right + 4.0,
+        "{place:?}"
+    );
+    // The tile ends 2 px left of the view.
+    state.camera.origin.x = scene.modules()[0].bounds().width + 2.0 / state.camera.zoom;
+    let mut recorder = kudelma_ui::paint::testing::Recorder::default();
+    model.paint_far(&state, bounds(), &mut recorder);
+    let words: Vec<&str> = recorder.painted.iter().filter_map(|piece| piece.as_text()).collect();
+    assert_eq!(words, ["Synchronisation"]);
+    // Far past the name, nothing is.
+    state.camera.origin.x += 400.0 / state.camera.zoom;
+    let mut recorder = kudelma_ui::paint::testing::Recorder::default();
+    model.paint_far(&state, bounds(), &mut recorder);
+    assert!(recorder.painted.is_empty());
+}
+
+/// A measuring run at a zoom that was asked for pans and keeps that zoom,
+/// so its numbers are of one level of detail. Without one the zoom swings.
+#[test]
+fn a_measured_zoom_stays() {
+    let scene = Scene::new(vec![module(1, 0.0, 0.0), module(2, 400.0, 0.0)], Vec::new());
+    let none = BTreeSet::new();
+    let at = |now: Instant| Moment {
+        now,
+        pointer: None,
+        bounds: bounds(),
+    };
+    for zoom in [Some(0.36), None] {
+        let model = CanvasModel::new(&scene, &none)
+            .animate(true)
+            .opening(Opening::At { zoom, centre: None });
+        let mut input = CanvasInput::default();
+        let start = Instant::now();
+        let _ = input.handle(&model, &Event::Redraw, at(start));
+        let base = input.camera;
+        let later = start + std::time::Duration::from_secs(2);
+        let _ = input.animation_frame(&model, at(later));
+        assert_ne!(input.camera.origin, base.origin, "it pans");
+        assert_eq!(input.camera.zoom == base.zoom, zoom.is_some());
+    }
 }

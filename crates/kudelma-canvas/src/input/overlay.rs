@@ -740,8 +740,11 @@ impl CanvasModel<'_> {
         // The tile the keyboard reached: the focus ring outside its white
         // edge, with the gap between, unless a part of it has the focus
         // (one ring at a time).
+        // Far out, the tile of a port that the keys follow has the focus,
+        // and it need not be selected.
+        let far = detail(state.camera.zoom) == Detail::Far;
         if let Some(id) = self.focused_tile
-            && self.selection.contains(&id)
+            && (far || self.selection.contains(&id))
             && state.focus.control().is_none_or(|(module, _)| module != id)
             && let Some(module) = self.scene.module(id)
         {

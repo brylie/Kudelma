@@ -417,10 +417,19 @@ impl CanvasModel<'_> {
         let far = &self.style.canvas.far;
         for module in self.scene.modules() {
             let tile = module.bounds();
-            // A name can stand under its tile, so a tile just out of view
-            // may still have words in it.
-            let reach = NAME_LINES as f32 * far.name_line / camera.zoom;
-            let seen = Rect::new(tile.position(), Size::new(tile.width, tile.height + reach));
+            // A name can stand under its tile, and be wider than it, so a
+            // tile just out of view may still have words in it. No name is
+            // wider than it is on one line.
+            let entry = self.far.and_then(|tiles| tiles.tiles.get(&module.id));
+            let name = entry.map_or(module.title.as_str(), |tile| tile.name.as_str());
+            let pad = far.box_pad / camera.zoom;
+            let wide = text_width(name, far.name) / camera.zoom + 2.0 * pad;
+            let side = ((wide - tile.width) / 2.0).max(0.0);
+            let below = NAME_LINES as f32 * far.name_line / camera.zoom + pad;
+            let seen = Rect::new(
+                tile.position() - Vector::new(side, 0.0),
+                Size::new(tile.width + 2.0 * side, tile.height + below),
+            );
             if !seen.intersects(visible) {
                 continue;
             }
@@ -580,14 +589,30 @@ impl FarName {
     }
 
     /// The name at the largest size at which it stays in `room`, down to
-    /// `canvas.far.name_least`, where a line that is still too long is cut
-    /// with "…".
+    /// `canvas.far.name_least`. There the lines that the room has no height
+    /// for are left out, but for the first, and a line that goes on or is
+    /// still too long is cut with "…".
     fn shrunk(self, room: Size, far: &kudelma_style::Far) -> Self {
         let name = join_name(&self.lines);
         let mut shown = self;
         while !shown.fits(room) && shown.size > far.name_least {
             let size = (shown.size - 0.5).max(far.name_least);
             shown = Self::new(&name, room.width, size, far);
+        }
+        if shown.lines.is_empty() {
+            return shown;
+        }
+        let line_high = shown.high / shown.lines.len() as f32;
+        let count = ((room.height / line_high) as usize).clamp(1, shown.lines.len());
+        if count < shown.lines.len() {
+            // The last line takes the rest of the name, and so is cut.
+            let rest = join_name(&shown.lines.split_off(count - 1));
+            shown
+                .lines
+                .push(crate::scene::fit_label(&rest, room.width, shown.size).into_owned());
+            shown.high = count as f32 * line_high;
+            let wide = shown.lines.iter().map(|line| text_width(line, shown.size));
+            shown.wide = wide.fold(0.0, f32::max);
         }
         if shown.wide > room.width {
             for line in &mut shown.lines {

@@ -312,6 +312,7 @@ fn a_focused_port_gives_its_focus_to_the_tile() {
         index: 0,
     };
     ui.app_mut().focus_canvas_port(port);
+    ui.app_mut().focus_by_key = true;
     let _ = ui.redraw();
     let on_port = ui
         .a11y_tree()
@@ -329,6 +330,9 @@ fn a_focused_port_gives_its_focus_to_the_tile() {
         Some(&tile_node),
         "the tile has the focus"
     );
+    // So the tile has the ring and the name too (rule 13).
+    assert_eq!(ui.app().focused_tile(), Some(module));
+    assert_eq!(ui.app().focused_port(), None);
 
     ui.zoom_canvas(1.0);
     assert!(!ui.app().session.far.shown, "working tiles are back");

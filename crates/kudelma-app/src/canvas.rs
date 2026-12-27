@@ -931,8 +931,15 @@ impl App {
     /// last input that moved the focus or the selection was a key or a
     /// screen reader, the canvas holds the runtime's focus, and no port of
     /// it is followed. A control on it that has the focus takes the ring
-    /// itself (one ring at a time), which the canvas sees.
+    /// itself (one ring at a time), which the canvas sees. In the far steps,
+    /// which draw no port, the tile of the followed port has the focus
+    /// (zoom.md, rule 13).
     pub(crate) fn focused_tile(&self) -> Option<u32> {
+        if self.session.far.shown
+            && let Some(port) = self.session.outline.focus_port
+        {
+            return (self.focus_by_key && self.canvas_has_focus()).then_some(port.module);
+        }
         let mut selected = self.session.selection.iter();
         let (Some(&tile), None) = (selected.next(), selected.next()) else {
             return None;
@@ -943,10 +950,11 @@ impl App {
 
     /// The port the keys follow, whose row draws the focus ring: on the
     /// same terms as [`App::focused_tile`], the last move was by key and
-    /// the canvas holds the runtime's focus (visual-system.md, Jacks).
+    /// the canvas holds the runtime's focus (visual-system.md, Jacks). None
+    /// in the far steps, where its tile has the focus.
     pub(crate) fn focused_port(&self) -> Option<kudelma_canvas::PortRef> {
         let port = self.session.outline.focus_port?;
-        (self.focus_by_key && self.canvas_has_focus()).then_some(port)
+        (!self.session.far.shown && self.focus_by_key && self.canvas_has_focus()).then_some(port)
     }
 
     /// The tile the canvas draws at Full at every zoom: the one the keyboard
