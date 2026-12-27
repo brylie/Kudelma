@@ -341,3 +341,44 @@ fn a_chosen_instrument_tells_its_ring_time() {
     let real = Instrument::SingingBowl.rings_for(pitch::to_hz(0.0));
     assert!((values[1] - real).abs() < 1e-3, "{}", values[1]);
 }
+
+/// How the face draws the bar of `instrument`.
+fn drawn(instrument: Instrument) -> StruckBar {
+    look(instrument, 1.0)
+}
+
+/// The arch is deepest where the second mode is two octaves up, shallow where
+/// it is lower, and there is none where the mode is that of a plain bar.
+#[test]
+fn the_arch_follows_the_second_mode() {
+    let depth = |instrument| drawn(instrument).arch;
+    assert_eq!(depth(Instrument::Marimba), 68);
+    assert_eq!(depth(Instrument::Vibraphone), 68);
+    assert_eq!(depth(Instrument::Xylophone), 13);
+    assert_eq!(depth(Instrument::Glockenspiel), 0);
+    assert_eq!(depth(Instrument::Celesta), 0);
+}
+
+/// No two instruments of Bars look the same, a tube stands under exactly those
+/// that Resonator works on, and its disc is as open as Resonator says.
+#[test]
+fn every_bar_has_its_own_look() {
+    let mut seen = Vec::new();
+    for (index, &instrument) in BAR_INSTRUMENTS.iter().enumerate() {
+        let mut params: Vec<f32> = BARS.params.iter().map(|spec| spec.default).collect();
+        params[Bar::INSTRUMENT] = index as f32;
+        params[Bar::THIRD] = 0.3;
+        let shape = bar_body(&params);
+        assert!(!seen.contains(&shape), "{instrument:?}");
+        seen.push(shape);
+        let open = match shape {
+            BodyShape::Struck(StruckBar {
+                under: UnderBar::Tube { open, .. },
+                ..
+            }) => Some(open),
+            _ => None,
+        };
+        let tube = TUBES.contains(&(index as u32));
+        assert_eq!(open, tube.then_some(30), "{instrument:?}");
+    }
+}

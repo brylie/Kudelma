@@ -672,6 +672,41 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "where the hand's way lies under a shell, as a share of the plot: the picture's own shape, not a size in px",
     ),
     behaviour(
+        "crates/kudelma-canvas/src/face/body/bar.rs",
+        "LINE",
+        "where a struck bar lies in its plot, as a share: the picture's shape",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/body/bar.rs",
+        "REACH",
+        "the widest swing as a share of the plot: what the picture means",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/body/bar.rs",
+        "FULL",
+        "how an arch rises along a bar: the picture's shape",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/body/bar.rs",
+        "APART",
+        "how far under a bar its tube stands, as a share of the plot: the picture's shape",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/body/bar.rs",
+        "DISC_TALL",
+        "how round a tube's disc looks from the side: the picture's shape",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/mallet.rs",
+        "SINKS_MOST",
+        "how much of a thin bar a head may cover, as a share: the picture's shape",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/module_sheet/cases/struck.rs",
+        "STROKE",
+        "how long a sheet's drum plays, in seconds, to show it just after a stroke",
+    ),
+    behaviour(
         "crates/kudelma-canvas/src/face/bells.rs",
         "BODY",
         "the share of a bell's plot its body takes: the picture's own shape, not a size in px",

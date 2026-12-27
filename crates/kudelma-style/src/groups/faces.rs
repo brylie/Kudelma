@@ -460,6 +460,17 @@ crate::group! {
         /// share of `surfaces.text_dim`: 3:1 or more on the well, so every
         /// state of the ring reads. The hardest shows it whole.
         mallet: Ratio,
+        /// A wooden bar's fill: decoration, as its outline is `text`.
+        wood: Colour,
+        /// The radius of a mallet's head: the softest's, then the hardest's.
+        head: [Size; 2],
+        /// How full the softest head is, as a share of `surfaces.text_dim`:
+        /// decoration, as its edge shows whole. The hardest is all `text`.
+        head_soft: Ratio,
+        /// A mallet's stick, and a bar's tube, disc, and supports.
+        stick: Stroke,
+        /// How long a stick is beside a bar, from its head.
+        stick_long: Size,
     }
 }
 
