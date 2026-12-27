@@ -2,18 +2,22 @@
 
 use super::*;
 
-/// Sets a level curve's picture, its words, and each voice's level. The
-/// dashed curve is set before it, and kept; the levels and the words' last
+/// Sets a level curve's dashed curve at the modulated values, then its
+/// picture, which keeps that curve, its words, and each voice's level. The
+/// levels and the words' last
 /// sentence are live values (module-faces.md, The level curve in a port
 /// row).
 pub(super) fn fill(
     values: &mut PanelValues,
-    (controller, hierarchy): (&Controller, &Hierarchy),
+    hierarchy: &Hierarchy,
     (id, node, index, face): (ModuleId, &Node, usize, &kudelma_core::FaceSpec),
-    draw: &kudelma_core::LevelCurveDraw,
-    readings: &crate::faces::FaceReadings,
+    (draw, readings): (&kudelma_core::LevelCurveDraw, &crate::faces::FaceReadings),
+    modulation: (&Controller, &Reaches, &mut LiveSource<'_>),
 ) {
     use crate::faces::level_curve;
+    let controller = modulation.0;
+    let points = |live: &[f32]| level_curve::live_points(draw, &node.params, live);
+    dashed_curve(values, hierarchy, (id, node, index), modulation, points, true);
     let mut face_value = level_curve::value(node.descriptor, face, draw, node);
     let shown = values.get(id.0, index).and_then(|value| value.face.as_ref());
     if let (Some(kudelma_canvas::FacePicture::LevelCurve(old)), kudelma_canvas::FacePicture::LevelCurve(new)) =

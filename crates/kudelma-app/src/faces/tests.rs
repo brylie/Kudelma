@@ -503,6 +503,22 @@ fn s_reads_a_face_once_per_press_into_the_status_line() {
     assert!(status_nodes(&mut ui).is_empty());
 }
 
+/// Where [`every_built_in_face_is_at_least_its_minimum_size`] counts a kind
+/// that stands on its ports' rows and has no panel size to check: a lamp
+/// column, whose cells fit their rows, a fork, between its ports' labels, part
+/// cells, beside their parts' rows, and a level curve, whose room the canvas
+/// checks (module-faces.md, The lamp column, The fork form, The part cells, The
+/// level curve in a port row).
+fn port_row_kind(kind: kudelma_core::FaceKind) -> Option<usize> {
+    match kind {
+        kudelma_core::FaceKind::Lamps => Some(11),
+        kudelma_core::FaceKind::Fork => Some(22),
+        kudelma_core::FaceKind::Parts => Some(23),
+        kudelma_core::FaceKind::LevelCurve => Some(25),
+        _ => None,
+    }
+}
+
 /// Every built-in face's area at 100% zoom is at least its kind's minimum
 /// size, a number line's under its row of notes, and a taps face on its
 /// own panel at least the size that shows its readouts, and a chain face
@@ -524,29 +540,8 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         let Some((index, face)) = d.face() else { continue };
         let widget = &d.panel.widgets[index];
         let (w, h) = d.widget_size(widget);
-        // A lamp column stands on its ports' rows, with no panel size: each
-        // cell fits its row, checked once above (module-faces.md, The lamp
-        // column).
-        if face.kind == kudelma_core::FaceKind::Lamps {
-            faces[11] += 1;
-            continue;
-        }
-        // So does a fork, between its ports' labels (module-faces.md, The
-        // fork form).
-        if face.kind == kudelma_core::FaceKind::Fork {
-            faces[22] += 1;
-            continue;
-        }
-        // And part cells, beside their parts' rows (module-faces.md, The
-        // part cells).
-        if face.kind == kudelma_core::FaceKind::Parts {
-            faces[23] += 1;
-            continue;
-        }
-        // And a level curve, in its port's row: the canvas checks its room
-        // (module-faces.md, The level curve in a port row).
-        if face.kind == kudelma_core::FaceKind::LevelCurve {
-            faces[25] += 1;
+        if let Some(kind) = port_row_kind(face.kind) {
+            faces[kind] += 1;
             continue;
         }
         let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
