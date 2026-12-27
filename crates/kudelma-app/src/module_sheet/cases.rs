@@ -240,16 +240,18 @@ impl Case {
 
 mod modulation;
 mod read_outs;
+mod systems;
 
 use Set::{Choice, Number};
 use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
     acoustic, chaos, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, mix,
-    note, osc, phase, pitch, rand, route, seq, time, transport, voice,
+    note, osc, phase, phys, pitch, rand, route, seq, time, transport, voice,
 };
 use modulation::{FUNCTION_GENERATOR, RANDOM};
 use read_outs::{RESONANT_BODY, STUTTER};
+use systems::{BOUNCE, FRACTAL_NOISE, WANDERING_PARTICLE};
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
 /// taps face, Acceptance criteria).
@@ -821,9 +823,12 @@ const REMAP: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 73] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 76] = [
     (&env::FUNCTION_GENERATOR, FUNCTION_GENERATOR),
     (&rand::RANDOM, RANDOM),
+    (&phys::BOUNCE, BOUNCE),
+    (&phys::BROWNIAN, WANDERING_PARTICLE),
+    (&rand::FRACTAL_NOISE, FRACTAL_NOISE),
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),

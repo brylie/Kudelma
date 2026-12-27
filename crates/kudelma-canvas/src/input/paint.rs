@@ -639,9 +639,11 @@ impl CanvasModel<'_> {
                 crate::face::FacePicture::Stems(picture) => {
                     self.paint_beside_readout(&picture.beside, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
+                crate::face::FacePicture::StateSpace(picture) => {
+                    self.paint_time_marks(&picture.marks, &layout, (label_px, zoom, clip), to_screen, painter);
+                }
                 crate::face::FacePicture::Response
                 | crate::face::FacePicture::Rows(_)
-                | crate::face::FacePicture::StateSpace(_)
                 | crate::face::FacePicture::Splits(_)
                 | crate::face::FacePicture::Fork(_) => {}
             }

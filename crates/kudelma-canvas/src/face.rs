@@ -220,6 +220,9 @@ pub enum Archetype {
         signal: kudelma_style::SignalRole,
         /// How its path is drawn.
         path: state_space::PathForm,
+        /// True with time across: its plot is then not square, and a row
+        /// under it says where its ends are.
+        timed: bool,
     },
     /// The values a system settles on, at every setting of one control
     /// (module-faces.md, The split picture).

@@ -101,8 +101,9 @@ impl FaceLayout {
             }
         }
         // A state space's two coordinates share one scale, so it is square,
-        // in the middle of its room (module-faces.md, The shape form).
-        if matches!(face.archetype, Archetype::StateSpace { .. }) {
+        // in the middle of its room (module-faces.md, The shape form). Time
+        // across has a scale of its own.
+        if matches!(face.archetype, Archetype::StateSpace { timed: false, .. }) {
             layout.plot = crate::trace::square_in(layout.plot);
         }
         // A transfer plot is read by its slopes, so it is square: the same

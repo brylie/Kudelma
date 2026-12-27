@@ -7,6 +7,39 @@ use kudelma_ui::paint::{Align, TextPainter};
 use kudelma_ui_core::{Point, Rect};
 
 impl CanvasModel<'_> {
+    /// The words under a picture with time across, dim: its two ends at the
+    /// ends of the row, and now under its line (module-faces.md, The shape
+    /// form, Time across).
+    pub(super) fn paint_time_marks(
+        &self,
+        marks: &[(String, f32)],
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let Some(row) = layout.readouts else {
+            return;
+        };
+        for (text, place) in marks {
+            let align = match *place {
+                ..=0.0 => Align::Left,
+                1.0.. => Align::Right,
+                _ => Align::Center,
+            };
+            let x = layout.plot.x + place * layout.plot.width;
+            painter.text(&one_line(
+                text,
+                label_px,
+                row.width * zoom,
+                align,
+                to_screen(Point::new(x, row.center_y())),
+                self.style.surfaces.text_dim,
+                clip,
+            ));
+        }
+    }
+
     /// A waveform face's words, dim, in the row under the picture: where a
     /// slow cycle is now or the module's own readout at the left, and its
     /// voices' notes or its table at the right (module-faces.md, The Waveform face, The row of words).

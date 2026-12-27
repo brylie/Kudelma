@@ -246,14 +246,16 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         // Neither has readouts: the controls under it show every value
         // (module-faces.md, The shape form, The split picture).
         FaceDraw::Splits(_) => (kudelma_canvas::Archetype::Splits, 0),
-        // No readouts: the controls under it show every value
-        // (module-faces.md, The shape form).
+        // No readouts: the controls under it show every value. With time
+        // across it has one row, for its ends (module-faces.md, The shape
+        // form, Time across).
         FaceDraw::StateSpace(draw) => (
             kudelma_canvas::Archetype::StateSpace {
                 signal: state_space::signal(d, &draw.view_at(values)),
                 path: state_space::form(draw.view_at(values).path),
+                timed: draw.time.is_some(),
             },
-            0,
+            u8::from(draw.time.is_some()),
         ),
         // One row: the slice's length, and what the module does
         // (module-faces.md, The slice form).
@@ -711,7 +713,7 @@ pub(crate) fn value<'c>(
         FaceDraw::Notes(_) => return notes::value(d, face, node, &notes::Around::plain(tempo, sample_rate), None),
         FaceDraw::Splits(draw) => return splits::value(d, face, &draw, node),
         FaceDraw::StateSpace(draw) => {
-            return state_space::value(d, face, &draw, node, value_key(d, node, sample_rate, patched));
+            return state_space::value(d, face, &draw, node, (value_key(d, node, sample_rate, patched), None));
         }
         FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {}
     }

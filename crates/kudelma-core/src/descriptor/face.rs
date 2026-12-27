@@ -43,7 +43,7 @@ pub use split::SplitDraw;
 pub use splits::{SplitDots, SplitsDraw};
 pub use state::{
     ImageView, STATE_PATH_POINTS, STATE_PATH_STEP, StateArms, StateDraw, StateHandle, StateImage, StateLive, StateLook,
-    StateNow, StatePath, StatePlace, StateRule, StateRun, StateShape, StateView,
+    StateNow, StatePath, StatePlace, StateRule, StateRun, StateShape, StateTime, StateView,
 };
 pub use stems::{MAX_TONES, StemTones, StemsDraw, StemsState, Tone};
 pub use sweep::SweepDraw;

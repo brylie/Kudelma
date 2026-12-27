@@ -261,7 +261,7 @@ pub use descriptor::{PitchJoin, PitchLine, PitchLineDraw, PitchLineInput};
 pub use descriptor::{SLICE_AFTER, SLICE_BEFORE, SLICE_COLUMNS, SLICE_SCALES, SliceDraw, SliceMode, SliceState};
 pub use descriptor::{Slope, SlopesDraw, SplitDraw, SweepDraw};
 pub use descriptor::{SplitDots, SplitsDraw};
-pub use descriptor::{StateLive, StateLook, StateNow, StatePath, StatePlace};
+pub use descriptor::{StateLive, StateLook, StateNow, StatePath, StatePlace, StateTime};
 pub use descriptor::{StateRule, StateRun, StateShape, StateView};
 pub use descriptor::{TraceMark, TraceMarks, no_marks};
 pub use descriptor::{minus_signs, near_note_text, note_text, percent_text, shown_number};
