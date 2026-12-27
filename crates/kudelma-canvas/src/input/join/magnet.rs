@@ -38,8 +38,9 @@ pub(super) struct Side {
 /// What a tile at `at` could be joined to.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct Pull {
-    tile: u32,
     at: Rect,
+    /// The scene the neighbours were found in.
+    scene: u64,
     /// The left side and then the right one, of those that fit.
     sides: Vec<Side>,
 }
@@ -76,7 +77,11 @@ impl CanvasModel<'_> {
         {
             sides.remove(usize::from(left.far <= right.far));
         }
-        (!sides.is_empty()).then_some(Pull { tile, at, sides })
+        (!sides.is_empty()).then_some(Pull {
+            at,
+            scene: self.scene.generation(),
+            sides,
+        })
     }
 
     /// The nearest neighbour that fits on one side of `tile` at `at`.
@@ -187,11 +192,13 @@ impl CanvasModel<'_> {
                 state.join.pull = None;
                 return;
             };
-            // Asked once for each grid step of the drag.
-            if state.join.pull.as_ref().is_none_or(|pull| pull.at != at) {
+            // Asked once for each grid step of the drag, and again when the
+            // tiles change: MIDI can make one larger.
+            let scene = self.scene.generation();
+            if (state.join.pull.as_ref()).is_none_or(|pull| (pull.at, pull.scene) != (at, scene)) {
                 state.join.pull = Some(self.pull(tile, at).unwrap_or(Pull {
-                    tile,
                     at,
+                    scene,
                     sides: Vec::new(),
                 }));
                 out.redraw();
@@ -212,14 +219,11 @@ impl CanvasModel<'_> {
             return;
         }
         state.join.dropped = None;
-        let kept = state.join.pull.take();
+        state.join.pull = None;
         if !ours || far || !self.stands(dropped) {
             return;
         }
-        let pull = kept
-            .filter(|pull| (pull.tile, pull.at) == (dropped.tile, dropped.at))
-            .or_else(|| self.pull(dropped.tile, dropped.at));
-        if let Some(pull) = pull.filter(|pull| !pull.sides.is_empty()) {
+        if let Some(pull) = self.pull(dropped.tile, dropped.at) {
             let offer = JoinOffer {
                 pairs: pull.pairs(),
                 choice: None,
@@ -243,8 +247,10 @@ impl CanvasModel<'_> {
         let half = size.width * 0.5;
         let middle = dropped.pointer.map_or(rect.center_x(), |at| at.x);
         let middle = middle.max(rect.x + half).min(rect.x + rect.width - half);
-        let button = |top: f32| Rect::new(Point::new(middle - half, top), size);
         let view = state.camera.visible(bounds.size());
+        // As `button_on_screen` draws it: inside the canvas.
+        let left = (middle - half).min(view.x + view.width - size.width).max(view.x);
+        let button = |top: f32| Rect::new(Point::new(left, top), size);
         let map = self.map_in_view(state.camera, bounds).map(|map| {
             let corner = state.camera.to_world(map.position());
             Rect::new(corner, Size::new(map.width / zoom, map.height / zoom))

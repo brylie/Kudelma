@@ -807,6 +807,40 @@ fn two_sides_close_no_loop_together() {
     assert!(!app.join_together(&[there, back]));
 }
 
+/// A sub-patch that passes a note straight on is part of the way round,
+/// also while neither side has a cable yet.
+#[test]
+fn a_loop_through_a_plain_sub_patch_is_seen() {
+    let arpeggiator = note::ARPEGGIATOR.kind();
+    let (input, output) = (structure::INPUT.kind(), structure::OUTPUT.kind());
+    let subpatch = kudelma_patch::SUBPATCH_KIND;
+    let app = crate::tests::app_with_text(&format!(
+        r#"Patch(version: 1, subpatches: {{"through": SubPatch(modules: [
+            PatchModule(id: 1, kind: "{input}", label: Some("pitch")),
+            PatchModule(id: 2, kind: "{input}", label: Some("gate")),
+            PatchModule(id: 3, kind: "{output}", label: Some("pitch")),
+            PatchModule(id: 4, kind: "{output}", label: Some("gate")),
+        ], cables: [
+            PatchCable(from: (1, "out"), to: (3, "in")),
+            PatchCable(from: (2, "out"), to: (4, "in")),
+        ])}}, modules: [
+            PatchModule(id: 1, kind: "{arpeggiator}"),
+            PatchModule(id: 2, kind: "{subpatch}", subpatch: Some("through")),
+            PatchModule(id: 3, kind: "{arpeggiator}"),
+        ], cables: [PatchCable(from: (3, "gate"), to: (1, "reset"))])"#
+    ));
+    let pair = |from, to| kudelma_canvas::JoinPair {
+        from,
+        to,
+        cables: app.join_check(from, to),
+    };
+    let sides = [pair(1, 2), pair(2, 3)];
+    for side in &sides {
+        assert_eq!(side.cables.len(), 2, "each side is offered alone");
+    }
+    assert!(!app.join_together(&sides));
+}
+
 /// A Chord Sequencer with an Arpeggiator `apart` units to its right and
 /// `down` units lower, the Arpeggiator clicked: whether Join is offered.
 fn offered_at(apart: f32, down: f32) -> bool {

@@ -86,6 +86,7 @@ A module says what its ports are for: note pitch, note gate, note velocity, note
 - [x] The magnet's range, and a tile between that blocks it (`the_magnet_has_a_range`, `a_tile_between_blocks_the_magnet`, `a_drop_far_from_all_offers_nothing`).
 - [x] The cables fade with the distance, and with reduced motion they do not (`the_cables_fade_with_the_distance`).
 - [x] The button finds free room beside the tile (`the_button_goes_where_there_is_room`), and goes away when the wheel scrolls a step grid (`a_wheel_that_scrolls_a_grid_takes_the_button_away`).
+- [x] Zoomed out below 54%, a tile still moves and the magnet is off (`zoomed_out_the_magnet_is_off`).
 - [x] J offers both sides first (`j_offers_both_sides_first`), and two sides that close a loop only together are not made together (`two_sides_close_no_loop_together`).
 - [x] Every module with several audio inputs or outputs marks its main ones, or is listed with the reason it has none. So does every module with a pitch and a gate on one side (`crates/kudelma-modules/tests/join.rs`).
 - [x] A sub-patch that sends or takes a pitch and a gate joins as a note, and one with a pitch alone does not (`a_sub_patch_takes_a_note`, `a_melody_sub_patch_plays_a_voice`, `a_pitch_alone_is_not_a_note`).

@@ -69,6 +69,9 @@ fn mark_by_voice_names(jacks: &[(String, SignalRole)], marks: &mut [JoinMark]) {
 struct JoinWay {
     sources: BTreeSet<ModuleId>,
     targets: BTreeSet<ModuleId>,
+    /// True when nothing stands behind one of the outputs yet: a sub-patch
+    /// that passes a free input on, or one that sends nothing.
+    open: bool,
 }
 
 impl App {
@@ -94,7 +97,21 @@ impl App {
     /// True when the cables of all `pairs` can be made at once: none of them
     /// closes a loop, by what is in the patch or by the others.
     pub(crate) fn join_together(&self, pairs: &[JoinPair]) -> bool {
-        let ways: Vec<_> = pairs.iter().map(|pair| self.join_way(pair)).collect();
+        let mut ways: Vec<_> = pairs.iter().map(|pair| self.join_way(pair)).collect();
+        // What goes into the tile between two sides may pass straight on.
+        for (at, pair) in pairs
+            .iter()
+            .enumerate()
+            .filter(|(at, _)| ways[*at].open)
+            .collect::<Vec<_>>()
+        {
+            for (before, other) in pairs.iter().enumerate() {
+                if other.to == pair.from {
+                    let more = ways[before].sources.clone();
+                    ways[at].sources.extend(more);
+                }
+            }
+        }
         !ways.iter().any(|way| self.leads_back(way, &ways))
     }
 
@@ -197,17 +214,18 @@ impl App {
         let session = &self.session;
         let graph = session.controller.graph();
         let end = |module, output, index| self.level_end(PortRef { module, output, index });
-        let sources = (pair.cables.iter())
+        let behind: Vec<_> = (pair.cables.iter())
             .filter_map(|&(output, _)| end(pair.from, true, output))
-            .filter_map(|end| session.hierarchy.source_behind(graph, &session.level, &end))
-            .map(|(id, _)| id)
+            .map(|end| session.hierarchy.source_behind(graph, &session.level, &end))
             .collect();
+        let open = behind.iter().any(Option::is_none);
+        let sources = behind.into_iter().flatten().map(|(id, _)| id).collect();
         let targets = (pair.cables.iter())
             .filter_map(|&(_, input)| end(pair.to, false, input))
             .flat_map(|end| session.hierarchy.inputs_behind(graph, &session.level, &end))
             .map(|(id, _)| id)
             .collect();
-        JoinWay { sources, targets }
+        JoinWay { sources, targets, open }
     }
 
     /// True when a signal that goes along `way` comes back to its start, by

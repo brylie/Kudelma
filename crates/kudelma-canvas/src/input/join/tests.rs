@@ -243,3 +243,100 @@ fn a_tile_that_grew_in_the_drag_still_offers() {
     assert!(state.join_button(VIEW).is_some());
     assert!(state.join.pull.is_none());
 }
+
+/// Drags tile 1 one step at `zoom`, 60 units from tile 2, and lets it go,
+/// and then clicks it: whether cables showed in the drag, and whether the
+/// button showed after the drop or the click.
+fn offers_at(zoom: f32) -> [bool; 3] {
+    let selected = selected();
+    let mut tiles = two(60.0);
+    let scene = Scene::new(tiles.clone(), Vec::new());
+    let mut state = CanvasInput::default();
+    state.camera.zoom = zoom;
+    let header = HOME + Vector::new(110.0, 10.0);
+    let step = Vector::new(0.0, GRID);
+    let (from, to) = (state.camera.to_screen(header), state.camera.to_screen(header + step));
+    let before = canvas(&scene, &selected);
+    point(&before, &mut state, PointerEvent::Pressed(PointerButton::Left), from);
+    point(&before, &mut state, PointerEvent::Moved, to);
+    let applied = matches!(state.interaction, Interaction::Moving { applied, .. } if applied == step);
+    assert!(applied, "the tile moves at {zoom}");
+    let mut overlay = Overlay::default();
+    before.draw_join(&state, &mut overlay);
+
+    tiles[0].position += step;
+    let scene = Scene::new(tiles, Vec::new());
+    let after = canvas(&scene, &selected);
+    point(&after, &mut state, PointerEvent::Released(PointerButton::Left), to);
+    let dropped = state.join_button(VIEW).is_some();
+    click(&after, &mut state, to);
+    [!overlay.cables.is_empty(), dropped, state.join_button(VIEW).is_some()]
+}
+
+/// Zoomed out so far that no port's name can be read, a tile still moves,
+/// and the magnet is off: no cables in the drag, and no button after it or
+/// after a click.
+#[test]
+fn zoomed_out_the_magnet_is_off() {
+    assert_eq!(offers_at(JOIN_ZOOM * 1.05), [true; 3]);
+    for zoom in [JOIN_ZOOM * 0.95, 0.33, 0.2] {
+        assert_eq!(offers_at(zoom), [false; 3], "{zoom}");
+    }
+}
+
+/// A tile that MIDI makes larger, into the way between the dragged tile and
+/// its neighbour, takes the offer away in the drag and at the release.
+#[test]
+fn a_tile_that_grows_between_takes_the_offer_away() {
+    let selected = selected();
+    for moves_again in [true, false] {
+        let mut tiles = two(180.0);
+        let gap = tiles[0].bounds().x + tiles[0].bounds().width;
+        // Under the ports, between the two.
+        let mut small = tile(3, Point::new(gap + GRID, 0.0));
+        small.position.y = HOME.y - small.bounds().height - GRID;
+        tiles.push(small);
+        let scene = Scene::new(tiles.clone(), Vec::new());
+        let mut state = CanvasInput::default();
+        let from = HOME + Vector::new(60.0, 4.0);
+        let to = from + Vector::new(0.0, GRID);
+        let before = canvas(&scene, &selected);
+        point(&before, &mut state, PointerEvent::Pressed(PointerButton::Left), from);
+        point(&before, &mut state, PointerEvent::Moved, to);
+        assert!(state.join.pull.as_ref().is_some_and(|pull| pull.sides().len() == 1));
+
+        tiles[0].position.y += GRID;
+        (tiles[2].panel.width, tiles[2].panel.height) = (8, 14);
+        let grown = Scene::new(tiles, Vec::new());
+        let after = canvas(&grown, &selected);
+        if moves_again {
+            point(&after, &mut state, PointerEvent::Moved, to);
+            assert!(state.join.pull.as_ref().is_some_and(|pull| pull.sides().is_empty()));
+        }
+        point(&after, &mut state, PointerEvent::Released(PointerButton::Left), to);
+        assert!(state.join_button(VIEW).is_none());
+    }
+}
+
+/// At the edge of the view the button is pushed inside, and it finds free
+/// room from there.
+#[test]
+fn a_button_pushed_into_the_view_covers_no_tile() {
+    let shift = Vector::new(-290.0, 0.0);
+    let mut tiles = two(60.0);
+    for tile in &mut tiles {
+        tile.position += shift;
+    }
+    let above = tile(3, Point::ORIGIN).bounds().height;
+    tiles.push(tile(3, Point::new(40.0, HOME.y - GRID - above)));
+    let scene = Scene::new(tiles, Vec::new());
+    let selected = selected();
+    let canvas = canvas(&scene, &selected);
+    let mut state = CanvasInput::default();
+    click(&canvas, &mut state, Point::new(4.0, HOME.y + 4.0));
+    let button = state.join_button(VIEW).expect("the click offers a join");
+    assert!(button.x >= 0.0);
+    for other in scene.modules().iter().filter(|other| other.id != 1) {
+        assert!(!other.bounds().intersects(button), "{button:?}");
+    }
+}
