@@ -7,6 +7,8 @@ use crate::camera::Camera;
 use crate::data_view::{GridCell, GridLaneView};
 use crate::scene::{HoverText, ModuleView, PanelView, WidgetView};
 
+mod root;
+
 /// The tile's ID.
 const TILE: u32 = 1;
 /// The grid's widget index: a knob comes first.

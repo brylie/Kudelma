@@ -10,6 +10,8 @@ use crate::input::grid_input::{BOTH_SCROLL_HINT, CHORD_SCROLL_HINT, GATE_SCROLL_
 use crate::scene::{HoverText, ModuleView, PanelView, WidgetView};
 use kudelma_style::DARK;
 
+mod root;
+
 /// The tile's ID.
 const TILE: u32 = 1;
 /// The grid's widget index: a knob comes first.
