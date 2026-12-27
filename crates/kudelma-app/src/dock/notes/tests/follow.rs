@@ -77,7 +77,7 @@ fn a_full_phrase_takes_no_note_and_keeps_its_own() {
     assert_eq!(phrase(&ui), before);
 }
 
-/// After an undo that brings a note back, the selection is on the same note as
+/// After an undo that brings a note back, and after its redo, the selection is on the same note as
 /// before, and Delete removes that one.
 #[test]
 fn an_undo_leaves_the_selection_on_its_note() {
@@ -88,6 +88,13 @@ fn an_undo_leaves_the_selection_on_its_note() {
     undo(&mut ui);
     assert_eq!(phrase(&ui).len(), 3);
     assert_eq!(place(&ui), (Some(1), [1].into()), "still on E4");
+    let mut redo = Modifiers::platform_shortcut();
+    redo.shift = true;
+    tap(&mut ui, Key::Character('z'), redo);
+    assert_eq!(phrase(&ui).len(), 2);
+    assert_eq!(place(&ui), (Some(0), [0].into()), "a redo too");
+    undo(&mut ui);
+    assert_eq!(place(&ui), (Some(1), [1].into()));
     tap(&mut ui, Key::Delete, Modifiers::NONE);
     assert_eq!(phrase(&ui), [(0.0, 0.0, 1.0), (7.0, 2.0, 1.0)]);
 }

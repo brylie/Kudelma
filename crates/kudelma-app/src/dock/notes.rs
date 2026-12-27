@@ -487,16 +487,21 @@ impl App {
                 self.session.dock.notes.draft = None;
                 return;
             }
-            // A value that is being typed is for the notes as they are now.
-            Message::Below(_)
-            | Message::Select { .. }
-            | Message::Draw(_)
-            | Message::Put { .. }
-            | Message::Bars { .. }
-            | Message::Nudge(_)
-            | Message::Add
-            | Message::Remove => self.settle_draft(),
-            _ => {}
+            // The field's own, and what changes no note and no selection.
+            Message::Open(..)
+            | Message::Type(..)
+            | Message::Enter
+            | Message::Slide(..)
+            | Message::Snap(_)
+            | Message::Hear
+            | Message::Play
+            | Message::KeyUp
+            | Message::Scroll(..)
+            | Message::Zoom(..)
+            | Message::KeyZoom { .. } => {}
+            // A value that is being typed is for the notes as they are now, so
+            // it is set before anything else.
+            _ => self.settle_draft(),
         }
         let Some(phrase) = self.phrase() else { return };
         match message {
