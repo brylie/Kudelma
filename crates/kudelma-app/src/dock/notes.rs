@@ -717,7 +717,7 @@ impl App {
             return;
         }
         let heard = view.at.and_then(|at| newly_heard(phrase.notes(), &next, at));
-        if self.session.dock.notes.kept.is_empty() {
+        if matches!(nudge, Nudge::Rows(_)) && self.session.dock.notes.kept.is_empty() {
             self.keep_rows(phrase);
         }
         self.arrow_event(ArrowEvent::Step(self.clock.now()));
@@ -780,6 +780,7 @@ impl App {
         self.arrow_event(ArrowEvent::End);
         self.edit_notes(phrase, notes);
         let view = &mut self.session.dock.notes;
+        view.kept.clear();
         view.held = false;
         view.at = at;
         view.selected = at.into_iter().collect();

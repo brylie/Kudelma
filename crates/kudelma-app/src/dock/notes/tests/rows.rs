@@ -218,3 +218,23 @@ fn fewer_rows_are_higher_and_show_the_phrase() {
     assert!(layout.row_height > low);
     assert!(notes.iter().all(|note| layout.out_of_view(layout.note(note)).is_none()));
 }
+
+/// The row of a note outside the scale goes when the note is removed, also after
+/// the keys changed its velocity or moved it.
+#[test]
+fn a_darker_row_goes_with_its_note() {
+    for keys in [&[Key::Tab, Key::Up][..], &[Key::Enter, Key::Up, Key::Down][..]] {
+        let mut ui = on_scale(vec![note(6.0, 0.0, 1.0)]);
+        for key in keys {
+            let _ = ui.tap(*key, Modifiers::NONE);
+            let _ = ui.redraw();
+        }
+        if keys[0] == Key::Tab {
+            let _ = ui.tap(Key::Tab, Modifiers::SHIFT);
+            let _ = ui.hold(Modifiers::NONE);
+        }
+        let _ = ui.tap(Key::Delete, Modifiers::NONE);
+        assert_eq!(phrase(&ui), []);
+        assert!(!octave(&ui).contains(&(6.0, true)), "{keys:?}");
+    }
+}

@@ -203,6 +203,10 @@ fn the_bars_show_and_set_the_chances() {
         tap(&mut ui, Key::Down, Modifiers::NONE);
         assert_eq!(shows(&ui), Below::Chance);
     }
+    for (key, then) in [(Key::Space, Below::Velocity), (Key::Enter, Below::Chance)] {
+        tap(&mut ui, key, Modifiers::NONE);
+        assert_eq!(shows(&ui), then, "{key:?} changes to the other");
+    }
     let layout = super::layout(&mut ui);
     let head = Point::new(layout.x(0.0), layout.share_y(1.0));
     super::drag(&mut ui, head, Point::new(head.x, layout.share_y(0.6)));

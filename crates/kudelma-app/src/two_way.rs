@@ -53,6 +53,7 @@ pub(crate) fn two_way(name: &str, options: [&str; 2], second: bool, width: f32) 
         off: state(like.background),
     })
     .radius(like.radius)
+    .hover_text(format!("{now}. Click for {other}."))
     .focusable()
     .access(
         Access::new(Role::Button, format!("{name}: {now}"))
