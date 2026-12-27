@@ -249,6 +249,8 @@ pub const COLOUR_USES: &[ColourUse] = &[
         "surfaces.text_dim",
         Use::Text,
         &[
+            // The edge of the part in view, on the patch map.
+            ("canvas.map.view_ground", Floor::Mark),
             ("surfaces.tile", Floor::Text),
             ("surfaces.face_well", Floor::Text),
             // The edge of a count's step now (module-faces.md, Counting steps).
@@ -287,6 +289,13 @@ pub const COLOUR_USES: &[ColourUse] = &[
     // or an outlined bar, so it touches the tile alone.
     colour("canvas.controls.cell_tick", Use::Mark, ON_TILE),
     colour("canvas.tile.shadow.colour", Use::Shade, NONE),
+    // The patch map (canvas-accessibility.md, The map). The rim only softens
+    // the step from tile to well.
+    colour("canvas.map.tile_rim_colour", Use::Decoration, NONE),
+    colour("canvas.map.tile_shadow", Use::Shade, NONE),
+    colour("canvas.map.icon_away", Use::Mark, ON_TILE),
+    colour("canvas.map.view_ground", Use::Surface, NONE),
+    colour("canvas.map.point_ground", Use::Surface, NONE),
     colour("chrome.panel_fill", Use::Surface, NONE),
     colour(
         "chrome.text",

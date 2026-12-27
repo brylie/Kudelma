@@ -21,6 +21,7 @@ pub mod chain;
 pub mod chord_keys;
 pub(crate) mod circle;
 pub mod contour;
+pub mod copies;
 pub mod fan;
 pub(crate) mod field;
 pub mod fork;
@@ -152,6 +153,9 @@ pub enum Archetype {
     Voices,
     /// A dot for each voice at its offset (module-faces.md, The voice fan).
     Fan,
+    /// The copies strip: a mark for each copy of a wave, at its pitch
+    /// (module-faces.md, The copies strip).
+    Copies,
     /// The beats of one bar as cells that fill as they play
     /// (module-faces.md, The bar form).
     Bar,
@@ -272,11 +276,11 @@ pub enum Archetype {
 }
 
 impl Archetype {
-    /// True for a face the keys can land on: all but a level curve, which
-    /// has nothing for them to do that the knob under it does not
-    /// (module-faces.md, A face as a focus stop).
+    /// True for a face the keys can land on: all but a level curve and the
+    /// strip of an oscillator's copies, which have nothing for them to do that
+    /// the knobs under them do not (module-faces.md, A face as a focus stop).
     pub const fn takes_focus(self) -> bool {
-        !matches!(self, Self::LevelCurve { .. })
+        !matches!(self, Self::LevelCurve { .. } | Self::Copies)
     }
 
     /// Its smallest size at 100% zoom, under which it shows its spoken line
@@ -296,6 +300,7 @@ impl Archetype {
             Self::Bar => DARK.faces.min.bar,
             Self::Voices => DARK.faces.min.voices,
             Self::Fan => DARK.faces.min.fan,
+            Self::Copies => DARK.faces.min.copies,
             Self::Lamps { keys: false, .. } => [DARK.faces.lamp.cell; 2],
             Self::Lamps { keys: true, .. } => [DARK.faces.keys.width, DARK.faces.lamp.cell],
             Self::Fork { .. } => [DARK.faces.lamp.cell; 2],
@@ -337,6 +342,7 @@ impl Archetype {
             | Self::Parts { .. }
             | Self::Voices
             | Self::Fan
+            | Self::Copies
             | Self::Waveform
             | Self::TimeTrace { .. }
             | Self::Slice
@@ -622,6 +628,8 @@ pub enum FacePicture {
     Parts(parts::PartsPicture),
     /// A voice fan's axis, dots, and words.
     Fan(fan::FanPicture),
+    /// The copies strip's axis; its marks are live.
+    Copies,
     /// A transfer face's modulated curve; its curve is the face's one
     /// curve.
     Transfer(transfer::TransferPicture),
@@ -1074,6 +1082,7 @@ pub(crate) fn build(
         }
         FacePicture::Voices(picture) => voices::build(layout, picture, style, shapes),
         FacePicture::Parts(_) => parts::build(layout, style, shapes),
+        FacePicture::Copies => copies::build(layout, style, shapes),
         FacePicture::Fan(picture) => {
             fan::build(layout, picture, style, &mut Picture { shapes, lines, over });
         }

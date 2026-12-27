@@ -628,7 +628,7 @@ pub fn panel_for(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
         .panel
         .widgets
         .iter()
-        .map(|w| !w.is_control() && w.data_slot().is_none() && !d.is_widget_shown(w, values))
+        .map(|w| !d.keeps_width(w) && !d.is_widget_shown(w, values))
         .collect();
     if displays.iter().any(|&h| h) {
         close_up_columns(&mut panel, &displays);
@@ -637,12 +637,7 @@ pub fn panel_for(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
         .panel
         .widgets
         .iter()
-        .map(|w| {
-            let control = w.is_control() && d.param_index(w.bind()).is_some_and(|i| !d.is_shown(i, values));
-            // A step grid or a curve closes up as a control does: its rows
-            // go, and the tile keeps its width.
-            control || (w.data_slot().is_some() && !d.is_widget_shown(w, values))
-        })
+        .map(|w| d.keeps_width(w) && !d.is_widget_shown(w, values))
         .collect();
     if hidden.iter().any(|&h| h) {
         close_up(&mut panel, &hidden);
@@ -916,6 +911,7 @@ pub fn mode_key(controller: &Controller) -> Vec<(u32, usize, i64)> {
     let mut key = Vec::new();
     for (id, node) in controller.graph().nodes() {
         let d = node.descriptor;
+        let shown = controller.graph().shown_params(id);
         for (index, p) in d.params.iter().enumerate() {
             if let Some(filter) = p.options.count_choices
                 && let Some(count) = d.param_index(filter.param)
@@ -934,13 +930,7 @@ pub fn mode_key(controller: &Controller) -> Vec<(u32, usize, i64)> {
             {
                 key.push((id.0, index, node.params[index].round() as i64));
             }
-            for (mode, _) in p.options.shown_when.into_iter().flat_map(|when| when.conditions()) {
-                let Some(mode) = d.param_index(mode) else {
-                    continue;
-                };
-                let value = node.params.get(mode).copied().unwrap_or(d.params[mode].default);
-                key.push((id.0, mode, value.round() as i64));
-            }
+            key.extend(condition_states(d, &shown, p.options.shown_when).map(|(mode, state)| (id.0, mode, state)));
         }
         // The count of a lamp column says which of its ports are in use.
         if let Some((count, now)) = crate::faces::lamps::set_count(controller.graph(), id) {
@@ -959,13 +949,7 @@ pub fn mode_key(controller: &Controller) -> Vec<(u32, usize, i64)> {
                     key.push((id.0, kind, node.params[kind].round() as i64));
                 }
             }
-            for (mode, _) in w.shown_when.into_iter().flat_map(|when| when.conditions()) {
-                let Some(mode) = d.param_index(mode) else {
-                    continue;
-                };
-                let value = node.params.get(mode).copied().unwrap_or(d.params[mode].default);
-                key.push((id.0, mode, value.round() as i64));
-            }
+            key.extend(condition_states(d, &shown, w.shown_when).map(|(mode, state)| (id.0, mode, state)));
         }
     }
     key.dedup();
@@ -973,6 +957,28 @@ pub fn mode_key(controller: &Controller) -> Vec<(u32, usize, i64)> {
     // from the tables, as an imported file changes them with no parameter.
     key.push((u32::MAX, 0, controller.graph().scale_tables().tuning.count() as i64));
     key
+}
+
+/// Each parameter `when` reads, with what it says now: the choice, or for an
+/// amount whether it is above its lowest value.
+fn condition_states<'a>(
+    d: &'a ModuleDescriptor,
+    values: &'a [f32],
+    when: Option<kudelma_core::ShownWhen>,
+) -> impl Iterator<Item = (usize, i64)> + 'a {
+    when.into_iter().flat_map(move |when| {
+        when.conditions().filter_map(move |(mode, _)| {
+            let mode = d.param_index(mode)?;
+            let spec = &d.params[mode];
+            let value = values.get(mode).copied().unwrap_or(spec.default);
+            let state = if when.above_min {
+                i64::from(value > spec.min)
+            } else {
+                value.round() as i64
+            };
+            Some((mode, state))
+        })
+    })
 }
 
 /// A control's position for the canvas: the knob position from 0 to 1, the
@@ -1393,6 +1399,7 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | kudelma_core::FaceDraw::Voices(_)
                     | kudelma_core::FaceDraw::Parts(_)
                     | kudelma_core::FaceDraw::Fan(_)
+                    | kudelma_core::FaceDraw::Copies
                     | kudelma_core::FaceDraw::Transfer(_)
                     | kudelma_core::FaceDraw::Circle(_)
                     | kudelma_core::FaceDraw::Field(_)
@@ -2769,7 +2776,7 @@ pub fn build_with_clock(
                     let mut panel = if [structure::INPUT.id, structure::OUTPUT.id].contains(&d.id) {
                         port_place_panel(NO_PORT_PLACE)
                     } else {
-                        panel_for(d, &node.params)
+                        panel_for(d, &graph.shown_params(id))
                     };
                     show_cabled_signal(graph, id, d, &mut panel);
                     snap_to_the_bar(signature, d, &mut panel);
@@ -2965,7 +2972,7 @@ pub fn build_with_clock(
                 };
                 let panel = match (part, part_node) {
                     (Some(part), Some(node)) => {
-                        let mut panel = panel_for(node.descriptor, &node.params);
+                        let mut panel = panel_for(node.descriptor, &graph.shown_params(part));
                         show_cabled_signal(graph, part, node.descriptor, &mut panel);
                         snap_to_the_bar(signature, node.descriptor, &mut panel);
                         lay_out_notes(tuning_steps, node.descriptor, &node.params, &mut panel);
