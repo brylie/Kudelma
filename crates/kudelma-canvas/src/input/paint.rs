@@ -641,6 +641,11 @@ impl CanvasModel<'_> {
                         .or_else(|| values.voices_live(module.id, widget));
                     self.paint_voice_words(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
+                // The cents under a copies strip, and whose copies they are
+                // (module-faces.md, The copies strip).
+                crate::face::FacePicture::Copies => {
+                    self.paint_copies_words(module.voices > 1, &layout, (label_px, zoom, clip), to_screen, painter);
+                }
                 // Each held note's name, inside its part's cell
                 // (module-faces.md, The part cells).
                 crate::face::FacePicture::Parts(_) => {
@@ -1510,7 +1515,8 @@ impl CanvasModel<'_> {
             | HoverTarget::Lane(..)
             | HoverTarget::Cell(..)
             | HoverTarget::Thumb(..)
-            | HoverTarget::AddStep(..) => None,
+            | HoverTarget::AddStep(..)
+            | HoverTarget::OnMap(_) => None,
         };
         let inner = crate::hover::text_width(bounds.width, self.style);
         // Each line is measured wrapped at word boundaries, then painted
@@ -1623,7 +1629,9 @@ impl CanvasModel<'_> {
             height + 2.0 * self.style.canvas.hover.padding,
         );
 
-        let anchor = super::hover_text::anchor_on_screen(state, world, bounds);
+        let Some(anchor) = self.hover_place(state, target, world, bounds) else {
+            return;
+        };
         let at = self.hover_text_place(state, target, size, anchor, bounds);
         // The pointer keeps the text by where it is drawn.
         state.hover_text.painted(crate::hover::Painted {

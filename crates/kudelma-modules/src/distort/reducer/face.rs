@@ -50,6 +50,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
         note: Some("The steps are drawn coarser than they sound at high Bits, so you can see them."),
         place: None,
         said: &["jitter", "mix"],
+        copies: None,
         capture: None,
         stack: None,
     }),

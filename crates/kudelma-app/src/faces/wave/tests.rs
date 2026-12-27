@@ -658,3 +658,23 @@ fn only_s_says_the_phase_in_and_out() {
     let text = app.session.values.face_text(id.0, widget).expect("a description");
     assert!(text.contains("Turn 50%.") && !text.contains("Input"), "{text}");
 }
+
+/// With Unison above 1 the line says the copies and their settings, after the
+/// shape and Width and before the notes; at 1 it says nothing of them
+/// (oscillators.md, Unison).
+#[test]
+fn the_line_says_the_copies() {
+    let line = |params: &[(&str, f32)]| {
+        let node = node(&OSCILLATOR, params);
+        value(&OSCILLATOR, face(&OSCILLATOR).1, &node, ("C4, E4", ""), None, None).line
+    };
+    assert_eq!(line(&[("shape", 2.0)]), "Oscillator waveform, Saw shape. C4, E4.");
+    assert_eq!(
+        line(&[("shape", 2.0), ("unison", 7.0)]),
+        "Oscillator waveform, Saw shape. Unison 7 copies, detune 14 cents, drift 30%, drift speed 6 cents/s. C4, E4."
+    );
+    assert_eq!(
+        line(&[("shape", 3.0), ("unison", 3.4)]),
+        "Oscillator waveform, Pulse shape. Width 50%. Unison 3.4 copies, detune 14 cents, drift 30%, drift speed 6 cents/s. C4, E4."
+    );
+}

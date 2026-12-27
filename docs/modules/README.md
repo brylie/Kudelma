@@ -15,7 +15,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Cymbal](core.acoustic.cymbal.md) | `core.acoustic.cymbal` | Thin metal plates that are struck, calculated as you play: a hi-hat that a pedal opens and closes. |
 | [Drum](core.acoustic.drum.md) | `core.acoustic.drum` | A struck skin, calculated as you play: tom, bass drum, snare drum, and the kick drum of a drum kit. |
 | [Noise](core.osc.noise.md) | `core.osc.noise` | White, pink, or brown noise. The same Seed value repeats the same noise sequence. |
-| [Oscillator](core.osc.oscillator.md) | `core.osc.oscillator` | A sine, triangle, saw, or pulse wave at the pitch, clean on high notes too. A Phase cable drives it, Phase mod moves where the wave is read, and Sync restarts it when another phase wraps. |
+| [Oscillator](core.osc.oscillator.md) | `core.osc.oscillator` | A sine, triangle, saw, or pulse wave at the pitch, clean on high notes too. Unison adds copies a little out of tune, Phase drives the wave, Phase mod moves where it is read, and Sync restarts it. |
 | [Plucked String](core.acoustic.plucked-string.md) | `core.acoustic.plucked-string` | A plucked string and the body it is tied to, calculated as you play: guitars, harp, lute, koto, and kora. |
 | [Resonant Body](core.acoustic.resonant-body.md) | `core.acoustic.resonant-body` | A modal resonator: a bank of tuned modes that rings like a string, a bar, a plate, a drum skin, or a tube when it is struck or fed a sound. |
 | [Shaker](core.acoustic.shaker.md) | `core.acoustic.shaker` | Many small hits, calculated as you play: maracas, shaker, and sleigh bells. A moving hand plays them. |

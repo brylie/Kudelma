@@ -91,6 +91,7 @@ impl crate::App {
             reduced: self.motion_reduced(),
             voices: self.session.voice_cells.clone(),
             parts: self.session.part_cells.clone(),
+            copies: self.session.copies.clone(),
         }
     }
 
@@ -373,6 +374,7 @@ impl crate::App {
                 | FaceDraw::Voices(_)
                 | FaceDraw::Parts(_)
                 | FaceDraw::Fan(_)
+                | FaceDraw::Copies
                 | FaceDraw::StateSpace(_)
                 | FaceDraw::Splits(_) => false,
             })
@@ -503,12 +505,7 @@ impl crate::App {
                 if !view.face().is_some_and(|face| face.measured) {
                     continue;
                 }
-                let id = self
-                    .session
-                    .hierarchy
-                    .slot(ModuleId(module.id))
-                    .and_then(|slot| slot.part)
-                    .map_or(ModuleId(module.id), ModuleId);
+                let id = self.drawn_module(module.id);
                 if let Some(node) = graph.node(id) {
                     texts.push((module.id, widget, self.measured_text(module.id, widget, node)));
                 }
@@ -519,19 +516,20 @@ impl crate::App {
         }
     }
 
+    /// The module whose face the tile `module` draws: a slot's tile draws its
+    /// part's face under the slot's id.
+    fn drawn_module(&self, module: u32) -> ModuleId {
+        let slot = self.session.hierarchy.slot(ModuleId(module));
+        ModuleId(slot.and_then(|slot| slot.part).unwrap_or(module))
+    }
+
     /// The face's whole line, with every live value as it is now: what S
     /// reads, and what the face's description holds before its closing
     /// sentence (module-faces.md, Reading a face's whole state).
     pub(crate) fn face_line(&self, module: u32, widget: usize) -> Option<String> {
         let controller = &self.session.controller;
         let graph = controller.graph();
-        // A slot's tile draws its part's face under the slot's id.
-        let id = self
-            .session
-            .hierarchy
-            .slot(ModuleId(module))
-            .and_then(|slot| slot.part)
-            .map_or(ModuleId(module), ModuleId);
+        let id = self.drawn_module(module);
         let node = graph.node(id)?;
         let d = node.descriptor;
         let face = d.panel.widgets.get(widget)?.face_spec()?;
@@ -638,6 +636,8 @@ impl crate::App {
                 }
                 return Some(line.join(" "));
             }
+            // The copies strip is no stop, so it has no line of its own.
+            FaceDraw::Copies => return None,
             FaceDraw::Splits(_) => return Some(line.join(" ")),
             // With a cable its words name no Frequency.
             FaceDraw::Split(_) => {

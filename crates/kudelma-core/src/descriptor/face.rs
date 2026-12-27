@@ -5,8 +5,10 @@
 //! face as a panel widget.
 
 mod blend;
+mod chain;
 mod circle;
 mod contour;
+mod copies;
 mod draw_eq;
 mod fan;
 mod field;
@@ -33,8 +35,10 @@ mod trace;
 mod transfer;
 mod voices;
 pub use blend::BlendDraw;
+pub use chain::{CHAIN_NOTES, ChainState};
 pub use circle::CircleDraw;
 pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
+pub use copies::{CopiesNow, CopyNow, MOST_COPIES_SHOWN};
 pub use fan::{FanDraw, VoiceFan};
 pub use field::FieldDraw;
 pub use fork::ForkDraw;
@@ -131,6 +135,9 @@ pub enum FaceKind {
     /// The Voice lanes archetype in its fan form: a dot for each voice, at the
     /// offset it gets (module-faces.md, The voice fan).
     Fan,
+    /// The Voice lanes archetype in its strip form: a mark for each copy of a
+    /// wave, at its pitch (module-faces.md, The copies strip).
+    Copies,
     /// The Transfer curve archetype in its level form: the input level
     /// across, the output level up, and a dot where the input lands
     /// (module-faces.md, The level form).
@@ -201,6 +208,7 @@ impl FaceKind {
             Self::Voices => "voice cells",
             Self::Parts => "part cells",
             Self::Fan => "voice fan",
+            Self::Copies => "copies",
             Self::Transfer => "transfer curve",
             Self::Waveform => "waveform",
             Self::TimeTrace => "time trace",
@@ -829,6 +837,10 @@ pub enum FaceDraw {
     /// A dot for each voice, at the offset the module adds to it
     /// (module-faces.md, The voice fan).
     Fan(FanDraw),
+    /// A mark for each copy of the wave the module plays, at its pitch now,
+    /// from a read-out of a [`CopiesNow`] (module-faces.md, The copies strip).
+    /// The one drawing that may stand beside another face on a panel.
+    Copies,
     /// The input level across and the output level up, with a dot where
     /// the input lands (module-faces.md, The level form).
     Transfer(TransferDraw),
@@ -961,6 +973,11 @@ pub struct WaveformDraw {
     pub place: Option<super::PanelText>,
     /// The parameters its spoken line says, in order, while each shows.
     pub said: &'static [&'static str],
+    /// The parameter that says how many copies of the wave play. The line
+    /// says it after the settings of `said`, and the copies' own settings
+    /// after it, while it is above 1: "Unison 7 copies, detune 14 cents".
+    /// `None` for a wave that plays once.
+    pub copies: Option<(&'static str, &'static [&'static str])>,
     /// How the face takes the cycle from the engine while a cable bends the
     /// phase, which the parameters cannot say; `None` draws from the
     /// parameters always.
@@ -1191,56 +1208,13 @@ pub struct ChordKeysState {
     pub pitches: [f32; 4],
 }
 
-/// The most notes a chain face draws: as many as a Melody Chain register holds.
-pub const CHAIN_NOTES: usize = 32;
-
-/// What a chain face draws, decoded from a module's read-out: plain data,
-/// so the app needs no module's word layout (module-faces.md, The chain
-/// form).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ChainState {
-    /// How many notes the register has, at most [`CHAIN_NOTES`].
-    pub notes: usize,
-    /// Each register note in cents from middle C, lowest first.
-    pub cents: [i32; CHAIN_NOTES],
-    /// The chance of each move out of the note now, in thousandths: the
-    /// style and the learned moves together, as the pick used them.
-    pub chances: [u16; CHAIN_NOTES],
-    /// `counts[from][to]`: how many times note `to` was learned after note
-    /// `from`. All 0 while the learned moves are set aside.
-    pub counts: [[u16; CHAIN_NOTES]; CHAIN_NOTES],
-    /// The note playing now, by its place in the register.
-    pub now: Option<usize>,
-    /// The note just heard while learning, until the next one.
-    pub heard: Option<usize>,
-    /// True while Learn is on.
-    pub learning: bool,
-    /// True when the last step found no scale note in the register.
-    pub empty: bool,
-}
-
-impl Default for ChainState {
-    /// An empty register with nothing playing.
-    fn default() -> Self {
-        Self {
-            notes: 0,
-            cents: [0; CHAIN_NOTES],
-            chances: [0; CHAIN_NOTES],
-            counts: [[0; CHAIN_NOTES]; CHAIN_NOTES],
-            now: None,
-            heard: None,
-            learning: false,
-            empty: false,
-        }
-    }
-}
-
 impl FaceDraw {
-    /// True for a face the keys can land on: all but a level curve, which has
-    /// nothing for them to do that the knob under it does not
-    /// (module-faces.md, A face as a focus stop).
+    /// True for a face the keys can land on: all but a level curve and
+    /// the strip of an oscillator's copies, which have nothing for them to do
+    /// that the knobs under them do not (module-faces.md, A face as a focus
+    /// stop).
     pub const fn takes_focus(&self) -> bool {
-        !matches!(self, Self::LevelCurve(_))
+        !matches!(self, Self::LevelCurve(_) | Self::Copies)
     }
 
     /// True for a face that stands on its ports' rows, so it has no width
@@ -1275,6 +1249,7 @@ impl FaceDraw {
             | Self::Voices(_)
             | Self::Parts(_)
             | Self::Fan(_)
+            | Self::Copies
             | Self::Waveform(_)
             | Self::TimeTrace(_)
             | Self::Slice(_)
@@ -1315,6 +1290,7 @@ impl FaceSpec {
             | FaceDraw::Voices(_)
             | FaceDraw::Parts(_)
             | FaceDraw::Fan(_)
+            | FaceDraw::Copies
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_)
@@ -1378,6 +1354,7 @@ impl FaceSpec {
             | FaceDraw::Voices(_)
             | FaceDraw::Parts(_)
             | FaceDraw::Fan(_)
+            | FaceDraw::Copies
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_)

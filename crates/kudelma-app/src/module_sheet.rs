@@ -1256,9 +1256,12 @@ const NEW_NOTE_FRAMES: usize = 4_800;
 /// The parameters that decide which controls, choices, or graph show, or
 /// which span a value reads in.
 fn modes(module: &ModuleDescriptor) -> Vec<usize> {
+    // An amount that controls wait for is a value, not a mode: the module's
+    // own cases draw it.
+    let mode_of = |when: Option<kudelma_core::ShownWhen>| when.filter(|when| !when.above_min).map(|when| when.param);
     let of_params = module.params.iter().flat_map(|spec| {
         [
-            spec.options.shown_when.map(|when| when.param),
+            mode_of(spec.options.shown_when),
             spec.options.shown_when.and_then(|when| when.or).map(|(param, _)| param),
             spec.options.count_choices.map(|count| count.param),
             spec.options.shapes_graph.then_some(spec.name),
@@ -1270,7 +1273,7 @@ fn modes(module: &ModuleDescriptor) -> Vec<usize> {
     });
     let of_widgets = module.panel.widgets.iter().flat_map(|widget| {
         [
-            widget.shown_when.map(|when| when.param),
+            mode_of(widget.shown_when),
             widget.face_spec().and_then(|face| face.mode),
         ]
     });

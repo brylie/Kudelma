@@ -18,6 +18,7 @@ mod announced;
 mod bare_widget;
 mod bars_grid;
 mod cases;
+mod copies;
 mod curve;
 mod empty_canvas;
 mod grid;

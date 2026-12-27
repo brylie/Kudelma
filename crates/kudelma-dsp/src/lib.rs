@@ -60,6 +60,7 @@ pub mod subharmonic;
 pub mod sweep;
 pub mod systems;
 pub mod tape;
+pub mod unison;
 pub mod voice;
 pub mod wavetable;
 
