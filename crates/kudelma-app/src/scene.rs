@@ -34,9 +34,8 @@ mod port_view;
 mod second_value;
 mod sounding;
 use driven::{driven_run, driven_tiles};
-pub(crate) use face_fill::update_drawn_waves;
 use face_fill::{fill_any_face, fill_face};
-pub(crate) use face_fill::{fill_slice, fill_stems};
+pub(crate) use face_fill::{fill_slice, fill_stems, move_phrase, update_drawn_waves};
 pub(crate) use header::header_icon;
 use header::kind_icon;
 pub use header::{SUB_PATCH_ICON, family_word};
@@ -1193,8 +1192,8 @@ fn update_live_shapes(
                 let live = live_shape::live_params(controller, (id, node), moved, source);
                 let live = live.as_deref().unwrap_or(&node.params);
                 face_fill::live_note_words(values, hierarchy, (id, node, index, face), live);
-                let side = face_fill::fan_side(values, id, index);
-                if let Some(points) = face_fill::modulated(face, (id, node), (controller, newest), live, side) {
+                let drawn = live_shape::Drawn::of(values, id, index);
+                if let Some(points) = face_fill::modulated(face, (id, node), (controller, newest), live, drawn) {
                     set_contour_live_shape(values, hierarchy, (id, index), points, true);
                 }
                 // A bell's beat at the played Beats, dashed over the set
@@ -1408,6 +1407,7 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | kudelma_core::FaceDraw::TimeTrace(_)
                     | kudelma_core::FaceDraw::Slice(_)
                     | kudelma_core::FaceDraw::Stems(_)
+                    | kudelma_core::FaceDraw::Phrase(_)
                     | kudelma_core::FaceDraw::Split(_)
                     | kudelma_core::FaceDraw::Slopes(_)
                     | kudelma_core::FaceDraw::Blend(_)

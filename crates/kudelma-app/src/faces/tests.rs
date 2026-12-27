@@ -622,15 +622,15 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         faces[5], 8,
         "Bars, Bells, Bowed String, Cymbal, Drum, Plucked String, Shaker, and String Section"
     );
-    assert_eq!(faces[6], 1, "the Envelope");
+    assert_eq!(faces[6], 2, "the Envelope and the Function Generator");
     assert_eq!(faces[7], 4, "the Transport, the Counter, Clock Divide, and Phase Span");
     assert_eq!(
         faces[8], 7,
         "the LFO, Phase Mirror, the Oscillator, the Additive, Wavetable, Subharmonic, and Bit Reducer"
     );
     assert_eq!(
-        faces[9], 6,
-        "Compare, Slew, Sample and Hold, Random, Multiply, and Clock to Phase"
+        faces[9], 8,
+        "Compare, Slew, Sample and Hold, Random, Multiply, Clock to Phase, the Envelope Follower, and the Slope Detector"
     );
     assert_eq!(faces[10], 3, "the Dynamics, the Drive, and the Wave Shaper");
     assert_eq!(faces[18], 1, "the Ring Modulator");
@@ -645,12 +645,12 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     assert_eq!(faces[25], 1, "Quarter-Cycle Pair");
     assert_eq!(faces[26], 2, "Pan and Width");
     assert_eq!(
-        faces[12], 5,
-        "Strum, Note Hold, Note Repeat, Note Variation, and the Arpeggiator"
+        faces[12], 6,
+        "Strum, Note Hold, Note Repeat, Note Variation, the Arpeggiator, and Note Cycle"
     );
     assert_eq!(
-        faces[13], 5,
-        "Attractor, Chaos Steps, Pendulum, Drifting Cells, and the fractal"
+        faces[13], 8,
+        "Attractor, Chaos Steps, Pendulum, Drifting Cells, the fractal, Bounce, Wandering Particle, and Fractal Noise"
     );
     assert_eq!(faces[14], 1, "Voice Merge");
     assert_eq!(faces[15], 1, "Voice Spread");

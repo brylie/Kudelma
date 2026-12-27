@@ -29,6 +29,8 @@ fn check(step: Option<StepDraw>, handles: &'static [Handle]) -> Result<(), Strin
             lines,
             range: None,
             marks: crate::no_marks,
+            levels: &[],
+            scale: crate::TraceScale::Even,
             step,
             gap: None,
         }),

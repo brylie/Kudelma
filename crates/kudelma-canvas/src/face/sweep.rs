@@ -11,7 +11,7 @@ use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
 
 /// The space between the axis's labels and the plot.
-const LABEL_GAP: f32 = DARK.chrome.space.gap;
+pub(crate) const LABEL_GAP: f32 = DARK.chrome.space.gap;
 
 /// What a sweep face draws beyond its path.
 #[derive(Debug, Clone, Default, PartialEq)]

@@ -466,6 +466,11 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "BEND_REACH",
         "how far a bend of 1 moves a curve's line at its middle, a share of the section: the bend's mathematics",
     ),
+    behaviour(
+        "crates/kudelma-app/src/faces/time_trace.rs",
+        "END_ROOM",
+        "how much of the control range a time trace with levels shows past each end: the picture's own scale, not a size in px",
+    ),
     // #287: a step grid's keys.
     behaviour(
         "crates/kudelma-canvas/src/input/curve_keys.rs",
@@ -841,9 +846,25 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "HANG",
         "how high the bars hang from, as a share of the plot: the picture's own shape, not a size in px",
     ),
+    // #1351: the Envelope Follower and the Slope Detector.
+    behaviour(
+        "crates/kudelma-app/src/faces/time_trace.rs",
+        "SILENT",
+        "the amplitude that a dB reading calls silent: measuring",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/time_traces.rs",
+        "BELOW_ZERO",
+        "how far under 0 a line goes before its row shows both sides: a signal threshold",
+    ),
     behaviour(
         "crates/kudelma-app/src/faces/field.rs",
         "APART",
         "how far the place or width in use must be from the set one to count as moved, as a share of its range: measuring",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/phrase.rs",
+        "SEMITONES",
+        "semitones in one unit of pitch: the signal's own scale",
     ),
 ];

@@ -196,6 +196,8 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(seq::LANES, "steps3"),
             param!(seq::LANES, "steps4"),
             param!(filter::formant::FORMANT, "peaks"),
+            param!(seq::NOTE_CYCLE, "length"),
+            param!(seq::NOTE_CYCLE, "voices"),
         ],
         Number { symbol: None },
     ),
@@ -300,6 +302,7 @@ const LIGHTS: &[(&[&ModuleDescriptor], &[&str])] = &[
     // Trigger lights (panels.md, Lights for one-sample triggers).
     (&[&logic::DIVIDE], &["fired"]),
     (&[&phase::SPAN], &["fired", "ended"]),
+    (&[&seq::NOTE_CYCLE], &["gate", "ended"]),
     (&[&phase::PHASE, &phase::WRAP, &phase::SCALE, &phase::SHIFT], &["fired"]),
     (&[&phase::WARP, &phase::MIRROR, &phase::SPLIT], &["fired"]),
     (&[&clock::QUANTISE], &["waiting", "fired"]),
@@ -307,7 +310,7 @@ const LIGHTS: &[(&[&ModuleDescriptor], &[&str])] = &[
     (&[&clock::CLOCK], &["fired"]),
     (&[&phase::FROM_CLOCK], &["running", "fired"]),
     (&[&logic::COUNTER], &["wrapped"]),
-    (&[&gate::SHAPER, &env::ENVELOPE_FOLLOWER], &["gate"]),
+    (&[&gate::SHAPER], &["gate"]),
     (&[&gate::REPEATER], &["fired"]),
     (&[&logic::STATE_MACHINE], &["changed"]),
     (&[&rand::CHANCE], &["a", "b"]),
@@ -325,7 +328,6 @@ const LIGHTS: &[(&[&ModuleDescriptor], &[&str])] = &[
 const METERS: &[(&[&ModuleDescriptor], &[&str])] = &[
     (&[&display::METER], &["out"]),
     (&[&dynamics::DYNAMICS], &["reduction"]),
-    (&[&env::ENVELOPE_FOLLOWER], &["out"]),
     (&[&mix::MIXER, &mix::STEREO_MIXER], &["out"]),
     // In the row of their one port (module-faces.md, The meter in a port row).
     (&[&crate::io::AUDIO_OUT], &["in"]),

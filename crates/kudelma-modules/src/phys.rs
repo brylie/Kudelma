@@ -2,14 +2,16 @@
 //! (docs/design/living-systems.md). The algorithms are in
 //! `kudelma_dsp::systems`; these modules add ports, parameters, and guards.
 
+mod bounce_face;
+mod particle_face;
 mod pendulum_face;
 
 use crate::rand::{Streams, seed_from, seed_param};
 use kudelma_core::signal::{EdgeDetector, trigger};
 use kudelma_core::{
     BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole,
-    Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
-    param_index,
+    Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, StateSink,
+    Widget, param_index,
 };
 use kudelma_dsp::systems::bounce::Bounce as Ball;
 use kudelma_dsp::systems::brownian::{Brownian as Particle, Settings};
@@ -95,11 +97,12 @@ pub static BOUNCE: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Bounce::new(config))),
     panel: Panel::new(
-        6,
-        3,
+        12,
+        15,
         &[
-            Widget::knob(0, 0, "fall"),
-            Widget::knob(3, 0, "keep"),
+            Widget::face(0, 0, 12, 12, &bounce_face::FACE),
+            Widget::knob(1, 12, "fall"),
+            Widget::knob(8, 12, "keep"),
             Widget::light(0, 0, "landed").beside("bounce"),
         ],
     ),
@@ -125,11 +128,19 @@ struct Bounce {
     sample_rate: f32,
     /// Whether the ball landed since the light last read it.
     landed: BlockFlag,
+    /// Which arc the ball is in, for the face: 0 for the first fall.
+    arc: f32,
+    /// The fall and keep of the last frame, for the face.
+    played: [f32; 2],
+    /// Frames since the last picture.
+    unshown: u32,
 }
 
 impl Bounce {
     const FALL: usize = param_index!(BOUNCE, "fall");
     const KEEP: usize = param_index!(BOUNCE, "keep");
+    /// How many pictures a second the face gets.
+    const PICTURES: f32 = 60.0;
 
     /// A ball at rest, with every parameter at its default.
     fn new(config: &ModuleConfig) -> Self {
@@ -140,6 +151,9 @@ impl Bounce {
             keep: BOUNCE.params[Self::KEEP].default,
             sample_rate: config.sample_rate,
             landed: BlockFlag::default(),
+            arc: bounce_face::WAITING,
+            played: [BOUNCE.params[Self::FALL].default, BOUNCE.params[Self::KEEP].default],
+            unshown: 0,
         }
     }
 }
@@ -157,15 +171,38 @@ impl Module for Bounce {
         for i in 0..drop.len() {
             if self.drop.rising(drop[i]) {
                 self.ball.release();
+                self.arc = 0.0;
             }
             let fall = f64::from(fall.at_or(i, self.fall)).clamp(0.01, 10.0);
             let keep = f64::from(keep.at_or(i, self.keep)).clamp(0.0, 0.95);
             let tick = self.ball.tick(1.0 / (fall * rate), keep, SHORTEST_ARC / fall);
             self.landed.record(tick.landed);
+            if tick.settled {
+                self.arc = bounce_face::RESTED;
+            } else if tick.landed {
+                self.arc += 1.0;
+            }
+            self.played = [fall as f32, keep as f32];
             height[i] = tick.height as f32;
             bounce[i] = trigger(tick.landed);
             end[i] = trigger(tick.settled);
         }
+        self.unshown = self.unshown.saturating_add(drop.len() as u32);
+    }
+
+    /// Gives the face one whole picture about 60 times a second: the
+    /// settings the ball falls by, which arc it is in and how far through
+    /// it, and its height with that arc's peak. Fall goes as its power of 2, as a point is
+    /// rounded to 1/2048 on its way, too coarse for 10 ms.
+    fn state_points(&mut self, sink: &mut StateSink<'_>) {
+        if (self.unshown as f32) < self.sample_rate / Self::PICTURES {
+            return;
+        }
+        self.unshown = 0;
+        let [fall, keep] = self.played;
+        sink.point([fall.log2(), keep]);
+        sink.point([self.arc, self.ball.along() as f32]);
+        sink.point([self.ball.height() as f32, self.ball.peak() as f32]);
     }
 
     fn displays(&self, values: &mut [f32]) {
@@ -183,6 +220,7 @@ impl Module for Bounce {
     /// At rest on the floor (live patching spec, rule 7).
     fn reset(&mut self) {
         self.ball.reset();
+        self.arc = bounce_face::WAITING;
         self.drop.reset();
         self.landed.clear();
     }
@@ -451,7 +489,15 @@ pub static BROWNIAN: ModuleDescriptor = ModuleDescriptor {
         seed_param("Picks the pushes. The same seed gives the same path."),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Brownian::new(config))),
-    panel: Panel::new(6, 3, &[Widget::knob(0, 0, "speed"), Widget::knob(3, 0, "glide")]),
+    panel: Panel::new(
+        12,
+        15,
+        &[
+            Widget::face(0, 0, 12, 12, &particle_face::FACE),
+            Widget::knob(1, 12, "speed"),
+            Widget::knob(8, 12, "glide"),
+        ],
+    ),
     displays: &[],
     data: &[],
     roles: &[],
@@ -477,6 +523,10 @@ struct Brownian {
     active: u32,
     /// The voice and side the stream last started for.
     channel: usize,
+    /// Where the particle was, for the face.
+    past: particle_face::Past,
+    /// Where it was at the last frame, for the face.
+    here: f32,
 }
 
 impl Brownian {
@@ -501,6 +551,8 @@ impl Brownian {
             seed: 1,
             active: 1,
             channel: 0,
+            past: particle_face::past(config.sample_rate),
+            here: 0.0,
         }
     }
 }
@@ -528,6 +580,7 @@ impl Module for Brownian {
             if self.reset.rising(reset[i]) {
                 self.particle
                     .restart(BROWNIAN_STREAMS.rng(self.active, self.channel, 0));
+                self.past.clear();
             }
             let now = (
                 speed.at_or(i, self.speed).clamp(0.01, 10.0),
@@ -539,7 +592,19 @@ impl Module for Brownian {
             }
             let (place, moving) = self.particle.tick(&self.settings);
             position[i] = place as f32;
+            self.here = position[i];
+            if self.past.due() {
+                self.past.keep([self.here, 0.0]);
+            }
             velocity[i] = (moving / (3.0 * f64::from(now.0))).clamp(-1.0, 1.0) as f32;
+        }
+        self.past.played(reset.len());
+    }
+
+    /// Gives the face where the particle was, then where it is.
+    fn state_points(&mut self, sink: &mut StateSink<'_>) {
+        if self.past.give(sink) {
+            sink.point([self.here, 0.0]);
         }
     }
 
@@ -562,6 +627,8 @@ impl Module for Brownian {
         self.reset.reset();
         self.particle
             .restart(BROWNIAN_STREAMS.rng(self.active, self.channel, 0));
+        self.past.clear();
+        self.here = 0.0;
     }
 }
 

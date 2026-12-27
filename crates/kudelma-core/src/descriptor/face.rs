@@ -17,6 +17,7 @@ mod lamps;
 mod level_curve;
 mod notes;
 mod parts;
+mod phrase;
 mod pitch_line;
 mod response;
 mod rows;
@@ -30,6 +31,7 @@ mod struck_bar;
 mod sweep;
 mod taps;
 mod trace;
+mod transfer;
 mod voices;
 pub use blend::BlendDraw;
 pub use chain::{CHAIN_NOTES, ChainState};
@@ -43,6 +45,7 @@ pub use lamps::{LampCells, LampLit, LampWords, LampsDraw};
 pub use level_curve::LevelCurveDraw;
 pub use notes::{NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput};
 pub use parts::{MAX_PARTS, PartCells, PartsDraw};
+pub use phrase::{PhraseDraw, PhraseState};
 pub use pitch_line::{PitchJoin, PitchLine, PitchLineDraw, PitchLineInput};
 pub use response::{
     HandleStand, Magnitude, ResponseAxis, ResponseContext, ResponseLevels, ResponsePeaks, ResponseRing, ResponseTurns,
@@ -58,7 +61,7 @@ pub use split::SplitDraw;
 pub use splits::{SplitDots, SplitsDraw};
 pub use state::{
     ImageView, STATE_PATH_POINTS, STATE_PATH_STEP, StateArms, StateDraw, StateHandle, StateImage, StateLive, StateLook,
-    StateNow, StatePath, StatePlace, StateRule, StateRun, StateShape, StateView,
+    StateNow, StatePath, StatePlace, StateRule, StateRun, StateShape, StateTime, StateView,
 };
 pub use stems::{MAX_TONES, StemTones, StemsDraw, StemsState, Tone};
 pub use struck_bar::{StruckBar, UnderBar};
@@ -66,8 +69,9 @@ pub use sweep::SweepDraw;
 pub use taps::{ChoicePlace, Stem, StemKind, Tail, TapsPicture, TapsStems, TapsSweep};
 pub use trace::{
     MAX_TRACE_LINES, MarkLook, StepDraw, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark,
-    TraceMarks, TraceRange, no_marks,
+    TraceMarks, TraceRange, TraceScale, no_marks,
 };
+pub use transfer::{LevelForm, SignalForm, TransferDraw, TransferForm};
 pub use voices::{Followed, VoiceCell, VoiceCells, VoicesDraw};
 
 /// Which of the face archetypes a face is. The others join as they are
@@ -872,6 +876,9 @@ pub enum FaceDraw {
     /// The notes that go in and the notes that come out, for an example
     /// (module-faces.md, The note picture).
     Notes(NotesDraw),
+    /// A note picture in its phrase form: a stored clip over its whole length,
+    /// and where it plays (module-faces.md, The phrase picture).
+    Phrase(PhraseDraw),
     /// The still shape a system moves on, the last stretch of its path, and
     /// where it is now (module-faces.md, The shape form). The path comes
     /// from a paired probe on two of its outputs.
@@ -879,110 +886,6 @@ pub enum FaceDraw {
     /// The values a system settles on, at every setting of one control
     /// (module-faces.md, The split picture).
     Splits(SplitsDraw),
-}
-
-/// What a transfer face needs from its module: a level's curve in dB, or a
-/// signal's in its own units (module-faces.md, The level form, The signal
-/// form).
-#[derive(Debug, Clone, Copy)]
-pub struct TransferDraw {
-    /// What leaves for what comes in, by the module's parameters: its
-    /// static curve. A level's is in dB, make-up included. NaN for none.
-    pub curve: fn(&[f32], f32) -> f32,
-    /// Where each handle stands, `[in, out]` in the axes' units, by the
-    /// module's parameters and the handle's index in [`FaceSpec::handles`].
-    pub places: fn(&[f32], usize) -> [f32; 2],
-    /// Both axes' ends, low then high, in dB for a level and in the
-    /// signal's units for a signal: what the picture means, so part of the
-    /// face, not a token.
-    pub range: [f32; 2],
-    /// The face's title band, in grid units from its top; 0 for none.
-    pub band: u8,
-    /// What the axes measure, and what the face shows live.
-    pub form: TransferForm,
-}
-
-/// What a transfer face's axes measure.
-#[derive(Debug, Clone, Copy)]
-pub enum TransferForm {
-    /// Levels in dB, with a dot where the input lands, as the Dynamics'.
-    Level(LevelForm),
-    /// The signal itself, with the part of the curve the sound uses now
-    /// drawn over it, as the Drive's and the Wave Shaper's.
-    Signal(SignalForm),
-}
-
-impl TransferForm {
-    /// The display values it draws live, which the face must read.
-    pub const fn reads(&self) -> [&'static str; 2] {
-        match self {
-            Self::Level(form) => [form.level, form.reduction],
-            Self::Signal(form) => [form.reach, form.reach],
-        }
-    }
-
-    /// The level form, if it is one.
-    pub const fn level(&self) -> Option<LevelForm> {
-        match self {
-            Self::Level(form) => Some(*form),
-            Self::Signal(_) => None,
-        }
-    }
-
-    /// The signal form's needs, if it is one.
-    pub const fn signal(&self) -> Option<SignalForm> {
-        match self {
-            Self::Signal(form) => Some(*form),
-            Self::Level(_) => None,
-        }
-    }
-}
-
-/// The point of a transfer curve a signal rests on, `[in, out]`, from a
-/// module's parameter values.
-pub type RestPoint = fn(&[f32]) -> [f32; 2];
-
-/// The words beside a signal form's plot, one fact a line, from the
-/// parameters and a function that gives parameter `index`'s value in its
-/// knob's own words, so the face and the knob never read a value two ways
-/// (module-faces.md, rule 8). The spoken line joins them with commas.
-pub type SignalWords = fn(&[f32], &dyn Fn(usize) -> String) -> Vec<String>;
-
-/// What a transfer face of a signal needs (module-faces.md, The signal
-/// form).
-#[derive(Debug, Clone, Copy)]
-pub struct SignalForm {
-    /// The display value of how far from 0 the input reaches now, in the
-    /// signal's units: the curve between minus and plus that is in use.
-    pub reach: &'static str,
-    /// The point of the curve the signal rests on, `[in, out]`, marked with
-    /// a cross; `None` for a module that cannot move it.
-    pub centre: Option<RestPoint>,
-    /// The handle that stands lifted over the cross, its point, tied to it
-    /// (module-faces.md, A lifted handle); `None` for none.
-    pub lifted: Option<usize>,
-    /// The words beside the plot: the settings the handles set.
-    pub words: SignalWords,
-}
-
-/// What a transfer face of a level needs (module-faces.md, The level form).
-#[derive(Debug, Clone, Copy)]
-pub struct LevelForm {
-    /// The display value of the level the input reads now, in dB: where
-    /// the dot stands across.
-    pub level: &'static str,
-    /// The display value of the gain the module takes off now, in dB, 0 or
-    /// less: with the level and the make-up, where the dot stands up, so
-    /// the dot shows what the module does, attack and release included.
-    pub reduction: &'static str,
-    /// The make-up the curve includes, in dB, by the module's parameters.
-    pub makeup: fn(&[f32]) -> f32,
-    /// True, by the module's parameters, when the curve is the gain the
-    /// module applies against the level it reads, not the level that
-    /// leaves: a ducker's, whose level comes from its sidechain, and whose
-    /// output level depends on another signal (module-faces.md, The level
-    /// form, Gain against the key).
-    pub gain: fn(&[f32]) -> bool,
 }
 
 /// Where a waveform face's cycle comes from.
@@ -1206,6 +1109,10 @@ pub struct ContourDraw {
     /// still expose it, where it draws as a light (module-faces.md, The
     /// contour form, The level).
     pub level: Option<&'static str>,
+    /// The level display of where the shape starts and ends, for a module
+    /// that falls to an input and not to 0: the face lays the shape between
+    /// that level and 1 (module-faces.md, A rise and a fall).
+    pub target: Option<&'static str>,
 }
 
 /// The words at the corner of a body face: the one thing a player most needs to
@@ -1349,6 +1256,7 @@ impl FaceDraw {
             | Self::Circle(_)
             | Self::Field(_)
             | Self::Notes(_)
+            | Self::Phrase(_)
             | Self::StateSpace(_)
             | Self::Splits(_) => 0,
         }
@@ -1389,6 +1297,7 @@ impl FaceSpec {
             | FaceDraw::Circle(_)
             | FaceDraw::Field(_)
             | FaceDraw::Notes(_)
+            | FaceDraw::Phrase(_)
             | FaceDraw::StateSpace(_)
             | FaceDraw::Splits(_) => None,
         }
@@ -1452,6 +1361,7 @@ impl FaceSpec {
             | FaceDraw::Blend(_)
             | FaceDraw::Circle(_)
             | FaceDraw::Field(_)
+            | FaceDraw::Phrase(_)
             | FaceDraw::Notes(_) => &[],
         }
     }
