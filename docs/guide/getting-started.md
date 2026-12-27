@@ -95,7 +95,7 @@ Signals flow from left to right. Each port's colour shows its signal type, and i
 Any output can connect to any input. The colour, shape, and range help you choose a match. The signal rules are in [ADR-0007](../adr/0007-polymorphic-signal-model.md).
 
 - **A filled jack** has a cable; **a hollow jack** has none. A green ring round a jack means a signal is on it now.
-- **The header** shows the module's family icon and its name, and POLY when it plays more than one voice. Hover the header to read the family.
+- **The header** shows the module's own icon and its name, and POLY when it plays more than one voice. Hover the header to read the family.
 - **A white edge** marks the selected module. **A blue ring** shows where the keyboard is, so it appears only when you move with the keys or a screen reader.
 - **Cables run behind the tiles, dimmed.** Point at a cable, a port, or a module to bring its cables to the front at full brightness. Selected modules keep their cables bright. Nothing else changes as you move the pointer, so you can follow one connection across a busy patch.
 - **A dashed signal cable** marks a one-sample delay inserted to break feedback. You can choose the break yourself with **1-Sample Delay**. See [feedback loops](../learn/feedback-loops.md).

@@ -1883,17 +1883,19 @@ fn a_phase_jack_takes_its_tint_on_a_raised_fill() {
     }
 }
 
-/// The module's title starts with its family icon, 16 px, in the icons'
-/// colour, before the name (round G, G27; visual-system.md, Module
-/// families).
+/// The module's title starts with the module's own icon, the one on its
+/// tile's header, 16 px, in the icons' colour, before the name (round G,
+/// G27; ADR-0117).
 #[test]
-fn the_title_starts_with_the_family_icon() {
+fn the_title_starts_with_the_modules_icon() {
     let mut ui = Ui::open("subtractive.ron");
     ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
     let _ = ui.redraw();
-    let filter = crate::canvas::canvas_style()
-        .icon(kudelma_core::Family::FiltersAndEffects.icon())
-        .expect("the filter icon");
+    let filter = kudelma_style::module_icon(kudelma_modules::filter::SVF.id).expect("the filter icon");
+    assert_eq!(
+        ui.app().session.scene.module(4).and_then(|tile| tile.icon),
+        Some(filter)
+    );
     let icon = ui
         .painted(kudelma_ui::Layer::Panels)
         .into_iter()
@@ -1901,7 +1903,7 @@ fn the_title_starts_with_the_family_icon() {
             kudelma_ui::paint::testing::Painted::Icon(run) if run.icon.stroke == filter.0 => Some(run),
             _ => None,
         })
-        .expect("the family icon");
+        .expect("the module's icon");
     assert_eq!(icon.rect.width, crate::style::ICON_HEADER);
     assert_eq!(icon.colour, crate::style::ICON_COLOUR);
     let name = ui

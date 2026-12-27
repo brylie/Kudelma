@@ -19,7 +19,7 @@ mod level;
 mod words;
 
 pub use drawing::{Drawing, DrawnLine, DrawnTile, SITE_WIDTH, Step};
-pub use level::{Level, LevelTile, Link, LinkKind, TileIcon, set_choice_icon, tile_icons};
+pub use level::{Level, LevelTile, Link, LinkKind, TileIcon, tile_icons};
 pub use words::describe;
 
 #[cfg(test)]

@@ -394,9 +394,7 @@ impl CanvasModel<'_> {
     fn far_icon(&self, module: &crate::ModuleView) -> Option<kudelma_style::Icon> {
         match self.far.and_then(|tiles| tiles.tiles.get(&module.id)) {
             Some(tile) => tile.icon,
-            None => module
-                .choice_icon
-                .or_else(|| module.icon.and_then(|name| self.style.icon(name))),
+            None => module.icon,
         }
     }
 

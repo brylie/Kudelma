@@ -25,7 +25,7 @@ fn module(id: u32, x: f32, y: f32) -> ModuleView {
         id,
         title: format!("Module {id}"),
         hover: crate::scene::HoverText::default(),
-        choice_icon: None,
+        family: None,
         icon: None,
         position: Point::new(x, y),
         inputs: vec![port()],
@@ -597,9 +597,9 @@ fn a_far_name_never_goes_on_another_tile() {
 #[test]
 fn a_header_name_stays_large_enough_to_read() {
     let mut short = module(1, 0.0, 0.0);
-    (short.title, short.icon) = ("Mix".into(), Some("filter"));
+    (short.title, short.icon) = ("Mix".into(), Some(DARK.icons.sub_patch));
     let mut long = module(2, 900.0, 0.0);
-    (long.title, long.icon) = ("Sample and Hold 118".into(), Some("filter"));
+    (long.title, long.icon) = ("Sample and Hold 118".into(), Some(DARK.icons.sub_patch));
     let scene = Scene::new(vec![short, long], Vec::new());
     let none = BTreeSet::new();
     let model = CanvasModel::new(&scene, &none);

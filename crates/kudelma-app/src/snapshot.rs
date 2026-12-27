@@ -350,11 +350,9 @@ impl From<kudelma_ui_core::Rect> for Rect {
 pub struct Tile {
     pub id: u32,
     pub title: String,
-    /// The icon on its header (`icons.<name>`), and the family word it
-    /// stands for, which the tile's accessible name ends with. Left out
-    /// for a tile with no family (visual-system.md, Family icons).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub icon: Option<&'static str>,
+    /// The word for its family, which the tile's accessible name ends with.
+    /// Left out for a tile with no family (visual-system.md, Module
+    /// families).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub family: Option<&'static str>,
     /// What a screen reader says of the tile beyond its title: a slot's
@@ -948,8 +946,7 @@ impl App {
         Tile {
             id: m.id,
             title: m.title.clone(),
-            icon: m.icon,
-            family: m.icon.and_then(crate::scene::family_word),
+            family: m.family.and_then(crate::scene::family_word),
             description: self
                 .session
                 .hierarchy
