@@ -494,12 +494,10 @@ Acceptance:
 
 **Status:** Agreed (Brylie, 2026-12-24; the module designer's and the navigator's rulings, 2026-12-24). Code: `kudelma-app/src/faces/live_curve.rs`, `kudelma-app/src/scene/live_curves.rs`, and `live_curve_lines` in `kudelma-canvas/src/face.rs`.
 
-The solid response curve shows the knobs' values. While a cable or an assignment moves a parameter, a second curve shows the values in use now, dashed over it in the modulation colour (rule 4), as [a contour](#the-contour-form) and a transfer face draw theirs. It is one rule for every response curve: Multimode Filter, Ladder, Gentle Filter, Slope Filter, Comb Filter, Filter Bank, Formant, EQ, and Crossover. Spectrum measures, so it has none, and the Phaser and Low-Pass Gate also move with nothing patched ([A curve that moves by itself](#a-curve-that-moves-by-itself)). *Why a curve:* it shows where the frequency is and also what that does to the sound, and it follows every parameter, such as the resonance.
+The solid response curve shows the knobs' values. While a cable or an assignment moves a parameter, a second curve shows the values in use now, dashed over it in the modulation colour (rule 4), as [a contour](#the-contour-form) and a transfer face draw theirs. It is one rule for every response curve: Multimode Filter, Ladder, Gentle Filter, Biquad, Slope Filter, Comb Filter, Filter Bank, Formant, EQ, and Crossover. Spectrum measures, so it has none, and the Phaser and Low-Pass Gate also move with nothing patched ([A curve that moves by itself](#a-curve-that-moves-by-itself)). *Why a curve:* it shows where the frequency is and also what that does to the sound, and it follows every parameter, such as the resonance.
 
 - **It takes the band's place with full motion.** With reduced motion there is no live curve, and [the band](#the-band) shows the range as a still shape. *Why:* a whole curve that jumps four times a second moves more than a band that hardly changes. The description's sentence is the same in both.
 - **Where the values come from.** An assignment's value is `Controller::modulated`, taken on every live frame, as the knob's live dot is. A cable acts inside the module, so while one reaches an input, the value is the display value of the input's name, which has the assignments in it too. A filter's cutoff also moves while [Key track](filters.md#key-track) is on and a cable reaches Pitch. It is read about 30 times a second and taken at most every 100 ms, as a readout is. Voice 1 only ([One voice](#one-voice)).
-- **Only a curve that moved is drawn:** while it is at least 0.5 dB from its solid curve somewhere on the graph. It stays for 250 ms after it comes back, so a curve that crosses the solid one does not flicker. With nothing left to move it, it goes at once.
-- **Where the values come from.** An assignment's value is `Controller::modulated`, taken on every live frame, as the knob's live dot is. A cable acts inside the module, so while one reaches an input, the value is the display value of the input's name, which has the assignments in it too. It is read about 30 times a second and taken at most every 100 ms, as a readout is. Voice 1 only ([One voice](#one-voice)).
 - **Only a curve that moved is drawn:** while it is at least 0.5 dB (on [the phase axis](#the-phase-axis), a hundredth of a cycle) from its solid curve somewhere on the graph. It stays for 250 ms after it comes back, so a curve that crosses the solid one does not flicker. With nothing left to move it, it goes at once.
 - **A face that draws two or more outputs has marks instead** (the module designer's ruling, 2026-12-25). Multimode Filter and Gentle Filter with several outputs patched, and Crossover always, draw no live curve. A solid vertical line in the modulation colour, over the full height of the graph, stands at each frequency in use: the cutoff, or each of Crossover's splits. It is drawn while it is at least 2 px, at 100% zoom, from the knob's place, and stays 250 ms as a curve does. *Why:* the outputs share the frequency, so one mark says it for them all. Outputs are told apart by their line pattern, so a dashed live curve beside them reads as another output, most of all to a player who does not see its colour. The mark is solid, so it is not taken for the dotted line of the knob. A modulated Resonance has no mark here: the live dot on its knob shows it.
 - **On [a curve with many teeth](#a-curve-with-many-teeth)** it goes through the live teeth where they have room, and along their tops where they crowd. It has no fill of its own. *Why:* two fills over each other would hide both depths.
@@ -1654,7 +1652,7 @@ With no cable in its input, a slew has nothing to trace. Its face then shows wha
 
 ### The split face
 
-**Status:** Implemented for the Ring Modulator, for Brylie's first look ([#1350](https://github.com/brylie/Kudelma/issues/1350)). Code: `FaceDraw::Split` and `SplitDraw` in `kudelma-core`, `kudelma-canvas/src/face/split.rs`, `kudelma-app/src/faces/split.rs`.
+**Status:** Implemented for the Ring Modulator ([#1350](https://github.com/brylie/Kudelma/issues/1350)). Code: `FaceDraw::Split` and `SplitDraw` in `kudelma-core`, `kudelma-canvas/src/face/split.rs`, `kudelma-app/src/faces/split.rs`.
 
 A module that multiplies a tone by a sine splits it in two: one tone lower and one higher, the sine's frequency away on each side. The face shows that split on an example tone. *Why an example:* it is right at every setting with nothing playing. The module's true output is a different picture for each sound that goes in.
 
@@ -1674,7 +1672,7 @@ A module that multiplies a tone by a sine splits it in two: one tone lower and o
 
 ### The slopes face
 
-**Status:** Implemented for Noise, for Brylie's first look ([#1350](https://github.com/brylie/Kudelma/issues/1350)). Code: `FaceDraw::Slopes` and `SlopesDraw` in `kudelma-core`, `kudelma-canvas/src/face/slopes.rs`, `kudelma-app/src/faces/slopes.rs`.
+**Status:** Implemented for Noise ([#1350](https://github.com/brylie/Kudelma/issues/1350)). Code: `FaceDraw::Slopes` and `SlopesDraw` in `kudelma-core`, `kudelma-canvas/src/face/slopes.rs`, `kudelma-app/src/faces/slopes.rs`.
 
 A module whose list picks how much low and high sound it makes shows each choice as a line, so a player can compare them before picking one. *Why not a response curve:* noise comes from nothing, so there is no input it answers.
 
@@ -1689,7 +1687,7 @@ A module whose list picks how much low and high sound it makes shows each choice
 
 ### The sweep face
 
-**Status:** Implemented for the Swept Sine, for Brylie's first look ([#1350](https://github.com/brylie/Kudelma/issues/1350)). Code: `FaceDraw::Sweep` and `SweepDraw` in `kudelma-core`, `kudelma-canvas/src/face/sweep.rs`, `kudelma-app/src/faces/sweep.rs`.
+**Status:** Implemented for the Swept Sine ([#1350](https://github.com/brylie/Kudelma/issues/1350)). Code: `FaceDraw::Sweep` and `SweepDraw` in `kudelma-core`, `kudelma-canvas/src/face/sweep.rs`, `kudelma-app/src/faces/sweep.rs`.
 
 A module whose frequency moves from a start to an end draws that path, so a player sees what the curve does before hearing it.
 
