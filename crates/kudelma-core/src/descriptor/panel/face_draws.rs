@@ -53,6 +53,7 @@ impl ModuleDescriptor {
             FaceDraw::Parts(draw) => self.check_parts_draw(face, draw)?,
             FaceDraw::Slice(draw) => self.check_slice_draw(face, &draw)?,
             FaceDraw::Stems(draw) => self.check_stems_draw(face, &draw)?,
+            FaceDraw::Phrase(draw) => self.check_phrase_draw(face, &draw)?,
             FaceDraw::Chain { words, .. } => {
                 if words == 0 || words > crate::MAX_READOUT {
                     return Err(format!(
@@ -199,6 +200,30 @@ impl ModuleDescriptor {
         }
         if !matches!(face.handles, [handle] if handle.level && handle.across.is_none()) {
             return Err("a stems face has one handle, up and down: how long the tones ring".to_string());
+        }
+        Ok(())
+    }
+
+    /// Checks a phrase picture: its clip holds notes, its length and its loop
+    /// are parameters, it reads what moves it, and it has no handle.
+    fn check_phrase_draw(&self, face: &FaceSpec, draw: &crate::PhraseDraw) -> Result<(), String> {
+        let holds = |slot: &crate::DataSlotSpec| slot.name == draw.clip && slot.kind == DataKind::Notes;
+        if !self.data.iter().any(holds) {
+            return Err(format!("a phrase picture draws `{}`: no such slot of notes", draw.clip));
+        }
+        for name in [draw.length, draw.round] {
+            if self.param_index(name).is_none() {
+                return Err(format!("a phrase picture draws `{name}`: no such parameter"));
+            }
+        }
+        if !face.reads.contains(&draw.moving) {
+            return Err(format!(
+                "a phrase picture moves by `{}`, so it must read it",
+                draw.moving
+            ));
+        }
+        if !face.handles.is_empty() {
+            return Err("a phrase picture has no handles: it shows the clip and does not change it".to_string());
         }
         Ok(())
     }

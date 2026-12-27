@@ -7,34 +7,33 @@ use kudelma_ui::paint::{Align, TextPainter};
 use kudelma_ui_core::{Point, Rect};
 
 impl CanvasModel<'_> {
-    /// The words under a picture with time across, dim: its two ends at the
-    /// ends of the row, and now under its line (module-faces.md, The shape
-    /// form, Time across).
-    pub(super) fn paint_time_marks(
+    /// The legend's names, each after its line sample, in its output's own place
+    /// (module-faces.md, SVF's responses, H3).
+    pub(super) fn paint_legend(
         &self,
-        marks: &[(String, f32)],
-        layout: &crate::face::FaceLayout,
+        (face, value, layout): (
+            &crate::face::FaceView,
+            &crate::face::FaceValue,
+            &crate::face::FaceLayout,
+        ),
         (label_px, zoom, clip): (f32, f32, Rect),
         to_screen: &dyn Fn(Point) -> Point,
         painter: &mut dyn TextPainter,
     ) {
-        let Some(row) = layout.readouts else {
-            return;
-        };
-        for (text, place) in marks {
-            let align = match *place {
-                ..=0.0 => Align::Left,
-                1.0.. => Align::Right,
-                _ => Align::Center,
-            };
-            let x = layout.plot.x + place * layout.plot.width;
+        for (index, slot) in crate::face::shown_slots(face, value) {
+            let Some(at) = layout.legend_slot(index) else { continue };
+            let indent = crate::face::LEGEND_SAMPLE + crate::face::LEGEND_GAP;
+            let width = (at.width - indent).max(0.0);
+            // A name whose curve is not drawn now is dim.
+            let heard = value.curves.iter().any(|curve| curve.output == slot.output);
+            let text = [self.style.surfaces.text_dim, self.style.surfaces.text][usize::from(heard)];
             painter.text(&one_line(
-                text,
+                &crate::scene::fit_label(&slot.name, width, super::LABEL_SIZE),
                 label_px,
-                row.width * zoom,
-                align,
-                to_screen(Point::new(x, row.center_y())),
-                self.style.surfaces.text_dim,
+                width * zoom,
+                Align::Left,
+                to_screen(Point::new(at.x + indent, at.center_y())),
+                text,
                 clip,
             ));
         }
@@ -201,33 +200,6 @@ impl CanvasModel<'_> {
         }
     }
 
-    /// A contour's words: how many voices it does not show, in the middle of
-    /// its title band, and the name of the level it falls to, left of that
-    /// level's line (module-faces.md, The contour form).
-    pub(super) fn paint_contour_words(
-        &self,
-        (picture, words): (&crate::face::contour::ContourPicture, Option<String>),
-        layout: &crate::face::FaceLayout,
-        (label_px, room, clip): (f32, f32, Rect),
-        to_screen: &dyn Fn(Point) -> Point,
-        painter: &mut dyn TextPainter,
-    ) {
-        let corner = words.map(|words| (words, crate::face::contour::words_place(layout), Align::Center));
-        let named = crate::face::contour::label(layout, picture);
-        let named = named.into_iter().map(|(name, at)| (name.to_string(), at, Align::Right));
-        for (text, at, align) in corner.into_iter().chain(named) {
-            painter.text(&one_line(
-                &text,
-                label_px,
-                room,
-                align,
-                to_screen(at),
-                self.style.surfaces.text_dim,
-                clip,
-            ));
-        }
-    }
-
     /// A voice fan's words: each voice's number under its dot, and the readout
     /// (module-faces.md, The voice fan).
     pub(super) fn paint_fan_words(
@@ -250,6 +222,40 @@ impl CanvasModel<'_> {
                 layout.area.width * zoom,
                 align,
                 to_screen(anchor),
+                self.style.surfaces.text_dim,
+                clip,
+            ));
+        }
+    }
+
+    /// The names of a phrase picture's highest and lowest note, left of them, or
+    /// why it has no notes, in the middle (module-faces.md, The phrase picture).
+    pub(super) fn paint_phrase_words(
+        &self,
+        picture: &crate::face::phrase::PhrasePicture,
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        for (name, at) in crate::face::phrase::labels(layout, picture) {
+            painter.text(&one_line(
+                name,
+                label_px,
+                self.style.faces.phrase.names * zoom,
+                Align::Left,
+                to_screen(at),
+                self.style.surfaces.text_dim,
+                clip,
+            ));
+        }
+        if let Some((words, middle)) = crate::face::phrase::empty(layout, picture) {
+            painter.text(&one_line(
+                words,
+                label_px,
+                layout.area.width * zoom,
+                Align::Center,
+                to_screen(middle),
                 self.style.surfaces.text_dim,
                 clip,
             ));
@@ -473,6 +479,66 @@ impl CanvasModel<'_> {
                 room,
                 Align::Right,
                 to_screen(right),
+                self.style.surfaces.text_dim,
+                clip,
+            ));
+        }
+    }
+
+    /// The words under a picture with time across, dim: its two ends at the
+    /// ends of the row, and now under its line (module-faces.md, The shape
+    /// form, Time across).
+    pub(super) fn paint_time_marks(
+        &self,
+        marks: &[(String, f32)],
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let Some(row) = layout.readouts else {
+            return;
+        };
+        for (text, place) in marks {
+            let align = match *place {
+                ..=0.0 => Align::Left,
+                1.0.. => Align::Right,
+                _ => Align::Center,
+            };
+            let x = layout.plot.x + place * layout.plot.width;
+            painter.text(&one_line(
+                text,
+                label_px,
+                row.width * zoom,
+                align,
+                to_screen(Point::new(x, row.center_y())),
+                self.style.surfaces.text_dim,
+                clip,
+            ));
+        }
+    }
+
+    /// A contour's words: how many voices it does not show, in the middle of
+    /// its title band, and the name of the level it falls to, left of that
+    /// level's line (module-faces.md, The contour form).
+    pub(super) fn paint_contour_words(
+        &self,
+        (picture, words): (&crate::face::contour::ContourPicture, Option<String>),
+        layout: &crate::face::FaceLayout,
+        (label_px, room, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let corner = words.map(|words| (words, crate::face::contour::words_place(layout), Align::Center));
+        let named = crate::face::contour::label(layout, picture);
+        let named = named.into_iter().map(|(name, at)| (name.to_string(), at, Align::Right));
+        for (text, at, align) in corner.into_iter().chain(named) {
+            painter.text(&one_line(
+                &text,
+                label_px,
+                room,
+                align,
+                to_screen(at),
                 self.style.surfaces.text_dim,
                 clip,
             ));

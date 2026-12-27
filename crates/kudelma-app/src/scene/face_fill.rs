@@ -6,8 +6,10 @@ use super::live_shape::Drawn;
 use super::*;
 
 mod level_curve;
+mod phrase;
 mod step_answer;
 mod stereo_pair;
+pub(crate) use phrase::move_phrase;
 
 /// Each parameter's modulation reaches, by module and parameter, as
 /// `crate::modulation::reaches` gives them.
@@ -1201,7 +1203,7 @@ fn fill_notes_read(
     fill_notes(values, controller, hierarchy, from, tempo, (held, ramped, playing));
 }
 
-/// Fills a slice or a stems face from the state its module published, as the
+/// Fills a slice, a stems, or a phrase face from the state its module published, as the
 /// last step of the live frames holds it, or as it is now before the first
 /// one (telemetry.md, Module read-outs).
 fn fill_read_out(
@@ -1211,13 +1213,19 @@ fn fill_read_out(
     readings: &crate::faces::FaceReadings,
 ) {
     use crate::faces::{slice, stems};
+    use kudelma_core::FaceDraw;
     let key = (id.0, index);
     let (graph, from) = ((controller, hierarchy), (id, node, index, face));
-    if matches!(face.draws, kudelma_core::FaceDraw::Slice(_)) {
+    if matches!(face.draws, FaceDraw::Slice(_)) {
         let state = readings.slices.get(&key).copied();
         let state = state.unwrap_or_else(|| slice::state_now(controller, id));
         let held = readings.held_axes.get(&key).copied();
         fill_slice(values, graph, from, &state, held, readings.reduced);
+    } else if matches!(face.draws, FaceDraw::Phrase(_)) {
+        let state = readings.phrases.get(&key).copied();
+        let state = state.unwrap_or_else(|| crate::faces::phrase::state_now(controller, id));
+        let tempo = readings.tempo.unwrap_or_else(|| tempo_now(controller));
+        phrase::fill(values, (hierarchy, tempo), from, &state);
     } else {
         let shown = readings.stems.get(&key).copied().unwrap_or_else(|| {
             let state = stems::state_now(controller, id);
@@ -1273,7 +1281,7 @@ fn fill_undashed(
             let from = (id, node, index, face);
             fill_rows(values, controller, hierarchy, from, (&draw, readings));
         }
-        kudelma_core::FaceDraw::Slice(_) | kudelma_core::FaceDraw::Stems(_) => {
+        kudelma_core::FaceDraw::Slice(_) | kudelma_core::FaceDraw::Stems(_) | kudelma_core::FaceDraw::Phrase(_) => {
             fill_read_out(values, (controller, hierarchy), (id, node, index, face), readings);
         }
         kudelma_core::FaceDraw::Bar(_) => {
@@ -1431,6 +1439,7 @@ pub(super) fn fill_any_face(
         | kudelma_core::FaceDraw::Bar(_)
         | kudelma_core::FaceDraw::Lamps(_)
         | kudelma_core::FaceDraw::Fork(_)
+        | kudelma_core::FaceDraw::Phrase(_)
         | kudelma_core::FaceDraw::Circle(_) => {}
     }
     fill_from_reading(

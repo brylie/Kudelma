@@ -11554,6 +11554,50 @@
         }
       }
     },
+    "phrase": {
+      "$description": "A phrase picture's names and lines (module-faces.md, The phrase picture).",
+      "names": {
+        "$type": "dimension",
+        "$value": { "value": 40, "unit": "px" },
+        "$description": "The column left of the notes, for their names.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "now": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The width of the line at the place that plays.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "bar_apart": {
+        "$type": "dimension",
+        "$value": { "value": 16, "unit": "px" },
+        "$description": "The least room between two bar lines.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "lit": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "How far a note that sounds reaches over the others, and under them.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      }
+    },
     "min": {
       "$description": "Each face kind's smallest size at 100% zoom, under which it shows its spoken line as text (module-faces.md, A face on a tile).",
       "response_curve": {

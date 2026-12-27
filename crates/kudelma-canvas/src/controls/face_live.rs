@@ -166,6 +166,23 @@ impl PanelValues {
         self.stems_live.get(&(module, widget))
     }
 
+    /// Sets where a phrase picture is, and which of its notes sound. Gives
+    /// whether it changed. No generation moves: the overlay draws them on
+    /// every frame.
+    pub fn set_phrase_live(&mut self, module: u32, widget: usize, live: crate::PhraseLive) -> bool {
+        if self.phrase_live.get(&(module, widget)) == Some(&live) {
+            return false;
+        }
+        self.phrase_live.insert((module, widget), live);
+        self.marks += 1;
+        true
+    }
+
+    /// Where a phrase picture is, if it has read anything.
+    pub fn phrase_live(&self, module: u32, widget: usize) -> Option<&crate::PhraseLive> {
+        self.phrase_live.get(&(module, widget))
+    }
+
     /// Sets where a taps face's running edge is. Gives whether it changed.
     /// No generation moves: the overlay draws the edge on every frame.
     pub fn set_taps_live(&mut self, module: u32, widget: usize, live: crate::TapsLive) -> bool {
@@ -314,6 +331,7 @@ impl PanelValues {
             FacePicture::Transfer(_) => self.transfer_live.get(&key).map(Newest::Transfer),
             FacePicture::Slice => self.slice_live.get(&key).map(Newest::Slice),
             FacePicture::Stems(_) => self.stems_live.get(&key).map(Newest::Stems),
+            FacePicture::Phrase(_) => self.phrase_live.get(&key).map(Newest::Phrase),
             FacePicture::Response
             | FacePicture::Moving(_)
             | FacePicture::Phase

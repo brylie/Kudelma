@@ -656,6 +656,9 @@ impl CanvasModel<'_> {
                     let word = stage.unwrap_or_default().word();
                     self.paint_beside_readout(word, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
+                crate::face::FacePicture::Phrase(picture) => {
+                    self.paint_phrase_words(picture, &layout, (label_px, zoom, clip), to_screen, painter);
+                }
                 crate::face::FacePicture::Stems(picture) => {
                     self.paint_beside_readout(&picture.beside, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
@@ -667,24 +670,7 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Fork(_)
                 | crate::face::FacePicture::LevelCurve(_) => {}
             }
-            // The legend's names, each after its line sample, in its output's
-            // own place (module-faces.md, SVF's responses, H3).
-            for (index, slot) in crate::face::shown_slots(face, value) {
-                let Some(at) = layout.legend_slot(index) else { continue };
-                let indent = crate::face::LEGEND_SAMPLE + crate::face::LEGEND_GAP;
-                let width = (at.width - indent).max(0.0);
-                let heard = value.curves.iter().any(|curve| curve.output == slot.output);
-                let text = [self.style.surfaces.text_dim, self.style.surfaces.text][usize::from(heard)];
-                painter.text(&one_line(
-                    &crate::scene::fit_label(&slot.name, width, LABEL_SIZE),
-                    label_px,
-                    width * zoom,
-                    Align::Left,
-                    to_screen(Point::new(at.x + indent, at.center_y())),
-                    text,
-                    clip,
-                ));
-            }
+            self.paint_legend((face, value, &layout), (label_px, zoom, clip), to_screen, painter);
             self.paint_face_readouts(
                 (state, module, widget),
                 (face, value, &layout),

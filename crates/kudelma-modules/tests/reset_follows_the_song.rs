@@ -29,9 +29,10 @@ const KEEPS_GOING: &[(InputKey, &str)] = &[
     ),
 ];
 
-/// The modules whose `reset` input follows the song: 23 by ADR-0105, and the
-/// Attractor, Chaos Steps, and the Start and Reset Hub, which did before it.
-const FOLLOWERS: usize = 26;
+/// The modules whose `reset` input follows the song: 23 by ADR-0105, the
+/// Attractor, Chaos Steps, and the Start and Reset Hub, which did before it,
+/// and Note Cycle.
+const FOLLOWERS: usize = 27;
 
 /// The frame of the return to bar 1, in the middle of a bar and off every
 /// block boundary.
@@ -69,7 +70,7 @@ fn every_reset_input_has_a_decided_default() {
         };
         assert_eq!(reset.spec().default, expected, "{}", descriptor.id);
     }
-    assert_eq!(followers().len(), FOLLOWERS, "the modules ADR-0105 names");
+    assert_eq!(followers().len(), FOLLOWERS, "the modules listed at FOLLOWERS");
 }
 
 /// `descriptor` with every parameter moved, busy inputs, and a running

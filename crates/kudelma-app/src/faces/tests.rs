@@ -645,8 +645,8 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     assert_eq!(faces[25], 1, "Quarter-Cycle Pair");
     assert_eq!(faces[26], 2, "Pan and Width");
     assert_eq!(
-        faces[12], 5,
-        "Strum, Note Hold, Note Repeat, Note Variation, and the Arpeggiator"
+        faces[12], 6,
+        "Strum, Note Hold, Note Repeat, Note Variation, the Arpeggiator, and Note Cycle"
     );
     assert_eq!(
         faces[13], 8,

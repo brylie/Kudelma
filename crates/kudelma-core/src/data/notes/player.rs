@@ -108,6 +108,12 @@ pub struct NotePlayer {
 const NOT_QUIET: [f64; 2] = [f64::INFINITY, f64::NEG_INFINITY];
 
 impl NotePlayer {
+    /// The notes that sound: the number each has in the clip it started in, and
+    /// its pitch.
+    pub fn sounding(&self) -> impl Iterator<Item = (usize, f32)> + '_ {
+        self.sounding[..self.count].iter().map(|note| (note.index, note.pitch))
+    }
+
     /// The shortest loop that plays, in beats.
     pub const SHORTEST_LOOP: f64 = 1.0e-6;
 

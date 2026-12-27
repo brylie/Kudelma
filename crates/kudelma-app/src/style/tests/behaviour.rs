@@ -851,4 +851,9 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "APART",
         "how far the place or width in use must be from the set one to count as moved, as a share of its range: measuring",
     ),
+    behaviour(
+        "crates/kudelma-app/src/faces/phrase.rs",
+        "SEMITONES",
+        "semitones in one unit of pitch: the signal's own scale",
+    ),
 ];
