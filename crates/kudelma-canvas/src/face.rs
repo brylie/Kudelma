@@ -227,7 +227,10 @@ pub enum Archetype {
     Stems,
     /// A stored phrase over its whole length (module-faces.md, The phrase
     /// picture).
-    Phrase,
+    Phrase {
+        /// True where its phrases take turns, so their letters stand under it.
+        turns: bool,
+    },
 }
 
 impl Archetype {
@@ -253,7 +256,7 @@ impl Archetype {
             Self::Fork { .. } => [DARK.faces.lamp.cell; 2],
             Self::Parts { .. } => [DARK.faces.parts.width, DARK.faces.parts.height],
             Self::Waveform | Self::Sweep => DARK.faces.min.waveform,
-            Self::Notes | Self::Phrase => DARK.faces.min.notes,
+            Self::Notes | Self::Phrase { .. } => DARK.faces.min.notes,
             Self::TimeTrace { lane: false } => DARK.faces.min.time_trace,
             Self::TimeTrace { lane: true } => DARK.faces.min.time_trace_lane,
             Self::StateSpace { .. } => [DARK.faces.min.state_space; 2],
@@ -286,7 +289,7 @@ impl Archetype {
             | Self::TimeTrace { .. }
             | Self::Slice
             | Self::Stems
-            | Self::Phrase
+            | Self::Phrase { .. }
             | Self::Split
             | Self::Slopes
             | Self::Sweep

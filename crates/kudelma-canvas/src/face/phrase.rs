@@ -10,16 +10,22 @@ use kudelma_ui_core::{Color, Point, Rect, Size};
 
 impl FaceView {
     /// Where the mark that opens the notes of a phrase picture at `rect` is
-    /// drawn: under the well, level with the captions of the row there, its
-    /// right edge in line with the well's, so it covers no note
+    /// drawn: outside the well, its right edge in line with the well's, so it
+    /// covers no note. It is under the well, level with the captions of the row
+    /// there, or just over it where the letters of its phrases are under it
     /// (note-editor.md, Where it opens). None on any other face.
     pub fn notes_mark(&self, rect: Rect, style: &Style) -> Option<Rect> {
-        if self.archetype != Archetype::Phrase {
+        let Archetype::Phrase { turns } = self.archetype else {
             return None;
-        }
+        };
         let side = style.canvas.controls.curve_expand;
         let right = rect.x + rect.width - style.faces.well.inset;
-        let middle = rect.y + rect.height + style.canvas.tile.grid * 0.5;
+        let beyond = style.canvas.tile.grid * 0.5;
+        let middle = if turns {
+            rect.y - beyond
+        } else {
+            rect.y + rect.height + beyond
+        };
         Some(Rect::new(
             Point::new(right - side, middle - side * 0.5),
             Size::new(side, side),

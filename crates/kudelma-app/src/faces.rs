@@ -249,7 +249,10 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         FaceDraw::Slice(_) => (kudelma_canvas::Archetype::Slice, 1),
         // One row: how long the first tone rings, and what sets its pitch.
         FaceDraw::Stems(_) => (kudelma_canvas::Archetype::Stems, 1),
-        FaceDraw::Phrase(_) => (kudelma_canvas::Archetype::Phrase, 0),
+        FaceDraw::Phrase(_) => {
+            let turns = d.phrases().is_some();
+            (kudelma_canvas::Archetype::Phrase { turns }, 0)
+        }
     };
     let readout_widths = match face.draws {
         FaceDraw::Taps { .. } => readout_widths(&taps_readouts(d, face)),

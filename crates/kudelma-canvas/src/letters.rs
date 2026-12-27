@@ -124,12 +124,12 @@ impl LettersView {
         self.parts().find(|&part| self.place(rect, part, style).contains(at))
     }
 
-    /// Where the words end at the right, and how wide they can be. The mark that
-    /// opens the notes has the room after them.
+    /// Where the words end at the right, in line with the picture over them, and how
+    /// wide they can be.
     pub(crate) fn words_place(self, rect: Rect, style: &Style) -> (Point, f32) {
         let controls = &style.canvas.controls;
         let last = self.place(rect, LetterPart::Add, style);
-        let right = rect.x + rect.width - style.faces.well.inset - controls.curve_expand - controls.letter_apart;
+        let right = rect.x + rect.width - style.faces.well.inset;
         let left = last.x + last.width + controls.letter_apart;
         (Point::new(right, last.center_y()), (right - left).max(0.0))
     }

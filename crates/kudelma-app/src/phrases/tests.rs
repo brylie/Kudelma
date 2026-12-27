@@ -497,3 +497,30 @@ fn next_with_one_phrase_says_nothing() {
     live(&mut ui, 0.25);
     assert!(!ui.app().session.read_out_steps.phrase.values().any(|step| step.asked));
 }
+
+/// The mark that opens the notes stands over the picture, where no port is, as the
+/// letters are under it. A click on it opens the edited phrase.
+#[test]
+fn the_mark_over_the_picture_opens_the_edited_phrase() {
+    let mut ui = with_phrases(2);
+    ask(&mut ui, Message::Edit(1, 1));
+    ui.send(crate::Message::Dock(crate::dock::Message::Close));
+    ui.centre_on(1);
+    let _ = ui.redraw();
+    let style = crate::canvas::canvas_style();
+    let tile = ui.app().session.scene.module(1).unwrap();
+    let face = tile.panel.widgets.iter().position(|w| w.face().is_some()).unwrap();
+    let rect = tile.widget_bounds(face).unwrap();
+    let mark = tile.panel.widgets[face]
+        .face()
+        .unwrap()
+        .notes_mark_target(rect, style)
+        .unwrap();
+    assert!(mark.center_y() < rect.y);
+    let at = ui.canvas().to_window(mark.center());
+    ui.move_to(at);
+    ui.press();
+    ui.release();
+    let _ = ui.redraw();
+    assert_eq!((ui.app().session.dock.shown, letters(&ui).edited), (Some(1), 1));
+}

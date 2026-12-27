@@ -487,7 +487,7 @@ pub(crate) fn pieces(kind: &WidgetViewKind) -> Vec<Piece> {
         // A phrase picture's mark is a button after its handles.
         WidgetViewKind::Face(face) => (0..face_axes(kind).len())
             .map(Piece::Axis)
-            .chain((face.archetype == kudelma_canvas::Archetype::Phrase).then_some(Piece::Expand))
+            .chain(matches!(face.archetype, kudelma_canvas::Archetype::Phrase { .. }).then_some(Piece::Expand))
             .collect(),
         WidgetViewKind::Keys => (0..kudelma_canvas::KEYS).map(Piece::Key).collect(),
         // A rule square is found by its place, as a key by its pitch.

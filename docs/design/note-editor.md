@@ -11,8 +11,8 @@ The piano roll: where a player draws and changes the notes of a Note Cycle or a 
 ## Where it opens
 
 - **In the dock along the bottom** ([ADR-0079](../adr/0079-data-editors-live-in-an-editor-host-with-two-placements.md), placement 2). *Why not the larger view:* it covers the patch and blocks it, so you could not turn a filter knob while the notes loop.
-- **Double-click the tile's face,** click the mark under it, or press Ctrl+Enter (Cmd+Return on a Mac) on it, as for the larger view of a curve. The same keys inside the dock close it, so one key opens and closes.
-- **The mark** is the two arrows of a curve's [expand mark](panel-widgets.md#larger-view), the same size and always shown. On the Note Cycle it stands outside the well, at the right end of the row of captions, its right edge in line with the well's. *Why there:* it covers no note, and a curve has its mark in the same place.
+- **Double-click the tile's face,** click its mark, or press Ctrl+Enter (Cmd+Return on a Mac) on it, as for the larger view of a curve. The same keys inside the dock close it, so one key opens and closes.
+- **The mark** is the two arrows of a curve's [expand mark](panel-widgets.md#larger-view), the same size and always shown. On the Note Cycle it stands outside the well, at the right end of the row of captions, its right edge in line with the well's. *Why there:* it covers no note, and a curve has its mark in the same place. On the Phrase Sequencer the letters are right under the well, so the mark stands just over it, at the right, where the last port rows are empty.
   - It opens the notes on release, and a drag from it moves the tile. Where its press area reaches into the box of a control, the box takes the press.
   - While the dock shows this tile already, a click moves the focus there. It never closes the dock.
   - A screen reader finds it as a button, "Edit notes", in the group of the picture. Its hover text adds the keys. *Why not "Larger view":* the dock covers nothing, and shows more than the picture does.

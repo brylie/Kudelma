@@ -9,7 +9,7 @@ fn layout() -> FaceLayout {
     let grid = DARK.canvas.tile.grid;
     let view = FaceView {
         bars_below: 0,
-        archetype: Archetype::Phrase,
+        archetype: Archetype::Phrase { turns: false },
         width: 18,
         height: 6,
         handles: Vec::new(),
