@@ -457,6 +457,15 @@ impl App {
         panel.min((window / 2.0).floor()).min(beside).max(style::PANE_MIN)
     }
 
+    /// Whether the status line keeps what it says as the focus goes to `to`: what
+    /// the command of a menu did, as the menu gives the keys back, or what an
+    /// edit of notes did, as the keys go to its note.
+    pub(crate) fn line_stays(&self, to: Option<&UiId>) -> bool {
+        let menu = menu::menu_id();
+        let from_a_menu = self.focus.as_ref().is_some_and(|old| old.is_under(&menu));
+        from_a_menu || self.goes_to_another_note(to)
+    }
+
     /// Says in the status line what the arrow keys do when they reach the
     /// pane itself: they scroll the panel, where there is more of it than
     /// fits, and in Edit they move what is selected. Takes that back when the

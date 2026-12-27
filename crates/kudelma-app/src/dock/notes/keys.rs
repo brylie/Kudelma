@@ -63,6 +63,12 @@ fn message(
     {
         return Some(Message::Nudge(nudge));
     }
+    if let Key::Character(letter) = key
+        && modifiers == Modifiers::platform_shortcut()
+        && let Some(message) = on_the_selection(phrase, view, *letter)
+    {
+        return (!repeat).then_some(message);
+    }
     let to = target(phrase.notes(), view.at, key, modifiers)?;
     // Shift adds to what is chosen.
     let mut notes = BTreeSet::from([to]);
@@ -70,6 +76,22 @@ fn message(
         notes.extend(&view.selected);
     }
     Some(Message::Select { notes, at: Some(to) })
+}
+
+/// What a letter does with the shortcut key: selects all, copies, cuts, pastes,
+/// and repeats.
+fn on_the_selection(phrase: &Phrase, view: &View, letter: char) -> Option<Message> {
+    Some(match letter.to_ascii_lowercase() {
+        'a' => Message::Select {
+            notes: (0..phrase.notes().len()).collect(),
+            at: view.at.or_else(|| edits::in_time(phrase.notes()).first().copied()),
+        },
+        'c' => Message::Copy(false),
+        'x' => Message::Copy(true),
+        'v' => Message::Paste,
+        'd' => Message::Repeat,
+        _ => return None,
+    })
 }
 
 /// What an arrow key does to the notes it holds.

@@ -9,8 +9,10 @@
 
 use crate::clipboard::{CopiedAudio, Done};
 use crate::{App, Message};
+use kudelma_core::ModuleId;
 use kudelma_patch::ModulePath;
 use kudelma_ui::ClipboardWritten;
+use std::collections::BTreeSet;
 
 /// The warning when a copy or cut could not write the clipboard.
 pub const COULD_NOT_WRITE: &str = "Couldn't copy to the clipboard";
@@ -64,6 +66,16 @@ pub(crate) enum Then {
         /// The status line's text, such as "Cut Filter".
         said: Done,
     },
+    /// Takes the notes that were cut out of the phrase in the dock, as one undo
+    /// step, if the patch is as it was (note-editor.md).
+    CutNotes {
+        /// The module that has them.
+        module: ModuleId,
+        /// The notes, by their place in the phrase.
+        notes: BTreeSet<usize>,
+        /// The controller's revision when the cut was asked for.
+        revision: u64,
+    },
 }
 
 impl App {
@@ -105,7 +117,7 @@ impl App {
             let cut = matches!(
                 pending,
                 Some(PendingWrite {
-                    then: Then::Cut { .. },
+                    then: Then::Cut { .. } | Then::CutNotes { .. },
                     ..
                 })
             );
@@ -117,6 +129,15 @@ impl App {
         self.copied.audio = pending.audio;
         match pending.then {
             Then::Say(said) => said.say(&mut self.alerts),
+            Then::CutNotes {
+                module,
+                notes,
+                revision,
+            } => {
+                if !self.cut_notes(module, &notes, revision) {
+                    self.alerts.warn(CUT_OVERTAKEN.to_string());
+                }
+            }
             Then::Cut {
                 ids,
                 revision,

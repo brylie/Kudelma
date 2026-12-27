@@ -20,6 +20,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+mod copies;
 mod draw;
 mod edits;
 pub(crate) mod fields;
@@ -186,6 +187,21 @@ pub(crate) enum Message {
     Add,
     /// Remove the selected notes.
     Remove,
+    /// Copy the selected notes to the clipboard, or cut them when true.
+    Copy(bool),
+    /// Paste the notes of the clipboard.
+    Paste,
+    /// The clipboard's answer to a paste.
+    Pasted {
+        /// The module that was shown when it was asked.
+        module: ModuleId,
+        /// The engine's generation then: another patch may be open now.
+        generation: u64,
+        /// What the clipboard holds.
+        text: kudelma_ui::ClipboardText,
+    },
+    /// Repeat the selected notes after themselves.
+    Repeat,
     /// Start or stop the transport.
     Play,
     /// Move the view by this much time and this many semitones.
@@ -482,6 +498,7 @@ impl App {
                 view.at = at;
                 self.arrow_event(ArrowEvent::End);
                 self.show_note();
+                self.hint_at_the_pane();
             }
             Message::Boxed(notes) => {
                 self.arrow_event(ArrowEvent::End);
@@ -499,6 +516,7 @@ impl App {
                 let view = &mut self.session.dock.notes;
                 view.held &= !below;
                 view.below = below;
+                self.hint_at_the_pane();
             }
             Message::Slide(field, position) => self.slide_field(&phrase, field, position),
             Message::Open(field, start) => self.open_field(field, start),
@@ -515,7 +533,18 @@ impl App {
                 self.hint_at_the_pane();
             }
             Message::Add => self.add_note(&phrase),
-            Message::Remove => self.remove_notes(&phrase),
+            Message::Remove => {
+                let chosen = self.session.dock.notes.selected.clone();
+                self.take_notes_out(&phrase, &chosen, "removed");
+            }
+            Message::Copy(cut) => self.copy_notes(&phrase, cut),
+            Message::Paste => self.ask_for_notes(&phrase),
+            Message::Pasted {
+                module,
+                generation,
+                text,
+            } => self.paste_notes(&phrase, (module, generation), &text),
+            Message::Repeat => self.repeat_notes(&phrase),
             Message::Play => self.toggle_run(),
             Message::Scroll(time, rows) => self.scroll_notes(&phrase, time, rows),
             Message::Zoom(around, by) => {
@@ -658,14 +687,13 @@ impl App {
         self.hear(phrase, Some(added));
     }
 
-    /// Removes the selected notes, and puts the keys on the one after them.
-    fn remove_notes(&mut self, phrase: &Phrase) {
-        let view = &self.session.dock.notes;
-        if view.selected.is_empty() {
+    /// Takes the notes `gone` out, says that they were `what`, and puts the keys
+    /// on the note after them.
+    fn take_notes_out(&mut self, phrase: &Phrase, gone: &BTreeSet<usize>, what: &str) {
+        if gone.is_empty() {
             return;
         }
-        let (notes, at) = edits::without(phrase.notes(), &view.selected);
-        let gone = view.selected.len();
+        let (notes, at) = edits::without(phrase.notes(), gone);
         self.arrow_event(ArrowEvent::End);
         self.edit_notes(phrase, notes);
         let view = &mut self.session.dock.notes;
@@ -673,7 +701,7 @@ impl App {
         view.at = at;
         view.selected = at.into_iter().collect();
         self.show_note();
-        self.alerts.announce(words::removed(gone));
+        self.alerts.announce(words::done(gone.len(), what));
     }
 
     /// What the status line says while the keys are in the note editor.

@@ -97,12 +97,12 @@ pub(super) fn note(note: &Note, bar: f32, beat: f32) -> String {
     )
 }
 
-/// What Delete says.
-pub(super) fn removed(count: usize) -> String {
+/// What was done with `count` notes: "Note removed." or "3 notes copied."
+pub(super) fn done(count: usize, what: &str) -> String {
     if count == 1 {
-        "Note removed.".to_string()
+        format!("Note {what}.")
     } else {
-        format!("{count} notes removed.")
+        format!("{count} notes {what}.")
     }
 }
 

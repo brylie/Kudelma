@@ -93,6 +93,23 @@ pub(super) fn after(last: Option<&Note>, length: f32) -> Note {
     )
 }
 
+/// `copies` moved by whole steps, so that the first starts at `end` or as soon
+/// after it as that allows. By whole steps, so that a phrase whose last note
+/// ends before the line keeps time. With no `step` it starts at `end`, and with
+/// no `end` the copies stay where they are.
+pub(super) fn copied_after(copies: &[Note], end: Option<f32>, step: Option<f32>) -> Vec<Note> {
+    let first = copies.iter().map(|note| note.start).fold(f32::MAX, f32::min);
+    let by = end.map_or(0.0, |end| {
+        let by = end - first;
+        step.map_or(by, |step| (by / step - 1e-3).ceil() * step)
+    });
+    let moved = copies.iter().map(|note| Note {
+        start: (note.start + by).max(0.0),
+        ..*note
+    });
+    moved.collect()
+}
+
 /// `notes` with the `chosen` ones moved by `time` and by `rows` semitones, all
 /// by the same amount: as far as the first can go back and the highest and the
 /// lowest can go up and down.

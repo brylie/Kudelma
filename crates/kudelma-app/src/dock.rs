@@ -183,6 +183,12 @@ impl App {
         self.focus.as_ref().is_some_and(|focus| focus.is_under(&editor_id()))
     }
 
+    /// True when the focus is in the editor and `to` is too. The line then keeps
+    /// what an edit said as the keys went to its note.
+    pub(crate) fn goes_to_another_note(&self, to: Option<&UiId>) -> bool {
+        self.notes_have_focus() && to.is_some_and(|to| to.is_under(&editor_id()))
+    }
+
     /// The least and the greatest height the dock can have now: what leaves the
     /// canvas its least room, and no more than its editor can use.
     fn dock_range(&self) -> (f32, f32) {

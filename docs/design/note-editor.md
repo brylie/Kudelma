@@ -75,14 +75,17 @@ The focus goes from note to note, not from cell to cell, because a long loop has
 | Arrows, while held | One Snap step or one row. With Shift, time steps are 10 times finer. A time step is a sixteenth note while Snap is Off, so with Shift a tenth of that. |
 | Alt+Left, Alt+Right, while held | Shorter, longer |
 | Delete | Removes the selected notes |
-| Ctrl+A, C, X, V, D | Selects all, copies, cuts, pastes, and repeats the selection after itself. Not built yet. |
+| Ctrl+A, C, X, V, D | Selects all, copies, cuts, pastes, and repeats the selection after itself. |
 | Tab | To the velocity bars, then to each number field |
 | Up, Down, on the velocity bars | 1% louder or quieter. With Shift a tenth of that, and with Ctrl 10%, as on every number box. |
 | Space | Plays and stops |
 | Escape | Lets go of a note, then goes back to the patch. The dock stays open. |
 
 - **Pattern:** the [APG listbox](https://www.w3.org/WAI/ARIA/apg/patterns/listbox/) for choosing several items. *One departure:* there, a key with Space selects. Here Space plays and stops, because a player presses it all the time while writing.
-- **Copy and paste here move notes.** Copy phrase, in the tile's menu, takes the length too.
+- **Copy and paste here move notes.** Copy phrase, in the tile's menu, takes the length too. Not built yet: Copy phrase.
+- **Where copies go.** Pasted and repeated notes come after the selected ones. They move by whole Snap steps, to the first place where they start at or after the end of the selection. With Snap Off they follow at once. *Why whole steps:* a phrase whose last note ends before the line still repeats in time. With nothing selected, as in an empty phrase, pasted notes keep the places they were copied from. The new notes are then the selected ones, so the next Ctrl+D goes on from them. **Open:** this rule is a proposal.
+- **The clipboard** holds the notes as a patch writes them, so they go between tiles, windows, and text files. As for [modules](clipboard.md), a cut takes the notes out once the clipboard took them, and with nothing selected nothing happens.
+- **Each of cut, paste, and repeat is one undo step.** The status line says what was done: "3 notes pasted."
 
 ## What a screen reader says
 
