@@ -186,7 +186,7 @@ fn a_curve_shows_where_its_module_reads_it() {
             .values
             .curve_positions()
             .find(|&(key, _)| key == (id, widget))
-            .map(|(_, x)| x)
+            .map(|(_, now)| now.x)
     };
     assert_eq!(position(&app, curve), Some(0.0), "read at the start");
     assert_eq!(position(&app, shape), None);
@@ -226,4 +226,27 @@ fn reduced_motion_steps_a_curve_s_position() {
         }
         assert_eq!(sent, moves, "reduced: {}", list.reduced);
     }
+}
+
+/// The curve Phase Warp plays follows its Amount, also below 0, and the
+/// module says how much of the curve that is.
+#[test]
+fn a_curve_plays_at_its_module_s_amount() {
+    use kudelma_modules::phase::WARP;
+    let mut app = crate::tests::app();
+    let id = app.session.controller.add_module(&WARP).unwrap().0;
+    let amount = kudelma_core::param_index!(WARP, "amount");
+    app.session
+        .controller
+        .set_param(kudelma_core::ModuleId(id), amount, -0.5)
+        .unwrap();
+    app.commit();
+    app.set_visible_displays(crate::canvas::View::Canvas, vec![id]);
+    app.process(48_000);
+    let on = app.watched_lights().unwrap();
+    app.apply(crate::Message::Lights(on.read()));
+    let mut positions = app.session.values.curve_positions();
+    let (_, now) = positions.find(|&(key, _)| key == (id, 0)).expect("a position");
+    let played = now.played.expect("an amount");
+    assert!((played.amount + 0.5).abs() < 0.01, "{}", played.amount);
 }

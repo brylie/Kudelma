@@ -247,7 +247,7 @@ mod stereo;
 mod struck;
 
 use Set::{Choice, Number};
-use clocks::{FROM_CLOCK, SPAN};
+use clocks::{FROM_CLOCK, SPAN, WARP};
 use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
@@ -838,6 +838,7 @@ const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),
     (&level::SCALE, SCALE),
+    (&phase::WARP, WARP),
     (&level::REMAP, REMAP),
     (&filter::all_pass_stage::ALL_PASS_STAGE, ALL_PASS_STAGE),
     (&route::MUTE, stereo::MUTE),

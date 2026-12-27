@@ -16,7 +16,14 @@ pub(super) fn compile_midi_maps(graph: &Graph, synced: &BTreeMap<MidiMappingId, 
                 synced: synced.get(&id).copied(),
                 slot: node.slot? as u32,
                 param: u16::try_from(mapping.param).ok()?,
-                spec: node.midi_spec(mapping.param)?,
+                spec: match node.descriptor.role.scene_param() {
+                    Some(param) if param == mapping.param => {
+                        super::scenes::scene_span(graph, mapping.target, node.midi_spec(param)?)
+                    }
+                    _ => node.midi_spec(mapping.param)?,
+                },
+                scene: None,
+                picked: None,
                 options: mapping.options,
                 base: *node.params.get(mapping.param)?,
                 caught: mapping.learned,
