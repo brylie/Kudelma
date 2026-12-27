@@ -295,11 +295,17 @@ impl Controller {
         MidiReader::new(self.midi.feedback().clone())
     }
 
-    /// Copies the values MIDI mappings set in the engine into the graph, so
+    /// Copies the values MIDI mappings and Scenes set in the engine into the graph, so
     /// the UI shows and saves what plays. Call it whenever the UI draws.
     /// Returns the parameters that changed.
     pub fn sync_midi(&mut self) -> Vec<(ModuleId, usize)> {
-        self.midi.sync(&mut self.graph)
+        let mut changed = self.midi.sync(&mut self.graph);
+        for param in self.scenes.sync(&mut self.graph, &changed) {
+            if !changed.contains(&param) {
+                changed.push(param);
+            }
+        }
+        changed
     }
 
     /// Starts tracking the notes held on MIDI input `input`. Call it before

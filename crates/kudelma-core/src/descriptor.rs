@@ -106,6 +106,14 @@ pub enum ModuleRole {
         /// Builds the patch's tables from the module's parameters and data.
         tables: crate::ScaleTablesFn,
     },
+    /// A Scene, which sets the controls of other modules (ADR-0113). Its
+    /// module answers through [`Module::scene`](crate::Module::scene).
+    Scene {
+        /// Creates the module.
+        create: ModuleFactory,
+        /// The parameter that holds the scene that is there.
+        param: usize,
+    },
     /// A one-sample delay, handled by the engine itself. It can break
     /// feedback loops without adding extra delay (ADR-0002).
     /// It has one input and one output. With no instance of its own, it
@@ -147,6 +155,7 @@ impl ModuleRole {
             Self::Dsp(create)
             | Self::Transport { create, .. }
             | Self::Scale { create, .. }
+            | Self::Scene { create, .. }
             | Self::Link { create, .. } => Some(create),
             Self::AudioOutput(create) => create,
             Self::UnitDelay => None,
@@ -157,6 +166,14 @@ impl ModuleRole {
     pub const fn transport_run_input(self) -> Option<usize> {
         match self {
             Self::Transport { run_input, .. } => Some(run_input),
+            _ => None,
+        }
+    }
+
+    /// The parameter that holds the scene that is there, for a Scene.
+    pub const fn scene_param(self) -> Option<usize> {
+        match self {
+            Self::Scene { param, .. } => Some(param),
             _ => None,
         }
     }
@@ -195,6 +212,7 @@ impl std::fmt::Debug for ModuleRole {
             ModuleRole::Dsp(_) => f.write_str("Dsp"),
             ModuleRole::Transport { .. } => f.write_str("Transport"),
             ModuleRole::Scale { .. } => f.write_str("Scale"),
+            ModuleRole::Scene { .. } => f.write_str("Scene"),
             ModuleRole::UnitDelay => f.write_str("UnitDelay"),
             ModuleRole::AudioOutput(_) => f.write_str("AudioOutput"),
             ModuleRole::Link { end, .. } => write!(f, "Link({end:?})"),

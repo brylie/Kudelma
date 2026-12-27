@@ -257,6 +257,7 @@ impl Inputs {
                         ModuleRole::Dsp(_)
                         | ModuleRole::Transport { .. }
                         | ModuleRole::Scale { .. }
+                        | ModuleRole::Scene { .. }
                         | ModuleRole::Link { .. } => self.downmixes[v].push(downmix),
                         ModuleRole::AudioOutput(_) => self.output_downmixes.push(downmix),
                         ModuleRole::UnitDelay => continue,

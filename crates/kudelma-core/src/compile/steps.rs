@@ -171,9 +171,11 @@ impl Plan {
             return;
         }
         match role {
-            ModuleRole::Dsp(_) | ModuleRole::Transport { .. } | ModuleRole::Scale { .. } | ModuleRole::Link { .. } => {
-                self.steps.push(StepSpec::Module(v))
-            }
+            ModuleRole::Dsp(_)
+            | ModuleRole::Transport { .. }
+            | ModuleRole::Scale { .. }
+            | ModuleRole::Scene { .. }
+            | ModuleRole::Link { .. } => self.steps.push(StepSpec::Module(v)),
             ModuleRole::UnitDelay => {
                 for ch in 0..layout.channels(v) {
                     let tap = self.push_tap(user_tap(layout, v, ch));
@@ -210,6 +212,7 @@ impl Plan {
                 ModuleRole::Dsp(_)
                 | ModuleRole::Transport { .. }
                 | ModuleRole::Scale { .. }
+                | ModuleRole::Scene { .. }
                 | ModuleRole::Link { .. } => {
                     members.insert(v);
                 }

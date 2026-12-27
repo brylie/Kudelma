@@ -337,9 +337,22 @@ pub struct Graph {
     /// (sub-patches.md, Copies in the editor; ADR-0040). Set by
     /// [`Controller::set_midi_followers`](crate::Controller::set_midi_followers).
     pub(crate) midi_followers: BTreeMap<(ModuleId, usize), Vec<(ModuleId, usize)>>,
+    /// What each Scene module stores. A Scene with no entry is a new one: one
+    /// scene and no controls (`docs/design/scene.md`).
+    pub(crate) scenes: BTreeMap<ModuleId, crate::SceneList>,
 }
 
 impl Graph {
+    /// What the Scene module `module` stores, or `None` for a new one.
+    pub fn scenes(&self, module: ModuleId) -> Option<&crate::SceneList> {
+        self.scenes.get(&module)
+    }
+
+    /// Every Scene that stores something, by module.
+    pub fn scene_lists(&self) -> impl Iterator<Item = (ModuleId, &crate::SceneList)> {
+        self.scenes.iter().map(|(&id, list)| (id, list))
+    }
+
     /// The Scale and Tuning module that gives the patch its tables: the one
     /// with the lowest ID, as for the Transport. Any other is not used
     /// (`docs/design/scale-and-tuning.md`, More than one).

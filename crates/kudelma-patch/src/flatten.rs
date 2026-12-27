@@ -43,6 +43,7 @@ mod displays;
 mod exposed;
 use exposed::exposed_target;
 mod front;
+mod scenes;
 
 pub(crate) use displays::descriptor_has;
 use displays::{check_display, exposed_twice};
@@ -342,6 +343,8 @@ pub struct Flat {
     pub modulation: Vec<PatchModulation>,
     /// MIDI mappings on flat modules.
     pub midi: Vec<PatchMidiMapping>,
+    /// What each Scene stores, on flat modules.
+    pub scenes: Vec<crate::PatchScene>,
     /// The range MIDI sweeps on each flat parameter a sub-patch surface
     /// exposes with a range: every level's range on the way in, outer first,
     /// as the surface control spans it (sub-patches.md, Exposing). Not in
@@ -409,6 +412,7 @@ struct Inner {
     cables: Vec<PatchCable>,
     modulation: Vec<PatchModulation>,
     midi: Vec<PatchMidiMapping>,
+    scenes: Vec<crate::PatchScene>,
     /// Input port name to the inner inputs it feeds.
     inputs: BTreeMap<String, Vec<(ModuleId, String)>>,
     /// Output port name to what is behind it, if anything.
@@ -549,6 +553,7 @@ impl Patch {
             cables: inner.cables,
             modulation: inner.modulation,
             midi: inner.midi,
+            scenes: inner.scenes,
             limits: inner.limits,
             warnings,
             // A Transport at a version this build does not know loads as a
@@ -741,7 +746,7 @@ impl Flat {
                     other => PatchError::Engine(other),
                 })?;
         }
-        Ok(())
+        self.add_scenes(controller, map)
     }
 
     /// [`Flat::limits`] as [`Controller::set_limits`] takes them: by
@@ -818,6 +823,7 @@ fn flatten_level(
         }
     }
     level.check_midi()?;
+    crate::scene::check(level.scenes)?;
     let mut members: BTreeMap<u32, Member> = BTreeMap::new();
 
     // Pass 1: each module becomes a flat module, a flattened instance, or
@@ -1096,6 +1102,8 @@ fn flatten_level(
         });
     }
 
+    let mut own_scenes = lookup.scenes_of(level.scenes)?;
+
     // The modules, depth first, in id order; each instance's inner
     // assignments first, instances in id order, then this level's own.
     for (lid, member) in members {
@@ -1118,6 +1126,7 @@ fn flatten_level(
                 inner.cables.append(&mut child.cables);
                 inner.modulation.append(&mut child.modulation);
                 inner.midi.append(&mut child.midi);
+                inner.scenes.append(&mut child.scenes);
                 inner.limits.append(&mut child.limits);
                 inner.followers.append(&mut child.followers);
                 inner.copies.append(&mut child.copies);
@@ -1145,14 +1154,19 @@ fn flatten_level(
             });
         }
     }
-    for mapping in &own_midi {
-        let target = (ModuleId(mapping.target.0), mapping.target.1.clone());
+    // A Scene's controls follow in the same way.
+    let mapped = own_midi
+        .iter()
+        .map(|mapping| (ModuleId(mapping.target.0), mapping.target.1.clone()));
+    let picked = crate::scene::parameters(&own_scenes, |_| None);
+    for target in mapped.chain(picked) {
         if let Some(copies) = inner.copies.get(&target.0) {
             let list: Vec<(ModuleId, String)> = copies.iter().map(|(copy, _)| (*copy, target.1.clone())).collect();
-            inner.followers.entry(target).or_default().extend(list);
+            crate::scene::follow(&mut inner.followers, target, list);
         }
     }
     inner.midi.append(&mut own_midi);
+    inner.scenes.append(&mut own_scenes);
     Ok(inner)
 }
 
@@ -1294,6 +1308,7 @@ fn flatten_instance(ctx: &mut Context<'_>, module: &PatchModule, path: &ModulePa
         cables: &definition.cables,
         modulation: &definition.modulation,
         midi: &definition.midi,
+        scenes: &definition.scenes,
     };
     ctx.stack.push((key.clone(), name.clone()));
     let first_new_warning = ctx.warnings.len();
@@ -1461,6 +1476,7 @@ fn added_module(
         cables: &[],
         modulation: &[],
         midi: &[],
+        scenes: &[],
     };
     let mut warnings = Vec::new();
     let resolved = empty
@@ -1685,11 +1701,7 @@ fn flatten_stack(
     let mut rest = copies.split_off(1);
     let mut inner = copies.pop().expect("a stack has at least one copy");
     let base_modules: Vec<ModuleId> = inner.modules.iter().map(|m| m.id).collect();
-    let base_midi: Vec<(ModuleId, String)> = inner
-        .midi
-        .iter()
-        .map(|m| (ModuleId(m.target.0), m.target.1.clone()))
-        .collect();
+    let base_led = scenes::led_parameters(&inner);
     let mut outputs: Vec<BTreeMap<String, Option<Source>>> = vec![inner.outputs.clone()];
     let mut exposed: Vec<BTreeMap<String, (ModuleId, String)>> = vec![inner.exposed.clone()];
     for copy in &mut rest {
@@ -1701,12 +1713,10 @@ fn flatten_stack(
             list.extend(copy.copies.remove(&module.id).unwrap_or_default());
             inner.copies.entry(base).or_default().extend(list);
         }
-        for (i, mapping) in copy.midi.iter().enumerate() {
-            let Some(base) = base_midi.get(i) else { continue };
-            let target = (ModuleId(mapping.target.0), mapping.target.1.clone());
+        for (target, base) in scenes::led_parameters(copy).into_iter().zip(&base_led) {
             let mut list = vec![target.clone()];
             list.extend(copy.followers.remove(&target).unwrap_or_default());
-            inner.followers.entry(base.clone()).or_default().extend(list);
+            crate::scene::follow(&mut inner.followers, base.clone(), list);
         }
         inner.modules.append(&mut copy.modules);
         inner.cables.append(&mut copy.cables);

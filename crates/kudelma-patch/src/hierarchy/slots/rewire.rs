@@ -9,7 +9,8 @@ use super::*;
 
 impl Hierarchy {
     /// Removes every assignment onto or from a module under `part`, and
-    /// every MIDI mapping onto one, returning their labels as a swap's
+    /// every MIDI mapping onto one, and takes its controls out of the Scenes,
+    /// returning their labels as a swap's
     /// status names them.
     pub(in crate::hierarchy::slots) fn drop_links_under(
         &self,
@@ -44,8 +45,19 @@ impl Hierarchy {
                 (m.target, m.param, param_label(graph, m.target, &param))
             })
             .collect();
+        let left: Vec<crate::scene::Moved> = crate::scene::held_controls(graph, under)
+            .into_iter()
+            .map(|control| (control, None))
+            .collect();
         for aid in drops {
             let _ = controller.remove_assignment(aid);
+        }
+        for (target, param) in crate::scene::move_controls(controller, &left).unwrap_or_default() {
+            let name = crate::param_name(controller.graph(), target, param);
+            labels.push(format!(
+                "{} (in a Scene)",
+                param_label(controller.graph(), target, &name)
+            ));
         }
         for (target, param, label) in unmaps {
             let _ = controller.unmap_midi(target, param);
@@ -144,6 +156,17 @@ impl Hierarchy {
                 drops.push(aid);
             }
         }
+        let moved: Vec<crate::scene::Moved> = crate::scene::held_controls(graph, under_old)
+            .into_iter()
+            .map(|(target, param)| {
+                let name = crate::param_name(graph, target, param);
+                let behind = self
+                    .role_name_of_param(graph, &level, old_state, target, &name)
+                    .and_then(|role_name| self.slot_param_target(slot_path, &role_name))
+                    .and_then(|(id, own)| graph.node(id).and_then(|n| n.parameter_index(&own)).map(|i| (id, i)));
+                ((target, param), behind)
+            })
+            .collect();
         let mut remaps = Vec::new();
         let mut unmaps = Vec::new();
         for (_, mapping) in graph.midi_mappings() {
@@ -240,6 +263,13 @@ impl Hierarchy {
         for (old_target, old_param, control, target, param, options) in remaps {
             let _ = controller.unmap_midi(old_target, old_param);
             controller.map_midi_with(control, target, param, options)?;
+        }
+        for (target, param) in crate::scene::move_controls(controller, &moved)? {
+            let name = crate::param_name(controller.graph(), target, param);
+            removed.push(format!(
+                "{} (in a Scene)",
+                param_label(controller.graph(), target, &name)
+            ));
         }
         Ok((added, removed, fades_made))
     }

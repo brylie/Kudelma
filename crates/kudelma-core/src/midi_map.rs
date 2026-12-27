@@ -368,6 +368,10 @@ pub(crate) struct MidiMapOp {
     /// parameter): the copies of a stacked sub-patch. Allocated on the
     /// control thread with the schedule.
     pub followers: Vec<(u32, u16)>,
+    /// The Scene whose letter it moves, as an index into the schedule's.
+    pub scene: Option<u32>,
+    /// The parameter as a Scene knows it, when one can set it.
+    pub picked: Option<u32>,
 }
 
 /// What the engine reports to the controller. See the module docs.
@@ -446,6 +450,13 @@ impl MidiFeedback {
     /// sent `value`. The parameter did not change, so no result is stored.
     pub fn write_waiting(&self, control: MidiControl, id: MidiMappingId, sequence: u32, value: u8) {
         self.entries[control.index()].store(Self::pack(id, sequence, value) | WAITING, Ordering::Release);
+        self.published.store(sequence, Ordering::Release);
+    }
+
+    /// Engine: a Scene set parameters, whose values are in its own table
+    /// (`docs/design/scene.md`). It only tells a reader that polls the
+    /// sequence to look.
+    pub fn publish(&self, sequence: u32) {
         self.published.store(sequence, Ordering::Release);
     }
 

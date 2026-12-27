@@ -242,12 +242,17 @@ impl Hierarchy {
                 .push(crate::midi_entry(mapping, target));
         }
 
+        for (level, scene) in self.shown_scenes(graph, skip) {
+            levels.entry(level).or_default().scenes.push(scene);
+        }
+
         let mut patch = Patch::new("");
         let top = levels.remove(&ModulePath::root()).unwrap_or_default();
         patch.modules = top.modules;
         patch.cables = top.cables;
         patch.modulation = top.modulation;
         patch.midi = top.midi;
+        patch.scenes = top.scenes;
         for (path, instance) in self.instances.iter() {
             if leaving.covers(path) {
                 continue;
@@ -262,6 +267,7 @@ impl Hierarchy {
                 cables: level.cables,
                 modulation: level.modulation,
                 midi: level.midi,
+                scenes: level.scenes,
                 exposed: grids::close(&definition.exposed)
                     .into_iter()
                     .filter(|e| !Self::is_member_entry(e))
@@ -431,6 +437,38 @@ impl Hierarchy {
         let source_path = self.path_of(assignment.source.module);
         let output = crate::port_name(graph, assignment.source);
         self.assignment_entry_at(graph, source_path, output, assignment)
+    }
+
+    /// The end that a file writes at `level` for a control in it or inside one
+    /// of its instances: through a slot by the role's name, and out of an
+    /// instance by the exposed name. `None` for one that nothing exposes.
+    pub(crate) fn shown_control(
+        &self,
+        graph: &Graph,
+        level: &ModulePath,
+        target: ModuleId,
+        param: usize,
+        skip: &BTreeSet<ModuleId>,
+    ) -> Option<End> {
+        // A select's Member is a control of the instance.
+        if let Some(Added::Member { instance }) = self.added.get(&target) {
+            return (instance.parent()? == *level).then(|| (instance.last(), MEMBER_PARAM.to_string()));
+        }
+        if skip.contains(&target) {
+            return None;
+        }
+        let path = self.path_of(target);
+        let own_level = path.parent().unwrap_or_else(ModulePath::root);
+        let name = crate::param_name(graph, target, param);
+        if own_level == *level {
+            return Some(self.slot_end_for_param(level, path.last(), &name));
+        }
+        if !own_level.starts_with(level) {
+            return None;
+        }
+        let instance = own_level.prefix(level.0.len() + 1);
+        let exposed = self.exposed_name_for(&instance, &(target, name))?;
+        Some(self.slot_end_for_param(level, instance.last(), &exposed))
     }
 
     /// [`Hierarchy::assignment_entry`] with the source given as a tile's

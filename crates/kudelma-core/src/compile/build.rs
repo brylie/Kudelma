@@ -167,6 +167,7 @@ impl<'l, 'a> Builder<'l, 'a> {
             })
             .collect();
         self.schedule.midi_maps = compile_midi_maps(layout.graph, midi_synced);
+        compile_scenes(layout.graph, &mut self.schedule);
         self.finish_fades();
         (self.schedule, self.fresh)
     }

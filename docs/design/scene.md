@@ -36,11 +36,11 @@ A Scene sets the same values that a hand on the knobs sets. So the knobs move, t
 
 ## The tile
 
-- **The face has one line for each picked control:** its name, a line for the travel of its knob, a mark with a letter for the scene it comes from and for the one it goes to, and a white dot where it is now. At the right stands the value. A choice shows its two names in place of the line.
+- **The tile has a [Scene list](panel-widgets.md#scene-list). It has one line for each picked control:** its name, a line for the travel of its knob, a mark with a letter for the scene it comes from and for the one it goes to, and a white dot where it is now. At the right stands the value. A choice shows its two names in place of the line.
 - **At rest,** the marks are those of the scene that is there and of the last one before it. If there was none, only its own mark shows.
-- **The face has no handles.** *Why:* the control itself is on its own tile. A press on a line shows and selects that tile.
-- **Five lines show.** More scroll. A face with no controls says how to add the first.
-- **Under the face:** the letters, "+", the name of the scene, and Store. A filled letter is the scene that is there. A dashed ring is the one that comes. The words say when: "Loud chorus in 2 bars".
+- **The lines have no handles.** *Why:* the control itself is on its own tile. A press on a line shows and selects that tile.
+- **Five lines show.** More scroll. A list with no controls says how to add the first.
+- **Under the lines:** the letters, "+", the name of the scene, and Store. A filled letter is the scene that is there. A dashed ring is the one that comes. The words say when: "Loud chorus in 2 bars".
 - **An orange dot on the letter, and the word "changed",** say that a control differs from what is stored.
 - **The bottom row:** Morph, its unit, and Change at.
 - **Names.** A scene is called by its letter until the player names it, from the letter's menu. The menu also has Copy scene, Paste scene, and Remove scene.
@@ -49,7 +49,7 @@ A Scene sets the same values that a hand on the knobs sets. So the knobs move, t
 
 ## Choosing the controls
 
-1. **What can be picked is what MIDI learn can map.** That leaves out held buttons, and controls that change the patch's structure, such as a voice count. The controls of a Scene cannot be picked. *Why:* two scenes that start each other have no clear end.
+1. **What can be picked is what MIDI learn can map.** That leaves out held buttons, and controls that change the patch's structure, such as a voice count. The controls of a Scene cannot be picked. *Why:* two scenes that start each other have no clear end. Those of the Transport cannot be picked either: see [Out of scope](#out-of-scope). Such a control shows no "Add to Scene".
 2. **Only controls on the same level can be picked.** To reach inside a sub-patch, expose the control, as for modulation.
 3. **A newly picked control has its present value in every scene.** *Why:* picking must not change the sound of any scene.
 4. **From the inspector:** the menu of a control has "Add to Scene", or "Remove from Scene" if it is in one. With several Scenes on the level, it names each. The inspector of a Scene lists its controls, each with a button that removes it.
@@ -83,11 +83,13 @@ Not built yet.
 7. **Choices, switches, and whole numbers change at the end.** At the same moment the letter fills, the Scene output moves, and Done fires. *Why:* the end is on a line of the music. The middle of a morph is often not.
 8. **Another scene during a morph** starts a new morph from where the controls are now. The scene that is on its way, asked for again, changes nothing. *Why:* a double press must not cut a slow change short.
 9. **The letter of the scene that is there** brings the changed controls back to it, over the same time.
-10. **A control moved by hand or by MIDI during a morph leaves it,** and stays there until the next scene. The other controls go on. The letter then shows "changed" when the scene arrives. A MIDI mapping in Pickup waits after a scene, as after an edit on screen.
+10. **A control moved by hand or by MIDI during a morph leaves it,** and stays there until the next scene. The other controls go on. The letter then shows "changed" when the scene arrives. The same control moved again after the scene has arrived is an ordinary turn of the knob.
+    - **A control with a MIDI mapping and a place in a Scene has one value, and the last change wins.** During a morph, the first MIDI change that sets the value takes the control out of the morph. The next scene takes it back.
+    - **After a scene has moved it,** an Absolute mapping jumps to the hardware at its next move, as after an edit on screen. A Pickup waits until the hardware passes the value that the scene set, and then follows, with no jump. While a Pickup waits, its hardware sets nothing, so the control stays in the morph. A Relative mapping steps from the value that the scene set.
 11. **Modulation and cables go on,** on top of the moving value.
 12. **Two Scenes with one control:** the one that started last has it. The other lets it go.
 13. **Next and Previous** step through the scenes and go round at the ends. They count from the scene that was asked for last. *Why:* two quick presses of a foot switch then go two scenes on.
-14. **Select** asks for scene `floor(select × n)` of `n`, when that step changes, as on the Phrase Sequencer. The first value it reads asks for nothing. *Why:* opening a patch recalls nothing (Storing, rule 5).
+14. **Select** asks for scene `floor(select × n)` of `n`, when that step changes, as on the Phrase Sequencer. The first value it reads asks for nothing. *Why:* opening a patch recalls nothing (Storing, rule 5). So a cable that already has a value when the patch opens changes nothing, and the patch sounds as it was saved. The help page says so.
 15. **A MIDI control on Scene** sweeps the scenes that exist, and asks for one when the letter changes.
 
 ### Scene output
@@ -99,7 +101,7 @@ It sends `(i + 0.5) / n` for scene `i` of `n`, counted from 0. Any Select with t
 The engine sets values on a grid of 32 frames, under 0.7 ms at 48 kHz. A bar line falls between two grid points, so a value could come after the first note of the bar has read it. That is a real fault for a value that a note reads once, such as the root of a scale: the whole note would be wrong.
 
 - **For Change at Beat or Bar, and for the end of a morph in beats or bars,** the module knows the line before it comes. The engine sets the values at the last grid point at or before the line, so they are there for the first note. A note that is held over the line may hear the change up to 31 frames early. *Why this is accepted:* a change that early in a held note is far less of a fault than a wrong first note.
-- **For Now,** the values come at the next grid point, at most 32 frames after the trigger. The help page says so, and advises Change at Bar.
+- **For Now,** the values come at the next grid point, at most 32 frames after the trigger. The help page says so. It also says how to get the first note right: ask for the scene before the line, and Change at does the rest.
 - **A request that comes with the line is in time.** A trigger from a clock divider rises on the bar line itself, and the module reads it at the grid point after. A request that is read no more than one grid step after a line starts there, and its morph counts from the line. *Why:* it would otherwise wait for a whole bar, and a trigger on the bar is the usual cable. Its values come after the first note has read the old ones, so a cut to a new root is one line earlier in the patch, or comes from a press.
 
 ## In the engine
@@ -113,10 +115,6 @@ The engine sets values on a grid of 32 frames, under 0.7 ms at 48 kHz. A bar lin
 7. **The engine splits its blocks at the grid** only while a morph runs, or while a cable is in Next, Previous, or Select. A change that waits for its line splits only there. *Why:* each split costs time in every module.
 
 A control that its module does not smooth moves in steps of one grid point. A morph shorter than about 85 ms at 48 kHz has fewer than 128 steps, so it is then coarser than a MIDI control. It is a cut in all but name.
-
-### The tempo
-
-Tempo can be picked. A morph in bars then follows the tempo that it changes: the part that is done is read from the position in the song, so it stays right. While the patch follows a MIDI clock, the Tempo knob moves and the music keeps the tempo of the clock.
 
 ## Undo, files, and copies
 
@@ -147,9 +145,11 @@ Not built yet.
 - [ ] A trigger that rises on the bar line, with Change at Bar, starts the scene there and not a bar later (test).
 - [ ] A control turned during a morph, on screen and by MIDI, stays, and the others arrive (test).
 - [ ] After a morph the knob, the saved file, and the engine have the same value, also when the screen is slow (test).
-- [ ] An edit elsewhere during a morph swaps the schedule, and the morph goes on with no step back (test).
+- [ ] A cable added during a morph swaps the schedule, and the output of the morph is the same to the bit as without it (test).
 - [ ] When the transport stops during a morph in bars, the morph waits, and it goes on when the transport does (test).
 - [ ] In a stacked sub-patch, the controls of every copy follow copy 0 (test).
+- [ ] A control with a MIDI mapping, moved during a morph and again after it, follows the last change. A Pickup waits after the scene (test).
+- [ ] A patch with no Scene saves as before, with no `scenes` list, and the engine splits no block for it. Nor does it for a Scene at rest (test).
 - [ ] A scene and a morph allocate nothing on the audio thread (test).
 - [ ] A press on a letter is one step. A trigger is none, and keeps the redo steps. An edit during a morph records only itself (test).
 - [ ] A deleted module takes its controls out, and undo brings them back with their values (test).
@@ -160,6 +160,7 @@ Not built yet.
 
 - **Patterns, notes, curves, and audio in a scene.** A phrase for each scene in a Phrase Sequencer, and the Scene output, do this job.
 - **Modulation depths and cables.**
+- **Tempo, and the other controls of the Transport.** *Why:* the transport stays out of the history ([undo](undo.md#what-is-not-undoable)), and undo of a press would put its values back. A morph in bars that changes its own tempo also needs tests of its own.
 - **A time or a curve for each scene.** Two Scenes, each with its own controls, give two times.
 - **The exact frame of a trigger.**
 - **Blending by position.** That is Scene Morph (MT-STATE-02).
