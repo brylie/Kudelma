@@ -63,6 +63,8 @@ pub struct FarPlace {
     pub module: u32,
     /// The icon's square. `None` for a tile with no icon.
     pub icon: Option<Rect>,
+    /// The size of the name's text.
+    pub size: f32,
     /// The name's lines. Empty where names are left out.
     pub lines: Vec<String>,
     /// The room the name's lines take.
@@ -323,28 +325,35 @@ impl CanvasModel<'_> {
             (tile.width - 2.0 * far.pad).max(0.0),
             (tile.height - 2.0 * far.pad).max(0.0),
         );
-        let mut has_icon = self.far_icon(module).is_some();
+        let icon = self.far_icon(module).is_some();
         let step = camera.zoom >= DARK.detail_zooms().names;
-        let lines = if named || step {
+        let mut name = if named || step {
             let name = entry.map_or(module.title.as_str(), |tile| tile.name.as_str());
-            wrap_name(name, room.width, far.name)
+            FarName::new(name, room.width, far.name, far)
         } else {
-            Vec::new()
+            FarName::default()
         };
-        let wide = lines.iter().map(|line| text_width(line, far.name)).fold(0.0, f32::max);
-        let high = lines.len() as f32 * far.name_line;
-        let gap = if has_icon && !lines.is_empty() { far.gap } else { 0.0 };
-        let beside = far.icon.min(room.width).min(room.height - high - gap);
         // A narrow tile's icon is small with or without the name beside it.
         let least = far.icon_least.min(room.width);
-        let mut inside = lines.is_empty() || if has_icon { beside >= least } else { high <= room.height };
-        // Where another tile has the place under this one, the icon leaves
-        // and the name takes the tile. In the icon step the one name there is
-        // stands over what is under it.
-        if !inside && step && self.meets_a_tile(camera, module.id, far_name(tile, wide, high, far)) {
-            (has_icon, inside) = (false, true);
+        let shares = |name: &FarName| name.high + far.gap + least <= room.height;
+        let mut inside = name.lines.is_empty() || (name.fits(room) && (!icon || shares(&name)));
+        let mut has_icon = icon;
+        // Where another tile has the place under this one, the name takes
+        // its own tile, and gets as small as it must for its sides to keep
+        // their margin. The icon leaves where the two have no room. In the
+        // icon step the one name there is stands over what is under it.
+        if !inside && step && self.meets_a_tile(camera, module.id, name.under(tile, far)) {
+            name = name.shrunk(room, far);
+            (has_icon, inside) = (icon && shares(&name), true);
         }
-        let gap = if has_icon { gap } else { 0.0 };
+        let FarName {
+            size,
+            lines,
+            wide,
+            high,
+        } = name;
+        let gap = if has_icon && !lines.is_empty() { far.gap } else { 0.0 };
+        let beside = far.icon.min(room.width).min(room.height - high - gap);
         let side = match (has_icon, inside) {
             (false, _) => 0.0,
             (true, true) => beside,
@@ -366,8 +375,9 @@ impl CanvasModel<'_> {
                     Size::new(wide, high),
                 )
             } else {
-                far_name(tile, wide, high, far)
+                under(tile, wide, high, far)
             },
+            size,
             under: !inside,
         }
     }
@@ -444,15 +454,16 @@ impl CanvasModel<'_> {
             );
             painter.quad(Quad::filled(rect, self.style.surfaces.canvas, far.box_radius));
         }
+        let line_high = far.name_line * place.size / far.name;
         for (at, line) in place.lines.iter().enumerate() {
             painter.text(&TextRun {
                 text: line,
-                anchor: Point::new(name.center().x, name.y + (at as f32 + 0.5) * far.name_line),
-                bounds: Size::new(name.width.ceil() + far.name, far.name_line),
+                anchor: Point::new(name.center().x, name.y + (at as f32 + 0.5) * line_high),
+                bounds: Size::new(name.width.ceil() + place.size, line_high),
                 align: Align::Center,
                 vertical: Vertical::Center,
                 style: TextStyle {
-                    size: far.name,
+                    size: place.size,
                     line_height: far.name_line / far.name,
                     weight: Weight::Regular,
                 },
@@ -523,7 +534,7 @@ impl CanvasModel<'_> {
 }
 
 /// The room of a name that is `wide` and `high` under `tile`, on screen.
-fn far_name(tile: Rect, wide: f32, high: f32, far: &kudelma_style::Far) -> Rect {
+fn under(tile: Rect, wide: f32, high: f32, far: &kudelma_style::Far) -> Rect {
     let corner = Point::new(tile.center().x - wide / 2.0, tile.y + tile.height + far.box_pad);
     Rect::new(corner, Size::new(wide, high))
 }
@@ -533,19 +544,90 @@ fn moved(rect: Rect, bounds: Rect) -> Rect {
     Rect::new(Point::new(bounds.x + rect.x, bounds.y + rect.y), rect.size())
 }
 
+/// A far tile's name at one size.
+#[derive(Debug, Clone, Default)]
+struct FarName {
+    /// The size of its text.
+    size: f32,
+    /// Its lines.
+    lines: Vec<String>,
+    /// How wide its widest line is.
+    wide: f32,
+    /// How high its lines are together.
+    high: f32,
+}
+
+impl FarName {
+    /// `name` at `size`, in lines as wide as `width` where its words allow.
+    fn new(name: &str, width: f32, size: f32, far: &kudelma_style::Far) -> Self {
+        let lines = wrap_name(name, width, size);
+        Self {
+            size,
+            wide: lines.iter().map(|line| text_width(line, size)).fold(0.0, f32::max),
+            high: lines.len() as f32 * far.name_line * size / far.name,
+            lines,
+        }
+    }
+
+    /// True when the name stays in `room`.
+    fn fits(&self, room: Size) -> bool {
+        self.wide <= room.width && self.high <= room.height
+    }
+
+    /// Its room under `tile`.
+    fn under(&self, tile: Rect, far: &kudelma_style::Far) -> Rect {
+        under(tile, self.wide, self.high, far)
+    }
+
+    /// The name at the largest size at which it stays in `room`, down to
+    /// `canvas.far.name_least`, where a line that is still too long is cut
+    /// with "…".
+    fn shrunk(self, room: Size, far: &kudelma_style::Far) -> Self {
+        let name = join_name(&self.lines);
+        let mut shown = self;
+        while !shown.fits(room) && shown.size > far.name_least {
+            let size = (shown.size - 0.5).max(far.name_least);
+            shown = Self::new(&name, room.width, size, far);
+        }
+        if shown.wide > room.width {
+            for line in &mut shown.lines {
+                *line = crate::scene::fit_label(line, room.width, shown.size).into_owned();
+            }
+            shown.wide = room.width;
+        }
+        shown
+    }
+}
+
+/// The name that `lines` hold: a line that ends in a hyphen goes on with no
+/// space.
+fn join_name(lines: &[String]) -> String {
+    let mut name = String::new();
+    for line in lines {
+        if !name.is_empty() && !name.ends_with('-') {
+            name.push(' ');
+        }
+        name.push_str(line);
+    }
+    name
+}
+
 /// `name` in at most [`NAME_LINES`] lines, each as wide as `width` where its
-/// words allow it: a word is never cut, so a line of one long word, and the
-/// last line of a long name, run past it.
+/// words allow it. A word breaks only after a hyphen of its own, so a line
+/// of one long word, and the last line of a long name, run past it.
 fn wrap_name(name: &str, width: f32, size: f32) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
     for word in name.split_whitespace() {
-        let full = lines.len() == NAME_LINES;
-        match lines.last_mut() {
-            Some(line) if full || text_width(&format!("{line} {word}"), size) <= width => {
-                line.push(' ');
-                line.push_str(word);
+        for (at, part) in word.split_inclusive('-').enumerate() {
+            let space = if at == 0 { " " } else { "" };
+            let full = lines.len() == NAME_LINES;
+            match lines.last_mut() {
+                Some(line) if full || text_width(&format!("{line}{space}{part}"), size) <= width => {
+                    line.push_str(space);
+                    line.push_str(part);
+                }
+                _ => lines.push(part.to_owned()),
             }
-            _ => lines.push(word.to_owned()),
         }
     }
     lines

@@ -81,7 +81,7 @@ fn overlap(a: Rect, b: Rect) -> bool {
 fn library_names_keep_clear_of_each_other() {
     let opened = library();
     assert!(opened.len() > 40, "the library is read");
-    let (mut names, mut met) = (0, Vec::new());
+    let (mut names, mut met, mut smallest) = (0, Vec::new(), f32::MAX);
     for Opened { name, scene, far } in &opened {
         let none = BTreeSet::new();
         let model = CanvasModel::new(scene, &none).far_tiles(Some(far));
@@ -93,10 +93,18 @@ fn library_names_keep_clear_of_each_other() {
         assert_eq!(places.len(), scene.modules().len(), "{name}: every tile has a place");
         for place in &places {
             names += 1;
-            let words = place.lines.join(" ");
+            let words = place.lines.join(" ").replace("- ", "-");
             assert_eq!(words, far.tiles[&place.module].name, "{name}: the whole name");
             let title = &scene.module(place.module).unwrap().title;
             assert!(title.starts_with(&words), "{name}: {title} starts with {words}");
+            let own = scene.module(place.module).unwrap().bounds();
+            let own = own.width * camera.zoom - 2.0 * DARK.canvas.far.pad;
+            assert!(
+                place.under || place.name.width <= own + 0.01,
+                "{name}: {words} keeps a margin in its tile: {} in {own}",
+                place.name.width
+            );
+            smallest = smallest.min(place.size);
             let others = places.iter().filter(|other| other.module != place.module);
             let hit = others.into_iter().any(|other| {
                 let tile = scene.module(other.module).unwrap().bounds();
@@ -108,7 +116,10 @@ fn library_names_keep_clear_of_each_other() {
             }
         }
     }
-    println!("{} of {names} names meet another name or tile", met.len());
+    println!(
+        "{} of {names} names meet another name or tile; the smallest is {smallest} px",
+        met.len()
+    );
     assert!(met.len() * 100 <= names, "{} of {names}: {met:?}", met.len());
 }
 

@@ -3719,6 +3719,16 @@
           }
         }
       },
+      "name_least": {
+        "$type": "dimension",
+        "$value": { "value": 9, "unit": "px" },
+        "$description": "The least size of a far name that has no room of its own under its tile and is too long for the tile.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
       "name_line": {
         "$type": "dimension",
         "$value": { "value": 14, "unit": "px" },

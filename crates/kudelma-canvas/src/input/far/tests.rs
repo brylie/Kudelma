@@ -648,4 +648,8 @@ fn a_far_name_wraps_at_its_words() {
     assert_eq!(wrap_name("Sample and Hold", 1.0, 12.0), ["Sample", "and", "Hold"]);
     assert_eq!(wrap_name("One Two Three Four", 1.0, 12.0), ["One", "Two", "Three Four"]);
     assert!(wrap_name("", 1.0, 12.0).is_empty());
+    let parts = wrap_name("Cross-modulated pair", 1.0, 12.0);
+    assert_eq!(parts, ["Cross-", "modulated", "pair"], "a hyphen is a place to break");
+    assert_eq!(join_name(&parts), "Cross-modulated pair");
+    assert_eq!(wrap_name("Multi-Lane", 500.0, 12.0), ["Multi-Lane"]);
 }

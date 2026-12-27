@@ -109,6 +109,7 @@ pub(crate) const CANVAS: Canvas = Canvas {
         tiles: 0.34,
         names: 0.22,
         name: 12.0,
+        name_least: 9.0,
         name_line: 14.0,
         icon: 32.0,
         icon_least: 12.0,

@@ -764,6 +764,9 @@ crate::group! {
         names: Ratio,
         /// The least size of a module's name on screen, in a header too.
         name: Size,
+        /// The least size of a far name that has no room of its own under
+        /// its tile and is too long for the tile.
+        name_least: Size,
         /// The height of one line of a name.
         name_line: Size,
         /// The largest side of the icon.
