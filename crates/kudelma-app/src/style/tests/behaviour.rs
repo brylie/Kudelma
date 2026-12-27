@@ -518,6 +518,11 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "how far the Mix in use must be from the set one for its line to show, as a share of its range: measuring",
     ),
     behaviour(
+        "crates/kudelma-app/src/faces/contour.rs",
+        "LEVEL_STEP",
+        "how far past the axis a voice's level must be for the axis to make room: a level, not a size",
+    ),
+    behaviour(
         "crates/kudelma-app/src/faces/step.rs",
         "LONGEST",
         "the longest slope a new axis of the step answer shows, as a share of the axis: measuring",

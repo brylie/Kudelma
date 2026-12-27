@@ -1506,6 +1506,8 @@ static BANDED: FaceSpec = FaceSpec {
     draws: FaceDraw::Contour(crate::descriptor::ContourDraw {
         contour: no_contour,
         parts: &[],
+        says: &[],
+        height: None,
         place: "place",
         band: 3,
         level: None,

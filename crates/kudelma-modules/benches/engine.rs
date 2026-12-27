@@ -48,7 +48,9 @@
 //!
 //! The `voice-values` group measures voice values (telemetry.md, Voice
 //! values, #950): 300 modules, 40 of them Envelopes of 16 voices each,
-//! with none, one, or all of the Envelopes watched ([`voice_values`]).
+//! with none, one, or all of the Envelopes watched ([`voice_values`]). The
+//! `voice-pairs` group is the same with Function Generators, whose voices
+//! publish two values each.
 //!
 //! The `patch` group runs example patches with a note held:
 //! `subtractive.ron`, `fm-feedback.ron`, and `modulation.ron` with one note,
@@ -522,7 +524,10 @@ const VOICE_COUNT: f32 = 16.0;
 /// on screen has (telemetry.md, Voice values). `voice-values/none` against
 /// `/one` and `/all` is the cost of publishing each voice: one `displays`
 /// call per copy, per block.
-fn voice_values(watched: usize) -> EngineParts {
+fn voice_values(
+    (module, gate_in): (&'static kudelma_core::ModuleDescriptor, kudelma_core::InputKey),
+    watched: usize,
+) -> EngineParts {
     let mut registry = kudelma_core::Registry::new();
     kudelma_modules::register_all(&mut registry).unwrap();
     kudelma_modules::test_modules::register(&mut registry).unwrap();
@@ -539,12 +544,12 @@ fn voice_values(watched: usize) -> EngineParts {
     c.set(gate, param!(kudelma_modules::test_modules::VOICES, "value"), 1.0)
         .unwrap();
     for n in 0..VOICE_ENVELOPES {
-        let envelope = c.add_module(&env::ENVELOPE).unwrap();
+        let envelope = c.add_module(module).unwrap();
         c.connect_ports(
             gate,
             output!(kudelma_modules::test_modules::VOICES, "out"),
             envelope,
-            input!(env::ENVELOPE, "gate"),
+            gate_in,
         )
         .unwrap();
         if n < watched {
@@ -658,7 +663,11 @@ fn new_groups() -> Vec<Case> {
     let mut cases: Vec<Case> = Vec::new();
     for (label, watched) in [("none", 0), ("one", 1), ("all", VOICE_ENVELOPES)] {
         cases.push(Case::new(&format!("voice-values/{label}"), move || {
-            voice_values(watched)
+            voice_values((&env::ENVELOPE, input!(env::ENVELOPE, "gate")), watched)
+        }));
+        cases.push(Case::new(&format!("voice-pairs/{label}"), move || {
+            let trigger = input!(env::FUNCTION_GENERATOR, "trigger");
+            voice_values((&env::FUNCTION_GENERATOR, trigger), watched)
         }));
     }
     cases.extend(delay_cases());

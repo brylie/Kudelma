@@ -222,6 +222,19 @@ fn face_lights(
                     })
                 }),
         )
+        // From `SECOND_READS` on, each voice's second value, for a module
+        // that publishes two.
+        .chain(
+            crate::faces::contour::second_reads(face, d)
+                .into_iter()
+                .flat_map(|display| {
+                    let range = Some(d.displays[display].range);
+                    (0..kudelma_core::MAX_VOICE_VALUES).map(move |voice| {
+                        let read = crate::faces::contour::SECOND_READS + voice;
+                        ((id, index, read), (module, display), range, None, false)
+                    })
+                }),
+        )
         // From `GATE_READS` on, each gate of a lamp column's mask, a gate
         // light of its own.
         .chain(gates.into_iter().flat_map(|(display, cells)| {
@@ -395,7 +408,9 @@ impl App {
                 // A lamp column's gate lights read one gate each, and a
                 // contour face's voice lights one voice each.
                 let gate = light.2.checked_sub(crate::faces::lamps::GATE_READS);
-                let source = match light.2.checked_sub(crate::faces::contour::VOICE_READS) {
+                let voice = (light.2.checked_sub(crate::faces::contour::SECOND_READS))
+                    .or_else(|| light.2.checked_sub(crate::faces::contour::VOICE_READS));
+                let source = match voice {
                     _ if light.1 == lights::TEXTS => source.now(),
                     Some(_) if let Some(gate) = gate => source.gate(u8::try_from(gate).ok()?),
                     Some(voice) => source.voice(voice)?,

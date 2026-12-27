@@ -428,6 +428,9 @@ pub struct PanelValues {
     bar_live: HashMap<(u32, usize), crate::BarLive>,
     /// The gap each trace that follows a clock says.
     gap_live: HashMap<(u32, usize), crate::time_trace::Gap>,
+    /// The words under each live picture with time across, each with its
+    /// place from 0 to 1 (module-faces.md, Time across).
+    time_marks: HashMap<(u32, usize), Vec<(String, f32)>>,
     /// How lit each lamp column's cells are now (module-faces.md, The lamp
     /// column).
     lamps_live: HashMap<(u32, usize), crate::LampsLive>,
@@ -513,6 +516,7 @@ impl PanelValues {
             field_live: HashMap::new(),
             bar_live: HashMap::new(),
             gap_live: HashMap::new(),
+            time_marks: HashMap::new(),
             lamps_live: HashMap::new(),
             levels_live: HashMap::new(),
             voices_live: HashMap::new(),

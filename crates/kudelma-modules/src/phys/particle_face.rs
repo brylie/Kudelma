@@ -47,6 +47,7 @@ fn now(params: &[f32], points: &[[f32; 2]]) -> StateNow {
         runs: walls(params),
         path,
         named: None,
+        across: None,
     }
 }
 

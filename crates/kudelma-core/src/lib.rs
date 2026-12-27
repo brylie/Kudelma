@@ -284,7 +284,7 @@ pub use descriptor::{read_long_time, seconds_text};
 pub use display::BlockFlag;
 pub use display::DisplayReader;
 pub use display::DisplaySource;
-pub use display::VoiceSource;
+pub use display::{VoicePair, VoicePairSource, VoiceSource};
 pub use engine::Engine;
 pub use engine::EngineConfig;
 pub use engine::EngineStats;

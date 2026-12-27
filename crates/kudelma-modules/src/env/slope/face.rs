@@ -6,7 +6,7 @@ use super::{SLOPE, Slope};
 use kudelma_core::{FaceDraw, FaceKind, FaceSpec, TraceDraw, TraceFrom, TraceLine, TraceMark, TraceScale};
 
 /// The threshold upward and its mirror downward, and the band between them,
-/// where the input counts as still.
+/// where no gate opens. One that is open closes at half the threshold.
 fn marks(params: &[f32]) -> Vec<TraceMark> {
     let threshold = params[Slope::THRESHOLD];
     vec![

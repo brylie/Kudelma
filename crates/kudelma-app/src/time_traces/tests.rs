@@ -644,3 +644,20 @@ fn a_dot_stands_at_the_newest_value() {
         assert_eq!(bright.points.last(), Some(&[1.0, 0.5]), "the line ends in its dot");
     }
 }
+
+/// The dot stands on the plot's own scale, as its line does: an amplitude of
+/// 0.01 is at -40 dB, two thirds down a plot of 60 dB.
+#[test]
+fn a_dot_stands_on_the_scale_of_its_line() {
+    let bright = line(LineSource::Probe(ProbeId(0)), PathLook::Bright(SignalRole::Audio), true);
+    let want = TimeTraceWant {
+        dot: true,
+        scale: TraceScale::Decibels,
+        ..want(vec![bright], Some([-60.0, 0.0]), 160)
+    };
+    let mut traces = TimeTraces::default();
+    feed(&mut traces, ProbeId(0), 1.0, |_| 0.01);
+    let trace = one(&mut traces, want, true);
+    let [_, y] = path(&trace, PathLook::Now).points[0];
+    assert!((y + 1.0 / 3.0).abs() < 1e-5, "{y}");
+}

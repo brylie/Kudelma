@@ -1922,10 +1922,10 @@ impl ModuleDescriptor {
         if self.displays.len() > MAX_DISPLAYS {
             return Err(format!("more than {MAX_DISPLAYS} display values"));
         }
-        // One value a voice is enough for a dot, and keeps the voice table
-        // small (telemetry.md, Voice values, rule 1).
-        if self.displays.iter().filter(|d| d.kind == DisplayKind::Voices).count() > 1 {
-            return Err("more than one display value for each voice".to_string());
+        // Two values a voice place any dot, and keep the voice table small
+        // (telemetry.md, Voice values, rule 1).
+        if self.displays.iter().filter(|d| d.kind == DisplayKind::Voices).count() > 2 {
+            return Err("more than two display values for each voice".to_string());
         }
         self.check_gate_displays()?;
         for param in self.params {

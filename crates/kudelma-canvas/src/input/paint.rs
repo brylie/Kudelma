@@ -663,7 +663,8 @@ impl CanvasModel<'_> {
                     self.paint_beside_readout(&picture.beside, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
                 crate::face::FacePicture::StateSpace(picture) => {
-                    self.paint_time_marks(&picture.marks, &layout, (label_px, zoom, clip), to_screen, painter);
+                    let marks = values.time_marks(module.id, widget).unwrap_or(&picture.marks);
+                    self.paint_time_marks(marks, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
                 crate::face::FacePicture::Rows(_)
                 | crate::face::FacePicture::Splits(_)
