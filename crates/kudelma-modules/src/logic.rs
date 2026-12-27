@@ -399,6 +399,7 @@ static COMPARE_FACE: FaceSpec = FaceSpec {
             TraceLine::lane(TraceFrom::Output("gate")),
         ],
         marks: compare_marks,
+        scale: kudelma_core::TraceScale::Even,
     }),
 };
 

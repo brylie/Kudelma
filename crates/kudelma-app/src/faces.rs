@@ -235,7 +235,8 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         // (module-faces.md, The time trace).
         FaceDraw::TimeTrace(d) => (
             kudelma_canvas::Archetype::TimeTrace {
-                lane: d.has_lane(),
+                lanes: d.lanes() as u8,
+                above: d.has_above(),
                 scaled: !face.handles.is_empty(),
             },
             0,

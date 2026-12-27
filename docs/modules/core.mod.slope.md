@@ -35,8 +35,9 @@ Says whether a signal is rising, falling, or still, with a gate for each, and ho
 
 ## Panel
 
-7 by 3 grid units.
+16 by 15 grid units.
 
+- Time trace face, with handles on **Threshold** (`threshold`)
 - Knob: **Threshold** (`threshold`)
 - Knob: **Smoothing** (`smoothing`)
 
@@ -47,6 +48,8 @@ Says whether a signal is rising, falling, or still, with a gate for each, and ho
 Use it to act on the way a signal moves rather than where it is. **Rising** is high while the input goes up, **Falling** while it goes down, and **Still** while it does neither; exactly one of the three is high at a time. So the attack and the release of an envelope can each start a sound, or an LFO can open one gate on its way up and another on its way down.
 
 **Threshold** is the slowest change that counts as moving, in units per second. A gate opens when the slope passes it, and closes only when the slope falls below half of it, so a slope near the threshold does not make the gate flicker. **Smoothing** ignores ripple and noise shorter than its time. The **Slope** output gives the speed itself, in units per second.
+
+The picture shows the last two seconds of the slope: above the middle the input rises, below it falls. Drag the bar to set **Threshold**. Between the two dashed lines the input counts as still. The input itself runs in the row above, and the three rows below show which gate is high. The scale is not even: each name up it is a hundred times faster, so a sine wave looks nearly square.
 
 ## Example patch
 

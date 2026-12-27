@@ -760,4 +760,15 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "HANG",
         "how high the bars hang from, as a share of the plot: the picture's own shape, not a size in px",
     ),
+    // #1351: the Envelope Follower and the Slope Detector.
+    behaviour(
+        "crates/kudelma-app/src/faces/time_trace.rs",
+        "SILENT",
+        "the amplitude that a dB reading calls silent: measuring",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/time_traces.rs",
+        "BELOW_ZERO",
+        "how far under 0 a line goes before its row shows both sides: a signal threshold",
+    ),
 ];

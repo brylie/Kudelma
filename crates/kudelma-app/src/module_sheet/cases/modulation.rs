@@ -1,4 +1,5 @@
-//! The cases of the Function Generator and Random.
+//! The cases of the Function Generator, Random, the Envelope Follower, and
+//! the Slope Detector.
 
 use super::Case;
 use super::Set::{Choice, Number};
@@ -39,4 +40,30 @@ pub(super) const RANDOM: &[Case] = &[
     )
     .hovered("high"),
     Case::of("An LFO on High", &[("high", Number(0.4))]).assigned("high"),
+];
+
+/// The Envelope Follower on a struck drum: a threshold that some hits do not
+/// reach, a slow release that keeps the gate high, and a filter with its
+/// cutoff.
+pub(super) const ENVELOPE_FOLLOWER: &[Case] = &[
+    Case::of("Threshold high", &[("threshold", Number(-6.0))]).driven_for(3.0),
+    Case::of("Slow release", &[("release", Number(1.0)), ("detect", Choice("RMS"))]).driven_for(3.0),
+    Case::of(
+        "Low-pass, Threshold hovered",
+        &[("filter", Choice("Low-pass")), ("cutoff", Number(80.0))],
+    )
+    .driven_for(3.0)
+    .hovered("threshold"),
+    Case::of("An LFO on Threshold", &[]).assigned("threshold"),
+];
+
+/// The Slope Detector on an LFO: a threshold in its middle, one it never
+/// reaches, and one at the least.
+pub(super) const SLOPE: &[Case] = &[
+    Case::of("Threshold 2, hovered", &[("threshold", Number(2.0))])
+        .driven_for(3.0)
+        .hovered("threshold"),
+    Case::of("Threshold 50", &[("threshold", Number(50.0))]).driven_for(3.0),
+    Case::of("Threshold 0.001", &[("threshold", Number(0.001))]).driven_for(3.0),
+    Case::of("An LFO on Threshold", &[]).assigned("threshold"),
 ];

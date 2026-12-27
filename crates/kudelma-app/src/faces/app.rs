@@ -447,7 +447,7 @@ impl crate::App {
             };
             self.session.controller.graph().source_of(to).is_some()
         });
-        time_trace::live_words(d, draw.lines, now, &adds)
+        time_trace::live_words(d, (draw.lines, draw.scale), now, &adds)
     }
 
     /// A measured face's description: its words from the spectrum now,

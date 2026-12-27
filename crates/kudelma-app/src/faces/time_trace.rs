@@ -5,7 +5,9 @@
 
 use super::number_line::said;
 use kudelma_canvas::{FacePicture, FaceValue, HandlePlace, LineNow, TimeTracePicture};
-use kudelma_core::{FaceSpec, ModuleDescriptor, Node, SignalType, TRACE_SECONDS, TraceFrom, TraceLine, TraceLook};
+use kudelma_core::{
+    FaceSpec, ModuleDescriptor, Node, SignalType, TRACE_SECONDS, TraceFrom, TraceLine, TraceLook, TraceScale,
+};
 
 /// How many places up the plot a handle's track gives the knob for.
 const TRACK: usize = 64;
@@ -34,10 +36,14 @@ fn reach(face: &FaceSpec, node: &Node) -> Option<[f32; 2]> {
 /// moves the scale under the pointer. `None`, with no handles, fits the plot
 /// to its lines (module-faces.md, The time trace, Handles).
 pub(crate) fn range(face: &FaceSpec, node: &Node) -> Option<[f32; 2]> {
-    face.time_trace()?;
-    let [low, high] = reach(face, node)?;
+    let [low, high] = face.time_trace()?.scale.reach(reach(face, node)?);
     let room = END_ROOM * (high - low);
     Some([low - room, high + room])
+}
+
+/// How the face's plot measures its handles' settings.
+fn scale(face: &FaceSpec) -> TraceScale {
+    face.time_trace().map_or(TraceScale::Even, |draw| draw.scale)
 }
 
 /// Where `value` stands up a plot that spans `range`, from 0 to 1.
@@ -53,9 +59,10 @@ pub(crate) fn live_levels(face: &FaceSpec, node: &Node, live: &[f32]) -> Vec<[f3
     let Some(range) = range(face, node) else {
         return Vec::new();
     };
+    let scale = scale(face);
     let moved = face.handles.iter().enumerate().filter_map(|(place, handle)| {
         let index = node.descriptor.param_index(handle.along)?;
-        let at = |params: &[f32]| Some(height(*params.get(index)?, range));
+        let at = |params: &[f32]| Some(height(scale.of_level(*params.get(index)?), range));
         let (set, now) = (at(&node.params)?, at(live)?);
         ((set - now).abs() >= 1e-3).then_some([place as f32, now])
     });
@@ -66,6 +73,7 @@ pub(crate) fn live_levels(face: &FaceSpec, node: &Node, live: &[f32]) -> Vec<[f3
 /// knob's position at even places up the plot.
 fn handles(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, range: [f32; 2]) -> (Vec<HandlePlace>, Vec<Vec<f32>>) {
     let [first, apart] = HANDLES_AT;
+    let scale = scale(face);
     let each = face.handles.iter().enumerate().map(|(place, handle)| {
         let found = d
             .param_index(handle.along)
@@ -74,12 +82,12 @@ fn handles(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, range: [f32; 2]) 
             return (HandlePlace::default(), Vec::new());
         };
         let track = (0..=TRACK).map(|step| {
-            let value = range[0] + (range[1] - range[0]) * step as f32 / TRACK as f32;
+            let value = scale.level_at(range[0] + (range[1] - range[0]) * step as f32 / TRACK as f32);
             spec.normalize(value.clamp(spec.min, spec.max))
         });
         let place = HandlePlace {
             x: first + apart * place as f32,
-            y: height(node.params[index], range),
+            y: height(scale.of_level(node.params[index]), range),
             shown: d.is_shown(index, &node.params),
             lifted: None,
         };
@@ -114,11 +122,24 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
         signal: signal(d, face.time_trace().map_or(&[], |draw| draw.lines)),
         ..TimeTracePicture::default()
     };
+    if let Some(draw) = face.time_trace().filter(kudelma_core::TraceDraw::names_rows) {
+        let named = |look: TraceLook| draw.lines.iter().filter(move |line| line.look == look);
+        picture.above = named(TraceLook::Above)
+            .map(|line| port_label(d, line.from).to_string())
+            .next();
+        picture.lanes = named(TraceLook::Lane)
+            .map(|line| port_label(d, line.from).to_string())
+            .collect();
+    }
     let (mut places, mut tracks) = (Vec::new(), Vec::new());
     let mut readouts = Vec::new();
     if let (Some(range), Some(ends)) = (range(face, node), reach(face, node)) {
         (places, tracks) = handles(d, face, node, range);
-        picture.scale = ends.map(|end| (number(end), height(end, range))).to_vec();
+        let scale = scale(face);
+        let named = scale.named(ends).into_iter();
+        picture.scale = named
+            .map(|value| (number(value), height(scale.of_level(value), range)))
+            .collect();
         let set = face.handle_params().filter_map(|name| {
             let index = d.param_index(name)?;
             let spec = node.spec(index)?;
@@ -147,6 +168,28 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
     }
 }
 
+/// The label of the port a line comes from.
+fn port_label(d: &ModuleDescriptor, from: TraceFrom) -> &'static str {
+    let label = match from {
+        TraceFrom::Input(name) => d.inputs.iter().find(|p| p.name == name).map(|p| p.label),
+        TraceFrom::Output(name) => d.outputs.iter().find(|p| p.name == name).map(|p| p.label),
+    };
+    label.unwrap_or(from.port())
+}
+
+/// A line's value as its scale reads it: "minus 13.0 dB" for an amplitude on a
+/// dB scale, or "silent" where it has none, and else the number.
+fn reading(value: f32, scale: TraceScale) -> String {
+    match scale {
+        TraceScale::Decibels if value.abs() < SILENT => "silent".to_string(),
+        TraceScale::Decibels => format!("{} dB", said(scale.of_line(value), 1)),
+        TraceScale::Even | TraceScale::BothWays { .. } => said(value, 2),
+    }
+}
+
+/// The amplitude under which a dB reading says "silent": 100 dB down.
+const SILENT: f32 = 1e-5;
+
 /// A number on the scale, as short as it reads: "1", "−0.1".
 fn number(value: f32) -> String {
     format!("{value}").replace('-', "\u{2212}")
@@ -155,27 +198,27 @@ fn number(value: f32) -> String {
 /// What the lines show, by their ports' labels: the plot's lines over the
 /// time the trace spans, then the lane's under them, each a sentence.
 pub(crate) fn lines_words(d: &ModuleDescriptor, lines: &[TraceLine]) -> Vec<String> {
-    let label = |from: TraceFrom| {
-        let label = match from {
-            TraceFrom::Input(name) => d.inputs.iter().find(|p| p.name == name).map(|p| p.label),
-            TraceFrom::Output(name) => d.outputs.iter().find(|p| p.name == name).map(|p| p.label),
-        };
-        label.unwrap_or(from.port())
-    };
+    let label = |from: TraceFrom| port_label(d, from);
     let join = |names: Vec<&str>| match names.as_slice() {
         [] => String::new(),
         [one] => (*one).to_string(),
         [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
     };
-    let (lane, plot): (Vec<&TraceLine>, Vec<&TraceLine>) = lines.iter().partition(|line| line.look == TraceLook::Lane);
+    let (lane, rest): (Vec<&TraceLine>, Vec<&TraceLine>) = lines.iter().partition(|line| line.look == TraceLook::Lane);
+    let (above, plot): (Vec<&TraceLine>, Vec<&TraceLine>) =
+        rest.into_iter().partition(|line| line.look == TraceLook::Above);
     let mut words = Vec::new();
+    let plural = if plot.len() == 1 { "it" } else { "them" };
     if !plot.is_empty() {
         let names = join(plot.iter().map(|line| line_label(line, label(line.from))).collect());
         words.push(format!("{names} over the last {TRACE_SECONDS} seconds."));
     }
+    for line in above {
+        words.push(format!("{} above {plural}.", label(line.from)));
+    }
     if !lane.is_empty() {
         let names = join(lane.iter().map(|line| label(line.from)).collect());
-        words.push(format!("{names} under them."));
+        words.push(format!("{names} under {plural}."));
     }
     words
 }
@@ -192,7 +235,7 @@ pub(crate) fn lines_words(d: &ModuleDescriptor, lines: &[TraceLine]) -> Vec<Stri
 /// 0.50" (module-faces.md, The time trace).
 pub(crate) fn live_words(
     d: &ModuleDescriptor,
-    lines: &[TraceLine],
+    (lines, scale): (&[TraceLine], TraceScale),
     now: &[LineNow],
     adds: &[Option<f32>],
 ) -> Vec<String> {
@@ -226,10 +269,16 @@ pub(crate) fn live_words(
             ));
         } else if port.signal == SignalType::Audio {
             if let Some(peak) = now.peak {
-                values.push(format!("{} peak {}", port.label, said(peak, 2)));
+                values.push(format!("{} peak {}", port.label, reading(peak, scale)));
             }
         } else if let Some(value) = now.value {
-            values.push(format!("{} {}", line_label(line, port.label), said(value, 2)));
+            // The row above has its own even scale.
+            let scale = if line.look == TraceLook::Above {
+                TraceScale::Even
+            } else {
+                scale
+            };
+            values.push(format!("{} {}", line_label(line, port.label), reading(value, scale)));
             let added = line.plus.zip(adds.get(i).copied().flatten());
             if let Some((name, offset)) = added {
                 let label = d.params.iter().find(|p| p.name == name).map_or(name, |p| p.label);

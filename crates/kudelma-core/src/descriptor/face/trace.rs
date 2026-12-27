@@ -2,6 +2,9 @@
 //! trace): the signals it draws over the last seconds, how each looks, the
 //! values its axis spans, and the dashed marks its settings make.
 
+mod scale;
+pub use scale::TraceScale;
+
 /// How many seconds every time trace shows, from its left edge to now at its
 /// right: what the picture means, so part of the face, not a token
 /// (module-faces.md, The time trace).
@@ -45,6 +48,13 @@ pub enum TraceLook {
     /// the Modulation tint, so two inputs differ by line and lightness,
     /// never by hue (G24).
     Threshold,
+    /// A sound: filled from the plot's foot up to its peak, pale, so the
+    /// level that follows it reads over it. Only on a dB scale, whose foot
+    /// is near silence.
+    Sound,
+    /// What goes in, in a row of its own over the plot, where its height
+    /// means something else than the plot's.
+    Above,
 }
 
 /// One line of a time trace: where it comes from and how it looks.
@@ -84,6 +94,24 @@ impl TraceLine {
         Self {
             from: TraceFrom::Input(name),
             look: TraceLook::Bright,
+            plus: None,
+        }
+    }
+
+    /// A sound from an input, filled up to its peak.
+    pub const fn sound(name: &'static str) -> Self {
+        Self {
+            from: TraceFrom::Input(name),
+            look: TraceLook::Sound,
+            plus: None,
+        }
+    }
+
+    /// An input in a row of its own over the plot.
+    pub const fn above(name: &'static str) -> Self {
+        Self {
+            from: TraceFrom::Input(name),
+            look: TraceLook::Above,
             plus: None,
         }
     }
@@ -226,14 +254,32 @@ pub struct TraceDraw {
     /// Its lines, drawn in this order, so a bright line goes after the faint
     /// ones it reads over. The registry checks each names a port.
     pub lines: &'static [TraceLine],
-    /// Its marks, from the parameters.
+    /// Its marks, from the parameters. Each is a setting on the scale.
     pub marks: TraceMarks,
+    /// How its plot measures the lines, the marks, and the handles.
+    pub scale: TraceScale,
 }
 
 impl TraceDraw {
     /// True when a line is drawn in the lane under the plot.
     pub fn has_lane(&self) -> bool {
-        self.lines.iter().any(|line| line.look == TraceLook::Lane)
+        self.lanes() > 0
+    }
+
+    /// How many lanes stand under the plot.
+    pub fn lanes(&self) -> usize {
+        self.lines.iter().filter(|line| line.look == TraceLook::Lane).count()
+    }
+
+    /// True when an input has a row of its own over the plot.
+    pub fn has_above(&self) -> bool {
+        self.lines.iter().any(|line| line.look == TraceLook::Above)
+    }
+
+    /// True when the rows round the plot are named at their left: more than
+    /// one lane, or a row above, which only a name tells apart.
+    pub fn names_rows(&self) -> bool {
+        self.lanes() > 1 || self.has_above()
     }
 
     /// The registry's rules for a time trace on `d`'s panel: 1 to
@@ -279,6 +325,15 @@ impl TraceDraw {
         {
             return Err("a time trace's threshold is an input it measures against".to_string());
         }
+        if self.lines.iter().any(|line| line.look == TraceLook::Sound) && self.scale != TraceScale::Decibels {
+            return Err("a time trace fills a sound only on a dB scale, whose foot is near silence".to_string());
+        }
+        if self.lines.iter().filter(|line| line.look == TraceLook::Above).count() > 1 {
+            return Err("a time trace has one row over its plot".to_string());
+        }
+        if self.scale != TraceScale::Even && face.handles.is_empty() {
+            return Err("a time trace's scale spans what its handle can reach: it has none".to_string());
+        }
         if let Some(handle) = face.handles.iter().find(|handle| !handle.level) {
             return Err(format!(
                 "handle on `{}`: a time trace's handle moves a level up and down",
@@ -296,7 +351,7 @@ impl PartialEq for TraceDraw {
     /// Compares the visible form. Function addresses are not stable
     /// identities across codegen units.
     fn eq(&self, other: &Self) -> bool {
-        self.lines == other.lines
+        self.lines == other.lines && self.scale == other.scale
     }
 }
 

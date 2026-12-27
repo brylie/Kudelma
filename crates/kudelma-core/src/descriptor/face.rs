@@ -50,7 +50,7 @@ pub use sweep::SweepDraw;
 pub use taps::{ChoicePlace, Stem, StemKind, Tail, TapsPicture, TapsStems, TapsSweep};
 pub use trace::{
     MAX_TRACE_LINES, MarkLook, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks,
-    no_marks,
+    TraceScale, no_marks,
 };
 pub use voices::{Followed, VoiceCell, VoiceCells, VoicesDraw};
 

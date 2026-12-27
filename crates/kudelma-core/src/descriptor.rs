@@ -42,9 +42,9 @@ pub use face::{
     SplitDots, SplitDraw, SplitsDraw, StandAt, StateArms, StateDraw, StateHandle, StateImage, StateLive, StateLook,
     StateNow, StatePath, StatePlace, StateRule, StateRun, StateShape, StateTime, StateView, Stem, StemKind, StemTones,
     StemsDraw, StemsState, StepPattern, SweepDraw, TRACE_SECONDS, Tail, TapsPicture, TapsStems, TapsSweep, TapsTime,
-    Tempo, Tone, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks, TransferDraw, TransferForm,
-    VoiceCell, VoiceCells, VoiceFan, VoicesDraw, WaveCapture, WaveCycle, WaveStack, WaveformDraw, no_marks,
-    slice_scale,
+    Tempo, Tone, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks, TraceScale, TransferDraw,
+    TransferForm, VoiceCell, VoiceCells, VoiceFan, VoicesDraw, WaveCapture, WaveCycle, WaveStack, WaveformDraw,
+    no_marks, slice_scale,
 };
 pub use format::{
     CHORD_NAMES, SHARP_NAMES, decibel_text, minus_signs, near_note_text, note_text, note_text_in, number_text,
