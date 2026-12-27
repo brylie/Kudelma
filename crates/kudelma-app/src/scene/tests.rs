@@ -74,7 +74,7 @@ fn tile_of(d: &'static kudelma_core::ModuleDescriptor, values: &[f32]) -> Module
         title: d.name.to_string(),
         hover: kudelma_canvas::HoverText::default(),
         family: Some(d.family.icon()),
-        icon: None,
+        icon: kind_icon(d),
         position: Point::ORIGIN,
         inputs: d
             .inputs

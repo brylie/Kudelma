@@ -4,7 +4,10 @@
 - **Date:** 2026-12-27
 - **Related requirements:** NFR-UX-03 (colour is never the only cue)
 - **Related decisions:** [ADR-0029](0029-module-families-and-a-shared-palette.md) (module families), [ADR-0056](0056-the-header-shows-no-family-word.md) (no family word in the header)
-- **Supersedes:** [ADR-0088](0088-each-module-has-an-icon-in-a-file-of-its-own.md), point 2, for tile headers and the inspector. With it go the words "every other header keeps its family icon" in [ADR-0110](0110-a-choice-may-pick-a-modules-icon.md), point 5, and the family icon in the header of [ADR-0052](0052-signal-colour-and-shape.md). Everything else in the three still holds.
+- **Supersedes:** three decisions in part, for tile headers and the inspector only. Everything else in them still holds: the module browser and help keep the family icons.
+  - [ADR-0088](0088-each-module-has-an-icon-in-a-file-of-its-own.md) in part: "Tile headers, the module browser, the inspector, and help keep them." (point 2, where "them" is the family icons).
+  - [ADR-0110](0110-a-choice-may-pick-a-modules-icon.md) in part: "Every other header keeps its family icon" (point 5).
+  - [ADR-0052](0052-signal-colour-and-shape.md) in part: "an icon for its family" (the decision on neutral module headers), and "drawn by the canvas on the header" (the consequence on a family icon).
 - **Specification:** [Visual system, Module icons](../design/visual-system.md#module-icons)
 - **Decided by:** Brylie, 2026-12-27.
 
