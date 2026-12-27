@@ -2301,6 +2301,8 @@ impl ModuleDescriptor {
                 && matches!(widget.kind, WidgetKind::Meter | WidgetKind::PartsMeter { .. })
             {
                 // `check_beside` has checked its ports.
+            } else if matches!(widget.kind, WidgetKind::PartsMeter { .. }) {
+                return Err(name("a mid and side meter stands in a port's row, so it needs a port"));
             } else if let WidgetKind::XyScope {
                 state: true, y, trail, ..
             } = widget.kind

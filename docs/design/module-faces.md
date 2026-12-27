@@ -1111,7 +1111,7 @@ Mid/Side Split and Mid/Side Join have a meter of the two parts of a stereo sound
 - **No clip light and no peak to reset.** The parts are not what leaves the patch, so 0 dB is no limit for them.
 - **Sizes,** in `faces.parts_meter`: a well 98 px wide and 24 px high, so it covers the same width as the meter above with its light. The letters are 12 px, the least size for text.
 - **Hover text and screen reader.** The name is "Mid and side levels". The value is "Mid −12.0 dB, Side −30.5 dB.", with the levels as the bars show them. A part under -60 dB is "silent". With a mid part and no side part it adds "Mono: no Side." With neither it says "Silent."
-- **Zoom, focus, and reduced motion** are as for the meter above. The letters go with the captions at the Reduced step, and the bars stay.
+- **Zoom, focus, and reduced motion** are as for the meter above. At the Reduced step the letters stay with the bars, as every caption does. At the header-and-jacks step neither is drawn.
 
 ### The contour form
 
