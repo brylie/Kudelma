@@ -120,14 +120,7 @@ impl CanvasModel<'_> {
             if let Some(mark) = tile.mark {
                 painter.quad(mark);
             }
-            if self.selection.contains(&tile.id) {
-                let edge = style.canvas.selection.edge;
-                painter.quad(Quad {
-                    border: style.roles.selection,
-                    border_width: edge,
-                    ..flat(tile.rect.expand(edge / 2.0), Color::TRANSPARENT, tokens.view_radius)
-                });
-            }
+            self.paint_map_selection(tile.id, tile.rect, tokens.view_radius, painter);
         }
         // In front of the tiles: behind them it breaks into pieces that
         // cannot be read as one edge.
@@ -141,6 +134,7 @@ impl CanvasModel<'_> {
         {
             let rect = project.pointed(tile.rect.center());
             self.paint_map_tile(rect, tokens.point_ground, tokens.point_radius, painter);
+            self.paint_map_selection(tile.id, rect, tokens.point_radius, painter);
             painter.icon(&IconRun {
                 rect: rect.expand((tokens.point_icon - tokens.point_tile) / 2.0),
                 stroke: tokens.point_stroke,
@@ -149,6 +143,18 @@ impl CanvasModel<'_> {
             });
         }
         painter.end_layer();
+    }
+
+    /// The white edge around `module`'s tile at `rect`, if it is selected.
+    fn paint_map_selection(&self, module: u32, rect: Rect, radius: f32, painter: &mut dyn TextPainter) {
+        if self.selection.contains(&module) {
+            let edge = self.style.canvas.selection.edge;
+            painter.quad(Quad {
+                border: self.style.roles.selection,
+                border_width: edge,
+                ..Quad::filled(rect.expand(edge / 2.0), Color::TRANSPARENT, radius)
+            });
+        }
     }
 
     /// True when the system asks for more contrast, so parts take an edge.

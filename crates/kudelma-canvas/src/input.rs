@@ -1333,6 +1333,7 @@ impl<'a> CanvasModel<'a> {
         }
         self.follow_far(state, out);
         self.sync_join(state, over, bounds, now, out);
+        self.leave_gone_map_tile(state, bounds, out);
         self.sync_hover_text(state, now, out);
         self.sync_expose_hint(state, now, out);
         self.sync_grid_hint(state, out);

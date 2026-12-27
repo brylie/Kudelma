@@ -69,7 +69,8 @@ impl Axis {
 /// The columns or the rows of a level, in order.
 #[derive(Debug, Default)]
 struct Lines {
-    /// The least and the greatest middle of the tiles in each.
+    /// The part of the canvas that each holds: from the least middle of its
+    /// tiles to the greatest, or less where the next line comes before that.
     spans: Vec<(f32, f32)>,
     /// The line of each tile, by the tile's place in the list.
     of: Vec<usize>,
@@ -96,31 +97,31 @@ impl Lines {
                     (low.min(middle(tile)), high.max(middle(tile)))
                 })
         };
-        // The curve goes one way only, so the middles of two lines may not
-        // mix. Where they do, each tile of the two is a line of its own.
+        // Each line stands at its least middle. So a tile that is clear of
+        // another never passes it, and tiles with one edge stay in one line.
+        // Two lines at one place are one.
         let mut lines: Vec<((f32, f32), Vec<usize>)> = Vec::new();
         for group in groups {
             lines.push((span(&group), group));
         }
-        loop {
-            lines.sort_by(|a, b| a.0.0.total_cmp(&b.0.0).then(a.0.1.total_cmp(&b.0.1)));
-            let one = |line: &((f32, f32), Vec<usize>)| line.0.0 == line.0.1;
-            let mixed = lines
-                .windows(2)
-                .position(|pair| pair[0].0.1 >= pair[1].0.0 && !(one(&pair[0]) && one(&pair[1])));
-            let Some(at) = mixed else { break };
-            let two: Vec<_> = lines.drain(at..at + 2).collect();
-            for tile in two.into_iter().flat_map(|(_, tiles)| tiles) {
-                lines.push(((middle(tile), middle(tile)), vec![tile]));
-            }
-        }
+        lines.sort_by(|a, b| a.0.0.total_cmp(&b.0.0));
         lines.dedup_by(|next, line| {
-            let same = next.0 == line.0;
+            let same = next.0.0 == line.0.0;
             if same {
+                line.0.1 = line.0.1.max(next.0.1);
                 line.1.append(&mut next.1);
             }
             same
         });
+        // The curve goes one way only, so where the middles of a line reach
+        // the next line, the line keeps half of the way there.
+        for at in 1..lines.len() {
+            let next = lines[at].0.0;
+            let (low, high) = lines[at - 1].0;
+            if high >= next {
+                lines[at - 1].0.1 = low.midpoint(next);
+            }
+        }
         let mut of = vec![0; sides.len()];
         for (index, (_, tiles)) in lines.iter().enumerate() {
             for &tile in tiles {

@@ -497,3 +497,105 @@ fn a_shown_name_can_be_pointed_at() {
     shown.send(&mut state, PointerEvent::Pressed(PointerButton::Left), corner);
     assert_eq!(state.map_press.as_ref().and_then(|press| press.tile), Some(2));
 }
+
+/// The large tile takes a press on its border before the name shows, where
+/// the module's own small tile does not reach (rule 46).
+#[test]
+fn a_large_tile_takes_a_press_at_once() {
+    let shown = joined();
+    let mut state = CanvasInput::default();
+    let on = shown.on(&state);
+    let module = &shown.scene.modules()[1];
+    let large = on.pointed(on.mark(module).center());
+    let border = Point::new(large.center_x(), large.y + 1.0);
+    assert!(!on.mark(module).contains(border), "off the small tile");
+    shown.send(&mut state, PointerEvent::Moved, on.place(module));
+    assert_eq!(state.hover_text.shown(), None);
+    shown.send(&mut state, PointerEvent::Moved, border);
+    shown.send(&mut state, PointerEvent::Pressed(PointerButton::Left), border);
+    assert_eq!(state.map_press.as_ref().and_then(|press| press.tile), Some(2));
+}
+
+/// The name of a module on the map goes with the map, and never moves to the
+/// module's tile on the canvas (rule 46).
+#[test]
+fn a_name_goes_with_the_map() {
+    let shown = joined();
+    let mut state = CanvasInput::default();
+    let at = shown.on(&state).place(&shown.scene.modules()[1]);
+    shown.send(&mut state, PointerEvent::Moved, at);
+    let start = Instant::now();
+    let later = start + std::time::Duration::from_secs(5);
+    let mut out = Reaction::default();
+    let model = shown.model();
+    model.sync_hover_text(&mut state, start, &mut out);
+    model.sync_hover_text(&mut state, later, &mut out);
+    assert_eq!(state.hover_text.shown(), Some(HoverTarget::OnMap(2)));
+
+    let hidden = shown.model().overview(None);
+    assert_eq!(hidden.hover_anchor(&state, HoverTarget::OnMap(2), BOUNDS), None);
+    let moment = Moment {
+        pointer: Some(at),
+        bounds: BOUNDS,
+        now: later,
+    };
+    let reaction = state.handle(&hidden, &Event::Redraw, moment);
+    assert!(reaction.redraw);
+    assert_eq!((state.map_hover, state.hover_text.shown()), (None, None));
+}
+
+/// A drag straight down does not move the view across, also where the view's
+/// middle is in a column whose tiles have different widths (rule 43).
+#[test]
+fn a_drag_along_one_axis_keeps_the_other() {
+    let shown = Shown::new(tiles(&[(0.0, 0.0), (900.0, 100.0), (2000.0, 1400.0), (6000.0, 1500.0)]));
+    let on = shown.on(&CanvasInput::default());
+    let bend = Bend::new(
+        &[
+            (1, Rect::new(Point::ORIGIN, Size::new(160.0, 200.0))),
+            (2, Rect::new(Point::new(0.0, 400.0), Size::new(1000.0, 200.0))),
+        ],
+        BOUNDS.size(),
+    );
+    let on = Projection {
+        bend: Arc::new(bend),
+        ..on
+    };
+    let from = Point::new(120.0, 300.0);
+    assert!(
+        (on.world(on.point(from)).x - from.x).abs() > 100.0,
+        "the column holds many places"
+    );
+    let down = on.moved(from, Vector::new(0.0, 5.0));
+    assert_eq!(down.x, from.x);
+    assert!(down.y > from.y);
+    let aside = Vector::new(30.0, 0.0);
+    let across = on.moved(from, aside);
+    assert_eq!(across.y, from.y);
+    let went = on.point(across) - on.point(from);
+    assert!((went - aside).x.abs() < 0.1, "it follows the pointer");
+}
+
+/// A selected module keeps its white edge while the pointer makes its tile
+/// larger (rules 44 and 46).
+#[test]
+fn a_selected_module_keeps_its_edge_under_the_pointer() {
+    use kudelma_ui::paint::testing::Painted;
+    let mut shown = joined();
+    let mut state = CanvasInput::default();
+    let on = shown.on(&state);
+    let at = on.place(&shown.scene.modules()[1]);
+    shown.send(&mut state, PointerEvent::Moved, at);
+    let style = &kudelma_style::DARK;
+    let edge = style.canvas.selection.edge;
+    let around = on.pointed(at).expand(edge / 2.0);
+    let has_edge = |shown: &Shown| {
+        shown.paint(&state).iter().any(|piece| {
+            matches!(piece, Painted::Quad(quad) if quad.rect == around
+                && quad.border == style.roles.selection && quad.border_width == edge)
+        })
+    };
+    assert!(!has_edge(&shown));
+    shown.selection = BTreeSet::from([2]);
+    assert!(has_edge(&shown));
+}

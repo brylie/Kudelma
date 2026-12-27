@@ -101,17 +101,23 @@ impl CanvasModel<'_> {
     /// box by. `None` when the target is gone.
     pub(super) fn hover_anchor(&self, state: &CanvasInput, target: HoverTarget, view: Rect) -> Option<Rect> {
         let (_, _, _, world) = self.hover_content(state, target)?;
-        Some(self.hover_place(state, target, world, view))
+        self.hover_place(state, target, world, view)
     }
 
     /// Where `target` is in the host's logical pixels: at `world` on the
-    /// canvas, or on the patch map, which the camera does not move.
-    pub(super) fn hover_place(&self, state: &CanvasInput, target: HoverTarget, world: Rect, view: Rect) -> Rect {
-        let on_map = match target {
+    /// canvas, or on the patch map, which the camera does not move. `None`
+    /// for a tile of the map while the map does not show.
+    pub(super) fn hover_place(
+        &self,
+        state: &CanvasInput,
+        target: HoverTarget,
+        world: Rect,
+        view: Rect,
+    ) -> Option<Rect> {
+        match target {
             HoverTarget::OnMap(module) => self.map_tile(state, module, view),
-            _ => None,
-        };
-        on_map.unwrap_or_else(|| anchor_on_screen(state, world, view))
+            _ => Some(anchor_on_screen(state, world, view)),
+        }
     }
 
     /// What hover text would be about now: the port or control under the

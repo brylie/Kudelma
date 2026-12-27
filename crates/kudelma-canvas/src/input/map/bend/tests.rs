@@ -134,3 +134,31 @@ fn a_patch_too_large_for_icons_shows_its_tiles() {
     let (a, b) = (bend.map(Point::ORIGIN), bend.map(Point::new(1000.0, 1000.0)));
     assert!((b.x - a.x - (b.y - a.y)).abs() < 1e-2, "one scale: {a:?} {b:?}");
 }
+
+/// Tiles with one edge stay in one line also where another line's tiles
+/// stand between their middles, and the order still holds (rule 27).
+#[test]
+fn a_wide_tile_does_not_break_its_column() {
+    let at = |x, y, width, height| Rect::new(Point::new(x, y), Size::new(width, height));
+    let tiles = [
+        (1, at(0.0, 0.0, 160.0, 200.0)),
+        (2, at(0.0, 400.0, 1000.0, 200.0)),
+        (3, at(200.0, 0.0, 160.0, 200.0)),
+    ];
+    // The same patch on its side checks the rows.
+    let turned = tiles.map(|(id, tile)| (id, at(tile.y, tile.x, tile.height, tile.width)));
+    let (across, down) = (Bend::new(&tiles, CANVAS), Bend::new(&turned, CANVAS));
+    check(&tiles, &across);
+    check(&turned, &down);
+    let place = |bend: &Bend, id| bend.place(id).unwrap();
+    assert_eq!(place(&across, 1).x, place(&across, 2).x);
+    assert!(place(&across, 3).x > place(&across, 1).x);
+    assert_eq!(place(&down, 1).y, place(&down, 2).y);
+    assert!(place(&down, 3).y > place(&down, 1).y);
+    let mut last = f32::NEG_INFINITY;
+    for step in 0..100 {
+        let next = across.map(Point::new(step as f32 * 10.0, 0.0)).x;
+        assert!(next >= last, "the curve goes one way");
+        last = next;
+    }
+}

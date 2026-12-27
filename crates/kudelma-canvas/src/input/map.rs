@@ -152,6 +152,17 @@ impl Projection {
         self.bend.world(point - self.corner())
     }
 
+    /// The world point under `from` once that has moved by `delta` on the
+    /// map. An axis with no move keeps its own value: where a column holds
+    /// several places of the canvas, the way back finds only their middle.
+    fn moved(&self, from: Point, delta: Vector) -> Point {
+        let to = self.world(self.point(from) + delta);
+        Point::new(
+            if delta.x == 0.0 { from.x } else { to.x },
+            if delta.y == 0.0 { from.y } else { to.y },
+        )
+    }
+
     /// Projects a world rectangle into the overview.
     fn rect(&self, rect: Rect) -> Rect {
         let (from, to) = (
@@ -234,6 +245,15 @@ impl CanvasModel<'_> {
         }
     }
 
+    /// Lets go of the module under the pointer once the map, or its tile on
+    /// the map, is gone, so its name goes with it.
+    pub(super) fn leave_gone_map_tile(&self, state: &mut CanvasInput, canvas: Rect, out: &mut Reaction) {
+        let gone = |module| self.map_tile(state, module, canvas).is_none();
+        if state.map_hover.is_some_and(gone) {
+            self.point_on_map(state, None, out);
+        }
+    }
+
     /// The tile of `module` under the pointer, as the map draws it in a
     /// window whose canvas is at `canvas`.
     pub(super) fn map_tile(&self, state: &CanvasInput, module: u32, canvas: Rect) -> Option<Rect> {
@@ -266,8 +286,7 @@ impl CanvasModel<'_> {
                 if press.dragging && press.proj.rect(press.camera.visible(bounds.size())).contains(press.at) {
                     // The middle of the view follows the pointer along the
                     // map's curve, so the rectangle stays under it.
-                    let mut middle = press.camera.visible(bounds.size()).center();
-                    middle = press.proj.world(press.proj.point(middle) + delta);
+                    let middle = press.proj.moved(press.camera.visible(bounds.size()).center(), delta);
                     state.camera.centre(middle, bounds.size());
                     self.emit(out, CanvasEvent::Camera(state.camera));
                     out.redraw();
@@ -315,7 +334,9 @@ impl CanvasModel<'_> {
             out.take();
             return true;
         }
-        let large = kept.filter(|&id| {
+        // The large tile is drawn at once, before the name, so a press on
+        // its border is on its module from the start.
+        let large = state.map_hover.filter(|&id| {
             self.map_tile(state, id, bounds)
                 .is_some_and(|rect| rect.contains(point))
         });

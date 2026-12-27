@@ -1634,7 +1634,9 @@ impl CanvasModel<'_> {
             height + 2.0 * self.style.canvas.hover.padding,
         );
 
-        let anchor = self.hover_place(state, target, world, bounds);
+        let Some(anchor) = self.hover_place(state, target, world, bounds) else {
+            return;
+        };
         let at = self.hover_text_place(state, target, size, anchor, bounds);
         // The pointer keeps the text by where it is drawn.
         state.hover_text.painted(crate::hover::Painted {
