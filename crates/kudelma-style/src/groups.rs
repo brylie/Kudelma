@@ -24,10 +24,10 @@ pub use chrome::{
     Slider, Space, Stats, Toolbar, Window,
 };
 pub use faces::{
-    CurveLines, CutoffLine, FaceBar, FaceBlend, FaceBody, FaceChain, FaceContour, FaceCurve, FaceFan, FaceFork,
-    FaceHandle, FaceKeys, FaceLamp, FaceLegend, FaceLevels, FaceLine, FaceMinimums, FaceMotion, FaceNotes, FaceParts,
-    FacePortMeter, FaceRing, FaceRows, FaceSings, FaceSlice, FaceSplits, FaceStack, FaceState, FaceStems, FaceTaps,
-    FaceTrace, FaceVoices, FaceWell, Faces,
+    CurveLines, CutoffLine, FaceBar, FaceBlend, FaceBody, FaceChain, FaceCircle, FaceContour, FaceCurve, FaceFan,
+    FaceField, FaceFork, FaceHandle, FaceKeys, FaceLamp, FaceLegend, FaceLevels, FaceLine, FaceMinimums, FaceMotion,
+    FaceNotes, FaceParts, FacePartsMeter, FacePortMeter, FaceRing, FaceRows, FaceSings, FaceSlice, FaceSplits,
+    FaceStack, FaceState, FaceStems, FaceTaps, FaceTrace, FaceVoices, FaceWell, Faces,
 };
 pub use icons::Icons;
 pub use picture::Picture;

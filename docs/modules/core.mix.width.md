@@ -31,8 +31,9 @@ Makes a stereo sound narrower or wider, keeping what both sides share where it i
 
 ## Panel
 
-3 by 3 grid units.
+9 by 6 grid units.
 
+- Stereo field face, with handles on **Width** (`width`)
 - Knob: **Width** (`width`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
@@ -42,6 +43,8 @@ Makes a stereo sound narrower or wider, keeping what both sides share where it i
 Use it to make a stereo sound narrower or wider. At 100% the sound passes as it came in, at 0% it is mono, and above 100% the difference between the sides grows. What both sides share, such as a centred lead, stays where it is.
 
 A mono cable has no difference between its sides, so Width passes it unchanged at any setting. Widening has no loudness correction: a very wide setting on a sound with a large side part can get louder.
+
+The picture is a band round a centre line. Drag its top edge to set Width; the short ticks at the right are 100%. The fill is how loud the difference between the sides is. When the sound is mono, the band stays empty and says so.
 
 ## Example patch
 

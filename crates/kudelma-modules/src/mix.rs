@@ -802,6 +802,7 @@ impl Module for Split {
     }
 }
 
+mod levels;
 mod mid_side;
 mod pan;
 mod stereo;

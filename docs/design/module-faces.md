@@ -52,6 +52,7 @@ Module names are the built modules' labels, or the catalogue's working names for
 | **Blend** | Crossfade | How loud each of two inputs is at every place of the control that blends them, and a line where it stands now ([The blend face](#the-blend-face)) | Mix, sideways | On change | "Crossfade blend. Mix 0.50, curve Linear. A 50%, B 50%." On focus. | No change needed: nothing moves by itself. |
 | **Split** | Ring Modulator | An example tone on a linear frequency axis, and the difference and the sum it splits into ([The split face](#the-split-face)) | The sum: along for the spacing, up for the mix | On change | "Ring Modulator sum and difference. Frequency 100 Hz, mix Ring." On focus. | No change needed: nothing moves. |
 | **Slopes** | Noise | A line for each choice of a list, from low frequencies to high, the chosen one bright ([The slopes face](#the-slopes-face)) | None: the list picks the line | On change | "Noise spectrum slope. Colour Pink, softer highs." On focus. | No change needed: nothing moves. |
+| **Circle** | Quarter-Cycle Pair | Two outputs a quarter cycle apart as one dot, which goes round a circle as wide as the sound is loud ([The circle face](#the-circle-face)) | None: the module has no parameter | While playing | "Quarter-Cycle Pair circle. 0° goes across and 90° goes up. The circle's size is Envelope." On focus. | The dot holds still, and the circle steps every 250 ms. |
 | **Sweep** | Swept Sine | The path of a frequency from its start to its end, time across and frequency up; a white dot where it is now ([The sweep face](#the-sweep-face)) | Start and End, up and down | While playing | "Swept Sine frequency path. Start 20 Hz, end 20.0 kHz, time 2.0 s, curve Exponential." On focus. | The dot steps every 250 ms. |
 | **Transfer curve** | Envelope, Amplifier, Dynamics, Phase Warp, Curve, Wave Shaper, Drive, Tape | The input-to-output curve, or the contour a gate starts; one dot per active voice. For Curve, the input is its phase: the value over the whole phase span (16 bars, say), drawn left to right, with a white playhead. It is the same picture as any transfer curve whose input is a phase, never an x-to-y shaper of a signal | Breakpoints; threshold and ratio. The Envelope: its stage corners and sustain level ([The contour form](#the-contour-form)). The Dynamics: the knee point and the slope ([The level form](#the-level-form)). The Drive and the Wave Shaper: the shoulder, and the Wave Shaper's Bias ([The signal form](#the-signal-form)) | While playing. The curve is On change; only the voice dots move. | "Envelope contour, ADSR mode. Attack 4.0 ms, decay 180 ms, sustain 0.40, release 220 ms. Voice 1: decay." Settings on focus; the stage when it changes, at most every 250 ms. | The dot steps every 250 ms; the spoken line carries the stage ([The contour form](#the-contour-form)). |
 | **Event lanes** | Transport (the bar form: [The bar form](#the-bar-form)), Chance, Clock Divide, Counter, Step Select, Gate Shaper, Logic, Memory, Selector, Button, Clock Quantise, Start and Reset Hub, Repeater, Shift Register, State Machine, Growing Pattern (the rows form: [The rows form](#the-rows-form)), Polymeter, Voice Merge (the voice form: [The voice cells](#the-voice-cells)) | Gate blocks and trigger ticks per lane; a lamp per output. Chance: the two ways an event can go, as a path that forks ([The fork form](#the-fork-form)) | Counts and selection. The lamp column has no handles: what it shows comes from inputs ([The lamp column](#the-lamp-column)) | While playing. A lamp holds at least 100 ms, so a one-sample trigger is visible. | "Clock Divide by 3. Count 2 of 3." The count while focused and changed, at most every 250 ms. | A lamp holds for 250 ms after each event, with no fade, at any tempo and with the transport stopped; one that fires again within the hold stays lit. No flashing. |
@@ -136,9 +137,10 @@ Which built modules use each of the faces M2.5 builds:
 | State space, the split picture | Chaotic Source |
 | Split | Ring Modulator |
 | Slopes | Noise |
+| Circle | Quarter-Cycle Pair |
 | Sweep | Swept Sine |
 
-That is 60 of the built modules. Diffuser sets a time and a feedback, and its magnitude is flat at every frequency, so a magnitude curve would show nothing: it takes the taps face, which draws a time.
+That is 61 of the built modules. Diffuser sets a time and a feedback, and its magnitude is flat at every frequency, so a magnitude curve would show nothing: it takes the taps face, which draws a time.
 
 ### A face as a focus stop
 
@@ -986,6 +988,25 @@ Growing Pattern's face is the Event lanes archetype in a form for a row of steps
 - **Voices.** Voice 1, as every face ([One voice](#one-voice)).
 - **Tokens.** `faces.rows`: the gap between steps, a tighter one for many steps, the corner radius, and the two shares.
 
+### The circle face
+
+**Status:** Agreed for Quarter-Cycle Pair ([#1350](https://github.com/brylie/Kudelma/issues/1350)). Code: `FaceDraw::Circle` and `CircleDraw` in `kudelma-core`, `kudelma-canvas/src/face/circle.rs`, `kudelma-app/src/faces/circle.rs`.
+
+A module with two outputs a quarter cycle apart draws them as one dot. How far the dot is to the right is the first output, and how far up is the second one, so the two together go round a circle. *Why a circle and not two waves:* two waves show a delay, and a circle shows why the pair is useful: its size never ripples while the dot goes round.
+
+- **The circle** is the sound now, `faces.circle.line` wide in the Audio colour. Its radius is the module's third output, the envelope, from 0 in the middle to 1 at the largest circle, linear as the output is. A level over 1 stays on the largest circle.
+- **The dot** goes round it against the clock, from the first output's axis to the second one's. **It turns once for every 1000 turns of the sound.** *Why slowed:* at 440 turns a second a screen would show the dot at places with no order. *Why not a set speed:* the turns are counted from the sound, so a higher note turns faster, and a sound that stops stops the dot.
+- **Two dashed lines** go from the dot to the axes, where the two outputs are read.
+- **The still part** is the largest circle and the two axes, in the grid's colour. The outputs' names stand at the ends of their axes, "0°" at the right and "90°" at the top, and the circle's size stands in the lower corner by its output's name and as a number, "Envelope 0.88". *Why:* the name alone does not say what it belongs to, and a number that moves with the circle does.
+- **No handle:** the module has no parameter.
+- **In silence** there is no circle and no dot.
+- **Reduced motion.** The dot stays halfway between the axes, and the circle's size steps every 250 ms.
+- **Reduced zoom (68%).** The names are dropped, and the rest stays.
+- **Screen reader.** "Quarter-Cycle Pair circle. 0° goes across and 90° goes up. The circle's size is Envelope. Level 50%.", or "No input." The turning is not said, because it never holds still.
+- **Voices.** Voice 1, as every face ([One voice](#one-voice)).
+- **Drawing.** The still part is the tile's picture. The overlay draws the circle, the dot, and at most 8 dashes to each axis, inside the shared frame budget.
+- **Tokens.** `faces.circle`: the room round the largest circle, the line, the dot, and the dash with its gap.
+
 ### The body form
 
 **Status:** Agreed, from the module designer's board and the [Bars and Bells](bars-and-bells.md#face), [Plucked String](plucked-string.md#face), [Drum](drum.md#face), [Shaker](shaker.md#face), [Cymbal](cymbal.md#face), and [Bowed String](bowed-string.md#face) specifications. Code: `FaceDraw::Body` in `kudelma-core`, `kudelma-canvas/src/face/body.rs`, `kudelma-app/src/faces/body.rs`.
@@ -1105,7 +1126,28 @@ A small stereo meter that lies in the empty half of a port row. Audio Out has it
 - **Screen reader.** The same words, never through a live region: the first line is the meter's name, and the second its description, as for every stereo meter, since two bars have no single value. Before any signal, or after a reset with none since, it says "No peak yet.", because a meter with no words says nothing at all.
 - **Zoom.** Whole at the Full and Reduced steps. Not drawn at the header-and-jacks step, as every meter.
 - **Reduced motion** changes nothing, as for every meter.
-- **Out of scope.** The level after the output safety stage and the limiter's activity, for the stats bar. A meter on Stereo Join, Stereo Split (today Join and Split), and Mid/Side (their own items in issue 1350, which can reuse this one). Showing Audio Out's meter on a sub-patch's surface or the front panel.
+- **Out of scope.** The level after the output safety stage and the limiter's activity, for the stats bar. A meter on Stereo Join and Stereo Split. Showing Audio Out's meter on a sub-patch's surface or the front panel.
+
+#### Mute's meter
+
+**Status:** Agreed. Code: `Widget::port_meter_in_row` in `kudelma-core`.
+
+Mute has the same meter for its `Out`, in the free half of the `Mute gate` row. *Why there:* its first row holds a port on both sides, and the gate's row has room under `Out`, so the tile keeps its size. It reads the output after the fade, so while Mute silences the sound the bars fall with the fade to an empty, dark well. The player sees the fade happen, and not only that the button is on. Its hover text and its name are "Level after the mute". Everything else is as above.
+
+#### The mid and side meter
+
+**Status:** Agreed. Code: `Widget::parts_meter` in `kudelma-core`, `controls/parts_meter.rs` in `kudelma-canvas`.
+
+Mid/Side Split and Mid/Side Join have a meter of the two parts of a stereo sound: what both sides share, and how they differ. *Why the parts and not left and right:* these modules turn one pair into the other, and a player uses them to ask "how wide is it?". The answer is how long the side bar is against the mid bar.
+
+- **Where it stands.** In the empty half of the `Side` row: left of the output on Mid/Side Split, right of the input on Mid/Side Join. Neither tile grows.
+- **What it reads.** Mid/Side Split's reads its outputs `Mid` and `Side`. Mid/Side Join's reads its stereo `Out`, and takes the parts from it frame by frame: half the sum of the two sides, and half their difference. Both show voice 1 of a cable that carries several, as every meter on an output does.
+- **The bars.** Two bars, `M` over `S`, each with its letter at its left inside the well, so no one reads them as left and right. They grow, rise, and fall as the bars above, from -60 dB to 0 dB, in the same colours.
+- **A mono sound** has no side part, so its `S` bar is empty.
+- **No clip light and no peak to reset.** The parts are not what leaves the patch, so 0 dB is no limit for them.
+- **Sizes,** in `faces.parts_meter`: a well 98 px wide and 24 px high, so it covers the same width as the meter above with its light. The letters are 12 px, the least size for text.
+- **Hover text and screen reader.** The name is "Mid and side levels". The value is "Mid −12.0 dB, Side −30.5 dB.", with the levels as the bars show them. A part under -60 dB is "silent". With a mid part and no side part it adds "Mono: no Side." With neither it says "Silent."
+- **Zoom, focus, and reduced motion** are as for the meter above. At the Reduced step the letters stay with the bars, as every caption does. At the header-and-jacks step neither is drawn.
 
 ### The contour form
 
@@ -1675,6 +1717,40 @@ A module that blends two inputs with one control draws how loud each is at every
 - **Reduced zoom (68%).** The two curves and the dashed line stay. The names, the rings, and the handle are dropped.
 - **Screen reader.** The name, Mix, the curve, and the two gains: "Crossfade blend. Mix 0.25, curve Linear. A 75%, B 25%." While Mix is modulated, S adds "Now A 20%, B 80%."
 
+### The stereo field face
+
+**Status:** Agreed for Pan and Width ([#1350](https://github.com/brylie/Kudelma/issues/1350)). Code: `FaceDraw::Field` and `FieldDraw` in `kudelma-core`, `kudelma-canvas/src/face/field.rs`, `kudelma-app/src/faces/field.rs`.
+
+A module that places a sound between left and right, or makes it wider, shows that place or that width, with what the sound does there now. The face stands over the module's one knob, which shows the value, so the face has no readouts.
+
+**Pan: a track over two meters.**
+
+- **The track** runs from left to right, with a tick at the centre. The handle on it is Pan, and moves along it.
+- **The white mark** is where the sound sits now, with the `pan` jack and the assignments added. It always shows. *Why:* the handle shows only under the pointer or the keyboard, so without the mark a sound at the right would look like one in the middle.
+- **The meters** are the peak of each side of the output, L over R, from -60 dB to 0 dB. A peak rises at once and falls to 37% in 0.3 s. They show what the place does: a mono sound at the left has an empty R.
+
+**Width: a band round a centre line.**
+
+- **The centre line** is what both sides share, which Width never changes.
+- **The band** reaches as far from the line as Width is set: it closes on the line at 0%, and it is widest at 200%. Short ticks at the right mark 100%, the width that came in.
+- **The handle** is a short bar on the middle of the band's top edge, and moves up and down.
+- **The side part's level** fills the band from the line out, from -60 dB to 0 dB, after Width. A mono sound has no side part, so its band stays empty at any setting, and the word "Mono" on the centre line says why. It stands near the band's left end, clear of the handle, and each line that would touch it breaks for it, with a small gap on both sides. *Why the lines break and the band does not move:* a band that made room for the word would jump each time a sound turns mono. Silence has an empty band and no word.
+- **Modulation.** While Width is modulated, the band's edges at the width in use are dashed in the assignment colour, and the handle stays on the set band.
+
+**Both.**
+
+- **Reduced motion.** The mark, the meters, and the side part's level step every 250 ms.
+- **Reduced zoom (68%).** The words and the handles are dropped. The rest stays.
+- **Under its smallest size,** 120 by 56 px, the face shows its spoken line as text.
+- **Screen reader.** The name and the setting: "Pan stereo field. Pan R 20%." S adds what it does now: "Now R 50%. Left −12 dB, right −3 dB." Width says "Side part −18 dB." or "Mono." With nothing coming in, both say "No input."
+- **The sound is the same.** The module only measures what it writes, so no output changes.
+
+- [x] Pan publishes the place in use and each side's peak, and Width the peaks of the two parts, 0 for the side of a mono sound (`pan_publishes_its_place_and_its_sides`, `width_publishes_the_mid_and_the_side`).
+- [x] The white mark always stands where the sound sits, and the words name that place only while it differs from the set one (`the_mark_stands_where_the_sound_sits`).
+- [x] A mono sound has an empty band and the word "Mono", and silence has no word (`the_side_part_fills_the_band_by_its_level`, `the_word_mono_stands_on_a_band_alone`, `silence_is_not_mono`). The band has the full width of the plot, and its lines break only where the word would touch them (`the_word_leaves_the_handle_its_room`, `a_line_breaks_only_where_the_word_would_touch_it`).
+- [x] The band closes on the centre line at 0% and stays inside the face at 200%, its handle with it (`the_band_closes_at_nothing_and_stays_inside_at_its_widest`).
+- [x] The reference renders of Pan and Width are the same, bit for bit (`crates/kudelma-modules/tests/reference.rs`).
+
 ### A live choice
 
 A parameter with named choices, such as Noise's Colour or an Oscillator's Shape, jumps between a few places when it is modulated. Every mark that shows such a parameter's live value changes at most every 250 ms, in every motion setting. *Why:* a value that slides can be followed at any rate, but a mark that jumps between a few places at the display's refresh rate flickers, and nobody can read which choice it means. It is also under the three flashes a second of WCAG 2.2, SC 2.3.1.
@@ -1801,6 +1877,9 @@ M2.5, for each face it builds:
 - [x] The Ladder's tick is at the Resonance where the loop starts to ring, on the 18 and 24 dB slopes alone; its readouts say Drive and "can sing" (tests): `the_ladder_rings_from_its_tick`, `the_ladder_says_where_it_can_sing`.
 - [x] The white dot shows only while the Ladder rings: not in silence, not under the tick, and not on the 12 dB slope (tests): `the_ladder_publishes_that_it_rings`, `a_singing_ladder_has_a_dot`.
 - [x] Biquad's curve is the level it plays, and a cable into a coefficient moves its live curve (tests): `the_face_draws_the_level_it_plays`, `a_cable_into_a_coefficient_moves_the_live_curve`.
+- [x] The circle face's dot goes from the right to the top, at the level's distance from the middle, and its dashes end on the axes (tests): `the_dot_goes_round_from_the_right_to_the_top`, `the_circle_is_as_wide_as_the_level`, `the_dashes_reach_the_axes_and_stop`.
+- [x] Quarter-Cycle Pair turns its picture once for 1000 turns of the sound, at every block size, and its size is the envelope (tests): `the_picture_turns_a_thousand_times_slower`, `the_picture_is_the_same_at_every_block_size`.
+- [x] With reduced motion the dot holds still and the circle still follows the level (test): `reduced_motion_holds_the_dot_and_not_the_circle`.
 - [x] Working out 16 live curves, of each module or mixed, takes at most 1 ms in a release build (measured by hand: `sixteen_live_curves_fit_a_millisecond`).
 - [x] Spectrum's face draws its probe's spectrum on the 20 Hz to 20 kHz axis, and has no Spectrum widget beside it (test on the canvas frame's instance data). Implemented with #946: `the_built_faces_match_their_archetype`, `a_moving_faces_picture_waits_for_the_shared_tick`.
 - [x] Spectrum's face says "Spectrum. Peak at", a frequency, and a level for a sine, naming a frequency within one bin of the sine's and a level within 1.5 dB of it, the same with Tilt on as off; "Spectrum. Silent." before its first analysis and for a silent input; its description adds "Tilt 4.5 dB per octave." and "Hold on." only while each is on; S reads the name, the peak at the press, and those settings; with reduced motion on, its description speaks the snapshot's peak and changes at most once a second (`ui.a11y_tree()` test). Implemented with #946: `spectrum_says_its_peak_or_silent`, `the_peak_is_the_highest_bin_before_the_tilt`, `with_reduced_motion_a_trace_goes_out_at_most_once_a_second`.
@@ -1988,6 +2067,16 @@ The time trace, with [#951](https://github.com/brylie/LoomDSP/issues/951) (Agree
 - [x] The registry refuses the meter where the other half of the row holds a port, and one bound to a port the module does not have (`a_meter_stands_in_a_row_with_an_empty_half`, `a_port_meter_needs_its_port_and_its_room`).
 - [x] The hover text and the spoken value say the words above (`the_meter_says_its_peak_and_what_it_reached`).
 - [x] The output is bit-identical with the meter on screen and off (`a_played_probe_only_reads`).
+
+### Acceptance criteria: Mute's meter, and the mid and side meter
+
+- [x] Mute's meter stands in the `Mute gate` row, reads the output after the fade, and falls to empty while muted (`mutes_meter_stands_in_the_gates_row`, `a_muted_sound_reads_nothing`).
+- [x] Mid/Side Split's meter reads its two outputs, and Mid/Side Join's the half sum and half difference of its output (`both_meters_read_mid_and_side`).
+- [x] A mono sound shows an empty `S` bar and says "Mono: no Side" (`a_mono_sound_has_no_side_bar`, `the_words_name_both_parts`).
+- [x] The three tiles keep their size, and every port keeps its place (`each_module_meters_its_parts`, `mutes_meter_stands_in_the_gates_row`).
+- [x] The registry refuses a mid and side meter where the other half of the row holds a port, and one on an output that is missing or, with no side output named, not stereo (`a_parts_meter_needs_its_outputs_and_its_room`).
+- [x] No **Reset clip** is offered on a mid and side meter (`each_module_meters_its_parts`).
+- [x] The modules sound the same, bit for bit (`the_part_meters_only_read`, and the reference renders).
 
 The note picture (Agreed):
 

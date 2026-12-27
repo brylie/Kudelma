@@ -741,6 +741,21 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
     ),
     // #1350: the slice and the stems forms.
     behaviour(
+        "crates/kudelma-app/src/faces/circle.rs",
+        "STILL_TURN",
+        "where the dot holds on the circle with reduced motion, as a share of a turn: behaviour",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/circle.rs",
+        "LEAST",
+        "the smallest level that draws a circle: a number tolerance",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/circle.rs",
+        "MOST_DASHES",
+        "how many dashes an arm of the circle has at most: a count",
+    ),
+    behaviour(
         "crates/kudelma-app/src/faces/slice.rs",
         "SCROLLS",
         "the shortest axis whose sound scrolls, in seconds: behaviour (module-faces.md, The slice form)",
@@ -769,5 +784,10 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "crates/kudelma-canvas/src/face/stems.rs",
         "HANG",
         "how high the bars hang from, as a share of the plot: the picture's own shape, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/field.rs",
+        "APART",
+        "how far the place or width in use must be from the set one to count as moved, as a share of its range: measuring",
     ),
 ];

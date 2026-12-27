@@ -90,6 +90,12 @@ crate::group! {
         /// Where a filter starts to sing (module-faces.md, Where a filter
         /// starts to sing).
         sings: (FaceSings),
+        /// The circle face (module-faces.md, The circle face).
+        circle: (FaceCircle),
+        /// The stereo field face (module-faces.md, The stereo field face).
+        field: (FaceField),
+        /// The mid and side meter (module-faces.md, The mid and side meter).
+        parts_meter: (FacePartsMeter),
         /// The voice cells (module-faces.md, The voice cells).
         voices: (FaceVoices),
         /// The voice fan (module-faces.md, The voice fan).
@@ -631,6 +637,21 @@ crate::group! {
 }
 
 crate::group! {
+    /// The circle face (module-faces.md, The circle face): a circle as wide as
+    /// the sound is loud, with a dot that goes round it.
+    pub struct FaceCircle {
+        /// The room round the largest circle, for the axes' names.
+        room: Spacing,
+        /// The thickness of the live circle.
+        line: Stroke,
+        /// The dot, across.
+        dot: Size,
+        /// A dash from the dot to an axis, and the gap after it.
+        dash: [Size; 2],
+    }
+}
+
+crate::group! {
     /// Where a filter starts to sing (module-faces.md, Where a filter starts
     /// to sing).
     pub struct FaceSings {
@@ -638,6 +659,55 @@ crate::group! {
         tick: Size,
         /// The white dot, across.
         dot: Size,
+    }
+}
+
+crate::group! {
+    /// The stereo field face (module-faces.md, The stereo field face): a track
+    /// over two meters, or a band round a centre line.
+    pub struct FaceField {
+        /// From the face's top to the track's middle.
+        track: Size,
+        /// The track's thickness.
+        track_width: Size,
+        /// The tick at the track's centre: width and height.
+        centre_tick: [Size; 2],
+        /// The white mark at the place now: width and height.
+        now: [Size; 2],
+        /// From the face's left edge to the meters, over their letters.
+        letters: Size,
+        /// From the face's top to the first meter's middle.
+        meters: Size,
+        /// From one meter's middle to the other's.
+        pitch: Size,
+        /// A meter's thickness.
+        bar: Size,
+        /// A line of the band: its centre, its edges, and its ticks.
+        line: Size,
+        /// The room kept over and under the widest band, for its handle.
+        clear: Size,
+        /// The length of the ticks at an unchanged width.
+        unity_tick: Size,
+        /// From the band's left end to the word "Mono" on it.
+        word: Size,
+        /// The gap between that word and a line that breaks for it.
+        word_gap: Size,
+    }
+}
+
+crate::group! {
+    /// The meter of a stereo sound's two parts in a port row: a well with two
+    /// bars, each after its letter (module-faces.md, The mid and side
+    /// meter). What it does not name it takes from the port row's meter.
+    pub struct FacePartsMeter {
+        /// The well's size.
+        well: [Size; 2],
+        /// A letter's size.
+        letter: Size,
+        /// From the well's left edge to the bars, over the letters.
+        bars: Size,
+        /// From one bar's middle to the other's.
+        pitch: Size,
     }
 }
 
@@ -976,6 +1046,10 @@ crate::group! {
         /// a flat strip with its handles stacked says nothing
         /// (module-faces.md, The title band).
         band_plot: Size,
+        /// A circle face: width and height.
+        circle: [Size; 2],
+        /// A stereo field face: width and height.
+        field: [Size; 2],
         /// A waveform face: width and height. As small as an oscillator's
         /// picture, 11 grid units across its tile and 4 high: a plot and
         /// a row for its voices' notes.

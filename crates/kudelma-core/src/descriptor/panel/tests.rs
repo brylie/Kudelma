@@ -1102,6 +1102,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             | WidgetKind::Ring { .. }
             | WidgetKind::Readout { .. }
             | WidgetKind::Meter
+            | WidgetKind::PartsMeter { .. }
             | WidgetKind::Scope
             | WidgetKind::LevelHistory
             | WidgetKind::Spectrum
@@ -1154,6 +1155,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             lines: 0,
         },
         WidgetKind::Meter,
+        WidgetKind::PartsMeter { side: None },
         WidgetKind::Scope,
         WidgetKind::LevelHistory,
         WidgetKind::Spectrum,
@@ -1667,6 +1669,8 @@ fn a_joined_box_needs_its_partner_beside_it() {
 mod band_reads;
 mod blend_faces;
 mod cases;
+mod circle_faces;
+mod field_faces;
 mod line_faces;
 mod motion;
 mod read_out_faces;

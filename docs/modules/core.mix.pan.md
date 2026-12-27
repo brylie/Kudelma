@@ -32,8 +32,9 @@ Places a sound between left and right, keeping its loudness. A stereo cable is b
 
 ## Panel
 
-3 by 3 grid units.
+9 by 6 grid units.
 
+- Stereo field face, with handles on **Pan** (`pan`)
 - Knob: **Pan** (`pan`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
@@ -43,6 +44,8 @@ Places a sound between left and right, keeping its loudness. A stereo cable is b
 Use it to place a mono sound between left and right. It keeps the sound's loudness as it moves, so a sound swept across does not dip in the middle. On a stereo cable it works as a balance instead: at the centre both sides pass unchanged.
 
 The **Pan** jack adds to the knob, so an LFO there sweeps the sound around where the knob sets it. The sum stops at the ends.
+
+The picture shows both: drag the handle to set Pan, and the white mark is where the sound sits now, also when a cable moves it. Under it are the levels of the left and right sides.
 
 ## Example patch
 

@@ -239,9 +239,12 @@ impl Case {
 }
 
 mod blend;
+mod circle;
+mod field;
 mod filters;
 mod moving;
 mod read_outs;
+mod stereo;
 
 use Set::{Choice, Number};
 use kudelma_canvas::READABLE_ZOOM;
@@ -822,14 +825,19 @@ const REMAP: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 76] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 81] = [
+    (&filter::hilbert::HILBERT, circle::PAIR),
+    (&mix::PAN, field::PAN),
+    (&mix::WIDTH, field::WIDTH),
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),
     (&level::SCALE, SCALE),
     (&level::REMAP, REMAP),
     (&filter::all_pass_stage::ALL_PASS_STAGE, ALL_PASS_STAGE),
-    (&route::MUTE, MUTE),
+    (&route::MUTE, stereo::MUTE),
+    (&mix::MID_SIDE_SPLIT, stereo::MID_SIDE_SPLIT),
+    (&mix::MID_SIDE_JOIN, stereo::MID_SIDE_JOIN),
     (&logic::COMPARE, COMPARE),
     (&env::ENVELOPE, ENVELOPE),
     (&chaos::CHAOTIC_SOURCE, CHAOTIC_SOURCE),
@@ -1344,13 +1352,6 @@ const KEY_TRACK: &[Case] = &[
         .holding("pitch", E5)
         .played()
         .zoomed(0.82),
-];
-
-/// Mute's cases: a cable in the gate decides, against the button's own value
-/// both times, so the picture shows that the button shows what sounds.
-const MUTE: &[Case] = &[
-    Case::of("Gate high over a button that is off", &[("mute", Number(0.0))]).holding("gate", 1.0),
-    Case::of("Gate low over a button that is on", &[("mute", Number(1.0))]).holding("gate", 0.0),
 ];
 
 /// The Wave Shaper's cases: its two handles and its cross apart, and played, so

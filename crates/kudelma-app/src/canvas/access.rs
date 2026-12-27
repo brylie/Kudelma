@@ -789,6 +789,10 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
             Access::new(role, detail.name.clone())
         }
         WidgetViewKind::Meter { .. } => meter::panel(widget, detail, &mut description),
+        WidgetViewKind::PartsMeter { .. } => {
+            description = Some(widget.text.clone());
+            Access::new(Role::Meter, detail.name.clone())
+        }
         WidgetViewKind::PortMeter { .. } => meter::port_row(widget, detail, &mut description),
         WidgetViewKind::Readout { .. } => return Access::label(readout::words(widget, &detail.name)),
         // A ring is a picture of its cycle, whose value says the step out

@@ -174,3 +174,36 @@ fn audio_ins_meter_is_on_its_output() {
     assert_eq!(meter.kind, WidgetViewKind::PortMeter { output: true, port: 0 });
     assert_eq!(meter.hover_title(), "Level after Gain and Mute");
 }
+
+/// Mute's meter is on its own output, in the free half of the gate's row
+/// (module-faces.md, Mute's meter).
+#[test]
+fn mutes_meter_stands_in_the_gates_row() {
+    let mut ui = Ui::open("sine.ron");
+    let mute = &kudelma_modules::route::MUTE;
+    let module = ui.app_mut().session.controller.add_module(mute).unwrap().0;
+    ui.app_mut().session.positions.insert(module, (0.0, 1200.0));
+    ui.app_mut().commit();
+    ui.centre_on(module);
+    let index = mute.panel.widgets.len() - 1;
+    let view = ui.app().session.scene.module(module).unwrap();
+    let meter = &view.panel.widgets[index];
+    assert_eq!(
+        meter.kind,
+        WidgetViewKind::PortMeter { output: false, port: 1 },
+        "the gate's row"
+    );
+    let mut bare = view.clone();
+    bare.panel.widgets.remove(index);
+    assert_eq!(view.bounds(), bare.bounds(), "the meter takes no room");
+    assert_eq!(meter.hover_title(), "Level after the mute");
+    let _ = ui
+        .app_mut()
+        .send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![module])));
+    let output = kudelma_core::OutputRef {
+        module: ModuleId(module),
+        port: 0,
+    };
+    let live = &ui.app().session.engine.live;
+    assert!(live.meter_probe(output.into()).is_some(), "it reads Out");
+}

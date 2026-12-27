@@ -179,6 +179,8 @@ impl FaceLayout {
             | Archetype::Slopes
             | Archetype::Sweep
             | Archetype::Blend
+            | Archetype::Circle
+            | Archetype::Field { .. }
             | Archetype::Notes => Self::new(rect, face),
         }
     }
@@ -275,6 +277,7 @@ impl FaceLayout {
             Archetype::Waveform => wave::handle_centre(self, place),
             Archetype::Body { round: true } => body::handle_centre(self, place),
             Archetype::Sweep => sweep::handle_centre(self, place),
+            Archetype::Field { wide } => field::handle_centre(self, place, wide),
             Archetype::Notes => notes::handle_point(self, place),
             Archetype::ResponseCurve
             | Archetype::SweptResponse
@@ -298,6 +301,7 @@ impl FaceLayout {
             | Archetype::Split
             | Archetype::Slopes
             | Archetype::Blend
+            | Archetype::Circle
             | Archetype::Transfer { .. } => self.at(place.x, place.y),
         }
     }

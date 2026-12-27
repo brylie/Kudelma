@@ -135,7 +135,7 @@ Stereo Join and Stereo Split are in rule 21. The stereo tool has four more modul
 | Inputs | `in` (audio, `Stereo`, default 0). `pan` (modulation, downmixed, default 0): added to the knob |
 | Output | `out` (`Stereo`) |
 | Parameters | `pan`: −1 (left) to 1 (right), default 0, read as "L 40%", "Centre", and "R 40%", as on the Stereo Mixer, smoothed as a position over 5 ms, with its glide reported |
-| Panel | One knob |
+| Panel | One knob, and [the stereo field face](module-faces.md#the-stereo-field-face) as a track over the two sides' meters |
 
 - **One strip of the [Stereo Mixer](p1-modules.md#stereo-mixer-coremixstereo), alone.** A mono cable is panned with the constant-power law, `left = cos θ`, `right = sin θ`, `θ = (pan + 1)·π/4` (C. Roads, *The Computer Music Tutorial*, MIT Press, 1996), so each side is −3 dB at the centre and a sound panned across keeps its loudness. A stereo cable is balanced: at the centre both sides pass at unity, and turning one way lowers the far side by `cos(pan·π/2)`. When the cable's width changes, the gains glide from one law to the other over the cable's 5 ms fade, as on the Stereo Mixer (rule 18). The two modules share the strip in code.
 - **The `pan` jack** adds to the knob after the assignments, in the knob's unit, and the sum is clamped to −1 to 1. A jack value that is not finite is left out. *Why a jack:* an LFO on it is an auto-pan that keeps its loudness, as a tremolo in stereo needs; a linear pan would dip 3 dB at the centre.
@@ -148,7 +148,7 @@ Stereo Join and Stereo Split are in rule 21. The stereo tool has four more modul
 | Input | `in` (audio, `Stereo`, default 0) |
 | Output | `out` (`Stereo`) |
 | Parameters | `width`: 0 to 2, default 1, shown as 0% to 200%, smoothed over 5 ms, with its glide reported |
-| Panel | One knob |
+| Panel | One knob, and [the stereo field face](module-faces.md#the-stereo-field-face) as a band |
 
 - **It scales the side part and keeps the mid part.** With `w` the width, `left' = left·(1 + w)/2 + right·(1 − w)/2` and `right' = right·(1 + w)/2 + left·(1 − w)/2`. This is `mid + w·side` and `mid − w·side`, with mid `(L + R)/2` and side `(L − R)/2`, written so that a width of 1 gives the input back exactly. A width of 0 gives the mean on both sides, the downmix of rule 11. Above 1 the sound widens.
 - **A mono cable has no side part,** so Width passes it unchanged at any setting.
@@ -167,7 +167,7 @@ Stereo Join and Stereo Split are in rule 21. The stereo tool has four more modul
 - *Why the factor 1/2, not 1/√2:* the mid is then the same mean a stereo cable downmixes to (rule 11), so the mid of a mono source is the source itself.
 - *Why two mono cables, as Stereo Split and Stereo Join have, not mid and side on one stereo cable:* a stereo cable means left and right everywhere else. A meter, a downmix, or Audio Out would read mid and side as sides. Two mono cables say what they carry, and any mono module can work on one part, such as a filter on the side only.
 
-**Faces:** levels, for all four, when that archetype is built ([module faces](module-faces.md), [#951](https://github.com/brylie/LoomDSP/issues/951)). The explainer is [Mid and side](../learn/stereo-cables.md#mid-and-side).
+**Faces:** Pan and Width have [the stereo field face](module-faces.md#the-stereo-field-face). Mid/Side Split and Mid/Side Join have [the mid and side meter](module-faces.md#the-mid-and-side-meter). The explainer is [Mid and side](../learn/stereo-cables.md#mid-and-side).
 
 ### Cost
 

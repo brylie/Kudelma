@@ -19,8 +19,10 @@ pub mod blend;
 pub mod body;
 pub mod chain;
 pub mod chord_keys;
+pub(crate) mod circle;
 pub mod contour;
 pub mod fan;
+pub(crate) mod field;
 pub mod fork;
 pub(crate) mod handle;
 pub mod image;
@@ -213,6 +215,15 @@ pub enum Archetype {
     /// The gains of two inputs at every place of the control that blends
     /// them (module-faces.md, The blend face).
     Blend,
+    /// Two outputs a quarter cycle apart, as a dot on a circle
+    /// (module-faces.md, The circle face).
+    Circle,
+    /// Where a sound sits between left and right, or how wide it is
+    /// (module-faces.md, The stereo field face).
+    Field {
+        /// True for the band, whose handle stands on its top edge.
+        wide: bool,
+    },
     /// The notes that go in and the notes that come out (module-faces.md,
     /// The note picture).
     Notes,
@@ -258,6 +269,8 @@ impl Archetype {
             Self::Fork { .. } => [DARK.faces.lamp.cell; 2],
             Self::Parts { .. } => [DARK.faces.parts.width, DARK.faces.parts.height],
             Self::Waveform | Self::Sweep | Self::Blend => DARK.faces.min.waveform,
+            Self::Circle => DARK.faces.min.circle,
+            Self::Field { .. } => DARK.faces.min.field,
             Self::Notes => DARK.faces.min.notes,
             Self::TimeTrace { lane: false } => DARK.faces.min.time_trace,
             Self::TimeTrace { lane: true } => DARK.faces.min.time_trace_lane,
@@ -296,6 +309,8 @@ impl Archetype {
             | Self::Slopes
             | Self::Sweep
             | Self::Blend
+            | Self::Circle
+            | Self::Field { .. }
             | Self::Notes
             | Self::StateSpace { .. }
             | Self::Splits => 0,
@@ -579,6 +594,11 @@ pub enum FacePicture {
     Sweep(sweep::SweepPicture),
     /// The gains of two inputs that one control blends.
     Blend(blend::BlendPicture),
+    /// A circle face's names: of the outputs across and up, then of the one
+    /// its size is. The circle and its dot are live.
+    Circle([&'static str; 3]),
+    /// A stereo field face's track, or its band.
+    Field(field::FieldPicture),
     /// A state space face's still shape; its path and its dot are in its
     /// trace.
     StateSpace(state_space::StatePicture),
@@ -1013,6 +1033,12 @@ pub(crate) fn build(
         FacePicture::Sweep(picture) => {
             sweep::build(layout, value, picture, style, &mut Picture { shapes, lines, over });
         }
+        FacePicture::Circle(_) => {
+            circle::build(layout, style, &mut Picture { shapes, lines, over });
+        }
+        FacePicture::Field(picture) => {
+            field::build(layout, picture, style, &mut Picture { shapes, lines, over });
+        }
         FacePicture::Slopes(picture) => {
             slopes::build(layout, value, picture, style, &mut Picture { shapes, lines, over });
         }
@@ -1228,6 +1254,8 @@ pub(crate) fn axis_labels<'a>(layout: &FaceLayout, value: &'a FaceValue) -> Vec<
         FacePicture::Slopes(picture) => slopes::labels(layout, picture),
         FacePicture::Sweep(picture) => sweep::labels(layout, picture),
         FacePicture::Blend(picture) => blend::labels(layout, picture),
+        FacePicture::Circle(names) => circle::labels(layout, *names),
+        FacePicture::Field(picture) => field::labels(layout, picture),
         _ => Vec::new(),
     }
 }

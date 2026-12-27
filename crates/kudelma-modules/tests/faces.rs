@@ -311,9 +311,9 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 #[test]
 fn the_built_faces_match_their_archetype() {
     use kudelma_core::FaceKind::{
-        Bar, Blend, Body, Chain, ChordKeys, Contour, Fan, Fork, Lamps, Notes, NumberLine, Parts, PhaseRing,
-        ResponseCurve, Rows, Slice, Slopes, Split, Splits, StateSpace, Sweep, Taps, TimeTrace, Transfer, Voices,
-        Waveform,
+        Bar, Blend, Body, Chain, ChordKeys, Circle, Contour, Fan, Field, Fork, Lamps, Notes, NumberLine, Parts,
+        PhaseRing, ResponseCurve, Rows, Slice, Slopes, Split, Splits, StateSpace, Sweep, Taps, TimeTrace, Transfer,
+        Voices, Waveform,
     };
     let built = [
         (env::ENVELOPE.id, Contour),
@@ -401,6 +401,9 @@ fn the_built_faces_match_their_archetype() {
         (osc::NOISE.id, Slopes),
         (osc::SWEEP.id, Sweep),
         (mix::CROSSFADE.id, Blend),
+        (filter::hilbert::HILBERT.id, Circle),
+        (mix::PAN.id, Field),
+        (mix::WIDTH.id, Field),
         (fx::buffer_repeat::BUFFER_REPEAT.id, Slice),
         (osc::MODAL.id, ResponseCurve),
         (math::MUL.id, TimeTrace),

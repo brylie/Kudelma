@@ -19,6 +19,7 @@ pub(crate) mod dashes;
 mod face_live;
 mod live_curves;
 mod meter;
+pub(crate) mod parts_meter;
 mod port_meter;
 mod range_cell;
 mod readout;
@@ -418,6 +419,12 @@ pub struct PanelValues {
     /// Where each transfer face's input lands now (module-faces.md, The
     /// level form).
     transfer_live: HashMap<(u32, usize), crate::TransferLive>,
+    /// What each circle face shows now (module-faces.md, The stereo
+    /// circle face).
+    circle_live: HashMap<(u32, usize), crate::CircleLive>,
+    /// What each stereo field face shows now (module-faces.md, The stereo
+    /// field face).
+    field_live: HashMap<(u32, usize), crate::FieldLive>,
     bar_live: HashMap<(u32, usize), crate::BarLive>,
     /// How lit each lamp column's cells are now (module-faces.md, The lamp
     /// column).
@@ -496,6 +503,8 @@ impl PanelValues {
             contour_live: HashMap::new(),
             taps_live: HashMap::new(),
             transfer_live: HashMap::new(),
+            circle_live: HashMap::new(),
+            field_live: HashMap::new(),
             bar_live: HashMap::new(),
             lamps_live: HashMap::new(),
             voices_live: HashMap::new(),
@@ -1392,6 +1401,7 @@ impl ControlGeometry {
                         }
                     }
                     WidgetViewKind::PortMeter { .. } => shapes.extend(port_meter::shapes(rect, value, style)),
+                    WidgetViewKind::PartsMeter { .. } => shapes.extend(parts_meter::shapes(rect, value, style)),
                     WidgetViewKind::Shape { signal, .. } => {
                         // The signal colour of the output it describes, as a
                         // face's curve takes; dim text with none bound.
@@ -1776,6 +1786,7 @@ fn modulation_dot(kind: &WidgetViewKind, rect: Rect, mark: ModulationMark, style
             | WidgetViewKind::Readout { .. }
             | WidgetViewKind::Meter { .. }
             | WidgetViewKind::PortMeter { .. }
+            | WidgetViewKind::PartsMeter { .. }
             | WidgetViewKind::Scope { .. }
             | WidgetViewKind::LevelHistory
             | WidgetViewKind::Spectrum
@@ -2141,6 +2152,7 @@ pub fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (Rect, f3
         | WidgetViewKind::Readout { .. }
         | WidgetViewKind::Meter { .. }
         | WidgetViewKind::PortMeter { .. }
+        | WidgetViewKind::PartsMeter { .. }
         | WidgetViewKind::Scope { .. }
         | WidgetViewKind::LevelHistory
         | WidgetViewKind::Spectrum

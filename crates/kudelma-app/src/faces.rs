@@ -21,8 +21,10 @@ pub(crate) mod blend;
 pub(crate) mod body;
 pub(crate) mod chain;
 pub(crate) mod chord_keys;
+pub(crate) mod circle;
 pub(crate) mod contour;
 pub(crate) mod fan;
+pub(crate) mod field;
 pub(crate) mod fork;
 pub(crate) mod lamps;
 mod live_curve;
@@ -243,6 +245,13 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         FaceDraw::Slopes(_) => (kudelma_canvas::Archetype::Slopes, 0),
         // No readouts: the controls under it show every value.
         FaceDraw::Blend(_) => (kudelma_canvas::Archetype::Blend, 0),
+        // No readouts: it has no parameter.
+        FaceDraw::Circle(_) => (kudelma_canvas::Archetype::Circle, 0),
+        // No readouts: the knob under it shows the value.
+        FaceDraw::Field(draw) => {
+            let wide = matches!(draw, kudelma_core::FieldDraw::Wide { .. });
+            (kudelma_canvas::Archetype::Field { wide }, 0)
+        }
         FaceDraw::Sweep(_) => (kudelma_canvas::Archetype::Sweep, readout_rows(d, face, width)),
         // Neither has readouts: the controls under it show every value
         // (module-faces.md, The shape form, The split picture).
@@ -716,6 +725,8 @@ pub(crate) fn value<'c>(
         FaceDraw::Split(_) => return split::value(d, face, node, false, None),
         FaceDraw::Slopes(_) => return slopes::value(d, face, node),
         FaceDraw::Blend(_) => return blend::value(d, face, node),
+        FaceDraw::Circle(_) => return circle::value(d, face, node),
+        FaceDraw::Field(_) => return field::value(d, face, node),
         FaceDraw::Sweep(_) => return sweep::value(d, face, node, false),
         // With no controller here, it follows a patch with no Scale module;
         // the panel's live fill reads the patch (`scene::fill_notes`).
