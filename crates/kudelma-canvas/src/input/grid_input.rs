@@ -354,6 +354,42 @@ impl CanvasModel<'_> {
         }
     }
 
+    /// A press on a step grid beside its cells: on the root's bar, the expand
+    /// mark, the "+", or the scrollbar.
+    fn press_beside_cells(
+        &self,
+        state: &mut CanvasInput,
+        (module, widget): (u32, usize),
+        screen: Point,
+        now: Instant,
+        out: &mut Reaction,
+    ) {
+        let world = state.camera.to_world(screen);
+        if let Some(root) = self.root_bar_at(module, widget, world) {
+            self.press_root(state, (module, widget, root), screen, out);
+            return;
+        }
+        let click = if self.expands_at(module, widget, world) {
+            Some(ChoiceClick::OpenLarger(module, widget))
+        } else {
+            (self.adds_at(module, widget, world)).then_some(ChoiceClick::AddStep(module, widget))
+        };
+        if click.is_some() {
+            // The expand mark and the "+" act on release, as a button
+            // does; a drag from one moves the tile, as from a curve's.
+            state.focus.set(module, widget, false);
+            let moving = Interaction::Moving {
+                ids: vec![module],
+                start: world,
+                applied: Vector::ZERO,
+                click,
+            };
+            self.begin(state, moving, out);
+            return;
+        }
+        self.press_grid_bar(state, (module, widget), world, now, out);
+    }
+
     /// A press on a step grid. It selects the tile and never moves it. On a
     /// drawn cell that is no chord, the grid's gesture starts: a gate flips
     /// at once, Alt draws the cell, and a second press on a clicked cell
@@ -370,30 +406,7 @@ impl CanvasModel<'_> {
         self.press_off_cells(state);
         let click = state.last_grid_click.take();
         let Some((lane, step)) = cell else {
-            let world = state.camera.to_world(screen);
-            if let Some(root) = self.root_bar_at(module, widget, world) {
-                self.press_root(state, (module, widget, root), screen, out);
-                return;
-            }
-            let click = if self.expands_at(module, widget, world) {
-                Some(ChoiceClick::OpenLarger(module, widget))
-            } else {
-                (self.adds_at(module, widget, world)).then_some(ChoiceClick::AddStep(module, widget))
-            };
-            if click.is_some() {
-                // The expand mark and the "+" act on release, as a button
-                // does; a drag from one moves the tile, as from a curve's.
-                state.focus.set(module, widget, false);
-                let moving = Interaction::Moving {
-                    ids: vec![module],
-                    start: world,
-                    applied: Vector::ZERO,
-                    click,
-                };
-                self.begin(state, moving, out);
-                return;
-            }
-            self.press_grid_bar(state, (module, widget), world, now, out);
+            self.press_beside_cells(state, (module, widget), screen, now, out);
             return;
         };
         let Some((view, origin, data)) = self.grid_parts(module, widget) else {

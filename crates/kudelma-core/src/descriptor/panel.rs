@@ -1504,6 +1504,18 @@ pub enum WidgetKind {
 }
 
 impl WidgetKind {
+    /// True for a widget with no caption and no hover text of the whole,
+    /// because its parts say what they are (panel-widgets.md). The name on the
+    /// C key says where the keys are, a crossing grid has headings and cells
+    /// with names, each line of a Scene list has its control's name, and each
+    /// rule square says its own case.
+    pub fn names_its_parts(self) -> bool {
+        matches!(
+            self,
+            Self::Keys { .. } | Self::Crossings { .. } | Self::Scenes | Self::Cases
+        )
+    }
+
     /// True for a widget that shows one number on a position, and sets it
     /// through the parameter's mapping (panel-widgets.md, One number). It
     /// takes typed values.

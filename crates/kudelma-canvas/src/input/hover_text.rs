@@ -663,6 +663,15 @@ impl CanvasModel<'_> {
         }
     }
 
+    /// The transport signal that a port with a clock mark follows, for its
+    /// hover text (panels.md, Clock mark on transport inputs).
+    pub(super) fn followed_signal(&self, target: HoverTarget) -> Option<crate::scene::TransportSignal> {
+        let HoverTarget::Port(port) = target else {
+            return None;
+        };
+        self.scene.port(port)?.follows_transport
+    }
+
     /// True for a bar that stands under the wave it makes. Its hover text
     /// goes below it, so the player sees the wave change (panel-widgets.md,
     /// The bars layout, Words).

@@ -831,8 +831,9 @@ const REMAP: &[Case] = &[
     .holding("in", 0.8),
 ];
 
-/// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 76] = [
+/// The modules with cases of their own, and their cases. A slice, so there is
+/// no count that two merged changes can leave wrong.
+const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&ui::SCENE, scene::SCENE),
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),

@@ -1464,20 +1464,6 @@ impl CanvasModel<'_> {
         let Some((label, hover, value, world)) = self.hover_content(state, target) else {
             return;
         };
-        // A port with a clock mark says which transport signal it follows
-        // (panels.md, Clock mark on transport inputs).
-        let follows = match target {
-            HoverTarget::Port(port) => self.scene.port(port).and_then(|p| p.follows_transport),
-            HoverTarget::Control(..)
-            | HoverTarget::Second(..)
-            | HoverTarget::Title(_)
-            | HoverTarget::Handle(..)
-            | HoverTarget::Grip(_)
-            | HoverTarget::Lane(..)
-            | HoverTarget::Cell(..)
-            | HoverTarget::Thumb(..)
-            | HoverTarget::AddStep(..) => None,
-        };
         let inner = crate::hover::text_width(bounds.width, self.style);
         // Each line is measured wrapped at word boundaries, then painted
         // in that size. The text, its style, its room, and its colour.
@@ -1546,7 +1532,7 @@ impl CanvasModel<'_> {
                 regular,
             ));
         }
-        if let Some(signal) = follows {
+        if let Some(signal) = self.followed_signal(target) {
             lines.push(line(
                 signal.hover_line(),
                 self.style.canvas.hover.text,
