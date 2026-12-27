@@ -896,6 +896,7 @@ fn select_popup_preserves_choice_and_tile_gestures() {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                words: Default::default(),
                 icons: Vec::new(),
                 held: &[],
                 name: crate::NameSide::Above,
@@ -982,6 +983,7 @@ fn a_read_only_list_says_why_in_its_hover_text() {
             height: 2,
             widgets: vec![widget(
                 WidgetViewKind::Select {
+                    words: Default::default(),
                     icons: Vec::new(),
                     held: &[],
                     name: crate::NameSide::Above,
@@ -1032,6 +1034,7 @@ fn the_shortcut_arrows_go_to_the_ends_of_an_open_list() {
             height: 2,
             widgets: vec![widget(
                 WidgetViewKind::Select {
+                    words: Default::default(),
                     icons: Vec::new(),
                     held: &[],
                     name: crate::NameSide::Above,
@@ -1100,6 +1103,7 @@ fn select_popup_keyboard_choices_are_explicit() {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                words: Default::default(),
                 icons: Vec::new(),
                 held: &[],
                 name: crate::NameSide::Above,
@@ -1155,6 +1159,7 @@ fn hiding_the_focused_select_closes_it_and_uses_up_the_key() {
     let mut view = module(1, 0.0);
     let mut select = widget(
         WidgetViewKind::Select {
+            words: Default::default(),
             icons: Vec::new(),
             held: &[],
             name: crate::NameSide::Above,
@@ -1276,6 +1281,7 @@ fn stale_select_popup_passes_the_pointer_to_normal_handling() {
 #[test]
 fn select_popup_commits_to_its_own_widget_and_closes_with_no_edit() {
     let select = || WidgetViewKind::Select {
+        words: Default::default(),
         icons: Vec::new(),
         held: &[],
         name: crate::NameSide::Above,
@@ -1341,6 +1347,7 @@ fn long_list(count: usize) -> Scene {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                words: Default::default(),
                 icons: Vec::new(),
                 held: &[],
                 name: crate::NameSide::Above,
@@ -1515,6 +1522,7 @@ fn typing_in_an_open_list_jumps_to_the_next_match() {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                words: Default::default(),
                 icons: Vec::new(),
                 held: &[],
                 name: crate::NameSide::Above,
@@ -5052,6 +5060,7 @@ fn focus_left_by_the_selection_is_dropped_once_an_open_list_closes() {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                words: Default::default(),
                 icons: Vec::new(),
                 held: &[],
                 name: crate::NameSide::Above,
@@ -5238,7 +5247,6 @@ fn the_map_rebuilds_its_marks_when_only_its_graph_changes() {
             graph,
             generation,
             auto: false,
-            text_size: 12.0,
         });
         model.paint_map(&state, bounds, &mut recorder);
         recorder
@@ -5272,7 +5280,6 @@ fn the_maps_tiles_take_the_tile_colour_and_its_edge_only_with_more_contrast() {
             graph: &graph,
             generation: 1,
             auto: false,
-            text_size: 12.0,
         });
         model.paint_map(&state, bounds, &mut recorder);
         let quads: Vec<_> = recorder
@@ -5580,7 +5587,6 @@ fn a_tile_under_the_map_is_revealed_clear_of_it() {
         graph: &graph,
         generation: 1,
         auto: false,
-        text_size: 12.0,
     };
     // The canvas sits below the toolbar, so the map is placed in the
     // window and the reveal works in the canvas's own coordinates.
@@ -7040,6 +7046,7 @@ fn a_press_in_learn_mode_arms_no_app_list() {
             height: 2,
             widgets: vec![widget(
                 WidgetViewKind::Select {
+                    words: Default::default(),
                     icons: Vec::new(),
                     held: &[],
                     name: crate::NameSide::Above,

@@ -2,8 +2,9 @@
 
 use crate::{
     CurveLines, CutoffLine, FaceBar, FaceBody, FaceChain, FaceContour, FaceCurve, FaceFan, FaceFork, FaceHandle,
-    FaceKeys, FaceLamp, FaceLegend, FaceLevels, FaceLine, FaceMinimums, FaceNotes, FaceParts, FacePortMeter, FaceRing,
-    FaceRows, FaceSlice, FaceSplits, FaceStack, FaceState, FaceStems, FaceTaps, FaceTrace, FaceVoices, FaceWell, Faces,
+    FaceKeys, FaceLamp, FaceLegend, FaceLevels, FaceLine, FaceMinimums, FaceNotes, FaceParts, FacePartsMeter,
+    FacePortMeter, FaceRing, FaceRows, FaceSlice, FaceSplits, FaceStack, FaceState, FaceStems, FaceTaps, FaceTrace,
+    FaceVoices, FaceWell, Faces,
 };
 
 use super::hex;
@@ -176,6 +177,7 @@ pub(crate) const FACES: Faces = Faces {
         now: hex(0x8A6E3A),
         edge: 2.0,
         handle_cell: 12.0,
+        wide: 40.0,
     },
     levels: FaceLevels {
         body: hex(0x8A682D),
@@ -210,6 +212,13 @@ pub(crate) const FACES: Faces = Faces {
         gap: 2.0,
         light_gap: 6.0,
         edge: 12.0,
+    },
+    // As wide as the port row's meter with its light.
+    parts_meter: FacePartsMeter {
+        well: [98.0, 24.0],
+        letter: 12.0,
+        bars: 18.0,
+        pitch: 11.0,
     },
     voices: FaceVoices {
         cell: 20.0,
@@ -259,6 +268,7 @@ pub(crate) const FACES: Faces = Faces {
         edge_width: 1.5,
         edge_clear: 4.0,
         span_alpha: 0.10,
+        now: 7.0,
     },
     state: FaceState {
         shape: 0.25,

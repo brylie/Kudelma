@@ -401,9 +401,9 @@ fn two_linked_instances_have_separate_definitions() {
         .map(|m| m.subpatch.as_deref())
         .collect();
     assert_eq!(keys, [Some("voice"), Some("voice 2")]);
-    // The tile menu offers Unlink on a linked tile.
+    // The tile menu offers Unlink on a linked tile, after what it offers on any.
     let labels: Vec<String> = app.tile_menu_items(first).into_iter().map(|(l, _)| l).collect();
-    assert_eq!(labels, ["Open", "Dissolve sub-patch", "Save to library", "Unlink"]);
+    assert_eq!(labels[2..], ["Dissolve sub-patch", "Save to library", "Unlink"]);
 }
 
 /// Editing inside one linked instance unlinks it, as part of the edit's

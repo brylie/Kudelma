@@ -72,6 +72,7 @@ impl CanvasInput {
         // A panel's floating parts are placed as its events find them: in
         // the part beside its scrollbars.
         let view = model.panel_view(bounds);
+        model.paint_join(self, view, painter);
         model.paint_select_popup(self, view, painter);
         model.paint_typed_field(self, view, painter);
         model.paint_hover_text(self, view, painter);
@@ -658,8 +659,11 @@ impl CanvasModel<'_> {
                 crate::face::FacePicture::Stems(picture) => {
                     self.paint_beside_readout(&picture.beside, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
+                crate::face::FacePicture::TimeTrace => {
+                    let gap = values.gap_live(module.id, widget).unwrap_or_default();
+                    self.paint_gap_words(&gap, &layout, (label_px, zoom, clip), to_screen, painter);
+                }
                 crate::face::FacePicture::Response
-                | crate::face::FacePicture::TimeTrace
                 | crate::face::FacePicture::Rows(_)
                 | crate::face::FacePicture::StateSpace(_)
                 | crate::face::FacePicture::Splits(_)
@@ -996,6 +1000,16 @@ impl CanvasModel<'_> {
                     {
                         (label_px, self.style.surfaces.text_dim, Weight::Regular)
                     }
+                    // The letters of a mid and side meter name its bars, so
+                    // they are quieter than the bars.
+                    TextKind::Option(widget, _)
+                        if matches!(
+                            module.panel.widgets.get(widget).map(|w| &w.kind),
+                            Some(WidgetViewKind::PartsMeter { .. })
+                        ) =>
+                    {
+                        (item.size * zoom, self.style.surfaces.text_dim, Weight::Regular)
+                    }
                     TextKind::Option(..) => (label_px, self.style.surfaces.text, Weight::Regular),
                     // A grid with chord lists and nothing in its lane asks
                     // for a root in its caption row while the scrollbar
@@ -1158,26 +1172,7 @@ impl CanvasModel<'_> {
                     weight,
                 ));
             });
-            // Every plate, then every text, so no plate covers the text of
-            // the value beside it.
-            for (plate, ..) in &plated {
-                painter.quad(Quad::filled(
-                    Rect::new(to_screen(plate.position()), plate.size() * zoom),
-                    self.style.surfaces.tile,
-                    0.0,
-                ));
-            }
-            for (plate, text, anchor, align, size) in plated {
-                painter.text(&one_line(
-                    &text,
-                    size,
-                    plate.width * zoom,
-                    align,
-                    to_screen(anchor),
-                    self.style.surfaces.text,
-                    clip,
-                ));
-            }
+            self.paint_plates(plated, zoom, clip, &to_screen, painter);
             if step.has_parts() {
                 self.paint_chord_prompt(module, zoom, label_px, clip, &to_screen, painter);
             }
@@ -1189,6 +1184,38 @@ impl CanvasModel<'_> {
         }
 
         self.paint_badge_numbers(&steps, visible, (badge_px, zoom, bounds), &to_screen, painter);
+    }
+
+    /// Paints the values that stand on plates over the captions beside them:
+    /// each one's plate, text, anchor, alignment, and size.
+    fn paint_plates(
+        &self,
+        plated: Vec<(Rect, String, Point, Align, f32)>,
+        zoom: f32,
+        clip: Rect,
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        // Every plate, then every text, so no plate covers the text of
+        // the value beside it.
+        for (plate, ..) in &plated {
+            painter.quad(Quad::filled(
+                Rect::new(to_screen(plate.position()), plate.size() * zoom),
+                self.style.surfaces.tile,
+                0.0,
+            ));
+        }
+        for (plate, text, anchor, align, size) in plated {
+            painter.text(&one_line(
+                &text,
+                size,
+                plate.width * zoom,
+                align,
+                to_screen(anchor),
+                self.style.surfaces.text,
+                clip,
+            ));
+        }
     }
 
     /// Paints the words a tile shows at Full only: its chord lists, flags,
@@ -1243,7 +1270,13 @@ impl CanvasModel<'_> {
         let Some(rect) = self.select_popup_bounds(state, Rect::new(Point::ORIGIN, bounds.size())) else {
             return;
         };
-        let Some(WidgetViewKind::Select { options, icons, .. }) = self.widget_kind(module, widget) else {
+        let Some(WidgetViewKind::Select {
+            options,
+            icons,
+            words: about,
+            ..
+        }) = self.widget_kind(module, widget)
+        else {
             return;
         };
         let at = Point::new(bounds.x + rect.x, bounds.y + rect.y);
@@ -1287,7 +1320,7 @@ impl CanvasModel<'_> {
                 // starts at the same place.
                 let mark = self.style.canvas.select.mark_column;
                 let middle = at.y + SELECT_ROW_PX * (row + 0.5);
-                let words = |text, x: f32, width: f32| TextRun {
+                let words = |text, x: f32, width: f32, colour| TextRun {
                     text,
                     anchor: Point::new(x, middle),
                     bounds: Size::new(width, 17.0),
@@ -1295,14 +1328,15 @@ impl CanvasModel<'_> {
                     vertical: Vertical::Center,
                     // The check mark is not in every interface font; full
                     // shaping falls back to a font that has it.
-                    style: plain(12.0, 1.2),
+                    style: plain(self.style.canvas.select.text, 1.2),
                     wrap: false,
-                    colour: self.style.surfaces.text,
+                    colour,
                     clip: bounds,
                 };
-                let left = at.x + 7.0;
+                let left = at.x + self.style.canvas.select.lead;
+                let bright = self.style.surfaces.text;
                 if chosen {
-                    painter.text(&words("✓", left, mark));
+                    painter.text(&words("✓", left, mark, bright));
                 }
                 let mut start = left + mark;
                 if let Some(&icon) = icons.get(place) {
@@ -1316,7 +1350,19 @@ impl CanvasModel<'_> {
                     };
                     painter.icon(&self.choice_icon_run(icon, place, colour, bounds));
                 }
-                painter.text(&words(option.as_str(), start, at.x + rect.width - 5.0 - start));
+                let end = at.x + rect.width - 5.0;
+                painter.text(&words(option.as_str(), start, end - start, bright));
+                if let Some(&note) = about.notes.get(place) {
+                    let from = at.x + self.note_start(options);
+                    // As bright as its choice on the lit row, whose fill is
+                    // lighter than the list's.
+                    let colour = if index == popup.highlight {
+                        bright
+                    } else {
+                        self.style.surfaces.text_dim
+                    };
+                    painter.text(&words(note, from, end - from, colour));
+                }
             }
             // A longer list has a bar at its right edge. Its length and place
             // show how much is out of view (rule 8: a shape, not a colour).

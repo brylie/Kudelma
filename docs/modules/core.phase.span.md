@@ -37,7 +37,7 @@ A phase that runs across a number of bars, again and again from bar 1, or once f
 
 13 by 7 grid units.
 
-- Phase ring face
+- Bar face, with handles on **Bars** (`bars`)
 - Two-way box: **Mode** (`mode`)
 - Number: **Bars** (`bars`)
 - Light: **Fired** (`fired`): Flashes at the start of each span or run.
@@ -50,6 +50,12 @@ A phase that runs across a number of bars, again and again from bar 1, or once f
 Use Phase Span for anything that should take a number of bars: a filter sweep over 8 bars, a pattern that changes every 4. In **Repeat**, its phase is counted from bar 1, so it has the same value at the same place in the song after any stop, jump, or reset.
 
 Trigger fires at the start of each span, End where it is over, and Bar number says which bar of the span plays now, as a count Step Select can read.
+
+## The picture
+
+Each box is a bar of the span. The ones that have played are filled, and the one that plays is white, or has a white line that moves through it. Above 16 bars the boxes close up into one, with a mark at every fourth bar.
+
+Drag the end of the first box to set **Bars**, up to 16.
 
 ## One run from a trigger
 

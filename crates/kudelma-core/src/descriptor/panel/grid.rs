@@ -7,7 +7,7 @@
 )]
 
 use super::{Widget, WidgetKind};
-use crate::descriptor::{DataKind, FaceDraw, LaneKind, ModuleDescriptor, PatternSpec};
+use crate::descriptor::{DataKind, DataSlotSpec, FaceDraw, LaneKind, ModuleDescriptor, PatternSpec};
 
 /// Most steps a step grid draws across before it scrolls sideways. At two
 /// grid units a step, 16 steps are 480 px at 100% zoom.
@@ -186,6 +186,15 @@ pub struct GridSpec {
     /// The level each bar sounds at now, where the module's other parameters
     /// change it. Bars layout only.
     pub sounding: Option<SoundingLevel>,
+    /// For each choice of the lanes' [`GridLane::kind`], whether a lane of
+    /// that kind starts with every gate on, or empty. A lane that nobody has
+    /// edited takes the starting steps of its new kind (p2-modules.md, The
+    /// row's type).
+    pub starts: &'static [bool],
+    /// For each choice of the lanes' [`GridLane::kind`], what a lane of that
+    /// kind sends to its output ([`GridLane::sends`]), in the words of the
+    /// output's hover text, "a note of the scale". Empty if no lane says.
+    pub sent: &'static [&'static str],
     /// True when a "+" cell after the last step makes the lane one step
     /// longer. It has a place of its own right of the steps drawn across.
     /// Rows of one chord lane whose length is a parameter only.
@@ -197,17 +206,27 @@ pub struct GridSpec {
 impl PartialEq for GridSpec {
     fn eq(&self, other: &Self) -> bool {
         let level = |spec: &Self| spec.sounding.map(|level| level as usize);
-        (self.lanes, self.across, self.layout, self.one_of, self.empty, self.unit)
-            == (
-                other.lanes,
-                other.across,
-                other.layout,
-                other.one_of,
-                other.empty,
-                other.unit,
-            )
-            && level(self) == level(other)
-            && self.adds == other.adds
+        (
+            self.lanes,
+            self.across,
+            self.layout,
+            self.one_of,
+            self.empty,
+            self.unit,
+            self.starts,
+            self.sent,
+            self.adds,
+        ) == (
+            other.lanes,
+            other.across,
+            other.layout,
+            other.one_of,
+            other.empty,
+            other.unit,
+            other.starts,
+            other.sent,
+            other.adds,
+        ) && level(self) == level(other)
     }
 }
 
@@ -221,10 +240,6 @@ pub struct LaneChoice {
     /// the first.
     pub count: &'static str,
 }
-
-/// Grid units of a tile's column of lane names, where the lanes say what
-/// they are for: a number and a short word, "2 Pitch".
-pub const KIND_UNITS: u8 = 3;
 
 /// One lane of a step grid. Whether it holds gates, values, both, or
 /// chords comes from the slot.
@@ -244,9 +259,12 @@ pub struct GridLane {
     /// parameter's base value.
     pub root: Option<&'static str>,
     /// The parameter whose choices name what the lane is for, such as
-    /// "Pitch", if one does. The tile then has a column that says each
-    /// lane's number and its choice.
+    /// "Pitch", if one does. The panel then has a select list of it left of
+    /// the lane, which shows the lane's number and its choice.
     pub kind: Option<&'static str>,
+    /// The output that sends the lane's value, whose hover text says what
+    /// the lane's kind makes it send, if one does.
+    pub sends: Option<&'static str>,
 }
 
 impl GridLane {
@@ -259,6 +277,7 @@ impl GridLane {
             playing: None,
             root: None,
             kind: None,
+            sends: None,
         }
     }
 
@@ -280,9 +299,15 @@ impl GridLane {
         self
     }
 
-    /// This lane, named on the tile by the choice the parameter `param` has.
+    /// This lane, said to be for what the choice of the parameter `param` is.
     pub const fn kind(mut self, param: &'static str) -> Self {
         self.kind = Some(param);
+        self
+    }
+
+    /// This lane, whose value goes to the output `output`.
+    pub const fn sends(mut self, output: &'static str) -> Self {
+        self.sends = Some(output);
         self
     }
 }
@@ -298,6 +323,8 @@ impl GridSpec {
             empty: "",
             unit: GridUnit::Step,
             sounding: None,
+            starts: &[],
+            sent: &[],
             adds: false,
         }
     }
@@ -330,6 +357,8 @@ impl GridSpec {
             empty: "",
             unit: GridUnit::Step,
             sounding: None,
+            starts: &[],
+            sent: &[],
             adds: false,
         }
     }
@@ -348,6 +377,31 @@ impl GridSpec {
     pub const fn sounding(mut self, level: SoundingLevel) -> Self {
         self.sounding = Some(level);
         self
+    }
+
+    /// This grid, whose lanes start with every gate on or off as `on` says
+    /// for each choice of their kind.
+    pub const fn starts(mut self, on: &'static [bool]) -> Self {
+        self.starts = on;
+        self
+    }
+
+    /// This grid, whose lanes send to their outputs what `words` says for
+    /// each choice of their kind.
+    pub const fn sent(mut self, words: &'static [&'static str]) -> Self {
+        self.sent = words;
+        self
+    }
+
+    /// The step every step of a lane starts as when its kind's choice is
+    /// `choice`, counted from 0. `None` on a grid whose lanes' kinds do not
+    /// say.
+    pub fn start(&self, choice: usize) -> Option<crate::Step> {
+        let on = *self.starts.get(choice)?;
+        Some(crate::Step {
+            on,
+            ..crate::Step::DEFAULT
+        })
     }
 
     /// This keys grid, drawing one lane of its slot at a time: the one the
@@ -394,17 +448,6 @@ impl GridSpec {
         if reach > u8::MAX as u32 { u8::MAX } else { reach as u8 }
     }
 
-    /// Grid units of a tile's column of lane names: `KIND_UNITS` where the
-    /// lanes say what they are for, else none (panel-widgets.md, Step grid,
-    /// Lane names).
-    pub const fn kind_units(&self) -> u8 {
-        if self.lanes.len() > 1 && self.lanes[0].kind.is_some() {
-            KIND_UNITS
-        } else {
-            0
-        }
-    }
-
     /// Rows under the cells for the caption: one on a grid of one lane,
     /// whose lane's name is its caption, as a knob's sits under the knob.
     pub const fn caption_rows(&self) -> u8 {
@@ -442,7 +485,6 @@ impl GridSpec {
             // fourth (panel-widgets.md, Step grid, Cells).
             let across = self.across as u32;
             let units = (across * 36 + across.saturating_sub(1) / 4 * 8).div_ceil(UNIT);
-            let units = units + self.kind_units() as u32;
             if units > u8::MAX as u32 { u8::MAX } else { units as u8 }
         } else {
             // The "+" cell's place is one step more.
@@ -616,6 +658,34 @@ impl ModuleDescriptor {
         }
     }
 
+    /// Each step grid on the panel, with the index of the data slot it shows.
+    pub fn step_grids(&self) -> impl Iterator<Item = (usize, &'static GridSpec)> + '_ {
+        self.panel.widgets.iter().filter_map(|widget| match widget.kind {
+            WidgetKind::Grid { spec } => Some((self.data_index(widget.data_slot()?)?, spec)),
+            _ => None,
+        })
+    }
+
+    /// The index of the parameter that says what `lane` is for, if one does.
+    pub fn lane_kind(&self, lane: &GridLane) -> Option<usize> {
+        self.param_index(lane.kind?)
+    }
+
+    /// What output `output` sends at the parameters `values`, in the words of
+    /// its lane's kind ([`GridSpec::sent`]), "a note of the
+    /// scale". `None` for an output no lane with a kind sends to.
+    pub fn lane_sends(&self, output: usize, values: &[f32]) -> Option<&'static str> {
+        let name = self.outputs.get(output)?.name;
+        let (grid, lane) = self.step_grids().find_map(|(_, grid)| {
+            let lane = grid.lanes.iter().find(|lane| lane.sends == Some(name))?;
+            Some((grid, lane))
+        })?;
+        let index = self.lane_kind(lane)?;
+        let spec = &self.params[index];
+        let choice = spec.clamp(values.get(index).copied().unwrap_or(spec.default)) - spec.min;
+        grid.sent.get(choice.round() as usize).copied()
+    }
+
     /// True when the step grid `widget` needs a scrollbar row, [`BAR_UNITS`]
     /// high: its slot holds more steps than it draws across.
     pub fn grid_scrolls(&self, widget: &Widget) -> bool {
@@ -730,6 +800,7 @@ impl ModuleDescriptor {
                 return Err("a grid that draws one lane at a time has no playing step");
             }
         }
+        self.check_starts(slot, spec, &pattern)?;
         if spec.adds {
             let one_chord_lane = matches!(pattern.lanes, [LaneKind::Chords]) && spec.layout == GridLayout::Rows;
             if !one_chord_lane || spec.lanes[0].length.is_none() {
@@ -737,47 +808,110 @@ impl ModuleDescriptor {
             }
         }
         for lane in spec.lanes {
-            if let Some(root) = lane.root {
-                if spec.layout != GridLayout::Keys {
-                    return Err("only a keys grid marks a root");
-                }
-                let fits = self
-                    .param_index(root)
-                    .map(|i| &self.params[i])
-                    .is_some_and(|p| p.options.integer && p.min >= 0.0 && p.max < pattern.steps as f32);
-                if !fits {
-                    return Err("a keys grid's root is a whole-number parameter from 0 up to its last key");
-                }
+            self.check_lane(index, spec, lane, pattern.steps)?;
+        }
+        Ok(())
+    }
+
+    /// Checks the lane `lane` of the step grid `spec` at widget `index`, on a
+    /// slot of `steps` steps: its root, its label, its kind, its length, and
+    /// its playing step.
+    fn check_lane(&self, index: usize, spec: &GridSpec, lane: &GridLane, steps: usize) -> Result<(), &'static str> {
+        if let Some(root) = lane.root {
+            if spec.layout != GridLayout::Keys {
+                return Err("only a keys grid marks a root");
             }
-            if lane.label.trim().is_empty() {
-                return Err("each lane of a step grid needs a label");
+            let fits = self
+                .param_index(root)
+                .map(|i| &self.params[i])
+                .is_some_and(|p| p.options.integer && p.min >= 0.0 && p.max < steps as f32);
+            if !fits {
+                return Err("a keys grid's root is a whole-number parameter from 0 up to its last key");
             }
-            if let Some(kind) = lane.kind {
-                let named = (self.param_index(kind)).is_some_and(|i| !self.params[i].options.choices.is_empty());
-                if !named || spec.layout != GridLayout::Rows || spec.lanes.len() < 2 {
-                    return Err("a lane's kind is a parameter with named choices, on rows of several lanes");
-                }
+        }
+        if lane.label.trim().is_empty() {
+            return Err("each lane of a step grid needs a label");
+        }
+        self.check_lane_kind(index, spec, lane)?;
+        if let Some(length) = lane.length {
+            let fits = self
+                .param_index(length)
+                .map(|i| &self.params[i])
+                .is_some_and(|p| p.options.integer && p.min >= 1.0 && p.max <= steps as f32);
+            if !fits {
+                return Err("a lane's length is a whole-number parameter from 1 up to the steps its slot holds");
             }
-            if lane.kind.is_some() != spec.lanes[0].kind.is_some() {
-                return Err("every lane of a step grid says its kind, or none does");
+        }
+        if let Some(playing) = lane.playing {
+            let Some(display) = self.displays.iter().find(|d| d.name == playing) else {
+                return Err("a lane's playing step is a display value of this module");
+            };
+            // Reading a trigger or gate takes its latch, so only the watcher may.
+            if display.kind.latches() {
+                return Err("a lane's playing step cannot be a trigger or gate, because reading one takes it");
             }
-            if let Some(length) = lane.length {
-                let fits = self
-                    .param_index(length)
-                    .map(|i| &self.params[i])
-                    .is_some_and(|p| p.options.integer && p.min >= 1.0 && p.max <= pattern.steps as f32);
-                if !fits {
-                    return Err("a lane's length is a whole-number parameter from 1 up to the steps its slot holds");
-                }
+        }
+        Ok(())
+    }
+
+    /// Checks what the lane `lane` of the step grid `spec` at widget `index`
+    /// is for: the parameter that says it, its list, and what its output
+    /// sends.
+    fn check_lane_kind(&self, index: usize, spec: &GridSpec, lane: &GridLane) -> Result<(), &'static str> {
+        let widgets = self.panel.widgets;
+        if let Some(kind) = lane.kind {
+            let named = (self.param_index(kind)).is_some_and(|i| !self.params[i].options.choices.is_empty());
+            if !named || spec.layout != GridLayout::Rows || spec.lanes.len() < 2 {
+                return Err("a lane's kind is a parameter with named choices, on rows of several lanes");
             }
-            if let Some(playing) = lane.playing {
-                let Some(display) = self.displays.iter().find(|d| d.name == playing) else {
-                    return Err("a lane's playing step is a display value of this module");
-                };
-                // Reading a trigger or gate takes its latch, so only the watcher may.
-                if display.kind.latches() {
-                    return Err("a lane's playing step cannot be a trigger or gate, because reading one takes it");
-                }
+        }
+        // Its list stands left of the lane, before the grid, so Tab
+        // reaches what a lane is for before its cells.
+        if let Some(kind) = lane.kind
+            && !(widgets[..index].iter()).any(|w| w.kind == WidgetKind::Select && w.bind == kind)
+        {
+            return Err("a lane's kind has a select list on the panel, before its step grid");
+        }
+        if let Some(output) = lane.sends
+            && (lane.kind.is_none() || self.output_index(output).is_none())
+        {
+            return Err("a lane with a kind sends its value to an output of this module");
+        }
+        // Words for each choice, so no output is ever left without them.
+        let choices = (lane.kind.and_then(|kind| self.param_index(kind))).map(|i| self.params[i].options.choices.len());
+        if lane.sends.is_some() && (choices != Some(spec.sent.len()) || spec.sent.iter().any(|w| w.trim().is_empty())) {
+            return Err("a lane that sends to an output says what for each choice of its kind");
+        }
+        if lane.kind.is_some() != spec.lanes[0].kind.is_some() {
+            return Err("every lane of a step grid says its kind, or none does");
+        }
+        Ok(())
+    }
+
+    /// Checks what the kinds of `spec`'s lanes start as: one entry for each
+    /// choice, on lanes that hold gates, and the same steps as `slot`'s own
+    /// default for the kind each lane starts with.
+    fn check_starts(&self, slot: &DataSlotSpec, spec: &GridSpec, pattern: &PatternSpec) -> Result<(), &'static str> {
+        if spec.starts.is_empty() {
+            return Ok(());
+        }
+        let default = match crate::SlotData::played_default(slot) {
+            crate::SlotData::Pattern(pattern) => pattern,
+            _ => std::sync::Arc::new(crate::Pattern::empty()),
+        };
+        for (index, (lane, holds)) in spec.lanes.iter().zip(pattern.lanes).enumerate() {
+            let kind = lane
+                .kind
+                .and_then(|kind| self.param_index(kind))
+                .map(|i| &self.params[i]);
+            let fits = kind.is_some_and(|kind| kind.options.choices.len() == spec.starts.len())
+                && matches!(holds, LaneKind::Gates | LaneKind::Both);
+            if !fits {
+                return Err("a grid's starting steps are one for each choice of its lanes' kind, on lanes with gates");
+            }
+            let start = kind.and_then(|kind| spec.start((kind.default - kind.min).round() as usize));
+            if (0..pattern.steps).any(|step| Some(default.step(index, step)) != start) {
+                return Err("a lane starts with the steps its kind starts with");
             }
         }
         Ok(())

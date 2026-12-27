@@ -100,6 +100,7 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | [Free places](free-places.md) | None (builds on [ADR-0010](../adr/0010-own-patch-canvas.md)) | Agreed and Implemented |
 | [Generators](generators.md) | None (builds on [ADR-0081](../adr/0081-a-module-does-its-job-once.md)) | Growing Pattern, Melody Chain (a prototype that learns), Scale melody, and Changing melody Implemented, M3; Fugue waits for the Note cycle, M4 |
 | [Instrument lab](instrument-lab.md) | None | Implemented, developer tooling |
+| [Join](join.md) | None (builds on [ADR-0013](../adr/0013-modules-carry-their-own-panel.md)) | Agreed and Implemented |
 | [Living systems](living-systems.md) | None (builds on [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md), [ADR-0037](../adr/0037-finite-inputs-hold-at-the-largest-finite-value.md), and [ADR-0043](../adr/0043-unpatched-means-normalled.md)) | Agreed, M3 |
 | [M1 module ports and parameters](p1-modules.md) | None (builds on [ADR-0007](../adr/0007-polymorphic-signal-model.md)) | Agreed, M1 |
 | [M2 module ports and parameters](p2-modules.md) | None (builds on [ADR-0007](../adr/0007-polymorphic-signal-model.md)) | Random, Chance, Phase reset, Euclidean rhythm, Selector, Phase shift and reverse, Macro, Spectrum Implemented, M2; Gate shaper ([#521](https://github.com/brylie/LoomDSP/issues/521)), Phase warp and mirror ([#576](https://github.com/brylie/LoomDSP/issues/576)) Implemented, M3; Pitch quantiser and Multi-lane sequencer Agreed, M3 |
@@ -124,6 +125,7 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | [Panic](panic.md) | None (builds on [ADR-0001](../adr/0001-lock-free-control-audio-boundary.md) and [ADR-0019](../adr/0019-output-safety-stage.md)) | Agreed, M1 |
 | [Patch library](patch-library.md) | [ADR-0084](../adr/0084-the-patch-library-is-served-as-static-files-from-the-project-site.md), [ADR-0085](../adr/0085-a-patch-credits-where-its-idea-came-from-never-as-author.md), [ADR-0088](../adr/0088-each-module-has-an-icon-in-a-file-of-its-own.md) | Agreed, M3.5 |
 | [Patch metadata](patch-metadata.md) | [ADR-0023](../adr/0023-patch-licences-spdx-and-creative-commons.md) | Implemented, M2; the library browser's filters M3.5 |
+| [Patch upgrades](patch-upgrades.md) | [ADR-0112](../adr/0112-a-patch-counts-its-upgrades.md) | Implemented, 0.2 |
 | [Phaser](phaser.md) | None (builds on [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md), [ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md), and [ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md)) | Agreed, M3 |
 | [Phrase Sequencer](phrase-sequencer.md) | [ADR-0111](../adr/0111-a-note-cycle-plays-one-phrase.md) | Agreed, M3; not built |
 | [Physical instruments](physical-instruments.md) | [ADR-0087](../adr/0087-build-from-published-methods-free-of-known-patents.md) | Outcome, limits, and way of working Agreed, 2026-12-15; the recipes and the architecture are open on purpose. The struck, plucked, shaken, and bowed families are built; the blown ones are not (M4) |

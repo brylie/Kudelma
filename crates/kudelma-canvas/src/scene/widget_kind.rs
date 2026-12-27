@@ -4,6 +4,19 @@
 use super::{NameSide, PartText, WidgetViewKind};
 
 impl WidgetViewKind {
+    /// A select list of the choices `options`, named above, with nothing
+    /// else said or held back.
+    pub fn list(options: &[&str]) -> Self {
+        Self::Select {
+            options: options.iter().map(|&name| name.into()).collect(),
+            icons: Vec::new(),
+            held: &[],
+            app: None,
+            words: super::ListWords::default(),
+            name: NameSide::Above,
+        }
+    }
+
     /// The side its name is on.
     pub fn name_side(&self) -> NameSide {
         match self {
@@ -15,6 +28,25 @@ impl WidgetViewKind {
             | Self::Light { name, .. } => *name,
             _ => NameSide::Above,
         }
+    }
+
+    /// The row of a step grid that this list says the kind of, from 0, if it
+    /// is such a list.
+    pub fn list_lane(&self) -> Option<u8> {
+        match self {
+            Self::Select { words, .. } => words.lane,
+            _ => None,
+        }
+    }
+
+    /// This list as the one that says what row `lane` of a step grid is for,
+    /// if it is one.
+    #[must_use]
+    pub fn in_lane(mut self, lane: Option<u8>) -> Self {
+        if let Self::Select { words, .. } = &mut self {
+            words.lane = lane;
+        }
+        self
     }
 
     /// The same widget with its name on `side`, for a kind that can have it

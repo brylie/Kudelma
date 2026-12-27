@@ -41,7 +41,7 @@ A sighted user beside them sees the same patch drawn small in the map in the can
 | Word | Meaning |
 |---|---|
 | **Patch map** | The plain-data model of one patch level, in two parts. Its **structure** (modules, connections, feedback loops, modulation assignments, which modules are heard, and the signal-flow order) is read by the outline, the map, and the canvas descriptions. Its **geometry** (tile rectangles and the camera's view rectangle) is read only by the map. |
-| **Map** | The visual view of the patch map: the level drawn small, with names and connections and no controls. |
+| **Map** | The visual view of the patch map: the level drawn small, with an icon for each module and its connections, and no names or controls. |
 | **Outline** | The text view of the patch map: rows a keyboard and a screen reader move through. |
 | **Row** | One line of the outline: the summary, the Not heard section, a feedback loop, a module, or one connection of a module. |
 | **Heard** | A module with a path to the audio output, over cables and modulation assignments. Every other module is **not heard**. |
@@ -229,13 +229,13 @@ The keys bind by **physical position**: the two keys to the right of P on a US l
 
 ### Behaviour
 
-The map sits in the bottom-right corner of the canvas, over it, at most 200 by 150 logical pixels and never more than a quarter of the canvas's width or height, in a sunk well so the tiles under it do not show through. It draws the whole level small: every tile as a box in its place on the canvas, with its name, in the tile colour (no family has a colour); one line for each pair of connected modules, coloured by signal type and thicker for stereo; modulation as a dashed line from source to target, and modulation that is off as a dotted line; and a mark on modules in a feedback loop. It draws no controls, ports, or live values. A rectangle shows the part of the level the canvas shows.
+The map sits in the bottom-right corner of the canvas, over it, at most 200 by 150 logical pixels, or 300 by 225 on a crowded level (rule 28), and never more than a quarter of the canvas's width or height, in a sunk well so the tiles under it do not show through. It draws the whole level small: every module as its icon in its tile's place on the canvas, on a small square in the tile colour (no family has a colour), with no name; one line for each pair of connected modules, coloured by signal type and thicker for stereo; modulation as a dashed line from source to target, and modulation that is off as a dotted line; and a mark on modules in a feedback loop. It draws no controls, ports, or live values. A rectangle shows the part of the level the canvas shows.
 
 | Gesture | Result |
 |---|---|
 | Click on the map | Centre the canvas there |
 | Drag the view rectangle | Pan the canvas with it |
-| Click on a module's box | Select it and centre the canvas on it |
+| Click on a module's icon | Select it and centre the canvas on it |
 | Scroll over the map | Zoom the canvas, about the point under the pointer |
 
 | Setting (Preferences, and the View menu's map items) | When the map shows |
@@ -246,12 +246,12 @@ The map sits in the bottom-right corner of the canvas, over it, at most 200 by 1
 
 M on the canvas, with no text field focused, moves through the three settings, and the status line says which one is now set. The setting is per machine ([preferences](preferences.md)), not per patch.
 
-**The map is a sunk well with no outline** (designer, 2026-12-19): the face well's colour, shaded inside its top edge, with its tone setting it apart from the canvas. A module's box is a filled shape in the tile colour with no outline. The view rectangle is a 2 px line in `chrome.text` (`canvas.map.view_edge`, kind Stroke), the one line the map keeps, since it marks what is seen. With increased contrast, the map's edge and each box's edge come back, as a tile's outline does (visual-system.md, Surfaces). *Why:* a line round every part is what makes a panel busy, and the map should read as a calm picture of the patch.
+**The map is a sunk well with no outline** (designer, 2026-12-19): the face well's colour, shaded inside its top edge, with its tone setting it apart from the canvas. A module's square is a filled shape in the tile colour with no outline. The view rectangle is a 2 px line in `chrome.text` (`canvas.map.view_edge`, kind Stroke), the one line the map keeps, since it marks what is seen. With increased contrast, the map's edge and each square's edge come back, as a tile's outline does (visual-system.md, Surfaces). *Why:* a line round every part is what makes a panel busy, and the map should read as a calm picture of the patch.
 
 ### Rules
 
-27. **Boxes are placed as tiles are on the canvas,** not in signal-flow order. *Why:* the map's job is finding your way on the canvas. A sighted user looks for "the filter at the top right", and the map must agree.
-28. **Names on the map are drawn at a readable size or not at all,** from the visual system's text tokens. When a name does not fit its box, it is cut with "…", and when no name fits, boxes are drawn without names. *Why:* the large patch review found an overview with no words useless as a map; a box with a name too small to read is not better.
+27. **Icons are placed as tiles are on the canvas,** not in signal-flow order. *Why:* the map's job is finding your way on the canvas. A sighted user looks for "the filter at the top right", and the map must agree.
+28. **Each module on the map is its icon, with no name** (Brylie, 2026-12-26). It is the icon that a far tile shows, and it follows the set Shape in the same way ([zoom](zoom.md), rule 12). It stands on the middle of the tile's place, on a square of its own size in the tile colour, which keeps the lines off it. The tile's own shape is not drawn. *Why:* the shapes of the tiles crowd the map and hide the lines, and the icon already marks the place. All icons on one map have one size: the largest at which no two of them touch and none runs out of the map, up to 16 px (`canvas.map.icon`). Where that is under 12 px (`canvas.map.icon_clear`), the map takes its larger size, 300 by 225 (`canvas.map.wide_width` and `wide_height`), which makes the icons larger too. *Why:* on a patch of about 100 modules the icons are about 8 px at the usual size, and they cannot be told apart. A patch with fewer modules keeps the small map, which covers less of the canvas. Where the icons are still under 8 px (`canvas.map.icon_least`), the map draws each tile's own shape in the tile colour, and no icon. *Why:* the icons say what is connected to what, and a cut name says less in the same room. One size keeps a small tile as easy to find as a large one. Under 8 px two icons look alike, and icons left out one at a time would look like modules with none.
 29. **The map is one image node in the accessibility tree,** named "Patch map", whose description points to the outline. It has no nodes of its own. *Why:* WCAG 1.1.1 asks for a text alternative for a complex image. The outline is that alternative, and a second set of nodes for the same modules would be read twice.
 30. **Auto shows the map only while it helps.** When the whole level fits in the view, the canvas already is the map. *Why:* a map of what is already on screen takes room and adds nothing; a large patch is where finding your way is hard.
 31. **The map takes the pointer over its own area,** and the canvas gets no pointer events there (ui-layer.md, section 5, rule 1). A tile under the map is reached by panning, or the map is hidden with M. *Why:* the user sees the map on top, so it must take the click.
@@ -299,6 +299,7 @@ M on the canvas, with no text field focused, moves through the three settings, a
 - [x] A test checks that a tile's description and its module row name the same neighbours.
 - [ ] A test checks that a cabled Reverb's tile description holds its neighbours, then its spoken line (M3, built with the Reverb). The Delay's line moved to its face with #951.
 - [x] A test checks that an output port's node has a `controls` relation to every input its cables feed.
+- [x] A test checks that the map draws one icon for each module on the middle of its tile's place and no name, that the icons shrink together until none touch and all give way to the tiles' shapes under 8 px, and that a new Shape swaps the icon (`the_map_draws_icons_at_the_tiles_places`, `icons_shrink_until_they_touch_and_then_all_go`, `a_new_shape_swaps_the_small_maps_icon`).
 - [x] `Ui` harness: a click on the map centres the canvas there, and dragging the view rectangle pans it.
 - [x] `Ui` harness: with the Auto setting, the map shows while the level overflows the view and hides when it fits; M moves through Auto, Always, and Hidden, and the setting is saved in preferences.
 - [x] `Ui` harness: O on the canvas opens the Outline tab and focuses its first row; Ctrl+Tab reaches it; at the top level, Escape returns to the canvas with the tab still open.
@@ -316,7 +317,8 @@ and Escape closes the list. The second list offers the opposite ports on the
 shown level, using the same module and port names as the cable jump list.
 Picking a row connects the two ports, replacing an existing input cable as a
 pointer connection would. A connected input also offers **Disconnect cable**.
-Escape cancels without an edit. Both lists expose their rows and highlight
+**J** offers all the cables two modules could have at once
+([join](join.md)). Escape cancels without an edit. Both lists expose their rows and highlight
 to a screen reader. Connect, replace, and disconnect each use one undo step.
 
 - [x] The headless editor adds two modules, connects them, edits a knob,

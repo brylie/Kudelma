@@ -358,7 +358,7 @@ pub(super) fn first_step(view: &GridView, origin: Point, style: &Style) -> Vec<S
 
 /// The root's bar, outside the cell `root` of the ring grid `view` at
 /// `origin`: past the playing strip, so it never moves when the root plays.
-pub(super) fn root_bar(view: &GridView, origin: Point, root: usize, style: &Style) -> ArcShape {
+pub(super) fn root_bar(view: &GridView, origin: Point, root: usize, colour: Color, style: &Style) -> ArcShape {
     let controls = &style.canvas.controls;
     let cell = view.sector(origin, 0, root, controls.cell_inset);
     let [width, height] = controls.root_bar;
@@ -368,7 +368,7 @@ pub(super) fn root_bar(view: &GridView, origin: Point, root: usize, style: &Styl
         outer: inner + height,
         ..cell
     };
-    bar.narrow(width).fill(style.surfaces.text_dim)
+    bar.narrow(width).fill(colour)
 }
 
 /// The playing step's mark on `cell`: a strip along its outer edge, then the

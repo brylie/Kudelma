@@ -4,6 +4,7 @@
 //! the pulse that goes through (Counting pulses).
 
 use super::FaceReadings;
+use kudelma_canvas::bar::span::{self, SpanNow};
 use kudelma_canvas::{BarLive, BarPicture, FacePicture, FaceValue, HandlePlace, HandleStop, bar};
 use kudelma_core::{BarDraw, FaceDraw, FaceSpec, ModuleDescriptor, ModuleId, Node};
 
@@ -47,6 +48,9 @@ fn handles(
     node: &Node,
     picture: &BarPicture,
 ) -> (Vec<HandlePlace>, Vec<Vec<HandleStop>>) {
+    if let FaceDraw::Bar(BarDraw::Span { bars, .. }) = face.draws {
+        return span_handles(d, face, node, bars);
+    }
     let FaceDraw::Bar(BarDraw::Steps { fires, .. }) = face.draws else {
         return Default::default();
     };
@@ -70,10 +74,31 @@ fn handles(
         .unzip()
 }
 
+/// The handle for the number of bars, at the end of a span's first box, with
+/// a stop for each number that has a box for each bar.
+fn span_handles(
+    d: &ModuleDescriptor,
+    face: &FaceSpec,
+    node: &Node,
+    bars: &str,
+) -> (Vec<HandlePlace>, Vec<Vec<HandleStop>>) {
+    let Some(layout) = super::own_layout(d, face, &node.params) else {
+        return Default::default();
+    };
+    let end = |bars| span::first_end(&layout, bars, &kudelma_style::DARK);
+    let place = end(steps_of(node, bars));
+    let stops = if place.shown {
+        super::stops(node, bars, (1..=span::MOST).map(end))
+    } else {
+        Vec::new()
+    };
+    (vec![place], vec![stops])
+}
+
 /// How many cells the face draws: the beats of the bar, or the steps.
 pub(crate) fn beats(face: &FaceSpec, node: &Node) -> usize {
     match face.draws {
-        FaceDraw::Bar(BarDraw::Steps { steps, .. }) => steps_of(node, steps),
+        FaceDraw::Bar(BarDraw::Steps { steps, .. } | BarDraw::Span { bars: steps, .. }) => steps_of(node, steps),
         _ => signature(node).numerator.max(1) as usize,
     }
 }
@@ -107,6 +132,15 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
                 format!("{n} steps.")
             });
             BarPicture::steps(n)
+        }
+        FaceDraw::Bar(BarDraw::Span { bars, .. }) => {
+            let n = steps_of(node, bars);
+            parts.push(if n == 1 {
+                "1 bar.".to_string()
+            } else {
+                format!("{n} bars.")
+            });
+            BarPicture::span(n)
         }
         _ => {
             let signature = signature(node);
@@ -156,6 +190,13 @@ pub(crate) fn live(id: ModuleId, widget: usize, face: &FaceSpec, node: &Node, re
             }
             return live;
         }
+        FaceDraw::Bar(BarDraw::Span {
+            place, now, running, ..
+        }) => {
+            let read = |name| read(id, widget, face, name, readings);
+            let bars = beats(face, node);
+            return span_live([read(place), read(now), read(running)], bars, readings.reduced);
+        }
         _ => return BarLive::default(),
     };
     let beats = signature(node).numerator.max(1) as usize;
@@ -177,7 +218,45 @@ pub(crate) fn live(id: ModuleId, widget: usize, face: &FaceSpec, node: &Node, re
         fill,
         running,
         whole: readings.reduced,
-        step: 0,
+        ..BarLive::default()
+    }
+}
+
+/// Where a span is, for the overlay, from how many bars have played, how many
+/// it has, and whether the transport runs; `set` is how many boxes the row
+/// has. A place past them stands in the last box while the words keep the
+/// exact bar. With motion reduced a bar that plays is filled whole, so the
+/// row changes only from bar to bar.
+fn span_live([place, now, running]: [Option<f32>; 3], set: usize, reduced: bool) -> BarLive {
+    let count = now.map_or(set, |now| now.round().max(1.0) as usize);
+    let running = running.is_some_and(|value| value >= 0.5);
+    let place = place.unwrap_or(0.0);
+    let still = |span| BarLive {
+        bar: 1,
+        running,
+        count,
+        span,
+        ..BarLive::default()
+    };
+    if place == BarDraw::WAITS {
+        return still(SpanNow::Waits);
+    }
+    if place == BarDraw::DONE {
+        return still(SpanNow::Done);
+    }
+    let place = place.max(0.0);
+    let bar = (place.floor() as usize).min(count - 1);
+    let past = bar >= set;
+    BarLive {
+        bar: bar as u32 + 1,
+        beat: bar.min(set.max(1) - 1),
+        fill: if past || (reduced && running) {
+            1.0
+        } else {
+            (place - bar as f32).clamp(0.0, 1.0)
+        },
+        whole: reduced && running,
+        ..still(SpanNow::Plays)
     }
 }
 
@@ -197,6 +276,7 @@ fn steps_live(step: Option<f32>, steps: usize) -> BarLive {
         running: true,
         whole: true,
         step,
+        ..BarLive::default()
     }
 }
 
@@ -205,6 +285,9 @@ fn steps_live(step: Option<f32>, steps: usize) -> BarLive {
 /// count, "Step 3." (Counting steps), and for pulses "Pulse 3 of 4.",
 /// "Pulse 7." past the set count, or "Waiting for a clock." The still words say which one goes through.
 pub(crate) fn live_words(face: &FaceSpec, live: &BarLive, beats: usize) -> String {
+    if matches!(face.draws, FaceDraw::Bar(BarDraw::Span { .. })) {
+        return format!("{}.", span::words(live));
+    }
     let beat = live.beat + 1;
     if matches!(face.draws, FaceDraw::Bar(BarDraw::Steps { fires: Some(_), .. })) {
         return match live.step {

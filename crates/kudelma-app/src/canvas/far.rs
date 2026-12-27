@@ -91,12 +91,13 @@ impl App {
         }
     }
 
-    /// Shows each icon as its module and its choice are set now. Modulation
-    /// of the choice swaps nothing. A choice that nothing moves any more says
-    /// no live one.
+    /// Shows each icon as its module and its choice are set now, on the
+    /// small map too. Modulation of the choice swaps nothing. A choice that
+    /// nothing moves any more says no live one.
     pub(crate) fn swap_icons(&mut self) {
         let mut swapped = false;
         let session = &mut self.session;
+        session.patch_map.swap_icons(&session.controller, &session.hierarchy);
         for (&id, tile) in &mut session.far.tiles.tiles {
             let (choice, icon) = drawn(TileIcon::now(&session.controller, &session.hierarchy, id));
             if (choice, icon) != (tile.choice, tile.icon) {

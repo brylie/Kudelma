@@ -43,6 +43,9 @@ pub enum CanvasEvent {
     /// The canvas went to the far steps (true) or back to working tiles
     /// (false): the app says so once (zoom.md, rule 20).
     Far(bool),
+    /// The suggestion to join two modules showed, went, or was taken
+    /// (join.md).
+    Join(JoinEvent),
     /// Replace the selection.
     Select(Vec<u32>),
     /// Tab selected one tile in reading order.
@@ -806,6 +809,15 @@ pub enum GridEdit {
         /// The lane.
         lane: usize,
     },
+    /// The root of a keys grid moves to a note, and no note goes on or off
+    /// (panel-widgets.md, Step grid, Layouts, Marks on a key). It sets the
+    /// parameter that holds the root, not the pattern.
+    Root {
+        /// The lane.
+        lane: usize,
+        /// The note.
+        step: usize,
+    },
 }
 
 impl GridEdit {
@@ -816,7 +828,8 @@ impl GridEdit {
             | Self::Value { lane, .. }
             | Self::Draw { lane, .. }
             | Self::Reset { lane, .. }
-            | Self::ResetAll { lane } => *lane,
+            | Self::ResetAll { lane }
+            | Self::Root { lane, .. } => *lane,
         }
     }
 
@@ -830,7 +843,8 @@ impl GridEdit {
             | Self::Value { lane, .. }
             | Self::Draw { lane, .. }
             | Self::Reset { lane, .. }
-            | Self::ResetAll { lane } => {
+            | Self::ResetAll { lane }
+            | Self::Root { lane, .. } => {
                 *lane = to;
             }
         }
