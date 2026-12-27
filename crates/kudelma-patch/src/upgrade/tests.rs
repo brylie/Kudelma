@@ -169,6 +169,54 @@ fn a_setting_goes_with_all_that_named_it() {
     );
 }
 
+/// Copies of a sub-patch that play a setting with different values are found,
+/// also through a second sub-patch and a slot. A copy with no value plays the
+/// one inside, and a sub-patch that does not show the setting hides it.
+#[test]
+fn copies_that_play_different_values_are_found() {
+    let differs = |modules: &str, outer: &str| {
+        let step = Step {
+            kind: KIND,
+            title: "Phase Bend",
+            change: |module| {
+                let differs = module.differs("amount");
+                module.set("probe", if differs { 1.0 } else { 0.0 });
+            },
+        };
+        let mut patch = patch(&format!(
+            "subpatches: {{\"voice\": SubPatch(modules: [(id: 7, kind: \"{KIND}\", params: {{\"amount\": 0.1}})], \
+             exposed: [(name: \"Bend\", module: 7, param: \"amount\")]), \
+             \"outer\": SubPatch(modules: [{outer}], exposed: [(name: \"Far\", module: 3, param: \"Bend\")])}}, \
+             modules: [{modules}]"
+        ));
+        run_steps(&mut patch, &[step]);
+        patch.subpatches["voice"].modules[0].params.get("probe").cloned() == number(1.0)
+    };
+    let copy = |id: u32, of: &str, params: &str| {
+        format!("(id: {id}, kind: \"core.struct.subpatch@1\", subpatch: Some(\"{of}\"), params: {{{params}}}), ")
+    };
+    let voice = |id, params| copy(id, "voice", params);
+    let two = |a, b| differs(&(voice(1, a) + &voice(2, b)), "");
+    assert!(!differs(&voice(1, "\"Bend\": 0.3"), ""), "one copy");
+    assert!(two("\"Bend\": 0.3", "\"Bend\": 0.7"));
+    assert!(!two("\"Bend\": 0.3", "\"Bend\": 0.3"));
+    assert!(two("\"Bend\": 0.3", ""), "the second plays 0.1");
+    assert!(!two("\"Bend\": 0.1", ""), "both play 0.1");
+
+    let nested = |a, b, inside| differs(&(copy(1, "outer", a) + &copy(2, "outer", b)), &voice(3, inside));
+    assert!(nested("\"Far\": 0.3", "", "\"Bend\": 0.7"));
+    assert!(!nested("\"Far\": 0.7", "", "\"Bend\": 0.7"));
+    assert!(!nested("", "", "\"Bend\": 0.7"));
+    let hidden = |other| differs(&copy(1, "outer", ""), &(voice(3, "\"Bend\": 0.7") + &voice(4, other)));
+    assert!(hidden("\"Bend\": 0.2"), "two copies inside");
+    assert!(!hidden("\"Bend\": 0.7"));
+
+    let slot = "(id: 5, kind: \"core.struct.slot@1\", slot: Some((role: \"core.role.filter@1\", \
+                held: {SubPatch(\"voice\"): (params: {\"Bend\": 0.4})})))";
+    assert!(differs(&(voice(1, "\"Bend\": 0.3") + slot), ""), "a slot holds a copy");
+    assert!(!differs(&(voice(1, "\"Bend\": 0.4") + slot), ""));
+}
+
 /// An assignment that is off, or has no depth, moves nothing.
 #[test]
 fn an_assignment_that_is_off_moves_nothing() {
@@ -222,7 +270,14 @@ fn a_sub_patch_in_itself_ends() {
     itself.subpatch = Some("voice".to_string());
     voice.modules.push(itself);
     voice.modules[0].data.clear();
-    run_steps(&mut patch, &[BEND]);
+    let look = Step {
+        change: |module| {
+            module.differs("amount");
+            bend(module);
+        },
+        ..BEND
+    };
+    run_steps(&mut patch, &[look]);
 }
 
 /// The words the player reads: the update, then what is different, three at

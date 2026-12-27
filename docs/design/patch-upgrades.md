@@ -45,6 +45,8 @@ A step sees one module, and names a setting by the module's own name. That cover
 
 When a step gives a setting a new value, what moves it stays. A range that does not hold the new value goes. When a step takes a setting out, all that moved it or showed it goes too.
 
+A sub-patch can be used more than once, and its copies share the data of the modules in it. When copies play a setting with different values, a step can ask for that. It then leaves each copy's value as it is, and the player is told.
+
 ### What the player is told
 
 - **A patch that no step changes** says nothing. It opens as saved. *Why:* most patches use none of the modules that changed, and a message about nothing would be noise.
@@ -76,6 +78,7 @@ The first save of an updated patch into its own file keeps the older file beside
 - [x] A patch without the field gets every step once, and one with the full count gets none (`upgrade/tests.rs`: `a_patch_gets_the_steps_it_has_not_had`).
 - [x] A patch that no step changes says nothing (`a_patch_that_no_step_changes_is_not_updated`).
 - [x] A step finds a value on a sub-patch and in a slot, and takes a setting out at every level (`the_outermost_value_plays`, `a_setting_goes_with_all_that_named_it`, `a_part_that_a_slot_holds_is_changed`).
+- [x] A step can tell that copies of a sub-patch play a setting with different values, also through nested sub-patches and slots (`copies_that_play_different_values_are_found`).
 - [x] An updated patch counts as changed and says why (`file_commands/tests.rs`: `an_updated_patch_is_unsaved_and_says_why`).
 - [x] Only an update that lost something is a warning (`file_commands/tests.rs`: `only_an_update_that_lost_something_is_a_warning`, `a_load_says_an_update_that_lost_nothing_as_info`).
 - [x] The longest message can be read in full on hover in the smallest window, and a screen reader hears all of it (`stats_bar/tests.rs`: `a_long_update_message_can_be_read_in_full`).

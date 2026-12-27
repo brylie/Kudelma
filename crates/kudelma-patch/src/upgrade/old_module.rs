@@ -120,13 +120,45 @@ impl<'a> OldModule<'a> {
 
     /// The value that setting `name` plays with, or `None` when the file has
     /// none, so it is the default of the old module. A step knows that
-    /// default itself, as the present module may have another.
+    /// default itself, as the present module may have another. A sub-patch can
+    /// be used more than once: see [`OldModule::differs`].
     pub(crate) fn value(&self, name: &str) -> Option<SavedValue> {
         // The outermost value is the one that plays.
         let places = self.places_of(name).into_iter().rev();
         places
             .filter_map(|setting| self.values(&setting.at)?.params.get(&setting.name).cloned())
             .next()
+    }
+
+    /// Whether copies of the module play setting `name` with different values,
+    /// as when a sub-patch that shows it is used twice. The copies share the
+    /// module's data, so a step cannot turn their values into data and keep
+    /// each one's sound. A copy with no value of its own plays the one further
+    /// in, and a default counts as a value.
+    pub(crate) fn differs(&self, name: &str) -> bool {
+        let mut played: Option<Option<SavedValue>> = None;
+        // Each place outwards, with the value that plays without its own. The
+        // same pair is looked at once, however many ways lead to it.
+        let mut found = vec![(self.own(name), None)];
+        let mut next = 0;
+        while let Some((setting, inner)) = found.get(next).cloned() {
+            next += 1;
+            let own = self
+                .values(&setting.at)
+                .and_then(|values| values.params.get(&setting.name).cloned());
+            let value = own.or(inner);
+            let around = self.around(&setting);
+            if around.is_empty() && *played.get_or_insert_with(|| value.clone()) != value {
+                return true;
+            }
+            for outer in around {
+                let pair = (outer, value.clone());
+                if !found.contains(&pair) {
+                    found.push(pair);
+                }
+            }
+        }
+        false
     }
 
     /// Whether something in the patch moves setting `name`: an assignment
@@ -233,42 +265,56 @@ impl<'a> OldModule<'a> {
     /// Every place of setting `name`: the module's own first, then those of
     /// the slots and sub-patches around it, outwards.
     fn places_of(&self, name: &str) -> Vec<Setting> {
-        let mut found = vec![Setting {
-            at: self.place.clone(),
-            name: name.to_string(),
-        }];
+        let mut found = vec![self.own(name)];
         let mut next = 0;
         while let Some(setting) = found.get(next).cloned() {
             next += 1;
-            let shown: Vec<&str> = self.shown_by(&setting).map(|exposed| exposed.name.as_str()).collect();
-            for (level, module) in modules(self.patch) {
-                let slot = module.slot.as_ref();
-                let is_part = setting.at.held.is_none()
-                    && level == setting.at.level.as_ref()
-                    && slot.is_some_and(|slot| slot.part == Some(setting.at.module));
-                let around = |key: &String| {
-                    let part = PartKey::SubPatch(key.clone());
-                    let held = slot.is_some_and(|slot| slot.held.contains_key(&part));
-                    let own = (module.subpatch.as_ref() == Some(key)).then_some(None);
-                    own.into_iter().chain(held.then_some(Some(part)))
-                };
-                let around = setting.at.level.iter().flat_map(around);
-                let by_shown = around.flat_map(|held| shown.iter().map(move |name| (held.clone(), *name)));
-                let by_slot = is_part.then_some((None, setting.name.as_str()));
-                for (held, name) in by_slot.into_iter().chain(by_shown) {
-                    let outer = Setting {
-                        at: Place {
-                            level: level.cloned(),
-                            module: module.id,
-                            held,
-                        },
-                        name: name.to_string(),
-                    };
-                    // A file made by hand can hold a sub-patch in itself.
-                    if !found.contains(&outer) {
-                        found.push(outer);
-                    }
+            for outer in self.around(&setting) {
+                // A file made by hand can hold a sub-patch in itself.
+                if !found.contains(&outer) {
+                    found.push(outer);
                 }
+            }
+        }
+        found
+    }
+
+    /// Setting `name` on the module itself.
+    fn own(&self, name: &str) -> Setting {
+        Setting {
+            at: self.place.clone(),
+            name: name.to_string(),
+        }
+    }
+
+    /// `setting` one step further out: on the slot that plays its module, and on
+    /// each sub-patch, or slot that holds one, that shows it.
+    fn around(&self, setting: &Setting) -> Vec<Setting> {
+        let shown: Vec<&str> = self.shown_by(setting).map(|exposed| exposed.name.as_str()).collect();
+        let mut found = Vec::new();
+        for (level, module) in modules(self.patch) {
+            let slot = module.slot.as_ref();
+            let is_part = setting.at.held.is_none()
+                && level == setting.at.level.as_ref()
+                && slot.is_some_and(|slot| slot.part == Some(setting.at.module));
+            let around = |key: &String| {
+                let part = PartKey::SubPatch(key.clone());
+                let held = slot.is_some_and(|slot| slot.held.contains_key(&part));
+                let own = (module.subpatch.as_ref() == Some(key)).then_some(None);
+                own.into_iter().chain(held.then_some(Some(part)))
+            };
+            let around = setting.at.level.iter().flat_map(around);
+            let by_shown = around.flat_map(|held| shown.iter().map(move |name| (held.clone(), *name)));
+            let by_slot = is_part.then_some((None, setting.name.as_str()));
+            for (held, name) in by_slot.into_iter().chain(by_shown) {
+                found.push(Setting {
+                    at: Place {
+                        level: level.cloned(),
+                        module: module.id,
+                        held,
+                    },
+                    name: name.to_string(),
+                });
             }
         }
         found
