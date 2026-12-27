@@ -28,6 +28,10 @@ const SIXTY_FOURTHS: f32 = 16.0;
 /// the whole travel gives a round number.
 const PARTS: f32 = 1e4;
 
+/// The greatest start or length that can be typed, in quarter notes. It is far
+/// past the longest loop, and a start is still exact as text.
+const LATEST_TYPED: f32 = 10_000.0;
+
 /// One of the number fields.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Field {
@@ -145,12 +149,16 @@ impl Field {
         })
     }
 
-    /// Its least and its greatest value.
-    fn range(self, phrase: &Phrase) -> (f32, f32) {
+    /// The least and the greatest value of its travel. A note past the longest
+    /// loop has its own place as the greatest.
+    fn range(self, phrase: &Phrase, view: &View) -> (f32, f32) {
         match self {
             Self::Loop => (1.0, phrase.most as f32),
             Self::Note => (LOWEST, HIGHEST),
-            Self::Start | Self::Length => (0.0, phrase.most as f32 * phrase.bar()),
+            Self::Start | Self::Length => {
+                let now = self.value(phrase, view).unwrap_or_default();
+                (0.0, now.max(phrase.most as f32 * phrase.bar()))
+            }
             Self::Velocity => (0.0, 1.0),
         }
     }
@@ -193,7 +201,13 @@ impl Field {
             Self::Length => read_length(text, phrase.beat()),
             Self::Velocity => number(text.trim_end_matches('%')).map(|percent| percent / 100.0),
         };
-        let (least, most) = self.range(phrase);
+        let (least, most) = match self {
+            Self::Loop => (1.0, phrase.most as f32),
+            Self::Note => (LOWEST, HIGHEST),
+            // As a drag and the keys, which stop at no loop's end.
+            Self::Start | Self::Length => (0.0, LATEST_TYPED),
+            Self::Velocity => (0.0, 1.0),
+        };
         value.filter(|value| (least..=most).contains(value))
     }
 
@@ -370,7 +384,7 @@ impl App {
         let phrase = self.phrase()?;
         let view = &self.session.dock.notes;
         let value = field.value(&phrase, view)?;
-        let (least, most) = field.range(&phrase);
+        let (least, most) = field.range(&phrase, view);
         let (step, page, fine) = field.steps(&phrase, view);
         let draft = view.draft.as_ref().filter(|(of, _)| *of == field);
         Some(Model {
@@ -431,7 +445,7 @@ impl App {
     /// Moves `field` to `position` of its travel, from 0 to 1. The changes until
     /// the drag or the group of keys ends are one undo step.
     pub(super) fn slide_field(&mut self, phrase: &Phrase, field: Field, position: f32) {
-        let (least, most) = field.range(phrase);
+        let (least, most) = field.range(phrase, &self.session.dock.notes);
         let value = field.rounded(least + position * (most - least));
         let view = &mut self.session.dock.notes;
         if field == Field::Loop {

@@ -996,6 +996,7 @@ impl Message {
                 };
                 from(field, InputOwner::Chooser)
             }
+            Self::Dock(message) => from(message.is_typing(), InputOwner::Canvas),
             // No other message comes from a view's text field.
             _ => None,
         }
@@ -1087,6 +1088,8 @@ impl Message {
                     | CanvasEvent::AssignCancel
                     | CanvasEvent::ExposeCancel { .. }
             ),
+            // And so do the drags in the dock.
+            Self::Dock(message) => message.ends_a_gesture(),
             // A close asks over the browser, and Cancel returns to it: rows
             // read meanwhile must not go missing.
             Self::Patches(message) => matches!(message, patches::Message::Found { .. }),
@@ -1095,7 +1098,6 @@ impl Message {
             | Self::AudioData(audio_data::Message::Table { .. })
             | Self::AudioData(audio_data::Message::FrameLength { .. })
             | Self::Tuning(_)
-            | Self::Dock(_)
             | Self::MidiGhosts
             | Self::OpenBrowser
             | Self::CablePort { .. }

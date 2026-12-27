@@ -47,6 +47,7 @@ fn fill_what_goes_with_the_patch(app: &mut App, added: kudelma_core::ModuleId) {
     app.session.seen.canvas.full_traces = false;
     app.session.seen.canvas.displays.push(added.0);
     app.session.selection.insert(added.0);
+    app.session.dock.shown = Some(added.0);
     app.session.engine.holding = true;
     app.session.patch_info.tag_draft = "draft".to_string();
     app.drops.push("dropped.ron".into());

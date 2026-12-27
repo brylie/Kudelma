@@ -79,8 +79,9 @@ pub(super) struct Pointer {
     over: Option<Point>,
 }
 
-/// What is under `at`: a note and whether its end is, the last drawn first.
-fn under(phrase: &Phrase, layout: &Layout, at: Point) -> Option<(usize, bool)> {
+/// What is under `at`: a note and whether its end is, the last drawn first, so
+/// a selected one before the others.
+fn under(phrase: &Phrase, view: &super::View, layout: &Layout, at: Point) -> Option<(usize, bool)> {
     let hit = |note: &Note| {
         let rect = layout.note(note);
         let shows = layout.out_of_view(rect).is_none();
@@ -90,8 +91,12 @@ fn under(phrase: &Phrase, layout: &Layout, at: Point) -> Option<(usize, bool)> {
             at.x > rect.x + rect.width - end
         })
     };
-    let notes = phrase.notes().iter().enumerate().rev();
-    notes
+    let of = |chosen: bool| {
+        let notes = phrase.notes().iter().enumerate().rev();
+        notes.filter(move |(index, _)| view.selected.contains(index) == chosen)
+    };
+    of(true)
+        .chain(of(false))
         .filter(|_| layout.notes.contains(at))
         .find_map(|(index, note)| Some((index, hit(note)?)))
 }
@@ -170,7 +175,7 @@ impl Pointer {
             return Cursor::Default;
         };
         let layout = Layout::new(&app.session.dock.notes, moment.bounds);
-        match under(&phrase, &layout, at) {
+        match under(&phrase, &app.session.dock.notes, &layout, at) {
             Some((_, true)) => Cursor::ResizeHorizontal,
             Some((_, false)) => Cursor::Grab,
             None if at_end(&phrase, &layout, at) => Cursor::ResizeHorizontal,
@@ -236,7 +241,7 @@ impl Pointer {
         out: &mut Out<'_, crate::Message>,
     ) -> Used {
         let selected = &app.session.dock.notes.selected;
-        if under(phrase, layout, at).is_none() && at_end(phrase, layout, at) {
+        if under(phrase, &app.session.dock.notes, layout, at).is_none() && at_end(phrase, layout, at) {
             self.clicked = None;
             self.drag = Some(Drag::new(Doing::End(phrase.bars, phrase.bars), at));
             return Used::Capture;
@@ -248,7 +253,7 @@ impl Pointer {
             return Used::Yes;
         }
         send(out, Message::Below(false));
-        let hit = under(phrase, layout, at);
+        let hit = under(phrase, &app.session.dock.notes, layout, at);
         let before = self.clicked.take();
         let doing = match hit {
             Some((note, _)) if moment.modifiers.shift => {

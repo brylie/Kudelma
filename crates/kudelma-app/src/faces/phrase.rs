@@ -63,12 +63,30 @@ pub(crate) fn bars(draw: &PhraseDraw, node: &Node) -> Option<u32> {
     Some(spec.clamp(node.params[length]).max(1.0) as u32)
 }
 
-/// Where the next note at the pitch of `note` starts, in quarter notes.
-fn next_start(notes: &[Note], note: &Note) -> Option<f32> {
-    let later = notes
-        .iter()
-        .filter(|other| other.pitch == note.pitch && other.start > note.start);
-    later.map(|other| other.start).reduce(f32::min)
+/// For each note, where the next one at its pitch starts, in quarter notes.
+fn next_starts(notes: &[Note]) -> Vec<Option<f32>> {
+    // Adding 0 makes -0 the same pitch as 0.
+    let place = |at: &usize| (notes[*at].pitch + 0.0, notes[*at].start);
+    let mut order: Vec<usize> = (0..notes.len()).collect();
+    // The last of each pitch first, so the one before in the list is the next.
+    order.sort_by(|a, b| {
+        let (a, b) = (place(a), place(b));
+        a.0.total_cmp(&b.0).then(b.1.total_cmp(&a.1))
+    });
+    let mut starts = vec![None; notes.len()];
+    let mut before: Option<(&Note, Option<f32>)> = None;
+    for at in order {
+        let note = &notes[at];
+        let next = match before {
+            Some((other, _)) if other.pitch != note.pitch => None,
+            Some((other, _)) if other.start > note.start => Some(other.start),
+            Some((_, next)) => next,
+            None => None,
+        };
+        starts[at] = next;
+        before = Some((note, next));
+    }
+    starts
 }
 
 /// The notes of `node` that can sound, over `bars` bars at `tempo`, fitted to
@@ -91,6 +109,7 @@ fn picture(draw: &PhraseDraw, node: &Node, bars: u32, tempo: Tempo) -> PhrasePic
         };
     };
     let span = high - low;
+    let next = next_starts(notes);
     let name = |pitch: f32| kudelma_core::note_text(pitch);
     PhrasePicture {
         notes: heard()
@@ -98,7 +117,7 @@ fn picture(draw: &PhraseDraw, node: &Node, bars: u32, tempo: Tempo) -> PhrasePic
                 index,
                 from: note.start / beats,
                 to: ((note.start + note.length) / beats).min(1.0),
-                next: next_start(notes, note).map(|start| start / beats),
+                next: next[index].map(|start| start / beats),
                 // One pitch stands in the middle.
                 y: if span > 0.0 { (note.pitch - low) / span } else { 0.5 },
             })

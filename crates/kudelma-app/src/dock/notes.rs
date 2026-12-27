@@ -123,12 +123,13 @@ impl View {
     /// false.
     fn follow(&mut self, was: &[Note], now: &[Note]) -> bool {
         // An undo of a change to the selected notes leaves each at its place.
+        // This is for notes that are nowhere as they were.
         let stays = |(at, (was, now)): (usize, (&Note, &Note))| {
             was == now || self.selected.contains(&at) || (was.pitch, was.start) == (now.pitch, now.start)
         };
-        if was.len() == now.len() && was.iter().zip(now).enumerate().all(stays) {
-            return true;
-        }
+        let stay = was.len() == now.len() && was.iter().zip(now).enumerate().all(stays);
+        // A note that did not change keeps its place from another one like it.
+        let taken = |to: usize| was.len() == now.len() && was.get(to) == now.get(to);
         let mut places = BTreeMap::new();
         for at in self.selected.iter().copied().chain(self.at) {
             if places.contains_key(&at) {
@@ -137,9 +138,12 @@ impl View {
             // Its own place is first, and no two go to one place.
             let to = std::iter::once(at).chain(0..now.len()).find(|to| {
                 let same = now.get(*to).is_some_and(|note| was.get(at) == Some(note));
-                same && !places.values().any(|taken| taken == to)
+                same && (*to == at || !taken(*to)) && !places.values().any(|place| place == to)
             });
             let Some(to) = to else {
+                if stay {
+                    return true;
+                }
                 self.selected.clear();
                 self.at = None;
                 self.held = false;
@@ -331,9 +335,18 @@ impl Editor for NoteEditor {
 
     fn focus(&mut self, app: &App, rest: &[IdKey], out: &mut Out<'_, crate::Message>) -> bool {
         let count = app.phrase().map_or(0, |phrase| phrase.notes().len());
-        let Some(note) = (0..count).find(|note| words::path(*note) == rest) else {
+        let of = |below: bool| (0..count).map(move |note| (note, below));
+        let path = |(note, below): &(usize, bool)| {
+            if *below {
+                words::bar_path(*note)
+            } else {
+                words::path(*note)
+            }
+        };
+        let Some((note, below)) = of(false).chain(of(true)).find(|part| path(part) == rest) else {
             return false;
         };
+        send(out, Message::Below(below));
         send(
             out,
             Message::Select {
@@ -465,6 +478,11 @@ impl App {
     /// After an update: the places the editor holds go with their notes, however
     /// the phrase changed: by an undo, a drag given up, or from outside.
     pub(crate) fn follow_the_notes(&mut self) {
+        // A result, such as a refusal, keeps the line until the keys go on.
+        let hinted = self.alerts.canvas_hint.is_some() || self.alerts.says_held_note();
+        if !(self.notes_have_focus() && self.session.dock.notes.held) {
+            self.alerts.set_held_note(String::new());
+        }
         let Some(phrase) = self.phrase() else { return };
         let view = &mut self.session.dock.notes;
         let was = view.known.replace(phrase.notes.clone());
@@ -472,8 +490,18 @@ impl App {
         if !all {
             self.leave_note_fields();
         }
-        if self.notes_have_focus() {
+        if hinted && self.notes_have_focus() {
             self.hint_at_the_pane();
+        }
+    }
+
+    /// Says what a key did. While the keys hold a note the line says that, and a
+    /// screen reader hears `words`.
+    fn say_in_notes(&mut self, words: String) {
+        if self.notes_hint() == CanvasHint::HeldNote {
+            self.alerts.announce_as(self.alerts.held_note().to_string(), words);
+        } else {
+            self.alerts.announce(words);
         }
     }
 
@@ -557,8 +585,7 @@ impl App {
             Message::Hold(held) => {
                 self.arrow_event(ArrowEvent::End);
                 self.session.dock.notes.held = held;
-                self.alerts.announce(if held { words::HELD } else { words::LET_GO });
-                self.hint_at_the_pane();
+                self.say_in_notes(if held { words::HELD } else { words::LET_GO }.to_string());
             }
             Message::Add => self.add_note(&phrase),
             Message::Remove => self.remove_notes(&phrase),
@@ -688,7 +715,7 @@ impl App {
                 Nudge::Velocity { .. } => words::velocity(note),
                 _ => words::moved(note, phrase.bar(), phrase.beat()),
             };
-            self.alerts.announce(said);
+            self.say_in_notes(said);
         }
     }
 
@@ -712,7 +739,7 @@ impl App {
         view.selected = BTreeSet::from([at]);
         view.held = true;
         self.show_note();
-        self.alerts.announce(words::note(&added, phrase.bar(), phrase.beat()));
+        self.say_in_notes(words::note(&added, phrase.bar(), phrase.beat()));
         self.hear(phrase, Some(added));
     }
 
@@ -747,7 +774,8 @@ impl App {
             };
         };
         let name = kudelma_core::note_text(note.pitch);
-        self.alerts.held_note = format!("Holding {name}. Arrows move it, Enter lets go");
+        self.alerts
+            .set_held_note(format!("Holding {name}. Arrows move it, Enter lets go"));
         CanvasHint::HeldNote
     }
 

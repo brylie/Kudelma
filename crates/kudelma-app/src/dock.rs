@@ -129,6 +129,28 @@ pub(crate) enum Message {
     Notes(notes::Message),
 }
 
+impl Message {
+    /// From a number field that is typed in.
+    pub(crate) fn is_typing(&self) -> bool {
+        use notes::Message as M;
+        matches!(self, Self::Notes(M::Open(..) | M::Type(..) | M::Enter))
+    }
+
+    /// Ends or gives back a drag, or the step of a key: a question that opens in
+    /// the middle of one must not leave it half done.
+    pub(crate) fn ends_a_gesture(&self) -> bool {
+        use notes::Message as M;
+        match self {
+            Self::Height(_) | Self::HeightSet => true,
+            Self::Notes(message) => matches!(
+                message,
+                M::Cancel | M::Release | M::Bars { first: false, .. } | M::BarsDone | M::SlideDone | M::KeyUp
+            ),
+            _ => false,
+        }
+    }
+}
+
 /// What the dock shows of the open patch.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct Dock {

@@ -191,3 +191,20 @@ fn the_row_says_how_many_notes_are_selected() {
     let _ = ui.redraw();
     assert!(says(&mut ui));
 }
+
+/// A note can start past the longest loop, as a drag or a key can put it there,
+/// and a key on its field then goes on from that place.
+#[test]
+fn a_start_past_the_longest_loop_can_be_typed() {
+    let mut ui = opened(vec![note(0.0, 0.0, 1.0)]);
+    type_in(&mut ui, Field::Start, "65.3.1");
+    type_in(&mut ui, Field::Length, "300");
+    assert_eq!(phrase(&ui), [(0.0, 258.0, 300.0)]);
+    ui.focus(&crate::dock::editor_id());
+    type_in(&mut ui, Field::Start, "99999.1.1");
+    assert_eq!(phrase(&ui), [(0.0, 258.0, 300.0)], "far past any loop");
+    tap(&mut ui, Key::Escape, Modifiers::NONE);
+    go_to(&mut ui, Field::Start);
+    tap(&mut ui, Key::Down, Modifiers::NONE);
+    assert_eq!(phrase(&ui), [(0.0, 257.0, 300.0)], "one step back from it");
+}

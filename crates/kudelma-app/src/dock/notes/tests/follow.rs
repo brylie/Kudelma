@@ -3,7 +3,7 @@
 //! (note-editor.md).
 
 use super::fields::{go_to, tap};
-use super::{at, click, drag, phrase, undo, velocities};
+use super::{at, can_undo, click, drag, pause, phrase, undo, velocities};
 use crate::dock::editor_id;
 use crate::dock::notes::fields::Field;
 use crate::dock::tests::{note, opened};
@@ -180,4 +180,104 @@ fn a_change_from_outside_never_moves_the_selection_to_another_note() {
     assert_eq!(place(&ui), (Some(0), [0, 2].into()));
     change_from_outside(&mut ui, vec![c, e]);
     assert_eq!(place(&ui), (None, [].into()), "G4 is gone");
+}
+
+/// Two selected notes that change places keep the keys on their own note.
+#[test]
+fn the_keys_follow_a_note_to_a_place_that_was_selected() {
+    let (c, e, g) = (note(0.0, 0.0, 1.0), note(4.0, 1.0, 1.0), note(7.0, 2.0, 1.0));
+    let mut ui = opened(vec![c, e, g]);
+    ui.app_mut().session.dock.notes.selected = [0, 1].into();
+    ui.app_mut().session.dock.notes.at = Some(0);
+    change_from_outside(&mut ui, vec![e, c, g]);
+    assert_eq!(place(&ui), (Some(1), [0, 1].into()));
+}
+
+/// A note that was moved onto another one like it comes back alone: the
+/// selection does not go to the one that stayed.
+#[test]
+fn an_undo_does_not_take_a_note_that_stayed() {
+    let mut ui = opened(vec![note(0.0, 0.0, 1.0), note(0.0, 1.0, 1.0)]);
+    let (from, to) = (at(&mut ui, 0.4, 0.0), at(&mut ui, 1.4, 0.0));
+    drag(&mut ui, from, to);
+    assert_eq!(phrase(&ui), [(0.0, 1.0, 1.0), (0.0, 1.0, 1.0)]);
+    undo(&mut ui);
+    assert_eq!(phrase(&ui), [(0.0, 0.0, 1.0), (0.0, 1.0, 1.0)]);
+    assert_eq!(place(&ui), (Some(0), [0].into()));
+}
+
+/// A question that opens in the middle of a drag gives the drag up.
+#[test]
+fn a_question_gives_up_a_drag() {
+    let mut ui = opened(vec![note(0.0, 0.0, 1.0)]);
+    let (from, to) = (at(&mut ui, 0.4, 0.0), at(&mut ui, 3.4, 5.0));
+    let _ = ui.move_to(from);
+    let _ = ui.press();
+    let _ = ui.move_to(to);
+    let _ = ui.redraw();
+    assert_eq!(phrase(&ui), [(5.0, 3.0, 1.0)]);
+    ask(&mut ui);
+    let _ = ui.release();
+    assert_eq!(phrase(&ui), [(0.0, 0.0, 1.0)]);
+    assert!(!can_undo(&ui));
+
+    // The dock's edge goes back too.
+    let mut ui = opened(vec![note(0.0, 0.0, 1.0)]);
+    let height = ui.app().dock_height();
+    let edge = ui.box_of(&crate::dock::edge_id()).center();
+    let _ = ui.move_to(edge);
+    let _ = ui.press();
+    let _ = ui.move_to(kudelma_ui_core::Point::new(edge.x, edge.y - 40.0));
+    let _ = ui.redraw();
+    assert_ne!(ui.app().dock_height(), height);
+    ask(&mut ui);
+    let _ = ui.release();
+    assert_eq!(ui.app().dock_height(), height);
+}
+
+/// Opens a question over the window.
+fn ask(ui: &mut Ui) {
+    let question = crate::question::Question::error("A question".to_string());
+    ui.app_mut().overlays.ask(question);
+    let _ = ui.redraw();
+    assert!(ui.app().overlays.question.is_some(), "the question is open");
+}
+
+/// Of two notes on one place the selected one is drawn on top, and a press takes
+/// that one.
+#[test]
+fn a_press_takes_the_selected_note_of_two() {
+    let mut ui = opened(vec![note(0.0, 0.0, 2.0), note(0.0, 1.0, 2.0)]);
+    let alone = at(&mut ui, 0.3, 0.0);
+    click(&mut ui, alone);
+    assert_eq!(place(&ui).0, Some(0));
+    pause(&mut ui);
+    let (both, to) = (at(&mut ui, 1.3, 0.0), at(&mut ui, 1.3, 3.0));
+    drag(&mut ui, both, to);
+    assert_eq!(phrase(&ui), [(3.0, 0.0, 2.0), (0.0, 1.0, 2.0)]);
+}
+
+/// Typing in a field that the probe menu covers changes nothing.
+#[test]
+fn a_field_under_a_menu_changes_nothing() {
+    let mut ui = opened(vec![note(0.0, 0.0, 1.0)]);
+    go_to(&mut ui, Field::Velocity);
+    let out = ui.output(1, "pitch");
+    let _ = ui.move_to(out);
+    for event in [
+        kudelma_ui_core::PointerEvent::Pressed(kudelma_ui_core::PointerButton::Right),
+        kudelma_ui_core::PointerEvent::Released(kudelma_ui_core::PointerButton::Right),
+    ] {
+        ui.step(&[crate::ui_test::Input::pointer(event)]);
+    }
+    let _ = ui.redraw();
+    assert!(ui.app().overlays.probe_menu().is_some(), "the menu is open");
+    ui.send(crate::Message::Dock(crate::dock::Message::Notes(
+        crate::dock::notes::Message::Type(Field::Velocity, "20".into()),
+    )));
+    ui.send(crate::Message::Dock(crate::dock::Message::Notes(
+        crate::dock::notes::Message::Enter,
+    )));
+    let _ = ui.redraw();
+    assert_eq!(velocities(&ui), [70]);
 }
