@@ -151,6 +151,29 @@ fn a_turned_control_leaves_the_change() {
     }
 }
 
+/// Of two Scenes with one control, the one that started last has it. The other
+/// lets it go and moves the rest of its controls.
+#[test]
+fn the_scene_that_started_last_has_the_control() {
+    let mut rig = Rig::new();
+    let c = &mut rig.parts.controller;
+    let second = c.add_module(&SCENE).unwrap();
+    let mut list = two_scenes(rig.target);
+    list.controls.truncate(1);
+    list.controls[0].values = vec![0.0.into(), 0.4.into()];
+    c.set_scenes(second, list).unwrap();
+    c.commit().unwrap();
+    rig.ask(1);
+    rig.play(CHANGE / 2, 128);
+    rig.parts.controller.ask_scene(second, 1).unwrap();
+    // The first one arrives half way through the second.
+    let [level, choice, _] = rig.play(CHANGE / 2 + 256, 128);
+    let last = *level.last().unwrap();
+    assert!(last > 0.4 && last < 0.5, "on its way from 0.5 to 0.4: {last}");
+    assert_eq!(choice.last(), Some(&1.0), "the first Scene keeps the choice");
+    assert_eq!(rig.level_after(CHANGE), 0.4);
+}
+
 /// The letter set by an edit, as undo does, ends the change. The controls stay
 /// where they are.
 #[test]

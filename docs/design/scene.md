@@ -61,6 +61,7 @@ Each is a test: those of the engine are in `kudelma-core/tests/scenes.rs`, with 
 - [x] Half way through a change each control is half way in its travel, and at the end it has the stored value to the bit. A choice changes at the end and not before (`a_change_goes_in_a_straight_line_and_ends_exactly`).
 - [x] The output is the same to the bit at block sizes 1, 77, and 512 (`the_block_size_changes_nothing`).
 - [x] A control turned during a change, on screen and by MIDI, stays, and the others arrive (`a_turned_control_leaves_the_change`).
+- [x] Of two Scenes with one control, the one that started last has it, and the other moves the rest of its controls (`the_scene_that_started_last_has_the_control`).
 - [x] The knob and the engine have the same value after a change, also when the screen is slow (`a_slow_screen_loses_no_value`).
 - [x] An edit of the patch during a change swaps the schedule, and the output is the same to the bit as without it (`an_edit_of_the_patch_keeps_the_change`).
 - [x] In a stacked sub-patch, the controls of every copy follow copy 0 (`the_copies_of_a_stack_follow_the_first`).
