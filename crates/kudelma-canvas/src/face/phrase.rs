@@ -127,10 +127,23 @@ pub(crate) fn build(layout: &FaceLayout, picture: &PhrasePicture, style: &Style,
 }
 
 /// The live marks: the notes that sound, lit and taller, and the "now" line over them.
+/// In a phrase that says why it is empty the line is broken at the words, so it
+/// does not strike them through.
 pub(crate) fn marks(layout: &FaceLayout, picture: &PhrasePicture, live: &PhraseLive, style: &Style) -> Vec<Shape> {
     let lit = live.sounding.iter().filter_map(|&index| picture.notes.get(index));
     let mut shapes: Vec<Shape> = lit.map(|note| bar(layout, picture, note, true, style)).collect();
-    shapes.push(upright(layout, live.place, style.faces.phrase.now, style.faces.now));
+    let line = upright(layout, live.place, style.faces.phrase.now, style.faces.now);
+    let Some((_, middle)) = empty(layout, picture) else {
+        shapes.push(line);
+        return shapes;
+    };
+    let [x, y, width, height] = line.rect();
+    // The words, and half their height free over and under them.
+    let gap = style.canvas.text.label;
+    for (from, to) in [(y, middle.y - gap), (middle.y + gap, y + height)] {
+        let rect = Rect::new(Point::new(x, from), Size::new(width, (to - from).max(0.0)));
+        shapes.push(Shape::new(rect, 0.0, style.faces.now, Color::TRANSPARENT, 0.0));
+    }
     shapes
 }
 

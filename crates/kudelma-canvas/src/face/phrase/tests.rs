@@ -122,7 +122,8 @@ fn the_names_stand_beside_their_notes() {
 }
 
 /// A phrase with no note that can sound says why in the middle of the well, and
-/// no bar line runs through the words. One with notes says nothing there.
+/// no line runs through the words: there is no bar line, and the "now" line is
+/// broken there. One with notes says nothing there.
 #[test]
 fn an_empty_phrase_says_why() {
     let layout = layout();
@@ -136,4 +137,15 @@ fn an_empty_phrase_says_why() {
     let (words, at) = empty(&layout, &none).unwrap();
     assert_eq!(words, "No notes");
     assert_eq!((at.x, at.y), (layout.area.width * 0.5, layout.area.height * 0.5));
+    let live = PhraseLive {
+        place: 0.5,
+        ..PhraseLive::default()
+    };
+    let pieces = coloured(&marks(&layout, &none, &live, &DARK), DARK.faces.now);
+    let [over, under] = pieces[..] else {
+        panic!("one piece over the words and one under them: {pieces:?}");
+    };
+    let half = DARK.canvas.text.label * 0.5;
+    assert!(over[3] > half && over[1] + over[3] < at.y - half, "{over:?}");
+    assert!(under[3] > half && under[1] > at.y + half, "{under:?}");
 }
