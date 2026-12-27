@@ -183,8 +183,15 @@ pub(crate) fn curve(draw: &FunctionDraw, params: &[f32], b: f32, width: f32) -> 
             lines.last_mut().expect("starts with one line").push([x, up(at)]);
         }
     }
-    let cut: Vec<_> = lines.iter().flat_map(|line| cut(line)).collect();
-    cut.iter().map(|line| thinned(line)).collect()
+    let cut = lines.iter().flat_map(|line| cut(line));
+    cut.filter(|line| seen(line)).map(|line| thinned(&line)).collect()
+}
+
+/// Whether `line` is longer than a point. A curve that only touches the
+/// plot's edge from outside would leave a speck there that says nothing.
+fn seen(line: &[[f32; 2]]) -> bool {
+    let far = |pair: &[[f32; 2]]| (pair[1][0] - pair[0][0]).hypot(pair[1][1] - pair[0][1]);
+    line.windows(2).map(far).sum::<f32>() > OFF_LINE
 }
 
 /// `line` cut to the plot, from 0 to 1 up: the parts inside it.

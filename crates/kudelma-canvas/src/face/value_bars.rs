@@ -43,7 +43,8 @@ pub struct ValueBarsLive {
     /// The words at the left of the row under the bars, longest first: the
     /// first that has room shows.
     pub words: Vec<String>,
-    /// The words at its right: what the top of the plot is, "0.2".
+    /// The words at its right: what the top of the plot is, "top 0.2". Empty
+    /// while nothing is stored.
     pub scale: String,
 }
 
@@ -79,8 +80,25 @@ fn width(layout: &FaceLayout, places: usize) -> f32 {
     (wide - gap).clamp(0.0, look.widest)
 }
 
-/// The upright line at the size, from its handle down to the foot of the
-/// plot, and the dashed one at the size that plays under an assignment.
+/// The upright line at the size, from its handle at `place` down to the foot
+/// of the plot.
+pub(super) fn size_line(layout: &FaceLayout, place: HandlePlace, style: &Style) -> Shape {
+    let from = handle_centre(layout, place);
+    let foot = layout.plot.y + layout.plot.height;
+    let line = style.faces.stored.line;
+    Shape::new(
+        Rect::new(Point::new(from.x - line * 0.5, from.y), Size::new(line, foot - from.y)),
+        0.0,
+        style.surfaces.text_dim,
+        Color::TRANSPARENT,
+        0.0,
+    )
+}
+
+/// The size's line where it divides the row, because more is stored than the
+/// size allows, and the dashed one at the size that plays under an
+/// assignment. At the row's end the line says nothing at rest, so it comes
+/// with its handle.
 pub(crate) fn build(
     layout: &FaceLayout,
     picture: &ValueBarsPicture,
@@ -88,17 +106,8 @@ pub(crate) fn build(
     style: &Style,
     pictures: &mut Picture<'_>,
 ) {
-    if let Some(place) = size.filter(|place| place.shown) {
-        let from = handle_centre(layout, place);
-        let foot = layout.plot.y + layout.plot.height;
-        let line = style.faces.stored.line;
-        pictures.shapes.push(Shape::new(
-            Rect::new(Point::new(from.x - line * 0.5, from.y), Size::new(line, foot - from.y)),
-            0.0,
-            style.surfaces.text_dim,
-            Color::TRANSPARENT,
-            0.0,
-        ));
+    if let Some(place) = size.filter(|place| place.shown && place.x < 1.0) {
+        pictures.shapes.push(size_line(layout, place, style));
     }
     if let Some(&[at, past]) = picture.live.first() {
         super::notes::live_line(layout, at, style, pictures);
@@ -167,16 +176,19 @@ pub(crate) fn marks(
 }
 
 /// The words in the row under the bars: the longest that has room beside
-/// the scale's, and the scale's.
+/// the scale's, and the scale's. Where not even the shortest has room, the
+/// scale gives way.
 pub(crate) fn labels<'a>(layout: &FaceLayout, live: &'a ValueBarsLive) -> Vec<(&'a str, Point, Side)> {
     let Some(row) = layout.readouts else {
         return Vec::new();
     };
     let wide = |text: &str| crate::scene::text_width(text, crate::tile_text::LABEL_SIZE);
     let room = row.width - wide(&live.scale) - DARK.chrome.space.gap;
-    let words = live.words.iter().find(|text| wide(text) <= room).or(live.words.last());
+    let beside = live.words.iter().find(|text| wide(text) <= room);
+    let words = beside.or(live.words.last());
     let y = row.center_y();
-    let mut labels = vec![(live.scale.as_str(), Point::new(row.x + row.width, y), Side::End)];
+    let scale = Some(live.scale.as_str()).filter(|text| !text.is_empty() && beside.is_some());
+    let mut labels = Vec::from_iter(scale.map(|text| (text, Point::new(row.x + row.width, y), Side::End)));
     labels.extend(words.map(|text| (text.as_str(), Point::new(row.x, y), Side::Start)));
     labels
 }

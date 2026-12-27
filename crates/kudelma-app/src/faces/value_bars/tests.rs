@@ -97,7 +97,15 @@ fn the_words_say_how_full_it_is_and_what_is_next() {
     assert_eq!(words(&[], 1, false).1, "Empty, 1 place.");
     assert_eq!(words(&[0.0083, 0.1], 8, false).0, ["2 of 8, next 0.008"]);
     assert_eq!(live(&first(&some), 8, false).scale, "\u{b1}1");
-    assert_eq!(live(&first(&[0.15]), 8, false).scale, "0.2");
+    assert_eq!(live(&first(&[0.15]), 8, false).scale, "top 0.2");
+}
+
+/// An empty store has no scale: a number there would look like a stored
+/// value.
+#[test]
+fn an_empty_store_shows_no_scale() {
+    assert_eq!(live(&first(&[]), 8, false).scale, "");
+    assert_eq!(live(&first(&[0.0]), 8, false).scale, "top 0.01");
 }
 
 /// S reads up to 8 values, oldest first, and says how many more there are.

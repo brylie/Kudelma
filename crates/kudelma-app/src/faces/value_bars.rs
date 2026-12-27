@@ -157,7 +157,10 @@ fn live(shown: &Shown, size: usize, newest_leaves: bool) -> ValueBarsLive {
         middle: shown.middle,
         next,
         words,
-        scale: format!("{}{top}", if shown.middle { "±" } else { "" }),
+        // An empty store has nothing to measure.
+        scale: next.map_or_else(String::new, |_| {
+            format!("{}{top}", if shown.middle { "±" } else { "top " })
+        }),
     }
 }
 

@@ -17,7 +17,7 @@ use kudelma_canvas::{
     Camera, CanvasDrawing, CanvasInput, CanvasModel, DEFAULT_ZOOM, FaceLayout, FrameCache, Moment, Opening, PortRef,
     READABLE_ZOOM, Still, TARGET,
 };
-use kudelma_core::{DbSpan, EngineConfig, ModuleDescriptor, ParamSpec, WidgetKind, output};
+use kudelma_core::{DbSpan, EngineConfig, ModuleDescriptor, ParamSpec, WidgetKind, output, param_index};
 use kudelma_modules::lfo::LFO;
 use kudelma_modules::transport;
 use kudelma_patch::{NoLibrary, Patch, PatchCable, PatchModulation, PatchModule};
@@ -991,6 +991,12 @@ impl Sheet {
             } else {
                 self.add(patch, frames)?
             };
+            if let Some(size) = case.pushed.and_then(|pushed| pushed.lowered) {
+                let index = param_index!(kudelma_modules::logic::VALUE_STACK, "size");
+                let app = &mut self.patches[patch];
+                app.set_param(MODULE, index, size);
+                app.run_engine(NEW_NOTE_FRAMES);
+            }
             let handle = |name: Option<&str>| match name {
                 Some(name) => self
                     .handle_of(name)

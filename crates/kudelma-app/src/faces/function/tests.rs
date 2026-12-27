@@ -119,14 +119,16 @@ fn every_jump_is_upright() {
     }
 }
 
-/// Power below 0 leaves the plot at the foot on one side of 0 and at the
-/// top on the other, so no line crosses between them.
+/// A curve that only touches a corner of the plot from outside leaves no
+/// speck there: with Power at B -1 every result is past the top or the foot,
+/// but for the ones at A -1 and 1. Nothing joins its two sides either: a
+/// line from the foot to the top at A 0 would be a curve here.
 #[test]
-fn a_gap_is_not_joined() {
-    let curve = shown("Power", 0.5, -1.0).curve;
-    assert_eq!(curve.len(), 2, "{curve:?}");
-    assert!(curve[0].iter().all(|&[x, y]| x <= 0.5 && y <= 0.5));
-    assert!(curve[1].iter().all(|&[x, y]| x >= 0.5 && y >= 0.5));
+fn a_curve_that_only_touches_the_edge_is_not_drawn() {
+    for b in [-1.0, -0.19] {
+        let curve = curve(&draw(), &[choice("Power")], b, size()[0]);
+        assert!(curve.is_empty(), "B {b}: {curve:?}");
+    }
 }
 
 /// Steps closer than 3 px are one straight line through them: through the

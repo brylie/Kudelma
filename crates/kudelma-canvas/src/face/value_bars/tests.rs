@@ -174,3 +174,63 @@ fn the_longest_words_fit() {
     let used: f32 = labels.iter().map(|(text, ..)| wide(text)).sum();
     assert!(used + DARK.chrome.space.gap <= row.width, "{used} of {}", row.width);
 }
+
+/// Where the row is too short for the shortest words and the scale, the scale
+/// gives way, and what leaves next stays.
+#[test]
+fn the_scale_gives_way_to_the_words() {
+    let mut layout = layout();
+    let words = "64 of 64, next \u{2212}0.123";
+    let live = ValueBarsLive {
+        words: vec![words.to_string()],
+        scale: "top 0.2".to_string(),
+        ..live(&[-0.123; 64], 64)
+    };
+    assert_eq!(super::labels(&layout, &live).len(), 2);
+    let wide = crate::scene::text_width(words, crate::tile_text::LABEL_SIZE);
+    layout.readouts.as_mut().expect("a row of words").width = wide + 1.0;
+    let alone = super::labels(&layout, &live);
+    assert_eq!(alone.iter().map(|(text, ..)| *text).collect::<Vec<_>>(), [words]);
+}
+
+/// At rest the size's line shows only where it divides the row. At the row's
+/// end it comes with its handle.
+#[test]
+fn the_sizes_line_shows_where_it_divides_the_row() {
+    let layout = layout();
+    let picture = ValueBarsPicture {
+        signal: SignalRole::Modulation,
+        live: Vec::new(),
+    };
+    let at = |x: f32| HandlePlace {
+        x,
+        y: 1.0,
+        shown: true,
+        lifted: None,
+    };
+    let still = |x: f32| {
+        let (mut shapes, mut lines, mut over) = (Vec::new(), Vec::new(), Vec::new());
+        let mut out = Picture {
+            shapes: &mut shapes,
+            lines: &mut lines,
+            over: &mut over,
+        };
+        build(&layout, &picture, Some(at(x)), &DARK, &mut out);
+        shapes
+    };
+    assert!(still(1.0).is_empty(), "the row's end");
+    let line = still(4.0 / 6.0);
+    assert_eq!(line.len(), 1);
+    let after = layout.plot.x + layout.plot.width * 4.0 / 6.0;
+    assert!(
+        (place(&line[0]).center_x() - after).abs() < 1e-3,
+        "after the fourth of six"
+    );
+    let value = crate::face::FaceValue {
+        picture: crate::face::FacePicture::ValueBars(picture.clone()),
+        ..Default::default()
+    };
+    let with_handle = crate::face::handle::marks(&layout, &value, (0, at(1.0)), false, &DARK);
+    let drawn = |s: &Shape| place(s) == place(&size_line(&layout, at(1.0), &DARK));
+    assert!(with_handle.iter().any(drawn), "with its handle");
+}
