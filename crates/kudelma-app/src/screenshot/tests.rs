@@ -329,3 +329,88 @@ fn a_canvas_image_draws_a_step_grid_s_data() {
     let (_, filled) = pixels("filled.ron", filled).expect("the filled grid drawn");
     assert_ne!(empty, filled, "the steps that are on are drawn");
 }
+
+/// The most pixels that may differ between the two pictures. The window's
+/// canvas starts lower, so the letters of a small text can round to other
+/// pixels. A wrong icon, name, or ring differs in many more.
+const TEXT_EDGES: usize = 20;
+
+/// The canvas alone and the canvas in the window are one picture: near, and
+/// at both far steps with a control focused. The two once filled the canvas
+/// with code of their own, and the canvas alone then showed the wrong icons,
+/// a module's number, and the ring of a knob that is not drawn far out. The
+/// whole patch fits at these zooms, so the window shows no patch map.
+#[test]
+fn both_screenshots_draw_the_same_canvas() {
+    let mut args = crate::tests::app_args();
+    args.patch =
+        Some(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/subtractive.ron"));
+    args.view.focus = Some("4:cutoff".parse().expect("a control"));
+    let text = std::cell::RefCell::new(kudelma_ui::paint::Typesetter::new());
+    let probe = window_runtime(
+        crate::snapshot::headless(&args).expect("the patch"),
+        crate::WINDOW,
+        1.0,
+        &text,
+    );
+    let place = probe.custom_bounds(&crate::canvas::canvas_id()).expect("a canvas");
+    args.view.size = Some(format!("{}x{}", place.width, place.height).parse().expect("a size"));
+    for zoom in [0.4, 0.3, 0.2] {
+        args.view.zoom = Some(zoom);
+        let (size, alone) = match canvas_pixels(&args) {
+            Ok(drawn) => drawn,
+            Err(why) => {
+                assert_eq!(why, NO_GPU, "only a missing GPU adapter skips the test");
+                assert!(
+                    !std::env::var("KUDELMA_REQUIRE_GPU").is_ok_and(|value| value == "1"),
+                    "coverage requires a GPU adapter"
+                );
+                return;
+            }
+        };
+        let window = render_window(still_app(&args, place.size()).expect("the patch")).expect("a GPU, as above");
+        let row = size.width as usize * 4;
+        let stride = crate::WINDOW.width as usize * 4;
+        let (left, top) = (place.x as usize * 4, place.y as usize);
+        let apart: usize = alone
+            .chunks_exact(row)
+            .enumerate()
+            .map(|(y, drawn)| {
+                let start = (top + y) * stride + left;
+                let shown = &window[start..start + row];
+                let pairs = drawn.as_chunks::<4>().0.iter().zip(shown.as_chunks::<4>().0);
+                pairs.filter(|(a, b)| a != b).count()
+            })
+            .sum();
+        assert!(apart <= TEXT_EDGES, "{apart} pixels differ at zoom {zoom}");
+    }
+}
+
+/// A picture far out has each tile's own icon and its name with no number,
+/// and the tile holds the focus of a control that is not drawn.
+#[test]
+fn a_far_picture_starts_at_the_far_step() {
+    let mut args = crate::tests::app_args();
+    args.patch =
+        Some(std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches/subtractive.ron"));
+    args.view.focus = Some("4:cutoff".parse().expect("a control"));
+    args.view.zoom = Some(0.3);
+    let mut app = still_app(&args, CANVAS).expect("the patch");
+    let bounds = Rect::new(Point::ORIGIN, CANVAS);
+    let input = settled_input(&mut app, bounds);
+    assert!(input.view(bounds).far && app.session.far.shown);
+    assert_eq!(app.session.selection.iter().copied().collect::<Vec<_>>(), [4]);
+    assert_eq!(
+        app.view_focus(crate::canvas::View::Canvas),
+        None,
+        "a far tile draws no control"
+    );
+    let model = picture_model(&app);
+    let places = model.far_places(input.view(bounds).camera);
+    let envelope = places
+        .iter()
+        .find(|place| place.module == 5)
+        .expect("the envelope's tile");
+    assert_eq!(envelope.lines, ["Envelope"]);
+    assert!(envelope.icon.is_some());
+}
