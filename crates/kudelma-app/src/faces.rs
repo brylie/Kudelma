@@ -620,6 +620,9 @@ pub(crate) fn value_key(
     use std::hash::{Hash, Hasher};
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     for (index, param) in node.params.iter().enumerate() {
+        if decay::leaves_out(d, index) {
+            continue;
+        }
         param.to_bits().hash(&mut hasher);
         // A chosen range sets a number line's axis (G23).
         node.range(index)

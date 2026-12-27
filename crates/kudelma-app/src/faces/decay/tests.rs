@@ -148,8 +148,11 @@ fn only_the_modules_own_settings_build_the_glow() {
         app.session.controller.set_param(module, param, to).unwrap();
         app.refresh_values();
     };
-    turn(&mut app, noise, 0, 1.0);
+    turn(&mut app, noise, param_index!(NOISE, "colour"), 1.0);
     assert_eq!(builds(), built, "a knob on another tile");
+    turn(&mut app, reverb, param_index!(REVERB, "output"), 0.5);
+    turn(&mut app, reverb, param_index!(REVERB, "mix"), 0.5);
+    assert_eq!(builds(), built, "Output and Mix, which it does not show");
     turn(&mut app, reverb, param_index!(REVERB, "decay"), 0.4);
     assert_eq!(builds(), built + 1, "its own Decay");
 

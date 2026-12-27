@@ -2139,7 +2139,7 @@ The time trace, with [#951](https://github.com/brylie/LoomDSP/issues/951) (Agree
 
 ### Acceptance criteria: the decay face
 
-- [x] The glow is built and sent when a setting of its module changes. A light that moves, a knob on another tile, a pan, and a zoom build and send no point. (test)
+- [x] The glow is built and sent when a setting that it shows changes. The face names the settings it leaves out, such as the Reverb's Mix and Output, and a turn of one builds and sends no point. A light that moves, a knob on another tile, a pan, and a zoom build and send no point. (test)
 - [x] At rest the face asks for no frames. (test)
 - [x] The two numbers never touch each other or leave the well, from a decay of 0.1 s to 60 s and with a pre-delay of 0 and 250 ms. (unit test)
 - [x] With increased contrast the glow has an edge, and at no other time. (unit test)

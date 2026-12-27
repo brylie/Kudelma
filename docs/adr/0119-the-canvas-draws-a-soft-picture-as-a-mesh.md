@@ -24,7 +24,7 @@ The canvas draws boxes, lines, arcs, text, and one image. It has no soft fill, w
 Option 3.
 
 - **A face may draw one mesh, over its well.** It is one grid of points. Each point has two numbers: how bright it is, and its place on the [scale of hues](../design/visual-system.md#a-scale-of-hues). The style turns the two into a colour as the mesh is drawn.
-- **Its points are built and sent only when a setting of the module changes.** A frame, a pan, a zoom, or a change on another tile builds and sends none.
+- **Its points are built and sent only when a setting that the face shows changes.** A frame, a pan, a zoom, a change on another tile, or a turn of a setting that the face leaves out builds and sends none.
 - **What moves is a light, and it is a few values a frame:** where it is, and how strong. At rest there is no light, and nothing asks for frames.
 - **When a face may use it:** its subject is a soft field, which lines cannot tell. A curve, a level, or an echo stays lines and shapes: they are sharp at every zoom, and they are easier to read.
 - **Its limits:** one mesh to a face, and at most 4,096 points. The module's own code gives the points, from the numbers the sound uses. The module's specification says in plain words what is simplified.

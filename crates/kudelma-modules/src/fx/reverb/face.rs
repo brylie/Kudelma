@@ -38,6 +38,7 @@ pub(super) static REVERB_FACE: FaceSpec = FaceSpec {
         light: fade::light,
         line: face_line,
         times: ["pre_delay", "decay"],
+        leaves_out: &["mix", "output"],
         edge: LIGHT,
     }),
 };

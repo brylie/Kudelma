@@ -22,6 +22,9 @@ pub struct DecayDraw {
     /// The parameters whose values stand under the picture's start and its
     /// end, in seconds.
     pub times: [&'static str; 2],
+    /// The parameters that change neither the picture nor its words, so a turn
+    /// of one works nothing out again.
+    pub leaves_out: &'static [&'static str],
     /// The display value of the light, from 0 at rest to 1 at the end.
     pub edge: &'static str,
 }
@@ -34,7 +37,7 @@ impl PartialEq for DecayDraw {
             && std::ptr::fn_addr_eq(self.outline, other.outline)
             && std::ptr::fn_addr_eq(self.light, other.light)
             && std::ptr::fn_addr_eq(self.line, other.line)
-            && (self.times, self.edge) == (other.times, other.edge)
+            && (self.times, self.leaves_out, self.edge) == (other.times, other.leaves_out, other.edge)
     }
 }
 

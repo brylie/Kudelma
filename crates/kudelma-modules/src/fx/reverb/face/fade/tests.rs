@@ -1,5 +1,7 @@
 use super::super::tests::params;
 use super::*;
+use crate::fx::reverb::REVERB;
+use kudelma_core::{FaceDraw, PanelRead};
 
 const RATE: f64 = 48_000.0;
 
@@ -216,6 +218,35 @@ fn the_outline_goes_round_all_the_wisps() {
         let out = end.iter().position(|&x| x == tip).unwrap();
         assert!(end[..=out].is_sorted(), "interval {interval}: {end:?}");
         assert!(end[out..].iter().rev().is_sorted(), "interval {interval}: {end:?}");
+    }
+}
+
+/// The settings the face leaves out change neither the picture nor the line
+/// that is spoken.
+#[test]
+fn the_left_out_settings_change_nothing() {
+    let FaceDraw::Decay(draw) = super::super::REVERB_FACE.draws else {
+        panic!("a decay face");
+    };
+    let say = |params: &[f32]| {
+        (draw.line)(&PanelRead {
+            data: &[],
+            displays: &[0.0],
+            params,
+            tempo: 120.0,
+            quarters_per_bar: 4.0,
+            inputs_cabled: 0,
+            link: None,
+        })
+    };
+    let read = |params: &[f32]| (picture(params, RATE), say(params));
+    let base = params(&[]);
+    for name in draw.leaves_out {
+        let index = REVERB.params.iter().position(|param| param.name == *name).unwrap();
+        let spec = &REVERB.params[index];
+        for value in [spec.min, spec.max] {
+            assert_eq!(read(&base), read(&params(&[(index, value)])), "{name}");
+        }
     }
 }
 

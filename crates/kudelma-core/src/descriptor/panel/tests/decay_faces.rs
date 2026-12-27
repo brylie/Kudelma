@@ -33,6 +33,7 @@ const DRAW: DecayDraw = DecayDraw {
     light: |_, share| share,
     line: |_| String::new(),
     times: ["gap", "decay"],
+    leaves_out: &[],
     edge: "edge",
 };
 

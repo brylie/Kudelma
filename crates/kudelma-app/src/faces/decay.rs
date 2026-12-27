@@ -3,7 +3,7 @@
 
 use super::{FaceReadings, value_words};
 use kudelma_canvas::{DecayLive, DecayPicture, FaceMesh, FacePicture, FaceValue};
-use kudelma_core::{DecayDraw, FaceSpec, ModuleDescriptor, ModuleId, Node, PanelRead, Tempo};
+use kudelma_core::{DecayDraw, FaceDraw, FaceSpec, ModuleDescriptor, ModuleId, Node, PanelRead, Tempo};
 use std::sync::Arc;
 
 /// What the hover text says of the picture.
@@ -12,6 +12,16 @@ pub(super) const HOVER: &str = "Time runs to the right, and high sounds are at t
 /// How far a point of the edge must move, as a share of the well, to count as
 /// moved.
 const APART: f32 = 0.002;
+
+/// True when parameter `index` of `d` changes nothing a decay face shows, so
+/// its picture is kept while it turns.
+pub(super) fn leaves_out(d: &ModuleDescriptor, index: usize) -> bool {
+    d.panel
+        .widgets
+        .iter()
+        .filter_map(kudelma_core::Widget::face_spec)
+        .any(|face| matches!(face.draws, FaceDraw::Decay(draw) if draw.leaves_out.contains(&d.params[index].name)))
+}
 
 /// The still picture and its words. It works the whole glow out, so it is
 /// called when `key` changes and at no other time.
