@@ -693,6 +693,43 @@ fn a_far_name_too_high_for_its_tile_is_cut() {
     assert!(FarName::default().shrunk(Size::new(36.0, 7.0), far).lines.is_empty());
 }
 
+/// A name that is cut shows whole over its tile, under the pointer and with
+/// the keys on the tile. One that is whole shows nothing more (rule 9).
+#[test]
+fn a_cut_far_name_shows_whole_on_hover_and_focus() {
+    const NAME: &str = "Synchronisation and Interpolation Offset";
+    let mut low = module(1, 0.0, 0.0);
+    low.title = NAME.into();
+    low.panel = PanelView {
+        width: 12,
+        height: 4,
+        ..PanelView::default()
+    };
+    // Tile 2 has the place under tile 1, so the name stays in its tile.
+    let below = low.bounds().height + 40.0;
+    let mut next = module(2, 0.0, below);
+    next.title = "Add".into();
+    let scene = Scene::new(vec![low, next], Vec::new());
+    let none = BTreeSet::new();
+    let model = CanvasModel::new(&scene, &none);
+    let mut state = at_zoom(&scene, DARK.detail_zooms().names);
+    let lines = &model.far_places(state.camera)[0].lines;
+    assert!(lines.last().is_some_and(|line| line.ends_with('…')), "{lines:?}");
+    let shown = |model: &CanvasModel<'_>, state: &CanvasInput, name: &str| {
+        let mut recorder = kudelma_ui::paint::testing::Recorder::default();
+        model.paint_far(state, bounds(), &mut recorder);
+        let texts = recorder.painted.iter().filter_map(|piece| piece.as_text());
+        texts.filter(|text| *text == name).count()
+    };
+    assert_eq!(shown(&model, &state, NAME), 0, "no hover, no focus");
+    let focused = CanvasModel::new(&scene, &none).focused_tile(Some(1));
+    assert_eq!(shown(&focused, &state, NAME), 1, "with the keys");
+    state.hover = Some(Hit::Module(1));
+    assert_eq!(shown(&model, &state, NAME), 1, "under the pointer");
+    state.hover = Some(Hit::Module(2));
+    assert_eq!(shown(&model, &state, "Add"), 1, "a whole name stands once");
+}
+
 /// A name under a tile that is just out of view is drawn where it reaches
 /// into the view, at a side too (rule 9).
 #[test]

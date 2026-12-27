@@ -4,9 +4,11 @@
 //! [`ParamSpec`](super::ParamSpec). Spec: `docs/design/module-faces.md`, A
 //! face as a panel widget.
 
+mod circle;
 mod contour;
 mod draw_eq;
 mod fan;
+mod field;
 mod fork;
 mod lamps;
 mod level_curve;
@@ -26,8 +28,10 @@ mod sweep;
 mod taps;
 mod trace;
 mod voices;
+pub use circle::CircleDraw;
 pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
 pub use fan::{FanDraw, VoiceFan};
+pub use field::FieldDraw;
 pub use fork::ForkDraw;
 pub use lamps::{LampCells, LampLit, LampWords, LampsDraw};
 pub use level_curve::LevelCurveDraw;
@@ -136,6 +140,12 @@ pub enum FaceKind {
     /// A frequency that moves from a start to an end, time across
     /// (module-faces.md, The sweep face).
     Sweep,
+    /// Two outputs a quarter cycle apart, as a dot on a circle
+    /// (module-faces.md, The circle face).
+    Circle,
+    /// Where a sound sits between left and right, or how wide it is
+    /// (module-faces.md, The stereo field face).
+    Field,
     /// The Voice lanes archetype in its note picture form: the notes that go
     /// in and the notes that come out, on one picture (module-faces.md, The
     /// note picture).
@@ -181,6 +191,8 @@ impl FaceKind {
             Self::Split => "sum and difference",
             Self::Slopes => "spectrum slope",
             Self::Sweep => "frequency path",
+            Self::Circle => "circle",
+            Self::Field => "stereo field",
             Self::Notes => "note picture",
             Self::StateSpace => "state space",
             Self::Splits => "split picture",
@@ -822,6 +834,12 @@ pub enum FaceDraw {
     /// A frequency that moves from a start to an end, time across
     /// (module-faces.md, The sweep face).
     Sweep(SweepDraw),
+    /// Two outputs a quarter cycle apart, as a dot on a circle
+    /// (module-faces.md, The circle face).
+    Circle(CircleDraw),
+    /// Where a sound sits between left and right, or how wide it is
+    /// (module-faces.md, The stereo field face).
+    Field(FieldDraw),
     /// The notes that go in and the notes that come out, for an example
     /// (module-faces.md, The note picture).
     Notes(NotesDraw),
@@ -1335,6 +1353,8 @@ impl FaceDraw {
             | Self::Split(_)
             | Self::Slopes(_)
             | Self::Sweep(_)
+            | Self::Circle(_)
+            | Self::Field(_)
             | Self::Notes(_)
             | Self::StateSpace(_)
             | Self::Splits(_) => 0,
@@ -1371,6 +1391,8 @@ impl FaceSpec {
             | FaceDraw::Split(_)
             | FaceDraw::Slopes(_)
             | FaceDraw::Sweep(_)
+            | FaceDraw::Circle(_)
+            | FaceDraw::Field(_)
             | FaceDraw::Notes(_)
             | FaceDraw::StateSpace(_)
             | FaceDraw::Splits(_) => None,
@@ -1431,6 +1453,8 @@ impl FaceSpec {
             | FaceDraw::Split(_)
             | FaceDraw::Slopes(_)
             | FaceDraw::Sweep(_)
+            | FaceDraw::Circle(_)
+            | FaceDraw::Field(_)
             | FaceDraw::Notes(_) => &[],
         }
     }

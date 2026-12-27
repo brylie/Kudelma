@@ -1274,6 +1274,7 @@ fn set_contour_live_shape(
         Some(kudelma_canvas::FacePicture::Split(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Slopes(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Sweep(picture)) => &mut picture.live,
+        Some(kudelma_canvas::FacePicture::Field(kudelma_canvas::FieldPicture::Wide { live, .. })) => live,
         Some(kudelma_canvas::FacePicture::Notes(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Fan(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Splits(picture)) => &mut picture.live,
@@ -1421,6 +1422,8 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | kudelma_core::FaceDraw::Parts(_)
                     | kudelma_core::FaceDraw::Fan(_)
                     | kudelma_core::FaceDraw::Transfer(_)
+                    | kudelma_core::FaceDraw::Circle(_)
+                    | kudelma_core::FaceDraw::Field(_)
                     | kudelma_core::FaceDraw::Waveform(_)
                     | kudelma_core::FaceDraw::TimeTrace(_)
                     | kudelma_core::FaceDraw::Slice(_)

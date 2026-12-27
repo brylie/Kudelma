@@ -1110,7 +1110,7 @@ impl App {
             .grown_request(self.session.growth.shown.0, self.session.growth.shown.1)
             .expose_tip(self.pane_open.then_some(crate::pane::edit::expose::EXPOSE_TIP))
             .expose_check(|module, widgets| self.shows_expose_tip(module, widgets))
-            .join_check(|from, to| self.join_check(from, to))
+            .join_check(|from, to| self.join_check(from, to), |pairs| self.join_together(pairs))
             .join_request(self.join.request)
             .animate(self.animating)
             .far_tiles(Some(&self.session.far.tiles));

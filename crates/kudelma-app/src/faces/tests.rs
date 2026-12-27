@@ -514,7 +514,7 @@ fn port_row_kind(kind: kudelma_core::FaceKind) -> Option<usize> {
         kudelma_core::FaceKind::Lamps => Some(11),
         kudelma_core::FaceKind::Fork => Some(22),
         kudelma_core::FaceKind::Parts => Some(23),
-        kudelma_core::FaceKind::LevelCurve => Some(25),
+        kudelma_core::FaceKind::LevelCurve => Some(27),
         _ => None,
     }
 }
@@ -535,7 +535,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     const { assert!(kudelma_style::DARK.faces.keys.width >= kudelma_style::DARK.faces.lamp.cell) };
     // A part cell fits its part's two rows, as a pair of rows stands.
     const { assert!(kudelma_style::DARK.faces.parts.height <= 2.0 * kudelma_canvas::ROW) };
-    let mut faces = [0; 26];
+    let mut faces = [0; 28];
     for d in kudelma_modules::registry().iter() {
         let Some((index, face)) = d.face() else { continue };
         let widget = &d.panel.widgets[index];
@@ -591,6 +591,8 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
             kudelma_core::FaceKind::Split => (kudelma_style::DARK.faces.min.taps, 18),
             kudelma_core::FaceKind::Slopes => (kudelma_style::DARK.faces.min.taps, 19),
             kudelma_core::FaceKind::Sweep => (kudelma_style::DARK.faces.min.waveform, 20),
+            kudelma_core::FaceKind::Circle => (kudelma_style::DARK.faces.min.circle, 25),
+            kudelma_core::FaceKind::Field => (kudelma_style::DARK.faces.min.field, 26),
             other => panic!("{}: no minimum for {other:?}", d.id),
         };
         let notes = if kind == 1 { notes } else { 0.0 };
@@ -637,6 +639,8 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         "Step Select, the Selector, the Distributor, State Machine, Number to Bits, Bits to Number, Notes to Gates, Logic, and Voice Split"
     );
     assert_eq!(faces[24], 1, "Stutter");
+    assert_eq!(faces[25], 1, "Quarter-Cycle Pair");
+    assert_eq!(faces[26], 2, "Pan and Width");
     assert_eq!(
         faces[12], 5,
         "Strum, Note Hold, Note Repeat, Note Variation, and the Arpeggiator"
@@ -652,7 +656,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     assert_eq!(faces[21], 1, "Chord");
     assert_eq!(faces[22], 1, "Chance");
     assert_eq!(faces[23], 1, "Chord Parts");
-    assert_eq!(faces[25], 1, "the Amplifier");
+    assert_eq!(faces[27], 1, "the Amplifier");
     // The Simple Delay's face is 5 rows, so its readouts fit under its plot.
     // The Diffuser, the one signed face, has half the plot in each half, so
     // its face is a row taller, and a column wider for both its readouts. Each panel has its Quality list under the face (delay.md,

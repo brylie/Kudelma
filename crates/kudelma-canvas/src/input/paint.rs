@@ -540,6 +540,8 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Transfer(_)
                 | crate::face::FacePicture::Split(_)
                 | crate::face::FacePicture::Slopes(_)
+                | crate::face::FacePicture::Circle(_)
+                | crate::face::FacePicture::Field(_)
                 | crate::face::FacePicture::Sweep(_) => {
                     for (text, anchor, side) in crate::face::axis_labels(&layout, value) {
                         let align = match side {
@@ -564,16 +566,10 @@ impl CanvasModel<'_> {
                             clip,
                         ));
                     }
-                    // A transfer face's words beside its plot: the first fact in
-                    // the text colour, the rest dim (module-faces.md, G8).
+                    let (face, sizes) = ((module.id, widget), (label_px, inner.width * zoom, clip));
+                    self.paint_measured_words((state, values), face, (&layout, value), sizes, to_screen, painter);
                     if let crate::face::FacePicture::Transfer(picture) = &value.picture {
-                        let room = layout.words.map_or(0.0, |column| column.width) * zoom;
-                        let lines = crate::face::transfer::word_lines(&layout, picture);
-                        for (n, (text, at)) in lines.into_iter().enumerate() {
-                            let colour = [self.style.surfaces.text, self.style.surfaces.text_dim][usize::from(n > 0)];
-                            let run = one_line(text, label_px, room, Align::Left, to_screen(at), colour, clip);
-                            painter.text(&run);
-                        }
+                        self.paint_transfer_words(picture, &layout, (label_px, zoom, clip), to_screen, painter);
                     }
                 }
                 // A contour's dots say "+N" past the most it draws, or,

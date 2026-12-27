@@ -484,8 +484,8 @@ impl CanvasModel<'_> {
     }
 
     /// Paints the whole name of the tile under the pointer, with its choice,
-    /// above the tile: where names are left out, and where the choice says
-    /// more than the name (zoom.md, rules 10 and 22).
+    /// above the tile: where names are left out or this one is cut, and
+    /// where the choice says more than the name (zoom.md, rules 9, 10, and 22).
     fn paint_far_hover(&self, state: &CanvasInput, bounds: Rect, painter: &mut dyn TextPainter) {
         let pointed = match state.hover {
             Some(Hit::Module(module)) if matches!(state.interaction, Interaction::Idle) => Some(module),
@@ -497,7 +497,11 @@ impl CanvasModel<'_> {
         };
         let entry = self.far.and_then(|tiles| tiles.tiles.get(&tile.id));
         let named = state.camera.zoom >= DARK.detail_zooms().names || pointed.is_none();
-        if named && entry.is_none_or(|entry| entry.choice.is_none()) {
+        let cut = || {
+            let place = self.far_place(state.camera, tile, pointed.is_none());
+            place.lines.iter().any(|line| line.ends_with('…'))
+        };
+        if named && entry.is_none_or(|entry| entry.choice.is_none()) && !cut() {
             return;
         }
         let words = entry.map_or_else(|| tile.title.clone(), |entry| entry.with_choice(&entry.name));

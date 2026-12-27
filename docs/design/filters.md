@@ -200,7 +200,7 @@ No parameters.
 42. **The design:** the 14 coefficients are fixed digital constants, the same at every sample rate. They minimise the largest error of the phase difference over the band from `1.04e-4 × f_s` to `0.45 × f_s`, an equiripple fit: 20 Hz to 86 kHz at 192 kHz, and 4.6 Hz to 19.8 kHz at 44.1 kHz. So the band covers 20 Hz to `0.45 × f_s` at every sample rate up to 192 kHz. The coefficients are computed once, by `scripts/hilbert_pair_fit.py`, whose output is the same on every run (a fixed start and no random search), and stored as constants in `hilbert.rs` with the script's command. Over the band, the phase difference is 90 degrees within 0.501 degree (the fit reaches 0.5007), and a test checks it, with both magnitudes flat within 0.01 dB. The fit is equiripple: the error touches ±0.501 degree 15 times across the band. *Why seven sections in each chain:* six reach only ±1.19 degrees, and a frequency shifter's mirror image is about 40 dB down at 1.19 degrees and about 47 dB down at 0.501 degree. *Why fixed digital constants:* a fixed analogue design mapped by the bilinear transform is warped, so its band in Hz would move with the sample rate.
 43. **Outside the band** the difference drifts from 90 degrees, and the help page says that a shifter then lets some of the mirror image through.
 44. **Neither output is the input delayed:** both have their phase moved. *Why:* that is the price of an all-pass design without latency; a linear-phase FIR would add a delay of many milliseconds to reach 20 Hz.
-45. **Face:** none yet; it takes the Time trace, with the two outputs and the envelope. **Spoken line:** "Quarter-Cycle Pair. 90 degrees from 20 Hz up."
+45. **Face:** [the circle face](module-faces.md#the-circle-face), 11 by 7 units: the two outputs are the two coordinates of one dot, and the circle's size is the envelope. The module publishes `level`, the last sample's envelope, and `turn`, how far the dot has gone round, one turn for every 1000 of the sound's. *Why the outputs do not change:* it only counts when the point crosses the circle's right end. **Spoken line:** "Quarter-Cycle Pair. 90 degrees from 20 Hz up."
 
 ## Biquad (MT-FILTER-11)
 
@@ -268,7 +268,7 @@ Each panel is sized from its sibling and drawn in a module sheet before review. 
 | All-Pass Stage | Gentle Filter | Order select; Frequency and Resonance knobs |
 | Formant | Multimode Filter | the Response curve face, 12 wide; Peaks number; Centre, Spacing, Depth, Resonance knobs in one row |
 | Filter Bank | EQ | Tuning select; Frequency, Spacing, Resonance knobs; Bands number |
-| Quarter-Cycle Pair | Multiply | no controls; the ports only |
+| Quarter-Cycle Pair | Multiply | the circle face; no controls |
 | Biquad | EQ | five knobs in one row |
 
 ## Help pages and explainers

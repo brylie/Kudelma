@@ -297,7 +297,7 @@ fn a_clock_mark_shows_with_the_port_rows() {
     // clear of the jack's activity ring.
     let ring = &marked.shapes[close.start as usize];
     let [x, _, _, _] = ring.rect();
-    let reach = style.activity_ring(PortShape::Circle) * 0.5;
+    let reach = style.activity_ring(PortShape::Circle).0 * 0.5;
     assert!(x > reach, "clear of the activity ring: {x} against {reach}");
 }
 
@@ -420,11 +420,11 @@ fn a_build_keys_on_the_fingerprint_it_is_given() {
 }
 
 /// Each jack is drawn at its shape's outside size, stroke included, as the
-/// visual system's table gives it: the circle 12 across with a half-size
-/// radius; the diamond a 9.8 px square with 1 px corners turned 45°, so its
-/// tips are 13 apart; the pill 8 by 14; the square 11 with 1 px corners;
-/// and Phase the circle with a 2 px hand from just below the centre to the
-/// outline's inner edge. Every outline is the jack stroke, 2 px, in the
+/// visual system's table gives it: the circle 15 across with a half-size
+/// radius; the diamond an 11.9 px square with 1 px corners turned 45°, so its
+/// tips are 16 apart; the pill 10 by 17; the square 14 with 1 px corners;
+/// and Phase the circle with a 2.5 px hand from just below the centre to the
+/// outline's inner edge. Every outline is the jack stroke, 2.5 px, in the
 /// jack's colour, and each size is at least its floor.
 #[test]
 fn each_jack_is_its_shape_at_its_size() {
@@ -436,35 +436,35 @@ fn each_jack_is_its_shape_at_its_size() {
 
     let circle = jack(centre, PortShape::Circle, colour, false, &style);
     assert_eq!(circle.len(), 1);
-    assert_eq!(size(&circle[0]), (12.0, 12.0));
-    assert_eq!(circle[0].radius(), 6.0);
+    assert_eq!(size(&circle[0]), (15.0, 15.0));
+    assert_eq!(circle[0].radius(), 7.5);
 
     let diamond = jack(centre, PortShape::Diamond, colour, false, &style);
     let (side, _) = size(&diamond[0]);
-    assert!(near(side, 9.8), "{side}");
+    assert!(near(side, 11.9), "{side}");
     assert_eq!(diamond[0].radius(), 1.0);
     assert!(near(diamond[0].angle(), std::f32::consts::FRAC_PI_4));
     // A rounded square turned 45°: its tips are its diagonal less what the
     // round corners cut off.
     let tips = side * std::f32::consts::SQRT_2 - 2.0 * (std::f32::consts::SQRT_2 - 1.0);
-    assert!(near(tips, 13.0), "{tips}");
+    assert!(near(tips, 16.0), "{tips}");
 
     let pill = jack(centre, PortShape::Pill, colour, false, &style);
-    assert_eq!(size(&pill[0]), (8.0, 14.0));
-    assert_eq!(pill[0].radius(), 4.0);
+    assert_eq!(size(&pill[0]), (10.0, 17.0));
+    assert_eq!(pill[0].radius(), 5.0);
 
     let square = jack(centre, PortShape::Square, colour, false, &style);
-    assert_eq!(size(&square[0]), (11.0, 11.0));
+    assert_eq!(size(&square[0]), (14.0, 14.0));
     assert_eq!(square[0].radius(), 1.0);
 
     let phase = jack(centre, PortShape::PhaseRing, colour, false, &style);
     assert_eq!(phase.len(), 2, "the ring and its hand");
-    assert_eq!(size(&phase[0]), (12.0, 12.0));
+    assert_eq!(size(&phase[0]), (15.0, 15.0));
     let [x, y, w, h] = phase[1].rect();
-    assert_eq!(w, 2.0, "the hand is 2 px wide");
+    assert_eq!(w, 2.5, "the hand is 2.5 px wide");
     assert!(near(x + w * 0.5, centre.x), "on the centre line");
-    assert!(near(y, centre.y - 4.0), "up to the outline's inner edge, 4 above");
-    assert!(near(y + h, centre.y + 1.0), "from 1 below the centre");
+    assert!(near(y, centre.y - 5.0), "up to the outline's inner edge, 5 above");
+    assert!(near(y + h, centre.y + 1.25), "from half its width below the centre");
 
     for shape in PortShape::ALL {
         let boxes = jack(centre, shape, colour, false, &style);

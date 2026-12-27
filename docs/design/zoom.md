@@ -56,7 +56,7 @@ These words are for this document. The app says "Tiles" for the working step and
 10. **All names leave together, at 22%.** *Why:* names left out one at a time look like modules with no name.
 11. **A name in the far steps is the name alone, with no number.** It is "Amplifier", not "Amplifier 36". *Why:* the number is the module's ID in the patch, so it looks random to a reader. Two modules of one type are told apart by their place and their cables, which is what a player looks at from far away. The number is there again on working tiles, where a header has room for it, and a screen reader says it where the level has another module of the type (rule 22). The library pictures leave it out too ([patch library](patch-library.md#squares-names-and-lines)).
 12. **The icon follows the module's choice,** such as an Oscillator's Shape, at once and however it was changed. It follows what is set, and not modulation of it. A module with no icon, such as an empty slot, shows its name alone.
-13. **The focused tile is drawn like the others in the far steps,** with its ring and its name. Where the keys follow a port, its tile is the focused one there, since no port is drawn. *Why:* a whole tile at 20% has text under 3 px. In the working step it draws in full ([level of detail](visual-system.md#level-of-detail)).
+13. **The focused tile is drawn like the others in the far steps,** with its ring and its name. Where the keys follow a port, its tile is the focused one there, since a port is no target of its own (rule 15). *Why:* a whole tile at 20% has text under 3 px. In the working step it draws in full ([level of detail](visual-system.md#level-of-detail)).
 
 ### What the player can do
 

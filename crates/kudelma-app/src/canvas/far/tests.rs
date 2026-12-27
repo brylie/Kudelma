@@ -297,22 +297,18 @@ fn enter_on_a_far_tile_reaches_its_first_knob() {
 fn a_focused_port_gives_its_focus_to_the_tile() {
     use kudelma_ui_core::{Key, Modifiers};
     let mut ui = Ui::open("fm-feedback.ron");
-    let module = ui
-        .app()
-        .session
-        .scene
-        .modules()
+    let ids = ui.app().a11y_widget_ids(&ui.app().ui_snapshot());
+    let (module, port) = ids
+        .ports
         .iter()
-        .find(|tile| !tile.outputs.is_empty())
-        .map(|tile| tile.id)
+        .find(|((_, output, _), _)| *output)
+        .map(|(&(module, ..), port)| (module, port.id.clone()))
         .expect("a module with an output");
-    let port = kudelma_canvas::PortRef {
-        module,
-        output: true,
-        index: 0,
-    };
-    ui.app_mut().focus_canvas_port(port);
-    ui.app_mut().focus_by_key = true;
+    // A key takes the focus into the canvas, and a screen reader takes it
+    // from there to the port.
+    let _ = ui.tap(Key::Tab, Modifiers::NONE);
+    let _ = ui.redraw();
+    ui.a11y_action(&port, accesskit::Action::Focus);
     let _ = ui.redraw();
     let on_port = ui
         .a11y_tree()
