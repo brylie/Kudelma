@@ -66,7 +66,8 @@ pub(super) struct Pointer {
 fn under(phrase: &Phrase, layout: &Layout, at: Point) -> Option<(usize, bool)> {
     let hit = |note: &Note| {
         let rect = layout.note(note);
-        rect.contains(at).then(|| {
+        let shows = layout.out_of_view(rect).is_none();
+        (shows && rect.contains(at)).then(|| {
             // A short note keeps half of itself to be moved by.
             let end = style::DOCK.end.min(rect.width * 0.5);
             at.x > rect.x + rect.width - end
@@ -225,7 +226,7 @@ impl Pointer {
             None if moment.modifiers.shift => return Used::Yes,
             None => {
                 let step = step(app, phrase, moment);
-                let time = layout.time(at.x);
+                let time = layout.time(at.x).max(0.0);
                 let start = step.map_or(time, |step| (time / step + 1e-4).floor() * step);
                 let length = step.unwrap_or(phrase.beat());
                 found.push(edits::drawn(layout.semitone(at.y).round(), start, length));

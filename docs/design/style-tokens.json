@@ -6459,21 +6459,10 @@
           }
         }
       },
-      "ring_focus": {
+      "lead": {
         "$type": "dimension",
-        "$value": { "value": 3, "unit": "px" },
-        "$description": "The width of the ring round the note the keys are on.",
-        "$extensions": {
-          "org.kudelma": {
-            "kind": "stroke",
-            "floor": { "name": "mark width", "at_least": 1.5 }
-          }
-        }
-      },
-      "key_gap": {
-        "$type": "dimension",
-        "$value": { "value": 2, "unit": "px" },
-        "$description": "The room between the keys and the notes.",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The room before the time at the left edge, where the ring and the arrowhead of a note at the start show.",
         "$extensions": {
           "org.kudelma": {
             "kind": "size"

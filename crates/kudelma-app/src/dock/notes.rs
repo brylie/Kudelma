@@ -536,7 +536,8 @@ impl App {
         let rows = height / layout::row_height(&self.session.dock.notes, height);
         let view = &mut self.session.dock.notes;
         if let Some(note) = view.at.and_then(|at| phrase.notes().get(at)) {
-            let half = (rows * 0.5 - 1.0).max(0.0);
+            // A whole row stays in view above it and below it.
+            let half = (rows * 0.5 - 1.5).max(0.0);
             let pitch = note.pitch * SEMITONES;
             view.middle = view.middle.clamp(pitch - half, pitch + half);
             let last = (note.start + note.length.min(view.span) - view.span).max(0.0);

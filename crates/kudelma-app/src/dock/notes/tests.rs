@@ -369,3 +369,31 @@ fn notes_out_of_view_have_marks() {
     assert_eq!(above, [(layout.x(1.0).round(), true), (layout.x(5.0).round(), false)]);
     assert_eq!(below, [(layout.x(2.0).round(), false)]);
 }
+
+/// A press in the room before bar 1 draws at the start, not before it.
+#[test]
+fn a_click_before_the_start_draws_at_the_start() {
+    let mut ui = opened(Vec::new());
+    let layout = layout(&mut ui);
+    assert_eq!(layout.x(0.0), layout.notes.x + crate::style::DOCK.lead);
+    let _ = ui.move_to(Point::new(layout.notes.x + 2.0, layout.y(0.0)));
+    let _ = ui.press();
+    let _ = ui.release();
+    assert_eq!(notes_of(&ui, 1).first().map(|note| note.start), Some(0.0));
+}
+
+/// The note the keys are on has a whole row in view on each side.
+#[test]
+fn the_note_the_keys_are_on_has_room_around_it() {
+    for pitch in [30.0, -30.0] {
+        let mut ui = opened(vec![note(0.0, 0.0, 1.0), note(pitch, 1.0, 1.0)]);
+        let _ = ui.tap(Key::Right, Modifiers::NONE);
+        let _ = ui.tap(Key::Right, Modifiers::NONE);
+        let _ = ui.redraw();
+        let layout = layout(&mut ui);
+        assert_eq!(ui.app().session.dock.notes.at, Some(1));
+        let (y, room) = (layout.y(pitch), layout.row_height * 1.5 - 1.0);
+        assert!(y - room >= layout.notes.y, "above {pitch}");
+        assert!(y + room <= layout.notes.y + layout.notes.height, "below {pitch}");
+    }
+}

@@ -210,13 +210,7 @@ fn around(rect: Rect, by: f32) -> Rect {
 /// be too near each other are one.
 pub(super) fn marks(phrase: &Phrase, layout: &Layout, sounds: impl Fn(usize) -> bool, above: bool) -> Vec<(f32, bool)> {
     let notes = layout.notes;
-    let out = |bar: Rect| {
-        if above {
-            bar.y + bar.height <= notes.y
-        } else {
-            bar.y >= notes.y + notes.height
-        }
-    };
+    let out = |bar: Rect| layout.out_of_view(bar) == Some(above);
     let edge = notes.x + style::DOCK.mark[0] * 0.5;
     let mut all: Vec<(f32, bool)> = phrase
         .notes()
@@ -247,7 +241,7 @@ fn out_of_view(phrase: &Phrase, layout: &Layout, sounds: impl Fn(usize) -> bool,
             let colour = if sounds { DARK.roles.light_on } else { DARK.roles.pitch };
             // A dark edge, so the mark shows on a note at the edge too.
             let [wide, long] = style::DOCK.mark;
-            let edge = style::DOCK.ring;
+            let edge = style::RULE;
             let tip = if above { y - edge } else { y + edge };
             let size = [wide + edge * 4.0, long + edge * 2.0];
             arrow(Point::new(x, tip), way, size, DARK.surfaces.slot, notes, painter);
@@ -258,7 +252,11 @@ fn out_of_view(phrase: &Phrase, layout: &Layout, sounds: impl Fn(usize) -> bool,
 
 /// One note, with its name where that fits.
 fn note_bar(layout: &Layout, note: &Note, shown: Shown, painter: &mut dyn TextPainter) {
-    let Some(rect) = cut(layout.note(note), layout.notes) else {
+    let whole = layout.note(note);
+    // Less than half of a note would be a line that means nothing: its mark is
+    // there instead.
+    let shows = layout.out_of_view(whole).is_none();
+    let Some(rect) = cut(whole, layout.notes).filter(|_| shows) else {
         return;
     };
     let roles = DARK.roles;
@@ -270,16 +268,12 @@ fn note_bar(layout: &Layout, note: &Note, shown: Shown, painter: &mut dyn TextPa
         colour
     };
     if shown.chosen || shown.focused {
-        let (ring, wide) = if shown.focused {
-            (roles.focus, style::DOCK.ring_focus)
-        } else {
-            (roles.selection, style::DOCK.ring)
-        };
-        let out = wide + style::DOCK.ring_gap;
+        let ring = if shown.focused { roles.focus } else { roles.selection };
+        let out = style::DOCK.ring + style::DOCK.ring_gap;
         if let Some(outer) = cut(around(rect, out), layout.notes) {
             painter.quad(Quad {
                 border: ring,
-                border_width: wide,
+                border_width: style::DOCK.ring,
                 ..fill(outer, DARK.surfaces.slot, radius + out)
             });
         }

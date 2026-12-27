@@ -106,9 +106,11 @@ impl Layout {
     /// The layout of `view` in `bounds`.
     pub(super) fn new(view: &View, bounds: Rect) -> Self {
         let dock = style::DOCK;
-        let aside = dock.keys + dock.key_gap;
-        let (left, top) = (bounds.x + aside, bounds.y + dock.ruler);
-        let size = Size::new((bounds.width - aside).max(0.0), (bounds.height - dock.ruler).max(0.0));
+        let (left, top) = (bounds.x + dock.keys, bounds.y + dock.ruler);
+        let size = Size::new(
+            (bounds.width - dock.keys).max(0.0),
+            (bounds.height - dock.ruler).max(0.0),
+        );
         // The rows stop at the first and the last one, so nothing past them is
         // drawn while there is enough to fill the height.
         let row = row_height(view, size.height);
@@ -135,17 +137,17 @@ impl Layout {
 
     /// Pixels in a quarter note.
     pub(super) fn per_quarter(&self) -> f32 {
-        self.notes.width / self.span
+        (self.notes.width - style::DOCK.lead).max(1.0) / self.span
     }
 
     /// Where `time` is, in quarter notes.
     pub(super) fn x(&self, time: f32) -> f32 {
-        self.notes.x + (time - self.from) * self.per_quarter()
+        self.notes.x + style::DOCK.lead + (time - self.from) * self.per_quarter()
     }
 
     /// The time at `x`.
     pub(super) fn time(&self, x: f32) -> f32 {
-        self.from + (x - self.notes.x) / self.per_quarter()
+        self.from + (x - self.notes.x - style::DOCK.lead) / self.per_quarter()
     }
 
     /// The middle of the row of `semitone`, from middle C.
@@ -176,6 +178,14 @@ impl Layout {
                 Size::new(self.notes.x + self.notes.width - self.keys.x, self.notes.height),
             ),
         )
+    }
+
+    /// Whether the bar of a note is out of view above the rows (`true`) or
+    /// below them (`false`): less than half of its height shows.
+    pub(super) fn out_of_view(&self, bar: Rect) -> Option<bool> {
+        let middle = bar.center_y();
+        let above = middle < self.notes.y;
+        (above || middle > self.notes.y + self.notes.height).then_some(above)
     }
 
     /// The bar of `note`, not cut.

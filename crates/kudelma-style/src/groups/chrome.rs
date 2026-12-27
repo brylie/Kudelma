@@ -133,10 +133,9 @@ crate::group! {
         ring: Stroke,
         /// The dark gap between a note and its ring.
         ring_gap: Size,
-        /// The width of the ring round the note the keys are on.
-        ring_focus: Stroke,
-        /// The room between the keys and the notes.
-        key_gap: Size,
+        /// The room before the time at the left edge, where the ring and the
+        /// arrowhead of a note at the start show.
+        lead: Size,
         /// How long the arrowheads of a held note are.
         arrow: Size,
         /// The mark for a note out of view: its width and height. The mark on
