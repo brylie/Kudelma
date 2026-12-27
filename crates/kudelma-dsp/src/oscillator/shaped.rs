@@ -33,6 +33,7 @@ use crate::blend::Blend;
 use crate::hard_sync::{Shape, Wave};
 use crate::phase::{shortest_step, wrap};
 use crate::saw_table::SawTable;
+use crate::unison::Copies;
 
 /// The four basic shapes, in the order a list shows them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -177,6 +178,34 @@ impl Shaped {
             return to;
         }
         wave.gain_from * last.read(table, wave.from, t, wave.width) + wave.gain_to * to
+    }
+
+    /// The sum of the copies of `wave` around `phase`. Each copy takes its
+    /// band limit from its own step, its detune with it. The plain wave alone
+    /// is [`tick`](Self::tick), bit for bit.
+    #[inline]
+    pub fn tick_copies(&mut self, table: &SawTable, wave: &Blended, phase: f32, copies: &Copies) -> f32 {
+        if copies.is_plain() {
+            return self.tick(table, wave, phase);
+        }
+        let t = wrap(phase);
+        let last = core::mem::replace(
+            self,
+            Self {
+                previous: t,
+                width: wave.width,
+            },
+        );
+        copies
+            .iter()
+            .map(|copy| {
+                let mut reader = Self {
+                    previous: wrap(last.previous + copy.before as f32),
+                    width: last.width,
+                };
+                copy.gain * reader.tick(table, wave, t + copy.now as f32)
+            })
+            .sum()
     }
 
     /// One shape at `t`, from 0 to 1, with the step from the phase and the

@@ -9766,6 +9766,79 @@
         }
       }
     },
+    "copies": {
+      "$description": "The copies strip (module-faces.md, The copies strip).",
+      "pad": {
+        "$type": "dimension",
+        "$value": { "value": 16, "unit": "px" },
+        "$description": "The room between the strip's edge and each end of the axis.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "top": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The room over the line at the pitch.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "pitch": {
+        "$type": "dimension",
+        "$value": { "value": 20, "unit": "px" },
+        "$description": "The height of the line at the pitch.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "mark": {
+        "$type": "dimension",
+        "$value": { "value": 14, "unit": "px" },
+        "$description": "The height of a full copy's mark, and of the least one.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "least": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The copies strip (module-faces.md, The copies strip).",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "line": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "A mark's width.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "tick": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The height of a tick on the axis.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      }
+    },
     "keys": {
       "$description": "A key column's keys (module-faces.md, The lamp column, Keys).",
       "natural": {
@@ -10865,6 +10938,29 @@
           "$type": "dimension",
           "$value": { "value": 98, "unit": "px" },
           "$description": "The voice fan: width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "copies": {
+        "$description": "The copies strip: width and height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 160, "unit": "px" },
+          "$description": "The copies strip: width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 38, "unit": "px" },
+          "$description": "The copies strip: width and height.",
           "$extensions": {
             "org.kudelma": {
               "kind": "size"

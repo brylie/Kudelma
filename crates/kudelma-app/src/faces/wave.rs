@@ -191,17 +191,8 @@ pub(crate) fn value(
             })
         })
         .collect();
-    if let Some((first, rest)) = said.split_first() {
-        let mut letters = first.chars();
-        let first: String = letters
-            .next()
-            .map(|c| c.to_uppercase().chain(letters).collect())
-            .unwrap_or_default();
-        let all: Vec<&str> = std::iter::once(first.as_str())
-            .chain(rest.iter().map(String::as_str))
-            .collect();
-        parts.push(format!("{}.", all.join(", ")));
-    }
+    parts.extend(sentence(&said));
+    parts.extend(draw.copies.and_then(|copies| copies_words(d, params, copies)));
     if !notes.is_empty() {
         parts.push(format!("{notes}."));
     }
@@ -385,6 +376,40 @@ pub(crate) fn live(
     let x = (phase.clamp(0.0, 1.0) - (draw.start)(&node.params)).rem_euclid(1.0);
     live.dots[0] = Some([x, y]);
     live
+}
+
+/// `said` as one sentence with a capital first: "Rate 1.00 Hz, skew +0%.".
+/// `None` for none.
+fn sentence(said: &[String]) -> Option<String> {
+    let mut letters = said.first()?.chars();
+    let first: String = letters.next()?.to_uppercase().chain(letters).collect();
+    let all: Vec<&str> = std::iter::once(first.as_str())
+        .chain(said[1..].iter().map(String::as_str))
+        .collect();
+    Some(format!("{}.", all.join(", ")))
+}
+
+/// The copies of the wave at `params`, and their settings: "Unison 7 copies,
+/// detune 14 cents, drift 30%." `None` for one copy.
+fn copies_words(d: &ModuleDescriptor, params: &[f32], (count, settings): (&str, &[&str])) -> Option<String> {
+    let words = |name: &str| {
+        let index = d.param_index(name)?;
+        let spec = &d.params[index];
+        // "14 cents", with no zeros that say nothing.
+        let value = if spec.options.part_way {
+            super::value_words(spec, params[index])
+        } else {
+            spec.value_text((params[index] * 100.0).round() / 100.0)
+        };
+        Some(format!("{} {value}", spec.label.to_lowercase()))
+    };
+    let index = d.param_index(count)?;
+    if params[index] <= d.params[index].min {
+        return None;
+    }
+    let mut said = vec![format!("{} copies", words(count)?)];
+    said.extend(settings.iter().filter_map(|name| words(name)));
+    sentence(&said)
 }
 
 /// The words the face writes: its voices' notes, or with none, the

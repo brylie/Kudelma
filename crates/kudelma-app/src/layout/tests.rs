@@ -37,16 +37,7 @@ fn assert_no_overlap(controller: &Controller, positions: &BTreeMap<u32, (f32, f3
     let tiles: Vec<_> = controller
         .graph()
         .nodes()
-        .map(|(id, node)| {
-            let d = node.descriptor;
-            let size = tile_size_of(
-                d.inputs.len(),
-                d.outputs.len(),
-                (d.panel.width, d.panel.height),
-                kudelma_canvas::beside_columns(d.panel.beside_ports, d.has_port_lamp(&[])),
-            );
-            (id.0, positions[&id.0], size)
-        })
+        .map(|(id, node)| (id.0, positions[&id.0], size_of(controller.graph(), id, node)))
         .collect();
     for (i, (ia, pa, sa)) in tiles.iter().enumerate() {
         for (ib, pb, sb) in &tiles[i + 1..] {

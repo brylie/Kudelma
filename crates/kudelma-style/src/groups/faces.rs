@@ -86,6 +86,8 @@ crate::group! {
         voices: (FaceVoices),
         /// The voice fan (module-faces.md, The voice fan).
         fan: (FaceFan),
+        /// The copies strip (module-faces.md, The copies strip).
+        copies: (FaceCopies),
         /// A key column's keys (module-faces.md, The lamp column, Keys).
         keys: (FaceKeys),
         /// A time trace's lines, lane, and dashed marks (module-faces.md,
@@ -618,6 +620,26 @@ crate::group! {
 }
 
 crate::group! {
+    /// The copies strip (module-faces.md, The copies strip): a mark for each
+    /// copy of a wave, on an axis of cents.
+    pub struct FaceCopies {
+        /// The room between the strip's edge and each end of the axis.
+        pad: Spacing,
+        /// The room over the line at the pitch.
+        top: Spacing,
+        /// The height of the line at the pitch.
+        pitch: Size,
+        /// The height of a full copy's mark, and of the least one.
+        mark: Size,
+        least: Size,
+        /// A mark's width.
+        line: Size,
+        /// The height of a tick on the axis.
+        tick: Size,
+    }
+}
+
+crate::group! {
     /// The voice cells (module-faces.md, The voice cells). A held voice is
     /// `roles.gate`, one let go its outline, and one not used yet
     /// `surfaces.slot`; the ring on a new note is `faces.now`.
@@ -940,6 +962,8 @@ crate::group! {
         voices: [Size; 2],
         /// The voice fan: width and height.
         fan: [Size; 2],
+        /// The copies strip: width and height.
+        copies: [Size; 2],
         /// A time trace: width and height. The age row must fit, so it is a
         /// little larger than a response curve.
         time_trace: [Size; 2],

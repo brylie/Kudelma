@@ -27,6 +27,9 @@ pub use wavetable::WAVETABLE;
 // The still Waveform face of the Oscillator.
 mod face;
 
+// The Oscillator's unison.
+pub(crate) mod copies;
+
 /// The saw the Saw and Pulse shapes read. The first call builds it, which
 /// allocates and can wait for another thread, so only a module's constructor
 /// calls this, on the control thread. The module keeps the reference, and the

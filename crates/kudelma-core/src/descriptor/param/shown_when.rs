@@ -3,17 +3,22 @@
 
 use super::{InputLabels, ParamSpec};
 
-/// A condition on one choice parameter of the same module, or on either of
-/// two (ADR-0030; `docs/design/panels.md`, Hidden controls).
+/// A condition on one parameter of the same module, or on either of two
+/// (ADR-0030; `docs/design/panels.md`, Hidden controls).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ShownWhen {
-    /// The choice parameter's name.
+    /// The parameter's name.
     pub param: &'static str,
-    /// The choices, by index from 0, under which the widget shows.
+    /// The choices, by index from 0, under which the widget shows. Empty for
+    /// a condition on an amount.
     pub choices: &'static [u32],
     /// A second choice parameter with its choices. The widget shows when
     /// either condition holds. Set with [`ParamSpec::or_when`].
     pub or: Option<(&'static str, &'static [u32])>,
+    /// True for a condition on an amount: the widget shows while the
+    /// parameter is above its lowest value. Set with
+    /// [`ParamSpec::shown_above_min`].
+    pub above_min: bool,
 }
 
 impl ShownWhen {
@@ -23,6 +28,15 @@ impl ShownWhen {
             param,
             choices,
             or: None,
+            above_min: false,
+        }
+    }
+
+    /// The condition that the amount `param` is above its lowest value.
+    pub(crate) const fn above_min(param: &'static str) -> Self {
+        Self {
+            above_min: true,
+            ..Self::new(param, &[])
         }
     }
 
@@ -40,6 +54,16 @@ impl ParamSpec {
     /// has no choice names, and a choice it does not have.
     pub const fn shown_when(mut self, param: &'static str, choices: &'static [u32]) -> Self {
         self.options.shown_when = Some(ShownWhen::new(param, choices));
+        self
+    }
+
+    /// Shows the parameter's widget only while the parameter `param`, an
+    /// amount, is set above its lowest value, by however little: the detune of
+    /// a unison shows once there is a second copy. The set value counts, not a
+    /// modulated one. The registry refuses a `param` that is missing or has
+    /// choice names.
+    pub const fn shown_above_min(mut self, param: &'static str) -> Self {
+        self.options.shown_when = Some(ShownWhen::above_min(param));
         self
     }
 

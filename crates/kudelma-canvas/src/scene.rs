@@ -637,11 +637,14 @@ impl WidgetView {
     /// step grid, or a curve, which are focus stops though they are no
     /// controls (module-faces.md, A face as a focus stop; panel-widgets.md,
     /// rule 4). The Keys widget is one stop, with a roving key inside
-    /// (panel-widgets.md, Keys).
+    /// (panel-widgets.md, Keys). A copies strip is none: the module's own
+    /// face says what it shows (module-faces.md, The copies strip).
     pub fn is_focus_stop(&self) -> bool {
         !self.hidden
             && (self.is_control()
-                || self.face().is_some()
+                || self
+                    .face()
+                    .is_some_and(|face| face.archetype != crate::Archetype::Copies)
                 || matches!(self.kind, WidgetViewKind::Grid(_) | WidgetViewKind::Curve(_))
                 || (matches!(self.kind, WidgetViewKind::Keys) && !self.inert))
     }

@@ -125,6 +125,7 @@ static WAVETABLE_FACE: FaceSpec = FaceSpec {
         note: None,
         place: None,
         said: &["position"],
+        copies: None,
         capture: None,
         stack: Some(WaveStack {
             table: "table",

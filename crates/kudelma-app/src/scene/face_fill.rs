@@ -1243,6 +1243,11 @@ pub(super) fn fill_any_face(
             fill_voices(values, controller, hierarchy, (id, node, index, face), readings);
             return;
         }
+        kudelma_core::FaceDraw::Copies => {
+            let name = crate::faces::name(node.descriptor, face, &node.params);
+            crate::faces::copies::fill(values, controller, hierarchy, (id, index), (name, readings));
+            return;
+        }
         kudelma_core::FaceDraw::ChordKeys { .. } => {
             fill_chord_keys(values, controller, hierarchy, (id, node, index, face));
             return;

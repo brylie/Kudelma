@@ -157,6 +157,22 @@ impl PanelValues {
         true
     }
 
+    /// Sets what a copies strip shows. Gives whether it changed. No
+    /// generation moves: the overlay draws it on every frame.
+    pub fn set_copies_live(&mut self, module: u32, widget: usize, live: crate::CopiesLive) -> bool {
+        if self.copies_live.get(&(module, widget)) == Some(&live) {
+            return false;
+        }
+        self.copies_live.insert((module, widget), live);
+        self.marks += 1;
+        true
+    }
+
+    /// What a copies strip shows, if it has read anything.
+    pub fn copies_live(&self, module: u32, widget: usize) -> Option<&crate::CopiesLive> {
+        self.copies_live.get(&(module, widget))
+    }
+
     /// Sets what a face of part cells shows. Gives whether it changed. No
     /// generation moves: the overlay and the paint list draw it on every
     /// frame.
@@ -246,6 +262,7 @@ impl PanelValues {
             FacePicture::Lamps(_) | FacePicture::Fork(_) => self.lamps_live.get(&key).map(Newest::Lamps),
             FacePicture::Voices(_) => self.voices_live.get(&key).map(Newest::Voices),
             FacePicture::Parts(_) => self.parts_live.get(&key).map(Newest::Parts),
+            FacePicture::Copies => self.copies_live.get(&key).map(Newest::Copies),
             FacePicture::Taps(_) => self.taps_live.get(&key).filter(|live| live.shows()).map(Newest::Taps),
             FacePicture::Transfer(_) => self.transfer_live.get(&key).map(Newest::Transfer),
             FacePicture::Slice => self.slice_live.get(&key).map(Newest::Slice),

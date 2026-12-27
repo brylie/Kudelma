@@ -989,3 +989,30 @@ fn bowed_strings_never_allocate() {
         players.reset(&[3; section::SEEDS]);
     });
 }
+
+/// Unison never allocates: copies that come and go, a moving detune and
+/// drift, a reset, a new seed, and a copy.
+#[test]
+fn unison_never_allocates() {
+    use kudelma_dsp::unison::{Settings, Unison};
+    let table = SawTable::new();
+    let mut unison = Unison::new(RATE, 1);
+    let mut reader = Shaped::new();
+    let wave = Blended::new(MemberFade::new(1, 2).tick(2), 0.5);
+    assert_no_alloc(|| {
+        for i in 0..4 * FRAMES {
+            let along = (i % FRAMES) as f64 / FRAMES as f64;
+            let settings = Settings {
+                copies: 1.0 + (i / 700 % 71) as f32 / 10.0,
+                detune: 100.0 * along,
+                drift: 1.0 - along,
+            };
+            let copies = unison.tick(settings, 0.001);
+            let _ = reader.tick_copies(&table, &wave, along as f32, &copies);
+        }
+        let mut copy = unison;
+        copy.restart(2);
+        copy.tick(Settings::DEFAULT, 0.001);
+        copy.rest();
+    });
+}

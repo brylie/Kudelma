@@ -5,6 +5,7 @@
 //! face as a panel widget.
 
 mod contour;
+mod copies;
 mod draw_eq;
 mod fan;
 mod fork;
@@ -25,6 +26,7 @@ mod taps;
 mod trace;
 mod voices;
 pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
+pub use copies::{CopiesNow, CopyNow, MOST_COPIES_SHOWN};
 pub use fan::{FanDraw, VoiceFan};
 pub use fork::ForkDraw;
 pub use lamps::{LampCells, LampLit, LampWords, LampsDraw};
@@ -109,6 +111,9 @@ pub enum FaceKind {
     /// The Voice lanes archetype in its fan form: a dot for each voice, at the
     /// offset it gets (module-faces.md, The voice fan).
     Fan,
+    /// The Voice lanes archetype in its strip form: a mark for each copy of a
+    /// wave, at its pitch (module-faces.md, The copies strip).
+    Copies,
     /// The Transfer curve archetype in its level form: the input level
     /// across, the output level up, and a dot where the input lands
     /// (module-faces.md, The level form).
@@ -166,6 +171,7 @@ impl FaceKind {
             Self::Voices => "voice cells",
             Self::Parts => "part cells",
             Self::Fan => "voice fan",
+            Self::Copies => "copies",
             Self::Transfer => "transfer curve",
             Self::Waveform => "waveform",
             Self::TimeTrace => "time trace",
@@ -796,6 +802,10 @@ pub enum FaceDraw {
     /// A dot for each voice, at the offset the module adds to it
     /// (module-faces.md, The voice fan).
     Fan(FanDraw),
+    /// A mark for each copy of the wave the module plays, at its pitch now,
+    /// from a read-out of a [`CopiesNow`] (module-faces.md, The copies strip).
+    /// The one drawing that may stand beside another face on a panel.
+    Copies,
     /// The input level across and the output level up, with a dot where
     /// the input lands (module-faces.md, The level form).
     Transfer(TransferDraw),
@@ -1017,6 +1027,11 @@ pub struct WaveformDraw {
     pub place: Option<super::PanelText>,
     /// The parameters its spoken line says, in order, while each shows.
     pub said: &'static [&'static str],
+    /// The parameter that says how many copies of the wave play. The line
+    /// says it after the settings of `said`, and the copies' own settings
+    /// after it, while it is above 1: "Unison 7 copies, detune 14 cents".
+    /// `None` for a wave that plays once.
+    pub copies: Option<(&'static str, &'static [&'static str])>,
     /// How the face takes the cycle from the engine while a cable bends the
     /// phase, which the parameters cannot say; `None` draws from the
     /// parameters always.
@@ -1284,6 +1299,7 @@ impl FaceDraw {
             | Self::Voices(_)
             | Self::Parts(_)
             | Self::Fan(_)
+            | Self::Copies
             | Self::Waveform(_)
             | Self::TimeTrace(_)
             | Self::Slice(_)
@@ -1318,6 +1334,7 @@ impl FaceSpec {
             | FaceDraw::Voices(_)
             | FaceDraw::Parts(_)
             | FaceDraw::Fan(_)
+            | FaceDraw::Copies
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_)
@@ -1375,6 +1392,7 @@ impl FaceSpec {
             | FaceDraw::Voices(_)
             | FaceDraw::Parts(_)
             | FaceDraw::Fan(_)
+            | FaceDraw::Copies
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_)

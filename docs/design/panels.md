@@ -780,6 +780,15 @@ A built-in panel gives a widget a size of its own where the kind's own size woul
 - Such a control shares no place with another.
 - *Why:* two modes of one module can use the same setting. Without it, the control shows where it does nothing, or hides where it plays.
 
+#### An amount as a condition
+
+**Status:** Agreed. Code: `ParamSpec::shown_above_min` in `kudelma-core/src/descriptor/param/shown_when.rs`.
+
+- A control can show while an amount, a parameter with no named choices, is set above its lowest value, by however little. The Oscillator's Detune and Drift show so, by Unison.
+- It also shows while a modulation or a MIDI mapping is assigned to that amount. *Why:* a player who assigns something to Unison is about to hear copies, and needs their controls.
+- The value that modulation gives does not count. *Why:* a performance never moves a panel. Making the assignment is an edit, and the tile makes room at that moment.
+- While it is hidden, the inspector says "Not used while Unison is 1".
+
 #### A shared place
 
 **Status:** Implemented. Code: `ModuleDescriptor::never_shown_together` in `kudelma-core/src/descriptor/panel.rs`, `close_up` in `kudelma-app/src/scene.rs`, `ModuleDescriptor::panel_size` in `kudelma-core/src/descriptor/panel/closing.rs`.

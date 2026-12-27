@@ -151,6 +151,9 @@ pub(crate) struct PatchSession {
     /// What each face of part cells shows, by module (module-faces.md, The
     /// part cells).
     pub(crate) part_cells: BTreeMap<u32, crate::faces::parts::Shown>,
+    /// The copies each copies strip shows, by module, as the light thread
+    /// last woke it (module-faces.md, The copies strip).
+    pub(crate) copies: BTreeMap<u32, kudelma_core::CopiesNow>,
     /// While motion is reduced, the last second of the faces whose band
     /// follows a modulated parameter, which no light reading brings: EQ's
     /// and Crossover's. A face that reads a display value keeps its ring on
@@ -421,6 +424,7 @@ impl PatchSession {
             face_ranges: BTreeMap::new(),
             voice_cells: BTreeMap::new(),
             part_cells: BTreeMap::new(),
+            copies: BTreeMap::new(),
             band_rings: std::collections::HashMap::new(),
             held_curves: Default::default(),
             held_positions: scene::HeldPositions::default(),

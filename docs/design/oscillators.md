@@ -37,7 +37,9 @@ The Oscillator (`core.osc.oscillator`) has these ports and settings. Below, Sine
 | `tune` | -48 to 48 semitones | 0 | Shifts the pitch. Fractions of a semitone fine-tune it. |
 | `octave` | -10 to 10 octaves | 0 | Shifts the pitch in whole octaves. |
 
-**The panel** is 11 × 10 grid units. A [Waveform face](module-faces.md#the-waveform-face) stands across the top, 11 × 4: one still cycle of the chosen shape and, under it, the notes the voices play now, "C4, E4, G4". Under it Shape has a row of its own, as wide as the face. The last row is Tune, Octave, and, on Pulse, Width. Width shows only on Pulse, on the panel and as a handle on the face's falling edge, and keeps its value while it is hidden. On the other shapes Tune and Octave stand in the middle of their row, as in any row with a hidden control ([panels](panels.md#panel-layout)). Shape and the tile's size stay the same on every shape. *Why Shape has its own row:* a player steps through the shapes with the pointer on the list or with the arrow keys, and a list that moves away is hard to use. *Why Tune and Octave may move:* they move only when the shape changes to or from Pulse, when the hand is on Shape.
+The Oscillator also has [Unison](#unison), with `unison`, `detune`, `drift`, and `seed`.
+
+**The panel** is 11 × 10 grid units. A [Waveform face](module-faces.md#the-waveform-face) stands across the top, 11 × 4: one still cycle of the chosen shape and, under it, the notes the voices play now, "C4, E4, G4". Under it stand Shape and [Unison](#unison), in a row of their own. The last row is Tune, Octave, and, on Pulse, Width. Width shows only on Pulse, on the panel and as a handle on the face's falling edge, and keeps its value while it is hidden. On the other shapes Tune and Octave stand in the middle of their row, as in any row with a hidden control ([panels](panels.md#panel-layout)). Shape and the tile's size stay the same on every shape. *Why Shape has its own row:* a player steps through the shapes with the pointer on the list or with the arrow keys, and a list that moves away is hard to use. *Why Tune and Octave may move:* they move only when the shape changes to or from Pulse, when the hand is on Shape.
 
 The face's name ends with the shape, so a screen reader says "Oscillator waveform, Saw shape" before the notes. *Why:* two Oscillators must be told apart by ear.
 
@@ -81,6 +83,37 @@ Shape picks the wave: Sine, Triangle, Saw, or Pulse, in the LFO's order. It can 
 47. **Width glides on every shape,** also while it is hidden. *Why:* it is then in its place when the shape becomes Pulse.
 48. **Only one wave is worked out while no fade runs.** *Why:* a choice of four shapes must not cost four waves.
 49. **A swap of the schedule in the middle of a fade carries the fade over** ([ADR-0022](../adr/0022-copies-take-state-from-the-running-instance.md)).
+
+## Unison
+
+**Status:** Agreed.
+
+Unison plays up to eight copies of the wave from one Oscillator, each a little out of tune with the others, so a single note beats and shimmers ([unison](../learn/unison.md#copies-inside-one-oscillator)). It works on every shape. The algorithm is in `kudelma-dsp` (`unison`, [DSP algorithms](dsp-algorithms.md)).
+
+| Setting | Range | Default | What it does |
+|---|---|---|---|
+| `unison` | 1 to 8, continuous | 1 | How many copies play. At 1 the Oscillator plays its plain wave. |
+| `detune` | 0 to 100 cents | 14 | How far the outer copies are from the pitch, one below and one above. The others stand evenly between. |
+| `drift` | 0 to 1, shown as a percent | 0.3 | How far each copy wanders from its place, slowly and on its own: at 1, up to 20 cents. |
+| `seed` | 1 to 65535 | 1 | Picks where the copies start and how they drift, as the Additive's seed does for its partials. In the inspector only. |
+
+50. **With Unison at 1, nothing changes, bit for bit.** The Oscillator runs its usual code, and Detune, Drift, and Seed do nothing. *Why:* existing patches sound the same, and a copy that is not asked for costs nothing.
+51. **The number of copies is continuous.** At 3.4, three copies are full and a fourth is at 0.4 of their level. *Why:* a player opens the sound with one slow move, by hand, by MIDI, or by a cable, and no step is heard.
+52. **The level is that of one copy, at every value of Unison.** The gains keep the sum of their squares at 1, so at a whole number N each copy has `1/√N` ([unison](../learn/unison.md)). With Detune and Drift both at 0 the copies stand still against each other, and the level depends on where they started.
+53. **The pitch stays on the note, at every value of Unison.** A new copy comes in at the top of the spread, and the others move down to make room, by the square of its level. So the centre of the pitches, weighted by power, is always the Oscillator's own. *Why the square:* a copy's weight is its power. With an even move, the sound would lean sharp halfway between two whole numbers.
+54. **Every copy reads the one phase of the Oscillator, moved by a place of its own.** The place grows by the copy's extra speed: with a pitch ratio `r`, by `r - 1` times the step of the phase. *Why:* the sum of the copies is still one wave of one phase, so every other rule on this page holds for it. Phase modulation moves every copy, and each copy takes its band limit from its own speed (rule 7).
+55. **A Phase cable carries the copies.** Each is detuned by the cable's own speed, so they beat as they do on the own phase. A cable that stands still holds them still, and one that jumps back takes them back with it. The outer copies then leave the phase of the cable, so an Oscillator that must stay in lock with another keeps Unison at 1. The help says so. *Why:* the same knob does the same thing from either phase, as in rule 7.
+56. **Sync restarts the pitch, not the places.** All the copies restart together at each wrap of the master, each from its own place, in one run of the sync filter. *Why:* copies that all started again at 0 would be one loud copy.
+57. **A note starts at about the level of one copy.** Each copy starts a quarter of a cycle from the sum of those before it, to one side or the other, and a little loose. The seed picks both. Each voice, and each side of a stereo Oscillator, has places and a drift of its own. *Why a quarter:* two sines a quarter apart add in power. Copies that start together open each note with a peak up to √8 times too high, and copies at random places sometimes start in a hole.
+58. **Each copy drifts by the method of the [Additive](sound-sources.md#additive-oscillator-mt-src-03).** Every 0.8 s it takes a new goal at random and moves there smoothly. *Why:* two tones a fixed distance apart beat at a fixed rate, and the ear soon hears the cycle.
+59. **No change clicks.** A jump of Unison, as from a typed value, glides for about 20 ms. The gains move on short straight lines, so the widest jump, from 1 to 8, dips by about half a dB for a millisecond. A copy comes in from silence at the place it has, and a copy that is not heard keeps its place. A change of Detune or Drift changes the copies' speeds, never their places.
+60. **Back at 1, the last copy goes home.** Its place moves to 0 at the speed of 5 cents of detune, and from then on the output is the plain wave, bit for bit. *Why so slowly:* a jump would click, and 5 cents is too little to hear.
+61. **Unison, Detune, and Drift can be modulated.**
+62. **A swap of the schedule carries the copies over,** with their places and their drift (rule 49).
+
+**The panel.** Unison stands beside Shape. Its arrow keys go by whole numbers, so 3 is always exactly 3, and shows as "3". Part way it shows one decimal, "3.4" ([control ranges](control-ranges.md#showing-the-value)). With Shift they go by 0.1, and a drag moves freely. Detune, Drift, and a [strip of the copies](module-faces.md#the-copies-strip) stand under the other controls, and the tile grows by five units for them. They show while the set Unison is above 1, and while anything is assigned to Unison: a modulation or a MIDI mapping. They hide only at exactly 1 with nothing assigned. The value that modulation gives never opens or closes the tile. *Why the assignment counts:* an LFO that raises Unison from 1 makes copies that a player hears, so their controls must be there. The tile takes its new size when the player makes the assignment, and holds it while the value moves, so nothing jumps in a performance. A tile that grows into a neighbour moves to the nearest free place in the same undo step ([free places](free-places.md#a-tile-that-grows)).
+
+**The picture and the words.** The face still shows one cycle of one copy, not of the sum, because the sum changes at every beat. A screen reader says "Oscillator waveform, Saw shape. Unison 7 copies, detune 14 cents, drift 30%. C4, E4, G4." At a set value of 1 it says what it says without unison.
 
 ## Phase modulation
 
@@ -288,8 +321,19 @@ With a cable in `phase`, the module follows that phase, and `reset` restarts onl
 - [x] Chaotic source: Logistic's picture has 2 values at Chaos 20%, 4 at 45%, 3 near 81%, and many at 95%, and Hénon's splits later (`logistic_splits_from_two_to_four_to_many`, `henon_splits_later`). Each picture is worked out once (`a_picture_is_kept`).
 - [x] Chaotic source: the split picture shows for the maps alone, and the tile keeps its width (`the_split_picture_shows_for_the_maps_alone`).
 
+- [x] With Unison at 1 every reference render of the Oscillator is unchanged, bit for bit, and Detune, Drift, and Seed change no bit (`one_copy_is_the_plain_wave`).
+- [x] The power of the gains is 1, the pitches' centre is the note's, and no pitch jumps, at every tenth from 1 to 8 (`the_power_of_the_gains_stays_one`, `the_pitches_stay_centred`, `the_pitches_move_smoothly_as_copies_come_in`).
+- [x] The level stays within 1 dB from 1 to 8 copies, whole and between, on every shape, and a sweep over 7 s makes no step (`the_level_holds_from_one_copy_to_eight`, `a_sweep_opens_smoothly`).
+- [x] A Sine's note starts within 1.5 dB of one copy's level with up to three copies, on 500 seeds (`a_note_starts_at_the_level_of_one_sine`).
+- [x] Unison adds no aliasing beyond that of the plain wave at the same pitch (`copies_add_no_aliasing`).
+- [x] After a move back to 1 the output is the plain wave, bit for bit (`back_to_one_copy_is_the_plain_wave_again`).
+- [x] A Phase cable that jumps back 400 times leaves the copies where they were, and a still one holds them still (`a_phase_that_jumps_does_not_pull_the_copies_apart`, `a_phase_cable_carries_the_copies`).
+- [x] Every block size gives the same output, a swap carries the copies on, and no setting allocates (`block_size_does_not_matter`, `state_survives_a_swap`, `tests/no_alloc.rs`).
+- [x] Detune, Drift, and the strip show above 1 or with an assignment on Unison, and a modulated value never opens or closes the tile (`the_copies_show_while_unison_is_in_use`, `unison_makes_room_when_it_is_assigned_and_then_holds_still`).
+
 ## Out of scope
 
+- **Stereo from the copies.** The output of a mono Oscillator is mono.
 - **A sub output port.** [The sub octave](#the-sub-octave) is a patch of Phase Generator, Phase Ratio, and a second Oscillator.
 - **A linear FM input with a depth in Hz.** Phase modulation gives the same sounds (rule 12), and it already runs through zero.
 - **A depth knob on `phase_mod`.** Rule 13 says why. A knob can be added later, with a default of 1, without changing any render.

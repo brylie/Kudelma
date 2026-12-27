@@ -89,6 +89,7 @@ impl crate::App {
             reduced: self.motion_reduced(),
             voices: self.session.voice_cells.clone(),
             parts: self.session.part_cells.clone(),
+            copies: self.session.copies.clone(),
         }
     }
 
@@ -361,6 +362,7 @@ impl crate::App {
                 | FaceDraw::Voices(_)
                 | FaceDraw::Parts(_)
                 | FaceDraw::Fan(_)
+                | FaceDraw::Copies
                 | FaceDraw::StateSpace(_)
                 | FaceDraw::Splits(_) => false,
             })
@@ -608,6 +610,8 @@ impl crate::App {
                 }
                 return Some(line.join(" "));
             }
+            // The copies strip is no stop, so it has no line of its own.
+            FaceDraw::Copies => return None,
             FaceDraw::Splits(_) => return Some(line.join(" ")),
             // With a cable its words name no Frequency.
             FaceDraw::Split(_) => {

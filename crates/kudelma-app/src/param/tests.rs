@@ -214,6 +214,26 @@ fn a_parameters_values_read_alike() {
     assert_eq!(format_exact(&hertz, 5.0), "5.00", "the typed field keeps its digits");
 }
 
+/// A count that can stand part way shows a whole number with no decimals and
+/// any other value with one, so only a true 4 reads "4". The typed field
+/// keeps what was typed (control-ranges.md, Showing the value).
+#[test]
+fn a_count_part_way_shows_one_decimal() {
+    let copies = param("copies", 1.0, 8.0, 1.0, "").counts_part_way();
+    for (value, text, typed) in [
+        (1.0, "1", "1"),
+        (7.0, "7", "7"),
+        (3.4, "3.4", "3.4"),
+        (3.97, "4.0", "3.97"),
+        (4.0, "4", "4"),
+        (3.45, "3.5", "3.45"),
+    ] {
+        assert_eq!(format(&copies, value), text);
+        assert_eq!(format_exact(&copies, value), typed);
+        assert_eq!(copies.read_value_text(typed), Ok(value));
+    }
+}
+
 /// A whole number shows no decimals on any range, fine or not.
 #[test]
 fn a_whole_number_shows_no_decimals_on_any_range() {

@@ -168,6 +168,7 @@ fn face_lights(
         | kudelma_core::FaceDraw::Voices(_)
         | kudelma_core::FaceDraw::Parts(_)
         | kudelma_core::FaceDraw::Fan(_)
+        | kudelma_core::FaceDraw::Copies
         | kudelma_core::FaceDraw::Transfer(_)
         | kudelma_core::FaceDraw::Waveform(_)
         | kudelma_core::FaceDraw::Split(_)
@@ -505,6 +506,7 @@ impl App {
         }
         self.take_voices(&readings.readouts);
         self.take_parts(&readings.readouts);
+        self.take_copies(&readings.readouts);
         let mut watched = None;
         for (light, value) in readings.values {
             if self.is_trigger_light(light) && !watched.get_or_insert_with(|| self.watched_triggers()).contains(&light)

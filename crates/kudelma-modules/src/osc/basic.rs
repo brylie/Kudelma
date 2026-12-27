@@ -1,6 +1,7 @@
 //! `core.osc.oscillator`: the four basic waves in one module, chosen by
 //! Shape (ADR-0103, `docs/design/oscillators.md`, The Oscillator).
 
+use super::copies::{Copied, CopiesIn, DETUNE_PARAM, DRIFT_PARAM, SEED_PARAM, UNISON_PARAM};
 use super::face::{self, NOTE_DISPLAYS};
 use super::saw_table;
 use crate::own_phase::{
@@ -13,6 +14,7 @@ use kudelma_core::{
 use kudelma_dsp::blend::{Law, MemberFade};
 use kudelma_dsp::oscillator::{Basic, Blended, Shaped};
 use kudelma_dsp::saw_table::SawTable;
+use kudelma_dsp::unison::Together;
 use kudelma_rt::Smoothed;
 
 /// How long a change of shape fades, in seconds.
@@ -58,7 +60,7 @@ pub static OSCILLATOR: ModuleDescriptor = ModuleDescriptor {
     name: "Oscillator",
     category: "Oscillator",
     family: kudelma_core::Family::Sources,
-    description: "A sine, triangle, saw, or pulse wave at the pitch, clean on high notes too. A Phase cable drives it, Phase mod moves where the wave is read, and Sync restarts it when another phase wraps.",
+    description: "A sine, triangle, saw, or pulse wave at the pitch, clean on high notes too. Unison adds copies a little out of tune, Phase drives the wave, Phase mod moves where it is read, and Sync restarts it.",
     inputs: &[PITCH_PORT, PHASE_PORT, PM_PORT, SYNC_PORT],
     outputs: &[PortSpec {
         name: "out",
@@ -69,9 +71,18 @@ pub static OSCILLATOR: ModuleDescriptor = ModuleDescriptor {
         range: kudelma_core::PortRange::Signal,
         channels: Channels::PerChannel,
     }],
-    params: &[SHAPE_PARAM, WIDTH_PARAM, OWN_TUNE, OWN_OCTAVE],
+    params: &[
+        SHAPE_PARAM,
+        WIDTH_PARAM,
+        OWN_TUNE,
+        OWN_OCTAVE,
+        UNISON_PARAM,
+        DETUNE_PARAM,
+        DRIFT_PARAM,
+        SEED_PARAM,
+    ],
     role: ModuleRole::Dsp(|config| Box::new(Oscillator::new(config))),
-    panel: Panel::new(11, 10, &face::OSCILLATOR_WIDGETS),
+    panel: Panel::new(11, 15, &face::OSCILLATOR_WIDGETS),
     displays: NOTE_DISPLAYS,
     data: &[],
     roles: &[FillsRole::of(&roles::SOURCE)],
@@ -86,6 +97,8 @@ struct Oscillator {
     table: &'static SawTable,
     phase: PitchedPhase,
     sync: HardSync,
+    /// The copies Unison plays, and how they stand against each other.
+    copies: Copied,
     /// The shape set, a number in the Shape list.
     shape: usize,
     /// The fade between two shapes, by their numbers.
@@ -110,6 +123,7 @@ impl Oscillator {
             table: saw_table(),
             phase: PitchedPhase::new(rate),
             sync: HardSync::new(),
+            copies: Copied::new(rate),
             shape,
             fade: MemberFade::new((SHAPE_FADE * rate).round() as u32, shape),
             width: Smoothed::new(width.default, rate, width.options.smooth_seconds),
@@ -137,14 +151,17 @@ impl Module for Oscillator {
         kudelma_core::copy_state(self, other)
     }
 
-    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+    fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+        self.copies.listen(ctx);
         let (shape_p, width_p) = (io.param(Self::SHAPE), io.param(Self::WIDTH));
+        let copies_in = CopiesIn::read(io);
         let (phase_in, out) = own_phase::split(io, Self::PORTS);
         let Self {
             reader,
             table,
             phase,
             sync,
+            copies,
             shape,
             fade,
             width,
@@ -155,17 +172,35 @@ impl Module for Oscillator {
             let target = shape_p.map_or(i, *shape, shape_number);
             Blended::new(fade.tick_with(target, Law::Linear), width)
         };
-        if phase_in.syncing() || sync.fading() {
-            return sync.run(&phase_in, phase, out, wave, |wave, p| reader.tick(table, wave, p));
+        let synced = phase_in.syncing() || sync.fading();
+        if copies.rests(&copies_in) {
+            // One plain wave: no copy costs anything.
+            if synced {
+                return sync.run(&phase_in, phase, out, wave, |wave, p| reader.tick(table, wave, p));
+            }
+            for (i, out) in out.iter_mut().enumerate() {
+                *out = reader.tick(table, &wave(i), phase_in.at(i, phase));
+            }
+            return sync.rest();
+        }
+        // The own phase's speed, from a copy, as `run` holds the phase.
+        let speed = phase.clone();
+        let mut together = |i: usize| Together {
+            wave: wave(i),
+            copies: copies.tick(&copies_in, i, &phase_in, &speed),
+        };
+        let mut plain = |sum: &Together<Blended>, p| reader.tick_copies(table, &sum.wave, p, &sum.copies);
+        if synced {
+            return sync.run(&phase_in, phase, out, together, plain);
         }
         for (i, out) in out.iter_mut().enumerate() {
-            *out = reader.tick(table, &wave(i), phase_in.at(i, phase));
+            *out = plain(&together(i), phase_in.at(i, phase));
         }
         sync.rest();
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
-        if Self::PORTS.set_param(&mut self.phase, index, value) {
+        if Self::PORTS.set_param(&mut self.phase, index, value) || self.copies.set_param(index, value) {
             return;
         }
         match index {
@@ -179,13 +214,22 @@ impl Module for Oscillator {
         if index == Self::WIDTH {
             self.width.gliding()
         } else {
-            None
+            self.copies.param_glide(index)
         }
     }
 
     /// Each voice's note, for the face (oscillators.md, Face).
     fn displays(&self, values: &mut [f32]) {
         values[0] = self.phase.pitch();
+    }
+
+    /// The copies that play, for the strip.
+    fn readout_version(&self) -> u32 {
+        self.copies.now().version()
+    }
+
+    fn readout(&self, words: &mut [u32]) {
+        self.copies.now().write(words);
     }
 
     fn reset(&mut self) {
@@ -195,6 +239,7 @@ impl Module for Oscillator {
         self.fade.reset(self.shape);
         self.phase.reset();
         self.sync.reset();
+        self.copies.reset();
     }
 }
 

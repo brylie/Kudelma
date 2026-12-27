@@ -247,7 +247,7 @@ use kudelma_modules::{
     acoustic, chaos, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, mix,
     note, osc, phase, pitch, rand, route, seq, time, transport, voice,
 };
-use read_outs::{RESONANT_BODY, STUTTER};
+use read_outs::{OSCILLATOR, RESONANT_BODY, STUTTER};
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
 /// taps face, Acceptance criteria).
@@ -554,26 +554,6 @@ const CHAOTIC_SOURCE: &[Case] = &[
     )
     .assigned("chaos"),
     Case::of("Lorenz, no picture beside it", &[("system", Choice("Lorenz"))]).driven(),
-];
-
-/// The Oscillator's cases: Pulse with Width moved, and at its end; and the
-/// icons of its shapes (ADR-0110), in the open list, beside its longest word
-/// at the default zoom, and with an LFO on Shape, where they stay at the set
-/// one. The sheet draws each shape by itself. Width hides on all but Pulse.
-const OSCILLATOR: &[Case] = &[
-    Case::of(
-        "Pulse, Width 25%",
-        &[("shape", Choice("Pulse")), ("width", Number(0.25))],
-    ),
-    Case::of(
-        "Pulse, Width focused",
-        &[("shape", Choice("Pulse")), ("width", Number(0.99))],
-    )
-    .control("width"),
-    Case::of("Shape list open, on Saw", &[("shape", Choice("Saw"))]).opened("shape"),
-    Case::of("Triangle at the default zoom, 82%", &[("shape", Choice("Triangle"))])
-        .zoomed(kudelma_canvas::DEFAULT_ZOOM),
-    Case::of("Saw, with an LFO on Shape", &[("shape", Choice("Saw"))]).assigned("shape"),
 ];
 
 /// Wavetable's cases: Position between two waves, at the last one with the

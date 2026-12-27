@@ -19,6 +19,7 @@ pub mod body;
 pub mod chain;
 pub mod chord_keys;
 pub mod contour;
+pub mod copies;
 pub mod fan;
 pub mod fork;
 pub(crate) mod handle;
@@ -138,6 +139,9 @@ pub enum Archetype {
     Voices,
     /// A dot for each voice at its offset (module-faces.md, The voice fan).
     Fan,
+    /// The copies strip: a mark for each copy of a wave, at its pitch
+    /// (module-faces.md, The copies strip).
+    Copies,
     /// The beats of one bar as cells that fill as they play
     /// (module-faces.md, The bar form).
     Bar,
@@ -244,6 +248,7 @@ impl Archetype {
             Self::Bar => DARK.faces.min.bar,
             Self::Voices => DARK.faces.min.voices,
             Self::Fan => DARK.faces.min.fan,
+            Self::Copies => DARK.faces.min.copies,
             Self::Lamps { keys: false, .. } => [DARK.faces.lamp.cell; 2],
             Self::Lamps { keys: true, .. } => [DARK.faces.keys.width, DARK.faces.lamp.cell],
             Self::Fork { .. } => [DARK.faces.lamp.cell; 2],
@@ -278,6 +283,7 @@ impl Archetype {
             | Self::Parts { .. }
             | Self::Voices
             | Self::Fan
+            | Self::Copies
             | Self::Waveform
             | Self::TimeTrace { .. }
             | Self::Slice
@@ -539,6 +545,8 @@ pub enum FacePicture {
     Parts(parts::PartsPicture),
     /// A voice fan's axis, dots, and words.
     Fan(fan::FanPicture),
+    /// The copies strip's axis; its marks are live.
+    Copies,
     /// A transfer face's modulated curve; its curve is the face's one
     /// curve.
     Transfer(transfer::TransferPicture),
@@ -961,6 +969,7 @@ pub(crate) fn build(
         }
         FacePicture::Voices(picture) => voices::build(layout, picture, style, shapes),
         FacePicture::Parts(_) => parts::build(layout, style, shapes),
+        FacePicture::Copies => copies::build(layout, style, shapes),
         FacePicture::Fan(picture) => {
             fan::build(layout, picture, style, &mut Picture { shapes, lines, over });
         }

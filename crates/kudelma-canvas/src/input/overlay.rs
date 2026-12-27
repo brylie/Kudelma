@@ -104,7 +104,8 @@ impl CanvasModel<'_> {
         shapes
     }
 
-    /// The live fills of voice cells or part cells: what the frame budget
+    /// The live fills of voice cells or part cells, or the marks of a copies
+    /// strip: what the frame budget
     /// let them draw, or the newest.
     fn cell_marks(
         &self,
@@ -120,6 +121,11 @@ impl CanvasModel<'_> {
                 .voices(key)
                 .or_else(|| values.voices_live(key.0, key.1))
                 .map(|live| crate::face::voices::marks(layout, picture, live, self.style)),
+            crate::face::FacePicture::Copies => state
+                .faces
+                .copies(key)
+                .or_else(|| values.copies_live(key.0, key.1))
+                .map(|live| crate::face::copies::marks(layout, live, self.style)),
             crate::face::FacePicture::Parts(_) => state
                 .faces
                 .parts(key)
@@ -192,7 +198,12 @@ impl CanvasModel<'_> {
                     shapes.extend(crate::face::fork::lit_marks(layout, &value.picture, live, self.style));
                 }
             }
-            (crate::face::FacePicture::Voices(_) | crate::face::FacePicture::Parts(_), Some(values)) => {
+            (
+                crate::face::FacePicture::Voices(_)
+                | crate::face::FacePicture::Parts(_)
+                | crate::face::FacePicture::Copies,
+                Some(values),
+            ) => {
                 shapes.extend(self.cell_marks(state, (module, widget), layout, &value.picture, values));
             }
             // A waveform's dot, and a sweep's, is a contour's one dot, drawn the same way.
@@ -250,6 +261,7 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Fork(_)
                 | crate::face::FacePicture::Voices(_)
                 | crate::face::FacePicture::Parts(_)
+                | crate::face::FacePicture::Copies
                 | crate::face::FacePicture::Taps(_)
                 | crate::face::FacePicture::Transfer(_)
                 | crate::face::FacePicture::Wave(_)

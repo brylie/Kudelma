@@ -138,6 +138,10 @@ fn format_text(spec: &ParamSpec, value: f32) -> String {
     if is_seconds(spec) {
         return kudelma_core::seconds_text(f64::from(value), seconds_step(spec));
     }
+    // A count that can stand part way (control-ranges.md, Showing the value).
+    if spec.options.part_way {
+        return format!("{value:.*}", usize::from(value.fract() != 0.0));
+    }
     format_digits(spec, value, shown_digits(spec, value))
 }
 
@@ -301,6 +305,10 @@ fn exact_text(spec: &ParamSpec, value: f32) -> String {
     // two whole units, and `parse_value_text` reads it back.
     if let Some(one) = spec.options.whole_one {
         return spec.whole_text(one, (value * 10.0).round() / 10.0);
+    }
+    // A count that can stand part way keeps what was typed: "3.45", and "7".
+    if spec.options.part_way {
+        return spec.value_text(value);
     }
     format_digits(spec, value, digits(spec, value))
 }

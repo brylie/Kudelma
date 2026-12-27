@@ -572,6 +572,17 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "BEFORE_AXIS",
         "the place that stands for the direct sound's column, before 0 on the axis: a marker, not a size",
     ),
+    // The axis of a copies strip.
+    behaviour(
+        "crates/kudelma-canvas/src/face/copies.rs",
+        "BEND",
+        "the cents at which a copies strip's axis bends from even to logarithmic: what the axis means (module-faces.md, The copies strip)",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/copies.rs",
+        "END",
+        "the cents at a copies strip's ends, the widest detune and drift together: what the axis means (module-faces.md, The copies strip)",
+    ),
     // #951: the Reverb's tail, with reduced motion.
     behaviour(
         "crates/kudelma-canvas/src/face/taps.rs",
