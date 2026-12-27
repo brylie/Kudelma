@@ -164,6 +164,15 @@ impl GridView {
             let last = self.in_view(place, data, 0).last()?;
             return Some(nearest(place.origin, point.x).min(last));
         }
+        // A tuning of many notes wraps into blocks in the larger view, and
+        // the root can go to any of them. The row over a block belongs to the
+        // block above it, whose root's bar reaches into it.
+        let from = if self.blocks() > 1 {
+            let down = (point.y - place.origin.y - GRID) / self.block_pitch();
+            (down.max(0.0) as usize).min(self.blocks() - 1) * self.columns()
+        } else {
+            from
+        };
         self.step_along(place, data, (0, from), point)
     }
 }

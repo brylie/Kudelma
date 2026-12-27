@@ -44,3 +44,22 @@ fn autoscroll_takes_the_root_along() {
     rig.release(out, start + SCROLL_STEP * 2);
     assert_eq!(rig.deadline(), None);
 }
+
+/// A press on the bar at the edge of the last note in view, and a move of a
+/// pixel past that edge, is still a click: nothing scrolls and the root stays.
+#[test]
+fn a_click_at_the_edge_moves_nothing() {
+    let start = Instant::now();
+    let mut rig = rooted();
+    let (view, place, _) = rig.parts();
+    let last = view.cell_rect(place, GATE, ACROSS - 1);
+    let edge = Point::new(last.x + last.width - 0.5, last.y + last.height + 0.5 * GRID);
+    rig.press(edge, start);
+    let past = edge + Vector::new(1.0, 0.0);
+    assert_eq!(view.beside(place, past.x), 1, "past the cells");
+    let mut events = rig.move_to(past, start);
+    assert_eq!(rig.deadline(), None);
+    events.extend(rig.send(None, Some(past), start + SCROLL_STEP));
+    events.extend(rig.release(past, start + SCROLL_STEP));
+    assert_eq!((scrolls(&events), edits(&events)), (vec![], vec![]));
+}
