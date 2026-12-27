@@ -224,6 +224,45 @@ fn the_edge_changes_the_height() {
     assert_eq!(ui.box_of(&dock_id()).height, crate::style::DOCK.min_height);
 }
 
+/// The app keeps the height and Snap: they are in the preferences file, in the next
+/// patch, and after a restart. A patch opens with the dock closed, and neither one
+/// marks it as changed.
+#[test]
+fn the_app_keeps_the_height_and_snap() {
+    let dir = kudelma_test::TempDir::new("note-editor-left");
+    let file = dir.join(crate::preferences::FILE_NAME);
+    let mut ui = opened(Vec::new());
+    ui.app_mut().rig.store = crate::preferences::Store::at(Some(file.clone()));
+    let kept = || crate::preferences::load(&file).preferences.note_editor;
+    let (unsaved, height) = (ui.app().unsaved(), ui.box_of(&dock_id()).height);
+    let edge = ui.box_of(&edge_id()).center();
+    let _ = ui.drag(edge, Point::new(edge.x, edge.y - 40.0), 4);
+    let height = height + 40.0;
+    assert_eq!(kept().height, Some(height as u32), "a drag");
+    ui.focus(&edge_id());
+    let _ = ui.tap(Key::Up, Modifiers::NONE);
+    let height = height + crate::style::DOCK.row;
+    assert_eq!(kept().height, Some(height as u32), "a key");
+    ui.send(crate::Message::Dock(super::Message::Notes(
+        super::notes::Message::Snap(1),
+    )));
+    assert_eq!(kept().snap, "Bar");
+    assert_eq!(ui.app().unsaved(), unsaved, "the patch did not change");
+
+    ui.app_mut().new_patch();
+    let dock = &ui.app().session.dock;
+    assert_eq!(
+        (dock.shown, dock.height, dock.notes.snap.label()),
+        (None, Some(height), "Bar")
+    );
+    let left = super::Dock::as_left(&kept());
+    assert_eq!(
+        (left.height, left.notes.snap.label()),
+        (Some(height), "Bar"),
+        "a restart"
+    );
+}
+
 /// The dock opens lower in a low window, so a good part of the patch stays in
 /// view. A height that the player set stays.
 #[test]

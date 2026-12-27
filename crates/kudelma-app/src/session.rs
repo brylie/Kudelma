@@ -407,7 +407,7 @@ impl PatchSession {
             scene: views.scene,
             pane: crate::pane::Pane::default(),
             larger: crate::larger::Larger::default(),
-            dock: crate::dock::Dock::default(),
+            dock: crate::dock::Dock::as_left(&rig.store.saved().note_editor),
             holds: Vec::new(),
             patch_map: views.patch_map,
             outline: crate::outline::State::default(),
