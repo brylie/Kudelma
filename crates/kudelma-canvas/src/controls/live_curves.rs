@@ -37,4 +37,23 @@ impl PanelValues {
     pub fn live_curves(&self, module: u32, widget: usize) -> &[Vec<[f32; 2]>] {
         self.live_curves.get(&(module, widget)).map_or(&[], Vec::as_slice)
     }
+
+    /// Sets whether a filter sings now, as a live value. The generation moves
+    /// only if it changed.
+    pub fn set_singing(&mut self, module: u32, widget: usize, sings: bool) {
+        let changed = if sings {
+            self.singing.insert((module, widget))
+        } else {
+            self.singing.remove(&(module, widget))
+        };
+        if changed {
+            self.generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
+            self.live = self.generation;
+        }
+    }
+
+    /// Whether a filter sings now.
+    pub fn is_singing(&self, module: u32, widget: usize) -> bool {
+        self.singing.contains(&(module, widget))
+    }
 }

@@ -357,11 +357,15 @@ pub(crate) fn widest_readouts(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<Stri
         };
         // Two parameters that take each other's place never show together,
         // so only the wider counts.
-        let second = [handle.across, handle.instead].into_iter().flatten().filter_map(line);
+        // A filter that sings says so after its Resonance.
+        let sings = if face.ring().is_some() { CAN_SING } else { "" };
+        let second = [handle.across, handle.instead].into_iter().flatten();
+        let second = second.filter_map(line).map(|line| format!("{line}{sings}"));
         let second = second.max_by(|a, b| {
             kudelma_canvas::text_width(a, LABEL_SIZE).total_cmp(&kudelma_canvas::text_width(b, LABEL_SIZE))
         });
-        line(handle.along).into_iter().chain(second).collect()
+        let also = face.ring().and_then(|ring| line(ring.also));
+        line(handle.along).into_iter().chain(second).chain(also).collect()
     };
     if face.handles.len() > 2 {
         face.handles
@@ -704,9 +708,13 @@ pub(crate) fn value<'c>(
         FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {}
     }
     let params = &node.params;
-    let mut curves = Vec::new();
+    let (mut curves, mut resting) = (Vec::new(), Vec::new());
     if let FaceDraw::ResponseCurve { responses, .. } = face.draws {
-        for Line { index, points, columns } in curve_lines(d, face, params, context, patched, false) {
+        // The outputs with no cable too, so the picture shows the whole filter at
+        // rest (module-faces.md, Multimode Filter's responses).
+        let every = curve_lines(d, face, params, context, &|_| true, false);
+        let chosen = drawn(face, params, context, patched);
+        for Line { index, points, columns } in every {
             // A module with one output needs no name on its one curve.
             let name = if d.outputs.len() > 1 {
                 d.outputs
@@ -718,7 +726,12 @@ pub(crate) fn value<'c>(
                 String::new()
             };
             let output = d.outputs.iter().position(|p| p.name == responses[index]).unwrap_or(0);
-            curves.push(FaceCurve {
+            let lines = if chosen.contains(&index) {
+                &mut curves
+            } else {
+                &mut resting
+            };
+            lines.push(FaceCurve {
                 name,
                 output,
                 points,
@@ -746,6 +759,8 @@ pub(crate) fn value<'c>(
         still: Vec::new(),
         tracks: Vec::new(),
         unlined: Vec::new(),
+        resting,
+        sings: face.ring().and_then(|ring| (ring.from)(params)),
         ticks: peak_ticks(face, params, context),
     };
     stand::place(&mut value, d, face, params, context, None);
@@ -944,19 +959,34 @@ fn handle_places(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, curves: &[F
 /// the face's axes.
 fn handle_readouts(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> Vec<(String, String)> {
     let params = &node.params;
+    let sings = sings_at(d, face, params);
     face.handle_params()
+        .chain(face.ring().map(|ring| ring.also))
         .filter_map(|p| d.param_index(p))
         .filter_map(|i| {
             let spec = node.spec(i)?;
             // An axis the mode hides keeps its place in the list, with no
             // words, so it is not drawn.
             Some(if d.is_shown(i, params) {
-                (spec.label.to_string(), value_words(&spec, node.params[i]))
+                let words = value_words(&spec, node.params[i]);
+                let sings = if sings == Some(i) { CAN_SING } else { "" };
+                (spec.label.to_string(), format!("{words}{sings}"))
             } else {
                 (String::new(), String::new())
             })
         })
         .collect()
+}
+
+/// What a readout says after the Resonance a filter sings at.
+const CAN_SING: &str = ", can sing";
+
+/// The parameter whose value makes the filter sing now, by index: the
+/// handle's up and down one, at or over the height singing starts at.
+fn sings_at(d: &ModuleDescriptor, face: &FaceSpec, params: &[f32]) -> Option<usize> {
+    let from = (face.ring()?.from)(params)?;
+    let index = d.param_index(face.handles.first()?.across?)?;
+    (d.params[index].normalize(*params.get(index)?) >= from).then_some(index)
 }
 
 /// The spoken line in sentences: the name, then the responses drawn, then
@@ -984,6 +1014,9 @@ fn spoken(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, curves: &[FaceCurv
     if !settings.is_empty() {
         parts.push(format!("{}.", settings.join(", ")));
     }
+    if sings_at(d, face, &node.params).is_some() {
+        parts.push("Can sing.".to_string());
+    }
     parts
 }
 
@@ -991,6 +1024,7 @@ fn spoken(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, curves: &[FaceCurv
 /// "resonance 0.40" (G8: a face uses the same words as the knob).
 pub(crate) fn settings(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> Vec<String> {
     face.handle_params()
+        .chain(face.ring().map(|ring| ring.also))
         .filter_map(|param| d.param_index(param))
         .filter(|&i| d.is_shown(i, &node.params))
         .enumerate()

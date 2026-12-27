@@ -362,6 +362,12 @@ impl CanvasModel<'_> {
                 // What happens now goes over the thicker curve too, as it
                 // does over the picture at rest.
                 overlay.shapes.extend(live);
+                // The height a filter sings from, while a player looks for it.
+                if self.shows_points(state, (module.id, widget)) {
+                    overlay
+                        .shapes
+                        .extend(crate::face::sings::tick(&layout, value, self.style));
+                }
                 // The handles, on top of every curve (H3), while a player is
                 // in the picture (module-faces.md, The look of a handle).
                 overlay

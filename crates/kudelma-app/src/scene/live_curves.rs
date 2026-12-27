@@ -72,6 +72,15 @@ pub(crate) fn update_live_curves(
                 continue;
             };
             let key = (id.0, index);
+            if let Some(ring) = face.ring() {
+                let read = face.reads.iter().position(|name| *name == ring.now);
+                let value = read.and_then(|read| lights.get(&(id.0, index, read)));
+                let sings = value.is_some_and(|value| *value >= 0.5);
+                let slot = hierarchy.slot_of_part(id).map(|slot| slot.0);
+                for tile in slot.into_iter().chain([id.0]) {
+                    values.set_singing(tile, index, sings);
+                }
+            }
             let params = (!reduced)
                 .then(|| params_now(controller, (id, node, index, face), lights, source))
                 .flatten();

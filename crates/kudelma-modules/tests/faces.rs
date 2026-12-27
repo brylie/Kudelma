@@ -339,6 +339,7 @@ fn the_built_faces_match_their_archetype() {
         (ALL_PASS_STAGE.id, ResponseCurve),
         (COMB.id, ResponseCurve),
         (filter::bank::BANK.id, ResponseCurve),
+        (filter::biquad::BIQUAD.id, ResponseCurve),
         (display::SPECTRUM.id, ResponseCurve),
         (math::ADD.id, NumberLine),
         (math::SUB.id, NumberLine),

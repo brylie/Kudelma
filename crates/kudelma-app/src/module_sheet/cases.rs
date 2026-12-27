@@ -238,6 +238,7 @@ impl Case {
     }
 }
 
+mod filters;
 mod read_outs;
 
 use Set::{Choice, Number};
@@ -819,7 +820,7 @@ const REMAP: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 71] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 72] = [
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),
@@ -883,8 +884,9 @@ const OWN: [(&ModuleDescriptor, &[Case]); 71] = [
     (&rand::CHANCE, CHANCE),
     (&voice::PARTS, PARTS),
     (&filter::SVF, KEY_TRACK),
-    (&filter::LADDER, KEY_TRACK),
-    (&filter::ONEPOLE, KEY_TRACK),
+    (&filter::LADDER, filters::LADDER),
+    (&filter::ONEPOLE, filters::GENTLE),
+    (&filter::biquad::BIQUAD, filters::BIQUAD),
     (&filter::slope::SLOPE, KEY_TRACK),
     (&filter::comb::COMB, COMB),
     (&logic::LOGIC, LOGIC),

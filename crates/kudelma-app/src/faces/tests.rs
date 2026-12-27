@@ -15,6 +15,7 @@ pub(super) const TEMPO: kudelma_core::Tempo = kudelma_core::Tempo {
 };
 
 mod drag;
+mod filters;
 mod frequency_marks;
 mod modulated_count;
 mod readouts;
@@ -601,8 +602,8 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         faces[kind] += 1;
     }
     assert_eq!(
-        faces[0], 12,
-        "Multimode Filter, Gentle Filter, Ladder, Slope, Comb, Filter Bank, All-Pass Stage, EQ, Crossover, Spectrum, Formant, and Resonant Body"
+        faces[0], 13,
+        "Multimode Filter, Gentle Filter, Ladder, Biquad, Slope, Comb, Filter Bank, All-Pass Stage, EQ, Crossover, Spectrum, Formant, and Resonant Body"
     );
     assert_eq!(
         faces[1], 10,
@@ -1067,7 +1068,7 @@ fn each_face_says_its_line() {
     );
     assert_eq!(
         line(ladder),
-        "Ladder response curve, 24 dB slope. Cutoff 1.0 kHz, resonance 0.20."
+        "Ladder response curve, 24 dB slope. Cutoff 1.0 kHz, resonance 0.20, drive 0.00."
     );
     assert!(line(eq).starts_with("EQ response curve. Low cut "), "{}", line(eq));
     assert!(

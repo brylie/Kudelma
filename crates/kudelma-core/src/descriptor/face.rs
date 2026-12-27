@@ -32,7 +32,8 @@ pub use notes::{NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps,
 pub use parts::{MAX_PARTS, PartCells, PartsDraw};
 pub use pitch_line::{PitchJoin, PitchLine, PitchLineDraw, PitchLineInput};
 pub use response::{
-    HandleStand, Magnitude, ResponseAxis, ResponseContext, ResponseLevels, ResponsePeaks, ResponseTurns, StandAt,
+    HandleStand, Magnitude, ResponseAxis, ResponseContext, ResponseLevels, ResponsePeaks, ResponseRing, ResponseTurns,
+    StandAt,
 };
 pub use rows::{FACE_ROWS, ROW_STEPS, RowsDraw, RowsState};
 pub use slice::{
@@ -636,6 +637,9 @@ pub enum FaceDraw {
         /// The one handle whose parameter is no frequency, and where it
         /// stands; `None` for a face whose handles all run along a frequency.
         stand: Option<HandleStand>,
+        /// Where it starts to ring by itself, as the Ladder does near full
+        /// Resonance; `None` for a filter that never does.
+        ring: Option<ResponseRing>,
         /// Its own words after its name, through the panel's spoken path,
         /// as Formant lists its peaks; `None` speaks the handle settings
         /// (module-faces.md, A face on a tile).
@@ -1418,6 +1422,15 @@ impl FaceSpec {
         handles
             .iter()
             .filter(move |handle| stand.is_none_or(|stand| stand.param != handle.along))
+    }
+
+    /// Where a response curve starts to ring by itself, and `None` on every
+    /// other face.
+    pub fn ring(&self) -> Option<ResponseRing> {
+        match self.draws {
+            FaceDraw::ResponseCurve { ring, .. } => ring,
+            _ => None,
+        }
     }
 
     /// Every parameter a handle edits, in handle order.

@@ -225,6 +225,8 @@ pub(crate) fn value(
                 (false, _) => "",
             })
             .collect(),
+        resting: Vec::new(),
+        sings: None,
         ticks: Vec::new(),
     }
 }

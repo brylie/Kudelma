@@ -80,7 +80,15 @@ impl ModuleDescriptor {
                     return Err("a chord keyboard has no handles: its controls set the chord".to_string());
                 }
             }
-            FaceDraw::ResponseCurve { responses, .. } => {
+            FaceDraw::ResponseCurve { responses, ring, .. } => {
+                if let Some(ring) = ring {
+                    if !face.reads.contains(&ring.now) {
+                        return Err(format!("a filter that rings reads `{}`", ring.now));
+                    }
+                    if self.param_index(ring.also).is_none() {
+                        return Err(format!("a readout of `{}`: no such parameter", ring.also));
+                    }
+                }
                 if responses.is_empty() {
                     return Err("a response curve names at least one response".to_string());
                 }
