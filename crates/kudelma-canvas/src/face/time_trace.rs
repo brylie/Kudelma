@@ -61,6 +61,24 @@ pub(super) fn handle_centre(layout: &FaceLayout, lane: bool, place: HandlePlace)
     )
 }
 
+/// The dashed line in `colour` across the whole plot, at the level of the
+/// handle in use at `place`. The trace draws the levels as they were over the
+/// last seconds, so a new level has no line yet where its handle stands.
+pub(super) fn level_line(layout: &FaceLayout, place: HandlePlace, colour: Color, style: &Style) -> Vec<Shape> {
+    let look = &style.faces.cutoff_line;
+    let [dash, gap] = look.dash;
+    let (left, right) = (layout.plot.x, layout.plot.x + layout.plot.width);
+    let y = layout.handle_point(place).y - look.width * 0.5;
+    let mut shapes = Vec::new();
+    let mut x = left;
+    while dash > 0.0 && x < right {
+        let rect = Rect::new(Point::new(x, y), Size::new(dash.min(right - x), look.width));
+        shapes.push(Shape::new(rect, 0.0, colour, Color::TRANSPARENT, 0.0));
+        x += dash + gap;
+    }
+    shapes
+}
+
 /// How high the plot over the lane is, which a handle's whole axis spans.
 pub(crate) fn plot_height(layout: &FaceLayout, lane: bool) -> f32 {
     split(layout.plot, lane, &DARK).0.height

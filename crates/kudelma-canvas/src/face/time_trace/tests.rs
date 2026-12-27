@@ -188,3 +188,17 @@ fn trace_handles_stand_apart_at_one_level() {
         assert!((centres[0].y - (plot.y + (1.0 - y) * plot.height)).abs() < 1e-4);
     }
 }
+
+/// A time trace's handles at rest have the grey of the set level's line, not
+/// the input's colour, so none reads as a point of the input (module-faces.md,
+/// Handles on a time trace).
+#[test]
+fn a_time_traces_handles_have_the_levels_colour() {
+    let value = crate::face::FaceValue {
+        picture: crate::face::FacePicture::TimeTrace,
+        ..Default::default()
+    };
+    let style = &kudelma_style::DARK;
+    assert_eq!(value.line_colour(style), style.surfaces.text_dim);
+    assert_ne!(value.line_colour(style), style.signal(SignalRole::Modulation));
+}

@@ -83,3 +83,36 @@ fn a_time_traces_row_says_its_level_at_rest() {
     assert_eq!(row(&value, None), [[0]], "with a cable");
     assert_eq!(row(&value, Some(1)), [[0]], "a hidden handle is not picked");
 }
+
+/// Only the handle in use has a line, across the whole plot at its level, so
+/// it does not hang in empty space before the trace reaches it
+/// (module-faces.md, Handles on a time trace).
+#[test]
+fn only_the_handle_in_use_has_a_level_line() {
+    let (scene, values) = traced(false);
+    let selected = BTreeSet::new();
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let (_, layout, value) = canvas.face_parts(1, 0).unwrap();
+    let mut value = value.clone();
+    value.picture = crate::face::FacePicture::TimeTrace;
+    let style = &kudelma_style::DARK;
+    let place = value.handles[0];
+    let dashes = |lit: bool| -> Vec<Rect> {
+        let shapes = crate::face::handle::marks(&layout, &value, (0, place), lit, style);
+        let rects = shapes.iter().map(|shape| {
+            let [x, y, width, height] = shape.rect();
+            Rect::new(Point::new(x, y), Size::new(width, height))
+        });
+        let thin = style.faces.cutoff_line.width;
+        rects.filter(|rect| (rect.height - thin).abs() < 1e-3).collect()
+    };
+    assert!(dashes(false).is_empty(), "a small handle has no line");
+    let line = dashes(true);
+    let (first, last) = (line.first().expect("a line"), line.last().expect("a line"));
+    let plot = layout.plot;
+    assert_eq!(first.x, plot.x);
+    let gap = style.faces.cutoff_line.dash[1];
+    assert!(last.x + last.width >= plot.x + plot.width - gap - 1e-3);
+    let level = layout.handle_centre(place).y;
+    assert!(line.iter().all(|r| (r.y + r.height * 0.5 - level).abs() < 1e-3));
+}

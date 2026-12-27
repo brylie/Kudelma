@@ -1574,6 +1574,8 @@ A level that a player sets can be dragged where the picture draws it. *Why:* how
   | Hysteresis | On the outer edge of the hold zone: under the level in Above and Rises, over it in Below, Falls, and Equal, and over the window's upper edge in Window | Less in Above and Rises, else more: it always follows the pointer |
 
 - **Each has a column of its own.** Threshold stands at the plot's right end, Width `faces.trace.handle_step` (28 px) to its left, and Hysteresis one step more. The columns are the same at every value. *Why:* a level is flat, so where along it a handle stands says nothing. At 0 all three lie on one line, and side by side each can still be pressed.
+- **At rest they have the grey of the level's line,** not the blue of A (`a_time_traces_handles_have_the_levels_colour`). *Why:* a blue dot where A crosses a level reads as the value of A now. Grey says that it belongs to what the player sets.
+- **The one in use has a line across the whole plot,** at its level, with the dash, the width and the orange of a handle's line on the other faces (`faces.cutoff_line`, `only_the_handle_in_use_has_a_level_line`). Width's is at the edge that it moves. The small ones have none. *Why:* the trace shows the levels of the last 2 seconds, so a new one comes in from the right only. The line says at once where A must pass, also against its past.
 - **Width shows in Window only,** as its knob does.
 - **A cable in B takes all three away.** The level then moves with the cable, so a handle on it would run away from the pointer. The knobs stay on the tile, and the level is the dashed live line.
 - **Modulation.** The handles and the level stay at the set values. The knob's own mark shows the modulated value.

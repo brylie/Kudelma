@@ -119,8 +119,9 @@ impl FaceValue {
             | FacePicture::Taps(_)
             | FacePicture::Stems(_)
             | FacePicture::Slopes(_) => style.signal(kudelma_style::SignalRole::Audio),
-            // Compare's A, the one trace with handles, is a modulation line.
-            FacePicture::TimeTrace => style.signal(kudelma_style::SignalRole::Modulation),
+            // The set level's, not the input's: a dot in the input's colour
+            // reads as a point of the input.
+            FacePicture::TimeTrace => style.surfaces.text_dim,
             _ => style.surfaces.text,
         }
     }
