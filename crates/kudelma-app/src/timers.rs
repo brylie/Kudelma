@@ -174,13 +174,14 @@ impl Timer {
             | Message::OpenRecent
             | Message::BarMenu(_)
             | Message::OpenTile(_)
+            | Message::OpenJoin(_)
             | Message::OutlineKey { .. }
             | Message::OutlineRow(_)
             | Message::Pane(_)
             | Message::Larger(_)
             | Message::CloseLarger
             | Message::OpenLarger { .. }
-            | Message::LargerWidget
+            | Message::LargerWidget { .. }
             | Message::LargerLane(_)
             | Message::PaneMenu(_)
             | Message::PanelEdit(_)

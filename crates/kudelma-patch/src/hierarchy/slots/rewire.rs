@@ -18,6 +18,14 @@ fn move_in_scenes(controller: &mut Controller, moved: &[crate::scene::Moved]) ->
         .collect())
 }
 
+/// What [`Hierarchy::move_links_to_new_part`] did for a swap.
+pub(in crate::hierarchy::slots) struct MovedLinks {
+    /// The labels of the removed links.
+    pub(in crate::hierarchy::slots) removed: Vec<String>,
+    /// The fades it added, as `(role output, flat id)`.
+    pub(in crate::hierarchy::slots) fades: Vec<(String, ModuleId)>,
+}
+
 impl Hierarchy {
     /// Removes every assignment onto or from a module under `part`, and
     /// every MIDI mapping onto one, and takes its controls out of the Scenes,
@@ -84,24 +92,20 @@ impl Hierarchy {
     }
 
     /// Moves the assignments and mappings on the leaving part `old` to the
-    /// new part `new` by role name, removes those on parameters outside
+    /// part the slot has now, by role name, removes those on parameters outside
     /// the role (returning their labels), and adds one swap fade per role
-    /// output both parts have. Returns the fades' ids, the labels, and the
-    /// fades as `(role output, flat id)`.
-    #[expect(clippy::type_complexity, reason = "three results the one caller takes apart at once")]
+    /// output both parts have.
     pub(in crate::hierarchy::slots) fn move_links_to_new_part(
         &mut self,
         controller: &mut Controller,
         slot_path: &ModulePath,
         old_state: &SlotState,
         old: ModuleId,
-        new: ModuleId,
-    ) -> Result<(Vec<ModuleId>, Vec<String>, Vec<(String, ModuleId)>), PatchError> {
+    ) -> Result<MovedLinks, PatchError> {
         let level = slot_path.parent().unwrap_or_else(ModulePath::root);
         let new_state = self.slots.get(slot_path).cloned().expect("the slot");
         let graph = controller.graph();
         let old_path = self.path_of(old);
-        let new_path = self.path_of(new);
         // Targets under the leaving part: its own parameters, or anything
         // inside a sub-patch part.
         let under_old = |id: ModuleId| self.path_of(id).starts_with(&old_path);
@@ -194,7 +198,6 @@ impl Hierarchy {
             }
         }
         let fade_outputs = self.faded_outputs(graph, &level, old_state, &new_state);
-        let _ = new_path;
         // The new part's output behind each faded role output, so a
         // modulation from the slot's output goes through its fade while the
         // slot fades, and a Modulator or Envelope slot swaps click-free as
@@ -219,9 +222,8 @@ impl Hierarchy {
                 Some((role_out, law))
             })
             .collect();
-        let fades_made = self.add_fades(controller, slot_path, with_laws)?;
-        let added: Vec<ModuleId> = fades_made.iter().map(|(_, id)| *id).collect();
-        let through_fade: Vec<(OutputRef, ModuleId)> = fades_made
+        let fades = self.add_fades(controller, slot_path, with_laws)?;
+        let through_fade: Vec<(OutputRef, ModuleId)> = fades
             .iter()
             .filter_map(|(role_out, fade)| {
                 let (_, output) = new_outputs.iter().find(|(name, _)| name == role_out)?;
@@ -249,7 +251,7 @@ impl Hierarchy {
             controller.map_midi_with(control, target, param, options)?;
         }
         removed.extend(move_in_scenes(controller, &moved)?);
-        Ok((added, removed, fades_made))
+        Ok(MovedLinks { removed, fades })
     }
 
     /// The role outputs that fade in a swap: those both parts have, unless

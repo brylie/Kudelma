@@ -7,7 +7,9 @@
 
 use super::{Engine, output_level};
 use crate::state_probe::StateSink;
-use crate::telemetry::{Level, MeterReading, PAIR_CHUNK, PairChunk, PairKind, SCOPE_CHUNK, ScopeChunk, measure};
+use crate::telemetry::{
+    Level, MeterReading, PAIR_CHUNK, PairChunk, PairKind, SCOPE_CHUNK, ScopeChunk, measure, measure_parts,
+};
 use std::sync::atomic::Ordering;
 
 impl Engine {
@@ -32,14 +34,19 @@ impl Engine {
             if probe.kind.meter() && self.telemetry.meters.is_full() {
                 self.stats.dropped_meters.fetch_add(1, Ordering::Relaxed);
             } else if probe.kind.meter() {
-                let (peak, rms) = measure(samples);
+                let ((peak, rms), right) = if probe.parts {
+                    let (mid, side) = measure_parts(samples, right.unwrap_or(samples));
+                    (mid, Some(side))
+                } else {
+                    (measure(samples), right.map(measure))
+                };
                 let reading = MeterReading {
                     probe: probe.id,
                     frame: self.frame,
                     frames: frames as u32,
                     peak,
                     rms,
-                    right: right.map(measure),
+                    right,
                     // One sample copied from the buffer: no allocation.
                     last: samples.last().copied().unwrap_or(0.0),
                 };

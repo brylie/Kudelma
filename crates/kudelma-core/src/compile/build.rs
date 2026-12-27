@@ -770,11 +770,16 @@ impl<'l, 'a> Builder<'l, 'a> {
         probes
             .iter()
             .filter_map(|(&id, &(target, kind))| {
+                let sides = |from: OutputRef| {
+                    let v = *layout.index_of.get(&from.module)?;
+                    let buffer = *layout.out_buf.get(v)?.get(from.port)?;
+                    Some((buffer, layout.right_buf[v][from.port]))
+                };
                 let (buffer, right) = match target {
-                    ProbeTarget::Output(from) => {
-                        let v = *layout.index_of.get(&from.module)?;
-                        let buffer = *layout.out_buf.get(v)?.get(from.port)?;
-                        (buffer, layout.right_buf[v][from.port])
+                    ProbeTarget::Output(from) | ProbeTarget::MidSide(from) => sides(from)?,
+                    ProbeTarget::Both(module, [first, second]) => {
+                        let left = |port| sides(OutputRef { module, port }).map(|(buffer, _)| buffer);
+                        (left(first)?, Some(left(second)?))
                     }
                     ProbeTarget::BarPhase => (*self.inputs.defaults.get(&DefaultKey::BarPhase)?, None),
                     ProbeTarget::BeatPhase => (*self.inputs.defaults.get(&DefaultKey::BeatPhase)?, None),
@@ -786,6 +791,7 @@ impl<'l, 'a> Builder<'l, 'a> {
                     buffer: self.ptr(buffer) as *const f32,
                     right: right.map(|buffer| self.ptr(buffer) as *const f32),
                     kind,
+                    parts: matches!(target, ProbeTarget::MidSide(_)),
                 })
             })
             .collect()

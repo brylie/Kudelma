@@ -113,6 +113,39 @@ fn a_new_shape_swaps_the_icon_alone() {
     assert_eq!(now.swaps, map.swaps + 3);
 }
 
+/// In tiles view a new Shape changes the module's icon on the small map, and
+/// its undo changes it back (canvas-accessibility.md, rule 28).
+#[test]
+fn a_new_shape_swaps_the_small_maps_icon() {
+    let mut ui = Ui::open("fm-feedback.ron");
+    let controller = &mut ui.app_mut().session.controller;
+    let saw = controller.add_module(&osc::OSCILLATOR).unwrap();
+    controller.set(saw, param!(osc::OSCILLATOR, "shape"), SAW).unwrap();
+    ui.app_mut().commit();
+    let _ = ui.redraw();
+    let icon = |ui: &Ui| ui.app().session.patch_map.drawing.icons.get(&saw.0).copied();
+    let drawn = |choice| kudelma_style::choice_icon(osc::OSCILLATOR.id, choice);
+    assert!(drawn("Saw").is_some());
+    assert_eq!(icon(&ui), drawn("Saw"));
+
+    let widget = shape_widget(&ui, saw.0);
+    let _ = ui
+        .app_mut()
+        .send(crate::Message::Canvas(kudelma_canvas::CanvasEvent::SetControl {
+            module: saw.0,
+            widget,
+            // A list's place is the row's number.
+            position: 1.0,
+            part: kudelma_canvas::ControlPart::Main,
+        }));
+    let _ = ui.redraw();
+    assert_eq!(icon(&ui), drawn("Triangle"));
+
+    ui.app_mut().undo();
+    let _ = ui.redraw();
+    assert_eq!(icon(&ui), drawn("Saw"), "undo");
+}
+
 /// The place of the Shape list among `module`'s widgets.
 fn shape_widget(ui: &Ui, module: u32) -> usize {
     let snapshot = ui.app().ui_snapshot();

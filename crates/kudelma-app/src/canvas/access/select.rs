@@ -58,6 +58,10 @@ pub(super) fn add_list(
     } = *select;
     let list = list_id(id);
     let access = Access::new(Role::ListBox, name.to_owned()).size_of_set(open.rows.len());
+    let notes = match kind {
+        WidgetViewKind::Select { words, .. } => words.notes,
+        _ => &[],
+    };
     let built = add(nodes, &list, access, open.bounds);
     // The pane's tile has no node: there the list is in the pane itself. On
     // the canvas it is in the tile, also when a slot's part is what `id` is
@@ -79,6 +83,11 @@ pub(super) fn add_list(
             })
             .position_in_set(at)
             .action(Action::Click);
+        // The words beside the choice.
+        let access = match notes.get(place) {
+            Some(&note) => access.description(note),
+            None => access,
+        };
         add(
             nodes,
             &piece_id(id, kind, Piece::Option(place)),

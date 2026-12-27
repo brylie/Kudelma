@@ -341,6 +341,7 @@ pub fn is_edit(controller: &Controller, hierarchy: &kudelma_patch::Hierarchy, ev
         CanvasEvent::Move { .. }
         | CanvasEvent::Resize { .. }
         | CanvasEvent::Connect { .. }
+        | CanvasEvent::Join(kudelma_canvas::JoinEvent::Make(_))
         | CanvasEvent::Disconnect(_)
         | CanvasEvent::Assign { .. }
         | CanvasEvent::AssignDrop { .. }

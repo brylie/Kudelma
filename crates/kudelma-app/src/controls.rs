@@ -927,6 +927,15 @@ impl App {
                 }
             }
         }
+        // A row that nobody has edited takes its new type's steps, first, so
+        // a refusal leaves both as they were (p2-modules.md, The row's type).
+        if let Some((slot, steps)) = self.starting_steps(ModuleId(module), index, value) {
+            let changes = self.data_changes(ModuleId(module), slot, &steps);
+            if let Err(e) = self.session.controller.set_data_all(changes) {
+                self.alerts.warn(e.to_string());
+                return;
+            }
+        }
         if let Err(e) = self.fan_out_param(module, index, value) {
             self.alerts.warn(e.to_string());
             return;

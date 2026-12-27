@@ -419,6 +419,37 @@ fn crossings(d: &ModuleDescriptor, spec: &CrossingSpec, param: &dyn Fn(&str) -> 
     )
 }
 
+/// The output named `bound`, as the page writes it.
+fn output_name(d: &ModuleDescriptor, bound: &str) -> String {
+    d.outputs
+        .iter()
+        .find(|p| p.name == bound)
+        .map_or_else(|| format!("`{bound}`"), port_name)
+}
+
+/// A face: its kind, and what its handles move or what it measures
+/// (module-faces.md).
+fn face_words(d: &ModuleDescriptor, face: &kudelma_core::FaceSpec) -> String {
+    let words = face.kind.words();
+    // A face that measures draws what its output carries, not a response the
+    // parameters set.
+    if let Some(output) = face.measured_output() {
+        let output = output_name(d, output);
+        return format!("Face: the spectrum measured at {output}, drawn as a {words}");
+    }
+    let kind = format!("{}{}", words[..1].to_uppercase(), &words[1..]);
+    let handles: Vec<String> = face
+        .handle_params()
+        .filter_map(|param| d.params.iter().find(|p| p.name == param))
+        .map(|p| name(p.label, p.name))
+        .collect();
+    if handles.is_empty() {
+        format!("{kind} face")
+    } else {
+        format!("{kind} face, with handles on {}", handles.join(", "))
+    }
+}
+
 /// One panel widget, in words.
 fn widget(d: &ModuleDescriptor, w: &Widget) -> String {
     let param = |bind: &str| {
@@ -484,6 +515,13 @@ fn widget(d: &ModuleDescriptor, w: &Widget) -> String {
             );
             format!("Meter: {display}")
         }
+        WidgetKind::PartsMeter { side } => {
+            let output = |bound| output_name(d, bound);
+            match side {
+                Some(side) => format!("Mid and side meter: {} and {}", output(w.bind()), output(side)),
+                None => format!("Mid and side meter: the two parts of {}", output(w.bind())),
+            }
+        }
         WidgetKind::Meter => {
             // Audio Out's is on its input (module-faces.md, The meter in a
             // port row).
@@ -510,12 +548,7 @@ fn widget(d: &ModuleDescriptor, w: &Widget) -> String {
         }
         WidgetKind::XyScope { state: true, .. } => "XY scope: the system's own state".to_string(),
         WidgetKind::XyScope { y, .. } => {
-            let output = |bound: &str| {
-                d.outputs
-                    .iter()
-                    .find(|p| p.name == bound)
-                    .map_or_else(|| format!("`{bound}`"), port_name)
-            };
+            let output = |bound| output_name(d, bound);
             format!("XY scope: {} across, {} up", output(w.bind()), output(y))
         }
         WidgetKind::Shape { label, .. } => format!("Shape preview: {} (read-only)", name(label, w.bind())),
@@ -560,40 +593,6 @@ fn widget(d: &ModuleDescriptor, w: &Widget) -> String {
         }
         WidgetKind::Face { face, .. } => face_words(d, face),
         _ => format!("Widget: `{}`", w.bind()),
-    }
-}
-
-/// A face: its kind, and what its handles move or what it measures
-/// (module-faces.md).
-fn face_words(d: &ModuleDescriptor, face: &kudelma_core::FaceSpec) -> String {
-    let kind = face.kind.words();
-    let kind = format!("{}{}", kind[..1].to_uppercase(), &kind[1..]);
-    match face.measured_output() {
-        Some(output) => {
-            let output = d
-                .outputs
-                .iter()
-                .find(|p| p.name == output)
-                .map_or_else(|| format!("`{output}`"), port_name);
-            // A face that measures draws what its output carries,
-            // not a response the parameters set.
-            format!(
-                "Face: the spectrum measured at {output}, drawn as a {}",
-                face.kind.words()
-            )
-        }
-        None => {
-            let handles: Vec<String> = face
-                .handle_params()
-                .filter_map(|param| d.params.iter().find(|p| p.name == param))
-                .map(|p| name(p.label, p.name))
-                .collect();
-            if handles.is_empty() {
-                format!("{kind} face")
-            } else {
-                format!("{kind} face, with handles on {}", handles.join(", "))
-            }
-        }
     }
 }
 

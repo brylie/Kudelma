@@ -55,11 +55,12 @@ pub(super) fn reaches_a_root(
             || shown(v)
             || !descriptor.displays.is_empty()
             || descriptor.readout_words() > 0
-            || descriptor
-                .panel
-                .widgets
-                .iter()
-                .any(|w| matches!(w.kind, crate::WidgetKind::Light | crate::WidgetKind::Meter))
+            || descriptor.panel.widgets.iter().any(|w| {
+                matches!(
+                    w.kind,
+                    crate::WidgetKind::Light | crate::WidgetKind::Meter | crate::WidgetKind::PartsMeter { .. }
+                )
+            })
     };
     let mut live = vec![false; n];
     let mut stack: Vec<usize> = (0..n).filter(|&v| is_root(v)).collect();

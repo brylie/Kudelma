@@ -247,10 +247,13 @@ impl Case {
     }
 }
 
+mod clocks;
 mod read_outs;
 mod scene;
+mod stereo;
 
 use Set::{Choice, Number};
+use clocks::{FROM_CLOCK, SPAN};
 use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
@@ -829,7 +832,7 @@ const REMAP: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 72] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 76] = [
     (&ui::SCENE, scene::SCENE),
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
@@ -837,7 +840,9 @@ const OWN: [(&ModuleDescriptor, &[Case]); 72] = [
     (&level::SCALE, SCALE),
     (&level::REMAP, REMAP),
     (&filter::all_pass_stage::ALL_PASS_STAGE, ALL_PASS_STAGE),
-    (&route::MUTE, MUTE),
+    (&route::MUTE, stereo::MUTE),
+    (&mix::MID_SIDE_SPLIT, stereo::MID_SIDE_SPLIT),
+    (&mix::MID_SIDE_JOIN, stereo::MID_SIDE_JOIN),
     (&logic::COMPARE, COMPARE),
     (&env::ENVELOPE, ENVELOPE),
     (&chaos::CHAOTIC_SOURCE, CHAOTIC_SOURCE),
@@ -888,6 +893,8 @@ const OWN: [(&ModuleDescriptor, &[Case]); 72] = [
     (&seq::LANES, LANES),
     (&osc::MODAL, RESONANT_BODY),
     (&fx::buffer_repeat::BUFFER_REPEAT, STUTTER),
+    (&phase::SPAN, SPAN),
+    (&phase::FROM_CLOCK, FROM_CLOCK),
     (&mix::MIXER, MIXER),
     (&mix::STEREO_MIXER, MIXER),
     (&transport::TRANSPORT, TRANSPORT),
@@ -1347,13 +1354,6 @@ const KEY_TRACK: &[Case] = &[
         .holding("pitch", E5)
         .played()
         .zoomed(0.82),
-];
-
-/// Mute's cases: a cable in the gate decides, against the button's own value
-/// both times, so the picture shows that the button shows what sounds.
-const MUTE: &[Case] = &[
-    Case::of("Gate high over a button that is off", &[("mute", Number(0.0))]).holding("gate", 1.0),
-    Case::of("Gate low over a button that is on", &[("mute", Number(1.0))]).holding("gate", 0.0),
 ];
 
 /// The Wave Shaper's cases: its two handles and its cross apart, and played, so

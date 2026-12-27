@@ -40,6 +40,7 @@ impl PartialEq for WidgetKind {
             ) => a == b && ah == bh && sa.is_some() == sb.is_some() && xa == xb && la == lb,
             (Self::Number { symbol: a }, Self::Number { symbol: b }) => a == b,
             (Self::Ring { steps: a }, Self::Ring { steps: b }) => a == b,
+            (Self::PartsMeter { side: a }, Self::PartsMeter { side: b }) => a == b,
             (Self::Knob, Self::Knob)
             | (Self::Toggle, Self::Toggle)
             | (Self::Select, Self::Select)
@@ -114,6 +115,7 @@ impl PartialEq for WidgetKind {
                 | Self::Ring { .. }
                 | Self::Readout { .. }
                 | Self::Meter
+                | Self::PartsMeter { .. }
                 | Self::Scope
                 | Self::LevelHistory
                 | Self::Spectrum

@@ -629,6 +629,7 @@ fn refresh_table(
             }
         }
         let cuts = cuts_of(&mut file, registry);
+        let upgraded = LoadWarning::parts(file.upgraded.take());
         let (mut fresh, left_out) = SubPatch::from_patch(&file, registry, Some(&path));
         // The stored copy was settled when the patch loaded, so the file's is
         // too before the two are compared.
@@ -677,6 +678,7 @@ fn refresh_table(
         for dropped in &left_out {
             notes.push(dropped.warning(&fresh_name));
         }
+        notes.extend(upgraded);
         notes.extend(repaired);
         refreshed.push(fresh_name);
     }

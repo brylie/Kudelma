@@ -613,7 +613,9 @@ impl Patch {
             Vec::new()
         };
         let flat = fitted.flatten(controller.registry(), ids)?;
-        let mut warnings = flat.apply_to(controller, ids)?;
+        let upgraded = self.upgraded.clone();
+        let mut warnings = Vec::from_iter(upgraded.map(|notes| LoadWarning::Upgraded { notes }));
+        warnings.extend(flat.apply_to(controller, ids)?);
         warnings.extend(LoadWarning::data(cuts, true));
         Ok(warnings)
     }

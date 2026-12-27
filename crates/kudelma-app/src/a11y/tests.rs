@@ -5000,16 +5000,7 @@ fn an_inert_control_keeps_the_role_of_its_kind() {
         Role::Switch
     );
     assert_eq!(role(&WidgetViewKind::Button), Role::Button);
-    assert_eq!(
-        role(&WidgetViewKind::Select {
-            icons: Vec::new(),
-            held: &[],
-            name: kudelma_canvas::NameSide::Above,
-            options: Vec::new(),
-            app: None
-        }),
-        Role::ComboBox
-    );
+    assert_eq!(role(&WidgetViewKind::list(&[])), Role::ComboBox);
 }
 
 /// A screen reader that starts takes the window's scale, so the first

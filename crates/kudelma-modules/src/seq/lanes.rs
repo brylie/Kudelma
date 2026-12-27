@@ -118,12 +118,17 @@ const fn kind(name: &'static str, label: &'static str, default: f32) -> ParamSpe
     whole(
         name,
         label,
-        "What the row's value output gives: the cell's value, the scale note it picks, or the value as is.",
+        "What the row's value output sends: a level on a Gate or Value row, or a note of the scale on a Pitch row.",
         0.0,
         2.0,
         default,
     )
     .choices(&["Gate", "Pitch", "Value"])
+    .choice_notes(&[
+        "hits, each with a level",
+        "a note of the scale",
+        "a level for each step",
+    ])
 }
 
 /// A playing-step display of lane `n`.
@@ -264,10 +269,10 @@ pub static LANES: ModuleDescriptor = ModuleDescriptor {
         rate("rate2", "Rate 2"),
         rate("rate3", "Rate 3"),
         rate("rate4", "Rate 4"),
-        kind("type1", "Type 1", 0.0),
-        kind("type2", "Type 2", 1.0),
-        kind("type3", "Type 3", 2.0),
-        kind("type4", "Type 4", 0.0),
+        kind("type1", "Row 1 type", 0.0),
+        kind("type2", "Row 2 type", 1.0),
+        kind("type3", "Row 3 type", 2.0),
+        kind("type4", "Row 4 type", 0.0),
         ParamSpec {
             name: "length",
             label: "Gate length",
@@ -295,30 +300,35 @@ pub static LANES: ModuleDescriptor = ModuleDescriptor {
     // Beside the outputs, grouped by row: each row's ring, its lane of
     // the grid, its length and its rate, with the line-up readout under
     // the grid (p2-modules.md, Multi-lane sequencer, Panel).
-    panel: Panel::new(43, 17, &[
+    panel: Panel::new(44, 17, &[
             Widget::select(0, 0, "read"),
             Widget::number(7, 0, "division").wide(4),
-            Widget::grid_show(27, 0, "pattern"),
-            Widget::grid(0, 3, "pattern", &PATTERN_GRID),
+            Widget::grid_show(28, 0, "pattern"),
+            // What each row is for, left of its cells, and first on Tab.
+            Widget::select(0, 4, "type1").level_with_cells().wide(4).high(2),
+            Widget::select(0, 6, "type2").level_with_cells().wide(4).high(2),
+            Widget::select(0, 8, "type3").level_with_cells().wide(4).high(2),
+            Widget::select(0, 10, "type4").level_with_cells().wide(4).high(2),
+            Widget::grid(4, 3, "pattern", &PATTERN_GRID),
 
             // Each row's length and rate stand level with its cells, under
             // one heading per column; each keeps its own name, "Steps 2".
-            Widget::number(34, 4, "steps1").level_with_cells().wide(4).high(2),
-            Widget::select(39, 4, "rate1").level_with_cells().wide(4).high(2),
-            Widget::number(34, 6, "steps2").level_with_cells().wide(4).high(2),
-            Widget::select(39, 6, "rate2").level_with_cells().wide(4).high(2),
-            Widget::number(34, 8, "steps3").level_with_cells().wide(4).high(2),
-            Widget::select(39, 8, "rate3").level_with_cells().wide(4).high(2),
-            Widget::number(34, 10, "steps4").level_with_cells().wide(4).high(2),
-            Widget::select(39, 10, "rate4").level_with_cells().wide(4).high(2),
+            Widget::number(35, 4, "steps1").level_with_cells().wide(4).high(2),
+            Widget::select(40, 4, "rate1").level_with_cells().wide(4).high(2),
+            Widget::number(35, 6, "steps2").level_with_cells().wide(4).high(2),
+            Widget::select(40, 6, "rate2").level_with_cells().wide(4).high(2),
+            Widget::number(35, 8, "steps3").level_with_cells().wide(4).high(2),
+            Widget::select(40, 8, "rate3").level_with_cells().wide(4).high(2),
+            Widget::number(35, 10, "steps4").level_with_cells().wide(4).high(2),
+            Widget::select(40, 10, "rate4").level_with_cells().wide(4).high(2),
             Widget::readout_text(0, 14, 14, "cycle", text::line_up_text).strip().captioned("Rows line up again after"),
-            Widget::knob(39, 14, "length"),
+            Widget::knob(40, 14, "length"),
         ])
-    .labels(&[LabelSpec::new(34, 3, 4, "Steps"), LabelSpec::new(39, 3, 4, "Rate")])
+    .labels(&[LabelSpec::new(35, 3, 4, "Steps"), LabelSpec::new(40, 3, 4, "Rate")])
     .banded(OutputBands {
         symbols: &[PortSymbol::Gate, PortSymbol::Value, PortSymbol::Accent],
         rows: &[5, 7, 9, 11],
-        from: 43,
+        from: 44,
     })
     .spoken(text::place_text),
     displays: &[
@@ -374,13 +384,32 @@ pub static LANES: ModuleDescriptor = ModuleDescriptor {
 /// length says, playing its own step.
 static PATTERN_GRID: GridSpec = GridSpec::new(
     &[
-        GridLane::new("Row 1").length("steps1").playing("step1").kind("type1"),
-        GridLane::new("Row 2").length("steps2").playing("step2").kind("type2"),
-        GridLane::new("Row 3").length("steps3").playing("step3").kind("type3"),
-        GridLane::new("Row 4").length("steps4").playing("step4").kind("type4"),
+        GridLane::new("Row 1")
+            .length("steps1")
+            .playing("step1")
+            .kind("type1")
+            .sends("value1"),
+        GridLane::new("Row 2")
+            .length("steps2")
+            .playing("step2")
+            .kind("type2")
+            .sends("value2"),
+        GridLane::new("Row 3")
+            .length("steps3")
+            .playing("step3")
+            .kind("type3")
+            .sends("value3"),
+        GridLane::new("Row 4")
+            .length("steps4")
+            .playing("step4")
+            .kind("type4")
+            .sends("value4"),
     ],
     ACROSS,
-);
+)
+// Pitch and Value rows play every step until a rest is made.
+.starts(&[false, true, true])
+.sent(&["a level from 0 to 1", "a note of the scale", "a level from 0 to 1"]);
 
 /// The sequencer's random streams: one per lane.
 pub(crate) const LANES_STREAMS: Streams = Streams::of(&LANES, LANE_COUNT as u32);

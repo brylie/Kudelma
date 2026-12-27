@@ -2,6 +2,7 @@
 //! undo step a press holds, the sends, and the waits for room
 //! (panel-widgets.md, Step grid, Pointer; undo.md, Gestures).
 
+use super::Cells::{Both, Values};
 use super::*;
 use crate::Message;
 use crate::edits::ArrowEvent;
@@ -45,12 +46,12 @@ fn a_set_changes_each_step_of_its_run() {
         steps: 2..=4,
         on: true,
     };
-    let painted = edited(&pattern, &Pattern::empty(), &set, GridAttribute::Value, false).unwrap();
+    let painted = edited(&pattern, &Pattern::empty(), &set, GridAttribute::Value, Values).unwrap();
     assert!((2..=4).all(|step| painted.step(GATE, step).on));
     assert!(painted.step(GATE, 3).accent, "the rest of the step stays");
     assert!(!painted.step(GATE, 5).on);
     assert!(
-        edited(&painted, &Pattern::empty(), &set, GridAttribute::Value, false).is_none(),
+        edited(&painted, &Pattern::empty(), &set, GridAttribute::Value, Values).is_none(),
         "painted again"
     );
 }
@@ -78,7 +79,7 @@ fn an_edit_writes_the_attribute_its_grid_shows() {
         value,
     };
     let empty = Pattern::empty();
-    let chance = edited(&pattern, &empty, &value(0.25), GridAttribute::Chance, false).unwrap();
+    let chance = edited(&pattern, &empty, &value(0.25), GridAttribute::Chance, Both).unwrap();
     assert_eq!(
         chance.step(GATE, 1),
         Step {
@@ -87,11 +88,11 @@ fn an_edit_writes_the_attribute_its_grid_shows() {
         },
         "the chance alone"
     );
-    let repeat = edited(&pattern, &empty, &value(0.4), GridAttribute::Repeat, false).unwrap();
+    let repeat = edited(&pattern, &empty, &value(0.4), GridAttribute::Repeat, Both).unwrap();
     assert_eq!(repeat.step(GATE, 1).repeat, 2, "the nearest stop");
     assert_eq!(repeat.step(GATE, 1).value, 0.4, "the value stays");
     assert!(
-        edited(&repeat, &empty, &value(0.45), GridAttribute::Repeat, false).is_none(),
+        edited(&repeat, &empty, &value(0.45), GridAttribute::Repeat, Both).is_none(),
         "the same stop"
     );
     let set = GridEdit::Set {
@@ -99,7 +100,7 @@ fn an_edit_writes_the_attribute_its_grid_shows() {
         steps: 1..=2,
         on: true,
     };
-    let accent = edited(&pattern, &empty, &set, GridAttribute::Accent, false).unwrap();
+    let accent = edited(&pattern, &empty, &set, GridAttribute::Accent, Both).unwrap();
     assert!(accent.step(GATE, 1).accent && accent.step(GATE, 2).accent);
     assert!(!accent.step(GATE, 2).on, "the gate stays");
     let draw = GridEdit::Draw {
@@ -107,7 +108,7 @@ fn an_edit_writes_the_attribute_its_grid_shows() {
         from: (0, 0.0),
         to: (2, 1.0),
     };
-    let drawn = edited(&pattern, &empty, &draw, GridAttribute::Chance, false).unwrap();
+    let drawn = edited(&pattern, &empty, &draw, GridAttribute::Chance, Both).unwrap();
     let chances: Vec<f32> = (0..3).map(|step| drawn.step(GATE, step).chance).collect();
     assert_eq!(chances, [0.0, 0.5, 1.0]);
     assert!(drawn.step(GATE, 1).on, "the gate stays");
@@ -136,7 +137,7 @@ fn a_reset_brings_back_the_shown_attribute_alone() {
         )],
     );
     let reset = GridEdit::Reset { lane: GATE, step: 4 };
-    let after = |shows| edited(&pattern, &default, &reset, shows, false).unwrap().step(GATE, 4);
+    let after = |shows| edited(&pattern, &default, &reset, shows, Both).unwrap().step(GATE, 4);
     assert_eq!(after(GridAttribute::Chance), Step { chance: 0.9, ..set });
     assert_eq!(after(GridAttribute::Repeat), Step { repeat: 1, ..set });
     assert_eq!(after(GridAttribute::Accent), Step { accent: false, ..set });
@@ -165,12 +166,12 @@ fn a_value_is_kept_in_range() {
             step: 1,
             value,
         };
-        edited(&pattern, &Pattern::empty(), &set, GridAttribute::Value, false)
+        edited(&pattern, &Pattern::empty(), &set, GridAttribute::Value, Values)
     };
     assert_eq!(edited_to(0.25).unwrap().step(VALUE, 1).value, 0.25);
     assert_eq!(edited_to(1.5).unwrap().step(VALUE, 1).value, 1.0);
     assert!(
-        edited(&pattern, &Pattern::empty(), &value(0.0), GridAttribute::Value, false).is_none(),
+        edited(&pattern, &Pattern::empty(), &value(0.0), GridAttribute::Value, Values).is_none(),
         "no change"
     );
 }
@@ -182,7 +183,7 @@ fn a_draw_fills_the_steps_between_its_ends() {
     let pattern = pattern_with(VALUE, &[]);
     for (from, to) in [((2, 0.0), (6, 1.0)), ((6, 1.0), (2, 0.0))] {
         let draw = GridEdit::Draw { lane: VALUE, from, to };
-        let drawn = edited(&pattern, &Pattern::empty(), &draw, GridAttribute::Value, false).unwrap();
+        let drawn = edited(&pattern, &Pattern::empty(), &draw, GridAttribute::Value, Values).unwrap();
         let values: Vec<f32> = (2..=6).map(|step| drawn.step(VALUE, step).value).collect();
         assert_eq!(values, [0.0, 0.25, 0.5, 0.75, 1.0]);
     }
@@ -215,7 +216,7 @@ fn a_reset_keeps_what_the_cell_does_not_show() {
         &default,
         &GridEdit::Reset { lane: BOTH, step: 4 },
         GridAttribute::Value,
-        false,
+        Both,
     )
     .unwrap();
     assert_eq!(
@@ -1553,3 +1554,5 @@ fn the_keys_edit_cells_one_step_each() {
         "the module stays"
     );
 }
+
+mod root;

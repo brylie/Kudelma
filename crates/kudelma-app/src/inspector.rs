@@ -1577,10 +1577,13 @@ impl App {
     }
 
     /// True when the panel of the tile that owns its widgets `owner` has a
-    /// meter on an output, whose clip light **Reset clip** clears.
+    /// meter with a clip light, which **Reset clip** clears. A mid and side
+    /// meter has none.
     fn resets_clip(&self, owner: ModuleId) -> bool {
         let session = &self.session;
-        !crate::scene::meter_targets(&session.controller, &session.hierarchy, &[owner.0]).is_empty()
+        crate::surface::tile_displays(session.controller.graph(), &session.hierarchy, &[owner.0]).any(|display| {
+            matches!(display.widget.kind, kudelma_core::WidgetKind::Meter) && display.metered().is_some()
+        })
     }
 
     /// The inspector's content for the current selection, with the tile's

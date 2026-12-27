@@ -295,6 +295,9 @@ pub(crate) struct ProbeOp {
     pub buffer: *const f32,
     pub right: Option<*const f32>,
     pub kind: ProbeKind,
+    /// True to measure the mid and side parts of the two buffers, not the
+    /// buffers themselves.
+    pub parts: bool,
 }
 
 /// A paired probe's buffers. Read after each block for telemetry. A side with
