@@ -198,7 +198,13 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         }
         // No readouts: the strip of boxes under it shows every value
         // (module-faces.md, The contour form).
-        FaceDraw::Contour(draw) => (kudelma_canvas::Archetype::Contour { band: draw.band }, 0),
+        FaceDraw::Contour(draw) => (
+            kudelma_canvas::Archetype::Contour {
+                band: draw.band,
+                named: draw.target.is_some(),
+            },
+            0,
+        ),
         // Its words stand under the row (module-faces.md, The bar form).
         FaceDraw::Bar(_) => (kudelma_canvas::Archetype::Bar, 0),
         // Its area is its ports' rows (module-faces.md, The lamp column).
@@ -233,12 +239,7 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         // One row: what the picture shows, and how long it is
         // (module-faces.md, The note picture).
         FaceDraw::Notes(_) => (kudelma_canvas::Archetype::Notes, 1),
-        // One row where it says a clock's gap, and else no readouts: the
-        // knobs under it show every value (module-faces.md, The time trace).
-        FaceDraw::TimeTrace(d) => (
-            kudelma_canvas::Archetype::TimeTrace { lane: d.has_lane() },
-            u8::from(d.gap.is_some()),
-        ),
+        FaceDraw::TimeTrace(draw) => time_trace::archetype(&draw),
         FaceDraw::Split(_) => (kudelma_canvas::Archetype::Split, readout_rows(d, face, width)),
         FaceDraw::Slopes(_) => (kudelma_canvas::Archetype::Slopes, 0),
         // No readouts: the controls under it show every value.
@@ -251,15 +252,7 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         // Neither has readouts: the controls under it show every value
         // (module-faces.md, The shape form, The split picture).
         FaceDraw::Splits(_) => (kudelma_canvas::Archetype::Splits, 0),
-        // No readouts: the controls under it show every value
-        // (module-faces.md, The shape form).
-        FaceDraw::StateSpace(draw) => (
-            kudelma_canvas::Archetype::StateSpace {
-                signal: state_space::signal(d, &draw.view_at(values)),
-                path: state_space::form(draw.view_at(values).path),
-            },
-            0,
-        ),
+        FaceDraw::StateSpace(draw) => state_space::archetype(d, &draw, values),
         // One row: the slice's length, and what the module does
         // (module-faces.md, The slice form).
         FaceDraw::Slice(_) => (kudelma_canvas::Archetype::Slice, 1),
@@ -713,7 +706,7 @@ pub(crate) fn value<'c>(
         FaceDraw::Body { .. } => return body::value(d, face, node),
         // Its rows live in the read-out, as a chain's notes do.
         FaceDraw::Rows(_) => return rows::value(d, face, node, &kudelma_core::RowsState::default()),
-        FaceDraw::Contour(_) => return contour::value(d, face, node, None),
+        FaceDraw::Contour(_) => return contour::value(d, face, node, None, contour::Levels::from(0.0)),
         FaceDraw::Bar(_) => return bar::value(d, face, node),
         FaceDraw::Lamps(_) => return lamps::value(d, face, node, patched),
         FaceDraw::Fork(_) => return fork::value(d, face, node),

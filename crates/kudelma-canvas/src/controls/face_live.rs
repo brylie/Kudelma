@@ -335,7 +335,7 @@ impl PanelValues {
             FacePicture::Response
             | FacePicture::Moving(_)
             | FacePicture::Phase
-            | FacePicture::TimeTrace
+            | FacePicture::TimeTrace(_)
             | FacePicture::Chain(_)
             | FacePicture::Split(_)
             | FacePicture::Slopes(_)

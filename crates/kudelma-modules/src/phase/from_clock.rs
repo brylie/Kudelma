@@ -102,6 +102,8 @@ static FROM_CLOCK_FACE: FaceSpec = FaceSpec {
         // plot's edges.
         range: Some(|_| [-0.1, 1.1]),
         marks: no_marks,
+        levels: &[],
+        scale: kudelma_core::TraceScale::Even,
         step: None,
         gap: Some("gap"),
     }),

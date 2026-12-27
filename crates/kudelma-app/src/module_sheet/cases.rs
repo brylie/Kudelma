@@ -253,10 +253,12 @@ mod clocks;
 mod field;
 mod filters;
 mod levels;
+mod modulation;
 mod moving;
 mod read_outs;
 mod stereo;
 mod struck;
+mod systems;
 
 use Set::{Choice, Number};
 use clocks::{FROM_CLOCK, SPAN, WARP};
@@ -264,11 +266,13 @@ use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
     acoustic, chaos, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, mix,
-    note, osc, phase, pitch, rand, route, seq, time, transport, voice,
+    note, osc, phase, phys, pitch, rand, route, seq, time, transport, voice,
 };
 use levels::AMPLIFIER;
+use modulation::{ENVELOPE_FOLLOWER, FUNCTION_GENERATOR, RANDOM, SLOPE};
 use read_outs::{RESONANT_BODY, STUTTER};
 use struck::{BARS, DRUM};
+use systems::{BOUNCE, FRACTAL_NOISE, WANDERING_PARTICLE};
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
 /// taps face, Acceptance criteria).
@@ -857,6 +861,13 @@ const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&filter::hilbert::HILBERT, circle::PAIR),
     (&mix::PAN, field::PAN),
     (&mix::WIDTH, field::WIDTH),
+    (&env::FUNCTION_GENERATOR, FUNCTION_GENERATOR),
+    (&rand::RANDOM, RANDOM),
+    (&phys::BOUNCE, BOUNCE),
+    (&phys::BROWNIAN, WANDERING_PARTICLE),
+    (&rand::FRACTAL_NOISE, FRACTAL_NOISE),
+    (&env::ENVELOPE_FOLLOWER, ENVELOPE_FOLLOWER),
+    (&env::SLOPE, SLOPE),
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),

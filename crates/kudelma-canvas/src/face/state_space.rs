@@ -50,6 +50,10 @@ pub enum ShapeLook {
     Reach,
     /// A dashed grey line from a handle to its point.
     Shift,
+    /// A thick grey line.
+    Wall,
+    /// A thin grey line, lighter than a guide.
+    Thin,
     /// A grey dot with an edge.
     Held,
     /// Dots from grey to white, each with an edge.
@@ -81,6 +85,9 @@ pub struct StatePicture {
     /// Where the dashed line to the first handle starts, from 0 to 1 on both
     /// axes, if it has one.
     pub tether: Option<[f32; 2]>,
+    /// The words under a picture with time across, each with its place from
+    /// 0 to 1.
+    pub marks: Vec<(String, f32)>,
     /// True when the trace carries the shape as it moves
     /// ([`Trace::runs`]), so the still one is drawn at the Reduced step
     /// alone.
@@ -104,7 +111,7 @@ pub(crate) fn build(
     if !(full && picture.moving) {
         let at = |[x, y]: [f32; 2]| layout.at(x, y);
         for run in &picture.runs {
-            run_lines(run, at, layout.area, picture.signal, style, out.lines);
+            run_lines(run, at, layout.well(), picture.signal, style, out.lines);
         }
     }
     if !picture.live.is_empty() {
@@ -188,6 +195,8 @@ fn run_lines(
         ShapeLook::Edge => (style.face_fade(signal, state.edge), state.edge_width),
         ShapeLook::Marks => (style.signal(signal), state.path_dot),
         ShapeLook::Reach => (faces.now, faces.curve.width),
+        ShapeLook::Wall => (style.surfaces.text_dim, state.arm),
+        ShapeLook::Thin => (style.surfaces.text_dim, faces.grid_width),
         ShapeLook::Shift => (style.surfaces.text_dim, style.canvas.controls.live_shape_line),
         ShapeLook::Held | ShapeLook::Orbit => {
             let last = run.points.len().saturating_sub(1).max(1) as f32;
@@ -245,7 +254,7 @@ fn lit_strips(corners: &[Point], area: Rect, high: f32) -> Vec<Rect> {
     (0..count).filter_map(strip).collect()
 }
 
-/// A moving shape as it is now, in `plot`, cut to the face's `area`: its lit
+/// A moving shape as it is now, in `plot`, cut to `area`: its lit
 /// parts under the trace buffer's lines, then its lines and dots.
 fn live_shape(
     plot: Rect,
@@ -292,7 +301,7 @@ fn stairs(points: &[[f32; 2]]) -> Vec<(usize, [[f32; 2]; 3])> {
 const FOLLOWS: f32 = 0.002;
 
 /// The moving shape, the path, and the dot in `plot`, drawn in that order,
-/// clipped to the face's `area`. Older pieces fade toward the well, down to
+/// clipped to `area`, the face's well. Older pieces fade toward the well, down to
 /// `faces.state.fadest`, or `faces.state.oldest_dot` for a map's dots.
 /// A held point is drawn once.
 pub(crate) fn path(

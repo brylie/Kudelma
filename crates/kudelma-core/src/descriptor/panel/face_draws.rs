@@ -403,19 +403,30 @@ impl ModuleDescriptor {
                 "a contour face stands for `{level}`, which must be a level display"
             ));
         }
+        if let Some(target) = draw.target
+            && (!face.reads.contains(&target)
+                || self
+                    .display_index(target)
+                    .is_none_or(|i| self.displays[i].kind != DisplayKind::Level))
+        {
+            return Err(format!(
+                "a contour face falls to `{target}`, which must be a level display it reads"
+            ));
+        }
         if draw.parts.len() != face.handles.len() {
             return Err("a contour face names one stage for each handle".to_string());
         }
         for (handle, &part) in face.handles.iter().zip(draw.parts) {
             // The sustain moves its level up and down; every other
-            // corner moves its time along the axis.
+            // corner moves its time along the axis, in seconds or as a
+            // choice of note lengths.
             let sustain = part == crate::descriptor::ContourPart::Sustain;
             let seconds = self
                 .param_index(handle.along)
-                .is_some_and(|i| self.params[i].unit == "s");
+                .is_some_and(|i| self.params[i].unit == "s" || !self.params[i].options.choices.is_empty());
             if handle.across.is_some() || handle.level != sustain || !(sustain || seconds) {
                 return Err(format!(
-                    "handle on `{}`: a contour's sustain moves its level, and each other corner its time in seconds",
+                    "handle on `{}`: a contour's sustain moves its level, and each other corner its time",
                     handle.along
                 ));
             }

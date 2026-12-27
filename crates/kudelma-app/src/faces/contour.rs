@@ -34,8 +34,9 @@ const POINTS_PER_STAGE: usize = 24;
 /// The contour at the `live` parameter values, laid on the axis of the set
 /// ones, `set`, so the two lines share their time scale: what the face draws
 /// dashed while a parameter is modulated. Empty when it lies on the set
-/// shape (module-faces.md, The contour form, A modulated parameter).
-pub(crate) fn live_points(draw: kudelma_core::ContourDraw, set: &[f32], live: &[f32]) -> Vec<[f32; 2]> {
+/// shape (module-faces.md, The contour form, A modulated parameter). `ends`
+/// says where the shape's 0 and 1 stand up the plot ([`Levels::ends`]).
+pub(crate) fn live_points(draw: kudelma_core::ContourDraw, set: &[f32], live: &[f32], ends: [f32; 2]) -> Vec<[f32; 2]> {
     let (solid, moved) = ((draw.contour)(set), (draw.contour)(live));
     let axis = solid.axis(solid.seconds());
     let (mut a, mut b) = (Vec::new(), Vec::new());
@@ -46,7 +47,81 @@ pub(crate) fn live_points(draw: kudelma_core::ContourDraw, set: &[f32], live: &[
         && a.iter()
             .zip(&b)
             .all(|(p, q)| (p[0] - q[0]).abs() < 1e-3 && (p[1] - q[1]).abs() < 1e-3);
-    if same { Vec::new() } else { b }
+    if same { Vec::new() } else { placed(b, ends) }
+}
+
+/// How the shape's heights, 0 where it starts and ends and 1 at its top, lie
+/// up the plot. For most contours they are the plot's own; one that falls to
+/// an input stands on that input's level, on an axis that holds 0, 1, and
+/// the input (module-faces.md, The contour form, A rise and a fall).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Levels {
+    /// The level the shape starts and ends at.
+    rest: f32,
+    /// The plot's lowest level and its highest.
+    axis: [f32; 2],
+}
+
+impl Levels {
+    /// A shape that starts and ends at `rest`, to a hundredth, so an input
+    /// that moves by less builds no picture again.
+    pub(crate) fn from(rest: f32) -> Self {
+        let rest = if rest.is_finite() {
+            (rest * 100.0).round() / 100.0
+        } else {
+            0.0
+        };
+        Self {
+            rest,
+            axis: [rest.min(0.0), rest.max(1.0)],
+        }
+    }
+
+    /// The levels face `widget` of module `id` draws at now: from its target
+    /// display's newest reading, or from 0 before one and for a contour with
+    /// no target.
+    pub(crate) fn now(
+        (id, widget): (ModuleId, usize),
+        face: &FaceSpec,
+        d: &ModuleDescriptor,
+        readings: &FaceReadings,
+    ) -> Self {
+        let target = match face.draws {
+            FaceDraw::Contour(draw) => draw.target,
+            _ => None,
+        };
+        Self::from(
+            target
+                .and_then(|name| place(id, widget, face, d, name, readings))
+                .unwrap_or(0.0),
+        )
+    }
+
+    /// Where `level` stands up the plot, from 0 to 1.
+    fn height(self, level: f32) -> f32 {
+        (level - self.axis[0]) / (self.axis[1] - self.axis[0])
+    }
+
+    /// Where the shape's own 0 and its 1 stand up the plot.
+    pub(crate) fn ends(self) -> [f32; 2] {
+        [self.height(self.rest), self.height(1.0)]
+    }
+
+    /// Where the shape's own height `y` stands up the plot.
+    fn up(self, y: f32) -> f32 {
+        up(y, self.ends())
+    }
+}
+
+/// Where a shape's own height `y` stands up the plot, between where its 0
+/// and its 1 do.
+fn up(y: f32, [low, high]: [f32; 2]) -> f32 {
+    low + (high - low) * y
+}
+
+/// A shape's points, moved to where they stand up the plot.
+fn placed(points: Vec<[f32; 2]>, ends: [f32; 2]) -> Vec<[f32; 2]> {
+    points.into_iter().map(|[x, y]| [x, up(y, ends)]).collect()
 }
 
 /// The face's value: its picture, its handles at the shape's corners, and
@@ -54,7 +129,13 @@ pub(crate) fn live_points(draw: kudelma_core::ContourDraw, set: &[f32], live: &[
 /// order. `held` is the axis's span while a handle drag is held, so the
 /// axis does not move under the pointer; `None` lays the axis out afresh
 /// (module-faces.md, The contour form, The axis holds still during a drag).
-pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, held: Option<f32>) -> FaceValue {
+pub(crate) fn value(
+    d: &ModuleDescriptor,
+    face: &FaceSpec,
+    node: &Node,
+    held: Option<f32>,
+    levels: Levels,
+) -> FaceValue {
     use std::hash::{Hash, Hasher};
     let FaceDraw::Contour(draw) = face.draws else {
         return FaceValue::default();
@@ -78,7 +159,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, held: Op
         let [x, y] = contour.handle(&axis, part).unwrap_or([0.0, 0.0]);
         handles.push(HandlePlace {
             x,
-            y,
+            y: levels.up(y),
             shown,
             lifted: None,
         });
@@ -96,6 +177,13 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, held: Op
             ));
         }
     }
+    // What a rise and a fall does at its top and at its end.
+    if draw.target.is_some() && contour.has_plateau() {
+        said.push("holds at the top".to_string());
+    }
+    if contour.loops {
+        said.push("loops".to_string());
+    }
     if let Some(first) = said.first_mut() {
         // The first word of the sentence takes its capital again.
         let mut letters = first.chars();
@@ -106,6 +194,9 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, held: Op
     }
     let mut points = Vec::new();
     contour.points(&axis, POINTS_PER_STAGE, &mut points);
+    let points = placed(points, levels.ends());
+    let mut next = Vec::new();
+    contour.next_points(&axis, POINTS_PER_STAGE, &mut next);
     // The level handle, which moves only up and down, is a bar.
     let bar = face.handles.iter().position(|handle| handle.level);
     if let Some(layout) = layout(d, face, params) {
@@ -115,10 +206,18 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, held: Op
         signal: signal(d),
         bar,
         live: Vec::new(),
+        zero: levels.height(0.0),
+        rest: draw
+            .target
+            .and_then(|name| d.display_index(name))
+            .map(|index| d.displays[index].label),
+        ends: levels.ends(),
+        seam: contour.seam(&axis),
+        next: placed(next, levels.ends()),
     };
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     parts.hash(&mut hasher);
-    for [x, y] in &points {
+    for [x, y] in points.iter().chain(&picture.next) {
         x.to_bits().hash(&mut hasher);
         y.to_bits().hash(&mut hasher);
     }
@@ -128,6 +227,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, held: Op
         place.shown.hash(&mut hasher);
         place.lifted.hash(&mut hasher);
     }
+    levels.rest.to_bits().hash(&mut hasher);
     FaceValue {
         line: parts.join(" "),
         key: hasher.finish(),
@@ -183,6 +283,7 @@ pub(crate) fn live(
     };
     let contour = (draw.contour)(&node.params);
     let axis = contour.axis(held.unwrap_or_else(|| contour.seconds()));
+    let levels = Levels::now((id, widget), face, node.descriptor, readings);
     let read = |index: usize| {
         readings
             .reads
@@ -212,9 +313,10 @@ pub(crate) fn live(
     let mut playing = 0;
     let mut stages = Vec::new();
     for &(voice, place) in &places {
-        let Some(dot) = contour.dot(&axis, place) else {
+        let Some([x, y]) = contour.dot(&axis, place) else {
             continue;
         };
+        let dot = [x, levels.up(y)];
         if let Some(slot) = live.dots.get_mut(playing) {
             *slot = Some(dot);
         } else {

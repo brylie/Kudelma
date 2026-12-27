@@ -105,6 +105,10 @@ pub enum PathLook {
     Bright(SignalRole),
     /// A gate lit in the lane under the plot, in its signal's colour.
     Lane(SignalRole),
+    /// What goes in, in a row of its own over the plot: as [`Self::Faint`].
+    Above(SignalRole),
+    /// A sound, filled from the plot's foot to its peak: pale.
+    Sound(SignalRole),
     /// What the input is measured against, or a range's end: dashed in the
     /// Modulation tint (G24).
     Threshold,
@@ -119,6 +123,8 @@ pub enum PathLook {
     Zone,
     /// The span the output can reach, filled more faintly than a zone.
     Span,
+    /// A span whose middle comes up more often: brighter toward its middle.
+    Middle,
     /// The zero line, in the face's grid colour.
     Zero,
     /// What comes out now, at the newest place of its line: a white dot at
@@ -276,6 +282,13 @@ impl Segment {
     #[cfg(test)]
     pub fn width(&self) -> f32 {
         self.params[0]
+    }
+
+    /// The frame it is cut to.
+    #[cfg(test)]
+    pub fn clip(&self) -> Rect {
+        let [x, y, width, height] = self.clip;
+        Rect::new(Point::new(x, y), kudelma_ui_core::Size::new(width, height))
     }
 }
 
@@ -488,13 +501,14 @@ impl TraceGeometry {
                 {
                     crate::face::time_trace::geometry(area, trace, style, &mut segments, &mut fills);
                 } else if let WidgetViewKind::Face(face) = &widget.kind
-                    && let crate::face::Archetype::StateSpace { signal, path } = face.archetype
+                    && let crate::face::Archetype::StateSpace { signal, path, .. } = face.archetype
                 {
                     // At the Reduced step the still shape stands alone, and
                     // a face too small for its picture shows its words.
-                    if full && crate::face::FaceLayout::new(rect, face).fits {
-                        let marks = (signal, path);
-                        crate::face::state_space::path(area, rect, trace, marks, style, &mut segments, &mut fills);
+                    let layout = crate::face::FaceLayout::new(rect, face);
+                    if full && layout.fits {
+                        let (marks, well) = ((signal, path), layout.well());
+                        crate::face::state_space::path(area, well, trace, marks, style, &mut segments, &mut fills);
                     }
                 } else if widget.kind == WidgetViewKind::Spectrum || matches!(widget.kind, WidgetViewKind::Face(_)) {
                     // A face draws its own grid with its well.

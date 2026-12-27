@@ -67,7 +67,7 @@ impl PartialEq for FaceDraw {
                     && an.map(|t| (t.beats, t.hardness)) == bn.map(|t| (t.beats, t.hardness))
             }
             (Self::Rows(a), Self::Rows(b)) => a == b,
-            (Self::Contour(a), Self::Contour(b)) => a.parts == b.parts && a.place == b.place,
+            (Self::Contour(a), Self::Contour(b)) => a.parts == b.parts && a.place == b.place && a.target == b.target,
             (Self::Bar(a), Self::Bar(b)) => a == b,
             (Self::Lamps(a), Self::Lamps(b)) => a == b,
             (Self::Fork(a), Self::Fork(b)) => a == b,

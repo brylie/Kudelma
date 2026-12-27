@@ -10910,6 +10910,56 @@
           }
         }
       },
+      "named_gap": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The room over each lane where there are several, so their names stand clear of each other.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "above": {
+        "$type": "dimension",
+        "$value": { "value": 32, "unit": "px" },
+        "$description": "The height of the row over the plot, where an input that is measured on another scale is drawn.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "above_gap": {
+        "$type": "dimension",
+        "$value": { "value": 10, "unit": "px" },
+        "$description": "The room between that row and the plot.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "names": {
+        "$type": "dimension",
+        "$value": { "value": 48, "unit": "px" },
+        "$description": "The column left of a plot whose rows are named.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "sound": {
+        "$type": "number",
+        "$value": 0.25,
+        "$description": "How much of its signal's colour a filled sound keeps over the well: pale, so the level over it is the brightest thing there.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
       "lane_min": {
         "$type": "dimension",
         "$value": { "value": 2, "unit": "px" },

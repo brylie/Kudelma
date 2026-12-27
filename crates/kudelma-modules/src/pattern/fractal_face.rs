@@ -188,6 +188,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
             draw: now,
         }),
         image: Some(StateImage { view, at: bright }),
+        time: None,
         rate: "rate",
         place: side,
         handle: Some(|params, _| set(params)),
