@@ -1,7 +1,7 @@
 //! Upgrade steps on patches as an older Kudelma saved them.
 
 use super::*;
-use crate::{ItemRef, LoadWarning, PartKey, SubPatch};
+use crate::{LoadWarning, PartKey};
 use kudelma_core::SavedValue;
 
 /// A kind whose old form has a list `shape` and a level `amount`, and whose
@@ -255,29 +255,112 @@ fn a_part_that_a_slot_holds_is_changed() {
     assert!(patch.modules[1].params.is_empty(), "its slot's Amount is moved");
 }
 
-/// A file made by hand with a sub-patch in itself does not hang the upgrade.
-/// The load refuses it later.
+/// A sub-patch in itself, as only a file made by hand can have, does not hang
+/// the upgrade: the way outwards from the setting comes back to the setting. The
+/// load refuses the file later.
 #[test]
 fn a_sub_patch_in_itself_ends() {
-    let mut patch = in_voice("modules: []");
-    let inside = SubPatch {
-        exposed: vec![crate::Exposed::new("Bend", 9, ItemRef::param("Bend"))],
-        ..patch.subpatches["voice"].clone()
-    };
-    patch.subpatches.insert("voice".to_string(), inside);
-    let voice = patch.subpatches.get_mut("voice").unwrap();
-    let mut itself = crate::PatchModule::new(9, crate::SUBPATCH_KIND);
-    itself.subpatch = Some("voice".to_string());
-    voice.modules.push(itself);
-    voice.modules[0].data.clear();
     let look = Step {
+        kind: crate::SUBPATCH_KIND,
+        title: "Sub-patch",
         change: |module| {
-            module.differs("amount");
-            bend(module);
+            let value = module.value("Bend");
+            let (differs, is_moved) = (module.differs("Bend"), module.is_moved("Bend"));
+            module.set("Bend", 0.5);
+            module.tell(format!("{value:?} {differs} {is_moved}"));
         },
-        ..BEND
     };
+    let mut patch = patch(
+        "subpatches: {\"voice\": SubPatch(\
+         modules: [(id: 9, kind: \"core.struct.subpatch@1\", subpatch: Some(\"voice\"), params: {\"Bend\": 0.2})], \
+         exposed: [(name: \"Bend\", module: 9, param: \"Bend\", range: Some((0.0, 1.0)))])}",
+    );
     run_steps(&mut patch, &[look]);
+    assert_eq!(
+        notes(&patch),
+        ["Sub-patch in \"\" None false false"],
+        "it plays nowhere"
+    );
+    let itself = &patch.subpatches["voice"].modules[0];
+    assert_eq!(itself.params.get("Bend").cloned(), number(0.5), "the step ran");
+}
+
+/// A value on a sub-patch is held to the range of each entry it comes in
+/// through, the outer one first, as the load holds it. The module's own value
+/// is not.
+#[test]
+fn a_value_is_the_one_that_plays() {
+    let step = Step {
+        kind: KIND,
+        title: "Phase Bend",
+        change: |module| {
+            let (value, differs) = (module.value("amount"), module.differs("amount"));
+            module.set("probe", value.unwrap());
+            module.set("differs", if differs { 1.0 } else { 0.0 });
+        },
+    };
+    let played = |own: f32, inner: &str, outer: &str, top: &str| {
+        let copy = |id, of: &str, params: &str| {
+            format!("(id: {id}, kind: \"core.struct.subpatch@1\", subpatch: Some(\"{of}\"), params: {{{params}}})")
+        };
+        let tops: Vec<String> = top
+            .split(';')
+            .enumerate()
+            .map(|(id, params)| copy(id, "outer", params))
+            .collect();
+        let mut patch = patch(&format!(
+            "subpatches: {{\"voice\": SubPatch(modules: [(id: 7, kind: \"{KIND}\", params: {{\"amount\": {own:?}}})], \
+             exposed: [(name: \"Bend\", module: 7, param: \"amount\", range: {inner})]), \
+             \"outer\": SubPatch(modules: [{}], exposed: [(name: \"Far\", module: 3, param: \"Bend\", range: {outer})])}}, \
+             modules: [{}]",
+            copy(3, "voice", ""),
+            tops.join(", ")
+        ));
+        run_steps(&mut patch, &[step]);
+        let params = &patch.subpatches["voice"].modules[0].params;
+        (
+            params["probe"].number().unwrap(),
+            params["differs"].number() == Some(1.0),
+        )
+    };
+    let (low, high) = ("Some((0.0, 0.5))", "Some((0.6, 0.9))");
+    assert_eq!(played(0.8, low, "None", ""), (0.8, false), "its own value");
+    assert_eq!(played(0.1, low, "None", "\"Far\": 0.8"), (0.5, false));
+    assert_eq!(played(0.1, "None", low, "\"Far\": 0.8"), (0.5, false));
+    assert_eq!(
+        played(0.1, high, low, "\"Far\": 0.2"),
+        (0.6, false),
+        "the inner range is last"
+    );
+    assert_eq!(
+        played(0.1, "Some((0.5, 0.5))", "None", "\"Far\": 0.8"),
+        (0.8, false),
+        "no span"
+    );
+    assert_eq!(
+        played(0.1, low, "None", "\"Far\": 0.7;\"Far\": 0.9"),
+        (0.5, false),
+        "both play 0.5"
+    );
+    assert!(played(0.1, low, "None", "\"Far\": 0.3;\"Far\": 0.9").1);
+}
+
+/// A spread moves a setting only in a stack with more than one copy, and only
+/// when it is not 0.
+#[test]
+fn a_spread_that_does_nothing_moves_nothing() {
+    let is_moved = |mode: &str, amount: f32| {
+        let patch = updated(&format!(
+            "subpatches: {{\"voice\": SubPatch({mode}, modules: [(id: 7, kind: \"{KIND}\")], \
+             exposed: [(name: \"Bend\", module: 7, param: \"amount\")], spread: {{\"Bend\": {amount:?}}})}}, \
+             modules: [(id: 1, kind: \"core.struct.subpatch@1\", subpatch: Some(\"voice\"))]"
+        ));
+        !notes(&patch).is_empty()
+    };
+    assert!(is_moved("mode: Stack, copies: 2", 0.1));
+    assert!(!is_moved("mode: Stack, copies: 2", 0.0));
+    assert!(!is_moved("mode: Stack, copies: 1", 0.1));
+    assert!(!is_moved("mode: Single, copies: 2", 0.1));
 }
 
 /// The words the player reads: the update, then what is different, three at

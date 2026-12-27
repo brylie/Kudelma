@@ -610,13 +610,12 @@ impl App {
         let is_own = self.session.document.file() == Some(path.as_path());
         let mut older = None;
         let write = |patch: &Patch| {
-            if is_own {
-                older = older_copy::keep(&path).map_err(|source| PatchFileError::Io {
-                    path: path.display().to_string(),
-                    source,
-                })?;
+            let save = || crate::patch_file::save(patch, &path);
+            if !is_own {
+                return save();
             }
-            crate::patch_file::save(patch, &path)
+            older = older_copy::keep_and_save(&path, save)?;
+            Ok(())
         };
         let saved = match store.save_ready(patch.clone(), &path, ready, write) {
             Ok(saved) => saved,

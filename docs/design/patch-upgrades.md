@@ -40,7 +40,7 @@ Steps run where a patch's text is read. So they work for a file, a library item,
 
 A step sees one module, and names a setting by the module's own name. That covers every place of the setting:
 
-- its value on the module, on each sub-patch around it that [exposes](sub-patches.md) it, and on a slot that holds the module or such a sub-patch. The outermost value is the one that plays;
+- its value on the module, on each sub-patch around it that [exposes](sub-patches.md) it, and on a slot that holds the module or such a sub-patch. The outermost value is the one that plays, held to the range of each entry that it comes in through;
 - its ranges, its assignments, its MIDI mappings, the spread of a stack, and its widget on a panel, on each of those levels.
 
 When a step gives a setting a new value, what moves it stays. A range that does not hold the new value goes. When a step takes a setting out, all that moved it or showed it goes too.
@@ -63,7 +63,9 @@ The first save of an updated patch into its own file keeps the older file beside
 - It is a patch as any other: an older Kudelma opens it, and so does this one.
 - A file with that name is never written over. The next is `Song (before update 2).ron`.
 - Whether the file is older is read from the file as the save starts. So it is also kept when the patch came back after a crash.
-- When the older file cannot be kept, the save fails, and the file stays as it was.
+- It has the permissions of the file it keeps.
+- When the file is there and cannot be read or kept, the save fails, and the file stays as it was. That includes a file that is larger than a patch can be. *Why:* it may be the only older one.
+- When the save itself fails, the copy that it made goes again, unless the file was already replaced. *Why:* each new try would add one more.
 - The older file names audio in the same [audio folder](module-data.md#saving). A save deletes no audio that it names.
 - Save As, a copy of an example, and a library item keep nothing. *Why:* Save As leaves the older file where it is, and the others have no older file of the patch.
 
@@ -83,6 +85,7 @@ The first save of an updated patch into its own file keeps the older file beside
 - [x] Only an update that lost something is a warning (`file_commands/tests.rs`: `only_an_update_that_lost_something_is_a_warning`, `a_load_says_an_update_that_lost_nothing_as_info`).
 - [x] The longest message can be read in full on hover in the smallest window, and a screen reader hears all of it (`stats_bar/tests.rs`: `a_long_update_message_can_be_read_in_full`).
 - [x] An older file is kept beside the patch, and a kept one is never written over (`older_copy/tests.rs`).
+- [x] A save that fails leaves no new copy, a file that cannot be read stops the save, and a kept file has the same permissions (`a_save_that_fails_leaves_no_new_copy`, `a_file_that_cannot_be_read_stops_the_save`, `a_kept_file_has_the_same_permissions`).
 - [ ] A patch that a step changes keeps its older file on the first save and not on the second, and the status line names it. No step exists yet, so the first one brings this test.
 - [x] A clean-up leaves the audio of an older file (`audio_folder/tests/older_file.rs`: `a_clean_up_leaves_the_audio_of_an_older_file`).
 - [x] The patches of the library are in the present form (`upgrade/tests.rs`: `the_library_is_in_the_present_form`).

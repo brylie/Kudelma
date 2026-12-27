@@ -6,6 +6,7 @@
 //! setting by the module's own name, and this finds the places.
 
 use super::UpgradeNote;
+use crate::hierarchy::is_span;
 use crate::{DesignedPanel, Exposed, PartKey, Patch, PatchData, PatchMidiMapping, PatchModulation, PatchModule};
 use kudelma_core::SavedValue;
 use std::collections::BTreeMap;
@@ -44,6 +45,38 @@ impl Setting {
     /// Whether `exposed` shows this setting, on the surface of its level.
     fn is_shown_by(&self, exposed: &Exposed) -> bool {
         self.at.held.is_none() && exposed.module == self.at.module && exposed.param() == Some(self.name.as_str())
+    }
+}
+
+/// What a setting plays with, seen from one of its places.
+#[derive(Debug, Clone, PartialEq)]
+struct Played {
+    /// The value that plays, or `None` for the default.
+    value: Option<SavedValue>,
+    /// Whether the value is from a place around the module.
+    is_outer: bool,
+    /// The range that a value from here is held to on its way in.
+    held_to: (f32, f32),
+}
+
+impl Played {
+    /// `value`, given here, as it plays.
+    fn hold(&self, value: &SavedValue) -> SavedValue {
+        value.number().map_or_else(
+            || value.clone(),
+            |number| SavedValue::Number(number.clamp(self.held_to.0, self.held_to.1)),
+        )
+    }
+
+    /// The same, seen from outside an entry with `range`. A value is held to
+    /// the outer range first, and then to those further in.
+    fn through(&self, range: Option<(f32, f32)>) -> Self {
+        let (low, high) = self.held_to;
+        let mut outside = self.clone();
+        if let Some(range) = range.filter(|range| is_span(*range)) {
+            outside.held_to = (range.0.clamp(low, high), range.1.clamp(low, high));
+        }
+        outside
     }
 }
 
@@ -120,14 +153,16 @@ impl<'a> OldModule<'a> {
 
     /// The value that setting `name` plays with, or `None` when the file has
     /// none, so it is the default of the old module. A step knows that
-    /// default itself, as the present module may have another. A sub-patch can
-    /// be used more than once: see [`OldModule::differs`].
+    /// default itself, as the present module may have another. A number is
+    /// held to the range of each sub-patch entry that it comes in through, as
+    /// the load holds it; the name of a choice is given as the file has it. A
+    /// sub-patch can be used more than once: see [`OldModule::differs`].
     pub(crate) fn value(&self, name: &str) -> Option<SavedValue> {
-        // The outermost value is the one that plays.
-        let places = self.places_of(name).into_iter().rev();
-        places
-            .filter_map(|setting| self.values(&setting.at)?.params.get(&setting.name).cloned())
-            .next()
+        let played = self.played(name);
+        // An entry that a sub-patch has twice can lead to a place with no
+        // value of its own, beside the one that has it.
+        let from_outside = played.iter().rfind(|played| played.is_outer);
+        from_outside.or(played.last())?.value.clone()
     }
 
     /// Whether copies of the module play setting `name` with different values,
@@ -136,29 +171,42 @@ impl<'a> OldModule<'a> {
     /// each one's sound. A copy with no value of its own plays the one further
     /// in, and a default counts as a value.
     pub(crate) fn differs(&self, name: &str) -> bool {
-        let mut played: Option<Option<SavedValue>> = None;
-        // Each place outwards, with the value that plays without its own. The
-        // same pair is looked at once, however many ways lead to it.
-        let mut found = vec![(self.own(name), None)];
+        let played = self.played(name);
+        played.iter().any(|copy| copy.value != played[0].value)
+    }
+
+    /// What each copy of the module plays setting `name` with.
+    fn played(&self, name: &str) -> Vec<Played> {
+        let start = Played {
+            value: None,
+            is_outer: false,
+            held_to: (f32::NEG_INFINITY, f32::INFINITY),
+        };
+        // Each place outwards, with what plays if no place further out has a
+        // value. The same pair is looked at once, however many ways lead to it.
+        let mut found = vec![(self.own(name), start)];
+        let mut copies = Vec::new();
         let mut next = 0;
-        while let Some((setting, inner)) = found.get(next).cloned() {
-            next += 1;
-            let own = self
-                .values(&setting.at)
-                .and_then(|values| values.params.get(&setting.name).cloned());
-            let value = own.or(inner);
-            let around = self.around(&setting);
-            if around.is_empty() && *played.get_or_insert_with(|| value.clone()) != value {
-                return true;
+        while let Some((setting, mut played)) = found.get(next).cloned() {
+            let own = self.values(&setting.at);
+            if let Some(value) = own.and_then(|values| values.params.get(&setting.name)) {
+                played.value = Some(played.hold(value));
+                played.is_outer = next > 0;
             }
-            for outer in around {
-                let pair = (outer, value.clone());
+            next += 1;
+            let around = self.around(&setting);
+            if around.is_empty() {
+                copies.push(played);
+                continue;
+            }
+            for (outer, range) in around {
+                let pair = (outer, played.through(range));
                 if !found.contains(&pair) {
                     found.push(pair);
                 }
             }
         }
-        false
+        copies
     }
 
     /// Whether something in the patch moves setting `name`: an assignment
@@ -171,8 +219,9 @@ impl<'a> OldModule<'a> {
                 None => (&self.patch.modulation, &self.patch.midi),
             };
             let spread = self.inside(&setting.at.level).is_some_and(|inside| {
-                let mut shown = self.shown_by(setting);
-                shown.any(|exposed| inside.spread.contains_key(&exposed.name))
+                let is_spread = |name: &String| inside.spread.get(name).is_some_and(|amount| *amount > 0.0);
+                // Only a stack has more than one copy.
+                inside.copy_count() > 1 && self.shown_by(setting).any(|exposed| is_spread(&exposed.name))
             });
             spread || modulation.iter().any(assigned) || midi.iter().any(|m| setting.is(&m.target))
         })
@@ -269,7 +318,7 @@ impl<'a> OldModule<'a> {
         let mut next = 0;
         while let Some(setting) = found.get(next).cloned() {
             next += 1;
-            for outer in self.around(&setting) {
+            for (outer, _) in self.around(&setting) {
                 // A file made by hand can hold a sub-patch in itself.
                 if !found.contains(&outer) {
                     found.push(outer);
@@ -288,9 +337,10 @@ impl<'a> OldModule<'a> {
     }
 
     /// `setting` one step further out: on the slot that plays its module, and on
-    /// each sub-patch, or slot that holds one, that shows it.
-    fn around(&self, setting: &Setting) -> Vec<Setting> {
-        let shown: Vec<&str> = self.shown_by(setting).map(|exposed| exposed.name.as_str()).collect();
+    /// each sub-patch, or slot that holds one, that shows it. With the range of
+    /// the entry that shows it there.
+    fn around(&self, setting: &Setting) -> Vec<(Setting, Option<(f32, f32)>)> {
+        let shown: Vec<&Exposed> = self.shown_by(setting).collect();
         let mut found = Vec::new();
         for (level, module) in modules(self.patch) {
             let slot = module.slot.as_ref();
@@ -304,17 +354,17 @@ impl<'a> OldModule<'a> {
                 own.into_iter().chain(held.then_some(Some(part)))
             };
             let around = setting.at.level.iter().flat_map(around);
-            let by_shown = around.flat_map(|held| shown.iter().map(move |name| (held.clone(), *name)));
-            let by_slot = is_part.then_some((None, setting.name.as_str()));
-            for (held, name) in by_slot.into_iter().chain(by_shown) {
-                found.push(Setting {
-                    at: Place {
-                        level: level.cloned(),
-                        module: module.id,
-                        held,
-                    },
-                    name: name.to_string(),
-                });
+            let by_shown =
+                around.flat_map(|held| shown.iter().map(move |entry| (held.clone(), &entry.name, entry.range)));
+            let by_slot = is_part.then_some((None, &setting.name, None));
+            for (held, name, range) in by_slot.into_iter().chain(by_shown) {
+                let at = Place {
+                    level: level.cloned(),
+                    module: module.id,
+                    held,
+                };
+                let name = name.clone();
+                found.push((Setting { at, name }, range));
             }
         }
         found
