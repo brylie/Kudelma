@@ -156,7 +156,7 @@ The dock uses the Curve's gestures ([panel widgets, Curve](panel-widgets.md#curv
 | Double-click | Removes the point | Resets the bend to straight | Adds one point: the first click adds it, and the second click adds nothing |
 
 - **No end points are fixed:** any point can move in time, including the first and the last. *Why:* a lane has no 0 to 1 axis; it starts and ends where the player draws.
-- **Snap:** the title bar's **Snap** select list holds Off, Bar, Beat, and the note lengths 1/2 to 1/16 of the shared note-length list. In a new patch it is Beat. Ctrl (Cmd on macOS) held during a drag or a click turns snapping the other way: on when Snap is Off, off when it is on. With Snap Off this is the Curve's own rule. While snapping applies, values snap to sixteenths too, as the curve's grid does. The grid is drawn faintly while snapping applies.
+- **Snap:** the title bar's **Snap** select list holds Off, Bar, Beat, and the note lengths 1/2 to 1/16 of the shared note-length list. At first it is Beat, and the app keeps the last choice. Ctrl (Cmd on macOS) held during a drag or a click turns snapping the other way: on when Snap is Off, off when it is on. With Snap Off this is the Curve's own rule. While snapping applies, values snap to sixteenths too, as the curve's grid does. The grid is drawn faintly while snapping applies.
 - **Past the limit:** a 4,097th point is refused, and the status line says "Filter sweep holds 4,096 points, the most a lane holds".
 - **Undo:** one step per gesture or key press, named after the lane: "change Filter sweep of Drums".
 - **Copy and paste** of points are out of scope; a module's copy and paste copies its lanes, as any module data.
@@ -200,7 +200,7 @@ The dock uses the Curve's gestures ([panel widgets, Curve](panel-widgets.md#curv
 2. **The value belongs to the place.** A lane's value is a function of the song position and its data only. *Why:* the same bar sounds the same after a jump, a stop, or a reload (AGENTS.md rule 3).
 3. **Lane `n` always drives output `lane{n}`.** Adding or deleting a lane never moves another one. *Why:* a cable or an assignment never silently changes what it reads.
 4. **The player thinks in lanes.** Everything a piece of 64 lanes needs is done in the dock, without a step on the canvas. *Why:* Brylie's request; modules are how lanes are stored, not how they are found.
-5. **Heights, group collapse, Snap, and the dock's height and open state are saved view state; Follow is a live mode and is not saved.** *Why:* none of them change the sound, and the first four describe how the player set up the piece's workspace.
+5. **Lane heights and group collapse are saved with the patch's view. The dock's height and Snap are kept in the app's [preferences](preferences.md#format). Follow is a live mode and is not saved.** *Why:* none of them change the sound. The first two belong to the piece's lanes, and the next two to the player's screen and habit ([note editor](note-editor.md#where-it-opens)).
 6. **The dock arranges nothing.** It holds no sections, clips, or tracks. *Why:* ADR-0011: what plays when is patched.
 
 ## In the patch file
@@ -251,7 +251,7 @@ The automated ones are tests; the others are manual checks listed in the pull re
 - [ ] Escape steps out of a grab, a label being typed, and a lane's inside in turn, back to the lane list (headless `Ui` test).
 - [ ] The lane list's keys of the table above, including the no-fn routes for Home and End (headless `Ui` test).
 - [ ] Each lane and point has the name and value text above in the accessibility tree; collapsed lanes stay in it (headless `Ui` test).
-- [ ] Lane heights in pixels, group collapse, Snap, and the dock's height and open state survive a save and reopen; changing them makes no undo step and marks the patch unsaved. Follow is on after every open, and turning it off marks nothing unsaved (test with a temporary file).
+- [ ] Lane heights in pixels and group collapse survive a save and reopen; changing them makes no undo step and marks the patch unsaved. Follow is on after every open, and turning it off marks nothing unsaved (test with a temporary file).
 - [ ] Dragging a lane's bottom edge sets any height from 24 px to the maximum; the height button and Shift+Up and Shift+Down step to the next step above or below from a dragged height (headless `Ui` test). The height button, a single click, is the pointer alternative to the drag that WCAG 2.2 SC 2.5.7 asks for.
 - [ ] Focus lane, by Space and by the menu, makes the lane Large and every lane taller than Small become Small, and leaves collapsed lanes collapsed (headless `Ui` test).
 - [ ] A group collapses and opens by its mark and by Left and Right; its lanes stay in the accessibility tree with the group's `aria-expanded` false (headless `Ui` test).

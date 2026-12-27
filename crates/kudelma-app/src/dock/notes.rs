@@ -82,7 +82,7 @@ impl Default for View {
             span: 8.0,
             middle: 0.0,
             rows: 1.0,
-            snap: Snap::Beat,
+            snap: Snap::default(),
             hear: true,
             selected: BTreeSet::new(),
             at: None,
@@ -425,6 +425,7 @@ impl App {
             Message::Snap(at) => {
                 if let Some(snap) = Snap::ALL.get(at) {
                     self.session.dock.notes.snap = *snap;
+                    self.keep_editor(|editor| editor.snap = snap.label().into());
                 }
             }
             Message::Hear => {

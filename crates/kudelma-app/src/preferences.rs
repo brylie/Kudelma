@@ -6,6 +6,7 @@
 //! value the app does not know falls back to its own default alone (rule 3).
 //! No engine crate reads this file (rule 2).
 
+use crate::dock::notes::Snap;
 use kudelma_core::{OutputSafety, PanicTrigger};
 use ron::value::RawValue;
 use serde::{Deserialize, Serialize};
@@ -43,6 +44,8 @@ pub struct Preferences {
     /// The library folder, where your patches browser looks. `None` is the
     /// default, `Kudelma/Library` in Documents.
     pub library: Option<PathBuf>,
+    /// How the note editor was left (note-editor.md, Where it opens).
+    pub note_editor: NoteEditorPrefs,
 }
 
 impl Default for Preferences {
@@ -58,6 +61,27 @@ impl Default for Preferences {
             author: String::new(),
             licence: None,
             library: None,
+            note_editor: NoteEditorPrefs::default(),
+        }
+    }
+}
+
+/// How the player left the note editor. It belongs to the machine and its screen,
+/// so no patch holds it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename = "NoteEditor")]
+pub struct NoteEditorPrefs {
+    /// The dock's height in logical pixels, once the player set one.
+    pub height: Option<u32>,
+    /// The label of the Snap choice.
+    pub snap: String,
+}
+
+impl Default for NoteEditorPrefs {
+    fn default() -> Self {
+        Self {
+            height: None,
+            snap: Snap::default().label().into(),
         }
     }
 }
@@ -378,6 +402,22 @@ fn parse(text: &str) -> Result<(Preferences, Vec<String>), String> {
                     p.as_deref().is_none_or(|p| !p.as_os_str().is_empty())
                 });
             }
+            "note_editor" => {
+                let editor = &mut preferences.note_editor;
+                section(&mut notes, "note_editor", &raw, |notes, name, raw| {
+                    match name {
+                        "height" => editor.height = field(notes, "note_editor.height", raw, &None, |_| true),
+                        "snap" => {
+                            let default = Snap::default().label().to_string();
+                            editor.snap = field(notes, "note_editor.snap", raw, &default, |label: &String| {
+                                Snap::named(label).is_some()
+                            });
+                        }
+                        _ => return None,
+                    }
+                    Some(())
+                });
+            }
             other => notes.push(format!("Preferences: ignored unknown setting \"{other}\".")),
         }
     }
@@ -520,6 +560,7 @@ struct FileOut<'a> {
     author: &'a str,
     default_license: &'a Option<String>,
     library: &'a Option<PathBuf>,
+    note_editor: &'a NoteEditorPrefs,
 }
 
 #[derive(Serialize)]
@@ -550,6 +591,7 @@ pub fn to_text(preferences: &Preferences) -> String {
         author: &preferences.author,
         default_license: &preferences.licence,
         library: &preferences.library,
+        note_editor: &preferences.note_editor,
     };
     // Line feeds on every system, so the file is the same everywhere. RON
     // uses CRLF on Windows by default.

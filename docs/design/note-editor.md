@@ -19,7 +19,8 @@ The piano roll: where a player draws and changes the notes of a Note Cycle or a 
 - **How high it opens:** 408 pixels, or less in a low window, so that at least 200 pixels of the canvas stay in view over it. Its least height, 160 pixels, comes first. A height that the player sets stays.
 - **There is one dock, and it shows one thing at a time.** A list at the left end of its title bar chooses it: each Note Cycle and Phrase Sequencer by its name, and Automation, for the [lanes](automation-lanes.md). *Why one:* two docks would leave no room for the patch.
 - **Selecting another tile does not change what the dock shows,** so you keep your place.
-- **Which tile it shows is saved with the patch's view,** with the dock's height and open state, and is not an undo step. Not built yet: a patch opens with the dock closed.
+- **The dock's height and Snap are kept in the app's [preferences](preferences.md#format),** not in the patch, so they are the same in every patch and after a restart. A patch opens with the dock closed. *Why (decided by Brylie, 2026-12-27):* the height belongs to a screen, not to a piece. So a shared patch carries only the music, and a new height never marks a patch as changed.
+  - The height is kept as a drag of the edge ends, or as a key sets it. In a low window the dock is lower, and the kept height stays.
 - **The first time the region cycle reaches it,** focus goes to the first note, or to the empty note area.
 - **When the tile it shows is deleted,** the dock closes, and the focus goes to the canvas. Undo brings the tile back, and not the dock.
 - **The dock's name** for its region is the tile's: "Notes of Phrase Sequencer".

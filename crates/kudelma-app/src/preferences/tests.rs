@@ -28,6 +28,10 @@ fn a_full_file_reads_back() {
         author: "Ada Lovelace".into(),
         licence: Some("CC-BY-SA-4.0".into()),
         library: Some(PathBuf::from("/music/Library")),
+        note_editor: NoteEditorPrefs {
+            height: Some(420),
+            snap: "1/8 triplet".into(),
+        },
     };
     let text = to_text(&preferences);
     assert_eq!(
@@ -57,6 +61,10 @@ fn a_full_file_reads_back() {
     author: "Ada Lovelace",
     default_license: Some("CC-BY-SA-4.0"),
     library: Some("/music/Library"),
+    note_editor: (
+        height: Some(420),
+        snap: "1/8 triplet",
+    ),
 )
 "#
     );
@@ -287,4 +295,15 @@ fn reduced_motion_resolves_with_the_system() {
         ReducedMotion::FollowSystem.line(Motion::Reading),
         "Reading your system's setting."
     );
+}
+
+/// A Snap that the list does not have falls back to Beat alone, with a note, and
+/// the height beside it stays.
+#[test]
+fn an_unknown_snap_falls_back_alone() {
+    let (preferences, notes) = parse(r#"(note_editor: (height: Some(300), snap: "1/7"))"#).unwrap();
+    assert_eq!(preferences.note_editor.height, Some(300));
+    assert_eq!(preferences.note_editor.snap, "Beat");
+    assert_eq!(notes.len(), 1, "{notes:?}");
+    assert!(notes[0].contains("note_editor.snap"), "{notes:?}");
 }
