@@ -311,6 +311,40 @@ fn a_small_swing_shows_round_the_head() {
     }
 }
 
+/// The drawn overlay keeps that too: at a small swing its area is wider than
+/// the head, soft or hard.
+#[test]
+fn the_overlay_shows_a_small_swing_past_the_head() {
+    let layout = round(300.0, 200.0);
+    let band = paint(DARK.faces.body.band);
+    for hardness in [0.0, 0.5, 1.0] {
+        let value = FaceValue {
+            picture: FacePicture::Body(BodyPicture {
+                shape: SKIN,
+                place: 0.4,
+                hardness: Some(hardness),
+                ..BodyPicture::default()
+            }),
+            handles: vec![handle_place(SKIN, 0.4, true)],
+            ..FaceValue::default()
+        };
+        let live = BodyLive {
+            swing: 0.1,
+            ..BodyLive::default()
+        };
+        let shapes = marks(&layout, &value, &live, true, &DARK);
+        let slices = shapes.iter().filter(|shape| shape.fill() == band).map(area);
+        let (left, right) = slices.fold((f32::MAX, f32::MIN), |(left, right), slice| {
+            (left.min(slice.x), right.max(slice.x + slice.width))
+        });
+        let head = area(shapes.last().expect("a head"));
+        assert!(
+            left < head.x && right > head.x + head.width,
+            "{hardness}: {left} to {right}, {head:?}"
+        );
+    }
+}
+
 /// A skin with no wires, struck with a mallet.
 const SKIN: BodyShape = BodyShape::Skin {
     wires: false,
