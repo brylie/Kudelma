@@ -598,12 +598,19 @@ fn the_picture_has_the_modules_of_the_canvas() {
         assert_eq!(drawn, shown, "{}", path.display());
 
         let map = crate::patch_map::PatchMap::new(controller, hierarchy, &ModulePath::root(), &scene);
+        // The map draws stereo no thicker, but its structure has it.
+        let stereo = |from: u32, to: u32| {
+            let mut cables = map.structure.cables.iter();
+            cables.any(|wire| (wire.from.module, wire.to.module) == (from, to) && wire.stereo)
+        };
         let mut lines: Vec<_> = map
             .drawing
             .lines
             .iter()
             .map(|line| match line.kind {
-                kudelma_canvas::MapLineKind::Signal(role) => (line.from, line.to, Some((role, line.stereo))),
+                kudelma_canvas::MapLineKind::Signal(role) => {
+                    (line.from, line.to, Some((role, stereo(line.from, line.to))))
+                }
                 kudelma_canvas::MapLineKind::Assignment { .. } => (line.from, line.to, None),
             })
             .collect();

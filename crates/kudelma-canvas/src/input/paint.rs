@@ -1520,7 +1520,8 @@ impl CanvasModel<'_> {
             | HoverTarget::Lane(..)
             | HoverTarget::Cell(..)
             | HoverTarget::Thumb(..)
-            | HoverTarget::AddStep(..) => None,
+            | HoverTarget::AddStep(..)
+            | HoverTarget::OnMap(_) => None,
         };
         let inner = crate::hover::text_width(bounds.width, self.style);
         // Each line is measured wrapped at word boundaries, then painted
@@ -1633,7 +1634,7 @@ impl CanvasModel<'_> {
             height + 2.0 * self.style.canvas.hover.padding,
         );
 
-        let anchor = super::hover_text::anchor_on_screen(state, world, bounds);
+        let anchor = self.hover_place(state, target, world, bounds);
         let at = self.hover_text_place(state, target, size, anchor, bounds);
         // The pointer keeps the text by where it is drawn.
         state.hover_text.painted(crate::hover::Painted {

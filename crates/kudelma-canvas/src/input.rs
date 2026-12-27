@@ -73,7 +73,7 @@ mod select_popup;
 mod spin_keys;
 mod tile_move;
 mod typed_field;
-pub use map::{MapGraph, MapLine, MapLineKind, MapView};
+pub use map::{MapGraph, MapLine, MapLineKind, MapPlaces, MapView};
 
 pub use crossing_keys::{
     GRAB_HINT as CROSSING_GRAB_HINT, KEYS_HINT as CROSSING_KEYS_HINT, LEARN_HINT as CROSSING_LEARN_HINT,
@@ -1802,6 +1802,8 @@ impl Interaction {
 #[derive(Default)]
 pub struct CanvasInput {
     map_press: Option<map::MapPress>,
+    /// The module whose tile on the map the pointer is on.
+    map_hover: Option<u32>,
     map_artwork: std::cell::RefCell<Option<map::Artwork>>,
     centre_key: Option<u64>,
     grown: reveal::Grown,

@@ -34,6 +34,37 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "APART",
         "how far apart two tiles still offer a join, in grid units: a gesture",
     ),
+    // The patch map (canvas-accessibility.md, The map).
+    behaviour(
+        "crates/kudelma-canvas/src/input/map/bend.rs",
+        "SAME_EDGE",
+        "how near two tile edges on the canvas are one edge, in world units: patch geometry",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/input/map/bend.rs",
+        "WIDEST_GAP",
+        "how many times the usual gap a wide one counts for: the projection of the map (canvas-accessibility.md, rule 27)",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/input/map/bend.rs",
+        "WIDEST_ROOM",
+        "the most room a gap takes between two icons, in icons: the projection of the map (canvas-accessibility.md, rule 27)",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/input/map/draw.rs",
+        "REACH",
+        "the share of the way across that a cable on the map leaves level: the mathematics of its curve",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/input/map/draw.rs",
+        "LEAST_REACH",
+        "the least that a cable on the map leaves level: the mathematics of its curve",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/input/map/draw.rs",
+        "PIECE",
+        "how long the straight pieces are that draw a curve on the map: a rendering detail",
+    ),
     // #942: the list as the literal rule found the code.
     behaviour(
         "crates/kudelma-app/src/bench.rs",

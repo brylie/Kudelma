@@ -571,7 +571,7 @@
         "org.kudelma": {
           "kind": "colour",
           "use": "text",
-          "checked_on": [{ "surface": "surfaces.tile", "floor": "text 4.5:1", "contrast": 5.18 }, { "surface": "surfaces.face_well", "floor": "text 4.5:1", "contrast": 6.21 }, { "surface": "surfaces.slot", "floor": "mark 3:1", "contrast": 6.84 }, { "surface": "surfaces.canvas", "floor": "text 4.5:1", "contrast": 6.36 }, { "surface": "surfaces.control_body", "floor": "mark 3:1", "contrast": 4.08 }, { "surface": "surfaces.knob_body", "floor": "mark 3:1", "contrast": 5.49 }, { "surface": "surfaces.well", "floor": "mark 3:1", "contrast": 6.21 }, { "surface": "surfaces.well_hovered", "floor": "mark 3:1", "contrast": 5.49 }],
+          "checked_on": [{ "surface": "canvas.map.view_ground", "floor": "mark 3:1", "contrast": 5.55 }, { "surface": "surfaces.tile", "floor": "text 4.5:1", "contrast": 5.18 }, { "surface": "surfaces.face_well", "floor": "text 4.5:1", "contrast": 6.21 }, { "surface": "surfaces.slot", "floor": "mark 3:1", "contrast": 6.84 }, { "surface": "surfaces.canvas", "floor": "text 4.5:1", "contrast": 6.36 }, { "surface": "surfaces.control_body", "floor": "mark 3:1", "contrast": 4.08 }, { "surface": "surfaces.knob_body", "floor": "mark 3:1", "contrast": 5.49 }, { "surface": "surfaces.well", "floor": "mark 3:1", "contrast": 6.21 }, { "surface": "surfaces.well_hovered", "floor": "mark 3:1", "contrast": 5.49 }],
           "nearest_role": { "role": "roles.assignment", "delta_e": 13.1, "vision": "deuteranopia" }
         }
       }
@@ -4832,7 +4832,7 @@
       },
       "tile_radius": {
         "$type": "dimension",
-        "$value": { "value": 1, "unit": "px" },
+        "$value": { "value": 3.5, "unit": "px" },
         "$description": "A miniature tile's corners.",
         "$extensions": {
           "org.kudelma": {
@@ -4843,10 +4843,56 @@
       "tile_edge": {
         "$type": "dimension",
         "$value": { "value": 1, "unit": "px" },
-        "$description": "A miniature tile's edge: it separates the tile from the well.",
+        "$description": "A miniature tile's edge with increased contrast.",
         "$extensions": {
           "org.kudelma": {
             "kind": "rule"
+          }
+        }
+      },
+      "tile_rim": {
+        "$type": "dimension",
+        "$value": { "value": 0.75, "unit": "px" },
+        "$description": "The thin rim that a miniature tile has always.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "rule"
+          }
+        }
+      },
+      "tile_rim_colour": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.2275, 0.2431, 0.2784], "alpha": 1.0000, "hex": "#3a3e47" },
+        "$description": "The colour of that rim.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "colour",
+            "use": "decoration",
+            "checked_on": [],
+            "nearest_role": { "role": "roles.light_off", "delta_e": 26.1, "vision": "deuteranopia" }
+          }
+        }
+      },
+      "tile_drop": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "How far a miniature tile's shadow shows under it.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "tile_shadow": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.0549, 0.0588, 0.0706], "alpha": 1.0000, "hex": "#0e0f12" },
+        "$description": "The colour of that shadow.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "colour",
+            "use": "shade",
+            "checked_on": [],
+            "nearest_role": { "role": "roles.warning", "delta_e": 46.7, "vision": "protanopia" }
           }
         }
       },
@@ -4890,9 +4936,19 @@
           }
         }
       },
+      "widest_width": {
+        "$type": "dimension",
+        "$value": { "value": 360, "unit": "px" },
+        "$description": "Its largest width on a level whose icons would still be hard to tell apart there.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
       "icon_clear": {
         "$type": "dimension",
-        "$value": { "value": 12, "unit": "px" },
+        "$value": { "value": 16, "unit": "px" },
         "$description": "The least side at which icons are easy to tell apart: where they would be smaller, the map takes its wide size.",
         "$extensions": {
           "org.kudelma": {
@@ -4902,11 +4958,54 @@
       },
       "icon": {
         "$type": "dimension",
-        "$value": { "value": 16, "unit": "px" },
+        "$value": { "value": 20, "unit": "px" },
         "$description": "The largest side of a module's icon on the map.",
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
+          }
+        }
+      },
+      "icon_pad": {
+        "$type": "dimension",
+        "$value": { "value": 1.25, "unit": "px" },
+        "$description": "The room between an icon and the edge of its square.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "icon_gap": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The least room between two squares.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "pad": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The least room between a square and the map's edge.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "icon_away": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.5529, 0.5765, 0.6275], "alpha": 1.0000, "hex": "#8d93a0" },
+        "$description": "An icon of a module that the canvas does not show now.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "colour",
+            "use": "mark",
+            "checked_on": [{ "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 4.41 }],
+            "nearest_role": { "role": "roles.light_off", "delta_e": 8.6, "vision": "tritanopia" }
           }
         }
       },
@@ -4941,10 +5040,20 @@
           }
         }
       },
+      "loop_radius": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "That mark's corners.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "radius"
+          }
+        }
+      },
       "view_edge": {
         "$type": "dimension",
-        "$value": { "value": 2, "unit": "px" },
-        "$description": "The frame of the box that shows the canvas's view: a mark, the one line the map keeps, since it marks what is seen.",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The edge of the box that shows the canvas's view.",
         "$extensions": {
           "org.kudelma": {
             "kind": "stroke",
@@ -4952,9 +5061,86 @@
           }
         }
       },
+      "view_radius": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The corners of that box, and of the mark of a selected module.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "radius"
+          }
+        }
+      },
+      "view_ground": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.1490, 0.1608, 0.1882], "alpha": 1.0000, "hex": "#262930" },
+        "$description": "The ground of that box: a little darker than a miniature tile.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "colour",
+            "use": "surface",
+            "checked_on": [],
+            "nearest_role": { "role": "roles.light_off", "delta_e": 35.7, "vision": "deuteranopia" }
+          }
+        }
+      },
+      "point_tile": {
+        "$type": "dimension",
+        "$value": { "value": 29, "unit": "px" },
+        "$description": "The side of the tile under the pointer.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "point_icon": {
+        "$type": "dimension",
+        "$value": { "value": 24, "unit": "px" },
+        "$description": "The side of its icon.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "point_stroke": {
+        "$type": "dimension",
+        "$value": { "value": 1.75, "unit": "px" },
+        "$description": "The width of its icon's stroke.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "point_radius": {
+        "$type": "dimension",
+        "$value": { "value": 5, "unit": "px" },
+        "$description": "Its corners.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "radius"
+          }
+        }
+      },
+      "point_ground": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.2275, 0.2471, 0.2863], "alpha": 1.0000, "hex": "#3a3f49" },
+        "$description": "Its colour.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "colour",
+            "use": "surface",
+            "checked_on": [],
+            "nearest_role": { "role": "roles.light_off", "delta_e": 25.7, "vision": "deuteranopia" }
+          }
+        }
+      },
       "line": {
         "$type": "dimension",
-        "$value": { "value": 1.25, "unit": "px" },
+        "$value": { "value": 1, "unit": "px" },
         "$description": "A line between two modules.",
         "$extensions": {
           "org.kudelma": {
@@ -4962,13 +5148,53 @@
           }
         }
       },
-      "stereo_line": {
+      "line_lit": {
         "$type": "dimension",
-        "$value": { "value": 2, "unit": "px" },
-        "$description": "A line that carries stereo.",
+        "$value": { "value": 1.25, "unit": "px" },
+        "$description": "A line of the module under the pointer.",
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
+          }
+        }
+      },
+      "line_share": {
+        "$type": "number",
+        "$value": 0.32,
+        "$description": "How much of its signal's colour a line keeps on the well.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "line_dark_share": {
+        "$type": "number",
+        "$value": 0.45,
+        "$description": "The same for the darkest signal colour, Phase's purple.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "line_lit_share": {
+        "$type": "number",
+        "$value": 0.6,
+        "$description": "The same for a line of the module under the pointer.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "line_faint_share": {
+        "$type": "number",
+        "$value": 0.18,
+        "$description": "The same for every other line then.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
           }
         }
       },
