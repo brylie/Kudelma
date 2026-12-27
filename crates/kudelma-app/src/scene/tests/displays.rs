@@ -13,7 +13,13 @@ fn the_envelopes_contour_takes_its_outputs_role() {
     let id = controller.add_module(&env::ENVELOPE).unwrap();
     let node = controller.graph().node(id).unwrap();
     let face = env::ENVELOPE.panel.widgets.iter().find_map(|w| w.face_spec()).unwrap();
-    let value = crate::faces::contour::value(&env::ENVELOPE, face, node, None);
+    let value = crate::faces::contour::value(
+        &env::ENVELOPE,
+        face,
+        node,
+        None,
+        crate::faces::contour::Levels::from(0.0),
+    );
     let kudelma_canvas::FacePicture::Contour(picture) = value.picture else {
         panic!("a contour picture");
     };

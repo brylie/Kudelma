@@ -41,11 +41,11 @@ pub use face::{
     ResponsePeaks, ResponseRing, ResponseTurns, RingForm, RowsDraw, RowsState, Ruler, RulerUnit, SLICE_AFTER,
     SLICE_BEFORE, SLICE_COLUMNS, SLICE_SCALES, STATE_PATH_POINTS, STATE_PATH_STEP, SignalForm, SliceDraw, SliceMode,
     SliceState, Slope, SlopesDraw, SplitDots, SplitDraw, SplitsDraw, StandAt, StateArms, StateDraw, StateHandle,
-    StateImage, StateLive, StateLook, StateNow, StatePath, StatePlace, StateRule, StateRun, StateShape, StateView,
-    Stem, StemKind, StemTones, StemsDraw, StemsState, StepDraw, StepPattern, StruckBar, SweepDraw, TRACE_SECONDS, Tail,
-    TapsPicture, TapsStems, TapsSweep, TapsTime, Tempo, Tone, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark,
-    TraceMarks, TraceRange, TransferDraw, TransferForm, UnderBar, VoiceCell, VoiceCells, VoiceFan, VoicesDraw,
-    WaveCapture, WaveCycle, WaveStack, WaveformDraw, no_marks, slice_scale,
+    StateImage, StateLive, StateLook, StateNow, StatePath, StatePlace, StateRule, StateRun, StateShape, StateTime,
+    StateView, Stem, StemKind, StemTones, StemsDraw, StemsState, StepDraw, StepPattern, StruckBar, SweepDraw,
+    TRACE_SECONDS, Tail, TapsPicture, TapsStems, TapsSweep, TapsTime, Tempo, Tone, TraceDraw, TraceFrom, TraceLine,
+    TraceLook, TraceMark, TraceMarks, TraceRange, TraceScale, TransferDraw, TransferForm, UnderBar, VoiceCell,
+    VoiceCells, VoiceFan, VoicesDraw, WaveCapture, WaveCycle, WaveStack, WaveformDraw, no_marks, slice_scale,
 };
 pub use format::{
     CHORD_NAMES, SHARP_NAMES, decibel_text, minus_signs, near_note_text, note_text, note_text_in, number_text,

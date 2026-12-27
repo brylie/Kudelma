@@ -259,79 +259,32 @@ impl Case {
 mod blend;
 mod circle;
 mod clocks;
+mod delays;
 mod field;
 mod filters;
 mod levels;
+mod modulation;
 mod moving;
 mod read_outs;
 mod scene;
 mod stereo;
 mod struck;
+mod systems;
 
 use Set::{Choice, Number};
 use clocks::{FROM_CLOCK, SPAN, WARP};
+use delays::{DELAY, DELAY_LINE};
 use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
     acoustic, chaos, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, mix,
-    note, osc, phase, pitch, rand, route, seq, time, transport, ui, voice,
+    note, osc, phase, phys, pitch, rand, route, seq, time, transport, ui, voice,
 };
 use levels::AMPLIFIER;
+use modulation::{ENVELOPE_FOLLOWER, FUNCTION_GENERATOR, RANDOM, SLOPE};
 use read_outs::{RESONANT_BODY, STUTTER};
 use struck::{BARS, DRUM};
-
-/// The Delay's cases: the taps face's combinations (module-faces.md, The
-/// taps face, Acceptance criteria).
-const DELAY: &[Case] = &[
-    Case::of(
-        "Tape, feedback 50%",
-        &[("mode", Choice("Tape")), ("feedback", Number(0.5))],
-    ),
-    Case::of(
-        "4 taps, feedback 25%",
-        &[("taps", Number(4.0)), ("feedback", Number(0.25))],
-    ),
-    Case::of(
-        "Notes, 2 bars dotted at 30 BPM: held at 16.0 s, the band from an LFO on Note",
-        &[("time_mode", Choice("Notes")), ("note", Choice("2 bars dotted"))],
-    )
-    .at(30.0)
-    .assigned("note"),
-    Case::of(
-        "Notes, 4 bars at 60 BPM: 16.0 s, past the end of the axis",
-        &[("time_mode", Choice("Notes")), ("note", Choice("4 bars"))],
-    )
-    .at(60.0),
-    Case::of(
-        "1 ms, feedback 99%",
-        &[("time", Number(0.001)), ("feedback", Number(0.99))],
-    ),
-    Case::of(
-        "Reverse, feedback 50%",
-        &[("mode", Choice("Reverse")), ("feedback", Number(0.5))],
-    ),
-    Case::of(
-        "Reverse, the hollow mark hovered",
-        &[("mode", Choice("Reverse")), ("feedback", Number(0.5))],
-    )
-    .hovered("feedback"),
-    Case::of(
-        "Shimmer, the hollow mark focused",
-        &[("mode", Choice("Shimmer")), ("feedback", Number(0.5))],
-    )
-    .focused("feedback"),
-    Case::of("Ping-pong Off", &[("spread", Number(0.0))]),
-    Case::of("60 BPM", &[]).at(60.0),
-    Case::of("180 BPM", &[]).at(180.0),
-    Case::of(
-        "Diffuse, 4 taps, 10 ms: held at the floor",
-        &[
-            ("mode", Choice("Diffuse")),
-            ("taps", Number(4.0)),
-            ("time", Number(0.010)),
-        ],
-    ),
-];
+use systems::{BOUNCE, FRACTAL_NOISE, WANDERING_PARTICLE};
 
 /// Note Repeat's cases: copies that climb and fade in C major, a bounce, a
 /// roll, and a note length.
@@ -402,28 +355,6 @@ const ARPEGGIATOR: &[Case] = &[
     .driven(),
     Case::of("Gate length 100%", &[("gate_length", Number(1.0))]),
     Case::of("Down, an LFO on Gate length", &[("pattern", Choice("Down"))]).assigned("gate_length"),
-];
-
-/// The Simple Delay's cases: the ends of its time and the middle, a note at
-/// the tempo, a note held at 2 s, and the longest words.
-const DELAY_LINE: &[Case] = &[
-    Case::of("Time 1.0 ms", &[("time", Number(0.001))]),
-    Case::of("Time 200 ms", &[("time", Number(0.2))]),
-    Case::of("Time 2.0 s", &[("time", Number(2.0))]),
-    Case::of("Notes, 1/8 dotted", &[("time_mode", Choice("Notes"))]),
-    Case::of(
-        "Notes, 1/16 triplet at High quality",
-        &[
-            ("time_mode", Choice("Notes")),
-            ("note", Choice("1/16 triplet")),
-            ("quality", Choice("High")),
-        ],
-    ),
-    Case::of(
-        "Notes, 4 bars triplet at 40 BPM: held at 2.0 s",
-        &[("time_mode", Choice("Notes")), ("note", Choice("4 bars triplet"))],
-    )
-    .at(40.0),
 ];
 
 /// The Diffuser's cases: its feedback near both ends, at half each way, and
@@ -868,6 +799,13 @@ const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&filter::hilbert::HILBERT, circle::PAIR),
     (&mix::PAN, field::PAN),
     (&mix::WIDTH, field::WIDTH),
+    (&env::FUNCTION_GENERATOR, FUNCTION_GENERATOR),
+    (&rand::RANDOM, RANDOM),
+    (&phys::BOUNCE, BOUNCE),
+    (&phys::BROWNIAN, WANDERING_PARTICLE),
+    (&rand::FRACTAL_NOISE, FRACTAL_NOISE),
+    (&env::ENVELOPE_FOLLOWER, ENVELOPE_FOLLOWER),
+    (&env::SLOPE, SLOPE),
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),

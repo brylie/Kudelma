@@ -303,8 +303,8 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 /// Bells, Drum, Plucked String, and Shaker; and the time trace
 /// on Compare, Slew, Random, and Sample and Hold; and the note picture on
 /// Note Hold, Note Repeat, Strum, and Note Variation; and the shape form on
-/// Attractor, Chaos Steps, Pendulum, Drifting Cells, and Escape-Time
-/// Fractal; the slice form on Stutter; and the stems form on the Resonant
+/// Attractor, Chaos Steps, Pendulum, Drifting Cells, Escape-Time
+/// Fractal, Bounce, Wandering Particle, and Fractal Noise; the slice form on Stutter; and the stems form on the Resonant
 /// Body. Spectrum's face draws its
 /// spectrum, so its panel has no Spectrum widget beside it
 /// (module-faces.md, A face on a tile).
@@ -317,6 +317,10 @@ fn the_built_faces_match_their_archetype() {
     };
     let built = [
         (env::ENVELOPE.id, Contour),
+        (env::FUNCTION_GENERATOR.id, Contour),
+        (kudelma_modules::phys::BOUNCE.id, StateSpace),
+        (kudelma_modules::phys::BROWNIAN.id, StateSpace),
+        (rand::FRACTAL_NOISE.id, StateSpace),
         (note::HOLD.id, Notes),
         (note::REPEAT.id, Notes),
         (note::STRUM.id, Notes),
@@ -409,6 +413,8 @@ fn the_built_faces_match_their_archetype() {
         (fx::buffer_repeat::BUFFER_REPEAT.id, Slice),
         (osc::MODAL.id, ResponseCurve),
         (math::MUL.id, TimeTrace),
+        (env::ENVELOPE_FOLLOWER.id, TimeTrace),
+        (env::SLOPE.id, TimeTrace),
         (kudelma_modules::chaos::ATTRACTOR.id, StateSpace),
         (voice::MERGE.id, Voices),
         (voice::PARTS.id, Parts),

@@ -142,6 +142,9 @@ pub enum Archetype {
         /// The title band over the plot, in grid units, where the mode and
         /// Loop stand.
         band: u8,
+        /// Whether the level it falls to has a name left of the plot, so the
+        /// plot keeps a column for it.
+        named: bool,
     },
     /// A cell for each voice a module sees (module-faces.md, The voice
     /// cells).
@@ -208,9 +211,15 @@ pub enum Archetype {
     /// The last seconds of a module's signals, scrolling to the left
     /// (module-faces.md, The time trace).
     TimeTrace {
-        /// True when a gate is lit in a lane under the plot, which makes
-        /// the face taller at its smallest.
-        lane: bool,
+        /// How many gates are lit in lanes under the plot, which make the
+        /// face taller at its smallest.
+        lanes: u8,
+        /// True when an input has a row of its own over the plot. That row
+        /// and the lanes are then named, in a column at their left.
+        above: bool,
+        /// True when its plot has a fixed scale, whose ends are named in a
+        /// column at its left.
+        scaled: bool,
     },
     /// An example tone and the difference and the sum it splits into
     /// (module-faces.md, The split face).
@@ -240,6 +249,9 @@ pub enum Archetype {
         signal: kudelma_style::SignalRole,
         /// How its path is drawn.
         path: state_space::PathForm,
+        /// True with time across: its plot is then not square, and a row
+        /// under it says where its ends are.
+        timed: bool,
     },
     /// The values a system settles on, at every setting of one control
     /// (module-faces.md, The split picture).
@@ -289,8 +301,8 @@ impl Archetype {
             Self::Circle => DARK.faces.min.circle,
             Self::Field => DARK.faces.min.field,
             Self::Notes | Self::Phrase => DARK.faces.min.notes,
-            Self::TimeTrace { lane: false } => DARK.faces.min.time_trace,
-            Self::TimeTrace { lane: true } => DARK.faces.min.time_trace_lane,
+            Self::TimeTrace { lanes: 0, .. } => DARK.faces.min.time_trace,
+            Self::TimeTrace { .. } => DARK.faces.min.time_trace_lane,
             Self::StateSpace { .. } => [DARK.faces.min.state_space; 2],
             Self::Splits => DARK.faces.min.splits,
             Self::Slice => DARK.faces.min.slice,
@@ -302,9 +314,10 @@ impl Archetype {
     /// (module-faces.md, The title band).
     pub const fn band(self) -> u8 {
         match self {
-            Self::Contour { band } | Self::Taps { band, .. } | Self::Transfer { band, .. } | Self::Rows { band } => {
-                band
-            }
+            Self::Contour { band, .. }
+            | Self::Taps { band, .. }
+            | Self::Transfer { band, .. }
+            | Self::Rows { band } => band,
             Self::ResponseCurve
             | Self::SweptResponse
             | Self::NumberLine { .. }
@@ -382,6 +395,13 @@ pub struct FaceView {
 }
 
 impl FaceView {
+    /// Whether its picture leaves a row for its snapshot's age. A trace that
+    /// names its scale does not, so its plot stays beside those names when
+    /// motion is reduced: the age lies over the picture.
+    pub fn keeps_age_row(&self) -> bool {
+        !matches!(self.archetype, Archetype::TimeTrace { scaled: true, .. })
+    }
+
     /// True for a face whose picture has a frequency axis: a measured
     /// response curve, as Spectrum's. Only such a face has the row of
     /// frequency marks under its plot. A time trace measures too, but its
@@ -605,8 +625,9 @@ pub enum FacePicture {
     /// A note picture's bars, its box, and its words.
     Notes(notes::NotesPicture),
     /// A time trace: its lines, lane, and marks are all in its trace, drawn
-    /// in the trace buffer, so the still picture is the well alone.
-    TimeTrace,
+    /// in the trace buffer, so the still picture is the well, the names of
+    /// its scale, and a modulated level.
+    TimeTrace(time_trace::TimeTracePicture),
     /// A split face's axis, stems, and names.
     Split(split::SplitPicture),
     /// A slopes face's other lines and its words.
@@ -1044,7 +1065,8 @@ pub(crate) fn build(
         FacePicture::Fan(picture) => {
             fan::build(layout, picture, style, &mut Picture { shapes, lines, over });
         }
-        FacePicture::TimeTrace | FacePicture::Slice => {}
+        FacePicture::TimeTrace(picture) => time_trace::build(layout, picture, style, lines),
+        FacePicture::Slice => {}
         FacePicture::Stems(_) => stems::build(layout, full, style, shapes),
         FacePicture::Phrase(picture) => phrase::build(layout, picture, style, shapes),
         FacePicture::Blend(picture) => {
@@ -1285,6 +1307,7 @@ pub(crate) fn axis_labels<'a>(layout: &FaceLayout, value: &'a FaceValue) -> Vec<
         FacePicture::Split(picture) => split::labels(layout, picture),
         FacePicture::Slopes(picture) => slopes::labels(layout, picture),
         FacePicture::Sweep(picture) => sweep::labels(layout, picture),
+        FacePicture::TimeTrace(picture) => time_trace::labels(layout, picture),
         FacePicture::Blend(picture) => blend::labels(layout, picture),
         FacePicture::Circle(names) => circle::labels(layout, *names),
         FacePicture::Field(picture) => field::labels(layout, picture),

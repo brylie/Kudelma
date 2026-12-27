@@ -1180,8 +1180,8 @@ fn update_live_shapes(
                 let live = live_shape::live_params(controller, (id, node), moved, source);
                 let live = live.as_deref().unwrap_or(&node.params);
                 face_fill::live_note_words(values, hierarchy, (id, node, index, face), live);
-                let side = face_fill::fan_side(values, id, index);
-                if let Some(points) = face_fill::modulated(face, (id, node), (controller, newest), live, side) {
+                let drawn = live_shape::Drawn::of(values, id, index);
+                if let Some(points) = face_fill::modulated(face, (id, node), (controller, newest), live, drawn) {
                     set_contour_live_shape(values, hierarchy, (id, index), points, true);
                 }
                 // A bell's beat at the played Beats, dashed over the set

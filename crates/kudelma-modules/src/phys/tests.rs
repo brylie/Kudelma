@@ -183,3 +183,56 @@ fn pendulum_reset_hangs_it() {
     let [a1, _, _, y] = render::<4>(m.as_mut(), &vec![0.0; 64], 64);
     assert_eq!((a1[63], y[63]), (0.5, -1.0));
 }
+
+/// Every picture `m` gives its face over blocks of `input`, `count` points
+/// each, with the last height or position it played.
+fn pictures<const OUTS: usize>(m: &mut dyn Module, input: &[f32], count: usize) -> Vec<(Vec<[f32; 2]>, f32)> {
+    let mut all = Vec::new();
+    for block in input.chunks(64) {
+        let outs = render::<OUTS>(m, block, 64);
+        let mut points = Vec::new();
+        m.state_points(&mut StateSink::new(&mut |point, _| points.push(point)));
+        if !points.is_empty() {
+            assert_eq!(points.len(), count);
+            all.push((points, outs[0][block.len() - 1]));
+        }
+    }
+    all
+}
+
+/// Bounce tells its face which arc the ball is in, how far through it, and
+/// the height it plays.
+#[test]
+fn bounce_tells_its_face_where_the_ball_is() {
+    let mut m = make(
+        &BOUNCE,
+        &[(param!(BOUNCE, "fall"), 0.1), (param!(BOUNCE, "keep"), 0.25)],
+    );
+    let waiting = pictures::<3>(m.as_mut(), &[0.0; 1024], bounce_face::POINTS);
+    assert_eq!(waiting[0].0[1], [bounce_face::WAITING, 0.0]);
+    let shown = pictures::<3>(m.as_mut(), &pulse(24_000), bounce_face::POINTS);
+    let arcs: Vec<f32> = shown.iter().map(|(points, _)| points[1][0]).collect();
+    assert!(arcs.is_sorted() && arcs[0] == 0.0 && arcs.contains(&1.0) && arcs.contains(&2.0));
+    assert_eq!(arcs.last(), Some(&bounce_face::RESTED));
+    for (points, height) in &shown {
+        assert!((points[0][0] - 0.1f32.log2()).abs() < 1e-5 && points[0][1] == 0.25);
+        assert_eq!(points[2][0], *height);
+    }
+}
+
+/// Wandering Particle's face ends at the place it plays, and a reset empties
+/// its past.
+#[test]
+fn the_particle_tells_its_face_where_it_was() {
+    let count = particle_face::Past::POINTS + 1;
+    let mut m = make(&BROWNIAN, &[]);
+    let known = |points: &[[f32; 2]]| points.iter().filter(|p| p[0].is_finite()).count();
+    let shown = pictures::<2>(m.as_mut(), &vec![0.0; 48_000], count);
+    for (points, here) in &shown {
+        assert_eq!(points[count - 1], [*here, 0.0]);
+    }
+    let last = shown.last().map(|(points, _)| known(points));
+    assert_eq!(last, Some(2 + 10), "a second is ten places, the header, and now");
+    let after = pictures::<2>(m.as_mut(), &pulse(1024), count);
+    assert_eq!(known(&after[0].0), 3);
+}

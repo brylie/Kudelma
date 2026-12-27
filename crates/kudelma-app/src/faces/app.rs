@@ -463,7 +463,7 @@ impl crate::App {
             };
             self.session.controller.graph().source_of(to).is_some()
         });
-        let mut words = time_trace::live_words(d, draw.lines, now, &adds);
+        let mut words = time_trace::live_words(d, (draw.lines, draw.scale), now, &adds);
         if draw.gap.is_some() {
             let gap = self.session.values.gap_live(module, widget).unwrap_or_default();
             words.insert(0, format!("{}.", gap.words()));

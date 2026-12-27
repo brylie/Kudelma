@@ -1510,6 +1510,7 @@ static BANDED: FaceSpec = FaceSpec {
         place: "place",
         band: 3,
         level: None,
+        target: None,
     }),
 };
 
@@ -1674,3 +1675,4 @@ mod stand;
 mod step_faces;
 mod sweep_faces;
 mod taps_faces;
+mod trace_faces;

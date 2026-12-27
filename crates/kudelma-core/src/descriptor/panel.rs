@@ -2516,9 +2516,10 @@ impl ModuleDescriptor {
             return Err("a panel holds at most one face".to_string());
         }
         // A face that places each choice may have a handle on a choice
-        // (module-faces.md, A choice as a handle's twin). A slice face places
-        // each one by the length its note gives the slice.
-        let places_choices = face.choice_place().is_some() || matches!(face.draws, FaceDraw::Slice(_));
+        // (module-faces.md, A choice as a handle's twin). A slice face and a
+        // contour place each one by the length its note gives.
+        let places_choices =
+            face.choice_place().is_some() || matches!(face.draws, FaceDraw::Slice(_) | FaceDraw::Contour(_));
         let mut seen: Vec<&str> = Vec::new();
         for param in face.handle_params() {
             let Some(spec) = self.param_index(param).map(|i| &self.params[i]) else {

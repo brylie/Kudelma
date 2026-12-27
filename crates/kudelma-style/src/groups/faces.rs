@@ -909,6 +909,19 @@ crate::group! {
         lane: Size,
         /// The room between the plot and the lane.
         lane_gap: Spacing,
+        /// The room over each lane where there are several, so their names
+        /// stand clear of each other.
+        named_gap: Spacing,
+        /// The height of the row over the plot, where an input that is
+        /// measured on another scale is drawn.
+        above: Size,
+        /// The room between that row and the plot.
+        above_gap: Spacing,
+        /// The column left of a plot whose rows are named.
+        names: Size,
+        /// How much of its signal's colour a filled sound keeps over the
+        /// well: pale, so the level over it is the brightest thing there.
+        sound: Ratio,
         /// The narrowest lit run in the lane, so a pulse one sample long
         /// still shows.
         lane_min: Size,

@@ -51,6 +51,7 @@ fn want(lines: Vec<Line<LineSource>>, range: Option<[f32; 2]>, width: u32) -> Ti
         dot: false,
         lines,
         range,
+        scale: TraceScale::Even,
         marks: Vec::new(),
         drawn: Some(DrawnSize::new(width as f32, 60.0)),
     }
@@ -536,6 +537,87 @@ fn compares_level_is_set_with_no_cable_and_live_with_one() {
     assert!(matches!(live.source, Source::Output(_)));
     assert_eq!(live.look, PathLook::Threshold);
     assert_eq!(live.offset, 0.5);
+}
+
+/// On a dB scale a sound fills from the foot to its peak, its level stands
+/// at its height, and what is said stays the plain amplitude.
+#[test]
+fn a_sound_fills_up_to_its_level_in_db() {
+    const SOUND: PathLook = PathLook::Sound(SignalRole::Audio);
+    let mut traces = TimeTraces::default();
+    feed(&mut traces, ProbeId(1), 3.0, |f| if f % 2 == 0 { 0.1 } else { -0.1 });
+    feed(&mut traces, ProbeId(2), 3.0, |_| 0.01);
+    let want = TimeTraceWant {
+        scale: TraceScale::Decibels,
+        ..want(vec![probe(1, SOUND), probe(2, BRIGHT)], Some([-60.0, 0.0]), 100)
+    };
+    let trace = one(&mut traces, want, true);
+    let [from, to] = path(&trace, SOUND).points[..] else {
+        panic!("one box for a steady sound");
+    };
+    assert_eq!(from, [0.0, -1.0]);
+    assert!((to[0] - 1.0).abs() < 1e-5 && (to[1] - (2.0 * 40.0 / 60.0 - 1.0)).abs() < 1e-3);
+    let level = &path(&trace, BRIGHT).points;
+    assert!(level.iter().all(|p| (p[1] - (2.0 * 20.0 / 60.0 - 1.0)).abs() < 1e-3));
+    assert_eq!(trace.now[1].value, Some(0.01));
+}
+
+/// A sound that is not heard has no box.
+#[test]
+fn silence_has_no_fill() {
+    const SOUND: PathLook = PathLook::Sound(SignalRole::Audio);
+    let mut traces = TimeTraces::default();
+    feed(&mut traces, ProbeId(1), 3.0, |_| 0.0);
+    let want = TimeTraceWant {
+        scale: TraceScale::Decibels,
+        ..want(vec![probe(1, SOUND)], Some([-60.0, 0.0]), 100)
+    };
+    assert!(path(&one(&mut traces, want, true), SOUND).points.is_empty());
+}
+
+/// A line that runs both ways and its flat marks stand on the same scale:
+/// a slope as fast as the threshold lies on the threshold's line.
+#[test]
+fn a_mark_shares_its_lines_scale() {
+    let mut traces = TimeTraces::default();
+    feed(&mut traces, ProbeId(1), 3.0, |_| -2.0);
+    let want = TimeTraceWant {
+        scale: TraceScale::BothWays { least: 0.001 },
+        marks: vec![TraceMark::at(-2.0)],
+        ..want(vec![probe(1, BRIGHT)], Some([-5.0, 5.0]), 100)
+    };
+    let trace = one(&mut traces, want, true);
+    let mark = path(&trace, PathLook::Threshold).points[0][1];
+    assert!(mark < 0.0);
+    assert!(path(&trace, BRIGHT).points.iter().all(|p| (p[1] - mark).abs() < 1e-5));
+}
+
+/// The row above has its own scale: its foot is 0 while the line stays over
+/// it, and minus the range once it goes under.
+#[test]
+fn the_row_above_fits_its_line() {
+    const ABOVE: PathLook = PathLook::Above(SignalRole::Modulation);
+    let height = |low: f32| {
+        let mut traces = TimeTraces::default();
+        feed(&mut traces, ProbeId(1), 3.0, |f| if f < 30_000 { low } else { 1.0 });
+        let trace = one(&mut traces, want(vec![probe(1, ABOVE)], Some([-5.0, 5.0]), 100), true);
+        let points = &path(&trace, ABOVE).points;
+        [points[0][1], points[points.len() - 1][1]]
+    };
+    assert_eq!(height(0.0), [-1.0, 1.0]);
+    assert_eq!(height(0.5), [0.0, 1.0]);
+    assert_eq!(height(-0.5), [-0.5, 1.0]);
+}
+
+/// At the Reduced step the row above goes, as every input does.
+#[test]
+fn the_reduced_step_drops_the_row_above() {
+    const ABOVE: PathLook = PathLook::Above(SignalRole::Modulation);
+    let mut traces = TimeTraces::default();
+    feed(&mut traces, ProbeId(1), 3.0, |_| 0.5);
+    let own = line(LineSource::Probe(ProbeId(1)), BRIGHT, true);
+    let trace = one(&mut traces, want(vec![probe(1, ABOVE), own], None, 100), false);
+    assert!(trace.paths.iter().all(|path| path.look == BRIGHT));
 }
 
 /// A trace with a dot has it at the newest value of its bright line, at now,

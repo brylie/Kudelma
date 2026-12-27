@@ -24,6 +24,22 @@ pub struct ContourPicture {
     /// line. Empty draws none (module-faces.md, The contour form, A
     /// modulated parameter).
     pub live: Vec<[f32; 2]>,
+    /// Where 0 stands up the plot, from 0 to 1: its foot, but for a shape
+    /// that falls to a level under 0.
+    pub zero: f32,
+    /// Where the shape's own 0 and its 1 stand up the plot, from 0 to 1: the
+    /// plot's foot and its top, but for a shape that falls to an input.
+    pub ends: [f32; 2],
+    /// The name of the level the shape starts and ends at, for a shape that
+    /// falls to an input: a dashed line at its height with its name at its
+    /// left (module-faces.md, The contour form, A rise and a fall).
+    pub rest: Option<&'static str>,
+    /// Where a shape that loops starts again, along the axis: a thin upright
+    /// line.
+    pub seam: Option<f32>,
+    /// The start of the next round of a shape that loops, after the seam,
+    /// drawn dim. Empty draws none.
+    pub next: Vec<[f32; 2]>,
 }
 
 impl Default for ContourPicture {
@@ -32,6 +48,11 @@ impl Default for ContourPicture {
             signal: SignalRole::Modulation,
             bar: None,
             live: Vec::new(),
+            zero: 0.0,
+            ends: [0.0, 1.0],
+            rest: None,
+            seam: None,
+            next: Vec::new(),
         }
     }
 }
@@ -75,7 +96,7 @@ pub(crate) fn build(
 ) {
     let plot = layout.plot;
     let width = style.faces.grid_width;
-    let floor = layout.at(0.0, 0.0).y;
+    let floor = layout.at(0.0, picture.zero).y;
     pictures.shapes.push(Shape::new(
         Rect::new(Point::new(plot.x, floor - width * 0.5), Size::new(plot.width, width)),
         0.0,
@@ -85,6 +106,7 @@ pub(crate) fn build(
     ));
     let colour = style.signal(picture.signal);
     let (line, min_px) = (style.faces.curve.width, style.canvas.trace.min_px);
+    loop_and_rest(layout, picture, style, pictures);
     // While a drag holds the axis, the shape can run past the plot's right
     // edge. It is cut where it crosses the edge, keeping its slope, and its
     // last stretch fades out, so it reads as going on (module-faces.md, The
@@ -141,11 +163,54 @@ pub(crate) fn build(
     }
 }
 
+/// What stands behind the shape of a module that falls to an input: the
+/// dashed line at the input's level, and with Loop on the seam where the
+/// shape starts again and the next round, dim.
+fn loop_and_rest(layout: &FaceLayout, picture: &ContourPicture, style: &Style, pictures: &mut Picture<'_>) {
+    let (min_px, trace) = (style.canvas.trace.min_px, &style.faces.trace);
+    let dim = style.surfaces.text_dim;
+    let height = picture.ends[0];
+    if picture.rest.is_some() {
+        let ends = [layout.at(0.0, height), layout.at(1.0, height)];
+        pictures.lines.extend(
+            crate::controls::dashes::dashes(&ends, trace.edge_dash)
+                .into_iter()
+                .map(|(from, to)| Segment::with_width(from, to, dim, layout.area, trace.edge_width, min_px)),
+        );
+    }
+    if let Some(seam) = picture.seam.filter(|seam| *seam < 1.0) {
+        let (foot, top) = (layout.at(seam, 0.0), layout.at(seam, 1.0));
+        pictures.lines.push(Segment::with_width(
+            foot,
+            top,
+            dim,
+            layout.area,
+            style.faces.grid_width,
+            min_px,
+        ));
+    }
+    let colour = style.trace_faint(picture.signal);
+    let points: Vec<Point> = picture.next.iter().map(|&[x, y]| layout.at(x, y)).collect();
+    pictures.lines.extend(
+        points
+            .windows(2)
+            .map(|pair| Segment::with_width(pair[0], pair[1], colour, layout.area, style.faces.curve.width, min_px)),
+    );
+}
+
+/// The name of the level the shape falls to, at the left of its line.
+pub(crate) fn label(layout: &FaceLayout, picture: &ContourPicture) -> Option<(&'static str, Point)> {
+    let x = layout.plot.x - super::sweep::LABEL_GAP;
+    picture
+        .rest
+        .map(|name| (name, Point::new(x, layout.at(0.0, picture.ends[0]).y)))
+}
+
 /// Where the corner words stand: the middle of the title band, or of the
 /// face's top row when it has no band.
 pub fn words_place(layout: &FaceLayout) -> Point {
     let band = match layout.archetype {
-        super::Archetype::Contour { band } => f32::from(band.max(1)) * kudelma_style::tile::GRID,
+        super::Archetype::Contour { band, .. } => f32::from(band.max(1)) * kudelma_style::tile::GRID,
         _ => kudelma_style::tile::GRID,
     };
     Point::new(layout.area.center_x(), layout.area.y + band * 0.5)

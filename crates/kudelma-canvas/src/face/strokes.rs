@@ -132,7 +132,7 @@ impl FaceValue {
             | FacePicture::Stems(_)
             | FacePicture::Slopes(_)
             | FacePicture::Blend(_)
-            | FacePicture::TimeTrace => style.signal(kudelma_style::SignalRole::Audio),
+            | FacePicture::TimeTrace(_) => style.signal(kudelma_style::SignalRole::Audio),
             _ => style.surfaces.text,
         }
     }
