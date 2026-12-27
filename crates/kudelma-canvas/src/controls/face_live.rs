@@ -166,6 +166,23 @@ impl PanelValues {
         self.stems_live.get(&(module, widget))
     }
 
+    /// Sets where a phrase picture is, and which of its notes sound. Gives
+    /// whether it changed. No generation moves: the overlay draws them on
+    /// every frame.
+    pub fn set_phrase_live(&mut self, module: u32, widget: usize, live: crate::PhraseLive) -> bool {
+        if self.phrase_live.get(&(module, widget)) == Some(&live) {
+            return false;
+        }
+        self.phrase_live.insert((module, widget), live);
+        self.marks += 1;
+        true
+    }
+
+    /// Where a phrase picture is, if it has read anything.
+    pub fn phrase_live(&self, module: u32, widget: usize) -> Option<&crate::PhraseLive> {
+        self.phrase_live.get(&(module, widget))
+    }
+
     /// Sets where a taps face's running edge is. Gives whether it changed.
     /// No generation moves: the overlay draws the edge on every frame.
     pub fn set_taps_live(&mut self, module: u32, widget: usize, live: crate::TapsLive) -> bool {
@@ -314,12 +331,15 @@ impl PanelValues {
             FacePicture::Transfer(_) => self.transfer_live.get(&key).map(Newest::Transfer),
             FacePicture::Slice => self.slice_live.get(&key).map(Newest::Slice),
             FacePicture::Stems(_) => self.stems_live.get(&key).map(Newest::Stems),
+            FacePicture::Phrase(_) => self.phrase_live.get(&key).map(Newest::Phrase),
             FacePicture::Response
+            | FacePicture::Moving(_)
             | FacePicture::Phase
             | FacePicture::TimeTrace
             | FacePicture::Chain(_)
             | FacePicture::Split(_)
             | FacePicture::Slopes(_)
+            | FacePicture::Blend(_)
             | FacePicture::ChordKeys(_)
             | FacePicture::Notes(_)
             | FacePicture::Fan(_)
@@ -344,8 +364,13 @@ impl PanelValues {
     }
 
     /// The bands of the face at `key`: one for each handle whose first axis
-    /// has one.
+    /// has one, and on a face with no handle every one it has, as that of a
+    /// curve that moves by itself.
     pub(super) fn face_bands(&self, key: (u32, usize), face: &crate::face::FaceView) -> Vec<[f32; 2]> {
+        if face.handles.is_empty() {
+            let bands = self.bands.get(&key).into_iter().flatten();
+            return bands.map(|&(_, band)| band).collect();
+        }
         let axes = face.handles.iter().filter_map(|handle| handle.axes.first());
         axes.filter_map(|axis| self.band(key.0, key.1, &axis.param)).collect()
     }

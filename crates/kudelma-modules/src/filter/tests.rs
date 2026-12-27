@@ -357,3 +357,65 @@ fn svf_resonance_steps_the_q_evenly() {
         .fold(f32::MIN, f32::max);
     assert!((peak - 2.73).abs() < 0.01, "at the peak: {peak} dB");
 }
+
+/// The display values of a Ladder at `params` after `input`.
+fn ladder_displays(params: &[(usize, f32)], input: &[f32]) -> [f32; 2] {
+    let mut filter = make(&LADDER, params);
+    ladder_run(&mut *filter, input);
+    let mut read = [0.0; 2];
+    filter.displays(&mut read);
+    read
+}
+
+/// A click, then two seconds of silence.
+fn long_click() -> Vec<f32> {
+    let mut input = vec![0.0; 2 * RATE as usize];
+    input[0] = 1.0;
+    input
+}
+
+/// The Ladder says that it rings only while it does: after a click at full
+/// Resonance on the two slopes that ring, and not in silence, not under the
+/// tick, and never on the 12 dB slope (module-faces.md, Where a filter starts
+/// to sing).
+#[test]
+fn the_ladder_publishes_that_it_rings() {
+    let set = |slope: f32, resonance: f32| [(Ladder::SLOPE, slope), (Ladder::RESONANCE, resonance)];
+    for slope in [1.0, 2.0] {
+        assert_eq!(
+            ladder_displays(&set(slope, 1.0), &long_click())[1],
+            1.0,
+            "slope {slope}"
+        );
+        assert_eq!(
+            ladder_displays(&set(slope, 0.9), &long_click())[1],
+            0.0,
+            "slope {slope}"
+        );
+        let silence = vec![0.0; RATE as usize];
+        assert_eq!(ladder_displays(&set(slope, 1.0), &silence)[1], 0.0, "slope {slope}");
+    }
+    assert_eq!(ladder_displays(&set(0.0, 1.0), &long_click())[1], 0.0, "12 dB");
+}
+
+/// The face's tick is where the loop starts to ring: a little over it a
+/// click goes on, and a little under it dies away.
+#[test]
+fn the_ladder_rings_from_its_tick() {
+    let ring = LADDER_FACE.ring().expect("it rings");
+    let at = |slope: f32| {
+        let mut params: Vec<f32> = LADDER.params.iter().map(|spec| spec.default).collect();
+        params[Ladder::SLOPE] = slope;
+        (ring.from)(&params)
+    };
+    assert_eq!(at(0.0), None, "two stages never ring");
+    for slope in [1.0, 2.0] {
+        let from = at(slope).expect("a height");
+        let level = |resonance: f32| {
+            let mut out = ladder(&[(Ladder::SLOPE, slope), (Ladder::RESONANCE, resonance)], &long_click());
+            settled_rms(&out.split_off(RATE as usize))
+        };
+        assert!(level(from + 0.03) > 1e-2, "over the tick: {}", level(from + 0.03));
+        assert!(level(from - 0.03) < 1e-4, "under the tick: {}", level(from - 0.03));
+    }
+}

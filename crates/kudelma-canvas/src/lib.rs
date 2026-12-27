@@ -85,6 +85,7 @@ pub use data_view::{
 pub use draft::{DraftSubmit, TypedDraft};
 pub use face::bar::{self, BarLive, BarPicture};
 pub use face::bells::{BellTone, BellsPicture, handle_place as bells_handle_place, rate_at as bells_rate_at};
+pub use face::blend::BlendPicture;
 pub use face::body::{BodyLive, BodyPicture, BodyShape, StruckBar, UnderBar, handle_place as body_handle_place};
 pub use face::chain::{ChainArc, ChainDot, ChainPicture};
 pub use face::chord_keys::{
@@ -98,10 +99,12 @@ pub use face::fork::{FORK_AT, ForkPicture};
 pub use face::image::FaceImage;
 pub use face::lamps::{KEY_NAMES, LampPicture, LampsLive, MAX_LAMPS, cell_width as lamp_cell_width, is_sharp};
 pub use face::level_curve::{LevelCurvePicture, LevelsLive, MAX_LEVELS};
+pub use face::moving::{MovingLines, MovingPicture};
 pub use face::notes::{LEVELS, NoteMark, NotesPicture, StepMarks};
 pub use face::number_line::{End, Levels, LineLive, LineMark, LinePicture, MarkKind, RulerView, Tick, ZoneEnds};
 pub use face::parts::{MAX_PART_CELLS, PART_ROWS, PartsLive, PartsPicture, cells_in as part_cells};
 pub use face::phase_ring::{RingLive, RingPicture, RingRoom};
+pub use face::phrase::{PhraseLive, PhraseNote, PhrasePicture};
 pub use face::rows::RowsPicture;
 pub use face::slice::{SliceLive, SliceStage, place as slice_place};
 pub use face::slopes::SlopesPicture;

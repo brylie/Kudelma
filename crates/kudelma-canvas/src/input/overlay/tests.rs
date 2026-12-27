@@ -35,7 +35,7 @@ fn tile(id: u32, x: f32, shape: PortShape, widgets: Vec<WidgetView>) -> ModuleVi
         id,
         title: "Tile".into(),
         hover: crate::scene::HoverText::default(),
-        choice_icon: None,
+        family: None,
         icon: None,
         position: Point::new(x, 0.0),
         inputs: vec![port(shape, SignalRole::Audio)],

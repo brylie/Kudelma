@@ -387,6 +387,10 @@ pub struct PanelValues {
     /// Each response curve's live marks: the frequencies in use now, as places
     /// across its graph, on a face that draws several outputs.
     live_marks: HashMap<(u32, usize), Vec<f32>>,
+    /// Where each sweep is, by module and widget; none while nothing is read.
+    moving_lines: HashMap<(u32, usize), crate::face::moving::MovingLines>,
+    /// The filters that sing now, by module and widget.
+    singing: std::collections::HashSet<(u32, usize)>,
     /// Each face's description: its settings and live values, which move
     /// while audio plays, so a live value apart from the face's picture
     /// (module-faces.md, rule 2).
@@ -438,6 +442,8 @@ pub struct PanelValues {
     /// The tones of each stems face now (module-faces.md, The response
     /// curve's stems form).
     stems_live: HashMap<(u32, usize), crate::StemsLive>,
+    /// Where each phrase picture is, by (module, widget).
+    phrase_live: HashMap<(u32, usize), crate::PhraseLive>,
     /// Each step grid's playing steps, for the overlay, as for the number
     /// lines.
     /// A sorted map, so the overlay draws them in the same order every run.
@@ -492,6 +498,8 @@ impl PanelValues {
             bands: HashMap::new(),
             live_curves: HashMap::new(),
             live_marks: HashMap::new(),
+            moving_lines: HashMap::new(),
+            singing: Default::default(),
             face_texts: HashMap::new(),
             face_images: HashMap::new(),
             spoken: HashMap::new(),
@@ -511,6 +519,7 @@ impl PanelValues {
             parts_live: HashMap::new(),
             slice_live: HashMap::new(),
             stems_live: HashMap::new(),
+            phrase_live: HashMap::new(),
             grid_playing: std::collections::BTreeMap::new(),
             grid_sounding: std::collections::BTreeMap::new(),
             curve_position: std::collections::BTreeMap::new(),
@@ -1437,6 +1446,7 @@ impl ControlGeometry {
                             lines: &mut lines,
                             over: &mut over,
                         };
+                        let aged = aged && !value.is_some_and(crate::face::FaceValue::stands_for_a_trace);
                         let layout = crate::face::FaceLayout::drawn(rect, face, full, aged);
                         crate::face::build(&layout, face, value, &bands, full, style, &mut picture);
                         lines.extend(crate::face::live_lines(&layout, values, (module.id, index), style));

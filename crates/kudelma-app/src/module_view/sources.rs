@@ -17,7 +17,7 @@ use kudelma_modules::{
     pitch::SCALE,
     rand::RANDOM,
     sample,
-    seq::LANES,
+    seq::{LANES, NOTE_CYCLE},
     transport::TRANSPORT,
     ui,
 };
@@ -248,6 +248,9 @@ fn values(descriptor: &ModuleDescriptor) -> &'static [(&'static str, f32)] {
 /// The Oscillator keeps its own phase, so the pitch source plays it and its
 /// face names the note: a phase cable would leave it no pitch of its own
 /// (module-faces.md, The Waveform face).
+/// The Note Cycle keeps the normal of Play, which is always on: a clock there
+/// would leave it silent half the time, so its picture would show a line over
+/// notes that do not sound.
 /// The Cymbal's Pedal keeps its normal, the knob: a cable there replaces the
 /// knob, so each case's foot would be the cable's, and the cases would show
 /// one picture under different names.
@@ -270,6 +273,8 @@ fn driven(descriptor: &ModuleDescriptor, input: &PortSpec) -> bool {
         input.name != "trigger"
     } else if descriptor.id == START_RESET.id {
         true
+    } else if descriptor.id == NOTE_CYCLE.id {
+        !matches!(input.name, "play" | "reset")
     } else if descriptor.id == CHORD_SEQUENCER.id {
         !matches!(input.name, "reset" | "velocity")
     } else {

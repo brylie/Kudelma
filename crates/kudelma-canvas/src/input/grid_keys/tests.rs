@@ -75,7 +75,7 @@ fn scene_laid(hidden: bool, layout: crate::GridLayout) -> Scene {
         id: TILE,
         title: "Steps".into(),
         hover: HoverText::default(),
-        choice_icon: None,
+        family: None,
         icon: None,
         position: Point::ORIGIN,
         inputs: vec![],

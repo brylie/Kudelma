@@ -566,6 +566,7 @@ static TESTED: &[&kudelma_core::ModuleDescriptor] = &[
     &env::SEGMENT_ENVELOPE,
     &note::NOTE_VALUES,
     &seq::LANES,
+    &seq::NOTE_CYCLE,
     &ui::XY_PAD,
     &ui::KEYBOARD,
     &midi::KEY_STATE,

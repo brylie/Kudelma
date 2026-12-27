@@ -142,6 +142,15 @@ pub(crate) fn band_terms(
             let (seconds, _) = time(&node.params, tempo, f64::from(sample_rate));
             Some((seconds as f32, BandAxis::Seconds { ends: axis }, spec))
         }
+        // How open a gate is has no place on the frequency axis.
+        FaceDraw::ResponseCurve {
+            motion:
+                Some(kudelma_core::ResponseMotion {
+                    form: kudelma_core::MotionForm::Opening,
+                    ..
+                }),
+            ..
+        } => None,
         FaceDraw::ResponseCurve { .. }
         | FaceDraw::Measured { .. }
         | FaceDraw::NumberLine { .. }
@@ -166,11 +175,13 @@ pub(crate) fn band_terms(
         | FaceDraw::Split(_)
         | FaceDraw::Slopes(_)
         | FaceDraw::Sweep(_)
+        | FaceDraw::Blend(_)
         | FaceDraw::Circle(_)
         | FaceDraw::Field(_)
         | FaceDraw::TimeTrace(_)
         | FaceDraw::Slice(_)
         | FaceDraw::Stems(_)
+        | FaceDraw::Phrase(_)
         | FaceDraw::Notes(_)
         | FaceDraw::StateSpace(_)
         | FaceDraw::Splits(_) => None,

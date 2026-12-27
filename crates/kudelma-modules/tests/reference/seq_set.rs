@@ -1,7 +1,7 @@
 //! Reference renders of the sequencer set's modules.
 
 use super::*;
-use kudelma_core::{Lane, Pattern, SlotData, Step, data, input, param};
+use kudelma_core::{Lane, Note, Notes, Pattern, SlotData, Step, TimeSignature, TransportSettings, data, input, param};
 use kudelma_modules::seq;
 
 /// The pattern of the Multi-lane Sequencer's reference: a gate lane with an
@@ -93,4 +93,84 @@ fn seq_lanes_clock() {
     harness.check_reset();
     assert!(harness.check_copy_state(2_000));
     harness.check(reference!("seq_lanes_clock"));
+}
+
+/// The transport of the Note Cycle's references: 240 BPM, in bars of a beat.
+fn short_bars() -> TransportSettings {
+    TransportSettings {
+        tempo: 240.0,
+        running: true,
+        time_signature: TimeSignature::new(1, 4),
+    }
+}
+
+/// The clip of the Note Cycle's references: a chord held over the loop point, a
+/// pitch struck again, a note with no length, and one with half a chance.
+fn phrase() -> SlotData {
+    let note = |semitones: f32, start: f32, length: f32, velocity: f32| Note {
+        pitch: semitones / 120.0,
+        start,
+        length,
+        velocity,
+        chance: 1.0,
+    };
+    let notes = vec![
+        note(0.0, 0.0, 0.125, 0.9),
+        note(0.0, 0.125, 0.125, 0.4),
+        note(4.0, 0.3, 0.0, 1.0),
+        Note {
+            chance: 0.5,
+            ..note(7.0, 0.4, 0.2, 0.7)
+        },
+        note(-12.0, 0.75, 0.5, 0.6),
+        note(-5.0, 0.75, 0.5, 0.5),
+    ];
+    SlotData::Notes(std::sync::Arc::new(Notes::new(notes).0))
+}
+
+/// Reference render for `core.seq.note-cycle` by its own phase: a phrase of one
+/// beat on 3 voices, played by a gate over the loop point, then by a trigger, with
+/// a reset between.
+#[test]
+fn seq_note_cycle_own_phase() {
+    let harness = Harness::new(&seq::NOTE_CYCLE)
+        .seconds(0.5)
+        .transport(short_bars())
+        .data(data!(seq::NOTE_CYCLE, "clip"), phrase())
+        .param(param!(seq::NOTE_CYCLE, "length"), 1.0)
+        .param(param!(seq::NOTE_CYCLE, "voices"), 3.0)
+        .input(
+            input!(seq::NOTE_CYCLE, "play"),
+            Signal::from_fn(|frame| trigger((100..15_000).contains(&frame) || frame == 17_000)),
+        )
+        .input(
+            input!(seq::NOTE_CYCLE, "reset"),
+            Signal::from_fn(|frame| trigger(frame == 13_500)),
+        );
+    harness.check_reset();
+    assert!(harness.check_copy_state(13_000));
+    harness.check(reference!("seq_note_cycle_own_phase"));
+}
+
+/// Reference render for `core.seq.note-cycle` with a cable in Phase: up through
+/// two loops and back, on one voice that strikes each note.
+#[test]
+fn seq_note_cycle_swept() {
+    let harness = Harness::new(&seq::NOTE_CYCLE)
+        .seconds(0.4)
+        .transport(short_bars())
+        .data(data!(seq::NOTE_CYCLE, "clip"), phrase())
+        .param(param!(seq::NOTE_CYCLE, "length"), 1.0)
+        .param(param!(seq::NOTE_CYCLE, "voices"), 1.0)
+        .param(param!(seq::NOTE_CYCLE, "mode"), 3.0)
+        .input(
+            input!(seq::NOTE_CYCLE, "phase"),
+            Signal::from_fn(|frame| {
+                let way = if frame < 9_600 { frame } else { 19_200 - frame };
+                (way as f32 / 5_000.0).fract()
+            }),
+        );
+    harness.check_reset();
+    assert!(harness.check_copy_state(9_000));
+    harness.check(reference!("seq_note_cycle_swept"));
 }

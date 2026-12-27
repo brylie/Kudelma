@@ -27,7 +27,8 @@ fn filter(d: &'static ModuleDescriptor, set: &[(&str, f32)]) -> Box<dyn Module> 
 
 /// The cutoff `module` used last, in Hz.
 fn used(module: &dyn Module) -> f32 {
-    let mut values = [0.0];
+    // The Ladder publishes a second value.
+    let mut values = [0.0; 2];
     module.displays(&mut values);
     values[0]
 }

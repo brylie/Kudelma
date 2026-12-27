@@ -25,6 +25,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 mod driven;
 mod face_fill;
+mod header;
 mod live_curves;
 mod live_positions;
 mod live_shape;
@@ -33,9 +34,11 @@ mod port_view;
 mod second_value;
 mod sounding;
 use driven::{driven_run, driven_tiles};
-pub(crate) use face_fill::update_drawn_waves;
 use face_fill::{fill_any_face, fill_face};
-pub(crate) use face_fill::{fill_slice, fill_stems};
+pub(crate) use face_fill::{fill_slice, fill_stems, move_phrase, update_drawn_waves};
+pub(crate) use header::header_icon;
+use header::kind_icon;
+pub use header::{SUB_PATCH_ICON, family_word};
 use port_view::{output_indexes, port_view};
 
 pub(crate) use driven::{driven_ports, driven_toggle};
@@ -197,23 +200,6 @@ pub(crate) fn add_cable_words(
             line.push('.');
         }
     }
-}
-
-/// The name of the sub-patch's icon, a box inside a box: a sub-patch has
-/// no family, so the app names it (visual-system.md, Family icons).
-pub const SUB_PATCH_ICON: &str = "sub_patch";
-
-/// The word for the family an icon stands for: the family's name, or
-/// "Sub-patch". The word a screen reader hears beside the icon, which is
-/// decorative (visual-system.md, Family icons).
-pub fn family_word(icon: &str) -> Option<&'static str> {
-    if icon == SUB_PATCH_ICON {
-        return Some("Sub-patch");
-    }
-    kudelma_core::Family::ALL
-        .into_iter()
-        .find(|family| family.icon() == icon)
-        .map(kudelma_core::Family::label)
 }
 
 /// Adds the same width hint to direct and sub-patch output ports.
@@ -1262,23 +1248,9 @@ fn set_contour_live_shape(
         return;
     };
     let mut next = value.clone();
-    // A contour's, a transfer face's, and a waveform's modulated curve,
-    // dashed over it.
-    let shown = match next.face.as_mut().map(|f| &mut f.picture) {
-        Some(kudelma_canvas::FacePicture::Contour(picture)) => &mut picture.live,
-        Some(kudelma_canvas::FacePicture::Transfer(picture)) => &mut picture.live,
-        Some(kudelma_canvas::FacePicture::LevelCurve(picture)) => &mut picture.live,
-        Some(kudelma_canvas::FacePicture::Wave(picture)) => &mut picture.live,
-        Some(kudelma_canvas::FacePicture::Taps(picture)) => &mut picture.live,
-        Some(kudelma_canvas::FacePicture::StateSpace(picture)) => &mut picture.live,
-        Some(kudelma_canvas::FacePicture::Split(picture)) => &mut picture.live,
-        Some(kudelma_canvas::FacePicture::Slopes(picture)) => &mut picture.live,
-        Some(kudelma_canvas::FacePicture::Sweep(picture)) => &mut picture.live,
-        Some(kudelma_canvas::FacePicture::Field(kudelma_canvas::FieldPicture::Wide { live, .. })) => live,
-        Some(kudelma_canvas::FacePicture::Notes(picture)) => &mut picture.live,
-        Some(kudelma_canvas::FacePicture::Fan(picture)) => &mut picture.live,
-        Some(kudelma_canvas::FacePicture::Splits(picture)) => &mut picture.live,
-        _ => return,
+    let picture = next.face.as_mut().map(|face| &mut face.picture);
+    let Some(shown) = picture.and_then(live_shape::dashed_points) else {
+        return;
     };
     if *shown == live {
         return;
@@ -1428,8 +1400,10 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | kudelma_core::FaceDraw::TimeTrace(_)
                     | kudelma_core::FaceDraw::Slice(_)
                     | kudelma_core::FaceDraw::Stems(_)
+                    | kudelma_core::FaceDraw::Phrase(_)
                     | kudelma_core::FaceDraw::Split(_)
                     | kudelma_core::FaceDraw::Slopes(_)
+                    | kudelma_core::FaceDraw::Blend(_)
                     | kudelma_core::FaceDraw::Notes(_)
                     | kudelma_core::FaceDraw::StateSpace(_)
                     | kudelma_core::FaceDraw::Splits(_),
@@ -1476,7 +1450,7 @@ pub fn modulated_faces<'g>(
                 // shows what moves.
                 let face = w.face_spec().filter(|face| {
                     use kudelma_core::FaceDraw::{Fan, Notes};
-                    face.reads.is_empty() && !matches!(face.draws, Notes(_) | Fan(_))
+                    !face.reads_bands() && !matches!(face.draws, Notes(_) | Fan(_))
                 })?;
                 let moved: Vec<usize> = face
                     .handles
@@ -2769,8 +2743,8 @@ pub fn build_with_clock(
                     names.module(id)
                 },
                 // A module missing from this build has no family to show.
-                icon: node.unknown.is_none().then(|| d.family.icon()),
-                choice_icon: kudelma_picture::set_choice_icon(node),
+                family: node.unknown.is_none().then(|| d.family.icon()),
+                icon: header_icon(node),
                 // The header's hover text: the family word first, since the
                 // header's icon is decorative and stands for it, and the
                 // type ID as the name.
@@ -2884,8 +2858,8 @@ pub fn build_with_clock(
                         name: Some(kudelma_patch::SUBPATCH_KIND.to_string()),
                         ..HoverText::default()
                     },
-                    choice_icon: None,
-                    icon: Some(SUB_PATCH_ICON),
+                    family: Some(SUB_PATCH_ICON),
+                    icon: Some(kudelma_style::DARK.icons.sub_patch),
                     position: place(id),
                     size: sizes.get(&id.0).copied(),
                     unknown: false,
@@ -2948,8 +2922,8 @@ pub fn build_with_clock(
                         name: Some(direction.kind().to_string()),
                         ..HoverText::default()
                     },
-                    choice_icon: None,
-                    icon: Some(d.map_or(kudelma_core::Family::Interface, |d| d.family).icon()),
+                    family: Some(d.map_or(kudelma_core::Family::Interface, |d| d.family).icon()),
+                    icon: d.and_then(kind_icon),
                     position: place(id),
                     size: sizes.get(&id.0).copied(),
                     unknown: false,
@@ -3039,10 +3013,10 @@ pub fn build_with_clock(
                         name: Some(state.role.kind()),
                         ..HoverText::default()
                     },
-                    // A filled slot shows its part's family; an empty one
-                    // has none to show.
-                    icon: part_node.map(|node| node.descriptor.family.icon()),
-                    choice_icon: part_node.and_then(kudelma_picture::set_choice_icon),
+                    // A filled slot shows its part's icon; an empty one has
+                    // none to show.
+                    family: part_node.map(|node| node.descriptor.family.icon()),
+                    icon: part_node.and_then(header_icon),
                     position: place(id),
                     size: sizes.get(&id.0).copied(),
                     unknown: false,
@@ -3210,7 +3184,7 @@ pub(crate) fn panel_scene(controller: &Controller, hierarchy: &Hierarchy, tile: 
         id: tile.0,
         title,
         hover: HoverText::default(),
-        choice_icon: None,
+        family: None,
         icon: None,
         position: Point::ORIGIN,
         size: None,

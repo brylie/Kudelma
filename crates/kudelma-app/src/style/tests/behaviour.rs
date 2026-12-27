@@ -507,6 +507,16 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "REPEAT_STOP",
         "one stop of a step's repeat as a cell's value: the data's range",
     ),
+    behaviour(
+        "crates/kudelma-app/src/faces/blend.rs",
+        "APART",
+        "how far the Mix in use must be from the set one for its line to show, as a share of its range: measuring",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/step.rs",
+        "LONGEST",
+        "the longest slope a new axis of the step answer shows, as a share of the axis: measuring",
+    ),
     // #1352: the voice fan.
     behaviour(
         "crates/kudelma-app/src/faces/fan.rs",
@@ -517,6 +527,11 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "crates/kudelma-app/src/faces/fan.rs",
         "LEAST",
         "the shortest of Voice Spread's axes, as a share of the control's range: measuring",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/moving.rs",
+        "SAME",
+        "how near two readings are for the picture to stay as it is: a number tolerance",
     ),
     behaviour(
         "crates/kudelma-app/src/faces/level_curve.rs",
@@ -819,5 +834,10 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "crates/kudelma-app/src/faces/field.rs",
         "APART",
         "how far the place or width in use must be from the set one to count as moved, as a share of its range: measuring",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/phrase.rs",
+        "SEMITONES",
+        "semitones in one unit of pitch: the signal's own scale",
     ),
 ];

@@ -20,6 +20,7 @@ impl ModuleDescriptor {
             FaceDraw::Split(draw) => draw.check(self, face)?,
             FaceDraw::Slopes(draw) => draw.check(self, face)?,
             FaceDraw::Sweep(draw) => draw.check(self, face)?,
+            FaceDraw::Blend(draw) => draw.check(self, face)?,
             FaceDraw::Circle(draw) => draw.check(self, face)?,
             FaceDraw::Field(draw) => draw.check(self, face)?,
             FaceDraw::StateSpace(draw) => draw.check(self, face)?,
@@ -52,6 +53,7 @@ impl ModuleDescriptor {
             FaceDraw::Parts(draw) => self.check_parts_draw(face, draw)?,
             FaceDraw::Slice(draw) => self.check_slice_draw(face, &draw)?,
             FaceDraw::Stems(draw) => self.check_stems_draw(face, &draw)?,
+            FaceDraw::Phrase(draw) => self.check_phrase_draw(face, &draw)?,
             FaceDraw::Chain { words, .. } => {
                 if words == 0 || words > crate::MAX_READOUT {
                     return Err(format!(
@@ -83,14 +85,7 @@ impl ModuleDescriptor {
                     return Err("a chord keyboard has no handles: its controls set the chord".to_string());
                 }
             }
-            FaceDraw::ResponseCurve { responses, .. } => {
-                if responses.is_empty() {
-                    return Err("a response curve names at least one response".to_string());
-                }
-                if let Some(missing) = responses.iter().find(|r| !self.outputs.iter().any(|p| p.name == **r)) {
-                    return Err(format!("response `{missing}`: no such output"));
-                }
-            }
+            FaceDraw::ResponseCurve { .. } => self.check_response_draw(face)?,
             FaceDraw::Measured { output } => {
                 if !self.outputs.iter().any(|p| p.name == output) {
                     return Err(format!("measures `{output}`: no such output"));
@@ -147,6 +142,38 @@ impl ModuleDescriptor {
         Ok(())
     }
 
+    /// Checks a response curve: its responses are outputs, how it moves by
+    /// itself, and what it reads where it can ring.
+    fn check_response_draw(&self, face: &FaceSpec) -> Result<(), String> {
+        let FaceDraw::ResponseCurve {
+            responses,
+            motion,
+            ring,
+            ..
+        } = face.draws
+        else {
+            return Ok(());
+        };
+        if let Some(motion) = motion {
+            self.check_motion(face, motion)?;
+        }
+        if let Some(ring) = ring {
+            if !face.reads.contains(&ring.now) {
+                return Err(format!("a filter that rings reads `{}`", ring.now));
+            }
+            if self.param_index(ring.also).is_none() {
+                return Err(format!("a readout of `{}`: no such parameter", ring.also));
+            }
+        }
+        if responses.is_empty() {
+            return Err("a response curve names at least one response".to_string());
+        }
+        if let Some(missing) = responses.iter().find(|r| !self.outputs.iter().any(|p| p.name == **r)) {
+            return Err(format!("response `{missing}`: no such output"));
+        }
+        Ok(())
+    }
+
     /// Checks a slice face: it reads the value that says it moves, and each
     /// handle is a time (module-faces.md, The slice form).
     fn check_slice_draw(&self, face: &FaceSpec, draw: &crate::SliceDraw) -> Result<(), String> {
@@ -173,6 +200,30 @@ impl ModuleDescriptor {
         }
         if !matches!(face.handles, [handle] if handle.level && handle.across.is_none()) {
             return Err("a stems face has one handle, up and down: how long the tones ring".to_string());
+        }
+        Ok(())
+    }
+
+    /// Checks a phrase picture: its clip holds notes, its length and its loop
+    /// are parameters, it reads what moves it, and it has no handle.
+    fn check_phrase_draw(&self, face: &FaceSpec, draw: &crate::PhraseDraw) -> Result<(), String> {
+        let holds = |slot: &crate::DataSlotSpec| slot.name == draw.clip && slot.kind == DataKind::Notes;
+        if !self.data.iter().any(holds) {
+            return Err(format!("a phrase picture draws `{}`: no such slot of notes", draw.clip));
+        }
+        for name in [draw.length, draw.round] {
+            if self.param_index(name).is_none() {
+                return Err(format!("a phrase picture draws `{name}`: no such parameter"));
+            }
+        }
+        if !face.reads.contains(&draw.moving) {
+            return Err(format!(
+                "a phrase picture moves by `{}`, so it must read it",
+                draw.moving
+            ));
+        }
+        if !face.handles.is_empty() {
+            return Err("a phrase picture has no handles: it shows the clip and does not change it".to_string());
         }
         Ok(())
     }
@@ -537,6 +588,33 @@ impl ModuleDescriptor {
             [handle] if handle.level && handle.along == stack.position => Ok(()),
             _ => Err("a stack of waves has one level handle, on its position".to_string()),
         }
+    }
+
+    /// Checks a curve that moves by itself: a parameter its reading stands in
+    /// for, faint curves within the reading's range, one display value for
+    /// each side of a sweep, and for an opening one, a place for its
+    /// parameter that stands on the curve.
+    fn check_motion(&self, face: &FaceSpec, motion: crate::ResponseMotion) -> Result<(), String> {
+        if self.param_index(motion.param).is_none() {
+            return Err(format!("a curve that moves by `{}`: no such parameter", motion.param));
+        }
+        if motion.faint.iter().any(|reading| !(0.0..=1.0).contains(reading)) {
+            return Err("a moving curve's faint readings lie from 0 to 1".to_string());
+        }
+        let (reads, stands) = match motion.form {
+            crate::MotionForm::Sweep { .. } => (2, true),
+            crate::MotionForm::Opening => (1, face.stand().is_some_and(|stand| stand.param == motion.param)),
+        };
+        if face.reads.len() != reads {
+            return Err(format!(
+                "a moving curve reads {reads} display values, not {}",
+                face.reads.len()
+            ));
+        }
+        if !stands {
+            return Err(format!("no place stands on the curve for `{}`", motion.param));
+        }
+        Ok(())
     }
 }
 
