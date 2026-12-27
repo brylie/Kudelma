@@ -156,7 +156,7 @@ Not built yet.
 - [x] A press on a letter is one step. A trigger is none, and keeps the redo steps. An edit during a morph records only itself (test).
 - [x] A deleted module takes its controls out, and undo brings them back with their values (test).
 - [x] A patch with a Scene saves and loads with the same list, inside a sub-patch too (test).
-- [ ] The three steps of the story work with the keyboard alone (manual).
+- [x] The three steps of the story work with the keyboard alone (test).
 
 ## Out of scope
 

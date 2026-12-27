@@ -128,7 +128,7 @@ impl Stored {
         ];
         let kinds = [&filter::SVF, &osc::OSCILLATOR, &level::AMP, &fx::reverb::REVERB];
         let kinds = kinds.into_iter().chain(self.seven.then_some(&filter::SVF));
-        let first = 20;
+        let first = 3;
         let mut held = Vec::new();
         for (id, kind) in (first..).zip(kinds) {
             let mut module = PatchModule::new(id, kind.kind());

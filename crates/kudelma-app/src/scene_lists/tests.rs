@@ -323,3 +323,80 @@ fn a_choice_shows_two_names_only_during_a_change() {
     assert_eq!(shown(&ui, scene).still.there, 0);
     assert_eq!(track(&ui), SceneTrack::Rest);
 }
+
+/// Goes to the control `widget` of `module` with the keys: Escape out of the
+/// tile that has them, Tab to the other tile, Enter into it, and Tab along it.
+fn keys_to(ui: &mut Ui, module: u32, widget: usize) {
+    let none = Modifiers::NONE;
+    while ui.canvas_focused_control().is_some() {
+        ui.tap(Key::Escape, none);
+    }
+    for _ in 0..50 {
+        if ui.app().session.selection == [module].into() {
+            break;
+        }
+        ui.tap(Key::Tab, none);
+    }
+    ui.tap(Key::Enter, none);
+    for _ in 0..widget {
+        ui.tap(Key::Tab, none);
+    }
+    assert_eq!(ui.canvas_focused_control(), Some((module, widget)));
+}
+
+/// The three steps of the story with keys alone, from an empty Scene: pick a
+/// control in its menu, store a verse and a chorus, and go back to the verse
+/// at the next bar line.
+#[test]
+fn the_story_works_with_the_keys_alone() {
+    let mut ui = Ui::open("sine.ron");
+    let controller = &mut ui.app_mut().session.controller;
+    let target = controller.add_module(&CONSTANT).expect("a built-in module").0;
+    let scene = controller.add_module(&SCENE).expect("a built-in module").0;
+    ui.app_mut().commit();
+    let _ = ui.redraw();
+    let none = Modifiers::NONE;
+    let alt = Modifiers { alt: true, ..none };
+
+    // 1. The menu of the knob, by its key on a compact keyboard.
+    keys_to(&mut ui, target, 0);
+    ui.tap(Key::Enter, alt);
+    let menu = ui.app().menu_model().expect("the menu of the control");
+    let labels: Vec<_> = menu.items.iter().map(|item| item.label.clone()).collect();
+    let add = labels.iter().position(|label| label == "Add to Scene");
+    for _ in 0..add.unwrap_or_else(|| panic!("Add to Scene in {labels:?}")) {
+        ui.tap(Key::Down, none);
+    }
+    ui.tap(Key::Enter, none);
+    assert_eq!(shown(&ui, scene).still.lines.len(), 1);
+
+    // 2. The verse, "+", and the chorus.
+    let verse = value(&ui, target, param!(CONSTANT, "value"));
+    keys_to(&mut ui, scene, LIST);
+    ui.tap(Key::Right, none);
+    ui.tap(Key::Enter, none);
+    assert_eq!(shown(&ui, scene).still.names, ["Scene A", "Scene B"]);
+    keys_to(&mut ui, target, 0);
+    for _ in 0..5 {
+        ui.tap(Key::Up, none);
+    }
+    ui.app_mut().close_slider_gesture();
+    let chorus = value(&ui, target, param!(CONSTANT, "value"));
+    assert!(chorus > verse);
+    keys_to(&mut ui, scene, LIST);
+    ui.tap(Key::End, none);
+    ui.tap(Key::Enter, none);
+    assert!(!shown(&ui, scene).changed);
+
+    // 3. The letter of the verse. The change waits for the bar, and then runs
+    // for the four bars that Morph has from the start.
+    ui.tap(Key::Home, none);
+    ui.tap(Key::Enter, none);
+    play(&mut ui, 1);
+    let list = shown(&ui, scene);
+    assert_eq!((list.still.there, list.still.coming), (1, Some(0)));
+    for _ in 0..40 {
+        play(&mut ui, 375);
+    }
+    assert_eq!(state(&ui, scene, target), (verse, 0.0));
+}

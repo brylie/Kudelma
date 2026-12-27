@@ -27,6 +27,27 @@ impl ParamSpec {
         Err(format!("parameter `{}`: {why}", self.name))
     }
 
+    /// Checks a count that can stand part way: it is a plain linear number, so
+    /// it has no unit and no other kind of text.
+    fn check_part_way(&self) -> Result<(), String> {
+        let options = &self.options;
+        let other_text = options.centred.is_some()
+            || options.mix_words.is_some()
+            || options.db_span.is_some()
+            || options.whole_one.is_some()
+            || options.note_name
+            || self.reads_as_percent()
+            || !options.choices.is_empty();
+        let plain = !options.integer && !options.signed && options.mapping == ParamMapping::Linear;
+        if options.part_way && (other_text || !plain || !self.unit.is_empty()) {
+            return Err(format!(
+                "parameter `{}`: a count that can stand part way is a plain linear number with no unit",
+                self.name
+            ));
+        }
+        Ok(())
+    }
+
     /// Checks the choice names: only on a whole-number parameter, one per
     /// value, and none empty. Checks centred words too: only on a range from
     /// below 0 to above it, with no names, and no word empty. Checks a value
@@ -40,6 +61,7 @@ impl ParamSpec {
     pub fn check_choices(&self) -> Result<(), String> {
         let problem = |text: &str| Err(format!("parameter `{}`: {text}", self.name));
         self.check_held_back()?;
+        self.check_part_way()?;
         let decibels = self.options.mapping.reads_in_decibels();
         let other_text = self.options.centred.is_some()
             || self.options.mix_words.is_some()
@@ -76,17 +98,6 @@ impl ParamSpec {
                 || words)
         {
             return problem("a word for 1 needs a percent whose range holds 1, no other kind of text, and no names");
-        }
-        if self.options.part_way
-            && (other_text
-                || decibels
-                || self.options.note_name
-                || self.options.integer
-                || self.options.signed
-                || self.options.mapping != ParamMapping::Linear
-                || !self.unit.is_empty())
-        {
-            return problem("a count that can stand part way is a plain linear number with no unit");
         }
         if let Some(one) = self.options.whole_one {
             if is_blank(self.unit) || is_blank(one) {
