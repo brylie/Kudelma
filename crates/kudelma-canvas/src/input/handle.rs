@@ -74,7 +74,7 @@ impl CanvasModel<'_> {
 
     /// True when `event` is a key that something outside the canvas owns:
     /// the cable jump list, the matrix, or a text field (the app's focus
-    /// policy). The canvas, in tiles or in icons view, leaves it alone.
+    /// policy). The canvas leaves it alone at every zoom.
     pub(super) fn keys_elsewhere(&self, event: Option<&Event>) -> bool {
         match event {
             Some(Event::Key(KeyEvent::Pressed { key, modifiers, .. })) => {
@@ -394,20 +394,20 @@ impl CanvasModel<'_> {
                 // While the measuring animation moves the camera, what is on
                 // screen is reported once it ends, as `frame` says.
                 if !self.animate {
-                    let full_tile = state.full_tile(self);
-                    let lights = visible_lights(self.scene, &state.camera, bounds.size(), full_tile);
+                    let steps = self.steps(state);
+                    let lights = visible_lights(self.scene, &state.camera, bounds.size(), steps);
                     if state.reported_lights.as_ref() != Some(&lights) {
                         state.reported_lights = Some(lights.clone());
                         self.emit(out, CanvasEvent::VisibleDisplays(lights));
                     }
-                    let controls = visible_controls(self.scene, &state.camera, bounds.size(), full_tile);
+                    let controls = visible_controls(self.scene, &state.camera, bounds.size(), steps);
                     if state.reported_controls.as_ref() != Some(&controls) {
                         state.reported_controls = Some(controls.clone());
                         self.emit(out, CanvasEvent::VisibleControls(controls));
                     }
                     // Traces come in full while any tile draws at Full: each
                     // tile then draws its own step from them.
-                    let full = detail(state.camera.zoom) == Detail::Full || full_tile.is_some();
+                    let full = steps.zoom == Detail::Full || steps.full.is_some();
                     if state.reported_full_traces.replace(full) != Some(full) {
                         self.emit(out, CanvasEvent::TraceDetail(full));
                     }
@@ -504,15 +504,7 @@ impl CanvasModel<'_> {
             // the keyboard).
             Event::Key(KeyEvent::Pressed { key, modifiers, .. }) if let Some(zoom) = zoom_key(key, *modifiers) => {
                 match zoom {
-                    ZoomKey::Frame => {
-                        // A patch that does not fit at the Reduced step is
-                        // shown in icons view (zoom-to-icons.md).
-                        if !self.frame_into_icons(state, bounds, now, out)
-                            && let Some(world) = self.scene.bounds()
-                        {
-                            state.camera.frame(world, bounds.size());
-                        }
-                    }
+                    ZoomKey::Frame => self.frame_or_go_back(state, bounds.size()),
                     ZoomKey::Actual | ZoomKey::In | ZoomKey::Out => {
                         let at = self.zoom_anchor(state, screen.filter(|_| over), bounds);
                         match zoom {
@@ -1449,14 +1441,22 @@ impl CanvasModel<'_> {
                 // A second press on the header opens the tile. No move
                 // begins, so nothing is left dragging after the release
                 // (sub-patches.md, Opening a sub-patch).
-                let on_header = self
-                    .scene
-                    .module(id)
-                    .is_some_and(|m| world.y >= m.position.y && world.y < m.position.y + HEADER);
+                // Far out the whole tile takes it, and shows the module close
+                // up (zoom.md, rule 17).
+                let far = self.is_far(state);
+                let on_header = far
+                    || self
+                        .scene
+                        .module(id)
+                        .is_some_and(|m| world.y >= m.position.y && world.y < m.position.y + HEADER);
                 let last = state.last_header_click.take();
                 if on_header {
                     let again =
                         last.is_some_and(|(at, m, point)| m == id && double_click(Some((at, point)), screen, now));
+                    if again && far {
+                        self.go_to_tile(state, id, false, bounds, out);
+                        return;
+                    }
                     if again {
                         self.emit(out, CanvasEvent::OpenTile(id));
                         return;
@@ -1468,10 +1468,7 @@ impl CanvasModel<'_> {
                 // meter resets it. At the header-and-jacks step neither is
                 // drawn, but on the focused tile, so a press only selects
                 // (panels.md, Meter widget).
-                let module = self
-                    .scene
-                    .module(id)
-                    .filter(|_| tile_detail(state.camera.zoom, id, state.full_tile(self)) != Detail::HeaderAndJacks);
+                let module = self.scene.module(id).filter(|_| self.steps(state).of(id).has_parts());
                 // A face takes a double-click the same way, away from its
                 // handles, which are hits of their own.
                 let face = module.and_then(|m| m.face_at(world));

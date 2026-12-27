@@ -48,7 +48,7 @@ kudelma-patch.workspace = true
 kudelma-theory.workspace = true
 kudelma-host-desktop.workspace = true
 kudelma-canvas.workspace = true
-# Icons view's tightened layout and lines (zoom-to-icons.md).
+# The names and icons of far tiles (zoom.md).
 kudelma-picture.workspace = true
 # The one style definition (ADR-0054): `style.rs` names its fields.
 kudelma-style.workspace = true

@@ -131,9 +131,6 @@ pub use input::{
     SCROLL_STEP, SCROLLS_TAIL, VALUE_SCROLL_HINT, bar_step,
 };
 pub use input::{
-    BACK_IN, ICONS_MOVE, IconLine, IconMap, IconStep, IconTile, Side, icons_edge, line_points, tiles_edge,
-};
-pub use input::{
     BOTH_HINT, BOTH_KEYS_HINT, BrowserPlacement, CHORD_HINT, CURVE_BEND_STEP, CURVE_POINT_STEP, CanvasEvent,
     CanvasFocusPolicy, CanvasInput, CanvasList, CanvasModel, CanvasPointer, CanvasTyped, CanvasView, ControlPart,
     CurveEdit, CurvePart, DEFAULT_ZOOM, Detail, DrawKey, EditEvent, EditGrab, EditGroupView, EditItem, EditKind,
@@ -145,6 +142,7 @@ pub use input::{
     cell_value_text, detail, grab_hint, grid_value_step, outline_dashes, panel_grip, panel_room,
 };
 pub use input::{CROSSING_GRAB_HINT, CROSSING_HINT, CROSSING_KEYS_HINT, CROSSING_LEARN_HINT};
+pub use input::{FarPlace, FarTile, FarTiles};
 pub use input::{JOIN_ZOOM, JoinChoice, JoinEvent, JoinOffer};
 pub use reaction::Reaction;
 pub use record::{FrameRecord, RecordList};

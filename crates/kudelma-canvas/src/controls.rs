@@ -836,11 +836,7 @@ impl ControlGeometry {
         let mut images = Vec::new();
         // A tile at the header-and-jacks step draws no control
         // (visual-system.md, Level of detail).
-        for module in scene
-            .modules()
-            .iter()
-            .filter(|m| steps.of(m.id) != crate::Detail::HeaderAndJacks)
-        {
+        for module in scene.modules().iter().filter(|m| steps.of(m.id).has_parts()) {
             // A group is a border, under its widgets (panels.md, Groups).
             for rect in (0..module.panel.frames.len()).filter_map(|i| module.frame_bounds(i)) {
                 shapes.push(Shape::new(

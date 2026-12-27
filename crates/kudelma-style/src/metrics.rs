@@ -13,8 +13,14 @@ pub struct DetailZooms {
     /// The Full step's edge: port labels at `canvas.detail.full` on
     /// screen.
     pub full: f32,
-    /// The Reduced step's edge. Below it is the header-and-jacks step.
+    /// The Reduced step's edge on a panel that is edited: below it is the
+    /// header-and-jacks step. A patch opens no farther out.
     pub reduced: f32,
+    /// The edge of the Far step on a patch's canvas: below it a tile is its
+    /// icon and its name.
+    pub far: f32,
+    /// The zoom under which a far tile has no name.
+    pub names: f32,
     /// The zoom from which the title is drawn as text, not a bar.
     pub title: f32,
     /// The zoom from which the header's icon is drawn.
@@ -55,6 +61,8 @@ impl Style {
         DetailZooms {
             full: detail.full / text.label,
             reduced: detail.reduced / text.label,
+            far: self.canvas.far.tiles,
+            names: self.canvas.far.names,
             title: detail.title / text.title,
             icon: detail.icon / self.icons.header,
         }

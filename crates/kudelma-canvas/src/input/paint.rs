@@ -23,7 +23,15 @@ fn plain(size: f32, line_height: f32) -> TextStyle {
 }
 
 /// One line of tile text, centred top to bottom on its anchor.
-fn one_line(text: &str, size: f32, width: f32, align: Align, anchor: Point, colour: Color, clip: Rect) -> TextRun<'_> {
+pub(super) fn one_line(
+    text: &str,
+    size: f32,
+    width: f32,
+    align: Align,
+    anchor: Point,
+    colour: Color,
+    clip: Rect,
+) -> TextRun<'_> {
     TextRun {
         text,
         anchor,
@@ -53,11 +61,12 @@ impl CanvasInput {
     pub fn paint(&self, model: &CanvasModel<'_>, bounds: Rect, painter: &mut dyn TextPainter) {
         let empty = PanelValues::default();
         let values = model.values.unwrap_or(&empty);
-        if model.paint_icons(self, bounds, painter) {
-            return;
-        }
         model.paint_empty_hint(self, bounds, painter);
-        model.paint_tile_text(self, values, bounds, painter);
+        if model.is_far(self) {
+            model.paint_far(self, bounds, painter);
+        } else {
+            model.paint_tile_text(self, values, bounds, painter);
+        }
         model.paint_bars(self, bounds, painter);
         model.paint_map(self, bounds, painter);
         // A panel's floating parts are placed as its events find them: in
@@ -783,6 +792,11 @@ impl CanvasModel<'_> {
             let Some(rect) = tile_text::header_icon(module, self.style) else {
                 continue;
             };
+            // The name keeps its size on screen and takes the icon's room
+            // where it needs it (zoom.md, rule 8).
+            if self.has_far() && !self.header_name(module, zoom).icon {
+                continue;
+            }
             // A choice's icon stands for the family's (ADR-0110).
             let family = || module.icon.and_then(|name| self.style.icon(name));
             let Some((stroke, fill)) = module.choice_icon.or_else(family) else {
@@ -844,7 +858,7 @@ impl CanvasModel<'_> {
                 continue;
             }
             let step = steps.of(module.id);
-            if step == Detail::HeaderAndJacks && !titles {
+            if !step.has_parts() && !titles {
                 continue;
             }
             let screen_tile = Rect::new(to_screen(tile.position()), tile.size() * zoom);
@@ -862,15 +876,21 @@ impl CanvasModel<'_> {
             let mut plated: Vec<(Rect, String, Point, Align, f32)> = Vec::new();
             let plates = self.plate_areas(module, &active);
             let forms = self.strip_forms(values, module);
+            let header = self.has_far().then(|| self.header_name(module, zoom));
             tile_text::for_each(module, self.style, |item| {
                 if self.under_plate(&item, module, &active, &plates) {
+                    return;
+                }
+                if let Some(name) = &header
+                    && self.paint_header_name(name, &item, tile.x, &to_screen, clip, painter)
+                {
                     return;
                 }
                 let (size, colour, weight) = match item.kind {
                     // A panel alone has no header.
                     TextKind::Title | TextKind::Badge if self.is_panel() => return,
                     TextKind::Title => (title_px, self.style.surfaces.text, Weight::Regular),
-                    _ if step == Detail::HeaderAndJacks => return,
+                    _ if !step.has_parts() => return,
                     TextKind::Badge => (badge_px, self.style.surfaces.text_dim, text.badge_weight),
                     TextKind::Port(port) => (
                         label_px,
@@ -1149,27 +1169,8 @@ impl CanvasModel<'_> {
                     weight,
                 ));
             });
-            // Every plate, then every text, so no plate covers the text of
-            // the value beside it.
-            for (plate, ..) in &plated {
-                painter.quad(Quad::filled(
-                    Rect::new(to_screen(plate.position()), plate.size() * zoom),
-                    self.style.surfaces.tile,
-                    0.0,
-                ));
-            }
-            for (plate, text, anchor, align, size) in plated {
-                painter.text(&one_line(
-                    &text,
-                    size,
-                    plate.width * zoom,
-                    align,
-                    to_screen(anchor),
-                    self.style.surfaces.text,
-                    clip,
-                ));
-            }
-            if step != Detail::HeaderAndJacks {
+            self.paint_plates(plated, zoom, clip, &to_screen, painter);
+            if step.has_parts() {
                 self.paint_chord_prompt(module, zoom, label_px, clip, &to_screen, painter);
             }
             // A face's words are part of its Full picture; at Reduced it
@@ -1180,6 +1181,38 @@ impl CanvasModel<'_> {
         }
 
         self.paint_badge_numbers(&steps, visible, (badge_px, zoom, bounds), &to_screen, painter);
+    }
+
+    /// Paints the values that stand on plates over the captions beside them:
+    /// each one's plate, text, anchor, alignment, and size.
+    fn paint_plates(
+        &self,
+        plated: Vec<(Rect, String, Point, Align, f32)>,
+        zoom: f32,
+        clip: Rect,
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        // Every plate, then every text, so no plate covers the text of
+        // the value beside it.
+        for (plate, ..) in &plated {
+            painter.quad(Quad::filled(
+                Rect::new(to_screen(plate.position()), plate.size() * zoom),
+                self.style.surfaces.tile,
+                0.0,
+            ));
+        }
+        for (plate, text, anchor, align, size) in plated {
+            painter.text(&one_line(
+                &text,
+                size,
+                plate.width * zoom,
+                align,
+                to_screen(anchor),
+                self.style.surfaces.text,
+                clip,
+            ));
+        }
     }
 
     /// Paints the words a tile shows at Full only: its chord lists, flags,

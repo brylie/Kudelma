@@ -142,6 +142,16 @@ pub fn header_icon(module: &ModuleView, style: &Style) -> Option<Rect> {
     ))
 }
 
+/// The room POLY takes in the header of `module`, with the gap before it, in
+/// world units. Zero for a module with one voice.
+pub(crate) fn header_badge(module: &ModuleView, style: &Style) -> f32 {
+    if module.is_poly() {
+        style.canvas.header_pad + text_width_in(POLY, BADGE_SIZE, BADGE_WEIGHT)
+    } else {
+        0.0
+    }
+}
+
 /// Calls `f` with every piece of text on a module's tile, in drawing order:
 /// title, the header's badge, port labels, then panel text.
 ///

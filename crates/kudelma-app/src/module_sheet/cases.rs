@@ -593,9 +593,9 @@ const WAVETABLE: &[Case] = &[
     Case::of("Position moved by an LFO", &[("position", Number(0.5))]).assigned("position"),
 ];
 
-/// The Number's cases: its longest texts, at 100% and at the lowest zoom
-/// of the Reduced step (68%), where the panel's text is smallest, so a look review sees whether a
-/// long number fits its readout.
+/// The Number's cases: its longest texts, at 100% and at the
+/// zoom where a patch opens farthest out, where a player still reads the
+/// panel, so a look review sees whether a long number fits its readout.
 const NUMBER: &[Case] = &[
     Case::of("Value −1234.567", &[("show", Choice("Value"))]).holding("in", -1234.567),
     Case::of("Value −1234.567, Reduced step", &[("show", Choice("Value"))])
