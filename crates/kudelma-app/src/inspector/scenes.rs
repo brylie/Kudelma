@@ -287,9 +287,12 @@ impl App {
         let Some(tile) = self.session.selection.iter().next().copied().filter(|_| gone.is_some()) else {
             return;
         };
-        let under = ids::part(&ids::panel(tile), "scenes");
-        let next = parts.iter().flat_map(crate::panel_actions::Item::walk);
-        let mut next = next.filter(|item| item.children.is_empty() && item.id.is_under(&under));
+        // Only the parts of a Scene take the focus, and not the Scene's group.
+        let groups: Vec<UiId> = self.scenes_here().iter().map(|scene| part_id(tile, scene.0)).collect();
+        let all = parts.iter().flat_map(crate::panel_actions::Item::walk);
+        let mut next = all
+            .filter(|item| groups.contains(&item.id))
+            .flat_map(|item| &item.children);
         self.effect(match next.next() {
             Some(item) => kudelma_ui::Effects::focus(item.id.clone()),
             None => kudelma_ui::Effects::unfocus(),

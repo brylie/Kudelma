@@ -206,7 +206,10 @@ pub fn line_name(line: &SceneLine, room: f32, size: f32) -> String {
         return line.name.clone();
     }
     let control = format!(" {}", line.control);
-    let module = line.name.strip_suffix(&control).unwrap_or_default();
+    // The control of a missing module has no part of its own to keep.
+    let Some(module) = line.name.strip_suffix(&control).filter(|_| !line.control.is_empty()) else {
+        return fit_label(&line.name, room, size).into_owned();
+    };
     let numbered = module
         .rsplit_once(' ')
         .filter(|(_, number)| !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit()));

@@ -77,7 +77,7 @@ fn a_press_is_one_step() {
         (scene.0, param!(ui::SCENE, "scene").index()),
     ]);
     let mut step = diff(&before, &after, &touched).unwrap();
-    step.mark_press();
+    step.mark_press(&before, scene, 1);
     parts.controller.ask_scene(scene, 1).unwrap();
     play(&mut parts, 0.5);
     let (half, letter) = values(&parts.controller, scene, target);
@@ -159,4 +159,36 @@ fn a_changed_list_is_a_step() {
     assert_eq!(c.graph().scenes(scene), Some(&SceneList::default()));
     run(&step, true, c);
     assert_eq!(c.graph().scenes(scene), Some(&list(target)));
+}
+
+/// A press on the scene that is there brings a changed control back. Undo of it
+/// ends the morph too, though the letter is the same before and after.
+#[test]
+fn undo_ends_a_morph_to_the_scene_that_is_there() {
+    let (mut parts, scene, target) = rig();
+    parts
+        .controller
+        .set(target, param!(math::CONSTANT, "value"), 0.6)
+        .unwrap();
+    play(&mut parts, 0.1);
+    let before = snap(&parts.controller);
+    let after = snap(&parts.controller).with_scene(parts.controller.graph(), scene, 0);
+    let touched = BTreeSet::from([(target.0, param!(math::CONSTANT, "value").index())]);
+    let mut step = diff(&before, &after, &touched).unwrap();
+    step.mark_press(&before, scene, 0);
+    parts.controller.ask_scene(scene, 0).unwrap();
+    play(&mut parts, 0.5);
+    let coming = |parts: &EngineParts| {
+        let key = kudelma_core::display!(ui::SCENE, "coming");
+        parts.controller.display(scene, key.index()).unwrap()
+    };
+    assert_eq!(coming(&parts), 1.0, "scene A comes");
+    run(&step, false, &mut parts.controller);
+    play(&mut parts, 0.02);
+    assert_eq!(coming(&parts), 0.0, "and nothing comes after undo");
+    play(&mut parts, 1.5);
+    assert_eq!(values(&parts.controller, scene, target), (0.6, 0.0));
+    run(&step, true, &mut parts.controller);
+    play(&mut parts, 0.02);
+    assert_eq!(values(&parts.controller, scene, target), (0.2, 0.0));
 }

@@ -186,3 +186,20 @@ fn a_letter_makes_room_for_the_dot() {
     assert!(left(Some(mark(0, 0.0)), Some(0.6)));
     assert!(!left(Some(mark(0, 0.4)), Some(0.6)), "no room between the marks");
 }
+
+/// The line of a missing module has no part of its own to keep. It is cut at
+/// its end when it is too long, and has no space before the cut mark.
+#[test]
+fn a_missing_module_is_cut_at_its_end() {
+    let line = SceneLine {
+        name: "A module that this version does not have".to_owned(),
+        control: String::new(),
+        tile: None,
+        track: SceneTrack::Missing,
+    };
+    let size = DARK.type_scale.body;
+    let cut = line_name(&line, 98.0, size);
+    assert!(cut.starts_with("A mod") && cut.ends_with('\u{2026}'), "{cut}");
+    assert!(text_width(&cut, size) <= 98.0, "{cut}");
+    assert_eq!(line_name(&line, 1000.0, size), line.name);
+}

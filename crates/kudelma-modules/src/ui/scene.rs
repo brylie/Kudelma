@@ -271,6 +271,8 @@ struct Scene {
     change: Option<Change>,
     /// True in a copy that shows what another Scene does.
     following: bool,
+    /// How much of its change the Scene that this copy follows has done.
+    followed: f32,
     /// Counts the arrivals, so a copy that follows fires with the first.
     arrivals: u32,
     /// Done fires at the next frame.
@@ -297,6 +299,7 @@ impl Scene {
             fresh: false,
             change: None,
             following: false,
+            followed: 0.0,
             arrivals: 0,
             done: false,
             next: EdgeDetector::new(),
@@ -372,6 +375,21 @@ impl Scene {
         }
     }
 
+    /// A jump in the song keeps the part that is done (rule 5). Both a grid
+    /// step and a block call this, because a jump on a grid point reaches the
+    /// step first.
+    fn keep_done(&mut self, transport: &TransportInfo) {
+        if transport.jumped()
+            && let Some(Change {
+                span: Span::Beats { from, length },
+                travel,
+                ..
+            }) = &mut self.change
+        {
+            *from = transport.position() - *travel * *length;
+        }
+    }
+
     /// Scene `to` is there.
     fn arrive(&mut self, to: usize) {
         if to != self.there {
@@ -406,6 +424,7 @@ impl Scene {
 impl SceneDriver for Scene {
     fn set_count(&mut self, count: usize) {
         self.following = false;
+        self.followed = 0.0;
         if count == self.count {
             return;
         }
@@ -458,6 +477,7 @@ impl SceneDriver for Scene {
     }
 
     fn step(&mut self, frame: u64, transport: &TransportInfo) -> SceneStep {
+        self.keep_done(transport);
         let mut step = SceneStep::default();
         if let Some(to) = self.waiting {
             self.fresh = false;
@@ -491,7 +511,7 @@ impl SceneDriver for Scene {
             there: self.there,
             before: self.before,
             coming: self.waiting.or(self.change.map(|change| change.to)),
-            travel: self.change.map_or(0.0, |change| change.travel as f32),
+            travel: self.change.map_or(self.followed, |change| change.travel as f32),
             arrivals: self.arrivals,
         }
     }
@@ -505,6 +525,7 @@ impl SceneDriver for Scene {
         self.asked = state.there;
         self.arrivals = state.arrivals;
         self.waiting = state.coming;
+        self.followed = state.travel;
         self.change = None;
     }
 }
@@ -512,16 +533,7 @@ impl SceneDriver for Scene {
 impl Module for Scene {
     fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let transport = ctx.transport();
-        // A jump in the song keeps the part that is done (rule 5).
-        if transport.jumped()
-            && let Some(Change {
-                span: Span::Beats { from, length },
-                travel,
-                ..
-            }) = &mut self.change
-        {
-            *from = transport.position() - *travel * *length;
-        }
+        self.keep_done(transport);
         let select_cabled = io.is_connected(SELECT_IN);
         if !select_cabled {
             self.step = None;

@@ -5,6 +5,15 @@ use super::{Pair, Snapshot, Step, sides};
 use kudelma_core::{Controller, Graph, KudelmaError, ModuleId, SceneList};
 use std::collections::{BTreeMap, BTreeSet};
 
+/// The letter of a Scene before and after a press on it.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Letter {
+    scene: ModuleId,
+    param: usize,
+    before: f32,
+    after: f32,
+}
+
 /// What each Scene of `graph` stores, less those of `transient` modules. One
 /// that is as it was when new is left out, so making its list and taking it
 /// back is no change.
@@ -52,6 +61,14 @@ pub(super) fn apply(step: &Step, forward: bool, controller: &mut Controller) -> 
             controller.set_scenes(ModuleId(id), want.clone().unwrap_or_default())?;
         }
     }
+    // Setting the letter ends the morph, also when it is the same letter: a
+    // press on the scene that is there brings the changed controls back.
+    if let Some(letter) = step.press
+        && controller.graph().node(letter.scene).is_some()
+    {
+        let value = if forward { letter.after } else { letter.before };
+        controller.set_param(letter.scene, letter.param, value)?;
+    }
     Ok(())
 }
 
@@ -95,9 +112,21 @@ impl Snapshot {
 }
 
 impl Step {
-    /// Makes this the step of a press on a Scene's letter.
-    pub fn mark_press(&mut self) {
-        self.press = true;
+    /// Makes this the step of a press on the letter of `to` in the Scene
+    /// `scene`, which was as in `before`.
+    pub fn mark_press(&mut self, before: &Snapshot, scene: ModuleId, to: usize) {
+        let Some(module) = before.modules.get(&scene.0) else {
+            return;
+        };
+        let param = module.descriptor.role.scene_param();
+        self.press = param.and_then(|param| {
+            Some(Letter {
+                scene,
+                param,
+                before: *module.params.get(param)?,
+                after: to as f32,
+            })
+        });
     }
 }
 

@@ -459,13 +459,18 @@ impl Edits {
     /// patch changed since [`Edits::begin`]. A gesture stays open: what it
     /// changes from here on becomes a step of its own.
     pub(crate) fn record(&mut self, name: Option<String>, now: impl FnOnce() -> Snapshot) {
-        self.record_step(name, now, |_| {});
+        self.record_step(name, now, |_, _| {});
     }
 
-    /// [`Edits::record`] for a press on a Scene's letter, whose values come
-    /// later: `now` is the patch as it will be.
-    pub(crate) fn record_scene_press(&mut self, name: String, now: impl FnOnce() -> Snapshot) {
-        self.record_step(Some(name), now, undo::Step::mark_press);
+    /// [`Edits::record`] for a press on the letter of `to` in the Scene
+    /// `scene`, whose values come later: `now` is the patch as it will be.
+    pub(crate) fn record_scene_press(
+        &mut self,
+        name: String,
+        (scene, to): (kudelma_core::ModuleId, usize),
+        now: impl FnOnce() -> Snapshot,
+    ) {
+        self.record_step(Some(name), now, |step, before| step.mark_press(before, scene, to));
     }
 
     /// Ends the recording, and lets `mark` change the step before it is kept.
@@ -473,7 +478,7 @@ impl Edits {
         &mut self,
         name: Option<String>,
         now: impl FnOnce() -> Snapshot,
-        mark: impl FnOnce(&mut undo::Step),
+        mark: impl FnOnce(&mut undo::Step, &Snapshot),
     ) {
         let Some(before) = self.pending.take() else {
             return;
@@ -483,7 +488,7 @@ impl Edits {
                 step.rename(name);
             }
             step.note_renamed(std::mem::take(&mut self.renamed));
-            mark(&mut step);
+            mark(&mut step, &before);
             self.history.push(step);
         }
         self.touched.clear();

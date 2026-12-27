@@ -544,3 +544,44 @@ fn the_copies_of_a_stack_follow_the_first() {
     assert_eq!(rig.shown(other_scene, letter), 1.0);
     assert_eq!(rig.last_extra, 0.75, "its output says the same");
 }
+
+/// A jump in the song on a grid frame keeps the part of the morph that is done
+/// (rule 5): the control goes on from where it was.
+#[test]
+fn a_jump_in_the_song_keeps_the_part_that_is_done() {
+    let mut rig = Rig::new();
+    rig.play(1024, 128);
+    rig.press(1);
+    let [before, ..] = rig.play(BAR * 3 - 1024, 128);
+    let half = *before.last().unwrap();
+    assert!((half - 0.5).abs() < 0.001, "{half}");
+    rig.parts.controller.reset_transport().unwrap();
+    let [after, ..] = rig.play(BAR * 2 + 128, 128);
+    assert!((after[0] - half).abs() < 0.001, "{} after {half}", after[0]);
+    assert!((after[BAR] - 0.65).abs() < 0.001, "{}", after[BAR]);
+    assert_eq!(after.last(), Some(&0.8));
+}
+
+/// The Scene of another copy says how far the change is, as copy 0 does, and
+/// nothing once it is over.
+#[test]
+fn a_copy_shows_how_far_the_change_is() {
+    let mut rig = Rig::new();
+    let scene = rig.scene;
+    let c = &mut rig.parts.controller;
+    let other = c.add_module(&ui::SCENE).unwrap();
+    let letter = param!(ui::SCENE, "scene").index();
+    c.set_midi_followers([((scene, letter), vec![(other, letter)])])
+        .unwrap();
+    c.commit().unwrap();
+    let travel = |rig: &Rig, id| {
+        let key = kudelma_core::display!(ui::SCENE, "travel");
+        rig.parts.controller.display(id, key.index()).unwrap()
+    };
+    rig.play(1024, 128);
+    rig.press(1);
+    rig.play(BAR * 3 - 1024, 128);
+    assert!((travel(&rig, other) - 0.5).abs() < 0.01, "{}", travel(&rig, other));
+    rig.play(BAR * 3, 128);
+    assert_eq!(travel(&rig, other), travel(&rig, scene));
+}

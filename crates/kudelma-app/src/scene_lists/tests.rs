@@ -422,3 +422,107 @@ fn the_story_works_with_the_keys_alone() {
     }
     assert_eq!(state(&ui, scene, target), (verse, 0.0));
 }
+
+/// In MIDI learn mode nothing on screen changes a value: a press on a letter
+/// changes no scene, and the keys still move over the list (midi-learn.md).
+#[test]
+fn a_letter_does_nothing_in_learn_mode() {
+    let (mut ui, scene, target) = with_scene();
+    ui.send(Message::Learn(crate::learn::Message::Toggle));
+    let before = steps(&ui);
+    press(&mut ui, scene, ScenePart::Letter(0));
+    play(&mut ui, 8);
+    assert_eq!((state(&ui, scene, target), steps(&ui)), ((0.8, 1.0), before));
+    ui.send(Message::Learn(crate::learn::Message::Toggle));
+    press(&mut ui, scene, ScenePart::Letter(0));
+    play(&mut ui, 8);
+    assert_eq!(state(&ui, scene, target), (0.2, 0.0));
+}
+
+/// The words for a change say the line it starts on, and never promise that it
+/// is over before then.
+#[test]
+fn the_words_say_when_a_change_starts() {
+    let (mut ui, scene, _) = with_scene();
+    let mut say = |running: bool, start_at: f32, morph: f32| {
+        let c = &mut ui.app_mut().session.controller;
+        c.set_running(running).unwrap();
+        let scene_id = ModuleId(scene);
+        c.set(scene_id, param!(SCENE, "start_at"), start_at).unwrap();
+        c.set(scene_id, param!(SCENE, "unit"), 1.0).unwrap();
+        c.set(scene_id, param!(SCENE, "morph"), morph).unwrap();
+        play(&mut ui, 4);
+        press(&mut ui, scene, ScenePart::Letter(0));
+        ui.app().alerts.status().to_string()
+    };
+    let quantised = say(true, 2.0, 1.0);
+    assert!(quantised.ends_with(" in 1 bar, from the next bar"), "{quantised}");
+    let cut = say(true, 1.0, 0.0);
+    assert!(cut.ends_with(": starts at the next beat"), "{cut}");
+    let now = say(true, 0.0, 1.0);
+    assert!(now.ends_with(" in 1 bar"), "{now}");
+    let still = say(false, 2.0, 1.0);
+    assert!(!still.contains("bar"), "{still}");
+}
+
+/// When the engine takes no letter, the list stays as it was too.
+#[test]
+fn a_removed_scene_comes_back_when_the_letter_fails() {
+    let (mut ui, scene, _) = with_scene();
+    play(&mut ui, 4);
+    let before = shown(&ui, scene).still.names.clone();
+    while ui.app_mut().session.controller.set_running(false).is_ok() {}
+    ui.send(Message::SceneMenu {
+        tile: scene,
+        scene: 1,
+        item: MenuPick::Remove,
+    });
+    let graph = ui.app().session.controller.graph();
+    let list = graph.scenes(ModuleId(scene)).unwrap();
+    assert_eq!((list.count(), &list.names[1]), (2, &before[1]));
+}
+
+/// Store after a change that the app has not heard of yet stores in the scene
+/// that is there now.
+#[test]
+fn store_goes_to_the_scene_that_arrived() {
+    let (mut ui, scene, target) = with_scene();
+    play(&mut ui, 4);
+    ui.app_mut().session.controller.ask_scene(ModuleId(scene), 0).unwrap();
+    ui.app_mut().process(8 * 128);
+    press(&mut ui, scene, ScenePart::Store);
+    let graph = ui.app().session.controller.graph();
+    let values = &graph.scenes(ModuleId(scene)).unwrap().controls[0].values;
+    assert_eq!(values[..], [0.2.into(), 0.8.into()], "{target}");
+}
+
+/// A screen reader's Click presses a part of the row, and does nothing on Store
+/// while a scene comes.
+#[test]
+fn a_screen_reader_presses_the_parts() {
+    let (mut ui, scene, target) = with_scene();
+    play(&mut ui, 4);
+    ui.centre_on(scene);
+    let click = |ui: &mut Ui, part: ScenePart| {
+        let (lane, step) = shown(ui, scene).cell(part).expect("a cell");
+        let ids = ui.app().a11y_widget_ids(&ui.app().ui_snapshot());
+        let widget = ids.get(scene, LIST).expect("the list's ID");
+        let kind = &ids.detail(scene, LIST).expect("the list").kind;
+        let id = crate::a11y::tree::piece_id(widget, kind, Piece::Cell { lane, step });
+        ui.a11y_action(&id, accesskit::Action::Click);
+        play(ui, 8);
+    };
+    let before = steps(&ui);
+    click(&mut ui, ScenePart::Letter(0));
+    assert_eq!((state(&ui, scene, target), steps(&ui)), ((0.2, 0.0), before + 1));
+    // Ten seconds, so that the scene still comes.
+    let c = &mut ui.app_mut().session.controller;
+    c.set(ModuleId(scene), param!(SCENE, "unit"), 2.0).unwrap();
+    c.set(ModuleId(scene), param!(SCENE, "morph"), 10.0).unwrap();
+    play(&mut ui, 4);
+    click(&mut ui, ScenePart::Letter(1));
+    assert!(!shown(&ui, scene).enabled(ScenePart::Store));
+    let before = steps(&ui);
+    click(&mut ui, ScenePart::Store);
+    assert_eq!(steps(&ui), before, "Store waits for the scene");
+}

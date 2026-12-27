@@ -9,6 +9,7 @@ use crate::scene_lists::tests::with_scene;
 use crate::ui_test::Ui;
 use kudelma_core::{ModuleId, SavedValue, param};
 use kudelma_modules::{math::CONSTANT, transport::TRANSPORT, ui::SCENE};
+use kudelma_ui_core::{Key, Modifiers};
 
 /// Selects `module` alone.
 fn select(ui: &mut Ui, module: u32) {
@@ -144,4 +145,20 @@ fn a_full_scene_says_so() {
     add(&mut ui, &more[63..]);
     assert_eq!(held(&ui, scene), 64);
     assert!(ui.app().alerts.status().contains(super::FULL));
+}
+
+/// After the last × of a Scene the focus goes back to the canvas, and never to
+/// the empty group.
+#[test]
+fn the_focus_never_goes_to_an_empty_group() {
+    let (mut ui, scene, _) = with_scene();
+    select(&mut ui, scene);
+    let line = rows(&ui)[0].held[0].clone();
+    let remove = remove_id(scene, scene, &line);
+    ui.a11y_action(&remove, accesskit::Action::Focus);
+    assert_eq!(ui.app().focus, Some(remove));
+    ui.tap(Key::Enter, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_eq!(held(&ui, scene), 0);
+    assert_eq!(ui.app().focus, Some(crate::canvas::canvas_id()));
 }

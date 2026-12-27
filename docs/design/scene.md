@@ -45,8 +45,9 @@ A Scene sets the same values that a hand on the knobs sets. So the knobs move, t
 - **An orange dot on the letter, and the word "changed",** say that a control differs from what is stored.
 - **The bottom row:** Start at, Morph as a number box, and its unit. *Why this order:* it is the order in time, first when the morph begins and then how long it takes. *Why a number:* the player must see how long the change will take before the press, and "4" beside "Bars" reads as "4 Bars". A whole number has no decimals, and any other has one ([control ranges](control-ranges.md#showing-the-value)). The arrow keys go by 1, and with Shift by 0.1.
 - **Names.** A scene is called "Scene A", by its letter, until the player names it, from the letter's menu. The menu also has Copy scene, Paste scene, and Remove scene.
-- **Spoken:** "Scene. Quiet verse, A of 2, 5 controls." A change that is asked for is spoken once: "Loud chorus in 4 bars". The arrival is silent, so speech does not cover the music.
+- **Spoken:** "Scene. Quiet verse, A of 2, 5 controls." A change that is asked for is spoken once: "Loud chorus in 4 bars, from the next bar". A cut is "Loud chorus: starts at the next bar". The arrival is silent, so speech does not cover the music.
 - **Keys:** Left and Right move between the letters and start nothing. Enter or Space starts the scene. *Why:* moving through the letters must not change the sound.
+- **In MIDI learn mode a press on a letter does nothing.** *Why:* in that mode nothing on screen changes a value ([MIDI learn](midi-learn.md)).
 
 ## Choosing the controls
 

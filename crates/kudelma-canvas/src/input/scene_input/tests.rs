@@ -276,3 +276,42 @@ fn the_ring_has_the_focus_colour() {
         );
     }
 }
+
+/// The wheel takes the keys off a line only when that line scrolls away, and
+/// only in the list that has them.
+#[test]
+fn the_wheel_keeps_a_line_that_still_shows() {
+    // A second tile with a list, to the right of the first.
+    let first = scene().modules()[0].clone();
+    let mut second = first.clone();
+    second.id = AT.0 + 1;
+    second.position.x += 2000.0;
+    let scene = Scene::new(vec![first, second], Vec::new());
+    let mut values = values(value(7));
+    values.set(
+        AT.0 + 1,
+        AT.1,
+        WidgetValue {
+            scenes: Some(value(7)),
+            ..WidgetValue::default()
+        },
+    );
+    let down = Event::Pointer(PointerEvent::Scrolled(ScrollDelta::Lines { x: 0.0, y: -1.0 }));
+    for (line, other, kept) in [(3, false, true), (0, false, false), (0, true, true)] {
+        // Only the selected tile can have the keys.
+        let module = if other { AT.0 + 1 } else { AT.0 };
+        let selected = BTreeSet::from([module]);
+        let canvas = CanvasModel::new(&scene, &selected).values(&values);
+        let over = centre(&canvas, ScenePart::Line(1));
+        let mut state = state();
+        state.modifiers.shift = true;
+        state.focus.set(module, AT.1, true);
+        state.focus.set_grid_cell(Some(GridFocus {
+            lane: LINES,
+            step: line,
+            grab: false,
+        }));
+        assert_eq!(send(&canvas, &mut state, &down, Some(over)), [SceneAction::Scroll(1)]);
+        assert_eq!(state.focus.grid_cell().is_some(), kept, "line {line}, other {other}");
+    }
+}

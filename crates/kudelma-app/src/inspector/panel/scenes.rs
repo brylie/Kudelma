@@ -42,6 +42,7 @@ fn part(row: &SceneRows, looks: Looks) -> Element {
     for held in &row.held {
         let line = Element::row([
             Element::text(held.label.clone(), style::BODY_TEXT)
+                .cut_middle()
                 .colour(looks.text)
                 .width(Length::FILL),
             crate::sidebar::remove_button("remove", format!("Remove {} from Scene", held.label)),

@@ -110,7 +110,13 @@ impl CanvasModel<'_> {
                 SceneTrack::Missing => write(MISSING, body, track, Align::Center, dim),
             }
             if let Some(live) = value.live.get(line).filter(|_| !missing) {
-                write(&live.text, body, right, Align::Right, ink);
+                write(
+                    &fit_label(&live.text, right.width, body),
+                    body,
+                    right,
+                    Align::Right,
+                    ink,
+                );
             }
         }
     }

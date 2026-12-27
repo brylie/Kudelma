@@ -223,7 +223,8 @@ fn value(
     first: usize,
 ) -> SceneListValue {
     let graph = controller.graph();
-    let list = graph.scenes(id).cloned().unwrap_or_default();
+    let new = SceneList::default();
+    let list = graph.scenes(id).unwrap_or(&new);
     let now = now(controller, id, node, list.count());
     // While a scene comes, the marks are of the way it goes. At rest they are
     // of the way it came.
@@ -259,12 +260,12 @@ fn value(
     SceneListValue {
         still: Arc::new(SceneListStill {
             lines,
-            names: (0..list.count()).map(|scene| scene_name(&list, scene)).collect(),
+            names: (0..list.count()).map(|scene| scene_name(list, scene)).collect(),
             there: now.there,
             coming: now.coming,
         }),
         live,
-        name: scene_name(&list, now.coming.unwrap_or(now.there)),
+        name: scene_name(list, now.coming.unwrap_or(now.there)),
         when: when(node, now),
         // During a change every control differs, which says nothing.
         changed: changed && now.coming.is_none(),
@@ -355,6 +356,8 @@ impl App {
                 self.fill_scene_lists();
             }
             SceneAction::Rename { scene, name } => self.rename_scene(tile, scene, name),
+            // In learn mode nothing on screen changes a value (midi-learn.md).
+            SceneAction::Press(ScenePart::Letter(_)) if self.session.learn.is_on() => {}
             SceneAction::Press(ScenePart::Letter(scene)) => self.press_scene(tile, scene),
             SceneAction::Press(ScenePart::Add) => self.add_scene(tile),
             SceneAction::Press(ScenePart::Store) => self.store_scene(tile),
@@ -408,11 +411,23 @@ impl App {
             travel: f32::MIN_POSITIVE,
         };
         let controller = &self.session.controller;
-        // Beats and bars do not pass while the transport stands.
-        let stands = !crate::transport_running(controller).unwrap_or(controller.transport().running)
-            && node.params[param!(SCENE, "unit").index()].round() < 2.0;
-        let cut = stands || node.params[param!(SCENE, "morph").index()] <= 0.0;
-        let when = if cut { String::new() } else { when(node, start) };
+        let value = |key: kudelma_core::ParamKey| node.params[key.index()];
+        // Beats and bars do not pass while the transport stands, and no line
+        // comes to wait for.
+        let runs = crate::transport_running(controller).unwrap_or(controller.transport().running);
+        let cut = (!runs && value(param!(SCENE, "unit")).round() < 2.0) || value(param!(SCENE, "morph")) <= 0.0;
+        let line = match value(param!(SCENE, "start_at")).round() as i32 {
+            _ if !runs => None,
+            0 => None,
+            1 => Some("the next beat"),
+            _ => Some("the next bar"),
+        };
+        let when = match (cut, line) {
+            (true, None) => String::new(),
+            (true, Some(line)) => format!(": starts at {line}"),
+            (false, None) => when(node, start),
+            (false, Some(line)) => format!("{}, from {line}", when(node, start)),
+        };
         self.alerts.announce(format!("{name}{when}"));
     }
 
@@ -431,6 +446,7 @@ impl App {
         let Some((id, mut list)) = self.stored_scenes(tile) else {
             return false;
         };
+        let before = list.clone();
         change(&self.session.controller, &mut list);
         let mut done = false;
         self.edit(|app| {
@@ -440,6 +456,13 @@ impl App {
                 let own = param!(SCENE, "scene").index();
                 app.session.edits.touch(id.0, own);
                 set = app.session.controller.set_param(id, own, letter as f32).map(|_| ());
+                // The engine never heard of the new list, so the patch must
+                // not keep it.
+                if set.is_err()
+                    && let Err(error) = app.session.controller.set_scenes(id, before)
+                {
+                    app.alerts.warn(error.to_string());
+                }
             }
             match set {
                 Ok(()) => {
@@ -620,11 +643,22 @@ impl App {
 
     /// The scene that is there and the list, or `None` while a scene comes:
     /// the values are then half way.
-    fn scene_at_rest(&self, tile: u32) -> Option<(usize, SceneList)> {
+    ///
+    /// It asks whether one comes before it copies what the engine set. So when
+    /// none comes, the patch already has the letter that arrived.
+    fn scene_at_rest(&mut self, tile: u32) -> Option<(usize, SceneList)> {
         let (id, list) = self.stored_scenes(tile)?;
-        let node = self.session.controller.graph().node(id)?;
-        let now = now(&self.session.controller, id, node, list.count());
-        now.coming.is_none().then_some((now.there, list))
+        let read = |app: &Self| {
+            let node = app.session.controller.graph().node(id)?;
+            Some(now(&app.session.controller, id, node, list.count()))
+        };
+        if read(self)?.coming.is_some() {
+            return None;
+        }
+        self.close_slider_gesture();
+        self.sync_midi_values();
+        let there = read(self)?.there;
+        Some((there, list))
     }
 }
 

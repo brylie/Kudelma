@@ -284,7 +284,7 @@ impl App {
             &self.session.positions,
             &self.session.sizes,
         );
-        self.session.edits.record_scene_press(name, || {
+        self.session.edits.record_scene_press(name, (id, scene), || {
             undo::Snapshot::take_full(controller, hierarchy, level, positions, sizes).with_scene(
                 controller.graph(),
                 id,

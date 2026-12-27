@@ -278,8 +278,11 @@ impl CanvasModel<'_> {
         let first = value.shown().start;
         let next = first.saturating_add_signed(steps as isize).min(value.last_first());
         if next != first {
-            // The keys leave a line that scrolls away.
-            if state.focus.grid_cell().is_some_and(|cell| cell.lane == LINES) {
+            // The keys leave a line of this list that scrolls away.
+            let shows = next..next + SCENE_LINES;
+            let own = state.focus.control() == Some((module, widget));
+            let cell = state.focus.grid_cell().filter(|_| own);
+            if cell.is_some_and(|cell| cell.lane == LINES && !shows.contains(&cell.step)) {
                 state.focus.set_grid_cell(None);
             }
             self.scroll_scene_lines((module, widget), next, out);
