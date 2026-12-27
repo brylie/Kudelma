@@ -1090,7 +1090,6 @@ impl Message {
                     | CanvasEvent::AssignCancel
                     | CanvasEvent::ExposeCancel { .. }
             ),
-            // And so do the drags in the dock.
             Self::Dock(message) => message.ends_a_gesture(),
             // A close asks over the browser, and Cancel returns to it: rows
             // read meanwhile must not go missing.
