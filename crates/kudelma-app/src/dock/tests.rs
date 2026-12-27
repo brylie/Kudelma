@@ -203,6 +203,29 @@ fn the_edge_changes_the_height() {
     assert_eq!(ui.box_of(&dock_id()).height, crate::style::DOCK.min_height);
 }
 
+/// Home and End on the edge give the least and the greatest height, a screen
+/// reader's steps move it by a row, and Escape goes to the patch.
+#[test]
+fn the_edge_has_every_key_of_a_splitter() {
+    let mut ui = opened(vec![note(0.0, 0.0, 1.0)]);
+    let (least, most) = ui.app().dock_range();
+    ui.focus(&edge_id());
+    for (key, height) in [(Key::End, most), (Key::Home, least)] {
+        let _ = ui.tap(key, Modifiers::NONE);
+        let _ = ui.redraw();
+        assert_eq!(ui.app().dock_height(), Some(height.round()), "{key:?}");
+    }
+    for (action, rows) in [(accesskit::Action::Increment, 1.0), (accesskit::Action::Decrement, 0.0)] {
+        ui.a11y_action(&edge_id(), action);
+        let _ = ui.redraw();
+        let height = least + rows * crate::style::DOCK.row;
+        assert_eq!(ui.app().dock_height(), Some(height.round()), "{action:?}");
+    }
+    let _ = ui.tap(Key::Escape, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert!(ui.app().canvas_has_focus() && ui.app().dock_open());
+}
+
 /// The app keeps the height and Snap: they are in the preferences file, in the next
 /// patch, and after a restart. A patch opens with the dock closed, and neither one
 /// marks it as changed.
@@ -457,6 +480,33 @@ fn the_keys_that_opened_it_close_it() {
     enter(&mut ui);
     assert!(!ui.app().dock_open());
     assert!(ui.app().canvas_has_focus());
+}
+
+/// They close it from every part of it, and keep what is typed in a field.
+#[test]
+fn the_keys_close_it_from_every_part() {
+    let stops = opened(vec![note(0.0, 0.0, 1.0)]).app().dock_stops();
+    assert!(stops.len() > 8, "the fields are among them: {stops:?}");
+    for stop in stops {
+        let mut ui = opened(vec![note(0.0, 0.0, 1.0)]);
+        ui.focus(&stop);
+        let _ = ui.tap(Key::Enter, Modifiers::platform_shortcut());
+        let _ = ui.redraw();
+        assert!(!ui.app().dock_open(), "from {stop:?}");
+        assert!(ui.app().canvas_has_focus(), "from {stop:?}");
+    }
+    let mut ui = opened(vec![note(0.0, 0.0, 1.0)]);
+    ui.focus(&Field::Velocity.id());
+    let _ = ui.tap(Key::Enter, Modifiers::NONE);
+    let _ = ui.redraw();
+    let _ = ui.typewrite("20");
+    let _ = ui.tap(Key::Enter, Modifiers::platform_shortcut());
+    let _ = ui.redraw();
+    assert!(!ui.app().dock_open(), "from a field that is typed in");
+    assert!(
+        (notes_of(&ui, 1)[0].velocity - 0.2).abs() < 1e-4,
+        "what was typed stays"
+    );
 }
 
 /// A screen reader's Click presses Close, as the pointer does.

@@ -918,8 +918,8 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
     ),
     behaviour(
         "crates/kudelma-app/src/dock/notes/pointer.rs",
-        "WHEEL_ZOOM",
-        "how much a step of the wheel zooms: a gesture",
+        "ZOOM",
+        "how much a step of the wheel, or a zoom key, zooms: a gesture",
     ),
     behaviour(
         "crates/kudelma-app/src/dock/notes/pointer.rs",

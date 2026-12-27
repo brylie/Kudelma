@@ -64,3 +64,27 @@ fn a_screen_reader_reaches_a_note() {
         assert_eq!(ui.app().session.dock.notes.at, Some(1), "{action:?}");
     }
 }
+
+/// Each chord names its own notes only, also for notes that are stored in
+/// another order than they play.
+#[test]
+fn each_chord_names_its_own_notes() {
+    let mut ui = opened(vec![
+        note(7.0, 2.0, 1.0),
+        note(0.0, 0.0, 1.0),
+        note(4.0, 2.0, 1.0),
+        note(9.0, 4.0, 1.0),
+        note(5.0, 0.0, 1.0),
+    ]);
+    let tree = ui.a11y_tree();
+    let ends = |at: u64| {
+        let node = tree.node_by_id(&editor_id().with("note").with(at));
+        let name = node.name().unwrap().to_string();
+        name.split_once(" Starts with ").map(|(_, with)| with.to_string())
+    };
+    let with: Vec<_> = (0..5).map(ends).collect();
+    assert_eq!(
+        with.iter().map(Option::as_deref).collect::<Vec<_>>(),
+        [Some("E4."), Some("F4."), Some("G4."), None, Some("C4.")]
+    );
+}

@@ -504,6 +504,10 @@ fn shown_numbers_take_the_true_minus_sign() {
     assert_eq!(near_note_text(-0.12 / 120.0), "C4 \u{2212}12¢");
     assert_eq!(format::read_note_name("C\u{2212}1"), Some(-60.0));
     assert_eq!(format::read_note_name("C-1"), Some(-60.0));
+    // An octave past what a number holds is no note, as any other bad name.
+    for wrong in ["c999999999", "c-999999999", "c2147483647", "H4", "c"] {
+        assert_eq!(format::read_note_name(wrong), None, "{wrong}");
+    }
     assert_eq!(crate::seconds_text(-0.0124, None), "\u{2212}12.4 ms");
     let range = DisplayRange {
         min: -1.0,

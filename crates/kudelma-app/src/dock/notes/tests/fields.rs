@@ -8,14 +8,14 @@ use kudelma_ui_core::{Key, Modifiers};
 use std::time::Duration;
 
 /// Presses and lets go of a key.
-fn tap(ui: &mut Ui, key: Key, modifiers: Modifiers) {
+pub(super) fn tap(ui: &mut Ui, key: Key, modifiers: Modifiers) {
     let _ = ui.tap(key, modifiers);
     let _ = ui.hold(Modifiers::NONE);
     let _ = ui.redraw();
 }
 
 /// Goes from the notes to `field` with Tab.
-fn go_to(ui: &mut Ui, field: Field) {
+pub(super) fn go_to(ui: &mut Ui, field: Field) {
     for _ in 0..8 {
         if ui.app().focus.as_ref() == Some(&field.id()) {
             return;

@@ -61,6 +61,8 @@ Use it to play a melody, a bass line, or chords while your hands do something el
 
 **Try this:** patch a [Phase Span](core.phase.span.md) of 4 bars into **Phase**. The two-bar phrase now takes four bars, and every note keeps its pitch.
 
+**Write your own phrase:** double-click the picture, or select the tile and press Ctrl+Enter (Cmd+Return on a Mac). The notes open under the patch. Click to draw a note, drag it to move it, and double-click it to remove it. With the keys, `+` adds a note, and Enter takes hold of it for the arrows to move. Ctrl+`=` and Ctrl+`-` (Cmd on a Mac) zoom in time.
+
 ## Example patch
 
 The phrase of a new Note Cycle on a soft saw, round and round.

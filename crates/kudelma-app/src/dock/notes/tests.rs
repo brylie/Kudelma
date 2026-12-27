@@ -12,6 +12,7 @@ use kudelma_ui_core::{Key, Modifiers, Point, PointerEvent, ScrollDelta};
 use std::time::Duration;
 
 mod fields;
+mod follow;
 mod keys;
 mod words;
 

@@ -4,7 +4,7 @@
 
 use super::layout::{HIGHEST, LOWEST};
 use super::{Message, Phrase, SEMITONES, View, edits};
-use crate::dock::{Message as DockMessage, dock_id};
+use crate::dock::{Message as DockMessage, TITLE_KEYS, dock_id, editor_id};
 use crate::style;
 use crate::{App, Message as AppMessage};
 use kudelma_canvas::{DraftSubmit, TypedDraft};
@@ -294,7 +294,9 @@ pub(crate) fn element(model: &Model) -> Element {
         let above = style::select().padding_y;
         let typed =
             Element::field(typed.clone(), text, style::CARET_MARGIN).placeholder(model.text.clone(), style::TEXT_DIM);
-        let typed = well(typed, above).access(Access::new(Role::TextInput, field.name()));
+        let typed = well(typed, above)
+            .takes_first([Key::Enter])
+            .access(Access::new(Role::TextInput, field.name()));
         return if *valid {
             typed
         } else {
@@ -328,9 +330,9 @@ pub(crate) fn element(model: &Model) -> Element {
     .access(access);
     if field == Field::Loop {
         // In the title bar those two go along it. Up and Down change the value.
-        element.takes_first([Key::Left, Key::Right])
+        element.takes_first(TITLE_KEYS)
     } else {
-        element
+        element.takes_first([Key::Enter])
     }
 }
 
@@ -540,6 +542,32 @@ impl App {
         if let Some((field, _)) = self.session.dock.notes.draft.take() {
             self.alerts
                 .warn(format!("{} was not changed. {}", field.name(), field.wrong()));
+        }
+    }
+
+    /// Sets what is typed in a field before another edit of the notes, or says
+    /// why it cannot: the focus may be on its way out of the field still.
+    pub(in crate::dock) fn settle_draft(&mut self) {
+        self.fields_focus_moved(None);
+    }
+
+    /// Drops what is typed for notes that are gone, and says so. The focus goes
+    /// from their fields, which are gone too, to the notes.
+    pub(super) fn leave_note_fields(&mut self) {
+        let typed = self
+            .session
+            .dock
+            .notes
+            .draft
+            .take_if(|(field, _)| *field != Field::Loop);
+        if let Some((field, _)) = typed {
+            let name = field.name();
+            self.alerts
+                .warn(format!("{name} was not changed. Its note is not there any more."));
+        }
+        let focus = self.focus.as_ref();
+        if focus.is_some_and(|focus| Field::OF_NOTES.iter().any(|field| field.id() == *focus)) {
+            self.effect(Effects::focus(editor_id()));
         }
     }
 

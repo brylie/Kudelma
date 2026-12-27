@@ -1,11 +1,11 @@
 //! The note editor's pointer (note-editor.md, With a pointer). Every edit of a
-//! drag is worked out from the notes as the press found them, so a drag that
+//! drag is worked out from the notes as its first move found them, so a drag that
 //! comes back undoes itself.
 
 use super::layout::Layout;
 use super::{Message, Phrase, edits, send};
 use crate::{App, style};
-use kudelma_core::Note;
+use kudelma_core::{Note, Notes};
 use kudelma_ui::{CustomEvent, Moment, Out, Used};
 use kudelma_ui_core::{Cursor, Key, KeyEvent, Point, PointerButton, PointerEvent, ScrollDelta};
 use std::collections::BTreeSet;
@@ -18,8 +18,8 @@ const DOUBLE_CLICK: Duration = Duration::from_millis(400);
 const WHEEL_ROWS: f32 = 3.0;
 /// The share of the time in view that one step of a wheel scrolls.
 const WHEEL_TIME: f32 = 0.125;
-/// How much one step of a wheel zooms.
-const WHEEL_ZOOM: f32 = 1.2;
+/// How much one step of a wheel, or a zoom key, zooms.
+pub(super) const ZOOM: f32 = 1.2;
 /// How much a pixel of a touch pad zooms.
 const PAD_ZOOM: f32 = 0.01;
 
@@ -28,12 +28,12 @@ const PAD_ZOOM: f32 = 0.01;
 enum Doing {
     /// Draws a new note, the last in the list, from its cell.
     Draw,
-    /// Moves the selected notes by this one.
-    Move(usize),
-    /// Changes how long they are by this one's end.
-    Resize(usize),
-    /// Changes their velocities by this one's bar.
-    Velocity(usize),
+    /// Moves the selected notes by the pressed one.
+    Move,
+    /// Changes how long they are by the pressed one's end.
+    Resize,
+    /// Changes their velocities by the pressed one's bar.
+    Velocity,
     /// Draws a straight line of velocities.
     Ramp,
     /// Moves the end of the loop. It has this many bars now, and had the
@@ -47,14 +47,24 @@ struct Drag {
     doing: Doing,
     /// Where it began.
     start: Point,
-    /// The notes the press found, with the one it drew.
-    found: Vec<Note>,
-    /// The notes it changes.
-    chosen: BTreeSet<usize>,
-    /// It has gone far enough to be a drag.
-    moved: bool,
+    /// What its edits are worked out from, once it has gone far enough to be a
+    /// drag.
+    found: Option<Found>,
     /// It has made an edit, so its undo step is open.
     edited: bool,
+}
+
+/// The phrase as the first move of a drag finds it, and not as the press did:
+/// a value that is typed in a number field is set when the press takes the
+/// focus from it.
+#[derive(Debug, Clone)]
+struct Found {
+    /// The notes, with the one the press drew.
+    notes: Vec<Note>,
+    /// The note that was pressed or drawn. A line of velocities has none.
+    note: Option<usize>,
+    /// The notes it changes.
+    chosen: BTreeSet<usize>,
     /// The last notes it sent.
     sent: Vec<Note>,
 }
@@ -151,9 +161,9 @@ impl Pointer {
     pub(super) fn cursor(&self, app: &App, moment: &Moment) -> Cursor {
         if let Some(drag) = &self.drag {
             return match drag.doing {
-                Doing::Move(_) => Cursor::Grabbing,
-                Doing::Draw | Doing::Resize(_) | Doing::End(..) => Cursor::ResizeHorizontal,
-                Doing::Velocity(_) | Doing::Ramp => Cursor::ResizeVertical,
+                Doing::Move => Cursor::Grabbing,
+                Doing::Draw | Doing::Resize | Doing::End(..) => Cursor::ResizeHorizontal,
+                Doing::Velocity | Doing::Ramp => Cursor::ResizeVertical,
             };
         }
         let (Some(phrase), Some(at)) = (app.phrase(), moment.pointer) else {
@@ -228,12 +238,7 @@ impl Pointer {
         let selected = &app.session.dock.notes.selected;
         if under(phrase, layout, at).is_none() && at_end(phrase, layout, at) {
             self.clicked = None;
-            self.drag = Some(Drag::new(
-                Doing::End(phrase.bars, phrase.bars),
-                at,
-                phrase,
-                BTreeSet::new(),
-            ));
+            self.drag = Some(Drag::new(Doing::End(phrase.bars, phrase.bars), at));
             return Used::Capture;
         }
         if layout.below.contains(at) {
@@ -243,10 +248,9 @@ impl Pointer {
             return Used::Yes;
         }
         send(out, Message::Below(false));
-        let mut found = phrase.notes().to_vec();
         let hit = under(phrase, layout, at);
         let before = self.clicked.take();
-        let (doing, chosen) = match hit {
+        let doing = match hit {
             Some((note, _)) if moment.modifiers.shift => {
                 let mut notes = selected.clone();
                 if !notes.remove(&note) {
@@ -272,21 +276,15 @@ impl Pointer {
             }
             Some((note, end)) => {
                 self.clicked = Some((note, moment.now));
-                let chosen = if selected.contains(&note) {
-                    selected.clone()
-                } else {
-                    BTreeSet::from([note])
-                };
-                let notes = chosen.clone();
                 send(
                     out,
                     Message::Select {
-                        notes,
+                        notes: with(selected, note),
                         at: Some(note),
                         hear: true,
                     },
                 );
-                (if end { Doing::Resize(note) } else { Doing::Move(note) }, chosen)
+                if end { Doing::Resize } else { Doing::Move }
             }
             // Shift on an empty place is for a box of notes.
             None if moment.modifiers.shift => return Used::Yes,
@@ -295,18 +293,19 @@ impl Pointer {
                 let time = layout.time(at.x).max(0.0);
                 let start = step.map_or(time, |step| (time / step + 1e-4).floor() * step);
                 let length = step.unwrap_or(phrase.beat());
-                found.push(edits::drawn(layout.semitone(at.y).round(), start, length));
-                (Doing::Draw, BTreeSet::from([found.len() - 1]))
+                let note = edits::drawn(layout.semitone(at.y).round(), start, length);
+                send(out, Message::Draw(note));
+                // A full phrase says so, and there is nothing to drag.
+                if phrase.notes().len() >= Notes::MAX_NOTES {
+                    return Used::Yes;
+                }
+                Doing::Draw
             }
         };
-        let mut drag = Drag {
-            found: found.clone(),
-            ..Drag::new(doing, at, phrase, chosen)
-        };
-        if doing == Doing::Draw {
-            drag.send(found, out);
-        }
-        self.drag = Some(drag);
+        self.drag = Some(Drag {
+            edited: doing == Doing::Draw,
+            ..Drag::new(doing, at)
+        });
         Used::Capture
     }
 
@@ -323,28 +322,22 @@ impl Pointer {
     ) -> Used {
         self.clicked = None;
         send(out, Message::Below(true));
-        let (doing, chosen) = if moment.modifiers.alt {
-            (Doing::Ramp, selected.clone())
+        let doing = if moment.modifiers.alt {
+            Doing::Ramp
         } else if let Some(note) = bar_under(phrase, layout, at) {
-            let chosen = if selected.contains(&note) {
-                selected.clone()
-            } else {
-                BTreeSet::from([note])
-            };
-            let notes = chosen.clone();
             send(
                 out,
                 Message::Select {
-                    notes,
+                    notes: with(selected, note),
                     at: Some(note),
                     hear: false,
                 },
             );
-            (Doing::Velocity(note), chosen)
+            Doing::Velocity
         } else {
             return Used::Yes;
         };
-        self.drag = Some(Drag::new(doing, at, phrase, chosen));
+        self.drag = Some(Drag::new(doing, at));
         Used::Capture
     }
 
@@ -359,27 +352,38 @@ impl Pointer {
         out: &mut Out<'_, crate::Message>,
     ) {
         let Some(drag) = &mut self.drag else { return };
-        drag.moved |= at.distance(drag.start) > style::DOCK.still;
-        if !drag.moved {
-            return;
+        if drag.found.is_none() {
+            if at.distance(drag.start) <= style::DOCK.still {
+                return;
+            }
+            drag.found = Some(Found::now(app, phrase));
+            self.clicked = None;
         }
-        self.clicked = None;
         let step = step(app, phrase, moment);
         let snapped = |time: f32| step.map_or(time, |step| (time / step).round() * step);
         let time = layout.time(at.x) - layout.time(drag.start.x);
-        let next = match drag.doing {
-            Doing::Draw => {
-                let last = drag.found.len() - 1;
-                let start = drag.found[last].start;
+        if let Doing::End(now, was) = drag.doing {
+            let bars = (layout.time(at.x) / phrase.bar()).round().max(1.0) as u32;
+            if bars != now {
+                drag.doing = Doing::End(bars, was);
+                let first = !std::mem::replace(&mut drag.edited, true);
+                send(out, Message::Bars { bars, first });
+            }
+            return;
+        }
+        let Some(found) = &mut drag.found else { return };
+        // The pressed note. When a change from outside took it, nothing moves.
+        let pressed = found.note.and_then(|note| Some((note, *found.notes.get(note)?)));
+        let next = match (drag.doing, pressed) {
+            (Doing::Draw, Some((last, Note { start, .. }))) => {
                 // The cell under the pointer is part of the note.
                 let end = layout.time(at.x);
                 let end = step.map_or(end, |step| (end / step - 1e-4).ceil() * step);
-                let mut notes = drag.found.clone();
+                let mut notes = found.notes.clone();
                 notes[last].length = (end - start).max(step.unwrap_or(edits::SHORTEST));
                 notes
             }
-            Doing::Move(note) => {
-                let start = drag.found[note].start;
+            (Doing::Move, Some((_, Note { start, .. }))) => {
                 // A drag straight up keeps the time, on the grid or not.
                 let by = if time.abs() * layout.per_quarter() > style::DOCK.still {
                     snapped(start + time) - start
@@ -387,61 +391,74 @@ impl Pointer {
                     0.0
                 };
                 let rows = (layout.semitone(at.y) - layout.semitone(drag.start.y)).round();
-                edits::moved(&drag.found, &drag.chosen, by, rows)
+                edits::moved(&found.notes, &found.chosen, by, rows)
             }
-            Doing::Resize(note) => {
-                let was = drag.found[note];
+            (Doing::Resize, Some((_, was))) => {
                 let end = was.start + was.length;
                 let to = snapped(end + time).max(was.start + step.unwrap_or(edits::SHORTEST).min(was.length));
-                edits::resized(&drag.found, &drag.chosen, to - end)
+                edits::resized(&found.notes, &found.chosen, to - end)
             }
-            Doing::Velocity(note) => {
+            (Doing::Velocity, Some((_, was))) => {
                 // The bar goes to the pointer, and the others by as much.
-                let by = layout.velocity(at.y) - drag.found[note].velocity;
-                edits::louder(&drag.found, &drag.chosen, by)
+                let by = layout.velocity(at.y) - was.velocity;
+                edits::louder(&found.notes, &found.chosen, by)
             }
-            Doing::Ramp => {
+            (Doing::Ramp, _) => {
                 let place = |at: Point| (at.x, layout.velocity(at.y));
-                let xs = layout.bars(&drag.found);
-                edits::ramped(&drag.found, &xs, place(drag.start), place(at))
+                let xs = layout.bars(&found.notes);
+                edits::ramped(&found.notes, &xs, place(drag.start), place(at))
             }
-            Doing::End(now, was) => {
-                let bars = (layout.time(at.x) / phrase.bar()).round().max(1.0) as u32;
-                if bars != now {
-                    drag.doing = Doing::End(bars, was);
-                    let first = !std::mem::replace(&mut drag.edited, true);
-                    send(out, Message::Bars { bars, first });
-                }
-                return;
-            }
+            _ => return,
         };
-        drag.send(next, out);
+        if next == found.sent {
+            return;
+        }
+        found.sent.clone_from(&next);
+        let first = !std::mem::replace(&mut drag.edited, true);
+        let select = found.chosen.clone();
+        send(
+            out,
+            Message::Put {
+                notes: next,
+                first,
+                select,
+            },
+        );
     }
 }
 
 impl Drag {
     /// A drag from `start` that has changed nothing yet.
-    fn new(doing: Doing, start: Point, phrase: &Phrase, chosen: BTreeSet<usize>) -> Self {
+    fn new(doing: Doing, start: Point) -> Self {
         Self {
             doing,
             start,
-            found: phrase.notes().to_vec(),
-            chosen,
-            moved: false,
+            found: None,
             edited: false,
+        }
+    }
+}
+
+impl Found {
+    /// The phrase as it is now, with what the press chose.
+    fn now(app: &App, phrase: &Phrase) -> Self {
+        let view = &app.session.dock.notes;
+        Self {
+            notes: phrase.notes().to_vec(),
+            note: view.at,
+            chosen: view.selected.clone(),
             sent: phrase.notes().to_vec(),
         }
     }
+}
 
-    /// Sends `notes` if they differ from the last ones.
-    fn send(&mut self, notes: Vec<Note>, out: &mut Out<'_, crate::Message>) {
-        if notes == self.sent {
-            return;
-        }
-        self.sent.clone_from(&notes);
-        let first = !std::mem::replace(&mut self.edited, true);
-        let select = self.chosen.clone();
-        send(out, Message::Put { notes, first, select });
+/// The notes that a press on `note` leaves selected: all of them where it is
+/// one, and else it alone.
+fn with(selected: &BTreeSet<usize>, note: usize) -> BTreeSet<usize> {
+    if selected.contains(&note) {
+        selected.clone()
+    } else {
+        BTreeSet::from([note])
     }
 }
 
@@ -468,7 +485,7 @@ fn scroll(
 ) {
     let zooms = moment.modifiers.shortcut() || moment.modifiers.control;
     let message = match delta {
-        ScrollDelta::Lines { y, .. } if zooms => Message::Zoom(layout.time(at.x), WHEEL_ZOOM.powf(-y)),
+        ScrollDelta::Lines { y, .. } if zooms => Message::Zoom(layout.time(at.x), ZOOM.powf(-y)),
         ScrollDelta::Pixels { y, .. } if zooms => Message::Zoom(layout.time(at.x), (-y * PAD_ZOOM).exp()),
         ScrollDelta::Lines { x, y } => {
             let (x, y) = if moment.modifiers.shift { (x + y, 0.0) } else { (x, y) };

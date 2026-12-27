@@ -74,6 +74,7 @@ mod select_popup;
 mod spin_keys;
 mod tile_move;
 mod typed_field;
+pub use handle::{ZoomKey, zoom_key};
 pub use map::{MapGraph, MapLine, MapLineKind, MapView};
 
 pub use crossing_keys::{

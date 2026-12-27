@@ -80,9 +80,12 @@ The focus goes from note to note, not from cell to cell, because a long loop has
 | Tab | To the velocity bars, then to each number field |
 | Up, Down, on the velocity bars | 1% louder or quieter. With Shift a tenth of that, and with Ctrl 10%, as on every number box. |
 | Space | Plays and stops |
+| Ctrl+`=` (or `+`), Ctrl+`-` | Shows less time, or more, as the wheel with Ctrl does: around the note that the keys are on, or around the middle of the view with none. They are the canvas's zoom keys, and the canvas stays as it is. **Open:** what Ctrl+`0` does here. |
 | Escape | Lets go of a note, then goes back to the patch. The dock stays open. |
 
 - **Pattern:** the [APG listbox](https://www.w3.org/WAI/ARIA/apg/patterns/listbox/) for choosing several items. *One departure:* there, a key with Space selects. Here Space plays and stops, because a player presses it all the time while writing.
+- **The selection stays on its notes** when the phrase changes in another way: by an undo or a redo, or from outside the editor. When one of the selected notes is gone, nothing is selected, and the next arrow goes to the first note. A focus that was in the number fields goes to the notes with it. Escape during a drag gives back the selection that the drag found. *Why:* the next Delete must never remove a note that the player did not choose.
+- **A value that is typed in a number field** is set when a press or a key goes on to the notes, as when Tab leaves the field, or when Ctrl+Enter closes the dock.
 - **Copy and paste here move notes.** Copy phrase, in the tile's menu, takes the length too.
 
 ## What a screen reader says
