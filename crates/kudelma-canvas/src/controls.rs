@@ -442,6 +442,8 @@ pub struct PanelValues {
     /// The tones of each stems face now (module-faces.md, The response
     /// curve's stems form).
     stems_live: HashMap<(u32, usize), crate::StemsLive>,
+    /// What each lane face shows, by module and widget.
+    lane_live: HashMap<(u32, usize), crate::LaneLive>,
     /// Where each phrase picture is, by (module, widget).
     phrase_live: HashMap<(u32, usize), crate::PhraseLive>,
     /// Each step grid's playing steps, for the overlay, as for the number
@@ -519,6 +521,7 @@ impl PanelValues {
             parts_live: HashMap::new(),
             slice_live: HashMap::new(),
             stems_live: HashMap::new(),
+            lane_live: HashMap::new(),
             phrase_live: HashMap::new(),
             grid_playing: std::collections::BTreeMap::new(),
             grid_sounding: std::collections::BTreeMap::new(),
