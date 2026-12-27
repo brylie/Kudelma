@@ -142,3 +142,18 @@ pub enum MotionForm {
     /// Gate's.
     Opening,
 }
+
+/// Where a filter starts to ring by itself: to sing (module-faces.md, Where a
+/// filter starts to sing).
+#[derive(Debug, Clone, Copy)]
+pub struct ResponseRing {
+    /// The height it starts at, on the axis of the face's one handle, from 0
+    /// to 1, by the parameters; `None` where it never rings.
+    pub from: fn(&[f32]) -> Option<f32>,
+    /// The display value that is 1 while it rings, one of the face's
+    /// `reads`.
+    pub now: &'static str,
+    /// A parameter the readouts say as well, though it is no handle's: the
+    /// Ladder's Drive, which bends the sound and not the response.
+    pub also: &'static str,
+}

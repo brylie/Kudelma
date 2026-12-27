@@ -57,4 +57,23 @@ impl PanelValues {
     pub fn moving_lines(&self, module: u32, widget: usize) -> Option<&crate::MovingLines> {
         self.moving_lines.get(&(module, widget))
     }
+
+    /// Sets whether a filter sings now, as a live value. The generation moves
+    /// only if it changed.
+    pub fn set_singing(&mut self, module: u32, widget: usize, sings: bool) {
+        let changed = if sings {
+            self.singing.insert((module, widget))
+        } else {
+            self.singing.remove(&(module, widget))
+        };
+        if changed {
+            self.generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
+            self.live = self.generation;
+        }
+    }
+
+    /// Whether a filter sings now.
+    pub fn is_singing(&self, module: u32, widget: usize) -> bool {
+        self.singing.contains(&(module, widget))
+    }
 }

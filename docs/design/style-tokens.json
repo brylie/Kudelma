@@ -7859,6 +7859,19 @@
           }
         }
       },
+      "unheard": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.4667, 0.4902, 0.5333], "alpha": 1.0000, "hex": "#777d88" },
+        "$description": "The colour of a response whose output has no cable, behind the ones that are heard: a mark of 3:1 on the well, and dimmer than text, so the heard ones are seen first.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "colour",
+            "use": "mark",
+            "checked_on": [{ "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 3.94 }],
+            "nearest_role": { "role": "roles.light_off", "delta_e": 0.0, "vision": "normal" }
+          }
+        }
+      },
       "lines": {
         "$description": "The line styles that tell a face's responses apart (H2).",
         "dash": {
@@ -9647,6 +9660,29 @@
         "$type": "dimension",
         "$value": { "value": 7, "unit": "px" },
         "$description": "A dot where the turned copy is opposite, across.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      }
+    },
+    "sings": {
+      "$description": "Where a filter starts to sing (module-faces.md, Where a filter starts to sing).",
+      "tick": {
+        "$type": "dimension",
+        "$value": { "value": 10, "unit": "px" },
+        "$description": "The tick's length.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "dot": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The white dot, across.",
         "$extensions": {
           "org.kudelma": {
             "kind": "size"

@@ -7,7 +7,7 @@ use kudelma_core::signal::pitch;
 use kudelma_core::{
     Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, Module,
     ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
-    ProcessContext, ResponseAxis, SignalType, Widget, param_index,
+    ProcessContext, ResponseAxis, ResponseRing, SignalType, Widget, param_index,
 };
 use kudelma_core::{FillsRole, roles};
 use kudelma_dsp::filter::{crossover, ladder, one_pole, svf};
@@ -203,6 +203,7 @@ static SVF_FACE: FaceSpec = FaceSpec {
         whole: None,
         follows_scale: false,
         motion: None,
+        ring: None,
         stand: None,
         line: None,
     },
@@ -459,6 +460,7 @@ static ONEPOLE_FACE: FaceSpec = FaceSpec {
         whole: None,
         follows_scale: false,
         motion: None,
+        ring: None,
         stand: None,
         line: None,
     },
@@ -666,17 +668,27 @@ pub static LADDER: ModuleDescriptor = ModuleDescriptor {
         KEY_TRACK_AMOUNT,
     ],
     role: ModuleRole::Dsp(|config| Box::new(Ladder::new(config))),
-    panel: Panel::new(11, 12, &[
-            Widget::face(0, 0, 11, 6, &LADDER_FACE),
-            Widget::select(0, 6, "slope").wide(5),
-            Widget::knob(7, 6, "drive"),
+    panel: Panel::new(11, 13, &[
+            Widget::face(0, 0, 11, 7, &LADDER_FACE),
+            Widget::select(0, 7, "slope").wide(5),
+            Widget::knob(7, 7, "drive"),
 
             // One unit apart, so "Resonance" fits between its neighbours.
-            Widget::knob(0, 9, "cutoff"),
-            Widget::knob(4, 9, "resonance"),
-            Widget::toggle(8, 9, "key_track"),
+            Widget::knob(0, 10, "cutoff"),
+            Widget::knob(4, 10, "resonance"),
+            Widget::toggle(8, 10, "key_track"),
         ]),
-    displays: &[cutoff_display(24_000.0)],
+    displays: &[
+        cutoff_display(24_000.0),
+        DisplaySpec {
+            name: "ringing",
+            label: "Ringing",
+            description: "1 while the filter rings by itself, loud enough to hear.",
+            kind: DisplayKind::Level,
+            range: DisplayRange::UNIT,
+            text: None,
+        },
+    ],
     data: &[],
     roles: &[FillsRole::of(&roles::FILTER)],
 };
@@ -686,7 +698,7 @@ pub static LADDER: ModuleDescriptor = ModuleDescriptor {
 static LADDER_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::ResponseCurve,
     handles: &[Handle::both("cutoff", "resonance")],
-    reads: &["cutoff"],
+    reads: &["cutoff", "ringing"],
     mode: Some("slope"),
     draws: FaceDraw::ResponseCurve {
         responses: &["out"],
@@ -698,6 +710,14 @@ static LADDER_FACE: FaceSpec = FaceSpec {
         whole: None,
         follows_scale: false,
         motion: None,
+        ring: Some(ResponseRing {
+            from: |params| {
+                let slope = slope_from(*params.get(Ladder::SLOPE)?);
+                Some(slope.rings_from()? / slope.feedback_limit())
+            },
+            now: "ringing",
+            also: "drive",
+        }),
         stand: None,
         line: None,
     },
@@ -735,6 +755,14 @@ fn slope_from(value: f32) -> ladder::Slope {
 /// The input gain at drive 1: 8 times, +18 dB.
 const LADDER_MAX_DRIVE: f32 = 8.0;
 
+/// The level over which a ringing Ladder counts as singing: -60 dB, the
+/// quietest that is heard beside anything else.
+const RINGING_LEVEL: f32 = 1e-3;
+
+/// How slowly the level that says it sings falls: longer than half a cycle
+/// of the lowest note it sings, so it never blinks between two peaks.
+const RINGING_FALL_SECONDS: f32 = 0.1;
+
 /// State for `core.filter.ladder`.
 #[derive(Clone)]
 struct Ladder {
@@ -748,6 +776,12 @@ struct Ladder {
     filter: ladder::Ladder,
     /// The cutoff the last sample used, in Hz: the `cutoff` display value.
     used_cutoff: f32,
+    /// The peak level of the output while the loop's gain is enough to ring
+    /// by itself, falling slowly, and 0 while it is not: the `ringing`
+    /// display value.
+    ringing: f32,
+    /// What `ringing` keeps from one frame to the next.
+    ringing_keeps: f32,
     key_track: KeyTrack,
 }
 
@@ -774,6 +808,8 @@ impl Ladder {
             slope: ladder::Slope::Db24,
             filter: ladder::Ladder::new(config.sample_rate),
             used_cutoff: params[Self::CUTOFF].default,
+            ringing: 0.0,
+            ringing_keeps: (-1.0 / (RINGING_FALL_SECONDS * config.sample_rate)).exp(),
             key_track: KeyTrack::new(config.sample_rate),
         }
     }
@@ -815,6 +851,7 @@ impl Module for Ladder {
             if !x.is_finite() {
                 // A bad input clears the loop, so it cannot stay in it.
                 self.filter.clear_loop();
+                self.ringing = 0.0;
                 out[i] = 0.0;
                 continue;
             }
@@ -827,6 +864,12 @@ impl Module for Ladder {
                 sample_rate: self.sample_rate,
             });
             out[i] = self.filter.tick(x, coefficients);
+            let rings = slope.rings_from().is_some_and(|from| resonance * limit >= from);
+            self.ringing = if rings {
+                out[i].abs().max(self.ringing * self.ringing_keeps)
+            } else {
+                0.0
+            };
         }
     }
 
@@ -842,9 +885,11 @@ impl Module for Ladder {
         }
     }
 
-    /// The cutoff the last sample used (module-faces.md, The band).
+    /// The cutoff the last sample used (module-faces.md, The band), and
+    /// whether the filter sings (Where a filter starts to sing).
     fn displays(&self, values: &mut [f32]) {
         values[0] = self.used_cutoff;
+        values[1] = f32::from(u8::from(self.ringing > RINGING_LEVEL));
     }
 
     fn param_glide(&self, index: usize) -> Option<f32> {
@@ -865,6 +910,7 @@ impl Module for Ladder {
         self.drive.reset(self.drive.target());
         self.filter.reset(self.slope);
         self.key_track.reset();
+        self.ringing = 0.0;
         self.used_cutoff = pitch::to_hz(self.cutoff.target());
     }
 }
@@ -974,6 +1020,7 @@ static CROSSOVER_FACE: FaceSpec = FaceSpec {
         whole: None,
         follows_scale: false,
         motion: None,
+        ring: None,
         stand: None,
         line: None,
     },

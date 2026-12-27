@@ -199,6 +199,7 @@ static FACE: FaceSpec = FaceSpec {
             faint: &[0.3, 0.6, 1.0],
             form: MotionForm::Opening,
         }),
+        ring: None,
         stand: Some(HandleStand {
             param: "open",
             at: |params, context, _| Some((0, cutoff_hz(params[LowPassGate::OPEN], context.sample_rate))),

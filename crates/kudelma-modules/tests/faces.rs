@@ -342,6 +342,7 @@ fn the_built_faces_match_their_archetype() {
         (filter::bank::BANK.id, ResponseCurve),
         (filter::low_pass_gate::LOW_PASS_GATE.id, ResponseCurve),
         (fx::phaser::PHASER.id, ResponseCurve),
+        (filter::biquad::BIQUAD.id, ResponseCurve),
         (display::SPECTRUM.id, ResponseCurve),
         (math::ADD.id, NumberLine),
         (math::SUB.id, NumberLine),

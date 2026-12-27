@@ -87,6 +87,9 @@ crate::group! {
         /// A curve that moves by itself (module-faces.md, A curve that moves
         /// by itself).
         motion: (FaceMotion),
+        /// Where a filter starts to sing (module-faces.md, Where a filter
+        /// starts to sing).
+        sings: (FaceSings),
         /// The voice cells (module-faces.md, The voice cells).
         voices: (FaceVoices),
         /// The voice fan (module-faces.md, The voice fan).
@@ -177,6 +180,10 @@ crate::group! {
         /// sits on, and for a response whose output's row has focus or the
         /// pointer.
         focus_width: Stroke,
+        /// The colour of a response whose output has no cable, behind the
+        /// ones that are heard: a mark of 3:1 on the well, and dimmer than
+        /// text, so the heard ones are seen first.
+        unheard: Colour,
         /// The line styles that tell a face's responses apart (H2).
         lines: (CurveLines),
         /// How strongly the fill under the line of a crowded curve's peaks is
@@ -619,6 +626,17 @@ crate::group! {
         /// The row of its words, under it.
         words: Size,
         /// A dot where the turned copy is opposite, across.
+        dot: Size,
+    }
+}
+
+crate::group! {
+    /// Where a filter starts to sing (module-faces.md, Where a filter starts
+    /// to sing).
+    pub struct FaceSings {
+        /// The tick's length.
+        tick: Size,
+        /// The white dot, across.
         dot: Size,
     }
 }

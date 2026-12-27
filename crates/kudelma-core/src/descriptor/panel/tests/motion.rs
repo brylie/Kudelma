@@ -38,6 +38,7 @@ fn check(
                 faint,
                 form: MotionForm::Opening,
             }),
+            ring: None,
             stand: stands.then_some(HandleStand {
                 param: "cutoff",
                 at: at_one,

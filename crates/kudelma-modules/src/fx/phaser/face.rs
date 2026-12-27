@@ -36,6 +36,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
                 words: count_words,
             },
         }),
+        ring: None,
         stand: None,
         line: Some(spoken_line),
     },

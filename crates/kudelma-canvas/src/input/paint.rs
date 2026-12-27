@@ -529,13 +529,19 @@ impl CanvasModel<'_> {
                 // The taps face, The level form, The phase axis).
                 crate::face::FacePicture::Phase
                 | crate::face::FacePicture::Moving(_)
+                | crate::face::FacePicture::Response
                 | crate::face::FacePicture::Taps(_)
                 | crate::face::FacePicture::Transfer(_)
                 | crate::face::FacePicture::Split(_)
                 | crate::face::FacePicture::Slopes(_)
                 | crate::face::FacePicture::Sweep(_)
                 | crate::face::FacePicture::Blend(_) => {
-                    for (text, anchor, side) in crate::face::axis_labels(&layout, value) {
+                    // A response's one word is about its handle, so it comes
+                    // and goes with it.
+                    let quiet = matches!(value.picture, crate::face::FacePicture::Response)
+                        && !self.shows_points(state, (module.id, widget));
+                    let labels = crate::face::axis_labels(&layout, value);
+                    for (text, anchor, side) in labels.into_iter().filter(|_| !quiet) {
                         let align = match side {
                             crate::face::taps::Side::Start => Align::Left,
                             crate::face::taps::Side::Centre => Align::Center,
@@ -653,8 +659,7 @@ impl CanvasModel<'_> {
                 crate::face::FacePicture::Stems(picture) => {
                     self.paint_beside_readout(&picture.beside, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
-                crate::face::FacePicture::Response
-                | crate::face::FacePicture::TimeTrace
+                crate::face::FacePicture::TimeTrace
                 | crate::face::FacePicture::Rows(_)
                 | crate::face::FacePicture::StateSpace(_)
                 | crate::face::FacePicture::Splits(_)
@@ -666,13 +671,15 @@ impl CanvasModel<'_> {
                 let Some(at) = layout.legend_slot(index) else { continue };
                 let indent = crate::face::LEGEND_SAMPLE + crate::face::LEGEND_GAP;
                 let width = (at.width - indent).max(0.0);
+                let heard = value.curves.iter().any(|curve| curve.output == slot.output);
+                let text = [self.style.surfaces.text_dim, self.style.surfaces.text][usize::from(heard)];
                 painter.text(&one_line(
                     &crate::scene::fit_label(&slot.name, width, LABEL_SIZE),
                     label_px,
                     width * zoom,
                     Align::Left,
                     to_screen(Point::new(at.x + indent, at.center_y())),
-                    self.style.surfaces.text,
+                    text,
                     clip,
                 ));
             }

@@ -697,6 +697,9 @@ impl crate::App {
                 words.extend(band_sentence(sources, &spec, anchor, used, axis));
             }
         }
+        if self.session.values.is_singing(id.0, widget) {
+            words.push("Singing now.".to_string());
+        }
         words
     }
 

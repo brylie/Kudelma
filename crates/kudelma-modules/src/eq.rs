@@ -222,6 +222,7 @@ static EQ_FACE: FaceSpec = FaceSpec {
         whole: None,
         follows_scale: false,
         motion: None,
+        ring: None,
         stand: None,
         line: None,
     },

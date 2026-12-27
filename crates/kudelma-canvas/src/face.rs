@@ -35,6 +35,7 @@ pub(crate) mod phase_axis;
 pub mod phase_ring;
 mod response;
 pub mod rows;
+pub(crate) mod sings;
 pub mod slice;
 pub mod slopes;
 pub mod split;
@@ -422,6 +423,13 @@ pub struct AxisView {
 pub struct FaceValue {
     /// The responses it draws, in output order.
     pub curves: Vec<FaceCurve>,
+    /// The responses whose outputs have no cable, drawn thin and grey behind
+    /// the others (module-faces.md, Multimode Filter's responses). Empty for
+    /// a face with one response, or one that draws every response the same.
+    pub resting: Vec<FaceCurve>,
+    /// The height a filter starts to sing at, from 0 to 1, for its tick and
+    /// its word (module-faces.md, Where a filter starts to sing).
+    pub sings: Option<f32>,
     /// Each handle's place, in [`FaceView::handles`] order.
     pub handles: Vec<HandlePlace>,
     /// The spoken line: drawn as text when the face is under its minimum
@@ -828,11 +836,16 @@ pub fn readouts(face: &FaceView, value: &FaceValue, picked: Option<usize>, rows:
             Some(start)
         })
         .collect();
+    // What the face says after its handles' own, as Ladder's Drive, which no
+    // handle sets.
+    let own: usize = face.handles.iter().map(|handle| handle.axes.len()).sum();
+    let after = if many || taps { 0..0 } else { own..value.readouts.len() };
     let axes: Vec<usize> = handles
         .into_iter()
         .filter(|&h| value.handles.get(h).is_some_and(|place| place.shown))
         // An axis that sets nothing now has no readout.
         .flat_map(|h| starts[h] + usize::from(value.still.contains(&h))..starts[h] + face.handles[h].axes.len())
+        .chain(after)
         // An axis a mode hides has no label, so it takes no place.
         .filter(|&a| value.readouts.get(a).is_some_and(|(label, _)| !label.is_empty()))
         .collect();
@@ -1195,10 +1208,10 @@ pub(crate) fn shown_slots<'a>(
     face: &'a FaceView,
     value: &'a FaceValue,
 ) -> impl Iterator<Item = (usize, &'a LegendSlot)> {
-    face.legend
-        .iter()
-        .enumerate()
-        .filter(|(_, slot)| value.curves.iter().any(|curve| curve.output == slot.output))
+    face.legend.iter().enumerate().filter(|(_, slot)| {
+        let mut drawn = value.curves.iter().chain(&value.resting);
+        drawn.any(|curve| curve.output == slot.output)
+    })
 }
 
 /// The labels a face writes under its plot, each with its text, anchor, and
@@ -1208,6 +1221,7 @@ pub(crate) fn axis_labels<'a>(layout: &FaceLayout, value: &'a FaceValue) -> Vec<
     match &value.picture {
         FacePicture::Phase => phase_axis::labels(layout, value),
         FacePicture::Moving(picture) => moving::labels(layout, picture),
+        FacePicture::Response => sings::label(layout, value).into_iter().collect(),
         FacePicture::Taps(picture) => taps::labels(layout, picture),
         FacePicture::Transfer(picture) => transfer::labels(layout, picture),
         FacePicture::Split(picture) => split::labels(layout, picture),
@@ -1285,6 +1299,10 @@ pub(crate) fn live_lines(
     }
     lines.extend(live_curve_lines(layout, values.live_curves(module, widget), style));
     lines.extend(live_mark_lines(layout, values.live_marks(module, widget), style));
+    if values.is_singing(module, widget) {
+        let live = values.live_curves(module, widget).first();
+        lines.extend(picture.and_then(|value| sings::dot(layout, value, live.map(Vec::as_slice), style)));
+    }
     lines
 }
 

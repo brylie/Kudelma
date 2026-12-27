@@ -141,9 +141,12 @@ fn painted(zoom: f32, mut width: impl FnMut(&str, TextStyle) -> f32) -> (Vec<Rea
                 CanvasInput::still(&model, still, app.clock.now()).paint(&model, bounds, &mut painter);
                 let node = app.session.controller.graph().node(module).unwrap();
                 let hidden = if other { handle.across } else { handle.instead };
+                // Ladder's Drive has a readout and no handle.
+                let also = face.ring().map(|ring| ring.also);
                 for spec in handle
                     .params()
                     .filter(|&p| Some(p) != hidden)
+                    .chain(also)
                     .filter_map(|p| d.params.iter().find(|s| s.name == p))
                 {
                     let words = value_words(spec, node.params[d.param_index(spec.name).unwrap()]);
@@ -154,14 +157,18 @@ fn painted(zoom: f32, mut width: impl FnMut(&str, TextStyle) -> f32) -> (Vec<Rea
                         .iter()
                         .filter(|p| p.as_text().is_some())
                         .collect();
+                    // At full Resonance the Ladder says that it can sing.
+                    let singing = format!("{words}, can sing");
                     let pair = texts.windows(2).find_map(|pair| match pair {
                         [
                             Painted::Text { text: a, run: label },
                             Painted::Text { text: b, run: number },
-                        ] if *a == spec.label && *b == words && label.align == Align::Left => Some((*label, *number)),
+                        ] if *a == spec.label && (*b == words || *b == singing) && label.align == Align::Left => {
+                            Some((*label, *number, b.to_string()))
+                        }
                         _ => None,
                     });
-                    let Some((label, number)) = pair else {
+                    let Some((label, number, words)) = pair else {
                         let shown: Vec<_> = texts.iter().filter_map(|p| p.as_text()).collect();
                         cut.push(format!("{what}: {shown:?}"));
                         continue;
