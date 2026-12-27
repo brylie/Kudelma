@@ -262,6 +262,7 @@ pub use descriptor::{ForkDraw, LampCells, LampLit, LampWords, LampsDraw, LevelCu
 pub use descriptor::{HandleStand, StandAt};
 pub use descriptor::{ImageView, STATE_PATH_POINTS, STATE_PATH_STEP, StateArms, StateDraw, StateHandle, StateImage};
 pub use descriptor::{InputLabels, Unplugged};
+pub use descriptor::{LaneAsk, LaneBox, LaneDraw, LaneGate, LaneLine, LaneRows, LaneScene, LaneState, lane_window};
 pub use descriptor::{LevelForm, SignalForm, TransferDraw, TransferForm};
 pub use descriptor::{LinkEnd, ModuleRole};
 pub use descriptor::{MAX_TONES, StemTones, StemsDraw, StemsState, Tone};
@@ -359,6 +360,7 @@ pub use telemetry::ProbeTarget;
 pub use telemetry::SCOPE_CHUNK;
 pub use telemetry::ScopeChunk;
 pub use telemetry::Telemetry;
+pub use transport::SwingPart;
 pub use transport::SwingPlace;
 pub use transport::TRANSPORT_GRID;
 pub use transport::TRANSPORT_MODULE;

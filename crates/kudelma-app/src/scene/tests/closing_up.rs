@@ -2,7 +2,7 @@
 
 use super::*;
 use kudelma_core::{output, param_index};
-use kudelma_modules::{distort, env, math, midi, osc, test_modules};
+use kudelma_modules::{distort, env, math, midi, note, osc, test_modules};
 
 #[test]
 fn every_built_in_panel_reaches_the_canvas() {
@@ -401,6 +401,45 @@ fn note_mode_choices_follow_voice_count() {
         descriptor.params[mode].options.choices,
         &["Oldest", "Quietest", "Legato", "Retrigger"]
     );
+}
+
+/// A `mode` that Voices leaves with one choice hides, and shows its stored
+/// choice again at one voice. The Voices box that a player drags stays where
+/// it is, and so does the tile's size (panels.md, Voice-count choice
+/// filtering).
+#[test]
+fn a_mode_with_one_choice_hides_and_voices_stays() {
+    // The Keyboard has both in the inspector.
+    for descriptor in [
+        &note::CHORD_SEQUENCER,
+        &note::ARPEGGIATOR,
+        &note::HOLD,
+        &note::STRUM,
+        &note::REPEAT,
+    ] {
+        let [voices, mode] = ["voices", "mode"].map(|name| descriptor.param_index(name).expect("a source has it"));
+        let mut values: Vec<_> = descriptor.params.iter().map(|p| p.default).collect();
+        values[mode] = descriptor.params[mode].max;
+        let mut at = |count: f32| {
+            values[voices] = count;
+            let panel = panel_for(descriptor, &values);
+            let place = |name: &str| {
+                let widget = panel
+                    .widgets
+                    .iter()
+                    .find(|w| w.hover_title() == name)
+                    .expect("a widget");
+                (widget.x, widget.y, widget.size(), widget.hidden)
+            };
+            assert_eq!(place("Mode").3, count > 1.0, "{} at {count}", descriptor.id);
+            (place("Voices"), panel.width, panel.height)
+        };
+        let one = at(1.0);
+        for count in [2.0, 8.0, 16.0, 1.0] {
+            assert_eq!(at(count), one, "{} at {count}", descriptor.id);
+        }
+        assert_eq!(descriptor.effective_value(mode, &values), 2.0, "Retrigger again");
+    }
 }
 
 /// Every module in the registry, widened, made taller, or both, lays out

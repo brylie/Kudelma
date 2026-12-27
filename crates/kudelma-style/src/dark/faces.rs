@@ -2,10 +2,10 @@
 
 use crate::{
     CurveLines, CutoffLine, FaceBar, FaceBlend, FaceBody, FaceChain, FaceCircle, FaceContour, FaceCopies, FaceCurve,
-    FaceFan, FaceField, FaceFork, FaceHandle, FaceKeys, FaceLamp, FaceLegend, FaceLevelCurve, FaceLevels, FaceLine,
-    FaceMinimums, FaceMotion, FaceNotes, FaceParts, FacePartsMeter, FacePhrase, FacePortMeter, FaceRing, FaceRows,
-    FaceSings, FaceSlice, FaceSplits, FaceStack, FaceState, FaceStems, FaceTaps, FaceTrace, FaceVoices, FaceWell,
-    Faces,
+    FaceFan, FaceField, FaceFork, FaceHandle, FaceKeys, FaceLamp, FaceLane, FaceLegend, FaceLevelCurve, FaceLevels,
+    FaceLine, FaceMinimums, FaceMotion, FaceNotes, FaceParts, FacePartsMeter, FacePhrase, FacePortMeter, FaceRing,
+    FaceRows, FaceSings, FaceSlice, FaceSplits, FaceStack, FaceState, FaceStems, FaceTaps, FaceTrace, FaceVoices,
+    FaceWell, Faces,
 };
 
 use super::hex;
@@ -389,6 +389,16 @@ pub(crate) const FACES: Faces = Faces {
         dash: [4.0, 3.0],
         line: 1.5,
     },
+    lane: FaceLane {
+        gap: 6.0,
+        event: 14.0,
+        words: 6.0,
+        line: 1.5,
+        now: 3.0,
+        least: 2.0,
+        band: 3.0,
+        wide: 40.0,
+    },
     min: FaceMinimums {
         response_curve: [160.0, 64.0],
         number_line: [160.0, 42.75],
@@ -415,6 +425,7 @@ pub(crate) const FACES: Faces = Faces {
         state_space: 96.0,
         splits: [120.0, 90.0],
         slice: [160.0, 85.25],
+        lane: [160.0, 85.25],
         stems: [160.0, 85.25],
     },
 };

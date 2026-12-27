@@ -5,10 +5,13 @@
 use super::live_shape::Drawn;
 use super::*;
 
+mod gate_lane;
 mod level_curve;
+mod moving_axis;
 mod phrase;
 mod step_answer;
 mod stereo_pair;
+pub(crate) use gate_lane::fill_lane;
 pub(crate) use phrase::move_phrase;
 
 /// Each parameter's modulation reaches, by module and parameter, as
@@ -994,41 +997,6 @@ pub(super) fn fill_notes(
     note_words(values, hierarchy, (id, node, index, face), &parts, live.as_deref());
 }
 
-/// Sets a voice fan's picture and its description, for as many voices as its
-/// cable has now, on the axis that a drag `held` (module-faces.md, The voice
-/// fan).
-fn fill_fan(
-    values: &mut PanelValues,
-    controller: &Controller,
-    hierarchy: &Hierarchy,
-    (id, node, index, face): (ModuleId, &kudelma_core::Node, usize, &kudelma_core::FaceSpec),
-    held: Option<f32>,
-) {
-    let voices = crate::faces::fan::count(controller, id);
-    let mut face_value = crate::faces::fan::value(node.descriptor, face, node, voices, held);
-    // The live line is a live value, set apart: keep the one shown.
-    if let (Some(kudelma_canvas::FacePicture::Fan(old)), kudelma_canvas::FacePicture::Fan(new)) = (
-        values
-            .get(id.0, index)
-            .and_then(|v| v.face.as_ref())
-            .map(|f| &f.picture),
-        &mut face_value.picture,
-    ) {
-        new.live.clone_from(&old.live);
-    }
-    let parts = face_value.parts.clone();
-    let value = WidgetValue {
-        face: Some(face_value),
-        ..WidgetValue::default()
-    };
-    let slot = hierarchy.slot_of_part(id);
-    for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
-        values.set(tile, index, value.clone());
-    }
-    let live = crate::faces::notes::live_params(controller, id, node);
-    note_words(values, hierarchy, (id, node, index, face), &parts, live.as_deref());
-}
-
 /// Sets a note picture's or a voice fan's description: its sentences in `parts`, the first of
 /// which is its name, and what the handle's setting is now at the `live`
 /// parameters. The words are a live value.
@@ -1123,6 +1091,9 @@ pub(super) fn modulated(
             crate::faces::notes::live_points(&draw, node, live, &around)
         }
         kudelma_core::FaceDraw::Fan(draw) => crate::faces::fan::live_points(&draw, node, live, drawn.side?),
+        kudelma_core::FaceDraw::Lane(_) => {
+            crate::faces::lane::live_points(controller, (id, node), face, live, drawn.side?)
+        }
         kudelma_core::FaceDraw::Splits(_) => crate::faces::splits::live_points(node.descriptor, face, set, live),
         kudelma_core::FaceDraw::Split(draw) => crate::faces::split::live_points(node.descriptor, draw, set, live),
         kudelma_core::FaceDraw::Slopes(draw) => crate::faces::slopes::live_points(node.descriptor, draw, set, live),
@@ -1402,14 +1373,9 @@ pub(super) fn fill_any_face(
             dashed_curve(values, hierarchy, (id, node, index), modulation, on_still_axis, false);
             return;
         }
-        kudelma_core::FaceDraw::Fan(_) => {
-            let held = readings.held_axes.get(&(id.0, index)).copied();
-            fill_fan(values, controller, hierarchy, (id, node, index, face), held);
-            let drawn = Drawn::of(values, id, index);
-            let points =
-                |live: &[f32]| modulated(face, (id, node), (controller, None), live, drawn).unwrap_or_default();
+        kudelma_core::FaceDraw::Fan(_) | kudelma_core::FaceDraw::Lane(_) => {
             let modulation = (controller, reaches, &mut *source);
-            dashed_curve(values, hierarchy, (id, node, index), modulation, points, false);
+            moving_axis::fill(values, hierarchy, (id, node, index, face), readings, modulation);
             return;
         }
         kudelma_core::FaceDraw::TimeTrace(kudelma_core::TraceDraw { step: Some(step), .. })

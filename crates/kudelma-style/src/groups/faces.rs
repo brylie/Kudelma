@@ -125,6 +125,9 @@ crate::group! {
         /// A stems face's stems and hanging bars (module-faces.md, The
         /// response curve's stems form).
         stems: (FaceStems),
+        /// A lane face's rows, lines, and boxes (module-faces.md, The lane
+        /// form).
+        lane: (FaceLane),
         /// A phrase picture's names and lines (module-faces.md, The phrase
         /// picture).
         phrase: (FacePhrase),
@@ -1112,6 +1115,30 @@ crate::group! {
 }
 
 crate::group! {
+    /// A lane face's rows, lines, and boxes (module-faces.md, The lane form).
+    pub struct FaceLane {
+        /// The room between the upper row and the lower one.
+        gap: Spacing,
+        /// The side of the square that stands for an event with no length.
+        event: Size,
+        /// The room between a box and the word beside it.
+        words: Spacing,
+        /// The width of a hollow box's edge, of the line for a wait, and of
+        /// the line where the next gate comes.
+        line: Stroke,
+        /// The width of the white line where now is.
+        now: Stroke,
+        /// The narrowest a box is drawn, so a short gate shows.
+        least: Stroke,
+        /// Boxes that start closer together than this are one band.
+        band: Spacing,
+        /// From this width a box that sounds keeps its colour, and a white
+        /// line stands in it where now is. A narrower one turns white.
+        wide: Size,
+    }
+}
+
+crate::group! {
     /// The smallest size of each face kind, at 100% zoom.
     pub struct FaceMinimums {
         /// A response curve: width and height.
@@ -1174,5 +1201,7 @@ crate::group! {
         slice: [Size; 2],
         /// A stems face with its row of readouts: width and height.
         stems: [Size; 2],
+        /// A lane face with its row of words: width and height.
+        lane: [Size; 2],
     }
 }

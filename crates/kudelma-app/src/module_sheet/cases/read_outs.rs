@@ -1,6 +1,6 @@
 //! The cases of the modules whose faces draw what the module publishes
-//! (telemetry.md, Module read-outs): the Resonant Body, Stutter,
-//! and the Oscillator's copies.
+//! (telemetry.md, Module read-outs): the Resonant Body, Stutter, Repeater,
+//! Gate Shaper, the Clock, Clock Quantise, and the Oscillator's copies.
 
 use super::Case;
 use super::Set::{Choice, Number};
@@ -103,4 +103,124 @@ pub(super) const OSCILLATOR: &[Case] = &[
     Case::of("Unison 7 at the readable zoom", &[("unison", Number(7.0))])
         .played()
         .zoomed(kudelma_canvas::READABLE_ZOOM),
+];
+
+/// Repeater's repeats: a burst with more than the face draws, one repeat
+/// alone, notes, a share of the time between gates, close and slow repeats,
+/// and a cable on Time (module-faces.md, Repeater's repeats).
+pub(super) const REPEATER: &[Case] = &[
+    Case::of(
+        "Burst, 64 repeats: the ninth box fades",
+        &[
+            ("mode", Choice("Burst")),
+            ("count", Number(64.0)),
+            ("time", Number(0.05)),
+        ],
+    )
+    .driven(),
+    Case::of(
+        "Burst, one repeat",
+        &[("mode", Choice("Burst")), ("count", Number(1.0))],
+    )
+    .driven(),
+    Case::of(
+        "Notes, 1/32",
+        &[("time_mode", Choice("Notes")), ("note", Choice("1/32"))],
+    )
+    .driven(),
+    Case::of(
+        "Fit, 3 in a step",
+        &[
+            ("mode", Choice("Burst")),
+            ("time_mode", Choice("Fit")),
+            ("count", Number(3.0)),
+        ],
+    )
+    .driven_for(4.0),
+    Case::of(
+        "Fit, 64 in a step",
+        &[
+            ("mode", Choice("Burst")),
+            ("time_mode", Choice("Fit")),
+            ("count", Number(64.0)),
+        ],
+    )
+    .driven_for(4.0),
+    Case::of("Fit, measuring", &[("time_mode", Choice("Fit"))]),
+    Case::of("30 ms", &[("time", Number(0.03))]).driven(),
+    Case::of("2 s", &[("time", Number(2.0))]),
+    Case::of("An LFO on Time", &[]).assigned("time"),
+];
+
+/// Gate Shaper's gate: long, with a delay, a share of the time between
+/// gates, as long as the gate that came in, in notes, short and late,
+/// and with a cable on Length (module-faces.md, Gate Shaper's gate).
+pub(super) const GATE_SHAPER: &[Case] = &[
+    Case::of(
+        "Delay 100 ms, Length 190 ms",
+        &[
+            ("length", Number(0.19)),
+            ("delay_mode", Choice("Seconds")),
+            ("delay", Number(0.1)),
+        ],
+    )
+    .driven(),
+    Case::of(
+        "Percent, 50%",
+        &[("length_mode", Choice("Percent")), ("percent", Number(0.5))],
+    )
+    .driven_for(4.0),
+    Case::of("Percent, measuring", &[("length_mode", Choice("Percent"))]),
+    Case::of("As long as the input", &[("length_mode", Choice("From input"))]).driven(),
+    Case::of(
+        "Notes, 1/8 long and 1/16 late",
+        &[
+            ("length_mode", Choice("Notes")),
+            ("note", Choice("1/8")),
+            ("delay_mode", Choice("Notes")),
+            ("delay_note", Choice("1/16")),
+        ],
+    )
+    .driven(),
+    Case::of(
+        "A short gate, late",
+        &[
+            ("length", Number(0.02)),
+            ("delay_mode", Choice("Seconds")),
+            ("delay", Number(0.4)),
+        ],
+    ),
+    Case::of("An LFO on Length", &[("length", Number(0.19))]).assigned("length"),
+];
+
+/// The Clock's pulses: swung, fast, slower than a bar, over three bars, with
+/// no swing to set, and with a cable on Width (module-faces.md, The Clock's
+/// pulses).
+pub(super) const CLOCK: &[Case] = &[
+    Case::of("Note focused on 4 bars dotted", &[("note", Choice("4 bars dotted"))]).control("note"),
+    Case::of("Note focused on 4 bars triplet", &[("note", Choice("4 bars triplet"))]).control("note"),
+    Case::of("1/8, Swing 62%", &[("note", Choice("1/8")), ("swing", Number(0.62))]).driven(),
+    Case::of("1/32", &[("note", Choice("1/32"))]).driven(),
+    Case::of("4 bars", &[("note", Choice("4 bars"))]).driven_for(3.0),
+    Case::of("1/4 dotted: three bars", &[("note", Choice("1/4 dotted"))]).driven(),
+    Case::of("1/32 dotted: three bars", &[("note", Choice("1/32 dotted"))]).driven(),
+    Case::of(
+        "1/16 triplet, Swing 62%: no room for the length",
+        &[("note", Choice("1/16 triplet")), ("swing", Number(0.62))],
+    ),
+    Case::of("An LFO on Width", &[]).assigned("width"),
+];
+
+/// Clock Quantise's wait, in each source (module-faces.md, Clock Quantise's
+/// wait).
+pub(super) const QUANTISE: &[Case] = &[
+    Case::of("Notes, 1 bar", &[]).swept("trigger"),
+    Case::of("Notes, 4 bars", &[("note", Choice("4 bars"))]).swept("trigger"),
+    Case::of("Notes, 1/8", &[("note", Choice("1/8"))]).swept("trigger"),
+    Case::of("Notes, 1/4: it waited and went out", &[("note", Choice("1/4"))])
+        .swept("trigger")
+        .lasting(1.65),
+    Case::of("Phase, 4 steps", &[("source", Choice("Phase")), ("steps", Number(4.0))]).driven(),
+    Case::of("Phase, 1 step: went out", &[("source", Choice("Phase"))]).driven_for(4.0),
+    Case::of("Clock, before the first clock", &[("source", Choice("Clock"))]).swept("trigger"),
 ];

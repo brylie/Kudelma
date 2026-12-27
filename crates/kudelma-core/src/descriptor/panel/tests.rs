@@ -1030,7 +1030,6 @@ fn the_registry_refuses_each_bad_phase_ring() {
                 form: crate::RingForm::One {
                     output,
                     words: "Cycle phase",
-                    from_transport: false,
                     follows: None,
                 },
             },

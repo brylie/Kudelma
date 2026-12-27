@@ -95,27 +95,52 @@ impl TransportInfo {
         let index = position.floor();
         let within = position - index;
         let index = index as i64;
-        // The length of a cycle in bars, and the bar each cycle starts in.
-        let ratio = beats / self.quarters_per_bar;
-        let bar_of = |k: i64| (k as f64 * ratio + BAR_TOLERANCE).floor();
-        let bar = bar_of(index);
-        // The first cycle that starts in this bar.
-        let first = ((bar - BAR_TOLERANCE) / ratio).ceil() as i64;
         let limited = self.limit.is_some();
-        if (index - first).rem_euclid(2) == 1 {
-            SwingPlace {
+        match SwingPart::of(index, beats, self.quarters_per_bar) {
+            SwingPart::Second => SwingPlace {
                 pair: index - 1,
                 cycles: 1.0 + within,
                 paired: true,
                 limited,
-            }
-        } else {
-            SwingPlace {
+            },
+            part => SwingPlace {
                 pair: index,
                 cycles: within,
-                paired: bar_of(index + 1) == bar,
+                paired: part == SwingPart::First,
                 limited,
-            }
+            },
+        }
+    }
+}
+
+/// Which part of a swing pair a cycle is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SwingPart {
+    /// The first cycle of a pair, which the swing makes longer.
+    First,
+    /// The second one, which starts late.
+    Second,
+    /// A cycle with no partner in its bar, which the swing leaves alone.
+    Straight,
+}
+
+impl SwingPart {
+    /// The part that cycle `index` is, counted from position 0: cycles of
+    /// `beats` quarter notes in bars of `quarters_per_bar`. Pairs are counted
+    /// from each bar line.
+    pub fn of(index: i64, beats: f64, quarters_per_bar: f64) -> Self {
+        // The length of a cycle in bars, and the bar each cycle starts in.
+        let ratio = beats / quarters_per_bar;
+        let bar_of = |k: i64| (k as f64 * ratio + BAR_TOLERANCE).floor();
+        let bar = bar_of(index);
+        // The first cycle that starts in this bar.
+        let first = ((bar - BAR_TOLERANCE) / ratio).ceil() as i64;
+        if (index - first).rem_euclid(2) == 1 {
+            Self::Second
+        } else if bar_of(index + 1) == bar {
+            Self::First
+        } else {
+            Self::Straight
         }
     }
 }

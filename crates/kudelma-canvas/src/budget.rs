@@ -286,6 +286,8 @@ pub(crate) enum Newest<'a> {
     Slice(&'a crate::SliceLive),
     /// The tones of a stems face, drawn in the overlay.
     Stems(&'a crate::StemsLive),
+    /// The gates of a lane face, drawn in the overlay.
+    Lane(&'a crate::LaneLive),
     /// A phrase picture's place and notes.
     Phrase(&'a crate::PhraseLive),
 }
@@ -328,6 +330,8 @@ pub(crate) enum Picture {
     Slice(crate::SliceLive),
     /// The tones of a stems face.
     Stems(crate::StemsLive),
+    /// The gates of a lane face.
+    Lane(crate::LaneLive),
     Phrase(crate::PhraseLive),
 }
 
@@ -364,6 +368,7 @@ impl Newest<'_> {
             Self::Field(field) => Picture::Field(*field),
             Self::Slice(slice) => Picture::Slice(slice.clone()),
             Self::Stems(stems) => Picture::Stems(stems.clone()),
+            Self::Lane(lane) => Picture::Lane(lane.clone()),
             Self::Phrase(phrase) => Picture::Phrase(phrase.clone()),
         }
     }
@@ -388,6 +393,7 @@ impl Newest<'_> {
             (Self::Field(a), Picture::Field(b)) => a == b,
             (Self::Slice(a), Picture::Slice(b)) => a == b,
             (Self::Stems(a), Picture::Stems(b)) => a == b,
+            (Self::Lane(a), Picture::Lane(b)) => a == b,
             (Self::Phrase(a), Picture::Phrase(b)) => a == b,
             _ => false,
         }
@@ -424,6 +430,8 @@ impl Newest<'_> {
                 .saturating_add(SLICE_UNITS),
             // Two parts of a stem, and a bar.
             Self::Stems(stems) => u32::try_from(3 * stems.tones.len()).unwrap_or(u32::MAX),
+            // A box for each gate, and the fade, the lines, and what is white.
+            Self::Lane(lane) => u32::try_from(lane.marks.len() + 12).unwrap_or(u32::MAX),
             // The notes that sound, and the line.
             Self::Phrase(phrase) => u32::try_from(1 + phrase.sounding.len()).unwrap_or(u32::MAX),
         }
@@ -601,6 +609,14 @@ impl MovingFaces {
     pub fn stems(&self, face: (u32, usize)) -> Option<&crate::StemsLive> {
         match self.drawn.get(&face) {
             Some((Picture::Stems(stems), _)) => Some(stems),
+            _ => None,
+        }
+    }
+
+    /// The gates `face`'s lane face draws, when the budget holds them.
+    pub fn lane(&self, face: (u32, usize)) -> Option<&crate::LaneLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::Lane(lane), _)) => Some(lane),
             _ => None,
         }
     }

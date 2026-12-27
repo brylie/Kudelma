@@ -2085,6 +2085,11 @@ pub(crate) fn unused_text(graph: &kudelma_core::Graph, id: ModuleId, index: usiz
     };
     let by_cable = d.cable_unused_text(spec.name, cabled);
     by_cable.or_else(|| {
+        if let Some(count) = d.lone_choice(index, &node.params) {
+            let is_many = d.param_index(count.name).is_some_and(|i| node.params[i] > 1.0);
+            let how = if is_many { "1" } else { "above 1" };
+            return Some(format!("Used only while {} is {how}", count.label));
+        }
         (!d.is_shown(index, &graph.shown_params(id))).then(|| {
             let mode = spec.options.shown_when.and_then(|w| d.param_index(w.param));
             match mode.map(|m| (&d.params[m], d.effective_value(m, &node.params))) {

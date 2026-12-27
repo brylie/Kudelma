@@ -28,6 +28,7 @@ pub mod fork;
 pub(crate) mod handle;
 pub mod image;
 pub mod lamps;
+pub mod lane;
 mod layout;
 pub mod level_curve;
 pub(crate) mod mallet;
@@ -266,6 +267,9 @@ pub enum Archetype {
     /// The tones a body rings with (module-faces.md, The response curve's
     /// stems form).
     Stems,
+    /// Gates that have a length, on a time axis (module-faces.md, The lane
+    /// form).
+    Lane,
     /// A stored phrase over its whole length (module-faces.md, The phrase
     /// picture).
     Phrase,
@@ -312,6 +316,7 @@ impl Archetype {
             Self::Splits => DARK.faces.min.splits,
             Self::Slice => DARK.faces.min.slice,
             Self::Stems => DARK.faces.min.stems,
+            Self::Lane => DARK.faces.min.lane,
         }
     }
 
@@ -342,6 +347,7 @@ impl Archetype {
             | Self::TimeTrace { .. }
             | Self::Slice
             | Self::Stems
+            | Self::Lane
             | Self::Phrase
             | Self::Split
             | Self::Slopes
@@ -660,6 +666,9 @@ pub enum FacePicture {
     /// A stems face: its grid, floor, and handle are still, and the overlay
     /// draws its tones.
     Stems(stems::StemsPicture),
+    /// A lane face: its gates follow what its module measures, so the overlay
+    /// draws them, and the still picture is the well alone.
+    Lane(lane::LanePicture),
     /// A stored phrase over its whole length.
     Phrase(phrase::PhrasePicture),
 }
@@ -1075,7 +1084,7 @@ pub(crate) fn build(
             fan::build(layout, picture, style, &mut Picture { shapes, lines, over });
         }
         FacePicture::TimeTrace(picture) => time_trace::build(layout, picture, style, lines),
-        FacePicture::Slice => {}
+        FacePicture::Slice | FacePicture::Lane(_) => {}
         FacePicture::Stems(_) => stems::build(layout, full, style, shapes),
         FacePicture::Phrase(picture) => phrase::build(layout, picture, style, shapes),
         FacePicture::Blend(picture) => {

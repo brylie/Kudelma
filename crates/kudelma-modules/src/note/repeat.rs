@@ -16,7 +16,7 @@ mod tests;
 use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
 use crate::note::stream::{NotePorts, NoteReader, NoteValues, NoteWriter};
 use crate::pitch::{own_scale, own_scale_slot, scale_param, step_pitch};
-use crate::voice::{NOTE_INPUTS, OLDEST, VOICE_OUTPUTS, allocator_mode, mode_param, voices_param};
+use crate::voice::{NOTE_INPUTS, OLDEST, VOICE_OUTPUTS, allocator_mode_of_three, mode_param_of_three, voices_param};
 use kudelma_core::scale::Scale;
 use kudelma_core::signal::hold_finite;
 use kudelma_core::{
@@ -56,7 +56,13 @@ pub static REPEAT: ModuleDescriptor = ModuleDescriptor {
     category: "Note",
     family: kudelma_core::Family::NotesAndPitch,
     description: "Repeats notes as fading echoes, at a steady rate while held, or faster or slower each time like a bouncing ball.",
-    inputs: &NOTE_INPUTS,
+    inputs: &[
+        NOTE_INPUTS[0],
+        NOTE_INPUTS[1],
+        NOTE_INPUTS[2],
+        NOTE_INPUTS[3],
+        NOTE_INPUTS[4],
+    ],
     outputs: &VOICE_OUTPUTS,
     params: &[
         whole(
@@ -138,7 +144,7 @@ pub static REPEAT: ModuleDescriptor = ModuleDescriptor {
         .percent(),
         scale_param("Patch: scale steps follow the patch's scale. Own: this module's own scale, over the patch tuning."),
         voices_param(8.0),
-        mode_param(OLDEST),
+        mode_param_of_three(OLDEST),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Repeat::new(config))),
     panel: Panel::new(18, 15, &[
@@ -304,7 +310,6 @@ impl Repeat {
     const VELOCITY_IN: usize = input_index!(REPEAT, "velocity");
     const PRESSURE_IN: usize = input_index!(REPEAT, "pressure");
     const TIMBRE_IN: usize = input_index!(REPEAT, "timbre");
-    const LEVEL_IN: usize = input_index!(REPEAT, "level");
     const PITCH_OUT: usize = output_index!(REPEAT, "pitch");
     const GATE_OUT: usize = output_index!(REPEAT, "gate");
     const VELOCITY_OUT: usize = output_index!(REPEAT, "velocity");
@@ -327,16 +332,16 @@ impl Repeat {
         pitch: Self::PITCH_IN,
         gate: Self::GATE_IN,
         velocity: Self::VELOCITY_IN,
-        pressure: Self::PRESSURE_IN,
-        timbre: Self::TIMBRE_IN,
+        pressure: Some(Self::PRESSURE_IN),
+        timbre: Some(Self::TIMBRE_IN),
     };
     /// The note outputs.
     const NOTE_OUTPUTS: NotePorts = NotePorts {
         pitch: Self::PITCH_OUT,
         gate: Self::GATE_OUT,
         velocity: Self::VELOCITY_OUT,
-        pressure: Self::PRESSURE_OUT,
-        timbre: Self::TIMBRE_OUT,
+        pressure: Some(Self::PRESSURE_OUT),
+        timbre: Some(Self::TIMBRE_OUT),
     };
     /// The note inputs' declared defaults (ADR-0043).
     const DEFAULTS: NoteValues = NoteValues {
@@ -458,7 +463,7 @@ impl Module for Repeat {
             let now = self.now;
             let mode = Self::value(io, &self.params, Self::MODE, frame) as usize;
             self.writer
-                .begin_frame(io, Self::LEVEL_IN, capacity, allocator_mode(mode), 1, frame);
+                .begin_frame(io, None, capacity, allocator_mode_of_three(mode), 1, frame);
             let edges = self.reader.read(io, Self::NOTE_INPUTS, frame);
             // The keys released: the input note ends, and so does a roll.
             for voice in (0..MAX_VOICES).filter(|&v| edges.falls[v]) {

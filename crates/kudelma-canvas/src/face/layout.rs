@@ -84,6 +84,9 @@ impl FaceLayout {
         if matches!(face.archetype, Archetype::Copies) {
             layout.plot = copies::plot(rect);
         }
+        if matches!(face.archetype, Archetype::Lane) {
+            layout.plot = lane::plot(&layout);
+        }
         if matches!(face.archetype, Archetype::Phrase) {
             layout.plot = phrase::plot(&layout);
         }
@@ -192,6 +195,7 @@ impl FaceLayout {
             | Archetype::Waveform
             | Archetype::Slice
             | Archetype::Stems
+            | Archetype::Lane
             | Archetype::Phrase
             | Archetype::Split
             | Archetype::Slopes
@@ -315,6 +319,7 @@ impl FaceLayout {
             | Archetype::Body { round: false }
             | Archetype::Slice
             | Archetype::Stems
+            | Archetype::Lane
             | Archetype::Phrase
             | Archetype::Rows { .. }
             | Archetype::Contour { .. }

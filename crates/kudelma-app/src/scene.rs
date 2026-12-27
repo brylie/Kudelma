@@ -35,7 +35,7 @@ mod second_value;
 mod sounding;
 use driven::{driven_run, driven_tiles};
 use face_fill::{fill_any_face, fill_face};
-pub(crate) use face_fill::{fill_slice, fill_stems, move_phrase, update_drawn_waves};
+pub(crate) use face_fill::{fill_lane, fill_slice, fill_stems, move_phrase, update_drawn_waves};
 pub(crate) use header::header_icon;
 use header::kind_icon;
 pub use header::{SUB_PATCH_ICON, family_word};
@@ -1407,6 +1407,7 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | kudelma_core::FaceDraw::TimeTrace(_)
                     | kudelma_core::FaceDraw::Slice(_)
                     | kudelma_core::FaceDraw::Stems(_)
+                    | kudelma_core::FaceDraw::Lane(_)
                     | kudelma_core::FaceDraw::Phrase(_)
                     | kudelma_core::FaceDraw::Split(_)
                     | kudelma_core::FaceDraw::Slopes(_)

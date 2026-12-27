@@ -317,6 +317,40 @@ impl CanvasModel<'_> {
         ));
     }
 
+    /// A lane face's words: the settings under its rows, and beside the gates
+    /// in the upper row how long the last one was, and which comes next
+    /// (module-faces.md, The lane form).
+    pub(super) fn paint_lane_words(
+        &self,
+        live: &crate::LaneLive,
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let room = layout.plot.width * zoom;
+        let dim = self.style.surfaces.text_dim;
+        // Under the boxes' left edge, where the words over them stand too.
+        let row = layout.readouts.map(|row| Point::new(layout.plot.x, row.center_y()));
+        let words = row.map(|at| (live.words.as_str(), at, self.style.surfaces.text));
+        let words = words.filter(|(text, ..)| !text.is_empty());
+        let upper = crate::face::lane::upper_words(layout, live, self.style);
+        for (text, at, colour) in words
+            .into_iter()
+            .chain(upper.into_iter().map(|(text, at)| (text, at, dim)))
+        {
+            painter.text(&one_line(
+                text,
+                label_px,
+                room,
+                Align::Left,
+                to_screen(at),
+                colour,
+                clip,
+            ));
+        }
+    }
+
     /// The gap between two clocks, under the lane, where the trace follows
     /// one (module-faces.md, A clock's gap).
     pub(super) fn paint_gap_words(
