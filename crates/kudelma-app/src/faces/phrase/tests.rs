@@ -50,6 +50,21 @@ fn note(start: f32, length: f32, pitch: f32) -> Note {
     }
 }
 
+/// Each note knows where the next one at its pitch starts, whatever the order the
+/// notes are stored in. -0 is the pitch 0.
+#[test]
+fn a_note_knows_the_next_at_its_pitch() {
+    let notes = vec![
+        note(6.0, 1.0, 0.0),
+        note(0.0, 1.0, 0.0),
+        note(1.0, 1.0, 7.0),
+        note(2.0, 1.0, -0.0),
+    ];
+    let picture = drawn(&node(Some(notes), 2.0, 1.0), FOUR);
+    let next: Vec<_> = picture.notes.iter().map(|note| note.next).collect();
+    assert_eq!(next, [None, Some(0.25), None, Some(0.75)]);
+}
+
 /// The line says the length, the notes, and what Loop does. With no note that can
 /// sound, the line and the picture say why.
 #[test]

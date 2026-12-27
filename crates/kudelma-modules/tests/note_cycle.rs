@@ -209,6 +209,24 @@ fn gate(spans: &'static [(usize, usize)]) -> Signal {
 /// A phrase with a note at its start and one in its middle.
 const TWO: &[(f32, f32, f32)] = &[(0.0, 0.0, 0.25), (7.0, 0.5, 0.25)];
 
+/// A pitch of -0 is the pitch 0: a note at one takes the voice of a note at the
+/// other, and no gate stays high after the second one ends.
+#[test]
+fn both_zeros_are_one_pitch() {
+    for [first, second] in [[0.0, -0.0], [-0.0, 0.0]] {
+        let render = bench(&[(first, 0.0, 0.5), (second, 0.25, 0.5)], BEAT)
+            .param(param!(NOTE_CYCLE, "loop"), 0.0)
+            .check_block_sizes();
+        // The second takes the voice again, after its gate is low for a frame.
+        assert_eq!(notes(&render), [(0, 0), (BEAT / 4 + 1, 0)], "{first} then {second}");
+        assert!(sounds(&render, BEAT * 3 / 4 - 1));
+        assert!(
+            !sounds(&render, BEAT * 3 / 4 + 1),
+            "{first} then {second}: a gate stays high"
+        );
+    }
+}
+
 /// With nothing in Play, a Phase Span over the same bars plays the same samples
 /// as no cable, in the same frames, over the loop point and after a reset.
 #[test]

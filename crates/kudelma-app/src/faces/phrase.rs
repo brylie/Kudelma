@@ -5,7 +5,8 @@
 use crate::motion::{Gate, STEP};
 use kudelma_canvas::{FacePicture, FaceValue, PhraseLive, PhraseNote, PhrasePicture};
 use kudelma_core::{
-    Controller, FaceDraw, FaceSpec, ModuleDescriptor, ModuleId, Node, Notes, PhraseDraw, PhraseState, SlotData, Tempo,
+    Controller, FaceDraw, FaceSpec, ModuleDescriptor, ModuleId, Node, Note, Notes, PhraseDraw, PhraseState, SlotData,
+    Tempo,
 };
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -62,6 +63,14 @@ pub(crate) fn bars(draw: &PhraseDraw, node: &Node) -> Option<u32> {
     Some(spec.clamp(node.params[length]).max(1.0) as u32)
 }
 
+/// Where the next note at the pitch of `note` starts, in quarter notes.
+fn next_start(notes: &[Note], note: &Note) -> Option<f32> {
+    let later = notes
+        .iter()
+        .filter(|other| other.pitch == note.pitch && other.start > note.start);
+    later.map(|other| other.start).reduce(f32::min)
+}
+
 /// The notes of `node` that can sound, over `bars` bars at `tempo`, fitted to
 /// the pitches they have.
 fn picture(draw: &PhraseDraw, node: &Node, bars: u32, tempo: Tempo) -> PhrasePicture {
@@ -89,6 +98,7 @@ fn picture(draw: &PhraseDraw, node: &Node, bars: u32, tempo: Tempo) -> PhrasePic
                 index,
                 from: note.start / beats,
                 to: ((note.start + note.length) / beats).min(1.0),
+                next: next_start(notes, note).map(|start| start / beats),
                 // One pitch stands in the middle.
                 y: if span > 0.0 { (note.pitch - low) / span } else { 0.5 },
             })

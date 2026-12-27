@@ -608,14 +608,19 @@ impl ModuleDescriptor {
         }
     }
 
-    /// `words` with each parameter name in braces as that parameter's value
+    /// `words` with each parameter name in braces as that parameter's value, or as
+    /// the name of its choice
     /// ([`crate::Unplugged::plays`]).
     fn with_values(&self, words: &str, values: &[f32]) -> String {
         let mut text = words.to_string();
         for (index, param) in self.params.iter().enumerate() {
             let name = format!("{{{}}}", param.name);
             if text.contains(&name) {
-                text = text.replace(&name, &param.value_text(self.effective_value(index, values)));
+                let value = self.effective_value(index, values);
+                let said = param
+                    .choice_name(value)
+                    .map_or_else(|| param.value_text(value), str::to_string);
+                text = text.replace(&name, &said);
             }
         }
         text
