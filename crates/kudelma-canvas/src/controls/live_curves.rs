@@ -76,4 +76,19 @@ impl PanelValues {
     pub fn is_singing(&self, module: u32, widget: usize) -> bool {
         self.singing.contains(&(module, widget))
     }
+
+    /// The words of readout `index` of the face `value` of `(module, widget)`
+    /// now: its number, or that the filter sings, while it does. The readout
+    /// and the handle's hover text both say them, so they agree.
+    pub(crate) fn readout_now<'a>(
+        &self,
+        (module, widget): (u32, usize),
+        value: &'a crate::face::FaceValue,
+        index: usize,
+    ) -> Option<&'a str> {
+        let (_, number) = value.readouts.get(index)?;
+        let singing = value.singing.as_ref().filter(|(at, _)| *at == index);
+        let singing = singing.filter(|_| self.is_singing(module, widget));
+        Some(singing.map_or(number, |(_, words)| words))
+    }
 }

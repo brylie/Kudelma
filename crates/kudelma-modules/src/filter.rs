@@ -7,7 +7,7 @@ use kudelma_core::signal::pitch;
 use kudelma_core::{
     Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, Module,
     ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
-    ProcessContext, ResponseAxis, ResponseRing, SignalType, Widget, param_index,
+    ProcessContext, ResponseAxis, ResponseRing, ResponseShape, SignalType, Widget, param_index,
 };
 use kudelma_core::{FillsRole, roles};
 use kudelma_dsp::filter::{crossover, ladder, one_pole, svf};
@@ -195,6 +195,12 @@ static SVF_FACE: FaceSpec = FaceSpec {
     mode: None,
     draws: FaceDraw::ResponseCurve {
         responses: &["low_pass", "band_pass", "high_pass", "notch"],
+        shapes: &[
+            ResponseShape::LowPass,
+            ResponseShape::BandPass,
+            ResponseShape::HighPass,
+            ResponseShape::Notch,
+        ],
         magnitude: svf_magnitude,
         axis: ResponseAxis::Level(FILTER_RANGE_DB),
         every_response: false,
@@ -452,6 +458,7 @@ static ONEPOLE_FACE: FaceSpec = FaceSpec {
     mode: None,
     draws: FaceDraw::ResponseCurve {
         responses: &["low_pass", "high_pass"],
+        shapes: &[ResponseShape::LowPass, ResponseShape::HighPass],
         magnitude: onepole_magnitude,
         axis: ResponseAxis::Level(FILTER_RANGE_DB),
         every_response: false,
@@ -702,6 +709,7 @@ static LADDER_FACE: FaceSpec = FaceSpec {
     mode: Some("slope"),
     draws: FaceDraw::ResponseCurve {
         responses: &["out"],
+        shapes: &[],
         magnitude: ladder_magnitude,
         axis: ResponseAxis::Level(FILTER_RANGE_DB),
         every_response: false,
@@ -1012,6 +1020,7 @@ static CROSSOVER_FACE: FaceSpec = FaceSpec {
     mode: Some("bands"),
     draws: FaceDraw::ResponseCurve {
         responses: &["low", "mid", "high"],
+        shapes: &[ResponseShape::LowPass, ResponseShape::Between, ResponseShape::HighPass],
         magnitude: crossover_magnitude,
         axis: ResponseAxis::Level(FILTER_RANGE_DB),
         every_response: true,

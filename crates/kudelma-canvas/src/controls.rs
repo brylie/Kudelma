@@ -1445,8 +1445,8 @@ impl ControlGeometry {
                         };
                         let aged = aged && !value.is_some_and(crate::face::FaceValue::stands_for_a_trace);
                         let layout = crate::face::FaceLayout::drawn(rect, face, full, aged);
-                        crate::face::build(&layout, face, value, &bands, full, style, &mut picture);
-                        lines.extend(crate::face::live_lines(&layout, values, (module.id, index), style));
+                        let at = (module, index, &**face);
+                        crate::face::draw(&layout, at, (values, &bands), full, style, &mut picture);
                         let key = (module.id, index);
                         images.extend(crate::face::face_image(&layout, key, value, values, style));
                     }

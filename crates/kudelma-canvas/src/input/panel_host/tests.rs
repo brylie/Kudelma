@@ -46,6 +46,7 @@ fn tile() -> ModuleView {
         badge: 0,
         follows_transport: None,
         unused: false,
+        response: None,
     };
     ModuleView {
         size: Some((60, 60)),

@@ -22,7 +22,7 @@ impl FaceLayout {
         };
         let mut layout = Self {
             archetype: face.archetype,
-            ..Self::sized(rect, face.legend_rows(), readout_rows, face.archetype.min_size())
+            ..Self::sized(rect, readout_rows, face.archetype.min_size())
         };
         // A taps face and a transfer face keep a row under the plot for
         // their axis's labels; a transfer face's clears a handle on its
@@ -148,9 +148,9 @@ impl FaceLayout {
     }
 
     /// The layout of a face in `rect` at the Reduced step. A response curve
-    /// draws no legend and no readouts there, so its graph takes their
+    /// draws no readouts there, so its graph takes their
     /// rows: a zoom step changes the detail, not the size, and the graph
-    /// fills the box it keeps (module-faces.md, SVF's responses). Every
+    /// fills the box it keeps (module-faces.md, Multimode Filter's responses). Every
     /// other face keeps its Full layout.
     /// So does a measured one, whose trace lays out one plot at every step.
     pub fn reduced(rect: Rect, face: &FaceView) -> Self {
@@ -205,19 +205,18 @@ impl FaceLayout {
     /// The layout of a response curve with `readout_rows` rows of readouts
     /// in `rect`.
     pub fn curve(rect: Rect, readout_rows: u8) -> Self {
-        Self::sized(rect, 0, readout_rows, MIN_SIZE)
+        Self::sized(rect, readout_rows, MIN_SIZE)
     }
 
-    /// The layout in `rect` of a face with `legend_rows` rows of legend,
-    /// `readout_rows` rows of readouts, and a smallest size of `min`.
-    fn sized(rect: Rect, legend_rows: u8, readout_rows: u8, min: [f32; 2]) -> Self {
+    /// The layout in `rect` of a face with `readout_rows` rows of readouts
+    /// and a smallest size of `min`.
+    fn sized(rect: Rect, readout_rows: u8, min: [f32; 2]) -> Self {
         let row = f32::from(readout_rows) * READOUT_ROW;
-        let legend = f32::from(legend_rows) * LEGEND_ROW;
         let plot = Rect::new(
             Point::new(rect.x + HANDLE_MARGIN, rect.y + HANDLE_MARGIN),
             Size::new(
                 (rect.width - 2.0 * HANDLE_MARGIN).max(0.0),
-                (rect.height - 2.0 * HANDLE_MARGIN - legend - row).max(0.0),
+                (rect.height - 2.0 * HANDLE_MARGIN - row).max(0.0),
             ),
         );
         let readouts = (readout_rows > 0).then(|| {
@@ -226,20 +225,10 @@ impl FaceLayout {
                 Size::new((rect.width - 2.0 * WELL_PADDING).max(0.0), row),
             )
         });
-        let legend = (legend_rows > 0).then(|| {
-            Rect::new(
-                Point::new(
-                    rect.x + WELL_PADDING,
-                    rect.y + rect.height - WELL_PADDING - row - legend,
-                ),
-                Size::new((rect.width - 2.0 * WELL_PADDING).max(0.0), legend),
-            )
-        });
         Self {
             readout_rows,
             area: rect,
             plot,
-            legend,
             readouts,
             words: None,
             fits: rect.width >= min[0] && rect.height >= min[1],
@@ -335,19 +324,6 @@ impl FaceLayout {
             _ => (self.plot.x, self.plot.width),
         };
         (x - from) / width.max(f32::EPSILON)
-    }
-
-    /// Slot `index` of the legend: two to a row, by rows, in output order.
-    pub fn legend_slot(&self, index: usize) -> Option<Rect> {
-        let legend = self.legend?;
-        let width = legend.width / LEGEND_COLUMNS as f32;
-        Some(Rect::new(
-            Point::new(
-                legend.x + (index % LEGEND_COLUMNS) as f32 * width,
-                legend.y + (index / LEGEND_COLUMNS) as f32 * LEGEND_ROW,
-            ),
-            Size::new(width, LEGEND_ROW),
-        ))
     }
 
     /// The well as it is drawn: the area, less its inset at each side.

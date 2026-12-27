@@ -120,7 +120,7 @@ pub use face::voices::{MAX_VOICE_CELLS, VoiceMark, VoiceState, VoicesLive, Voice
 pub use face::wave::{WaveMark, WavePicture, stack, stack::StackPicture};
 pub use face::{
     AXIS_HIGH_HZ, AXIS_LOW_HZ, Archetype, AxisView, FaceCurve, FaceLayout, FacePicture, FaceValue, FaceView,
-    HandlePlace, HandleStop, HandleView, LEGEND_COLUMNS, LegendSlot, Lift, axis_hz, axis_position, log_position,
+    HandlePlace, HandleStop, HandleView, Lift, PortResponse, ResponseShape, axis_hz, axis_position, log_position,
     number_line, octave_lines, phase_ring, rows_for, stand_apart, taps, time_trace,
 };
 pub use free_place::{free_growth, free_move, free_size, group_bounds, is_free, nearest_free, next_free};

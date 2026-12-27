@@ -214,6 +214,7 @@ static FACE: FaceSpec = FaceSpec {
     mode: None,
     draws: FaceDraw::ResponseCurve {
         responses: &["out"],
+        shapes: &[],
         magnitude: |params, _, at_hz, sample_rate| magnitude_db(knob_coefficients(params), at_hz, sample_rate),
         axis: ResponseAxis::Level([-48.0, 24.0]),
         every_response: false,

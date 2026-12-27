@@ -207,6 +207,7 @@ fn restyle_scene() -> Scene {
         badge: 0,
         follows_transport: None,
         unused: false,
+        response: None,
     };
     let widget = |kind| WidgetView {
         takes_modulation: crate::scene::tests::takes_modulation(&kind),

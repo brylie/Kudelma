@@ -10,7 +10,6 @@ fn layout(two: bool) -> FaceLayout {
         handles: Vec::new(),
         readout_rows: 0,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         bars_below: 0,
         name: "Phase Ratio phase ring".to_string(),
@@ -28,7 +27,6 @@ fn sized(two: bool, size: Option<f32>, (width, height): (u8, u8)) -> FaceLayout 
         handles: Vec::new(),
         readout_rows: 0,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         bars_below: 0,
         name: "Ring".to_string(),
@@ -361,7 +359,6 @@ fn worded(room: RingRoom, rows: u8, height: u8) -> FaceLayout {
         handles: Vec::new(),
         readout_rows: rows,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         name: "Ring".to_string(),
     };

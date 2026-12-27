@@ -377,19 +377,24 @@ impl CanvasModel<'_> {
             }
             let full = step == Detail::Full;
             for widget in 0..module.panel.widgets.len() {
-                let Some((_, layout, value)) = self.face_parts(module.id, widget).filter(|(_, layout, _)| layout.fits)
+                let Some((face, layout, value)) =
+                    self.face_parts(module.id, widget).filter(|(_, layout, _)| layout.fits)
                 else {
                     continue;
                 };
                 if !layout.fits {
                     continue;
                 }
-                let live = self.live_marks(state, (module.id, widget), &layout, value, full);
+                let mut live = self.live_marks(state, (module.id, widget), &layout, value, full);
+                live.extend(self.singing_mark(state, (module.id, widget), (face, &layout, value), full));
                 if !full {
                     overlay.shapes.extend(live);
                     continue;
                 }
                 let has_focus = focused == Some((module.id, widget));
+                let moved = self
+                    .values
+                    .is_some_and(|values| !values.live_curves(module.id, widget).is_empty());
                 // As in the picture, the first output's curve on top.
                 for (index, curve) in value.curves.iter().enumerate().rev() {
                     let on_row = ports
@@ -401,7 +406,7 @@ impl CanvasModel<'_> {
                     if !value.picture.is_swept() && (on_row || (has_focus && handles_sit_here)) {
                         overlay
                             .shapes
-                            .extend(crate::face::emphasis(&layout, value, curve, self.style));
+                            .extend(crate::face::emphasis(&layout, value, curve, moved, self.style));
                     }
                 }
                 // What happens now goes over the thicker curve too, as it

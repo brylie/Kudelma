@@ -17,6 +17,7 @@ fn module(id: u32, x: f32, y: f32) -> ModuleView {
         badge: 0,
         follows_transport: None,
         unused: false,
+        response: None,
     };
     ModuleView {
         size: None,

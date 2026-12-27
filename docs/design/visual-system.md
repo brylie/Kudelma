@@ -623,6 +623,32 @@ The values are tokens of their own ([How the definition is built](#how-the-defin
 - **The marquee's fill is an area a drag draws, not a mark,** so ADR-0052's "a selection never fills a mark" holds: no jack, control, or tile is filled white.
 - **Dashes** are drawn as short turned boxes along the outline, built once per frame of the drag from the overlay buffer, like the marquee today; no new shader stage. The dash length and gap are tokens of kind Size.
 
+### A scale of hues
+
+**Status:** Agreed (Brylie, 2026-12-27, on drawings).
+
+A picture may give its lines hues from one scale, to say one of two things: their **order**, such as low to high or start to end, or which of a module's outputs each one is (**siblings**).
+
+- **One direction everywhere.** Cyan is low, first, or the start, and plum is high, last, or the end. *Why:* a player learns it once and reads every picture with it.
+- **Only where lines cross or lie over each other,** and their place does not already say which is which. *Why:* a hue that repeats what the place says is decoration, and it makes the hues that matter weaker.
+- **At most four hues that a player must tell apart.** More lines may take steps between them, as a table's waves do. Then only the direction is read.
+- **Hue is never the only cue.** Each sibling also has its own [small shape](module-faces.md#the-response-curves-handle) beside its output's name, and an order also shows in the place of the lines. *Why:* neighbours on the scale are only 1.37:1 to 1.43:1 apart in greyscale, under the 1.5:1 of [Marks on controls](#marks-on-controls).
+- **White is now** (`faces.now`). A line that shows where a module is now is white and drawn over the others. A live value that a cable or an assignment moves is a dashed line in the modulation colour, as everywhere.
+- **What nothing hears is thin and grey** (`faces.curve.unheard`), in no hue.
+- **An output keeps its hue when it is patched alone.** *Why:* a hue that changed with the cables would have to be learned again after each one.
+- **Only inside a face.** The one exception is the small shape beside an output's name. A jack, a cable, a lamp, a control, and text never take a hue from the scale, because colour there says what a signal is or what a player can do. A face that draws a modulation or a phase signal does not use it, since its hues are too close to those signals' colours.
+
+The four stops are `faces.scale.stops`:
+
+| Stop | Contrast on the well | Contrast on the tile |
+|---|---|---|
+| 1, cyan | 9.82 | 8.19 |
+| 2 | 7.17 | 5.98 |
+| 3 | 4.99 | 4.16 |
+| 4, plum | 3.63 | 3.03 |
+
+The lines stand evenly along the scale: the first has stop 1 and the last has stop 4, so two lines have stops 1 and 4. A place between two stops is a mix of them. Lines in an order are `faces.scale.line` wide (1.5 px), and the white line of a module that moves by itself is `faces.scale.now` (2 px).
+
 ### Module anatomy
 
 **Status:** Agreed, 2026-11-27 ([ADR-0053](../adr/0053-module-anatomy-and-face-archetypes.md)). The badge wording of item 1 is Agreed at the M2.5 plan sign-off; its header per round G (G1, G3; Brylie, 2026-12-01). The header, the rows, the layout, and the pointer targets are Implemented with [#944](https://github.com/brylie/LoomDSP/issues/944) and [#945](https://github.com/brylie/LoomDSP/issues/945); the face is [#946](https://github.com/brylie/LoomDSP/issues/946)'s.
@@ -1412,6 +1438,9 @@ Role tokens:
 - [x] The pointer opens it after resting 250 ms, closes one it opened after 300 ms on another item, and keeps one the keys opened; on the way to it, the item it crosses takes no focus (`the_pointer_opens_and_closes_it_after_its_delays`, `a_submenu_the_keys_opened_stays_for_the_pointer`; `kudelma-ui`: `the_way_to_a_submenu_keeps_its_item`, `the_triangle_points_from_the_item_to_the_submenu`, `a_submenu_at_the_left_mirrors_it`, `a_root_placed_beside_an_element_flips_at_the_edge`).
 - [x] Its rows show the folder from "~", cut in its middle to fit, the whole path as description; Open recent says it has a menu and whether it is open; Clear recent empties the list only (`a_row_shows_its_folder_from_home`, `the_home_folder_is_a_tilde`, `a_long_folder_is_cut_in_its_middle`, `clear_recent_empties_the_list_only`; `kudelma-ui`: `a_line_is_cut_in_its_middle_to_fit`, `a_cut_line_never_widens_its_holder`).
 - [x] Brylie has seen `--screenshot-window` of the toolbar at the top level and inside a sub-patch, of Preferences, and of one overlay with buttons (manual, done: Brylie saw the four pictures when [#968](https://github.com/brylie/LoomDSP/pull/968) merged).
+
+- [x] Each stop of the scale of hues is a mark, 3:1 or more, on the well and on the tile, and so is every place between (tests): `every_wave_is_a_mark_on_the_well`, and the floors of `faces.scale.stops`.
+- [x] Every module with several responses in one graph gives each its small shape and its hue, at most four, in the order of its outputs, beside a name that fits whole (test): `every_sibling_response_has_its_shape_and_its_hue`.
 
 ## Decisions made for this spec
 

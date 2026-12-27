@@ -2,7 +2,7 @@
 //! kind's minimum size, under which it shows its spoken line as text.
 //!
 //! The well's padding, the handle's size and target, the focus inset, the
-//! readout row, the legend's sizes, the minimum sizes, and the number line's and the phase
+//! readout row, the scale of hues, the minimum sizes, and the number line's and the phase
 //! ring's sizes, widths, and ratios are layout: the canvas reads them from
 //! `DARK` at compile time, because hit-testing, placement, and the room a
 //! face keeps for its labels and rings use them. The rest is look, read
@@ -27,8 +27,11 @@ crate::group! {
         phase_label_clear: Spacing,
         /// A response curve's line.
         curve: (FaceCurve),
-        /// The legend under a face with more than one response (H3).
-        legend: (FaceLegend),
+        /// The hues that say the order of a picture's lines, or which of a
+        /// module's outputs each one is (visual-system.md, A scale of hues).
+        scale: (FaceScale),
+        /// The small shape of a response beside its output's name.
+        small_shape: (FaceSmallShape),
         /// The orange line through a handle at its frequency, the face's
         /// height (G9).
         cutoff_line: (CutoffLine),
@@ -193,8 +196,9 @@ crate::group! {
         /// ones that are heard: a mark of 3:1 on the well, and dimmer than
         /// text, so the heard ones are seen first.
         unheard: Colour,
-        /// The line styles that tell a face's responses apart (H2).
-        lines: (CurveLines),
+        /// The dashes of a line that is another line's second side, as a
+        /// sweep's right one is: a mark and the space after it.
+        dash: [Size; 2],
         /// How strongly the fill under the line of a crowded curve's peaks is
         /// drawn: it alone shows how deep the teeth are, so it is 3:1 on the
         /// well, and no more, so the line stands 3:1 on it too
@@ -218,32 +222,30 @@ crate::group! {
 }
 
 crate::group! {
-    /// The line styles of a face's second, third, and fourth output: a mark
-    /// and the space after it, in turn, along the curve from the graph's
-    /// left edge. The first output's line is solid. Two marks of one type
-    /// differ by line style, never by a second hue (G24, H2), so they read
-    /// in greyscale.
-    pub struct CurveLines {
-        /// The second output's dashes.
-        dash: [Size; 2],
-        /// The third output's dots: no length of their own, so each is as
-        /// wide as the line.
-        dot: [Size; 2],
-        /// The fourth output's dash and dot.
-        dash_dot: [Size; 4],
+    /// The scale of hues (visual-system.md, A scale of hues). It has one
+    /// direction everywhere: from low, first, or the start, to high, last,
+    /// or the end. White, `faces.now`, is now.
+    pub struct FaceScale {
+        /// Its stops, from the first to the last: a place between two is
+        /// their mix.
+        stops: [Colour; 4],
+        /// The width of a line that says an order.
+        line: Stroke,
+        /// The width of the white line that is now, over them.
+        now: Stroke,
     }
 }
 
 crate::group! {
-    /// The legend under a response curve's graph (H3): a slot for each
-    /// output, two to a row.
-    pub struct FaceLegend {
-        /// A row's height.
-        row: Size,
-        /// The length of a slot's sample of its output's line.
-        sample: Size,
-        /// The room between the sample and the name.
+    /// The small shape of a response, in its output's port row, between the
+    /// name and the jack (module-faces.md, Multimode Filter's responses).
+    pub struct FaceSmallShape {
+        /// Its width and its height.
+        size: [Size; 2],
+        /// The room between it and the name.
         gap: Spacing,
+        /// The width of its line while its output is heard.
+        line: Stroke,
     }
 }
 
@@ -695,8 +697,11 @@ crate::group! {
     pub struct FaceSings {
         /// The tick's length.
         tick: Size,
-        /// The white dot, across.
-        dot: Size,
+        /// The white mark that points down at the peak: its width, and how
+        /// deep it is.
+        mark: [Size; 2],
+        /// The room between its tip and the peak.
+        gap: Spacing,
     }
 }
 
@@ -978,9 +983,6 @@ crate::group! {
     /// A waveform face that draws a table's waves one behind another
     /// (module-faces.md, A table's waves). The shares are of the plot.
     pub struct FaceStack {
-        /// The colours of the waves that do not play, the first wave's and
-        /// the last's: each between is a mix, and each is a mark on the well.
-        shades: [Colour; 2],
         /// The line widths of the first wave and the last, which stands at the
         /// back.
         widths: [Stroke; 2],

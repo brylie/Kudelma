@@ -1,5 +1,7 @@
 //! A port as the canvas draws it, and the words its hover text starts with.
 
+use crate::face::PortResponse;
+
 use super::{HoverText, PortShape, SignalRole, TransportSignal};
 
 /// One input or output port.
@@ -27,6 +29,10 @@ pub struct PortView {
     /// has no cable. It still takes one. The app says why in the hover text
     /// (module-faces.md, Past the count).
     pub unused: bool,
+    /// On an output that is one of several responses in one graph: its small
+    /// shape, between its name and its jack, and its hue (module-faces.md,
+    /// Multimode Filter's responses).
+    pub response: Option<PortResponse>,
 }
 
 impl PortView {
@@ -60,6 +66,7 @@ impl PortView {
             badge: 0,
             follows_transport: None,
             unused: false,
+            response: None,
         }
     }
 }

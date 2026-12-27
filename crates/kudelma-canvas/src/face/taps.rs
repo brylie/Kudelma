@@ -726,7 +726,7 @@ pub(super) fn handle_mark(
     if picture.hollow == Some(index) {
         let foot = Point::new(centre.x, layout.plot.y + layout.plot.height);
         let top = Point::new(centre.x, mark.rect.y + mark.rect.height);
-        let dashes = super::cut(&[(top, foot, true)], &style.faces.curve.lines.dash, LINE.tick_width);
+        let dashes = super::cut(&[(top, foot, true)], &style.faces.curve.dash, LINE.tick_width);
         let dim = style.surfaces.text_dim;
         shapes.extend(
             dashes
@@ -930,7 +930,7 @@ fn falling_line(
     out: &mut super::Picture<'_>,
 ) {
     let top = |stem: &EchoStem| layout.at(stem.at, height(layout, stem.level.abs()));
-    let pattern = &style.faces.curve.lines.dash;
+    let pattern = &style.faces.curve.dash;
     let (width, min_px) = (TAPS.fall_width, style.canvas.trace.min_px);
     let mut last = None;
     let merged: Vec<usize> = (0..picture.stems.len()).filter(|&i| !drawn[i]).collect();
