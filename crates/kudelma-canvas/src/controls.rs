@@ -442,7 +442,7 @@ pub struct PanelValues {
     /// Each curve's live position, from 0 to 1 across its time axis, for
     /// the overlay, as for the number lines (panel-widgets.md, Curve, Live
     /// position).
-    curve_position: std::collections::BTreeMap<(u32, usize), f32>,
+    curve_position: std::collections::BTreeMap<(u32, usize), crate::CurveNow>,
     /// Moves when a face's live words, a number line's or a ring's live
     /// marks, or a step grid's playing step change: what the draw key reads
     /// for them, and the control buffer's key does not.
@@ -652,7 +652,7 @@ impl PanelValues {
     /// as a live mark: only the marks and playing generations move, and
     /// only when it changed, so no picture is built again (rule 7), and the
     /// window wakes for it at every motion setting.
-    pub fn set_curve_position(&mut self, module: u32, widget: usize, position: Option<f32>) {
+    pub fn set_curve_position(&mut self, module: u32, widget: usize, position: Option<crate::CurveNow>) {
         let key = (module, widget);
         if self.curve_position.get(&key).copied() == position {
             return;
@@ -666,7 +666,7 @@ impl PanelValues {
     }
 
     /// Every curve's live position the app gave, by tile and curve widget.
-    pub fn curve_positions(&self) -> impl Iterator<Item = ((u32, usize), f32)> + '_ {
+    pub fn curve_positions(&self) -> impl Iterator<Item = ((u32, usize), crate::CurveNow)> + '_ {
         self.curve_position.iter().map(|(&key, &position)| (key, position))
     }
 

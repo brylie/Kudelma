@@ -5,7 +5,7 @@ use super::*;
 pub(super) mod marks;
 pub(super) mod playing;
 mod pointed;
-mod position;
+pub(super) mod position;
 mod selected;
 mod sounding;
 

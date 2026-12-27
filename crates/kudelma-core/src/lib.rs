@@ -237,7 +237,7 @@ pub use descriptor::wavetable_level_samples;
 pub use descriptor::{BarDraw, BodyShape, BodyWords, Contour, ContourAxis, ContourDraw, ContourPart, ContourStage};
 pub use descriptor::{BodyTone, BodyTones};
 pub use descriptor::{CHORD_NAMES, SHARP_NAMES, note_text_in};
-pub use descriptor::{CURVE_SNAP, CurveSnap, CurveWidget};
+pub use descriptor::{CURVE_SNAP, CurvePlayed, CurvePlays, CurveSnap, CurveWidget};
 pub use descriptor::{ChainState, ChordKeysState};
 pub use descriptor::{Crossing, CrossingSpec, Turns};
 pub use descriptor::{CurveMarker, CurveSpec, MarkerFlag};

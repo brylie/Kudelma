@@ -2,7 +2,7 @@
 
 use kudelma_core::signal::WrapDetector;
 use kudelma_core::testing::{output_high, run_with_context};
-use kudelma_core::{ModuleConfig, ModuleDescriptor, ModuleRole, PortDefault, ProcessContext, TransportInfo};
+use kudelma_core::{ModuleConfig, ModuleDescriptor, ModuleRole, PortDefault, ProcessContext, SlotData, TransportInfo};
 
 /// The sample rate of these tests.
 pub(crate) const RATE: f32 = 48_000.0;
@@ -12,6 +12,8 @@ pub(crate) struct Player {
     descriptor: &'static ModuleDescriptor,
     module: Box<dyn kudelma_core::Module>,
     block: usize,
+    /// One value for each data slot: the defaults, unless a test changes them.
+    pub(crate) data: Vec<SlotData>,
     pub(crate) outputs: Vec<Vec<f32>>,
 }
 
@@ -28,6 +30,7 @@ impl Player {
             descriptor,
             module,
             block,
+            data: descriptor.data.iter().map(SlotData::played_default).collect(),
             outputs: vec![Vec::new(); descriptor.outputs.len()],
         }
     }
@@ -83,7 +86,7 @@ impl Player {
             let inputs: Vec<&[f32]> = feeds.iter().map(|feed| &feed[start..end]).collect();
             let mut outs = vec![vec![0.0; end - start]; self.outputs.len()];
             let mut refs: Vec<&mut [f32]> = outs.iter_mut().map(Vec::as_mut_slice).collect();
-            let ctx = ProcessContext::new(RATE, end - start, &[]);
+            let ctx = ProcessContext::new(RATE, end - start, &[]).with_data(&self.data);
             let ctx = match transport {
                 Some(transport) => ctx.with_transport(transport),
                 None => ctx,

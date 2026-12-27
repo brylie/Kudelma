@@ -330,16 +330,20 @@ impl App {
                             .collect::<Vec<_>>();
                     }
                     // A curve reads its live position, a display value
-                    // from 0 to 1, under its own widget, as a light at its
+                    // from 0 to 1, and the amount that plays, in its own
+                    // range, under its own widget, as a light at its
                     // brightness is read: 256 steps, and while motion is
                     // reduced at most once a quarter second
                     // (panel-widgets.md, Curve, Live position).
                     if let kudelma_core::WidgetKind::Curve { spec } = w.kind {
-                        return spec
-                            .position
-                            .and_then(|name| d.display_index(name))
-                            .map(|display| ((id, index, 0), (module, display), None, None, false))
+                        return [spec.position, spec.played.map(|played| played.amount)]
                             .into_iter()
+                            .enumerate()
+                            .filter_map(|(read, name)| {
+                                let display = d.display_index(name?)?;
+                                let range = (read == 1).then(|| d.displays[display].range);
+                                Some(((id, index, read), (module, display), range, None, false))
+                            })
                             .collect::<Vec<_>>();
                     }
                     // A toggle a cable decides over shows the state now, on

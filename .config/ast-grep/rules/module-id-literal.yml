@@ -31,5 +31,8 @@ ignores:
   - crates/kudelma-patch/src/modes.rs
   - crates/kudelma-patch/src/slot.rs
   - crates/kudelma-patch/src/subpatch.rs
+  # An upgrade step names the module as old files do, with no dependency on
+  # kudelma-modules either.
+  - crates/kudelma-patch/src/upgrade.rs
   # The swap fade's saved kind, checked against kudelma-patch's in a test.
   - crates/kudelma-modules/src/structure.rs

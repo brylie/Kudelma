@@ -249,6 +249,16 @@ impl<'a> OldModule<'a> {
         }
     }
 
+    /// Gives the module itself `value` for setting `name` when the file has
+    /// none there. For a setting whose value stays, and whose default is
+    /// another now: a copy with no value of its own plays the one here.
+    pub(crate) fn fill(&mut self, name: &str, value: impl Into<SavedValue>) {
+        let place = self.place.clone();
+        if let Some(values) = self.values_mut(&place) {
+            values.params.entry(name.to_string()).or_insert_with(|| value.into());
+        }
+    }
+
     /// Takes setting `name` out, which the player knew as `label`, with all
     /// that moved it or showed it. The player is told when something did.
     pub(crate) fn remove(&mut self, name: &str, label: &str) {
