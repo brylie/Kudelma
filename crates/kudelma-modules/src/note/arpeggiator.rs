@@ -7,7 +7,8 @@
 //! change the held set, and the end of the note that plays when the last key
 //! is released or the transport stops under the bar phase; the end of the
 //! note that plays, when its gate length has passed; then the step, which
-//! starts the next note and ends the one before.
+//! starts the next note and ends the one before. A step on a frame where a
+//! key is let go waits one frame, for the rest of a chord that changes.
 
 use crate::note::stream::{NoteEdges, NotePorts, NoteReader, NoteValues, NoteWriter};
 use crate::rand::{Streams, seed_from, seed_param};
@@ -397,6 +398,9 @@ struct Arpeggiator {
     /// True until the first step after the start or a reset, which enters
     /// the lane inside a step.
     entering: bool,
+    /// Whether the step of the frame before waits for this one, because a key
+    /// was let go on its frame.
+    waiting: bool,
     /// Whether the transport played on the last call.
     was_playing: bool,
     /// What the picture's page of steps is made with now: the pattern, the
@@ -500,6 +504,7 @@ impl Arpeggiator {
             last_clock: None,
             interval: None,
             entering: true,
+            waiting: false,
             was_playing: false,
             rule: (Pattern::Up, 1, 0),
             page: [(0.0, 0.0); STEPS],
@@ -653,6 +658,7 @@ impl Module for Arpeggiator {
                 self.last_clock = None;
                 self.interval = None;
                 self.entering = true;
+                self.waiting = false;
                 self.end_page();
             }
             // The keys.
@@ -702,7 +708,12 @@ impl Module for Arpeggiator {
                 self.interval = self.last_clock.map(|last| now - last);
                 self.last_clock = Some(now);
             }
-            if stepped && !held_back {
+            // A key let go on the step's frame may belong to a chord that
+            // changes, whose new notes rise on the next frame. The step waits
+            // for that one frame and no more, whatever comes then.
+            let waits = stepped && edges.falls.contains(&true);
+            let waited = std::mem::replace(&mut self.waiting, waits);
+            if (waited || stepped && !waits) && !held_back {
                 let entering = std::mem::replace(&mut self.entering, false);
                 // The next note starts before the one that plays ends, so in
                 // Legato on one voice a note that lasts to its step ties.
@@ -780,6 +791,7 @@ impl Module for Arpeggiator {
             last_clock: None,
             interval: None,
             entering: true,
+            waiting: false,
             was_playing: false,
             paged: 0,
             stepping: false,
