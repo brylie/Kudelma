@@ -4,10 +4,13 @@
 use crate::common::SAMPLE_RATE;
 use kudelma_core::{
     Channels, EngineConfig, EngineParts, MidiControl, Module, ModuleDescriptor, ModuleId, ModuleRole, OutputKey,
-    OutputRef, OutputSafety, Panel, ParamKey, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec,
-    ProcessContext, Registry, SignalType, create_engine, input, output, param,
+    OutputSafety, Panel, ParamKey, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext,
+    Registry, SignalType, create_engine, input, input_index, output, output_index, param, param_index,
 };
-use kudelma_modules::{filter::SVF, fx, io, math, mix, osc::OSCILLATOR, phase::PHASE, test_modules, voice};
+use kudelma_modules::{
+    filter::SVF, fx, io, level::SCALE, math, mix, osc::OSCILLATOR, phase::PHASE, test_modules, voice,
+};
+use kudelma_patch::Patch as File;
 use kudelma_rt::Smoothed;
 use std::sync::Arc;
 
@@ -81,11 +84,17 @@ pub struct Opening {
     stereo: Smoothed,
 }
 
+impl Opening {
+    const PITCH: usize = input_index!(OPENING, "pitch");
+    const OUT: usize = output_index!(OPENING, "out");
+    const STEREO: usize = param_index!(OPENING, "stereo");
+}
+
 impl Module for Opening {
     fn process(&mut self, _: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let stereo = io.param(0);
-        let [pitch, _] = io.stereo_input(0);
-        let (left, mut right) = io.wide_output(0);
+        let stereo = io.param(Self::STEREO);
+        let [pitch, _] = io.stereo_input(Self::PITCH);
+        let (left, mut right) = io.wide_output(Self::OUT);
         for (i, left) in left.iter_mut().enumerate() {
             let near = self.level * (2.0 * self.phase as f32 - 1.0);
             self.phase = (self.phase + 110.0 * f64::from(pitch[i] * 10.0).exp2() / f64::from(SAMPLE_RATE)).fract();
@@ -100,7 +109,7 @@ impl Module for Opening {
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
-        if index == 0 {
+        if index == Self::STEREO {
             self.stereo.set_target(value);
         } else {
             self.level = value;
@@ -130,6 +139,8 @@ pub enum After {
     Mixer,
     /// The chord added to a source that is always stereo, then a Pan.
     JoinedPan,
+    /// The voices summed and made quieter, with no filter.
+    Bare,
 }
 
 /// What makes the chord.
@@ -159,7 +170,7 @@ pub struct Patch {
     pub source: ModuleId,
     pub chord: ModuleId,
     /// The parameter that opens the source.
-    knob: ParamKey,
+    pub knob: ParamKey,
 }
 
 impl Patch {
@@ -169,18 +180,54 @@ impl Patch {
         Self::of(Source::StandIn, after, ready, max_modules)
     }
 
-    /// [`new`](Self::new) with the source `kind`.
-    pub fn of(kind: Source, after: After, ready: bool, max_modules: usize) -> Self {
+    /// An engine that knows the modules of the patch.
+    fn engine(max_modules: usize) -> EngineParts {
         let mut registry = Registry::new();
         kudelma_modules::register_all(&mut registry).unwrap();
         registry.register(&test_modules::VOICES).unwrap();
         registry.register(&OPENING).unwrap();
-        let config = EngineConfig {
+        create_engine(Arc::new(registry), Self::config(max_modules))
+    }
+
+    /// The engine's settings, with nothing between the patch and the output.
+    fn config(max_modules: usize) -> EngineConfig {
+        EngineConfig {
             output_safety: OutputSafety::Off,
             max_modules,
             ..EngineConfig::with_sample_rate(SAMPLE_RATE)
+        }
+    }
+
+    /// Moves the patch as it is, not saved, to a new engine, where every knob
+    /// starts at its place.
+    pub fn restart(&mut self) {
+        self.parts = self.parts.controller.rebuild(Self::config(256)).unwrap();
+    }
+
+    /// The patch saved to a file and opened again, in an engine of its own.
+    pub fn reopened(&self) -> Self {
+        let old = self.parts.controller.graph();
+        let text = File::from_graph("saved", old).to_ron().unwrap();
+        let mut parts = Self::engine(256);
+        File::from_ron(&text).unwrap().load_into(&mut parts.controller).unwrap();
+        parts.controller.commit().unwrap();
+        let same = |id: ModuleId| {
+            let kind = old.node(id).unwrap().descriptor.id;
+            let mut nodes = parts.controller.graph().nodes();
+            nodes.find(|(_, node)| node.descriptor.id == kind).unwrap().0
         };
-        let mut parts = create_engine(Arc::new(registry), config);
+        let (source, chord) = (same(self.source), same(self.chord));
+        Self {
+            parts,
+            source,
+            chord,
+            knob: self.knob,
+        }
+    }
+
+    /// [`new`](Self::new) with the source `kind`.
+    pub fn of(kind: Source, after: After, ready: bool, max_modules: usize) -> Self {
+        let mut parts = Self::engine(max_modules);
         let c = &mut parts.controller;
         let chord = c.add_module(&test_modules::VOICES).unwrap();
         c.set(chord, param!(test_modules::VOICES, "voices"), 4.0).unwrap();
@@ -211,14 +258,25 @@ impl Patch {
                     .unwrap();
             }
         }
-        let filter = c.add_module(&SVF).unwrap();
-        c.set(filter, param!(SVF, "cutoff"), 700.0).unwrap();
-        c.set(filter, param!(SVF, "resonance"), 0.7).unwrap();
-        c.connect_ports(source, sound, filter, input!(SVF, "in")).unwrap();
         let sum = c.add_module(&voice::MERGE).unwrap();
-        c.connect_ports(filter, output!(SVF, "low_pass"), sum, input!(voice::MERGE, "in"))
-            .unwrap();
+        if after == After::Bare {
+            c.connect_ports(source, sound, sum, input!(voice::MERGE, "in")).unwrap();
+        } else {
+            let filter = c.add_module(&SVF).unwrap();
+            c.set(filter, param!(SVF, "cutoff"), 700.0).unwrap();
+            c.set(filter, param!(SVF, "resonance"), 0.7).unwrap();
+            c.connect_ports(source, sound, filter, input!(SVF, "in")).unwrap();
+            c.connect_ports(filter, output!(SVF, "low_pass"), sum, input!(voice::MERGE, "in"))
+                .unwrap();
+        }
         let mut last: (ModuleId, OutputKey) = (sum, output!(voice::MERGE, "out"));
+        if after == After::Bare {
+            // With no filter the chord is loud, and the output would clip it.
+            let quiet = c.add_module(&SCALE).unwrap();
+            c.set(quiet, param!(SCALE, "depth"), 0.1).unwrap();
+            c.connect_ports(last.0, last.1, quiet, input!(SCALE, "in")).unwrap();
+            last = (quiet, output!(SCALE, "out"));
+        }
         if after == After::DelayToo {
             let delay = c.add_module(&fx::delay::DELAY).unwrap();
             c.connect_ports(last.0, last.1, delay, input!(fx::delay::DELAY, "in"))
@@ -250,7 +308,7 @@ impl Patch {
             c.connect_ports(last.0, last.1, mixer, input!(mix::STEREO_MIXER, "in1"))
                 .unwrap();
             last = (mixer, output!(mix::STEREO_MIXER, "out"));
-        } else {
+        } else if after != After::Bare {
             let reverb = c.add_module(&fx::reverb::REVERB).unwrap();
             c.connect_ports(last.0, last.1, reverb, input!(fx::reverb::REVERB, "in"))
                 .unwrap();
@@ -319,11 +377,8 @@ impl Patch {
 
     /// True while the source's output is stereo in the last schedule.
     pub fn is_open(&self) -> bool {
-        let output = OutputRef {
-            module: self.source,
-            port: 0,
-        };
-        self.parts.controller.last_report().stereo_outputs.contains(&output)
+        let stereo = &self.parts.controller.last_report().stereo_outputs;
+        stereo.iter().any(|output| output.module == self.source)
     }
 
     /// Plays [`FRAMES`] frames in buffers of up to `block`, with each edit

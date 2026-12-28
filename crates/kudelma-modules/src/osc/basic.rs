@@ -12,7 +12,7 @@ use crate::own_phase::{
 };
 use kudelma_core::{
     Channels, FillsRole, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, Param, ParamOptions, ParamSpec,
-    PortDefault, PortIo, PortSpec, ProcessContext, SignalType, param_index, roles,
+    PortDefault, PortIo, PortSpec, ProcessContext, SignalType, output_index, param_index, roles,
 };
 use kudelma_dsp::blend::{Law, MemberFade};
 use kudelma_dsp::oscillator::{Basic, Blended, Shaped};
@@ -117,6 +117,7 @@ struct Oscillator {
 
 impl Oscillator {
     const PORTS: OwnPhasePorts = OwnPhasePorts::of(&OSCILLATOR);
+    const OUT: usize = output_index!(OSCILLATOR, "out");
     const SHAPE: usize = param_index!(OSCILLATOR, "shape");
     const WIDTH: usize = param_index!(OSCILLATOR, "width");
 
@@ -270,7 +271,7 @@ impl Module for Oscillator {
             width: io.param(Self::WIDTH),
             copies: CopiesIn::read(io),
         };
-        let (phase_in, out, right) = own_phase::split_wide(io, Self::PORTS);
+        let (phase_in, out, right) = own_phase::split_wide(io, Self::PORTS, Self::OUT);
         self.copies.hear(right.is_some());
         let synced = phase_in.syncing() || self.sync.fading();
         let Some(right) = right else {

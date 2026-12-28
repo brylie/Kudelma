@@ -6,7 +6,7 @@
 use kudelma_core::{
     Channels, EngineConfig, EngineParts, Module, ModuleDescriptor, ModuleId, ModuleRole, OutputKey, OutputSafety,
     Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProbeKind, ProcessContext, Registry, SignalType,
-    create_engine,
+    create_engine, output_index,
 };
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -303,9 +303,13 @@ pub static OPENS: ModuleDescriptor = descriptor!(
 
 struct Opens;
 
+impl Opens {
+    const OUT: usize = output_index!(OPENS, "out");
+}
+
 impl Module for Opens {
     fn process(&mut self, _: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let (left, right) = io.wide_output(0);
+        let (left, right) = io.wide_output(Self::OUT);
         left.fill(0.0);
         if let Some(right) = right {
             right.fill(0.0);

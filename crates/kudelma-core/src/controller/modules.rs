@@ -107,6 +107,8 @@ impl Controller {
         }
         next.graph.midi_followers.clone_from(&self.graph.midi_followers);
         next.graph.scenes.clone_from(&self.graph.scenes);
+        // An open output stays open until the patch is opened again (ADR-0114).
+        next.graph.opened.clone_from(&self.graph.opened);
         next.next_id = self.next_id;
         next.next_assignment = self.next_assignment;
         next.midi.keep_mapping_ids(&self.midi);

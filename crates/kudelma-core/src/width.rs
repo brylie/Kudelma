@@ -42,6 +42,10 @@ pub(crate) struct Widths {
     /// control is at its lowest, so a module that tells the widths apart
     /// treats them as mono on each side.
     pub opened_outputs: BTreeSet<OutputRef>,
+    /// The modules copied per stereo side only because a control opened an
+    /// output. Their inputs read an ordinary stereo cable as they did while
+    /// the module ran as one (stereo.md, rule 32).
+    pub opened_copies: BTreeSet<ModuleId>,
     /// Voice copies per module; bundle-aware modules have one.
     pub voices: BTreeMap<ModuleId, usize>,
     /// Width of every output.
@@ -170,15 +174,18 @@ fn outputs(graph: &Graph, widths: &Widths, id: ModuleId, opening: bool) -> Vec<W
 ///
 /// When a control has opened an output, the widths are worked out a second
 /// time with those outputs mono. What is stereo only the first time has its
-/// width from such controls alone.
+/// width from such controls alone, and a module copied only the first time is
+/// copied by them alone.
 pub(crate) fn infer(graph: &Graph) -> Widths {
     let mut widths = infer_with(graph, true);
     let any_opened = graph
         .nodes()
         .any(|(id, node)| (0..node.descriptor.outputs.len()).any(|port| opens(graph, id, port)));
     if any_opened {
-        let closed = infer_with(graph, false).stereo_outputs;
-        widths.opened_outputs = widths.stereo_outputs.difference(&closed).copied().collect();
+        let closed = infer_with(graph, false);
+        let outputs = widths.stereo_outputs.difference(&closed.stereo_outputs);
+        widths.opened_outputs = outputs.copied().collect();
+        widths.opened_copies = widths.per_channel.difference(&closed.per_channel).copied().collect();
     }
     widths
 }

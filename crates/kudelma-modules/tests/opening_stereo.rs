@@ -10,15 +10,21 @@
 use crate::common::{SAMPLE_RATE, in_part, in_parts, walk_value};
 use kudelma_core::{
     EngineConfig, InputRef, KudelmaError, MidiControl, ModuleDescriptor, ModuleRole, OutputRef, OutputSafety, Registry,
-    create_engine, input, param,
+    create_engine, input, output, param, param_index,
 };
 use kudelma_modules::{ALL, distort, field, gate, io, logic};
 use std::sync::Arc;
 
 #[path = "opening_stereo/displays.rs"]
 mod displays;
+#[path = "opening_stereo/moved.rs"]
+mod moved;
+#[path = "opening_stereo/nested.rs"]
+mod nested;
 #[path = "opening_stereo/patch.rs"]
 mod patch;
+#[path = "opening_stereo/side_inputs.rs"]
+mod side_inputs;
 use patch::*;
 
 /// Fails at the first frame where the two renders differ.
@@ -146,7 +152,7 @@ fn a_turn_with_no_room_for_the_copies_is_refused() {
     let refused = patch.parts.controller.set(patch.source, param!(OPENING, "stereo"), 0.5);
     assert!(matches!(refused, Err(KudelmaError::TooManyModules(13))), "{refused:?}");
     let node = patch.parts.controller.graph().node(patch.source).unwrap();
-    assert_eq!(node.params[0], 0.0);
+    assert_eq!(node.params[param_index!(OPENING, "stereo")], 0.0);
     assert!(!patch.is_open());
     patch.parts.controller.commit().unwrap();
 }
@@ -254,6 +260,7 @@ fn the_oscillator_opens_as_if_it_had_always_been_stereo() {
             rms(&side[AT + 2_400..]) / rms(&sides[0][AT + 2_400..])
         };
         let dry = Patch::of(source, After::Mixer, true, 256).render(512, &mut [(AT, &mut |p| p.turn(1.0))]);
+        assert!(rms(&dry[0][AT + 2_400..]) > 0.05, "{source:?} is silent after the turn");
         assert_eq!(mid_side(&dry) == 0.0, alone, "{source:?}");
     }
 }
@@ -276,8 +283,11 @@ fn back_at_zero_the_oscillator_has_two_equal_sides() {
     }
 }
 
-/// A jump of Stereo from one end to the other makes no click: no step is much
-/// larger than the largest of the wave at rest.
+/// A jump of Stereo from one end to the other makes no click. The gains move
+/// on short lines, so a jump makes no step but a bend, and without the glide
+/// (rule 66) the bend is sharp. So the test takes the largest second
+/// difference, on sines, against that of the wave at rest. No filter stands
+/// after the Oscillator, which would hide a click.
 #[test]
 fn a_jump_of_stereo_does_not_click() {
     let source = Source::Oscillator {
@@ -285,15 +295,20 @@ fn a_jump_of_stereo_does_not_click() {
         copies: 7.0,
         synced: false,
     };
-    let step = |samples: &[f32]| samples.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0, f32::max);
-    let mut patch = Patch::of(source, After::Mixer, false, 256);
-    let sides = patch.render(
-        64,
-        &mut [(AT, &mut |p| p.turn(1.0)), (AT + 4_800, &mut |p| p.turn(0.0))],
-    );
+    let bend = |samples: &[f32]| {
+        let bends = samples.windows(3).map(|w| (w[2] - 2.0 * w[1] + w[0]).abs());
+        bends.fold(0.0, f32::max)
+    };
+    let back = AT + 4_800;
+    let mut patch = Patch::of(source, After::Bare, false, 256);
+    let sides = patch.render(64, &mut [(AT, &mut |p| p.turn(1.0)), (back, &mut |p| p.turn(0.0))]);
     for side in sides {
-        let (rest, jumps) = (step(&side[AT + 1_200..AT + 4_800]), step(&side[AT - 10..AT + 6_000]));
-        assert!(jumps < 1.6 * rest, "{jumps} against {rest}");
+        let rest = bend(&side[AT + 1_200..back]);
+        for at in [AT, back] {
+            let jump = bend(&side[at - 10..at + 1_200]);
+            // At most 1.55 with the glide, and at least 1.95 without it.
+            assert!(jump < 1.75 * rest, "{at}: {jump} against {rest}");
+        }
     }
 }
 
@@ -321,10 +336,7 @@ fn through(descriptor: &'static ModuleDescriptor, port: usize, walked: bool, map
             }
         }
     }
-    let from = OutputRef {
-        module: source,
-        port: 0,
-    };
+    let from = c.output(source, output!(OPENING, "out")).unwrap();
     for input in 0..descriptor.inputs.len() {
         c.connect(from, InputRef { module, port: input }).unwrap();
     }
@@ -340,7 +352,10 @@ fn through(descriptor: &'static ModuleDescriptor, port: usize, walked: bool, map
                 channel: 0,
                 controller: 20,
             };
-            parts.controller.map_midi(knob, source, 0).unwrap();
+            parts
+                .controller
+                .map_midi(knob, source, param_index!(OPENING, "stereo"))
+                .unwrap();
             parts.controller.commit().unwrap();
         }
         let range = at..at + 480;

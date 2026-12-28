@@ -353,7 +353,8 @@ impl<'l, 'a> Builder<'l, 'a> {
         let fade_end = self.schedule.cable_fades.len() as u32;
         let out_start = self.schedule.output_ptrs.len() as u32;
         self.add_outputs(v, channel);
-        // Only a module that runs as one has downmixes (rules 11 and 17).
+        // A module's copies share its downmixes (rules 11, 17, and 32). The
+        // first copy runs first, so it fills them.
         let downmix_start = self.schedule.downmixes.len() as u32;
         if ch == 0 {
             for spec in &self.inputs.downmixes[v] {

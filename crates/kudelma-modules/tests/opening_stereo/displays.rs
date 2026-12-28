@@ -3,8 +3,8 @@
 
 use crate::common::SAMPLE_RATE;
 use kudelma_core::{
-    EngineConfig, EngineParts, InputRef, MeterReading, MidiControl, ModuleId, OutputRef, ProbeKind, create_engine,
-    input, output, param, param_index,
+    EngineConfig, EngineParts, MeterReading, MidiControl, ModuleId, ProbeKind, create_engine, input, output, param,
+    param_index,
 };
 use kudelma_modules::{display, osc::OSCILLATOR};
 
@@ -54,9 +54,12 @@ fn watch(edit: impl FnOnce(&mut EngineParts, ModuleId)) -> Shown {
     let xy = c.add_module(&display::XY).unwrap();
     c.connect_ports(source, output!(OSCILLATOR, "out"), xy, input!(display::XY, "x"))
         .unwrap();
-    let port = |port| OutputRef { module: xy, port };
-    c.add_probe_pair(port(0), port(1), Some(InputRef { module: xy, port: 1 }))
-        .unwrap();
+    let (x, y) = (
+        c.output(xy, output!(display::XY, "x")).unwrap(),
+        c.output(xy, output!(display::XY, "y")).unwrap(),
+    );
+    let y_in = c.input(xy, input!(display::XY, "y")).unwrap();
+    c.add_probe_pair(x, y, Some(y_in)).unwrap();
     c.commit().unwrap();
 
     let mut shown = Shown::default();
@@ -116,6 +119,7 @@ fn the_displays_show_an_opened_cable_as_a_mono_one() {
         assert!(opened.right.is_none_or(|right| right == (mono.peak, mono.rms)));
     }
     assert!(opened.meter.last().unwrap().right.is_some());
+    assert_eq!(mono.pairs.len(), opened.pairs.len(), "XY scope");
     let differs = mono.pairs.iter().zip(&opened.pairs).position(|(a, b)| a != b);
     assert_eq!(differs, None, "XY scope");
 }

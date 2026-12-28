@@ -5,9 +5,13 @@ use crate::common::scenes::SCENE;
 use crate::stereo_modules::{ADD, OPENS, OUT};
 use kudelma_core::{
     Channels, EngineConfig, EngineParts, ModuleId, OutputRef, Registry, SceneControl, SceneList, create_engine, input,
-    output,
+    output, output_index, param_index,
 };
 use std::sync::Arc;
+
+/// The control of the stand-in source, and the output it opens.
+const OPEN: usize = param_index!(OPENS, "open");
+const OPENS_OUT: usize = output_index!(OPENS, "out");
 
 /// The stand-in source into an Add, then the output, with a Scene beside it.
 fn patch() -> (EngineParts, ModuleId, ModuleId, ModuleId) {
@@ -37,14 +41,15 @@ fn a_scene_opens_the_output() {
     let c = &mut parts.controller;
     let from = OutputRef {
         module: source,
-        port: 0,
+        port: OPENS_OUT,
     };
     assert!(!c.last_report().stereo_outputs.contains(&from));
     let list = SceneList {
         controls: vec![SceneControl {
             target: source,
-            param: 0,
+            param: OPEN,
             values: vec![0.0.into()],
+            curve: None,
         }],
         ..SceneList::default()
     };
@@ -53,12 +58,40 @@ fn a_scene_opens_the_output() {
     assert!(c.last_report().stereo_outputs.contains(&from));
     assert!(c.last_report().runs_per_channel(add));
     let revision = c.revision();
-    c.set_param(source, 0, 0.5).unwrap();
+    c.set_param(source, OPEN, 0.5).unwrap();
     assert_eq!(c.revision(), revision, "a turn of a ready knob compiles nothing");
-    c.set_param(source, 0, 0.0).unwrap();
+    c.set_param(source, OPEN, 0.0).unwrap();
     c.set_scenes(scene, SceneList::default()).unwrap();
     c.commit().unwrap();
     assert!(c.last_report().stereo_outputs.contains(&from));
+}
+
+/// A new engine for the same patch, as after a change of the audio output,
+/// keeps an output open that the control opened and left (rule 29). A patch
+/// that never opened stays closed.
+#[test]
+fn a_rebuilt_engine_keeps_an_open_output() {
+    for turned in [true, false] {
+        let (mut parts, _, source, add) = patch();
+        let c = &mut parts.controller;
+        if turned {
+            c.set_param(source, OPEN, 0.5).unwrap();
+            c.set_param(source, OPEN, 0.0).unwrap();
+        }
+        let from = OutputRef {
+            module: source,
+            port: OPENS_OUT,
+        };
+        let config = EngineConfig::with_sample_rate(44_100.0);
+        let mut rebuilt = c.rebuild(config).unwrap();
+        // Twice, as a second change of the output takes the first one's copy.
+        for _ in 0..2 {
+            let report = rebuilt.controller.last_report();
+            assert_eq!(report.stereo_outputs.contains(&from), turned);
+            assert_eq!(report.runs_per_channel(add), turned);
+            rebuilt = rebuilt.controller.rebuild(EngineConfig::default()).unwrap();
+        }
+    }
 }
 
 /// With the control at its lowest, the report is that of the same patch with
@@ -69,5 +102,5 @@ fn a_closed_output_compiles_as_an_ordinary_one() {
     let report = parts.controller.last_report();
     assert!(report.stereo_outputs.is_empty() && report.per_channel.is_empty());
     assert!(report.widths.values().all(|width| width.sides == 1));
-    assert_eq!(OPENS.outputs[0].channels, Channels::StereoWhen("open"));
+    assert_eq!(OPENS.outputs[OPENS_OUT].channels, Channels::StereoWhen("open"));
 }
