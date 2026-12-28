@@ -334,6 +334,15 @@ impl App {
         self.session.dock.title.clone().unwrap_or_else(list_id)
     }
 
+    /// Keeps the part of the title bar that `focus` went to, by a key, a
+    /// press, or a screen reader, so that Tab comes back to it.
+    pub(crate) fn dock_focus_moved(&mut self, focus: Option<&UiId>) {
+        let part = focus.filter(|part| self.dock_title_stops().contains(part)).cloned();
+        if part.is_some() {
+            self.session.dock.title = part;
+        }
+    }
+
     /// Where Tab goes from a part of the dock: the edge, the title bar as one
     /// stop (the WAI-ARIA toolbar pattern), the notes, their bars, each
     /// number field, and round again to the next region.
@@ -497,7 +506,6 @@ impl App {
         };
         let by = if back { stops.len() - 1 } else { 1 };
         let next = stops[(at + by) % stops.len()].clone();
-        self.session.dock.title = Some(next.clone());
         self.effect(Effects::focus(next));
     }
 

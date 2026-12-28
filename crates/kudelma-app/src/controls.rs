@@ -564,6 +564,7 @@ impl App {
             self.session.outline.active = false;
         }
         self.matrix_focus_moved(focus.as_ref());
+        self.dock_focus_moved(focus.as_ref());
         self.focus = focus;
         if let Some(part) = gained {
             self.effect(kudelma_ui::Effects::focus_and_select_all(part));

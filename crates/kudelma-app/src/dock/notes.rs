@@ -400,28 +400,11 @@ impl Editor for NoteEditor {
     }
 
     fn focus(&mut self, app: &App, rest: &[IdKey], out: &mut Out<'_, crate::Message>) -> bool {
-        let count = app.phrase().map_or(0, |phrase| phrase.notes().len());
-        let of = |below: bool| (0..count).map(move |note| (note, below));
-        let path = |(note, below): &(usize, bool)| {
-            if *below {
-                words::bar_path(*note)
-            } else {
-                words::path(*note)
-            }
-        };
-        let Some((note, below)) = of(false).chain(of(true)).find(|part| path(part) == rest) else {
-            return false;
-        };
-        send(out, Message::Below(below));
-        send(
-            out,
-            Message::Select {
-                notes: BTreeSet::from([note]),
-                at: Some(note),
-                hear: false,
-            },
-        );
-        true
+        go_to(app, rest, false, out)
+    }
+
+    fn click(&mut self, app: &App, rest: &[IdKey], out: &mut Out<'_, crate::Message>) -> bool {
+        go_to(app, rest, true, out)
     }
 
     fn next_deadline(&self) -> Option<Instant> {
@@ -431,6 +414,34 @@ impl Editor for NoteEditor {
     fn moves(&self, app: &App) -> bool {
         app.phrase().is_some() && app.phrase_runs()
     }
+}
+
+/// Puts the keys on the note, or the velocity bar, at `rest`. A `click` on a note
+/// plays it, where Hear is on. False when there is none.
+fn go_to(app: &App, rest: &[IdKey], click: bool, out: &mut Out<'_, crate::Message>) -> bool {
+    let count = app.phrase().map_or(0, |phrase| phrase.notes().len());
+    let of = |below: bool| (0..count).map(move |note| (note, below));
+    let path = |(note, below): &(usize, bool)| {
+        if *below {
+            words::bar_path(*note)
+        } else {
+            words::path(*note)
+        }
+    };
+    let Some((note, below)) = of(false).chain(of(true)).find(|part| path(part) == rest) else {
+        return false;
+    };
+    send(out, Message::Below(below));
+    send(
+        out,
+        Message::Select {
+            notes: BTreeSet::from([note]),
+            at: Some(note),
+            // As a press of the pointer does.
+            hear: click && !below,
+        },
+    );
+    true
 }
 
 /// Sends a message of the note editor's.
