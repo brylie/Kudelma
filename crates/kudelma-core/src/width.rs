@@ -77,8 +77,23 @@ fn can_copy(descriptor: &ModuleDescriptor) -> bool {
                 .any(|port| port.channels.is_stereo())
 }
 
+/// True when a MIDI mapping or a Scene holds the parameter `at`. Every value
+/// they set reaches its followers too.
+fn is_mapped(graph: &Graph, at: (ModuleId, usize)) -> bool {
+    graph
+        .midi_mappings
+        .values()
+        .any(|mapping| (mapping.target, mapping.param) == at)
+        || graph
+            .scenes
+            .values()
+            .flat_map(|list| &list.controls)
+            .any(|control| (control.target, control.param) == at)
+}
+
 /// True when something other than a hand can move parameter `param` of
-/// `module`: an assignment, a MIDI mapping, or a Scene. They move it on the
+/// `module`: an assignment, a MIDI mapping, or a Scene, or one of the last two
+/// on a parameter that it follows. They move it on the
 /// audio thread, so the patch must be ready before they do. An assignment
 /// counts also while it is off or at depth 0, since neither of those edits
 /// compiles.
@@ -87,16 +102,11 @@ fn is_moved(graph: &Graph, module: ModuleId, param: usize) -> bool {
         .assignments
         .values()
         .any(|assignment| (assignment.target, assignment.param) == (module, param))
+        || is_mapped(graph, (module, param))
         || graph
-            .midi_mappings
-            .values()
-            .any(|mapping| (mapping.target, mapping.param) == (module, param))
-        || graph.midi_followers.values().flatten().any(|&at| at == (module, param))
-        || graph
-            .scenes
-            .values()
-            .flat_map(|list| &list.controls)
-            .any(|control| (control.target, control.param) == (module, param))
+            .midi_followers
+            .iter()
+            .any(|(&source, followers)| followers.contains(&(module, param)) && is_mapped(graph, source))
 }
 
 /// True while a `StereoWhen` output is stereo: it was before, or its

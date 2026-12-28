@@ -8,6 +8,9 @@ use kudelma_core::{
 };
 use kudelma_modules::{display, osc::OSCILLATOR};
 
+/// The block, of 64 frames, before which the edit is made.
+const OPENS_AT: usize = 50;
+
 /// What a meter, a scope, a spectrum, and an XY scope with a cable in `x`
 /// alone read, each on its own module.
 #[derive(Default)]
@@ -65,7 +68,7 @@ fn watch(edit: impl FnOnce(&mut EngineParts, ModuleId)) -> Shown {
     let mut shown = Shown::default();
     let mut edit = Some(edit);
     for block in 0..150 {
-        if block == 50 {
+        if block == OPENS_AT {
             edit.take().unwrap()(&mut parts, source);
         }
         parts.engine.process(&mut [0.0; 64], &mut [0.0; 64]);
@@ -116,9 +119,13 @@ fn the_displays_show_an_opened_cable_as_a_mono_one() {
     for (mono, opened) in mono.meter.iter().zip(&opened.meter) {
         assert_eq!((mono.peak, mono.rms, mono.last), (opened.peak, opened.rms, opened.last));
         assert_eq!(mono.right, None);
-        assert!(opened.right.is_none_or(|right| right == (mono.peak, mono.rms)));
+        // The output opens before the 50th block. Until then there is no
+        // right side to show.
+        let is_open = opened.frame >= OPENS_AT as u64 * 64;
+        assert_eq!(opened.right, is_open.then_some((mono.peak, mono.rms)));
     }
-    assert!(opened.meter.last().unwrap().right.is_some());
+    let last = opened.meter.last().unwrap();
+    assert!(last.right.is_some(), "no reading after it opened");
     assert_eq!(mono.pairs.len(), opened.pairs.len(), "XY scope");
     let differs = mono.pairs.iter().zip(&opened.pairs).position(|(a, b)| a != b);
     assert_eq!(differs, None, "XY scope");

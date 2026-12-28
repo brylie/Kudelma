@@ -4,8 +4,8 @@
 use crate::common::scenes::SCENE;
 use crate::stereo_modules::{ADD, OPENS, OUT};
 use kudelma_core::{
-    Channels, EngineConfig, EngineParts, ModuleId, OutputRef, Registry, SceneControl, SceneList, create_engine, input,
-    output, output_index, param_index,
+    Channels, Controller, EngineConfig, EngineParts, MidiControl, ModuleId, OutputRef, Registry, SceneControl,
+    SceneList, create_engine, input, output, output_index, param_index,
 };
 use std::sync::Arc;
 
@@ -64,6 +64,56 @@ fn a_scene_opens_the_output() {
     c.set_scenes(scene, SceneList::default()).unwrap();
     c.commit().unwrap();
     assert!(c.last_report().stereo_outputs.contains(&from));
+}
+
+/// A control that follows another one opens its output when a MIDI mapping or a
+/// Scene holds the one it follows, since either can then move both. With
+/// neither, nothing can move it, and the output stays mono.
+#[test]
+fn a_follower_opens_the_output_when_its_source_can_move() {
+    /// Leaves the parameter it follows to the hand.
+    fn by_hand(_: &mut Controller, _: ModuleId, _: ModuleId) {}
+    /// Maps it to a MIDI control.
+    fn mapped(c: &mut Controller, _: ModuleId, first: ModuleId) {
+        let control = MidiControl {
+            channel: 0,
+            controller: 20,
+        };
+        c.map_midi(control, first, OPEN).unwrap();
+    }
+    /// Gives it to the Scene.
+    fn in_a_scene(c: &mut Controller, scene: ModuleId, first: ModuleId) {
+        let list = SceneList {
+            controls: vec![SceneControl {
+                target: first,
+                param: OPEN,
+                values: vec![0.0.into()],
+                curve: None,
+            }],
+            ..SceneList::default()
+        };
+        c.set_scenes(scene, list).unwrap();
+    }
+    type Hold = fn(&mut Controller, ModuleId, ModuleId);
+    let holds: [(&str, Hold, bool); 3] = [
+        ("by hand", by_hand, false),
+        ("mapped", mapped, true),
+        ("in a Scene", in_a_scene, true),
+    ];
+    for (name, hold, opens) in holds {
+        let (mut parts, scene, source, add) = patch();
+        let c = &mut parts.controller;
+        let first = c.add_module(&OPENS).unwrap();
+        c.set_midi_followers([((first, OPEN), vec![(source, OPEN)])]).unwrap();
+        hold(c, scene, first);
+        c.commit().unwrap();
+        let from = OutputRef {
+            module: source,
+            port: OPENS_OUT,
+        };
+        assert_eq!(c.last_report().stereo_outputs.contains(&from), opens, "{name}");
+        assert_eq!(c.last_report().runs_per_channel(add), opens, "{name}");
+    }
 }
 
 /// A new engine for the same patch, as after a change of the audio output,
