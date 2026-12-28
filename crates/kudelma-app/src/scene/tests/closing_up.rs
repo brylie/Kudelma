@@ -733,7 +733,7 @@ fn a_row_does_not_widen_for_a_small_shift() {
     }
 }
 
-/// The Oscillator's strip, Detune, and Drift show while the set Unison is above
+/// The Oscillator's strip and the four knobs under it show while the set Unison is above
 /// 1, or while something is assigned to it, and nothing above them moves
 /// (panels.md, An amount as a condition). The scene's key says when to build
 /// again, and a value that only plays does not.
@@ -753,7 +753,7 @@ fn the_copies_show_while_unison_is_in_use() {
         let above: Vec<_> = panel.widgets[..6].iter().map(|w| (w.x, w.y)).collect();
         ((panel.height, shown), above)
     };
-    let (closed, open) = ((10, 0), (15, 4));
+    let (closed, open) = ((10, 0), (18, 5));
     let (first, places) = look(c);
     assert_eq!(first, closed);
     let key = mode_key(c);
