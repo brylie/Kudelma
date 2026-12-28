@@ -251,6 +251,7 @@ pub use descriptor::{BodyTone, BodyTones};
 pub use descriptor::{CHORD_NAMES, SHARP_NAMES, note_text_in};
 pub use descriptor::{CURVE_SNAP, CurvePlayed, CurvePlays, CurveSnap, CurveWidget};
 pub use descriptor::{ChainState, ChordKeysState};
+pub use descriptor::{CopiesNow, CopyNow, MOST_COPIES_SHOWN};
 pub use descriptor::{Crossing, CrossingSpec, Turns};
 pub use descriptor::{CurveMarker, CurveSpec, MarkerFlag};
 pub use descriptor::{DrawnCycle, WaveCapture, WaveCycle, WaveStack, WaveformDraw};

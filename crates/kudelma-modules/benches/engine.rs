@@ -46,6 +46,9 @@
 //! Every member of a select runs, so a select of 8 should cost about what
 //! a layer of 8 does.
 //!
+//! The `unison` group plays eight notes of one Oscillator with 1, 3.4, and 8
+//! copies, on Sine and on Saw (oscillators.md, Unison).
+//!
 //! The `voice-values` group measures voice values (telemetry.md, Voice
 //! values, #950): 300 modules, 40 of them Envelopes of 16 voices each,
 //! with none, one, or all of the Envelopes watched ([`voice_values`]). The
@@ -85,6 +88,8 @@ use std::time::Instant;
 // of its own.
 #[path = "engine/effects.rs"]
 mod effects;
+#[path = "engine/oscillators.rs"]
+mod oscillators;
 
 use effects::{FLIP_MODES, delay_cases, reverb_cases, reverb_changing_worst, tape_cases};
 
@@ -886,104 +891,6 @@ fn dynamics(c: &mut Criterion) {
     group.finish();
 }
 
-/// How the Additive plays in [`additive_alone`]: at its default settings and
-/// drawing apart from these.
-#[derive(Clone, Copy)]
-struct AdditiveCase {
-    /// How many partials play.
-    partials: f32,
-    /// How many voices, from a MIDI Note's pitch when more than one.
-    voices: u8,
-    /// A Phase Generator at its default rate on `sync`, so hard sync plays.
-    synced: bool,
-    /// An LFO on Slope, so the levels never rest.
-    moving: bool,
-    /// Drift.
-    drift: f32,
-}
-
-/// One Additive that plays as `case` says, to the audio output.
-fn additive_alone(case: AdditiveCase) -> EngineParts {
-    let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::default());
-    let c = &mut parts.controller;
-    let additive = c.add_module(&osc::ADDITIVE).unwrap();
-    c.set(additive, param!(osc::ADDITIVE, "partials"), case.partials)
-        .unwrap();
-    c.set(additive, param!(osc::ADDITIVE, "drift"), case.drift).unwrap();
-    if case.voices > 1 {
-        let note = c.add_module(&midi::NOTE_IN).unwrap();
-        c.set(note, param!(midi::NOTE_IN, "voices"), f32::from(case.voices))
-            .unwrap();
-        let (from, to) = (output!(midi::NOTE_IN, "pitch"), input!(osc::ADDITIVE, "pitch"));
-        c.connect_ports(note, from, additive, to).unwrap();
-    }
-    if case.synced {
-        let master = c.add_module(&phase::PHASE).unwrap();
-        c.set(master, param!(phase::PHASE, "octave"), -1.0).unwrap();
-        let (from, to) = (output!(phase::PHASE, "phase"), input!(osc::ADDITIVE, "sync"));
-        c.connect_ports(master, from, additive, to).unwrap();
-    }
-    if case.moving {
-        let lfo = c.add_module(&lfo::LFO).unwrap();
-        let (from, to) = (output!(lfo::LFO, "out"), param!(osc::ADDITIVE, "slope"));
-        c.assign(lfo, from, additive, to, 0.25).unwrap();
-    }
-    let out = c.add_module(&io::AUDIO_OUT).unwrap();
-    let (from, to) = (output!(osc::ADDITIVE, "out"), input!(io::AUDIO_OUT, "in"));
-    c.connect_ports(additive, from, out, to).unwrap();
-    c.commit().unwrap();
-    let tone = c.output(additive, output!(osc::ADDITIVE, "out")).unwrap();
-    let report = c.last_report();
-    assert_eq!(
-        report.width(tone).voices,
-        usize::from(case.voices),
-        "the voices that play"
-    );
-    parts
-}
-
-/// Benchmarks the Additive at 16 partials and at its default, 64: as a
-/// new one plays, synced, with Slope moving, and with no Drift, and with eight
-/// voices, so its cost stays near what sound-sources.md
-/// states.
-fn additive(c: &mut Criterion) {
-    let mut left = vec![0.0f32; BLOCK];
-    let mut right = vec![0.0f32; BLOCK];
-    let mut group = c.benchmark_group("additive");
-    group.throughput(Throughput::Elements(BLOCK as u64));
-    let free = AdditiveCase {
-        partials: 64.0,
-        voices: 1,
-        synced: false,
-        moving: false,
-        drift: 0.3,
-    };
-    let few = AdditiveCase { partials: 16.0, ..free };
-    let moving = AdditiveCase { moving: true, ..free };
-    for (label, case) in [
-        ("16 partials, free", few),
-        ("64 partials, free", free),
-        ("16 partials, synced", AdditiveCase { synced: true, ..few }),
-        ("64 partials, synced", AdditiveCase { synced: true, ..free }),
-        ("64 partials, slope moving", moving),
-        ("64 partials, no drift", AdditiveCase { drift: 0.0, ..free }),
-        ("eight voices of 64 partials, free", AdditiveCase { voices: 8, ..free }),
-        (
-            "eight voices of 64 partials, slope moving",
-            AdditiveCase { voices: 8, ..moving },
-        ),
-    ] {
-        let mut parts = additive_alone(case);
-        group.bench_function(label, |b| {
-            b.iter(|| {
-                parts.engine.process(&mut left, &mut right);
-                black_box(&left);
-            })
-        });
-    }
-    group.finish();
-}
-
 /// One voice definition, `key`: a phase into a saw into a Multimode Filter.
 fn voice(key: &str) -> String {
     format!(
@@ -1132,7 +1039,8 @@ criterion_group!(
     modulation,
     cases,
     dynamics,
-    additive,
+    oscillators::additive,
+    oscillators::unison,
     modes,
     quality
 );

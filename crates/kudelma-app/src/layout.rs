@@ -18,7 +18,7 @@ const SPACING: Spacing = Spacing {
 };
 
 /// Size of a module's tile in world units.
-fn size_of(node: &Node) -> kudelma_ui_core::Size {
+fn size_of(graph: &kudelma_core::Graph, id: ModuleId, node: &Node) -> kudelma_ui_core::Size {
     let d = node.descriptor;
     if node.unknown.is_some() {
         tile_size(node.input_count(), node.output_count(), 10, 4)
@@ -26,7 +26,7 @@ fn size_of(node: &Node) -> kudelma_ui_core::Size {
         kudelma_canvas::tile_size_of(
             d.inputs.len(),
             d.outputs.len(),
-            d.panel_size(&node.params),
+            d.panel_size(&graph.shown_params(id)),
             kudelma_canvas::beside_columns(d.panel.beside_ports, d.has_port_lamp(&node.params)),
         )
     }
@@ -210,7 +210,7 @@ pub fn generated_layout(controller: &Controller, positions: &mut BTreeMap<u32, (
     let ids: Vec<u32> = graph.nodes().map(|(id, _)| id.0).filter(|id| !extra(*id)).collect();
     // One pitch for every row, tall enough for the tallest tile, and one
     // for every column, wide enough for the widest, so no two overlap.
-    let sizes = || graph.nodes().map(|(_, node)| size_of(node));
+    let sizes = || graph.nodes().map(|(id, node)| size_of(graph, id, node));
     let tallest = sizes().map(|size| size.height).fold(0.0, f32::max);
     let row_height = tallest + ROW_GAP;
     let widest = sizes().map(|size| size.width).fold(TILE_WIDTH, f32::max);

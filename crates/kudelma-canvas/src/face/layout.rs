@@ -81,6 +81,9 @@ impl FaceLayout {
         if matches!(face.archetype, Archetype::Stems) {
             layout.plot = stems::plot(&layout);
         }
+        if matches!(face.archetype, Archetype::Copies) {
+            layout.plot = copies::plot(rect);
+        }
         if matches!(face.archetype, Archetype::Lane) {
             layout.plot = lane::plot(&layout);
         }
@@ -177,6 +180,7 @@ impl FaceLayout {
             | Archetype::LevelCurve { .. }
             | Archetype::Voices
             | Archetype::Fan
+            | Archetype::Copies
             | Archetype::TimeTrace { .. }
             | Archetype::StateSpace { .. }
             | Archetype::Splits
@@ -305,6 +309,7 @@ impl FaceLayout {
             | Archetype::LevelCurve { .. }
             | Archetype::Voices
             | Archetype::Fan
+            | Archetype::Copies
             | Archetype::TimeTrace { .. }
             | Archetype::StateSpace { .. }
             | Archetype::Splits

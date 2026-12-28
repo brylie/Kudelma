@@ -64,7 +64,7 @@ fn widget_key(
         if face.draws.takes_focus() {
             tree::WidgetKey::Face
         } else {
-            tree::WidgetKey::Picture
+            tree::WidgetKey::Picture(crate::surface::face_word(face))
         }
     } else if grid {
         tree::WidgetKey::Grid

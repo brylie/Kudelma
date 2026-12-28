@@ -23,6 +23,7 @@ pub(crate) mod chain;
 pub(crate) mod chord_keys;
 pub(crate) mod circle;
 pub(crate) mod contour;
+pub(crate) mod copies;
 pub(crate) mod fan;
 pub(crate) mod field;
 pub(crate) mod fork;
@@ -94,6 +95,7 @@ pub(crate) fn hover_how(d: &ModuleDescriptor, face: &FaceSpec) -> String {
         FaceDraw::Slopes(draw) => slopes::hover_how(d, draw),
         FaceDraw::Waveform(draw) => draw.note.unwrap_or("").to_string(),
         FaceDraw::Taps { .. } => taps::hover(face).unwrap_or("").to_string(),
+        FaceDraw::Copies => copies::HOVER.to_string(),
         FaceDraw::LevelCurve(_) => level_curve::HOVER.to_string(),
         _ => String::new(),
     }
@@ -143,11 +145,10 @@ fn handle_views(d: &ModuleDescriptor, face: &FaceSpec, values: &[f32]) -> Vec<Ha
         .collect()
 }
 
-/// The face's view for the scene: its size, its handles with their knob
-/// twins, whether it has a row of readouts, and its stable name.
-pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8, values: &[f32]) -> FaceView {
-    let handles = handle_views(d, face, values);
-    let (archetype, readout_rows) = match face.draws {
+/// What the canvas draws for the face, and how many rows of readouts stand
+/// under it.
+fn archetype(d: &ModuleDescriptor, face: &FaceSpec, width: u8, values: &[f32]) -> (kudelma_canvas::Archetype, u8) {
+    match face.draws {
         // A number line has no readout row (navigator, #947 plan, question
         // 4); Divide's counts take one row under it.
         FaceDraw::NumberLine { form } => (
@@ -169,6 +170,8 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         // One row: how many voices, and the amount (module-faces.md, The voice
         // fan).
         FaceDraw::Fan(_) => (kudelma_canvas::Archetype::Fan, 1),
+        // Its row of numbers is part of its picture.
+        FaceDraw::Copies => (kudelma_canvas::Archetype::Copies, 0),
         // No readout row: the keys draw their own rows for R and the C
         // names, and the chord's notes are the screen reader's line
         // (module-faces.md, The chord keyboard).
@@ -262,7 +265,14 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         // One row: the settings in words (module-faces.md, The lane form).
         FaceDraw::Lane(_) => (kudelma_canvas::Archetype::Lane, 1),
         FaceDraw::Phrase(_) => (kudelma_canvas::Archetype::Phrase, 0),
-    };
+    }
+}
+
+/// The face's view for the scene: its size, its handles with their knob
+/// twins, whether it has a row of readouts, and its stable name.
+pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8, values: &[f32]) -> FaceView {
+    let handles = handle_views(d, face, values);
+    let (archetype, readout_rows) = archetype(d, face, width, values);
     let readout_widths = match face.draws {
         FaceDraw::Taps { .. } => readout_widths(&taps_readouts(d, face)),
         _ => Vec::new(),
@@ -703,6 +713,7 @@ pub(crate) fn value<'c>(
         // With no controller here, it has no cable; the panel's live fill reads
         // how many voices there are.
         FaceDraw::Fan(_) => return fan::value(d, face, node, 1, None),
+        FaceDraw::Copies => return copies::value(name(d, face, &node.params)),
         // With no controller here, the set values' chord, which the
         // panel's live fill replaces (`scene::fill_chord_keys`).
         FaceDraw::ChordKeys { .. } => return chord_keys::set_value(face, node),
@@ -1253,6 +1264,9 @@ pub(crate) struct FaceReadings {
     /// What each face of part cells shows, by module, as the light thread
     /// last woke it (module-faces.md, The part cells).
     pub(crate) parts: std::collections::BTreeMap<u32, parts::Shown>,
+    /// The copies each copies strip shows, by module, as the light thread
+    /// last woke it (module-faces.md, The copies strip).
+    pub(crate) copies: std::collections::BTreeMap<u32, kudelma_core::CopiesNow>,
 }
 
 impl FaceReadings {

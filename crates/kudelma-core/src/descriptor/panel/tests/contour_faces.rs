@@ -10,7 +10,7 @@ fn no_contour(_: &[f32]) -> crate::descriptor::Contour {
 }
 
 /// A contour face with a title band three units tall, and no handles.
-static BANDED: FaceSpec = FaceSpec {
+pub(super) static BANDED: FaceSpec = FaceSpec {
     kind: FaceKind::Contour,
     handles: &[],
     reads: &["place"],

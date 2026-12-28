@@ -153,13 +153,11 @@ fn drawing(structure: &Structure, icons: &[(u32, kudelma_picture::TileIcon)]) ->
     let mut lines = BTreeMap::<_, kudelma_canvas::MapLine>::new();
     for wire in &structure.cables {
         let key = (wire.from.module, wire.to.module);
-        let line = lines.entry(key).or_insert(kudelma_canvas::MapLine {
+        lines.entry(key).or_insert(kudelma_canvas::MapLine {
             from: key.0,
             to: key.1,
             kind: kudelma_canvas::MapLineKind::Signal(wire.role),
-            stereo: false,
         });
-        line.stereo |= wire.stereo;
     }
     kudelma_canvas::MapGraph {
         icons: icons
@@ -167,6 +165,7 @@ fn drawing(structure: &Structure, icons: &[(u32, kudelma_picture::TileIcon)]) ->
             .filter_map(|&(id, icon)| Some((id, icon.drawing(&kudelma_style::DARK)?)))
             .collect(),
         swaps: 0,
+        places: kudelma_canvas::MapPlaces::default(),
         lines: lines
             .into_values()
             .chain(structure.modulations.iter().map(|assignment| kudelma_canvas::MapLine {
@@ -175,7 +174,6 @@ fn drawing(structure: &Structure, icons: &[(u32, kudelma_picture::TileIcon)]) ->
                 kind: kudelma_canvas::MapLineKind::Assignment {
                     enabled: assignment.enabled,
                 },
-                stereo: false,
             }))
             .collect(),
         loops: structure
@@ -547,3 +545,6 @@ impl crate::App {
         })
     }
 }
+
+#[cfg(test)]
+mod tests;

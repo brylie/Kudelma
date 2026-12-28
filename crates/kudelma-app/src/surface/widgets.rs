@@ -215,7 +215,7 @@ pub fn widget_name(graph: &Graph, hierarchy: &Hierarchy, tile: u32, widget: usiz
         // UI ID does (module-faces.md, A face as a panel widget).
         Some(node) => {
             let w = node.descriptor.panel.widgets.get(widget)?;
-            Some(if w.face_spec().is_some() { FACE } else { w.bind() }.to_string())
+            Some(w.face_spec().map_or(w.bind(), face_word).to_string())
         }
         // A crossing grid's widget is named for the grid, not for its first
         // part, as its panel widget binds it (panels.md, A crossing grid on
@@ -262,6 +262,15 @@ fn widget_item(hierarchy: &Hierarchy, instance: ModuleId, widget: usize) -> Opti
 
 /// The name the control channel gives a module's face, one per panel.
 pub const FACE: &str = "face";
+
+/// The name of a face: [`FACE`], or `copies` for a copies strip, which
+/// stands beside the module's own face (module-faces.md, The copies strip).
+pub fn face_word(face: &kudelma_core::FaceSpec) -> &'static str {
+    match face.kind {
+        kudelma_core::FaceKind::Copies => "copies",
+        _ => FACE,
+    }
+}
 
 /// The word for the kind of the display widget at `widget` on `tile`
 /// (`targets::display_word`): `value` for one that is no more.

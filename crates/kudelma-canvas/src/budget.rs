@@ -270,6 +270,8 @@ pub(crate) enum Newest<'a> {
     Levels(&'a crate::LevelsLive),
     /// What each voice does, drawn in the overlay.
     Voices(&'a crate::VoicesLive),
+    /// Each copy's pitch and level, drawn in the overlay.
+    Copies(&'a crate::CopiesLive),
     /// What each part holds, drawn in the overlay.
     Parts(&'a crate::PartsLive),
     /// Where a taps face's running edge is, drawn in the overlay.
@@ -312,6 +314,8 @@ pub(crate) enum Picture {
     Levels(crate::LevelsLive),
     /// What each voice does.
     Voices(crate::VoicesLive),
+    /// Each copy's pitch and level.
+    Copies(crate::CopiesLive),
     /// What each part holds.
     Parts(crate::PartsLive),
     /// Where a taps face's running edge is.
@@ -356,6 +360,7 @@ impl Newest<'_> {
             Self::Lamps(lamps) => Picture::Lamps(*lamps),
             Self::Levels(levels) => Picture::Levels(*levels),
             Self::Voices(voices) => Picture::Voices(voices.clone()),
+            Self::Copies(copies) => Picture::Copies(*copies),
             Self::Parts(parts) => Picture::Parts(parts.clone()),
             Self::Taps(taps) => Picture::Taps(*taps),
             Self::Transfer(transfer) => Picture::Transfer(*transfer),
@@ -380,6 +385,7 @@ impl Newest<'_> {
             (Self::Lamps(a), Picture::Lamps(b)) => a == b,
             (Self::Levels(a), Picture::Levels(b)) => a == b,
             (Self::Voices(a), Picture::Voices(b)) => a == b,
+            (Self::Copies(a), Picture::Copies(b)) => a == b,
             (Self::Parts(a), Picture::Parts(b)) => a == b,
             (Self::Taps(a), Picture::Taps(b)) => a == b,
             (Self::Transfer(a), Picture::Transfer(b)) => a == b,
@@ -416,6 +422,7 @@ impl Newest<'_> {
             Self::Levels(_) => crate::MAX_LEVELS as u32,
             // A fill, a bar, and a ring for each voice at most.
             Self::Voices(_) => 3 * crate::MAX_VOICE_CELLS as u32,
+            Self::Copies(_) => crate::MAX_COPY_MARKS as u32,
             // A fill for each part at most.
             Self::Parts(_) => crate::MAX_PART_CELLS as u32,
             Self::Slice(slice) => u32::try_from(slice.columns.len())
@@ -528,6 +535,14 @@ impl MovingFaces {
     pub fn parts(&self, face: (u32, usize)) -> Option<&crate::PartsLive> {
         match self.drawn.get(&face) {
             Some((Picture::Parts(parts), _)) => Some(parts),
+            _ => None,
+        }
+    }
+
+    /// What `face`'s copies strip shows, when the budget holds it.
+    pub fn copies(&self, face: (u32, usize)) -> Option<&crate::CopiesLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::Copies(copies), _)) => Some(copies),
             _ => None,
         }
     }
