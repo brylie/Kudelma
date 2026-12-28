@@ -48,7 +48,7 @@ With roots C, F, A, G and qualities minor, minor, major:
 | ID | `core.seq.chord-cycle` |
 | Inputs | `trigger` (trigger, default: the song's own time, [Stepping](#stepping)), `reset` (trigger, default **transport reset**), `gate` (gate, default **play gate**). All `Downmix`. |
 | Outputs | `pitch`, `gate` (`Channels::Voices`) |
-| Parameters on the tile | `roots` and `qualities`: how many cells each row has, 1 to 8, defaults 4 and 3. `root_1` to `root_8`: C to B. `quality_1` to `quality_8`: the twelve shapes of the [Chord](p2-modules.md#chord-mt-note-02) module. `every`: a note length, 4 bars to 1/32, default **1 bar**. `octave`: whole number −4 to 4, default 0. `voices`: 1 to 16, default **8**. `voice_leading`: Off or On, default **On**. `drop`: None (default), Drop 2, Drop 3, or Drop 2 and 4. `spread`: whole number 0 to 3, default 0 |
+| Parameters on the tile | `roots` and `qualities`: how many cells each row has, 1 to 8, defaults 4 and 3. `root_1` to `root_8`: C to B. `quality_1` to `quality_8`: the twelve shapes of the [Chord](p2-modules.md#chord-mt-note-02) module. `every`: a note length, 4 bars to 1/32, default **1 bar**. `octave`: whole number −4 to 4, default 0. `voices`: 1 to 16, default **8**. `voice_leading`: Off or On, default **On**. `voicing`: Close (default), Open, Drop 2, Drop 3, or Drop 2 and 4 |
 | Parameters in the inspector | `mode`, shown at 1 voice: Legato (default) or Retrigger ([polyphony](polyphony.md#allocation), rule 20). `guide`: a scale or None, default **None**. `guide_root`: C to B, default C, shown when `guide` is a scale |
 
 - **A new module plays at once:** roots C, F, A, G and qualities minor, minor, major. Cells 5 to 8 of the roots start as C, and cells 4 to 8 of the qualities as major.
@@ -86,12 +86,28 @@ The measure is the Chord Sequencer's ([Voice leading](p2-modules.md#voice-leadin
 
 11. **The step from the last chord back to the first counts too.** The module knows the whole loop, so it chooses the inversions together: the first chord stays in root position, and the others are the set with the least movement in all, the way back included. On a tie, the set with the lower inversion wins, at the first chord where two sets differ. *Why:* a loop goes round many times, so a jump at its end is heard each time.
 12. **The voicing depends only on the rows and the tuning,** never on what played before. A jump, a reset, or a trigger at any moment gives the same notes for the same chord of the loop. *Why:* determinism (AGENTS.md, hard rule 3). The same name can still sound in two inversions at two places of the loop.
-13. **Octave, Drop, and Spread come after the choice,** in that order. They move or open every chord by one rule, and do not change which inversion is chosen. *Why this keeps the chords smooth:* Drop 2 moves the same note of each triad, the second from the top, down an octave. Each note then moves as far as it did before the drop.
+13. **Octave and Voicing come after the choice.** They move or open every chord by one rule, and do not change which inversion is chosen. *Why this keeps the chords smooth:* a voicing moves the same notes of each triad, such as the second from the top, by whole octaves. Each note then moves as far as it did before.
 14. **The choice is made once for each change** of the rows or the tuning, at the next chord, in a fixed store of 56 chords, with no allocation. It is at most 56 chords of 4 candidates, each measured against the 4 candidates before it.
 
-**Drop** and **Spread** are the Chord module's, with the same code ([The voicing](p2-modules.md#the-voicing)). Drop 3 and Drop 2 and 4 need four notes, so they leave a triad as it is. While no quality in the row has four notes, the list says "Needs four notes" beside them.
+### Voicing
 
-The example, in a 12-note tuning. "One by one" is the Chord Sequencer's way, where each chord only looks at the one before:
+A voicing takes the notes of the chord, in order from low to high, and moves some of them by an octave.
+
+| Voicing | What it moves | C major (C4 E4 G4) | C dominant 7 (C4 E4 G4 Bb4) |
+|---|---|---|---|
+| **Close** | Nothing | C4 E4 G4 | C4 E4 G4 Bb4 |
+| **Open** | Every second note from the lowest, up | C4 G4 E5 | C4 G4 E5 Bb5 |
+| **Drop 2** | The second note from the top, down | E3 C4 G4 | G3 C4 E4 Bb4 |
+| **Drop 3** | The third note from the top, down | C4 E4 G4 | E3 C4 G4 Bb4 |
+| **Drop 2 and 4** | The second and the fourth from the top, down | C4 E4 G4 | C3 G3 E4 Bb4 |
+
+- **One list.** *Why not the Drop and Spread of Chord:* all five answer one question, how the notes are spaced, and they have names that musicians use. *The cost:* a drop and a spread cannot be combined, and the wider spreads are not offered.
+- **The notes are the same as Chord's,** with the same code ([The voicing](p2-modules.md#the-voicing)). Open is Chord's Spread 1.
+- **Drop 3 and Drop 2 and 4 need four notes,** so they leave a triad as it is. While no quality in the row has four notes, the list says "Needs four notes" beside them.
+
+### The example, voiced
+
+The example, close, in a 12-note tuning. "One by one" is the Chord Sequencer's way, where each chord only looks at the one before:
 
 | Chord | One by one | Round the loop |
 |---|---|---|
@@ -118,7 +134,7 @@ The example, in a 12-note tuning. "One by one" is the Chord Sequencer's way, whe
 - **The loop** is a box under the rows with every chord the two rows make. A line is one pass of the roots, so each chord stands under its root. No loop needs more than eight lines, and the box keeps its size.
 - **Now:** a green ring goes round the root, the quality, and their chord in the loop. The ring is a shape, so it does not depend on hue. No ring shows before the first chord.
 - **Above the loop,** in the same box, are the full name of the chord that plays, such as "F minor", and "Repeats after 12 chords". With one chord, it is "Repeats after 1 chord".
-- **Below the box:** Every, Octave, Voices, and the Gate light, then Voice leading, Drop, and Spread.
+- **Below the box:** Every, Octave, Voices, and the Gate light, then Voice leading and Voicing.
 - **Zoomed out,** the names in the cells and the loop go when they are too small to read. The rings and the name of the chord stay.
 
 ### Folding the loop away
@@ -174,7 +190,7 @@ The keys that open from a root also hold **Guide**: None, or a scale and its roo
 | Play the notes one after another | [Arpeggiator](../modules/core.note.arpeggiator.md) |
 | Spread the start of the notes, as a strummed guitar does | [Strum](../modules/core.note.strum.md) |
 
-*Why voicing stays inside:* voice leading, drop, and spread work on whole chords, and need the notes in order from high to low. On the cable, the tail of the last chord is among the notes of the next, so a module after this one would have to guess which notes belong together.
+*Why voicing stays inside:* voice leading and voicings work on whole chords, and need the notes in order from high to low. On the cable, the tail of the last chord is among the notes of the next, so a module after this one would have to guess which notes belong together.
 
 ## Decisions
 
@@ -183,7 +199,7 @@ The keys that open from a root also hold **Guide**: None, or a scale and its roo
 | A module of its own, or a row in an existing sequencer? | Its own (Brylie, 2026-12-28). The Multi-Lane Sequencer and the Chord Sequencer have ideas, such as repeats, that mean nothing for a list of qualities. |
 | Separate small blocks instead? | Not now (Brylie, 2026-12-28). Blocks that each know one list cannot voice the whole loop. |
 | Roots as notes or as steps of a scale? | Notes, with a scale as a guide (Brylie, 2026-12-28). |
-| Does it do drop voicings itself? | Yes (Brylie, 2026-12-28). |
+| Does it do voicings itself? | Yes, with one Voicing list in place of Chord's Drop and Spread (Brylie, 2026-12-28). |
 | One trigger for both rows, or one each? | One. Voice leading needs to know which chord comes next, and two triggers could meet in any order. |
 | The name | Chord Cycle, beside [Note Cycle](note-cycle.md) (Brylie, 2026-12-28, with the specification). |
 | The look | The drawing with two rows and the whole loop, which folds away (Brylie, 2026-12-28). |
@@ -196,7 +212,7 @@ The keys that open from a root also hold **Guide**: None, or a scale and its roo
 - [ ] With a cable, the first trigger after the start and after a reset plays the first chord (test).
 - [ ] For 1,000 pairs of rows from a seed, no other set of inversions with the same first chord moves less round the loop. Short loops are checked against every set (test).
 - [ ] The same chord of the loop has the same notes after a jump, a reset, and a schedule swap (test).
-- [ ] Octave, Drop, and Spread do not change the inversions, and each voicing matches the Chord module's for the same chord and inversion (test).
+- [ ] Octave and Voicing do not change the inversions, and each voicing gives the notes of the Chord module with the matching Drop or Spread (test).
 - [ ] Two chords in a row with the same name both strike (test).
 - [ ] The chord that sounds does not change when a row is edited. The next one does (test).
 - [ ] Working out the longest loop allocates nothing and fits the block budget at 64 frames and 48 kHz (test and benchmark).
