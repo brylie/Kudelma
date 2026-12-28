@@ -116,12 +116,12 @@ fn a_shape_past_the_edge_is_cut_at_it() {
     assert_eq!(cut_at_edge(&inside), inside.to_vec());
 }
 
-/// A handle at full level sits at least `band_clear` below the controls in
+/// The line at full level is at least `band_clear` below the controls in
 /// a 2-unit title band, which are as tall as a button and inset from the
 /// well's top by `space.row`
 /// (module-faces.md, The contour form).
 #[test]
-fn a_full_level_handle_clears_the_band_controls() {
+fn a_full_level_clears_the_band_controls() {
     let grid = kudelma_style::tile::GRID;
     let view = FaceView {
         archetype: Archetype::Contour { band: 2, named: false },
@@ -136,14 +136,7 @@ fn a_full_level_handle_clears_the_band_controls() {
     };
     let area = Rect::new(Point::new(0.0, 0.0), Size::new(21.0 * grid, 9.0 * grid));
     let layout = FaceLayout::new(area, &view);
-    let top = layout
-        .handle_rect(crate::face::HandlePlace {
-            x: 0.0,
-            y: 1.0,
-            shown: true,
-            lifted: None,
-        })
-        .y;
+    let top = layout.at(0.0, 1.0).y - DARK.faces.handle.part * 0.5;
     let controls_bottom = DARK.chrome.space.row + DARK.canvas.controls.button_height;
     assert!(
         top - controls_bottom >= DARK.faces.band_clear - 0.01,

@@ -21,21 +21,26 @@ fn node(system: f32, chaos: f32) -> Node {
     node
 }
 
-/// The handle stands at Chaos, at the foot, and the words name the system
+/// The line stands at Chaos, and the words name the system
 /// and the setting.
 #[test]
-fn the_handle_and_the_words_follow_chaos() {
+fn the_line_and_the_words_follow_chaos() {
     let (face, draw) = face();
     let value = value(&CHAOTIC_SOURCE, face, &draw, &node(0.0, 0.62));
     assert_eq!(value.line, "Chaotic Source split picture, Logistic system. Chaos 62%.");
-    let [handle] = value.handles[..] else {
-        panic!("one handle");
+    let FacePicture::Splits(picture) = value.picture else {
+        panic!("a split picture");
     };
-    assert!((handle.x - 0.62).abs() < 1e-6 && handle.y == 0.0 && handle.shown);
+    assert!(value.handles.is_empty());
+    assert!(
+        picture.at.is_some_and(|at| (at - 0.62).abs() < 1e-6),
+        "{:?}",
+        picture.at
+    );
 }
 
 /// Only a map has a picture: Lorenz's face, which its panel hides, has no
-/// dots and shows no handle.
+/// dots and no line.
 #[test]
 fn a_flow_has_no_picture() {
     let (face, draw) = face();
@@ -44,7 +49,7 @@ fn a_flow_has_no_picture() {
         panic!("a split picture");
     };
     assert!(picture.dots.is_empty());
-    assert!(!value.handles[0].shown);
+    assert_eq!(picture.at, None);
 }
 
 /// The dashed line stands at the modulated Chaos, held to the picture, and

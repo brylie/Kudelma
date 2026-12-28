@@ -7,6 +7,23 @@ use super::*;
 use crate::{BarDraw, DataKind, WaveCycle};
 
 impl ModuleDescriptor {
+    /// Checks the parameters `face` shows with no handle: each is one of
+    /// this module's, and is said once, so no handle edits it too.
+    pub(super) fn check_shows(&self, face: &FaceSpec) -> Result<(), String> {
+        for (place, param) in face.shows.iter().enumerate() {
+            if self.param_index(param).is_none() {
+                return Err(format!("shows `{param}`: no such parameter"));
+            }
+            if face.shows[..place].contains(param) {
+                return Err(format!("shows `{param}`: twice"));
+            }
+            if face.handle_params().any(|edited| edited == *param) {
+                return Err(format!("shows `{param}`: its handle shows it already"));
+            }
+        }
+        Ok(())
+    }
+
     /// Checks what `face`'s kind of drawing needs of this module, and
     /// gives the first problem found.
     pub(super) fn check_face_draws(&self, face: &FaceSpec) -> Result<(), String> {
@@ -36,9 +53,8 @@ impl ModuleDescriptor {
                 if self.param_index(draw.amount).is_none() {
                     return Err(format!("a voice fan spreads by `{}`: no such parameter", draw.amount));
                 }
-                let one = matches!(face.handles, [h] if h.along == draw.amount && h.across.is_none() && !h.level);
-                if !one {
-                    return Err(format!("a voice fan has one handle, on `{}`", draw.amount));
+                if !face.handles.is_empty() || !face.shows.contains(&draw.amount) {
+                    return Err(format!("a voice fan has no handles, and shows `{}`", draw.amount));
                 }
             }
             FaceDraw::Copies => {
@@ -125,11 +141,8 @@ impl ModuleDescriptor {
                 {
                     return Err(format!("draws the scale in `{slot}`: no such data slot"));
                 }
-                if let Some(handle) = face.handles.iter().find(|h| h.across.is_some()) {
-                    return Err(format!(
-                        "handle on `{}`: a number line's handles have one axis",
-                        handle.along
-                    ));
+                if !face.handles.is_empty() {
+                    return Err("a number line has no handles: its knobs set it".to_string());
                 }
             }
             FaceDraw::Taps { .. } => self.check_taps_draw(face)?,
@@ -147,11 +160,8 @@ impl ModuleDescriptor {
                 if let Some(read) = form.reads().into_iter().find(|r| !face.reads.contains(r)) {
                     return Err(format!("a phase ring draws `{read}`, so it must read it"));
                 }
-                if let Some(handle) = face.handles.iter().find(|h| h.across.is_some()) {
-                    return Err(format!(
-                        "handle on `{}`: a phase ring's handles have one axis",
-                        handle.along
-                    ));
+                if !face.handles.is_empty() {
+                    return Err("a phase ring has no handles".to_string());
                 }
             }
         }
@@ -178,6 +188,12 @@ impl ModuleDescriptor {
             if !face.reads.contains(&ring.now) {
                 return Err(format!("a filter that rings reads `{}`", ring.now));
             }
+            if !face.said_params().any(|name| name == ring.param) {
+                return Err(format!(
+                    "a filter that rings by `{}`: its face does not say it",
+                    ring.param
+                ));
+            }
             if self.param_index(ring.also).is_none() {
                 return Err(format!("a readout of `{}`: no such parameter", ring.also));
             }
@@ -196,20 +212,20 @@ impl ModuleDescriptor {
         Ok(())
     }
 
-    /// Checks a slice face: it reads the value that says it moves, and each
-    /// handle is a time (module-faces.md, The slice form).
+    /// Checks a slice face: it reads the value that says it moves, and has
+    /// no handles (module-faces.md, The slice form).
     fn check_slice_draw(&self, face: &FaceSpec, draw: &crate::SliceDraw) -> Result<(), String> {
         if !face.reads.contains(&draw.moving) {
             return Err(format!("a slice face moves by `{}`, so it must read it", draw.moving));
         }
-        if face.handles.iter().any(|h| h.across.is_some() || h.level) {
-            return Err("each handle of a slice face is a time, along the axis".to_string());
+        if !face.handles.is_empty() {
+            return Err("a slice face has no handles: its axis changes with the length".to_string());
         }
         Ok(())
     }
 
     /// Checks a stems face: it reads what moves it, what it writes beside
-    /// the readout is a parameter, and its one handle goes up and down
+    /// the readout is a parameter, and it has no handles
     /// (module-faces.md, The response curve's stems form).
     fn check_stems_draw(&self, face: &FaceSpec, draw: &crate::StemsDraw) -> Result<(), String> {
         for name in [draw.pitch, draw.moving] {
@@ -220,8 +236,8 @@ impl ModuleDescriptor {
         if let Some(missing) = draw.beside.iter().find(|name| self.param_index(name).is_none()) {
             return Err(format!("writes `{missing}` beside the readout: no such parameter"));
         }
-        if !matches!(face.handles, [handle] if handle.level && handle.across.is_none()) {
-            return Err("a stems face has one handle, up and down: how long the tones ring".to_string());
+        if !face.handles.is_empty() || face.shows.is_empty() {
+            return Err("a stems face has no handles, and says how long the tones ring".to_string());
         }
         Ok(())
     }
@@ -251,8 +267,7 @@ impl ModuleDescriptor {
     }
 
     /// Checks a body face: it reads what it draws, its glow is a parameter,
-    /// and it has one handle at most, on one axis (module-faces.md, The body
-    /// form).
+    /// and it has no handles (module-faces.md, The body form).
     fn check_body_draw(&self, face: &FaceSpec) -> Result<(), String> {
         let FaceDraw::Body {
             glow,
@@ -275,10 +290,8 @@ impl ModuleDescriptor {
         {
             return Err(format!("the body glows with `{glow}`: no such parameter"));
         }
-        // One handle, on one axis: along the body, or a level, as a
-        // hi-hat's top plate (module-faces.md, The body form).
-        if face.handles.len() > 1 || face.handles.iter().any(|h| h.across.is_some()) {
-            return Err("a body face has one handle at most, on one axis".to_string());
+        if !face.handles.is_empty() {
+            return Err("a body face has no handles: its knobs set where it is played".to_string());
         }
         Ok(())
     }
@@ -310,7 +323,8 @@ impl ModuleDescriptor {
         Ok(())
     }
 
-    /// Checks a taps face: its time axis, the displays it reads, and its handles.
+    /// Checks a taps face: its time axis, and the displays it reads. It has no
+    /// handles.
     fn check_taps_draw(&self, face: &FaceSpec) -> Result<(), String> {
         let FaceDraw::Taps {
             axis,
@@ -338,51 +352,20 @@ impl ModuleDescriptor {
         if !face.reads.contains(&crate::shared_names::taps::TIME_NOW) {
             return Err("a taps face reads `time_now`, the time its band runs to".to_string());
         }
-        for handle in face.handles {
-            let spec = self.param_index(handle.along).map(|i| &self.params[i]);
-            let in_seconds = spec.is_some_and(|s| s.unit == "s");
-            let choice = spec.is_some_and(|s| !s.options.choices.is_empty());
-            if handle.across.is_some() {
-                return Err(format!(
-                    "handle on `{}`: a taps face's handles have one axis",
-                    handle.along
-                ));
-            }
-            let swept = sweep.is_some_and(|sweep| sweep.depth == handle.along);
-            if !(handle.level || in_seconds || choice || swept) {
-                return Err(format!(
-                    "handle on `{}`: a taps face's handle runs along a time in seconds, a placed choice, a sweep's depth, or a level",
-                    handle.along
-                ));
-            }
-        }
-        self.check_choice_place(face)
-    }
-
-    /// Checks that a face which places choices has a handle on one.
-    fn check_choice_place(&self, face: &FaceSpec) -> Result<(), String> {
-        if face.choice_place().is_some()
-            && !face.handles.iter().any(|h| {
-                self.param_index(h.along)
-                    .is_some_and(|i| !self.params[i].options.choices.is_empty())
-            })
-        {
-            return Err("places choices, but no handle is on a choice".to_string());
+        if !face.handles.is_empty() {
+            return Err("a taps face has no handles: its knobs set the echoes".to_string());
         }
         Ok(())
     }
 
-    /// Checks a note picture: each handle moves along time only, and its own
-    /// scale is a pattern slot of the module.
+    /// Checks a note picture: it has no handles, and its own scale is a
+    /// pattern slot of the module.
     fn check_notes_draw(&self, face: &FaceSpec) -> Result<(), String> {
         let FaceDraw::Notes(draw) = face.draws else {
             return Ok(());
         };
-        if let Some(handle) = face.handles.iter().find(|h| h.across.is_some() || h.level) {
-            return Err(format!(
-                "handle on `{}`: a note picture's handle moves along time only",
-                handle.along
-            ));
+        if !face.handles.is_empty() {
+            return Err("a note picture has no handles: it shows what the controls set".to_string());
         }
         if draw.readout > crate::MAX_READOUT {
             return Err(format!(
@@ -399,7 +382,7 @@ impl ModuleDescriptor {
         {
             return Err(format!("own scale in `{slot}`: no such pattern slot"));
         }
-        self.check_choice_place(face)
+        Ok(())
     }
 
     /// Checks a contour face: its stages, the displays it reads, and its handles.
@@ -506,28 +489,14 @@ impl ModuleDescriptor {
         {
             return Err(format!("a bar face lets `{fires}` through, a whole number from 0"));
         }
-        // The row's end is the count, and the pulse that goes through is its
-        // own cell: nothing else on the row has a place to hold.
-        let held = match draw {
-            BarDraw::Transport { .. } => [None, None],
-            BarDraw::Steps { steps, fires, .. } => [Some(steps), fires],
-            BarDraw::Span { bars, .. } => [Some(bars), None],
-        };
-        if let Some(handle) = face
-            .handles
-            .iter()
-            .find(|h| h.level || h.across.is_some() || !held.contains(&Some(h.along)))
-        {
-            return Err(format!(
-                "handle on `{}`: a bar face's handles are its count and the pulse it lets through, and the \
-                 transport moves its own",
-                handle.along
-            ));
+        if !face.handles.is_empty() {
+            return Err("a bar face has no handles: its row always fills the face".to_string());
         }
         Ok(())
     }
 
-    /// Checks a transfer face: its axis, the displays it draws, and its one-axis handles.
+    /// Checks a transfer face: its axis, the displays it draws, and that it
+    /// has no handles.
     fn check_transfer_draw(&self, face: &FaceSpec) -> Result<(), String> {
         let FaceDraw::Transfer(draw) = face.draws else {
             return Ok(());
@@ -541,11 +510,8 @@ impl ModuleDescriptor {
                 return Err(format!("a transfer face draws `{name}`, so it must read it"));
             }
         }
-        if let Some(handle) = face.handles.iter().find(|h| h.across.is_some()) {
-            return Err(format!(
-                "handle on `{}`: a transfer face's handles have one axis",
-                handle.along
-            ));
+        if !face.handles.is_empty() {
+            return Err("a transfer face has no handles: its knobs bend the curve".to_string());
         }
         Ok(())
     }
@@ -598,13 +564,15 @@ impl ModuleDescriptor {
         if draw.words_left && (draw.words.is_none() || draw.notes.is_some() || draw.place.is_some()) {
             return Err("a waveform face's row starts with one text: its own words, which it must have".to_string());
         }
-        self.check_wave_stack(face, draw.stack)
+        if !face.handles.is_empty() {
+            return Err("a waveform face has no handles: its knobs shape the wave".to_string());
+        }
+        self.check_wave_stack(draw.stack)
     }
 
     /// Checks a waveform face's stack of waves: its table is a wavetable
-    /// slot, and its one handle is a level one on its position, which runs
-    /// from 0 to 1.
-    fn check_wave_stack(&self, face: &FaceSpec, stack: Option<crate::WaveStack>) -> Result<(), String> {
+    /// slot, and its position runs from 0 to 1.
+    fn check_wave_stack(&self, stack: Option<crate::WaveStack>) -> Result<(), String> {
         let Some(stack) = stack else {
             return Ok(());
         };
@@ -626,10 +594,7 @@ impl ModuleDescriptor {
                 stack.position
             ));
         }
-        match face.handles {
-            [handle] if handle.level && handle.along == stack.position => Ok(()),
-            _ => Err("a stack of waves has one level handle, on its position".to_string()),
-        }
+        Ok(())
     }
 
     /// Checks a curve that moves by itself: a parameter its reading stands in
@@ -643,18 +608,15 @@ impl ModuleDescriptor {
         if motion.faint.iter().any(|reading| !(0.0..=1.0).contains(reading)) {
             return Err("a moving curve's faint readings lie from 0 to 1".to_string());
         }
-        let (reads, stands) = match motion.form {
-            crate::MotionForm::Sweep { .. } => (2, true),
-            crate::MotionForm::Opening => (1, face.stand().is_some_and(|stand| stand.param == motion.param)),
+        let reads = match motion.form {
+            crate::MotionForm::Sweep { .. } => 2,
+            crate::MotionForm::Opening { .. } => 1,
         };
         if face.reads.len() != reads {
             return Err(format!(
                 "a moving curve reads {reads} display values, not {}",
                 face.reads.len()
             ));
-        }
-        if !stands {
-            return Err(format!("no place stands on the curve for `{}`", motion.param));
         }
         Ok(())
     }

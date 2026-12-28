@@ -166,7 +166,7 @@ fn move_curve(
             let sides = (!reduced).then(|| Some([reading(0)?, reading(1)?])).flatten();
             sweep = sides.and_then(|sides| crate::faces::moving::lines(d, face, &params, sides, &context));
         }
-        kudelma_core::MotionForm::Opening => {
+        kudelma_core::MotionForm::Opening { .. } => {
             let solid = values.get(id.0, index).and_then(|value| value.face.as_ref());
             // With reduced motion the band says how far it opened.
             if let (false, Some(open), Some(solid)) = (reduced, reading(0), solid) {

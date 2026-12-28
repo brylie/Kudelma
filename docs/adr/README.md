@@ -105,9 +105,9 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0050](0050-a-machine-wide-queue-for-test-runs.md) | A machine-wide queue for the test runs of the local check | Accepted |
 | [0051](0051-the-local-check-tests-only-what-a-change-can-reach.md) | The local check tests only the crates a change can reach | Accepted |
 | [0052](0052-signal-colour-and-shape.md) | Signal colour and shape (one Consequences line superseded by ADR-0054; the family icon in the header superseded by ADR-0117) | Accepted |
-| [0053](0053-module-anatomy-and-face-archetypes.md) | Module anatomy and face archetypes (the sentence on a handle's arrow step superseded by ADR-0055; the header's family word by ADR-0056; the Curve module's docked editor by ADR-0079) | Accepted |
+| [0053](0053-module-anatomy-and-face-archetypes.md) | Module anatomy and face archetypes (the sentence on a handle's arrow step superseded by ADR-0055; the header's family word by ADR-0056; the Curve module's docked editor by ADR-0079; the words "Orange is a handle" by ADR-0120) | Accepted |
 | [0054](0054-one-style-definition-in-its-own-crate.md) | One style definition in its own crate (the canvas's layout read from the model superseded by ADR-0057) | Accepted |
-| [0055](0055-a-face-handle-steps-as-its-knob-twin.md) | A face handle steps as its knob twin | Accepted |
+| [0055](0055-a-face-handle-steps-as-its-knob-twin.md) | A face handle steps as its knob twin (the example of a handle on SVF's cutoff superseded by ADR-0120) | Accepted |
 | [0056](0056-the-header-shows-no-family-word.md) | The header shows no family word | Accepted |
 | [0057](0057-tile-geometry-is-fixed-by-the-dark-style.md) | Tile geometry is fixed by the dark style | Accepted |
 | [0058](0058-the-front-panel-is-a-reserved-tile-id.md) | The front panel is a reserved tile id | Accepted |
@@ -168,4 +168,5 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0117](0117-a-module-shows-its-own-icon-wherever-it-stands-by-itself.md) | A module shows its own icon wherever it stands by itself | Accepted |
 | [0118](0118-the-note-editors-height-and-snap-are-app-settings.md) | The note editor's height and Snap are kept in the app's settings | Accepted |
 | [0119](0119-the-canvas-draws-a-soft-picture-as-a-mesh.md) | The canvas draws a soft picture as a mesh | Accepted |
+| [0120](0120-a-picture-shows-and-its-controls-set.md) | A picture shows, and its controls set | Accepted |
 <!-- adr-index end -->

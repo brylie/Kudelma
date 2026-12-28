@@ -1665,15 +1665,8 @@ enum Interaction {
         last: Point,
         /// Each axis's twin, the piece of it the axis moves, and its position now.
         axes: HandleAxes,
-        /// True for a falling level handle, whose value rises as the
-        /// pointer moves down (module-faces.md, The level form).
-        falls: bool,
-        /// For a handle on a choice: where the pointer is along the axis, and the choices' places
-        /// (module-faces.md, A choice as a handle's twin).
-        choice: Option<face_input::ChoiceDrag>,
-        /// For a handle with a track: where it and the pointer were at the
-        /// press, across the plot (module-faces.md, The bells form).
-        track: Option<face_input::TrackDrag>,
+        /// The cursor for as long as the drag lasts.
+        cursor: Cursor,
     },
     Turning {
         module: u32,
@@ -1804,7 +1797,7 @@ impl Interaction {
                 curve_input::CurveDrag::Bend { .. } => Cursor::ResizeVertical,
                 _ => Cursor::Crosshair,
             },
-            Self::Handle { axes, .. } => face_input::axes_cursor(axes.map(|axis| axis.is_some())),
+            Self::Handle { cursor, .. } => *cursor,
             Self::Pad { .. } | Self::Wiring { .. } | Self::Selecting { .. } => Cursor::Crosshair,
             Self::Idle => return None,
         })

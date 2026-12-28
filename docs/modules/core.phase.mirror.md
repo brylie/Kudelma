@@ -34,7 +34,7 @@ Runs a phase to its end and back within one cycle. Turn sets where it turns back
 
 11 by 8 grid units.
 
-- Waveform face, with handles on **Turn** (`turn`)
+- Waveform face
 - Knob: **Turn** (`turn`)
 - Light: **Fired** (`fired`): Flashes each time the trigger fires.
 

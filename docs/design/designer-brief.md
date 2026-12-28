@@ -58,6 +58,7 @@ The [module catalogue](../product/module-catalogue.md) lists every planned modul
 - [ADR-0053](../adr/0053-module-anatomy-and-face-archetypes.md): one module anatomy and twelve face archetypes.
 - [ADR-0054](../adr/0054-one-style-definition-in-its-own-crate.md): one style definition in its own crate, `kudelma-style`; a signal type's colour is a role there.
 - [ADR-0055](../adr/0055-a-face-handle-steps-as-its-knob-twin.md): a face handle answers the arrow keys as its knob twin does, Shift finer.
+- [ADR-0120](../adr/0120-a-picture-shows-and-its-controls-set.md): a picture shows, and its controls set. Only EQ, the Envelope, Escape-Time Fractal, and Drifting Cells have something to take hold of.
 
 ## Keys
 

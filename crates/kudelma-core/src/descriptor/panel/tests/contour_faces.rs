@@ -13,6 +13,7 @@ fn no_contour(_: &[f32]) -> crate::descriptor::Contour {
 pub(super) static BANDED: FaceSpec = FaceSpec {
     kind: FaceKind::Contour,
     handles: &[],
+    shows: &[],
     reads: &["place"],
     mode: None,
     draws: FaceDraw::Contour(crate::descriptor::ContourDraw {

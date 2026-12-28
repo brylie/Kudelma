@@ -67,7 +67,7 @@ body:
   - type: textarea
     id: keys
     attributes:
-      label: Every handle's keyboard path
+      label: If the face has a handle, its keyboard path
       description: Each handle's knob twin and its keys, which are the twin's (module-faces.md, rule 1). "No handle" if the face has none.
     validations:
       required: true

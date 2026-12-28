@@ -6,8 +6,8 @@ use crate::math;
 use crate::math::{DEFAULT_RANGE, line_face};
 use kudelma_core::signal::hold_finite;
 use kudelma_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, LevelCurveDraw, LineForm,
-    Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamRange, ParamSpec, PortDefault, PortIo, PortSpec,
+    Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, LevelCurveDraw, LineForm, Module,
+    ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamRange, ParamSpec, PortDefault, PortIo, PortSpec,
     ProcessContext, SignalType, Widget, param_index,
 };
 use kudelma_rt::Smoothed;
@@ -196,6 +196,7 @@ impl Module for Amp {
 static AMP_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::LevelCurve,
     handles: &[],
+    shows: &[],
     reads: &["level"],
     mode: Some("response"),
     draws: FaceDraw::LevelCurve(LevelCurveDraw {
@@ -450,10 +451,9 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
 };
 
 /// Depth and Offset's face: two rulers on one scale, the input above and the output
-/// below, the offset an arrow on the output ruler, which is its handle
-/// (module-faces.md, G26). Depth stays a knob.
+/// below, the offset an arrow on the output ruler (module-faces.md, G26).
 static SCALE_FACE: FaceSpec = line_face(
-    &[Handle::along("offset")],
+    &["offset"],
     LineForm::Scale {
         input: "in",
         output: "out",
@@ -602,12 +602,7 @@ pub static REMAP: ModuleDescriptor = ModuleDescriptor {
 /// output's below, with a handle on each of the four ends (module-faces.md,
 /// G26).
 static REMAP_FACE: FaceSpec = line_face(
-    &[
-        Handle::along("in_low"),
-        Handle::along("in_high"),
-        Handle::along("out_low"),
-        Handle::along("out_high"),
-    ],
+    &["in_low", "in_high", "out_low", "out_high"],
     LineForm::Remap {
         input: "in",
         output: "out",
@@ -810,6 +805,7 @@ pub static SLEW: ModuleDescriptor = ModuleDescriptor {
 static SLEW_FACE: FaceSpec = FaceSpec {
     kind: kudelma_core::FaceKind::TimeTrace,
     handles: &[],
+    shows: &[],
     reads: &[],
     mode: None,
     draws: kudelma_core::FaceDraw::TimeTrace(kudelma_core::TraceDraw {

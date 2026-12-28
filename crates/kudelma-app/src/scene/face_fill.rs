@@ -23,7 +23,7 @@ type Reaches = BTreeMap<(ModuleId, usize), Vec<crate::modulation::Reach>>;
 /// band runs from the knob to what the module uses: `reading`, its display
 /// value, or for a face that reads none, the modulated parameter; with
 /// reduced motion, the last second's range from `reduced` (module-faces.md,
-/// The band). `held` is the mark a drag holds the face's handle on. The
+/// The band). The
 /// description and the bands are live values (rule 2),
 /// and so is the picture when a tempo ramp from `ramped_from` alone moved
 /// it.
@@ -33,19 +33,14 @@ pub(super) fn fill_face(
     hierarchy: &Hierarchy,
     (id, node, index, face): (ModuleId, &kudelma_core::Node, usize, &kudelma_core::FaceSpec),
     (reading, tempo, ramped_from): (Option<f32>, kudelma_core::Tempo, Option<kudelma_core::Tempo>),
-    (reduced, held): (Option<&FaceRanges>, Option<f32>),
+    reduced: Option<&FaceRanges>,
 ) {
     let d = node.descriptor;
     let sample_rate = controller.config().sample_rate;
     let tables = crate::faces::scale_in_force(controller, face);
     let context = crate::faces::context(controller, &tables);
     let patched = crate::faces::cabled(controller.graph(), id, d);
-    // The mark a drag holds a handle on (module-faces.md, A handle on a
-    // distance), and whether it holds the lifts.
-    let held = held.filter(|_| face.stand().is_some());
-    let lifts = face.stand().is_some() && values.holds_sides(id.0, index);
     let key = crate::faces::face_key(d, face, node, &context, tempo, &patched);
-    let key = crate::faces::stand::key(key, held, lifts);
     let kept = values.get(id.0, index).and_then(|v| v.face.as_ref());
     // The ramp alone moved it when the kept picture is the one at the tempo
     // before the ramp.
@@ -58,9 +53,6 @@ pub(super) fn fill_face(
         Some(kept) if kept.key == key => kept.clone(),
         _ => {
             let mut value = crate::faces::value(d, face, node, context, tempo, &patched);
-            if held.is_some() {
-                crate::faces::stand::place(&mut value, d, face, &node.params, &context, held);
-            }
             value.key = key;
             value
         }
@@ -74,10 +66,7 @@ pub(super) fn fill_face(
     }
     description.extend(crate::faces::moving::words(d, face, node, reading));
     let mut bands = Vec::new();
-    for name in face.banded() {
-        let Some(along) = d.param_index(name) else {
-            continue;
-        };
+    for along in d.followed(face) {
         let used = match reduced.and_then(|ranges| ranges.get(&(id.0, index, along))) {
             Some(range) => Some(*range),
             None => if !face.reads_bands() {
@@ -103,7 +92,7 @@ pub(super) fn fill_face(
         } else {
             crate::faces::band(sources, anchor, used, axis)
         };
-        bands.push((name, band));
+        bands.push((d.params[along].name, band));
     }
     // With reduced motion a gate's band covers how far it was open.
     if let Some(along) = face.opens() {
@@ -859,7 +848,7 @@ pub(super) fn fill_ring(
         Some(held) => held.clone(),
         None => crate::faces::phase_ring::inputs_now(controller, id, index, form, readings),
     };
-    let (mut live, handles) = crate::faces::phase_ring::live(form, node, &now);
+    let mut live = crate::faces::phase_ring::live(form, node, &now);
     let words = crate::faces::phase_ring::live_words(form, node, &now);
     live.words = words.clone();
     let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
@@ -877,7 +866,7 @@ pub(super) fn fill_ring(
     for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
         values.set_face_text(tile, index, text.clone());
         values.set(tile, index, value.clone());
-        values.set_ring_live(tile, index, live.clone(), handles.clone());
+        values.set_ring_live(tile, index, live.clone());
     }
 }
 
@@ -889,12 +878,10 @@ pub(super) fn fill_split(
     controller: &Controller,
     hierarchy: &Hierarchy,
     (id, node, index, face): (ModuleId, &Node, usize, &kudelma_core::FaceSpec),
-    readings: &crate::faces::FaceReadings,
 ) {
     let d = node.descriptor;
     let cabled = crate::faces::split::cabled(controller.graph(), id, d, face);
-    let held = readings.held_axes.get(&(id.0, index)).copied();
-    let mut face_value = crate::faces::split::value(d, face, node, cabled, held);
+    let mut face_value = crate::faces::split::value(d, face, node, cabled);
     // The modulated sum is a live value, set apart, as a transfer face's
     // curve is: keep the one shown.
     if let (Some(kudelma_canvas::FacePicture::Split(old)), kudelma_canvas::FacePicture::Split(new)) = (
@@ -973,7 +960,7 @@ pub(super) fn fill_notes(
     // is a live value.
     let as_live = ramped || playing.holds();
     let around = crate::faces::notes::Around::now(controller, tempo).with(playing);
-    let mut face_value = crate::faces::notes::value(node.descriptor, face, node, &around, held);
+    let mut face_value = crate::faces::notes::value(face, node, &around, held);
     // The live line is a live value, set apart: keep the one shown, so a
     // refresh moves no steady value for it.
     if let (Some(kudelma_canvas::FacePicture::Notes(old)), kudelma_canvas::FacePicture::Notes(new)) = (
@@ -1371,7 +1358,7 @@ pub(super) fn fill_any_face(
             return;
         }
         kudelma_core::FaceDraw::Split(draw) => {
-            fill_split(values, controller, hierarchy, (id, node, index, face), readings);
+            fill_split(values, controller, hierarchy, (id, node, index, face));
             let modulated = |live: &[f32]| crate::faces::split::live_points(node.descriptor, draw, &node.params, live);
             let modulation = (controller, reaches, &mut *source);
             dashed_curve(values, hierarchy, (id, node, index), modulation, modulated, true);
@@ -1458,8 +1445,7 @@ fn fill_from_reading(
     let spec = face;
     let face = (id, node, index, face);
     let read = (reading, tempo, readings.ramped_from);
-    let motion = (reduced, readings.held_axes.get(&(id.0, index)).copied());
-    fill_face(values, controller, hierarchy, face, read, motion);
+    fill_face(values, controller, hierarchy, face, read, reduced);
     set_running(values, hierarchy, face, readings);
     set_gap(values, hierarchy, face, readings);
     // A decay's edge, or a map's rule, at the modulated values, dashed

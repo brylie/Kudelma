@@ -28,6 +28,12 @@ const fn behaviour(file: &'static str, name: &'static str, reason: &'static str)
 
 /// Every behaviour constant, in blocks by the issue that listed it.
 pub(super) const BEHAVIOUR: &[Behaviour] = &[
+    // The part of a line a press takes (module-faces.md, The contour form).
+    behaviour(
+        "crates/kudelma-canvas/src/input/face_input.rs",
+        "SAME",
+        "how close two distances are when they count as a tie, not a size",
+    ),
     // Joining two modules (join.md).
     behaviour(
         "crates/kudelma-canvas/src/input/join.rs",
@@ -694,11 +700,6 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
     ),
     behaviour(
         "crates/kudelma-canvas/src/face/body/plates.rs",
-        "RIM",
-        "where a hi-hat plate's right rim stands, as a share of the plot's width: the picture's own shape, not a size in px",
-    ),
-    behaviour(
-        "crates/kudelma-canvas/src/face/body/plates.rs",
         "LOW",
         "how far down a hi-hat's bottom plate stands, as a share of the plot's height: the picture's own shape, not a size in px",
     ),
@@ -780,7 +781,7 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
     behaviour(
         "crates/kudelma-canvas/src/face/bells.rs",
         "SECONDS",
-        "how many seconds the beat line shows: time, which sets where the Beats dot stands",
+        "how many seconds the beat line shows: time, not a size in px",
     ),
     behaviour(
         "crates/kudelma-canvas/src/face/bells.rs",
@@ -797,21 +798,11 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "REST",
         "how tall a stem is at rest, as a share of its height when struck: how the picture moves, not a size in px",
     ),
-    behaviour(
-        "crates/kudelma-canvas/src/face/bells.rs",
-        "SLOWEST",
-        "the slowest beat whose first beat fits on the line, in hertz: time",
-    ),
     // #951: the Matrix crossing grid.
     behaviour(
         "crates/kudelma-canvas/src/input/crossing_input.rs",
         "TRAVEL",
         "a crossing level's drag throw for its whole range: a gesture",
-    ),
-    behaviour(
-        "crates/kudelma-canvas/src/input/face_input.rs",
-        "SAME",
-        "how far apart two places on a control's range are the same whole number: a rounding, not a look",
     ),
     // #1350: the split picture.
     behaviour(
@@ -862,11 +853,6 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "crates/kudelma-canvas/src/face/slice.rs",
         "START",
         "where a slice starts, as a share of the plot: the picture's own shape, not a size in px",
-    ),
-    behaviour(
-        "crates/kudelma-canvas/src/face/stems.rs",
-        "START",
-        "where the frequency axis starts, as a share of the plot: the picture's own shape, not a size in px",
     ),
     behaviour(
         "crates/kudelma-canvas/src/face/stems.rs",

@@ -1,27 +1,21 @@
 //! The number line face in the app (module-faces.md, the number line;
-//! G22 to G26): its rulers, ticks, and handles from the descriptor and the
-//! node, on change; and its dots, arrows, counts, and words from the
+//! G22 to G26): its rulers and ticks from the descriptor and the node, on
+//! change; and its dots, arrows, counts, and words from the
 //! readings, live.
 //!
 //! **The axis** (G23; navigator, #947 plan, questions 1 and 13) is the
 //! input port's nominal range, widened to include 0 and to the chosen range
-//! of a handle parameter that has a range switch. A value or a handle past
+//! of a parameter that has a range switch. A value past
 //! it sits at the end with an arrow. Convert's rulers and Phase Wrap and
 //! Fold's axis are behaviour constants of their faces (questions 2 and 3).
 //!
-//! **The walk starts at the offset.** Adding is walking, and order does not
-//! change a sum, so Add's walk starts at its offset, the orange handle, and
-//! walks A, then B, to the output. So the handle sits at the offset's own
-//! value, set by the knob, and moves only when the knob does.
 
 #![expect(
     clippy::disallowed_methods,
     reason = "edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080)"
 )]
 
-use kudelma_canvas::{
-    End, FaceValue, HandlePlace, Levels, Lift, LineMark, LinePicture, MarkKind, RulerView, Tick, ZoneEnds, number_line,
-};
+use kudelma_canvas::{End, FaceValue, Levels, LineMark, LinePicture, MarkKind, RulerView, Tick, ZoneEnds, number_line};
 use kudelma_core::{FaceSpec, LineForm, ModuleDescriptor, Node, ParamKey, PortSpec, Ruler, RulerUnit, param};
 use kudelma_modules::{level, math, phase};
 use kudelma_style::SignalRole;
@@ -370,18 +364,12 @@ fn tick_values(ruler: &Ruler) -> Vec<(f32, bool)> {
     ticks
 }
 
-/// The still picture of a number line and its handles' places, from the
-/// descriptor and the node: built when a parameter or a chosen range
+/// The still picture of a number line, from the descriptor and the node:
+/// built when a parameter or a chosen range
 /// changes, never per frame.
-pub(crate) fn picture(
-    d: &ModuleDescriptor,
-    face: &FaceSpec,
-    form: &LineForm,
-    node: &Node,
-) -> (LinePicture, Vec<HandlePlace>) {
+pub(crate) fn picture(d: &ModuleDescriptor, form: &LineForm, node: &Node) -> LinePicture {
     let params = &node.params;
     let rulers = rulers(form, node);
-    let count = rulers.len();
     let one_scale = matches!(form, LineForm::Scale { .. } | LineForm::Remap { .. });
     let views: Vec<RulerView> = rulers
         .iter()
@@ -407,8 +395,7 @@ pub(crate) fn picture(
         })
         .collect();
     let first = rulers[0];
-    // The offset's own arrow, 0 to the offset, the handle at its head,
-    // along Scale's output ruler.
+    // The offset's own arrow, 0 to the offset, along Scale's output ruler.
     let offset: Option<(u8, f32, &Ruler)> = match *form {
         LineForm::Scale { .. } => {
             let offset = param!(level::SCALE, "offset");
@@ -427,7 +414,7 @@ pub(crate) fn picture(
             label: "1".to_string(),
         });
     }
-    let picture = LinePicture {
+    LinePicture {
         offset,
         rulers: views,
         zone: matches!(form, LineForm::Wrap { .. }).then(|| [place(&first, 0.0).0, place(&first, 1.0).0]),
@@ -464,34 +451,7 @@ pub(crate) fn picture(
             LineForm::Remap { .. } => vec!["In", "Out"],
             _ => Vec::new(),
         },
-    };
-    let handles = face
-        .handles
-        .iter()
-        .map(|handle| {
-            let value = d.param_index(handle.along).map_or(0.0, |i| params[i]);
-            let (ruler, at) = match *form {
-                LineForm::Constant { value: of, .. } => (0, place(&first, of(params, 0.0)).0),
-                LineForm::Scale { .. } => (1, place(&rulers[1], value).0),
-                // The input's two ends are on the ruler above.
-                LineForm::Remap { .. } => {
-                    let end = REMAP_ENDS.iter().position(|key| key.name() == handle.along);
-                    let ruler = usize::from(end.is_some_and(|end| end >= 2));
-                    (ruler, place(&rulers[ruler], value).0)
-                }
-                _ => (0, place(&first, value).0),
-            };
-            let shown = d.param_index(handle.along).is_some_and(|i| d.is_shown(i, params));
-            HandlePlace {
-                shown,
-                // A constant's handle stands on the output's dot, which is its
-                // value, so it stays on the line.
-                lifted: (!matches!(form, LineForm::Constant { .. })).then_some(Lift::Below),
-                ..number_line::handle_place(at, ruler, count, picture.levels)
-            }
-        })
-        .collect();
-    (picture, handles)
+    }
 }
 
 /// A signal's role, for a mark's colour.
@@ -578,7 +538,12 @@ pub(crate) fn marks(d: &ModuleDescriptor, form: &LineForm, node: &Node, now: &Li
             return marks;
         }
         // `faces::pitch_line` draws and says these.
-        LineForm::Constant { .. } | LineForm::Pitch(_) => {}
+        LineForm::Pitch(_) => {}
+        LineForm::Constant { value, .. } => {
+            let out = now.output.filter(|v| v.is_finite()).unwrap_or(value(params, 0.0));
+            marks.push(mark(0, MarkKind::Tick, out, out_role, false, true));
+            return marks;
+        }
     }
     if let Some(out) = now.output.filter(|v| v.is_finite()) {
         let on = if rulers.len() > 1 { 1 } else { 0 };
@@ -811,14 +776,13 @@ pub(crate) fn notes(form: &LineForm, now: &LineInputs) -> Vec<String> {
     }
 }
 
-/// A number line's value for the canvas: its picture, its handles, and its
-/// spoken line's still sentences, the name and the settings.
+/// A number line's value for the canvas: its picture, and its spoken
+/// line's still sentences, the name and the settings.
 pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, form: &LineForm, node: &Node, key: u64) -> FaceValue {
-    let (picture, handles) = picture(d, face, form, node);
+    let picture = picture(d, form, node);
     let mut parts = vec![format!("{}.", super::name(d, face, &node.params))];
     parts.extend(settings(d, form, node));
     FaceValue {
-        handles,
         line: parts.join(" "),
         parts,
         key,

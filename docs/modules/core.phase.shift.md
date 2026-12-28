@@ -35,7 +35,7 @@ Moves a phase along its cycle, at the same speed. Trigger then fires at a chosen
 
 11 by 8 grid units.
 
-- Phase ring face, with handles on **Offset** (`offset`)
+- Phase ring face
 - Knob: **Offset** (`offset`)
 - Light: **Fired** (`fired`): Flashes each time the trigger fires.
 

@@ -207,7 +207,7 @@ fn face_lights(
             // is no band. A response curve's bands are its handles' along
             // the axis, so Comb Filter's feedback is none.
             let on_axis = !matches!(face.draws, kudelma_core::FaceDraw::ResponseCurve { .. })
-                || face.placed_handles().any(|handle| handle.along == *name);
+                || d.followed(face).any(|param| d.params[param].name == *name);
             // How far a gate is open keeps its last second too.
             let band = (band && !swings && on_axis) || face.opens().is_some();
             let readout = (!spec.kind.latches() && !swings).then_some(spec.range);
@@ -539,7 +539,7 @@ impl App {
     /// reading, as its last value is the best guess until the next one
     /// (`docs/design/panels.md`, Redraw).
     pub(crate) fn take_lights(&mut self, readings: lights::Sent) {
-        // A face's range is kept by the handle parameter its read moves
+        // A face's range is kept by the parameter its read moves
         // (module-faces.md, The band).
         for ((module, widget, _), range) in &readings.ranges {
             let graph = self.session.controller.graph();
@@ -550,7 +550,7 @@ impl App {
             let Some(face) = d.panel.widgets.get(*widget).and_then(|w| w.face_spec()) else {
                 continue;
             };
-            for along in face.banded().filter_map(|along| d.param_index(along)) {
+            for along in d.followed(face) {
                 self.session.face_ranges.insert((*module, *widget, along), *range);
             }
         }

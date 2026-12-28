@@ -44,9 +44,9 @@ fn length(row: usize) -> f32 {
     SHORTEST + (1.0 - SHORTEST) * row.min(ROWS - 1) as f32 / (ROWS - 1) as f32
 }
 
-/// Where the handle stands, as shares of the plot from its left and from its
+/// Where the string is plucked, as shares of the plot from its left and from its
 /// bottom, at `share` of the chosen string from its bridge.
-pub(super) fn handle_place(chosen: u8, share: f32) -> (f32, f32) {
+pub(super) fn struck_at(chosen: u8, share: f32) -> (f32, f32) {
     let chosen = usize::from(chosen).min(ROWS - 1);
     let (top, height) = row_span(chosen, chosen);
     (

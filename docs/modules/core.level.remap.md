@@ -36,7 +36,7 @@ Maps a range of input values onto a range of output values; with the defaults it
 
 17 by 8 grid units.
 
-- Number line face, with handles on **In low** (`in_low`), **In high** (`in_high`), **Out low** (`out_low`), **Out high** (`out_high`)
+- Number line face
 - Number: **In low** (`in_low`)
 - Number: **In high** (`in_high`)
 - Number: **Out low** (`out_low`)

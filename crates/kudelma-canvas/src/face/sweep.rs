@@ -4,7 +4,7 @@
 //! drawn by the overlay as a contour's is.
 
 use super::taps::Side;
-use super::{FaceLayout, FaceValue, HandlePlace, Picture};
+use super::{FaceLayout, FaceValue, Picture};
 use crate::trace::Segment;
 use kudelma_style::{DARK, SignalRole, Style};
 use kudelma_ui::paint::Shape;
@@ -30,20 +30,8 @@ pub(crate) fn label_column() -> f32 {
     crate::scene::text_width("100", crate::tile_text::LABEL_SIZE) + LABEL_GAP
 }
 
-/// A bar's centre: half its length inside the plot, so its outer end meets
-/// the end of the path, and exactly at its frequency's height. The plot
-/// already keeps the handle margin above and below, so a bar at either end of
-/// the range fits.
-pub fn handle_centre(layout: &FaceLayout, place: HandlePlace) -> Point {
-    let half = (DARK.faces.handle.bar[0] * 0.5).min(layout.plot.width * 0.5);
-    let at = layout.at(place.x, place.y);
-    let (left, right) = (layout.plot.x + half, layout.plot.x + layout.plot.width - half);
-    Point::new(at.x.max(left).min(right), at.y)
-}
-
 /// The still picture: the axis's lines, the path not chosen, the path, and
-/// the path at the modulated values, with the handles on top at the Full
-/// step. The labels are the tile's words ([`labels`]).
+/// the path at the modulated values. The labels are the tile's words ([`labels`]).
 pub(crate) fn build(
     layout: &FaceLayout,
     value: &FaceValue,

@@ -1,6 +1,5 @@
 use super::*;
 use crate::faces::tests::one;
-use kudelma_canvas::Lift;
 use kudelma_modules::env::ENVELOPE;
 
 /// The Envelope's value: it starts and ends at 0.
@@ -42,10 +41,10 @@ fn value_words_of(node: &Node) -> String {
     value(&ENVELOPE, face(), node, None).line
 }
 
-/// A handle stands on each corner: the attack's at the peak, the sustain's
-/// at its level, and the release's at the end of the axis.
+/// Each part of the line ends on its corner: the attack's at the peak, the
+/// sustain's at its level, and the release's at the end of the axis.
 #[test]
-fn the_handles_stand_on_the_corners() {
+fn the_parts_end_on_the_corners() {
     let value = value(&ENVELOPE, face(), &node(&[]), None);
     let [delay, attack, _hold, decay, sustain, release] = value.handles[..] else {
         panic!("six handles");
@@ -60,7 +59,7 @@ fn the_handles_stand_on_the_corners() {
 
 /// AR hides the hold, the decay, and the sustain, as their boxes hide.
 #[test]
-fn a_mode_hides_its_handles() {
+fn a_mode_hides_its_parts() {
     let value = value(&ENVELOPE, face(), &node(&[("mode", 2.0)]), None);
     let shown: Vec<bool> = value.handles.iter().map(|h| h.shown).collect();
     assert_eq!(shown, [true, true, false, false, false, true]);
@@ -172,44 +171,47 @@ fn without_voice_values_the_face_shows_voice_1() {
     assert_eq!(live_words(&stages), ["Voice 1: decay."]);
 }
 
-/// A stage of no length gives way: its corner is its neighbour's, so a press
-/// there takes the stage that has length. At the defaults that is the delay
-/// and the hold, whose dot hangs under the peak (module-faces.md, Handles that
-/// meet).
-#[test]
-fn a_stage_of_no_length_gives_way() {
-    let at = |params: &[(&str, f32)]| value(&ENVELOPE, face(), &node(params), None);
-    let defaults = at(&[]);
-    assert_eq!(defaults.yields, [0, 2], "the delay and the hold");
-    let (peak, hold) = (defaults.handles[1], defaults.handles[2]);
-    assert_eq!([hold.x, hold.y], [peak.x, peak.y], "the hold ends at the peak");
-    assert_eq!([peak.lifted, hold.lifted], [None, Some(Lift::Below)]);
-    assert_eq!(at(&[("hold", 0.05), ("delay", 0.1)]).yields, [0; 0]);
+/// The parts of the line at `params`.
+fn parts(params: &[(&str, f32)]) -> Vec<Vec<[f32; 2]>> {
+    picture(&value(&ENVELOPE, face(), &node(params), None)).parts.clone()
 }
 
-/// Each stage whose corner would touch an earlier one hangs under it, and one
-/// with room stands on its corner; the sustain's bar never leaves its place
-/// (module-faces.md, Handles that meet).
+/// Each stage is the part of the line between its corners, and one ends where the
+/// next starts, so the parts are the whole line. A stage of no length has no
+/// line: at the defaults the delay and the hold. AR's flat top belongs to no
+/// control (module-faces.md, The contour form).
 #[test]
-fn a_later_stage_hangs_under_the_corner_it_shares() {
-    let lifts = |params: &[(&str, f32)]| {
-        let value = value(&ENVELOPE, face(), &node(params), None);
-        value.handles.iter().map(|handle| handle.lifted).collect::<Vec<_>>()
-    };
-    let (once, twice) = (Some(Lift::Below), Some(Lift::BelowTwice));
-    let hold = ("hold", 0.2);
-    let short = ("decay", 0.0005);
-    let full = ("sustain", 1.0);
-    assert_eq!(lifts(&[hold]), [None; 6], "each corner has room");
-    assert_eq!(
-        lifts(&[hold, short, full]),
-        [None, None, None, once, None, None],
-        "decay under hold"
-    );
-    assert_eq!(
-        lifts(&[short, full]),
-        [None, None, once, twice, None, None],
-        "three on the peak"
+fn each_stage_is_a_part_of_the_line() {
+    let ends = |part: &Vec<[f32; 2]>| Some((*part.first()?, *part.last()?));
+    let six = parts(&[("delay", 0.1), ("hold", 0.05)]);
+    assert_eq!(six.len(), 6);
+    for pair in six.windows(2) {
+        let (before, after) = (ends(&pair[0]).expect("a line"), ends(&pair[1]).expect("a line"));
+        assert_eq!(before.1, after.0);
+    }
+    assert_eq!((six[0][0], six[5].last()), ([0.0, 0.0], Some(&[1.0, 0.0])));
+    let is_there = |params: &[(&str, f32)]| parts(params).iter().map(|part| part.len() > 1).collect::<Vec<_>>();
+    assert_eq!(is_there(&[]), [false, true, false, true, true, true]);
+    let ar = parts(&[("mode", 2.0)]);
+    let (attack, release) = (ends(&ar[1]).expect("a line"), ends(&ar[5]).expect("a line"));
+    assert!(attack.1[0] < release.0[0], "the flat top between them is no part");
+    assert!(ar[2].is_empty() && ar[3].is_empty(), "AR has no hold and no decay");
+    let value = value(&ENVELOPE, face(), &node(&[("mode", 2.0)]), None);
+    assert!(!value.handles[4].shown, "and no Sustain to drag");
+}
+
+/// With Loop on in ADSR the cycle has no flat part, so the repeats that show in
+/// its place are the Sustain's part.
+#[test]
+fn a_looped_cycle_stands_for_the_sustain() {
+    let looped = parts(&[("mode", 0.0), ("loop", 1.0)]);
+    let sustain = &looped[4];
+    assert!(sustain.len() > 2, "{sustain:?}");
+    assert_eq!(looped[3].last(), sustain.first(), "after the first round");
+    let heights = sustain.iter().map(|point| point[1]);
+    assert!(
+        heights.clone().fold(0.0, f32::max) > heights.fold(1.0, f32::min) + 0.1,
+        "it goes up and down"
     );
 }
 

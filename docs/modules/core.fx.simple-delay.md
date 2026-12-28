@@ -38,7 +38,7 @@ A delay line: it plays its input back after a set time, for echoes, chorus, and 
 
 13 by 11 grid units.
 
-- Taps face, with handles on **Time** (`time`), **Note length** (`note`)
+- Taps face
 - Two-way box: **Time mode** (`time_mode`)
 - Two-way box: **Quality** (`quality`)
 - Knob: **Time** (`time`)

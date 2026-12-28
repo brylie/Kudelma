@@ -33,8 +33,8 @@ impl PartialEq for SplitDraw {
 
 impl SplitDraw {
     /// Checks the face against its module: a tone it can draw, a spacing in
-    /// Hz, an input for the cable, and one handle, along the spacing and up
-    /// for a level.
+    /// Hz that the face shows, an input for the cable, and no handle: the knobs under it
+    /// set both values.
     pub(crate) fn check(&self, d: &ModuleDescriptor, face: &FaceSpec) -> Result<(), String> {
         if !(self.tone.is_finite() && self.tone > 0.0) {
             return Err(format!("example tone {}: needs a frequency above 0", self.tone));
@@ -46,12 +46,12 @@ impl SplitDraw {
         if d.input_index(self.replaced_by).is_none() {
             return Err(format!("replaced by `{}`: no such input", self.replaced_by));
         }
-        match face.handles {
-            [handle] if handle.along == self.spacing && handle.across.is_some() => Ok(()),
-            _ => Err(format!(
-                "a split face has one handle, along `{}` and up for a level",
-                self.spacing
-            )),
+        if !face.shows.contains(&self.spacing) {
+            return Err(format!("spacing `{}`: the face shows it", self.spacing));
         }
+        if !face.handles.is_empty() {
+            return Err("a split face has no handles: its knobs set the spacing and the mix".to_string());
+        }
+        Ok(())
     }
 }

@@ -6,53 +6,11 @@ use kudelma_core::{
     FaceDraw, FaceKind, FaceSpec, Handle, ImageView, StateDraw, StateImage, StateLive, StateLook, StateNow, StatePath,
     StateRun, StateView,
 };
-use kudelma_dsp::systems::escape_time::{Set, escape_after};
+use kudelma_dsp::systems::escape_time::{Set, escape_after, first_steps};
 
-/// How many of the orbit's last places the face shows: enough to see its
-/// spiral, few enough to follow the newest.
-pub(super) const PLACES: usize = 32;
-
-/// The last places of the orbit now running.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct Trail {
-    places: [Option<(f64, f64)>; PLACES],
-    /// Where the next place goes: the oldest one's.
-    next: usize,
-    /// The place last taken, so a frame with no step adds none.
-    last: Option<(f64, f64)>,
-}
-
-impl Default for Trail {
-    /// No orbit yet.
-    fn default() -> Self {
-        Self {
-            places: [None; PLACES],
-            next: 0,
-            last: None,
-        }
-    }
-}
-
-impl Trail {
-    /// Takes where the orbit is after a frame, and whether a new one
-    /// started.
-    #[inline]
-    pub(super) fn follow(&mut self, place: (f64, f64), started: bool) {
-        if started {
-            *self = Self::default();
-        }
-        if self.last != Some(place) {
-            self.last = Some(place);
-            self.places[self.next] = Some(place);
-            self.next = (self.next + 1) % PLACES;
-        }
-    }
-
-    /// Every place, oldest first, `None` for those not taken yet.
-    pub(super) fn places(&self) -> impl Iterator<Item = Option<(f64, f64)>> + '_ {
-        (0..PLACES).map(|i| self.places[(self.next + i) % PLACES])
-    }
-}
+/// How many of the orbit's first steps the face joins: enough to see its
+/// spiral, few enough to follow.
+const JOINED: usize = 8;
 
 /// The view at these settings: the set's choice, its own number, the place at
 /// the middle, which Centre counts from the set's own,
@@ -108,7 +66,7 @@ fn bright(view: &ImageView, at: [f32; 2]) -> u8 {
     })
 }
 
-/// The settings X and Y, where the handle is.
+/// The settings X and Y, where the reticle is.
 fn set(params: &[f32]) -> [f32; 2] {
     [params[Fractal::X], params[Fractal::Y]]
 }
@@ -118,9 +76,19 @@ fn shows(point: &[f32; 2]) -> bool {
     point.iter().all(|v| v.abs() <= 1.0)
 }
 
-/// The picture now, from the point and then the orbit's places. A place the
-/// view does not show is left out. While the jacks hold the point away from
-/// the handle, a dashed line runs to it.
+/// The first steps of the orbit of a point of the view, from the point itself.
+/// For the Mandelbrot set the first step lands on it, and a Julia orbit starts
+/// there. They are worked out from the place, as the image is, so they stand
+/// still while the orbit plays them.
+fn steps(view: &ImageView, at: [f32; 2]) -> Vec<[f32; 2]> {
+    let (set, point) = place(view, at);
+    let after = first_steps(set, point).take(JOINED).map(|z| seen(view, z));
+    std::iter::once(at).chain(after).collect()
+}
+
+/// The picture now, from the point and then where the orbit is. A place that
+/// the view does not show is left out. While the jacks hold the point away from
+/// the reticle, a dashed line runs to it.
 fn now(params: &[f32], points: &[[f32; 2]]) -> StateNow {
     let Some((&point, orbit)) = points.split_first() else {
         return StateNow {
@@ -130,40 +98,36 @@ fn now(params: &[f32], points: &[[f32; 2]]) -> StateNow {
             across: None,
         };
     };
-    let mut runs = Vec::new();
-    let handle = set(params);
-    let apart = (point[0] - handle[0]).hypot(point[1] - handle[1]);
+    let mut runs = vec![StateRun {
+        look: StateLook::Orbit,
+        points: steps(&view(params), point),
+    }];
+    let reticle = set(params);
+    let apart = (point[0] - reticle[0]).hypot(point[1] - reticle[1]);
     if apart > 1e-3 && shows(&point) {
         runs.push(StateRun {
             look: StateLook::Shift,
-            points: vec![handle, point],
+            points: vec![reticle, point],
         });
         runs.push(StateRun {
             look: StateLook::Held,
             points: vec![point],
         });
     }
-    let (newest, older) = orbit
-        .split_last()
-        .map_or((None, orbit), |(newest, older)| (Some(*newest), older));
-    runs.push(StateRun {
-        look: StateLook::Orbit,
-        points: older.iter().copied().filter(shows).collect(),
-    });
     StateNow {
         runs,
-        path: newest.into_iter().filter(shows).collect(),
+        path: orbit.iter().copied().filter(shows).collect(),
         named: Some(point),
         across: None,
     }
 }
 
-/// Whether the point is in the set, as far as Limit tells, and the Count its
-/// orbit plays, for the face's words: the tile writes no number for it.
+/// How long the orbit of the point stays, for the face's words and the hover
+/// text of its reticle: the share of Limit that Count gives.
 fn side(params: &[f32], point: [f32; 2]) -> String {
     match stay(&view(params), point) {
-        (Some(steps), limit) => format!("Outside the set, Count {:.2}", f64::from(steps) / f64::from(limit)),
-        (None, _) => "Inside the set, Count 1".to_string(),
+        (Some(steps), limit) => format!("Stays {steps} of {limit} steps"),
+        (None, _) => "Never leaves".to_string(),
     }
 }
 
@@ -171,6 +135,7 @@ fn side(params: &[f32], point: [f32; 2]) -> String {
 pub(super) static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::StateSpace,
     handles: &[Handle::both("x", "y")],
+    shows: &[],
     reads: &[],
     mode: Some("set"),
     draws: FaceDraw::StateSpace(StateDraw {
@@ -185,16 +150,13 @@ pub(super) static FACE: FaceSpec = FaceSpec {
         view: |_| 0,
         shape: |_| Vec::new(),
         rule: None,
-        live: Some(StateLive {
-            points: PLACES + 1,
-            draw: now,
-        }),
+        live: Some(StateLive { points: 2, draw: now }),
         image: Some(StateImage { view, at: bright }),
         time: None,
         rate: "rate",
         place: side,
         handle: Some(|params, _| set(params)),
-        tether: None,
+        held: None,
     }),
 };
 

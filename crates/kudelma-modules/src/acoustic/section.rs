@@ -3,8 +3,8 @@
 //! [`kudelma_dsp::bowed::section`]; this module adds ports, parameters, and guards.
 
 use kudelma_core::{
-    BodyShape, BodyWords, FaceDraw, FaceKind, FaceSpec, Handle, Module, ModuleConfig, ModuleDescriptor, ModuleRole,
-    Panel, ParamOptions, ParamSpec, PortIo, ProcessContext, Widget, param_index,
+    BodyShape, BodyWords, FaceDraw, FaceKind, FaceSpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
+    ParamOptions, ParamSpec, PortIo, ProcessContext, Widget, param_index,
 };
 use kudelma_dsp::bowed::section::{SEEDS, Section, Settings};
 
@@ -62,7 +62,8 @@ fn shape(params: &[f32]) -> BodyShape {
 /// (bowed-string.md, Face).
 static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Body,
-    handles: &[Handle::along("position")],
+    handles: &[],
+    shows: &["position"],
     reads: &["swing", "lasts", "bow_used"],
     mode: Some("instrument"),
     draws: FaceDraw::Body {

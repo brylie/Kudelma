@@ -24,17 +24,16 @@ fn the_hump_is_the_map() {
     }
 }
 
-/// The hump starts and ends on the floor, and the handle is its top: 0.7 at
-/// no Chaos, the whole height at full.
+/// The hump starts and ends on the floor, and Chaos sets its top: 0.7 at no
+/// Chaos, the whole height at full.
 #[test]
-fn the_handle_is_the_humps_top() {
+fn chaos_sets_the_humps_top() {
     for (chaos, top) in [(0.0, 0.7), (1.0, 1.0)] {
         let values = params(chaos);
         let runs = shape(&values);
         let hump = &runs[1].points;
         assert_eq!((hump[0], hump[hump.len() - 1]), ([0.0, 0.0], [1.0, 0.0]));
         let highest = hump.iter().map(|p| p[1]).fold(0.0f32, f32::max);
-        assert_eq!(handle(&values, 0), [0.5, highest]);
         assert!((highest - top).abs() < 1e-6, "{highest} at {chaos}");
     }
 }

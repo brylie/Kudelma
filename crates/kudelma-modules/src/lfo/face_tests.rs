@@ -1,7 +1,7 @@
-//! Tests of the LFO's waveform face: what it draws from the parameters and
-//! where its handles stand (module-faces.md, The Waveform face).
+//! Tests of the LFO's waveform face: what it draws from the
+//! parameters (module-faces.md, The Waveform face).
 
-use super::{LFO, Lfo, elapsed_text, lfo_cycle, lfo_handle, lfo_start, place_text};
+use super::{LFO, Lfo, elapsed_text, lfo_cycle, lfo_start, place_text};
 use kudelma_core::{Builtin, PanelRead, SlotData};
 
 /// The LFO's parameters at their defaults.
@@ -24,29 +24,14 @@ fn the_cycle_is_what_out_sends() {
     assert!((lfo_cycle(&params, &[], 0.25) - 1.5).abs() < 1e-6);
 }
 
-/// Skew moves the drawn peak, and the Skew handle stands on it.
+/// Skew moves the drawn peak: from a quarter of the cycle to its middle at
+/// 50%.
 #[test]
-fn the_skew_handle_stands_on_the_peak() {
+fn skew_moves_the_peak() {
     let mut params = defaults();
-    let [x, y] = lfo_handle(&params, 2);
-    assert!((x - 0.25).abs() < 1e-6 && (y - 1.0).abs() < 1e-6);
+    assert!((lfo_cycle(&params, &[], 0.25) - 1.0).abs() < 1e-3);
     params[Lfo::SKEW] = 0.5;
-    let [x, _] = lfo_handle(&params, 2);
-    assert!((x - 0.5).abs() < 1e-3, "{x}");
-    assert!((lfo_cycle(&params, &[], x) - 1.0).abs() < 1e-3);
-}
-
-/// Offset stands on the centre line at the left, Amount on the top line at
-/// the right.
-#[test]
-fn offset_and_amount_stand_on_their_lines() {
-    let mut params = defaults();
-    params[Lfo::AMOUNT] = 0.4;
-    params[Lfo::OFFSET] = -0.2;
-    assert_eq!(lfo_handle(&params, 0), [0.0, -0.2]);
-    let [x, y] = lfo_handle(&params, 1);
-    assert_eq!(x, 1.0);
-    assert!((y - 0.2).abs() < 1e-6);
+    assert!((lfo_cycle(&params, &[], 0.5) - 1.0).abs() < 1e-3);
 }
 
 /// The Wavetable shape is drawn from its table at Position, with Amount and
@@ -87,8 +72,7 @@ fn position_mixes_and_skew_bends_the_table() {
     assert!((at(&params, 0.125) - (sine + triangle) * 0.5).abs() < 1e-4);
     params[Lfo::POSITION] = 0.0;
     params[Lfo::SKEW] = 0.5;
-    let [x, _] = lfo_handle(&params, 2);
-    assert!(at(&params, x).abs() < 1e-2, "the half-way point stands at the handle");
+    assert!(at(&params, 0.75).abs() < 1e-2, "the half-way point moves with Skew");
 }
 
 /// The face says how far into its wave the LFO is in Time only, and that a
@@ -140,8 +124,8 @@ fn the_time_gone_by_is_rounded_down() {
 }
 
 /// A ramp is drawn from its jump: one whole rise across the face, from -1
-/// at the left to 1 at the right, and Skew's handle at its zero crossing in
-/// the middle, apart from Offset's at the left edge.
+/// at the left to 1 at the right, with its zero crossing in the middle until
+/// Skew moves it.
 #[test]
 fn a_ramp_is_drawn_from_its_jump() {
     let mut params = defaults();
@@ -150,13 +134,9 @@ fn a_ramp_is_drawn_from_its_jump() {
     assert!((lfo_cycle(&params, &[], 0.0) + 1.0).abs() < 1e-3);
     assert!(lfo_cycle(&params, &[], 0.5).abs() < 1e-3);
     assert!((lfo_cycle(&params, &[], 1.0) - 1.0).abs() < 1e-3);
-    let [x, y] = lfo_handle(&params, 2);
-    assert!((x - 0.5).abs() < 1e-6 && y.abs() < 1e-6, "{x} {y}");
     // Positive Skew moves the crossing later, to the right.
     params[Lfo::SKEW] = 0.4;
-    let [x, _] = lfo_handle(&params, 2);
-    assert!((x - 0.7).abs() < 1e-3, "{x}");
-    assert!(lfo_cycle(&params, &[], x).abs() < 1e-3);
+    assert!(lfo_cycle(&params, &[], 0.7).abs() < 1e-3);
     params[Lfo::SHAPE] = 3.0;
     assert!(
         (lfo_cycle(&params, &[], 0.0) - 1.0).abs() < 1e-3,

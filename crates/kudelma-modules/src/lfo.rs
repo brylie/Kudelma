@@ -15,8 +15,8 @@ use kudelma_core::{
     ProcessContext, SignalType, Widget, data_index, display_index, input_index, param_index,
 };
 use kudelma_core::{
-    Builtin, FaceDraw, FaceKind, FaceSpec, FillsRole, Handle, PanelRead, SlotData, WaveCapture, WaveCycle,
-    WaveformDraw, roles, seconds_text,
+    Builtin, FaceDraw, FaceKind, FaceSpec, FillsRole, PanelRead, SlotData, WaveCapture, WaveCycle, WaveformDraw, roles,
+    seconds_text,
 };
 use kudelma_dsp::oscillator::{SlowWave, skew_corner, skew_phase};
 use kudelma_dsp::phase::{LAST, Phasor};
@@ -388,17 +388,17 @@ const WIDGETS: &[Widget] = &[
     Widget::symbol(16, 9, "position", SYMBOL_POSITION).wide(4),
 ];
 
-/// The LFO's face: one cycle of what Out sends, in its real range, with
-/// handles for Offset, Amount, and Skew, and a dot at the phase now
+/// The LFO's face: one cycle of what Out sends, in its real range, and
+/// a dot at the phase now
 /// (module-faces.md, The Waveform face).
 static LFO_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Waveform,
-    handles: &[Handle::level("offset"), Handle::level("amount"), Handle::along("skew")],
+    handles: &[],
+    shows: &["offset", "amount", "skew"],
     reads: &["phase_now"],
     mode: Some("shape"),
     draws: FaceDraw::Waveform(WaveformDraw {
         wave: WaveCycle::Params(lfo_cycle),
-        handle: lfo_handle,
         start: lfo_start,
         range: [-1.0, 1.0],
         phase: Some("phase_now"),
@@ -473,32 +473,6 @@ fn table_in(data: &[SlotData]) -> Builtin {
     match data.get(Lfo::TABLE) {
         Some(SlotData::Builtin(table)) => *table,
         _ => Builtin::Basic,
-    }
-}
-
-/// Where the face's handle `n` stands at `params`: Offset on the centre line
-/// at the left, Amount on the top line at the right, and Skew on the bent
-/// cycle's half-way point: the peak of a sine or triangle, the falling edge
-/// of a square, a ramp's zero crossing.
-fn lfo_handle(params: &[f32], n: usize) -> [f32; 2] {
-    let (amount, offset) = (param_at(params, Lfo::AMOUNT), param_at(params, Lfo::OFFSET));
-    match n {
-        0 => [0.0, offset],
-        1 => [1.0, offset + amount],
-        _ => {
-            let shape = shape_at(params);
-            let start = if u32::from(shape) == WAVETABLE_SHAPE {
-                0.0
-            } else {
-                Lfo::slow(shape).rise_start()
-            };
-            let x = (start + face_corner(params) - f64::from(lfo_start(params))).rem_euclid(1.0) as f32;
-            let y = match shape {
-                0 | 1 | 4 => offset + amount,
-                _ => offset,
-            };
-            [x, y]
-        }
     }
 }
 

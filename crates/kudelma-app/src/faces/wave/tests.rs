@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::faces::tests::one;
-use kudelma_core::{Handle, ModuleDescriptor};
+use kudelma_core::ModuleDescriptor;
 use kudelma_modules::distort::reducer::REDUCER;
 use kudelma_modules::fx::subharmonic::SUBHARMONIC;
 use kudelma_modules::lfo::LFO;
@@ -99,49 +99,17 @@ fn the_picture_is_one_cycle() {
     assert!((top[1] - 1.0).abs() < 1e-3, "{top:?}");
 }
 
-/// The Pulse's Width handle stands on its falling edge and moves sideways.
+/// The LFO's Amount, Offset, and Skew are said and move the wave, and none
+/// has a handle.
 #[test]
-fn the_pulse_width_is_a_sideways_handle() {
-    let (_, face) = face(&OSCILLATOR);
-    assert_eq!(face.handles, &[Handle::along("width")]);
-    let value = value(
-        &OSCILLATOR,
-        face,
-        &node(&OSCILLATOR, &[("shape", 3.0), ("width", 0.3)]),
-        ("", ""),
-        None,
-        None,
-    );
-    assert!((value.handles[0].x - 0.3).abs() < 1e-6);
-    assert!((value.handles[0].y - 0.5).abs() < 1e-6);
-    let FacePicture::Wave(picture) = &value.picture else {
-        panic!("not a wave picture");
-    };
-    assert_eq!(picture.marks, [WaveMark::Sideways]);
-    assert_eq!(picture.top, None);
-}
-
-/// The LFO's handles: Offset on the centre line at the left, Amount on the
-/// top at the right with a guide, Skew sideways on the peak. Tab meets them
-/// in that order.
-#[test]
-fn the_lfo_handles_stand_on_offset_amount_and_skew() {
+fn the_lfo_says_its_settings_and_has_no_handle() {
     let (_, face) = face(&LFO);
     let node = node(&LFO, &[("amount", 0.5), ("offset", 0.25), ("skew", 0.5)]);
     let value = value(&LFO, face, &node, ("", ""), None, None);
-    let [offset, amount, skew] = [&value.handles[0], &value.handles[1], &value.handles[2]];
-    assert_eq!(offset.x, 0.0);
-    assert!((offset.y - 0.625).abs() < 1e-6, "{offset:?}");
-    assert_eq!(amount.x, 1.0);
-    assert!((amount.y - 0.875).abs() < 1e-6, "{amount:?}");
-    // From the trough at 0.75, the peak moves three quarters of the way on.
-    assert!((skew.x - 0.5).abs() < 1e-3, "{skew:?}");
-    let FacePicture::Wave(picture) = &value.picture else {
-        panic!("not a wave picture");
-    };
-    assert_eq!(picture.marks, [WaveMark::Level, WaveMark::Level, WaveMark::Sideways]);
-    assert_eq!(picture.top, Some(amount.y));
-    assert!(value.line.contains("skew +50%"), "{}", value.line);
+    assert!(value.handles.is_empty());
+    for words in ["amount", "offset", "skew +50%"] {
+        assert_eq!(value.line.matches(words).count(), 1, "{words}: {}", value.line);
+    }
 }
 
 /// The LFO's dot rides the drawn cycle at the phase it reads, and there is
@@ -257,8 +225,8 @@ fn on_a_ramp_the_dot_and_the_capture_start_at_the_jump() {
     assert!(drawn.windows(2).all(|p| p[0][0] <= p[1][0]), "left to right: {drawn:?}");
 }
 
-/// The Wavetable shape draws its table at once, with its dot and its Skew
-/// handle, and captures nothing: a cycle that lasts days would leave the
+/// The Wavetable shape draws its table at once, with its dot, and
+/// captures nothing: a cycle that lasts days would leave the
 /// face empty.
 #[test]
 fn a_wavetable_draws_at_once() {
@@ -268,7 +236,6 @@ fn a_wavetable_draws_at_once() {
     // Basic's first frame is a sine.
     let points = &drawn.curves[0].points;
     assert!((points[POINTS / 4][1] - 1.0).abs() < 1e-3, "{:?}", points[POINTS / 4]);
-    assert!(drawn.handles.iter().all(|handle| handle.shown));
     let mut readings = FaceReadings::default();
     readings.reads.insert((1, widget, 0), 0.25);
     let dot = live(ModuleId(1), widget, face, &node, &readings, None).dots[0].expect("a dot");
@@ -345,19 +312,18 @@ fn drawn(d: &'static ModuleDescriptor, params: &[(&str, f32)], words: &str) -> (
 }
 
 /// The Subharmonic draws the sub tone and the input on one axis, and both go
-/// from edge to edge, with the handle where the input's first cycle ends
+/// from edge to edge
 /// (module-faces.md, Waveform, The Subharmonic).
 #[test]
 fn the_subharmonics_waves_fill_the_width() {
-    let (value, picture) = drawn(&SUBHARMONIC, &[("division", 3.0)], "Division 3");
-    assert!((value.handles[0].x - 1.0 / 3.0).abs() < 1e-6);
+    let (value, picture) = drawn(&SUBHARMONIC, &[("division", 3.0)], "Sub 55 Hz");
     let points = &value.curves[0].points;
     assert_eq!((points[0][0], points[points.len() - 1][0]), (0.0, 1.0));
     assert_eq!(picture.under.len(), value.curves[0].points.len());
-    assert_eq!(picture.marks, [WaveMark::Sideways]);
-    assert!(picture.words_left && picture.notes == "Division 3");
+    assert!(value.handles.is_empty());
+    assert!(picture.words_left && picture.notes == "Sub 55 Hz");
     assert!(
-        value.parts.iter().any(|part| part == "Division 3."),
+        value.line.contains("Division 3, mix 50%. Sub 55 Hz."),
         "{:?}",
         value.parts
     );
@@ -382,28 +348,26 @@ fn a_modulated_division_is_a_different_wave() {
 }
 
 /// The Subharmonic's row says the sub tone the module found, from the
-/// display value the face read, and nothing before the first reading.
+/// display value the face read, and nothing before the first reading. It
+/// never says Division, whose number box shows it.
 #[test]
 fn the_subharmonic_names_the_tone_it_found() {
     let (controller, id) = one(&SUBHARMONIC);
     let node = controller.graph().node(id).unwrap();
     let (widget, face) = face(&SUBHARMONIC);
     let mut readings = FaceReadings::default();
-    assert_eq!(words(&controller, (id, node, widget, face), &readings), "Division 2");
+    assert_eq!(words(&controller, (id, node, widget, face), &readings), "");
     readings.reads.insert((id.0, widget, 0), 55.02);
-    assert_eq!(
-        words(&controller, (id, node, widget, face), &readings),
-        "Division 2, sub 55 Hz"
-    );
+    assert_eq!(words(&controller, (id, node, widget, face), &readings), "Sub 55 Hz");
 }
 
-/// The Bit Reducer draws its steps over the plain sine, with one round
-/// handle that moves both ways.
+/// The Bit Reducer draws its steps over the plain sine, with no handle, and
+/// its line says the rate and the bits.
 #[test]
-fn the_bit_reducer_has_one_handle_both_ways() {
+fn the_bit_reducer_draws_its_steps_and_has_no_handle() {
     let (value, picture) = drawn(&REDUCER, &[], "");
-    assert_eq!(face(&REDUCER).1.handles, &[Handle::both("rate", "bits")]);
-    assert_eq!(picture.marks, [WaveMark::Both]);
+    assert!(value.handles.is_empty());
+    assert!(value.line.contains("Rate 8.0 kHz, bits 8"), "{}", value.line);
     assert_eq!(value.curves[0].points.len(), POINTS + 1);
     assert_eq!(picture.under.len(), POINTS + 1);
 }
@@ -436,7 +400,7 @@ fn the_subharmonics_row_reads_hertz_from_the_engine() {
     let Some(FacePicture::Wave(picture)) = value.map(|face| &face.picture) else {
         panic!("not a wave picture");
     };
-    assert_eq!(picture.notes, "Division 2, sub 131 Hz");
+    assert_eq!(picture.notes, "Sub 131 Hz");
 }
 
 /// The words under each of these faces fit their row at every end of their
@@ -468,39 +432,6 @@ fn a_faces_own_words_fit_their_row() {
         });
         let wide = kudelma_canvas::text_width(&text, crate::faces::LABEL_SIZE);
         assert!(wide <= row.width, "{text:?}: {wide} px in {} px", row.width);
-    }
-}
-
-/// The Subharmonic's handle stands on its wave's end at every Division,
-/// also at 8: the scale leaves it room inside the plot (module-faces.md, The Waveform face).
-#[test]
-fn the_subharmonics_handle_stands_on_the_waves_end() {
-    let (index, spec) = face(&SUBHARMONIC);
-    let FaceDraw::Waveform(draw) = spec.draws else {
-        panic!("a waveform");
-    };
-    let grid = kudelma_style::DARK.canvas.tile.grid;
-    let (width, height) = SUBHARMONIC.widget_size(&SUBHARMONIC.panel.widgets[index]);
-    let rect = kudelma_ui_core::Rect::new(
-        kudelma_ui_core::Point::new(0.0, 0.0),
-        kudelma_ui_core::Size::new(f32::from(width) * grid, f32::from(height) * grid),
-    );
-    let mut params: Vec<f32> = SUBHARMONIC.params.iter().map(|p| p.default).collect();
-    let view = crate::faces::view(&SUBHARMONIC, spec, width, height, &params);
-    let layout = kudelma_canvas::FaceLayout::new(rect, &view);
-    for division in 2..=8 {
-        params[SUBHARMONIC.param_index("division").unwrap()] = division as f32;
-        let [x, _] = (draw.handle)(&params, 0);
-        let place = kudelma_canvas::HandlePlace {
-            x,
-            y: 0.5,
-            shown: true,
-            ..Default::default()
-        };
-        assert!(
-            (layout.handle_centre(place).x - layout.at(x, 0.5).x).abs() < 1e-3,
-            "Division {division}"
-        );
     }
 }
 

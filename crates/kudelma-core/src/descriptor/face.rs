@@ -57,8 +57,7 @@ pub use parts::{MAX_PARTS, PartCells, PartsDraw};
 pub use phrase::{PhraseDraw, PhraseState};
 pub use pitch_line::{PitchJoin, PitchLine, PitchLineDraw, PitchLineInput};
 pub use response::{
-    HandleStand, Magnitude, ResponseAxis, ResponseContext, ResponseLevels, ResponsePeaks, ResponseRing, ResponseShape,
-    ResponseTurns, StandAt,
+    Magnitude, ResponseAxis, ResponseContext, ResponseLevels, ResponsePeaks, ResponseRing, ResponseShape, ResponseTurns,
 };
 pub use response::{MotionForm, ResponseMotion};
 pub use rows::{FACE_ROWS, ROW_STEPS, RowsDraw, RowsState};
@@ -75,7 +74,7 @@ pub use state::{
 pub use stems::{MAX_TONES, StemTones, StemsDraw, StemsState, Tone};
 pub use struck_bar::{StruckBar, UnderBar};
 pub use sweep::SweepDraw;
-pub use taps::{ChoicePlace, Stem, StemKind, TapsPicture, TapsStems, TapsSweep};
+pub use taps::{Stem, StemKind, TapsPicture, TapsStems, TapsSweep};
 pub use trace::{
     MAX_TRACE_LINES, MarkLook, StepDraw, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark,
     TraceMarks, TraceRange, TraceScale, no_marks,
@@ -256,6 +255,12 @@ pub struct FaceSpec {
     /// Handles that edit the module's parameters, each with a knob twin on
     /// the same panel (module-faces.md, rule 1).
     pub handles: &'static [Handle],
+    /// The parameters it says and follows with no handle for them: their
+    /// values are in its readouts and its spoken line, their modulation is
+    /// marked, and a note length among them redraws it with the tempo
+    /// (module-faces.md, Which faces have a handle). The registry refuses a
+    /// parameter that a handle here edits, whose handle says it already.
+    pub shows: &'static [&'static str],
     /// The display values it shows: only what no port carries.
     pub reads: &'static [&'static str],
     /// The choice parameter that is the module's mode, if it has one: the
@@ -275,10 +280,6 @@ pub struct Handle {
     /// The parameter on the second axis: resonance or gain on the response
     /// curve. `None` for a handle that moves along one axis only.
     pub across: Option<&'static str>,
-    /// The parameter on the second axis in the modes that hide `across`, as
-    /// the Comb Filter's Depth takes Feedback's place in Notches. The
-    /// registry refuses it without `across`, and where both could show.
-    pub instead: Option<&'static str>,
     /// True when its one axis is up and down, as the Delay's Feedback mark
     /// is: a drag moves `along` by the pointer's upward movement, and a
     /// sideways drag changes nothing (module-faces.md, The taps face). The
@@ -292,7 +293,6 @@ impl Handle {
         Self {
             along,
             across: None,
-            instead: None,
             level: false,
         }
     }
@@ -302,18 +302,6 @@ impl Handle {
         Self {
             along,
             across: Some(across),
-            instead: None,
-            level: false,
-        }
-    }
-
-    /// A handle on two axes, whose second is `across`, or `instead` in the
-    /// modes that hide `across`.
-    pub const fn either(along: &'static str, across: &'static str, instead: &'static str) -> Self {
-        Self {
-            along,
-            across: Some(across),
-            instead: Some(instead),
             level: false,
         }
     }
@@ -323,14 +311,13 @@ impl Handle {
         Self {
             along,
             across: None,
-            instead: None,
             level: true,
         }
     }
 
     /// Its parameter names: `along`, then `across` if it has one.
     pub fn params(&self) -> impl Iterator<Item = &'static str> + use<> {
-        std::iter::once(self.along).chain(self.across).chain(self.instead)
+        std::iter::once(self.along).chain(self.across)
     }
 }
 
@@ -389,10 +376,9 @@ pub enum LineForm {
         /// The output.
         output: &'static str,
     },
-    /// One value set by a parameter: the output's dot is the handle
-    /// (Constant, Pitch Constant, Macro). `value` gives the
-    /// output from the parameters, so the handle sits where the value is
-    /// set, not where the last reading was.
+    /// One value set by a parameter, as a tick on the line (Macro). It
+    /// stands at the output's last reading, and before there is one where
+    /// `value` gives the output from the parameters.
     Constant {
         /// The output.
         output: &'static str,
@@ -674,9 +660,6 @@ pub enum FaceDraw {
         /// the scale in force changes. The registry refuses it without
         /// `whole`, since `magnitude` is given no scale.
         follows_scale: bool,
-        /// The one handle whose parameter is no frequency, and where it
-        /// stands; `None` for a face whose handles all run along a frequency.
-        stand: Option<HandleStand>,
         /// How it moves by itself, as the Phaser's sweeps; `None` for a
         /// curve only its settings and its inputs move.
         motion: Option<ResponseMotion>,
@@ -732,9 +715,6 @@ pub enum FaceDraw {
         /// do: its axis sits at the plot's middle at every setting, so the
         /// picture does not jump when a level changes sign.
         signed: bool,
-        /// Where each choice of a choice handle sits, for a face whose
-        /// handle twins a choice, as the Delay's Note does.
-        choice_place: Option<ChoicePlace>,
         /// The name of the sound at time 0, drawn small beside its stem;
         /// `None` for a face that draws none.
         direct: Option<&'static str>,
@@ -780,12 +760,11 @@ pub enum FaceDraw {
         root: &'static str,
     },
     /// What rings, the band it swings in, and where it is struck
-    /// (module-faces.md, The body form). Its one handle, if it has one, is
-    /// that place.
+    /// (module-faces.md, The body form).
     Body {
         /// What rings, by the module's parameters.
         shape: fn(&[f32]) -> BodyShape,
-        /// Where its handle stands, by the module's parameters: a share of the
+        /// Where it is struck, by the module's parameters: a share of the
         /// body from its left end, so half is its middle.
         place: fn(&[f32]) -> f32,
         /// The parameter that says how much of the sound comes from the body
@@ -932,13 +911,10 @@ pub struct DrawnCycle {
 pub struct WaveformDraw {
     /// One cycle of the output.
     pub wave: WaveCycle,
-    /// Where handle `n` stands, by the module's parameters: its place
-    /// across the cycle, from 0 to 1, and its height in the output's units.
-    pub handle: fn(&[f32], usize) -> [f32; 2],
     /// The phase at the face's left edge, by the module's parameters: 0
     /// for most shapes, and 0.5 for a ramp, which is drawn from its jump,
-    /// so one whole rise or fall spans the face. `wave` and `handle` are
-    /// in the face's places already; the dot and a captured cycle, which
+    /// so one whole rise or fall spans the face. `wave` is in the face's
+    /// places already; the dot and a captured cycle, which
     /// come in phase, move by it (module-faces.md, The Waveform face).
     pub start: fn(&[f32]) -> f32,
     /// The axis's bottom and top, in the output's units: what the picture
@@ -1003,7 +979,7 @@ pub struct WaveStack {
     /// The data slot of the wavetable.
     pub table: &'static str,
     /// The parameter, from 0 to 1, that picks the wave: 0 the first, 1 the
-    /// last. The face's one handle moves it.
+    /// last.
     pub position: &'static str,
 }
 
@@ -1327,20 +1303,32 @@ impl FaceSpec {
         }
     }
 
-    /// Where the face places each choice of a handle on a choice, or `None`
-    /// for a face that places none (module-faces.md, A choice as a handle's
-    /// twin).
-    pub const fn choice_place(&self) -> Option<ChoicePlace> {
-        match self.draws {
-            FaceDraw::Taps { choice_place, .. } => choice_place,
-            FaceDraw::Notes(draw) => draw.choice_place,
-            _ => None,
-        }
-    }
-
     /// Every parameter a handle edits, in handle order.
     pub fn handle_params(&self) -> impl Iterator<Item = &'static str> + use<> {
         let handles: &'static [Handle] = self.handles;
         handles.iter().flat_map(Handle::params)
+    }
+
+    /// Every parameter whose value the face says, in its readouts and its
+    /// spoken line: those its handles edit, then those it only shows
+    /// ([`FaceSpec::shows`]), then what a filter that rings says as well. So
+    /// a handle can go and its value's words stay.
+    pub fn said_params(&self) -> impl Iterator<Item = &'static str> + use<> {
+        let also = self.ring().map(|ring| ring.also);
+        self.handle_params().chain(self.shows.iter().copied()).chain(also)
+    }
+
+    /// Every parameter whose modulation the face can mark: the one along the
+    /// axis of each handle, then those it only shows ([`FaceSpec::shows`]),
+    /// and the one a curve that moves by itself moves by. A face reads them
+    /// through [`ModuleDescriptor::followed`](crate::ModuleDescriptor::followed),
+    /// which leaves out those with no place on its axis.
+    pub fn followed_params(&self) -> impl Iterator<Item = &'static str> + use<> {
+        let moves = self.motion().map(|motion| motion.param);
+        self.handles
+            .iter()
+            .map(|handle| handle.along)
+            .chain(self.shows.iter().copied())
+            .chain(moves)
     }
 }

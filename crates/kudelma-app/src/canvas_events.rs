@@ -323,11 +323,9 @@ impl App {
             }
             CanvasEvent::GestureEnd => {
                 // A contour's or a split face's axis rescales when the drag ends
-                // (module-faces.md, The contour form), and an upright handle
-                // takes the side with room.
+                // (module-faces.md, The contour form).
                 let axes = self.session.gestures.end_axes();
-                let sides = self.session.values.release_sides();
-                if self.session.gestures.end_depth() || axes || sides {
+                if self.session.gestures.end_depth() || axes {
                     self.refresh_values();
                 }
                 self.end_gesture();
@@ -491,11 +489,6 @@ impl App {
                     self.commit();
                 }
             }
-            CanvasEvent::HoldAxis { module, widget, part } => {
-                if let Some(target) = self.control_target(module, crate::surface::WidgetIndex(widget), part) {
-                    self.hold_fan_axis(target.module);
-                }
-            }
             CanvasEvent::SetControl {
                 module,
                 widget,
@@ -506,8 +499,7 @@ impl App {
                     let known = self.known_values(target.module, target.index, &target.spec);
                     let value = scene::control_value(target.kind, &target.spec, position, &known);
                     if self.session.edits.gesture_open() {
-                        self.hold_face_axes(target.module, target.index);
-                        self.hold_handle_sides(module);
+                        self.hold_face_axes(target.module);
                     }
                     self.set_param(target.module.0, target.index, value);
                 }

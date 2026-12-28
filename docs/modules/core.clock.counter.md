@@ -35,7 +35,7 @@ Moves one step on each trigger and starts again after the last, and after a rese
 
 12 by 7 grid units.
 
-- Bar face, with handles on **Steps** (`steps`)
+- Bar face
 - Number: **Steps** (`steps`)
 - Light: **Wrap** (`wrapped`): Flashes each time it starts again.
 

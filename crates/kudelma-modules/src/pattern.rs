@@ -4,7 +4,6 @@
 
 mod fractal_face;
 
-use fractal_face::Trail;
 use kudelma_core::signal::trigger;
 use kudelma_core::{
     BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole,
@@ -14,14 +13,14 @@ use kudelma_core::{
 use kudelma_dsp::systems::escape_time::{EscapeTime as Orbit, Set};
 
 /// One coordinate of the point in the view, from edge to edge.
-const fn place_param(name: &'static str, label: &'static str, description: &'static str) -> ParamSpec {
+const fn place_param(name: &'static str, label: &'static str, description: &'static str, default: f32) -> ParamSpec {
     ParamSpec {
         name,
         label,
         description,
         min: -1.0,
         max: 1.0,
-        default: 0.0,
+        default,
         unit: "",
         options: ParamOptions::DEFAULT,
     }
@@ -201,11 +200,13 @@ pub static ESCAPE_TIME: ModuleDescriptor = ModuleDescriptor {
             "x",
             "X",
             "Where the point is in the view, left and right. The X jack adds to it.",
+            0.44,
         ),
         place_param(
             "y",
             "Y",
             "Where the point is in the view, down and up. The Y jack adds to it.",
+            0.1,
         ),
     ],
     role: ModuleRole::Dsp(|config| Box::new(EscapeTimeFractal::new(config))),
@@ -266,8 +267,8 @@ struct EscapeTimeFractal {
     sample_rate: f32,
     /// Whether an orbit escaped since the light last read it.
     escaped: BlockFlag,
-    /// The orbit's last places and the last frame's point, for the face.
-    trail: Trail,
+    /// Where the orbit was and the point was at the last frame, for the face.
+    place: (f64, f64),
     point: (f64, f64),
     /// Frames since the face was last given a picture.
     unshown: u32,
@@ -294,7 +295,7 @@ impl EscapeTimeFractal {
             params: core::array::from_fn(|i| ESCAPE_TIME.params[i].default),
             sample_rate: config.sample_rate,
             escaped: BlockFlag::default(),
-            trail: Trail::default(),
+            place: (0.0, 0.0),
             point: (0.0, 0.0),
             unshown: 0,
         }
@@ -368,7 +369,7 @@ impl Module for EscapeTimeFractal {
             let limit = value(Self::LIMIT).round() as u32;
             let tick = self.orbit.tick(value(Self::RATE) / rate, set, point, limit);
             self.escaped.record(tick.escaped);
-            self.trail.follow(tick.z, tick.started);
+            self.place = tick.z;
             self.point = point;
             count[i] = tick.count as f32;
             escape[i] = trigger(tick.escaped);
@@ -379,9 +380,8 @@ impl Module for EscapeTimeFractal {
     }
 
     /// Gives the face one whole picture about 60 times a second: the point,
-    /// then the orbit's last places, oldest first, those it has not taken
-    /// yet not a number. They are places in the view at its settings, as the
-    /// image is, so a modulated Zoom moves them and not the image. It only
+    /// then where the orbit is. They are places in the view at its settings, as
+    /// the image is, so a modulated Zoom moves them and not the image. It only
     /// reads, so the sound is the same without it.
     fn state_points(&mut self, sink: &mut StateSink<'_>) {
         if (self.unshown as f32) < self.sample_rate / Self::PICTURES {
@@ -390,9 +390,7 @@ impl Module for EscapeTimeFractal {
         self.unshown = 0;
         let view = fractal_face::view(&self.params);
         sink.point(fractal_face::seen(&view, self.point));
-        for place in self.trail.places() {
-            sink.point(place.map_or([f32::NAN; 2], |place| fractal_face::seen(&view, place)));
-        }
+        sink.point(fractal_face::seen(&view, self.place));
     }
 
     fn displays(&self, values: &mut [f32]) {
@@ -410,7 +408,7 @@ impl Module for EscapeTimeFractal {
     fn reset(&mut self) {
         self.orbit.reset();
         self.escaped.clear();
-        self.trail = Trail::default();
+        self.place = (0.0, 0.0);
     }
 }
 

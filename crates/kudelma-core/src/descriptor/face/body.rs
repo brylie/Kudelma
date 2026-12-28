@@ -26,7 +26,7 @@ pub struct BodyTones {
     /// The chosen instrument's tones, lowest first, by the module's
     /// parameters: from the same tables and the same beat as its sound.
     pub tones: fn(&[f32]) -> Vec<BodyTone>,
-    /// The parameter that sets how fast the pairs beat: the handle's twin.
+    /// The parameter that sets how fast the pairs beat.
     pub beats: &'static str,
     /// The parameter of the mallet, which the ring at the body's edge shows.
     pub hardness: &'static str,

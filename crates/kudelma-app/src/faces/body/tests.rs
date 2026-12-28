@@ -49,17 +49,16 @@ fn the_line_reads_in_order() {
     assert!(rings.line.ends_with(super::super::VOICE_ONE), "{}", rings.line);
 }
 
-/// An instrument struck in one place has no handle and does not name one.
+/// An instrument struck in one place does not name one.
 #[test]
 fn a_kalimba_has_no_place() {
     let value = shown(5.0, BodyNow::default(), 1);
-    assert!(!value.handles[0].shown);
     assert!(!value.line.contains("Position"), "{}", value.line);
     assert!(value.line.contains("Hardness 50%."), "{}", value.line);
 }
 
-/// The mallet shows on every instrument of Bars, also where no handle does, and
-/// a plucked string's ring only with its handle.
+/// The mallet shows on every instrument of Bars, and only there does the
+/// line say its hardness.
 #[test]
 fn every_bar_shows_its_mallet() {
     let hardness = |value: &FaceValue| match &value.picture {
@@ -80,39 +79,7 @@ fn every_bar_shows_its_mallet() {
         BodyNow::default(),
         1,
     );
-    assert!(!string.line.contains("Hardness"), "{}", string.line);
-}
-
-/// On every bar with a place, the value a drag's track gives puts the handle
-/// back under the pointer, and past the bar's middle it holds Position at 100%.
-#[test]
-fn a_bars_handle_stays_under_the_pointer() {
-    let position = param!(BARS, "position");
-    let face = BARS.face().unwrap().1;
-    for instrument in 0..4 {
-        let (mut controller, id) = one(&BARS);
-        controller
-            .set(id, param!(BARS, "instrument"), instrument as f32)
-            .unwrap();
-        let track = super::value(&BARS, face, controller.graph().node(id).unwrap())
-            .tracks
-            .remove(0);
-        let mut followed = 0;
-        for (step, &share) in track.iter().enumerate() {
-            let x = step as f32 / (track.len() - 1) as f32;
-            if x >= 0.5 {
-                assert!((share - 1.0).abs() < 1e-3, "{instrument}: {share} at {x}");
-            }
-            if share <= 1e-4 || share >= 1.0 - 1e-4 {
-                continue;
-            }
-            controller.set(id, position, share).unwrap();
-            let place = super::value(&BARS, face, controller.graph().node(id).unwrap()).handles[0];
-            assert!((place.x - x).abs() < 1e-3, "{instrument}: {x} came back at {}", place.x);
-            followed += 1;
-        }
-        assert!(followed > 50, "{instrument}: only {followed} places follow");
-    }
+    assert!(string.line.contains("Hardness 50%."), "{}", string.line);
 }
 
 /// A modulated Resonator gives the tube's disc the place it plays; at the
@@ -145,13 +112,7 @@ fn a_bell_says_how_fast_it_beats() {
         "Bells body, Tubular bells instrument. Beats 1.00 Hz. The slowest pair beats 1.4 times a second. \
          The note stands where no tone is.",
     );
-    assert_eq!(
-        tube.readouts,
-        [(
-            "Beats".to_string(),
-            "1.00 Hz. The slowest pair beats 1.4 times a second".to_string()
-        )]
-    );
+    assert!(tube.readouts.is_empty(), "the picture writes no words for Beats");
     let bowl = shown_bell(1.0);
     assert_eq!(bowl.line, "Bells body, Singing bowl instrument. Beats 1.00 Hz.");
     assert!(!value_of_bars().line.contains("Beats"));
@@ -160,81 +121,6 @@ fn a_bell_says_how_fast_it_beats() {
 /// The Bars face, which has no tones.
 fn value_of_bars() -> FaceValue {
     shown(0.0, BodyNow::default(), 1)
-}
-
-/// On both bells, the value a drag's track gives at any place across the beat
-/// line puts the dot back at that place, so it stays under the pointer; a place
-/// whose rate is past the knob's range holds the knob at its end
-/// (module-faces.md, The bells form, The handle).
-#[test]
-fn the_beats_dot_stays_under_the_pointer() {
-    let beats = param!(BELLS, "beats");
-    let spec = &BELLS.params[BELLS.param_index("beats").unwrap()];
-    for instrument in [0.0, 1.0] {
-        let track = shown_bell(instrument).tracks.remove(0);
-        let mut followed = 0;
-        for (step, &position) in track.iter().enumerate() {
-            let x = step as f32 / (track.len() - 1) as f32;
-            if !position.is_finite() {
-                assert!(x > 0.99 || x < 0.38, "{instrument}: no value at {x}");
-                continue;
-            }
-            let value = spec.denormalize(position);
-            if value <= spec.min + 1e-4 || value >= spec.max - 1e-4 {
-                continue;
-            }
-            let (mut controller, id) = one(&BELLS);
-            controller.set(id, param!(BELLS, "instrument"), instrument).unwrap();
-            controller.set(id, beats, value).unwrap();
-            let face = BELLS.face().unwrap().1;
-            let place = super::value(&BELLS, face, controller.graph().node(id).unwrap()).handles[0];
-            assert!((place.x - x).abs() < 1e-3, "{instrument}: {x} came back at {}", place.x);
-            followed += 1;
-        }
-        assert!(followed > 120, "{instrument}: only {followed} places follow");
-    }
-}
-
-/// On every drum, the value a drag's track gives at a place across the skin
-/// puts the dot back at that place, so it stays under the pointer; past the
-/// middle it holds the knob at its end (module-faces.md, The body form, The
-/// place it is struck).
-#[test]
-fn a_drums_dot_stays_under_the_pointer() {
-    use kudelma_modules::acoustic::DRUM;
-    let (instrument, position) = (param!(DRUM, "instrument"), param!(DRUM, "position"));
-    let spec = &DRUM.params[kudelma_core::param_index!(DRUM, "position")];
-    let face = DRUM.face().unwrap().1;
-    for kind in 0..spec_choices(&DRUM, "instrument") {
-        let (mut controller, id) = one(&DRUM);
-        controller.set(id, instrument, kind as f32).unwrap();
-        let track = value(&DRUM, face, controller.graph().node(id).unwrap())
-            .tracks
-            .remove(0);
-        let mut followed = 0;
-        for (step, &at) in track.iter().enumerate() {
-            let x = step as f32 / (track.len() - 1) as f32;
-            if x >= 0.5 {
-                assert_eq!(at, 1.0, "{kind}: past the middle at {x}");
-                continue;
-            }
-            controller.set(id, position, spec.denormalize(at)).unwrap();
-            let place = value(&DRUM, face, controller.graph().node(id).unwrap()).handles[0];
-            assert!((place.x - x).abs() < 1e-3, "{kind}: {x} came back at {}", place.x);
-            followed += 1;
-        }
-        assert!(followed > 120, "{kind}: only {followed} places follow");
-    }
-}
-
-/// How many choices parameter `name` of `module` has.
-fn spec_choices(module: &ModuleDescriptor, name: &str) -> usize {
-    let spec = module
-        .params
-        .iter()
-        .find(|spec| spec.name == name)
-        .expect("the parameter");
-    spec.options.choices.len()
 }
 
 /// Each instrument draws what it is.
@@ -348,11 +234,11 @@ fn settled_beads_are_at_rest() {
     assert_eq!(swings.last(), Some(&0.0));
 }
 
-/// A body has a row for its readout only while it shows a handle: a shaker has
-/// one, for Size, and a kalimba, which is plucked in one place, has none, nor a
+/// A body has a row for its readout only while it has a value to say: a
+/// shaker has one, for Size, and a kalimba, which is plucked in one place, has none, nor a
 /// bell.
 #[test]
-fn only_a_handle_has_a_readout_row() {
+fn a_body_has_a_row_only_for_its_words() {
     let rows = |module: &'static ModuleDescriptor, instrument: f32| {
         let (_, face) = module.face().expect("a face");
         let mut values: Vec<f32> = module.params.iter().map(|spec| spec.default).collect();
@@ -577,7 +463,7 @@ fn a_played_line_goes_with_its_assignment() {
 }
 
 /// A bell's whole spoken line, in the body form's order: the name, the
-/// handle's words, then the live ones (module-faces.md, The bells form).
+/// settings' words, then the live ones (module-faces.md, The bells form).
 #[test]
 fn a_bells_line_says_its_beat_then_how_long_it_rings() {
     let (mut app, id, widget) = bells_under_lfo(0.0, false);
@@ -590,8 +476,7 @@ fn a_bells_line_says_its_beat_then_how_long_it_rings() {
     assert!(beats < tick && tick < rings, "{line}");
 }
 
-/// A modulated Size gives the shell the size it plays, while the set size
-/// stays the handle's; with the played Size at the knob's, or on a drum,
+/// A modulated Size gives the shell the size it plays, with the words still the set size; with the played Size at the knob's, or on a drum,
 /// there is none (module-faces.md, The body form, A shaken shell).
 #[test]
 fn a_shell_plays_at_its_modulated_size() {
@@ -611,8 +496,8 @@ fn a_shell_plays_at_its_modulated_size() {
     assert_eq!(played_size(DRUM.face().unwrap().1, node, &node.params), None);
 }
 
-/// A hi-hat's readout names Pedal's ends, its handle falls, and a cable in
-/// Pedal hides the handle and empties the readout, while the row stays
+/// A hi-hat's readout names Pedal's ends, and a cable in Pedal empties the
+/// readout, while the row stays
 /// (module-faces.md, The body form, Two plates).
 #[test]
 fn a_hi_hats_pedal_says_its_ends_and_hides_under_a_cable() {
@@ -631,12 +516,9 @@ fn a_hi_hats_pedal_says_its_ends_and_hides_under_a_cable() {
         controller.set(id, pedal, at).unwrap();
         let shown = value(&CYMBAL, face, controller.graph().node(id).unwrap());
         assert_eq!(shown.readouts, vec![("Pedal".to_string(), said.to_string())]);
-        assert_eq!(shown.falls, vec![true]);
-        assert!(shown.handles[0].shown);
     }
     let node = controller.graph().node(id).unwrap();
     let cabled = value_fed(&CYMBAL, face, node, &|input| input == "pedal");
-    assert!(!cabled.handles[0].shown, "a handle under a cable");
     assert_eq!(cabled.readouts, vec![(String::new(), String::new())]);
     assert!(!cabled.line.contains("Pedal"), "{}", cabled.line);
     let values: Vec<f32> = CYMBAL.params.iter().map(|spec| spec.default).collect();
@@ -647,11 +529,11 @@ fn a_hi_hats_pedal_says_its_ends_and_hides_under_a_cable() {
     );
 }
 
-/// In the app, a cable into a hi-hat's Pedal hides its handle, empties its
-/// readout and drops Pedal from the spoken line; taken out, the handle is back
+/// In the app, a cable into a hi-hat's Pedal empties its readout and drops
+/// Pedal from the spoken line; taken out, the words are back
 /// (module-faces.md, The body form, Two plates).
 #[test]
-fn a_cable_in_pedal_hides_the_hi_hats_handle() {
+fn a_cable_in_pedal_hides_the_hi_hats_words() {
     use kudelma_modules::acoustic::CYMBAL;
     let mut app = crate::tests::app();
     let c = &mut app.session.controller;
@@ -676,16 +558,13 @@ fn a_cable_in_pedal_hides_the_hi_hats_handle() {
             .expect("a face")
     };
     let free = face(&mut app);
-    assert!(free.handles[0].shown);
     assert_eq!(free.readouts[0].0, "Pedal");
-    assert!(!free.tracks[0].is_empty(), "the plate follows the pointer");
     app.session
         .controller
         .connect_named(lfo, "out", cymbal, "pedal")
         .unwrap();
     app.commit();
     let cabled = face(&mut app);
-    assert!(!cabled.handles[0].shown, "a handle under a cable");
     assert_eq!(
         cabled.readouts,
         vec![(String::new(), String::new())],
@@ -698,22 +577,5 @@ fn a_cable_in_pedal_hides_the_hi_hats_handle() {
     };
     app.session.controller.disconnect(pedal).unwrap();
     app.commit();
-    assert!(face(&mut app).handles[0].shown, "out again, the handle is back");
-}
-
-/// A hi-hat's track reads up the plot: the top plate's height at a Pedal gives
-/// that Pedal back, so the plate stays under the pointer.
-#[test]
-fn a_hi_hats_plate_stays_under_the_pointer() {
-    use kudelma_modules::acoustic::CYMBAL;
-    let face = CYMBAL.face().unwrap().1;
-    let (controller, id) = one(&CYMBAL);
-    let shown = value(&CYMBAL, face, controller.graph().node(id).unwrap());
-    let track = &shown.tracks[0];
-    for pedal in [0.1f32, 0.3, 0.7, 0.9] {
-        let height = kudelma_canvas::body_handle_place(kudelma_canvas::BodyShape::Plates { gap: 0 }, pedal, true).y;
-        // The track's knob position nearest that height, as a drag reads it.
-        let got = track[(height * (track.len() - 1) as f32).round() as usize];
-        assert!((got - pedal).abs() < 0.01, "Pedal {pedal}: {got}");
-    }
+    assert_eq!(face(&mut app).readouts, free.readouts, "out again, the words are back");
 }

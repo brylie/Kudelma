@@ -377,7 +377,6 @@ impl App {
             | CanvasEvent::KeysUnlatch { .. }
             | CanvasEvent::KeysOctave { .. }
             | CanvasEvent::SetControl { .. }
-            | CanvasEvent::HoldAxis { .. }
             | CanvasEvent::SetValue { .. }
             | CanvasEvent::GridEdit { .. }
             | CanvasEvent::CurveEdit { .. }

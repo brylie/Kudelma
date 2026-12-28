@@ -43,7 +43,7 @@ A plucked string and the body it is tied to, calculated as you play: guitars, ha
 
 16 by 12 grid units.
 
-- Body face, with handles on **Position** (`position`)
+- Body face
 - Select: **Instrument** (`instrument`)
 - Select: **Technique** (`technique`)
 - Toggle: **Let ring** (`let_ring`)

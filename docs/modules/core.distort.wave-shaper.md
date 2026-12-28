@@ -41,7 +41,7 @@ Bends a signal through a curve to add harmonics.
 
 15 by 12 grid units.
 
-- Transfer curve face, with handles on **Drive** (`drive`), **Bias** (`bias`)
+- Transfer curve face
 - Select: **Curve** (`curve`)
 - Number: **Harmonic** (`harmonic`)
 - Toggle: **Match** (`match`)

@@ -69,6 +69,7 @@ const fn bits_face(outputs: bool) -> FaceSpec {
     FaceSpec {
         kind: FaceKind::Lamps,
         handles: &[],
+        shows: &[],
         reads: &["code"],
         mode: None,
         draws: FaceDraw::Lamps(LampsDraw {

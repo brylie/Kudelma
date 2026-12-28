@@ -26,7 +26,7 @@ fn notes_line(
 ) -> String {
     let playing = notes::Playing::now(controller, id, face, false);
     let around = notes::Around::now(controller, tempo).with(playing);
-    let mut line = notes::value(node.descriptor, face, node, &around, None).parts;
+    let mut line = notes::value(face, node, &around, None).parts;
     let live = notes::live_params(controller, id, node);
     line.extend(live.and_then(|live| notes::live_words(face, node, &live)));
     line.join(" ")
@@ -132,20 +132,18 @@ impl crate::App {
         }
     }
 
-    /// Holds the axis of each contour, slice, lane, and split face and note picture of tile
-    /// `module`, and the mark of a response curve's handle on `param`, the one
-    /// dragged, where they are now for the rest of the drag, so a handle stays
-    /// under the pointer (module-faces.md, The contour form, The note picture,
-    /// A handle on a distance). The first edit of the drag holds them, before
-    /// it moves anything.
-    pub(crate) fn hold_face_axes(&mut self, module: ModuleId, param: usize) {
+    /// Holds the axis of each contour, slice, lane, and split face and note
+    /// picture of tile `module` where it is now for the rest of the drag, so
+    /// it does not move under the pointer (module-faces.md, The contour form,
+    /// The note picture). The first edit of the drag holds them, before it
+    /// moves anything.
+    pub(crate) fn hold_face_axes(&mut self, module: ModuleId) {
         let Some(node) = self.session.controller.graph().node(module) else {
             return;
         };
         for (widget, w) in node.descriptor.panel.widgets.iter().enumerate() {
             let seconds = match w.face_spec().map(|face| face.draws) {
                 Some(FaceDraw::Contour(draw)) => (draw.contour)(&node.params).seconds(),
-                Some(FaceDraw::Split(draw)) => split::axis_end(node, draw),
                 Some(FaceDraw::Slice(draw)) => {
                     let state = slice::state_now(&self.session.controller, module);
                     let tempo = crate::scene::tempo_now(&self.session.controller);
@@ -157,35 +155,12 @@ impl crate::App {
                     let around = notes::Around::now(controller, crate::scene::tempo_now(controller));
                     notes::seconds(&draw, node, &around)
                 }
-                Some(FaceDraw::ResponseCurve { stand: Some(_), .. }) => {
-                    let face = w.face_spec();
-                    let mark = face.and_then(|face| stand::mark(&self.session.controller, face, node, param));
-                    let Some(mark) = mark else { continue };
-                    mark as f32
-                }
                 Some(FaceDraw::TimeTrace(kudelma_core::TraceDraw { step: Some(step), .. })) => {
                     step::seconds(node.descriptor, step, &node.params)
                 }
                 _ => continue,
             };
             self.session.gestures.hold_axis((module.0, widget), seconds);
-        }
-    }
-
-    /// Holds the axis of the voice fan of `module` where it is now, for the
-    /// rest of a drag of its handle (module-faces.md, The voice fan). Its knob
-    /// does not hold it.
-    pub(crate) fn hold_fan_axis(&mut self, module: ModuleId) {
-        let Some(node) = self.session.controller.graph().node(module) else {
-            return;
-        };
-        let voices = fan::count(&self.session.controller, module);
-        for (widget, w) in node.descriptor.panel.widgets.iter().enumerate() {
-            if let Some(FaceDraw::Fan(draw)) = w.face_spec().map(|face| face.draws)
-                && let Some(side) = fan::side(&draw, node, voices)
-            {
-                self.session.gestures.hold_axis((module.0, widget), side);
-            }
         }
     }
 
@@ -215,26 +190,6 @@ impl crate::App {
             .iter()
             .map(|(&face, (_, playing))| (face, playing.clone()))
             .collect()
-    }
-
-    /// Holds each handle on the faces of `tile` as it stands now, on its point
-    /// or off it, for the rest of the drag (module-faces.md, The look of a
-    /// handle). The first edit of the drag holds it, before it moves anything.
-    pub(crate) fn hold_handle_sides(&mut self, tile: u32) {
-        let Some(module) = self.session.scene.module(tile) else {
-            return;
-        };
-        for (widget, view) in module.panel.widgets.iter().enumerate() {
-            let shown = self.session.values.get(tile, widget).and_then(|v| v.face.as_ref());
-            let (Some(face), Some(value), Some(bounds)) = (view.face(), shown, module.widget_bounds(widget)) else {
-                continue;
-            };
-            if !value.handles.is_empty() {
-                let layout = kudelma_canvas::FaceLayout::new(bounds, face);
-                let sides = value.handles.iter().map(|place| layout.handle_side(*place)).collect();
-                self.session.values.hold_sides(tile, widget, sides);
-            }
-        }
     }
 
     /// The phase rings on screen: each one's module, widget, face, and form.
@@ -644,7 +599,7 @@ impl crate::App {
             FaceDraw::Splits(_) => return Some(line.join(" ")),
             // With a cable its words name no Frequency.
             FaceDraw::Split(_) => {
-                return Some(split::value(d, face, node, split::cabled(graph, id, d, face), None).line);
+                return Some(split::value(d, face, node, split::cabled(graph, id, d, face)).line);
             }
             FaceDraw::Sweep(draw) => {
                 return Some(sweep::whole_line(
@@ -737,10 +692,7 @@ impl crate::App {
         let mut words = Vec::new();
         let reading = self.session.lights.get(&(id.0, widget, 0)).copied();
         let rate = controller.config().sample_rate;
-        for name in face.banded() {
-            let Some(along) = d.param_index(name) else {
-                continue;
-            };
+        for along in d.followed(face) {
             // What shows: with reduced motion, the last second's range.
             let used = self
                 .session

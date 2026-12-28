@@ -44,7 +44,7 @@ A tone at the pitch from a chaotic system: two maps, Lorenz's flow, or a wanderi
 
 - XY scope: the system's own state
 - XY scope: the system's own state
-- Split picture face, with handles on **Chaos** (`chaos`)
+- Split picture face
 - Select: **System** (`system`)
 - Knob: **Tune** (`tune`)
 - Number: **Octave** (`octave`)

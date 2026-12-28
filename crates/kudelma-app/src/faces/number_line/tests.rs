@@ -71,18 +71,18 @@ fn an_axis_is_the_ports_range_widened_to_zero_and_the_chosen_range() {
     );
 }
 
-/// A value or a handle past either end of its axis sits at that end with
-/// an arrow pointing out, and a handle still moves by its twin's throw
-/// (G23; navigator, #947 plan, question 13).
+/// A value past either end of its axis sits at that end with an arrow
+/// pointing out, and an offset past it ends there (G23).
 #[test]
-fn a_value_or_a_handle_past_the_axis_sits_at_its_end_with_an_arrow() {
+fn a_value_past_the_axis_sits_at_its_end_with_an_arrow() {
     let mut c = controller();
     let scale = add(&mut c, &level::SCALE, &[(param!(level::SCALE, "offset"), 6.0)]);
     let node = c.graph().node(scale).unwrap();
     let d = node.descriptor;
     let form = form_of(&c, scale);
-    let (_, handles) = picture(d, d.face().unwrap().1, &form, node);
-    assert_eq!(handles[0].x, 1.0, "an offset of 6 is past its axis: at its end");
+    let picture = picture(d, &form, node);
+    let (_, [_, tip]) = picture.offset.expect("the offset's arrow");
+    assert_eq!(tip, 1.0, "an offset of 6 is past its axis: at its end");
     let add_id = add(&mut c, &math::ADD, &[]);
     let node = c.graph().node(add_id).unwrap();
     let form = form_of(&c, add_id);
@@ -193,7 +193,7 @@ fn each_number_line_says_its_line() {
 }
 
 /// Remap's two rulers share one scale, with a band on each between its own
-/// ends and a handle at each of the four ends; crossed ends flip a band
+/// ends; crossed ends flip a band
 /// (module-faces.md, G26).
 #[test]
 fn remaps_bands_run_between_its_own_ends() {
@@ -212,12 +212,9 @@ fn remaps_bands_run_between_its_own_ends() {
     let form = form_of(&c, id);
     let both = rulers(&form, node);
     assert_eq!([both[0].range, both[1].range], [[-1.0, 1.0]; 2]);
-    let (picture, handles) = picture(node.descriptor, node.descriptor.face().unwrap().1, &form, node);
+    let picture = picture(node.descriptor, &form, node);
     assert_eq!(picture.bands, [[0.25, 0.75], [1.0, 0.5]], "crossed ends flip the band");
     assert_eq!(picture.names, ["In", "Out"]);
-    let places: Vec<f32> = handles.iter().map(|handle| handle.x).collect();
-    assert_eq!(places, [0.25, 0.75, 1.0, 0.5], "a handle on each end");
-    assert!(handles[0].y > handles[2].y && handles[0].y == handles[1].y && handles[2].y == handles[3].y);
 }
 
 /// Remap's scale is wide enough for every end's chosen range, and a new value
@@ -256,7 +253,7 @@ fn scales_rulers_follow_the_offsets_chosen_range() {
     assert_eq!(ranges(&c), [[-10.0, 10.0]; 2], "the wide range");
     let node = c.graph().node(id).unwrap();
     let form = form_of(&c, id);
-    let (picture, _) = picture(node.descriptor, node.descriptor.face().unwrap().1, &form, node);
+    let picture = picture(node.descriptor, &form, node);
     assert_eq!(picture.levels, kudelma_canvas::Levels::Shared);
     assert!(picture.rulers[0].ticks.iter().all(|tick| tick.label.is_empty()));
     assert!(picture.rulers[1].ticks.iter().any(|tick| !tick.label.is_empty()));
@@ -595,69 +592,20 @@ fn a_face_and_a_meter_on_one_output_share_a_probe() {
     assert_eq!(probes, 1);
 }
 
-/// A parameter of module `id`, by name.
-fn param(ui: &Ui, id: u32, name: &str) -> f32 {
-    let node = ui.app().session.controller.graph().node(ModuleId(id)).unwrap();
-    node.params[node.descriptor.param_index(name).unwrap()]
-}
-
-/// A number line's handle moves with every arrow as an arrow on its twin
-/// does, Shift finer: Depth and Offset's Offset (one handle), and Clamp's Low and High
-/// inside the face, which Enter enters (module-faces.md, Handles on the
-/// number line and the phase ring; ADR-0055).
-#[test]
-fn a_number_lines_handles_move_as_their_twins_arrows() {
-    let mut ui = Ui::open("../../examples/dev/number-lines.ron");
-    let (scale, clamp) = (7, 6);
-    ui.app_mut().session.selection = [scale].into_iter().collect();
-    ui.app_mut().a11y.request_control(Some((scale, 0)));
-    let _ = ui.redraw();
-    // One step of the Offset knob, over its chosen range of -1 to 1.
-    let step = 0.02;
-    let before = param(&ui, scale, "offset");
-    ui.tap(Key::Right, Modifiers::NONE);
-    assert!((param(&ui, scale, "offset") - (before + step)).abs() < 1e-5, "Right");
-    ui.tap(Key::Up, Modifiers::NONE);
-    assert!(
-        (param(&ui, scale, "offset") - (before + 2.0 * step)).abs() < 1e-5,
-        "Up moves along too"
-    );
-    ui.tap(Key::Left, Modifiers::SHIFT);
-    assert!(
-        (param(&ui, scale, "offset") - (before + 2.0 * step - step / 10.0)).abs() < 1e-5,
-        "Shift is 10 times finer"
-    );
-    // Clamp has two handles: Enter goes in, on Low; Space grabs it, and
-    // then Right moves it (panel-widgets.md, rule 4).
-    ui.app_mut().session.selection = [clamp].into_iter().collect();
-    ui.app_mut().a11y.request_control(Some((clamp, 0)));
-    let _ = ui.redraw();
-    let (low, high) = (param(&ui, clamp, "low"), param(&ui, clamp, "high"));
-    ui.tap(Key::Enter, Modifiers::NONE);
-    ui.tap(Key::Space, Modifiers::NONE);
-    ui.tap(Key::Right, Modifiers::NONE);
-    assert!(
-        (param(&ui, clamp, "low") - (low + step)).abs() < 1e-5,
-        "Low moves: {low} to {}, high {} to {}, focus {:?}",
-        param(&ui, clamp, "low"),
-        high,
-        param(&ui, clamp, "high"),
-        ui.app().a11y.focus()
-    );
-    assert_eq!(param(&ui, clamp, "high"), high, "High stays");
-}
+/// Remap's tile in the example patch of number lines.
+const REMAP_TILE: u32 = 16;
 
 /// Scale's tile in the example patch of number lines.
 const SCALE_TILE: u32 = 7;
 
-/// The example patch of number lines at 100%, the Full step, where a
-/// handle takes a press, with the pointer over Depth and Offset's face.
-fn scale_at_full() -> (Ui, u32, crate::snapshot::Rect) {
+/// The example patch of number lines at 100%, the Full step, with the
+/// pointer over Remap's face.
+fn remap_at_full() -> (Ui, u32, crate::snapshot::Rect) {
     let mut ui = Ui::open("../../examples/dev/number-lines.ron");
-    let scale = SCALE_TILE;
+    let remap = REMAP_TILE;
     let snapshot = ui.app().ui_snapshot();
-    let tile = snapshot.tiles.iter().find(|t| t.id == scale).expect("Scale's tile");
-    let face = tile.widgets.iter().find(|w| !w.handles.is_empty()).expect("its face");
+    let tile = snapshot.tiles.iter().find(|t| t.id == remap).expect("Remap's tile");
+    let face = tile.widgets.first().expect("its face");
     let bounds = face.bounds.expect("the face's bounds");
     let centre = super::super::tests::on_screen(
         &mut ui,
@@ -674,55 +622,34 @@ fn scale_at_full() -> (Ui, u32, crate::snapshot::Rect) {
     // held would expose the handle's parameter (panels.md, Expose by drag).
     ui.hold(Modifiers::NONE);
     assert_eq!(ui.canvas().camera.zoom, 1.0, "at 100%");
-    (ui, scale, bounds)
+    (ui, remap, bounds)
 }
 
-/// A drag on Scale's handle moves its offset by its twin's
-/// mapping, and not the tile (module-faces.md, A face as a focus stop;
-/// headless `Ui` test on Scale).
+/// A drag on Remap's face, on an end of a band too, moves the tile and no
+/// parameter: the face has no handle.
 #[test]
-fn a_drag_on_scales_handle_moves_its_offset_and_not_the_tile() {
-    let (mut ui, scale, _) = scale_at_full();
-    let snapshot = ui.app().ui_snapshot();
-    let tile = snapshot.tiles.iter().find(|t| t.id == scale).unwrap();
-    let face = tile.widgets.iter().find(|w| !w.handles.is_empty()).unwrap();
-    let handle = face.handles[0];
-    let centre = kudelma_ui_core::Point::new(handle.x + handle.width / 2.0, handle.y + handle.height / 2.0);
-    let at = super::super::tests::on_screen(&mut ui, centre);
-    let place = ui.app().session.positions[&scale];
-    let (depth, before) = (param(&ui, scale, "depth"), param(&ui, scale, "offset"));
-    ui.drag(at, kudelma_ui_core::Point::new(at.x - 30.0, at.y), 8);
-    assert!(param(&ui, scale, "offset") < before, "left lowers the offset");
-    assert_eq!(param(&ui, scale, "depth"), depth, "the depth stays");
-    assert_eq!(ui.app().session.positions[&scale], place, "the tile stays");
-}
-
-/// A drag on Depth and Offset's face away from its handle moves the tile and no
-/// parameter.
-#[test]
-fn a_drag_on_scales_face_away_from_the_handle_moves_the_tile() {
-    let (mut ui, scale, bounds) = scale_at_full();
+fn a_drag_on_remaps_face_moves_the_tile() {
+    let (mut ui, remap, bounds) = remap_at_full();
     let before = ui
         .app()
         .session
         .controller
         .graph()
-        .node(ModuleId(scale))
+        .node(ModuleId(remap))
         .unwrap()
         .params
         .clone();
-    let place = ui.app().session.positions[&scale];
-    // Near the face's left end, far from the offset's handle.
-    let world = kudelma_ui_core::Point::new(bounds.x + 6.0, bounds.y + 6.0);
+    let place = ui.app().session.positions[&remap];
+    let world = kudelma_ui_core::Point::new(bounds.x + bounds.width / 2.0, bounds.y + bounds.height / 2.0);
     let from = super::super::tests::on_screen(&mut ui, world);
     ui.drag(from, kudelma_ui_core::Point::new(from.x + 60.0, from.y + 20.0), 8);
-    assert_ne!(ui.app().session.positions[&scale], place, "the tile moved");
+    assert_ne!(ui.app().session.positions[&remap], place, "the tile moved");
     let after = &ui
         .app()
         .session
         .controller
         .graph()
-        .node(ModuleId(scale))
+        .node(ModuleId(remap))
         .unwrap()
         .params;
     assert_eq!(&before, after, "no parameter moved");
@@ -917,7 +844,7 @@ fn wrap_labels_its_zones_one() {
     let wrap = add(&mut c, &phase::WRAP, &[]);
     let node = c.graph().node(wrap).unwrap();
     let d = node.descriptor;
-    let (picture, _) = picture(d, d.face().unwrap().1, &form_of(&c, wrap), node);
+    let picture = picture(d, &form_of(&c, wrap), node);
     let labels: Vec<&str> = picture.rulers[0].ticks.iter().map(|t| t.label.as_str()).collect();
     assert!(labels.contains(&"1") && labels.contains(&"0"), "{labels:?}");
 }
@@ -932,7 +859,7 @@ fn the_mode_decides_what_the_zones_ends_show() {
     let ends = |c: &Controller, id| {
         let node = c.graph().node(id).unwrap();
         let d = node.descriptor;
-        picture(d, d.face().unwrap().1, &form_of(c, id), node).0.ends
+        picture(d, &form_of(c, id), node).ends
     };
     assert_eq!(ends(&c, wrap), Some(ZoneEnds::Jump));
     c.set(wrap, param!(phase::WRAP, "mode"), 1.0).unwrap();
@@ -999,7 +926,7 @@ fn followed(bend: bool, arriving: Option<f32>, out: f32) -> (LinePicture, Vec<Li
         counts: None,
     };
     (
-        picture(d, d.face().unwrap().1, &form, node).0,
+        picture(d, &form, node),
         marks(d, &form, node, &now),
         live_words(d, &form, node, &now).join(" "),
         notes(&form, &now),
@@ -1078,4 +1005,24 @@ fn a_moved_controller_reaches_its_face() {
     let out = at(|kind| matches!(kind, MarkKind::Fill { .. })).expect("the fill");
     assert_eq!(arriving, 1.0);
     assert!((0.3..0.95).contains(&out), "on its way: {out}");
+}
+
+/// Macro's one mark is a tick, where its value is set until the module sends
+/// one, and then at the value it sends.
+#[test]
+fn a_macros_tick_stands_at_the_value_it_sends() {
+    let mut c = controller();
+    let id = add(&mut c, &ui::MACRO, &[(param!(ui::MACRO, "value"), 0.25)]);
+    let node = c.graph().node(id).unwrap();
+    for (output, at) in [(None, 0.25), (Some(f32::NAN), 0.25), (Some(0.75), 0.75)] {
+        let now = LineInputs {
+            output,
+            ..LineInputs::default()
+        };
+        let marks = marks(node.descriptor, &form_of(&c, id), node, &now);
+        let [tick] = marks[..] else {
+            panic!("one mark: {marks:?}");
+        };
+        assert_eq!((tick.kind, tick.at, tick.main), (MarkKind::Tick, at, true));
+    }
 }

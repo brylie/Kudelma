@@ -85,9 +85,9 @@ pub use data_view::{
 };
 pub use draft::{DraftSubmit, TypedDraft};
 pub use face::bar::{self, BarLive, BarPicture};
-pub use face::bells::{BellTone, BellsPicture, handle_place as bells_handle_place, rate_at as bells_rate_at};
+pub use face::bells::{BellTone, BellsPicture};
 pub use face::blend::BlendPicture;
-pub use face::body::{BodyLive, BodyPicture, BodyShape, StruckBar, UnderBar, handle_place as body_handle_place};
+pub use face::body::{BodyLive, BodyPicture, BodyShape, StruckBar, UnderBar};
 pub use face::chain::{ChainArc, ChainDot, ChainPicture};
 pub use face::chord_keys::{
     ChordKeysPicture, RootMark as ChordRootMark, c_names as chord_keys_c_names, key_count as chord_keys_count,
@@ -96,7 +96,7 @@ pub use face::circle::CircleLive;
 pub use face::contour::{CONTOUR_DOTS, ContourLive, ContourPicture};
 pub use face::copies::{CopiesLive, CopyMark, MAX_COPY_MARKS};
 pub use face::decay::{DecayLive, DecayPicture};
-pub use face::fan::{FanPicture, LEVEL as FAN_LEVEL};
+pub use face::fan::FanPicture;
 pub use face::field::{FieldLive, FieldPicture};
 pub use face::fork::{FORK_AT, ForkPicture};
 pub use face::function::{FunctionLive, FunctionPicture};
@@ -117,18 +117,20 @@ pub use face::slopes::SlopesPicture;
 pub use face::split::SplitPicture;
 pub use face::splits::SplitsPicture;
 pub use face::state_space::{PathForm, ShapeLook, ShapeRun, StatePicture};
-pub use face::stems::{StemTone, StemsLive, StemsPicture, ring_height};
+pub use face::stems::{StemTone, StemsLive, StemsPicture};
 pub use face::sweep::SweepPicture;
-pub use face::taps::{BEFORE_AXIS, Decade, EchoKind, EchoPicture, EchoStem, EchoSweep, MAX_COPIES, TapsLive};
+pub use face::taps::{
+    BEFORE_AXIS, Decade, EchoKind, EchoPicture, EchoStem, EchoSweep, MAX_COPIES, TapsLive, along as echo_x,
+};
 pub use face::time_trace::TimeTracePicture;
 pub use face::transfer::{TransferLive, TransferPicture};
 pub use face::value_bars::{ValueBarsLive, ValueBarsPicture};
 pub use face::voices::{MAX_VOICE_CELLS, VoiceMark, VoiceState, VoicesLive, VoicesPicture};
-pub use face::wave::{WaveMark, WavePicture, stack, stack::StackPicture};
+pub use face::wave::{WavePicture, stack, stack::StackPicture};
 pub use face::{
-    AXIS_HIGH_HZ, AXIS_LOW_HZ, Archetype, AxisView, FaceCurve, FaceLayout, FacePicture, FaceValue, FaceView,
-    HandlePlace, HandleStop, HandleView, Lift, PortResponse, ResponseShape, axis_hz, axis_position, log_position,
-    number_line, octave_lines, phase_ring, rows_for, stand_apart, taps, time_trace,
+    AXIS_HIGH_HZ, AXIS_LOW_HZ, Archetype, AxisView, FaceCurve, FaceLayout, FacePicture, FaceValue, FaceView, Grip,
+    HandlePlace, HandleView, PortResponse, ResponseShape, axis_hz, axis_position, log_position, number_line,
+    octave_lines, phase_ring, rows_for, taps, time_trace,
 };
 pub use free_place::{free_growth, free_move, free_size, group_bounds, is_free, nearest_free, next_free};
 pub use gpu::{Cable, CanvasFrame, CanvasRenderer, jack_parts, scene_shapes};

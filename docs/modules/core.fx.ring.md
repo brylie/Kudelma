@@ -36,7 +36,7 @@ Multiplies the input by a second signal, from tremolo to metallic ring tones.
 
 13 by 10 grid units.
 
-- Sum and difference face, with handles on **Frequency** (`frequency`), **Mix** (`mix`)
+- Sum and difference face
 - Knob: **Frequency** (`frequency`)
 - Knob: **Mix** (`mix`)
 
@@ -50,7 +50,7 @@ The Ring Modulator multiplies its input by a second signal. Two sines multiplied
 
 The face shows what the module does to one example tone, "In 440 Hz". The difference and the sum stand on each side of it, Frequency away, and Mix sets how high they are and how much of the tone is left. Your own sound is not measured: each of its tones splits in the same way.
 
-- Drag the dot on **Sum** sideways to set Frequency, and up or down to set Mix.
+- Turn **Frequency** to move the two apart, and **Mix** to make them louder and the tone quieter.
 - Below 20 Hz the picture says "Tremolo" and its rate, since you hear the level move and not two tones.
 - When Frequency passes 440 Hz, the difference turns back at 0 Hz and is drawn faint, where it sounds.
 - With a cable in Modulator the side stems are dashed, since the picture cannot know that signal's frequency.

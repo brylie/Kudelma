@@ -70,9 +70,12 @@ impl SweepDraw {
                 .iter()
                 .any(|p| p.name == name && p.unit == "Hz" && [p.min, p.max] == self.axis)
         };
-        match face.handles {
-            [start, end] if start.level && end.level && spans(start.along) && spans(end.along) => Ok(()),
-            _ => Err("a sweep face has two level handles, each over its whole axis".to_string()),
+        if !face.handles.is_empty() {
+            return Err("a sweep face has no handles: its knobs set its ends".to_string());
+        }
+        match face.shows {
+            [start, end] if spans(start) && spans(end) => Ok(()),
+            _ => Err("a sweep face shows its two ends, each over its whole axis".to_string()),
         }
     }
 }

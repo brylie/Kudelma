@@ -60,7 +60,7 @@ pub mod transfer;
 pub mod value_bars;
 pub mod voices;
 pub mod wave;
-pub use handle::stand_apart;
+pub use handle::Grip;
 
 use crate::trace::Segment;
 use kudelma_style::{DARK, Style};
@@ -79,8 +79,6 @@ pub const AXIS_HIGH_HZ: f32 = 20_000.0;
 pub const HANDLE_MARGIN: f32 = DARK.face_handle_margin();
 /// A handle's side: layout, since its target is round it.
 pub const HANDLE_SIZE: f32 = DARK.faces.handle.size;
-/// The side of the square round a handle's centre that takes a press.
-pub const HANDLE_TARGET: f32 = DARK.faces.handle.target;
 /// The height of the row of readouts under a response curve.
 pub const READOUT_ROW: f32 = DARK.faces.readout_row;
 /// The room between the well's edge and its text.
@@ -155,7 +153,11 @@ pub enum Archetype {
     Copies,
     /// The beats of one bar as cells that fill as they play
     /// (module-faces.md, The bar form).
-    Bar,
+    Bar {
+        /// True for a count of steps or pulses, whose row fills the well
+        /// (module-faces.md, Counting steps).
+        count: bool,
+    },
     /// A lamp beside each port of a routed group, lit for the one in use
     /// (module-faces.md, The lamp column). Its area is its ports' rows.
     Lamps {
@@ -300,7 +302,7 @@ impl Archetype {
             Self::Body { .. } => DARK.faces.min.body,
             Self::Rows { .. } => DARK.faces.min.rows,
             Self::Contour { .. } | Self::Transfer { .. } => DARK.faces.min.contour,
-            Self::Bar => DARK.faces.min.bar,
+            Self::Bar { .. } => DARK.faces.min.bar,
             Self::Voices | Self::ValueBars => DARK.faces.min.voices,
             Self::Fan => DARK.faces.min.fan,
             Self::Copies => DARK.faces.min.copies,
@@ -337,7 +339,7 @@ impl Archetype {
             | Self::Chain
             | Self::ChordKeys
             | Self::Body { .. }
-            | Self::Bar
+            | Self::Bar { .. }
             | Self::Lamps { .. }
             | Self::Fork { .. }
             | Self::LevelCurve { .. }
@@ -380,9 +382,9 @@ pub struct FaceView {
     pub height: u8,
     /// Its handles, in the face's order.
     pub handles: Vec<HandleView>,
-    /// How many rows of readouts sit under the curve: none on a face with
-    /// no handle, one where every handle parameter fits on one, and else
-    /// one per handle parameter (module-faces.md, G8). On a taps face it is
+    /// How many rows of readouts sit under the curve: none on a face that
+    /// reads out no value, one where every value fits on one, and else one
+    /// per value (module-faces.md, G8). On a taps face it is
     /// the count at the face's own width, and the layout counts again from
     /// [`FaceView::readout_widths`] at the width the face is drawn at.
     pub readout_rows: u8,
@@ -442,10 +444,6 @@ pub struct HandleView {
     /// movement, and a sideways drag changes nothing (module-faces.md, The
     /// handles, `Handle::level`).
     pub upright: bool,
-    /// The handle that takes its place when a mode hides it, as the
-    /// Delay's Note handle takes Time's in Notes: the focus moves there
-    /// (module-faces.md, The taps face, The handles).
-    pub alternate: Option<usize>,
 }
 
 /// One axis of a handle: the parameter it edits, through its knob twin.
@@ -479,9 +477,6 @@ pub struct FaceValue {
     /// the others (module-faces.md, Multimode Filter's responses). Empty for
     /// a face with one response, or one that draws every response the same.
     pub resting: Vec<FaceCurve>,
-    /// The height a filter starts to sing at, from 0 to 1, for its tick and
-    /// its word (module-faces.md, Where a filter starts to sing).
-    pub sings: Option<f32>,
     /// For a filter that can sing: its Resonance readout, by index, and that
     /// readout's words while it sings.
     pub singing: Option<(usize, String)>,
@@ -495,6 +490,10 @@ pub struct FaceValue {
     /// format per unit (rule 8). A response curve's axis that a mode hides
     /// has two empty texts, and is not drawn.
     pub readouts: Vec<(String, String)>,
+    /// The widest text of each of `readouts` that has no handle, which come
+    /// after the handles', so each number keeps its place while it changes.
+    /// A handle's axis holds its own ([`AxisView::widest`]).
+    pub widest: Vec<String>,
     /// What the app built this from, as a hash of the parameters, the
     /// patched outputs, and the sample rate: the app samples the curves
     /// again only when it changes. The canvas never reads it.
@@ -507,69 +506,12 @@ pub struct FaceValue {
     /// The archetype's own still picture, beside the curves and handles
     /// every face has.
     pub picture: FacePicture,
-    /// Each handle's choices, in handle order: for a handle on a choice,
-    /// each choice's true place along x, from 0 at the axis start to 1 at
-    /// its end and past it, not clamped, so a drag snaps to the nearest
-    /// even where several sit at an end; empty for every other handle
-    /// (module-faces.md, A choice as a handle's twin).
-    pub choices: Vec<Vec<f32>>,
-    /// Each handle's stops, in handle order: for a whole number the face
-    /// draws a place for, each value's place and its position on the twin,
-    /// so a drag snaps to the one nearest the pointer; empty for a handle
-    /// that moves by its twin's throw, and for most faces (module-faces.md,
-    /// A whole number's handle).
-    pub stops: Vec<Vec<HandleStop>>,
-    /// Each handle's travel, in handle order, for a face whose axis is a part
-    /// of its twin's: the twin's position at the plot's left end and at its
-    /// right. A drag then moves the handle with the pointer along the plot and
-    /// stops at the ends, and the app holds the axis until the release. `None`
-    /// for a handle that moves by its twin's throw, and empty for most faces
-    /// (module-faces.md, The voice fan).
-    pub travel: Vec<Option<[f32; 2]>>,
-    /// What each handle's place means, in handle order, for the words
-    /// after its value in its accessibility description: on a taps face,
-    /// the level handle's "the height of the second repeat", or the hollow
-    /// mark's "the level the next pass comes back at". Empty for a handle
-    /// whose value says it all, and for most faces (module-faces.md, The
-    /// taps face, The handles).
-    pub handle_meanings: Vec<&'static str>,
-    /// For each handle, in handle order, true when it goes down as its
-    /// parameter rises now, as the Dynamics' Ratio handle does with Manual
-    /// make-up, or for a handle that moves sideways, left, as the Wave Shaper's
-    /// Bias handle does: a drag that starts then turns that axis over, so
-    /// the handle follows the pointer. Its keys stay its twin's. Empty for most
-    /// faces (module-faces.md, The level form).
-    pub falls: Vec<bool>,
-    /// The handles that give way on a tie, by index: where one stands
-    /// exactly on another, a press takes the other. An envelope's stage of
-    /// no length, whose handle lies on its neighbour's corner. Empty for
-    /// most faces (module-faces.md, Handles that overlap).
-    pub yields: Vec<usize>,
-    /// The handles whose axis across the face sets nothing now, by index: a
-    /// drag or an arrow moves them up and down only, as the Ring
-    /// Modulator's with a cable in Modulator. Empty for most faces
-    /// (module-faces.md, The split face).
-    pub still: Vec<usize>,
-    /// The handles with no dotted line through them, by index, on a face
-    /// whose handles have one: the Filter Bank's Spacing sets a distance,
-    /// so a line would mark a place it does not set. Empty for most faces
-    /// (module-faces.md, A handle on a distance).
-    pub unlined: Vec<usize>,
     /// Places along a response curve's axis, from 0 at its start to 1 at
     /// its end, of a tick under the foot of the plot: one at each of
     /// Formant's peaks, so the count reads even where close peaks merge
     /// into one hump. Empty for every other face (module-faces.md, The
     /// curve's points).
     pub ticks: Vec<f32>,
-    /// Each handle's track, in handle order: its knob twin's position at
-    /// even places across the plot, from the plot's left edge at the first
-    /// to its right edge at the last, and infinity where a drag leaves the
-    /// value as it is: not NaN, so two equal tracks compare equal. A drag
-    /// on a handle with a track sets the value of the place the handle is
-    /// dragged to, so the handle stays under the pointer on an
-    /// axis that is not its knob's, as the bells form's Beats does
-    /// (module-faces.md, The bells form). Empty for most faces.
-    pub tracks: Vec<Vec<f32>>,
 }
 
 /// An archetype's own still picture. One variant per archetype that has
@@ -726,41 +668,6 @@ pub struct HandlePlace {
     pub y: f32,
     /// False when every axis of the handle is hidden by a mode.
     pub shown: bool,
-    /// The side its dot stands on, `faces.handle.lift` off its point and
-    /// tied to it by a thin line, where a dot on the point would hide what is
-    /// there or be hidden by it (module-faces.md, The look of a handle).
-    /// `None` for a dot on its point.
-    pub lifted: Option<Lift>,
-}
-
-/// How a lifted handle stands off its point (module-faces.md, The look of a
-/// handle).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
-pub enum Lift {
-    /// Over it, and round to its right side near the plot's top.
-    #[default]
-    Swing,
-    /// Straight over it, or straight under it where the plot has no room
-    /// above: never beside it.
-    Upright,
-    /// Straight over it, always: the side a drag holds
-    /// ([`crate::PanelValues::hold_sides`]).
-    Above,
-    /// Straight under it, always.
-    Below,
-    /// Straight under it, two lifts off, where another handle hangs one lift
-    /// below ([`stand_apart`]).
-    BelowTwice,
-}
-
-/// One value a handle can stop at: where the handle stands for it, and the
-/// position it gives the handle's twin, from 0 to 1.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct HandleStop {
-    /// Where the handle stands at this value.
-    pub place: HandlePlace,
-    /// The twin's position at this value.
-    pub position: f32,
 }
 
 /// Where a face's parts lie inside its widget's rectangle.
@@ -822,14 +729,6 @@ pub fn rows_for(widths: &[f32], room: f32) -> u8 {
     }
 }
 
-/// A square of side `side` round `centre`.
-fn square(centre: Point, side: f32) -> Rect {
-    Rect::new(
-        Point::new(centre.x - side * 0.5, centre.y - side * 0.5),
-        Size::new(side, side),
-    )
-}
-
 /// The room round the backing of a mark in a display's corner, which keeps
 /// a line's stroke clear of its text: layout.
 pub const CORNER_PAD: f32 = DARK.faces.focus_inset;
@@ -882,9 +781,9 @@ pub fn fit_line(parts: &[String], width: f32, height: f32, size: f32) -> Vec<Str
 /// each row, indices into `value`'s readouts: each shown handle's axes, on
 /// one row or one per axis as the face's rows say. A face with more than two handles, as
 /// EQ's five, shows only the picked or hovered handle's, and nothing at
-/// rest. A taps face counts only the handles it shows: the Delay's Time
-/// and Note never show together, so its two show at rest
-/// (module-faces.md, The taps face, Readouts).
+/// rest. A value with no handle always shows. A taps face counts only the
+/// handles it shows: the Delay's Time and Note never show together, so its
+/// two show at rest (module-faces.md, The taps face, Readouts).
 /// `rows` is how many rows the layout gives them.
 pub fn readouts(face: &FaceView, value: &FaceValue, picked: Option<usize>, rows: u8) -> Vec<Vec<usize>> {
     let shown = |h: &usize| value.handles.get(*h).is_some_and(|place| place.shown);
@@ -913,38 +812,40 @@ pub fn readouts(face: &FaceView, value: &FaceValue, picked: Option<usize>, rows:
             Some(start)
         })
         .collect();
-    // What the face says after its handles' own, as Ladder's Drive, which no
-    // handle sets.
-    let own: usize = face.handles.iter().map(|handle| handle.axes.len()).sum();
-    let after = if many || taps { 0..0 } else { own..value.readouts.len() };
-    let axes: Vec<usize> = handles
+    // What the face shows with no handle for it comes after, always.
+    let own = axes(face, value).count()..value.readouts.len();
+    let shown: Vec<usize> = handles
         .into_iter()
         .filter(|&h| value.handles.get(h).is_some_and(|place| place.shown))
-        // An axis that sets nothing now has no readout.
-        .flat_map(|h| starts[h] + usize::from(value.still.contains(&h))..starts[h] + face.handles[h].axes.len())
-        .chain(after)
+        .flat_map(|h| starts[h]..starts[h] + face.handles[h].axes.len())
+        .chain(own)
         // An axis a mode hides has no label, so it takes no place.
         .filter(|&a| value.readouts.get(a).is_some_and(|(label, _)| !label.is_empty()))
         .collect();
     if rows > 1 {
-        axes.into_iter().map(|a| vec![a]).collect()
+        shown.into_iter().map(|a| vec![a]).collect()
     } else {
-        vec![axes]
+        vec![shown]
     }
 }
 
-/// The axis an index into [`FaceValue::readouts`] names: the face's axes in
-/// order, across its handles, and on a taps face across the handles it
-/// shows only, as [`readouts`] counts them, so a hidden Time never lends
-/// Note its widest value.
-pub fn axis<'a>(face: &'a FaceView, value: &FaceValue, index: usize) -> Option<&'a AxisView> {
+/// The axes that have a readout, in the order of [`FaceValue::readouts`]: the
+/// face's in order, across its handles, and on a taps face across those it
+/// shows only, so a hidden Time never lends Note its widest value.
+fn axes<'a>(face: &'a FaceView, value: &FaceValue) -> impl Iterator<Item = &'a AxisView> {
     let taps = matches!(face.archetype, Archetype::Taps { .. });
     face.handles
         .iter()
         .enumerate()
-        .filter(|(h, _)| !taps || value.handles.get(*h).is_some_and(|place| place.shown))
+        .filter(move |(h, _)| !taps || value.handles.get(*h).is_some_and(|place| place.shown))
         .flat_map(|(_, handle)| &handle.axes)
-        .nth(index)
+}
+
+/// The widest text of readout `index`, which its box keeps room for: its
+/// axis's, or the face's own for a value with no handle.
+pub fn widest_readout<'a>(face: &'a FaceView, value: &'a FaceValue, index: usize) -> Option<&'a str> {
+    let widest = axes(face, value).map(|axis| &axis.widest).chain(&value.widest);
+    widest.map(String::as_str).nth(index)
 }
 
 /// Where `hz` falls on the frequency axis, from 0 at 20 Hz to 1 at 20 kHz, by
@@ -1111,22 +1012,22 @@ fn build_moved(
             split::build(layout, drawn, full, style, picture);
         }
         FacePicture::StateSpace(drawn) => {
-            state_space::build(layout, value, drawn, full, style, picture);
+            state_space::build(layout, drawn, full, style, picture);
         }
         FacePicture::Splits(drawn) => {
-            splits::build(layout, value, drawn, full, style, picture);
+            splits::build(layout, drawn, full, style, picture);
         }
         FacePicture::Body(picture) => {
             body::build(layout, picture, full, style, shapes);
         }
         FacePicture::Wave(drawn) => {
-            wave::build(layout, value, drawn, full, style, picture);
+            wave::build(layout, value, drawn, style, picture);
         }
         FacePicture::Notes(drawn) => {
             notes::build(layout, drawn, style, picture);
         }
         FacePicture::Contour(drawn) => {
-            contour::build(layout, value, drawn, full, style, picture);
+            contour::build(layout, value, drawn, style, picture);
         }
         FacePicture::Function(picture) => function::build(layout, picture, full, style, shapes),
         FacePicture::Transfer(drawn) => {
@@ -1257,7 +1158,6 @@ pub(crate) fn axis_labels<'a>(layout: &FaceLayout, value: &'a FaceValue) -> Vec<
     match &value.picture {
         FacePicture::Phase => phase_axis::labels(layout, value),
         FacePicture::Moving(picture) => moving::labels(layout, picture),
-        FacePicture::Response => sings::label(layout, value).into_iter().collect(),
         FacePicture::Taps(picture) => taps::labels(layout, picture),
         FacePicture::Transfer(picture) => transfer::labels(layout, picture),
         FacePicture::Function(picture) => function::labels(layout, picture),

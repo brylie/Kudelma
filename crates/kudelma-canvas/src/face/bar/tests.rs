@@ -7,7 +7,7 @@ use kudelma_ui::paint::packed;
 fn layout() -> FaceLayout {
     let grid = DARK.canvas.tile.grid;
     let view = FaceView {
-        archetype: Archetype::Bar,
+        archetype: Archetype::Bar { count: false },
         width: 12,
         height: 4,
         handles: Vec::new(),
@@ -388,45 +388,6 @@ fn the_pulse_that_goes_through_stays_yellow() {
     assert_eq!(at(3), (vec![now, white], "Pulse 3".to_string(), "of 4".to_string()));
     // Modulation raises the count over the set 4: the pulse alone.
     assert_eq!(at(7), (vec![now, white], "Pulse 7".to_string(), String::new()));
-}
-
-/// The row's handles: the count's at the last cell's end, half way up, and
-/// a place for the pulse that goes through at the foot of each cell; in
-/// more than one row the cells have none.
-#[test]
-fn a_rows_handles_stand_at_its_end_and_on_its_cells() {
-    let layout = layout();
-    for n in [1, 4, 16] {
-        let picture = BarPicture::pulses(n, 0);
-        let cells = cells(&layout, &picture, &DARK);
-        let end = layout.handle_centre(end_place(&layout, &picture, &DARK));
-        let last = cells[n - 1];
-        assert!((end.x - (last.x + last.width)).abs() < 1e-2, "{n}: {end:?}");
-        assert!((end.y - last.center_y()).abs() < 1e-2, "{n}: {end:?}");
-        let places = cell_places(&layout, &picture, &DARK);
-        assert_eq!(places.len(), n);
-        for (cell, place) in cells.iter().zip(places) {
-            let at = layout.handle_centre(place);
-            assert!((at.x - cell.center_x()).abs() < 1e-2, "{n}: {at:?}");
-            assert!(at.y < cell.y + cell.height && at.y > cell.center_y(), "{n}: {at:?}");
-        }
-    }
-    // In more than one row the handle at the end is lifted, clear of the
-    // middle of the last cell, and still moves the row's end.
-    for n in [17, 64] {
-        let picture = BarPicture::pulses(n, 0);
-        assert!(cell_places(&layout, &picture, &DARK).is_empty());
-        let last = cells(&layout, &picture, &DARK)[n - 1];
-        let place = end_place(&layout, &picture, &DARK);
-        let point = layout.handle_point(place);
-        assert!((point.x - (last.x + last.width)).abs() < 1e-2, "{n}: {point:?}");
-        let dot = layout.handle_rect(place);
-        let middle = Point::new(last.center_x(), last.center_y());
-        assert!(
-            place.lifted.is_some() && !dot.contains(middle),
-            "{n}: {dot:?} over {last:?}"
-        );
-    }
 }
 
 /// Every unlit cell of a count has the lit cell's edge, so the cells can be

@@ -7,8 +7,25 @@ use super::{CanvasInput, CanvasModel};
 use crate::controls::PanelValues;
 use crate::scene::ModuleView;
 use crate::tile_text::{self, TextKind};
-use kudelma_ui_core::Rect;
+use kudelma_ui::paint::Align;
+use kudelma_ui_core::{Color, Point, Rect};
 use std::collections::HashMap;
+
+/// A value that stands on a plate over the captions beside it.
+pub(super) struct Plated {
+    /// The plate, which hides what is under it.
+    pub plate: Rect,
+    /// The value.
+    pub text: String,
+    /// Where the text stands, in the world.
+    pub anchor: Point,
+    /// The side of the anchor it runs from.
+    pub align: Align,
+    /// Its size on the screen.
+    pub size: f32,
+    /// Its colour: the value colour while a lit handle moves it.
+    pub colour: Color,
+}
 
 impl CanvasInput {
     /// The controls whose values show in place of their labels, and their

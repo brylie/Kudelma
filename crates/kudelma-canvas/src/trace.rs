@@ -59,6 +59,9 @@ pub struct Trace {
     /// The place a state space face's words name, as in [`Trace::points`],
     /// where that is not the newest point.
     pub named: Option<[f32; 2]>,
+    /// What a state space face says of that place, for the hover text of its
+    /// reticle. Empty where it says nothing.
+    pub said: String,
     /// A state space face's shape as it is now, each point from 0 to 1 on
     /// both axes, for a shape that moves (module-faces.md, The shape form).
     /// Empty on every other display.

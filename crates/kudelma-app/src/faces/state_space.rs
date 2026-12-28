@@ -160,12 +160,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, draw: &StateDraw, nod
             .params()
             .filter_map(|param| d.param_index(param))
             .any(|param| d.is_shown(param, &node.params));
-        Some(HandlePlace {
-            x,
-            y,
-            shown,
-            lifted: None,
-        })
+        Some(HandlePlace { x, y, shown })
     });
     let mut parts = vec![format!("{}.", super::name(d, face, &node.params))];
     let settings = super::settings(d, face, node);
@@ -180,11 +175,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, draw: &StateDraw, nod
         picture: FacePicture::StateSpace(StatePicture {
             signal: signal(d, &view),
             runs,
-            // A handle that lifts a body moves round its pivot, so no bar.
-            bars: (face.handles.iter())
-                .map(|handle| handle.level && draw.tether.is_none())
-                .collect(),
-            tether: draw.tether.map(|start| frame.place(start)),
+            held: draw.held.map(|held| held(&node.params).map(|joint| frame.place(joint))),
             marks: marks(draw, frame),
             live: Vec::new(),
             moving: draw.live.is_some(),
@@ -224,6 +215,7 @@ pub(crate) fn place_live(draw: &StateDraw, params: &[f32], trace: &mut Trace) ->
     }
     trace.runs = placed(now.runs, frame);
     trace.named = now.named.map(|p| on_trace(p, frame));
+    trace.said = now.named.map_or_else(String::new, |place| (draw.place)(params, place));
     trace.points = now.path.into_iter().map(|p| on_trace(p, frame)).collect();
     marks(draw, frame)
 }

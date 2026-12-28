@@ -86,6 +86,7 @@ pub static HILBERT: ModuleDescriptor = ModuleDescriptor {
 static CIRCLE_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Circle,
     handles: &[],
+    shows: &[],
     reads: &["level", "turn"],
     mode: None,
     draws: FaceDraw::Circle(CircleDraw {

@@ -5,7 +5,8 @@ use kudelma_core::testing::{output_high, run};
 
 const RATE: f32 = 48_000.0;
 
-/// An Escape-Time Fractal with these parameters set and reset.
+/// An Escape-Time Fractal whose place is the view's middle, with these
+/// parameters set and reset.
 fn make(params: &[(ParamKey, f32)]) -> Box<dyn Module> {
     let ModuleRole::Dsp(create) = ESCAPE_TIME.role else {
         unreachable!()
@@ -14,7 +15,8 @@ fn make(params: &[(ParamKey, f32)]) -> Box<dyn Module> {
         sample_rate: RATE,
         max_block: 64,
     });
-    for &(key, value) in params {
+    let middle = [(param!(ESCAPE_TIME, "x"), 0.0), (param!(ESCAPE_TIME, "y"), 0.0)];
+    for &(key, value) in middle.iter().chain(params) {
         m.set_param(key.index(), value);
     }
     m.reset();
@@ -86,6 +88,8 @@ fn centre_counts_from_the_sets_own_middle() {
                 sample_rate: RATE,
                 max_block: 64,
             });
+            m.params[EscapeTimeFractal::X] = 0.0;
+            m.params[EscapeTimeFractal::Y] = 0.0;
             m.params[EscapeTimeFractal::SET] = choice;
             m.params[EscapeTimeFractal::CENTRE_X] = centre;
             let _ = render(&mut m, 0.0, 0.0, 64);
@@ -186,8 +190,8 @@ fn the_settings_add_to_the_jacks() {
     assert_eq!(still(0.5, 0.25, [f32::NAN, 0.0]), still(0.5, 0.25, [0.0, 0.0]));
 }
 
-/// The face gets whole pictures, about 60 a second: the point, then the
-/// orbit's 32 last places. Asking changes nothing the module plays.
+/// The face gets whole pictures, about 60 a second: the point, then
+/// where its orbit is. Asking changes nothing the module plays.
 #[test]
 fn the_face_gets_the_point_and_its_orbit() {
     let set = [(param!(ESCAPE_TIME, "x"), -0.125), (param!(ESCAPE_TIME, "rate"), 100.0)];
@@ -198,13 +202,13 @@ fn the_face_gets_the_point_and_its_orbit() {
         assert_eq!(heard, render(twin.as_mut(), 0.0, 0.0, 64));
         m.state_points(&mut StateSink::new(&mut |point, _| points.push(point)));
     }
-    let whole = fractal_face::PLACES + 1;
+    let whole = 2;
     assert_eq!(points.len() % whole, 0);
     assert!((50..=60).contains(&(points.len() / whole)));
     assert!(points.chunks(whole).all(|picture| picture[0] == [-0.125, 0.0]));
     let last = &points[points.len() - whole..];
     assert!(
-        last[1..].iter().all(|p| p[0].is_finite()),
-        "the orbit settles slowly, so its places fill"
+        last[1].iter().all(|v| v.is_finite()) && last[1] != last[0],
+        "the orbit is on its way"
     );
 }

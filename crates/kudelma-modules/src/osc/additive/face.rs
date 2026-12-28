@@ -27,6 +27,7 @@ pub(super) const APART: DisplaySpec = DisplaySpec {
 static WAVE: FaceSpec = FaceSpec {
     kind: FaceKind::Waveform,
     handles: &[],
+    shows: &[],
     reads: &["apart"],
     mode: None,
     draws: FaceDraw::Waveform(WaveformDraw {
@@ -35,7 +36,6 @@ static WAVE: FaceSpec = FaceSpec {
             steps: STEPS,
             cycle,
         }),
-        handle: no_handle,
         start: from_zero,
         // The default drawing peaks near 1.2. A louder one is drawn to fit.
         range: [-1.25, 1.25],
@@ -132,11 +132,6 @@ fn words(read: &PanelRead<'_>) -> String {
 /// The picture starts at phase 0.
 fn from_zero(_: &[f32]) -> f32 {
     0.0
-}
-
-/// No handle: the bars set the wave, so this is never asked.
-fn no_handle(_params: &[f32], _n: usize) -> [f32; 2] {
-    [0.0, 0.0]
 }
 
 #[cfg(test)]

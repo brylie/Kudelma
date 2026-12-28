@@ -69,16 +69,16 @@ fn a_handle_at_the_end_of_its_axis_keeps_its_ring_inside() {
             x: 0.0,
             y: 0.0,
             shown: true,
-            lifted: None,
         },
         HandlePlace {
             x: 1.0,
             y: 1.0,
             shown: true,
-            lifted: None,
         },
     ] {
-        let ring = layout.handle_rect(place).expand(ring_reach);
+        let ring = handle::Grip::Dot(handle::tests::centre(&layout, place))
+            .bounds()
+            .expand(ring_reach);
         let inner = rect.expand(-FOCUS_INSET);
         // Edges may meet: the ring's outer edge is the line 2 px in.
         assert!(
@@ -107,11 +107,10 @@ fn a_handles_target_is_24_px() {
         x: 0.5,
         y: 0.5,
         shown: true,
-        lifted: None,
     };
-    let target = layout.handle_target(place);
+    let target = handle::Grip::Dot(layout.at(place.x, place.y)).target();
     assert!(target.width >= 24.0 && target.height >= 24.0);
-    assert_eq!(target.center(), layout.handle_centre(place));
+    assert_eq!(target.center(), layout.at(place.x, place.y));
 }
 
 /// The places and sizes hit-testing uses are layout, read from `DARK`: a
@@ -149,7 +148,6 @@ fn a_faces_layout_does_not_follow_a_restyle() {
             x: 0.25,
             y: 0.75,
             shown: true,
-            lifted: None,
         }],
         ..FaceValue::default()
     };
@@ -166,8 +164,6 @@ fn a_faces_layout_does_not_follow_a_restyle() {
         "the handle keeps its place and size"
     );
     assert_ne!(dark.fill(), restyled_handle.fill(), "its colour follows the style");
-    let layout = FaceLayout::curve(rect, 1);
-    assert_eq!(layout.handle_rect(value.handles[0]).width, DARK.faces.handle.size);
     a_faces_widths_do_not_follow_a_restyle(restyled);
 }
 
@@ -520,7 +516,6 @@ fn the_grid_is_under_the_bands_and_the_handle_over_the_curves() {
             x: 0.5,
             y: 0.5,
             shown: true,
-            lifted: None,
         }],
         ..FaceValue::default()
     };
@@ -588,7 +583,6 @@ fn a_face_at_reduced_draws_its_main_mark_only() {
             x: 0.5,
             y: 0.5,
             shown: true,
-            lifted: None,
         }],
         ..FaceValue::default()
     };
@@ -687,7 +681,6 @@ fn no_part_of_a_face_is_white() {
             x: 0.5,
             y: 0.5,
             shown: true,
-            lifted: None,
         }],
         ..FaceValue::default()
     };
@@ -711,7 +704,6 @@ fn no_part_of_a_face_is_white() {
 #[test]
 fn no_part_of_a_taps_face_is_white() {
     use crate::face::FacePicture;
-    use crate::face::number_line::End;
     use crate::face::taps::{Decade, EchoPicture, EchoStem};
     let rect = Rect::new(Point::ORIGIN, Size::new(360.0, 90.0));
     for signed in [false, true] {
@@ -719,7 +711,7 @@ fn no_part_of_a_taps_face_is_white() {
             archetype: crate::face::Archetype::Taps { signed },
             width: 24,
             height: 6,
-            handles: vec![HandleView::default(); 3],
+            handles: Vec::new(),
             readout_rows: 1,
             readout_widths: Vec::new(),
             measured: false,
@@ -732,7 +724,6 @@ fn no_part_of_a_taps_face_is_white() {
                 level: if signed && i % 2 == 1 { -0.4 } else { 0.6 },
                 faded: i > 2,
                 kind: taps::EchoKind::Plain,
-                holds_handle: i == 0,
             })
             .collect();
         stems.push(EchoStem {
@@ -740,7 +731,6 @@ fn no_part_of_a_taps_face_is_white() {
             level: 0.2,
             faded: true,
             kind: taps::EchoKind::Plain,
-            holds_handle: false,
         });
         let echoes = EchoPicture {
             ends: ["1 ms".into(), "8 s".into()],
@@ -750,19 +740,10 @@ fn no_part_of_a_taps_face_is_white() {
             }],
             beats: vec![0.4, 0.5, 0.6],
             stems,
-            hollow: Some(1),
-            past: vec![None, None, Some(End::High)],
             first_echo: 0,
             ..EchoPicture::default()
         };
-        let place = |x: f32, y: f32| HandlePlace {
-            x,
-            y,
-            shown: true,
-            lifted: None,
-        };
         let value = FaceValue {
-            handles: vec![place(0.3, 0.6), place(0.6, 0.5), place(1.0, 0.3)],
             picture: FacePicture::Taps(echoes),
             ..FaceValue::default()
         };
@@ -797,10 +778,8 @@ fn a_whole_tick_hangs_under_the_plot_for_each_peak() {
             x: 0.5,
             y: 0.5,
             shown: true,
-            lifted: None,
         }],
         resting: Vec::new(),
-        sings: None,
         ticks: vec![0.25, 0.5, 0.75],
         ..FaceValue::default()
     };

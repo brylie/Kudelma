@@ -4,9 +4,9 @@
 use super::cycle::{CycleStart, FIRED, fired_light, trigger_port};
 use kudelma_core::{
     Channels, Curve, CurvePoint, CurveSpec, CurveWidget, DataDefault, DataKind, DataSlotSpec, DisplayKind,
-    DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, Module, ModuleConfig, ModuleDescriptor,
-    ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType,
-    WaveCycle, WaveformDraw, Widget, data_index, display_index, input_index, param_index,
+    DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
+    PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, WaveCycle,
+    WaveformDraw, Widget, data_index, display_index, input_index, param_index,
 };
 use kudelma_dsp::phase::{LAST, warp, wrap};
 use kudelma_rt::Smoothed;
@@ -301,16 +301,16 @@ pub static MIRROR: ModuleDescriptor = ModuleDescriptor {
 };
 
 /// Phase Mirror's face: the phase that goes out over the one that comes in,
-/// Turn's handle on its peak, and a dot at the phase now (module-faces.md,
+/// with its peak at Turn, and a dot at the phase now (module-faces.md,
 /// The Waveform face).
 static MIRROR_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Waveform,
-    handles: &[Handle::along("turn")],
+    handles: &[],
+    shows: &["turn"],
     reads: &["phase_now", "output_now"],
     mode: None,
     draws: FaceDraw::Waveform(WaveformDraw {
         wave: WaveCycle::Params(|params, _, x| warp::turn(x, turn_at(params))),
-        handle: |params, _| [turn_at(params), 1.0],
         start: |_| 0.0,
         range: [0.0, 1.0],
         phase: Some("phase_now"),

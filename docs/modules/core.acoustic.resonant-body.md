@@ -41,7 +41,7 @@ A modal resonator: a bank of tuned modes that rings like a string, a bar, a plat
 
 16 by 11 grid units.
 
-- Response curve face, with handles on **Decay** (`decay`)
+- Response curve face
 - Select: **Body** (`body`)
 - Number: **Modes** (`modes`)
 - Knob: **Tune** (`tune`)

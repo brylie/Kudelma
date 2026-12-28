@@ -74,6 +74,7 @@ fn rows_face(words: usize, steps: &'static str, reads: &'static [&'static str]) 
     let face: &'static FaceSpec = Box::leak(Box::new(FaceSpec {
         kind: FaceKind::Rows,
         handles: &[],
+        shows: &[],
         reads,
         mode: None,
         draws: FaceDraw::Rows(RowsDraw {

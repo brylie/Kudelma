@@ -2,13 +2,13 @@
 //! signature counts them, that fill as the transport plays (module-faces.md,
 //! The bar form); or a count of steps in rows of 16 (Counting steps), of
 //! which one may be the pulse that goes through (Counting pulses). The
-//! cells' places are the still picture; the fills, the white edge, the
-//! handles, and the words are live, drawn by the overlay and the paint
+//! cells' places are the still picture; the fills, the white edge, and
+//! the words are live, drawn by the overlay and the paint
 //! list, so a playing bar builds no tile again.
 
 pub mod span;
 
-use super::{FaceLayout, HandlePlace};
+use super::FaceLayout;
 use kudelma_style::Style;
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
@@ -173,47 +173,6 @@ fn columns(plot: Rect, starts: &[bool], style: &Style) -> Vec<(f32, f32)> {
 /// The corner radius of a cell: a small rounding, as a slot's.
 fn radius(style: &Style) -> f32 {
     style.canvas.controls.track_radius
-}
-
-/// The share of `layout`'s plot at `point`, as a handle's place.
-fn place_of(layout: &FaceLayout, point: Point) -> HandlePlace {
-    let plot = layout.plot;
-    HandlePlace {
-        x: (point.x - plot.x) / plot.width.max(f32::EPSILON),
-        y: 1.0 - (point.y - plot.y) / plot.height.max(f32::EPSILON),
-        shown: true,
-        lifted: None,
-    }
-}
-
-/// Where the row ends: the right edge of its last cell, half way up, the
-/// place of the handle for how many cells there are. In more than one row
-/// the cells are lower than the handle, which would hide the last one, so
-/// it is lifted (module-faces.md, The look of a handle).
-pub fn end_place(layout: &FaceLayout, picture: &BarPicture, style: &Style) -> HandlePlace {
-    cells(layout, picture, style)
-        .last()
-        .map(|cell| HandlePlace {
-            lifted: (picture.rows().1 > 1).then_some(super::Lift::Swing),
-            ..place_of(layout, Point::new(cell.x + cell.width, cell.center_y()))
-        })
-        .unwrap_or_default()
-}
-
-/// Where the handle of the pulse that goes through stands on each cell: at
-/// its foot, clear of the row's end. Empty for more than one row, whose
-/// cells are lower than a handle.
-pub fn cell_places(layout: &FaceLayout, picture: &BarPicture, style: &Style) -> Vec<HandlePlace> {
-    if picture.rows().1 > 1 {
-        return Vec::new();
-    }
-    cells(layout, picture, style)
-        .iter()
-        .map(|cell| {
-            let foot = cell.y + cell.height - super::HANDLE_SIZE * 0.5;
-            place_of(layout, Point::new(cell.center_x(), foot))
-        })
-        .collect()
 }
 
 /// The edge round a count's cell, lit or not: its colour and width. It

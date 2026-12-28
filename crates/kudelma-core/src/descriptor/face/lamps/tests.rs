@@ -45,6 +45,7 @@ const fn face(reads: &'static [&'static str], handles: &'static [Handle]) -> Fac
     FaceSpec {
         kind: FaceKind::Lamps,
         handles,
+        shows: &[],
         reads,
         mode: None,
         draws: FaceDraw::Lamps(DRAW),
@@ -94,7 +95,6 @@ fn a_lamp_column_has_no_handles() {
     static HANDLES: [Handle; 1] = [Handle {
         along: "gain",
         across: None,
-        instead: None,
         level: false,
     }];
     static FACE: FaceSpec = face(&["picked"], &HANDLES);
@@ -121,6 +121,7 @@ fn a_lamp_column_lit_by_a_mask_has_no_fade() {
     static FACE: FaceSpec = FaceSpec {
         kind: FaceKind::Lamps,
         handles: &[],
+        shows: &[],
         reads: &["picked"],
         mode: None,
         draws: FaceDraw::Lamps(LampsDraw {
@@ -145,6 +146,7 @@ fn a_lamp_column_lit_by_a_mask_passes() {
     static FACE: FaceSpec = FaceSpec {
         kind: FaceKind::Lamps,
         handles: &[],
+        shows: &[],
         reads: &["picked"],
         mode: None,
         draws: FaceDraw::Lamps(LampsDraw {
@@ -415,6 +417,7 @@ const fn gate_face(lit: &'static str, reads: &'static [&'static str]) -> FaceSpe
     FaceSpec {
         kind: FaceKind::Lamps,
         handles: &[],
+        shows: &[],
         reads,
         mode: None,
         draws: FaceDraw::Lamps(LampsDraw {

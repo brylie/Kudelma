@@ -16,6 +16,8 @@ crate::group! {
         well: (FaceWell),
         /// A face's handle.
         handle: (FaceHandle),
+        /// The reticle on a place of a map.
+        reticle: (FaceReticle),
         /// How far a focused face's ring sits inside its area, at its outer
         /// edge, so it never covers a port row or a control.
         focus_inset: Spacing,
@@ -183,15 +185,42 @@ crate::group! {
         /// The opacity of the glow, in the value colour. An extra cue: the
         /// pointer's own shape changes too.
         glow_alpha: Ratio,
-        /// How far a lifted handle's centre stands from its point.
-        lift: Size,
-        /// The width of the line that ties a lifted handle to its point.
-        tie: Stroke,
+        /// The width of the part of a contour's line that is pointed at,
+        /// dragged, or chosen with the keys.
+        part: Stroke,
+        /// How far from a contour's line a press takes a part of it, on each
+        /// side.
+        reach: Size,
+        /// How high the mark of a part of no length is, which has no line.
+        upright: Size,
         /// The least gap, edge to edge, between two handles on one curve
         /// that the face can move apart, as a transfer face's Threshold
         /// and Ratio: 4 px, so each can be taken hold of (module-faces.md,
         /// The level form).
         apart: Size,
+    }
+}
+
+crate::group! {
+    /// The reticle on a place of a map (module-faces.md, The reticle): a ring in
+    /// four pieces and four lines outward, open in the middle.
+    pub struct FaceReticle {
+        /// The ring's radius, where the lines start.
+        radius: Size,
+        /// How far from the middle the lines end.
+        reach: Size,
+        /// How much of each quarter of the ring is open, half on each side of a
+        /// line.
+        open: Ratio,
+        /// The width of the ring and the lines.
+        width: Stroke,
+        /// The least width they have on the screen, whatever the zoom.
+        least: Stroke,
+        /// The edge on each side of them, in the well's colour: at least one
+        /// pixel on the screen. It keeps a reticle clear on a bright image.
+        edge: Stroke,
+        /// The side of the square round its middle that takes a press.
+        target: Size,
     }
 }
 
@@ -336,7 +365,7 @@ crate::group! {
         /// The heights of two rulers on one scale, labelled once under the
         /// lower (Scale, G26): layout. Higher than `levels_two`, since the
         /// upper ruler keeps no label row, so a three-row face holds both
-        /// and its labels inside the focus ring.
+        /// and its labels inside the focus ring, with room between them.
         levels_shared: [Ratio; 2],
         /// The heights of two rulers with a band on each (Remap): layout.
         /// The lower is high enough for the output's ring to keep clear of
@@ -373,6 +402,9 @@ crate::group! {
         /// The room left between the step it is on and its neighbours:
         /// layout.
         step_gap: Size,
+        /// How long the tick outside the first step of Euclidean Rhythm's
+        /// pattern is: layout.
+        first_tick: Size,
         /// A dot for a phase that moves round a ring, as Coupled Phases'
         /// four: wider than the ring, so it stands clear of it: layout.
         phase: Size,
@@ -382,7 +414,8 @@ crate::group! {
         /// The width of the white ring round the dot of a phase that starts
         /// a cycle.
         fired_width: Stroke,
-        /// The width of the line between two parts of Phase Split's ring.
+        /// The width of the line between two parts of Phase Split's ring, and
+        /// of the tick at the first step of Euclidean Rhythm's.
         part_width: Stroke,
     }
 }
@@ -718,8 +751,6 @@ crate::group! {
     /// Where a filter starts to sing (module-faces.md, Where a filter starts
     /// to sing).
     pub struct FaceSings {
-        /// The tick's length.
-        tick: Size,
         /// The white mark that points down at the peak: its width, and how
         /// deep it is.
         mark: [Size; 2],
@@ -953,9 +984,6 @@ crate::group! {
         now: Colour,
         /// The white edge where the beat now playing's fill ends.
         edge: Stroke,
-        /// The narrowest a pulse's cell may be for its row to have handles:
-        /// closer pulses could not be told apart under a pointer.
-        handle_cell: Size,
         /// The narrowest bar of a span that fills up to a white line; a
         /// narrower one, which the line would hide, turns white.
         wide: Size,
@@ -1055,8 +1083,12 @@ crate::group! {
         lit: Ratio,
         /// How high one strip of that lit part is.
         strip: Size,
-        /// How far from grey to white the newest of an orbit's older dots is:
-        /// clearly dimmer than the white point, which alone means now.
+        /// The width of the line that joins an orbit's steps.
+        orbit_width: Stroke,
+        /// How wide the dot at each step is.
+        orbit_dot: Size,
+        /// How far from grey to white the first step of an orbit is: clearly
+        /// dimmer than the white point, which alone means now.
         orbit_near: Ratio,
         /// An image's colour inside a fractal's set.
         inside: Colour,
@@ -1075,16 +1107,11 @@ crate::group! {
         /// The line widths of the first wave and the last, which stands at the
         /// back.
         widths: [Stroke; 2],
-        /// Where the last wave starts, as a share of the plot's width. The
-        /// rail stands left of it.
-        left: Ratio,
         /// A wave's width, as a share of the plot's.
         wave: Ratio,
         /// A wave's height above or below its middle, at a level of 1, as a
         /// share of the plot's height.
         height: Ratio,
-        /// The width of the rail that the handle moves on.
-        rail: Size,
     }
 }
 
@@ -1149,15 +1176,8 @@ crate::group! {
         trail_alpha: Ratio,
         /// The space between two columns, as a share of a column's step.
         gap: Ratio,
-        /// The room between the loudest column and the bracket, which
-        /// keeps the sound clear of the handle on the floor.
+        /// The room between the loudest column and the bracket.
         clear: Spacing,
-        /// How far the whole picture is raised, so the handle's glow stays
-        /// clear of the words under it.
-        raise: Spacing,
-        /// The space between the bracket's floor line and the arrow of a
-        /// handle past the axis's end.
-        past_gap: Spacing,
     }
 }
 
@@ -1189,9 +1209,7 @@ crate::group! {
         apart: Spacing,
         /// The shortest ring bar, so a tone that dies at once shows one.
         bar_min: Size,
-        /// The marks and spaces of the line at the first tone's ring time.
-        dash: [Size; 2],
-        /// The width of that line and of the floor.
+        /// The width of the floor's line.
         line: Stroke,
     }
 }

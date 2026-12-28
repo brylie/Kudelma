@@ -5,28 +5,22 @@
 
 use super::{Shaper, curve_name, drive_gain, shape_preview};
 use crate::distort::reach::REACH;
-use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, SignalForm, TransferDraw, TransferForm};
-
-/// Where across the plot Drive's handle stands: on the shoulder of the
-/// usual curves. Its place across stays, so it moves up and down with the
-/// curve.
-const SHOULDER: f32 = 0.3;
+use kudelma_core::{FaceDraw, FaceKind, FaceSpec, SignalForm, TransferDraw, TransferForm};
 
 /// The face.
 pub(super) static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Transfer,
-    handles: &[Handle::level("drive"), Handle::along("bias")],
+    handles: &[],
+    shows: &["drive", "bias"],
     reads: &[REACH],
     mode: Some("curve"),
     draws: FaceDraw::Transfer(TransferDraw {
         curve,
-        places,
         range: [-1.0, 1.0],
         band: 0,
         form: TransferForm::Signal(SignalForm {
             reach: REACH,
             centre: Some(centre),
-            lifted: Some(1),
             words,
         }),
     }),
@@ -45,17 +39,6 @@ fn centre(params: &[f32]) -> [f32; 2] {
     // From a sum with 0, so that no bias gives 0 and not minus 0.
     let input = 0.0 - params[Shaper::BIAS] / drive_gain(params[Shaper::DRIVE]);
     [input, curve(params, input)]
-}
-
-/// Where each handle's point is: Drive's on the shoulder, and Bias's the
-/// cross, which its handle stands lifted over at every bias (designer,
-/// 2026-12-25).
-fn places(params: &[f32], handle: usize) -> [f32; 2] {
-    if handle == 0 {
-        [SHOULDER, curve(params, SHOULDER)]
-    } else {
-        centre(params)
-    }
 }
 
 /// The words beside the plot, each value in its knob's words from `knob`:

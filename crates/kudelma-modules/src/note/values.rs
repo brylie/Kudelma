@@ -33,6 +33,7 @@ const fn name_gate(name: &'static str, label: &'static str, description: &'stati
 static KEYS_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Lamps,
     handles: &[],
+    shows: &[],
     reads: &["notes"],
     mode: None,
     draws: FaceDraw::Lamps(LampsDraw {

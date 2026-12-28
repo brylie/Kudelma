@@ -130,7 +130,7 @@ pub(crate) fn live_words(corner: &str, voices: u32) -> Vec<String> {
     words
 }
 
-/// The face's value: its picture, its handle, its readout, and the still part of its
+/// The face's value: its picture, its readouts, and the still part of its
 /// spoken line in sentences. The swing, the rattle, and the hand are neither spoken
 /// nor in the picture: they never hold still, so the overlay draws them.
 pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceValue {
@@ -138,9 +138,9 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
 }
 
 /// [`value`], where `fed` says whether a cable reaches an input by its name.
-/// A cable in an input of a handle's own name replaces its knob, so the
-/// handle hides and its readout is empty, while its row stays, so the body
-/// does not move (module-faces.md, The body form, Two plates).
+/// A cable in an input of a parameter's own name replaces its knob, so its
+/// readout is empty, while its row stays, so the body does not move
+/// (module-faces.md, The body form, Two plates).
 pub(crate) fn value_fed(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, fed: &dyn Fn(&str) -> bool) -> FaceValue {
     use std::hash::{Hash, Hasher};
     let FaceDraw::Body {
@@ -160,26 +160,17 @@ pub(crate) fn value_fed(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, fed:
     let params = &node.params;
     let mut parts = vec![format!("{}.", super::name(d, face, params))];
     let shape = shape(of(params));
-    let mut handles = Vec::new();
     let mut readouts = Vec::new();
-    let mut tracks = Vec::new();
-    let mut falls = Vec::new();
-    for handle in face.handles {
-        let Some(index) = d.param_index(handle.along) else {
+    for param in face.said_params() {
+        let Some(index) = d.param_index(param) else {
             continue;
         };
         let spec = &d.params[index];
-        let replaced = fed(handle.along);
+        let replaced = fed(param);
         let shown = d.is_shown(index, params) && !replaced;
-        handles.push(kudelma_canvas::body_handle_place(shape, place(params), shown));
         let plates = matches!(shape, kudelma_canvas::BodyShape::Plates { .. });
-        if let Some(upright) = track_way(shape) {
-            tracks.push(place_track(spec, (index, params), (of, place), upright));
-        }
         let mut words = super::value_words(spec, params[index]);
-        // Up is open, so the top plate rises as Pedal falls.
         if plates {
-            falls.push(true);
             words.push_str(plates_end(spec, params[index]));
         }
         if shown {
@@ -191,14 +182,8 @@ pub(crate) fn value_fed(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, fed:
             readouts.push((spec.label.to_string(), words));
         }
     }
-    // A string's ring stands round its handle, so it shows with it. A bar and a
-    // skin show the mallet itself, also where a player cannot move it, and then
-    // the line says it.
-    let string = shape == kudelma_canvas::BodyShape::String;
-    let mallet = hardness
-        .and_then(|name| d.param_index(name))
-        .filter(|_| !string || handles.iter().any(|handle| handle.shown));
-    if let Some(index) = mallet.filter(|_| !string) {
+    let mallet = hardness.and_then(|name| d.param_index(name));
+    if let Some(index) = mallet {
         let spec = &d.params[index];
         parts.push(format!("{} {}.", spec.label, super::value_words(spec, params[index])));
     }
@@ -218,27 +203,10 @@ pub(crate) fn value_fed(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, fed:
         line: parts.join(" "),
         key: hasher.finish(),
         parts,
-        handles,
         readouts,
-        tracks,
-        falls,
+        widest: super::widest_shown(d, face),
         picture: FacePicture::Body(picture),
         ..FaceValue::default()
-    }
-}
-
-/// Whether a handle on `shape` stays under the pointer, and if so whether its
-/// track runs up the plot. A skin's dot, a struck bar's, a shell's edge, and
-/// a section's Position run across; a hi-hat's top plate runs up and down
-/// (module-faces.md, The body form).
-fn track_way(shape: kudelma_canvas::BodyShape) -> Option<bool> {
-    use kudelma_canvas::BodyShape;
-    match shape {
-        BodyShape::Plates { .. } => Some(true),
-        BodyShape::Struck(_) | BodyShape::Skin { .. } | BodyShape::Shell { .. } | BodyShape::Section { .. } => {
-            Some(false)
-        }
-        _ => None,
     }
 }
 
@@ -257,58 +225,6 @@ fn plates_end(spec: &kudelma_core::ParamSpec, value: f32) -> &'static str {
     } else {
         ""
     }
-}
-
-/// A body module's function from its parameters to what the face draws.
-type ShapeOf = fn(&[f32]) -> kudelma_core::BodyShape;
-
-/// A body module's function from its parameters to where its handle stands.
-type PlaceOf = fn(&[f32]) -> f32;
-
-/// The knob position of parameter `index`, `spec`, that stands a handle at
-/// each of [`TRACK`] places along its axis, from 0 to 1, by the module's
-/// shape `of` and `place` at the other `params`: so a drag keeps the dot
-/// under the pointer. A place past the last one a position reaches, beyond the
-/// middle, holds the knob at its end, so a quick drag there still reaches
-/// 100%; one before the first holds it at the other end. An `upright`
-/// track is read up the plot, on the handle's height. The place moves one
-/// way only as the position grows, so the places sorted give one sweep;
-/// a hi-hat's plate falls as Pedal rises.
-fn place_track(
-    spec: &kudelma_core::ParamSpec,
-    (index, params): (usize, &[f32]),
-    (of, place): (ShapeOf, PlaceOf),
-    upright: bool,
-) -> Vec<f32> {
-    let mut at = params.to_vec();
-    let mut samples: Vec<(f32, f32)> = (0..=TRACK)
-        .map(|step| {
-            let position = step as f32 / TRACK as f32;
-            at[index] = spec.denormalize(position);
-            let handle = kudelma_canvas::body_handle_place(shape(of(&at)), place(&at), true);
-            (if upright { handle.y } else { handle.x }, position)
-        })
-        .collect();
-    samples.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let mut low = 0;
-    (0..=TRACK)
-        .map(|step| {
-            let x = step as f32 / TRACK as f32;
-            while low + 1 < samples.len() && samples[low + 1].0 < x {
-                low += 1;
-            }
-            let [(a, from), (b, to)] = [samples[low], samples[(low + 1).min(TRACK)]];
-            if x <= samples[0].0 {
-                samples[0].1
-            } else if x >= samples[TRACK].0 {
-                samples[TRACK].1
-            } else if b == a {
-                from
-            } else {
-                from + (to - from) * (x - a) / (b - a)
-            }
-        })
-        .collect()
 }
 
 /// On a shaken shell, the size it plays at `live`, the parameters it plays
@@ -381,19 +297,13 @@ pub(crate) fn played_rate(face: &FaceSpec, node: &Node, live: &[f32]) -> Option<
     ((played - set).abs() > 1e-3 * set.max(1.0)).then_some(played)
 }
 
-/// How many places a bell's or a skin's track has along its handle's axis:
-/// enough that the handle stays under the pointer to within a pixel at the
-/// largest face.
-const TRACK: usize = 256;
-
 /// The rate one hears from the slowest pair of `tones`, with one decimal:
 /// "2.1".
 fn rate_words(rate: f32) -> String {
     format!("{rate:.1}")
 }
 
-/// A bell's face value: its tones and its beat, the Beats handle on the beat
-/// line with its track, and its words (module-faces.md, The bells form).
+/// A bell's face value: its tones, its beat, and its words (module-faces.md, The bells form).
 fn bells(
     d: &ModuleDescriptor,
     face: &FaceSpec,
@@ -415,13 +325,9 @@ fn bells(
         at_one[index] = 1.0;
         slowest(&(tones.tones)(&at_one))
     });
-    let mut handles = Vec::new();
-    let mut readouts = Vec::new();
-    let mut tracks = Vec::new();
     if let Some(index) = beats {
         let spec = &d.params[index];
         let shown = d.is_shown(index, params);
-        handles.push(kudelma_canvas::bells_handle_place(rate, shown));
         let mut words = super::value_words(spec, params[index]);
         // The knob and the rate one hears, linked, wherever either is said;
         // on a bell whose slowest pair beats at Beats they are one.
@@ -431,18 +337,6 @@ fn bells(
         if shown {
             parts.push(format!("{} {words}.", spec.label));
         }
-        readouts.push((spec.label.to_string(), words));
-        tracks.push(
-            (0..=TRACK)
-                .map(|step| {
-                    kudelma_canvas::bells_rate_at(step as f32 / TRACK as f32)
-                        .filter(|_| factor > 0.0)
-                        .map_or(f32::INFINITY, |heard| {
-                            spec.normalize((heard / factor).clamp(spec.min, spec.max))
-                        })
-                })
-                .collect(),
-        );
     }
     let loudest = found
         .iter()
@@ -483,9 +377,6 @@ fn bells(
         line: parts.join(" "),
         key: hasher.finish(),
         parts,
-        handles,
-        readouts,
-        tracks,
         picture: FacePicture::Body(picture),
         ..FaceValue::default()
     }

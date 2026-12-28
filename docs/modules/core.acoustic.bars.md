@@ -42,7 +42,7 @@ Struck bars and plucked tines, calculated as you play: marimba, xylophone, vibra
 
 17 by 12 grid units.
 
-- Body face, with handles on **Position** (`position`)
+- Body face
 - Select: **Instrument** (`instrument`)
 - Toggle: **Let ring** (`let_ring`)
 - Knob: **Hardness** (`hardness`)

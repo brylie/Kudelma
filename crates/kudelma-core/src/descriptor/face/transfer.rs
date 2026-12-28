@@ -10,9 +10,6 @@ pub struct TransferDraw {
     /// What leaves for what comes in, by the module's parameters: its
     /// static curve. A level's is in dB, make-up included. NaN for none.
     pub curve: fn(&[f32], f32) -> f32,
-    /// Where each handle stands, `[in, out]` in the axes' units, by the
-    /// module's parameters and the handle's index in [`FaceSpec::handles`](crate::FaceSpec::handles).
-    pub places: fn(&[f32], usize) -> [f32; 2],
     /// Both axes' ends, low then high, in dB for a level and in the
     /// signal's units for a signal: what the picture means, so part of the
     /// face, not a token.
@@ -79,10 +76,7 @@ pub struct SignalForm {
     /// The point of the curve the signal rests on, `[in, out]`, marked with
     /// a cross; `None` for a module that cannot move it.
     pub centre: Option<RestPoint>,
-    /// The handle that stands lifted over the cross, its point, tied to it
-    /// (module-faces.md, A lifted handle); `None` for none.
-    pub lifted: Option<usize>,
-    /// The words beside the plot: the settings the handles set.
+    /// The words beside the plot: the settings behind the curve.
     pub words: SignalWords,
 }
 

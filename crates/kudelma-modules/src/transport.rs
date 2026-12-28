@@ -229,6 +229,7 @@ pub static TRANSPORT: ModuleDescriptor = ModuleDescriptor {
 const TRANSPORT_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
     kind: kudelma_core::FaceKind::Bar,
     handles: &[],
+    shows: &[],
     reads: &["place", "running"],
     mode: None,
     draws: kudelma_core::FaceDraw::Bar(kudelma_core::BarDraw::Transport {

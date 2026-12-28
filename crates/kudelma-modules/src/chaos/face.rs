@@ -204,6 +204,7 @@ fn place(params: &[f32], [x, _]: [f32; 2]) -> String {
 pub(super) static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::StateSpace,
     handles: &[],
+    shows: &[],
     reads: &[],
     mode: Some("system"),
     draws: FaceDraw::StateSpace(StateDraw {
@@ -233,7 +234,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
         rate: "rate",
         place,
         handle: None,
-        tether: None,
+        held: None,
         live: None,
         image: None,
     }),

@@ -47,7 +47,7 @@ Compresses, limits, expands, gates, or ducks a signal, with a sidechain that can
 
 18 by 17 grid units.
 
-- Transfer curve face, with handles on **Threshold** (`threshold`), **Ratio** (`ratio`)
+- Transfer curve face
 - Meter: **Reduction** (`reduction`): How far the gain has fallen.
 - Select: **Mode** (`mode`)
 - Two-way box: **Detect** (`detect`)

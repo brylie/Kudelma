@@ -19,12 +19,12 @@ fn the_image_is_dark_inside_and_bright_at_the_edge() {
     let far = bright(&view, [-1.0, 1.0]);
     let near = bright(&view, [0.4, 0.0]);
     assert!(far > 0 && near > far, "{far} and {near}");
-    assert_eq!(side(&params(&[]), [0.0, 0.0]), "Inside the set, Count 1");
+    assert_eq!(side(&params(&[]), [0.0, 0.0]), "Never leaves");
     // The corner is outside the escape radius after one step: a count of 0.
     // c = 0.3 on the real line runs past the cusp at 1/4 and stays 11 steps
     // before the one that passes 2: 11 / 64.
-    assert_eq!(side(&params(&[]), [-1.0, 1.0]), "Outside the set, Count 0.00");
-    assert_eq!(side(&params(&[]), [0.4, 0.0]), "Outside the set, Count 0.17");
+    assert_eq!(side(&params(&[]), [-1.0, 1.0]), "Stays 0 of 64 steps");
+    assert_eq!(side(&params(&[]), [0.4, 0.0]), "Stays 11 of 64 steps");
 }
 
 /// Two settings that change no picture leave the image's numbers alone, so it
@@ -47,37 +47,49 @@ fn a_place_is_seen_where_the_view_has_it() {
     assert!((x - 0.25).abs() < 1e-4 && (y + 0.75).abs() < 1e-4, "{x} and {y}");
 }
 
-/// The trail holds the running orbit alone, oldest first, and a frame with no
-/// step adds nothing.
+/// The picture joins the first steps of the point's orbit, worked out from the
+/// place: they stand still while the orbit plays. A Mandelbrot orbit's first
+/// step is the point itself. One that leaves ends with the step that left.
 #[test]
-fn the_trail_is_the_running_orbit() {
-    let mut trail = Trail::default();
-    trail.follow((9.0, 9.0), true);
-    trail.follow((0.0, 0.0), true);
-    for i in 1..=40 {
-        for _ in 0..3 {
-            trail.follow((f64::from(i), 0.0), false);
-        }
-    }
-    let places: Vec<_> = trail.places().collect();
-    assert_eq!(places[0], Some((9.0, 0.0)));
-    assert_eq!(places[PLACES - 1], Some((40.0, 0.0)));
-    trail.follow((0.5, 0.5), true);
-    assert_eq!(trail.places().flatten().collect::<Vec<_>>(), [(0.5, 0.5)]);
+fn the_picture_joins_the_first_steps() {
+    let still = params(&[(Fractal::X, 0.0), (Fractal::Y, 0.0)]);
+    let joined = |orbit: [f32; 2]| now(&still, &[[0.0, 0.0], orbit]).runs[0].clone();
+    let steps = joined([0.25, 0.0]);
+    assert_eq!((steps.look, steps.points.len()), (StateLook::Orbit, JOINED + 1));
+    assert_eq!(steps.points[0], [0.0, 0.0]);
+    // z = c² + c at c = -0.5 is -0.25, a quarter of half the view from its middle.
+    let half = 2.0 / still[Fractal::ZOOM];
+    assert!((steps.points[1][0] - 0.25 / half).abs() < 1e-6, "{:?}", steps.points);
+    assert_eq!(
+        steps.points,
+        joined([0.5, 0.5]).points,
+        "where the orbit is changes nothing"
+    );
+    let out = now(&still, &[[-1.0, 1.0], [0.0, 0.0]]);
+    assert!(out.runs[0].points.len() < JOINED, "it leaves at once");
 }
 
-/// The picture has the orbit's dots and its newest place, leaves out what the
-/// view does not show, and joins the handle to the point only when a jack
-/// moves it.
+/// The white dot is where the orbit is, unless the view does not show that. Only
+/// while a jack moves the point is it joined to the reticle.
 #[test]
 fn the_picture_shows_the_point_and_its_orbit() {
-    let still = now(&params(&[]), &[[0.0, 0.0], [0.25, 0.0], [1.5, 0.0], [0.5, 0.5]]);
+    let place = |x: f32, y: f32| params(&[(Fractal::X, x), (Fractal::Y, y)]);
+    let still = now(&place(0.0, 0.0), &[[0.0, 0.0], [0.5, 0.5]]);
     assert_eq!(still.runs.len(), 1);
-    assert_eq!(still.runs[0].points, [[0.25, 0.0]]);
     assert_eq!(still.path, [[0.5, 0.5]]);
     assert_eq!(still.named, Some([0.0, 0.0]));
-    let moved = now(&params(&[(Fractal::X, -0.5)]), &[[0.25, 0.0]]);
-    assert_eq!(moved.runs[0].points, [[-0.5, 0.0], [0.25, 0.0]]);
-    assert_eq!(moved.runs[1].look, StateLook::Held);
+    let moved = now(&place(-0.5, 0.0), &[[0.25, 0.0], [1.5, 0.0]]);
+    assert_eq!(moved.runs[1].points, [[-0.5, 0.0], [0.25, 0.0]]);
+    assert_eq!(moved.runs[2].look, StateLook::Held);
     assert!(moved.path.is_empty());
+}
+
+/// A new fractal starts just outside the set's edge: its orbit stays long
+/// enough to move, and leaves, so all four outputs do something
+/// (living-systems.md, Escape-Time Fractal).
+#[test]
+fn a_new_one_starts_at_the_edge() {
+    let new = params(&[]);
+    assert_eq!([new[Fractal::X], new[Fractal::Y]], [0.44, 0.1]);
+    assert_eq!(side(&new, [new[Fractal::X], new[Fractal::Y]]), "Stays 28 of 64 steps");
 }

@@ -226,3 +226,20 @@ fn a_tick_says_when_an_orbit_starts() {
         .collect();
     assert_eq!(starts, [true, false, true, false, false, true, false]);
 }
+
+/// The first steps of an orbit are those of `z = z² + c` after the point itself,
+/// and they end with the step that escapes.
+#[test]
+fn the_first_steps_start_after_the_point() {
+    // At c = -1 the orbit goes -1, 0, -1, 0.
+    let steps: Vec<_> = first_steps(Set::Mandelbrot, (-1.0, 0.0)).take(3).collect();
+    assert_eq!(steps, [(0.0, 0.0), (-1.0, 0.0), (0.0, 0.0)]);
+    // At c = 1: 1, 2, 5, and 5 is out.
+    let out: Vec<_> = first_steps(Set::Mandelbrot, (1.0, 0.0)).collect();
+    assert_eq!(out.last(), Some(&(5.0, 0.0)));
+    assert!(out.len() <= 2, "{out:?}");
+    assert_eq!(first_steps(Set::Mandelbrot, (3.0, 0.0)).count(), 0, "out at once");
+    // A Julia orbit starts on the point: at c = 0 each step squares it.
+    let julia: Vec<_> = first_steps(Set::Julia(0.0, 0.0), (0.5, 0.0)).take(2).collect();
+    assert_eq!(julia, [(0.25, 0.0), (0.0625, 0.0)]);
+}

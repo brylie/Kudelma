@@ -38,7 +38,7 @@ Plays a wavetable from its list at the pitch, clean on high notes, with Position
 
 11 by 10 grid units.
 
-- Waveform face, with handles on **Position** (`position`)
+- Waveform face
 - Knob: **Tune** (`tune`)
 - Number: **Octave** (`octave`)
 - Knob: **Position** (`position`)

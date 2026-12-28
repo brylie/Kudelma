@@ -217,6 +217,7 @@ pub static STATE_MACHINE: ModuleDescriptor = ModuleDescriptor {
 static STATE_MACHINE_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
     kind: kudelma_core::FaceKind::Lamps,
     handles: &[],
+    shows: &[],
     reads: &["state"],
     mode: None,
     draws: kudelma_core::FaceDraw::Lamps(kudelma_core::LampsDraw {

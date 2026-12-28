@@ -3,9 +3,9 @@
 use crate::{
     CutoffLine, FaceBar, FaceBlend, FaceBody, FaceChain, FaceCircle, FaceContour, FaceCopies, FaceCurve, FaceDecay,
     FaceFan, FaceField, FaceFork, FaceHandle, FaceKeys, FaceLamp, FaceLane, FaceLevelCurve, FaceLevels, FaceLine,
-    FaceMinimums, FaceMotion, FaceNotes, FaceParts, FacePartsMeter, FacePhrase, FacePortMeter, FaceRing, FaceRows,
-    FaceScale, FaceSings, FaceSlice, FaceSmallShape, FaceSplits, FaceStack, FaceState, FaceStems, FaceStored, FaceTaps,
-    FaceTrace, FaceVoices, FaceWell, Faces,
+    FaceMinimums, FaceMotion, FaceNotes, FaceParts, FacePartsMeter, FacePhrase, FacePortMeter, FaceReticle, FaceRing,
+    FaceRows, FaceScale, FaceSings, FaceSlice, FaceSmallShape, FaceSplits, FaceStack, FaceState, FaceStems, FaceStored,
+    FaceTaps, FaceTrace, FaceVoices, FaceWell, Faces,
 };
 
 use super::hex;
@@ -25,9 +25,19 @@ pub(crate) const FACES: Faces = Faces {
         gap: 2.0,
         glow: 4.0,
         glow_alpha: 0.22,
-        lift: 20.0,
-        tie: 1.5,
+        part: 4.5,
+        reach: 12.0,
+        upright: 16.0,
         apart: 5.25,
+    },
+    reticle: FaceReticle {
+        radius: 10.0,
+        reach: 17.0,
+        open: 0.5,
+        width: 2.0,
+        least: 1.5,
+        edge: 1.5,
+        target: 36.0,
     },
     focus_inset: 2.0,
     band_clear: 4.0,
@@ -87,7 +97,7 @@ pub(crate) const FACES: Faces = Faces {
         level_one: 0.6,
         level_track: 0.8,
         levels_two: [0.85, 0.2],
-        levels_shared: [1.0, 0.58],
+        levels_shared: [0.95, 0.36],
         levels_bands: [0.9, 0.25],
     },
     ring: FaceRing {
@@ -101,6 +111,7 @@ pub(crate) const FACES: Faces = Faces {
         step_now: 21.25,
         step_floor: 1.25,
         step_gap: 2.75,
+        first_tick: 6.0,
         phase: 12.0,
         stack: 11.25,
         fired_width: 2.0,
@@ -188,7 +199,6 @@ pub(crate) const FACES: Faces = Faces {
         past: hex(0x5A4A2E),
         now: hex(0x8A6E3A),
         edge: 2.0,
-        handle_cell: 12.0,
         wide: 40.0,
     },
     levels: FaceLevels {
@@ -236,7 +246,6 @@ pub(crate) const FACES: Faces = Faces {
         dot: 7.0,
     },
     sings: FaceSings {
-        tick: 10.0,
         mark: [10.0, 6.0],
         gap: 4.0,
     },
@@ -302,7 +311,7 @@ pub(crate) const FACES: Faces = Faces {
         triangle_gap: 2.0,
     },
     fan: FaceFan {
-        level: 0.62,
+        level: 0.75,
         line: 2.0,
         zero: 14.0,
         tick: 18.0,
@@ -368,6 +377,8 @@ pub(crate) const FACES: Faces = Faces {
         edge_width: 1.5,
         lit: 0.4,
         strip: 1.5,
+        orbit_width: 1.5,
+        orbit_dot: 4.8,
         orbit_near: 0.3,
         inside: hex(0x0E0F12),
         image_far: 0.05,
@@ -375,10 +386,8 @@ pub(crate) const FACES: Faces = Faces {
     },
     stack: FaceStack {
         widths: [2.0, 1.5],
-        left: 0.16,
         wave: 0.67,
         height: 0.125,
-        rail: 5.0,
     },
     decay: FaceDecay {
         whiten: 0.32,
@@ -406,9 +415,7 @@ pub(crate) const FACES: Faces = Faces {
         trail: 24.0,
         trail_alpha: 0.22,
         gap: 0.3,
-        clear: 10.75,
-        raise: 4.0,
-        past_gap: 4.0,
+        clear: 6.0,
     },
     phrase: FacePhrase {
         names: 40.0,
@@ -421,7 +428,6 @@ pub(crate) const FACES: Faces = Faces {
         thin: 1.5,
         apart: 4.0,
         bar_min: 2.0,
-        dash: [4.0, 3.0],
         line: 1.5,
     },
     lane: FaceLane {
@@ -454,7 +460,7 @@ pub(crate) const FACES: Faces = Faces {
         notes: [165.0, 60.0],
         bar: [120.0, 64.0],
         voices: [200.0, 98.0],
-        fan: [200.0, 98.0],
+        fan: [200.0, 78.0],
         copies: [160.0, 38.0],
         time_trace: [165.0, 75.0],
         time_trace_lane: [165.0, 90.0],

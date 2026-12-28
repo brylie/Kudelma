@@ -66,7 +66,7 @@ fn the_bright_wave_is_the_one_the_table_plays() {
     let (_, _, value) = shown(Builtin::Basic, 1.0);
     let points = &value.curves[0].points;
     assert_eq!(points, stack_of(&value).waves.last().unwrap());
-    let middle = value.handles[0].y;
+    let middle = stack::point(1.0, 0.5, 0.0)[1];
     assert!(points[POINTS / 4][1] > middle && points[POINTS * 3 / 4][1] < middle);
 }
 
@@ -82,13 +82,13 @@ fn between_two_waves_the_bright_line_is_the_blend() {
     }
 }
 
-/// The handle goes up as Position rises, as the Up key raises it.
+/// The bright wave goes up as Position rises, and the face has no handle.
 #[test]
-fn the_handle_goes_up_as_position_rises() {
+fn the_bright_wave_goes_up_as_position_rises() {
     let (_, _, first) = shown(Builtin::Basic, 0.0);
     let (_, _, last) = shown(Builtin::Basic, 1.0);
-    assert!(last.handles[0].y > first.handles[0].y);
-    assert!(first.falls.is_empty());
+    assert!(last.curves[0].points[0][1] > first.curves[0].points[0][1]);
+    assert!(first.handles.is_empty());
 }
 
 /// The words name the table and count the wave at Position from 1, on the
@@ -161,8 +161,7 @@ fn a_cycle_has_no_stack() {
     assert!(picture.stack.is_none());
 }
 
-/// While the module plays no table yet, the face has its handle and no wave:
-/// a line would say what does not sound. The built-in tables are built once
+/// While the module plays no table yet, the face has no wave: a line would say what does not sound. The built-in tables are built once
 /// for the process, so another test can have built this module's already. The
 /// face reads a controller with no table instead.
 #[test]
@@ -173,5 +172,5 @@ fn before_its_table_is_built_the_face_has_no_wave() {
     let value = value_with(&no_table, id, controller.graph().node(id).unwrap());
     assert!(value.curves[0].points.is_empty(), "{:?}", value.curves[0].points);
     assert!(stack_of(&value).waves.is_empty());
-    assert_eq!(value.handles.len(), 1);
+    assert!(value.handles.is_empty());
 }

@@ -5,8 +5,8 @@
 
 use kudelma_core::signal::hold_finite;
 use kudelma_core::{
-    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, LineForm,
-    Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamRange, ParamSpec, PortDefault, PortIo, PortSpec,
+    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, LineForm, Module,
+    ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamRange, ParamSpec, PortDefault, PortIo, PortSpec,
     ProcessContext, Ruler, RulerUnit, SignalType, TraceDraw, TraceLine, Widget, param_index,
 };
 
@@ -19,10 +19,11 @@ pub(crate) const LINE_ROWS: u8 = 3;
 /// units: room for the widest, "-60.0 dB" and "-46.50 st".
 pub(crate) const CONSTANT_COLUMNS: u8 = 6;
 /// A number line face's spec: no mode and no read, by default.
-pub(crate) const fn line_face(handles: &'static [Handle], form: LineForm) -> FaceSpec {
+pub(crate) const fn line_face(shows: &'static [&'static str], form: LineForm) -> FaceSpec {
     FaceSpec {
         kind: FaceKind::NumberLine,
-        handles,
+        handles: &[],
+        shows,
         reads: &[],
         mode: None,
         draws: FaceDraw::NumberLine { form },
@@ -185,6 +186,7 @@ pub static MUL: ModuleDescriptor = ModuleDescriptor {
 static MUL_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::TimeTrace,
     handles: &[],
+    shows: &[],
     reads: &[],
     mode: None,
     draws: FaceDraw::TimeTrace(TraceDraw {

@@ -50,6 +50,7 @@ const fn face(draw: ForkDraw, reads: &'static [&'static str]) -> FaceSpec {
     FaceSpec {
         kind: FaceKind::Fork,
         handles: &[],
+        shows: &[],
         reads,
         mode: None,
         draws: FaceDraw::Fork(draw),

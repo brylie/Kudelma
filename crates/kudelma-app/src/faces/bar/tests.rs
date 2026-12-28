@@ -265,7 +265,7 @@ fn clock_divide_shows_the_pulse_that_goes_through() {
         set(&mut app, 1.0, 0.0).0.line,
         "Clock Divide bar. Every pulse goes through."
     );
-    let (still, _) = set(&mut app, 4.0, 1.0);
+    let _ = set(&mut app, 4.0, 1.0);
     let node = app.session.controller.graph().node(id).unwrap();
     let said = |pulse: f32| {
         let mut readings = FaceReadings::default();
@@ -275,22 +275,6 @@ fn clock_divide_shows_the_pulse_that_goes_through() {
     };
     assert_eq!(said(0.0), (0, "Waiting for a clock.".to_string()));
     assert_eq!(said(3.0), (3, "Pulse 3 of 4.".to_string()));
-    // The count's handle has no stops; Offset's has one on each cell, at
-    // the position its number has there.
-    assert!(still.handles.iter().all(|place| place.shown));
-    assert!(still.stops[0].is_empty());
-    let spec = node
-        .control_spec(param!(kudelma_modules::logic::DIVIDE, "offset").index())
-        .unwrap();
-    let values: Vec<f32> = still.stops[1]
-        .iter()
-        .map(|stop| spec.denormalize(stop.position).round())
-        .collect();
-    assert_eq!(values, [0.0, 1.0, 2.0, 3.0]);
-    assert_eq!(still.stops[1][1].place, still.handles[1]);
-    // Two rows have cells too low for a handle.
-    let (many, _) = set(&mut app, 24.0, 1.0);
-    assert!(many.handles[0].shown && !many.handles[1].shown);
 }
 
 /// The pulse the face lights is the pulse the module lets through, with
@@ -363,21 +347,10 @@ fn a_span_says_its_bar() {
     assert_eq!(reduced.fill, 1.0, "the row moves from bar to bar");
 }
 
-/// A span's still words name the mode and the count, and its handle stands
-/// on its own stop, up to 16 bars.
+/// A span's still words name the mode and the count.
 #[test]
-fn a_spans_handle_stands_on_its_stop() {
+fn a_span_names_its_mode_and_its_count() {
     let d = &kudelma_modules::phase::SPAN;
-    let face = d.face().unwrap().1;
-    let once = value(d, face, &span_node(1.0, 8.0));
+    let once = value(d, d.face().unwrap().1, &span_node(1.0, 8.0));
     assert_eq!(once.line, "Phase Span bar, Once mode. 8 bars.");
-    for bars in [1.0, 4.0, 16.0] {
-        let node = span_node(0.0, bars);
-        let value = value(d, face, &node);
-        let stop = &value.stops[0][bars as usize - 1];
-        assert_eq!(value.handles[0], stop.place, "{bars}");
-        let spec = &d.params[d.param_index("bars").unwrap()];
-        assert_eq!(stop.position, spec.normalize(bars), "{bars}");
-    }
-    assert!(!value(d, face, &span_node(0.0, 17.0)).handles[0].shown);
 }

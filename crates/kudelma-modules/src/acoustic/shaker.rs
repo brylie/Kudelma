@@ -6,8 +6,8 @@
 use kudelma_core::signal::EdgeDetector;
 use kudelma_core::{
     BodyShape, BodyWords, Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind,
-    FaceSpec, Handle, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault,
-    PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
+    FaceSpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
+    PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use kudelma_dsp::shaken::{Instrument, Play, Settings, Shaken};
 
@@ -50,7 +50,8 @@ fn shape(params: &[f32]) -> BodyShape {
 /// The shell in the hand with its beads (shaker.md, Face).
 static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Body,
-    handles: &[Handle::along("size")],
+    handles: &[],
+    shows: &["size"],
     reads: &["energy", "lasts", "hand"],
     mode: Some("instrument"),
     draws: FaceDraw::Body {

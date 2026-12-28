@@ -42,7 +42,7 @@ A resonant state-variable filter (SVF) with low-pass, band-pass, high-pass, and 
 
 11 by 11 grid units.
 
-- Response curve face, with handles on **Cutoff** (`cutoff`), **Resonance** (`resonance`)
+- Response curve face
 - Knob: **Cutoff** (`cutoff`)
 - Knob: **Resonance** (`resonance`)
 - Toggle: **Key track** (`key_track`)

@@ -1,5 +1,5 @@
 //! A transfer face: what comes in across and what leaves up, the static
-//! curve the parameters set, and its handles. In its level form a white dot
+//! curve the parameters set. In its level form a white dot
 //! stands where the input lands now; in its signal form the part of the
 //! curve the sound uses now is white (module-faces.md, The level form, The
 //! signal form). The app lays the curve out and gives
@@ -35,7 +35,7 @@ pub struct TransferPicture {
     /// A cross on the curve, from 0 to 1 on the axes: the point the signal
     /// rests on, which Bias moves. `None` for none.
     pub cross: Option<[f32; 2]>,
-    /// The words beside the plot, one fact a line: the handles' values in
+    /// The words beside the plot, one fact a line: the values it says in
     /// their knobs' words, and the signal form's curve (module-faces.md,
     /// rule G8 on a transfer face). Empty for none.
     pub lines: Vec<String>,
@@ -66,7 +66,7 @@ pub struct TransferLive {
 
 /// The still picture: the 1:1 diagonal in the grid colour where it has
 /// one, so the bend reads against it; the curve in the audio colour; the modulated curve
-/// dashed; and the handles over them at the Full step.
+/// dashed; and the cross over them at the Full step.
 pub(crate) fn build(
     layout: &FaceLayout,
     value: &FaceValue,
@@ -127,7 +127,8 @@ pub(crate) fn build(
     }
 }
 
-/// A cross as wide as a handle, in the dim text colour, centred on `at`.
+/// A cross as wide as a handle, centred on `at`: grey, since nobody can
+/// drag it (module-faces.md, The signal form).
 fn cross(at: Point, style: &Style) -> [Shape; 2] {
     let (long, thin) = (super::HANDLE_SIZE, style.faces.curve.width);
     [[long, thin], [thin, long]].map(|[width, height]| {
@@ -242,8 +243,8 @@ fn between(points: &[[f32; 2]], [from, to]: [f32; 2]) -> Vec<[f32; 2]> {
 /// The signal form's live marks: the part of the curve the sound uses, in
 /// white over the line, and its span on the plot's floor. While a setting
 /// is modulated that is the live curve, the one the sound plays. The cross
-/// stays on the solid curve, at the knobs' values. The handles are
-/// drawn over it again, so the white never hides one.
+/// stays on the solid curve, at the knobs' values. The cross is
+/// drawn over it again, so the white never hides it.
 pub(crate) fn reach_marks(
     layout: &FaceLayout,
     value: &FaceValue,
@@ -297,12 +298,12 @@ pub(crate) fn marks(layout: &FaceLayout, live: &TransferLive, style: &Style) -> 
     )]
 }
 
-/// The row under a transfer plot for its axis's labels: half a handle,
-/// since a handle on the floor hangs half below it, the gap two handles
-/// keep, `faces.handle.apart` (4 px), then a line of `SMALL` text. So a
-/// label never meets a handle at -60 dB (module-faces.md, The level form).
+/// The row under a transfer plot for its axis's labels: half the white
+/// dot, since one on the floor hangs half below it, a tick's length, then a
+/// line of `SMALL` text. So a label never meets the dot at -60 dB
+/// (module-faces.md, The level form).
 pub const LABEL_BAND: f32 =
-    super::HANDLE_SIZE * 0.5 + DARK.faces.handle.apart + crate::tile_text::LABEL_SIZE * super::LINE_HEIGHT;
+    DARK.faces.contour.dot * 0.5 + DARK.faces.line.tick + crate::tile_text::LABEL_SIZE * super::LINE_HEIGHT;
 
 /// The words beside the plot, each with its anchor at its left end and the
 /// middle of its line, in world units, top-aligned with the plot, one

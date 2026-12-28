@@ -1,17 +1,13 @@
 //! A response curve in its stems form: each tone of a body is a stem as
 //! high as it is loud, and under it hangs a bar as long as it rings
 //! (module-faces.md, The response curve's stems form). The stems move with
-//! the pitch and fall as they ring, so the overlay draws them. The grid,
-//! the floor, and the handle stand still while no parameter changes.
+//! the pitch and fall as they ring, so the overlay draws them. The grid
+//! and the floor stand still.
 
 use super::{FaceLayout, WELL_PADDING, axis_position};
-use kudelma_style::{DARK, SignalRole, Style};
+use kudelma_style::{SignalRole, Style};
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
-
-/// Where the frequency axis starts across the plot: the handle has the room
-/// before it. What the picture means, so a behaviour constant, not a token.
-pub const START: f32 = 0.08;
 
 /// How high up the plot the stems stand, and the floor under them.
 const FOOT: f32 = 0.54;
@@ -45,7 +41,7 @@ pub struct StemTone {
     pub strike: f32,
     /// How high it rings now.
     pub now: f32,
-    /// How long it rings, on the scale of the handle's knob.
+    /// How long it rings, on the scale of the knob that sets it.
     pub ring: f32,
 }
 
@@ -56,26 +52,24 @@ pub struct StemsLive {
     pub tones: Vec<StemTone>,
 }
 
-/// How far up the plot a ring time ends, `ring` on its knob's scale: the
-/// handle, the dashed line, and every bar's end stand here. Longer is
-/// lower.
-pub fn ring_height(ring: f32) -> f32 {
+/// How far up the plot a ring time ends, `ring` on its knob's scale: a
+/// bar's end stands here. Longer is lower.
+fn ring_height(ring: f32) -> f32 {
     HANG * (1.0 - ring.clamp(0.0, 1.0))
 }
 
-/// The plot of a stems face. No handle stands at its top, and its handle
-/// moves up and down at its left edge, so it keeps just their room.
+/// The plot of a stems face: the well inside its padding, down to the row
+/// of readouts.
 pub(super) fn plot(layout: &FaceLayout) -> Rect {
     let area = layout.area;
-    let handle = &DARK.faces.handle;
-    let [wide, high] = handle.bar;
-    let side = WELL_PADDING + handle.gap + wide * 0.5;
     let top = area.y + WELL_PADDING;
-    let floor = layout.readouts.map_or(area.y + area.height - WELL_PADDING, |row| row.y);
-    let bottom = floor - handle.gap - high * 0.5;
+    let floor = layout.readouts.map_or(area.y + area.height, |row| row.y);
     Rect::new(
-        Point::new(area.x + side, top),
-        Size::new((area.width - 2.0 * side).max(0.0), (bottom - top).max(0.0)),
+        Point::new(area.x + WELL_PADDING, top),
+        Size::new(
+            (area.width - 2.0 * WELL_PADDING).max(0.0),
+            (floor - WELL_PADDING - top).max(0.0),
+        ),
     )
 }
 
@@ -92,7 +86,7 @@ fn block(x: f32, y: f32, width: f32, height: f32, colour: Color) -> Shape {
 
 /// Where `share` of the frequency axis falls across `layout`, in world px.
 fn across(layout: &FaceLayout, share: f32) -> f32 {
-    layout.at(START + (1.0 - START) * share, 0.0).x
+    layout.at(share, 0.0).x
 }
 
 /// The still picture: the grid and the floor. The Reduced step draws the floor alone.
@@ -110,22 +104,6 @@ pub(crate) fn build(layout: &FaceLayout, full: bool, style: &Style, shapes: &mut
         let x = across(layout, axis_position(hz)) - faces.grid_width * 0.5;
         shapes.push(block(x, plot.y, faces.grid_width, foot - plot.y, faces.grid));
     }
-}
-
-/// The dashed line from the floor's left end to its right at the level of the
-/// handle at `place`.
-pub(super) fn level_line(layout: &FaceLayout, place: super::HandlePlace, style: &Style) -> Vec<Shape> {
-    let stems = &style.faces.stems;
-    let (left, right) = (across(layout, 0.0), layout.plot.x + layout.plot.width);
-    let y = layout.handle_point(place).y - stems.line * 0.5;
-    let [dash, gap] = stems.dash;
-    let mut shapes = Vec::new();
-    let mut x = left;
-    while dash > 0.0 && x < right {
-        shapes.push(block(x, y, dash.min(right - x), stems.line, style.surfaces.text_dim));
-        x += dash + gap;
-    }
-    shapes
 }
 
 /// The tones that are drawn, each with its place across: where two stand

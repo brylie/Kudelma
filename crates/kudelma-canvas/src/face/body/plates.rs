@@ -15,16 +15,11 @@ use kudelma_ui_core::{Point, Rect, Vector};
 /// each side of the rod.
 const HALF: f32 = 0.3;
 
-/// Where the right rim stands across the plot, as a share of its width: the
-/// handle is there.
-pub(super) const RIM: f32 = 0.5 + HALF;
-
 /// The bottom plate's rims, down from the plot's top, as a share of its
 /// height.
 const LOW: f32 = 0.86;
 
-/// The widest gap, fully open, as a share of the plot's height: a third, which
-/// is the handle's whole travel.
+/// The widest gap, fully open, as a share of the plot's height: a third.
 const OPEN: f32 = 1.0 / 3.0;
 
 /// How far a plate rises from its rims to the edge of its cup, and the cup's
@@ -41,8 +36,8 @@ pub(super) const REACH: f32 = 0.075;
 const PIECES: usize = 24;
 
 /// The height of the top plate's rims when the foot is at `pedal`, from 0 up
-/// to 1 down, as a handle's height from the plot's bottom.
-pub(super) fn rim_height(pedal: f32) -> f32 {
+/// to 1 down, as a share of the plot from its bottom.
+fn rim_height(pedal: f32) -> f32 {
     1.0 - (LOW - OPEN * (1.0 - pedal.clamp(0.0, 1.0)))
 }
 

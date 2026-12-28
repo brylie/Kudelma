@@ -40,7 +40,7 @@ A sine whose frequency moves from Start to End over a set time, for test signals
 
 15 by 13 grid units.
 
-- Frequency path face, with handles on **Start** (`start`), **End** (`end`)
+- Frequency path face
 - Two-way box: **Curve** (`curve`)
 - Toggle: **Loop** (`loop`)
 - Light: **Swept** (`swept`): Flashes each time the sweep reaches End.

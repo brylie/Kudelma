@@ -23,6 +23,7 @@ fn check(step: Option<StepDraw>, handles: &'static [Handle]) -> Result<(), Strin
     let face: &'static FaceSpec = Box::leak(Box::new(FaceSpec {
         kind: FaceKind::TimeTrace,
         handles,
+        shows: &[],
         reads: &[],
         mode: None,
         draws: FaceDraw::TimeTrace(TraceDraw {

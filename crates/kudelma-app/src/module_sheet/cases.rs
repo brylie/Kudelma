@@ -575,11 +575,11 @@ const LFO: &[Case] = &[
 ];
 
 /// The Chaotic Source's cases: Logistic where its tone has split into four,
-/// and in noise with the keys on the handle; Chaos modulated on Hénon; and
+/// and in noise; Chaos modulated on Hénon; and
 /// Lorenz, whose scope stands alone. The sheet draws each system by itself.
 const CHAOTIC_SOURCE: &[Case] = &[
     Case::of("Logistic, four values", &[("chaos", Number(0.45))]).driven(),
-    Case::of("Logistic, noise, the handle focused", &[("chaos", Number(0.62))]).focused("chaos"),
+    Case::of("Logistic, noise", &[("chaos", Number(0.62))]),
     Case::of(
         "Hénon, Chaos modulated",
         &[("system", Choice("Hénon")), ("chaos", Number(0.5))],
@@ -589,10 +589,10 @@ const CHAOTIC_SOURCE: &[Case] = &[
 ];
 
 /// Wavetable's cases: Position between two waves, at the last one with the
-/// keys on its handle, and moved by an LFO, whose wave now is dashed.
+/// keys on its knob, and moved by an LFO, whose wave now is dashed.
 const WAVETABLE: &[Case] = &[
     Case::of("Position 0.5, between two waves", &[("position", Number(0.5))]),
-    Case::of("Position 1, focused", &[("position", Number(1.0))]).focused("position"),
+    Case::of("Position 1, the knob focused", &[("position", Number(1.0))]).control("position"),
     Case::of("Position moved by an LFO", &[("position", Number(0.5))]).assigned("position"),
 ];
 
@@ -975,9 +975,9 @@ const VOICE_SPREAD: &[Case] = &[
     )
     .of_voices(4.0),
     Case::of("4 voices, Random", &[("amount", Number(0.007))]).of_voices(4.0),
-    Case::of("Handle focused", &[("amount", Number(0.007))])
+    Case::of("Amount focused", &[("amount", Number(0.007))])
         .of_voices(4.0)
-        .focused("amount"),
+        .control("amount"),
     Case::of("16 voices, Even", &[("mode", Choice("Even")), ("amount", Number(0.01))]).of_voices(16.0),
     Case::of("16 voices, Random", &[("amount", Number(0.01))]).of_voices(16.0),
 ];
@@ -1062,9 +1062,9 @@ const STRING_SECTION: &[Case] = &[
     .driven(),
 ];
 
-/// The hi-hat closed, half open, and open: at rest, where the knob is the foot
-/// and its handle shows, and struck while it rings, the knob still the foot.
-/// Last, a cable in Pedal at half, which hides the handle.
+/// The hi-hat closed, half open, and open: at rest, where the knob is the foot,
+/// and struck while it rings, the knob still the foot.
+/// Last, a cable in Pedal at half, which takes the foot from the knob.
 const CYMBAL: &[Case] = &[
     Case::of("At rest: closed", &[("pedal", Number(1.0))]),
     Case::of("At rest: halfway", &[("pedal", Number(0.5))]),
@@ -1091,11 +1091,11 @@ const PLUCKED_STRING: &[Case] = &[
     Case::of("Plucked: the body alone", &[("body", Number(1.0))]).driven(),
 ];
 
-/// Counter with one cell in its second row, so the handle at the row's end
-/// is lifted off the cells above it (module-faces.md, Counting steps).
+/// Counter with one cell in its second row, so the rows and the
+/// row of words share the well (module-faces.md, Counting steps).
 const COUNTER: &[Case] = &[Case::of("17 steps: a second row", &[("steps", Number(17.0))]).driven()];
 
-/// Clock Divide at its most cells, with the lifted handle at the last one.
+/// Clock Divide at its most cells.
 const DIVIDE: &[Case] = &[Case::of("Divide 64", &[("division", Number(64.0))]).driven()];
 
 /// Melody Chain as a player meets it: in a seven-note scale, not the module
@@ -1150,10 +1150,9 @@ const HOLD: &[Case] = &[
     )
     .control("note"),
     Case::of(
-        "Scaled, 3 times, the handle hovered",
+        "Scaled, 3 times",
         &[("length_mode", Choice("Scaled")), ("factor", Number(3.0))],
-    )
-    .hovered("factor"),
+    ),
     Case::of(
         "Notes, 1/8 at 90 BPM, an LFO on Note",
         &[("length_mode", Choice("Notes")), ("note", Choice("1/8"))],
@@ -1188,9 +1187,8 @@ const AUDIO_OUT: &[Case] = &[
         .zoomed(2.0),
 ];
 
-/// Scale's cases: its handle near 0 and at both ends, then with an
-/// output past the end, whose arrow keeps clear of the handle, and off it
-/// (module-faces.md, The number line's handles).
+/// Scale's cases: Offset near 0 and at both ends, then with an output past
+/// the end, and inside it (module-faces.md, The number line).
 const SCALE: &[Case] = &[
     Case::of("Offset 0.1", &[("offset", Number(0.1))]),
     Case::of("Offset \u{2212}1", &[("offset", Number(-1.0))]),
@@ -1216,8 +1214,8 @@ const NOISE: &[Case] = &[
 ];
 
 /// The Swept Sine's cases: each curve while it plays, a sweep down, the axis's
-/// two ends, two ends that are the same, a modulated end, a cable in Phase,
-/// and a handle with the keys (module-faces.md, The sweep face).
+/// two ends, two ends that are the same, a modulated end, and a cable in
+/// Phase (module-faces.md, The sweep face).
 const SWEPT_SINE: &[Case] = &[
     Case::of(
         "Exponential, 80 Hz to 6 kHz, playing",
@@ -1242,13 +1240,11 @@ const SWEPT_SINE: &[Case] = &[
     .driven(),
     Case::of("End modulated", &[("end", Number(2_000.0))]).assigned("end"),
     Case::of("A cable in Phase", &[]).holding("phase", 0.25),
-    Case::of("Start focused", &[]).focused("start"),
 ];
 
 /// The Ring Modulator's cases: each end of Mix and its middle, a spacing
-/// too slow to draw, a folded difference, the two ends of Frequency, a cable
-/// in Modulator, and the handle with the keys (module-faces.md, The split
-/// face).
+/// too slow to draw, a folded difference, the two ends of Frequency, and a
+/// cable in Modulator (module-faces.md, The split face).
 const RING_MODULATOR: &[Case] = &[
     Case::of("Dry", &[("mix", Number(0.0))]),
     Case::of("AM", &[("mix", Number(0.5))]),
@@ -1262,7 +1258,6 @@ const RING_MODULATOR: &[Case] = &[
     Case::of("Folded, 2 kHz", &[("frequency", Number(2_000.0))]),
     Case::of("Highest, 20 kHz", &[("frequency", Number(20_000.0))]),
     Case::of("A cable in Modulator", &[("mix", Number(0.7))]).holding("modulator", 0.5),
-    Case::of("Handle focused", &[("mix", Number(0.7))]).focused("frequency"),
 ];
 
 /// The pitch of E5, 16 semitones over middle C.
@@ -1287,10 +1282,9 @@ const KEY_TRACK: &[Case] = &[
         .zoomed(0.82),
 ];
 
-/// The Wave Shaper's cases: its two handles and its cross apart, and played, so
-/// the white part of the curve shows with them (module-faces.md, The signal
-/// form); the cross at Drive's point, with Bias's lifted handle over
-/// Drive's; Fold's many turns; and Drive and then Bias moved by an LFO,
+/// The Wave Shaper's cases: its cross off the middle, and played, so the
+/// white part of the curve shows with it (module-faces.md, The signal
+/// form); the cross on the shoulder; Fold's many turns; and Drive and then Bias moved by an LFO,
 /// played, so the white part and the cross lie on the dashed live curve.
 const SHAPER: &[Case] = &[
     Case::of(
@@ -1299,7 +1293,7 @@ const SHAPER: &[Case] = &[
     )
     .driven(),
     Case::of(
-        "The cross at Drive's point: bias \u{2212}0.3 at 0 dB",
+        "The cross on the shoulder: bias \u{2212}0.3 at 0 dB",
         &[("drive", Number(0.0)), ("bias", Number(-0.3))],
     ),
     Case::of("Driven at \u{2212}12 dBFS", &[]).driven_at(-12.0),

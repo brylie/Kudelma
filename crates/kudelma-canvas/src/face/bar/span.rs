@@ -2,8 +2,8 @@
 //! (module-faces.md, The bars of a span). Past [`MOST`] bars the boxes close
 //! up into one, filled from the left, with a tick at every fourth bar.
 
-use super::{BarLive, BarPicture, cells, place_of, radius};
-use crate::face::{FaceLayout, HandlePlace};
+use super::{BarLive, BarPicture, cells, radius};
+use crate::face::FaceLayout;
 use kudelma_style::Style;
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
@@ -46,16 +46,6 @@ fn upright(across: Rect, x: f32, width: f32, colour: Color) -> Shape {
     let x = (x - width * 0.5).clamp(across.x, (across.x + across.width - width).max(across.x));
     let line = Rect::new(Point::new(x, across.y), Size::new(width, across.height));
     Shape::new(line, 0.0, colour, Color::TRANSPARENT, 0.0)
-}
-
-/// Where the handle for the number of bars stands: at the end of the first
-/// box, half way up. Not shown past [`MOST`] bars.
-pub fn first_end(layout: &FaceLayout, bars: usize, style: &Style) -> HandlePlace {
-    let first = cells(layout, &BarPicture::span(bars), style).first().copied();
-    first
-        .filter(|_| bars <= MOST)
-        .map(|cell| place_of(layout, Point::new(cell.x + cell.width, cell.center_y())))
-        .unwrap_or_default()
 }
 
 /// The still picture: every box hollow, as a bar to come, and the ticks.

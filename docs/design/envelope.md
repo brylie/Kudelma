@@ -148,10 +148,10 @@ A modulated `mode` rounds to the nearest choice and is held inside 0 to 2. An as
 
 ## Panel
 
-- The face first, the tile's full width: the contour ([module faces](module-faces.md#the-contour-form)). Its handles move the times and the sustain level, and a white dot shows where each playing voice is. *Why no Level light:* the dots show the level, on the shape that makes it (Brylie, 2026-12-18). The face stands for the `level` display, so it can still be exposed on a sub-patch, where it draws as a light (navigator, 2026-12-19).
+- The face first, the tile's full width: the contour ([module faces](module-faces.md#the-contour-form)). The player drags the parts of its line to move the times and the sustain level, and a white dot shows where each playing voice is. *Why no Level light:* the dots show the level, on the shape that makes it (Brylie, 2026-12-18). The face stands for the `level` display, so it can still be exposed on a sub-patch, where it draws as a light (navigator, 2026-12-19).
 - The Mode list and the Loop switch stand on the face, in its title band: Mode at the top left, Loop at the top right. In AR, Loop hides and Mode stays at the left. The tile is 21 units wide and 12 tall.
 - Then the seven values, each a symbol over its number, in the order the stages run: Delay, Attack, Hold, Decay, Sustain, Release, and Curve last. *Why:* a player reads the envelope from left to right as it plays.
-- A value the mode does not use is hidden, with its handle, and the others close up ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)); the inspector says "Not used in" the mode.
+- A value the mode does not use is hidden, with its part of the line, and the others close up ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)); the inspector says "Not used in" the mode.
 
 ### The face's shape
 

@@ -302,6 +302,7 @@ static ENVELOPE_FACE: FaceSpec = FaceSpec {
         Handle::level("sustain"),
         Handle::along("release"),
     ],
+    shows: &[],
     reads: &["place"],
     mode: Some("mode"),
     draws: FaceDraw::Contour(ContourDraw {

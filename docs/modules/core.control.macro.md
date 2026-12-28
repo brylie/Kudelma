@@ -32,7 +32,7 @@ None.
 
 11 by 6 grid units.
 
-- Number line face, with handles on **Value** (`value`)
+- Number line face
 - Knob: **Value** (`value`)
 - Two-way box: **Range** (`range`)
 

@@ -1,14 +1,14 @@
 //! Tests for the voice fan's drawing (module-faces.md, The voice fan).
 
 use super::*;
-use crate::face::{Archetype, FaceView, HandlePlace, Lift};
+use crate::face::{Archetype, FaceView, WELL_PADDING};
 
-/// Voice Spread's face: 12 by 5 grid units.
+/// Voice Spread's face: 12 by 4 grid units.
 fn layout() -> FaceLayout {
     let view = FaceView {
         archetype: Archetype::Fan,
         width: 12,
-        height: 5,
+        height: 4,
         bars_below: 0,
         handles: Vec::new(),
         readout_rows: 1,
@@ -16,7 +16,7 @@ fn layout() -> FaceLayout {
         measured: false,
         name: String::new(),
     };
-    FaceLayout::new(Rect::new(Point::new(10.0, 40.0), Size::new(240.0, 100.0)), &view)
+    FaceLayout::new(Rect::new(Point::new(10.0, 40.0), Size::new(240.0, 80.0)), &view)
 }
 
 /// A fan with a dot at each of `dots`.
@@ -32,7 +32,7 @@ fn fan(dots: &[f32]) -> FanPicture {
     }
 }
 
-/// The handle, the dots, the numbers, and the readout each have a row, and
+/// The tick, the dots, the numbers, and the readout each have a row, and
 /// none meets the next.
 #[test]
 fn each_row_has_its_room() {
@@ -40,14 +40,8 @@ fn each_row_has_its_room() {
     assert!(layout.fits);
     let axis = layout.at(0.5, LEVEL).y;
     let half = DARK.faces.fan.dot * 0.5;
-    let handle = layout.handle_centre(HandlePlace {
-        x: 0.5,
-        y: LEVEL,
-        shown: true,
-        lifted: Some(Lift::Above),
-    });
-    assert!(handle.y + HANDLE_SIZE * 0.5 <= axis - half, "the handle hides no dot");
-    assert!(handle.y - HANDLE_SIZE * 0.5 >= layout.area.y);
+    let top = axis - DARK.faces.fan.tick * 0.5;
+    assert!(top >= layout.area.y + WELL_PADDING, "the tick is inside the well");
     let words = labels(&layout, &fan(&[0.5]));
     let size = crate::tile_text::LABEL_SIZE;
     let [(_, number, _), (_, readout, _), (_, span, _)] = &words[..] else {

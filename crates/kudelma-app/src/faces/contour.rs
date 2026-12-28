@@ -155,7 +155,7 @@ fn placed(points: Vec<[f32; 2]>, ends: [f32; 2]) -> Vec<[f32; 2]> {
     points.into_iter().map(|[x, y]| [x, up(y, ends)]).collect()
 }
 
-/// The face's value: its picture, its handles at the shape's corners, and
+/// The face's value: its picture, the parts of its line that a player drags, and
 /// the still part of its spoken line, the settings the mode shows in shape
 /// order. `held` is the axis's span while a handle drag is held, so the
 /// axis does not move under the pointer; `None` lays the axis out afresh
@@ -177,10 +177,11 @@ pub(crate) fn value(
     let mut parts = vec![format!("{}.", super::name(d, face, params))];
     let mut said = Vec::new();
     let mut handles = Vec::new();
-    // A stage of no length lies on its neighbour's corner, so it gives way
-    // to the stage that has length (module-faces.md, Handles that meet).
-    let mut yields = Vec::new();
-    for (place, (handle, &part)) in face.handles.iter().zip(draw.parts).enumerate() {
+    let mut lines = Vec::new();
+    for (handle, &part) in face.handles.iter().zip(draw.parts) {
+        let mut line = Vec::new();
+        contour.part(&axis, part, POINTS_PER_STAGE, &mut line);
+        lines.push(placed(line, levels.ends()));
         let Some(index) = d.param_index(handle.along) else {
             handles.push(HandlePlace::default());
             continue;
@@ -192,11 +193,7 @@ pub(crate) fn value(
             x,
             y: levels.up(y),
             shown,
-            lifted: None,
         });
-        if part != ContourPart::Sustain && params[index] <= 0.0 {
-            yields.push(place);
-        }
         // The delay and the hold are said only when they take time, so the
         // usual line stays the four stages a player knows.
         let quiet = matches!(part, ContourPart::Delay | ContourPart::Hold) && params[index] <= 0.0;
@@ -235,14 +232,9 @@ pub(crate) fn value(
     let points = placed(points, levels.ends());
     let mut next = Vec::new();
     contour.next_points(&axis, POINTS_PER_STAGE, &mut next);
-    // The level handle, which moves only up and down, is a bar.
-    let bar = face.handles.iter().position(|handle| handle.level);
-    if let Some(layout) = layout(d, face, params) {
-        kudelma_canvas::stand_apart(&mut handles, bar, &layout);
-    }
     let picture = ContourPicture {
         signal: signal(d),
-        bar,
+        parts: lines,
         live: Vec::new(),
         zero: levels.height(0.0),
         rest: draw
@@ -263,7 +255,6 @@ pub(crate) fn value(
         place.x.to_bits().hash(&mut hasher);
         place.y.to_bits().hash(&mut hasher);
         place.shown.hash(&mut hasher);
-        place.lifted.hash(&mut hasher);
     }
     levels.rest.to_bits().hash(&mut hasher);
     FaceValue {
@@ -271,7 +262,6 @@ pub(crate) fn value(
         key: hasher.finish(),
         parts,
         handles,
-        yields,
         curves: vec![FaceCurve {
             hue: None,
             name: String::new(),
@@ -282,18 +272,6 @@ pub(crate) fn value(
         picture: FacePicture::Contour(picture),
         ..FaceValue::default()
     }
-}
-
-/// Where the face's parts lie at the size its panel gives it, which says
-/// which dots would touch.
-fn layout(d: &ModuleDescriptor, face: &FaceSpec, params: &[f32]) -> Option<kudelma_canvas::FaceLayout> {
-    use kudelma_ui_core::{Point, Rect, Size};
-    let widget = d.panel.widgets.iter().find(|widget| widget.face_spec().is_some())?;
-    let (width, height) = d.widget_size(widget);
-    let side = |units: u8| f32::from(units) * kudelma_canvas::GRID;
-    let area = Rect::new(Point::ORIGIN, Size::new(side(width), side(height)));
-    let view = super::view(d, face, width, height, params);
-    Some(kudelma_canvas::FaceLayout::new(area, &view))
 }
 
 /// The signal colour of the module's first output, which the line takes.

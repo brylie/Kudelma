@@ -41,7 +41,7 @@ Many small hits, calculated as you play: maracas, shaker, and sleigh bells. A mo
 
 16 by 12 grid units.
 
-- Body face, with handles on **Size** (`size`)
+- Body face
 - Select: **Instrument** (`instrument`)
 - Number: **Seed** (`seed`)
 - Knob: **Size** (`size`)

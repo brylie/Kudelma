@@ -45,8 +45,8 @@ pub(crate) struct LiveMark {
     pub(crate) moved: bool,
 }
 
-/// The frequencies a face with several outputs marks: one for each handle
-/// shown, at its value in `params`, the values in use now. `knobs` has the
+/// The frequencies a face with several outputs marks: one for each it
+/// follows and shows, at its value in `params`, the values in use now. `knobs` has the
 /// knobs' values, and `width` is the face's width in px at 100% zoom.
 ///
 /// The outputs share these frequencies, so one mark says what a live curve
@@ -58,8 +58,7 @@ pub(crate) fn live_marks(
     sample_rate: f32,
     width: f32,
 ) -> Vec<LiveMark> {
-    let handles = face.placed_handles().filter_map(|handle| d.param_index(handle.along));
-    handles
+    d.followed(face)
         .filter(|&param| d.is_shown(param, params))
         .map(|param| {
             let used = params[param];

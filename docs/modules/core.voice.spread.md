@@ -34,9 +34,9 @@ Gives each voice its own offset from one control. On a one-voice cable it does n
 
 ## Panel
 
-12 by 8 grid units.
+12 by 7 grid units.
 
-- Voice fan face, with handles on **Amount** (`amount`)
+- Voice fan face
 - Select: **Mode** (`mode`)
 - Knob: **Amount** (`amount`)
 - Knob: **Drift** (`drift`)

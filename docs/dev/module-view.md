@@ -37,12 +37,12 @@ One picture shows the module close up, at each level of detail, with the pointer
 
 - **Text:** no word is cut, touches another word, or leaves its box. Look at the minimum and maximum cells, and at the cells whose label names the widest text. A module with knobs alone has that text only in its focused cell.
 - **Room:** no control, light, or face touches another part. Look at the close cell.
-- **Values:** a handle, dot, or hand stays inside its face at both ends of its range.
+- **Values:** a dot, line, or hand stays inside its face at both ends of its range. A reticle is cut by the well at the edge of its map.
 - **Modes:** each choice shows the controls it needs, with no empty hole.
 - **Modulation:** each range arc shows whole, and its dot sits on it.
 - **Signals:** the driven cell shows what the module does. The same words and marks must still say so with reduced motion, with increased contrast (each tile drawn with its outline), and in each colour vision.
 - **Focus:** you can tell at a glance which part has the keys.
-- **Dragging:** in each dragged cell, the handle and its twin moved together, and no unrelated parameter changed. The face's picture may follow the edited parameter: when the Delay's Time moves, its stems and the Feedback handle move with it.
+- **Dragging:** in each dragged cell, the handle and its twin moved together, and no unrelated parameter changed. The face's picture may follow the edited parameter: when the Envelope's Attack moves, the parts after it move with it. Only four faces have a handle ([which](../design/module-faces.md#which-faces-have-a-handle)), so most sheets have no such cell.
 
 ## What a picture cannot show
 

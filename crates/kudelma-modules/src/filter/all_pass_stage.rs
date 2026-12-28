@@ -8,7 +8,7 @@ use super::{svf_damping, tuned_hz};
 use crate::fade::Fading;
 use kudelma_core::signal::pitch;
 use kudelma_core::{
-    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, Module,
+    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Module,
     ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo,
     PortRange, PortSpec, ProcessContext, ResponseAxis, SignalType, Widget, param_index,
 };
@@ -132,7 +132,8 @@ pub static ALL_PASS_STAGE: ModuleDescriptor = ModuleDescriptor {
 /// (rule 28). Its level is flat, so a level curve would say nothing.
 static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::ResponseCurve,
-    handles: &[Handle::along("frequency")],
+    handles: &[],
+    shows: &["frequency"],
     reads: &["frequency"],
     mode: Some("order"),
     draws: FaceDraw::ResponseCurve {
@@ -147,7 +148,6 @@ static FACE: FaceSpec = FaceSpec {
         follows_scale: false,
         motion: None,
         ring: None,
-        stand: None,
         line: Some(spoken_line),
     },
 };

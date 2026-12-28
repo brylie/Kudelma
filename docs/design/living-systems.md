@@ -156,7 +156,7 @@ Rules:
 |---|---|---|---|
 | Seeds (`seeds`) | 2 to 16, whole | 8 | A number box on the tile. The first Seeds of 16 seeded points, so adding one keeps the others where they are. |
 | Drift (`drift`) | 0.001 to 10 Hz, logarithmic | 0.05 | How fast the seed points wander: how many new random turns each takes per second. |
-| X, Y (`x`, `y`) | -1 to 1 | 0 | Where the probe stands, with the jacks added. Knobs on the tile, and the face's handle. *Why:* a probe with nothing patched is then placed by hand, and a knob has room for a signed value with two decimals, which a number box does not. |
+| X, Y (`x`, `y`) | -1 to 1 | 0 | Where the probe stands, with the jacks added. Knobs on the tile, and the face's reticle. *Why:* a probe with nothing patched is then placed by hand, and a knob has room for a signed value with two decimals, which a number box does not. |
 | Seed (`seed`) | 1 to 65,535 | 1 | Picks the starts and the wander. In the inspector. |
 
 Rules:
@@ -171,8 +171,8 @@ Rules:
 8. **The panel** is 12 by 15: the face, 12 by 12; then Drift, Seeds, X, and Y in a row.
 9. **Face:** a state space in its [shape form](module-faces.md#the-shape-form), with a live picture: the plane, X across and Y up, both -1 to 1.
    - **The cells** at 0.6 of their strength, as they drift, each with a dot on its seed point. The other cells have no shades. *Why:* only the probe's cell means something.
-   - **The probe** is the white point, with its cell lit: Cell. A white line runs from it to the edge between the nearest two cells: Edge is its length.
-   - **The handle** is X and Y. A dashed grey line runs from it to the probe when the jacks hold the probe elsewhere, the short way around the plane.
+   - **The probe's cell** is lit: Cell. A white line runs from the probe to the edge between the nearest two cells: Edge is its length.
+   - **The reticle** is X and Y, and a drag moves both ([the look of a handle](module-faces.md#the-look-of-a-handle)). It always shows. While the jacks hold the probe elsewhere, a dashed grey line runs from the reticle to it, the short way around the plane, and a white point stands on the probe. *Why no white point where the two are the same:* the reticle marks the place, and its open middle keeps the cell in view.
    - **What wraps is cut** at the picture's side and goes on at the other side, as the plane does.
 
 ## Pendulum (MT-MOD-07)
@@ -207,7 +207,7 @@ Rules:
    - **The circle**, grey, is as far as the arms can reach.
    - **The arms** and the white bob show the pose now, hanging before the first release. The face reads Angle 1 and Angle 2, as the tip alone does not say where the elbow is.
    - **The path** is the tip's last 4 slow swings (`4 / Rate` seconds), enough for a tumble to fill the circle.
-   - **The handle** is Lift: the place on the circle the arms are let go from, with a dashed line from the pivot. It is not the bob, which moves on its own.
+   - **No handle.** The Lift knob sets where the arms are let go from.
 
 ## Attractor (MT-MOD-06)
 
@@ -270,7 +270,7 @@ Rules:
 6. **Face:** a state space in its [shape form](module-faces.md#the-shape-form), Previous across and Out up, framed 0 to 1. *Why the return map:* it is the standard picture of the logistic map (May 1976).
    - **The hump** is the map itself, `r x (1 − x)`, bright, over the grey diagonal where a value would be its own next.
    - **The staircase** is the last 32 steps: from each value level to the diagonal, then upright to the next. A settled value is one point, a cycle of 2, 4, or 8 is a closed path with that many corners on the hump, and chaos fills the square. *Why 32:* a cycle of 8 comes round four times.
-   - **The handle** is a bar on the hump's top, for Chaos: pull it up and the hump grows, and the steps start to split. The top is `r / 4` high.
+   - **No handle.** The Chaos knob sets the hump's height: turn it up and the hump grows, and the steps start to split. The top is `r / 4` high.
    - **Start** has no mark on the picture. It shows only at a reset.
 
 ## Escape-Time Fractal (MT-MOD-12)
@@ -294,7 +294,7 @@ Rules:
 | Julia X, Julia Y (`julia_x`, `julia_y`) | -2 to 2 | -0.8, 0.156 | The fixed `c` of Own c. Shown only for Own c (ADR-0030), in the inspector. |
 | Limit (`limit`) | 8 to 256, whole | 64 | The most steps an orbit takes. A number box on the tile. |
 | Rate (`rate`) | 1 to 2,000 steps per second, logarithmic | 200 | At the default an orbit of 64 steps lasts about a third of a second, so a moving point gives a new Count several times a second. Slow rates make each orbit an audible walk. |
-| X, Y (`x`, `y`) | -1 to 1 | 0 | Where the point is in the view, with the jacks added. Knobs on the tile, as on [Drifting Cells](#drifting-cells-mt-mod-09), and the face's handle. *Why:* a point with nothing patched is then placed by hand, and a drag moves the point and not the view. |
+| X, Y (`x`, `y`) | -1 to 1 | 0.44, 0.10 | Where the point is in the view, with the jacks added. Knobs on the tile, as on [Drifting Cells](#drifting-cells-mt-mod-09), and the face's reticle. *Why:* a point with nothing patched is then placed by hand, and a drag moves the point and not the view. *Why this start:* it is on the edge of the set, where the orbit stays for a while and then escapes, so all four outputs do something. In the middle of the view the orbit never escapes, so Escape never fires and Count stays 1. A patch from before this start keeps its place ([patch upgrades](patch-upgrades.md)). |
 
 Rules:
 
@@ -307,10 +307,10 @@ Rules:
 7. **Exact:** only `+`, `-`, and `*` on the orbit, so the reference compares at tolerance 0.
 8. **Face:** a state space in its [shape form](module-faces.md#the-shape-form), with a live picture over an image.
    - **The image** is the set in the view, `middle + centre` plus and minus `2 / zoom` each way: near black inside, and outside brighter the longer a point's orbit stays, by the root of its share of Limit. *Why the root:* most points escape within a few steps and would all look dark.
-   - **The orbit** is its last 32 places as dots, and the white point is where it is now. The older dots go from 0.3 of the way from grey to white (`faces.state.orbit_near`) down to grey. *Why:* an orbit that goes round a few places would else show each of them as white, and white alone means now. A place outside the view is not drawn.
-   - **The handle** is X and Y. A dashed grey line runs from it to a grey dot when the jacks hold the point elsewhere.
+   - **The orbit's first eight steps** from the point are joined, and stand still while the orbit plays them. The white point is where the orbit is now, and it goes on with no line. No older places are drawn ([The fractal's picture](module-faces.md#the-fractals-picture)). *Why:* 32 loose dots over the image hide it, and do not say in which order the orbit visits them. A place outside the view is not drawn.
+   - **The reticle** is X and Y, and a drag moves both. It always shows. While the jacks hold the point elsewhere, a dashed grey line runs from the reticle to a grey dot there, and the joined steps start at the dot.
    - **Modulation** of Zoom, Centre, or Set moves the point and its orbit over the image, which stays at the settings.
-   - **The words** name the point and say "Inside the set, Count 1" or "Outside the set, Count 0.03", as far as Limit tells.
+   - **The words** name the point and say how long its orbit stays, as far as Limit tells: "Stays 28 of 64 steps" or "Never leaves". The reticle's hover text says it too.
 
 ## At audio rate
 

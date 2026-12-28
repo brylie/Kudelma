@@ -364,7 +364,7 @@ impl Style {
         mix(stops[from], stops[from + 1], at - from as f32)
     }
 
-    /// An older dot of an orbit over an image, from grey (0) to the newest
+    /// A step of an orbit over an image, from grey (0) to the first
     /// of them (1), which stays dimmer than the white of the point now.
     pub fn orbit(&self, age: f32) -> Color {
         mix(

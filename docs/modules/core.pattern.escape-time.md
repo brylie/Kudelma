@@ -39,8 +39,8 @@ Moves a point over the Mandelbrot set or a Julia set and steps its orbit. Gives 
 | **Julia Y** (`julia_y`) | -2 to 2 | 0.156 | The number a Julia orbit adds each step, down and up. |
 | **Limit** (`limit`) | 8 to 256, whole numbers | 64 | The most steps an orbit takes. An orbit that has not escaped by then counts as inside the set, and a new one starts. |
 | **Rate** (`rate`) | 1 to 2000 Hz, logarithmic | 200 Hz | How many steps the orbit takes per second. At the default an orbit of 64 steps takes about a third of a second. |
-| **X** (`x`) | -1 to 1 | 0 | Where the point is in the view, left and right. The X jack adds to it. |
-| **Y** (`y`) | -1 to 1 | 0 | Where the point is in the view, down and up. The Y jack adds to it. |
+| **X** (`x`) | -1 to 1 | 0.44 | Where the point is in the view, left and right. The X jack adds to it. |
+| **Y** (`y`) | -1 to 1 | 0.1 | Where the point is in the view, down and up. The Y jack adds to it. |
 
 ## Panel
 

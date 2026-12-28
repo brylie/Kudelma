@@ -4,9 +4,9 @@
 use super::cycle::{CycleStart, FIRED, fired_light, trigger_port};
 use super::ring_face;
 use kudelma_core::{
-    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceSpec, Handle, Module, ModuleDescriptor,
-    ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, RingForm, SignalType,
-    Widget, input_index, output_index, param_index,
+    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceSpec, Module, ModuleDescriptor, ModuleRole,
+    Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, RingForm, SignalType, Widget,
+    input_index, output_index, param_index,
 };
 use kudelma_dsp::phase::{fraction, wrap};
 
@@ -145,12 +145,11 @@ pub static SPLIT: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// Phase Split's face: the phase input round one ring of parts, with a
-/// handle for Parts at the end of the first.
+/// Phase Split's face: the phase input round one ring of parts.
 static SPLIT_FACE: FaceSpec = FaceSpec {
     reads: &["parts_now"],
     ..ring_face(
-        &[Handle::along("parts")],
+        &["parts"],
         RingForm::Split {
             input: "phase",
             parts_now: "parts_now",

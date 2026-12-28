@@ -211,5 +211,23 @@ pub fn escape_after(set: Set, point: (f64, f64), limit: u32) -> Option<u32> {
     (0..limit).find(|_| orbit.step())
 }
 
+/// Where the orbit of `point` goes after `point` itself, step by step, up to
+/// and with the step that escapes: for a picture of how it moves. The first step
+/// of a Mandelbrot orbit lands on the point, so it is not among them. It takes
+/// the same steps as [`EscapeTime`].
+#[inline]
+pub fn first_steps(set: Set, point: (f64, f64)) -> impl Iterator<Item = (f64, f64)> {
+    let mut orbit = EscapeTime::new();
+    orbit.start(set, point);
+    let mut is_out = set == Set::Mandelbrot && orbit.step();
+    std::iter::from_fn(move || {
+        if is_out {
+            return None;
+        }
+        is_out = orbit.step();
+        Some(orbit.z)
+    })
+}
+
 #[cfg(test)]
 mod tests;

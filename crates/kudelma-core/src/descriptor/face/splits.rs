@@ -20,14 +20,14 @@ pub struct SplitsDraw {
 
 impl SplitsDraw {
     /// The registry's rules for a split picture on `d`'s panel: an output of
-    /// `d`, one handle with one axis for the control it runs along, and its
-    /// own kind (module-faces.md, The split picture).
+    /// `d`, no handles, the one control it runs along among what it shows, and
+    /// its own kind (module-faces.md, The split picture).
     pub(crate) fn check(&self, d: &crate::ModuleDescriptor, face: &crate::FaceSpec) -> Result<(), String> {
         if !d.outputs.iter().any(|p| p.name == self.output) {
             return Err(format!("a split picture draws `{}`: no such output", self.output));
         }
-        if face.handles.len() != 1 || face.handle_params().count() != 1 || face.handles[0].level {
-            return Err("a split picture has one handle, along the control it runs over".to_string());
+        if !face.handles.is_empty() || face.shows.len() != 1 {
+            return Err("a split picture has no handles, and shows the one control it runs over".to_string());
         }
         if face.kind != crate::FaceKind::Splits {
             return Err("a split picture is of the split picture kind".to_string());

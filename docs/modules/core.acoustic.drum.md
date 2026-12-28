@@ -45,7 +45,7 @@ A struck skin, calculated as you play: tom, bass drum, snare drum, and the kick 
 
 19 by 12 grid units.
 
-- Body face, with handles on **Position** (`position`)
+- Body face
 - Select: **Instrument** (`instrument`)
 - Knob: **Snares** (`snares`)
 - Knob: **Snare tension** (`snare_tension`)

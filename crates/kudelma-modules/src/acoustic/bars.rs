@@ -7,9 +7,8 @@
 use kudelma_core::signal::{EdgeDetector, pitch};
 use kudelma_core::{
     BodyShape, BodyTone, BodyTones, BodyWords, Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec,
-    FaceDraw, FaceKind, FaceSpec, Handle, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, StruckBar, UnderBar, Widget,
-    param_index,
+    FaceDraw, FaceKind, FaceSpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec,
+    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, StruckBar, UnderBar, Widget, param_index,
 };
 use kudelma_dsp::solids::{Instrument, Settings, Solid};
 
@@ -126,7 +125,8 @@ fn bell_body(params: &[f32]) -> BodyShape {
 /// Face).
 static BAR_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Body,
-    handles: &[Handle::along("position")],
+    handles: &[],
+    shows: &["position"],
     reads: &["swing", "rings"],
     mode: Some("instrument"),
     draws: FaceDraw::Body {
@@ -160,11 +160,11 @@ fn bell_tones(params: &[f32]) -> Vec<BodyTone> {
 }
 
 /// What rings, its tones, and how fast they beat. A bell is struck in one
-/// place, so its one handle is Beats, on the line of its beat
-/// (bars-and-bells.md, Face; module-faces.md, The bells form).
+/// place, so it has no handle (bars-and-bells.md, Face; module-faces.md, The bells form).
 static BELL_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Body,
-    handles: &[Handle::along("beats")],
+    handles: &[],
+    shows: &["beats"],
     reads: &["swing", "rings"],
     mode: Some("instrument"),
     draws: FaceDraw::Body {

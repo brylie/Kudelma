@@ -45,7 +45,7 @@ A sine, triangle, saw, or pulse wave at the pitch, clean on high notes too. Unis
 
 11 by 15 grid units.
 
-- Waveform face, with handles on **Width** (`width`)
+- Waveform face
 - Select: **Shape** (`shape`)
 - Number: **Unison** (`unison`)
 - Knob: **Width** (`width`)

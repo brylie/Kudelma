@@ -62,18 +62,18 @@ pub(super) const SLOPE: &[Case] = &[
     Case::of("An LFO on Threshold", &[]).assigned("threshold"),
 ];
 
-/// The Envelope's modes, a loop, and its handles stacked at the extreme:
-/// every stage before the release as short as it goes and a 10 s
-/// release, so five handles meet at the left edge. A later stage's dot hangs
-/// under the corner it shares (module-faces.md, The contour form, Handles
-/// that meet).
+/// The Envelope's modes, a loop with the pointer on its repeats, and its parts
+/// at their shortest: every stage before the release as short as it goes and a
+/// 10 s release, so they all meet at the left edge, and the keys on one of no
+/// length (module-faces.md, The contour form).
 pub(super) const ENVELOPE: &[Case] = &[
     Case::of("Mode AD", &[("mode", Choice("AD"))]),
     Case::of("Mode AR", &[("mode", Choice("AR"))]),
     Case::of("Looping ADSR", &[("loop", Choice("On"))]),
+    Case::of("Looping ADSR, the sustain hovered", &[("loop", Choice("On"))]).hovered("sustain"),
     Case::of("Delay and hold", &[("delay", Number(0.1)), ("hold", Number(0.1))]),
     Case::of(
-        "Stacked: every stage short, release 10 s",
+        "Every stage short, release 10 s",
         &[
             ("delay", Number(0.0)),
             ("attack", Number(0.0005)),
@@ -83,7 +83,7 @@ pub(super) const ENVELOPE: &[Case] = &[
         ],
     ),
     Case::of(
-        "Stacked, the decay hovered",
+        "Every stage short, the decay hovered",
         &[
             ("delay", Number(0.0)),
             ("attack", Number(0.0005)),
@@ -93,8 +93,8 @@ pub(super) const ENVELOPE: &[Case] = &[
         ],
     )
     .hovered("decay"),
-    Case::of("Hold 0 ms, hovered under the attack", &[("hold", Number(0.0))]).hovered("hold"),
-    Case::of("Hold 200 ms, back on its corner", &[("hold", Number(0.2))]),
+    Case::of("Hold 0 ms, with the keys", &[("hold", Number(0.0))]).focused("hold"),
+    Case::of("Hold 200 ms", &[("hold", Number(0.2))]),
     Case::of(
         "Attack and decay as short as they go",
         &[("attack", Number(0.0005)), ("decay", Number(0.0005))],

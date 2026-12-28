@@ -5,9 +5,7 @@ use super::{Direction, STRUM, STRUM_STREAMS, Strum, order_chord, start_delay};
 use crate::fx::time_text::time_text;
 use crate::note::picture::{EXAMPLE_CHORD, EXAMPLE_VELOCITY, example};
 use crate::rand::seed_from;
-use kudelma_core::{
-    FaceDraw, FaceKind, FaceSpec, Handle, NoteBar, NotePicture, NotePlace, NoteWords, NotesDraw, NotesInput,
-};
+use kudelma_core::{FaceDraw, FaceKind, FaceSpec, NoteBar, NotePicture, NotePlace, NoteWords, NotesDraw, NotesInput};
 
 /// The first chord after a reset: Alternate goes up, and Random takes its
 /// first order from Seed. The keys stay down for the whole span, which holds
@@ -33,7 +31,7 @@ pub fn strum_picture(input: &NotesInput<'_>) -> NotePicture {
         velocity: EXAMPLE_VELOCITY,
     };
     NotePicture {
-        handle: Some(NotePlace {
+        setting: Some(NotePlace {
             at: start_delay(time, 1, input.sample_rate),
             pitch: EXAMPLE_CHORD[chord[1]],
         }),
@@ -68,20 +66,18 @@ fn strum_words(input: &NotesInput<'_>, picture: &NotePicture) -> NoteWords {
     }
 }
 
-/// Strum's face: its example chord, and Time at the start of the second
-/// note.
+/// Strum's face: its example chord.
 pub(super) static STRUM_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Notes,
-    handles: &[Handle::along("time")],
+    handles: &[],
+    shows: &["time"],
     reads: &[],
     mode: Some("direction"),
     draws: FaceDraw::Notes(NotesDraw {
         picture: strum_picture,
         words: strum_words,
-        choice_place: None,
         own_scale: None,
         rows: false,
         readout: 0,
-        lifted: false,
     }),
 };

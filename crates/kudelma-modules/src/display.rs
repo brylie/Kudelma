@@ -214,6 +214,7 @@ impl Module for PassTwo {
 static SPECTRUM_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::ResponseCurve,
     handles: &[],
+    shows: &[],
     reads: &[],
     mode: None,
     draws: FaceDraw::Measured { output: "out" },

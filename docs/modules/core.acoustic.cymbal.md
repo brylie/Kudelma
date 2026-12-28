@@ -41,7 +41,7 @@ Thin metal plates that are struck, calculated as you play: a hi-hat that a pedal
 
 15 by 12 grid units.
 
-- Body face, with handles on **Pedal** (`pedal`)
+- Body face
 - Select: **Instrument** (`instrument`)
 - Number: **Seed** (`seed`)
 - Knob: **Position** (`position`)

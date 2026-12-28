@@ -3,29 +3,23 @@
 
 use super::{Drive, mode_of, shape_preview};
 use crate::distort::reach::REACH;
-use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, SignalForm, TransferDraw, TransferForm};
+use kudelma_core::{FaceDraw, FaceKind, FaceSpec, SignalForm, TransferDraw, TransferForm};
 use kudelma_dsp::shaper::match_table::DRIVE_MODES;
-
-/// Where across the plot Drive's handle stands: on the shoulder of the
-/// usual curves. Its place across stays, so it moves up and down with the
-/// curve.
-const SHOULDER: f32 = 0.3;
 
 /// The face.
 pub(super) static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Transfer,
-    handles: &[Handle::level("drive")],
+    handles: &[],
+    shows: &["drive"],
     reads: &[REACH],
     mode: Some("mode"),
     draws: FaceDraw::Transfer(TransferDraw {
         curve,
-        places: |params, _| [SHOULDER, curve(params, SHOULDER)],
         range: [-1.0, 1.0],
         band: 0,
         form: TransferForm::Signal(SignalForm {
             reach: REACH,
             centre: None,
-            lifted: None,
             words,
         }),
     }),

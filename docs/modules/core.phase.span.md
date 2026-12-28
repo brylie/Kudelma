@@ -37,7 +37,7 @@ A phase that runs across a number of bars, again and again from bar 1, or once f
 
 13 by 7 grid units.
 
-- Bar face, with handles on **Bars** (`bars`)
+- Bar face
 - Two-way box: **Mode** (`mode`)
 - Number: **Bars** (`bars`)
 - Light: **Fired** (`fired`): Flashes at the start of each span or run.

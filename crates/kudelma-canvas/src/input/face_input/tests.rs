@@ -145,11 +145,12 @@ fn set(events: &[CanvasEvent]) -> Vec<(usize, f32)> {
         .collect()
 }
 
+use crate::face::handle::tests::centre;
+
 const MIDDLE: HandlePlace = HandlePlace {
     x: 0.5,
     y: 0.5,
     shown: true,
-    lifted: None,
 };
 
 /// The face is one focus stop, before the controls, in Tab order
@@ -361,7 +362,7 @@ fn a_drag_on_a_handle_moves_its_twins_and_not_the_tile() {
     let canvas = CanvasModel::new(&scene, &selected).values(&values);
     let module = scene.module(1).unwrap();
     let layout = crate::face::FaceLayout::curve(module.widget_bounds(0).unwrap(), 1);
-    let centre = layout.handle_centre(MIDDLE);
+    let centre = centre(&layout, MIDDLE);
     let mut state = CanvasInput::default();
     let now = Instant::now();
     let to_screen = |state: &CanvasInput, world: Point| state.camera.to_screen(world);
@@ -450,7 +451,6 @@ fn rings_inside(archetype: crate::face::Archetype) {
                     x: 0.0,
                     y: 0.0,
                     shown: true,
-                    lifted: None,
                 },
                 true,
             ),
@@ -459,7 +459,6 @@ fn rings_inside(archetype: crate::face::Archetype) {
                     x: 1.0,
                     y: 1.0,
                     shown: true,
-                    lifted: None,
                 },
                 true,
             ),
@@ -527,7 +526,7 @@ fn a_click_then_an_arrow_moves_a_lone_handle() {
     let module = scene.module(1).unwrap();
     let layout = crate::face::FaceLayout::curve(module.widget_bounds(0).unwrap(), 1);
     let mut state = CanvasInput::default();
-    let at = state.camera.to_screen(layout.handle_centre(MIDDLE));
+    let at = state.camera.to_screen(centre(&layout, MIDDLE));
     let now = Instant::now();
     drive(&canvas, &mut state, &Event::Pointer(PointerEvent::Moved), at, now);
     drive(
@@ -565,13 +564,11 @@ fn a_double_click_is_two_presses_on_one_handle() {
             x: 0.2,
             y: 0.5,
             shown: true,
-            lifted: None,
         },
         HandlePlace {
             x: 0.8,
             y: 0.5,
             shown: true,
-            lifted: None,
         },
     ];
     let scene = Scene::new(vec![face_module(vec![handle(1, None), handle(2, Some(3))])], Vec::new());
@@ -583,7 +580,7 @@ fn a_double_click_is_two_presses_on_one_handle() {
     let mut state = CanvasInput::default();
     let now = Instant::now();
     let press = |state: &mut CanvasInput, place: HandlePlace| {
-        let at = state.camera.to_screen(layout.handle_centre(place));
+        let at = state.camera.to_screen(centre(&layout, place));
         drive(&canvas, state, &Event::Pointer(PointerEvent::Moved), at, now);
         let mut events = drive(
             &canvas,
@@ -629,7 +626,7 @@ fn a_handle_at_reduced_takes_no_press() {
     let values = values(&[MIDDLE]);
     let canvas = CanvasModel::new(&scene, &none).values(&values);
     let layout = crate::face::FaceLayout::curve(scene.module(1).unwrap().widget_bounds(0).unwrap(), 1);
-    let centre = layout.handle_centre(MIDDLE);
+    let centre = centre(&layout, MIDDLE);
     let mut state = CanvasInput::default();
     assert!(matches!(canvas.hit(&state, centre), Hit::Handle { .. }), "at Full");
     let zooms = DARK.detail_zooms();
@@ -649,7 +646,7 @@ fn a_press_on_a_handle_shows_no_ring() {
     let canvas = CanvasModel::new(&scene, &selected).values(&values);
     let layout = crate::face::FaceLayout::curve(scene.module(1).unwrap().widget_bounds(0).unwrap(), 1);
     let mut state = CanvasInput::default();
-    let at = state.camera.to_screen(layout.handle_centre(MIDDLE));
+    let at = state.camera.to_screen(centre(&layout, MIDDLE));
     let now = Instant::now();
     drive(&canvas, &mut state, &Event::Pointer(PointerEvent::Moved), at, now);
     drive(
@@ -691,7 +688,6 @@ fn a_readouts_number_keeps_its_place() {
         x: 0.5,
         y: 0.5,
         shown: true,
-        lifted: None,
     };
     let painted = |cutoff: &str| {
         let mut values = values(&[place]);
@@ -1173,7 +1169,6 @@ fn a_held_ring_reading_waits_for_the_tick_and_moves_no_draw_key() {
                 outer: Some(outer),
                 ..crate::face::phase_ring::RingLive::default()
             },
-            Vec::new(),
         );
     };
     read(&mut values, 0.1);
@@ -1272,7 +1267,6 @@ fn a_ring_with_more_than_one_voice_says_voice_1() {
                 outer: Some(0.3),
                 ..crate::face::phase_ring::RingLive::default()
             },
-            Vec::new(),
         );
         let canvas = CanvasModel::new(&scene, &selected).values(&values);
         let mut recorder = Recorder::default();
@@ -1485,7 +1479,7 @@ fn a_drag_with_the_shortcut_key_on_a_handle_exposes_its_twins() {
         let module = scene.module(1).unwrap();
         let layout = crate::face::FaceLayout::curve(module.widget_bounds(0).unwrap(), 1);
         let mut state = CanvasInput::default();
-        let at = state.camera.to_screen(layout.handle_centre(MIDDLE));
+        let at = state.camera.to_screen(centre(&layout, MIDDLE));
         let away = Point::new(at.x + 60.0, at.y - 30.0);
         let now = Instant::now();
         let mut events = drive(
@@ -1601,56 +1595,6 @@ fn a_hovered_handle_is_named_and_drawn_on_top() {
         handle: 1,
     });
     assert_eq!(drawn(&state), 1, "the hovered handle, on top");
-}
-
-/// A handle a mode hides hands its focus, and its grab, to its alternate,
-/// the handle that takes its place (module-faces.md, The taps face, The
-/// handles).
-#[test]
-fn a_hidden_handle_hands_its_focus_and_grab_to_its_alternate() {
-    let selected = BTreeSet::from([1]);
-    let values = values(&[MIDDLE, MIDDLE]);
-    let now = Instant::now();
-    let pair = || {
-        vec![
-            HandleView {
-                alternate: Some(1),
-                ..handle(1, None)
-            },
-            HandleView {
-                alternate: Some(0),
-                ..handle(2, None)
-            },
-        ]
-    };
-    let mut first = face_module(pair());
-    first.panel.widgets[2].hidden = true;
-    let scene = Scene::new(vec![first], Vec::new());
-    let canvas = CanvasModel::new(&scene, &selected).values(&values);
-    let mut state = CanvasInput {
-        focus: FocusState::at(1, 0, true, FocusMode::Browse),
-        ..CanvasInput::default()
-    };
-    let press = |canvas: &CanvasModel<'_>, state: &mut CanvasInput, k| {
-        drive(canvas, state, &key(k, Modifiers::NONE, None, false), Point::ORIGIN, now)
-    };
-    use super::super::focus::FaceFocus;
-    // A face with one shown handle has no inside; a press on the handle
-    // gives it the keys.
-    state.focus.set_face_handle(Some(FaceFocus { handle: 0, grab: true }));
-    press(&canvas, &mut state, Key::Character('q'));
-    assert_eq!(state.focus.face_handle(), Some(FaceFocus { handle: 0, grab: true }));
-    // The mode swaps them: the first's twin hides, the second's shows.
-    let mut second = face_module(pair());
-    second.panel.widgets[1].hidden = true;
-    let scene = Scene::new(vec![second], Vec::new());
-    let canvas = CanvasModel::new(&scene, &selected).values(&values);
-    press(&canvas, &mut state, Key::Character('q'));
-    assert_eq!(
-        state.focus.face_handle(),
-        Some(FaceFocus { handle: 1, grab: true }),
-        "the alternate, still grabbed"
-    );
 }
 
 /// A face a mode hides shows no handle, though its twin's knob still shows,
@@ -1970,7 +1914,7 @@ fn a_taps_face_with_two_shown_handles_shows_its_readouts_at_rest() {
         handles: vec![hidden, MIDDLE, MIDDLE],
         ..crate::face::FaceValue::default()
     };
-    let widest = |a| crate::face::axis(face, &value, a).map(|axis| axis.widest.as_str());
+    let widest = |a| crate::face::widest_readout(face, &value, a);
     assert_eq!(
         (widest(0), widest(1), widest(2)),
         (Some("1/8 dotted"), Some("100%"), None)
@@ -2032,41 +1976,5 @@ fn a_handles_hover_text_says_its_readout() {
 
 mod handle_look;
 mod level_handles;
-mod shared_axis;
 mod standing;
-mod sweep_handles;
 mod thicker_curve;
-mod track_handles;
-
-/// Of two handles in one place, the later takes a press, unless it gives
-/// way, as an envelope's hold of no length does on the attack's peak. Where
-/// both give way, the later still takes it, so no handle is dead
-/// (module-faces.md, Handles that overlap).
-#[test]
-fn a_handle_that_gives_way_loses_a_tie() {
-    let scene = Scene::new(vec![face_module(vec![handle(1, None), handle(2, None)])], Vec::new());
-    let selected = BTreeSet::from([1]);
-    let picked = |yields: &[usize]| {
-        let mut values = PanelValues::new();
-        values.set(
-            1,
-            0,
-            WidgetValue {
-                face: Some(FaceValue {
-                    handles: vec![MIDDLE, MIDDLE],
-                    yields: yields.to_vec(),
-                    ..FaceValue::default()
-                }),
-                ..WidgetValue::default()
-            },
-        );
-        let canvas = CanvasModel::new(&scene, &selected).values(&values);
-        let (_, layout, value) = canvas.face_parts(1, 0).expect("the face");
-        let at = layout.handle_centre(value.handles[0]);
-        canvas.handle_at(1, at).map(|(_, handle)| handle)
-    };
-    assert_eq!(picked(&[]), Some(1), "a plain tie");
-    assert_eq!(picked(&[1]), Some(0), "the later gives way");
-    assert_eq!(picked(&[0]), Some(1), "the earlier gives way");
-    assert_eq!(picked(&[0, 1]), Some(1), "both give way");
-}

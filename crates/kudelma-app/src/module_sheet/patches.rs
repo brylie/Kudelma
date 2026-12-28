@@ -124,21 +124,16 @@ pub(super) fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -
     Ok(patch)
 }
 
-/// Where a face's handle is, in world coordinates, as it is drawn at the
-/// Full step; `None` when the widget is no face or the handle is not on it.
+/// Where a press takes a face's handle, in world coordinates, as it is drawn at
+/// the Full step; `None` when the widget is no face, or no press can take the
+/// handle, as an Envelope's part of no length.
 pub(super) fn handle_point(app: &App, widget: usize, handle: usize) -> Option<Point> {
     let module = app.session.scene.module(MODULE)?;
     let face = module.panel.widgets.get(widget)?.face()?;
     let bounds = module.widget_bounds(widget)?;
-    let place = *app
-        .session
-        .values
-        .get(MODULE, widget)?
-        .face
-        .as_ref()?
-        .handles
-        .get(handle)?;
-    Some(FaceLayout::new(bounds, face).handle_centre(place))
+    let value = app.session.values.get(MODULE, widget)?.face.as_ref()?;
+    let grip = kudelma_canvas::Grip::of(&FaceLayout::new(bounds, face), value, handle)?;
+    grip.takes_press().then(|| grip.centre())
 }
 
 /// A place in face `widget`'s picture on none of its handles: the corner of its
@@ -152,9 +147,9 @@ pub(super) fn clear_point(app: &App, widget: usize) -> Option<Point> {
     let corners = [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)]
         .map(|(x, y)| Point::new(inside.x + inside.width * x, inside.y + inside.height * y));
     let away = |corner: &Point| {
-        let handles = value.handles.iter().filter(|place| place.shown);
-        handles
-            .map(|&place| layout.handle_centre(place).distance(*corner))
+        let grips = (0..value.handles.len()).filter_map(|handle| kudelma_canvas::Grip::of(&layout, value, handle));
+        grips
+            .map(|grip| grip.centre().distance(*corner))
             .fold(f32::MAX, f32::min)
     };
     corners.into_iter().max_by(|a, b| away(a).total_cmp(&away(b)))

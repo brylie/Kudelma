@@ -4,12 +4,13 @@
 
 use crate::PanelValues;
 use crate::face::handle;
-use crate::face::phase_ring::{self, RingLive};
-use crate::face::{FaceLayout, FaceValue, FaceView, HandlePlace};
+use crate::face::phase_ring::RingLive;
+use crate::face::{FaceLayout, FaceValue, FaceView, Grip};
 use crate::input::curve_input::{CurveDrag, CurvePart};
+use crate::input::focus::FaceFocus;
 use crate::input::{CanvasInput, CanvasModel, Detail, Interaction};
-use crate::scene::Hit;
 use crate::scene::WidgetViewKind;
+use crate::scene::{Hit, ModuleView};
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::Vector;
 
@@ -120,19 +121,15 @@ impl CanvasModel<'_> {
             || self.pointed_picture(state) == Some(at)
     }
 
-    /// The white mark of the face `at` while its filter sings. It hides while
-    /// the handles show: near full Resonance they stand on the same spot, and
-    /// the readout says it too (module-faces.md, Where a filter starts to
-    /// sing).
+    /// The white mark of the face `at` while its filter sings (module-faces.md,
+    /// Where a filter starts to sing).
     pub(in crate::input) fn singing_mark(
         &self,
-        state: &CanvasInput,
         at: (u32, usize),
         (face, layout, value): (&FaceView, &FaceLayout, &FaceValue),
         full: bool,
     ) -> Vec<Shape> {
-        let singing = self.values.filter(|values| values.is_singing(at.0, at.1));
-        let Some(values) = singing.filter(|_| !self.shows_points(state, at)) else {
+        let Some(values) = self.values.filter(|values| values.is_singing(at.0, at.1)) else {
             return Vec::new();
         };
         let live = values
@@ -163,33 +160,87 @@ impl CanvasModel<'_> {
         })
     }
 
-    /// The handles of the face `at`, while a player is in its picture: each
-    /// small and plain, and over them the lit one, large and in the value
-    /// colour, with its glow while the pointer can take it or holds it.
+    /// The controls of `module` that the lit part of a line, or the lit
+    /// reticle, moves: their values are in the value colour with it, so the eye
+    /// finds the number (module-faces.md, The look of a handle). None for a
+    /// dot, whose values the face reads out.
+    pub(in crate::input) fn lit_controls(&self, state: &CanvasInput, module: &ModuleView) -> Vec<usize> {
+        let widgets = module.panel.widgets.iter().enumerate();
+        let faces = widgets.filter(|(_, view)| view.face().is_some_and(|face| !face.handles.is_empty()));
+        faces
+            .filter_map(|(widget, _)| {
+                let (_, layout, value) = self.face_parts(module.id, widget)?;
+                let handle = self.lit_handle(state, (module.id, widget), value)?;
+                let grip = Grip::of(&layout, value, handle)?;
+                (!matches!(grip, Grip::Dot(_))).then(|| self.handle_twins(module.id, widget, handle))
+            })
+            .flatten()
+            .collect()
+    }
+
+    /// The boxes of the controls that [`CanvasModel::lit_controls`] gives, one
+    /// step lighter than the well they stand in. A knob has no box.
+    pub(super) fn lit_boxes(&self, state: &CanvasInput, module: &ModuleView) -> Vec<Shape> {
+        let lit = self.lit_controls(state, module).into_iter();
+        lit.filter_map(|index| {
+            let (view, rect) = (module.panel.widgets.get(index)?, module.widget_bounds(index)?);
+            let value = self.values.and_then(|values| values.get(module.id, index));
+            Some(crate::controls::lit_symbol(&view.kind, rect, value, self.style))
+        })
+        .flatten()
+        .collect()
+    }
+
+    /// What the keys are on in the face `at`: the handle they chose, or the one
+    /// reticle of a map, which the arrows move at once. `None` for the face
+    /// itself.
+    pub(super) fn keyed_handle(
+        &self,
+        state: &CanvasInput,
+        layout: &FaceLayout,
+        value: &FaceValue,
+    ) -> Option<FaceFocus> {
+        let reticle = || {
+            let grip = Grip::of(layout, value, 0).filter(|_| value.handles.len() == 1)?;
+            grip.is_always_shown().then_some(FaceFocus { handle: 0, grab: false })
+        };
+        state.focus.face_handle().or_else(reticle)
+    }
+
+    /// The handles of the face `at`: those that always show, and while a player
+    /// is in its picture the others too. The lit one is over the rest, in the
+    /// value colour, and a dot has its glow while the pointer can take it or
+    /// holds it. A part of a line that the keys chose has its focus ring under
+    /// it.
     pub(super) fn face_handles(
         &self,
         state: &CanvasInput,
         at: (u32, usize),
         (layout, value): (&FaceLayout, &FaceValue),
     ) -> Vec<Shape> {
-        if !self.shows_points(state, at) {
-            return Vec::new();
-        }
-        // A ring that holds its marks holds its handle too.
-        let ring = self.values.and_then(|values| Self::ring_shown(state, values, at));
-        let drawn = ring.and_then(phase_ring::drawn_handle);
-        let place = |index: usize| -> HandlePlace { drawn.unwrap_or(value.handles[index]) };
-        let lit = self
-            .lit_handle(state, at, value)
-            .filter(|&index| index < value.handles.len());
-        let rest = (0..value.handles.len()).filter(|&index| Some(index) != lit && self.handle_shown(at.0, at.1, index));
-        let mut shapes: Vec<Shape> = rest
-            .flat_map(|index| handle::marks(layout, value, (index, place(index)), false, self.style))
+        let (entered, px) = (self.shows_points(state, at), 1.0 / state.camera.zoom);
+        let lit = self.lit_handle(state, at, value);
+        let mut grips: Vec<(usize, Grip)> = (0..value.handles.len())
+            .filter(|&index| self.handle_shown(at.0, at.1, index))
+            .filter_map(|index| Some((index, Grip::of(layout, value, index)?)))
+            .filter(|(_, grip)| entered || grip.is_always_shown())
             .collect();
-        if let Some(index) = lit {
-            shapes.extend(handle::marks(layout, value, (index, place(index)), true, self.style));
-            if under_pointer(state, at) == Some(index) {
-                shapes.extend(handle::glow(layout, value, index, place(index), self.style));
+        grips.sort_by_key(|&(index, _)| Some(index) == lit);
+        let mut shapes = Vec::new();
+        for (index, grip) in &grips {
+            let is_lit = Some(*index) == lit;
+            let picked = state.focus.face_handle().filter(|face| face.handle == *index);
+            let ringed = picked.filter(|_| state.focus.tab_control() == Some(at) && self.selection.contains(&at.0));
+            if let (Some(face), None) = (ringed, grip.outline(self.style)) {
+                let width = self.style.chrome.focus.width * px;
+                shapes.extend(grip.ringed(if face.grab { width * 2.0 } else { width }, self.style));
+            }
+            // The chosen part keeps its colour in its ring, though the pointer
+            // is on another.
+            let is_lit = is_lit || (ringed.is_some() && grip.outline(self.style).is_none());
+            shapes.extend(handle::marks(layout, value, (*index, grip), is_lit, (px, self.style)));
+            if under_pointer(state, at) == Some(*index) {
+                shapes.extend(grip.glow(self.style));
             }
         }
         shapes

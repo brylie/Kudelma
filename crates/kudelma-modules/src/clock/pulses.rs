@@ -184,6 +184,7 @@ fn scene(ask: &LaneAsk<'_>) -> LaneScene {
 pub(super) static CLOCK_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Lane,
     handles: &[],
+    shows: &[],
     reads: &[MOVING],
     mode: Some("note"),
     draws: FaceDraw::Lane(LaneDraw {

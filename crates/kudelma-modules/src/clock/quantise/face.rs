@@ -168,6 +168,7 @@ fn scene(ask: &LaneAsk<'_>) -> LaneScene {
 pub(super) static QUANTISE_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Lane,
     handles: &[],
+    shows: &[],
     reads: &[MOVING],
     mode: Some("source"),
     draws: FaceDraw::Lane(LaneDraw {

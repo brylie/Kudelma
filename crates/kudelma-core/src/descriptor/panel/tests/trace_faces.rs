@@ -29,6 +29,7 @@ fn check(draw: TraceDraw) -> Result<(), String> {
     let face: &'static FaceSpec = Box::leak(Box::new(FaceSpec {
         kind: FaceKind::TimeTrace,
         handles: &[],
+        shows: &[],
         reads: &[],
         mode: None,
         draws: FaceDraw::TimeTrace(draw),

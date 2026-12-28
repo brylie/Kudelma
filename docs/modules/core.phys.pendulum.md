@@ -38,7 +38,7 @@ Two arms hinged end to end, swinging under gravity. Released low they swing almo
 
 12 by 15 grid units.
 
-- State space face, with handles on **Lift** (`lift`)
+- State space face
 - Knob: **Rate** (`rate`)
 - Knob: **Lift** (`lift`)
 - Knob: **Friction** (`friction`)

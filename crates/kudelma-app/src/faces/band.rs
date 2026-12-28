@@ -141,7 +141,7 @@ pub(crate) fn band_terms(
         FaceDraw::ResponseCurve {
             motion:
                 Some(kudelma_core::ResponseMotion {
-                    form: kudelma_core::MotionForm::Opening,
+                    form: kudelma_core::MotionForm::Opening { .. },
                     ..
                 }),
             ..

@@ -6,7 +6,7 @@
 //! so the picture is the sound. The functions run on the control thread and
 //! may allocate. They count time in frames, as the modules do.
 
-use super::{ChoicePlace, Tempo};
+use super::Tempo;
 use crate::ParamSpec;
 use crate::scale::{Scale, Tuning};
 
@@ -21,9 +21,6 @@ pub struct NotesDraw {
     pub picture: fn(&NotesInput<'_>) -> NotePicture,
     /// What the face says and writes about that picture.
     pub words: fn(&NotesInput<'_>, &NotePicture) -> NoteWords,
-    /// Where each choice of a choice handle sits, for a face whose handle
-    /// twins a choice, as Note Repeat's Note does.
-    pub choice_place: Option<ChoicePlace>,
     /// The data slot of the module's own scale, on a module that has one.
     pub own_scale: Option<&'static str>,
     /// True to give the key a row of its own above the note, with no pitch
@@ -33,9 +30,6 @@ pub struct NotesDraw {
     /// what the module holds now (telemetry.md, Module read-outs). 0 for one
     /// worked out from the settings alone.
     pub readout: usize,
-    /// True to lift the handle off its point, on a module whose notes can be
-    /// too short to show beside it.
-    pub lifted: bool,
 }
 
 /// What a note picture is worked out from: the module's settings, and what
@@ -145,7 +139,8 @@ pub struct NoteSteps {
     pub now: Option<usize>,
 }
 
-/// Where a note picture's handle stands.
+/// Where a note picture shows its module's setting: the live line stands
+/// there while an assignment moves it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct NotePlace {
     /// The frame it is at.
@@ -166,10 +161,9 @@ pub struct NotePicture {
     /// Its steps, where the axis counts steps. Its places are then parts of a
     /// step and not frames.
     pub steps: Option<NoteSteps>,
-    /// Where the handle shown now stands. A module with a handle for each
-    /// mode shows one at a time. `None` where the settings leave nothing to
-    /// drag.
-    pub handle: Option<NotePlace>,
+    /// Where the setting that the mode uses shows. `None` where the picture
+    /// shows none.
+    pub setting: Option<NotePlace>,
     /// How long the time axis is, in frames.
     pub span: u64,
     /// True when more notes follow past the span for as long as the key is

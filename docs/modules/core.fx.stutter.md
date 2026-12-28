@@ -42,7 +42,7 @@ A buffer repeat: it loops a slice of the sound while its Repeat gate is high, fo
 
 17 by 11 grid units.
 
-- Slice face, with handles on **Length** (`length`), **Note length** (`note`)
+- Slice face
 - Two-way box: **Time mode** (`time_mode`)
 - Select: **Note length** (`note`)
 - Toggle: **Reverse** (`reverse`)

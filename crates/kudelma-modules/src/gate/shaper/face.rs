@@ -126,6 +126,7 @@ fn scene(ask: &LaneAsk<'_>) -> LaneScene {
 pub(super) static SHAPER_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Lane,
     handles: &[],
+    shows: &[],
     reads: &[MOVING],
     mode: Some("length_mode"),
     draws: FaceDraw::Lane(LaneDraw {

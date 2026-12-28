@@ -8,7 +8,7 @@ use crate::ui_test::Ui;
 use kudelma_core::{input, output, param};
 use kudelma_modules::fx::ring::RING;
 use kudelma_modules::osc::OSCILLATOR;
-use kudelma_ui_core::{Key, Modifiers, Point};
+use kudelma_ui_core::Point;
 
 /// The face's value at `frequency` in Hz and `mix`.
 fn at(frequency: f32, mix: f32, cabled: bool) -> FaceValue {
@@ -17,7 +17,7 @@ fn at(frequency: f32, mix: f32, cabled: bool) -> FaceValue {
     node.params[param!(RING, "frequency").index()] = frequency;
     node.params[param!(RING, "mix").index()] = mix;
     let face = RING.face().unwrap().1;
-    value(&RING, face, &node, cabled, None)
+    value(&RING, face, &node, cabled)
 }
 
 /// The value's picture.
@@ -64,12 +64,11 @@ fn mix_sets_the_heights() {
     for (mix, kept, side) in [(0.0, 1.0, 0.0), (0.5, 0.5, 0.25), (1.0, 0.0, 0.5)] {
         let value = at(100.0, mix, false);
         assert_eq!((picture(&value).kept, picture(&value).level), (kept, side), "mix {mix}");
-        assert_eq!(value.handles[0].y, side, "the handle is at the sum's top");
     }
 }
 
 /// However small the spacing, the side stems stay the least gap from the
-/// tone, on both sides of it, and the handle stands on the sum's stem.
+/// tone, on both sides of it.
 #[test]
 fn close_stems_stop_at_the_least_distance() {
     let width = crate::faces::transfer::own_plot_width(&RING, RING.face().unwrap().1, &[]);
@@ -81,24 +80,7 @@ fn close_stems_stop_at_the_least_distance() {
         for side in picture.sides {
             assert!((side - picture.tone).abs() * width >= gap - 1e-3, "{frequency}");
         }
-        assert_eq!(value.handles[0].x, picture.sides[1]);
     }
-}
-
-/// While a drag holds the axis, the sum runs on past its end.
-#[test]
-fn a_held_axis_lets_the_sum_pass_its_end() {
-    let (controller, id) = one(&RING);
-    let mut node = controller.graph().node(id).unwrap().clone();
-    let FaceDraw::Split(draw) = RING.face().unwrap().1.draws else {
-        panic!("a split face");
-    };
-    let held = axis_end(&node, draw);
-    node.params[param!(RING, "frequency").index()] = 1_000.0;
-    let value = value(&RING, RING.face().unwrap().1, &node, false, Some(held));
-    assert_eq!(held, 880.0);
-    assert_eq!(picture(&value).tone, 0.5, "the tone stays");
-    assert!(picture(&value).sides[1] > 1.0);
 }
 
 /// The modulated sum is drawn where the module plays it, and not where it
@@ -126,20 +108,21 @@ fn a_slow_spacing_reads_as_tremolo() {
         picture(&slow).under
     );
     assert!(slow.line.contains("Tremolo 5"), "{}", slow.line);
-    assert_eq!(picture(&at(5.0, 0.0, false)).under, SPACING);
-    assert_eq!(picture(&at(20.0, 0.5, false)).under, SPACING);
+    assert_eq!(picture(&at(5.0, 0.0, false)).under, "");
+    assert_eq!(picture(&at(20.0, 0.5, false)).under, "");
 }
 
-/// With a cable the side stems keep their spacing, dashed; the handle moves
-/// up and down only; the row under the axis says what sets the spacing now;
-/// and no word names Frequency.
+/// With a cable the side stems keep their spacing, dashed; the row under the
+/// axis says what sets the spacing now; and no word or readout names
+/// Frequency.
 #[test]
 fn a_cable_takes_the_spacing_away() {
     let value = at(100.0, 1.0, true);
     assert!(picture(&value).unknown);
     assert_eq!(picture(&value).sides, picture(&at(100.0, 1.0, false)).sides);
     assert_eq!(picture(&value).under, CABLE_SPACING);
-    assert_eq!(value.still, [0]);
+    assert_eq!(value.readouts[0], (String::new(), String::new()));
+    assert_eq!(value.readouts[1].0, "Mix");
     assert!(value.line.contains(CABLED), "{}", value.line);
     assert!(!value.line.to_lowercase().contains("frequency"), "{}", value.line);
     assert_ne!(value.key, at(100.0, 1.0, false).key);
@@ -167,100 +150,58 @@ fn the_line_says_both_settings() {
     );
 }
 
-/// A Ring Modulator alone in a window at 100%, with an oscillator's cable in
-/// Modulator when `cabled`.
-fn window(cabled: bool) -> (Ui, u32) {
+/// The face has no handle, and still reads out both values, each with room
+/// for its widest text, in one row.
+#[test]
+fn a_face_with_no_handle_reads_out_its_values() {
+    let value = at(100.0, 1.0, false);
+    assert!(value.handles.is_empty());
+    let readout = |label: &str, words: &str| (label.to_string(), words.to_string());
+    assert_eq!(value.readouts, [readout("Frequency", "100 Hz"), readout("Mix", "Ring")]);
+    assert_eq!(value.widest.len(), 2);
+    let (index, face) = RING.face().unwrap();
+    let (width, height) = RING.widget_size(&RING.panel.widgets[index]);
+    let view = crate::faces::view(&RING, face, width, height, &[]);
+    assert_eq!(view.readout_rows, 1);
+}
+
+/// The face is a focus stop with its spoken line and no slider, and a drag
+/// of the Frequency knob moves the picture's axis with it.
+#[test]
+fn the_picture_follows_the_knob_and_the_face_keeps_its_stop() {
     let mut app = crate::tests::app();
-    let c = &mut app.session.controller;
-    let ring = c.add_module(&RING).unwrap();
-    if cabled {
-        let osc = c.add_module(&OSCILLATOR).unwrap();
-        c.connect_ports(osc, output!(OSCILLATOR, "out"), ring, input!(RING, "modulator"))
-            .unwrap();
-    }
+    let ring = app.session.controller.add_module(&RING).unwrap();
     app.commit();
     let mut ui = Ui::with_app(app);
     ui.centre_on(ring.0);
-    let middle = target(&mut ui, ring.0);
-    ui.move_to(middle);
-    ui.step(&[crate::ui_test::key_press(
-        Key::Character('0'),
-        Modifiers::platform_shortcut(),
-        Some("0"),
-        false,
-    )]);
-    ui.hold(Modifiers::NONE);
-    assert_eq!(ui.canvas().camera.zoom, 1.0, "at 100%");
-    (ui, ring.0)
-}
-
-/// The middle of the handle's target on screen.
-fn target(ui: &mut Ui, ring: u32) -> Point {
-    let snapshot = ui.app().ui_snapshot();
-    let tile = snapshot.tiles.iter().find(|t| t.id == ring).unwrap();
-    let handle = tile.widgets[0].handles[0];
-    crate::faces::tests::on_screen(
-        ui,
-        Point::new(handle.x + handle.width / 2.0, handle.y + handle.height / 2.0),
-    )
-}
-
-/// Frequency and Mix now.
-fn settings(ui: &Ui, ring: u32) -> [f32; 2] {
-    let node = ui.app().session.controller.graph().node(ModuleId(ring)).unwrap();
-    [param!(RING, "frequency"), param!(RING, "mix")].map(|p| node.params[p.index()])
-}
-
-/// A drag to the right and down raises Frequency and lowers Mix; with a
-/// cable in Modulator the same drag, and an arrow across, leave Frequency,
-/// and a screen reader finds the Mix slider alone, and can focus it.
-#[test]
-fn a_cable_in_modulator_leaves_the_handle_mix_alone() {
-    for cabled in [false, true] {
-        let (mut ui, ring) = window(cabled);
-        let [frequency, mix] = settings(&ui, ring);
-        let handle = target(&mut ui, ring);
-        ui.drag(handle, Point::new(handle.x + 30.0, handle.y + 30.0), 8);
-        let [dragged, lower] = settings(&ui, ring);
-        assert_eq!(dragged > frequency, !cabled, "the drag across, cabled {cabled}");
-        assert!(lower < mix, "the drag down, cabled {cabled}");
-        ui.tap(Key::Right, Modifiers::NONE);
-        ui.tap(Key::Down, Modifiers::NONE);
-        let [stepped, lowest] = settings(&ui, ring);
-        assert_eq!(stepped > dragged, !cabled, "the arrow across, cabled {cabled}");
-        assert!(lowest < lower, "the arrow down, cabled {cabled}");
-        let face = tile_id(ring).with("face");
-        let tree = ui.a11y_tree();
-        let (along, up) = (face.clone().with("frequency"), face.with("mix"));
-        assert_eq!(tree.has_part_under(&along), !cabled, "the Frequency slider");
-        assert!(tree.has_part_under(&up), "the Mix slider");
-        // A screen reader's Focus on a slider lands on one that is there.
-        ui.a11y_action(&up, accesskit::Action::Focus);
-        let _ = ui.redraw();
-        let first = if cabled { &up } else { &along };
-        assert_eq!(ui.a11y_tree().focused().ui_id(), Some(first), "cabled {cabled}");
-    }
-}
-
-/// During a drag past the tone's frequency the axis holds still, and it
-/// follows the sum once the handle is let go.
-#[test]
-fn the_axis_holds_still_during_a_drag() {
-    let (mut ui, ring) = window(false);
+    let face = tile_id(ring.0).with("face");
+    ui.a11y_action(&face, accesskit::Action::Focus);
+    let _ = ui.redraw();
+    let tree = ui.a11y_tree();
+    assert_eq!(tree.focused().ui_id(), Some(&face));
+    let words = tree.node_by_id(&face).description().expect("its line").to_string();
+    assert!(words.contains("Frequency 100 Hz, mix Ring."), "{words}");
+    assert!(!tree.has_part_under(&face.clone().with("frequency")), "no slider");
     let end = |ui: &Ui| {
-        let value = ui.app().session.values.get(ring, 0).unwrap();
+        let value = ui.app().session.values.get(ring.0, 0).unwrap();
         picture(value.face.as_ref().unwrap()).end
     };
     assert_eq!(end(&ui), 880.0);
-    let handle = target(&mut ui, ring);
-    ui.move_to(handle);
+    let knob = {
+        let snapshot = ui.app().ui_snapshot();
+        let tile = snapshot.tiles.iter().find(|t| t.id == ring.0).unwrap();
+        let spot = tile.widgets[1].bounds.unwrap();
+        Point::new(spot.x + spot.width / 2.0, spot.y + spot.height / 2.0)
+    };
+    let knob = crate::faces::tests::on_screen(&mut ui, knob);
+    ui.move_to(knob);
     ui.press();
     for step in 1..=8 {
-        ui.move_to(Point::new(handle.x + 15.0 * step as f32, handle.y));
-        assert_eq!(end(&ui), 880.0, "step {step}");
+        ui.move_to(Point::new(knob.x, knob.y - 10.0 * step as f32));
     }
-    let [frequency, _] = settings(&ui, ring);
+    let node = ui.app().session.controller.graph().node(ring).unwrap();
+    let frequency = node.params[param!(RING, "frequency").index()];
     assert!(frequency > 440.0, "past the tone: {frequency}");
+    assert_eq!(end(&ui), 440.0 + frequency, "the axis moves during the drag");
     ui.release();
-    assert_eq!(end(&ui), 440.0 + frequency);
 }

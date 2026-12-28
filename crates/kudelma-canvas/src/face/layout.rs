@@ -54,7 +54,7 @@ impl FaceLayout {
             );
         }
         if let Archetype::NumberLine { named: true } = face.archetype {
-            layout.plot = number_line::band_plot(layout.plot, layout.well());
+            layout.plot = number_line::band_plot(layout.plot);
         }
         // The arrow of a size past the row stands over the bars.
         if matches!(face.archetype, Archetype::ValueBars) {
@@ -88,8 +88,11 @@ impl FaceLayout {
         if matches!(face.archetype, Archetype::Function) {
             layout.plot = function::clear(layout.plot);
         }
-        if matches!(face.archetype, Archetype::Slice) {
-            layout.plot.y -= DARK.faces.slice.raise;
+        // A count's row fills its well: no handle stands past its ends.
+        if matches!(face.archetype, Archetype::Bar { count: true }) {
+            let wider = HANDLE_MARGIN - WELL_PADDING;
+            layout.plot.x -= wider;
+            layout.plot.width += 2.0 * wider;
         }
         if matches!(face.archetype, Archetype::Stems) {
             layout.plot = stems::plot(&layout);
@@ -186,7 +189,7 @@ impl FaceLayout {
             Archetype::ResponseCurve if face.measured => Self::new(rect, face),
             Archetype::ResponseCurve | Archetype::SweptResponse => Self::curve(rect, 0),
             Archetype::NumberLine { .. }
-            | Archetype::Bar
+            | Archetype::Bar { .. }
             | Archetype::Lamps { .. }
             | Archetype::Parts { .. }
             | Archetype::Fork { .. }
@@ -278,94 +281,6 @@ impl FaceLayout {
         )
     }
 
-    /// The centre of a handle at `place`: its point, or over it where it is
-    /// lifted. The mark, the press target, and the focus ring are round it.
-    pub fn handle_centre(&self, place: HandlePlace) -> Point {
-        let point = self.handle_point(place);
-        place
-            .lifted
-            .map_or(point, |side| handle::lifted(point, self.plot, side))
-    }
-
-    /// How a lifted handle at `place` stands now: for [`Lift::Upright`], the
-    /// side it is on, and else its own way.
-    pub fn handle_side(&self, place: HandlePlace) -> Option<Lift> {
-        place
-            .lifted
-            .map(|lift| handle::side(self.handle_point(place), self.plot, lift))
-    }
-
-    /// The point a handle moves: on a phase ring, by its phase and its
-    /// radius; else by its place on the axes.
-    pub fn handle_point(&self, place: HandlePlace) -> Point {
-        match self.archetype {
-            Archetype::PhaseRing(_) => phase_ring::handle_centre(self, place),
-            Archetype::Taps { .. } => taps::handle_centre(self, place),
-            Archetype::Waveform => wave::handle_centre(self, place),
-            Archetype::Body { round: true } => body::handle_centre(self, place),
-            Archetype::Sweep => sweep::handle_centre(self, place),
-            Archetype::Notes => notes::handle_point(self, place),
-            Archetype::ResponseCurve
-            | Archetype::SweptResponse
-            | Archetype::Bar
-            | Archetype::ValueBars
-            | Archetype::Lamps { .. }
-            | Archetype::Parts { .. }
-            | Archetype::Fork { .. }
-            | Archetype::LevelCurve { .. }
-            | Archetype::Voices
-            | Archetype::Fan
-            | Archetype::Copies
-            | Archetype::TimeTrace { .. }
-            | Archetype::StateSpace { .. }
-            | Archetype::Splits
-            | Archetype::NumberLine { .. }
-            | Archetype::Chain
-            | Archetype::ChordKeys
-            | Archetype::Body { round: false }
-            | Archetype::Slice
-            | Archetype::Stems
-            | Archetype::Lane
-            | Archetype::Phrase
-            | Archetype::Rows { .. }
-            | Archetype::Contour { .. }
-            | Archetype::Split
-            | Archetype::Slopes
-            | Archetype::Function
-            | Archetype::Blend
-            | Archetype::Circle
-            | Archetype::Field
-            | Archetype::Decay
-            | Archetype::Transfer { .. } => self.at(place.x, place.y),
-        }
-    }
-
-    /// Where `x`, a place across the world, stands along the axis that a
-    /// handle's `x` is read on: a share of the plot's width, or on a round
-    /// skin of the skin's width from its left rim. The inverse of
-    /// [`Self::handle_point`] across, so a handle with a track stays under
-    /// the pointer.
-    pub fn handle_share(&self, x: f32) -> f32 {
-        self.handle_share_along(x)
-    }
-
-    /// Where `y`, a height in the world, stands along the axis that an
-    /// upright handle's `y` is read on: a share of the plot's height from
-    /// its bottom. The inverse of [`Self::at`] up, so an upright handle with
-    /// a track stays under the pointer, as a hi-hat's top plate does.
-    pub fn handle_share_up(&self, y: f32) -> f32 {
-        (self.plot.y + self.plot.height - y) / self.plot.height.max(f32::EPSILON)
-    }
-
-    /// [`Self::handle_share`]'s working.
-    fn handle_share_along(&self, x: f32) -> f32 {
-        let (from, width) = match self.archetype {
-            Archetype::Body { round: true } => body::handle_span(self),
-            _ => (self.plot.x, self.plot.width),
-        };
-        (x - from) / width.max(f32::EPSILON)
-    }
-
     /// The well as it is drawn: the area, less its inset at each side.
     pub(crate) fn well(&self) -> Rect {
         let (rect, inset) = (self.area, DARK.faces.well.inset);
@@ -373,16 +288,5 @@ impl FaceLayout {
             Point::new(rect.x + inset, rect.y),
             Size::new((rect.width - 2.0 * inset).max(0.0), rect.height),
         )
-    }
-
-    /// A handle's drawn square.
-    pub fn handle_rect(&self, place: HandlePlace) -> Rect {
-        square(self.handle_centre(place), HANDLE_SIZE)
-    }
-
-    /// The square round a handle that takes a press: at least 24 px at 100%
-    /// zoom (visual-system.md, the floors).
-    pub fn handle_target(&self, place: HandlePlace) -> Rect {
-        square(self.handle_centre(place), HANDLE_TARGET)
     }
 }

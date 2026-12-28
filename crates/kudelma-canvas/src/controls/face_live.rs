@@ -35,32 +35,16 @@ impl PanelValues {
         true
     }
 
-    /// Sets what a phase ring shows live, and its handles' places, which
-    /// follow its phases (Phase Shift's arc ends at the input's hand plus
-    /// the offset). Gives whether anything changed. No generation moves:
-    /// the overlay draws a ring's live marks and its handle on every frame.
-    pub fn set_ring_live(
-        &mut self,
-        module: u32,
-        widget: usize,
-        live: crate::phase_ring::RingLive,
-        handles: Vec<crate::HandlePlace>,
-    ) -> bool {
-        let mut changed = false;
-        if let Some(face) = self.values.get_mut(&(module, widget)).and_then(|v| v.face.as_mut())
-            && face.handles != handles
-        {
-            face.handles = handles;
-            changed = true;
+    /// Sets what a phase ring shows live. Gives whether it changed. No
+    /// generation moves: the overlay draws a ring's live marks on every
+    /// frame.
+    pub fn set_ring_live(&mut self, module: u32, widget: usize, live: crate::phase_ring::RingLive) -> bool {
+        if self.ring_live.get(&(module, widget)) == Some(&live) {
+            return false;
         }
-        if self.ring_live.get(&(module, widget)) != Some(&live) {
-            self.ring_live.insert((module, widget), live);
-            changed = true;
-        }
-        if changed {
-            self.marks += 1;
-        }
-        changed
+        self.ring_live.insert((module, widget), live);
+        self.marks += 1;
+        true
     }
 
     /// Sets how far a body face's body swings. Gives whether it changed. No

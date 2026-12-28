@@ -25,7 +25,7 @@ const DRUM_WAY: [f32; 2] = [0.882_947_6, 0.469_471_57];
 
 /// The ring's radius for `hardness`, from 0, the softest, to 1, the hardest,
 /// on a face `span` high, standing `clear` px out from what it rings round:
-/// none at a bell's edge, the handle and its gap on a struck place.
+/// none at a bell's edge, and some room on a plucked string.
 pub(crate) fn radius(span: f32, hardness: f32, clear: f32) -> f32 {
     clear + span * (0.06 + 0.09 * (1.0 - hardness.clamp(0.0, 1.0)))
 }
@@ -39,7 +39,7 @@ pub(crate) fn ring(centre: Point, radius: f32, hardness: f32, style: &Style) -> 
 }
 
 /// The radius of a head for `hardness`.
-fn head_radius(hardness: f32, style: &Style) -> f32 {
+pub(super) fn head_radius(hardness: f32, style: &Style) -> f32 {
     let [soft, hard] = style.faces.body.head;
     soft + (hard - soft) * hardness.clamp(0.0, 1.0)
 }
@@ -97,20 +97,4 @@ pub(super) fn on_skin(struck: Point, hardness: f32, long: Option<f32>, style: &S
     }
     shapes.push(head(struck, hardness, style));
     shapes
-}
-
-/// The radius of the head on a skin while it is opened round the handle, which
-/// is never smaller than the head: past it, nothing of the mallet hides what is
-/// under it but its stick.
-pub(super) fn opened_radius(hardness: f32, style: &Style) -> f32 {
-    let handle = &style.faces.handle;
-    head_radius(hardness, style).max(handle.size * 0.5 + handle.gap + style.faces.body.edge)
-}
-
-/// The head on a skin opened to a ring round the handle at `struck`, while the
-/// handle shows: never so small that the handle would cover it.
-pub(super) fn opened(struck: Point, hardness: f32, style: &Style) -> Shape {
-    let edge = style.faces.body.edge;
-    let radius = opened_radius(hardness, style);
-    chain::dot(struck, radius, style.surfaces.face_well, style.surfaces.text_dim, edge)
 }

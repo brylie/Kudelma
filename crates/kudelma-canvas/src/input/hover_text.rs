@@ -456,7 +456,13 @@ impl CanvasModel<'_> {
 
     /// The hover text of a face's handle: the names and the values of the
     /// settings it moves (module-faces.md, A handle is a hit target).
-    fn handle_hover_content(&self, id: u32, widget: usize, handle: usize) -> Option<HoverContent<'_>> {
+    fn handle_hover_content(
+        &self,
+        state: &CanvasInput,
+        id: u32,
+        widget: usize,
+        handle: usize,
+    ) -> Option<HoverContent<'_>> {
         let module = self.scene.module(id)?;
         let mut names = module.panel.handle_names(widget, handle);
         // A setting that shows on no control now is not one the
@@ -465,7 +471,7 @@ impl CanvasModel<'_> {
             names.retain(|(twin, _)| self.twin_shown(id, *twin));
         }
         let (_, layout, face_value) = self.face_parts(id, widget)?;
-        let place = *face_value.handles.get(handle)?;
+        let grip = crate::face::Grip::of(&layout, face_value, handle)?;
         // The face's readout for the handle where it has one, so a
         // held time says where it is held, as the readout does
         // (module-faces.md, The taps face, The handles); else the
@@ -486,6 +492,13 @@ impl CanvasModel<'_> {
                 .or_else(|| self.values.and_then(|v| v.get(id, twin)).map(|v| v.text.clone()))
                 .filter(|text| !text.is_empty())
         };
+        // What the place itself does, as a fractal's says how long an orbit
+        // stays there.
+        let said = self
+            .traces
+            .and_then(|traces| crate::trace::drawn_trace(id, widget, traces, &state.faces, self.newest))
+            .map(|trace| trace.said.as_str())
+            .filter(|said| !said.is_empty());
         let (hover, words) = match names.as_slice() {
             [] => return None,
             [(twin, _)] => (&module.panel.widgets.get(*twin)?.hover, value(*twin)),
@@ -495,16 +508,12 @@ impl CanvasModel<'_> {
                 let said: Vec<String> = names
                     .iter()
                     .filter_map(|(twin, name)| Some(format!("{name} {}", value(*twin)?)))
+                    .chain(said.map(str::to_string))
                     .collect();
                 (&crate::hover::GRIP_HOVER, (!said.is_empty()).then(|| said.join(", ")))
             }
         };
-        Some((
-            joined_title(&names).into(),
-            hover,
-            words.map(Cow::from),
-            layout.handle_rect(place),
-        ))
+        Some((joined_title(&names).into(), hover, words.map(Cow::from), grip.bounds()))
     }
 
     /// The label, hover text, value line, and anchor of a hover target. A
@@ -629,7 +638,7 @@ impl CanvasModel<'_> {
                     module.widget_bounds(widget)?,
                 ))
             }
-            HoverTarget::Handle(id, widget, handle) => self.handle_hover_content(id, widget, handle),
+            HoverTarget::Handle(id, widget, handle) => self.handle_hover_content(state, id, widget, handle),
             HoverTarget::Title(id) => {
                 let module = self.scene.module(id)?;
                 let tile = module.bounds();
