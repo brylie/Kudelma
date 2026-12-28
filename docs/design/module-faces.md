@@ -2302,13 +2302,6 @@ The time trace, with [#951](https://github.com/brylie/LoomDSP/issues/951) (Agree
 - [x] At the Reduced step only the module's own outputs go (`reduced_sends_the_outputs_only`).
 - [x] The words name the plot's lines and the lane, then each line's value or peak, and each lane's state and rises (`compare_names_its_inputs_and_its_gate`, `compare_says_its_values_and_its_gate`, `no_rise_says_it_did_not_rise`, `with_reduced_motion_a_time_trace_says_its_age_and_why`, `audio_says_its_peak_and_an_empty_line_says_nothing`, `each_line_reports_what_it_reads_now`).
 
-### Acceptance criteria: the decay face
-
-- [x] The glow is built and sent when a setting that it shows changes. The face names the settings it leaves out, such as the Reverb's Mix and Output, and a turn of one builds and sends no point. A light that moves, a knob on another tile, a pan, and a zoom build and send no point. (test)
-- [x] At rest the face asks for no frames. (test)
-- [x] The two numbers never touch each other or leave the well, from a decay of 0.1 s to 60 s and with a pre-delay of 0 and 250 ms. (unit test)
-- [x] With increased contrast the glow has an edge, and at no other time. (unit test)
-- [x] A face too small for its picture shows its spoken line as text, with no glow and no light. (unit test)
 Levels on a time trace, and a rise and a fall (Agreed):
 
 - [x] Random's plot spans all its Low and High can be, with a little room past each end, so a moved level keeps the scale (`the_plot_spans_what_the_levels_can_be`).
@@ -2320,6 +2313,14 @@ Levels on a time trace, and a rise and a fall (Agreed):
 - [x] Centred fills its middle brighter than its ends (`a_centred_span_is_brightest_in_its_middle`).
 - [x] The Function Generator's shape rises to 1 and falls back, holds with Hold, and starts again with Loop (`crates/kudelma-modules/src/env/function/face/tests.rs`).
 - [x] The shape stands on the input's level, and the plot reaches down only when the input is below 0 (`a_shape_stands_on_its_input`).
+
+### Acceptance criteria: the decay face
+
+- [x] The glow is built and sent when a setting that it shows changes. The face names the settings it leaves out, such as the Reverb's Mix and Output, and a turn of one builds and sends no point. A light that moves, a knob on another tile, a pan, and a zoom build and send no point. (test)
+- [x] At rest the face asks for no frames. (test)
+- [x] The two numbers never touch each other or leave the well, from a decay of 0.1 s to 60 s and with a pre-delay of 0 and 250 ms. (unit test)
+- [x] With increased contrast the glow has an edge, and at no other time. (unit test)
+- [x] A face too small for its picture shows its spoken line as text, with no glow and no light. (unit test)
 
 ### Acceptance criteria: the meter in a port row
 
