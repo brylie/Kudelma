@@ -129,18 +129,20 @@ impl CanvasModel<'_> {
             border_width: tokens.view_edge,
             ..flat(view, Color::TRANSPARENT, tokens.view_radius)
         });
-        if let Some(tile) = hover.and_then(|id| art.tiles.iter().find(|tile| tile.id == id))
-            && let Some(icon) = tile.icon
-        {
+        // An empty slot has no icon, and stands large as well: a press finds
+        // its large tile.
+        if let Some(tile) = hover.and_then(|id| art.tiles.iter().find(|tile| tile.id == id)) {
             let rect = project.pointed(tile.rect.center());
             self.paint_map_tile(rect, tokens.point_ground, tokens.point_radius, painter);
             self.paint_map_selection(tile.id, rect, tokens.point_radius, painter);
-            painter.icon(&IconRun {
-                rect: rect.expand((tokens.point_icon - tokens.point_tile) / 2.0),
-                stroke: tokens.point_stroke,
-                colour: style.surfaces.text,
-                ..icon
-            });
+            if let Some(icon) = tile.icon {
+                painter.icon(&IconRun {
+                    rect: rect.expand((tokens.point_icon - tokens.point_tile) / 2.0),
+                    stroke: tokens.point_stroke,
+                    colour: style.surfaces.text,
+                    ..icon
+                });
+            }
         }
         painter.end_layer();
     }
