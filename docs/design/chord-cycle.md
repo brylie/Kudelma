@@ -107,7 +107,7 @@ The example, in a 12-note tuning. "One by one" is the Chord Sequencer's way, whe
 | 10. Fm | F4 Ab4 C5 | **C4 F4 Ab4** |
 | 11. Am | E4 A4 C5 | **C4 E4 A4** |
 | 12. G | D4 G4 B4 | **B3 D4 G4** |
-| Back to 1 | 1,000 cents | **400 cents** |
+| Back to 1 | 800 cents | **400 cents** |
 | All movement | 8,000 cents | **7,700 cents** |
 
 ## The tile
@@ -135,12 +135,13 @@ The example, in a 12-note tuning. "One by one" is the Chord Sequencer's way, whe
 - **A click on a root opens twelve keys,** as on a piano. The keys A to G go to that note.
 - **A click on a quality opens the list of names.**
 - **The last cell of a row cannot be removed,** so its menu has no Remove.
+- **While a cell is dragged,** a white line shows where it lands.
 - **Each change is one undo step.** Moving a cell moves its value. A MIDI mapping or a Scene stays with the place in the row.
 - The keys for moving and removing follow the WAI-ARIA Authoring Practices' [rearrangeable listbox](https://www.w3.org/WAI/ARIA/apg/patterns/listbox/examples/listbox-rearrangeable/), turned sideways.
 
 ### The scale guide
 
-The keys that open from a root also hold **Guide**: None, or a scale and its root. Dots then mark the notes of that scale on the keys. The scales are Major, Minor, Major pentatonic, Minor pentatonic, Dorian, Phrygian, Lydian, Mixolydian, and Locrian.
+The keys that open from a root also hold **Guide**: None, or a scale and its root. The root's list stands before the scale's, and is hidden with None. With a scale, dots mark the notes of that scale on the keys. The scales are Major, Minor, Major pentatonic, Minor pentatonic, Dorian, Phrygian, Lydian, Mixolydian, and Locrian.
 
 - **It helps the player choose, and it changes no sound.** Every key can be picked, and a root outside the scale looks like any other.
 - **It is one setting for the module,** saved with the patch. It does not follow the patch's Scale and Tuning module. *Why:* the roots do not follow it either, so a guide that did would suggest that they do.
