@@ -5,7 +5,7 @@ use super::Case;
 use super::Set::{Choice, Number};
 use crate::App;
 use crate::module_view::{MODULE, sources::FAR};
-use kudelma_core::{ParamKey, SavedValue, param};
+use kudelma_core::{ParamKey, SavedValue, SceneCurve, param};
 use kudelma_modules::{filter, fx, level, osc};
 use kudelma_patch::{Patch, PatchModule, PatchScene, PatchSceneControl};
 
@@ -20,8 +20,9 @@ pub(in crate::module_sheet) struct Stored {
     pressed: Option<f32>,
     /// True with a second filter, whose two controls make seven.
     seven: bool,
-    /// The letter with the keys on it.
-    keys: Option<usize>,
+    /// The cell with the keys on it, as (lane, step): a letter is in lane 0,
+    /// and the icon of a line in lane 2.
+    keys: Option<(usize, usize)>,
 }
 
 /// The two scenes of the specification's example.
@@ -56,6 +57,19 @@ pub(super) const SCENE: &[Case] = &[
         ..VERSE
     })
     .zoomed(1.0),
+    Case::of("The keys on the curve of the resonance", &[])
+        .with_scenes(Stored {
+            keys: Some((2, 1)),
+            ..VERSE
+        })
+        .zoomed(1.0),
+    Case::of("Its list is open", &[])
+        .with_scenes(Stored {
+            keys: Some((2, 1)),
+            ..VERSE
+        })
+        .zoomed(1.0)
+        .with_its_list(),
     Case::of("The cutoff is turned, so A has changed", &[])
         .with_scenes(Stored { turned: true, ..VERSE })
         .zoomed(1.0),
@@ -79,7 +93,7 @@ pub(super) const SCENE: &[Case] = &[
             names: &["", ""],
             seven: true,
             pressed: Some(0.5),
-            keys: Some(1),
+            keys: Some((0, 1)),
             ..VERSE
         })
         .zoomed(1.0),
@@ -92,6 +106,19 @@ pub(super) const SCENE: &[Case] = &[
         })
         .zoomed(1.0),
 ];
+
+/// The curve of its own that a control of the example has: the resonance
+/// starts slowly, and the reverb ends slowly.
+fn own_curve(kind: &str, key: ParamKey) -> Option<String> {
+    let curve = if kind == filter::SVF.id && key == param!(filter::SVF, "resonance") {
+        SceneCurve::SlowStart
+    } else if kind == fx::reverb::REVERB.id {
+        SceneCurve::SlowEnd
+    } else {
+        return None;
+    };
+    Some(curve.name().to_owned())
+}
 
 impl Stored {
     /// Puts the controls of the example in `patch`, and what the Scene stores.
@@ -140,6 +167,7 @@ impl Stored {
                 held.push(PatchSceneControl {
                     target: (id, key.name().to_owned()),
                     values,
+                    curve: own_curve(kind.id, *key),
                 });
             }
             patch.modules.push(module);
@@ -160,7 +188,7 @@ impl Stored {
 
     /// The cell of the list with the keys on it, as (lane, step).
     pub(in crate::module_sheet) fn focused_cell(&self) -> Option<(usize, usize)> {
-        self.keys.map(|scene| (0, scene))
+        self.keys
     }
 
     /// Presses B, if the case does, and plays on for as long as it says.

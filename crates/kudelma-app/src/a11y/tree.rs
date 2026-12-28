@@ -346,6 +346,14 @@ pub(crate) enum Piece {
         /// True for its mute, false for its level.
         mute: bool,
     },
+    /// A choice in the open list of a line's curve, in a Scene list. The
+    /// icon that opens it is a [`Piece::Cell`].
+    CurveOption {
+        /// The line, from 0.
+        line: usize,
+        /// The choice, from 0.
+        choice: usize,
+    },
 }
 
 /// The keys a piece adds to its widget's ID. They are names, so they never
@@ -361,6 +369,7 @@ fn piece_keys(kind: &WidgetViewKind, piece: Piece) -> Option<(&'static str, Opti
         Piece::Axis(_) => None,
         // Keyed by the lane and the step, which `piece_id` adds.
         Piece::Lane(_)
+        | Piece::CurveOption { .. }
         | Piece::Cell { .. }
         | Piece::CurvePoint { .. }
         | Piece::CurveSegment(_)
@@ -406,6 +415,22 @@ pub(crate) fn list_id(widget: &UiId) -> UiId {
     widget.clone().with("list")
 }
 
+/// The ID of the open list of the curve of `line`, in a Scene list.
+pub(crate) fn curve_list_id(widget: &UiId, kind: &WidgetViewKind, line: usize) -> UiId {
+    list_id(&piece_id(widget, kind, curve_piece(line)))
+}
+
+/// The piece that is the icon of the curve of `line`, in a Scene list.
+pub(crate) fn curve_piece(line: usize) -> Piece {
+    Piece::Cell {
+        lane: CURVES,
+        step: line,
+    }
+}
+
+/// The lane of the icons in a Scene list's cells.
+const CURVES: usize = 2;
+
 /// The UI ID of the canvas's open value field: `field` under the control
 /// it is over, or under the step grid's cell it sets, since a cell's field
 /// takes only that cell's place (panel-widgets.md, Step grid). None when
@@ -443,6 +468,9 @@ pub(crate) fn piece_id(widget: &UiId, kind: &WidgetViewKind, piece: Piece) -> Ui
             None => list_id(widget),
         };
         return list.with(index as u64);
+    }
+    if let Piece::CurveOption { line, choice } = piece {
+        return curve_list_id(widget, kind, line).with(choice as u64);
     }
     // A crossing grid's row is `<widget>/row/<row>`, and a crossing's level
     // and mute `<widget>/row/<row>/<column>/level` (or `mute`).
@@ -711,7 +739,9 @@ impl WidgetIds {
         }
         self.details.iter().find_map(|(&(module, widget), detail)| {
             let own = self.get(module, widget)?;
-            let scenes = detail.scenes.iter().flat_map(crate::scene_lists::pieces);
+            let scenes = detail.scenes.iter().flat_map(|list| {
+                (crate::scene_lists::pieces(list).into_iter()).chain(crate::scene_lists::curve_options(list))
+            });
             let piece = pieces(&detail.kind)
                 .into_iter()
                 .chain(scenes)

@@ -2292,7 +2292,7 @@ impl App {
         self.a11y.canvas = crate::canvas::live_view(crate::canvas::View::Canvas, cx);
         self.a11y.larger = crate::canvas::live_view(crate::canvas::View::Larger, cx);
         self.a11y.typed = crate::canvas::live_typed(self, cx);
-        self.a11y.list = crate::canvas::live_list(self, cx).map(|list| list.control);
+        self.a11y.list = crate::canvas::live_list(self, cx).map(|list| (list.control, list.line));
         // What reads the runtime's layout (where a part is for `locate`, the
         // nodes for the tree) waits for the draw that lays out a view a
         // live value just rebuilt, so it never reads a layout half made.

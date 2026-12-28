@@ -25,11 +25,13 @@ fn list(scenes: usize, lines: usize) -> SceneListValue {
             from: Some(mark(0, 0.2)),
             to: mark(1, 0.8),
         },
+        curve: Some(0),
     };
     SceneListValue {
         still: Arc::new(SceneListStill {
             lines: (0..lines).map(line).collect(),
             names: (0..scenes).map(unnamed_scene).collect(),
+            curves: SceneCurves::default(),
             there: 0,
             coming: None,
         }),
@@ -133,6 +135,7 @@ fn a_long_name_keeps_the_control() {
         control: control.to_owned(),
         tile: None,
         track: SceneTrack::Missing,
+        curve: None,
     };
     let size = DARK.type_scale.body;
     let room = 98.0;
@@ -196,10 +199,40 @@ fn a_missing_module_is_cut_at_its_end() {
         control: String::new(),
         tile: None,
         track: SceneTrack::Missing,
+        curve: None,
     };
     let size = DARK.type_scale.body;
     let cut = line_name(&line, 98.0, size);
     assert!(cut.starts_with("A mod") && cut.ends_with('\u{2026}'), "{cut}");
     assert!(text_width(&cut, size) <= 98.0, "{cut}");
     assert_eq!(line_name(&line, 1000.0, size), line.name);
+}
+
+/// Only a curve of a line's own has a box, so the difference does not rest on
+/// colour. The icon's square is at least 24 px, stands clear of the track and
+/// the value, and a press on it finds the icon and not the line.
+#[test]
+fn a_curve_of_its_own_has_a_box() {
+    let boxes = |value: &SceneListValue| {
+        let icon = part_rect(bounds(), value, ScenePart::Curve(1), &DARK).expect("the icon");
+        let shapes = shapes(bounds(), Some(value), &DARK);
+        let at = [icon.x, icon.y, icon.width, icon.height];
+        shapes.iter().filter(|shape| shape.rect() == at).count()
+    };
+    let mut value = list(2, 3);
+    assert_eq!(boxes(&value), 0, "it follows the Scene");
+    Arc::make_mut(&mut value.still).lines[1].curve = Some(1);
+    assert_eq!(boxes(&value), 1);
+    let line = part_rect(bounds(), &value, ScenePart::Line(1), &DARK).expect("the line");
+    let [_, track, icon, right] = line_rooms(line, &DARK);
+    assert!(icon.width >= 24.0 && icon.height >= 24.0);
+    assert!(track.x + track.width < icon.x && icon.x + icon.width < right.x);
+    let found = |x: f32| part_at(bounds(), &value, Point::new(x, icon.center_y()), &DARK);
+    assert_eq!(found(icon.center_x()), Some(ScenePart::Curve(1)));
+    assert_eq!(found(track.center_x()), Some(ScenePart::Line(1)));
+    Arc::make_mut(&mut value.still).lines[1].curve = None;
+    assert_eq!(
+        part_at(bounds(), &value, icon.center(), &DARK),
+        Some(ScenePart::Line(1))
+    );
 }

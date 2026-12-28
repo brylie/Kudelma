@@ -151,7 +151,12 @@ impl SceneDriver for StandIn {
             };
             self.from = None;
         }
-        SceneStep { start, travel, arrived }
+        SceneStep {
+            start,
+            travel,
+            arrived,
+            ..SceneStep::default()
+        }
     }
 
     fn state(&self) -> SceneState {
@@ -195,7 +200,12 @@ impl Module for StandIn {
 
 /// Two scenes for `target`: level 0.2 and Off, then level 0.8 and On.
 pub fn two_scenes(target: ModuleId) -> SceneList {
-    let control = |param, values| SceneControl { target, param, values };
+    let control = |param, values| SceneControl {
+        target,
+        param,
+        values,
+        curve: None,
+    };
     SceneList {
         names: vec![String::new(); 2],
         controls: vec![

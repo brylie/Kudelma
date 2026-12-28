@@ -10,7 +10,7 @@ use super::overlay::marks;
 use super::panel_input::KeyPress;
 use super::*;
 use crate::scene::WidgetViewKind;
-use crate::scene_list::{SCENE_LINES, SceneListValue, ScenePart, part_at, part_rect, well, words_rect};
+use crate::scene_list::{SCENE_LINES, SceneListValue, ScenePart, SceneTrack, part_at, part_rect, well, words_rect};
 use std::borrow::Cow;
 
 /// A hover text: its title, its words, its value, and what it is about.
@@ -20,8 +20,13 @@ type HoverContent<'a> = (Cow<'a, str>, &'a crate::scene::HoverText, Option<Cow<'
 const ROW: usize = 0;
 /// The lane of the lines.
 const LINES: usize = 1;
+/// The lane of the icons on the lines.
+const CURVES: usize = 2;
 /// The lane of the words, which only the hover text knows.
-const WORDS: usize = 2;
+const WORDS: usize = 3;
+
+/// What the hover text of a line with no curve says after the value.
+const CHANGES_AT_THE_END: &str = "changes at the end";
 
 /// What the status line says over a letter.
 const LETTER_HINT: &str = "Click to go to this scene. Right-click to name, copy, or remove it.";
@@ -31,12 +36,17 @@ const ADD_HINT: &str = "Click to add a scene with the values as they are now.";
 const STORE_HINT: &str = "Click to store the values in the scene that is there.";
 /// What it says over a line.
 const LINE_HINT: &str = "Click to show this control's module.";
+/// What it says over the icon of a curve.
+const CURVE_HINT: &str = "Click to choose how this control moves. Double-click to follow the Scene.";
 /// What it says over a line of a list that scrolls.
 const LINE_SCROLL_HINT: &str = "Click to show this control's module. Shift and the wheel scrolls.";
 /// What it says while the keys are on the row.
 const ROW_KEYS_HINT: &str = "Left and Right move, Enter presses. Up goes to the controls.";
 /// What it says while the keys are on a line.
-const LINE_KEYS_HINT: &str = "Up and Down move. Enter shows the module. Left goes back to the letters.";
+const LINE_KEYS_HINT: &str =
+    "Up and Down move. Enter shows the module. Right goes to its curve, Left back to the letters.";
+/// What it says while the keys are on the icon of a curve.
+const CURVE_KEYS_HINT: &str = "Enter chooses the curve. Up and Down move. Left goes back to the line.";
 
 /// What a gesture asks of a Scene list.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,6 +55,14 @@ pub enum SceneAction {
     Press(ScenePart),
     /// This line is now the first that shows.
     Scroll(usize),
+    /// The curve of a control: a choice of [`crate::SceneCurves`], where 0
+    /// follows the Scene.
+    Curve {
+        /// The control's line, from 0.
+        line: usize,
+        /// The choice.
+        choice: usize,
+    },
     /// A scene got this name. An empty one gives it its letter again.
     Rename {
         /// The scene, from 0.
@@ -64,12 +82,21 @@ fn cell_of(value: &SceneListValue, part: ScenePart) -> Option<(usize, usize)> {
     value.cell(part)
 }
 
+/// The cell of the icon on `line`.
+pub(super) fn curve_cell(line: usize) -> GridFocus {
+    GridFocus {
+        lane: CURVES,
+        step: line,
+        grab: false,
+    }
+}
+
 /// What the status line says while the keys are on `cell`.
 pub(super) fn keys_hint(cell: GridFocus) -> &'static str {
-    if cell.lane == LINES {
-        LINE_KEYS_HINT
-    } else {
-        ROW_KEYS_HINT
+    match cell.lane {
+        LINES => LINE_KEYS_HINT,
+        CURVES => CURVE_KEYS_HINT,
+        _ => ROW_KEYS_HINT,
     }
 }
 
@@ -103,6 +130,22 @@ impl CanvasModel<'_> {
         part_at(rect, value, world, self.style)
     }
 
+    /// Where the icon on `line` is drawn, while the line shows.
+    pub(super) fn scene_curve_rect(&self, (module, widget): (u32, usize), line: usize) -> Option<Rect> {
+        let (value, rect) = self.scene_list_of(module, widget)?;
+        part_rect(rect, value, ScenePart::Curve(line), self.style)
+    }
+
+    /// Opens the list on the icon of `line`, for a screen reader's Expand. The
+    /// control takes the keys, and the line scrolls into view.
+    pub(super) fn show_line_curve(&self, state: &mut CanvasInput, at: (u32, usize), line: usize, out: &mut Reaction) {
+        if state.focus.control() != Some(at) {
+            state.focus.set(at.0, at.1, false);
+        }
+        self.go_to_scene_part(state, at, ScenePart::Curve(line), out);
+        self.open_line_curve(state, at, line);
+    }
+
     /// Sends a press on `part`, unless it is dim.
     fn press_scene_part(&self, (module, widget): (u32, usize), part: ScenePart, out: &mut Reaction) {
         let enabled = self
@@ -116,12 +159,12 @@ impl CanvasModel<'_> {
 
     /// A press of the pointer. It selects the tile, moves the keys to the part
     /// under it, and presses that. It acts at once and not on release, because
-    /// a scene is played.
+    /// a scene is played. On an icon it opens the list of the line's curve.
     pub(super) fn press_scene_list(
         &self,
         state: &mut CanvasInput,
         (module, widget): (u32, usize),
-        world: Point,
+        (world, now): (Point, Instant),
         out: &mut Reaction,
     ) {
         self.select_for_edit(module, out);
@@ -130,7 +173,12 @@ impl CanvasModel<'_> {
             return;
         };
         self.put_scene_keys(state, (module, widget), part);
-        self.press_scene_part((module, widget), part, out);
+        if let ScenePart::Curve(line) = part {
+            self.open_line_curve(state, (module, widget), line);
+            state.last_click = Some((now, module, widget, ControlPart::Main));
+        } else {
+            self.press_scene_part((module, widget), part, out);
+        }
         out.redraw();
     }
 
@@ -164,6 +212,18 @@ impl CanvasModel<'_> {
         let Some((value, _)) = self.scene_list_of(at.0, at.1) else {
             return false;
         };
+        let on_icon = (state.focus.grid_cell()).and_then(|cell| match part_of(value, (cell.lane, cell.step)) {
+            Some(ScenePart::Curve(line)) => Some(line),
+            _ => None,
+        });
+        let open =
+            matches!(key, Key::Enter | Key::Space) && !modifiers.alt || matches!(key, Key::Down) && modifiers.alt;
+        if let Some(line) = on_icon.filter(|_| open && !modifiers.shortcut()) {
+            if !repeat {
+                self.open_line_curve(state, at, line);
+            }
+            return true;
+        }
         if modifiers.alt || modifiers.shortcut() {
             return false;
         }
@@ -196,11 +256,36 @@ impl CanvasModel<'_> {
                 }
                 return true;
             }
+            // Right on a line goes to its icon, and Left on the icon back.
+            Key::Right if matches!(part, ScenePart::Line(_) | ScenePart::Curve(_)) => match part {
+                ScenePart::Line(line) if value.curve(line).is_some() => ScenePart::Curve(line),
+                stays => stays,
+            },
+            Key::Left if let ScenePart::Curve(line) = part => ScenePart::Line(line),
             // The arrows and the ends stop there: they do not wrap.
             Key::Left => place.map_or(left, |place| row[place.saturating_sub(1)]),
             Key::Right => place.map_or(left, |place| row[(place + 1).min(row.len() - 1)]),
             Key::Home if place.is_some() => row[0],
             Key::End if place.is_some() => row[row.len() - 1],
+            Key::Up | Key::Down | Key::Home | Key::End | Key::PageUp | Key::PageDown
+                if let ScenePart::Curve(line) = part =>
+            {
+                // The icons only: a line with none is passed over.
+                let mut icons = (0..lines).filter(|&line| value.curve(line).is_some());
+                let next = match key {
+                    Key::Up => icons.rfind(|&icon| icon < line),
+                    Key::Down => icons.find(|&icon| icon > line),
+                    Key::Home => icons.next(),
+                    Key::PageUp => icons.find(|&icon| icon + SCENE_LINES >= line),
+                    Key::PageDown => icons.rfind(|&icon| icon <= line + SCENE_LINES),
+                    _ => icons.next_back(),
+                };
+                match (next, key) {
+                    (Some(icon), _) => ScenePart::Curve(icon),
+                    (None, Key::Down) => left,
+                    (None, _) => part,
+                }
+            }
             Key::Up | Key::Down | Key::Home | Key::End | Key::PageUp | Key::PageDown => {
                 let ScenePart::Line(line) = part else {
                     // From the row, only Up goes anywhere: to the lowest line
@@ -233,7 +318,8 @@ impl CanvasModel<'_> {
     /// Moves the keys to `part`, and scrolls the lines so that it shows.
     fn go_to_scene_part(&self, state: &mut CanvasInput, at: (u32, usize), part: ScenePart, out: &mut Reaction) {
         self.put_scene_keys(state, at, part);
-        let (ScenePart::Line(line), Some((value, _))) = (part, self.scene_list_of(at.0, at.1)) else {
+        let (ScenePart::Line(line) | ScenePart::Curve(line), Some((value, _))) = (part, self.scene_list_of(at.0, at.1))
+        else {
             return;
         };
         let shown = value.shown();
@@ -282,7 +368,7 @@ impl CanvasModel<'_> {
             let shows = next..next + SCENE_LINES;
             let own = state.focus.control() == Some((module, widget));
             let cell = state.focus.grid_cell().filter(|_| own);
-            if cell.is_some_and(|cell| cell.lane == LINES && !shows.contains(&cell.step)) {
+            if cell.is_some_and(|cell| cell.lane != ROW && !shows.contains(&cell.step)) {
                 state.focus.set_grid_cell(None);
             }
             self.scroll_scene_lines((module, widget), next, out);
@@ -339,6 +425,8 @@ impl CanvasModel<'_> {
         // A line has another right under it, so its ring stays inside.
         let ring = match part {
             ScenePart::Line(_) => area,
+            // Outside the box of a curve of the line's own.
+            ScenePart::Curve(_) => area.expand(width),
             _ => area.expand(list.ring_gap + list.ring + width),
         };
         Some(marks::ring(
@@ -357,6 +445,7 @@ impl CanvasModel<'_> {
             ScenePart::Letter(_) => LETTER_HINT,
             ScenePart::Add => ADD_HINT,
             ScenePart::Store => STORE_HINT,
+            ScenePart::Curve(_) => CURVE_HINT,
             ScenePart::Line(_) if value.last_first() > 0 => LINE_SCROLL_HINT,
             ScenePart::Line(_) => LINE_HINT,
         })
@@ -387,9 +476,24 @@ impl CanvasModel<'_> {
             ScenePart::Add => "Add a scene".into(),
             ScenePart::Store => "Store".into(),
             ScenePart::Line(line) => value.still.lines.get(line)?.name.as_str().into(),
+            ScenePart::Curve(line) => {
+                let choice = value.curve(line)?;
+                let own = if choice == 0 { "" } else { ", its own" };
+                format!("Curve: {}{own}", value.still.curves.words(choice)).into()
+            }
         };
         let now = match part {
-            ScenePart::Line(line) => value.live.get(line).map(|live| live.text.as_str().into()),
+            ScenePart::Line(line) => {
+                let text = value.live.get(line).map(|live| live.text.as_str());
+                let still = value.still.lines.get(line)?;
+                text.map(|text| {
+                    if still.curve.is_none() && still.track != SceneTrack::Missing {
+                        format!("{text}, {CHANGES_AT_THE_END}").into()
+                    } else {
+                        text.into()
+                    }
+                })
+            }
             _ => None,
         };
         Some((title, none, now, place))

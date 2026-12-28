@@ -32,6 +32,51 @@ pub const MAX_SCENE_CONTROLS: usize = 64;
 /// counted once, and one for each Scene module.
 pub(crate) const SCENE_CELLS: usize = 2048;
 
+/// How a control goes along its way to the next scene (scene.md, Curves).
+/// Every curve goes from 0 to 1 and only rises, so the start and the end are
+/// the same with each of them.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum SceneCurve {
+    /// The same speed all the way.
+    #[default]
+    Even,
+    /// Slow first, then faster.
+    SlowStart,
+    /// Fast first, then slower.
+    SlowEnd,
+    /// Slow at the start and at the end.
+    SlowBoth,
+}
+
+impl SceneCurve {
+    /// Every curve, in the order of [`Self::NAMES`].
+    pub const ALL: [Self; 4] = [Self::Even, Self::SlowStart, Self::SlowEnd, Self::SlowBoth];
+
+    /// The names of the curves, for the module's choices and for patch files.
+    pub const NAMES: &'static [&'static str] = &["Even", "Slow start", "Slow end", "Slow both ends"];
+
+    /// Its name in [`Self::NAMES`].
+    pub fn name(self) -> &'static str {
+        Self::NAMES[self as usize]
+    }
+
+    /// The curve called `name`.
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|curve| curve.name() == name)
+    }
+
+    /// The part of the way that is done when the part `t` of the time is gone,
+    /// both from 0 to 1.
+    pub fn at(self, t: f32) -> f32 {
+        match self {
+            Self::Even => t,
+            Self::SlowStart => t * t,
+            Self::SlowEnd => 1.0 - (1.0 - t) * (1.0 - t),
+            Self::SlowBoth => t * t * (3.0 - 2.0 * t),
+        }
+    }
+}
+
 /// One control that a Scene sets, with its value in each scene.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SceneControl {
@@ -43,6 +88,8 @@ pub struct SceneControl {
     /// its name. So a control of a module that this build does not have keeps
     /// its values too.
     pub values: Vec<SavedValue>,
+    /// Its own curve in every change. Without one it follows the module's.
+    pub curve: Option<SceneCurve>,
 }
 
 /// What one Scene module stores: its scenes and its controls.
@@ -99,7 +146,10 @@ impl SceneList {
 pub struct SceneStep {
     /// Start a change to this scene, from where the controls are now.
     pub start: Option<usize>,
-    /// How much of the change is done, from 0 to 1.
+    /// The module's curve, read when a change starts. A control with a curve of
+    /// its own keeps that.
+    pub curve: SceneCurve,
+    /// How much of the change's time is gone, from 0 to 1.
     pub travel: Option<f32>,
     /// The scene has arrived: every control takes its stored value.
     pub arrived: bool,

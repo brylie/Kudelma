@@ -3,6 +3,7 @@ use super::*;
 /// A list with its first row highlighted.
 fn popup() -> SelectPopup {
     SelectPopup {
+        line: None,
         highlight: 0,
         kept: 0,
         generation: 0,

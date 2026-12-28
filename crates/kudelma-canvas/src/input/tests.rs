@@ -9,6 +9,18 @@ mod driven;
 mod range_below;
 mod two_way;
 
+/// The open list of a select that was, and is, at `row`.
+fn list_at(row: usize) -> SelectPopup {
+    SelectPopup {
+        line: None,
+        highlight: row,
+        kept: row,
+        generation: 0,
+        scroll: 0,
+        wheel: 0.0,
+    }
+}
+
 /// Shift alone.
 const SHIFT: Modifiers = Modifiers {
     shift: true,
@@ -1186,18 +1198,7 @@ fn hiding_the_focused_select_closes_it_and_uses_up_the_key() {
     let at = scene.module(1).unwrap().bounds().center();
     for key in [Key::Down, Key::Enter] {
         let mut state = CanvasInput {
-            focus: FocusState::at(
-                1,
-                0,
-                false,
-                FocusMode::Popup(SelectPopup {
-                    highlight: 1,
-                    kept: 1,
-                    generation: 0,
-                    scroll: 0,
-                    wheel: 0.0,
-                }),
-            ),
+            focus: FocusState::at(1, 0, false, FocusMode::Popup(list_at(1))),
             ..CanvasInput::default()
         };
         let events = drive(&canvas, &mut state, &key_event(key, true), at);
@@ -1215,18 +1216,7 @@ fn stale_select_popup_passes_escape_to_normal_key_handling() {
     let at = scene.module(1).unwrap().bounds().center();
     for module in [1, 999] {
         let mut state = CanvasInput {
-            focus: FocusState::at(
-                module,
-                999,
-                false,
-                FocusMode::Popup(SelectPopup {
-                    highlight: 0,
-                    kept: 0,
-                    generation: 0,
-                    scroll: 0,
-                    wheel: 0.0,
-                }),
-            ),
+            focus: FocusState::at(module, 999, false, FocusMode::Popup(list_at(0))),
             ..CanvasInput::default()
         };
         let events = drive(&canvas, &mut state, &key_event(Key::Escape, true), at);
@@ -1243,20 +1233,7 @@ fn stale_select_popup_passes_the_pointer_to_normal_handling() {
     let scene = chain();
     let selected = BTreeSet::from([1]);
     let canvas = CanvasModel::new(&scene, &selected);
-    let stale = || {
-        FocusState::at(
-            999,
-            0,
-            false,
-            FocusMode::Popup(SelectPopup {
-                highlight: 0,
-                kept: 0,
-                generation: 0,
-                scroll: 0,
-                wheel: 0.0,
-            }),
-        )
-    };
+    let stale = || FocusState::at(999, 0, false, FocusMode::Popup(list_at(0)));
     let empty = Point::new(790.0, 590.0);
     let mut state = CanvasInput {
         focus: stale(),
@@ -1305,20 +1282,7 @@ fn select_popup_commits_to_its_own_widget_and_closes_with_no_edit() {
     let canvas = CanvasModel::new(&scene, &selected);
     let at = scene.module(1).unwrap().widget_bounds(1).unwrap().center();
     // The list is the focused control's own, whatever had the focus before.
-    let open = || {
-        FocusState::at(
-            1,
-            0,
-            false,
-            FocusMode::Popup(SelectPopup {
-                highlight: 1,
-                kept: 1,
-                generation: 0,
-                scroll: 0,
-                wheel: 0.0,
-            }),
-        )
-    };
+    let open = || FocusState::at(1, 0, false, FocusMode::Popup(list_at(1)));
     let mut state = CanvasInput {
         focus: open(),
         ..CanvasInput::default()
@@ -5086,17 +5050,7 @@ fn focus_left_by_the_selection_is_dropped_once_an_open_list_closes() {
     let on_second = BTreeSet::from([3]);
     let mut state = CanvasInput::default();
     let _ = host_event(&CanvasModel::new(&scene, &on_first), &mut state, &Event::Redraw);
-    state.focus.open_popup(
-        2,
-        0,
-        SelectPopup {
-            highlight: 0,
-            kept: 0,
-            generation: 0,
-            scroll: 0,
-            wheel: 0.0,
-        },
-    );
+    state.focus.open_popup(2, 0, list_at(0));
 
     // The selection moves while the list is open: the list keeps it.
     let _ = host_event(&CanvasModel::new(&scene, &on_second), &mut state, &Event::Redraw);
