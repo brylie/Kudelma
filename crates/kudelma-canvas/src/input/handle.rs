@@ -973,25 +973,7 @@ impl CanvasModel<'_> {
                         applied,
                         click: Some(action),
                         ..
-                    } if applied == Vector::ZERO => match action {
-                        ChoiceClick::Set(module, widget, position) => self.set_control(out, module, widget, position),
-                        ChoiceClick::Open(module, widget) => self.open_select(state, module, widget),
-                        ChoiceClick::ClearClip(module, widget) => {
-                            self.emit(out, CanvasEvent::ClearClip { module, widget });
-                        }
-                        ChoiceClick::CurveAdd(module, widget, x) => {
-                            self.click_curve_space(state, (module, widget, x), screen, now, out);
-                        }
-                        ChoiceClick::OpenLarger(module, widget) => {
-                            self.emit(out, CanvasEvent::OpenLarger { module, widget });
-                        }
-                        ChoiceClick::AddStep(module, widget) => {
-                            self.emit(out, CanvasEvent::AddStep { module, widget });
-                        }
-                        ChoiceClick::Letter(module, widget, part) => {
-                            self.press_letter_part((module, widget), part, out);
-                        }
-                    },
+                    } if applied == Vector::ZERO => self.choice_click(state, action, (screen, now), out),
                     // A number is its own field: a click that did not move
                     // opens it for typing (panel-widgets.md, Number).
                     Interaction::Turning {
