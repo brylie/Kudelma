@@ -5,7 +5,7 @@
 use crate::common;
 
 use common::{SAMPLE_RATE, patch_path, render};
-use kudelma_core::{EngineConfig, OutputSafety, SavedValue, create_engine};
+use kudelma_core::{EngineConfig, ModuleId, OutputSafety, ProbeKind, SavedValue, create_engine, output};
 use kudelma_modules::{io, math};
 use kudelma_patch::{Patch, PatchModule};
 
@@ -205,7 +205,7 @@ fn the_verse_opens_into_the_chorus_and_back() {
         played = until;
         parts.controller.sync_midi();
         let read = |control: &kudelma_patch::PatchSceneControl| {
-            let node = parts.controller.graph().node(kudelma_core::ModuleId(control.target.0));
+            let node = parts.controller.graph().node(ModuleId(control.target.0));
             let node = node.expect("the module");
             // By name, as the patch file has it.
             let index = node.descriptor.params.iter().position(|p| p.name == control.target.1);
@@ -224,4 +224,50 @@ fn the_verse_opens_into_the_chorus_and_back() {
     assert_eq!(chorus.0, 3800.0, "the chorus");
     assert_ne!(chorus.1, verse.1, "the wave has changed");
     assert_eq!(reads(8.1), verse, "back in the verse");
+}
+
+/// In the example of two parts that take turns, part A plays for four bars, then part
+/// B for four, and then part A again, and never both: by the gates that go into the Play
+/// of their tiles, and by the notes of the tune and the harp.
+#[test]
+fn the_two_parts_take_turns() {
+    use kudelma_modules::logic::STATE_MACHINE;
+    use kudelma_modules::seq::PHRASE_SEQUENCER;
+    let patch = common::load_patch(&patch_path("two-parts-that-take-turns.ron"));
+    let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
+    patch.load_into(&mut parts.controller).expect("the patch loads");
+    let tiles = [
+        ("Which part plays", output!(STATE_MACHINE, "state1")),
+        ("Part A, tune", output!(PHRASE_SEQUENCER, "gate")),
+        ("Which part plays", output!(STATE_MACHINE, "state2")),
+        ("Part B, harp", output!(PHRASE_SEQUENCER, "gate")),
+    ];
+    let probes = tiles.map(|(label, gate)| {
+        let named = |module: &&PatchModule| module.label.as_deref() == Some(label);
+        let tile = patch.modules.iter().find(named).expect(label);
+        let port = parts.controller.output(ModuleId(tile.id), gate).unwrap();
+        parts.controller.add_probe(port, ProbeKind::Scope).unwrap()
+    });
+    parts.controller.commit().unwrap();
+    let bar = f64::from(SAMPLE_RATE) * 4.0 * 60.0 / 104.0;
+    let mut gates: [Vec<f32>; 4] = Default::default();
+    let (mut left, mut right) = ([0.0; 512], [0.0; 512]);
+    while (gates[0].len() as f64) < 11.0 * bar {
+        parts.engine.process(&mut left, &mut right);
+        for chunk in parts.telemetry.scope() {
+            let tile = probes.iter().position(|&id| id == chunk.probe).unwrap();
+            gates[tile].extend_from_slice(chunk.samples());
+        }
+    }
+    // Whether each gate is high at some time between two bars. The few frames after a
+    // line are for the logic that hands over.
+    let plays = |from: f64, to: f64| {
+        let span = (from * bar) as usize + 64..(to * bar) as usize - 64;
+        gates
+            .each_ref()
+            .map(|gate| gate[span.clone()].iter().any(|&gate| gate > 0.5))
+    };
+    assert_eq!(plays(0.0, 4.0), [true, true, false, false], "part A");
+    assert_eq!(plays(4.0, 8.0), [false, false, true, true], "part B");
+    assert_eq!(plays(8.0, 11.0), [true, true, false, false], "part A again");
 }

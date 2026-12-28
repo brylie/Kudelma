@@ -131,15 +131,17 @@ Requirements: FR-FILE-*, FR-ENCAP-04, FR-VIS-*.
 
 Goal: play group A round robin, each loop twice. After two rounds, play group B the same way. Then return to A. A clip launcher cannot do this.
 
-1. Add a Looper Group for part A with four audio cycles, and record or load a short phrase into each.
-2. Set it to play each loop twice, and to report "done" after two rounds.
-3. Add a second Looper Group for part B, set up the same way.
-4. Add a Song Sequencer (a counter and a step select) with two steps, A and B. Connect each group's "done" output to the song sequencer, and its outputs to the groups' "enable" inputs.
+1. Add a Phrase Sequencer for part A, and draw four phrases in it.
+2. Patch its Start through a Clock Divide into its Next, so each phrase plays twice. Set it to stop after two rounds.
+3. Add a second Phrase Sequencer for part B, set up the same way.
+4. Add a State Machine with two states, A and B. Connect each part's Done to it, and its gates to the Play of the two parts.
 5. Add a polymetric step sequencer with lanes of 5, 7, and 16 steps, driving a synth voice and a filter.
-6. Press play. Part A rotates through its loops, part B takes over after two rounds, and the song returns to A. The sequencer's lanes drift against each other throughout.
-7. Open the Looper Group to see how it works: cycles, a clock divider, a counter, and a step select. Change its rule, for example to pick the next loop at random, and save it as your own abstraction.
+6. Press play. Part A goes through its phrases, part B takes over after two rounds, and the song returns to A. The sequencer's lanes drift against each other throughout.
+7. Change the rule: a Chance on the way to Next, or Random in place of Next. Save a part as your own abstraction.
 
-Requirements: FR-LIB-14, FR-LIB-20 to FR-LIB-24. Decisions: ADR-0011, ADR-0012. Specification: [arrangement](../design/arrangement.md).
+The library patch "Two parts that take turns" shows a small form of this.
+
+Requirements: FR-LIB-14, FR-LIB-20 to FR-LIB-24. Decisions: ADR-0011, ADR-0012, ADR-0121. Specification: [arrangement](../design/arrangement.md).
 
 ### UC9. Share a patch with credit and a licence (Mira)
 

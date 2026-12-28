@@ -279,6 +279,9 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         Some("mandelbrot-kit") => (48_000, &[]),
         // 2 s holds the first bar of the phrase: four notes over a long bass.
         Some("nine-notes-round") => (96_000, &[]),
+        // 2 s holds nearly the first bar of part A. The way to part B is checked
+        // in `tests/tours.rs`.
+        Some("two-parts-that-take-turns") => (96_000, &[]),
         _ => (DEFAULT_FRAMES, &[NOTE]),
     }
 }

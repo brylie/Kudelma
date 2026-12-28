@@ -1,0 +1,142 @@
+// Two parts that take turns: an arrangement with no module of its own for a
+// song. It plays by itself; if the transport is stopped, turn on Run.
+//
+// Part A is a synth tune over a bass. Part B is a harp over a kick drum. Each
+// part has a Phrase Sequencer with two phrases of two bars, and a Note Cycle
+// that goes round under it.
+//
+// The State Machine holds which part plays. Its gate for each state goes into
+// the Play of that part's two tiles. When a Phrase Sequencer has played each of
+// its phrases once, it stops and fires Done, and Done moves the State Machine
+// on to the other part.
+//
+// Try this: set Stop count to 2 on one part, and it plays twice as long.
+Patch(
+    version: 1,
+    metadata: Metadata(
+        name: "Two parts that take turns",
+        description: "A synth part and a harp part take turns, four bars each. Each part says itself when it is done.",
+        authors: ["Kudelma contributors"],
+        tags: ["sequencer", "arrangement", "demo"],
+        license: "CC0-1.0",
+        self_playing: true,
+    ),
+    modules: [
+        PatchModule(id: 1, kind: "core.clock.transport@1", params: {"tempo": 104.0}, position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "core.logic.state-machine@1", label: Some("Which part plays"), params: {"states": 2.0, "state2_event1": "Stay", "state2_event2": "State 1"}, position: Some((0.0, 560.0))),
+        PatchModule(id: 3, kind: "core.seq.phrases@1", label: Some("Part A, tune"), params: {"phrases": 2.0, "stop_after": "Rounds", "stop_count": 1.0}, data: {
+            "phrase_a": Notes(notes: [
+                Note(pitch: 0.075, start: 0.0, length: 1.5, velocity: 0.8),
+                Note(pitch: 0.058333333, start: 1.5, length: 0.5, velocity: 0.6),
+                Note(pitch: 0.033333333, start: 2.0, length: 2.0, velocity: 0.75),
+                Note(pitch: 0.041666667, start: 4.0, length: 1.5, velocity: 0.8),
+                Note(pitch: 0.033333333, start: 5.5, length: 0.5, velocity: 0.6),
+                Note(pitch: 0.0, start: 6.0, length: 2.0, velocity: 0.7),
+            ]),
+            "phrase_b": Notes(notes: [
+                Note(pitch: 0.016666667, start: 0.0, length: 1.5, velocity: 0.75),
+                Note(pitch: 0.033333333, start: 1.5, length: 0.5, velocity: 0.6),
+                Note(pitch: 0.041666667, start: 2.0, length: 2.0, velocity: 0.8),
+                Note(pitch: 0.033333333, start: 4.0, length: 2.0, velocity: 0.75),
+                Note(pitch: 0.066666667, start: 6.0, length: 2.0, velocity: 0.85),
+            ]),
+        }, position: Some((560.0, 0.0))),
+        PatchModule(id: 4, kind: "core.seq.note-cycle@1", label: Some("Part A, bass"), params: {"length": 4.0}, data: {
+            "clip": Notes(notes: [
+                Note(pitch: -0.125, start: 0.0, length: 4.0, velocity: 0.8),
+                Note(pitch: -0.158333333, start: 4.0, length: 4.0, velocity: 0.8),
+                Note(pitch: -0.083333333, start: 8.0, length: 4.0, velocity: 0.8),
+                Note(pitch: -0.066666667, start: 12.0, length: 4.0, velocity: 0.8),
+            ]),
+        }, position: Some((560.0, 560.0))),
+        PatchModule(id: 5, kind: "core.seq.phrases@1", label: Some("Part B, harp"), params: {"phrases": 2.0, "stop_after": "Rounds", "stop_count": 1.0}, data: {
+            "phrase_a": Notes(notes: [
+                Note(pitch: -0.1, start: 0.0, length: 0.5, velocity: 0.9),
+                Note(pitch: -0.041666667, start: 0.5, length: 0.5, velocity: 0.7),
+                Note(pitch: 0.0, start: 1.0, length: 0.5, velocity: 0.7),
+                Note(pitch: 0.033333333, start: 1.5, length: 0.5, velocity: 0.7),
+                Note(pitch: 0.058333333, start: 2.0, length: 0.5, velocity: 0.7),
+                Note(pitch: 0.033333333, start: 2.5, length: 0.5, velocity: 0.7),
+                Note(pitch: 0.0, start: 3.0, length: 0.5, velocity: 0.7),
+                Note(pitch: -0.041666667, start: 3.5, length: 0.5, velocity: 0.7),
+                Note(pitch: -0.108333333, start: 4.0, length: 0.5, velocity: 0.9),
+                Note(pitch: -0.041666667, start: 4.5, length: 0.5, velocity: 0.7),
+                Note(pitch: -0.008333333, start: 5.0, length: 0.5, velocity: 0.7),
+                Note(pitch: 0.016666667, start: 5.5, length: 0.5, velocity: 0.7),
+                Note(pitch: 0.058333333, start: 6.0, length: 0.5, velocity: 0.7),
+                Note(pitch: 0.016666667, start: 6.5, length: 0.5, velocity: 0.7),
+                Note(pitch: -0.008333333, start: 7.0, length: 0.5, velocity: 0.7),
+                Note(pitch: -0.041666667, start: 7.5, length: 0.5, velocity: 0.7),
+            ]),
+            "phrase_b": Notes(notes: [
+                Note(pitch: -0.125, start: 0.0, length: 0.5, velocity: 0.9),
+                Note(pitch: -0.066666667, start: 0.5, length: 0.5, velocity: 0.7),
+                Note(pitch: -0.025, start: 1.0, length: 0.5, velocity: 0.7),
+                Note(pitch: 0.0, start: 1.5, length: 0.5, velocity: 0.7),
+                Note(pitch: 0.033333333, start: 2.0, length: 0.5, velocity: 0.7),
+                Note(pitch: 0.0, start: 2.5, length: 0.5, velocity: 0.7),
+                Note(pitch: -0.025, start: 3.0, length: 0.5, velocity: 0.7),
+                Note(pitch: -0.066666667, start: 3.5, length: 0.5, velocity: 0.7),
+                Note(pitch: -0.158333333, start: 4.0, length: 0.5, velocity: 0.9),
+                Note(pitch: -0.1, start: 4.5, length: 0.5, velocity: 0.7),
+                Note(pitch: -0.058333333, start: 5.0, length: 0.5, velocity: 0.7),
+                Note(pitch: -0.025, start: 5.5, length: 0.5, velocity: 0.7),
+                Note(pitch: 0.0, start: 6.0, length: 0.5, velocity: 0.7),
+                Note(pitch: -0.025, start: 6.5, length: 0.5, velocity: 0.7),
+                Note(pitch: -0.058333333, start: 7.0, length: 0.5, velocity: 0.7),
+                Note(pitch: -0.1, start: 7.5, length: 0.5, velocity: 0.7),
+            ]),
+        }, position: Some((560.0, 1040.0))),
+        PatchModule(id: 6, kind: "core.seq.note-cycle@1", label: Some("Part B, drum"), params: {"length": 1.0}, data: {
+            "clip": Notes(notes: [
+                Note(pitch: 0.0, start: 0.0, length: 0.25, velocity: 1.0),
+                Note(pitch: 0.0, start: 1.0, length: 0.25, velocity: 0.7),
+                Note(pitch: 0.0, start: 2.0, length: 0.25, velocity: 0.95),
+                Note(pitch: 0.0, start: 2.75, length: 0.25, velocity: 0.5),
+                Note(pitch: 0.0, start: 3.0, length: 0.25, velocity: 0.75),
+            ]),
+        }, position: Some((560.0, 1600.0))),
+        PatchModule(id: 7, kind: "core.osc.oscillator@1", label: Some("Tune"), params: {"shape": "Saw"}, position: Some((1240.0, 0.0))),
+        PatchModule(id: 8, kind: "core.filter.multimode@2", params: {"cutoff": 1500.0, "resonance": 0.2}, position: Some((1800.0, 0.0))),
+        PatchModule(id: 9, kind: "core.mod.envelope@1", params: {"attack": 0.03, "decay": 0.4, "sustain": 0.6, "release": 0.25}, position: Some((1240.0, 400.0))),
+        PatchModule(id: 10, kind: "core.level.amplifier@1", params: {"gain": 0.3}, position: Some((2160.0, 0.0))),
+        PatchModule(id: 11, kind: "core.osc.oscillator@1", label: Some("Bass"), params: {"shape": "Triangle"}, position: Some((1240.0, 820.0))),
+        PatchModule(id: 12, kind: "core.mod.envelope@1", params: {"attack": 0.01, "decay": 0.5, "sustain": 0.7, "release": 0.2}, position: Some((1800.0, 820.0))),
+        PatchModule(id: 13, kind: "core.level.amplifier@1", params: {"gain": 0.22}, position: Some((2360.0, 820.0))),
+        PatchModule(id: 14, kind: "core.acoustic.plucked-string@1", label: Some("Harp"), params: {"instrument": "Harp"}, position: Some((1240.0, 1240.0))),
+        PatchModule(id: 15, kind: "core.acoustic.drum@1", label: Some("Kick"), params: {"instrument": "Kick drum"}, position: Some((1240.0, 1680.0))),
+        PatchModule(id: 16, kind: "core.mix.mixer@1", params: {"level3": 1.4, "level4": 2.0}, position: Some((2760.0, 0.0))),
+        PatchModule(id: 17, kind: "core.fx.reverb@2", params: {"mode": "Room", "mix": 0.2}, position: Some((3160.0, 0.0))),
+        PatchModule(id: 18, kind: "core.io.audio-out@1", position: Some((3660.0, 0.0))),
+    ],
+    cables: [
+        PatchCable(from: (2, "state1"), to: (3, "play")),
+        PatchCable(from: (2, "state1"), to: (4, "play")),
+        PatchCable(from: (2, "state2"), to: (5, "play")),
+        PatchCable(from: (2, "state2"), to: (6, "play")),
+        PatchCable(from: (3, "done"), to: (2, "event1")),
+        PatchCable(from: (5, "done"), to: (2, "event2")),
+        PatchCable(from: (3, "start"), to: (3, "next")),
+        PatchCable(from: (5, "start"), to: (5, "next")),
+        PatchCable(from: (3, "pitch"), to: (7, "pitch")),
+        PatchCable(from: (3, "gate"), to: (9, "gate")),
+        PatchCable(from: (7, "out"), to: (8, "in")),
+        PatchCable(from: (8, "low_pass"), to: (10, "in")),
+        PatchCable(from: (9, "out"), to: (10, "level")),
+        PatchCable(from: (4, "pitch"), to: (11, "pitch")),
+        PatchCable(from: (4, "gate"), to: (12, "gate")),
+        PatchCable(from: (11, "out"), to: (13, "in")),
+        PatchCable(from: (12, "out"), to: (13, "level")),
+        PatchCable(from: (5, "pitch"), to: (14, "pitch")),
+        PatchCable(from: (5, "gate"), to: (14, "gate")),
+        PatchCable(from: (5, "velocity"), to: (14, "velocity")),
+        PatchCable(from: (6, "gate"), to: (15, "gate")),
+        PatchCable(from: (6, "velocity"), to: (15, "velocity")),
+        PatchCable(from: (10, "out"), to: (16, "in1")),
+        PatchCable(from: (13, "out"), to: (16, "in2")),
+        PatchCable(from: (14, "out"), to: (16, "in3")),
+        PatchCable(from: (15, "out"), to: (16, "in4")),
+        PatchCable(from: (16, "out"), to: (17, "in")),
+        PatchCable(from: (17, "out"), to: (18, "in")),
+    ],
+)

@@ -1013,7 +1013,7 @@ The catalogue entries that would use each new widget. The knob is used by nearly
 | XY pad | MT-UI-03, MT-STATE-02, MT-FX-10 position |
 | Keys | MT-UI-04 |
 | Range | MT-RAND-01 range, MT-LEVEL-05 limits, MT-LEVEL-03 range map, MT-LOGIC-01 window, MT-NOTE-07 pitch and velocity ranges, MT-SAMPLE-05 zones, MT-SEQ-04 note range |
-| Readout | MT-VIEW-01 number mode (`core.display.number`), MT-VIEW-04, MT-VIEW-05, MT-PITCH-04, MT-LOGIC-04 count, MT-LOGIC-05 step, MT-CLOCK-01 position, MT-ROUTE-01 current input, MT-ARR-05 current part |
+| Readout | MT-VIEW-01 number mode (`core.display.number`), MT-VIEW-04, MT-VIEW-05, MT-PITCH-04, MT-LOGIC-04 count, MT-LOGIC-05 step, MT-CLOCK-01 position, MT-ROUTE-01 current input |
 | Ring | Multi-lane sequencer (`core.seq.lanes`) |
 | Meter on a display value | MT-DYN-01 gain reduction, MT-ENV-04 level, MT-DYN-02, MT-VIEW-05 and MT-PITCH-04 (centre-zero), MT-ENV-05 |
 | XY scope | MT-VIEW-01 XY mode, MT-MIX-03 stereo width, MT-SRC-04 attractors, MT-SRC-12, MT-FILTER-10 (the two outputs make a circle), MT-PHASE-05 (phase in against phase out shows the warp) |
@@ -1021,7 +1021,7 @@ The catalogue entries that would use each new widget. The knob is used by nearly
 | Read-only shape preview, shape from parameters | MT-ENV-01, MT-ENV-03, MT-PHASE-05, MT-SHAPE-01 built-in curves, MT-MIX-02 law, MT-LEVEL-03 range map, MT-DYN-01 transfer curve, MT-FILTER-01 to MT-FILTER-04 and MT-EQ-01 response |
 | Step grid, data | MT-SEQ-01, MT-SEQ-02, MT-ROUTE-04, MT-SRC-03 partial levels (bars layout), MT-NOTE-02 chords |
 | App list | MT-SEQ-01 attribute picker (`show:SLOT`), MT-NOTE-02 chord picker: the Root, Shape, and Inversion lists, each a `ChordField` of the `chords` slot (`chord:FIELD:SLOT`) |
-| Step grid, ring layout | MT-CLOCK-03, MT-PHASE-06, MT-ARR-03 |
+| Step grid, ring layout | MT-CLOCK-03, MT-PHASE-06 |
 | Step grid, keys layout | MT-PITCH-02, MT-PITCH-03, MT-NOTE-02 |
 | Waveform | MT-SAMPLE-01, MT-SAMPLE-02, MT-SAMPLE-03, MT-SAMPLE-04, MT-SAMPLE-06, MT-SAMPLE-08, MT-ARR-02, MT-FX-04 |
 | Waveform, frames | TR-01 wavetable shapes (so MT-SRC-01 and MT-MOD-01), and the wavetable reader in FR-LIB-02 |
