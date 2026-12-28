@@ -104,6 +104,7 @@ impl FaceValue {
             FacePicture::Wave(picture) if picture.stack.is_some() => style.faces.now,
             FacePicture::Wave(picture) => picture.colour(style),
             FacePicture::StateSpace(picture) => style.signal(picture.signal),
+            FacePicture::ValueBars(picture) => style.signal(picture.signal),
             FacePicture::Lane(_) => style.signal(kudelma_style::SignalRole::Gate),
             FacePicture::Bar(picture) if picture.span => style.signal(kudelma_style::SignalRole::Phase),
             FacePicture::Response
@@ -114,6 +115,7 @@ impl FaceValue {
             | FacePicture::Sweep(_)
             | FacePicture::Circle(_)
             | FacePicture::Field(_)
+            | FacePicture::Decay(_)
             | FacePicture::Split(_)
             | FacePicture::Taps(_)
             | FacePicture::Stems(_)

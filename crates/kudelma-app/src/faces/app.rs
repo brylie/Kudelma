@@ -91,6 +91,7 @@ impl crate::App {
             reduced: self.motion_reduced(),
             voices: self.session.voice_cells.clone(),
             parts: self.session.part_cells.clone(),
+            stored: self.session.stored_values.clone(),
             copies: self.session.copies.clone(),
         }
     }
@@ -333,7 +334,7 @@ impl crate::App {
     }
 
     /// True for a phase ring, a body, a contour, a bar, a transfer face, a
-    /// waveform, or a taps face with a running edge or a sweep at `widget` of
+    /// waveform, a followed value, or a taps face with a sweep at `widget` of
     /// module `id`: the faces whose moving parts come from display values.
     fn reads_displays(&self, id: u32, widget: usize) -> bool {
         self.session
@@ -354,13 +355,15 @@ impl crate::App {
                 | FaceDraw::Transfer(_)
                 | FaceDraw::Circle(_)
                 | FaceDraw::Field(_)
+                | FaceDraw::Decay(_)
                 | FaceDraw::Slice(_)
                 | FaceDraw::Stems(_)
                 | FaceDraw::Lane(_)
                 | FaceDraw::Waveform(_) => true,
-                FaceDraw::Taps { edge, sweep, .. } => edge.is_some() || sweep.is_some(),
+                FaceDraw::NumberLine { form } => matches!(form, kudelma_core::LineForm::Follow { .. }),
+                FaceDraw::Taps { sweep, .. } => sweep.is_some(),
                 FaceDraw::TimeTrace(draw) => draw.gap.is_some(),
-                FaceDraw::NumberLine { .. }
+                FaceDraw::Function(_)
                 | FaceDraw::ResponseCurve { .. }
                 | FaceDraw::Measured { .. }
                 | FaceDraw::Chain { .. }
@@ -372,6 +375,7 @@ impl crate::App {
                 | FaceDraw::Notes(_)
                 | FaceDraw::Phrase(_)
                 | FaceDraw::Voices(_)
+                | FaceDraw::ValueBars(_)
                 | FaceDraw::Parts(_)
                 | FaceDraw::Fan(_)
                 | FaceDraw::Copies
@@ -539,8 +543,12 @@ impl crate::App {
         match face.draws {
             FaceDraw::Notes(_) => return Some(notes_line(controller, (id, node), face, tempo)),
             FaceDraw::NumberLine { form } => {
-                line.extend(self.number_line_words((id, node), &form));
+                line.extend(self.number_line_words((id, node), widget, &form));
                 return Some(line.join(" "));
+            }
+            FaceDraw::Function(draw) => {
+                let now = function::now(controller, (id, node), &draw, &self.face_readings());
+                return Some(function::whole_line(controller, (id, node), face, &now));
             }
             FaceDraw::PhaseRing { form } => {
                 line.extend(self.ring_words((id, node), widget, &form));
@@ -570,9 +578,12 @@ impl crate::App {
                 return Some(value.line);
             }
             FaceDraw::Fan(draw) => return fan::line_now(controller, id, face, &draw),
+            FaceDraw::ValueBars(draw) => {
+                return Some(value_bars::whole_line(controller, (id, node), face, &draw));
+            }
             FaceDraw::Voices(_) | FaceDraw::Parts(_) => {
                 let words = parts::cell_words(controller, id, d, face);
-                return Some(format!("{}. {words}", value.line));
+                return Some(format!("{}. {words}", value.line).trim_end().to_string());
             }
             FaceDraw::Lane(_) => return Some(lane::line_now(controller, (id, node), face)),
             FaceDraw::Phrase(_) => return phrase::line_now(controller, id, face, tempo),
@@ -622,15 +633,7 @@ impl crate::App {
                 return Some(line.join(" "));
             }
             FaceDraw::Transfer(_) => {
-                line.push(transfer::live_words(
-                    face,
-                    transfer::now(id, widget, face, &self.face_readings()),
-                ));
-                // The level the dot shows comes from the sidechain while
-                // one is patched, which is why it does not follow the input.
-                if is_fed(graph, id, d, transfer::SIDECHAIN) {
-                    line.push(transfer::SIDECHAIN_WORDS.to_string());
-                }
+                line.extend(self.transfer_words((id, node), widget, face));
                 return Some(line.join(" "));
             }
             // The copies strip is no stop, so it has no line of its own.
@@ -663,10 +666,23 @@ impl crate::App {
             FaceDraw::Slopes(draw) => {
                 return Some(slopes::whole_line(controller, (id, node), face, draw));
             }
-            FaceDraw::ResponseCurve { .. } | FaceDraw::Taps { .. } => {}
+            FaceDraw::ResponseCurve { .. } | FaceDraw::Taps { .. } | FaceDraw::Decay(_) => {}
         }
         line.extend(self.handle_sentences((id, node), widget, face, tempo));
         Some(line.join(" "))
+    }
+
+    /// What a transfer face of module `id` shows now, a sentence each.
+    fn transfer_words(&self, (id, node): (ModuleId, &Node), widget: usize, face: &FaceSpec) -> Vec<String> {
+        let now = transfer::now(id, widget, face, &self.face_readings());
+        let mut words = vec![transfer::live_words(face, now)];
+        // The level the dot shows comes from the sidechain while one is
+        // patched, which is why it does not follow the input.
+        let graph = self.session.controller.graph();
+        if is_fed(graph, id, node.descriptor, transfer::SIDECHAIN) {
+            words.push(transfer::SIDECHAIN_WORDS.to_string());
+        }
+        words
     }
 
     /// What a phase ring of module `id` shows now, a sentence each.
@@ -681,9 +697,14 @@ impl crate::App {
     }
 
     /// What a number line of module `id` shows now, a sentence each.
-    fn number_line_words(&self, (id, node): (ModuleId, &Node), form: &kudelma_core::LineForm) -> Vec<String> {
+    fn number_line_words(
+        &self,
+        (id, node): (ModuleId, &Node),
+        widget: usize,
+        form: &kudelma_core::LineForm,
+    ) -> Vec<String> {
         let controller = &self.session.controller;
-        let now = number_line::inputs_now(controller, id, form, &self.face_readings());
+        let now = number_line::inputs_now(controller, (id, widget), form, &self.face_readings());
         let mut words = match form {
             kudelma_core::LineForm::Pitch(draw) => {
                 let live = notes::live_params(controller, id, node);

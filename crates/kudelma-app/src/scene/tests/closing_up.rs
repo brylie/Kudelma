@@ -388,10 +388,11 @@ fn note_mode_choices_follow_voice_count() {
     let voices = param_index!(midi::NOTE_IN, "voices");
     let choices = |values: &[f32]| {
         let panel = panel_for(descriptor, values);
-        let WidgetViewKind::Select { options, .. } = &panel.widgets[0].kind else {
-            panic!("mode is a select list");
-        };
-        options.clone()
+        let options = panel.widgets.iter().find_map(|widget| match &widget.kind {
+            WidgetViewKind::Select { options, .. } => Some(options.clone()),
+            _ => None,
+        });
+        options.expect("mode is a select list")
     };
     assert_eq!(choices(&values), ["Legato", "Retrigger"]);
     values[voices] = 8.0;

@@ -317,7 +317,35 @@ impl CanvasModel<'_> {
                     || !w.hover.description.is_empty()
                     || (self.reduced_motion && w.is_snapshot())
                     || state.is_simplified(module, widget)
+                    || self.held_voices(module, widget).is_some()
             })
+    }
+
+    /// What a picture's hover text says about its state now, as its value
+    /// line: that its signal is not a number, why it is still, that the frame
+    /// budget stepped it down, or which voices it holds.
+    fn picture_state(&self, state: &CanvasInput, (id, widget): (u32, usize), view: &WidgetView) -> Option<&str> {
+        let trace = self.traces.and_then(|traces| traces.get(id, widget));
+        if trace.is_some_and(|trace| trace.invalid) {
+            return Some(crate::Trace::INVALID_LABEL);
+        }
+        // A still snapshot says why it is still (module-faces.md, Reduced
+        // motion, The age label says why).
+        if self.reduced_motion && view.is_snapshot() {
+            return Some(crate::Trace::REDUCED_MOTION);
+        }
+        // A face the frame budget stepped down says so (rule 5).
+        if state.is_simplified(id, widget) {
+            return Some(crate::SIMPLIFIED_WHY);
+        }
+        self.held_voices(id, widget)
+    }
+
+    /// The held voices with their notes, on a face of voice cells too small
+    /// for the names (module-faces.md, Note names in the voice cells).
+    fn held_voices(&self, module: u32, widget: usize) -> Option<&str> {
+        let live = self.values?.voices_live(module, widget)?;
+        (!live.hover.is_empty()).then_some(live.hover.as_str())
     }
 
     /// The pinned output, while its badge shows. A pin on an output that
@@ -541,44 +569,11 @@ impl CanvasModel<'_> {
                         module.widget_bounds(widget)?,
                     ));
                 }
-                if self
-                    .traces
-                    .and_then(|traces| traces.get(id, widget))
-                    .is_some_and(|trace| trace.invalid)
-                {
+                if let Some(words) = self.picture_state(state, (id, widget), view) {
                     return Some((
                         view.hover_title().into(),
                         &view.hover,
-                        Some(crate::Trace::INVALID_LABEL.into()),
-                        module.widget_bounds(widget)?,
-                    ));
-                }
-                // A still snapshot says why it is still (module-faces.md,
-                // Reduced motion, The age label says why).
-                if self.reduced_motion && view.is_snapshot() {
-                    return Some((
-                        view.hover_title().into(),
-                        &view.hover,
-                        Some(crate::Trace::REDUCED_MOTION.into()),
-                        module.widget_bounds(widget)?,
-                    ));
-                }
-                // A face the frame budget stepped down says so (rule 5).
-                if state.is_simplified(id, widget) {
-                    return Some((
-                        view.hover_title().into(),
-                        &view.hover,
-                        Some(crate::SIMPLIFIED_WHY.into()),
-                        module.widget_bounds(widget)?,
-                    ));
-                }
-                // A read-only app list says why it is not used, as its value
-                // line (panel-widgets.md, App list).
-                if let Some(why) = view.app_list().and_then(|list| list.inert) {
-                    return Some((
-                        view.hover_title().into(),
-                        &view.hover,
-                        Some(why.into()),
+                        Some(words.into()),
                         module.widget_bounds(widget)?,
                     ));
                 }

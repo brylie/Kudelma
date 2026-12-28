@@ -86,7 +86,7 @@ pub(super) fn dashed_points(picture: &mut kudelma_canvas::FacePicture) -> Option
         FacePicture::TimeTrace(picture) => &mut picture.live,
         FacePicture::LevelCurve(picture) => &mut picture.live,
         FacePicture::Wave(picture) => &mut picture.live,
-        FacePicture::Taps(picture) => &mut picture.live,
+        FacePicture::Decay(picture) => &mut picture.live,
         FacePicture::StateSpace(picture) => &mut picture.live,
         FacePicture::Split(picture) => &mut picture.live,
         FacePicture::Slopes(picture) => &mut picture.live,
@@ -95,6 +95,7 @@ pub(super) fn dashed_points(picture: &mut kudelma_canvas::FacePicture) -> Option
         FacePicture::Field(FieldPicture::Wide { live, .. }) => live,
         FacePicture::Notes(picture) => &mut picture.live,
         FacePicture::Fan(picture) => &mut picture.live,
+        FacePicture::ValueBars(picture) => &mut picture.live,
         FacePicture::Splits(picture) => &mut picture.live,
         FacePicture::Lane(picture) => &mut picture.live,
         _ => return None,
@@ -105,7 +106,8 @@ pub(super) fn dashed_points(picture: &mut kudelma_canvas::FacePicture) -> Option
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Drawn {
     /// How far a voice fan's axis goes to each side, or how long a lane
-    /// face's axis is, in seconds; `None` for another face.
+    /// face's axis is, in seconds, or how many places a row of value bars
+    /// has; `None` for another face.
     pub(super) side: Option<f32>,
     /// Where a contour's 0 and its 1 stand up the plot.
     pub(super) ends: [f32; 2],
@@ -128,6 +130,10 @@ impl Drawn {
             },
             Some(kudelma_canvas::FacePicture::Lane(picture)) => Self {
                 side: Some(picture.window),
+                ..Self::STILL
+            },
+            Some(kudelma_canvas::FacePicture::ValueBars(_)) => Self {
+                side: crate::faces::value_bars::places_shown(values, id.0, index),
                 ..Self::STILL
             },
             Some(kudelma_canvas::FacePicture::Contour(picture)) => Self {

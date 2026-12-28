@@ -69,7 +69,7 @@ pub(crate) struct DrawnImage {
 
 impl FaceLayout {
     /// Where the face's image goes: its whole well.
-    fn image_place(&self) -> Rect {
+    pub(super) fn image_place(&self) -> Rect {
         let inset = DARK.faces.well.inset;
         Rect::new(
             Point::new(self.area.x + inset, self.area.y),

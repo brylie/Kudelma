@@ -649,21 +649,16 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "END",
         "the cents at a copies strip's ends, the widest detune and drift together: what the axis means (module-faces.md, The copies strip)",
     ),
-    // #951: the Reverb's tail, with reduced motion.
+    // The Reverb's glow.
     behaviour(
-        "crates/kudelma-canvas/src/face/taps.rs",
-        "GLOW_SHARE",
-        "the share of the Reverb's tail that glows in place of the running edge with reduced motion, a share of its drawn length: behaviour (reverb.md, The running edge)",
+        "crates/kudelma-app/src/faces/decay.rs",
+        "APART",
+        "how far a point of the Reverb's edge moves, a share of the well, before it is drawn again: behaviour (reverb.md, The picture)",
     ),
     behaviour(
-        "crates/kudelma-canvas/src/face/taps.rs",
-        "FADE_SPAN",
-        "the share of the Reverb's drawn tail over which its colour turns dim past the bright share, so the damped part reads dim: behaviour (reverb.md, The taps face)",
-    ),
-    behaviour(
-        "crates/kudelma-canvas/src/face/taps.rs",
-        "GLOW_STEP",
-        "how far apart the glow's dots stand, a share of their width, so they join into one segment: rendering",
+        "crates/kudelma-app/src/faces/decay.rs",
+        "STEPS",
+        "how many places across the well the Reverb's light is drawn at: when a move is worth a frame (module-faces.md, The decay face)",
     ),
     // #951: Chance's fork.
     behaviour(
@@ -887,6 +882,42 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "crates/kudelma-canvas/src/face/stems.rs",
         "HANG",
         "how high the bars hang from, as a share of the plot: the picture's own shape, not a size in px",
+    ),
+    // The function curve and the value bars (#1352).
+    behaviour(
+        "crates/kudelma-app/src/faces/function.rs",
+        "BESIDE",
+        "how far beside a jump its two sides are read, as a share of the axis: a number tolerance",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/function.rs",
+        "OFF_LINE",
+        "how far a point stands off a line before the curve keeps it, as a share of the plot: a number tolerance",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/function.rs",
+        "LEAST_CHANGE",
+        "the least change that draws the curve again: a rendering detail",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/function.rs",
+        "LEAST_STEP",
+        "steps closer than this are drawn as one line, since they cannot be seen apart: a rendering detail",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/value_bars.rs",
+        "SHRINK",
+        "how full the step below may be for the scale to go down to it: behaviour (module-faces.md, The value bars)",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/value_bars.rs",
+        "FINE",
+        "the scale at which a value has three decimals: a signal threshold",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/module_view/sources.rs",
+        "VALUES_A_WAVE",
+        "how fast a sheet's test signal changes between two values: a signal, not a look",
     ),
     // #1351: the Envelope Follower and the Slope Detector.
     behaviour(

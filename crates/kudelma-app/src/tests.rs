@@ -1461,9 +1461,16 @@ fn the_watcher_sends_a_moving_reduction_meter() {
     let readings = |watch: &lights::OnScreen| watch.read().iter().map(|&(_, r)| r).collect::<Vec<f32>>();
     let ranges: Vec<_> = watch.lights.iter().map(|entry| entry.range).collect();
     let readouts: Vec<_> = watch.lights.iter().map(|entry| entry.readout).collect();
+    let runs = vec![None; watch.lights.len()];
 
     app.process(480);
-    let quiet = lights::changed(&vec![None; watch.lights.len()], &readings(&watch), &ranges, &readouts).unwrap();
+    let quiet = lights::changed(
+        &vec![None; watch.lights.len()],
+        &readings(&watch),
+        (&ranges, &readouts),
+        &runs,
+    )
+    .unwrap();
     assert_eq!(quiet[entry], Some(255), "no signal, no reduction");
 
     app.session
@@ -1477,7 +1484,8 @@ fn the_watcher_sends_a_moving_reduction_meter() {
         .unwrap();
     app.commit();
     app.process(4_800);
-    let loud = lights::changed(&quiet, &readings(&watch), &ranges, &readouts).expect("the meter moved, so it is sent");
+    let loud = lights::changed(&quiet, &readings(&watch), (&ranges, &readouts), &runs)
+        .expect("the meter moved, so it is sent");
     assert!(loud[entry] < quiet[entry], "the bar moved down: {:?}", loud[entry]);
 }
 

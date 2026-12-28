@@ -12,7 +12,7 @@ fn the_handles_are_drawn_over_a_sweeps_copies() {
     let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind else {
         unreachable!("widget 0 is the face")
     };
-    face.archetype = crate::face::Archetype::Taps { signed: false, band: 0 };
+    face.archetype = crate::face::Archetype::Taps { signed: false };
     let layout = crate::face::FaceLayout::new(module.widget_bounds(0).unwrap(), {
         let WidgetViewKind::Face(face) = &module.panel.widgets[0].kind else {
             unreachable!("widget 0 is the face")

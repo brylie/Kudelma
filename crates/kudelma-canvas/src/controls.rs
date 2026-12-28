@@ -404,18 +404,16 @@ pub struct PanelValues {
     /// Where each contour face's voice is now (module-faces.md, The contour
     /// form).
     contour_live: HashMap<(u32, usize), crate::ContourLive>,
-    /// Where each taps face's running edge is now (module-faces.md, The
-    /// running edge).
+    /// Where each taps face's copies are now (module-faces.md, A sweep on
+    /// the taps face).
     taps_live: HashMap<(u32, usize), crate::TapsLive>,
+    /// The light of each decay face.
+    decay_live: HashMap<(u32, usize), crate::DecayLive>,
     /// Where each transfer face's input lands now (module-faces.md, The
     /// level form).
     transfer_live: HashMap<(u32, usize), crate::TransferLive>,
-    /// What each circle face shows now (module-faces.md, The stereo
-    /// circle face).
-    circle_live: HashMap<(u32, usize), crate::CircleLive>,
-    /// What each stereo field face shows now (module-faces.md, The stereo
-    /// field face).
-    field_live: HashMap<(u32, usize), crate::FieldLive>,
+    /// What each face that draws what its module reads out or measures shows.
+    measured_live: face_live::MeasuredLive,
     bar_live: HashMap<(u32, usize), crate::BarLive>,
     /// The gap each trace that follows a clock says.
     gap_live: HashMap<(u32, usize), crate::time_trace::Gap>,
@@ -506,9 +504,9 @@ impl PanelValues {
             body_live: HashMap::new(),
             contour_live: HashMap::new(),
             taps_live: HashMap::new(),
+            decay_live: HashMap::new(),
             transfer_live: HashMap::new(),
-            circle_live: HashMap::new(),
-            field_live: HashMap::new(),
+            measured_live: face_live::MeasuredLive::default(),
             bar_live: HashMap::new(),
             gap_live: HashMap::new(),
             time_marks: HashMap::new(),
@@ -826,6 +824,8 @@ pub(crate) struct ControlGeometry {
     pub over: Vec<Shape>,
     /// Faces' images, over the shapes and under the lines (ADR-0107).
     pub images: Vec<crate::face::image::DrawnImage>,
+    /// Faces' meshes, over the shapes and under the lines (ADR-0119).
+    pub meshes: Vec<crate::face::mesh::DrawnMesh>,
 }
 
 impl ControlGeometry {
@@ -843,7 +843,7 @@ impl ControlGeometry {
         let mut shapes = Vec::new();
         let mut lines = Vec::new();
         let mut over = Vec::new();
-        let mut images = Vec::new();
+        let (mut images, mut meshes) = (Vec::new(), Vec::new());
         // A tile at the header-and-jacks step draws no control
         // (visual-system.md, Level of detail).
         for module in scene.modules().iter().filter(|m| steps.of(m.id).has_parts()) {
@@ -1244,7 +1244,7 @@ impl ControlGeometry {
                         } else {
                             shapes.push(sunk(box_rect, radius, style));
                         }
-                        // A read-only list opens nothing, so it draws no
+                        // A list on an empty slot opens nothing, so it draws no
                         // down mark (panel-widgets.md, App list).
                         if !opens_nothing(widget) {
                             let controls = &style.canvas.controls;
@@ -1458,6 +1458,7 @@ impl ControlGeometry {
                         crate::face::draw(&layout, at, (values, &bands), full, style, &mut picture);
                         let key = (module.id, index);
                         images.extend(crate::face::face_image(&layout, key, value, values, style));
+                        meshes.extend(crate::face::decay::mesh(&layout, key, value, style));
                     }
                 }
                 if let Some(beyond) = values.get(module.id, index).and_then(|v| v.beyond) {
@@ -1498,6 +1499,7 @@ impl ControlGeometry {
             lines,
             over,
             images,
+            meshes,
         }
     }
 }
@@ -2788,12 +2790,12 @@ pub fn ring_shapes(rect: Rect, steps: u16, step: f32, style: &Style, arcs: &mut 
     Some(crate::face::phase_ring::segment(inner, hand, width, style.faces.now))
 }
 
-/// True for a select list that is drawn but opens for nobody: an app list
-/// with nothing to choose, or a control with nothing behind it on an empty
-/// slot. It draws no down mark, so it does not look like it opens, and
-/// keeps its text colour, since its text is information.
+/// True for a select list that is drawn but opens for nobody: a control with
+/// nothing behind it on an empty slot. It draws no down mark, so it does not
+/// look like it opens, and keeps its text colour, since its text is
+/// information.
 pub(crate) fn opens_nothing(widget: &WidgetView) -> bool {
-    widget.inert || widget.app_list().is_some_and(|list| list.inert.is_some())
+    widget.inert
 }
 
 /// A readout's box in its cell.

@@ -56,6 +56,7 @@ pub(crate) fn plot(area: Rect, archetype: super::Archetype) -> Rect {
 pub(crate) fn column(archetype: super::Archetype) -> f32 {
     match archetype {
         super::Archetype::TimeTrace { lanes, above, .. } if lanes > 1 || above => DARK.faces.trace.names,
+        super::Archetype::Function => super::function::label_column(),
         _ => sweep::label_column(),
     }
 }

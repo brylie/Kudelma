@@ -635,6 +635,7 @@ A picture may give its lines hues from one scale, to say one of two things: thei
 
 - **One direction everywhere.** Cyan is low, first, or the start, and plum is high, last, or the end. *Why:* a player learns it once and reads every picture with it.
 - **Only where lines cross or lie over each other,** and their place does not already say which is which. *Why:* a hue that repeats what the place says is decoration, and it makes the hues that matter weaker.
+- **An even blend is the one exception to that rule.** Where a soft shape has no lines at all, hue may follow a place that the picture also shows by position, as pitch in [the decay face](module-faces.md#the-decay-face), where high sounds are both plum and at the top. Nothing in a blend has to be told apart by its hue. *Why:* a soft shape has no line to show its order, and one colour would make it flat.
 - **At most four hues that a player must tell apart.** More lines may take steps between them, as a table's waves do. Then only the direction is read.
 - **Hue is never the only cue.** Each sibling also has its own [small shape](module-faces.md#the-response-curves-handle) beside its output's name, and an order also shows in the place of the lines. *Why:* neighbours on the scale are only 1.37:1 to 1.43:1 apart in greyscale, under the 1.5:1 of [Marks on controls](#marks-on-controls).
 - **White is now** (`faces.now`). A line that shows where a module is now is white and drawn over the others. A live value that a cable or an assignment moves is a dashed line in the modulation colour, as everywhere.

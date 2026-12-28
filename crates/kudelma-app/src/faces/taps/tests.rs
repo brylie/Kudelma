@@ -56,10 +56,7 @@ fn the_delay_lines_face_shows_its_time() {
     assert_eq!(value.readouts, [("Time".to_string(), "200 ms".to_string())]);
     assert_eq!(value.line, "Simple Delay. 200 ms.");
     let view = crate::faces::view(d, face, 13, 5, &node.params);
-    assert_eq!(
-        view.archetype,
-        kudelma_canvas::Archetype::Taps { signed: false, band: 0 }
-    );
+    assert_eq!(view.archetype, kudelma_canvas::Archetype::Taps { signed: false });
     assert_eq!(view.name, "Simple Delay taps");
     assert_eq!(view.readout_rows, 1);
 }
@@ -111,10 +108,7 @@ fn the_all_pass_face_shows_its_impulse_response() {
         "Diffuser. 10.0 ms, feedback 50%, 10 echoes above minus 60 dB."
     );
     let view = crate::faces::view(d, face, 9, 5, &node.params);
-    assert_eq!(
-        view.archetype,
-        kudelma_canvas::Archetype::Taps { signed: true, band: 0 }
-    );
+    assert_eq!(view.archetype, kudelma_canvas::Archetype::Taps { signed: true });
     assert_eq!(view.name, "Diffuser taps");
 }
 
@@ -271,10 +265,7 @@ fn the_delays_face_shows_its_repeats_and_readouts() {
     let node = controller.graph().node(id).unwrap();
     let (_, face) = node.descriptor.face().unwrap();
     let view = crate::faces::view(node.descriptor, face, 24, 6, &node.params);
-    assert_eq!(
-        view.archetype,
-        kudelma_canvas::Archetype::Taps { signed: false, band: 0 }
-    );
+    assert_eq!(view.archetype, kudelma_canvas::Archetype::Taps { signed: false });
     assert_eq!(view.name, "Delay taps, Reverse mode");
 }
 
@@ -1376,22 +1367,6 @@ fn each_delay_handle_moves_as_an_arrow_on_its_twin() {
     assert_eq!((right, left), (up, down), "Right as Up, Left as Down");
 }
 
-/// The Reverb's tail at modulated values is the dashed tail: none while
-/// the played values are the set ones, and a tail of its own while Decay
-/// plays longer (reverb.md, Modulation is a dashed tail).
-#[test]
-fn the_reverbs_modulated_tail_is_drawn_dashed() {
-    use kudelma_modules::fx::reverb::REVERB;
-    let face = REVERB.panel.widgets.iter().find_map(|w| w.face_spec()).unwrap();
-    let (controller, id) = one(&REVERB);
-    let set = controller.graph().node(id).unwrap().params.clone();
-    assert!(live_points(face, (&set, &set), (TEMPO, 48_000.0)).is_empty());
-    let mut played = set.clone();
-    played[param_index!(REVERB, "decay")] = 10.0;
-    let dashed = live_points(face, (&set, &played), (TEMPO, 48_000.0));
-    assert!(!dashed.is_empty());
-}
-
 mod tempo;
 
 /// The Modulated Delay's face with `mode`, at rest.
@@ -1454,19 +1429,6 @@ fn the_apps_readings_hold_the_sweeps_copies() {
     app.session.lights.insert((1, widget, copy), 0.4);
     let live = live(kudelma_core::ModuleId(1), widget, face, &app.face_readings());
     assert_eq!(live.copies[0], 0.4);
-}
-
-/// The Reverb's hover text names every part, since a name shows in the
-/// picture only where it fits; the Delay's face has no such text.
-#[test]
-fn the_reverbs_hover_text_names_its_parts() {
-    let (_, face) = fx::reverb::REVERB.face().unwrap();
-    let text = hover(face).expect("a face with a tail says its parts").to_lowercase();
-    for name in [NAMES.gap, NAMES.early, NAMES.tail, NAMES.damping] {
-        assert!(text.contains(&name.to_lowercase()), "{name}");
-    }
-    let (_, delay) = DELAY.face().unwrap();
-    assert_eq!(hover(delay), None);
 }
 
 /// The Diffuser shows both its values in one row, and its direct sound has

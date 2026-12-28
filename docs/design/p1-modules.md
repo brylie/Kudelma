@@ -389,7 +389,7 @@ Both follow `core.filter.multimode`: an `in` port, a `cutoff` input in pitch uni
 |---|---|
 | Output | `out` |
 | Parameters | `source`: 0 Controller (default), 1 Pitch bend, 2 Aftertouch. `controller`: whole number 0 to 127, default 1. `channel`: whole number 0 to 16, default 0 (all). `smoothing`: 0 to 0.5 s, default 0.005, on the [time mapping](modulation.md#parameter-mapping) |
-| Panel | A select list for `source` and a number for `controller` in one row; a number for `channel` and a knob for `smoothing` in the next ([panels](panels.md), principle 11) |
+| Panel | [The followed value](module-faces.md#the-followed-value) on top. A select list for `source` and a number for `controller` in one row; a number for `channel` and a knob for `smoothing` in the next ([panels](panels.md), principle 11) |
 
 | Source | Output |
 |---|---|

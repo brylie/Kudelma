@@ -18,6 +18,8 @@ use kudelma_ui_core::{Color, Point, Rect, Size};
 /// The height of a single axis in the plot, from its bottom: layout, so a
 /// handle sits on it.
 pub const LEVEL_ONE: f32 = DARK.faces.line.level_one;
+/// How high a followed value's track stands.
+const LEVEL_TRACK: f32 = DARK.faces.line.level_track;
 /// The heights of two rulers, input above and output below (G26).
 pub const LEVELS_TWO: [f32; 2] = DARK.faces.line.levels_two;
 /// The heights of two rulers on one scale, labelled once under the lower
@@ -52,6 +54,9 @@ pub enum Levels {
     Shared,
     /// With a band on each (Remap): [`LEVELS_BANDS`].
     Bands,
+    /// One track, higher than one axis, so the words under its labels keep
+    /// clear of them (a followed value): `LEVEL_TRACK`.
+    Track,
 }
 
 /// The still part of a number line, from the parameters and the patch:
@@ -83,6 +88,9 @@ pub struct LinePicture {
     pub bands: Vec<[f32; 2]>,
     /// Each ruler's name, in the column at its left, or empty.
     pub names: Vec<&'static str>,
+    /// True for a track in place of the first ruler's axis, which the output
+    /// fills from the line at `zero` or from its left end (MIDI Controller).
+    pub track: bool,
 }
 
 /// The width of the column for the rulers' names, "Out" the widest.
@@ -204,6 +212,13 @@ pub enum MarkKind {
     Threshold,
     /// A small dot beside the result.
     Small,
+    /// A track filled from `from` to its place.
+    Fill {
+        /// Where the fill starts.
+        from: f32,
+    },
+    /// An upright mark across the track, at the value that arrives now.
+    Arriving,
 }
 
 /// An end of a ruler.
@@ -238,11 +253,13 @@ pub fn place(value: f32, [low, high]: [f32; 2]) -> (f32, Option<End>) {
 pub fn level(ruler: usize, rulers: usize, levels: Levels) -> f32 {
     if rulers > 1 {
         let heights = match levels {
-            Levels::Two => LEVELS_TWO,
+            Levels::Two | Levels::Track => LEVELS_TWO,
             Levels::Shared => LEVELS_SHARED,
             Levels::Bands => LEVELS_BANDS,
         };
         heights[ruler.min(1)]
+    } else if levels == Levels::Track {
+        LEVEL_TRACK
     } else {
         LEVEL_ONE
     }
@@ -311,6 +328,10 @@ pub(crate) fn build(layout: &FaceLayout, picture: &LinePicture, full: bool, styl
             Color::TRANSPARENT,
             0.0,
         ));
+    }
+    if picture.track {
+        track(layout, picture, full, style, shapes);
+        return;
     }
     for (index, ruler) in picture.rulers.iter().enumerate() {
         let (left, right) = (point(layout, picture, index, 0.0), point(layout, picture, index, 1.0));
@@ -381,6 +402,46 @@ pub(crate) fn build(layout: &FaceLayout, picture: &LinePicture, full: bool, styl
             shapes.push(segment(tail, tip, line.arrow_width, style.surfaces.text_dim));
             head(tip, (tip.x - tail.x).signum(), style.surfaces.text_dim, shapes);
         }
+    }
+}
+
+/// The track from place `from` to place `to`, in either order.
+fn track_part(layout: &FaceLayout, picture: &LinePicture, from: f32, to: f32) -> Rect {
+    let (a, b) = (point(layout, picture, 0, from), point(layout, picture, 0, to));
+    let left = a.x.min(b.x);
+    Rect::new(
+        Point::new(left, a.y - LINE.track * 0.5),
+        Size::new((a.x - b.x).abs(), LINE.track),
+    )
+}
+
+/// Where the words in `row` start, and how wide they may be: from the
+/// track's own ends under a track, and else over the whole row.
+pub(crate) fn words_span(layout: &FaceLayout, picture: &LinePicture, row: Rect) -> (f32, f32) {
+    if picture.track {
+        let whole = track_part(layout, picture, 0.0, 1.0);
+        return (whole.x, whole.width);
+    }
+    (row.x, row.width)
+}
+
+/// The still picture of a followed value: the empty track, and a tick over
+/// it at 0 where the axis goes both ways.
+fn track(layout: &FaceLayout, picture: &LinePicture, full: bool, style: &Style, shapes: &mut Vec<Shape>) {
+    let whole = track_part(layout, picture, 0.0, 1.0);
+    shapes.push(crate::controls::slot(whole, style.canvas.controls.track_radius, style));
+    if let Some(zero) = picture.zero.filter(|_| full) {
+        let middle = track_part(layout, picture, zero, zero);
+        shapes.push(Shape::new(
+            Rect::new(
+                Point::new(middle.x - LINE.tick_width * 0.5, middle.y - TICK),
+                Size::new(LINE.tick_width, LINE.track + 2.0 * TICK),
+            ),
+            0.0,
+            style.surfaces.text_dim,
+            Color::TRANSPARENT,
+            0.0,
+        ));
     }
 }
 
@@ -535,6 +596,24 @@ pub(crate) fn marks(
             }
             MarkKind::Small => {
                 shapes.push(round(at, line.small_dot, colour, Color::TRANSPARENT, 0.0));
+            }
+            MarkKind::Fill { from } => {
+                let part = track_part(layout, picture, from, mark.at);
+                if part.width > 0.0 {
+                    let radius = style.canvas.controls.track_radius.min(part.width * 0.5);
+                    shapes.push(Shape::new(part, radius, colour, Color::TRANSPARENT, 0.0));
+                }
+            }
+            MarkKind::Arriving => {
+                let size = Size::new(line.arriving_width, line.arriving);
+                let from = Point::new(at.x - size.width * 0.5, at.y - size.height * 0.5);
+                shapes.push(Shape::new(
+                    Rect::new(from, size),
+                    size.width * 0.5,
+                    style.faces.now,
+                    Color::TRANSPARENT,
+                    0.0,
+                ));
             }
             MarkKind::Link { from } => {
                 let start = point(layout, picture, 0, from);
@@ -763,6 +842,8 @@ fn floor(layout: &FaceLayout, picture: &LinePicture) -> f32 {
 fn label_row(picture: &LinePicture, at: Point) -> f32 {
     let marks = if picture.ends.is_some() {
         ENDS_LANE + ENDS_REACH
+    } else if picture.track {
+        LINE.arriving * 0.5
     } else {
         TICK
     };
@@ -826,8 +907,9 @@ fn labels<'a>(layout: &'a FaceLayout, picture: &'a LinePicture) -> impl Iterator
             .map(move |(_, tick)| {
                 let at = point(layout, picture, index, tick.at);
                 let half = crate::scene::text_width(&tick.label, crate::tile_text::LABEL_SIZE) * 0.5;
-                // Room at each end for a link line or an end arrow there.
-                let inset = LINE.arrow_width;
+                // Room at each end for a link line or an end arrow there. A
+                // track has neither, so its labels end where it ends.
+                let inset = if picture.track { 0.0 } else { LINE.arrow_width };
                 let once = equal_ends && Some(tick.label.as_str()) == first;
                 let x = if !once && right - left > 2.0 * (half + inset) {
                     at.x.clamp(left + half + inset, right - half - inset)

@@ -152,7 +152,7 @@ Panels Begin(Rect { x: 376.0, y: 878.0, width: 1054.0, height: 16.0 })
 Panels text "no feedback loops" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels End
 Panels End
-Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M8 1.75A6.25 6.25 0 1 1 7.99 1.75Z", fill: "M3.45 7.25a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0ZM4.55 4.95a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0ZM7.1 4.05a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0ZM9.65 4.95a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0ZM10.75 7.25a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0ZM5.7 10.75a2.3 1.6 0 1 0 4.6 0a2.3 1.6 0 1 0 -4.6 0Z" }, grid: 16.0, rect: Rect { x: -55.142853, y: 342.85715, width: 10.285714, height: 10.285714 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 0.0, y: 333.85715, width: 78.57144, height: 180.00003 } })
+Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M8 1.75A6.25 6.25 0 1 1 7.99 1.75Z", fill: "M3.45 7.25a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0ZM4.55 4.95a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0ZM7.1 4.05a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0ZM9.65 4.95a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0ZM10.75 7.25a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0ZM5.7 10.75a2.3 1.6 0 1 0 4.6 0a2.3 1.6 0 1 0 -4.6 0Z" }, grid: 16.0, rect: Rect { x: -55.142853, y: 342.85715, width: 10.285714, height: 10.285714 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 0.0, y: 333.85715, width: 104.28572, height: 244.28568 } })
 Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M8 1.75A6.25 6.25 0 1 1 7.99 1.75ZM5 10.25L11 5.5V10.25", fill: "" }, grid: 16.0, rect: Rect { x: 240.57143, y: 342.85715, width: 10.285714, height: 10.285714 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 232.85715, y: 333.85715, width: 154.2857, height: 205.71426 } })
 Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M1.5 8C2.5 1.5 6.5 1.5 8 8S13.5 14.5 14.5 8", fill: "" }, grid: 16.0, rect: Rect { x: 510.5714, y: 342.85715, width: 10.285714, height: 10.285714 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 502.85715, y: 333.85715, width: 154.28568, height: 244.28568 } })
 Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M1.5 5.5H7.5C9 5.5 9.5 3.5 10.5 4.5C11.5 5.5 12.5 11 14.5 13.5", fill: "" }, grid: 16.0, rect: Rect { x: 767.71423, y: 342.85715, width: 10.285714, height: 10.285714 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 759.99994, y: 333.85715, width: 154.2857, height: 257.14285 } })
@@ -165,10 +165,13 @@ Canvas.text text "Gate" style=TextStyle { size: 9.0, line_height: 1.2, weight: M
 Canvas.text text "Velocity" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Right vertical=Center wrap=false
 Canvas.text text "Pressure" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Right vertical=Center wrap=false
 Canvas.text text "Timbre" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Right vertical=Center wrap=false
+Canvas.text text "" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Mode" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Legato" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text text "Voices" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "1" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "1" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Left vertical=Center wrap=false
+Canvas.text text "" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Right vertical=Center wrap=false
 Canvas.text text "Phase Generator" style=TextStyle { size: 12.0, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text text "Pitch" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Left vertical=Center wrap=false
 Canvas.text text "Phase" style=TextStyle { size: 9.0, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Left vertical=Center wrap=false
@@ -256,7 +259,7 @@ Canvas.text text "" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regul
 Canvas.text text "+0.00" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Center vertical=Center wrap=false
 Canvas.text Begin(Rect { x: 954.0, y: 716.0, width: 200.0, height: 150.0 })
 Canvas.text Quad(Quad { rect: Rect { x: 954.0, y: 716.0, width: 200.0, height: 150.0 }, fill: #1e2025ff, border: #454954ff, border_width: 0.0, radius: 4.0, angle: 0.0, relief: Relief { shade: 0.0, light: 0.0, sink: 3.0 } })
-Canvas.text Quad(Quad { rect: Rect { x: 967.7778, y: 717.0, width: 185.22223, height: 70.181335 }, fill: #262930ff, border: #00000000, border_width: 0.0, radius: 4.0, angle: 0.0 })
+Canvas.text Quad(Quad { rect: Rect { x: 965.9658, y: 717.0, width: 187.03418, height: 70.181335 }, fill: #262930ff, border: #00000000, border_width: 0.0, radius: 4.0, angle: 0.0 })
 Canvas.text Segment(Segment { from: Point { x: 979.5, y: 734.9172 }, to: Point { x: 1016.08716, y: 734.9172 }, width: 1.0, colour: #604032ff })
 Canvas.text Segment(Segment { from: Point { x: 1036.5872, y: 734.9172 }, to: Point { x: 1068.7706, y: 734.9172 }, width: 1.0, colour: #523781ff })
 Canvas.text Segment(Segment { from: Point { x: 1089.2706, y: 734.9172 }, to: Point { x: 1128.5, y: 734.9172 }, width: 1.0, colour: #255f68ff })
@@ -292,17 +295,17 @@ Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M8 1.75A6.25 6.25 0 1 1 7
 Canvas.text Quad(Quad { rect: Rect { x: 1015.08716, y: 767.3328, width: 22.5, height: 22.5 }, fill: #0e0f12ff, border: #00000000, border_width: 0.0, radius: 3.5, angle: 0.0 })
 Canvas.text Quad(Quad { rect: Rect { x: 1015.08716, y: 766.3328, width: 22.5, height: 22.5 }, fill: #2b2e35ff, border: #3a3e47ff, border_width: 0.75, radius: 3.5, angle: 0.0, relief: Relief { shade: 0.0, light: 0.07, sink: 0.0 } })
 Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M1.5 14L4.5 2.5L8 8.5H11L14.5 14", fill: "M7.75 8.5a1.75 1.75 0 1 0 3.5 0a1.75 1.75 0 1 0 -3.5 0Z" }, grid: 16.0, rect: Rect { x: 1016.33716, y: 767.5828, width: 20.0, height: 20.0 }, stroke: 1.5, colour: #eceef2ff, clip: Rect { x: 954.0, y: 716.0, width: 200.0, height: 150.0 } })
-Canvas.text Quad(Quad { rect: Rect { x: 967.7778, y: 717.0, width: 185.22223, height: 70.181335 }, fill: #00000000, border: #9aa0adff, border_width: 1.5, radius: 4.0, angle: 0.0 })
+Canvas.text Quad(Quad { rect: Rect { x: 965.9658, y: 717.0, width: 187.03418, height: 70.181335 }, fill: #00000000, border: #9aa0adff, border_width: 1.5, radius: 4.0, angle: 0.0 })
 Canvas.text End
 canvas.camera 97.77777 -457.11115 0.64285713
 canvas.background #1c1e23ff
 canvas.scene.cables 420 498 0 58 #8399ffff 2.4 0 1.2 0.58
-canvas.scene.cables 220 58 460 58 #ec854dff 2.4 0 1.2 0.58
-canvas.scene.cables 220 86 460 114 #f6de5fff 2.4 0 1.2 0.4
+canvas.scene.cables 260 58 460 58 #ec854dff 2.4 0 1.2 0.58
+canvas.scene.cables 260 86 460 114 #f6de5fff 2.4 0 1.2 0.4
 canvas.scene.cables 700 58 880 86 #9154f2ff 2.4 0 1.2 0.84
 canvas.scene.cables 1120 58 1280 58 #35e6f5ff 2.4 0 1.2 0.42
-canvas.scene.shapes 0 12 220 280 #00000059 #00000000 12 0 1 0 28 0 0 0
-canvas.scene.shapes 0 0 220 280 #2b2e35ff #00000000 12 0 1 0 0 0 0.07 0
+canvas.scene.shapes 0 12 260 380 #00000059 #00000000 12 0 1 0 28 0 0 0
+canvas.scene.shapes 0 0 260 380 #2b2e35ff #00000000 12 0 1 0 0 0 0.07 0
 canvas.scene.shapes 460 12 240 320 #00000059 #00000000 12 0 1 0 28 0 0 0
 canvas.scene.shapes 460 0 240 320 #2b2e35ff #00000000 12 0 1 0 0 0 0.07 0
 canvas.scene.shapes 880 12 240 380 #00000059 #00000000 12 0 1 0 28 0 0 0
@@ -323,11 +326,11 @@ canvas.scene.shapes 34 458.25 28.83 7.5 #eceef266 #00000000 3.75 0 1 0 0 0 0 0
 canvas.scene.shapes 34 1738.25 69.329994 7.5 #eceef266 #00000000 3.75 0 1 0 0 0 0 0
 canvas.scene.shapes 494 458.25 65.700005 7.5 #eceef266 #00000000 3.75 0 1 0 0 0 0 0
 canvas.scene.shapes -5.949747 52.050255 11.899494 11.899494 #8399ffff #8399ffff 1 2.5 1 0.7853982 0 0 0 0
-canvas.scene.shapes 215 49.5 10 17 #ec854dff #ec854dff 5 2.5 1 0 0 0 0 0
-canvas.scene.shapes 213 79 14 14 #f6de5fff #f6de5fff 1 2.5 1 0 0 0 0 0
-canvas.scene.shapes 214.05025 108.050255 11.899494 11.899494 #00000000 #8399ffff 1 2.5 1 0.7853982 0 0 0 0
-canvas.scene.shapes 214.05025 136.05025 11.899494 11.899494 #00000000 #8399ffff 1 2.5 1 0.7853982 0 0 0 0
-canvas.scene.shapes 214.05025 164.05025 11.899494 11.899494 #00000000 #8399ffff 1 2.5 1 0.7853982 0 0 0 0
+canvas.scene.shapes 255 49.5 10 17 #ec854dff #ec854dff 5 2.5 1 0 0 0 0 0
+canvas.scene.shapes 253 79 14 14 #f6de5fff #f6de5fff 1 2.5 1 0 0 0 0 0
+canvas.scene.shapes 254.05025 108.050255 11.899494 11.899494 #00000000 #8399ffff 1 2.5 1 0.7853982 0 0 0 0
+canvas.scene.shapes 254.05025 136.05025 11.899494 11.899494 #00000000 #8399ffff 1 2.5 1 0.7853982 0 0 0 0
+canvas.scene.shapes 254.05025 164.05025 11.899494 11.899494 #00000000 #8399ffff 1 2.5 1 0.7853982 0 0 0 0
 canvas.scene.shapes 455 49.5 10 17 #ec854dff #ec854dff 5 2.5 1 0 0 0 0 0
 canvas.scene.shapes 452.5 78.5 15 15 #00000000 #9154f2ff 7.5 2.5 1 0 0 0 0 0
 canvas.scene.shapes 458.75 81 2.5 6.25 #9154f2ff #00000000 1.25 0 1 0 0 0 0 0
@@ -380,36 +383,38 @@ canvas.controls.arcs 1320 354.5 20.5 2.5 -2.3561945 4.712389 0 0 #777d88ff 0 0 0
 canvas.controls.arcs 1320 354.5 20.5 4 -2.3561945 2.668736 0 0 #f5a623ff 0 0 0 0
 canvas.controls.arcs 1400 354.5 20.5 2.5 -2.3561945 4.712389 0 0 #777d88ff 0 0 0 0
 canvas.controls.arcs 1400 354.5 20.5 4 -2.3561945 0.22578375 0 0 #f5a623ff 0 0 0 0
-canvas.controls.shapes 24 232 112 32 #1e2025ff #00000000 8 0 1 0 0 0 0 3
-canvas.controls.shapes 116 245.59375 10 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 116.454544 245.59375 9.090909 0.875 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 116.90909 245.59375 8.181818 1.3125 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 117.36364 245.59375 7.2727275 1.75 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 117.818184 245.59375 6.363636 2.1875 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 118.27273 245.59375 5.454545 2.625 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 118.72727 245.59375 4.5454545 3.0625 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 119.181816 245.59375 3.6363637 3.5 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 119.63636 245.59375 2.7272725 3.9375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 120.09091 245.59375 1.8181819 4.375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 120.545456 245.59375 0.90909064 4.8125 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 144 232 52 32 #1e2025ff #00000000 8 0 1 0 0 0 0 3
-canvas.controls.shapes 181.5 244.8125 7 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 181.9375 244.375 6.125 0.875 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 182.375 243.9375 5.25 1.3125 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 182.8125 243.5 4.375 1.75 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 183.25 243.0625 3.5 2.1875 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 183.6875 242.625 2.625 2.625 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 184.125 242.1875 1.75 3.0625 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 184.5625 241.75 0.875 3.5 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 181.5 250.75 7 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 181.9375 250.75 6.125 0.875 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 182.375 250.75 5.25 1.3125 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 182.8125 250.75 4.375 1.75 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 183.25 250.75 3.5 2.1875 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 183.6875 250.75 2.625 2.625 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 184.125 250.75 1.75 3.0625 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 184.5625 250.75 0.875 3.5 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 183.5 76 20 20 #15171bff #00000000 4 0 1 0 0 0 0 3
+canvas.controls.shapes 14 208 232 100 #1e2025ff #00000000 8 0 1 0 0 0 0 3
+canvas.controls.shapes 22.625 220.625 214.75 20 #15171bff #00000000 4 0 1 0 0 0 0 3
+canvas.controls.shapes 34 332 112 32 #1e2025ff #00000000 8 0 1 0 0 0 0 3
+canvas.controls.shapes 126 345.59375 10 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 126.454544 345.59375 9.090909 0.875 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 126.90909 345.59375 8.181818 1.3125 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 127.36364 345.59375 7.2727275 1.75 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 127.818184 345.59375 6.363636 2.1875 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 128.27272 345.59375 5.454545 2.625 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 128.72728 345.59375 4.5454545 3.0625 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 129.18182 345.59375 3.6363637 3.5 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 129.63637 345.59375 2.7272725 3.9375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 130.09091 345.59375 1.8181819 4.375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 130.54546 345.59375 0.90909064 4.8125 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 174 332 52 32 #1e2025ff #00000000 8 0 1 0 0 0 0 3
+canvas.controls.shapes 211.5 344.8125 7 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 211.9375 344.375 6.125 0.875 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 212.375 343.9375 5.25 1.3125 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 212.8125 343.5 4.375 1.75 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 213.25 343.0625 3.5 2.1875 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 213.6875 342.625 2.625 2.625 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 214.125 342.1875 1.75 3.0625 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 214.5625 341.75 0.875 3.5 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 211.5 350.75 7 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 211.9375 350.75 6.125 0.875 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 212.375 350.75 5.25 1.3125 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 212.8125 350.75 4.375 1.75 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 213.25 350.75 3.5 2.1875 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 213.6875 350.75 2.625 2.625 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 214.125 350.75 1.75 3.0625 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 214.5625 350.75 0.875 3.5 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 223.5 76 20 20 #15171bff #00000000 4 0 1 0 0 0 0 3
 canvas.controls.shapes 474 148 212 100 #1e2025ff #00000000 8 0 1 0 0 0 0 3
 canvas.controls.shapes 574.6205 160.76187 14.935781 10.75 #3a2f4fff #00000000 5.375 0 1 0.0654486 0 0 0 0
 canvas.controls.shapes 578.7616 161.30707 14.935839 10.75 #3a2f4fff #00000000 5.375 0 1 0.19635037 0 0 0 0
@@ -1751,9 +1756,9 @@ canvas.overlay.lit 700 58 880 86 #9154f2ff 2.4 0 1.2 1
 canvas.overlay.lit 1120 58 1280 58 #35e6f5ff 2.4 0 1.2 1
 canvas.overlay.shapes 408.5 486.5 23 23 #00000000 #7ce08aff 11.5 1.5 1 0 0 0 0 0
 canvas.overlay.shapes -11.5 46.5 23 23 #00000000 #7ce08aff 11.5 1.5 1 0 0 0 0 0
-canvas.overlay.shapes 211.5 46 17 24 #00000000 #7ce08aff 8.5 1.5 1 0 0 0 0 0
+canvas.overlay.shapes 251.5 46 17 24 #00000000 #7ce08aff 8.5 1.5 1 0 0 0 0 0
 canvas.overlay.shapes 451.5 46 17 24 #00000000 #7ce08aff 8.5 1.5 1 0 0 0 0 0
-canvas.overlay.shapes 209.5 75.5 21 21 #00000000 #7ce08aff 4.5 1.5 1 0 0 0 0 0
+canvas.overlay.shapes 249.5 75.5 21 21 #00000000 #7ce08aff 4.5 1.5 1 0 0 0 0 0
 canvas.overlay.shapes 449.5 103.5 21 21 #00000000 #7ce08aff 4.5 1.5 1 0 0 0 0 0
 canvas.overlay.shapes 689 47 22 22 #00000000 #7ce08aff 11 1.5 1 0 0 0 0 0
 canvas.overlay.shapes 869 75 22 22 #00000000 #7ce08aff 11 1.5 1 0 0 0 0 0

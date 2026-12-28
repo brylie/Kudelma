@@ -473,6 +473,17 @@ impl CanvasModel<'_> {
             let align = if centred { Align::Center } else { Align::Left };
             painter.text(&one_line(&number, label_px, room, align, to_screen(at), colour, clip));
         }
+        for (name, at, colour) in crate::face::voices::names(layout, picture, live, self.style) {
+            painter.text(&one_line(
+                &name,
+                label_px,
+                room,
+                Align::Right,
+                to_screen(at),
+                colour,
+                clip,
+            ));
+        }
         if let (Some(live), Some(row)) = (live, layout.readouts) {
             let right = Point::new(layout.plot.x + layout.plot.width, row.center_y());
             painter.text(&one_line(
@@ -581,6 +592,57 @@ impl CanvasModel<'_> {
                 dim,
                 clip,
             ));
+        }
+    }
+
+    /// One line of words at the left of the row under a picture, dim: what a
+    /// function curve reads and gives now. Any other face writes none
+    /// (module-faces.md, The function curve).
+    pub(super) fn paint_row_now(
+        &self,
+        (state, module, widget): (&super::CanvasInput, u32, usize),
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let live = state.faces.function((module, widget));
+        let live = live.or_else(|| self.values?.function_live(module, widget));
+        let (Some(row), Some(live)) = (layout.readouts, live) else {
+            return;
+        };
+        painter.text(&one_line(
+            &live.words,
+            label_px,
+            row.width * zoom,
+            Align::Left,
+            to_screen(Point::new(row.x, row.center_y())),
+            self.style.surfaces.text,
+            clip,
+        ));
+    }
+
+    /// The two words in the row under value bars, at its ends, dim
+    /// (module-faces.md, The value bars).
+    pub(super) fn paint_bar_ends(
+        &self,
+        (state, module, widget): (&super::CanvasInput, u32, usize),
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let live = state.faces.value_bars((module, widget));
+        let Some(live) = live.or_else(|| self.values?.value_bars_live(module, widget)) else {
+            return;
+        };
+        for (text, at, side) in crate::face::value_bars::labels(layout, live) {
+            let (align, colour) = match side {
+                crate::face::taps::Side::End => (Align::Right, self.style.surfaces.text_dim),
+                _ => (Align::Left, self.style.surfaces.text),
+            };
+            let room = layout.area.width * zoom;
+            painter.text(&one_line(text, label_px, room, align, to_screen(at), colour, clip));
         }
     }
 }

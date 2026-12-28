@@ -167,4 +167,5 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0116](0116-a-lane-may-belong-to-a-control.md) | A lane may belong to a control | Accepted |
 | [0117](0117-a-module-shows-its-own-icon-wherever-it-stands-by-itself.md) | A module shows its own icon wherever it stands by itself | Accepted |
 | [0118](0118-the-note-editors-height-and-snap-are-app-settings.md) | The note editor's height and Snap are kept in the app's settings | Accepted |
+| [0119](0119-the-canvas-draws-a-soft-picture-as-a-mesh.md) | The canvas draws a soft picture as a mesh | Accepted |
 <!-- adr-index end -->

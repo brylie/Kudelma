@@ -54,7 +54,7 @@ pub(crate) struct LineInputs {
 /// from).
 pub(crate) fn inputs_now(
     controller: &kudelma_core::Controller,
-    id: kudelma_core::ModuleId,
+    (id, widget): (kudelma_core::ModuleId, usize),
     form: &LineForm,
     readings: &super::FaceReadings,
 ) -> LineInputs {
@@ -63,28 +63,56 @@ pub(crate) fn inputs_now(
         return LineInputs::default();
     };
     let d = node.descriptor;
+    let output = |name: &str| {
+        let port = d.outputs.iter().position(|p| p.name == name)?;
+        let from = kudelma_core::OutputRef { module: id, port };
+        readings.lasts.get(&from).copied()
+    };
+    if let LineForm::Follow {
+        arriving,
+        heard,
+        output: out,
+        ..
+    } = *form
+    {
+        let face = d.panel.widgets.get(widget).and_then(|w| w.face_spec());
+        let read = |name: &str| {
+            let index = face?.reads.iter().position(|read| *read == name)?;
+            readings.reads.get(&(id.0, widget, index)).copied()
+        };
+        return LineInputs {
+            inputs: vec![read(arriving).filter(|_| read(heard).is_some_and(|heard| heard >= 0.5))],
+            output: output(out),
+            counts: None,
+        };
+    }
     LineInputs {
         inputs: form
             .inputs()
             .into_iter()
-            .map(|name| {
-                let port = d.input_index(name)?;
-                match graph.source_of(kudelma_core::InputRef { module: id, port }) {
-                    Some(from) => readings.lasts.get(&from).copied(),
-                    None => match d.inputs[port].default {
-                        kudelma_core::PortDefault::Value(value) => Some(value),
-                        _ => None,
-                    },
-                }
-            })
+            .map(|name| input_now(graph, (id, d), name, readings))
             .collect(),
-        output: d.outputs.iter().position(|p| p.name == form.output()).and_then(|port| {
-            readings
-                .lasts
-                .get(&kudelma_core::OutputRef { module: id, port })
-                .copied()
-        }),
+        output: output(form.output()),
         counts: readings.counts.get(&id.0).copied(),
+    }
+}
+
+/// What input `name` of module `id` reads now: the probe on the output its
+/// cable comes from, or its fixed normal with no cable (ADR-0043). `None`
+/// where nothing has arrived yet.
+pub(crate) fn input_now(
+    graph: &kudelma_core::Graph,
+    (id, d): (kudelma_core::ModuleId, &ModuleDescriptor),
+    name: &str,
+    readings: &super::FaceReadings,
+) -> Option<f32> {
+    let port = d.input_index(name)?;
+    match graph.source_of(kudelma_core::InputRef { module: id, port }) {
+        Some(from) => readings.lasts.get(&from).copied(),
+        None => match d.inputs[port].default {
+            kudelma_core::PortDefault::Value(value) => Some(value),
+            _ => None,
+        },
     }
 }
 
@@ -195,6 +223,10 @@ pub(crate) fn rulers(form: &LineForm, node: &Node) -> Vec<Ruler> {
         }
         LineForm::Wrap { axis, .. } => vec![Ruler {
             range: axis,
+            unit: RulerUnit::Value,
+        }],
+        LineForm::Follow { range, .. } => vec![Ruler {
+            range: range(params),
             unit: RulerUnit::Value,
         }],
         // Its axis follows the input (`faces::pitch_line`): round middle C
@@ -407,12 +439,18 @@ pub(crate) fn picture(
                 ZoneEnds::Jump
             }
         }),
-        zero: matches!(form, LineForm::Quotient { .. }).then(|| place(&first, 0.0).0),
+        zero: match form {
+            LineForm::Quotient { .. } => Some(place(&first, 0.0).0),
+            LineForm::Follow { .. } if first.range[0] < 0.0 => Some(place(&first, 0.0).0),
+            _ => None,
+        },
+        track: matches!(form, LineForm::Follow { .. }),
         // Remap's taller face has room for the lower ruler's labels at the
         // plain heights.
         levels: match form {
             LineForm::Scale { .. } => Levels::Shared,
             LineForm::Remap { .. } => Levels::Bands,
+            LineForm::Follow { .. } => Levels::Track,
             _ => Levels::Two,
         },
         octave: None,
@@ -527,6 +565,17 @@ pub(crate) fn marks(d: &ModuleDescriptor, form: &LineForm, node: &Node, now: &Li
             if let Some(v) = input(0) {
                 marks.push(mark(0, MarkKind::Dot, v, role_of(d, name), false, false));
             }
+        }
+        // The fill first, so the mark stands over it.
+        LineForm::Follow { .. } => {
+            if let Some(out) = now.output.filter(|v| v.is_finite()) {
+                let from = place(&first, 0.0).0;
+                marks.push(mark(0, MarkKind::Fill { from }, out, out_role, false, true));
+            }
+            if let Some(v) = input(0) {
+                marks.push(mark(0, MarkKind::Arriving, v, out_role, false, false));
+            }
+            return marks;
         }
         // `faces::pitch_line` draws and says these.
         LineForm::Constant { .. } | LineForm::Pitch(_) => {}
@@ -703,6 +752,11 @@ pub(crate) fn live_words(d: &ModuleDescriptor, form: &LineForm, node: &Node, now
                 words.push(format!("In {}, output phase {}.", v(i), said_phase(out)));
             }
         }
+        LineForm::Follow { .. } => words.extend(match (input(0), now.output) {
+            (Some(i), Some(out)) => Some(format!("In {}, out {}.", v(i), v(out))),
+            (None, Some(out)) if still_sends(out) => Some(format!("Out {}.", v(out))),
+            _ => None,
+        }),
         LineForm::Pitch(_) => {}
         LineForm::Constant { .. } => {
             let Some(i) = d.params.first().map(|_| 0) else {
@@ -722,9 +776,17 @@ pub(crate) fn live_words(d: &ModuleDescriptor, form: &LineForm, node: &Node, now
     words
 }
 
-/// Divide's notes under its line: its two counts, each with "+" at the cap.
-/// Before the engine reports any, both read 0, since nothing has been
-/// guarded or clipped yet, so the room under the line is never empty.
+/// True for an output that does not read as 0.00: one that a followed value
+/// still sends after its source has changed.
+fn still_sends(out: f32) -> bool {
+    out.is_finite() && (out * 100.0).round() != 0.0
+}
+
+/// The notes under a line. Divide's are its two counts, each with "+" at the
+/// cap. Before the engine reports any, both read 0, since nothing has been
+/// guarded or clipped yet, so the room under the line is never empty. A
+/// followed value's are the value that arrives and the output, each only once
+/// it is there.
 pub(crate) fn notes(form: &LineForm, now: &LineInputs) -> Vec<String> {
     let none = [(0.0, false); 2];
     match (form, now.counts) {
@@ -735,6 +797,15 @@ pub(crate) fn notes(form: &LineForm, now: &LineInputs) -> Vec<String> {
                 count_text(guards, guards_cap),
                 count_text(clips, clips_cap)
             )]
+        }
+        (LineForm::Follow { .. }, _) => {
+            let shown = |value: f32| kudelma_core::minus_signs(&format!("{value:.2}"));
+            let words = match (now.inputs.first().copied().flatten(), now.output) {
+                (Some(i), Some(out)) => Some(format!("In {}, out {}", shown(i), shown(out))),
+                (None, Some(out)) if still_sends(out) => Some(format!("Out {}", shown(out))),
+                _ => None,
+            };
+            Vec::from_iter(words)
         }
         _ => Vec::new(),
     }

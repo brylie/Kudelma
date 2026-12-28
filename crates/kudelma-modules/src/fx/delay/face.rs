@@ -117,7 +117,6 @@ pub(super) fn delay_stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPictur
         time,
         held,
         stems,
-        tail: None,
         handles: vec![
             [params[Delay::TIME], first],
             [note as f32, first],
@@ -190,10 +189,8 @@ pub(super) static DELAY_FACE: FaceSpec = FaceSpec {
         beats: true,
         signed: false,
         choice_place: Some(note_place),
-        band: 0,
         direct: Some("Dry"),
         sweep: None,
-        edge: None,
     },
 };
 

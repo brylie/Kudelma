@@ -73,7 +73,6 @@ fn stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPicture {
     TapsPicture {
         time,
         held,
-        tail: None,
         handles: vec![[time as f32, stems[last].level], [band(params)[1], DEPTH_HEIGHT]],
         handle_stems: vec![Some(last), None],
         stems,
@@ -133,7 +132,6 @@ pub(super) static MODULATED_DELAY_FACE: FaceSpec = FaceSpec {
         beats: false,
         signed: false,
         choice_place: None,
-        band: 0,
         direct: Some("Dry"),
         sweep: Some(TapsSweep {
             band,
@@ -141,7 +139,6 @@ pub(super) static MODULATED_DELAY_FACE: FaceSpec = FaceSpec {
             copies: &["copy1", "copy2", "copy3", "copy4", "copy5", "copy6"],
             words: sweep_words,
         }),
-        edge: None,
     },
 };
 

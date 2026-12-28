@@ -1,5 +1,5 @@
-//! The Reverb's words: the spoken line its taps face says (reverb.md, The
-//! Taps face for the Reverb).
+//! The Reverb's words: the spoken line its face says (reverb.md, The
+//! picture).
 
 use super::{INTERVALS, MODES, Reverb, SHIMMER};
 use crate::fx::time_text::time_text;

@@ -87,11 +87,14 @@ fn pulses(at: &[usize]) -> Signal {
     Signal::from_fn(move |f| if at.contains(&f) { 1.0 } else { 0.0 })
 }
 
-/// A Chord Sequencer with voice leading off: every chord plays its own
-/// inversion or the module's, as the tests in this file expect. Voice
-/// leading has its own tests (`chord_leading.rs`).
+/// A Chord Sequencer with voice leading off and shared notes held: every
+/// chord plays its own inversion or the module's, and a note that two chords
+/// share sounds on. Voice leading has its own tests (`chord_leading.rs`), and
+/// so has a chord that is struck (`chord_strike.rs`).
 fn old_rules() -> Harness {
-    Harness::new(&CHORD_SEQUENCER).param(param!(CHORD_SEQUENCER, "voice_leading"), 0.0)
+    Harness::new(&CHORD_SEQUENCER)
+        .param(param!(CHORD_SEQUENCER, "voice_leading"), 0.0)
+        .param(param!(CHORD_SEQUENCER, "hold_shared"), 1.0)
 }
 
 /// Chord at 1 kHz in Clock mode over `entries`, clocked on `clocks`, with
@@ -526,6 +529,7 @@ fn a_bundle_into_phase_is_read_from_voice_one() {
         let chord = c.add_module(&note::CHORD_SEQUENCER).unwrap();
         c.set(chord, param!(note::CHORD_SEQUENCER, "voice_leading"), 0.0)
             .unwrap();
+        c.set(chord, param!(note::CHORD_SEQUENCER, "hold_shared"), 1.0).unwrap();
         c.set(chord, param!(note::CHORD_SEQUENCER, "division"), 4.0).unwrap();
         c.set_data(chord, data_index!(CHORD_SEQUENCER, "chords"), lane(&entries))
             .unwrap();
@@ -631,6 +635,7 @@ fn summed_chord(parts: &mut EngineParts, entries: &[(usize, ChordEntry)], voices
     let chord = c.add_module(&note::CHORD_SEQUENCER).unwrap();
     c.set(chord, param!(note::CHORD_SEQUENCER, "voice_leading"), 0.0)
         .unwrap();
+    c.set(chord, param!(note::CHORD_SEQUENCER, "hold_shared"), 1.0).unwrap();
     c.set(chord, param!(note::CHORD_SEQUENCER, "voices"), voices).unwrap();
     c.set_data(chord, data_index!(CHORD_SEQUENCER, "chords"), lane(entries))
         .unwrap();

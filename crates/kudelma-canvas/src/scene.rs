@@ -419,12 +419,6 @@ pub struct AppList {
     /// (p2-modules.md, The chord picker). 0 for a list whose choices never
     /// change.
     pub generation: u64,
-    /// Why the list has nothing to choose, while it has nothing: it keeps
-    /// the focus, but opens for nobody, the arrows step nothing, and it
-    /// draws no down mark. The reason is its hover text's value line and
-    /// its screen reader description (panel-widgets.md, App list). `None`
-    /// for a list in use.
-    pub inert: Option<&'static str>,
 }
 
 /// One widget on a panel, placed in grid units from the panel's corner.
@@ -441,7 +435,8 @@ pub struct WidgetView {
     /// Shown below the label when the pointer rests on a control. Empty
     /// for lights and meters, which have no hover text.
     pub hover: HoverText,
-    /// True while the module's mode does not use this control (ADR-0030).
+    /// True while the module's mode does not use this control (ADR-0030), or
+    /// while an app list has nothing to choose ([`Scene::set_app_list`]).
     /// A hidden widget has no bounds, so it is not drawn, hit, or focused.
     pub hidden: bool,
     /// True for a control inside a sub-patch that is exposed on its
@@ -1339,10 +1334,9 @@ pub struct Scene {
     /// ([`Scene::set_app_list`]). Apart from `generation`, since no built
     /// picture draws from them: a frame draws them as text.
     lists_generation: u64,
-    /// Moves when an app list turns read-only or back, which draws or
-    /// drops its down mark in the control geometry
-    /// ([`Scene::controls_generation`]).
-    inert_generation: u64,
+    /// Moves when an app list is hidden or shown again, which changes the
+    /// control geometry ([`Scene::controls_generation`]).
+    hidden_generation: u64,
     non_live_controls: HashSet<(u32, usize)>,
     /// Tiles with a toggle that a cable decides over.
     driven_tiles: HashSet<u32>,
@@ -1412,7 +1406,7 @@ impl Scene {
             generation: next_generation(),
             overlay_generation: next_generation(),
             lists_generation: next_generation(),
-            inert_generation: 0,
+            hidden_generation: 0,
             non_live_controls: HashSet::new(),
             driven_tiles: HashSet::new(),
             faces,
@@ -1528,12 +1522,11 @@ impl Scene {
     }
 
     /// The generation the control geometry keys on: the scene's, moved
-    /// also when an app list turns read-only or back, since a read-only
-    /// list draws no down mark. Both come from one rising counter, so the
+    /// also when an app list is hidden or shown again. Both come from one rising counter, so the
     /// larger changes whenever either does. A cell move that keeps every
     /// list's state keeps it.
     pub fn controls_generation(&self) -> u64 {
-        self.generation.max(self.inert_generation)
+        self.generation.max(self.hidden_generation)
     }
 
     /// All modules, in drawing order.
@@ -1573,10 +1566,13 @@ impl Scene {
     /// follow its grid's current cell and the scale. True when either
     /// changed, which moves [`Scene::lists_generation`], not the
     /// generation the built pictures key on: the choices are painted as
-    /// text each frame, so a cell move rebuilds no tile. A change of the
-    /// read-only state also moves [`Scene::controls_generation`]. A widget that is
-    /// no app list is left alone.
-    pub fn set_app_list(&mut self, module: u32, widget: usize, options: &[String], list: AppList) -> bool {
+    /// text each frame, so a cell move rebuilds no tile.
+    ///
+    /// A list that is not `used` is hidden. Its place stays empty, so
+    /// nothing on the panel moves when it comes back. That also moves
+    /// [`Scene::controls_generation`]. A widget that is no app list is left
+    /// alone.
+    pub fn set_app_list(&mut self, module: u32, widget: usize, options: &[String], list: AppList, used: bool) -> bool {
         let Some(&i) = self.index.get(&module) else {
             return false;
         };
@@ -1591,11 +1587,12 @@ impl Scene {
         else {
             return false;
         };
-        if *app == list && shown.as_slice() == options {
+        if *app == list && shown.as_slice() == options && view.hidden != used {
             return false;
         }
-        if app.inert.is_some() != list.inert.is_some() {
-            self.inert_generation = next_generation();
+        if view.hidden == used {
+            view.hidden = !used;
+            self.hidden_generation = next_generation();
         }
         *app = list;
         if shown.as_slice() != options {

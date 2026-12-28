@@ -1191,6 +1191,9 @@ fn update_live_shapes(
                 let live = live_shape::live_params(controller, (id, node), moved, source);
                 let live = live.as_deref().unwrap_or(&node.params);
                 face_fill::live_note_words(values, hierarchy, (id, node, index, face), live);
+                if let kudelma_core::FaceDraw::ValueBars(draw) = face.draws {
+                    crate::faces::value_bars::replay(values, (controller, hierarchy), (id, node, index), &draw, live);
+                }
                 let drawn = live_shape::Drawn::of(values, id, index);
                 if let Some(points) = face_fill::modulated(face, (id, node), (controller, newest), live, drawn) {
                     set_contour_live_shape(values, hierarchy, (id, index), points, true);
@@ -1374,6 +1377,9 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                 Some(kudelma_core::FaceDraw::NumberLine { form }) => (vec![form.output()], form.inputs()),
                 // A sweep's dot reads the module's own pitch output.
                 Some(kudelma_core::FaceDraw::Sweep(draw)) => (vec![draw.now], Vec::new()),
+                // Its Out is worked out from A and B, so its dot never
+                // leaves its curve.
+                Some(kudelma_core::FaceDraw::Function(draw)) => (Vec::new(), vec![draw.a, draw.b]),
                 Some(kudelma_core::FaceDraw::PhaseRing { form }) => {
                     // Euclidean Rhythm in Clock mode reads no phase input
                     // unless a cable drives it (ADR-0066).
@@ -1396,12 +1402,14 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | kudelma_core::FaceDraw::Fork(_)
                     | kudelma_core::FaceDraw::LevelCurve(_)
                     | kudelma_core::FaceDraw::Voices(_)
+                    | kudelma_core::FaceDraw::ValueBars(_)
                     | kudelma_core::FaceDraw::Parts(_)
                     | kudelma_core::FaceDraw::Fan(_)
                     | kudelma_core::FaceDraw::Copies
                     | kudelma_core::FaceDraw::Transfer(_)
                     | kudelma_core::FaceDraw::Circle(_)
                     | kudelma_core::FaceDraw::Field(_)
+                    | kudelma_core::FaceDraw::Decay(_)
                     | kudelma_core::FaceDraw::Waveform(_)
                     | kudelma_core::FaceDraw::TimeTrace(_)
                     | kudelma_core::FaceDraw::Slice(_)
@@ -1453,11 +1461,11 @@ pub fn modulated_faces<'g>(
         .flat_map(move |(id, node)| {
             let d = node.descriptor;
             d.panel.widgets.iter().enumerate().filter_map(move |(index, w)| {
-                // A note picture and a voice fan have no band: a live line
+                // A note picture, a voice fan, and value bars have no band: a live line
                 // shows what moves.
                 let face = w.face_spec().filter(|face| {
-                    use kudelma_core::FaceDraw::{Fan, Notes};
-                    !face.reads_bands() && !matches!(face.draws, Notes(_) | Fan(_))
+                    use kudelma_core::FaceDraw::{Fan, Notes, ValueBars};
+                    !face.reads_bands() && !matches!(face.draws, Notes(_) | Fan(_) | ValueBars(_))
                 })?;
                 let moved: Vec<usize> = face
                     .handles
