@@ -457,7 +457,7 @@ impl Pointer {
                 let end = layout.time(at.x);
                 let end = step.map_or(end, |step| (end / step - 1e-4).ceil() * step);
                 let mut notes = found.notes.clone();
-                notes[last].length = (end - start).max(step.unwrap_or(edits::SHORTEST));
+                notes[last].length = (end - start).max(step.unwrap_or(edits::SHORTEST)).min(edits::LATEST);
                 notes
             }
             (Doing::Move, Some((_, Note { start, .. }))) => {

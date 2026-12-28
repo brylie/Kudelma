@@ -57,11 +57,11 @@ Use it to play a melody, a bass line, or chords while your hands do something el
 
 - **With no cables,** it follows the song: the phrase starts at bar 1 and goes round.
 - **With a trigger in Play,** it plays the phrase once. With a gate and Loop on, it goes round while the gate is high. With Loop off, it plays to its end, also when the gate falls.
-- **With a cable in Phase,** the phase is the place in the phrase. A slower phase plays the same notes slower, and a falling one plays them backward.
+- **With a cable in Phase,** the phase is the place in the phrase. A slower phase plays the same notes slower, and a falling one plays them backward. Play then only opens and closes the notes.
 
 **Try this:** patch a [Phase Span](core.phase.span.md) of 4 bars into **Phase**. The two-bar phrase now takes four bars, and every note keeps its pitch.
 
-**Write your own phrase:** double-click the picture, or select the tile and press Ctrl+Enter (Cmd+Return on a Mac). The notes open under the patch. Click to draw a note, drag it to move it, and double-click it to remove it. With the keys, `+` adds a note, and Enter takes hold of it for the arrows to move. Ctrl+`=` and Ctrl+`-` (Cmd on a Mac) zoom in time.
+**Write your own phrase:** double-click the picture, or select the tile and press Ctrl+Enter (Cmd+Return on a Mac). The notes open under the patch. Click to draw a note, drag it to move it, and double-click it to remove it. With the keys, `+` adds a note, and the arrows move it at once. On a note that is there already, press Enter first to take hold of it. Ctrl+`=` and Ctrl+`-` (Cmd on a Mac) zoom in time.
 
 ## Example patch
 

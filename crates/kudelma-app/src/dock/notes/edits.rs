@@ -184,8 +184,13 @@ pub(super) fn moved(notes: &[Note], chosen: &BTreeSet<usize>, time: f32, semiton
     })
 }
 
-/// `notes` with the `chosen` ones longer by `by`, or shorter.
+/// `notes` with the `chosen` ones longer by `by`, or shorter, all by the same
+/// amount: until the shortest is as short, or the longest as long, as it can be.
 pub(super) fn resized(notes: &[Note], chosen: &BTreeSet<usize>, by: f32) -> Vec<Note> {
+    let of = || chosen.iter().filter_map(|at| notes.get(*at)).map(|note| note.length);
+    let (least, most) = (of().fold(f32::MAX, f32::min), of().fold(0.0, f32::max));
+    // A length that a patch put past a limit can stay there.
+    let by = by.min((LATEST - most).max(0.0)).max((SHORTEST - least).min(0.0));
     changed(notes, chosen, |note| Note {
         length: (note.length + by)
             .min(LATEST.max(note.length))
@@ -194,9 +199,12 @@ pub(super) fn resized(notes: &[Note], chosen: &BTreeSet<usize>, by: f32) -> Vec<
     })
 }
 
-/// `notes` with the velocity or the chance of the `chosen` ones `by` more, each
-/// from 0 to 1.
+/// `notes` with the velocity or the chance of the `chosen` ones `by` more, all by
+/// the same amount: until the greatest is at 1, or the least at 0.
 pub(super) fn raised(notes: &[Note], chosen: &BTreeSet<usize>, of: Below, by: f32) -> Vec<Note> {
+    let each = || chosen.iter().filter_map(|at| notes.get(*at)).map(|note| of.of(note));
+    let (least, most) = (each().fold(1.0, f32::min), each().fold(0.0, f32::max));
+    let by = by.min(1.0 - most).max(-least);
     changed(notes, chosen, |note| of.with(note, of.of(note) + by))
 }
 
