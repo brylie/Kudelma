@@ -101,7 +101,7 @@ A voicing takes the notes of the chord, in order from low to high, and moves som
 | **Drop 3** | The third note from the top, down | C4 E4 G4 | E3 C4 G4 Bb4 |
 | **Drop 2 and 4** | The second and the fourth from the top, down | C4 E4 G4 | C3 G3 E4 Bb4 |
 
-- **One list.** *Why not the Drop and Spread of Chord:* all five answer one question, how the notes are spaced, and they have names that musicians use. *The cost:* a drop and a spread cannot be combined, and the wider spreads are not offered.
+- **One list.** *Why not the Drop and Spread of Chord:* all five answer one question, how the notes are spaced, and they have names that musicians use. *The cost:* a drop and a spread cannot be combined, and the wider spreads are not offered. A patch can still make them ([Where its job ends](#where-its-job-ends)).
 - **The notes are the same as Chord's,** with the same code ([The voicing](p2-modules.md#the-voicing)). Open is Chord's Spread 1.
 - **Drop 3 and Drop 2 and 4 need four notes,** so they leave a triad as it is. While no quality in the row has four notes, the list says "Needs four notes" beside them.
 
@@ -187,6 +187,7 @@ The keys that open from a root also hold **Guide**: None, or a scale and its roo
 | To | Patch the outputs into |
 |---|---|
 | Give each note of the chord its own sound | [Chord Parts](../modules/core.voice.parts.md) |
+| Make a chord very wide | [Chord Parts](../modules/core.voice.parts.md), then a [Pitch Math](../modules/core.pitch.math.md) on each part to move it by octaves |
 | Play the notes one after another | [Arpeggiator](../modules/core.note.arpeggiator.md) |
 | Spread the start of the notes, as a strummed guitar does | [Strum](../modules/core.note.strum.md) |
 
