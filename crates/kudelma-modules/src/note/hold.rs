@@ -12,7 +12,7 @@ pub(crate) mod picture;
 mod tests;
 
 use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
-use crate::note::stream::{NotePorts, NoteReader, NoteValues, NoteWriter};
+use crate::note::stream::{NotePorts, NoteReader, NoteValues, NoteWriter, port_default};
 use crate::voice::{NOTE_INPUTS, OLDEST, VOICE_OUTPUTS, allocator_mode_of_three, mode_param_of_three, voices_param};
 use kudelma_core::signal::GateReader;
 use kudelma_core::{
@@ -261,23 +261,11 @@ impl Hold {
     };
     /// The note inputs' declared defaults (ADR-0043).
     const DEFAULTS: NoteValues = NoteValues {
-        pitch: Self::port_default(Self::PITCH_IN),
-        velocity: Self::port_default(Self::VELOCITY_IN),
-        pressure: Self::port_default(Self::PRESSURE_IN),
-        timbre: Self::port_default(Self::TIMBRE_IN),
+        pitch: port_default(&HOLD, Self::PITCH_IN),
+        velocity: port_default(&HOLD, Self::VELOCITY_IN),
+        pressure: port_default(&HOLD, Self::PRESSURE_IN),
+        timbre: port_default(&HOLD, Self::TIMBRE_IN),
     };
-
-    /// An input's fixed-value default.
-    #[expect(
-        clippy::panic,
-        reason = "every caller is a constant, so a default that is not a fixed value stops the build"
-    )]
-    const fn port_default(port: usize) -> f32 {
-        match HOLD.inputs[port].default {
-            PortDefault::Value(value) => value,
-            _ => panic!("Note hold's note inputs have fixed-value defaults"),
-        }
-    }
 
     /// The default of parameter `index`.
     fn default_of(index: usize) -> f32 {

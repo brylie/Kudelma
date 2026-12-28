@@ -10,7 +10,7 @@
 
 use crate::voice::{UNUSED_PITCH, stereo_mean};
 use kudelma_core::signal::GateReader;
-use kudelma_core::{BlockFlag, PortIo};
+use kudelma_core::{BlockFlag, ModuleDescriptor, PortDefault, PortIo};
 use kudelma_dsp::voice::{Allocator, MAX_VOICES, Mode, Note, NoteId};
 
 /// The indices of a source's note ports, inputs or outputs, looked up by
@@ -48,6 +48,19 @@ pub(crate) struct NoteValues {
     pub pressure: f32,
     /// Timbre, 0 to 1.
     pub timbre: f32,
+}
+
+/// The fixed-value default that input `port` of `module` declares, for the
+/// values a voice holds before a finite one has come in (ADR-0043).
+#[expect(
+    clippy::panic,
+    reason = "every caller is a constant, so a default that is not a fixed value stops the build"
+)]
+pub(crate) const fn port_default(module: &ModuleDescriptor, port: usize) -> f32 {
+    match module.inputs[port].default {
+        PortDefault::Value(value) => value,
+        _ => panic!("a note input has a fixed-value default"),
+    }
 }
 
 /// What one frame of input brought: which input voices rose and fell.

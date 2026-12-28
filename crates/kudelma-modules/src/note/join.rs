@@ -6,11 +6,11 @@
 //! A note is known by its side and its input voice, so the same pitch from
 //! both sides is two notes.
 
-use super::stream::{NoteEdges, NotePorts, NoteReader, NoteValues, NoteWriter};
+use super::stream::{NoteEdges, NotePorts, NoteReader, NoteValues, NoteWriter, port_default};
 use crate::voice::{OLDEST, VOICE_OUTPUTS, allocator_mode_of_three, assign_port, mode_param_of_three, voices_param};
 use kudelma_core::{
-    Module, ModuleDescriptor, ModuleRole, Panel, PortDefault, PortIo, PortRange, ProcessContext, SignalType, Widget,
-    input_index, output_index, param_index,
+    Module, ModuleDescriptor, ModuleRole, Panel, PortIo, PortRange, ProcessContext, SignalType, Widget, input_index,
+    output_index, param_index,
 };
 use kudelma_dsp::voice::{MAX_VOICES, Note, NoteId};
 
@@ -144,8 +144,8 @@ impl Join {
     /// timbre have no port here, so nothing reads theirs.
     const fn defaults(side: NotePorts) -> NoteValues {
         NoteValues {
-            pitch: Self::port_default(side.pitch),
-            velocity: Self::port_default(side.velocity),
+            pitch: port_default(&JOIN, side.pitch),
+            velocity: port_default(&JOIN, side.velocity),
             pressure: 0.0,
             timbre: 0.0,
         }
@@ -156,18 +156,6 @@ impl Join {
         Self::defaults(Self::NOTE_INPUTS[0]),
         Self::defaults(Self::NOTE_INPUTS[1]),
     ];
-
-    /// An input's fixed-value default.
-    #[expect(
-        clippy::panic,
-        reason = "every caller is a constant, so a default that is not a fixed value stops the build"
-    )]
-    const fn port_default(port: usize) -> f32 {
-        match JOIN.inputs[port].default {
-            PortDefault::Value(value) => value,
-            _ => panic!("Note Join's inputs have fixed-value defaults"),
-        }
-    }
 
     /// A `mode` value as a stored choice from 0 to 2.
     fn mode_from(value: f32) -> usize {
