@@ -5,6 +5,7 @@ use super::{Bounce, SHORTEST_ARC};
 use kudelma_core::{
     FaceDraw, FaceKind, FaceSpec, StateDraw, StateLive, StateLook, StateNow, StatePath, StateRun, StateTime, StateView,
 };
+use std::cmp::Ordering;
 
 /// How many points one picture is made from: the settings the ball falls by,
 /// which arc it is in and how far through it, and its
@@ -27,6 +28,10 @@ const WIDE: f32 = 0.12;
 /// How far a height can be from the module's own by the rounding on its way
 /// to the picture.
 const ROUNDED: f32 = 1e-3;
+
+/// The same for a setting: half the step a point is rounded to, with a
+/// little room.
+const ROUNDED_SETTING: f32 = 0.3e-3;
 
 /// The first fall, or one arc after it.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -100,18 +105,29 @@ fn bounce_on(arcs: &mut Vec<Arc>, [fall, keep]: [f32; 2], mut peak: f32) {
 }
 
 /// The whole fall with the arc the ball is in as high as it is, and the arcs
-/// after it following from there. After a cable moved Keep, that is not the
-/// height the settings now would give it, and the ball must lie on its arc.
-fn arcs_now(played: [f32; 2], index: f32, peak: f32) -> Vec<Arc> {
+/// after it following from there, with the place of that arc among them.
+/// After a cable moved Keep, that is not the height the settings now would
+/// give it, and the ball must lie on its arc. The settings now may also have
+/// fewer arcs before it than the ball has played, so its place can be under
+/// its number.
+fn arcs_now(played: [f32; 2], number: usize, peak: f32) -> (Vec<Arc>, usize) {
     let mut whole = arcs(played[0], played[1]);
-    let place = index.max(0.0) as usize;
     // The peak comes rounded, so a small difference is none.
-    let differs = whole.get(place).is_none_or(|arc| (arc.peak - peak).abs() > ROUNDED);
-    if place > 0 && index < RESTED && differs {
-        whole.truncate(place);
-        bounce_on(&mut whole, played, peak);
+    let same = whole.get(number).is_some_and(|arc| (arc.peak - peak).abs() <= ROUNDED);
+    if number == 0 || same {
+        return (whole, number);
     }
-    whole
+    whole.truncate(number);
+    let place = whole.len();
+    // The ball is in this arc, so it is there however short it became.
+    whole.push(Arc {
+        start: end(&whole),
+        length: 2.0 * played[0] * peak.max(0.0).sqrt(),
+        peak,
+        fall: false,
+    });
+    bounce_on(&mut whole, played, peak * played[1]);
+    (whole, place)
 }
 
 /// When the ball rests, in seconds from the drop.
@@ -127,21 +143,41 @@ fn set(params: &[f32]) -> [f32; 2] {
     ]
 }
 
-/// The seconds across: the first of 1, 2, 5, 10 and so on that holds the
-/// whole fall, and never under two fall times, so the first landing has room
-/// at its right.
+/// The settings the ball falls by, from a point that rounded them: the knobs'
+/// own where they are the same but for the rounding, so the live picture is
+/// the still one's while nothing moves them.
+fn played(params: &[f32], [fall, keep]: [f32; 2]) -> [f32; 2] {
+    let near = |a: f32, b: f32| (a - b).abs() <= ROUNDED_SETTING;
+    let [set_fall, set_keep] = set(params);
+    [
+        if near(fall, set_fall.log2()) {
+            set_fall
+        } else {
+            fall.exp2()
+        },
+        if near(keep, set_keep) { set_keep } else { keep },
+    ]
+}
+
+/// The seconds across at the knobs' settings, for the still shape.
 fn across(params: &[f32]) -> [f32; 2] {
     let [fall, keep] = set(params);
-    let whole = end(&arcs(fall, keep)).max(2.0 * fall);
+    holding(&arcs(fall, keep), fall)
+}
+
+/// The seconds across that hold `arcs`: up to the first of 1, 2, 5, 10 and
+/// so on past their end, and never under two `fall` times, so the first
+/// landing has room at its right.
+fn holding(arcs: &[Arc], fall: f32) -> [f32; 2] {
+    let whole = end(arcs).max(2.0 * fall);
     let step = 10f32.powf(whole.log10().floor());
     let round = [1.0, 2.0, 5.0].map(|n| n * step).into_iter().find(|&n| n >= whole);
     [0.0, round.unwrap_or(10.0 * step)]
 }
 
-/// The floor, past both ends of the axis: it runs from edge to edge of the
-/// well.
-fn floor(params: &[f32]) -> StateRun {
-    let [_, to] = across(params);
+/// The floor under an axis `to` seconds long, past both its ends: it runs
+/// from edge to edge of the well.
+fn floor(to: f32) -> StateRun {
     StateRun {
         look: StateLook::Wall,
         points: vec![[-10.0 * to, 0.0], [10.0 * to, 0.0]],
@@ -154,7 +190,7 @@ fn shape(params: &[f32]) -> Vec<StateRun> {
     let ([fall, keep], [_, span]) = (set(params), across(params));
     let whole = arcs(fall, keep);
     vec![
-        floor(params),
+        floor(span),
         StateRun {
             look: StateLook::Bright,
             points: whole.iter().flat_map(|arc| arc.points([0.0, 1.0], span)).collect(),
@@ -163,30 +199,43 @@ fn shape(params: &[f32]) -> Vec<StateRun> {
 }
 
 /// The picture now, by the settings the ball falls by: what it has played
-/// bright, what is to come dim, and the ball.
+/// bright, what is to come dim, and the ball, on an axis that holds them all.
+/// A ball that lies still is named by the start of the floor, so its words
+/// say "At rest" on any axis.
 fn now(params: &[f32], points: &[[f32; 2]]) -> StateNow {
     let &[[fall, keep], [index, along], [height, peak]] = points else {
         return StateNow {
             runs: Vec::new(),
             path: Vec::new(),
             named: None,
+            across: None,
         };
     };
-    let (played, [_, span]) = ([fall.exp2(), keep], across(params));
-    let whole = arcs_now(played, index, peak);
-    let mut runs = vec![floor(params)];
+    let played = played(params, [fall, keep]);
+    // A ball that waits has played no arc, and one at rest every one.
+    let still = index < 0.0 || index >= RESTED;
+    let (whole, place) = match index {
+        ..0.0 => (arcs(played[0], played[1]), None),
+        RESTED.. => (arcs(played[0], played[1]), Some(usize::MAX)),
+        _ => {
+            let (whole, place) = arcs_now(played, index as usize, peak);
+            (whole, Some(place))
+        }
+    };
+    let across = holding(&whole, played[0]);
+    let [_, span] = across;
+    let mut runs = vec![floor(span)];
     let (mut past, mut to_come) = (Vec::new(), Vec::new());
-    let mut ball = [if index < 0.0 { 0.0 } else { end(&whole) }, height];
+    let mut ball = [if place.is_none() { 0.0 } else { end(&whole) }, height];
     for (i, arc) in whole.iter().enumerate() {
-        let i = i as f32;
-        if i < index {
-            past.extend(arc.points([0.0, 1.0], span));
-        } else if i > index {
-            to_come.extend(arc.points([0.0, 1.0], span));
-        } else {
-            past.extend(arc.points([0.0, along], span));
-            to_come.extend(arc.points([along, 1.0], span));
-            ball[0] = arc.start + along * arc.length;
+        match place.map(|place| i.cmp(&place)) {
+            Some(Ordering::Less) => past.extend(arc.points([0.0, 1.0], span)),
+            Some(Ordering::Equal) => {
+                past.extend(arc.points([0.0, along], span));
+                to_come.extend(arc.points([along, 1.0], span));
+                ball[0] = arc.start + along * arc.length;
+            }
+            Some(Ordering::Greater) | None => to_come.extend(arc.points([0.0, 1.0], span)),
         }
     }
     for (look, points) in [(StateLook::Edge, to_come), (StateLook::Bright, past)] {
@@ -195,15 +244,15 @@ fn now(params: &[f32], points: &[[f32; 2]]) -> StateNow {
     StateNow {
         runs,
         path: vec![ball],
-        named: None,
+        named: still.then_some([0.0, 0.0]),
+        across: Some(across),
     }
 }
 
-/// "At rest" for a ball on the floor before the drop or after the last arc.
-fn place(params: &[f32], [seconds, height]: [f32; 2]) -> String {
-    let [fall, keep] = set(params);
-    let whole = end(&arcs(fall, keep));
-    let still = height <= 1e-3 && (seconds <= 0.0 || seconds >= whole * 0.999);
+/// "At rest" for a ball that lies still, which [`now`] names by the start of
+/// the floor: a ball that falls is at the top there.
+fn place(_: &[f32], [seconds, height]: [f32; 2]) -> String {
+    let still = height <= 1e-3 && seconds <= 0.0;
     if still { "At rest".to_string() } else { String::new() }
 }
 

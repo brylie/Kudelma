@@ -49,7 +49,7 @@ Use it to act on the way a signal moves rather than where it is. **Rising** is h
 
 **Threshold** is the slowest change that counts as moving, in units per second. A gate opens when the slope passes it, and closes only when the slope falls below half of it, so a slope near the threshold does not make the gate flicker. **Smoothing** ignores ripple and noise shorter than its time. The **Slope** output gives the speed itself, in units per second.
 
-The picture shows the last two seconds of the slope: above the middle the input rises, below it falls. **Threshold** sets the two dashed lines. Between them the input counts as still. The input itself runs in the row above, and the three rows below show which gate is high. The scale is not even: each name up it is a hundred times faster, so a sine wave looks nearly square.
+The picture shows the last two seconds of the slope: above the middle the input rises, below it falls. **Threshold** sets the two dashed lines. A gate opens when the slope leaves the band between them. It stays open while the slope comes back into the band, until the slope is under half of **Threshold**. The input itself runs in the row above, and the three rows below show which gate is high. The scale is not even: each name up it is a hundred times faster, so a sine wave looks nearly square.
 
 ## Example patch
 

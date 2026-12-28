@@ -13,16 +13,27 @@ fn at_rest(controller: &Controller, id: ModuleId) -> FaceValue {
     value(node.descriptor, face_of(node), node, context, TEMPO, &|_| false)
 }
 
-/// With no cable the low-pass is the heard one, and the other responses are
-/// there too, but not in the spoken line.
+/// With no cable every response is lit, in the picture and in the spoken
+/// line. With one, that output's is, and the others are behind it.
 #[test]
-fn every_response_is_drawn_at_rest() {
-    for (d, others) in [(&filter::SVF, 3), (&filter::ONEPOLE, 1), (&filter::LADDER, 0)] {
+fn every_response_is_lit_until_one_is_patched() {
+    for (d, count) in [(&filter::SVF, 4), (&filter::ONEPOLE, 2), (&filter::LADDER, 1)] {
         let (controller, id) = one(d);
         let value = at_rest(&controller, id);
-        assert_eq!(value.curves.len(), 1, "{}", d.name);
-        assert_eq!(value.resting.len(), others, "{}", d.name);
-        assert!(!value.line.to_lowercase().contains("high-pass"), "{}", value.line);
+        assert_eq!((value.curves.len(), value.resting.len()), (count, 0), "{}", d.name);
+        assert_eq!(value.line.contains("high-pass"), count > 1, "{}", value.line);
+        let node = controller.graph().node(id).unwrap();
+        let first = d.outputs[0].name;
+        let one = super::value(
+            d,
+            face_of(node),
+            node,
+            48_000.0,
+            TEMPO,
+            &|port| matches!(port, Port::Out(output) if output == first),
+        );
+        assert_eq!((one.curves.len(), one.resting.len()), (1, count - 1), "{}", d.name);
+        assert!(!one.line.contains("high-pass"), "{}", one.line);
     }
 }
 
@@ -37,7 +48,7 @@ fn the_gentle_halves_cross_at_the_handle() {
         let apart = |point: &&[f32; 2]| (point[0] - place.x).abs();
         points.iter().min_by(|a, b| apart(a).total_cmp(&apart(b))).unwrap()[1]
     };
-    let (low, high) = (near(&value.curves[0].points), near(&value.resting[0].points));
+    let (low, high) = (near(&value.curves[0].points), near(&value.curves[1].points));
     assert!((low - high).abs() < 0.02, "{low} and {high}");
     let down = height(-3.01, [-48.0, 24.0]);
     assert!((place.y - down).abs() < 0.01, "{} at {down}", place.y);
@@ -91,9 +102,9 @@ fn play_and_read(app: &mut crate::App) {
     let _ = app.send(Message::Lights(lights));
 }
 
-/// A Ladder that rings has its dot; at a low Resonance it has none.
+/// A Ladder that rings says so; at a low Resonance it does not.
 #[test]
-fn a_singing_ladder_has_a_dot() {
+fn a_singing_ladder_says_so() {
     for (resonance, sings) in [(1.0, true), (0.5, false)] {
         let (mut app, id) = app_with(&filter::LADDER, "in", 0.5);
         let c = &mut app.session.controller;
@@ -101,6 +112,10 @@ fn a_singing_ladder_has_a_dot() {
         app.commit();
         play_and_read(&mut app);
         assert_eq!(app.session.values.is_singing(id.0, 0), sings, "resonance {resonance}");
+        let value = app.session.values.get(id.0, 0).and_then(|value| value.face.as_ref());
+        let (place, words) = value.and_then(|value| value.singing.clone()).expect("its words");
+        assert_eq!(value.unwrap().readouts[place].0, "Resonance");
+        assert!(words.ends_with(", singing"), "{words}");
     }
 }
 

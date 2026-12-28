@@ -95,32 +95,9 @@ pub(super) fn picture(
     };
     Some(MovingPicture {
         faint: faint.collect(),
-        path: path(d, face, motion, params, context),
         rest,
         words,
     })
-}
-
-/// The way of the corner on the curve, over the whole of its parameter: where
-/// it stands, and the curve's height there.
-fn path(
-    d: &ModuleDescriptor,
-    face: &FaceSpec,
-    motion: ResponseMotion,
-    params: &[f32],
-    context: &ResponseContext<'_>,
-) -> Vec<[f32; 2]> {
-    let (Some(stand), FaceDraw::ResponseCurve { magnitude, axis, .. }) = (face.stand(), face.draws) else {
-        return Vec::new();
-    };
-    (0..=PIECES)
-        .filter_map(|i| {
-            let at = params_at(d, motion, params, f32::from(i) / f32::from(PIECES));
-            let (_, hz) = (stand.at)(&at, context, None)?;
-            let level = height(magnitude(&at, 0, hz, context.sample_rate), axis.range());
-            Some([axis_position(hz), level.clamp(0.0, 1.0)])
-        })
-        .collect()
 }
 
 /// The band of a curve that opens, with reduced motion: from the set

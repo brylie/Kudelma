@@ -145,6 +145,22 @@ pub enum MotionForm {
     Opening,
 }
 
+/// What a response keeps, as the small shape beside its output's name says it
+/// (module-faces.md, Multimode Filter's responses).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ResponseShape {
+    /// What is below a frequency.
+    LowPass,
+    /// A narrow band, with a round top.
+    BandPass,
+    /// What is above a frequency.
+    HighPass,
+    /// All but a narrow band.
+    Notch,
+    /// What is between two frequencies, with a flat top.
+    Between,
+}
+
 /// Where a filter starts to ring by itself: to sing (module-faces.md, Where a
 /// filter starts to sing).
 #[derive(Debug, Clone, Copy)]

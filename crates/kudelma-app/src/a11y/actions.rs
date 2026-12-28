@@ -56,6 +56,18 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
         return Vec::new();
     };
     match piece {
+        Piece::Cell { lane, step } if let Some(list) = &detail.scenes => {
+            let pressed = list.part((lane, step)).filter(|&part| list.enabled(part));
+            return pressed
+                .filter(|_| request.action == Action::Click)
+                .map(|part| CanvasEvent::Scenes {
+                    module,
+                    widget: index,
+                    action: kudelma_canvas::SceneAction::Press(part),
+                })
+                .into_iter()
+                .collect();
+        }
         Piece::Cell { lane, step } => return cell_events(module, index, detail, lane, step, request),
         Piece::Lane(_) => return Vec::new(), // A lane's group only holds its cells.
         Piece::Bar => return bar_events(module, index, detail, request),

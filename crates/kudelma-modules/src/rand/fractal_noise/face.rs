@@ -104,6 +104,7 @@ fn now(params: &[f32], points: &[[f32; 2]]) -> StateNow {
             runs: Vec::new(),
             path: Vec::new(),
             named: None,
+            across: None,
         };
     };
     let played = rest.len() - POINTS - 1;
@@ -122,6 +123,7 @@ fn now(params: &[f32], points: &[[f32; 2]]) -> StateNow {
         runs,
         path: vec![line[played]],
         named: None,
+        across: None,
     }
 }
 

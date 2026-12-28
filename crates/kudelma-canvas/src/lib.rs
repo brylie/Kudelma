@@ -47,6 +47,7 @@ mod grid_attribute;
 mod hover;
 mod input;
 mod keys;
+mod scene_list;
 pub use keys::{KEYS, key_rect};
 mod reaction;
 mod record;
@@ -124,13 +125,14 @@ pub use face::voices::{MAX_VOICE_CELLS, VoiceMark, VoiceState, VoicesLive, Voice
 pub use face::wave::{WaveMark, WavePicture, stack, stack::StackPicture};
 pub use face::{
     AXIS_HIGH_HZ, AXIS_LOW_HZ, Archetype, AxisView, FaceCurve, FaceLayout, FacePicture, FaceValue, FaceView,
-    HandlePlace, HandleStop, HandleView, LEGEND_COLUMNS, LegendSlot, Lift, axis_hz, axis_position, log_position,
+    HandlePlace, HandleStop, HandleView, Lift, PortResponse, ResponseShape, axis_hz, axis_position, log_position,
     number_line, octave_lines, phase_ring, rows_for, stand_apart, taps, time_trace,
 };
 pub use free_place::{free_growth, free_move, free_size, group_bounds, is_free, nearest_free, next_free};
 pub use gpu::{Cable, CanvasFrame, CanvasRenderer, jack_parts, scene_shapes};
 pub use grid_attribute::{GridAttribute, MOST_REPEAT, REPEAT_STOP, repeat_of, repeat_value};
 pub use hover::{ADD_STEP, HOVER_DELAY, HoverTarget, in_patch_file};
+pub use input::SceneAction;
 pub use input::case_input::CASE_HINT;
 pub use input::{
     ARROW_WAIT, BARS_GRAB_HINT, BARS_HINT, BOTH_SCROLL_HINT, CHORD_SCROLL_HINT, GATE_SCROLL_HINT, REDUCED_SCROLL_STEP,
@@ -158,6 +160,10 @@ pub use scene::{
     LabelView, ListWords, MIN_COLUMNS, ModulationView, ModuleView, NameSide, PORT_HIT_RADIUS, PanelView, PartText,
     PortRef, PortShape, PortSymbol, PortView, ROW, Scene, SymbolLines, TARGET, TILE_WIDTH, TransportSignal, WidgetView,
     WidgetViewKind, at_least_target, beside_columns, fit_label, grip_target, snap, text_width, tile_size, tile_size_of,
+};
+pub use scene_list::{
+    MOST_SCENES, SCENE_LINES, SCENE_LIST_SIZE, SceneLine, SceneListStill, SceneListValue, SceneLive, SceneMark,
+    ScenePart, SceneTrack, part_rect as scene_part_rect, scene_letter, unnamed_scene,
 };
 pub use slot::CanvasDrawing;
 pub mod shortcuts;

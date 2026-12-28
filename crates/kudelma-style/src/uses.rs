@@ -460,7 +460,33 @@ pub const COLOUR_USES: &[ColourUse] = &[
     colour("swatches.base.olive", Use::Swatch, NONE),
     colour("swatches.base.green", Use::Swatch, NONE),
     colour("swatches.base.grey", Use::Swatch, NONE),
-    colour("faces.curve.unheard", Use::Mark, &[("surfaces.face_well", Floor::Mark)]),
+    colour(
+        "faces.curve.unheard",
+        Use::Mark,
+        &[("surfaces.face_well", Floor::Mark), ("surfaces.tile", Floor::Mark)],
+    ),
+    // The scale of hues: lines on the well, and the small shapes on the tile
+    // (visual-system.md, A scale of hues).
+    colour(
+        "faces.scale.stops.0",
+        Use::Mark,
+        &[("surfaces.face_well", Floor::Mark), ("surfaces.tile", Floor::Mark)],
+    ),
+    colour(
+        "faces.scale.stops.1",
+        Use::Mark,
+        &[("surfaces.face_well", Floor::Mark), ("surfaces.tile", Floor::Mark)],
+    ),
+    colour(
+        "faces.scale.stops.2",
+        Use::Mark,
+        &[("surfaces.face_well", Floor::Mark), ("surfaces.tile", Floor::Mark)],
+    ),
+    colour(
+        "faces.scale.stops.3",
+        Use::Mark,
+        &[("surfaces.face_well", Floor::Mark), ("surfaces.tile", Floor::Mark)],
+    ),
     colour("faces.grid", Use::Decoration, NONE),
     colour("faces.now", Use::Mark, &[("surfaces.face_well", Floor::Mark)]),
     colour("faces.line.axis", Use::Decoration, NONE),
@@ -495,18 +521,6 @@ pub const COLOUR_USES: &[ColourUse] = &[
     // `chord_keys_meet_their_floors`.
     colour("faces.keys.chord_white", Use::Decoration, NONE),
     colour("faces.state.inside", Use::Decoration, NONE),
-    // The first and the last of a table's waves (module-faces.md, A table's
-    // waves).
-    colour(
-        "faces.stack.shades.0",
-        Use::Mark,
-        &[("surfaces.face_well", Floor::Mark)],
-    ),
-    colour(
-        "faces.stack.shades.1",
-        Use::Mark,
-        &[("surfaces.face_well", Floor::Mark)],
-    ),
     // A threshold the time trace dashes is a mark read against the well.
     colour(
         "icons.colour",

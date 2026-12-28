@@ -713,6 +713,7 @@ fn button(key: &'static str, label: &'static str, name: &'static str) -> Element
 mod chooser;
 mod routes;
 pub(crate) mod rows;
+mod scenes;
 
 #[cfg(test)]
 mod row_fit_tests;

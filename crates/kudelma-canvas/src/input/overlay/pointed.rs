@@ -5,7 +5,7 @@
 use crate::PanelValues;
 use crate::face::handle;
 use crate::face::phase_ring::{self, RingLive};
-use crate::face::{FaceLayout, FaceValue, HandlePlace};
+use crate::face::{FaceLayout, FaceValue, FaceView, HandlePlace};
 use crate::input::curve_input::{CurveDrag, CurvePart};
 use crate::input::{CanvasInput, CanvasModel, Detail, Interaction};
 use crate::scene::Hit;
@@ -117,6 +117,26 @@ impl CanvasModel<'_> {
             || under_pointer(state, at).is_some()
             || self.keyed(state, at)
             || self.pointed_picture(state) == Some(at)
+    }
+
+    /// The white mark of the face `at` while its filter sings. It hides while
+    /// the handles show: near full Resonance they stand on the same spot, and
+    /// the readout says it too (module-faces.md, Where a filter starts to
+    /// sing).
+    pub(in crate::input) fn singing_mark(
+        &self,
+        state: &CanvasInput,
+        at: (u32, usize),
+        (face, layout, value): (&FaceView, &FaceLayout, &FaceValue),
+        full: bool,
+    ) -> Vec<Shape> {
+        let singing = self.values.filter(|values| values.is_singing(at.0, at.1));
+        let Some(values) = singing.filter(|_| !self.shows_points(state, at)) else {
+            return Vec::new();
+        };
+        let live = values.live_curves(at.0, at.1).first().map(Vec::as_slice);
+        let drawn = FaceLayout::drawn(layout.area, face, full, false);
+        crate::face::sings::mark(&drawn, value, live, self.style)
     }
 
     /// Whether the picture `at` has the keyboard focus, and shows it: with its

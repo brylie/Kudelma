@@ -177,8 +177,8 @@ pub static LOW_PASS_GATE: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// The gate's face: its response, with a handle on the curve for Open that
-/// moves along the way the corner takes as it opens (rule 25).
+/// The gate's face: its response at Open, over the ones at three openings,
+/// and where the gate is now (rule 25).
 static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::ResponseCurve,
     handles: &[],
@@ -186,6 +186,7 @@ static FACE: FaceSpec = FaceSpec {
     mode: None,
     draws: FaceDraw::ResponseCurve {
         responses: &["out"],
+        shapes: &[],
         magnitude,
         axis: ResponseAxis::Level([-48.0, 24.0]),
         every_response: false,

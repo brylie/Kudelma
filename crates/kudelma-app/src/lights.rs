@@ -32,7 +32,8 @@ use crate::faces::BandRing;
 use crate::motion::{STEP, Stepped};
 use crate::watcher::{Outlet, Watched};
 use kudelma_core::{
-    DisplayFormat, DisplayKind, DisplayRange, DisplayReader, DisplaySource, ModuleDescriptor, Widget, WidgetKind,
+    DisplayFormat, DisplayKind, DisplayRange, DisplayReader, DisplaySource, ModuleDescriptor, VoicePair,
+    VoicePairSource, Widget, WidgetKind,
 };
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
@@ -186,12 +187,18 @@ impl OnScreen {
 /// What every light in `lights` reads now, in their order. Each value is
 /// read once, however many lights show it: a trigger's read takes it, so a
 /// second read would find nothing (`docs/design/panels.md`, One reading,
-/// several widgets).
+/// several widgets). Both values of a voice are read at once, so a dot never
+/// has the place of one block and the height of the next (telemetry.md, Voice
+/// values, rule 3).
 fn read_all(reader: &DisplayReader, lights: &[Entry]) -> Vec<f32> {
     let mut read: HashMap<DisplaySource, f32> = HashMap::new();
+    let mut voices: HashMap<VoicePairSource, VoicePair> = HashMap::new();
     lights
         .iter()
-        .map(|entry| *read.entry(entry.source).or_insert_with(|| reader.read(entry.source)))
+        .map(|entry| match entry.source.voice_pair() {
+            Some((pair, second)) => voices.entry(pair).or_insert_with(|| reader.voice_pair(pair))[usize::from(second)],
+            None => *read.entry(entry.source).or_insert_with(|| reader.read(entry.source)),
+        })
         .collect()
 }
 
