@@ -317,6 +317,40 @@ impl CanvasModel<'_> {
         ));
     }
 
+    /// A lane face's words: the settings under its rows, and beside the gates
+    /// in the upper row how long the last one was, and which comes next
+    /// (module-faces.md, The lane form).
+    pub(super) fn paint_lane_words(
+        &self,
+        live: &crate::LaneLive,
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let room = layout.plot.width * zoom;
+        let dim = self.style.surfaces.text_dim;
+        // Under the boxes' left edge, where the words over them stand too.
+        let row = layout.readouts.map(|row| Point::new(layout.plot.x, row.center_y()));
+        let words = row.map(|at| (live.words.as_str(), at, self.style.surfaces.text));
+        let words = words.filter(|(text, ..)| !text.is_empty());
+        let upper = crate::face::lane::upper_words(layout, live, self.style);
+        for (text, at, colour) in words
+            .into_iter()
+            .chain(upper.into_iter().map(|(text, at)| (text, at, dim)))
+        {
+            painter.text(&one_line(
+                text,
+                label_px,
+                room,
+                Align::Left,
+                to_screen(at),
+                colour,
+                clip,
+            ));
+        }
+    }
+
     /// The gap between two clocks, under the lane, where the trace follows
     /// one (module-faces.md, A clock's gap).
     pub(super) fn paint_gap_words(
@@ -480,6 +514,103 @@ impl CanvasModel<'_> {
                 Align::Right,
                 to_screen(right),
                 self.style.surfaces.text_dim,
+                clip,
+            ));
+        }
+    }
+
+    /// The words under a picture with time across, dim: its two ends at the
+    /// ends of the row, and now under its line (module-faces.md, The shape
+    /// form, Time across).
+    pub(super) fn paint_time_marks(
+        &self,
+        marks: &[(String, f32)],
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let Some(row) = layout.readouts else {
+            return;
+        };
+        for (text, place) in marks {
+            let align = match *place {
+                ..=0.0 => Align::Left,
+                1.0.. => Align::Right,
+                _ => Align::Center,
+            };
+            let x = layout.plot.x + place * layout.plot.width;
+            painter.text(&one_line(
+                text,
+                label_px,
+                row.width * zoom,
+                align,
+                to_screen(Point::new(x, row.center_y())),
+                self.style.surfaces.text_dim,
+                clip,
+            ));
+        }
+    }
+
+    /// A contour's words: how many voices it does not show, in the middle of
+    /// its title band, and the name of the level it falls to, left of that
+    /// level's line (module-faces.md, The contour form).
+    pub(super) fn paint_contour_words(
+        &self,
+        (picture, words): (&crate::face::contour::ContourPicture, Option<String>),
+        layout: &crate::face::FaceLayout,
+        (label_px, room, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let corner = words.map(|words| (words, crate::face::contour::words_place(layout), Align::Center));
+        let named = crate::face::contour::label(layout, picture);
+        let named = named.into_iter().map(|(name, at)| (name.to_string(), at, Align::Right));
+        for (text, at, align) in corner.into_iter().chain(named) {
+            painter.text(&one_line(
+                &text,
+                label_px,
+                room,
+                align,
+                to_screen(at),
+                self.style.surfaces.text_dim,
+                clip,
+            ));
+        }
+    }
+
+    /// The numbers under a copies strip, and "voice 1" at the left where the
+    /// module has more than one (module-faces.md, The copies strip).
+    pub(super) fn paint_copies_words(
+        &self,
+        many: bool,
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let (numbers, left) = crate::face::copies::numbers(layout);
+        let room = layout.plot.width * zoom;
+        let dim = self.style.surfaces.text_dim;
+        for (number, at) in numbers {
+            painter.text(&one_line(
+                &number,
+                label_px,
+                room,
+                Align::Center,
+                to_screen(at),
+                dim,
+                clip,
+            ));
+        }
+        if many {
+            painter.text(&one_line(
+                "voice 1",
+                label_px,
+                room,
+                Align::Left,
+                to_screen(left),
+                dim,
                 clip,
             ));
         }

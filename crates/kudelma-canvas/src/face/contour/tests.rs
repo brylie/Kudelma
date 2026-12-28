@@ -5,7 +5,7 @@ use kudelma_style::DARK;
 /// A contour face's layout in a 400 by 120 px area.
 fn layout() -> FaceLayout {
     let view = FaceView {
-        archetype: Archetype::Contour { band: 0 },
+        archetype: Archetype::Contour { band: 0, named: false },
         width: 20,
         height: 6,
         handles: Vec::new(),
@@ -87,7 +87,7 @@ fn the_corner_says_plus_n_or_voice_1() {
 fn the_corner_words_stand_between_the_band_controls() {
     let grid = kudelma_style::tile::GRID;
     let view = FaceView {
-        archetype: Archetype::Contour { band: 2 },
+        archetype: Archetype::Contour { band: 2, named: false },
         width: 21,
         height: 9,
         handles: Vec::new(),
@@ -126,7 +126,7 @@ fn a_shape_past_the_edge_is_cut_at_it() {
 fn a_full_level_handle_clears_the_band_controls() {
     let grid = kudelma_style::tile::GRID;
     let view = FaceView {
-        archetype: Archetype::Contour { band: 2 },
+        archetype: Archetype::Contour { band: 2, named: false },
         width: 21,
         height: 9,
         handles: Vec::new(),

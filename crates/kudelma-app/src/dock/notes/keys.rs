@@ -3,6 +3,7 @@
 use super::edits::{Below, Hundredths};
 use super::{Message, Nudge, Phrase, View, edits, send};
 use crate::App;
+use kudelma_canvas::{ZoomKey, zoom_key};
 use kudelma_core::Note;
 use kudelma_ui::{Out, Used};
 use kudelma_ui_core::{Key, KeyEvent, Modifiers};
@@ -47,6 +48,12 @@ fn message(
     text: Option<&str>,
 ) -> Option<Message> {
     let plain = modifiers.none();
+    // The canvas's zoom keys, for the time in view.
+    match zoom_key(key, modifiers) {
+        Some(ZoomKey::In) => return Some(Message::KeyZoom { closer: true }),
+        Some(ZoomKey::Out) => return Some(Message::KeyZoom { closer: false }),
+        _ => {}
+    }
     let adds = text.is_some_and(|text| matches!(text, "+" | "=")) && !modifiers.shortcut();
     match key {
         Key::Escape if plain && view.held => return Some(Message::Hold(false)),

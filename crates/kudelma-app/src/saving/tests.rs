@@ -1302,3 +1302,33 @@ fn a_save_of_too_much_audio_says_what_helps() {
     finish(&mut ui);
     assert_eq!(status(&ui), format!("saved {}", path.display()));
 }
+
+/// A patch of 0.1.0 that an upgrade step changes keeps its older file on the
+/// first save, and the status line names it. The second save keeps none.
+#[test]
+fn the_first_save_of_an_updated_patch_keeps_the_older_file() {
+    let dir = TempDir::new("older-file");
+    let path = dir.join("Song.ron");
+    let older = "Patch(version: 1, modules: [(id: 1, kind: \"core.seq.chords@1\"), \
+                 (id: 2, kind: \"core.voice.assign@1\")], \
+                 cables: [(from: (1, \"velocity\"), to: (2, \"velocity\"))])";
+    std::fs::write(&path, older).unwrap();
+    let mut ui = Ui::with_app(crate::tests::app());
+    open(&mut ui, &path);
+    let app = ui.app_mut();
+    assert!(app.unsaved(), "{}", app.alerts.status());
+
+    assert!(app.write_to(path.clone()), "{}", app.alerts.status());
+    let status = app.alerts.status();
+    assert!(
+        status.contains("The older file is now \"Song (before update).ron\"."),
+        "{status}"
+    );
+    let kept = std::fs::read_to_string(dir.join("Song (before update).ron")).unwrap();
+    assert_eq!(kept, older);
+
+    app.commit();
+    assert!(app.write_to(path.clone()), "{}", app.alerts.status());
+    assert!(!app.alerts.status().contains("older file"), "{}", app.alerts.status());
+    assert!(!dir.join("Song (before update 2).ron").exists());
+}

@@ -61,15 +61,16 @@ const CHORD: &str = r#"Patch(version: 1, metadata: Metadata(name: "Chord"), modu
     PatchCable(from: (211, "gate"), to: (1, "gate")),
 ])"#;
 
-/// Adds a held Chord of `shape` to `patch`, cabled into the pictured
-/// module's pitch and gate.
-pub(super) fn chord(patch: &mut Patch, shape: &str) {
+/// Adds a held Chord of `shape` to `patch`, cabled into the pitch of the
+/// pictured `module`, and into its gate if it has one.
+pub(super) fn chord(patch: &mut Patch, module: &ModuleDescriptor, shape: &str) {
     let extra = Patch::from_ron(&CHORD.replace("SHAPE", shape)).expect("the chord's sources read");
     for (at, mut source) in extra.modules.into_iter().enumerate() {
         source.position = Some((sources::FAR, at as f32 * sources::APART));
         patch.modules.push(source);
     }
-    patch.cables.extend(extra.cables);
+    let takes = |cable: &PatchCable| cable.to.0 != MODULE || module.inputs.iter().any(|port| port.name == cable.to.1);
+    patch.cables.extend(extra.cables.into_iter().filter(takes));
 }
 
 /// Adds a Scale in C major to `patch`, with an id no other module takes.

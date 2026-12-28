@@ -39,6 +39,7 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(distort::shaper::SHAPER, "harmonic"),
             param!(voice::ASSIGN, "voices"),
             param!(voice::ASSIGN, "unison"),
+            param!(osc::OSCILLATOR, "unison"),
             param!(transport::TRANSPORT, "tempo"),
             param!(gate::EUCLID, "steps"),
             param!(gate::EUCLID, "hits"),
@@ -309,7 +310,7 @@ const LIGHTS: &[(&[&ModuleDescriptor], &[&str])] = &[
     (&[&clock::CLOCK], &["fired"]),
     (&[&phase::FROM_CLOCK], &["running", "fired"]),
     (&[&logic::COUNTER], &["wrapped"]),
-    (&[&gate::SHAPER, &env::ENVELOPE_FOLLOWER], &["gate"]),
+    (&[&gate::SHAPER], &["gate"]),
     (&[&gate::REPEATER], &["fired"]),
     (&[&logic::STATE_MACHINE], &["changed"]),
     (&[&rand::CHANCE], &["a", "b"]),
@@ -327,7 +328,6 @@ const LIGHTS: &[(&[&ModuleDescriptor], &[&str])] = &[
 const METERS: &[(&[&ModuleDescriptor], &[&str])] = &[
     (&[&display::METER], &["out"]),
     (&[&dynamics::DYNAMICS], &["reduction"]),
-    (&[&env::ENVELOPE_FOLLOWER], &["out"]),
     (&[&mix::MIXER, &mix::STEREO_MIXER], &["out"]),
     // In the row of their one port (module-faces.md, The meter in a port row).
     (&[&crate::io::AUDIO_OUT], &["in"]),

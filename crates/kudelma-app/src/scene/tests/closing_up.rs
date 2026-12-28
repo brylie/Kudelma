@@ -1,8 +1,8 @@
 //! How a tile closes up hidden controls and resizes, and patches without overlap.
 
 use super::*;
-use kudelma_core::param_index;
-use kudelma_modules::{distort, env, midi, test_modules};
+use kudelma_core::{output, param_index};
+use kudelma_modules::{distort, env, math, midi, note, osc, test_modules};
 
 #[test]
 fn every_built_in_panel_reaches_the_canvas() {
@@ -403,6 +403,45 @@ fn note_mode_choices_follow_voice_count() {
     );
 }
 
+/// A `mode` that Voices leaves with one choice hides, and shows its stored
+/// choice again at one voice. The Voices box that a player drags stays where
+/// it is, and so does the tile's size (panels.md, Voice-count choice
+/// filtering).
+#[test]
+fn a_mode_with_one_choice_hides_and_voices_stays() {
+    // The Keyboard has both in the inspector.
+    for descriptor in [
+        &note::CHORD_SEQUENCER,
+        &note::ARPEGGIATOR,
+        &note::HOLD,
+        &note::STRUM,
+        &note::REPEAT,
+    ] {
+        let [voices, mode] = ["voices", "mode"].map(|name| descriptor.param_index(name).expect("a source has it"));
+        let mut values: Vec<_> = descriptor.params.iter().map(|p| p.default).collect();
+        values[mode] = descriptor.params[mode].max;
+        let mut at = |count: f32| {
+            values[voices] = count;
+            let panel = panel_for(descriptor, &values);
+            let place = |name: &str| {
+                let widget = panel
+                    .widgets
+                    .iter()
+                    .find(|w| w.hover_title() == name)
+                    .expect("a widget");
+                (widget.x, widget.y, widget.size(), widget.hidden)
+            };
+            assert_eq!(place("Mode").3, count > 1.0, "{} at {count}", descriptor.id);
+            (place("Voices"), panel.width, panel.height)
+        };
+        let one = at(1.0);
+        for count in [2.0, 8.0, 16.0, 1.0] {
+            assert_eq!(at(count), one, "{} at {count}", descriptor.id);
+        }
+        assert_eq!(descriptor.effective_value(mode, &values), 2.0, "Retrigger again");
+    }
+}
+
 /// Every module in the registry, widened, made taller, or both, lays out
 /// where the rule before the far-edge rule put it: none has two trace
 /// displays, or a widget past a trace display's right edge, or a meter below
@@ -692,4 +731,57 @@ fn a_row_does_not_widen_for_a_small_shift() {
             assert_eq!(knobs[place + 1].x - knobs[place].x, 3, "{} at {values:?}", d.id);
         }
     }
+}
+
+/// The Oscillator's strip, Detune, and Drift show while the set Unison is above
+/// 1, or while something is assigned to it, and nothing above them moves
+/// (panels.md, An amount as a condition). The scene's key says when to build
+/// again, and a value that only plays does not.
+#[test]
+fn the_copies_show_while_unison_is_in_use() {
+    let d = &osc::OSCILLATOR;
+    let mut parts = kudelma_core::create_engine(kudelma_modules::registry(), kudelma_core::EngineConfig::default());
+    let c = &mut parts.controller;
+    let id = c.add_module(d).unwrap();
+    let source = c.add_module(&math::CONSTANT).unwrap();
+    c.commit().unwrap();
+    // The panel's height, how many of the strip and its knobs show, and the places of the
+    // widgets over them.
+    let look = |c: &Controller| {
+        let panel = panel_for(d, &c.graph().shown_params(id));
+        let shown = panel.widgets[6..].iter().filter(|w| !w.hidden).count();
+        let above: Vec<_> = panel.widgets[..6].iter().map(|w| (w.x, w.y)).collect();
+        ((panel.height, shown), above)
+    };
+    let (closed, open) = ((10, 0), (15, 4));
+    let (first, places) = look(c);
+    assert_eq!(first, closed);
+    let key = mode_key(c);
+
+    let unison = param!(osc::OSCILLATOR, "unison");
+    c.set(id, unison, 1.1).unwrap();
+    assert_eq!(look(c), (open, places.clone()));
+    assert_ne!(mode_key(c), key);
+    c.set(id, unison, 1.0).unwrap();
+    assert_eq!(look(c).0, closed);
+
+    let assigned = c
+        .assign(source, output!(math::CONSTANT, "out"), id, unison, 0.2)
+        .unwrap();
+    assert_eq!(look(c).0, open);
+    assert_ne!(mode_key(c), key);
+    let index = param_index!(osc::OSCILLATOR, "unison");
+    assert_eq!(c.graph().node(id).unwrap().params[index], 1.0, "the set value stays");
+    c.remove_assignment(assigned).unwrap();
+    assert_eq!(look(c).0, closed);
+
+    let knob = kudelma_core::MidiControl {
+        channel: 0,
+        controller: 21,
+    };
+    c.map_midi(knob, id, index).unwrap();
+    assert_eq!(look(c).0, open);
+    c.unmap_midi(id, index).unwrap();
+    assert_eq!(look(c).0, closed);
+    assert_eq!(mode_key(c), key);
 }

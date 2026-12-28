@@ -5,7 +5,7 @@
 use super::edits::Below;
 use super::layout::{HIGHEST, LOWEST};
 use super::{Message, Phrase, SEMITONES, View, edits};
-use crate::dock::{Message as DockMessage, dock_id};
+use crate::dock::{Message as DockMessage, TITLE_KEYS, dock_id, editor_id};
 use crate::style;
 use crate::{App, Message as AppMessage};
 use kudelma_canvas::{DraftSubmit, TypedDraft};
@@ -158,12 +158,23 @@ impl Field {
         })
     }
 
-    /// Its least and its greatest value.
-    fn range(self, phrase: &Phrase) -> (f32, f32) {
+    /// The least and the greatest value of its travel. It is the longest loop,
+    /// and for a note near its end or past it one bar more than the note has.
+    fn range(self, phrase: &Phrase, view: &View) -> (f32, f32) {
         match self {
             Self::Loop => (1.0, phrase.most as f32),
             Self::Note => (LOWEST, HIGHEST),
-            Self::Start | Self::Length => (0.0, phrase.most as f32 * phrase.bar()),
+            Self::Start | Self::Length => {
+                // As the drag found it, so the travel stays while it goes on.
+                let found = match &view.slide {
+                    Some(Slide::Notes { found, .. }) => found,
+                    _ => phrase.notes(),
+                };
+                let note = view.at.and_then(|at| found.get(at));
+                let now = note.map_or(0.0, |note| if self == Self::Start { note.start } else { note.length });
+                let most = (now + phrase.bar()).min(edits::LATEST.max(now));
+                (0.0, most.max(phrase.most as f32 * phrase.bar()))
+            }
             Self::Velocity | Self::Chance => (0.0, 1.0),
         }
     }
@@ -206,7 +217,13 @@ impl Field {
             Self::Length => read_length(text, phrase.beat()),
             Self::Velocity | Self::Chance => number(text.trim_end_matches('%')).map(|percent| percent / 100.0),
         };
-        let (least, most) = self.range(phrase);
+        let (least, most) = match self {
+            Self::Loop => (1.0, phrase.most as f32),
+            Self::Note => (LOWEST, HIGHEST),
+            // As for a drag and the keys, which stop at no loop's end.
+            Self::Start | Self::Length => (0.0, edits::LATEST),
+            Self::Velocity | Self::Chance => (0.0, 1.0),
+        };
         value.filter(|value| (least..=most).contains(value))
     }
 
@@ -308,7 +325,9 @@ pub(crate) fn element(model: &Model) -> Element {
         let above = style::select().padding_y;
         let typed =
             Element::field(typed.clone(), text, style::CARET_MARGIN).placeholder(model.text.clone(), style::TEXT_DIM);
-        let typed = well(typed, above).access(Access::new(Role::TextInput, field.name()));
+        let typed = well(typed, above)
+            .takes_first([Key::Enter])
+            .access(Access::new(Role::TextInput, field.name()));
         return if *valid {
             typed
         } else {
@@ -342,9 +361,9 @@ pub(crate) fn element(model: &Model) -> Element {
     .access(access);
     if field == Field::Loop {
         // In the title bar those two go along it. Up and Down change the value.
-        element.takes_first([Key::Left, Key::Right])
+        element.takes_first(TITLE_KEYS)
     } else {
-        element
+        element.takes_first([Key::Enter])
     }
 }
 
@@ -382,7 +401,7 @@ impl App {
         let phrase = self.phrase()?;
         let view = &self.session.dock.notes;
         let value = field.value(&phrase, view)?;
-        let (least, most) = field.range(&phrase);
+        let (least, most) = field.range(&phrase, view);
         let (step, page, fine) = field.steps(&phrase, view);
         let draft = view.draft.as_ref().filter(|(of, _)| *of == field);
         Some(Model {
@@ -443,7 +462,7 @@ impl App {
     /// Moves `field` to `position` of its travel, from 0 to 1. The changes until
     /// the drag or the group of keys ends are one undo step.
     pub(super) fn slide_field(&mut self, phrase: &Phrase, field: Field, position: f32) {
-        let (least, most) = field.range(phrase);
+        let (least, most) = field.range(phrase, &self.session.dock.notes);
         let value = field.rounded(least + position * (most - least));
         let view = &mut self.session.dock.notes;
         if field == Field::Loop {
@@ -554,6 +573,32 @@ impl App {
         if let Some((field, _)) = self.session.dock.notes.draft.take() {
             self.alerts
                 .warn(format!("{} was not changed. {}", field.name(), field.wrong()));
+        }
+    }
+
+    /// Sets what is typed in a field before another edit of the notes, or says
+    /// why it cannot: the focus may be on its way out of the field still.
+    pub(in crate::dock) fn settle_draft(&mut self) {
+        self.fields_focus_moved(None);
+    }
+
+    /// Drops what is typed for notes that are gone, and says so. The focus goes
+    /// from their fields, which are gone too, to the notes.
+    pub(super) fn leave_note_fields(&mut self) {
+        let typed = self
+            .session
+            .dock
+            .notes
+            .draft
+            .take_if(|(field, _)| *field != Field::Loop);
+        if let Some((field, _)) = typed {
+            let name = field.name();
+            self.alerts
+                .warn(format!("{name} was not changed. Its note is not there any more."));
+        }
+        let focus = self.focus.as_ref();
+        if focus.is_some_and(|focus| Field::OF_NOTES.iter().any(|field| field.id() == *focus)) {
+            self.effect(Effects::focus(editor_id()));
         }
     }
 

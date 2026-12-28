@@ -816,13 +816,15 @@ fn a_heard_note_leaves_the_phrase_alone() {
             vec![(cycle, output!(NOTE_CYCLE, "end"))]
         };
         let mut states = Vec::new();
+        let mut heard = 0;
         let at: Vec<usize> = (1..64).map(|step| step * BEAT / 8 + 100).collect();
-        let _ = play_with(512, &input, build, &at, |frame, c| {
+        let _ = play_with(512, &input, build, &at, |_, c| {
             let mut words = [0; PhraseState::WORDS];
             c.readout(id.get().unwrap(), &mut words);
             let state = PhraseState::read(&words);
             states.push((0..8).map(|note| state.sounds(note)).collect::<Vec<_>>());
-            if hears && frame % 3 == 0 {
+            if hears && states.len() % 3 == 0 {
+                heard += 1;
                 let note = Note {
                     pitch: 0.05,
                     start: 0.0,
@@ -833,6 +835,7 @@ fn a_heard_note_leaves_the_phrase_alone() {
                 c.hear(id.get().unwrap(), note).unwrap();
             }
         });
+        assert_eq!(heard, if hears { 21 } else { 0 });
         states
     };
     let alone = strikes(false);

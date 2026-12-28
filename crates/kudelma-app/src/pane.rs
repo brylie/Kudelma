@@ -175,6 +175,14 @@ impl App {
         })
     }
 
+    /// What each view keeps of the patch follows what an update changed: the
+    /// inspector's chooser, the Panel pane, and the note editor.
+    pub(crate) fn views_follow(&mut self) {
+        self.follow_selection();
+        self.follow_the_notes();
+        self.mark_the_panel();
+    }
+
     /// Builds the pane's scene again, while it is open: the panel of the
     /// level shown.
     pub(crate) fn refresh_pane(&mut self) {

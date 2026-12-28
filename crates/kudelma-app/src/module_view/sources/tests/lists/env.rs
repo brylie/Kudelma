@@ -19,7 +19,4 @@ pub(super) const QUIET: &[(OutputKey, &str)] = &[
 ];
 
 /// The env set's part of [`super::STEADY`].
-pub(super) const STEADY: &[(OutputKey, &str)] = &[(
-    output!(env::ENVELOPE_FOLLOWER, "gate"),
-    "the driven noise stays above the -30 dB threshold",
-)];
+pub(super) const STEADY: &[(OutputKey, &str)] = &[];

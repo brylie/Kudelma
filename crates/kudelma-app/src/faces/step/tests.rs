@@ -111,7 +111,7 @@ fn a_cable_in_brings_the_trace() {
     assert!(matches!(shown(&controller).picture, FacePicture::Wave(_)));
     controller.connect_named(source, "out", slew, "in").unwrap();
     let trace = shown(&controller);
-    assert!(matches!(trace.picture, FacePicture::TimeTrace));
+    assert!(matches!(trace.picture, FacePicture::TimeTrace(_)));
     let input = kudelma_core::InputRef { module: slew, port: 0 };
     controller.disconnect(input).unwrap();
     assert!(matches!(shown(&controller).picture, FacePicture::Wave(_)));

@@ -356,8 +356,9 @@ impl App {
                 self.session.face_tempo.now(),
             )
             // Sound or a slice that moves in a slice face, tones that ring in
-            // a stems face, and a phrase that plays.
-            || (stream.is_playing() && (self.a_slice_moves() || self.a_stem_moves() || self.a_phrase_moves()));
+            // a stems face, a phrase that plays, and gates in a lane face.
+            || (stream.is_playing()
+                && (self.a_slice_moves() || self.a_stem_moves() || self.a_phrase_moves() || self.a_lane_moves()));
         // While audio plays, the audio watcher reports stalled callbacks.
         // Once a device is lost, reconnection is tried by polling four
         // times a second (device-changes.md, Audio device loss).

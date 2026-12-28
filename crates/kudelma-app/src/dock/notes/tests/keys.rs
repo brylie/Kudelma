@@ -207,3 +207,49 @@ fn a_held_note_shows_that_it_is_held() {
     assert_eq!(quads(&mut ui), before);
     assert!(!ui.app().ui_snapshot().status.starts_with("Holding C4"));
 }
+
+/// The canvas's zoom keys zoom time: around the note the keys are on, or around
+/// the middle of the view with no note, and the canvas stays as it is.
+#[test]
+fn the_zoom_keys_zoom_the_notes() {
+    let mut ui = opened(vec![note(0.0, 0.0, 1.0), note(4.0, 4.0, 1.0)]);
+    let canvas = ui.canvas().camera.zoom;
+    tap(&mut ui, Key::Right, Modifiers::NONE);
+    let x = |ui: &mut Ui, time: f32| super::layout(ui).x(time);
+    let width = |ui: &mut Ui| super::layout(ui).per_quarter();
+    let (place, before) = (x(&mut ui, 4.0), width(&mut ui));
+    for key in ['=', '+'] {
+        let was = width(&mut ui);
+        tap(&mut ui, Key::Character(key), Modifiers::platform_shortcut());
+        assert!(width(&mut ui) > was, "{key} shows less time");
+        assert!((x(&mut ui, 4.0) - place).abs() < 0.5, "{key} goes around the note");
+    }
+    for _ in 0..2 {
+        tap(&mut ui, Key::Character('-'), Modifiers::platform_shortcut());
+    }
+    assert!((width(&mut ui) - before).abs() < 0.01, "- shows more again");
+    assert_eq!(phrase(&ui).len(), 2, "+ adds no note then");
+
+    let mut empty = opened(Vec::new());
+    let middle = |ui: &mut Ui| {
+        let view = &ui.app().session.dock.notes;
+        view.from + view.span * 0.5
+    };
+    let (was, wide) = (middle(&mut empty), width(&mut empty));
+    tap(&mut empty, Key::Character('='), Modifiers::platform_shortcut());
+    assert!(width(&mut empty) > wide);
+    assert!((middle(&mut empty) - was).abs() < 0.01, "around the middle");
+    assert!((ui.canvas().camera.zoom - canvas).abs() < 1e-6, "the canvas stays");
+}
+
+/// The zoom keys bring back a note that was scrolled out of view.
+#[test]
+fn the_zoom_keys_show_the_note() {
+    let mut ui = opened(vec![note(0.0, 0.0, 1.0), note(4.0, 28.0, 1.0)]);
+    let far = crate::dock::notes::Message::Scroll(20.0, 0.0);
+    ui.send(crate::Message::Dock(crate::dock::Message::Notes(far)));
+    assert!(super::layout(&mut ui).time(super::layout(&mut ui).notes.x) > 1.0);
+    tap(&mut ui, Key::Character('='), Modifiers::platform_shortcut());
+    let layout = super::layout(&mut ui);
+    assert!(layout.x(0.0) >= layout.notes.x - 0.01, "the note is in view");
+}

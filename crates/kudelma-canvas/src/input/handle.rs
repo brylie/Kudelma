@@ -1749,7 +1749,7 @@ impl CanvasModel<'_> {
 
 /// A key that zooms or frames the canvas.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum ZoomKey {
+pub enum ZoomKey {
     /// Cmd+0 (Ctrl+0): 100%.
     Actual,
     /// Cmd+= or Cmd++: one wheel step in.
@@ -1764,7 +1764,7 @@ pub(super) enum ZoomKey {
 /// character typed, so `=` and `+` both zoom in, with or without Shift,
 /// and the number pad's `+` and `-` do the same. Home and F frame only
 /// with no Cmd or Ctrl held, so Cmd+F stays free.
-pub(super) fn zoom_key(key: &Key, modifiers: Modifiers) -> Option<ZoomKey> {
+pub fn zoom_key(key: &Key, modifiers: Modifiers) -> Option<ZoomKey> {
     let command = modifiers.shortcut();
     match key {
         Key::Character('0') if command => Some(ZoomKey::Actual),

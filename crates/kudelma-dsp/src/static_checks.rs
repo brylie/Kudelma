@@ -6,7 +6,8 @@
 use crate::{
     additive, blend, bowed, decimate, delay, dynamics, echo, envelope, euclid, fft, filter, gradient_noise, hard_sync,
     limiter, loudness, modal, noise, oscillator, phase, pitch_shift, plucks, random, resample, reverb, ring,
-    sample_read, saw_table, shaken, shaper, skins, slew, solids, string, sweep, systems, tape, voice, wavetable,
+    sample_read, saw_table, shaken, shaper, skins, slew, solids, string, sweep, systems, tape, unison, voice,
+    wavetable,
 };
 
 const fn is_send<T: Send>() {}
@@ -82,6 +83,7 @@ const _: () = {
     is_send::<tape::Lift>();
     is_send::<tape::Stage>();
     is_send::<tape::Wobble>();
+    is_send::<unison::Unison>();
     is_send::<voice::Allocator>();
     is_send::<wavetable::builtin::BuiltinBuilder>();
     is_send::<wavetable::levels::LevelBuilder>();
@@ -125,6 +127,8 @@ const _: () = {
     is_copy::<solids::Solid>();
     is_copy::<additive::Bank>();
     is_copy::<additive::Partials>();
+    is_copy::<unison::Copies>();
+    is_copy::<unison::Unison>();
     is_copy::<systems::bounce::Bounce>();
     is_copy::<systems::brownian::Brownian>();
     is_copy::<systems::brownian::Settings>();

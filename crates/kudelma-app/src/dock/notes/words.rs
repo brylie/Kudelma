@@ -107,12 +107,12 @@ pub(super) fn done(count: usize, what: &str) -> String {
     }
 }
 
-/// The notes that start with note `at`: "Starts with E4 and C5."
-fn chord(phrase: &Phrase, at: usize) -> String {
-    let notes = phrase.notes();
-    let with: Vec<String> = (edits::in_time(notes).into_iter())
-        .filter(|other| *other != at && notes[*other].start == notes[at].start)
-        .map(|other| kudelma_core::note_text(notes[other].pitch))
+/// The other notes of `chord`, the notes that start together, for its note
+/// `at`: "Starts with E4 and C5."
+fn chord(notes: &[Note], chord: &[usize], at: usize) -> String {
+    let others = chord.iter().filter(|other| **other != at);
+    let with: Vec<String> = others
+        .map(|other| kudelma_core::note_text(notes[*other].pitch))
         .collect();
     match with.split_last() {
         None => String::new(),
@@ -137,12 +137,16 @@ pub(super) fn nodes(app: &App, bounds: Rect, nodes: &mut CustomNodes) {
     let view = &app.session.dock.notes;
     let layout = Layout::new(view, &phrase.rows, bounds);
     nodes.add(["about"], Access::label(count(&phrase)), layout.ruler);
-    let order = edits::in_time(phrase.notes());
-    for (place, at) in order.iter().enumerate() {
-        let drawn = &phrase.notes()[*at];
+    let notes = phrase.notes();
+    // In this order the notes that start together stand together.
+    let order = edits::in_time(notes);
+    let chords = order.chunk_by(|a, b| notes[*a].start == notes[*b].start);
+    let each = chords.flat_map(|chord| chord.iter().map(move |at| (chord, at)));
+    for (place, (with, at)) in each.enumerate() {
+        let drawn = &notes[*at];
         let access = Access::new(
             Role::ListBoxOption,
-            note(drawn, phrase.bar(), phrase.beat()) + &chord(&phrase, *at),
+            note(drawn, phrase.bar(), phrase.beat()) + &chord(notes, with, *at),
         )
         .states(States {
             selected: view.selected.contains(at),

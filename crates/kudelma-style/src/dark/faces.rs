@@ -1,11 +1,11 @@
 //! The faces' tokens (module-faces.md; the designer's round G answers).
 
 use crate::{
-    CurveLines, CutoffLine, FaceBar, FaceBlend, FaceBody, FaceChain, FaceCircle, FaceContour, FaceCurve, FaceFan,
-    FaceField, FaceFork, FaceHandle, FaceKeys, FaceLamp, FaceLegend, FaceLevelCurve, FaceLevels, FaceLine,
-    FaceMinimums, FaceMotion, FaceNotes, FaceParts, FacePartsMeter, FacePhrase, FacePortMeter, FaceRing, FaceRows,
-    FaceSings, FaceSlice, FaceSplits, FaceStack, FaceState, FaceStems, FaceTaps, FaceTrace, FaceVoices, FaceWell,
-    Faces,
+    CurveLines, CutoffLine, FaceBar, FaceBlend, FaceBody, FaceChain, FaceCircle, FaceContour, FaceCopies, FaceCurve,
+    FaceFan, FaceField, FaceFork, FaceHandle, FaceKeys, FaceLamp, FaceLane, FaceLegend, FaceLevelCurve, FaceLevels,
+    FaceLine, FaceMinimums, FaceMotion, FaceNotes, FaceParts, FacePartsMeter, FacePhrase, FacePortMeter, FaceRing,
+    FaceRows, FaceSings, FaceSlice, FaceSplits, FaceStack, FaceState, FaceStems, FaceTaps, FaceTrace, FaceVoices,
+    FaceWell, Faces,
 };
 
 use super::hex;
@@ -289,6 +289,15 @@ pub(crate) const FACES: Faces = Faces {
         edge: 1.0,
         apart: 12.0,
     },
+    copies: FaceCopies {
+        pad: 16.0,
+        top: 3.0,
+        pitch: 20.0,
+        mark: 14.0,
+        least: 3.0,
+        line: 2.0,
+        tick: 6.0,
+    },
     // The natural is the tile mixed 30% toward text: lit against it is
     // 3.4:1, it against the sharp 3.2:1, and light text on it 4.8:1.
     keys: FaceKeys {
@@ -309,6 +318,11 @@ pub(crate) const FACES: Faces = Faces {
         input: 1.5,
         lane: 12.0,
         lane_gap: 4.0,
+        named_gap: 8.0,
+        above: 32.0,
+        above_gap: 10.0,
+        names: 48.0,
+        sound: 0.25,
         lane_min: 2.0,
         threshold_dash: [8.0, 4.0],
         threshold_width: 2.0,
@@ -375,6 +389,16 @@ pub(crate) const FACES: Faces = Faces {
         dash: [4.0, 3.0],
         line: 1.5,
     },
+    lane: FaceLane {
+        gap: 6.0,
+        event: 14.0,
+        words: 6.0,
+        line: 1.5,
+        now: 3.0,
+        least: 2.0,
+        band: 3.0,
+        wide: 40.0,
+    },
     min: FaceMinimums {
         response_curve: [160.0, 64.0],
         number_line: [160.0, 42.75],
@@ -395,11 +419,13 @@ pub(crate) const FACES: Faces = Faces {
         bar: [120.0, 64.0],
         voices: [200.0, 98.0],
         fan: [200.0, 98.0],
+        copies: [160.0, 38.0],
         time_trace: [165.0, 75.0],
         time_trace_lane: [165.0, 90.0],
         state_space: 96.0,
         splits: [120.0, 90.0],
         slice: [160.0, 85.25],
+        lane: [160.0, 85.25],
         stems: [160.0, 85.25],
     },
 };

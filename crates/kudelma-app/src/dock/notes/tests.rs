@@ -13,6 +13,7 @@ use std::time::Duration;
 
 mod copies;
 mod fields;
+mod follow;
 mod keys;
 mod rows;
 mod strip;

@@ -28,11 +28,10 @@ fn key(n: usize) -> usize {
 
 /// Runs one buffer of `frames`; returns pitch, gate, and velocity.
 fn play(m: &mut dyn Module, frames: usize) -> [Vec<f32>; 3] {
-    let level = vec![0.0; frames];
-    let mut outs = vec![vec![0.0; frames]; 5];
+    let mut outs = vec![vec![0.0; frames]; 3];
     {
         let mut refs: Vec<&mut [f32]> = outs.iter_mut().map(Vec::as_mut_slice).collect();
-        run(m, RATE, &[&level], &[false], &mut refs, &[]);
+        run(m, RATE, &[], &[], &mut refs, &[]);
     }
     [outs[0].clone(), outs[1].clone(), outs[2].clone()]
 }
@@ -110,6 +109,23 @@ fn one_voice_plays_the_latest_key() {
     let [pitch, gate, _] = play(m.as_mut(), 4);
     assert_eq!(gate[3], 1.0, "C4 still held");
     assert_eq!(pitch[3], 0.0);
+}
+
+/// A Mode that is no number plays as Legato: a new key leaves the gate high,
+/// where Retrigger drops it for a sample.
+#[test]
+fn a_mode_that_is_no_number_plays_as_legato() {
+    let gate_of_a_second_key = |mode: f32| {
+        let mut m = keyboard();
+        m.set_param(param!(ui::KEYBOARD, "mode").index(), mode);
+        m.set_param(key(1), 1.0);
+        play(m.as_mut(), 4);
+        m.set_param(key(8), 1.0);
+        let [_, gate, _] = play(m.as_mut(), 4);
+        gate
+    };
+    assert_eq!(gate_of_a_second_key(f32::NAN), [1.0; 4]);
+    assert_eq!(gate_of_a_second_key(2.0), [0.0, 1.0, 1.0, 1.0], "Retrigger");
 }
 
 /// `reset` ends every note; a key still held starts again at the next

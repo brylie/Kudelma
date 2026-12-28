@@ -164,8 +164,9 @@ pub fn read_note_name(text: &str) -> Option<f32> {
         (0, rest)
     };
     let octave: i32 = octave.trim().replace('−', "-").parse().ok()?;
-    let semitones = (octave + 1) * 12 + base + shift - 60;
-    Some(semitones as f32)
+    // An octave too large to count in is no note either.
+    let semitones = octave.checked_add(1)?.checked_mul(12)?;
+    Some(semitones.checked_add(base + shift - 60)? as f32)
 }
 
 /// A share as a whole percent, the value times 100: 0.55 reads "55%". The

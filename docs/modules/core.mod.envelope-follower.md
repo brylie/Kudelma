@@ -38,8 +38,9 @@ Follows how loud a sound is and gives the level out as a control signal, with a 
 
 ## Panel
 
-21 by 6 grid units.
+15 by 12 grid units.
 
+- Time trace face
 - Select: **Filter** (`filter`)
 - Two-way box: **Detect** (`detect`)
 - Knob: **Cutoff** (`cutoff`)
@@ -47,8 +48,6 @@ Follows how loud a sound is and gives the level out as a control signal, with a 
 - Knob: **Attack** (`attack`)
 - Knob: **Release** (`release`)
 - Knob: **Threshold** (`threshold`)
-- Light: **Gate** (`gate`): Lit while the level is above the threshold.
-- Level meter: **Out** (`out`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
@@ -57,6 +56,8 @@ Follows how loud a sound is and gives the level out as a control signal, with a 
 Use the Envelope follower to let one sound move another. Cable a drum loop in and its level opens a filter on a pad, so the pad breathes with the drums. The level comes out from 0 to 1 for a sound up to full scale at 0 dB Gain, and higher for a louder sound or as you turn Gain up, and the gate goes high while the level is over the threshold, so a loud passage can switch something on.
 
 Peak follows each sample, so it catches a sharp hit. RMS follows the power, which is closer to how loud a sound seems. A short attack and release follow every hit; a long release gives a slow swell that follows a phrase. Turn the filter on to listen to only part of the sound: Low-pass follows a bass line, High-pass follows the cymbals. See [Following a level](../learn/dynamics-detection.md#following-a-level).
+
+The picture shows the last two seconds. The pale shape is the sound, the bright line is its level, and the lit bar under them is the gate. The dashed line is **Threshold**: turn its knob until the gate opens where you want it.
 
 ## Example patch
 
