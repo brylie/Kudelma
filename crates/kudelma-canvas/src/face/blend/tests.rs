@@ -13,7 +13,6 @@ fn layout() -> FaceLayout {
         handles: Vec::new(),
         readout_rows: 0,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         name: String::new(),
     };
@@ -62,6 +61,7 @@ fn the_reduced_step_keeps_the_curves_and_the_line() {
     let drawn = |picture: BlendPicture, full: bool| {
         let value = FaceValue {
             curves: vec![FaceCurve {
+                hue: None,
                 name: String::new(),
                 output: 0,
                 points: vec![[0.0, 1.0], [1.0, 0.0]],

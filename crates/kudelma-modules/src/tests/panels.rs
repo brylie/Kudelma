@@ -28,6 +28,7 @@ fn all_modules_register() {
 const MOVED: &[(&[ParamKey], WidgetKind)] = &[
     (
         &[
+            param!(crate::ui::SCENE, "morph"),
             param!(midi::NOTE_IN, "voices"),
             param!(note::CHORD_SEQUENCER, "voices"),
             param!(note::CHORD_SEQUENCER, "division"),

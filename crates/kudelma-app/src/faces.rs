@@ -27,10 +27,12 @@ pub(crate) mod copies;
 pub(crate) mod fan;
 pub(crate) mod field;
 pub(crate) mod fork;
+mod hue;
 pub(crate) mod lamps;
 pub(crate) mod lane;
 pub(crate) mod level_curve;
 mod live_curve;
+pub(crate) use hue::port_response;
 pub(crate) mod moving;
 pub(crate) mod notes;
 pub(crate) mod number_line;
@@ -61,7 +63,7 @@ pub(crate) use live_curve::{Held, HeldCurves, live_curves, live_marks};
 pub(crate) use ring::BandRing;
 
 use kudelma_canvas::{
-    AXIS_HIGH_HZ, AXIS_LOW_HZ, AxisView, FaceCurve, FaceValue, FaceView, HandlePlace, HandleView, LegendSlot, axis_hz,
+    AXIS_HIGH_HZ, AXIS_LOW_HZ, AxisView, FaceCurve, FaceValue, FaceView, HandlePlace, HandleView, axis_hz,
     axis_position,
 };
 use kudelma_core::{FaceDraw, FaceSpec, Graph, ModuleDescriptor, ModuleId, Node, ResponseContext, WidgetKind, param};
@@ -284,7 +286,6 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         handles,
         readout_rows,
         readout_widths,
-        legend: legend(d, face),
         measured: face.is_measured(),
         bars_below: 0,
         name: name(d, face, values),
@@ -342,26 +343,6 @@ fn stops(
         .map(|(step, place)| kudelma_canvas::HandleStop {
             place,
             position: spec.normalize(spec.min + step as f32),
-        })
-        .collect()
-}
-
-/// The face's legend: a slot for each output it can draw the response of,
-/// in output order, and none where there is one (module-faces.md, H3).
-pub(crate) fn legend(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<LegendSlot> {
-    let FaceDraw::ResponseCurve { responses, .. } = face.draws else {
-        return Vec::new();
-    };
-    if responses.len() < 2 {
-        return Vec::new();
-    }
-    d.outputs
-        .iter()
-        .enumerate()
-        .filter(|(_, port)| responses.contains(&port.name))
-        .map(|(output, port)| LegendSlot {
-            output,
-            name: port.label.to_string(),
         })
         .collect()
 }
@@ -559,7 +540,7 @@ pub(crate) fn state_space_at(d: &ModuleDescriptor, widget: usize) -> Option<kude
 }
 
 /// The responses a face draws, by index in its responses: each patched
-/// output's, or the first when none is patched; or every response the mode
+/// output's, or every one when none is patched; or every response the mode
 /// has, for a face that draws them all (module-faces.md, Multimode Filter's responses).
 fn drawn(
     face: &FaceSpec,
@@ -584,7 +565,11 @@ fn drawn(
         .filter(|&i| patched(Port::Out(responses[i])))
         .filter(there)
         .collect();
-    if chosen.is_empty() { vec![0] } else { chosen }
+    if chosen.is_empty() {
+        (0..responses.len()).collect()
+    } else {
+        chosen
+    }
 }
 
 /// A face's [`value_key`], with the tempo and the quarter notes in a bar for
@@ -783,6 +768,7 @@ pub(crate) fn value<'c>(
         unlined: Vec::new(),
         resting,
         sings: face.ring().and_then(|ring| (ring.from)(params)),
+        singing: singing(d, face, node),
         ticks: peak_ticks(face, params, context),
     };
     stand::place(&mut value, d, face, params, context, None);
@@ -825,6 +811,7 @@ fn response_curves(
             lines.push(FaceCurve {
                 name,
                 output,
+                hue: hue::of(face, d, params, index),
                 points,
                 columns,
             });
@@ -1053,6 +1040,17 @@ fn handle_readouts(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> Vec<(S
 
 /// What a readout says after the Resonance a filter sings at.
 const CAN_SING: &str = ", can sing";
+
+/// The readout of a filter that can sing that says it while it does, by
+/// index, with its words then: Resonance's. `None` on another face.
+fn singing(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> Option<(usize, String)> {
+    face.ring()?;
+    let across = face.handles.first()?.across?;
+    let place = face.handle_params().position(|param| param == across)?;
+    let spec = node.spec(d.param_index(across)?)?;
+    let value = node.params[d.param_index(across)?];
+    Some((place, format!("{}, singing", value_words(&spec, value))))
+}
 
 /// The parameter whose value makes the filter sing now, by index: the
 /// handle's up and down one, at or over the height singing starts at.

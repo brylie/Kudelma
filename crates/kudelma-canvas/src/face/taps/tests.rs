@@ -20,7 +20,6 @@ fn view_of(signed: bool) -> FaceView {
         handles: Vec::new(),
         readout_rows: 1,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         bars_below: 0,
         name: "Simple Delay taps".to_string(),

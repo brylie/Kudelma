@@ -176,6 +176,7 @@ pub(crate) static WORDS: &[Row] = &[
     (&crate::ui::BUTTON, &["switch", "manual trigger"]),
     (&crate::ui::KEYBOARD, &["keys", "piano"]),
     (&crate::ui::MACRO, &["knob"]),
+    (&crate::ui::SCENE, &["snapshot", "preset", "recall", "crossfade", "section"]),
     (&crate::ui::XY_PAD, &["joystick", "vector"]),
     (&crate::voice::ASSIGN, &["polyphony", "allocator", "unison detune", "voice stealing"]),
     (&crate::voice::MERGE, &["poly to mono", "mixdown", "sum"]),

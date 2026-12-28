@@ -5,6 +5,7 @@
 //! face as a panel widget.
 
 mod blend;
+mod body;
 mod chain;
 mod circle;
 mod contour;
@@ -35,6 +36,7 @@ mod trace;
 mod transfer;
 mod voices;
 pub use blend::BlendDraw;
+pub use body::{BodyShape, BodyTone, BodyTones, BodyWords};
 pub use chain::{CHAIN_NOTES, ChainState};
 pub use circle::CircleDraw;
 pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
@@ -50,8 +52,8 @@ pub use parts::{MAX_PARTS, PartCells, PartsDraw};
 pub use phrase::{PhraseDraw, PhraseState};
 pub use pitch_line::{PitchJoin, PitchLine, PitchLineDraw, PitchLineInput};
 pub use response::{
-    HandleStand, Magnitude, ResponseAxis, ResponseContext, ResponseLevels, ResponsePeaks, ResponseRing, ResponseTurns,
-    StandAt,
+    HandleStand, Magnitude, ResponseAxis, ResponseContext, ResponseLevels, ResponsePeaks, ResponseRing, ResponseShape,
+    ResponseTurns, StandAt,
 };
 pub use response::{MotionForm, ResponseMotion};
 pub use rows::{FACE_ROWS, ROW_STEPS, RowsDraw, RowsState};
@@ -603,35 +605,6 @@ impl RingForm {
     }
 }
 
-/// One tone of a bell, as its module plays it: a mode, or a pair of modes
-/// that beat (module-faces.md, The bells form).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct BodyTone {
-    /// Its pitch as a ratio to the note.
-    pub ratio: f32,
-    /// How loud it is in the module's table, for a blow that wakes every mode
-    /// alike.
-    pub level: f32,
-    /// For a pair, how many times a second it beats; `None` for one mode.
-    pub beat: Option<f32>,
-    /// For a pair, the upper mode's level as a share of the lower's, as the
-    /// module mixes them; 0 for one mode.
-    pub upper: f32,
-}
-
-/// What the bells form reads from its module (module-faces.md, The bells
-/// form).
-#[derive(Debug, Clone, Copy)]
-pub struct BodyTones {
-    /// The chosen instrument's tones, lowest first, by the module's
-    /// parameters: from the same tables and the same beat as its sound.
-    pub tones: fn(&[f32]) -> Vec<BodyTone>,
-    /// The parameter that sets how fast the pairs beat: the handle's twin.
-    pub beats: &'static str,
-    /// The parameter of the mallet, which the ring at the body's edge shows.
-    pub hardness: &'static str,
-}
-
 /// What a face's archetype needs from its module.
 #[derive(Debug, Clone, Copy)]
 pub enum FaceDraw {
@@ -639,6 +612,10 @@ pub enum FaceDraw {
     ResponseCurve {
         /// The outputs that have a response, in output order.
         responses: &'static [&'static str],
+        /// The small shape of each of `responses`, which stands beside its
+        /// output's name; empty where there is one response (module-faces.md,
+        /// Multimode Filter's responses).
+        shapes: &'static [ResponseShape],
         /// Each response's value at a frequency, in the unit of `axis`.
         magnitude: Magnitude,
         /// What the axis up reads, and its ends: what the picture means, so
@@ -1101,6 +1078,10 @@ pub struct ContourDraw {
     pub contour: fn(&[f32]) -> Contour,
     /// The stage each handle stands on, one per handle, in handle order.
     pub parts: &'static [ContourPart],
+    /// The parameters the spoken line says that no handle stands for, in
+    /// order, each while the panel shows it: a shape with no handles still
+    /// says its times (module-faces.md, A rise and a fall).
+    pub says: &'static [&'static str],
     /// The display value of where voice 1 is: the stage's number plus how
     /// far through it, 0 at idle ([`ContourPart`]).
     pub place: &'static str,
@@ -1114,84 +1095,16 @@ pub struct ContourDraw {
     /// still expose it, where it draws as a light (module-faces.md, The
     /// contour form, The level).
     pub level: Option<&'static str>,
+    /// The voice value of the level each voice plays, for a module whose dot
+    /// can stand off the shape: a rise can start at another level than the
+    /// shape does, and each voice can fall to a level of its own. Without
+    /// one, a dot stands where `place` is on the shape (module-faces.md, A
+    /// rise and a fall).
+    pub height: Option<&'static str>,
     /// The level display of where the shape starts and ends, for a module
     /// that falls to an input and not to 0: the face lays the shape between
     /// that level and 1 (module-faces.md, A rise and a fall).
     pub target: Option<&'static str>,
-}
-
-/// The words at the corner of a body face: the one thing a player most needs to
-/// know now (module-faces.md, The body form).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BodyWords {
-    /// A word for the value of `rings`, and that time: "Rings 720 ms". Nothing
-    /// before the module has run.
-    Time(&'static str),
-    /// One word alone: "Growls".
-    Says(&'static str),
-    /// A number of something: "8 players".
-    Counts(u8, &'static str),
-    /// No words: the readout says what matters, as a hi-hat's "Closed".
-    Nothing,
-}
-
-/// What rings on a body face: its outline, and how it swings.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BodyShape {
-    /// A bar free at both ends, over two cords.
-    Bar,
-    /// A struck bar seen from the side, as its instrument makes it.
-    Struck(StruckBar),
-    /// A tube hung by its top.
-    Tube,
-    /// A bowl on its foot.
-    Bowl,
-    /// A tine held at one end.
-    Tine,
-    /// A string from its bridge, on the left, to its nut, over a body.
-    String,
-    /// A drum's round skin, seen from above. Its left end is the rim.
-    Skin {
-        /// Whether wires lie under it, as a snare drum's do.
-        wires: bool,
-        /// Whether a bare hand plays it, so its mallet has no stick.
-        hand: bool,
-    },
-    /// A closed shell that a hand shakes, with beads in it.
-    Shell {
-        /// How many beads are drawn. They stand for many more.
-        beads: u8,
-        /// How large it is, in percent of the largest: 55 to 100.
-        size: u8,
-    },
-    /// The part of a string next to its bridge, with the bows that cross it.
-    Bowed {
-        /// How many bows cross it. None is a string that the hand plucks.
-        bows: u8,
-        /// How hard a bow presses, in percent of what the string bears.
-        weight: u8,
-        /// Whether a bow has ends, and turns there.
-        turns: bool,
-    },
-    /// A string section's six strings, one above another, the chosen one
-    /// drawn whole with the bows that cross it (bowed-string.md, Face).
-    Section {
-        /// The instruments' names, one a row, from the top.
-        rows: &'static [&'static str],
-        /// The row of the instrument in use.
-        chosen: u8,
-        /// How many bows cross it. None is a string that the hand plucks.
-        bows: u8,
-        /// How hard a bow presses, in percent of what the string bears.
-        weight: u8,
-        /// Whether a bow has ends, and turns there.
-        turns: bool,
-    },
-    /// Two plates on a rod, seen from the side, which a foot opens and closes.
-    Plates {
-        /// The gap between them, in percent of the widest: 0 is closed.
-        gap: u8,
-    },
 }
 
 /// What a chord keyboard draws, decoded from a module's read-out: plain

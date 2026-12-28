@@ -84,12 +84,12 @@ fn the_played_part_ends_at_the_ball() {
     }
     let rested = now(RESTED, 0.0, 0.0);
     assert!(run(&rested.runs, StateLook::Edge).is_empty());
-    assert_eq!(place(&set, rested.path[0]), "At rest");
+    assert_eq!(place(&set, rested.named.expect("a place")), "At rest");
     let waiting = now(WAITING, 0.0, 0.0);
     assert!(run(&waiting.runs, StateLook::Bright).is_empty());
     assert_eq!(waiting.path, [[0.0, 0.0]]);
-    assert_eq!(place(&set, waiting.path[0]), "At rest");
-    assert_eq!(place(&set, ball), "");
+    assert_eq!(place(&set, waiting.named.expect("a place")), "At rest");
+    assert_eq!((picture.named, place(&set, ball)), (None, String::new()));
 }
 
 /// After a cable moved Keep, the ball still lies on its arc, and the arcs to
@@ -118,4 +118,83 @@ fn every_arc_reaches_its_top() {
         let top = arc.points([0.0, 1.0], 20.0).fold(0.0f32, |top, p| top.max(p[1]));
         assert!((top - arc.peak).abs() < 1e-5, "{arc:?}: {top}");
     }
+}
+
+/// A picture of `settings` and a ball in the arc `number`, whose peak is
+/// `peak`, `along` of the way through it, with the knobs at `set`.
+fn in_an_arc(set: [f32; 2], settings: [f32; 2], [number, peak, along]: [f32; 3]) -> StateNow {
+    let height = peak * (1.0 - (2.0 * along - 1.0).powi(2));
+    let points = [[settings[0].log2(), settings[1]], [number, along], [height, peak]];
+    now(&params(set[0], set[1]), &points)
+}
+
+/// Checks that the ball of `picture` ends what was played, starts what is to
+/// come, and lies with both inside the axis.
+fn holds_the_ball(picture: &StateNow, name: &str) {
+    let ([from, to], ball) = (picture.across.expect("an axis"), picture.path[0]);
+    let (played, to_come) = (
+        run(&picture.runs, StateLook::Bright),
+        run(&picture.runs, StateLook::Edge),
+    );
+    let ends = [played.last(), to_come.first()].map(|point| *point.expect("a point"));
+    for point in ends {
+        let apart = (point[0] - ball[0]).abs().max((point[1] - ball[1]).abs());
+        assert!(apart < 1e-5, "{name}: {point:?}, the ball at {ball:?}");
+    }
+    for [x, _] in played.iter().chain(to_come) {
+        assert!((from..=to).contains(x), "{name}: {x} s on {from} to {to}");
+    }
+}
+
+/// Keep at 0 in the middle of an arc removes the arcs before it from what the
+/// settings now give, and the ball still lies on the arc it is in.
+#[test]
+fn the_ball_keeps_its_arc_when_keep_goes_to_nothing() {
+    for number in [1.0, 2.0, 5.0] {
+        let picture = in_an_arc([0.5, 0.0], [0.5, 0.0], [number, 0.36, 0.3]);
+        holds_the_ball(&picture, &format!("arc {number}"));
+    }
+}
+
+/// The axis holds the arc the ball is in, even one that the settings now
+/// would not give: Fall 0.5 s with Keep at 0 is a whole fall of half a second,
+/// and a rebound to 0.95 lasts almost a second more.
+#[test]
+fn the_axis_holds_the_arc_that_plays() {
+    let picture = in_an_arc([0.5, 0.0], [0.5, 0.0], [1.0, 0.95, 0.75]);
+    holds_the_ball(&picture, "a high rebound");
+    assert_eq!(picture.across, Some([0.0, 2.0]));
+}
+
+/// While a cable moves Keep or Fall, the axis is that of the played fall, and
+/// the floor runs under all of it.
+#[test]
+fn the_axis_follows_a_moved_setting() {
+    for (set, played) in [([0.5, 0.0], [0.5, 0.64]), ([0.01, 0.6], [4.0, 0.6])] {
+        let picture = in_an_arc(set, played, [1.0, played[1], 0.75]);
+        holds_the_ball(&picture, "a moved setting");
+        assert_eq!(picture.across, Some(across(&params(played[0], played[1]))));
+    }
+}
+
+/// With nothing moved, the live picture has the still one's axis, although
+/// its settings come rounded.
+#[test]
+fn a_still_setting_keeps_the_still_axis() {
+    let round = |v: f32| (v * 2048.0).round() / 2048.0;
+    for fall in [0.013f32, 0.2, 0.5, 1.7, 10.0] {
+        for keep in [0.0, 0.31, 0.64, 0.95] {
+            let points = [[round(fall.log2()), round(keep)], [0.0, 0.5], [0.75, 1.0]];
+            let set = params(fall, keep);
+            assert_eq!(now(&set, &points).across, Some(across(&set)), "{fall} {keep}");
+        }
+    }
+}
+
+/// An arc that Fall made shorter than the shortest is still the one the ball
+/// is in, so it is drawn.
+#[test]
+fn an_arc_made_short_is_still_drawn() {
+    let picture = in_an_arc([0.01, 0.0], [0.01, 0.0], [3.0, 0.001, 0.5]);
+    holds_the_ball(&picture, "a short arc");
 }

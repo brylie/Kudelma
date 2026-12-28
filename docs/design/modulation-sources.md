@@ -55,7 +55,7 @@ How the Envelope follower, the Function generator, the Segment envelope, Note va
 
 **The face** is a [time trace](module-faces.md#the-time-trace) of the last 2 seconds in dB, from −60 to 0, which is Threshold's own range. It shows why the gate opened, and how Attack and Release shape the level.
 
-- **In** is a pale fill up to its peak, as it is before Gain and the filter. So the room between it and the level shows what they do.
+- **In** is a pale fill up to its peak, as it is before Gain and the filter. So the room between it and the level shows what they do. For a stereo sound it is the mean of the two sides, as every scope shows, while the level follows the louder side (rule 5). So for a sound on one side the level can stand 6 dB over it, and sides that cancel show no fill. *Why not the louder side here too:* it would need a second probe on the output that feeds In, and the level and the gate are right in any case.
 - **Out,** the level, is the bright line.
 - **Threshold** is a dashed line. Its knob sets it, and up is higher. While a cable or an assignment moves it, the level in use now is dashed beside the set one.
 - **Gate** is the lane under the plot. It stays lit until the level is 6 dB under the threshold (rule 7).

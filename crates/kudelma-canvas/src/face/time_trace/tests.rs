@@ -49,6 +49,17 @@ fn trace() -> Trace {
     }
 }
 
+/// Draws `trace` in `area` with a row for each lane and line above it has.
+fn draw(area: Rect, trace: &Trace, segments: &mut Vec<Segment>, fills: &mut Vec<Shape>) {
+    let has = |wanted: fn(&PathLook) -> bool| trace.paths.iter().filter(|path| wanted(&path.look)).count();
+    let archetype = crate::face::Archetype::TimeTrace {
+        lanes: has(|look| matches!(look, PathLook::Lane(_))) as u8,
+        above: has(|look| matches!(look, PathLook::Above(_))) > 0,
+        scaled: false,
+    };
+    geometry((area, archetype), trace, &DARK, segments, fills);
+}
+
 /// A lane takes the bottom of the area, under a gap, and the plot the rest;
 /// with no lane the plot is the whole area.
 #[test]
@@ -78,7 +89,7 @@ fn high_columns_join_into_runs() {
 #[test]
 fn every_look_draws_in_its_colour() {
     let (mut segments, mut fills) = (Vec::new(), Vec::new());
-    geometry(area(), &trace(), &DARK, &mut segments, &mut fills);
+    draw(area(), &trace(), &mut segments, &mut fills);
     let colours: Vec<[f32; 4]> = segments.iter().map(|s| s.colour()).collect();
     assert!(colours.contains(&packed(DARK.trace_faint(SignalRole::Modulation))));
     assert!(colours.contains(&packed(DARK.signal(SignalRole::Modulation))));
@@ -102,7 +113,7 @@ fn a_short_pulse_still_shows() {
         ..Default::default()
     };
     let (mut segments, mut fills) = (Vec::new(), Vec::new());
-    geometry(area(), &t, &DARK, &mut segments, &mut fills);
+    draw(area(), &t, &mut segments, &mut fills);
     assert_eq!(fills.len(), 1);
     assert!(fills[0].rect()[2] >= DARK.faces.trace.lane_min);
 }
@@ -118,7 +129,7 @@ fn a_repeated_point_draws_nothing() {
         ..Default::default()
     };
     let (mut segments, mut fills) = (Vec::new(), Vec::new());
-    geometry(area(), &t, &DARK, &mut segments, &mut fills);
+    draw(area(), &t, &mut segments, &mut fills);
     assert_eq!(segments.len(), 1);
 }
 
@@ -136,7 +147,7 @@ fn an_edge_close_to_its_threshold_draws_nothing() {
             ..Default::default()
         };
         let (mut segments, mut fills) = (Vec::new(), Vec::new());
-        geometry(area(), &trace, &DARK, &mut segments, &mut fills);
+        draw(area(), &trace, &mut segments, &mut fills);
         segments.len()
     };
     // The plot is 80 high, so 0.05 is 2 px off and 0.5 is 20 px.
@@ -157,7 +168,7 @@ fn a_short_pulse_at_the_end_stays_in_the_lane() {
         ..Default::default()
     };
     let (mut segments, mut fills) = (Vec::new(), Vec::new());
-    geometry(area(), &t, &DARK, &mut segments, &mut fills);
+    draw(area(), &t, &mut segments, &mut fills);
     let [x, _, w, _] = fills[0].rect();
     assert!((w - DARK.faces.trace.lane_min).abs() < 1e-3, "{w}");
     assert!(x + w <= area().x + area().width + 1e-3, "{x} + {w}");
@@ -187,7 +198,6 @@ fn face(lanes: u8, above: bool, scaled: bool) -> crate::FaceView {
         handles: Vec::new(),
         readout_rows: 0,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: true,
         bars_below: 0,
         name: String::new(),
@@ -320,7 +330,7 @@ fn each_row_draws_its_own_path() {
         ..Default::default()
     };
     let (mut segments, mut fills) = (Vec::new(), Vec::new());
-    geometry(area, &trace, &DARK, &mut segments, &mut fills);
+    draw(area, &trace, &mut segments, &mut fills);
     let rows = split(area, 2, true, &DARK);
     assert_eq!(fills.len(), 1, "one gate is high");
     assert!((fills[0].rect()[1] - rows.lanes[1].y).abs() < 1e-4);
@@ -340,7 +350,7 @@ fn a_sound_is_filled_from_the_foot() {
         ..Default::default()
     };
     let (mut segments, mut fills) = (Vec::new(), Vec::new());
-    geometry(area(), &trace, &DARK, &mut segments, &mut fills);
+    draw(area(), &trace, &mut segments, &mut fills);
     let [_, y, w, h] = fills[0].rect();
     assert_eq!((y, w, h), (40.0, 80.0, 40.0));
     assert_eq!(
@@ -367,7 +377,7 @@ fn the_dot_stands_at_now() {
         ..Default::default()
     };
     let (mut segments, mut fills) = (Vec::new(), Vec::new());
-    geometry(area(), &trace, &DARK, &mut segments, &mut fills);
+    draw(area(), &trace, &mut segments, &mut fills);
     let [.., line, dot] = &segments[..] else {
         panic!("a line and a dot");
     };
@@ -384,4 +394,27 @@ fn the_gap_says_its_time() {
     assert_eq!(Gap::Every("500 ms".to_string()).words(), "Gap 500 ms");
     assert_eq!(Gap::Measuring.words(), "Measuring");
     assert_eq!(Gap::Stopped.words(), "Stopped");
+}
+
+/// The plot keeps its place when the lines around it are not sent, as at the
+/// Reduced step, so a level drawn on it still meets the trace.
+#[test]
+fn the_plot_keeps_its_place_without_the_other_lines() {
+    let area = Rect::new(Point::new(0.0, 0.0), Size::new(200.0, 200.0));
+    let archetype = crate::face::Archetype::TimeTrace {
+        lanes: 3,
+        above: true,
+        scaled: true,
+    };
+    let trace = Trace {
+        paths: vec![TracePath {
+            points: vec![[0.0, 1.0], [1.0, 1.0]],
+            look: PathLook::Bright(SignalRole::Modulation),
+        }],
+        ..Default::default()
+    };
+    let (mut segments, mut fills) = (Vec::new(), Vec::new());
+    geometry((area, archetype), &trace, &DARK, &mut segments, &mut fills);
+    let (from, _) = segments.last().expect("the line").ends();
+    assert!((from.y - plot(area, archetype).y).abs() < 1e-4, "{from:?}");
 }

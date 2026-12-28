@@ -49,6 +49,13 @@ impl CanvasModel<'_> {
             return;
         };
         let colour = self.style.canvas.port_label;
+        let words = |axis: usize| {
+            let (label, number) = value.readouts.get(axis)?;
+            let now = self
+                .values
+                .and_then(|values| values.readout_now((module.id, widget), value, axis));
+            Some((label.as_str(), now.unwrap_or(number)))
+        };
         let picked = state
             .focus
             .face_handle()
@@ -88,19 +95,14 @@ impl CanvasModel<'_> {
             // (module-faces.md, The taps face, The readouts).
             let shorts: Vec<String> = axes
                 .iter()
-                .map(|&a| {
-                    value
-                        .readouts
-                        .get(a)
-                        .map_or_else(String::new, |(_, number)| short_readout(number))
-                })
+                .map(|&a| words(a).map_or_else(String::new, |(_, number)| short_readout(number)))
                 .collect();
             let mut pieces_of = |short: bool| -> Vec<Readout<'_>> {
                 axes.iter()
                     .zip(&shorts)
                     .filter_map(|(&a, shortened)| {
-                        let (label, number) = value.readouts.get(a)?;
-                        let number = if short { shortened.as_str() } else { number.as_str() };
+                        let (label, number) = words(a)?;
+                        let number = if short { shortened.as_str() } else { number };
                         let widest = crate::face::axis(face, value, a).map_or(number, |axis| &axis.widest);
                         let mut width = |text: &str, style| painter.measure(text, style, None).width / zoom;
                         Some(Readout {

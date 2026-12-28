@@ -55,6 +55,7 @@ fn a_widget_without_a_detail_or_a_parameter() {
             about: None,
             keys: None,
             crossings: None,
+            scenes: None,
         },
     );
     assert_eq!(tree::piece_id(&id, &kind, tree::Piece::Whole), id);

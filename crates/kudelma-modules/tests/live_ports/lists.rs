@@ -1,7 +1,7 @@
 //! The ports that `live_ports.rs` cannot see at work, each with the reason.
 
 use kudelma_core::{InputKey, ModuleDescriptor, OutputKey, input, output};
-use kudelma_modules::{display, io, mix, pitch, route, structure, transport};
+use kudelma_modules::{display, io, mix, pitch, route, structure, transport, ui};
 
 /// Modules whose signal the engine moves, not the instance that a test plays.
 pub(super) const OF_THE_ENGINE: &[(&ModuleDescriptor, &str)] = &[
@@ -13,6 +13,10 @@ pub(super) const OF_THE_ENGINE: &[(&ModuleDescriptor, &str)] = &[
     (&structure::INPUT, "it is a port of a sub-patch, which loading joins"),
     (&structure::OUTPUT, "it is a port of a sub-patch, which loading joins"),
     (&transport::TRANSPORT, "its instance reads the engine's clock"),
+    (
+        &ui::SCENE,
+        "the engine runs its changes, and `scene.rs` tests each port",
+    ),
 ];
 
 /// Outputs that no case moves.

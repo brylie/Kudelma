@@ -35,6 +35,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 mod audio;
+mod scenes;
 pub use audio::{Copied, CopiedAudio};
 
 /// How far a duplicate lands from its original, right and down, in world
@@ -187,6 +188,8 @@ pub struct Group {
     /// In the order they are added back, which decides how assignments on
     /// one parameter are summed (rule 3).
     modulation: Vec<Modulation>,
+    /// The lists of the Scenes in the group.
+    scenes: Vec<scenes::Copied>,
     /// The patch-wide modules the text held, which a paste leaves out
     /// (sub-patches.md, rule 8), as the player knows them.
     left_out: Vec<String>,
@@ -319,10 +322,10 @@ impl Group {
 
         // The level as the file writes it, for the sub-patch tiles.
         let written = hierarchy.unflatten(graph, |id| layout(ModuleId(id)));
-        let (level_modules, level_modulation) =
+        let (level_modules, level_modulation, level_scenes) =
             match hierarchy.key_at(level).and_then(|key| written.subpatches.get(key)) {
-                Some(definition) => (&definition.modules, &definition.modulation),
-                None => (&written.modules, &written.modulation),
+                Some(definition) => (&definition.modules, &definition.modulation, &definition.scenes),
+                None => (&written.modules, &written.modulation, &written.scenes),
             };
         let mut members: Vec<Member> = Vec::new();
         let mut definitions = BTreeMap::new();
@@ -421,6 +424,7 @@ impl Group {
             definitions,
             cables,
             modulation,
+            scenes: scenes::from_level(level_scenes, &source),
             left_out: Vec::new(),
             lost_audio: Vec::new(),
             copy_left_audio: false,
@@ -757,6 +761,7 @@ impl Group {
             definitions: patch.subpatches.clone(),
             cables: Vec::new(),
             modulation: Vec::new(),
+            scenes: Vec::new(),
             left_out,
             lost_audio: Vec::new(),
             copy_left_audio: false,
@@ -807,10 +812,12 @@ impl Group {
                 })
             })
             .collect::<Result<_, String>>()?;
+        let scenes = scenes::from_patch(&patch.scenes, &group)?;
         Ok((
             Self {
                 cables,
                 modulation,
+                scenes,
                 ..group
             },
             warnings,
@@ -870,6 +877,7 @@ impl Group {
                 });
             }
         }
+        patch.scenes = scenes::to_patch(&self.scenes);
         patch.canonicalise();
         patch
     }
@@ -1424,17 +1432,8 @@ impl Group {
             .iter()
             .filter_map(|assignment| {
                 let target = ids[&assignment.target.0];
-                let (module, param) = match controller.graph().node(target) {
-                    Some(_) => (target, assignment.target.1.clone()),
-                    None if hierarchy.slot(target).is_some() => {
-                        hierarchy.slot_parameter(controller.graph(), target, &assignment.target.1)?
-                    }
-                    None => {
-                        let index = hierarchy.exposed_index(target, &assignment.target.1)?;
-                        let exposed = hierarchy.exposed_target(target, index)?;
-                        (exposed.module, exposed.param)
-                    }
-                };
+                let (module, param) =
+                    scenes::param_behind(controller.graph(), hierarchy, target, &assignment.target.1)?;
                 let source = end_of(&assignment.source);
                 let (from, output) = hierarchy.source_behind(controller.graph(), level, &source)?;
                 Some((from, output, module, param, assignment))
@@ -1465,6 +1464,7 @@ impl Group {
                     .map_err(|e| e.to_string())?;
             }
         }
+        scenes::add(&self.scenes, controller, hierarchy, &ids, level)?;
         hierarchy.sync(controller).map_err(|e| e.to_string())
     }
 }

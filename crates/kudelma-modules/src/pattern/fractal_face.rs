@@ -127,6 +127,7 @@ fn now(params: &[f32], points: &[[f32; 2]]) -> StateNow {
             runs: Vec::new(),
             path: Vec::new(),
             named: None,
+            across: None,
         };
     };
     let mut runs = Vec::new();
@@ -153,6 +154,7 @@ fn now(params: &[f32], points: &[[f32; 2]]) -> StateNow {
         runs,
         path: newest.into_iter().filter(shows).collect(),
         named: Some(point),
+        across: None,
     }
 }
 

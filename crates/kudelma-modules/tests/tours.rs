@@ -184,3 +184,44 @@ fn a_reset_takes_the_once_a_bar_lanes_back_to_the_start() {
         );
     }
 }
+
+/// The example of the Scene module goes to its chorus from bar 4, is there at bar 5, and
+/// is back in the verse at bar 9. The choice changes at the arrival.
+#[test]
+fn the_verse_opens_into_the_chorus_and_back() {
+    let patch = common::load_patch(&patch_path("verse-and-chorus.ron"));
+    let control = |name: &str| {
+        let controls = &patch.scenes[0].controls;
+        controls.iter().find(|c| c.target.1 == name).expect("a held control")
+    };
+    let (cutoff, shape) = (control("cutoff"), control("shape"));
+    let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
+    patch.load_into(&mut parts.controller).expect("the patch loads");
+    let bar = (4.0 * 60.0 / 104.0 * SAMPLE_RATE) as usize;
+    let mut played = 0;
+    let mut reads = |bars: f32| {
+        let until = (bars * bar as f32) as usize;
+        render(&mut parts, until - played, 128, &[]);
+        played = until;
+        parts.controller.sync_midi();
+        let read = |control: &kudelma_patch::PatchSceneControl| {
+            let node = parts.controller.graph().node(kudelma_core::ModuleId(control.target.0));
+            let node = node.expect("the module");
+            // By name, as the patch file has it.
+            let index = node.descriptor.params.iter().position(|p| p.name == control.target.1);
+            node.params[index.expect("the parameter")]
+        };
+        (read(cutoff), read(shape))
+    };
+    let verse = reads(2.9);
+    assert_eq!(verse.0, 420.0, "the verse");
+    let half = reads(3.5);
+    // Half of the travel of a logarithmic knob is the geometric mean.
+    let middle = (420.0_f32 * 3800.0).sqrt();
+    assert!((half.0 / middle - 1.0).abs() < 0.02, "half way: {}", half.0);
+    assert_eq!(half.1, verse.1, "the wave waits");
+    let chorus = reads(4.1);
+    assert_eq!(chorus.0, 3800.0, "the chorus");
+    assert_ne!(chorus.1, verse.1, "the wave has changed");
+    assert_eq!(reads(8.1), verse, "back in the verse");
+}

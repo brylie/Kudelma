@@ -151,17 +151,13 @@ fn with_reduced_motion_a_gate_has_a_band() {
     assert!(app.session.values.live_curves(gate.0, 0).is_empty());
 }
 
-/// The corner's way runs from the bottom left of the graph to its right end,
-/// and the faint curves are the gate at three places on it.
+/// The gate at three openings stands behind its curve, from closed to open.
 #[test]
-fn the_corners_way_is_drawn() {
+fn a_gate_shows_three_openings() {
     let (app, gate) = app_with(&filter::low_pass_gate::LOW_PASS_GATE);
     let picture = still(&app, gate);
     assert_eq!(picture.faint.len(), 3);
     assert!(picture.rest.is_none());
-    let (first, last) = (picture.path[0], *picture.path.last().expect("a way"));
-    assert!(first[0] < 0.01 && first[1] < 0.01, "{first:?}");
-    assert!(last[0] > 0.98 && last[1] > 0.5, "{last:?}");
 }
 
 /// A reading of 0 is from before the module ran: the band of the first

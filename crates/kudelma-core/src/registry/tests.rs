@@ -2037,10 +2037,10 @@ fn a_range_follows_only_a_graph_shaping_choice() {
     }
 }
 
-/// A module has at most one display value for each voice (telemetry.md,
+/// A module has at most two display values for each voice (telemetry.md,
 /// Voice values, rule 1).
 #[test]
-fn refuses_two_voice_values() {
+fn refuses_three_voice_values() {
     const fn voices(name: &'static str) -> crate::DisplaySpec {
         crate::DisplaySpec {
             kind: crate::DisplayKind::Voices,
@@ -2048,9 +2048,9 @@ fn refuses_two_voice_values() {
         }
     }
     static DESCRIPTOR: ModuleDescriptor = ModuleDescriptor {
-        id: "test.two_voice_values",
+        id: "test.three_voice_values",
         version: 1,
-        name: "Two Voice Values",
+        name: "Three Voice Values",
         category: "Test",
         family: crate::Family::Interface,
         description: "",
@@ -2059,16 +2059,16 @@ fn refuses_two_voice_values() {
         params: &[],
         role: ModuleRole::Dsp(|_| unreachable!("never created")),
         panel: crate::Panel::EMPTY,
-        displays: &[voices("a"), voices("b")],
+        displays: &[voices("a"), voices("b"), voices("c")],
         data: &[],
         roles: &[],
     };
     let error = Registry::new().register(&DESCRIPTOR).unwrap_err();
     assert!(error.to_string().contains("for each voice"), "{error}");
-    static ONE: ModuleDescriptor = ModuleDescriptor {
-        id: "test.one_voice_value",
-        displays: &[voices("a"), display("b")],
+    static TWO: ModuleDescriptor = ModuleDescriptor {
+        id: "test.two_voice_values",
+        displays: &[voices("a"), display("b"), voices("c")],
         ..DESCRIPTOR
     };
-    Registry::new().register(&ONE).unwrap();
+    Registry::new().register(&TWO).unwrap();
 }

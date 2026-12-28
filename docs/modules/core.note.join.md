@@ -94,7 +94,7 @@ Patch(
 ## Why it works this way
 
 - **The same pitch from both sides is two notes.** So when the phrase lets go of a note you also hold, yours goes on.
-- **A note keeps its pitch while it fades,** also when the other side starts a note at that moment.
+- **A note keeps its pitch while it fades,** also when the other side starts a note, as long as another voice is free. With none free, the new note takes the voice and cuts the tail.
 - **Pressure and timbre do not pass.** Stored notes have neither, so half of those ports would do nothing.
 - **For a third source,** put a second Note Join after the first.
 

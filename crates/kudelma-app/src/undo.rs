@@ -19,12 +19,13 @@
 use kudelma_canvas::CanvasEvent;
 use kudelma_core::{
     Assignment, AssignmentId, Buffer, ButtonMode, Controller, InputRef, KudelmaError, MidiControl, MidiMappingOptions,
-    ModuleDescriptor, ModuleId, Node, OutputRef, ParamRange, RawData, SlotData,
+    ModuleDescriptor, ModuleId, Node, OutputRef, ParamRange, RawData, SceneList, SlotData,
 };
 use kudelma_patch::{Hierarchy, ModulePath};
 use std::collections::{BTreeMap, BTreeSet};
 
 mod audio;
+mod scenes;
 
 pub use audio::{AUDIO_LIMIT, held_places};
 
@@ -108,6 +109,8 @@ pub struct Snapshot {
     /// The control mapped to each parameter and its options, by module and
     /// parameter. Mapping IDs are left out: no step refers to them.
     midi: BTreeMap<(u32, usize), MidiLink>,
+    /// What each Scene stores, by module. One as it is when new has no entry.
+    scenes: BTreeMap<u32, SceneList>,
     /// The sub-patch hierarchy (ADR-0039): collapsing and dissolving change
     /// only this.
     hierarchy: Hierarchy,
@@ -212,6 +215,7 @@ impl Snapshot {
                 .filter(|(_, m)| !transient.contains(&m.target))
                 .map(|(_, m)| ((m.target.0, m.param), (m.control, m.options)))
                 .collect(),
+            scenes: scenes::of(graph, &transient),
         }
     }
 }
@@ -259,6 +263,11 @@ pub struct Step {
     cables: BTreeMap<InputRef, Pair<OutputRef>>,
     assignments: BTreeMap<AssignmentId, Pair<Assignment>>,
     midi: BTreeMap<(u32, usize), Pair<MidiLink>>,
+    scenes: BTreeMap<u32, Pair<SceneList>>,
+    /// The letter that a press set, for a press on a letter of a Scene. Undo
+    /// and redo then set every value again, because a morph may still be
+    /// moving them.
+    press: Option<scenes::Letter>,
     /// The hierarchy before and after, when it changed.
     hierarchy: Option<(Hierarchy, Hierarchy)>,
     /// Instance and port tiles that moved, appeared, or went.
@@ -386,12 +395,16 @@ fn is_momentary_button(
 
 /// Compares the patch before and after an edit. `touched` lists the
 /// parameters the app set itself. A parameter with a MIDI mapping may also
-/// move by hardware, and that is not an edit (undo.md, Mapped parameters), so
-/// a change on a mapped parameter counts only if it is in `touched`.
+/// move by hardware, and one that a Scene holds by the Scene, and that is not
+/// an edit (undo.md, Mapped parameters), so a change on one of them counts
+/// only if it is in `touched`.
 /// Returns `None` when the edit changed nothing.
 pub fn diff(before: &Snapshot, after: &Snapshot, touched: &BTreeSet<(u32, usize)>) -> Option<Step> {
     let mapped = |module: u32, index: usize| {
-        before.midi.contains_key(&(module, index)) || after.midi.contains_key(&(module, index))
+        before.midi.contains_key(&(module, index))
+            || after.midi.contains_key(&(module, index))
+            || before.scene_moves(module, index)
+            || after.scene_moves(module, index)
     };
     let mut step = Step {
         name: String::new(),
@@ -399,6 +412,8 @@ pub fn diff(before: &Snapshot, after: &Snapshot, touched: &BTreeSet<(u32, usize)
         cables: BTreeMap::new(),
         assignments: BTreeMap::new(),
         midi: BTreeMap::new(),
+        scenes: scenes::changes(&before.scenes, &after.scenes),
+        press: None,
         hierarchy: (before.hierarchy != after.hierarchy).then(|| (before.hierarchy.clone(), after.hierarchy.clone())),
         layouts: BTreeMap::new(),
         moved: BTreeSet::new(),
@@ -472,12 +487,13 @@ pub fn diff(before: &Snapshot, after: &Snapshot, touched: &BTreeSet<(u32, usize)
         && step.cables.is_empty()
         && step.assignments.is_empty()
         && step.midi.is_empty()
+        && step.scenes.is_empty()
         && step.hierarchy.is_none()
         && step.layouts.is_empty()
     {
         return None;
     }
-    step.name = name(&step, &after.hierarchy);
+    step.name = scenes::name(&step).unwrap_or_else(|| name(&step, &after.hierarchy));
     Some(step)
 }
 
@@ -1077,7 +1093,7 @@ pub(crate) fn apply_rest(
             .filter(|&(index, &value)| {
                 have.as_ref()
                     .is_none_or(|other| other.params.get(index) != Some(&value))
-                    && current.as_ref().is_none_or(|c| c.get(index) != Some(&value))
+                    && (step.press.is_some() || current.as_ref().is_none_or(|c| c.get(index) != Some(&value)))
             })
             .map(|(index, &value)| (index, value))
             .collect();
@@ -1149,7 +1165,7 @@ pub(crate) fn apply_rest(
             controller.map_midi_with(*control, ModuleId(module), param, *options)?;
         }
     }
-    Ok(())
+    scenes::apply(step, forward, controller)
 }
 
 /// The steps, and where the user is in them.

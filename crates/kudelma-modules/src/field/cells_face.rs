@@ -199,6 +199,7 @@ fn now(params: &[f32], points: &[Place]) -> StateNow {
             runs: Vec::new(),
             path: Vec::new(),
             named: None,
+            across: None,
         };
     };
     let (mut runs, reach) = reading(seeds, probe);
@@ -217,6 +218,7 @@ fn now(params: &[f32], points: &[Place]) -> StateNow {
         runs,
         path: vec![shown],
         named: None,
+        across: None,
     }
 }
 

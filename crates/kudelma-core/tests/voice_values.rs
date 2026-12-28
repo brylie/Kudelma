@@ -46,7 +46,8 @@ const fn display(name: &'static str, kind: DisplayKind) -> DisplaySpec {
 }
 
 /// `test.voicer`: passes its input on plus its count of frames, and
-/// publishes which voice it is (one-based) for each voice, and its count.
+/// publishes for each voice which voice it is (one-based) and that voice's
+/// frames, and its count.
 static VOICER: ModuleDescriptor = ModuleDescriptor {
     id: "test.voicer",
     version: 1,
@@ -62,6 +63,7 @@ static VOICER: ModuleDescriptor = ModuleDescriptor {
     displays: &[
         display("count", DisplayKind::Level),
         display("voice", DisplayKind::Voices),
+        display("frames", DisplayKind::Voices),
     ],
     data: &[],
     roles: &[],
@@ -88,6 +90,7 @@ impl Module for Voicer {
     fn displays(&self, values: &mut [f32]) {
         values[0] = self.count as f32;
         values[1] = self.voice;
+        values[2] = self.count as f32 * self.voice;
     }
 }
 
@@ -189,9 +192,9 @@ fn play(parts: &mut EngineParts) {
 /// The voice values of `module` and its count.
 fn read(parts: &EngineParts, module: ModuleId) -> ([f32; MAX_VOICE_VALUES], usize) {
     let source = parts.controller.voice_source(module).unwrap();
-    let mut values = [0.0; MAX_VOICE_VALUES];
+    let mut values = [[0.0; 2]; MAX_VOICE_VALUES];
     let count = parts.controller.display_reader().voices(source, &mut values);
-    (values, count)
+    (values.map(|[voice, _]| voice), count)
 }
 
 /// Each voice's value reaches its cell, in voice order, for every width up
@@ -391,4 +394,30 @@ fn a_voice_source_reads_one_cell() {
     assert!(source.voice(MAX_VOICE_VALUES + 1).is_none());
     let level = parts.controller.display_source(voicer, 0).unwrap();
     assert!(level.voice(0).is_none(), "only a Voices value reads by voice");
+}
+
+/// A module that publishes two values for each voice has both in the voice's
+/// cell, each read by its own source, in voice order (telemetry.md, Voice
+/// values, rule 1).
+#[test]
+fn a_voice_can_publish_two_values() {
+    let mut parts = engine();
+    let (_, voicer) = polyphonic(&mut parts, 16.0);
+    parts.controller.watch_voices(voicer, true).unwrap();
+    parts.controller.commit().unwrap();
+    play(&mut parts);
+    let reader = parts.controller.display_reader();
+    let [first, second] = [1, 2].map(|index| parts.controller.display_source(voicer, index).unwrap());
+    let frames = reader.read(second);
+    assert!(frames > 0.0);
+    for voice in 0..MAX_VOICE_VALUES {
+        let [first, second] = [first, second].map(|source| source.voice(voice).unwrap());
+        let number = (voice + 1) as f32;
+        assert_eq!([reader.read(first), reader.read(second)], [number, frames * number]);
+        let (pair, is_second) = second.voice_pair().unwrap();
+        assert!(is_second);
+        assert_eq!(first.voice_pair(), Some((pair, false)), "one load for both");
+        assert_eq!(reader.voice_pair(pair), [number, frames * number]);
+    }
+    assert!(first.voice(MAX_VOICE_VALUES).unwrap().voice_pair().is_none());
 }

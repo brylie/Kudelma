@@ -10,17 +10,19 @@ impl PartialEq for FaceDraw {
             (
                 Self::ResponseCurve {
                     responses: a,
+                    shapes: ash,
                     axis: ar,
                     every_response: ae,
                     ..
                 },
                 Self::ResponseCurve {
                     responses: b,
+                    shapes: bsh,
                     axis: br,
                     every_response: be,
                     ..
                 },
-            ) => a == b && ar == br && ae == be,
+            ) => a == b && ash == bsh && ar == br && ae == be,
             (Self::Measured { output: a }, Self::Measured { output: b }) => a == b,
             (Self::PhaseRing { form: a }, Self::PhaseRing { form: b }) => {
                 std::mem::discriminant(a) == std::mem::discriminant(b)

@@ -1,6 +1,5 @@
-//! A face's strokes: the line style of each output, a line cut into marks
-//! and spaces, where a piece crosses the plot's floor and top
-//! (module-faces.md, H2), the thicker line of a focused curve, and the
+//! A face's strokes: a line cut into marks and spaces, where a piece crosses
+//! the plot's floor and top, how the curve that is set looks, the thicker line of a focused curve, and the
 //! dashed line through a handle.
 
 use super::{
@@ -9,19 +8,6 @@ use super::{
 use kudelma_style::Style;
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
-
-/// The line style of output `output`'s curve, by its place in the module's
-/// output list: the marks and spaces along it, empty for a solid line (H2).
-/// A face draws at most four responses, so each style means one output.
-pub(crate) fn line_style(output: usize, style: &Style) -> &[f32] {
-    let lines = &style.faces.curve.lines;
-    match output {
-        1 => &lines.dash,
-        2 => &lines.dot,
-        3 => &lines.dash_dot,
-        _ => &[],
-    }
-}
 
 /// A joined line's pieces (each with whether it is drawn) cut by `pattern`,
 /// marks and spaces in turn, along the line's length from its start. An
@@ -138,6 +124,33 @@ impl FaceValue {
         }
     }
 
+    /// Whether the curve that is set falls back behind the live one, so one
+    /// line is strong: the one that is heard. A filter that can sing does
+    /// (module-faces.md, Where a filter starts to sing).
+    pub(crate) fn falls_back(&self) -> bool {
+        self.singing.is_some()
+    }
+
+    /// The colour and the width of `curve`, one of the response curves that
+    /// are set, with `moved` true while a live curve lies over it. One in a
+    /// picture with hues has its own. The curve of a module that moves by
+    /// itself is white while the module is where it is set: it is then now
+    /// (visual-system.md, A scale of hues).
+    pub(super) fn set_look(&self, curve: &FaceCurve, moved: bool, style: &Style) -> (Color, f32) {
+        let width = style.faces.curve.width;
+        if !moved && matches!(self.picture, FacePicture::Moving(_)) {
+            return (style.faces.now, style.faces.scale.now);
+        }
+        if moved && self.falls_back() {
+            let faint = style.trace_faint(kudelma_style::SignalRole::Audio);
+            return (faint, style.canvas.controls.live_shape_line);
+        }
+        let colour = curve
+            .hue
+            .map_or_else(|| self.line_colour(style), |hue| style.scale(hue));
+        (colour, width)
+    }
+
     /// Whether the picture keeps its handle at rest: a table's bar, which
     /// says which of its waves plays (module-faces.md, A table's waves).
     pub(crate) fn keeps_handle(&self) -> bool {
@@ -147,11 +160,21 @@ impl FaceValue {
 
 /// The thicker line over a curve while its face has focus and it is the
 /// response the handles sit on, or while its output's row has focus or the
-/// pointer (G13), in its line style (H2): one turned capsule per piece, for
-/// the overlay.
-pub(crate) fn emphasis(layout: &FaceLayout, value: &FaceValue, curve: &FaceCurve, style: &Style) -> Vec<Shape> {
+/// pointer (G13), in its own colour: one turned capsule per piece, for the
+/// overlay. None for a curve that falls back behind the live one while
+/// `moved`, as the live one is then the strong line.
+pub(crate) fn emphasis(
+    layout: &FaceLayout,
+    value: &FaceValue,
+    curve: &FaceCurve,
+    moved: bool,
+    style: &Style,
+) -> Vec<Shape> {
+    if moved && value.falls_back() {
+        return Vec::new();
+    }
     let width = style.faces.curve.focus_width;
-    let colour = value.line_colour(style);
+    let (colour, _) = value.set_look(curve, moved, style);
     // A contour's line past the plot's edge is cut there, as its picture
     // is (module-faces.md, The contour form).
     let cut;

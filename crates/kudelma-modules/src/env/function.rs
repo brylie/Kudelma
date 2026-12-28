@@ -215,6 +215,7 @@ pub static FUNCTION_GENERATOR: ModuleDescriptor = ModuleDescriptor {
         },
         face::PLACE,
         face::TARGET,
+        face::LEVEL,
     ],
     data: &[],
     roles: &[],
@@ -525,6 +526,7 @@ impl Module for FunctionGenerator {
         };
         values[1] = self.place();
         values[2] = self.target;
+        values[3] = self.level;
     }
 }
 
