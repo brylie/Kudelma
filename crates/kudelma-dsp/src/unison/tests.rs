@@ -278,6 +278,7 @@ fn no_change_moves_a_place() {
             detune: if i / 500 % 2 == 0 { 0.0 } else { MOST_DETUNE },
             drift: if i / 700 % 2 == 0 { 0.0 } else { 1.0 },
             drift_speed: DRIFT_SPEEDS[i / 900 % 2],
+            stereo: 0.0,
         };
         for copy in unison.tick(settings, step).iter() {
             let moved = copy.now - copy.before;
@@ -437,10 +438,49 @@ fn wild_values_stay_finite() {
                 detune: value,
                 drift: value,
                 drift_speed: value,
+                stereo: value as f32,
             };
             for copy in unison.tick(settings, value).iter() {
                 assert!((0.0..1.0).contains(&copy.now), "{copy:?}");
                 assert!(copy.gain.is_finite(), "{copy:?}");
+            }
+        }
+    }
+}
+
+/// At 0 both sides are the mono copies, to the bit, and the left side is the
+/// mono one's code at every setting.
+#[test]
+fn with_no_stereo_both_sides_are_the_mono_one() {
+    let mut unison = Unison::new(RATE, 3);
+    for i in 0..20_000 {
+        let copies = 1.0 + 7.0 * (i as f32 / 20_000.0);
+        for copy in unison.tick(still(copies, 14.0), 0.004).iter() {
+            assert_eq!(copy.gain.to_bits(), copy.right.to_bits());
+        }
+    }
+}
+
+/// At every number of copies each side alone has the power of the mono sum, so
+/// the image leans to neither side, and the outer copies of a full stereo play
+/// on one side alone.
+#[test]
+fn the_sides_keep_the_power_and_the_middle() {
+    for tenth in 10..=80 {
+        for stereo in [0.3, 1.0] {
+            let settings = Settings {
+                stereo,
+                ..still(tenth as f32 / 10.0, 14.0)
+            };
+            let mut unison = Unison::new(RATE, 1);
+            let copies = unison.tick(settings, 0.004);
+            let power = |gain: fn(&CopyAt) -> f32| copies.iter().map(|copy| gain(copy).powi(2)).sum::<f32>();
+            for side in [power(|copy| copy.gain), power(|copy| copy.right)] {
+                assert!((side - 1.0).abs() < 1e-4, "{tenth}, {stereo}: {side}");
+            }
+            if stereo == 1.0 && tenth >= 20 {
+                let outer = copies.iter().next().unwrap();
+                assert!(outer.right < 1e-3 && outer.gain > 0.0, "{outer:?}");
             }
         }
     }

@@ -40,6 +40,24 @@ pub(super) const DETUNE_PARAM: ParamSpec = ParamSpec {
 }
 .shown_above_min("unison");
 
+/// How long a jump of `stereo` takes to settle, in seconds.
+const STEREO_GLIDE: f32 = 0.005;
+
+/// `stereo`: how far the copies stand apart between left and right.
+pub(super) const STEREO_PARAM: ParamSpec = ParamSpec {
+    name: "stereo",
+    label: "Stereo",
+    description: "Spreads the copies between left and right: the lowest at the left, the highest at the right. At 0 the sound is mono. Above 0 the modules after it play both sides, and take about twice the work.",
+    min: 0.0,
+    max: 1.0,
+    default: Settings::DEFAULT.stereo,
+    unit: "",
+    options: ParamOptions::DEFAULT,
+}
+.smooth(STEREO_GLIDE)
+.percent()
+.shown_above_min("unison");
+
 /// `drift`: how far each copy wanders on its own.
 pub(super) const DRIFT_PARAM: ParamSpec = ParamSpec {
     name: "drift",
@@ -87,6 +105,7 @@ pub(crate) const STREAMS: crate::rand::Streams = crate::rand::Streams::of(&super
 
 const UNISON: usize = param_index!(super::OSCILLATOR, "unison");
 const DETUNE: usize = param_index!(super::OSCILLATOR, "detune");
+const STEREO: usize = param_index!(super::OSCILLATOR, "stereo");
 const DRIFT: usize = param_index!(super::OSCILLATOR, "drift");
 const DRIFT_SPEED: usize = param_index!(super::OSCILLATOR, "drift_speed");
 const SEED: usize = param_index!(super::OSCILLATOR, "seed");
@@ -96,6 +115,7 @@ const SEED: usize = param_index!(super::OSCILLATOR, "seed");
 pub(super) struct CopiesIn<'a> {
     count: Param<'a>,
     detune: Param<'a>,
+    stereo: Param<'a>,
     drift: Param<'a>,
     drift_speed: Param<'a>,
     seed: Param<'a>,
@@ -107,6 +127,7 @@ impl<'a> CopiesIn<'a> {
         Self {
             count: io.param(UNISON),
             detune: io.param(DETUNE),
+            stereo: io.param(STEREO),
             drift: io.param(DRIFT),
             drift_speed: io.param(DRIFT_SPEED),
             seed: io.param(SEED),
@@ -120,6 +141,11 @@ pub(super) struct Copied {
     unison: Unison,
     /// How many copies the knob asks for.
     count: Smoothed,
+    /// How far apart the copies stand between the sides.
+    stereo: Smoothed,
+    /// True while the output has a right side. Until then the copies stand in
+    /// the middle, whatever the knob says, so they part from there.
+    wide: bool,
     /// The Detune, Drift, and Drift speed knobs. Their steps never click.
     detune: f64,
     drift: f64,
@@ -143,6 +169,8 @@ impl Copied {
         Self {
             unison: Unison::new(sample_rate, STREAMS.word(seed, 0, 0)),
             count: Smoothed::new(UNISON_PARAM.default, sample_rate, UNISON_GLIDE),
+            stereo: Smoothed::new(STEREO_PARAM.default, sample_rate, STEREO_GLIDE),
+            wide: false,
             detune: Settings::DEFAULT.detune,
             drift: Settings::DEFAULT.drift,
             drift_speed: Settings::DEFAULT.drift_speed,
@@ -163,6 +191,17 @@ impl Copied {
         }
     }
 
+    /// Says whether the output has a right side in this call (stereo.md, An
+    /// output that opens).
+    pub(super) fn hear(&mut self, wide: bool) {
+        self.wide = wide;
+        if !wide {
+            let asked = self.stereo.target();
+            self.stereo.reset(0.0);
+            self.stereo.set_target(asked);
+        }
+    }
+
     /// True when the plain wave plays alone for this whole call, so the
     /// module runs its wave as if there were no unison. It says so to the
     /// copies, and those that come later fade in.
@@ -170,6 +209,7 @@ impl Copied {
         let rests = self.count.target() <= 1.0
             && self.count.gliding().is_none()
             && self.unison.is_plain()
+            && (!self.wide || self.stereo.gliding().is_none())
             && !input.count.is_modulated()
             && !input.seed.is_modulated()
             && self.active == self.seed;
@@ -211,6 +251,11 @@ impl Copied {
             drift_speed: input
                 .drift_speed
                 .map_or(i, self.drift_speed, |v| finite_or(v, self.drift_speed)),
+            stereo: if self.wide {
+                input.stereo.at_or(i, self.stereo.tick())
+            } else {
+                0.0
+            },
         };
         self.unison.tick(settings, step)
     }
@@ -220,6 +265,9 @@ impl Copied {
     pub(super) fn set_param(&mut self, index: usize, value: f32) -> bool {
         match index {
             UNISON => self.count.set_target(within(&UNISON_PARAM, value, self.count.target())),
+            STEREO => self
+                .stereo
+                .set_target(within(&STEREO_PARAM, value, self.stereo.target())),
             DETUNE => self.detune = finite_or(value, self.detune),
             DRIFT => self.drift = finite_or(value, self.drift),
             DRIFT_SPEED => self.drift_speed = finite_or(value, self.drift_speed),
@@ -230,9 +278,14 @@ impl Copied {
         true
     }
 
-    /// How many copies play now, while a jump of `unison` glides.
+    /// How many copies play now, and how far apart they stand, while a jump
+    /// glides.
     pub(super) fn param_glide(&self, index: usize) -> Option<f32> {
-        if index == UNISON { self.count.gliding() } else { None }
+        match index {
+            UNISON => self.count.gliding(),
+            STEREO => self.stereo.gliding(),
+            _ => None,
+        }
     }
 
     /// The copies that play now, for the picture: the pitches to a tenth of a
@@ -253,6 +306,7 @@ impl Copied {
     pub(super) fn reset(&mut self) {
         self.cable = None;
         self.count.reset(self.count.target());
+        self.stereo.reset(self.stereo.target());
         self.restart(self.active);
     }
 

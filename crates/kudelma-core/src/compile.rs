@@ -298,6 +298,11 @@ impl<'a> Layout<'a> {
         self.widths.stereo_outputs.contains(&from)
     }
 
+    /// True when `from` is stereo by a control alone (ADR-0114).
+    fn is_opened(&self, from: OutputRef) -> bool {
+        self.widths.opened_outputs.contains(&from)
+    }
+
     /// How many copies of the module at `v` run.
     fn channels(&self, v: usize) -> usize {
         self.widths.voices[&self.ids[v]] * self.sides(v)

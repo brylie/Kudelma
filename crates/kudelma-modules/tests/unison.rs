@@ -54,6 +54,7 @@ fn one_copy_is_the_plain_wave() {
         let plain = out(&oscillator(shape, 220.0, 1.0).seconds(0.2));
         let set = oscillator(shape, 220.0, 1.0)
             .param(param!(OSCILLATOR, "detune"), 80.0)
+            .param(param!(OSCILLATOR, "stereo"), 1.0)
             .param(param!(OSCILLATOR, "drift"), 1.0)
             .param(param!(OSCILLATOR, "drift_speed"), 50.0)
             .param(param!(OSCILLATOR, "seed"), 77.0)

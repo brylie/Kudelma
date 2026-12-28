@@ -31,6 +31,14 @@
 //!   when the copies start together, nor in a hole where they cancel. From
 //!   there on they beat, so the level at any later moment is any of theirs.
 //!
+//! **The sides.** Each copy also has a gain for the right side. `stereo` says how
+//! far each copy stands from the centre, in the order of the pitches: the lowest
+//! at the left, the highest at the right. A copy at place `x`, from -1 to 1, has
+//! `1 - x` of its mono power on the left and `1 + x` on the right, so its gains
+//! are the square roots of those. At 0 both sides are the mono sum, bit for bit.
+//! The places, weighted by power, add up to 0 at every number of copies, as the
+//! pitches do, so each side alone keeps the power of the mono sum.
+//!
 //! A copy that is not heard costs nothing and keeps its place, so nothing ever
 //! restarts. Back at one copy, that copy's place creeps home to 0, by
 //! [`HOME`] of its speed. Then [`Unison::is_plain`] is true, and a caller plays
@@ -123,6 +131,9 @@ pub struct Settings {
     pub drift: f64,
     /// How fast each copy wanders, in cents a second, within [`DRIFT_SPEEDS`].
     pub drift_speed: f64,
+    /// How far the copies stand apart between left and right, from 0, all in
+    /// the middle, to 1, the outer two hard left and hard right.
+    pub stereo: f32,
 }
 
 /// `value`, or `lowest` for one under it and for a value that is not a number,
@@ -139,6 +150,7 @@ impl Settings {
         detune: 14.0,
         drift: 0.3,
         drift_speed: 6.0,
+        stereo: 0.0,
     };
 
     /// The settings with each value held in its range. A value that is not a
@@ -150,6 +162,7 @@ impl Settings {
             detune: at_least(self.detune, 0.0).min(MOST_DETUNE),
             drift: at_least(self.drift, 0.0).min(1.0),
             drift_speed: at_least(self.drift_speed, DRIFT_SPEEDS[0]).min(DRIFT_SPEEDS[1]),
+            stereo: at_least(self.stereo, 0.0).min(1.0),
         }
     }
 }
@@ -168,8 +181,10 @@ pub struct CopyAt {
     pub now: f64,
     /// The same on the frame before, so a reader knows how far it moved.
     pub before: f64,
-    /// Its gain.
+    /// Its gain, on the left side or in mono.
     pub gain: f32,
+    /// Its gain on the right side.
+    pub right: f32,
 }
 
 impl CopyAt {
@@ -178,11 +193,13 @@ impl CopyAt {
         now: 0.0,
         before: 0.0,
         gain: 0.0,
+        right: 0.0,
     };
 
     /// The oscillator's own wave, as it is.
     const PLAIN: Self = Self {
         gain: 1.0,
+        right: 1.0,
         ..Self::SILENT
     };
 }
@@ -213,6 +230,17 @@ impl Copies {
     #[inline]
     pub fn iter(&self) -> core::slice::Iter<'_, CopyAt> {
         self.all[..self.heard].iter()
+    }
+
+    /// The copies as the right side hears them: each one's gain is its gain
+    /// there.
+    #[inline]
+    #[must_use]
+    pub fn on_the_right(mut self) -> Self {
+        for copy in &mut self.all {
+            copy.gain = copy.right;
+        }
+        self
     }
 }
 
@@ -246,6 +274,33 @@ impl<W: Wave> Wave for Together<W> {
     }
 }
 
+/// A gain that moves on straight lines, one for each tick.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Line {
+    /// The gain now, the one it is on its way to, and how far it moves in a
+    /// frame.
+    gain: f32,
+    aim: f32,
+    slide: f32,
+}
+
+impl Line {
+    /// Resting at `gain`.
+    const fn at(gain: f32) -> Self {
+        Self {
+            gain,
+            aim: gain,
+            slide: 0.0,
+        }
+    }
+
+    /// True while it is not heard, nor about to be.
+    #[inline]
+    fn is_silent(self) -> bool {
+        self.gain == 0.0 && self.aim == 0.0
+    }
+}
+
 /// What one copy keeps between frames.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Voice {
@@ -259,11 +314,8 @@ struct Voice {
     drift: Wander,
     /// How far it is in, from 0 to 1.
     presence: f32,
-    /// Its gain now, the one it is on a straight line to, and how far it moves
-    /// in a frame.
-    gain: f32,
-    aim: f32,
-    slide: f32,
+    /// Its gain on the left and on the right.
+    sides: [Line; 2],
 }
 
 /// The state of the copies of one oscillator: their number, their places, and
@@ -310,9 +362,7 @@ impl Unison {
                 cents: 0.0,
                 drift: Wander::new(0),
                 presence: 0.0,
-                gain: 0.0,
-                aim: 0.0,
-                slide: 0.0,
+                sides: [Line::at(0.0); 2],
             }),
             seed,
             every,
@@ -346,14 +396,11 @@ impl Unison {
             }
             voice.before = voice.now;
             voice.presence = 0.0;
-            voice.gain = 0.0;
-            voice.aim = 0.0;
-            voice.slide = 0.0;
+            voice.sides = [Line::at(0.0); 2];
         }
         let first = &mut self.voices[0];
         first.presence = 1.0;
-        first.gain = 1.0;
-        first.aim = 1.0;
+        first.sides = [Line::at(1.0); 2];
         self.count = 1.0;
         self.until = 0;
         self.plain = true;
@@ -443,13 +490,15 @@ impl Unison {
             heard: 0,
         };
         for voice in &mut self.voices {
-            if voice.gain == 0.0 && voice.aim == 0.0 {
+            let [left, right] = voice.sides;
+            if left.is_silent() && right.is_silent() {
                 continue;
             }
             copies.all[copies.heard] = CopyAt {
                 now: voice.now,
                 before: voice.before,
-                gain: voice.gain,
+                gain: left.gain,
+                right: right.gain,
             };
             copies.heard += 1;
             voice.before = voice.now;
@@ -458,7 +507,9 @@ impl Unison {
             } else {
                 wrap(voice.now + voice.extra * step)
             };
-            voice.gain += voice.slide;
+            for side in &mut voice.sides {
+                side.gain += side.slide;
+            }
         }
         copies
     }
@@ -470,15 +521,19 @@ impl Unison {
         self.count = settings.copies;
         for voice in &mut self.voices {
             // Each line ends exactly where it aimed.
-            voice.gain = voice.aim;
+            for side in &mut voice.sides {
+                side.gain = side.aim;
+            }
         }
         let [first, others @ ..] = &self.voices;
         if self.count == 1.0
             && (first.now, first.before) == (0.0, 0.0)
-            && first.gain == 1.0
-            && others.iter().all(|voice| voice.gain == 0.0)
+            && first.sides.iter().all(|side| side.gain == 1.0)
+            && others
+                .iter()
+                .all(|voice| voice.sides.iter().all(|side| side.gain == 0.0))
         {
-            self.voices[0].slide = 0.0;
+            self.voices[0].sides = [Line::at(1.0); 2];
             self.until = 0;
             self.plain = true;
             return;
@@ -492,8 +547,11 @@ impl Unison {
                 _ if copy == full => part,
                 _ => 0.0,
             };
+            let mut place = 0.0;
             if voice.presence > 0.0 {
-                let offset = f64::from(offset(copy, full, part));
+                let stands = offset(copy, full, part);
+                place = stands * settings.stereo;
+                let offset = f64::from(stands);
                 // Alone, the first copy is on the pitch, so its drift goes as
                 // the second copy does.
                 let share = if copy == 0 { (self.count - 1.0).min(1.0) } else { 1.0 };
@@ -503,13 +561,23 @@ impl Unison {
                 voice.cents = offset * settings.detune + wander * f64::from(share);
                 voice.extra = exp2_unrounded(voice.cents / 1200.0) - 1.0;
             }
-            voice.aim = voice.presence * level;
-            if jump {
-                voice.gain = voice.aim;
+            let mono = voice.presence * level;
+            for (side, share) in voice.sides.iter_mut().zip(shares(place)) {
+                side.aim = mono * share;
+                if jump {
+                    side.gain = side.aim;
+                }
+                side.slide = (side.aim - side.gain) / self.every as f32;
             }
-            voice.slide = (voice.aim - voice.gain) / self.every as f32;
         }
     }
+}
+
+/// How much of a copy's mono gain each side gets at `place`, from -1 at the
+/// left to 1 at the right. In the middle it is all of it, exactly.
+#[inline]
+fn shares(place: f32) -> [f32; 2] {
+    [1.0 - place, 1.0 + place].map(|power| power.max(0.0).sqrt())
 }
 
 /// The seed of copy `copy` from the whole unison's: of its first place on lane

@@ -331,6 +331,7 @@ impl Controller {
         self.voice_watched.remove(&id);
         self.graph.midi_mappings.retain(|_, mapping| mapping.target != id);
         scenes::forget_module(&mut self.graph, id);
+        self.graph.opened.retain(|output| output.module != id);
         self.tables.retain(|&(module, _), _| module != id);
         self.readouts.remove(&id);
         if let Some(slot) = node.slot {

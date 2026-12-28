@@ -464,19 +464,15 @@ impl<'l, 'a> Builder<'l, 'a> {
                 .get(port)
                 .is_some_and(|spec| spec.channels == Channels::Stereo);
             let right = ch / 2 * 2 + 1;
-            if stereo_input
-                && layout
-                    .graph
-                    .cables
-                    .get(&input)
-                    .is_some_and(|&from| layout.is_stereo(from))
-            {
+            let from = layout.graph.cables.get(&input).copied();
+            if stereo_input && let Some(from) = from.filter(|&from| layout.is_stereo(from)) {
                 let (ptr, _) = self.read_input(input, right, true);
                 self.schedule.right_ptrs.push(RightPtr {
                     port: port as u16,
                     output: false,
                     ptr: ptr as *mut f32,
                     stereo: true,
+                    opened: layout.is_opened(from),
                 });
             } else if stereo_input && self.right_still_fades(input, right) {
                 // The right side read a stereo cable before: it fades to
@@ -489,6 +485,7 @@ impl<'l, 'a> Builder<'l, 'a> {
                     output: false,
                     ptr: ptr as *mut f32,
                     stereo: false,
+                    opened: false,
                 });
             }
         }
@@ -543,7 +540,7 @@ impl<'l, 'a> Builder<'l, 'a> {
                 .descriptor
                 .outputs
                 .get(port)
-                .is_some_and(|spec| spec.channels == Channels::Stereo)
+                .is_some_and(|spec| spec.channels.is_stereo() && layout.is_stereo(from))
             {
                 let ptr = self.ptr(layout.channel_buffer(from, ch / 2 * 2 + 1));
                 self.schedule.right_ptrs.push(RightPtr {
@@ -551,6 +548,7 @@ impl<'l, 'a> Builder<'l, 'a> {
                     output: true,
                     ptr,
                     stereo: true,
+                    opened: false,
                 });
             }
         }

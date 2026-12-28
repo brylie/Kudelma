@@ -61,6 +61,9 @@ impl DownmixKind {
         match self {
             Self::Mean => (left + right) * 0.5,
             Self::Max => left.max(right),
+            // Two equal sides are what a mono cable gives, with no
+            // rounding (stereo spec, rule 32).
+            Self::Phase if left == right => left,
             Self::Phase => {
                 // The difference the short way round, from -0.5 (included)
                 // up to 0.5 (not included). Exactly half a cycle apart, it

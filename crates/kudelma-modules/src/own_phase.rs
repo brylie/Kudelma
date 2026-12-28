@@ -429,6 +429,37 @@ pub(crate) fn split<'a>(io: &'a mut PortIo<'_>, ports: OwnPhasePorts) -> (PhaseI
     (phase_in, out)
 }
 
+/// The ports of a module whose output a control opens ([`split`]): the output,
+/// and its right side while it is stereo.
+#[inline]
+pub(crate) fn split_wide<'a, 'b>(
+    io: &'a mut PortIo<'b>,
+    ports: OwnPhasePorts,
+) -> (PhaseIn<'b>, &'a mut [f32], Option<&'a mut [f32]>) {
+    let own = io.uses_default(ports.phase_in);
+    let syncing = own && ports.sync_in.is_some_and(|sync| !io.uses_default(sync));
+    let (tune, octave) = (io.param(ports.tune), io.param(ports.octave));
+    // The left side of an input holds no borrow of `io`.
+    let left = |port: usize| {
+        let [left, _] = io.stereo_input(port);
+        left
+    };
+    let ([pitch, cable, pm], sync) = ([0, 1, 2].map(left), ports.sync_in.map_or(&[][..], left));
+    let phase_in = PhaseIn {
+        own,
+        pitch,
+        cable,
+        pm,
+        sync,
+        syncing,
+        still: pm.iter().all(|&v| v == 0.0),
+        tune,
+        octave,
+    };
+    let (out, right) = io.wide_output(0);
+    (phase_in, out, right)
+}
+
 /// [`split`] for a module with `N` outputs, all of them returned.
 #[inline]
 pub(crate) fn split_outputs<'a, const N: usize>(

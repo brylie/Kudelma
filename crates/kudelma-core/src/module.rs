@@ -372,6 +372,9 @@ pub(crate) struct RightPtr {
     /// right side only fades to the left after a mono cable took the stereo
     /// one's place (live-patching.md, rule 9). Always true on an output.
     pub stereo: bool,
+    /// True on an input whose cable is stereo only because a control opened
+    /// it (ADR-0114). Always false on an output.
+    pub opened: bool,
 }
 
 /// Access to a module's input and output buffers for one call.
@@ -722,6 +725,23 @@ impl<'a> PortIo<'a> {
             .any(|right| right.port == port && !right.output && right.stereo)
     }
 
+    /// True when the cable into `Stereo` input `index` comes from a source
+    /// that is always stereo, so it brings an image of its own. False for a
+    /// mono cable, and for one that is stereo only because a control opened
+    /// an output (ADR-0114): with that control at its lowest it plays what the
+    /// mono cable did, so a module whose level depends on the width keeps the
+    /// level of a mono one on each side. [`is_stereo_input`](Self::is_stereo_input)
+    /// says whether the two sides may differ at all.
+    #[inline]
+    pub fn has_image(&self, index: usize) -> bool {
+        let Ok(port) = u16::try_from(index) else {
+            return false;
+        };
+        self.right
+            .iter()
+            .any(|right| right.port == port && !right.output && right.stereo && !right.opened)
+    }
+
     /// Both channels of a `Stereo` input, left then right. A mono cable or
     /// an unconnected input gives the same samples on both sides. On any
     /// other input this is the input twice.
@@ -752,6 +772,20 @@ impl<'a> PortIo<'a> {
     pub fn stereo_output(&mut self, index: usize) -> [&mut [f32]; 2] {
         let ([], [pair]) = self.split_outputs([], [index]);
         pair
+    }
+
+    /// Output `index`, declared `StereoWhen`: its left side, and its right one
+    /// while the output is stereo (ADR-0114). With no right side the module
+    /// plays as if the parameter that opens it were at its lowest, so the
+    /// opening always starts where the right side does.
+    #[inline]
+    pub fn wide_output(&mut self, index: usize) -> (&mut [f32], Option<&mut [f32]>) {
+        if self.right_of(index, true).is_some() {
+            let [left, right] = self.stereo_output(index);
+            (left, Some(right))
+        } else {
+            (self.output(index), None)
+        }
     }
 
     /// Several outputs at once: the left buffer of each port in `mono`, and
@@ -1134,6 +1168,7 @@ pub mod testing {
                     output: true,
                     ptr: buffer.as_mut_ptr(),
                     stereo: true,
+                    opened: false,
                 });
             }
             let mask = connected
@@ -1237,6 +1272,7 @@ pub mod testing {
                                     output,
                                     ptr,
                                     stereo: true,
+                                    opened: false,
                                 });
                             }
                         }
@@ -1372,6 +1408,7 @@ pub mod testing {
                 output: true,
                 ptr: buffer.as_mut_ptr(),
                 stereo: true,
+                opened: false,
             })
             .collect();
         let param_ptrs: Vec<(u16, *const f32)> = assigned

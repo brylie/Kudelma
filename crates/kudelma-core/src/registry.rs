@@ -267,11 +267,12 @@ impl Registry {
             return Err(invalid("an output cannot be Downmix"));
         }
         check_voice_ports(descriptor).map_err(invalid)?;
+        check_opening_ports(descriptor).map_err(invalid)?;
         let has_stereo_port = descriptor
             .inputs
             .iter()
             .chain(descriptor.outputs)
-            .any(|port| port.channels == Channels::Stereo);
+            .any(|port| port.channels.is_stereo());
         if has_stereo_port
             && descriptor
                 .inputs
@@ -322,7 +323,7 @@ impl Registry {
             if descriptor.inputs.iter().chain(descriptor.outputs).any(|port| {
                 matches!(
                     port.channels,
-                    Channels::Voices | Channels::FixedVoices(_) | Channels::Stereo
+                    Channels::Voices | Channels::FixedVoices(_) | Channels::Stereo | Channels::StereoWhen(_)
                 )
             }) {
                 return Err(invalid(
@@ -632,6 +633,30 @@ mod held_tests;
 #[cfg(test)]
 mod tests;
 
+/// The rules for an output that a parameter makes stereo (ADR-0114). Gives
+/// the reason when `descriptor` breaks one.
+fn check_opening_ports(descriptor: &ModuleDescriptor) -> Result<(), &'static str> {
+    if descriptor
+        .inputs
+        .iter()
+        .any(|port| matches!(port.channels, Channels::StereoWhen(_)))
+    {
+        return Err("an input cannot be StereoWhen");
+    }
+    for port in descriptor.outputs {
+        let Channels::StereoWhen(name) = port.channels else {
+            continue;
+        };
+        let Some(param) = descriptor.params.iter().find(|param| param.name == name) else {
+            return Err("a StereoWhen output names a parameter that the module does not have");
+        };
+        if param.options.shapes_graph || param.is_transient() || param.default != param.min {
+            return Err("a StereoWhen output needs an ordinary parameter whose default is its lowest value");
+        }
+    }
+    Ok(())
+}
+
 /// The rules for ports that carry voices (polyphony spec, rules 3 to 5 and
 /// 12): where a fixed width may be and how wide, which modules may read or
 /// hand out voices, and the `voices` parameter that sets a `Voices` output's
@@ -646,7 +671,9 @@ fn check_voice_ports(descriptor: &ModuleDescriptor) -> Result<(), &'static str> 
     }
     let fixed = descriptor.outputs.iter().filter_map(|port| match port.channels {
         Channels::FixedVoices(voices) => Some(voices),
-        Channels::PerChannel | Channels::Downmix | Channels::Stereo | Channels::Voices => None,
+        Channels::PerChannel | Channels::Downmix | Channels::Stereo | Channels::StereoWhen(_) | Channels::Voices => {
+            None
+        }
     });
     if fixed.clone().any(|voices| !(1..=16).contains(&voices)) {
         return Err("a FixedVoices output has 1 to 16 voices");

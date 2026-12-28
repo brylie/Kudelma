@@ -33,10 +33,9 @@ impl Controller {
             })?;
             clamped.push((index, spec.clamp(value)));
         }
-        if clamped
-            .iter()
-            .any(|&(index, _)| node.spec(index).is_some_and(|spec| spec.options.shapes_graph))
-        {
+        if clamped.iter().any(|&(index, value)| {
+            node.spec(index).is_some_and(|spec| spec.options.shapes_graph) || self.opens(module, index, value)
+        }) {
             return self.set_params_across(
                 &clamped
                     .iter()
@@ -72,13 +71,20 @@ impl Controller {
         Ok(())
     }
 
+    /// True when setting this value makes an output stereo that is mono in the
+    /// running schedule, so the edit prepares a new one (ADR-0114). False
+    /// while the graph waits for a commit: that commit reads the value.
+    fn opens(&self, module: ModuleId, index: usize, value: f32) -> bool {
+        !self.dirty && width::would_open(&self.graph, module, index, value)
+    }
+
     /// Sets a parameter by index. Takes effect at the next buffer.
     /// The value is clamped to the parameter's range.
     pub fn set_param(&mut self, module: ModuleId, index: usize, value: f32) -> Result<f32, KudelmaError> {
         if self
             .node(module)?
             .spec(index)
-            .is_some_and(|spec| spec.options.shapes_graph)
+            .is_some_and(|spec| spec.options.shapes_graph || self.opens(module, index, spec.clamp(value)))
         {
             self.set_params(module, &[(index, value)])?;
             return Ok(self.node(module)?.params[index]);
@@ -307,9 +313,15 @@ impl Controller {
                     .map(|_| module)
             })
             .collect();
-        let structural_changed = targets.iter().any(|(&(module, index), &(value, structural))| {
-            structural && self.graph.nodes[&module].params[index] != value
-        });
+        // An ordinary value that makes an output stereo needs a new schedule,
+        // as a graph-shaping one does, and then its command too (ADR-0114).
+        let opens = targets
+            .iter()
+            .any(|(&(module, index), &(value, _))| self.opens(module, index, value));
+        let structural_changed = opens
+            || targets.iter().any(|(&(module, index), &(value, structural))| {
+                structural && self.graph.nodes[&module].params[index] != value
+            });
         let mut ordinary: BTreeMap<ModuleId, Vec<(usize, f32)>> = BTreeMap::new();
         for (&(module, index), &(value, structural)) in &targets {
             if !structural {
@@ -326,9 +338,10 @@ impl Controller {
                 }
             })
             .sum();
-        let live_structural = targets.iter().any(|(&(module, _), &(_, structural))| {
-            structural && self.graph.nodes[&module].slot.is_some() && !fresh.contains(&module)
-        });
+        let live_structural = opens
+            || targets.iter().any(|(&(module, _), &(_, structural))| {
+                structural && self.graph.nodes[&module].slot.is_some() && !fresh.contains(&module)
+            });
         let defer = structural_changed && (stage || self.dirty || !live_structural);
         if !structural_changed || defer {
             if self.commands.slots() < ordinary_commands {
