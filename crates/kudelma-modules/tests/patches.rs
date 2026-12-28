@@ -270,6 +270,9 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         Some("drawn-lead") => (48_000, &[]),
         // 1 s holds two beats of the riff on both voices.
         Some("chaos-groove") => (48_000, &[]),
+        // 1.2 s holds the first two beats of the verse at 104 BPM. The way to
+        // the chorus is checked in `tests/tours.rs`.
+        Some("verse-and-chorus") => (57_600, &[]),
         // 1 s holds the glissando and the drone as they start.
         Some("shepard-drift") => (48_000, &[]),
         // 1 s holds two beats of the two drums and the start of the riser.

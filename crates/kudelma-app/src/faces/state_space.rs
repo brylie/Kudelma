@@ -211,16 +211,21 @@ pub(crate) fn live_points(draw: StateDraw, set: &[f32], live: &[f32]) -> Option<
 }
 
 /// Turns a live picture's trace, the points its module gave, into the shape
-/// and the path the face draws. Any other trace is its path already.
-pub(crate) fn place_live(draw: &StateDraw, params: &[f32], trace: &mut Trace) {
+/// and the path the face draws, and gives the words under it, which name the
+/// axis these lie on. Any other trace is its path already.
+pub(crate) fn place_live(draw: &StateDraw, params: &[f32], trace: &mut Trace) -> Vec<(String, f32)> {
     let Some(live) = draw.live else {
-        return;
+        return Vec::new();
     };
-    let frame = Frame::of(draw, params);
+    let mut frame = Frame::of(draw, params);
     let now = (live.draw)(params, &trace.points);
+    if let Some(across) = now.across.filter(|_| frame.timed) {
+        frame.across = across;
+    }
     trace.runs = placed(now.runs, frame);
     trace.named = now.named.map(|p| on_trace(p, frame));
     trace.points = now.path.into_iter().map(|p| on_trace(p, frame)).collect();
+    marks(draw, frame)
 }
 
 /// A point in the view's `frame` as a trace holds it: from 0 to 1 across and

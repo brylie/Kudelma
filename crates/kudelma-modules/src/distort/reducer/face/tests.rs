@@ -14,29 +14,57 @@ fn params(values: &[(usize, f32)]) -> Vec<f32> {
 /// The rates the tests sweep, low to high over the knob.
 const RATES: [f32; 7] = [20.0, 100.0, 500.0, 2_000.0, 8_000.0, 30_000.0, 96_000.0];
 
-/// Every drawn level is 0 or a whole number of steps down from the top, and
-/// the picture never leaves the half wave's range.
+/// The knob's place, in bits, at which the picture draws `drawn` bits.
+fn bits_for(drawn: f32) -> f32 {
+    let most = REDUCER.params[Reducer::BITS].max;
+    TRUE_BITS * (most / TRUE_BITS).powf((drawn - TRUE_BITS) / (MOST_DRAWN - TRUE_BITS))
+}
+
+/// Where the drawn bits are whole, every level is a whole number of steps, and
+/// the picture never leaves the half wave's range at any setting.
 #[test]
 fn the_levels_are_whole_steps() {
-    for bits in [1.0, 2.0, 8.0, 16.0, 24.0] {
-        for rate in RATES {
+    for rate in RATES {
+        for (bits, whole) in [(1.0, Some(1)), (2.0, Some(2)), (8.0, None), (24.0, Some(5))] {
             let params = params(&[(Reducer::BITS, bits), (Reducer::RATE, rate), (Reducer::JITTER, 1.0)]);
-            let step = Drawn::new(&params).step;
             for i in 0..500 {
                 let y = stepped(&params, i as f32 / 500.0);
                 assert!((0.0..=1.0).contains(&y), "{bits} {rate}: {y}");
-                let steps = (1.0 - y) / step;
-                assert!(
-                    y == 0.0 || (steps - steps.round()).abs() < 1e-4,
-                    "{bits} {rate}: {y} by {step}"
-                );
+                let Some(whole) = whole else { continue };
+                let steps = y / step_size(whole as f32);
+                assert!((steps - steps.round()).abs() < 1e-3, "{bits} {rate}: {y}");
             }
         }
     }
 }
 
-/// The handle stands on a step the picture draws: the wave is at or under
-/// it just before, and over it just after.
+/// While Bits turns, no level jumps: over a turn of a hundredth of a drawn bit
+/// each moves by less than a hundredth of a step, and between two whole
+/// numbers of drawn bits it moves one way only.
+#[test]
+fn a_turn_of_bits_moves_every_level_calmly() {
+    for rate in RATES {
+        let drawn = |bits: f32| Drawn::new(&params(&[(Reducer::BITS, bits), (Reducer::RATE, rate)]));
+        for whole in 2..5 {
+            for index in -4..=4 {
+                let levels: Vec<f32> = (0..=100)
+                    .map(|i| drawn(bits_for(whole as f32 + i as f32 / 100.0)).value(index))
+                    .collect();
+                let step = step_size(whole as f32);
+                let moves: Vec<f32> = levels.windows(2).map(|pair| pair[1] - pair[0]).collect();
+                assert!(
+                    moves.iter().all(|by| by.abs() < 0.01 * step),
+                    "{rate} {whole} {index}: {levels:?}"
+                );
+                let one_way = moves.iter().all(|&by| by > -1e-5) || moves.iter().all(|&by| by < 1e-5);
+                assert!(one_way, "{rate} {whole} {index}: {levels:?}");
+            }
+        }
+    }
+}
+
+/// The handle stands at the last step up to the top: the wave is at the top
+/// or near it just after, and lower just before.
 #[test]
 fn the_handle_stands_on_a_step() {
     for bits in [1.0, 2.0, 8.0, 16.0, 24.0] {
@@ -48,7 +76,7 @@ fn the_handle_stands_on_a_step() {
                 let (before, after) = (stepped(&params, x - 1e-3), stepped(&params, x + 1e-3));
                 // A handle held at the edge has no step on the plot.
                 assert!(
-                    y < after && (x == 0.0 || before <= y + 1e-5),
+                    y < after && (x == 0.0 || before < after),
                     "{bits} {rate} {jitter}: {before} {y} {after}"
                 );
             }

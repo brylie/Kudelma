@@ -261,6 +261,38 @@ impl App {
         });
     }
 
+    /// Records a press on the letter of `scene` in the Scene `id` as one step
+    /// called `name`, with the values that the engine will reach.
+    pub(crate) fn record_scene_press(&mut self, id: ModuleId, scene: usize, name: String) {
+        self.session.step_name = None;
+        let graph = self.session.controller.graph();
+        let held = graph.scenes(id).into_iter().flat_map(|list| &list.controls);
+        let own = graph.node(id).and_then(|node| node.descriptor.role.scene_param());
+        let moved: Vec<(u32, usize)> = held
+            .map(|control| (control.target.0, control.param))
+            .chain(own.map(|letter| (id.0, letter)))
+            .collect();
+        for (module, param) in moved {
+            self.session.edits.touch(module, param);
+        }
+        self.make_room();
+        self.unlink_edited();
+        let (controller, hierarchy, level, positions, sizes) = (
+            &self.session.controller,
+            &self.session.hierarchy,
+            &self.session.level,
+            &self.session.positions,
+            &self.session.sizes,
+        );
+        self.session.edits.record_scene_press(name, (id, scene), || {
+            undo::Snapshot::take_full(controller, hierarchy, level, positions, sizes).with_scene(
+                controller.graph(),
+                id,
+                scene,
+            )
+        });
+    }
+
     /// Says `notes`, if there are any, of an edit whose commit failed: what
     /// it left is in the patch all the same.
     pub(crate) fn say_notes(&mut self, notes: &[kudelma_patch::LoadWarning]) {
@@ -379,6 +411,15 @@ impl App {
     /// Records a released arrow edit before an action outside the canvas.
     pub(crate) fn close_pending_arrow_group(&mut self) {
         self.arrow_event(crate::edits::ArrowEvent::Close);
+    }
+
+    /// A step of a control by an arrow key. On a chord list whose grid's edit
+    /// waits for room, it joins that edit's step, as its pick does.
+    pub(crate) fn arrow_step(&mut self, view: crate::canvas::View, at: std::time::Instant) {
+        let focus = self.a11y.focus_in(view);
+        if !focus.is_some_and(|(tile, widget)| self.chord_arrow_joins_waiting(tile, widget)) {
+            self.arrow_event(crate::edits::ArrowEvent::Step(at));
+        }
     }
 
     /// Applies an arrow-group event: ends or opens the gesture as the group

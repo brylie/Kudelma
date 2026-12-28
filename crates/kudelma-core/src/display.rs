@@ -24,12 +24,13 @@
 //! values of the module that was there before.
 //!
 //! Each slot also has [`MAX_VOICE_VALUES`] cells and a voice count, for one
-//! display value from each voice of a module a face watches
-//! (`docs/design/telemetry.md`, Voice values). They share the slot's owner
-//! check.
+//! or two display values from each voice of a module a face watches
+//! (`docs/design/telemetry.md`, Voice values). A cell holds both values in one
+//! word, so a reader never gets two from different blocks. They share the
+//! slot's owner check.
 
 use crate::descriptor::{DisplayKind, MAX_DISPLAYS, MAX_VOICE_VALUES};
-use std::sync::atomic::{AtomicU16, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU16, AtomicU32, AtomicU64, Ordering};
 
 /// A Gate cell's low 16 bits: bit k is set while gate k was high in the
 /// latest published block.
@@ -101,6 +102,21 @@ impl Latches {
     }
 }
 
+/// The two values of one voice: its first voice value and its second, which
+/// is 0 for a module that publishes one (`docs/design/telemetry.md`, Voice
+/// values, rule 1).
+pub type VoicePair = [f32; 2];
+
+/// Both values of a voice as one word.
+fn pack_pair([first, second]: VoicePair) -> u64 {
+    u64::from(first.to_bits()) | (u64::from(second.to_bits()) << 32)
+}
+
+/// The two values of a word that [`pack_pair`] made.
+fn unpack_pair(word: u64) -> VoicePair {
+    [f32::from_bits(word as u32), f32::from_bits((word >> 32) as u32)]
+}
+
 /// Owner value of a slot with no module. Module IDs count up from 1, so
 /// no module has this one.
 const NO_OWNER: u32 = u32::MAX;
@@ -111,9 +127,9 @@ pub(crate) struct DisplayTable {
     /// Each slot's [`Latches`], packed: which values are `Trigger` and
     /// which are `Gate`. Written and read by the engine only.
     latches: Box<[AtomicU16]>,
-    /// One value from each of the first [`MAX_VOICE_VALUES`] voices of each
-    /// slot's module, while a face watches it.
-    voices: Box<[AtomicU32]>,
+    /// The values of each of the first [`MAX_VOICE_VALUES`] voices of each
+    /// slot's module, while a face watches it, a [`VoicePair`] in each cell.
+    voices: Box<[AtomicU64]>,
     /// How many voices each slot's module plays, counting past
     /// [`MAX_VOICE_VALUES`]; 0 while it is not watched.
     voice_counts: Box<[AtomicU32]>,
@@ -125,12 +141,12 @@ impl DisplayTable {
             owners: (0..slots).map(|_| AtomicU32::new(NO_OWNER)).collect(),
             values: (0..slots * MAX_DISPLAYS).map(|_| AtomicU32::new(0)).collect(),
             latches: (0..slots).map(|_| AtomicU16::new(0)).collect(),
-            voices: (0..slots * MAX_VOICE_VALUES).map(|_| AtomicU32::new(0)).collect(),
+            voices: (0..slots * MAX_VOICE_VALUES).map(|_| AtomicU64::new(0)).collect(),
             voice_counts: (0..slots).map(|_| AtomicU32::new(0)).collect(),
         }
     }
 
-    fn voice_cells(&self, slot: usize) -> &[AtomicU32] {
+    fn voice_cells(&self, slot: usize) -> &[AtomicU64] {
         &self.voices[slot * MAX_VOICE_VALUES..(slot + 1) * MAX_VOICE_VALUES]
     }
 
@@ -169,11 +185,11 @@ impl DisplayTable {
         }
     }
 
-    /// Engine: stores voice `voice`'s value of `slot`'s module. A voice past
-    /// [`MAX_VOICE_VALUES`] is not stored.
-    pub fn write_voice(&self, slot: usize, voice: usize, value: f32) {
+    /// Engine: stores voice `voice`'s values of `slot`'s module, both in one
+    /// store. A voice past [`MAX_VOICE_VALUES`] is not stored.
+    pub fn write_voice(&self, slot: usize, voice: usize, values: VoicePair) {
         if let Some(cell) = self.voice_cells(slot).get(voice) {
-            cell.store(value.to_bits(), Ordering::Release);
+            cell.store(pack_pair(values), Ordering::Release);
         }
     }
 
@@ -187,17 +203,17 @@ impl DisplayTable {
     /// and how many voices it plays. 0 while the slot belongs to another
     /// module or no face watches it, with `out` all 0. Only
     /// `out[..count.min(MAX_VOICE_VALUES)]` holds values.
-    pub fn read_voices(&self, slot: usize, owner: u32, out: &mut [f32; MAX_VOICE_VALUES]) -> usize {
-        out.fill(0.0);
+    pub fn read_voices(&self, slot: usize, owner: u32, out: &mut [VoicePair; MAX_VOICE_VALUES]) -> usize {
+        out.fill([0.0; 2]);
         if self.owners[slot].load(Ordering::Acquire) != owner {
             return 0;
         }
         let count = self.voice_counts[slot].load(Ordering::Acquire) as usize;
         for (out, cell) in out.iter_mut().zip(self.voice_cells(slot)) {
-            *out = f32::from_bits(cell.load(Ordering::Acquire));
+            *out = unpack_pair(cell.load(Ordering::Acquire));
         }
         if self.owners[slot].load(Ordering::Acquire) != owner {
-            out.fill(0.0);
+            out.fill([0.0; 2]);
             return 0;
         }
         count
@@ -336,6 +352,8 @@ pub struct DisplaySource {
     /// For a [`DisplayKind::Voices`] value read one voice at a time: the
     /// voice's cell, from 0, or [`MAX_VOICE_VALUES`] for the count.
     voice: Option<usize>,
+    /// True for the second of a module's [`DisplayKind::Voices`] values.
+    second: bool,
     /// For a [`DisplayKind::Gate`] value read by [`DisplaySource::now`]:
     /// its last published value, without taking the latch.
     now: bool,
@@ -345,16 +363,19 @@ pub struct DisplaySource {
 }
 
 impl DisplaySource {
-    pub(crate) fn new(slot: usize, owner: u32, index: usize, kind: DisplayKind) -> Self {
-        Self {
+    /// Display value `index` of a module of `descriptor`, in `slot` while
+    /// `owner` owns it. `None` for an index it does not have.
+    pub(crate) fn new(slot: usize, owner: u32, descriptor: &crate::ModuleDescriptor, index: usize) -> Option<Self> {
+        Some(Self {
             slot,
             owner,
             index,
-            kind,
+            kind: descriptor.displays.get(index)?.kind,
             voice: None,
+            second: voice_displays(descriptor).get(1) == Some(&Some(index)),
             now: false,
             gate: None,
-        }
+        })
     }
 
     /// Gate `gate` (from 0) of this [`DisplayKind::Gate`] mask, read on its
@@ -406,10 +427,43 @@ impl DisplaySource {
         })
     }
 
+    /// The source that reads both values of the voice this one reads, in one
+    /// load ([`DisplayReader::voice_pair`]), and whether this one is the
+    /// second. The same for both of a voice's sources, so a reader of many
+    /// can load each voice once. `None` for a source of no voice, or of the
+    /// count.
+    pub fn voice_pair(self) -> Option<(VoicePairSource, bool)> {
+        let voice = self.voice.filter(|&voice| voice < MAX_VOICE_VALUES)?;
+        let pair = VoicePairSource {
+            slot: self.slot,
+            owner: self.owner,
+            voice,
+        };
+        Some((pair, self.second))
+    }
+
     /// Whether the value is a level or a latched trigger.
     pub fn kind(&self) -> DisplayKind {
         self.kind
     }
+}
+
+/// The display values of `descriptor` that each voice publishes, in order: the
+/// first, and the second if it has two.
+pub(crate) fn voice_displays(descriptor: &crate::ModuleDescriptor) -> [Option<usize>; 2] {
+    let mut each = (descriptor.displays.iter().enumerate())
+        .filter(|(_, display)| display.kind == DisplayKind::Voices)
+        .map(|(index, _)| index);
+    [each.next(), each.next()]
+}
+
+/// Where both values of one voice live ([`DisplaySource::voice_pair`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct VoicePairSource {
+    slot: usize,
+    owner: u32,
+    /// The voice's cell, from 0.
+    voice: usize,
 }
 
 /// Where one module's voice values live: its slot and the module that
@@ -453,14 +507,12 @@ impl DisplayReader {
     /// reading clears the "since". So only one reader, the UI, may read
     /// trigger and gate values.
     pub fn read(&self, source: DisplaySource) -> f32 {
-        if let Some(voice) = source.voice {
-            let mut values = [0.0; MAX_VOICE_VALUES];
-            let count = self.table.read_voices(source.slot, source.owner, &mut values);
-            return match values.get(voice) {
-                Some(&value) if voice < count => value,
-                Some(_) => 0.0,
-                None => count as f32,
-            };
+        if let Some((pair, second)) = source.voice_pair() {
+            return self.voice_pair(pair)[usize::from(second)];
+        }
+        if source.voice.is_some() {
+            let mut values = [[0.0; 2]; MAX_VOICE_VALUES];
+            return self.table.read_voices(source.slot, source.owner, &mut values) as f32;
         }
         if source.now {
             let mask = self.table.read_now(source.slot, source.owner, source.index);
@@ -475,13 +527,26 @@ impl DisplayReader {
             .read(source.slot, source.owner, source.index, Cell::of(source.kind))
     }
 
+    /// Both values of one voice, from the same block. 0 for a voice past the
+    /// count, and for the second of a module that publishes one
+    /// (`docs/design/telemetry.md`, Voice values, rule 3).
+    pub fn voice_pair(&self, source: VoicePairSource) -> VoicePair {
+        let mut values = [[0.0; 2]; MAX_VOICE_VALUES];
+        let count = self.table.read_voices(source.slot, source.owner, &mut values);
+        if source.voice < count {
+            values[source.voice]
+        } else {
+            [0.0; 2]
+        }
+    }
+
     /// The latest voice values of a watched module into `out`, voice 1
     /// first, and how many voices it plays. The count can pass
     /// [`MAX_VOICE_VALUES`]: the cells hold the first 16, so only
     /// `out[..count.min(MAX_VOICE_VALUES)]` holds values. 0, with `out` all
     /// 0, while the slot belongs to another module or no face watches it
     /// (`docs/design/telemetry.md`, Voice values).
-    pub fn voices(&self, source: VoiceSource, out: &mut [f32; MAX_VOICE_VALUES]) -> usize {
+    pub fn voices(&self, source: VoiceSource, out: &mut [VoicePair; MAX_VOICE_VALUES]) -> usize {
         self.table.read_voices(source.slot, source.owner, out)
     }
 }

@@ -13,7 +13,9 @@ use kudelma_core::{
 use kudelma_rt::Smoothed;
 
 mod keyboard;
+mod scene;
 pub use keyboard::{KEYBOARD, KEYS, TAP_SECONDS, range_words};
+pub use scene::{LONGEST_MORPH, SCENE};
 
 /// `core.control.button`: a gate from a large button.
 ///
@@ -435,6 +437,7 @@ pub(crate) static MODULES: &[&kudelma_core::ModuleDescriptor] = &[
     &MACRO,
     &XY_PAD,
     &KEYBOARD,
+    &SCENE,
 ];
 
 #[cfg(test)]

@@ -102,7 +102,7 @@ impl App {
         self.refresh_learn();
     }
 
-    /// True when a MIDI mapping targets a parameter inside a linked
+    /// True when a MIDI mapping or a Scene targets a parameter inside a linked
     /// sub-patch that no surface at or above that sub-patch exposes: a
     /// control change on it changes the stored copy, which unlinks the
     /// tile (Notes from building). A mapping at the top level, or on a
@@ -114,8 +114,13 @@ impl App {
             return false;
         }
         let graph = self.session.controller.graph();
-        graph.midi_mappings().any(|(_, mapping)| {
-            let path = hierarchy.path_of(mapping.target);
+        let mapped = graph
+            .midi_mappings()
+            .map(|(_, mapping)| (mapping.target, mapping.param));
+        let in_scenes = graph.scene_lists().flat_map(|(_, list)| &list.controls);
+        let in_scenes = in_scenes.map(|control| (control.target, control.param));
+        mapped.chain(in_scenes).any(|(target, param)| {
+            let path = hierarchy.path_of(target);
             // The outermost linked sub-patch the parameter's module is in.
             let Some(linked) = (1..path.0.len())
                 .map(|n| path.prefix(n))
@@ -123,15 +128,12 @@ impl App {
             else {
                 return false;
             };
-            let Some(name) = graph
-                .node(mapping.target)
-                .and_then(|node| node.parameter_name(mapping.param))
-            else {
+            let Some(name) = graph.node(target).and_then(|node| node.parameter_name(param)) else {
                 return false;
             };
             // Exposed on that sub-patch's surface or above: the value is
             // an instance's, outside the definition.
-            match hierarchy.outermost_surface(mapping.target, name) {
+            match hierarchy.outermost_surface(target, name) {
                 Some((instance, _)) => hierarchy
                     .surface_path(instance)
                     .is_none_or(|surface| !linked.starts_with(surface)),

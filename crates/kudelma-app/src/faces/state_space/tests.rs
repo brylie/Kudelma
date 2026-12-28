@@ -199,6 +199,31 @@ fn time_across_has_its_ends_and_one_output() {
     assert_eq!(words, ["Height 0.75."]);
 }
 
+/// While a cable moves Bounce's Keep, the words under the picture name the
+/// axis the ball is on, and a ball at rest says so on it.
+#[test]
+fn the_ends_follow_what_plays() {
+    use kudelma_modules::phys::BOUNCE;
+    let draw = BOUNCE.face().and_then(|(_, face)| face.state_space()).expect("a face");
+    let mut params: Vec<f32> = BOUNCE.params.iter().map(|p| p.default).collect();
+    params[BOUNCE.param_index("keep").expect("Keep")] = 0.0;
+    let live = |number: f32, along: f32, height: f32| {
+        let mut trace = Trace {
+            points: vec![[-1.0, 0.64], [number, along], [height, 0.64]],
+            ..Trace::default()
+        };
+        let marks = place_live(&draw, &params, &mut trace);
+        (marks, trace)
+    };
+    let (marks, trace) = live(1.0, 0.75, 0.48);
+    assert_eq!(marks, [("0 s".to_string(), 0.0), ("5 s".to_string(), 1.0)]);
+    let ball = trace.points[0];
+    assert!((ball[0] - 1.1 / 5.0).abs() < 1e-5, "{ball:?}");
+    let (_, trace) = live(4096.0, 0.0, 0.0);
+    let words = live_words(&BOUNCE, &draw, &params, Some(&trace));
+    assert_eq!(words, ["At rest.", "Height 0.00."]);
+}
+
 /// A face whose 0 is now says how far back and how far on it reaches.
 #[test]
 fn time_from_now_names_its_ends() {

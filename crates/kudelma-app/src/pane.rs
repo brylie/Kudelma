@@ -352,6 +352,7 @@ impl App {
             // The pane shows the tile's grids at the canvas's scroll.
             CanvasEvent::GridScrolled { .. }
             | CanvasEvent::GridLetGo
+            | CanvasEvent::Scenes { .. }
             | CanvasEvent::AddStep { .. }
             | CanvasEvent::AppListPicked { .. }
             | CanvasEvent::GridCurrent { .. }
