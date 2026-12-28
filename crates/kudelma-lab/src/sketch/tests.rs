@@ -12,7 +12,7 @@ const RATE: f32 = 48_000.0;
 /// first note's pitch with no glide.
 #[test]
 fn a_gesture_follows_the_note() {
-    let mut hand = Gesture::new(RATE);
+    let mut hand = breath::Breath::new(RATE);
     let mut play = Play {
         voice: 0,
         hz: 300.0,
@@ -21,13 +21,14 @@ fn a_gesture_follows_the_note() {
         velocity: 1.0,
         controls: &[0.0; 4],
     };
-    hand.tick(&play);
+    hand.tick(&play, 1.0, 1.0, [0.0, 1.0, 0.0]);
+    play.strike = false;
     assert_eq!(hand.hz, 300.0);
-    (0..9600).for_each(|_| hand.tick(&play));
-    assert!(hand.level > 0.99);
+    (0..9600).for_each(|_| hand.tick(&play, 1.0, 1.0, [0.0, 1.0, 0.0]));
+    assert!(hand.pressure > 0.99);
     play.gate = false;
-    (0..19_200).for_each(|_| hand.tick(&play));
-    assert!(hand.level < 0.01);
+    (0..19_200).for_each(|_| hand.tick(&play, 1.0, 1.0, [0.0, 1.0, 0.0]));
+    assert!(hand.pressure < 0.01);
 }
 
 /// The sound of `id` at 220 Hz with control `index` at `value`, after it has
@@ -61,11 +62,16 @@ fn the_reed_needs_a_third_of_the_closing_pressure() {
     assert!(rms(&settled("reed", 0, 45.0)) > 0.1);
 }
 
-/// A still player makes no sound on a flute or a brass.
+/// A still player makes no sound on a flute or a brass instrument.
 #[test]
 fn no_breath_is_silence() {
-    for id in ["flute", "brass"] {
-        assert!(rms(&settled(id, 0, 0.0)) < 1e-3, "{id}");
+    for id in ["flute", "horn", "trumpet", "trombone", "tuba"] {
+        let pressure = catalogue()[find(id).unwrap()]
+            .controls
+            .iter()
+            .position(|c| c.id == "breath")
+            .unwrap();
+        assert!(rms(&settled(id, pressure, 0.0)) < 1e-3, "{id}");
     }
 }
 
@@ -88,7 +94,15 @@ fn a_filter_keeps_its_tone_at_another_rate() {
     let seconds = |share: f32, rate: f32| -1.0 / (1.0 - share).ln() / rate;
     let (here, there) = (seconds(0.3, RATE), seconds(at_rate(0.3, 96_000.0), 96_000.0));
     assert!((here / there - 1.0).abs() < 1e-4);
-    assert_eq!(lag(0.5), 1.0);
+    // At a share of one half, the running mean trails a ramp by one sample.
+    let mut filter = Steady {
+        mean: 0.0,
+        share: at_rate(0.5, RATE),
+    };
+    for sample in 0..=32 {
+        filter.tick(sample as f32);
+    }
+    assert_eq!(32.0 - filter.mean, 1.0);
     let mut kept = Kept::new();
     assert_eq!(kept.of(2.0, |x| x + 1.0), 3.0);
     assert_eq!(kept.of(2.0, |_| unreachable!()), 3.0);

@@ -125,6 +125,15 @@ impl Band {
         }
     }
 
+    /// The edge of a loud brass note carries more of the sound
+    /// above the main resonance of the bell.
+    #[inline]
+    pub fn with_edge(&mut self, input: f32, amount: f32) -> f32 {
+        let signal = self.filter.tick(input, self.coefficients);
+        self.filter.flush();
+        signal.band + amount * signal.high
+    }
+
     /// Let the filter come to rest when the reed has stopped moving.
     #[inline]
     pub fn tick(&mut self, input: f32) -> f32 {

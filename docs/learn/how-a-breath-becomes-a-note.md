@@ -65,3 +65,23 @@ The bassoon has a curved tube called the **bocal** between its two blades and th
 The Armenian duduk also has two blades. Its bore is a cylinder. On a soft low note, nearly all the energy goes into the first harmonic. Cover a hole slowly and you can hear pitches between two keys. In a pair of duduks one player often holds a continuous note, the *dam*, while the other moves around it. Try the [two players](../../crates/kudelma-lab/scenes/duduk.scene) from nine seconds in.
 
 The [reed study](../research/2026-12-28-cones-and-reeds.md) compares their sounds with recordings and gives the sources.
+
+## Lips and a bell
+
+Try buzzing your lips. The air pushes them apart. They come back together and cut off the flow. Put a long tube in front of them. A wave travels to the bell and a part of it comes back. With the right timing it helps the next puff. That is why a bugle can pick out several notes on one length of tube. Move between two of them without tonguing again. This is a **lip slur**.
+
+A low C on the [tuba](../../crates/kudelma-lab/scenes/tuba.scene) repeats about 65 times a second. Slur down to **pedal C** and the puffs come half as often. Very little of the sound at 33 Hz makes it out of the bell. The other harmonics still repeat together about 33 times a second. Listen for that low note at the start of the scene and again in the slur after 15 seconds.
+
+### Why put a slide on a trumpet?
+
+A valve sends air through an extra loop. The first valve on a [trumpet](../../crates/kudelma-lab/scenes/trumpet.scene) adds enough pipe to lower a note by a whole tone. Try it when the third valve is already down. The extra pipe is now a smaller share of the total. The note comes out sharp. The player pulls out a slide on the third valve to make up the difference. Compare the notes at 16.7 and 18.6 seconds.
+
+A tuba player has another way to do it. From C, the fourth valve gives G below. Add the first valve to get close to F. Take the first valve out and press a longer fifth valve in its place to bring the F into tune. Listen from ten seconds into the tuba scene.
+
+On the [trombone](../../crates/kudelma-lab/scenes/trombone.scene) the player can reach every pitch along the slide. Pull out a centimetre and both sides of the U get a centimetre longer. Press the trigger for a longer tube. Each centimetre now changes the pitch by less.
+
+### A hand in the bell
+
+The bell lets some of the wave out and sends the rest back towards the lips. Put a hand in the [horn](../../crates/kudelma-lab/scenes/horn.scene) and the wave comes back differently. Cupping the hand lowers the pitch of a given resonance. Near the end of the movement a narrow gap lets through a bright buzz. Listen from 13 seconds in. Try the hand and the lip slur separately, then together.
+
+The [brass study](../research/2026-12-28-lips-and-bells.md) compares the four instruments with recordings and gives the sources.

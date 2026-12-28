@@ -114,6 +114,7 @@ These are sketches for [#1474](https://github.com/brylie/Kudelma/issues/1474) in
 | Clarinet and bass clarinet (MT-ACOUS-04) | Iowa, soft and loud C4, loud A4, low D flat, E and F on the bass, and C4 on both | [Clarinets](../research/2026-12-28-clarinets.md) |
 | Flute, piccolo, recorder, pan flute and ocarina (MT-ACOUS-05) | Iowa flute. VCSL recorders and ocarinas. MTG piccolo. Published measurements for piccolo and pan flute. | [Air jets](../research/2026-12-28-air-jets.md) |
 | Oboe, bassoon, four saxophones and duduk (MT-ACOUS-04) | Iowa oboe, bassoon, soprano and alto. VCSL tenor. MTG baritone. A retuned CC0 note and published measurements on duduk. | [Cones and reeds](../research/2026-12-28-cones-and-reeds.md) |
+| Horn, trumpet, trombone and tuba (MT-ACOUS-06) | Iowa. Published measurements for the hand on the horn and the mutes on the trumpet. | [Lips and bells](../research/2026-12-28-lips-and-bells.md) |
 
 ## Not built
 
@@ -121,7 +122,6 @@ These are sketches for [#1474](https://github.com/brylie/Kudelma/issues/1474) in
 |---|---|---|
 | Other reeds (MT-ACOUS-04) | Planned | |
 | Shakuhachi (MT-ACOUS-05) | [Awaiting consultation](../research/2026-12-28-air-jets.md) | |
-| Brass (MT-ACOUS-06) | Planned | Iowa |
 | Struck strings (MT-ACOUS-09) | Idea | Pianos in Iowa and VCSL |
 | Free reeds and organ pipes (MT-ACOUS-10) | Idea | VCSL has harmonicas and two organs |
 | Buzzing and sympathetic strings (MT-ACOUS-11) | Idea | None found yet |

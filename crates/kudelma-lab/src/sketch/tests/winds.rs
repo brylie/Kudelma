@@ -385,3 +385,91 @@ fn the_duduk_bends_with_a_finger_and_the_lips() {
     bend_and_return("duduk", 220.0, "bridle", 90.0, (-48.0_f64 / 1200.0).exp2());
     bend_and_return("duduk", 440.0, "lip", 200.0, (2.0_f64 / 12.0).exp2());
 }
+
+/// Keeping the hand closed lowers the same resonance. Lifting the
+/// lips to the next one on a held middle C gives a separate change.
+#[test]
+fn the_horn_slurs_and_stops_with_one_key_down() {
+    check_note("horn", 58.27);
+    check_note("horn", 261.63);
+    check_note("horn", 698.46);
+    bend_and_return("horn", 261.96, "lip", 100.0, 7.0 / 6.0);
+    bend_and_return("horn", 261.96, "hand", 100.0, 1.0 - 0.32 / 6.0);
+    bend_and_return("horn", 130.98, "hand", 100.0, 1.0 - 0.32 / 3.0);
+}
+
+/// Each piston on the B flat trumpet adds a different length.
+/// Taking the finger off returns the pitch while the key stays down.
+#[test]
+fn each_trumpet_valve_lowers_the_sounding_note() {
+    for hz in [164.81, 261.63, 1174.66] {
+        check_note("trumpet", hz);
+    }
+    for (valve, semitones) in [("first", 2.0), ("second", 1.0), ("third", 3.0)] {
+        bend_and_return("trumpet", 349.23, valve, 100.0, (-semitones / 12.0_f64).exp2());
+    }
+}
+
+/// First to seventh position takes about 613 mm. The F loop
+/// adds a fourth and the plunger bends the same key a little.
+#[test]
+fn the_slide_and_trigger_move_a_trombone_note_continuously() {
+    for hz in [82.41, 261.63, 523.25] {
+        check_note("trombone", hz);
+    }
+    bend_and_return("trombone", 233.08, "slide", 181.24, (-2.0_f64 / 12.0).exp2());
+    bend_and_return("trombone", 233.08, "slide", 613.0, (-6.0_f64 / 12.0).exp2());
+    bend_and_return("trombone", 233.08, "trigger", 100.0, (-5.0_f64 / 12.0).exp2());
+    bend_and_return("trombone", 233.08, "plunger", 100.0, 0.978);
+}
+
+/// The same hand movement changes the pitch by a smaller interval
+/// with the extra tubing in use. The slide adds its length in both cases.
+#[test]
+fn the_f_attachment_spreads_the_positions_apart() {
+    let index = find("trombone").unwrap();
+    let mut scene = Scene::of_one_note(index, 233.08, 1.0, 1.0);
+    for (id, value) in [("trigger", 100.0), ("slide", 181.24)] {
+        let control = catalogue()[index].controls.iter().position(|c| c.id == id).unwrap();
+        scene.controls[control] = value;
+    }
+    let audio = Player::of_scene(scene, RATE).play(1.0);
+    let pitch = tone::pitch(&audio[24_000..], 48_000.0, 100.0, 200.0).unwrap();
+    let shifted = 233.08 / ((5.0_f64 / 12.0).exp2() + 181.24 / 1480.0);
+    assert!(tone::cents(pitch.hz, shifted).abs() < 5.0);
+}
+
+/// A tuba player can drop from C2 to its pedal, then climb back
+/// from C1. The higher modes can sustain a very weak fundamental.
+#[test]
+fn the_tuba_slurs_to_and_from_a_pedal() {
+    for hz in [32.703, 65.406, 261.63] {
+        check_note("tuba", hz);
+    }
+    bend_and_return("tuba", 65.406, "lip", -100.0, 0.5);
+    bend_and_return("tuba", 32.703, "lip", 100.0, 2.0);
+    bend_and_return("tuba", 130.81, "fourth", 100.0, (-5.0_f64 / 12.0).exp2());
+}
+
+/// Press the fourth valve, then compare the two ways of taking
+/// a whole step down. The extra length of the fifth corrects the
+/// sharp note a first valve would give on this longer pipe.
+#[test]
+fn the_long_fifth_valve_reaches_low_f_in_tune() {
+    let index = find("tuba").unwrap();
+    let mut scene = Scene::of_one_note(index, 65.406, 1.0, 1.0);
+    let at = |id| catalogue()[index].controls.iter().position(|c| c.id == id).unwrap();
+    scene.controls[at("fourth")] = 100.0;
+    for id in ["first", "fifth"] {
+        let mut fingering = scene.clone();
+        fingering.controls[at(id)] = 100.0;
+        let audio = Player::of_scene(fingering, RATE).play(1.0);
+        let pitch = tone::pitch(&audio[24_000..], 48_000.0, 35.0, 55.0).unwrap();
+        let cents = tone::cents(pitch.hz, 43.6535);
+        if id == "first" {
+            assert!(cents > 40.0 && cents < 55.0);
+        } else {
+            assert!(cents.abs() < 5.0);
+        }
+    }
+}

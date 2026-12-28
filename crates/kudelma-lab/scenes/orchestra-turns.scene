@@ -1,0 +1,213 @@
+# One held chord. The opening stroke gives way to six breath cycles.
+# All keys start together and stay down. LFOs and random sources move the players.
+# Winds. A common phase rate and starting point keep a group breathing together.
+instrument = flute
+seconds = 27.07
+level = -12
+seed = 2900
+supply = Follow
+phase = 65
+lfo = phase 0.17 0.5
+random = angle 0.7 0.075
+note = 0.17 24 659.255 0.69
+
+instrument = oboe
+level = -10
+seed = 2917
+supply = Follow
+phase = 84
+lfo = phase 0.23 0.5
+random = gap 0.771 0.075
+note = 0.17 24 440 0.69
+
+instrument = reed
+level = -14
+seed = 2934
+supply = Follow
+phase = 65
+lfo = phase 0.17 0.5
+random = opening 0.842 0.075
+note = 0.17 24 293.665 0.69
+
+instrument = bassoon
+level = -7
+seed = 2951
+supply = Follow
+phase = 56
+lfo = phase 0.086 0.5
+random = cushion 0.913 0.075
+note = 0.17 24 174.614 0.69
+
+instrument = horn
+level = -8
+seed = 2968
+supply = Follow
+phase = 86
+lfo = phase 0.14 0.5
+random = hand 0.984 0.075
+note = 0.17 24 220 0.69
+
+instrument = bass-clarinet
+level = -8
+seed = 2985
+supply = Follow
+phase = 56
+lfo = phase 0.086 0.5
+random = brightness 1.055 0.075
+note = 0.17 24 130.813 0.69
+
+# The quicker cycle gives the piccolo, pan flute and trumpet shorter entries.
+instrument = piccolo
+level = -16
+seed = 3002
+supply = Follow
+phase = 90
+lfo = phase 0.31 0.5
+random = focus 1.126 0.075
+note = 0.17 24 880 0.69
+
+instrument = pan-flute
+level = -13
+seed = 3019
+supply = Follow
+phase = 90
+lfo = phase 0.31 0.5
+random = lips 1.197 0.075
+note = 0.17 24 783.991 0.69
+
+instrument = recorder
+level = -14
+seed = 3036
+supply = Follow
+phase = 84
+lfo = phase 0.23 0.5
+random = windway 1.268 0.075
+note = 0.17 24 523.251 0.69
+
+instrument = ocarina
+level = -13
+seed = 3053
+supply = Follow
+phase = 65
+lfo = phase 0.17 0.5
+random = movement 1.339 0.075
+note = 0.17 24 659.255 0.69
+
+instrument = duduk
+level = -16
+seed = 3070
+supply = Follow
+phase = 75
+lfo = phase 0.112 0.5
+random = bridle 1.41 0.075
+note = 0.17 24 293.665 0.69
+
+# The four saxophones split across three groups.
+instrument = soprano-sax
+level = -10
+seed = 3087
+supply = Follow
+phase = 86
+lfo = phase 0.14 0.5
+random = subtone 1.481 0.075
+note = 0.17 24 349.228 0.69
+
+instrument = alto-sax
+level = -9
+seed = 3104
+supply = Follow
+phase = 86
+lfo = phase 0.14 0.5
+random = subtone 1.552 0.075
+note = 0.17 24 261.626 0.69
+
+instrument = tenor-sax
+level = -9
+seed = 3121
+supply = Follow
+phase = 84
+lfo = phase 0.23 0.5
+random = opening 1.623 0.075
+note = 0.17 24 195.998 0.69
+
+instrument = baritone-sax
+level = -6
+seed = 3138
+supply = Follow
+phase = 75
+lfo = phase 0.112 0.5
+random = opening 1.694 0.075
+note = 0.17 24 146.832 0.69
+
+instrument = trumpet
+level = -9
+seed = 3155
+supply = Follow
+phase = 90
+lfo = phase 0.31 0.5
+random = breath 1.765 0.065
+note = 0.17 24 523.251 0.69
+
+instrument = trombone
+level = -5
+seed = 3172
+supply = Follow
+phase = 84
+lfo = phase 0.23 0.5
+random = lip 1.836 0.016
+note = 0.17 24 220 0.69
+
+instrument = tuba
+level = -5
+seed = 3189
+supply = Follow
+phase = 75
+lfo = phase 0.112 0.5
+random = lip 1.907 0.016
+note = 0.17 24 73.416 0.69
+
+# The four bows keep the chord while the upper voices breathe.
+instrument = violin
+level = -7
+technique = Legato
+lfo = weight 0.09 0.12
+random = place 0.6 0.06
+note = 0.17 24 440 0.58
+
+instrument = viola
+level = -6
+technique = Legato
+lfo = weight 0.147 0.12
+random = place 0.693 0.06
+note = 0.17 24 174.614 0.58
+
+instrument = cello
+level = -6
+technique = Legato
+lfo = weight 0.204 0.12
+random = place 0.786 0.06
+note = 0.17 24 146.832 0.58
+
+instrument = double-bass
+level = -5
+technique = Legato
+lfo = weight 0.261 0.12
+random = place 0.879 0.06
+note = 0.17 24 73.416 0.58
+
+# One stroke each from harp, vibraphone and timpani marks the start.
+instrument = harp
+level = -5
+lfo = place 0.5 0.15
+random = hardness 2 0.12
+note = 0.17 24 220 0.67
+
+instrument = vibraphone
+level = -6
+lfo = tube 4.1 0.38
+note = 0.17 24 659.255 0.67
+
+instrument = timpani
+level = -5
+random = hardness 3 0.14
+note = 0.17 24 73.416 0.67

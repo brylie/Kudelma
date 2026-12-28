@@ -1,0 +1,206 @@
+//! Contrabass tuba in C. The fourth valve takes the open note down
+//! a fourth. The fifth pairs with it to reach low F in tune.
+//! Fletcher (1999), sections 3 and 7. See also Weidner on the tuba.
+
+#[cfg(test)]
+mod tests;
+
+use super::air::Band;
+use super::breath::{Breath, PHASE, SUPPLY, TECHNIQUE};
+use super::{lips::Lips, per_sample, share};
+use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
+use kudelma_dsp::{filter::flushed, noise::next_white};
+
+/// Low C, its pedal and the long combinations of a five-valve tuba.
+pub const ENTRY: Entry = Entry {
+    id: "tuba",
+    name: "Tuba",
+    sketch: true,
+    source: "Lip flow, N. H. Fletcher (1999), section 7. Pedal notes, J. Wolfe, Brass acoustics. Low fingerings, B. N. Weidner, Brass Techniques and Pedagogy",
+    struck: false,
+    pitches: &[
+        32.70,
+        41.20,
+        49.0,
+        58.27,
+        65.41,
+        82.41,
+        98.0,
+        130.81,
+        164.81,
+        196.0,
+        261.63,
+    ],
+    tuned: Tuned::Repeats,
+    controls: &[
+        Control::new("breath", "Pressure", "%", [0.0, 100.0], 60.0),
+        Control::new("lip", "Lip slur", "%", [-100.0, 100.0], 0.0),
+        Control::new("first", "First valve", "%", [0.0, 100.0], 0.0),
+        Control::new("fourth", "Fourth valve", "%", [0.0, 100.0], 0.0),
+        Control::new("fifth", "Long fifth valve", "%", [0.0, 100.0], 0.0),
+        TECHNIQUE,
+        SUPPLY,
+        PHASE,
+        crate::instrument::SEED,
+    ],
+    make: |rate| Box::new(Tuba::new(rate)),
+};
+
+/// A whole step on the longer pipe needs more tubing than on the
+/// open instrument. Both loops keep their lengths in any combination.
+#[inline]
+fn length(first: f32, fourth: f32, fifth: f32) -> f32 {
+    const FOURTH: f32 = 1.33484;
+    const WHOLE: f32 = 0.122462;
+    1.0 + WHOLE * first + (FOURTH - 1.0) * fourth + (FOURTH * WHOLE) * fifth
+}
+
+/// Colour and strength of the selected resonance. A long pipe
+/// projects less than a short one at the same air pressure.
+#[derive(Clone, Copy, Default)]
+struct Bore {
+    hz: f32,
+    rise: f32,
+    slope: f32,
+    width: f32,
+    rim: f32,
+    missing: f32,
+    surge: f32,
+    motion: f32,
+    gain: f32,
+}
+
+impl Bore {
+    /// Keep the slowly varying parts of the response between bends.
+    #[inline]
+    fn at(&mut self, hz: f32) -> &Self {
+        if self.hz != hz {
+            let key = hz.clamp(32.0, 265.0);
+            let high = ((key - 120.0) / 80.0).clamp(0.0, 1.0);
+            let low = ((100.0 - key) / 70.0).clamp(0.0, 1.0);
+            let pedal = (1.0 - (key - 32.7).max(0.0) / 10.0).max(0.0);
+            *self = Self {
+                hz,
+                rise: 1.0 - 0.58 * low,
+                slope: 130.0 + 240.0 * high,
+                width: 1690.0 - 1150.0 * high,
+                rim: 0.217 + 0.157 * low,
+                // The first mode scarcely radiates on pedal C. The
+                // first harmonic of a narrow pulse is roughly
+                // proportional to the fraction of a cycle it spans.
+                missing: -0.46 * pedal * key,
+                surge: 0.17 + 0.12 * (1.0 - high) - 0.14 * low,
+                motion: 0.284 - 0.099 * low,
+                gain: (150.0 / key).sqrt(),
+            };
+        }
+        self
+    }
+}
+
+/// The note and loss for the current fingering. A held key
+/// with a steady lip avoids solving the lengths every frame.
+#[derive(Default)]
+struct Fingering {
+    setting: [f32; 5],
+    key: f32,
+    shaded: f32,
+}
+
+impl Fingering {
+    /// Move the lip first. For an upward slur the player can
+    /// start at the pedal. A downward slur can land on it.
+    #[inline]
+    fn set(&mut self, lips: &mut Lips, hz: f32, lip: f32, valves: [f32; 3]) {
+        let [first, fourth, fifth] = valves;
+        let setting = [hz, lip, first, fourth, fifth];
+        if self.setting == setting {
+            return;
+        }
+        // A slur may reverse before it settles. A zero frequency
+        // cannot match the next note, so the glide keeps moving.
+        self.setting = [0.0; 5];
+        let partial = (hz / 32.703).max(if lip > 0.0 { 1.0 } else { 2.0 });
+        let jump = lips.slur(share(lip), partial);
+        let (a, b, c) = (share(first), share(fourth), share(fifth));
+        let cover = (a * (1.0 - a)).max(b * (1.0 - b)).max(c * (1.0 - c));
+        self.shaded = 4.0 * cover;
+        let key = hz * jump / length(a, b, c);
+        if lips.slur_has_settled() {
+            self.setting = setting;
+        }
+        self.key = key;
+    }
+}
+
+/// A long, wide bore. A pair of broad resonances takes much of
+/// the first harmonic out of a low pedal note.
+struct Tuba {
+    breath: Breath,
+    lips: Lips,
+    valves: Fingering,
+    shape: Bore,
+    bore: Band,
+    bell: Band,
+    level: f32,
+    rise: f32,
+    wind: f32,
+    seed: u32,
+}
+
+impl Tuba {
+    /// Start with the bore at rest. The long tube fills slowly.
+    fn new(rate: f32) -> Self {
+        Self {
+            breath: Breath::with_release(rate, 0.166),
+            lips: Lips::new(rate, 720.0).with_fall(0.10),
+            valves: Fingering::default(),
+            shape: Bore::default(),
+            bore: Band::new(rate, 454.0, 0.60),
+            bell: Band::new(rate, 454.0, 0.60),
+            level: 0.0,
+            rise: per_sample(0.063, rate),
+            wind: (rate / 48000.0).sqrt(),
+            seed: 997_817,
+        }
+    }
+}
+
+impl Instrument for Tuba {
+    #[inline]
+    fn tick(&mut self, play: &Play<'_>) -> f32 {
+        let [breath, lip, first, fourth, fifth, technique, supply, phase, seed] = play.settings();
+        if let Some(mix) = self.breath.stream(play, seed) {
+            self.seed = (997_817 ^ mix).max(1);
+        }
+        let b = share(fourth);
+        self.breath
+            .tick(play, share(breath), 1.88 + 0.40 * b, [technique, supply, phase]);
+        let drift = self.breath.aim(play);
+        let pressure = self.breath.pressure;
+        self.valves
+            .set(&mut self.lips, self.breath.hz, lip, [first, fourth, fifth]);
+        let key = self.valves.key;
+        let shaded = self.valves.shaded;
+        let hz = key * (1.0 + 0.00195 * drift);
+        let bore = self.shape.at(key);
+        let released = self.breath.held_pressure - pressure;
+        let shape = pressure + 0.92 * released;
+        let loud = ((shape + 0.24 * play.velocity - 0.54) * 3.30).clamp(0.0, 1.0);
+        let cube = loud * loud * loud;
+        let edge = cube * cube;
+        let width = 300.0 + bore.slope * loud + bore.width * edge;
+        let first = if bore.missing == 0.0 { 0.0 } else { bore.missing / width };
+        let pulse = self.lips.buzz(hz, pressure, width * (1.0 - 0.37 * shaded), first);
+        let hiss = next_white(&mut self.seed) * (0.091 - 0.042 * loud + 0.03 * shaded) * self.wind * pressure;
+        let mode = self.bore.tick((1.0 - 0.73 * shaded) * pulse + hiss);
+        let bright = self.bell.with_edge(mode, bore.rim * (0.25 * cube + 0.75 * edge)) / 0.36;
+        self.level = flushed(self.level + self.rise * bore.rise * ((pressure * 2.4).min(1.0) - self.level));
+        let volume = 0.48 + 0.125 * loud + bore.surge * edge;
+        bright * volume * bore.gain * self.level * (1.0 + bore.motion * drift) * (1.0 - 0.78 * released)
+    }
+
+    fn bytes(&self) -> usize {
+        size_of::<Self>()
+    }
+}
