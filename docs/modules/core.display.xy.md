@@ -50,6 +50,8 @@ Use the XY Scope to see how two signals move together. X moves the light left an
 
 **Try this:** patch a stereo sound into X and leave Y empty. The left side moves the light across, and the right side moves it up. A thin line means that the two sides are almost the same. A wide cloud means a wide sound.
 
+The Oscillator's **Stereo** does not show this way: with Y empty, its line stays flat. Put a Stereo Split between them, with Left into X and Right into Y.
+
 ## Example patch
 
 Draws a circle from an LFO's two outputs, a quarter of a cycle apart.

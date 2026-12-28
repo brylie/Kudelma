@@ -15,6 +15,8 @@ use kudelma_core::{
 use kudelma_modules::{ALL, distort, field, gate, io, logic};
 use std::sync::Arc;
 
+#[path = "opening_stereo/displays.rs"]
+mod displays;
 #[path = "opening_stereo/patch.rs"]
 mod patch;
 use patch::*;

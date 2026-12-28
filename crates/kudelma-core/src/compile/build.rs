@@ -796,7 +796,8 @@ impl<'l, 'a> Builder<'l, 'a> {
     }
 
     /// The paired probes on outputs that exist. The flag says `y` has no cable
-    /// in it, so a stereo `x` is read as its two sides.
+    /// in it, so a stereo `x` is read as its two sides. One that only a control
+    /// makes stereo is not: it draws what it drew before it opened (ADR-0114).
     fn pairs(&self, pairs: &BTreeMap<ProbeId, (PairProbe, bool)>) -> Vec<PairOp> {
         let layout = self.layout;
         let side = |from: OutputRef| {
@@ -814,10 +815,11 @@ impl<'l, 'a> Builder<'l, 'a> {
                 let PairProbe::Ports { x, y, .. } = pair else {
                     return None;
                 };
+                let two_sides = y_empty && !layout.is_opened(x);
                 let (x, x_right) = side(x)?;
                 let (y, y_right) = side(y)?;
                 Some(match x_right {
-                    Some(right) if y_empty => PairOp {
+                    Some(right) if two_sides => PairOp {
                         id,
                         x,
                         x_right: None,

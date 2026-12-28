@@ -41,6 +41,8 @@ Connect a stereo cable to X and leave Y empty. The left side then moves the poin
 - **Wide:** left and right differ, so the line opens into a cloud. The wider the cloud, the wider the sound.
 - **Out of phase:** left is minus right, so the line lies on the other diagonal. This one is a warning: the two sides cancel when played as mono.
 
+A sound that a knob makes stereo, such as the Oscillator with **Stereo** up, still draws a flat line with Y empty. This keeps the picture from changing while the knob is at 0. To see its width, put a Stereo Split before the scope, with the left side into X and the right side into Y.
+
 A diagonal is hard to read, so **Rotate** turns the view by 45 degrees. Across is then `(y - x) / √2`, the difference of the sides, and up is `(x + y) / √2`, their sum. These are the side and mid signals. A mono signal is now a vertical line, and width spreads sideways. A signal only on the left leans up and to the left, as you would expect.
 
 Turning a full-scale mono sine makes it reach 1.41, because the sides add up. The trace stops at the top and bottom edges, and never wraps. A wrapped point would show a shape that is not in the signal.
