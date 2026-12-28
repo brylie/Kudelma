@@ -408,6 +408,23 @@ fn a_b_and_the_output_differ_by_form() {
     assert_eq!(shapes[2].fill(), well, "the output's ring");
 }
 
+/// A main dot that is hollow, as a note gone to Rest, draws the same at the
+/// Reduced step as at full detail (module-faces.md, The note range).
+#[test]
+fn a_hollow_main_dot_stays_at_the_reduced_step() {
+    let style = &kudelma_style::DARK;
+    let rest = LineMark {
+        second: true,
+        ..dot(0.5, true)
+    };
+    let shapes = |full| marks(&layout(), &picture(), &[rest], full, style);
+    let quads = |full| -> Vec<_> { shapes(full).iter().map(|s| (s.rect(), s.fill())).collect() };
+    assert_eq!(quads(false).len(), 1, "one ring and no dot in it");
+    assert_eq!(quads(false), quads(true));
+    let well = kudelma_ui::paint::packed(style.surfaces.face_well);
+    assert_eq!(shapes(false)[0].fill(), well, "hollow");
+}
+
 /// B's arrow walks one lane above A's, so a B that walks back is never
 /// hidden under A; a value past an end draws its marker below the axis,
 /// apart from a walk's head above it; an arrow shorter than its head

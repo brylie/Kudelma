@@ -86,19 +86,19 @@ fn last(now: &LineInputs) -> Option<(f32, NoteRoute)> {
 }
 
 /// The last note's dot: filled where it passed, and hollow where it went to
-/// Rest, so the two differ by form.
+/// Rest, so the two differ by form. It is the main mark on both routes, so
+/// the Reduced step keeps it.
 pub(super) fn mark(now: &LineInputs) -> Option<LineMark> {
     let (pitch, route) = last(now)?;
     let (at, past) = number_line::place(pitch, RULER.range);
-    let passed = route == NoteRoute::Gate;
     Some(LineMark {
         ruler: 0,
         kind: MarkKind::Dot,
         at,
         past,
         role: SignalRole::Pitch,
-        second: !passed,
-        main: passed,
+        second: route != NoteRoute::Gate,
+        main: true,
     })
 }
 

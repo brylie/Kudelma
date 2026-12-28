@@ -10345,7 +10345,7 @@
       "strip_band": {
         "$type": "dimension",
         "$value": { "value": 22, "unit": "px" },
-        "$description": "The keyboard under the chain: the height of the row its range band and handles stand in, and of its keys. Layout.",
+        "$description": "The keyboard under the chain: the height of the row its range band stands in, and of its keys. Layout.",
         "$extensions": {
           "org.kudelma": {
             "kind": "size"

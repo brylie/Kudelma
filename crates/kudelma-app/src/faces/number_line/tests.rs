@@ -1058,7 +1058,7 @@ fn a_note_range_says_where_the_note_went() {
     ] {
         let (dots, words) = split_note(&c, id, 4.0 / 120.0, route);
         let dots: Vec<_> = dots.iter().map(|mark| (mark.main, mark.second)).collect();
-        assert_eq!(dots, [(filled, !filled)], "{expected}");
+        assert_eq!(dots, [(true, !filled)], "the main mark on both routes: {expected}");
         assert_eq!(words, expected);
     }
 }

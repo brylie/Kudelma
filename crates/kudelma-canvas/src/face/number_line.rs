@@ -186,7 +186,8 @@ pub struct LineMark {
     /// The signal it shows, for its colour.
     pub role: SignalRole,
     /// True for a second input of one role, drawn in its tint and dashed,
-    /// so A and B differ by line, never by hue (G24).
+    /// so A and B differ by line, never by hue (G24). A main dot with it set
+    /// is hollow: the last note of a note range, gone to Rest.
     pub second: bool,
     /// True for the output's dot: the face's main mark, the one it draws at
     /// the Reduced step (rule 7).
@@ -558,7 +559,7 @@ pub(crate) fn marks(
         };
         let at = point(layout, picture, ruler, mark.at);
         match mark.kind {
-            MarkKind::Dot if mark.main => {
+            MarkKind::Dot if mark.main && !mark.second => {
                 // The result: a ring in its colour round a filled dot.
                 let ring = line.output_dot;
                 shapes.push(round(at, ring, style.surfaces.face_well, colour, line.tick_width));
