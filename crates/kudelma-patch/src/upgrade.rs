@@ -9,6 +9,7 @@
 mod note_ports;
 mod old_module;
 mod phase_warp;
+mod wandering_particle;
 
 use crate::Patch;
 use crate::data::name::quoted;
@@ -33,6 +34,7 @@ const STEPS: &[Step] = &[
     note_ports::STRUM,
     note_ports::REPEAT,
     note_ports::CHORD_SEQUENCER_HOLDS,
+    wandering_particle::MOMENTUM,
 ];
 
 /// One change of one kind of module.

@@ -8,13 +8,13 @@ fn velocities(seed: u32, settings: &Settings, steps: usize) -> Vec<f64> {
 }
 
 /// The settled velocity spread is `speed` at both 44.1 and 48 kHz, and at a
-/// step of half the glide (1 kHz, glide 2 ms). Gillespie's exact update keeps
+/// step of half the momentum (1 kHz, momentum 2 ms). Gillespie's exact update keeps
 /// it at any step; an Euler step would be sqrt(2 / (2 - 0.5)), about 15%,
 /// too high there, so this case shows which update runs.
 #[test]
 fn the_settled_spread_is_the_speed() {
-    for (rate, glide) in [(44_100.0, 0.01), (48_000.0, 0.01), (1_000.0, 0.002)] {
-        let settings = Settings::new(0.3, glide, rate);
+    for (rate, momentum) in [(44_100.0, 0.01), (48_000.0, 0.01), (1_000.0, 0.002)] {
+        let settings = Settings::new(0.3, momentum, rate);
         let v = velocities(5, &settings, 2_000_000);
         let settled = &v[10_000..];
         let mean = settled.iter().sum::<f64>() / settled.len() as f64;
@@ -23,15 +23,15 @@ fn the_settled_spread_is_the_speed() {
     }
 }
 
-/// A direction lasts about Glide: the velocity's correlation after Glide
+/// A direction lasts about Momentum: the velocity's correlation after Momentum
 /// seconds is about 1/e.
 #[test]
-fn a_direction_lasts_about_glide() {
+fn a_direction_lasts_about_momentum() {
     let rate = 48_000.0;
-    let glide = 0.002;
-    let settings = Settings::new(0.5, glide, rate);
+    let momentum = 0.002;
+    let settings = Settings::new(0.5, momentum, rate);
     let v = velocities(9, &settings, 2_000_000);
-    let lag = (glide * f64::from(rate)).round() as usize;
+    let lag = (momentum * f64::from(rate)).round() as usize;
     let (mut product, mut square) = (0.0, 0.0);
     for i in 10_000..v.len() - lag {
         product += v[i] * v[i + lag];
