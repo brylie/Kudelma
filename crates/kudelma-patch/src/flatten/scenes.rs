@@ -46,6 +46,7 @@ impl Flat {
                     target,
                     param: controller.param_index(target, &control.target.1)?,
                     values: control.values.clone(),
+                    curve: control.own_curve()?,
                 });
             }
             let names = scene.names.clone();
@@ -69,6 +70,7 @@ impl Lookup<'_> {
                     controls.push(PatchSceneControl {
                         target: (target.0, param),
                         values: control.values.clone(),
+                        curve: control.curve.clone(),
                     });
                 }
             }

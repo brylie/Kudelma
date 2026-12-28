@@ -8,8 +8,8 @@
 
 use crate::controls::dashes::dashes;
 use crate::scene::fit_label;
-use kudelma_style::Style;
 use kudelma_style::text::text_width;
+use kudelma_style::{Icon, Style};
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
 use std::sync::Arc;
@@ -18,7 +18,7 @@ use std::sync::Arc;
 const CHANGED: &str = ", changed";
 
 /// Width and height in grid units, as the panel description gives them.
-pub const SCENE_LIST_SIZE: (u8, u8) = (20, 12);
+pub const SCENE_LIST_SIZE: (u8, u8) = (25, 12);
 
 /// How many lines show at once.
 pub const SCENE_LINES: usize = 5;
@@ -72,6 +72,34 @@ pub struct SceneLine {
     pub tile: Option<u32>,
     /// Its marks or its words.
     pub track: SceneTrack,
+    /// The choice of [`SceneCurves`] that it is at: 0 follows the Scene, and
+    /// any other is a curve of its own. `None` for a control that has no way
+    /// between two values, or whose module is missing.
+    pub curve: Option<usize>,
+}
+
+/// The choices of the list that the icon on a line opens, the first of which
+/// follows the Scene. All lines have the same ones.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SceneCurves {
+    /// The name of each choice: "As the Scene", then each curve.
+    pub names: Vec<String>,
+    /// The icon of each choice. The first has the one of the Scene's curve.
+    pub icons: Vec<Icon>,
+    /// The words beside the choices from the first: the name of the Scene's
+    /// curve, beside "As the Scene".
+    pub notes: Vec<&'static str>,
+}
+
+impl SceneCurves {
+    /// What a line at `choice` says: "Even, as the Scene" or "Slow start".
+    pub fn words(&self, choice: usize) -> String {
+        if choice == 0 {
+            format!("{}, as the Scene", self.notes.first().copied().unwrap_or_default())
+        } else {
+            self.names.get(choice).cloned().unwrap_or_default()
+        }
+    }
 }
 
 /// The part of the list that changes only with what the scenes hold, or with
@@ -82,6 +110,8 @@ pub struct SceneListStill {
     pub lines: Vec<SceneLine>,
     /// The name of each scene. One with no name is "Scene A" here.
     pub names: Vec<String>,
+    /// What the list on a line's icon offers.
+    pub curves: SceneCurves,
     /// The scene that is there, counted from 0.
     pub there: usize,
     /// The scene that comes.
@@ -120,6 +150,8 @@ pub struct SceneListValue {
 pub enum ScenePart {
     /// The line of a control.
     Line(usize),
+    /// The icon of a control's curve, on its line.
+    Curve(usize),
     /// The letter of a scene.
     Letter(usize),
     /// "+".
@@ -147,10 +179,16 @@ impl SceneListValue {
     pub fn enabled(&self, part: ScenePart) -> bool {
         match part {
             ScenePart::Line(line) => self.still.lines.get(line).is_some_and(|line| line.tile.is_some()),
+            ScenePart::Curve(line) => self.curve(line).is_some(),
             ScenePart::Letter(scene) => scene < self.still.names.len(),
             ScenePart::Add => self.still.coming.is_none(),
             ScenePart::Store => self.still.coming.is_none() && !self.still.lines.is_empty(),
         }
+    }
+
+    /// The choice of [`SceneCurves`] that `line` is at, if it has a curve.
+    pub fn curve(&self, line: usize) -> Option<usize> {
+        self.still.lines.get(line)?.curve
     }
 
     /// The words after the scene's name. They are never cut.
@@ -159,11 +197,13 @@ impl SceneListValue {
     }
 
     /// The part that the cell (`lane`, `step`) stands for: lane 0 is the row
-    /// of the letters, "+", and Store, and lane 1 is the lines.
+    /// of the letters, "+", and Store, lane 1 is the lines, and lane 2 is the
+    /// icons on them.
     pub fn part(&self, (lane, step): (usize, usize)) -> Option<ScenePart> {
         match lane {
             0 => self.row().get(step).copied(),
             1 => (step < self.still.lines.len()).then_some(ScenePart::Line(step)),
+            2 => self.curve(step).map(|_| ScenePart::Curve(step)),
             _ => None,
         }
     }
@@ -172,6 +212,7 @@ impl SceneListValue {
     pub fn cell(&self, part: ScenePart) -> Option<(usize, usize)> {
         match part {
             ScenePart::Line(line) => Some((1, line)),
+            ScenePart::Curve(line) => Some((2, line)),
             part => self.row().iter().position(|&one| one == part).map(|at| (0, at)),
         }
     }
@@ -239,16 +280,23 @@ fn line_rect(rect: Rect, place: usize, style: &Style) -> Rect {
     )
 }
 
-/// The room of a line's name, of its track, and of its value.
-pub fn line_rooms(line: Rect, style: &Style) -> [Rect; 3] {
+/// The room of a line's name, of its track, of its curve's icon, and of its
+/// value.
+pub fn line_rooms(line: Rect, style: &Style) -> [Rect; 4] {
     let list = &style.canvas.scene_list;
     let part = |x: f32, width: f32| Rect::new(Point::new(x, line.y), Size::new(width, line.height));
     let right = line.x + line.width - list.pad;
     let track = line.x + list.pad + list.name_width;
     let value = right - list.value_width;
+    let [before, after] = list.curve_gaps;
+    let icon = value - after - list.curve;
     [
         part(line.x + list.pad, list.name_width - list.pad),
-        part(track, value - list.pad - track),
+        part(track, icon - before - track),
+        Rect::new(
+            Point::new(icon, line.center_y() - list.curve / 2.0),
+            Size::new(list.curve, list.curve),
+        ),
         part(value, list.value_width),
     ]
 }
@@ -270,6 +318,11 @@ pub fn part_rect(rect: Rect, value: &SceneListValue, part: ScenePart, style: &St
                 .contains(&line)
                 .then(|| line_rect(rect, line - shown.start, style))
         }
+        ScenePart::Curve(line) => {
+            value.curve(line)?;
+            let line = part_rect(rect, value, ScenePart::Line(line), style)?;
+            Some(line_rooms(line, style)[2])
+        }
         ScenePart::Letter(scene) => (scene < scenes).then(|| letter(scene)),
         ScenePart::Add => (scenes < MOST_SCENES).then(|| letter(scenes)),
         ScenePart::Store => Some(Rect::new(
@@ -290,9 +343,10 @@ pub fn words_rect(rect: Rect, style: &Style) -> Rect {
 
 /// The part under `point`, if any.
 pub fn part_at(rect: Rect, value: &SceneListValue, point: Point, style: &Style) -> Option<ScenePart> {
-    value
-        .shown()
-        .map(ScenePart::Line)
+    // The icon stands on its line, so it comes first.
+    let icons = value.shown().map(ScenePart::Curve);
+    icons
+        .chain(value.shown().map(ScenePart::Line))
         .chain(value.row())
         .find(|&part| part_rect(rect, value, part, style).is_some_and(|area| area.contains(point)))
 }
@@ -305,7 +359,7 @@ pub fn shapes(rect: Rect, value: Option<&SceneListValue>, style: &Style) -> Vec<
         return shapes;
     };
     for (place, line) in value.shown().enumerate() {
-        let room = line_rooms(line_rect(rect, place, style), style)[1];
+        let [_, room, icon, _] = line_rooms(line_rect(rect, place, style), style);
         let coming = value.still.coming.is_some();
         shapes.extend(track_shapes(
             room,
@@ -314,6 +368,16 @@ pub fn shapes(rect: Rect, value: Option<&SceneListValue>, style: &Style) -> Vec<
             coming,
             style,
         ));
+        // A box, and not the colour alone, says that the curve is its own.
+        if value.curve(line).is_some_and(|choice| choice > 0) {
+            shapes.push(Shape::new(
+                icon,
+                controls.cell_radius,
+                style.surfaces.control_body,
+                style.surfaces.control_edge,
+                style.canvas.scene_list.curve_edge,
+            ));
+        }
     }
     shapes.extend(thumb_shape(rect, value, style));
     for part in value.row() {

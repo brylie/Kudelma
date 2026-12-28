@@ -7,8 +7,8 @@
 use kudelma_core::signal::{EdgeDetector, trigger};
 use kudelma_core::{
     Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_SCENES, Module, ModuleDescriptor, ModuleRole,
-    Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SceneDriver, SceneState,
-    SceneStep, SignalType, TRANSPORT_GRID, TransportInfo, Widget, input_index, param_index,
+    Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SceneCurve, SceneDriver,
+    SceneState, SceneStep, SignalType, TRANSPORT_GRID, TransportInfo, Widget, input_index, param_index,
 };
 
 /// The longest morph, in its unit.
@@ -151,16 +151,26 @@ const SCENE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
         )
         .integer()
         .choices(&["Beats", "Bars", "Seconds"]),
+        param(
+            "curve",
+            "Curve",
+            "How the controls go to the next scene. A control can have a curve of its own.",
+            (SceneCurve::ALL.len() - 1) as f32,
+            0.0,
+        )
+        .integer()
+        .choices(SceneCurve::NAMES),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Scene::new(config.sample_rate))),
     panel: Panel::new(
-        20,
+        25,
         15,
         &[
             Widget::scenes(0, 0),
-            Widget::select(1, 12, "start_at").wide(7),
-            Widget::number(8, 12, "morph"),
-            Widget::select(13, 12, "unit").wide(6),
+            Widget::select(0, 12, "start_at").wide(6),
+            Widget::number(6, 12, "morph").wide(4),
+            Widget::select(10, 12, "unit").wide(6),
+            Widget::select(16, 12, "curve").wide(9),
         ],
     ),
     displays: &[
@@ -207,6 +217,7 @@ const THERE: usize = param_index!(SCENE, "scene");
 const START_AT: usize = param_index!(SCENE, "start_at");
 const MORPH: usize = param_index!(SCENE, "morph");
 const UNIT: usize = param_index!(SCENE, "unit");
+const CURVE: usize = param_index!(SCENE, "curve");
 /// The input that takes no part with no cable.
 const SELECT_IN: usize = input_index!(SCENE, "select");
 
@@ -258,6 +269,7 @@ struct Scene {
     morph: f32,
     unit: Unit,
     start_at: StartAt,
+    curve: SceneCurve,
     count: usize,
     there: usize,
     /// The scene that was there before.
@@ -291,6 +303,7 @@ impl Scene {
             morph: SCENE.params[MORPH].default,
             unit: Unit::Bars,
             start_at: StartAt::Bar,
+            curve: SceneCurve::Even,
             count: 1,
             there: 0,
             before: None,
@@ -489,6 +502,7 @@ impl SceneDriver for Scene {
                     travel: 0.0,
                 });
                 step.start = Some(to);
+                step.curve = self.curve;
             }
         }
         if let Some(change) = &mut self.change {
@@ -567,6 +581,7 @@ impl Module for Scene {
                     _ => Unit::Seconds,
                 };
             }
+            CURVE => self.curve = SceneCurve::ALL[(value as usize).min(SceneCurve::ALL.len() - 1)],
             START_AT => {
                 self.start_at = match value as usize {
                     0 => StartAt::Now,

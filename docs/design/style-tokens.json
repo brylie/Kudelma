@@ -86,7 +86,11 @@
         "icons.expanded": ["", "M2.5 5H13.5L8 12Z"],
         "icons.remove": ["M4 4L12 12M12 4L4 12", ""],
         "icons.pin": ["M5.5 1.75H10.5M6.5 1.75V6.5L4 9H12L9.5 6.5V1.75M8 9V14.25", ""],
-        "icons.pinned": ["M5.5 1.75H10.5M6.5 1.75V6.5L4 9H12L9.5 6.5V1.75M8 9V14.25", "M6.5 1.75H9.5V6.5L12 9H4L6.5 6.5Z"]
+        "icons.pinned": ["M5.5 1.75H10.5M6.5 1.75V6.5L4 9H12L9.5 6.5V1.75M8 9V14.25", "M6.5 1.75H9.5V6.5L12 9H4L6.5 6.5Z"],
+        "icons.curve_even": ["M1.5 14.5L14.5 1.5", ""],
+        "icons.curve_slow_start": ["M1.5 14.5C5.833 14.5 10.167 10.167 14.5 1.5", ""],
+        "icons.curve_slow_end": ["M1.5 14.5C5.833 5.833 10.167 1.5 14.5 1.5", ""],
+        "icons.curve_slow_both": ["M1.5 14.5C5.833 14.5 10.167 1.5 14.5 1.5", ""]
       }
     }
   },
@@ -3796,7 +3800,7 @@
       "pad": {
         "$type": "dimension",
         "$value": { "value": 10, "unit": "px" },
-        "$description": "How far a line's name and value stand in from the well's sides, and its value from its track.",
+        "$description": "How far a line's name and value stand in from the well's sides.",
         "$extensions": {
           "org.kudelma": {
             "kind": "spacing"
@@ -3805,7 +3809,7 @@
       },
       "name_width": {
         "$type": "dimension",
-        "$value": { "value": 164, "unit": "px" },
+        "$value": { "value": 198, "unit": "px" },
         "$description": "The room of a control's name.",
         "$extensions": {
           "org.kudelma": {
@@ -3820,6 +3824,50 @@
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
+          }
+        }
+      },
+      "curve": {
+        "$type": "dimension",
+        "$value": { "value": 24, "unit": "px" },
+        "$description": "The side of the square that the icon of a line's curve is pressed in.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "curve_gaps": {
+        "$description": "The room left of that square, to the track, and right of it, to the value.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 20, "unit": "px" },
+          "$description": "The room left of that square, to the track, and right of it, to the value.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "spacing"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 12, "unit": "px" },
+          "$description": "The room left of that square, to the track, and right of it, to the value.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "spacing"
+            }
+          }
+        }
+      },
+      "curve_edge": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The width of the edge of the box round a curve of a line's own.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
           }
         }
       },

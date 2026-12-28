@@ -67,6 +67,7 @@ mod scene;
 pub use scene::MAX_SCENE_CONTROLS;
 pub use scene::MAX_SCENES;
 pub use scene::SceneControl;
+pub use scene::SceneCurve;
 pub use scene::SceneDriver;
 pub use scene::SceneList;
 pub use scene::SceneState;

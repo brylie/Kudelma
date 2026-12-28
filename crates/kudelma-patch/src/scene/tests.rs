@@ -65,7 +65,7 @@ const FLAT: &str = r#"Patch(
     ],
     scenes: [
         (module: 2, names: ["Quiet verse", ""], controls: [
-            (target: (1, "cutoff"), values: [400.0, 2500.5]),
+            (target: (1, "cutoff"), values: [400.0, 2500.5], curve: Some("Slow start")),
             (target: (1, "slope"), values: ["12 dB", "24 dB"]),
         ]),
     ],
@@ -141,6 +141,21 @@ fn a_scene_round_trips() {
         text.contains(r#"["12 dB","24 dB"]"#) || text.contains(r#"["12 dB", "24 dB"]"#),
         "{text}"
     );
+}
+
+/// A control with no curve of its own writes none, so a file from before the
+/// curves saves as it was. A name that is no curve is refused.
+#[test]
+fn only_a_curve_of_its_own_is_saved() {
+    let (_, controller, _) = load(FLAT);
+    let text = Patch::from_graph("Two parts", controller.graph()).to_ron().unwrap();
+    assert_eq!(text.matches("curve:").count(), 1, "{text}");
+    assert!(text.contains("Slow start"), "{text}");
+    let bad = Patch::from_ron(&FLAT.replace("Slow start", "Slow middle")).unwrap();
+    let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::default());
+    let error = bad.load_with_ids(&mut parts.controller, &mut FlatIds::new());
+    let error = error.unwrap_err().to_string();
+    assert!(error.contains("Slow middle"), "{error}");
 }
 
 /// A patch with no Scene saves with no `scenes` list, on any level.

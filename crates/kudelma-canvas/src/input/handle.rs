@@ -41,6 +41,14 @@ impl CanvasModel<'_> {
         {
             self.open_select(&mut state, module, widget);
         }
+        // On the icon of a line in a Scene list, its own list.
+        if still.open
+            && let (Some((module, widget)), Some(cell)) = (still.focus, still.cell)
+            && let Some((value, _)) = self.scene_list_of(module, widget)
+            && let Some(crate::scene_list::ScenePart::Curve(line)) = value.part(cell)
+        {
+            self.open_line_curve(&mut state, (module, widget), line);
+        }
         if let Some(world) = still.pointer {
             state.cursor = Some(world);
             state.hover = Some(self.hit(&state, world));
@@ -1245,7 +1253,7 @@ impl CanvasModel<'_> {
                 self.press_crossing(state, (module, widget), screen, now, out);
             }
             Hit::Widget { module, widget } if self.is_scene_list(module, widget) => {
-                self.press_scene_list(state, (module, widget), world, out);
+                self.press_scene_list(state, (module, widget), (world, now), out);
             }
             Hit::Widget { module, widget } if self.is_cases(module, widget) => {
                 self.press_case(state, (module, widget), world, out);

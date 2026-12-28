@@ -1,7 +1,7 @@
 //! A Scene allocates nothing on the audio thread (`docs/design/scene.md`).
 
 use super::*;
-use kudelma_core::{MidiControl, SceneControl, SceneList};
+use kudelma_core::{MidiControl, SceneControl, SceneCurve, SceneList};
 use kudelma_modules::ui;
 
 /// A press, a morph, a swap during it, a MIDI change, an edit, and the arrival.
@@ -19,6 +19,7 @@ fn a_scene_never_allocates() {
         target,
         param: level,
         values: vec![0.0.into(), 0.5.into()],
+        curve: Some(SceneCurve::SlowBoth),
     };
     let list = SceneList {
         names: vec![String::new(); 2],

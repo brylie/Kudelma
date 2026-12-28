@@ -10,6 +10,7 @@ fn list() -> SceneList {
             target: ModuleId(1),
             param: 0,
             values: vec![0.0.into(), 1.0.into()],
+            curve: None,
         }],
     }
 }
@@ -39,6 +40,24 @@ fn a_list_is_checked() {
         });
     }
     assert!(full.check().is_err());
+}
+
+/// Every curve starts at 0, ends at 1 to the bit, never goes back, and is where
+/// the spec says at half time. A name finds its curve.
+#[test]
+fn the_curves_rise_from_0_to_1() {
+    for (curve, half) in SceneCurve::ALL.into_iter().zip([0.5, 0.25, 0.75, 0.5]) {
+        assert_eq!(SceneCurve::from_name(curve.name()), Some(curve));
+        assert_eq!((curve.at(0.0), curve.at(0.5), curve.at(1.0)), (0.0, half, 1.0));
+        let places: Vec<f32> = (0..=10_000).map(|i| curve.at(i as f32 / 10_000.0)).collect();
+        // Two close values may differ by the rounding of one of them.
+        assert!(
+            places.windows(2).all(|two| two[1] >= two[0] - f32::EPSILON),
+            "{curve:?}"
+        );
+        assert!(places.iter().all(|place| (0.0..=1.0).contains(place)), "{curve:?}");
+    }
+    assert_eq!(SceneCurve::from_name("Slow middle"), None);
 }
 
 /// A reader sees the last write only, and nothing from a cell of another

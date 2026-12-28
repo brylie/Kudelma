@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::ParamRange;
-use crate::scene::{MAX_SCENES, NO_SCENE_CELL, scene_key};
+use crate::scene::{MAX_SCENES, NO_SCENE_CELL, SceneCurve, scene_key};
 
 /// "No fill", for a place whose parameter is not modulated.
 pub(crate) const NO_FILL: u32 = u32::MAX;
@@ -64,6 +64,11 @@ pub(crate) struct SceneTarget {
     pub from: f32,
     /// Where it ends, on the knob's travel.
     pub to: f32,
+    /// Its own curve, or `None` to follow the module's.
+    pub own: Option<SceneCurve>,
+    /// The curve of the change that runs. It is set when the change starts, so
+    /// a new choice does not make the control jump.
+    pub curve: SceneCurve,
 }
 
 /// One Scene module, as the engine runs it.
@@ -154,6 +159,8 @@ pub(super) fn compile_scenes(graph: &Graph, schedule: &mut Schedule) {
                     values,
                     from: 0.0,
                     to: 0.0,
+                    own: control.curve,
+                    curve: SceneCurve::Even,
                 })
             })
             .collect();

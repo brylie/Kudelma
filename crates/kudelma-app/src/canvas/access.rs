@@ -286,6 +286,7 @@ fn panel_nodes(
             nodes,
             (widget_id, detail, widget.bounds),
             (control, menu, typed),
+            open.map(|open| (open, tile.id)),
             window,
         ) {
             continue;
@@ -1393,6 +1394,7 @@ fn piece_access(widget: &Widget, detail: &Detail, piece: Piece) -> Access {
         // `curve_nodes`, a select's options by `add_list`, and a crossing
         // grid's by `CrossingNodes`.
         Piece::Option(_)
+        | Piece::CurveOption { .. }
         | Piece::Crossing { .. }
         | Piece::Axis(_)
         | Piece::Lane(_)
@@ -1438,6 +1440,7 @@ fn piece_bounds(widget: &Widget, detail: &Detail, piece: Piece, rect: WorldRect)
     let found = match piece {
         Piece::Whole
         | Piece::Option(_)
+        | Piece::CurveOption { .. }
         | Piece::Axis(_)
         | Piece::Lane(_)
         | Piece::Cell { .. }

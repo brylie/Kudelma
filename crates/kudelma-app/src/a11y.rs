@@ -191,7 +191,7 @@ pub(crate) struct Access {
     typed_request: (u64, Option<kudelma_canvas::TypedRequest>),
     /// The control whose choice list is open, on the canvas or in the Panel
     /// pane, as of the last update.
-    pub(crate) list: Option<(u32, usize)>,
+    pub(crate) list: Option<actions::OpenList>,
     /// A request to open or close a choice list. The view that shows its
     /// control answers it.
     list_request: (u64, Option<kudelma_canvas::ListRequest>),
@@ -259,11 +259,12 @@ impl Access {
         self.list_request
     }
 
-    /// Asks the view that shows `control` to open or close its choice list.
-    fn request_list(&mut self, control: (u32, usize), open: bool) {
+    /// Asks the view that shows `control` to open or close its choice list, or
+    /// the one of the curve of `line`.
+    fn request_list(&mut self, (control, line): actions::OpenList, open: bool) {
         self.list_request = (
             self.list_request.0 + 1,
-            Some(kudelma_canvas::ListRequest { control, open }),
+            Some(kudelma_canvas::ListRequest { control, line, open }),
         );
     }
 
@@ -1128,14 +1129,14 @@ impl crate::App {
         id: &kudelma_ui_core::UiId,
         open: bool,
     ) {
-        let Some(control) = actions::select_target(snapshot, ids, id) else {
+        let Some(list) = actions::select_target(snapshot, ids, id) else {
             return;
         };
         self.reader_event(crate::edits::ReaderEvent::Close);
         if open {
-            self.focus_canvas_control(control, Inside::default());
+            self.focus_canvas_control(list.0, Inside::default());
         }
-        self.a11y.request_list(control, open);
+        self.a11y.request_list(list, open);
         self.effect(kudelma_ui::Effects::redraw());
     }
 
@@ -1251,13 +1252,18 @@ impl crate::App {
         // list, as a press on its row does. With the list closed the node
         // is gone, and the request does nothing.
         if action == accesskit::Action::Click
-            && let Some((module, widget, tree::Piece::Option(_))) = ids.find_piece(id)
-            && actions::is_select(&ids, module, widget)
+            && let Some((module, widget, piece)) = ids.find_piece(id)
+            && let Some(line) = match piece {
+                tree::Piece::Option(_) if actions::is_select(&ids, module, widget) => Some(None),
+                tree::Piece::CurveOption { line, .. } => Some(Some(line)),
+                _ => None,
+            }
         {
-            if self.a11y.list != Some((module, widget)) {
+            let list = ((module, widget), line);
+            if self.a11y.list != Some(list) {
                 return Vec::new();
             }
-            self.a11y.request_list((module, widget), false);
+            self.a11y.request_list(list, false);
             self.effect(kudelma_ui::Effects::redraw());
         }
         let number = match &request.value {

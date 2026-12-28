@@ -1611,7 +1611,7 @@ impl WidgetKind {
             Self::Face { width, height, .. } => (width, height),
             Self::Grid { spec } => spec.size(),
             Self::Crossings { spec } => spec.size(),
-            Self::Scenes => (20, 12),
+            Self::Scenes => (25, 12),
             Self::Curve { spec } => spec.size(),
             Self::Toggle | Self::Light => (3, 3),
             Self::Ring { .. } => (2, 2),

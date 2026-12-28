@@ -837,13 +837,20 @@ crate::group! {
         words_height: Size,
         /// How high the line of one control is.
         line_height: Size,
-        /// How far a line's name and value stand in from the well's sides, and
-        /// its value from its track.
+        /// How far a line's name and value stand in from the well's sides.
         pad: Spacing,
         /// The room of a control's name.
         name_width: Size,
         /// The room of a control's value.
         value_width: Size,
+        /// The side of the square that the icon of a line's curve is pressed
+        /// in.
+        curve: Size,
+        /// The room left of that square, to the track, and right of it, to the
+        /// value.
+        curve_gaps: [Spacing; 2],
+        /// The width of the edge of the box round a curve of a line's own.
+        curve_edge: Stroke,
         /// A letter's width and height.
         letter: [Size; 2],
         /// The room between two letters.

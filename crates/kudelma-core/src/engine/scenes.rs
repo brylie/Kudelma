@@ -87,6 +87,7 @@ impl Engine {
                 let spec = param.mapper.spec();
                 target.from = spec.normalize(param.now);
                 target.to = spec.normalize(target.values[op.to]);
+                target.curve = target.own.unwrap_or(step.curve);
                 // The Scene that started last has the control.
                 param.owner = owner;
             }
@@ -111,7 +112,7 @@ impl Engine {
             } else {
                 param
                     .mapper
-                    .denormalize(target.from + (target.to - target.from) * travel)
+                    .denormalize(target.from + (target.to - target.from) * target.curve.at(travel))
             };
             if value.to_bits() == param.now.to_bits() {
                 continue;
@@ -252,7 +253,7 @@ impl Engine {
                         .iter()
                         .find(|target| old.scene_params[target.param as usize].key == key);
                     match was {
-                        Some(was) => (target.from, target.to) = (was.from, was.to),
+                        Some(was) => (target.from, target.to, target.curve) = (was.from, was.to, was.curve),
                         // Picked during the change: it takes no part in it.
                         None if param.owner == index as u32 => param.owner = NO_SCENE,
                         None => {}

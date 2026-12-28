@@ -54,6 +54,7 @@ impl CanvasModel<'_> {
             };
             self.write_scene_lines(rect, value, &mut write);
             self.write_scene_row(rect, value, &mut write);
+            self.paint_curve_icons(rect, value, (zoom, clip), to_screen, painter);
         }
     }
 
@@ -81,7 +82,7 @@ impl CanvasModel<'_> {
             let Some(area) = part_rect(rect, value, ScenePart::Line(line), style) else {
                 continue;
             };
-            let [name, track, right] = line_rooms(area, style);
+            let [name, track, _, right] = line_rooms(area, style);
             let still = &value.still.lines[line];
             let missing = still.track == SceneTrack::Missing;
             write(
@@ -121,6 +122,36 @@ impl CanvasModel<'_> {
         }
     }
 
+    /// The icon of each line's curve: dim while it follows the Scene, and in
+    /// the text colour, in the box that the shapes draw, when it is its own.
+    fn paint_curve_icons(
+        &self,
+        rect: Rect,
+        value: &SceneListValue,
+        (zoom, clip): (f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let (style, side) = (self.style, self.style.icons.row);
+        for line in value.shown() {
+            let Some(choice) = value.curve(line) else { continue };
+            let Some(area) = part_rect(rect, value, ScenePart::Curve(line), style) else {
+                continue;
+            };
+            let Some(&icon) = value.still.curves.icons.get(choice) else {
+                continue;
+            };
+            let corner = Point::new(area.center_x() - side / 2.0, area.center_y() - side / 2.0);
+            let place = Rect::new(to_screen(corner), Size::new(side, side) * zoom);
+            let ink = if choice == 0 {
+                style.surfaces.text_dim
+            } else {
+                style.surfaces.text
+            };
+            painter.icon(&self.choice_icon_run(icon, place, ink, clip));
+        }
+    }
+
     /// The letters, Store, and the words under them.
     fn write_scene_row(&self, rect: Rect, value: &SceneListValue, write: &mut Write<'_>) {
         let style = self.style;
@@ -144,7 +175,7 @@ impl CanvasModel<'_> {
                     write(&scene_letter(scene).to_string(), body, area, Align::Center, ink);
                 }
                 ScenePart::Store => write("Store", body, area, Align::Center, ink),
-                ScenePart::Line(_) | ScenePart::Add => {}
+                ScenePart::Line(_) | ScenePart::Curve(_) | ScenePart::Add => {}
             }
         }
         // The name is cut and the time never is, so the time takes its room
