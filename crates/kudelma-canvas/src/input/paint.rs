@@ -1274,13 +1274,7 @@ impl CanvasModel<'_> {
         let Some(rect) = self.select_popup_bounds(state, Rect::new(Point::ORIGIN, bounds.size())) else {
             return;
         };
-        let Some(WidgetViewKind::Select {
-            options,
-            icons,
-            words: about,
-            ..
-        }) = self.widget_kind(module, widget)
-        else {
+        let Some(shown) = self.choices(module, widget, popup.line) else {
             return;
         };
         let at = Point::new(bounds.x + rect.x, bounds.y + rect.y);
@@ -1299,7 +1293,7 @@ impl CanvasModel<'_> {
             let rows = (rect.height / SELECT_ROW_PX).round() as usize;
             let listed = self.list_rows(module, widget, popup.kept);
             for (index, &place) in listed.iter().enumerate().skip(popup.scroll).take(rows) {
-                let Some(option) = options.get(place) else {
+                let Some(option) = shown.options.get(place) else {
                     continue;
                 };
                 let row = (index - popup.scroll) as f32;
@@ -1319,7 +1313,7 @@ impl CanvasModel<'_> {
                         radius: self.style.canvas.select.highlight_radius,
                     });
                 }
-                let chosen = self.position(module, widget).round().max(0.0) as usize == place;
+                let chosen = shown.chosen == place;
                 // The check mark has a column of its own, so every name
                 // starts at the same place.
                 let mark = self.style.canvas.select.mark_column;
@@ -1343,7 +1337,7 @@ impl CanvasModel<'_> {
                     painter.text(&words("✓", left, mark, bright));
                 }
                 let mut start = left + mark;
-                if let Some(&icon) = icons.get(place) {
+                if let Some(&icon) = shown.icons.get(place) {
                     start += tile_text::list_icon_room(self.style);
                     let place = tile_text::list_icon(Point::new(start, middle), self.style);
                     // On the lit row it is as bright as its word.
@@ -1356,8 +1350,8 @@ impl CanvasModel<'_> {
                 }
                 let end = at.x + rect.width - 5.0;
                 painter.text(&words(option.as_str(), start, end - start, bright));
-                if let Some(&note) = about.notes.get(place) {
-                    let from = at.x + self.note_start(options);
+                if let Some(&note) = shown.notes.get(place) {
+                    let from = at.x + self.note_start(&shown);
                     // As bright as its choice on the lit row, whose fill is
                     // lighter than the list's.
                     let colour = if index == popup.highlight {
@@ -1367,6 +1361,18 @@ impl CanvasModel<'_> {
                     };
                     painter.text(&words(note, from, end - from, colour));
                 }
+            }
+            // "As the Scene" is parted from the curves.
+            if popup.line.is_some() && popup.scroll == 0 && rows > 1 {
+                let lead = self.style.canvas.select.lead;
+                painter.quad(Quad::filled(
+                    Rect::new(
+                        Point::new(at.x + lead, at.y + SELECT_ROW_PX - 0.5),
+                        Size::new(rect.width - 2.0 * lead, 1.0),
+                    ),
+                    self.style.surfaces.control_edge,
+                    0.0,
+                ));
             }
             // A longer list has a bar at its right edge. Its length and place
             // show how much is out of view (rule 8: a shape, not a colour).

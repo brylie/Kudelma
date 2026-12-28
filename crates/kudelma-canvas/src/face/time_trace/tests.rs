@@ -183,9 +183,9 @@ const GATES: crate::face::Archetype = crate::face::Archetype::TimeTrace {
     alone: true,
 };
 
-/// Gates alone share the height, each in a lane right of its name, and light
-/// where they are high. At the Reduced step the output keeps its own place
-/// (module-faces.md, Gates alone).
+/// Gates alone share the height, each in a lane as wide as the area, and
+/// light where they are high. The names have a column of their own. At the
+/// Reduced step the output keeps its own place (module-faces.md, Gates alone).
 #[test]
 fn gates_alone_share_the_height() {
     let gate = |points: Vec<[f32; 2]>| TracePath {
@@ -209,8 +209,12 @@ fn gates_alone_share_the_height() {
     let (bases, fills) = lanes(&t);
     assert_eq!((bases, fills.len()), (3, 2), "the second lane is empty");
     let lane = |i: usize| rows(area(), GATES, &DARK).lanes[i];
-    let left = DARK.faces.trace.names;
-    assert_eq!([lane(0).x, lane(0).width], [left, 160.0 - left]);
+    assert_eq!([lane(0).x, lane(0).width], [0.0, 160.0]);
+    assert_eq!(
+        column(GATES),
+        DARK.faces.trace.names,
+        "the names' column is left of the area"
+    );
     assert!((lane(2).center_y() - 80.0 * 5.0 / 6.0).abs() < 1e-3);
     let out = Shape::new(lane(2), 0.0, DARK.signal(SignalRole::Gate), Color::TRANSPARENT, 0.0);
     let quad = |shape: &Shape| (shape.rect(), shape.fill());

@@ -3,7 +3,7 @@
 //! as an assignment does. Duplicate keeps the controls outside the group too.
 
 use super::{Group, Source};
-use kudelma_core::{Controller, Graph, ModuleId, SavedValue, SceneControl, SceneList};
+use kudelma_core::{Controller, Graph, ModuleId, SavedValue, SceneControl, SceneCurve, SceneList};
 use kudelma_patch::{End, Hierarchy, ModulePath, PatchScene, PatchSceneControl};
 use std::collections::BTreeMap;
 
@@ -14,8 +14,9 @@ pub(super) struct Copied {
     module: u32,
     /// The name of each scene.
     names: Vec<String>,
-    /// Each control, inside the group or outside it, with its values.
-    controls: Vec<(Source, Vec<SavedValue>)>,
+    /// Each control, inside the group or outside it, with its values and its
+    /// own curve.
+    controls: Vec<(Source, Vec<SavedValue>, Option<SceneCurve>)>,
 }
 
 /// The Scenes of a level that the group takes. `place` says where a control is, or `None` for one that the
@@ -34,7 +35,13 @@ pub(super) fn from_level(scenes: &[PatchScene], place: &dyn Fn(&End) -> Option<S
                 controls: scene
                     .controls
                     .iter()
-                    .filter_map(|control| Some((place(&control.target)?, control.values.clone())))
+                    .filter_map(|control| {
+                        Some((
+                            place(&control.target)?,
+                            control.values.clone(),
+                            control.own_curve().ok()?,
+                        ))
+                    })
                     .collect(),
             })
         })
@@ -57,7 +64,8 @@ pub(super) fn from_patch(scenes: &[PatchScene], group: &Group) -> Result<Vec<Cop
                 if !group.has_param(*id, name) {
                     return Err(format!("{} has no parameter `{name}`", group.name_of(*id)?));
                 }
-                controls.push((Source::Inside(*id, name.clone()), control.values.clone()));
+                let curve = control.own_curve().map_err(|error| error.to_string())?;
+                controls.push((Source::Inside(*id, name.clone()), control.values.clone(), curve));
             }
             Ok(Copied {
                 module: scene.module,
@@ -70,10 +78,11 @@ pub(super) fn from_patch(scenes: &[PatchScene], group: &Group) -> Result<Vec<Cop
 
 /// The Scenes as patch text holds them, without the controls outside.
 pub(super) fn to_patch(scenes: &[Copied]) -> Vec<PatchScene> {
-    let inside = |(place, values): &(Source, Vec<SavedValue>)| match place {
+    let inside = |(place, values, curve): &(Source, Vec<SavedValue>, Option<SceneCurve>)| match place {
         Source::Inside(id, name) => Some(PatchSceneControl {
             target: (*id, name.clone()),
             values: values.clone(),
+            curve: curve.map(|curve| curve.name().to_string()),
         }),
         Source::Outside(_) => None,
     };
@@ -117,7 +126,7 @@ pub(super) fn add(
 ) -> Result<(), String> {
     for scene in scenes {
         let mut controls: Vec<SceneControl> = Vec::with_capacity(scene.controls.len());
-        for (place, values) in &scene.controls {
+        for (place, values, curve) in &scene.controls {
             let (Source::Inside(_, name) | Source::Outside((_, name))) = place;
             let tile = match place {
                 Source::Inside(id, _) => ids.get(id).copied(),
@@ -132,6 +141,7 @@ pub(super) fn add(
                 target,
                 param,
                 values: values.clone(),
+                curve: *curve,
             });
         }
         let list = SceneList {

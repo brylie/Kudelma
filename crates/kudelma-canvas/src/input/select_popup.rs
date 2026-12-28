@@ -4,12 +4,16 @@
 //! `docs/design/panel-widgets.md`, Select list.
 
 use super::*;
+use crate::scene_list::ScenePart;
 
 /// The choice list that is open above the canvas, for the focused control.
 /// Its rows are fixed while it is open ([`CanvasModel::list_rows`]), so a
 /// value that moves behind it moves no row under the pointer.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct SelectPopup {
+    /// The line of a Scene list whose curve the list sets, or `None` for a
+    /// control's own list (panel-widgets.md, Scene list).
+    pub(crate) line: Option<usize>,
     /// The highlighted row, counted from the first one the list can show.
     pub(crate) highlight: usize,
     /// The option the control was at when the list opened, which has a row
@@ -24,35 +28,76 @@ pub(crate) struct SelectPopup {
     pub(super) wheel: f32,
 }
 
+/// What an open list shows, whatever it sets.
+#[derive(Clone, Copy)]
+pub(super) struct Choices<'a> {
+    /// The names.
+    pub(super) options: &'a [String],
+    /// The icon of each, or none.
+    pub(super) icons: &'a [kudelma_style::Icon],
+    /// The words beside each from the first, or none.
+    pub(super) notes: &'a [&'static str],
+    /// The one that is chosen.
+    pub(super) chosen: usize,
+}
+
 impl CanvasModel<'_> {
-    /// Screen rectangle of the open list, kept readable at any canvas zoom.
-    pub(crate) fn select_popup_bounds(&self, state: &CanvasInput, bounds: Rect) -> Option<Rect> {
-        let kept = state.focus.popup()?.kept;
-        let (module, widget) = state.focus.control()?;
-        self.select_popup_bounds_for(state, bounds, module, widget, kept)
+    /// What the list of the select `widget` on `module` shows, or the list of
+    /// the curve of `line` on a Scene list.
+    pub(super) fn choices(&self, module: u32, widget: usize, line: Option<usize>) -> Option<Choices<'_>> {
+        if let Some(line) = line {
+            let (value, _) = self.scene_list_of(module, widget)?;
+            let curves = &value.still.curves;
+            return Some(Choices {
+                options: &curves.names,
+                icons: &curves.icons,
+                notes: &curves.notes,
+                chosen: value.curve(line)?,
+            });
+        }
+        let Some(WidgetViewKind::Select {
+            options, icons, words, ..
+        }) = self.widget_kind(module, widget)
+        else {
+            return None;
+        };
+        Some(Choices {
+            options,
+            icons,
+            notes: words.notes,
+            chosen: self.position(module, widget).round().max(0.0) as usize,
+        })
     }
 
-    /// Screen rectangle for the list of the select control `widget` on
-    /// `module`, opened at option `kept`.
+    /// Screen rectangle of the open list, kept readable at any canvas zoom.
+    pub(crate) fn select_popup_bounds(&self, state: &CanvasInput, bounds: Rect) -> Option<Rect> {
+        let popup = state.focus.popup()?;
+        self.select_popup_bounds_for(state, bounds, state.focus.control()?, popup)
+    }
+
+    /// Screen rectangle for the open list `popup` of the control `widget` on
+    /// `module`.
     pub(super) fn select_popup_bounds_for(
         &self,
         state: &CanvasInput,
         bounds: Rect,
-        module: u32,
-        widget: usize,
-        kept: usize,
+        (module, widget): (u32, usize),
+        popup: &SelectPopup,
     ) -> Option<Rect> {
         let tile = self.scene.module(module)?;
         let rect = tile.widget_bounds(widget)?;
-        let WidgetViewKind::Select { name, .. } = &tile.panel.widgets.get(widget)?.kind else {
-            return None;
+        let box_rect = match (&tile.panel.widgets.get(widget)?.kind, popup.line) {
+            (WidgetViewKind::Select { name, .. }, None) => crate::controls::control_box(rect, *name, self.style),
+            // The app scrolls the line into view one step after the list
+            // opens, so until then the list is at the whole widget.
+            (WidgetViewKind::Scenes, Some(line)) => self.scene_curve_rect((module, widget), line).unwrap_or(rect),
+            _ => return None,
         };
-        let count = self.list_rows(module, widget, kept).len();
-        let box_rect = crate::controls::control_box(rect, *name, self.style);
+        let count = self.list_rows(module, widget, popup.kept).len();
         let anchor = state.camera.to_screen(box_rect.position());
         let width = (box_rect.width * state.camera.zoom)
             .max(SELECT_WIDTH_PX)
-            .max(self.noted_width(module, widget))
+            .max(self.noted_width(module, widget, popup.line))
             .min(bounds.width);
         let height = SELECT_ROW_PX * select_rows(bounds.height, count) as f32;
         let x = anchor.x.clamp(0.0, (bounds.width - width).max(0.0));
@@ -69,23 +114,31 @@ impl CanvasModel<'_> {
 
     /// The width the open list needs for its choices and the words beside
     /// them, in screen pixels. 0 for a list without such words.
-    fn noted_width(&self, module: u32, widget: usize) -> f32 {
-        let Some(WidgetViewKind::Select { options, words, .. }) = self.widget_kind(module, widget) else {
+    fn noted_width(&self, module: u32, widget: usize, line: Option<usize>) -> f32 {
+        let Some(shown) = self
+            .choices(module, widget, line)
+            .filter(|shown| !shown.notes.is_empty())
+        else {
             return 0.0;
         };
-        if words.notes.is_empty() {
-            return 0.0;
-        }
         let list = &self.style.canvas.select;
-        let notes = words.notes.iter().map(|note| crate::scene::text_width(note, list.text));
-        (self.note_start(options) + notes.fold(0.0, f32::max) + list.note_gap).ceil()
+        let notes = shown.notes.iter().map(|note| crate::scene::text_width(note, list.text));
+        (self.note_start(&shown) + notes.fold(0.0, f32::max) + list.note_gap).ceil()
     }
 
     /// Where the words beside a choice start, from the list's left edge.
-    pub(super) fn note_start(&self, options: &[String]) -> f32 {
+    pub(super) fn note_start(&self, shown: &Choices<'_>) -> f32 {
         let list = &self.style.canvas.select;
-        let names = options.iter().map(|name| crate::scene::text_width(name, list.text));
-        list.lead + list.mark_column + names.fold(0.0, f32::max) + list.note_gap
+        let names = shown
+            .options
+            .iter()
+            .map(|name| crate::scene::text_width(name, list.text));
+        let icon = if shown.icons.is_empty() {
+            0.0
+        } else {
+            crate::tile_text::list_icon_room(self.style)
+        };
+        list.lead + list.mark_column + icon + names.fold(0.0, f32::max) + list.note_gap
     }
 
     /// Opens a select list at its current value.
@@ -93,10 +146,37 @@ impl CanvasModel<'_> {
         let list = self.app_list(module, widget);
         let kept = self.position(module, widget).round().max(0.0) as usize;
         let rows = self.list_rows(module, widget, kept);
+        self.open_at(
+            state,
+            (module, widget),
+            None,
+            (kept, rows),
+            list.map_or(0, |list| list.generation),
+        );
+    }
+
+    /// Opens the list of the curve of `line` on a Scene list.
+    pub(super) fn open_line_curve(&self, state: &mut CanvasInput, (module, widget): (u32, usize), line: usize) {
+        if let Some(shown) = self.choices(module, widget, Some(line)) {
+            let rows = self.list_rows(module, widget, shown.chosen);
+            self.open_at(state, (module, widget), Some(line), (shown.chosen, rows), 0);
+        }
+    }
+
+    /// Opens a list with these `rows`, at the option `kept`.
+    fn open_at(
+        &self,
+        state: &mut CanvasInput,
+        (module, widget): (u32, usize),
+        line: Option<usize>,
+        (kept, rows): (usize, Vec<usize>),
+        generation: u64,
+    ) {
         let mut popup = SelectPopup {
+            line,
             highlight: rows.iter().position(|&option| option == kept).unwrap_or(0),
             kept,
-            generation: list.map_or(0, |list| list.generation),
+            generation,
             scroll: 0,
             wheel: 0.0,
         };
@@ -128,7 +208,9 @@ impl CanvasModel<'_> {
     /// ([`CanvasModel::list_request`]).
     pub(super) fn list_requested(&self, state: &mut CanvasInput, request: ListRequest, out: &mut Reaction) {
         let (module, widget) = request.control;
-        if request.open {
+        if let Some(line) = request.line.filter(|_| request.open) {
+            self.show_line_curve(state, request.control, line, out);
+        } else if request.open {
             let has_choices = self
                 .select_options(module, widget)
                 .is_some_and(|names| !names.is_empty());
@@ -156,6 +238,11 @@ impl CanvasModel<'_> {
         let Some(&choice) = self.list_rows(module, widget, popup.kept).get(row) else {
             return;
         };
+        if let Some(line) = popup.line {
+            let action = SceneAction::Curve { line, choice };
+            self.emit(out, CanvasEvent::Scenes { module, widget, action });
+            return;
+        }
         match self.app_list(module, widget) {
             Some(_) => out.emit(CanvasEvent::AppListPicked {
                 module,
@@ -184,6 +271,9 @@ impl CanvasModel<'_> {
             Some(WidgetViewKind::Select { options, held, .. }) => {
                 crate::controls::listed_options(options.len(), held, kept)
             }
+            Some(WidgetViewKind::Scenes) => self
+                .scene_list_of(module, widget)
+                .map_or_else(Vec::new, |(value, _)| (0..value.still.curves.names.len()).collect()),
             _ => Vec::new(),
         }
     }
@@ -211,7 +301,7 @@ impl CanvasModel<'_> {
         let (Some(mut popup), Some((module, widget))) = (state.focus.popup().copied(), state.focus.control()) else {
             return false;
         };
-        let Some(options) = self.select_options(module, widget) else {
+        let Some(Choices { options, .. }) = self.choices(module, widget, popup.line) else {
             return false;
         };
         let listed = self.list_rows(module, widget, popup.kept);
@@ -307,7 +397,7 @@ impl CanvasModel<'_> {
         };
         match event {
             Event::Pointer(PointerEvent::Scrolled(delta)) if over && screen.is_some() => {
-                let list = self.select_popup_bounds_for(state, bounds, module, widget, popup.kept);
+                let list = self.select_popup_bounds_for(state, bounds, (module, widget), &popup);
                 if let (Some(list), Some(at)) = (list, screen)
                     && list.contains(at)
                 {
@@ -344,12 +434,22 @@ impl CanvasModel<'_> {
                 let left = *button == PointerButton::Left;
                 // A press on a row is always a pick, even right after the
                 // click that opened the list.
-                if let Some(rect) = self.select_popup_bounds_for(state, bounds, module, widget, popup.kept)
+                if let Some(rect) = self.select_popup_bounds_for(state, bounds, (module, widget), &popup)
                     && rect.contains(screen)
                 {
                     if left {
                         let row = ((screen.y - rect.y) / SELECT_ROW_PX).floor() as usize;
                         self.pick_in_list(out, module, widget, &popup, popup.scroll + row);
+                    }
+                } else if let Some(line) = popup.line {
+                    // A second press on the icon follows the Scene again.
+                    let twice = last_click.is_some_and(|(at, clicked, clicked_widget, _)| {
+                        (clicked, clicked_widget) == (module, widget) && now - at < DOUBLE_CLICK
+                    });
+                    let world = state.camera.to_world(screen);
+                    if left && twice && self.scene_part_at(module, widget, world) == Some(ScenePart::Curve(line)) {
+                        let action = SceneAction::Curve { line, choice: 0 };
+                        self.emit(out, CanvasEvent::Scenes { module, widget, action });
                     }
                 } else if left
                     && self.hit(state, state.camera.to_world(screen)) == (Hit::Widget { module, widget })

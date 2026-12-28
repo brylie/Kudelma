@@ -205,6 +205,24 @@ pub fn split(area: Rect, lanes: usize, above: bool, style: &Style) -> Rows {
     }
 }
 
+/// How far up a line of look `look` is drawn: fills and the zero line first,
+/// then inputs and edges, so the output reads over them, and a threshold
+/// last, so its dashes show over an output's band, as Multiply's B over the
+/// product.
+fn layer(look: PathLook) -> u8 {
+    match look {
+        PathLook::Span | PathLook::Middle => 0,
+        PathLook::Zone | PathLook::Sound(_) => 1,
+        PathLook::Zero => 2,
+        PathLook::Lane(_) => 3,
+        PathLook::Faint(_) | PathLook::Above(_) => 4,
+        PathLook::Edge => 5,
+        PathLook::Bright(_) => 6,
+        PathLook::Threshold | PathLook::SetLevel => 7,
+        PathLook::Now => 8,
+    }
+}
+
 /// The pieces of `trace` in `area`: its lines, edges and thresholds as
 /// segments, and its lane, zones and spans as fills. What it draws at the
 /// Reduced step is the app's choice: the app sends only the output there
@@ -239,23 +257,8 @@ pub fn geometry(
     let t = &style.faces.trace;
     let min_px = style.canvas.trace.min_px;
     let tint = style.roles.modulation_text;
-    // Fills and the zero line first, then inputs and edges, so the output
-    // reads over them, and a threshold last, so its dashes show over an
-    // output's band, as Multiply's B over the product.
-    let order = |look: &PathLook| match look {
-        PathLook::Span | PathLook::Middle => 0,
-        PathLook::Zone => 1,
-        PathLook::Zero => 2,
-        PathLook::Sound(_) => 1,
-        PathLook::Lane(_) => 3,
-        PathLook::Faint(_) | PathLook::Above(_) => 4,
-        PathLook::Edge => 5,
-        PathLook::Bright(_) => 6,
-        PathLook::Threshold | PathLook::SetLevel => 7,
-        PathLook::Now => 8,
-    };
     let mut paths: Vec<_> = trace.paths.iter().collect();
-    paths.sort_by_key(|path| order(&path.look));
+    paths.sort_by_key(|path| layer(path.look));
     for path in paths {
         match path.look {
             PathLook::Lane(signal) => {

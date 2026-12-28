@@ -45,36 +45,7 @@ impl PartialEq for FaceDraw {
                 },
             ) => a == b && ar == br,
             (Self::ChordKeys { words: a, .. }, Self::ChordKeys { words: b, .. }) => a == b,
-            (
-                Self::Body {
-                    glow: ag,
-                    swing: a,
-                    rings: ar,
-                    rattle: at,
-                    moves: am,
-                    hardness: ah,
-                    tones: an,
-                    ..
-                },
-                Self::Body {
-                    glow: bg,
-                    swing: b,
-                    rings: br,
-                    rattle: bt,
-                    moves: bm,
-                    hardness: bh,
-                    tones: bn,
-                    ..
-                },
-            ) => {
-                ag == bg
-                    && a == b
-                    && ar == br
-                    && at == bt
-                    && am == bm
-                    && ah == bh
-                    && an.map(|t| (t.beats, t.hardness)) == bn.map(|t| (t.beats, t.hardness))
-            }
+            (Self::Body { .. }, Self::Body { .. }) => same_body(self, other),
             (Self::Rows(a), Self::Rows(b)) => a == b,
             (Self::Contour(a), Self::Contour(b)) => a.parts == b.parts && a.place == b.place && a.target == b.target,
             (Self::Bar(a), Self::Bar(b)) => a == b,
@@ -179,6 +150,29 @@ fn same_taps(one: &FaceDraw, other: &FaceDraw) -> bool {
             (axis, direct),
             [follows_tempo, beats, signed, choice_place.is_some()],
             sweep.map(|sweep| (sweep.depth, sweep.copies)),
+        )),
+        _ => None,
+    };
+    form(one) == form(other)
+}
+
+/// True for two body draws with one visible form: what glows, swings, rings,
+/// rattles and moves, and how hard and in which tones it is struck.
+fn same_body(one: &FaceDraw, other: &FaceDraw) -> bool {
+    let form = |draw: &FaceDraw| match *draw {
+        FaceDraw::Body {
+            glow,
+            swing,
+            rings,
+            rattle,
+            moves,
+            hardness,
+            tones,
+            ..
+        } => Some((
+            (glow, swing, rings, rattle),
+            (moves, hardness),
+            tones.map(|tones| (tones.beats, tones.hardness)),
         )),
         _ => None,
     };

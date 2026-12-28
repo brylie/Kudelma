@@ -86,7 +86,7 @@ Every colour, text size, spacing, radius, stroke width, and tile metric that the
 | `swatches` | The 8 user colours of FR-CANVAS-07 and the mix that makes their tints | #942 |
 | `type_scale` | The interface's font family (ADR-0098), `small`, `body`, `control`, `heading`, `title`, `switch`, and the line height | #942 |
 | `faces` | Each face kind's size, stroke, and marks | #946, #947 |
-| `icons` | The nine [family icons](#family-icons), the warning and error triangles (`icons.warning`, `icons.error`, [The icons' path data](#family-icons)), the arrow on a drop's outline (`icons.drop_arrow`, [Selection and focus](#selection-and-focus)), the question mark of a module this build does not know (`icons.unknown`, [Module icons](#module-icons)), the inspector's pins (`icons.pin`, `icons.pinned`, [The inspector](#the-inspector)), the Outline's marks (`icons.submenu`, `icons.expanded`, [The sidebar](#the-sidebar)), their colour, stroke, and sizes | #944, #76 |
+| `icons` | The nine [family icons](#family-icons), the warning and error triangles (`icons.warning`, `icons.error`, [The icons' path data](#family-icons)), the four curves of a Scene (`icons.curve_even` and the three after it, [Family icons](#family-icons)), the arrow on a drop's outline (`icons.drop_arrow`, [Selection and focus](#selection-and-focus)), the question mark of a module this build does not know (`icons.unknown`, [Module icons](#module-icons)), the inspector's pins (`icons.pin`, `icons.pinned`, [The inspector](#the-inspector)), the Outline's marks (`icons.submenu`, `icons.expanded`, [The sidebar](#the-sidebar)), their colour, stroke, and sizes | #944, #76 |
 | `picture` | The sizes of the [picture of a patch](patch-library.md#the-picture): its squares, icons, gaps, and lines | ADR-0088 |
 
 **Layout, not look** (navigator, 2026-12-02, #945 build reviews). Every geometry token is read one of two ways, and each way keeps what is drawn and what takes a press together:
@@ -808,6 +808,18 @@ The other icon tokens: `icons.colour` (`#C5CBD3`), `icons.stroke` (1.5, kind Str
 | `icons.warning`, an outline triangle and its mark | `M8 1.75L14.5 13.5H1.5ZM8 6v3.5M8 11.5v.25` | |
 | `icons.error`, the same triangle filled, its mark cut out | `M8 1.75L14.5 13.5H1.5Z` | `M8 1.75L14.5 13.5H1.5ZM7.25 6A.75.75 0 0 1 8.75 6V9.5A.75.75 0 0 1 7.25 9.5ZM7.25 11.5A.75.75 0 0 1 8.75 11.5V11.75A.75.75 0 0 1 7.25 11.75Z` |
 | `icons.drop_arrow`, the filled corner on the outline of a drop's place, pointing in | | `M16 0V16H0Z` |
+
+
+**The curves of a Scene** ([Curves on the tile](scene.md#curves-on-the-tile)). Four more tokens of kind Icon, on the same grid and by the same rules. Time goes right, and the way that is done goes up. Each path is exactly the curve that the controls follow, because a steeper drawing looks like a jump where the sound glides; a test compares the two. They stand before the names in the Scene's Curve list, and alone on the lines of its [Scene list](panel-widgets.md#scene-list). They are not the module's icon: the Scene does the same with each curve, so its header does not change.
+
+| Token | Stroke |
+|---|---|
+| `icons.curve_even` | `M1.5 14.5L14.5 1.5` |
+| `icons.curve_slow_start` | `M1.5 14.5C5.833 14.5 10.167 10.167 14.5 1.5` |
+| `icons.curve_slow_end` | `M1.5 14.5C5.833 5.833 10.167 1.5 14.5 1.5` |
+| `icons.curve_slow_both` | `M1.5 14.5C5.833 14.5 10.167 1.5 14.5 1.5` |
+
+On the warning, the error, and the drop arrow:
 
 - **The error's mark is cut out of its fill,** not drawn over it in another colour. An icon is one coverage image tinted one colour (below), and the triangles sit on the status bar and the inspector, whose fills are the panels', not the tile's, so a mark in a second colour could not be built and would match no background. The fill path holds the triangle and, inside it, the mark's two closed shapes, the same bar and dot that the warning's stroke draws, each 1.5 grid units wide with round ends. **A fill path is filled by the even-odd rule,** so a closed shape inside another is a hole: the mark shows the background through the filled triangle. The stroke path outlines the triangle as the warning's does, so both icons have the same outer edge and round corners. The rule changes nothing for the family icons: the one fill among them, the note's head, is a single shape.
 - **Where they are drawn:** before the word `Warning:` or `Error:` in the status bar, and before a warning's or an error's word in the inspector, at `icons.row` (12 px), the size of a browser row's icon, beside 12 px text.

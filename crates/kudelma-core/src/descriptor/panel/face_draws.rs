@@ -119,41 +119,7 @@ impl ModuleDescriptor {
                     return Err(format!("measures `{output}`: no such output"));
                 }
             }
-            FaceDraw::NumberLine { form } => {
-                if let Some(missing) = form
-                    .inputs()
-                    .into_iter()
-                    .find(|i| !self.inputs.iter().any(|p| p.name == *i))
-                {
-                    return Err(format!("draws input `{missing}`: no such input"));
-                }
-                if !self.outputs.iter().any(|p| p.name == form.output()) {
-                    return Err(format!("draws output `{}`: no such output", form.output()));
-                }
-                if let crate::LineForm::NoteRange(draw) = form {
-                    self.check_note_range(face, draw)?;
-                }
-                if let crate::LineForm::Follow { arriving, heard, .. } = form
-                    && let Some(read) = [arriving, heard].into_iter().find(|r| !face.reads.contains(r))
-                {
-                    return Err(format!(
-                        "draws the display value `{read}`, which its face does not read"
-                    ));
-                }
-                if let crate::LineForm::Pitch(draw) = form
-                    && let Some(slot) = draw
-                        .own_scale
-                        .filter(|slot| !self.data.iter().any(|data| data.name == *slot))
-                {
-                    return Err(format!("draws the scale in `{slot}`: no such data slot"));
-                }
-                if let Some(handle) = face.handles.iter().find(|h| h.across.is_some()) {
-                    return Err(format!(
-                        "handle on `{}`: a number line's handles have one axis",
-                        handle.along
-                    ));
-                }
-            }
+            FaceDraw::NumberLine { form } => self.check_line_draw(face, form)?,
             FaceDraw::Taps { .. } => self.check_taps_draw(face)?,
             FaceDraw::PhaseRing { form } => {
                 if let Some(input) = form.input().filter(|i| !self.inputs.iter().any(|p| p.name == *i)) {
@@ -176,6 +142,45 @@ impl ModuleDescriptor {
                     ));
                 }
             }
+        }
+        Ok(())
+    }
+
+    /// Checks a number line: its form's ports, readings and scale exist, and
+    /// its handles have one axis.
+    fn check_line_draw(&self, face: &FaceSpec, form: crate::LineForm) -> Result<(), String> {
+        if let Some(missing) = form
+            .inputs()
+            .into_iter()
+            .find(|i| !self.inputs.iter().any(|p| p.name == *i))
+        {
+            return Err(format!("draws input `{missing}`: no such input"));
+        }
+        if !self.outputs.iter().any(|p| p.name == form.output()) {
+            return Err(format!("draws output `{}`: no such output", form.output()));
+        }
+        if let crate::LineForm::NoteRange(draw) = form {
+            self.check_note_range(face, draw)?;
+        }
+        if let crate::LineForm::Follow { arriving, heard, .. } = form
+            && let Some(read) = [arriving, heard].into_iter().find(|r| !face.reads.contains(r))
+        {
+            return Err(format!(
+                "draws the display value `{read}`, which its face does not read"
+            ));
+        }
+        if let crate::LineForm::Pitch(draw) = form
+            && let Some(slot) = draw
+                .own_scale
+                .filter(|slot| !self.data.iter().any(|data| data.name == *slot))
+        {
+            return Err(format!("draws the scale in `{slot}`: no such data slot"));
+        }
+        if let Some(handle) = face.handles.iter().find(|h| h.across.is_some()) {
+            return Err(format!(
+                "handle on `{}`: a number line's handles have one axis",
+                handle.along
+            ));
         }
         Ok(())
     }
