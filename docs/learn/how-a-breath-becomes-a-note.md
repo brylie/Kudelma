@@ -53,3 +53,15 @@ Imagine air in the holes moving like a light piston. Air inside the ocarina give
 More open area lets that air move faster. Partly closing a hole lowers the pitch. Moving a finger in and out gives a gentle dip on each turn. Pushing more air through the windway can raise the pitch, without the jump the flute makes.
 
 Listen through the middle of a note too. A steady finger can leave a little movement in the volume as the stream of air catches more or less of the edge. That is different from the hiss of air escaping at the mouth. The [air jet study](../research/2026-12-28-air-jets.md) measures both.
+
+## A cone and a pair of reeds
+
+Imagine a cone so long and narrow that you can play it like a pipe. Its first standing wave fits half a wavelength between the point and the wide end. Cut off the point to put in the reed. The piece you cut away matters. The smaller its share of the whole length, the shorter the pressure pulse can be. A short pulse carries many high harmonics. The widest end and the open finger holes decide how much of each reaches the room.
+
+On an oboe, two blades of cane move towards one another. On a saxophone, one blade moves towards the mouthpiece. Both instruments open out like a cone. Yet rolling an oboe reed between the lips changes how the blades meet. On a saxophone the lower lip can cushion the blade, giving the softer, airier note called **subtone**. Try the same low E twice in the [alto saxophone scene](../../crates/kudelma-lab/scenes/alto-sax.scene).
+
+The bassoon has a curved tube called the **bocal** between its two blades and the main bore. Pull it out a little. You add the same length to every note. An extra centimetre is a bigger share of a short tube than of a long one. The high notes drop more in pitch. The [bassoon scene](../../crates/kudelma-lab/scenes/bassoon.scene) also shows how a short puff through a vent can help a note start in its upper register.
+
+The Armenian duduk also has two blades. Its bore is a cylinder. On a soft low note, nearly all the energy goes into the first harmonic. Cover a hole slowly and you can hear pitches between two keys. In a pair of duduks one player often holds a continuous note, the *dam*, while the other moves around it. Try the [two players](../../crates/kudelma-lab/scenes/duduk.scene) from nine seconds in.
+
+The [reed study](../research/2026-12-28-cones-and-reeds.md) compares their sounds with recordings and gives the sources.

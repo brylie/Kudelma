@@ -113,12 +113,13 @@ These are sketches for [#1474](https://github.com/brylie/Kudelma/issues/1474) in
 |---|---|---|
 | Clarinet and bass clarinet (MT-ACOUS-04) | Iowa, soft and loud C4, loud A4, low D flat, E and F on the bass, and C4 on both | [Clarinets](../research/2026-12-28-clarinets.md) |
 | Flute, piccolo, recorder, pan flute and ocarina (MT-ACOUS-05) | Iowa flute. VCSL recorders and ocarinas. MTG piccolo. Published measurements for piccolo and pan flute. | [Air jets](../research/2026-12-28-air-jets.md) |
+| Oboe, bassoon, four saxophones and duduk (MT-ACOUS-04) | Iowa oboe, bassoon, soprano and alto. VCSL tenor. MTG baritone. A retuned CC0 note and published measurements on duduk. | [Cones and reeds](../research/2026-12-28-cones-and-reeds.md) |
 
 ## Not built
 
 | Family | State | Recordings at hand |
 |---|---|---|
-| Other reeds (MT-ACOUS-04) | Planned | Iowa. VCSL has a tenor saxophone. |
+| Other reeds (MT-ACOUS-04) | Planned | |
 | Shakuhachi (MT-ACOUS-05) | [Awaiting consultation](../research/2026-12-28-air-jets.md) | |
 | Brass (MT-ACOUS-06) | Planned | Iowa |
 | Struck strings (MT-ACOUS-09) | Idea | Pianos in Iowa and VCSL |

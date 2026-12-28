@@ -150,6 +150,13 @@ fn a_player_keeps_one_stream_until_the_next_attack() {
         "pan-flute",
         "recorder",
         "ocarina",
+        "oboe",
+        "bassoon",
+        "soprano-sax",
+        "alto-sax",
+        "tenor-sax",
+        "baritone-sax",
+        "duduk",
     ] {
         let entry = catalogue()[find(id).unwrap()];
         let seed = entry.controls.iter().position(|c| c.id == "seed").unwrap();
@@ -205,11 +212,123 @@ fn a_seed_is_whole_and_a_chord_does_not_depend_on_the_block() {
     assert_eq!(one, play(512));
 }
 
+/// On low C the oboe favours the fifth, near 1.3 kHz. Up at E
+/// the second lies there. Rolling the reed in raises the note.
+#[test]
+fn the_oboe_changes_which_harmonic_it_carries() {
+    check_note("oboe", 261.63);
+    check_note("oboe", 1661.22);
+    bend_and_return("oboe", 440.0, "roll", 100.0, 1.023);
+    for (hz, rank) in [(261.63, 5), (659.26, 2)] {
+        let scene = Scene::of_one_note(find("oboe").unwrap(), hz, 1.0, 1.0);
+        let samples = Player::of_scene(scene, RATE).play(1.0);
+        let levels = tone::harmonics(&samples[24000..], 48000.0, f64::from(hz), 7);
+        assert!(levels[rank - 1] > levels[0] + 8.0, "{levels:?}");
+        assert_eq!(
+            levels[rank - 1],
+            levels.iter().copied().fold(f64::NEG_INFINITY, f64::max)
+        );
+    }
+}
+
+/// Varying the bocal length changes the effective length by the
+/// same amount. Raising the key without the vent can let the octave
+/// below through briefly, but only on the fingerings that need it.
+#[test]
+fn the_bassoon_vents_the_start_of_a_middle_note() {
+    check_note("bassoon", 58.27);
+    check_note("bassoon", 587.33);
+    bend_and_return(
+        "bassoon",
+        392.0,
+        "bocal",
+        15.0,
+        1.0 / (1.0 + 2.0 * 392.0 * 15.0 / 345000.0),
+    );
+    let play = |hz: u32, flick: u32| {
+        let scene = Scene::parse(&format!(
+            "instrument = bassoon\nseconds = 0.6\nflick = {flick}\nnote = 0 0.6 {hz} 1"
+        ))
+        .unwrap();
+        Player::of_scene(scene, RATE).play(0.6)
+    };
+    let lower = |part: &[f32]| {
+        let levels = tone::harmonics(part, 48000.0, 110.0, 6);
+        levels[4] - levels[3]
+    };
+    let closed = play(220, 0);
+    let open = play(220, 75);
+    assert!(lower(&closed[1920..5760]) > -10.0);
+    assert!(lower(&open[1920..5760]) < -30.0);
+    assert!(lower(&closed[14400..]) < -30.0);
+    assert_eq!(play(196, 0), play(196, 75));
+}
+
+/// On a short air column the player can lower the pitch further
+/// before lifting the jaw again.
+#[test]
+fn the_saxophones_can_fall_and_return() {
+    check_note("soprano-sax", 1318.51);
+    check_note("alto-sax", 138.59);
+    check_note("tenor-sax", 261.63);
+    check_note("baritone-sax", 65.41);
+    bend_and_return("tenor-sax", 130.81, "lip", 100.0, 0.969);
+    bend_and_return("tenor-sax", 659.26, "lip", 100.0, 0.859);
+}
+
+/// On the tenor, more breath brings the fundamental back on C4.
+/// The lower lip can take off the edge or the player can hum a
+/// second pitch, without losing the pitch at a moderate growl.
+#[test]
+fn the_tenor_changes_colour_in_the_middle_register() {
+    let play = |velocity: f32, sub: u32, growl: u32| {
+        let scene = Scene::parse(&format!(
+            "instrument = tenor-sax\nseconds = 1\nsubtone = {sub}\ngrowl = {growl}\nnote = 0 1 261.63 {velocity}"
+        ))
+        .unwrap();
+        Player::of_scene(scene, RATE).play(1.0)
+    };
+    let balance = |sound: &[f32]| {
+        let harmonics = tone::harmonics(&sound[12000..36000], 48000.0, 261.63, 2);
+        harmonics[0] - harmonics[1]
+    };
+    let full = play(1.0, 0, 0);
+    assert!(balance(&full) > balance(&play(0.68, 0, 0)) + 5.0);
+    let soft = play(1.0, 100, 0);
+    let energy = |sound: &[f32]| sound[12000..36000].iter().map(|x| x * x).sum::<f32>();
+    assert!(energy(&soft) < energy(&full) * 0.6);
+    let rough = play(1.0, 0, 50);
+    let hz = tone::pitch(&rough[24000..], 48000.0, 70.0, 590.0).unwrap().hz;
+    assert!(tone::cents(hz, 261.63).abs() < 5.0);
+    // The local voice near D3 produces two sidebands around the second.
+    let side = |sound: &[f32]| {
+        let mut spectrum = tone::Spectrum::new(8192);
+        let mut bins = vec![0.0; spectrum.bins()];
+        spectrum.read(&sound[24000..24000 + spectrum.samples()], &mut bins);
+        let at = |hz: f32| (hz * spectrum.samples() as f32 / RATE) as usize;
+        bins[at(365.0)..at(395.0)]
+            .iter()
+            .copied()
+            .fold(f32::NEG_INFINITY, f32::max)
+    };
+    assert!(side(&rough) > side(&full) + 12.0);
+}
+
 /// Passing down through the playing pressure used to start a new note
 /// on release. The player has already shut the reed.
 #[test]
 fn a_closed_reed_stays_quiet_when_the_key_comes_up() {
-    for id in ["reed", "bass-clarinet"] {
+    for id in [
+        "reed",
+        "bass-clarinet",
+        "oboe",
+        "bassoon",
+        "tenor-sax",
+        "soprano-sax",
+        "alto-sax",
+        "baritone-sax",
+        "duduk",
+    ] {
         let scene = Scene::parse(&format!(
             "instrument = {id}\nseconds = 1.5\nbreath = 110\nnote = 0 1 330 1"
         ))
@@ -234,4 +353,35 @@ fn an_overblown_pipe_ends_in_the_upper_register() {
         assert!(levels[multiple - 1] > levels[0] + 12.0, "{id} {levels:?}");
         assert!(sound::peak(&sound[64800..]) < 0.005, "{id}");
     }
+}
+
+/// The long tube favours the third. At the top the second replaces
+/// it. A quiet key leaves almost all the energy at the played pitch.
+#[test]
+fn the_duduk_carries_a_different_harmonic_at_each_end() {
+    check_note("duduk", 185.0);
+    check_note("duduk", 440.0);
+    let above = |hz: f32, velocity: f32| {
+        let mut scene = Scene::of_one_note(find("duduk").unwrap(), hz, 1.0, 1.0);
+        scene.notes[0].velocity = velocity;
+        let sound = Player::of_scene(scene, RATE).play(1.0);
+        let levels = tone::harmonics(&sound[19200..43200], 48000.0, f64::from(hz), 5);
+        [levels[1] - levels[0], levels[2] - levels[0], levels[4] - levels[0]]
+    };
+    let soft = above(220.0, 0.25);
+    let low = above(220.0, 1.0);
+    let high = above(440.0, 1.0);
+    assert!(soft.iter().all(|&level| level < -20.0));
+    assert!(low[1] > low[0] + 12.0 && low[1] < -4.0);
+    assert!(low[2] > soft[2] + 20.0);
+    assert!(high[0] > high[1] + 12.0);
+}
+
+/// A half hole lowers D by one semitone. Widening the reed also
+/// lowers it. Pinching the reed can extend the range by a tone.
+#[test]
+fn the_duduk_bends_with_a_finger_and_the_lips() {
+    bend_and_return("duduk", 293.66, "hole", 50.0, (-1.0_f64 / 12.0).exp2());
+    bend_and_return("duduk", 220.0, "bridle", 90.0, (-48.0_f64 / 1200.0).exp2());
+    bend_and_return("duduk", 440.0, "lip", 200.0, (2.0_f64 / 12.0).exp2());
 }

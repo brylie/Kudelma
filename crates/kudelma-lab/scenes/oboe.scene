@@ -1,0 +1,19 @@
+# A key alone. The blades shake less on a firm middle C.
+instrument = oboe
+seconds = 14
+note = 0.1 1.4 261.63 0.25
+note = 1.8 1.4 261.63 1
+note = 3.6 0.6 440 0.68
+note = 4.4 0.6 523.25 0.68
+note = 5.2 0.6 659.26 0.68
+
+# A little more vibrato settles on high A.
+instrument = oboe
+vibrato = 18
+note = 6.1 2.2 880 0.8
+
+# Move the reed between the lips. The blades open by different amounts.
+instrument = oboe
+lfo = roll 0.43 0.34
+random = gap 1.7 0.15
+note = 8.7 4.9 392 0.76

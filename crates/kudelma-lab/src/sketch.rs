@@ -11,15 +11,20 @@
 //! `at_rate` turns them into the same filter at another rate.
 
 mod air;
+pub mod bassoon;
 pub mod brass;
 mod breath;
+mod cone;
+pub mod duduk;
 pub mod flute;
 mod jet;
+pub mod oboe;
 pub mod ocarina;
 pub mod pan_flute;
 pub mod piccolo;
 pub mod recorder;
 pub mod reed;
+pub mod saxophone;
 mod tube;
 
 use crate::instrument::Play;

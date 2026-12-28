@@ -42,6 +42,16 @@ pub(super) struct Motion {
 }
 
 impl Motion {
+    /// A single resonance with a known phase and amplitude.
+    #[inline]
+    pub fn fundamental(base: f32, strength: f32) -> Self {
+        Self {
+            wave: base * strength,
+            base,
+            strength,
+        }
+    }
+
     /// A straight piccolo lets more of the third through.
     #[inline]
     pub fn third(&self) -> f32 {

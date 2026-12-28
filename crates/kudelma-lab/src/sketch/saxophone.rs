@@ -1,0 +1,301 @@
+//! A single reed on a widening bore. The mouth can release the
+//! reed, draw it in towards the lip, or add a hummed note.
+
+use super::breath::{Breath, PHASE, SUPPLY, TECHNIQUE};
+use super::{air::Band, cone::Cone, per_sample, share};
+use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
+use kudelma_dsp::{filter::flushed, noise::next_white, oscillator::sine, phase::Phasor};
+
+/// Tenor saxophone in B flat, sounding A flat 2 to E5.
+pub const ENTRY: Entry = Entry {
+    id: "tenor-sax",
+    name: "Tenor saxophone",
+    sketch: true,
+    source: "Reed valve, N. H. Fletcher (1999), section 6. Conical reed pressure, J. P. Dalmont, J. Gilbert and J. Kergomard (2000)",
+    struck: false,
+    pitches: &[103.83, 130.81, 164.81, 220.0, 261.63, 329.63, 440.0, 523.25, 659.26],
+    tuned: Tuned::Repeats,
+    controls: &[
+        Control::new("breath", "Pressure", "%", [0.0, 110.0], 54.0),
+        Control::new("opening", "Reed opening", "%", [15.0, 85.0], 50.0),
+        Control::new("lip", "Lower the jaw", "%", [0.0, 100.0], 0.0),
+        Control::new("subtone", "Subtone", "%", [0.0, 100.0], 0.0),
+        Control::new("growl", "Hum into the mouthpiece", "%", [0.0, 100.0], 0.0),
+        Control::new("vibrato", "Jaw vibrato", "cent", [0.0, 35.0], 1.7),
+        TECHNIQUE,
+        SUPPLY,
+        PHASE,
+        crate::instrument::SEED,
+    ],
+    make: |rate| Box::new(Sax::new(rate, Size::Tenor)),
+};
+
+/// Soprano saxophone in B flat, sounding A flat 3 to E6.
+pub const SOPRANO: Entry = Entry {
+    id: "soprano-sax",
+    name: "Soprano saxophone",
+    pitches: &[207.65, 261.63, 329.63, 440.0, 523.25, 659.26, 880.0, 1046.5, 1318.51],
+    make: |rate| Box::new(Sax::new(rate, Size::Soprano)),
+    ..ENTRY
+};
+
+/// Alto saxophone in E flat, sounding D flat 3 to A5.
+pub const ALTO: Entry = Entry {
+    id: "alto-sax",
+    name: "Alto saxophone",
+    pitches: &[138.59, 164.81, 220.0, 261.63, 329.63, 440.0, 523.25, 659.26, 880.0],
+    make: |rate| Box::new(Sax::new(rate, Size::Alto)),
+    ..ENTRY
+};
+
+/// Baritone saxophone in E flat with a low A key, sounding C2 to A4.
+pub const BARITONE: Entry = Entry {
+    id: "baritone-sax",
+    name: "Baritone saxophone",
+    pitches: &[65.41, 82.41, 110.0, 146.83, 196.0, 261.63, 329.63, 392.0, 440.0],
+    make: |rate| Box::new(Sax::new(rate, Size::Baritone)),
+    ..ENTRY
+};
+
+/// Length changes the register boundaries, the resonances around
+/// the bell and the amount of air the mouthpiece lets through.
+#[derive(Clone, Copy)]
+enum Size {
+    Soprano,
+    Alto,
+    Tenor,
+    Baritone,
+}
+
+/// Contributions of the mouthpiece, bore and bell at this pitch.
+#[derive(Clone, Copy, Default)]
+struct Colour {
+    hz: f32,
+    tip: f32,
+    edge: f32,
+    gain: f32,
+    body: f32,
+    bell: f32,
+    direct: f32,
+    bend: f32,
+    air: f32,
+    round: f32,
+    leak: f32,
+    dip: f32,
+}
+
+impl Colour {
+    /// Move the weight between peaks as the air column shortens.
+    /// These are broad fits to the recordings in the conical reed study.
+    fn at(size: Size, hz: f32) -> Self {
+        let low = match size {
+            Size::Soprano => 207.65,
+            Size::Alto => 138.59,
+            Size::Tenor => 103.83,
+            Size::Baritone => 65.41,
+        };
+        let key = hz / low;
+        let upper = ((key - 2.2) * 0.63).clamp(0.0, 1.0);
+        let short = ((key - 4.1) * 0.7).clamp(0.0, 1.0);
+        let long = ((1.56 - key) * 4.0).clamp(0.0, 1.0);
+        // Times for the missing part of the cone and for the edge of
+        // the pulse are in seconds. The modal weights are relative.
+        let mut colour = match size {
+            Size::Soprano => Self {
+                round: (4.5 - 2.0 * (key - 1.0)) * long,
+                tip: 0.00072 * (1.0 - 0.65 * upper) + 0.00009 * long,
+                edge: 0.00043 - 0.00024 * upper,
+                gain: 0.88 - 0.25 * long + 0.78 * upper + 0.68 * short,
+                body: 1.15,
+                bell: 0.19 + 0.11 * short,
+                direct: 0.24,
+                air: 0.149,
+                leak: 0.026,
+                ..Self::default()
+            },
+            Size::Alto => Self {
+                round: 0.6 * long + 1.05 * short,
+                tip: 0.00105 * (1.0 - 0.67 * upper) - 0.0004 * long,
+                edge: 0.00040 - 0.00014 * upper,
+                gain: 1.09 + 0.75 * upper + 0.15 * short + 0.29 * long,
+                body: 0.87,
+                bell: 0.23 + (0.23 * upper + 0.11 * long),
+                direct: 0.45,
+                air: 0.158,
+                leak: 0.043,
+                ..Self::default()
+            },
+            Size::Tenor => {
+                // In the tenor takes, C3 and E4 have a clear fundamental.
+                // Near C4 it gives way to the second except under pressure.
+                let low = (1.0 - (key - 1.25).abs() * 5.0).max(0.0);
+                let middle = (1.0 - (key - 3.13).abs() * 1.14).max(0.0);
+                let dip = (1.0 - (key - 2.52).abs() * 2.2).max(0.0);
+                Self {
+                    round: 1.7 * long + 4.1 * low + 1.7 * middle + 0.86 * short,
+                    tip: 0.00112 * (1.0 - 0.70 * upper) + 0.00024 * middle,
+                    edge: 0.00067 - 0.00038 * upper,
+                    gain: 0.92 + 1.13 * upper - 0.16 * short - 0.70 * middle + 0.29 * dip,
+                    body: 1.13,
+                    bell: 0.105 + 1.08 * short,
+                    direct: 0.20,
+                    air: 0.102,
+                    leak: 0.021,
+                    dip,
+                    ..Self::default()
+                }
+            }
+            Size::Baritone => Self {
+                tip: 0.00057,
+                edge: 0.00032,
+                gain: 1.16 + 0.31 * upper + 0.14 * short,
+                body: 1.10,
+                bell: 0.85 + (0.61 * (1.0 - (key - 1.42).abs() * 2.2).max(0.0) + 0.12 * upper),
+                direct: 0.18,
+                air: 0.141,
+                leak: 0.019,
+                ..Self::default()
+            },
+        };
+        colour.hz = hz;
+        colour.gain = colour.gain * 0.43 / (0.6 + key * 0.38);
+        colour.body *= 1.0 - 0.48 * upper;
+        colour.direct += 0.12 * upper;
+        colour.bend = 0.031 + 0.060 * upper + 0.05 * short;
+        colour
+    }
+}
+
+/// A player can hum a second pitch into the mouthpiece. This changes
+/// the flow through the reed even when the keys stay still.
+struct Sax {
+    size: Size,
+    breath: Breath,
+    cone: Cone,
+    colour: Colour,
+    body: Band,
+    bell: Band,
+    jaw: Phasor,
+    jaw_step: f64,
+    voice: Phasor,
+    voice_step: f64,
+    seed: u32,
+    wind: f32,
+    flow: f32,
+    rise: f32,
+    level: f32,
+}
+
+impl Sax {
+    /// The baritone spends a breath fastest. The player hums near D3.
+    fn new(rate: f32, size: Size) -> Self {
+        let (resonance, quality, peak, flow) = match size {
+            Size::Soprano => (813.0, 2.4, 2280.0, 0.8),
+            Size::Alto => (425.0, 1.2, 1470.0, 1.0),
+            Size::Tenor => (457.0, 2.6, 1510.0, 1.17),
+            Size::Baritone => (266.0, 1.62, 1190.0, 1.31),
+        };
+        Self {
+            size,
+            breath: Breath::with_release(
+                rate,
+                match size {
+                    Size::Soprano => 0.080,
+                    Size::Alto => 0.095,
+                    Size::Tenor => 0.072,
+                    Size::Baritone => 0.096,
+                },
+            ),
+            cone: Cone::new(rate),
+            colour: Colour::default(),
+            body: Band::new(rate, resonance, quality),
+            bell: Band::new(rate, peak, 1.7),
+            jaw: Phasor::new(),
+            jaw_step: Phasor::step_for(5.2, rate),
+            voice: Phasor::new(),
+            voice_step: Phasor::step_for(143.0, rate),
+            seed: 77_145,
+            wind: (rate / 48000.0).sqrt(),
+            flow,
+            rise: per_sample(0.047 * flow, rate),
+            level: 0.0,
+        }
+    }
+}
+
+impl Instrument for Sax {
+    #[inline]
+    fn tick(&mut self, play: &Play<'_>) -> f32 {
+        let [
+            breath,
+            opening,
+            lip,
+            subtone,
+            growl,
+            vibrato,
+            technique,
+            supply,
+            phase,
+            seed,
+        ] = play.settings();
+        if let Some(mix) = self.breath.stream(play, seed) {
+            self.seed = (77_145 ^ mix).max(1);
+        }
+        let opening = share(opening) - 0.50;
+        let sub = share(subtone);
+        self.breath.tick(
+            play,
+            share(breath),
+            self.flow * (1.0 + opening - 0.26 * sub),
+            [technique, supply, phase],
+        );
+        let hz = self.breath.hz;
+        if self.colour.hz != hz {
+            self.colour = Colour::at(self.size, hz);
+        }
+        let c = self.colour;
+        let drift = self.breath.aim(play);
+        let closing = 1.0 + 0.23 * opening;
+        let pressure = self.breath.pressure / closing;
+        let headroom = 1.0 - self.breath.held_pressure / closing;
+        let drive = (pressure - 0.30 + 0.05 * opening).min(headroom * 1.5).min(0.32);
+        let loud = ((pressure - 0.41) * 7.0).clamp(0.0, 1.0);
+        // A shorter air column allows a deeper fall. Small vibrato
+        // excursions use the slope of 2^(cents/1200) at zero.
+        let jaw = sine(self.jaw.tick(self.jaw_step)) * vibrato * (self.breath.age() * 3.5 - 0.43).clamp(0.0, 1.0);
+        let pitch = hz * (1.0 - share(lip) * c.bend - 0.0005776 * jaw + 0.0014 * drift);
+        let tip = c.tip * (1.0 + 0.12 * opening + 0.18 * sub - 0.21 * c.dip * (loud - 0.03));
+        let edge = c.edge * (1.0 - 0.58 * loud + 0.61 * sub - 0.25 * opening);
+        let wave = self.cone.speak(
+            pitch,
+            drive,
+            tip,
+            edge,
+            0.0,
+            c.round + sub * 2.2 + c.dip * (loud * 4.25 - 4.1).max(-1.5),
+        );
+        // Give the hum its own pitch. Bring it in gradually so the
+        // sidebands do not drown the played pitch halfway up the control.
+        let hum = if growl > 0.0 {
+            share(growl).powi(2) * sine(self.voice.tick(self.voice_step * (1.0 + 0.055 * f64::from(drift))))
+        } else {
+            0.0
+        };
+        let reed = wave * (1.0 + 0.31 * hum);
+        let hiss = next_white(&mut self.seed) * self.wind * pressure * (headroom * 8.0).clamp(0.0, 1.0);
+        // The extra air in a subtone comes through the resonances.
+        // Mixing the same noise straight through made it brighter.
+        let wind = hiss * (c.leak + 0.045 * sub);
+        let sound = reed + 1.23 * wind;
+        let body = self.body.tick(sound);
+        let bell = self.bell.tick(reed + 1.82 * wind);
+        let mix = c.body * body
+            + (c.bell + c.dip * 0.16 * loud) * bell * (0.6 + 0.73 * loud) * (1.0 - 0.84 * sub)
+            + c.direct * reed;
+        self.level = flushed(self.level + self.rise * ((pressure * 3.0).min(1.0) - self.level));
+        mix * c.gain * self.level * (1.0 + c.air * drift) * (1.0 - 0.62 * sub)
+    }
+    fn bytes(&self) -> usize {
+        size_of::<Self>()
+    }
+}

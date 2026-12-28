@@ -1,0 +1,21 @@
+# A key alone. Try the long bottom of the tube, then the short end.
+instrument = bassoon
+seconds = 14
+note = 0.1 1.2 65.41 0.68
+note = 1.6 1.2 130.81 0.68
+note = 3.1 0.8 220 0.8
+note = 4.1 0.8 261.63 0.8
+note = 5.1 0.8 587.33 0.8
+
+# Leave the speaker key shut. A little of the lower octave gets
+# into the first part of the same A and C.
+instrument = bassoon
+flick = 0
+note = 6.2 0.8 220 0.8
+note = 7.2 0.8 261.63 0.8
+
+# Move the bocal in and out. Let the lips move at a different rate.
+instrument = bassoon
+lfo = bocal 0.56 0.5
+random = cushion 2.7 0.22
+note = 8.4 5.2 392 0.72

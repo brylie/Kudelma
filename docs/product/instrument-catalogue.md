@@ -125,7 +125,8 @@ Steps D3 and E4 are likely to need recent methods, so they need a check first ([
 ### Reeds (MT-ACOUS-04)
 
 - **Single reed, tube:** E-flat, B-flat, bass, and contrabass clarinet.
-- **Cone:** soprano, alto, tenor, and baritone saxophone; oboe, English horn, bassoon, contrabassoon; duduk, shawm, shehnai, suona, nagaswaram, bombarde, crumhorn, aulos; the chanters and drones of bagpipes.
+- **Double reed, cylinder:** duduk.
+- **Cone:** soprano, alto, tenor, and baritone saxophone; oboe, English horn, bassoon, contrabassoon; shawm, shehnai, suona, nagaswaram, bombarde, crumhorn, aulos; the chanters and drones of bagpipes.
 - **Techniques:** tongued, accented, and soft attacks; legato; staccato and fast repeats; vibrato; bends and falls; flutter tongue, growl, slap tongue; multiphonics; breath and key noise; steady drones.
 
 ### Flutes (MT-ACOUS-05)
