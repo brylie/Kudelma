@@ -94,7 +94,7 @@ pub use face::chord_keys::{
 };
 pub use face::circle::CircleLive;
 pub use face::contour::{CONTOUR_DOTS, ContourLive, ContourPicture};
-pub use face::copies::{CopiesLive, CopyMark, MAX_COPY_MARKS};
+pub use face::copies::{CopiesLive, CopiesPicture, CopyMark, MAX_COPY_MARKS, place as copy_place};
 pub use face::decay::{DecayLive, DecayPicture};
 pub use face::fan::{FanPicture, LEVEL as FAN_LEVEL};
 pub use face::field::{FieldLive, FieldPicture};

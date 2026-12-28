@@ -94,7 +94,12 @@ fn a_copies_strip_stands_beside_one_face() {
         handles: &[],
         reads: &[],
         mode: None,
-        draws: FaceDraw::Copies,
+        draws: FaceDraw::Copies(crate::CopiesDraw {
+            cloud: |_| crate::CopiesCloud::default(),
+            follows: &["gain"],
+            ripples: |_| 0.0,
+            ripples_follow: ["gain", "cutoff"],
+        }),
     };
     let check = |widgets: &'static [Widget]| {
         ModuleDescriptor {

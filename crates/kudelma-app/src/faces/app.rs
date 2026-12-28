@@ -381,7 +381,7 @@ impl crate::App {
                 | FaceDraw::ValueBars(_)
                 | FaceDraw::Parts(_)
                 | FaceDraw::Fan(_)
-                | FaceDraw::Copies
+                | FaceDraw::Copies(_)
                 | FaceDraw::StateSpace(_)
                 | FaceDraw::Splits(_) => false,
             })
@@ -639,7 +639,7 @@ impl crate::App {
                 return Some(line.join(" "));
             }
             // The copies strip is no stop, so it has no line of its own.
-            FaceDraw::Copies => return None,
+            FaceDraw::Copies(_) => return None,
             FaceDraw::Splits(_) => return Some(line.join(" ")),
             // With a cable its words name no Frequency.
             FaceDraw::Split(_) => {

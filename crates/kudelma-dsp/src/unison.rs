@@ -549,23 +549,16 @@ impl Unison {
         let part = self.count - full as f32;
         let level = 1.0 / (full as f32 + part * part).sqrt();
         for (copy, voice) in self.voices.iter_mut().enumerate() {
-            voice.presence = match copy {
-                _ if copy < full => 1.0,
-                _ if copy == full => part,
-                _ => 0.0,
-            };
+            let stand = Stand::of(copy, self.count);
+            voice.presence = stand.level;
             let mut place = 0.0;
             if voice.presence > 0.0 {
-                let stands = offset(copy, full, part);
-                place = stands * settings.stereo;
-                let offset = f64::from(stands);
-                // Alone, the first copy is on the pitch, so its drift goes as
-                // the second copy does.
-                let share = if copy == 0 { (self.count - 1.0).min(1.0) } else { 1.0 };
+                place = stand.offset * settings.stereo;
+                let offset = f64::from(stand.offset);
                 let wander = voice
                     .drift
                     .tick(settings.drift * MOST_DRIFT, settings.drift_speed, self.tick_seconds);
-                voice.cents = offset * settings.detune + wander * f64::from(share);
+                voice.cents = offset * settings.detune + wander * f64::from(stand.drifts);
                 voice.extra = exp2_unrounded(voice.cents / 1200.0) - 1.0;
             }
             let mono = voice.presence * level;
@@ -592,6 +585,41 @@ fn shares(place: f32) -> [f32; 2] {
 #[inline]
 fn word(seed: u32, copy: usize, lane: u64) -> u32 {
     fold_wide(u64::from(seed) << 32 | (copy as u64) << 1 | lane)
+}
+
+/// How one copy stands among the others while nothing drifts: what the engine
+/// plays by, and what a picture of the copies is made from.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Stand {
+    /// Where its pitch is, from -1, the lowest, to 1, the highest, as a share
+    /// of the detune.
+    pub offset: f32,
+    /// How far it is in: 1 when it is full, and 0 when it is not heard.
+    pub level: f32,
+    /// How much of the drift it takes, from 0 to 1. Alone, the first copy is
+    /// on the pitch, so its drift comes in as the second copy does.
+    pub drifts: f32,
+}
+
+impl Stand {
+    /// How copy `copy` stands with `copies` of them playing, from 1 to
+    /// [`MOST_COPIES`].
+    #[inline]
+    #[must_use]
+    pub fn of(copy: usize, copies: f32) -> Self {
+        let full = copies as usize;
+        let part = copies - full as f32;
+        let level = match copy {
+            _ if copy < full => 1.0,
+            _ if copy == full => part,
+            _ => return Self::default(),
+        };
+        Self {
+            offset: offset(copy, full, part),
+            level,
+            drifts: if copy == 0 { (copies - 1.0).min(1.0) } else { 1.0 },
+        }
+    }
 }
 
 /// Where copy `copy` stands between the lowest pitch, -1, and the highest, 1,

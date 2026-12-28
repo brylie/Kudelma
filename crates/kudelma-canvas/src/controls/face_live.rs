@@ -435,7 +435,7 @@ impl PanelValues {
             FacePicture::LevelCurve(_) => self.levels_live.get(&key).map(Newest::Levels),
             FacePicture::Voices(_) => self.voices_live.get(&key).map(Newest::Voices),
             FacePicture::Parts(_) => self.parts_live.get(&key).map(Newest::Parts),
-            FacePicture::Copies => self.copies_live.get(&key).map(Newest::Copies),
+            FacePicture::Copies(_) => self.copies_live.get(&key).map(Newest::Copies),
             FacePicture::Taps(_) => self.taps_live.get(&key).filter(|live| live.shows()).map(Newest::Taps),
             FacePicture::Decay(_) => self.decay_live.get(&key).filter(|live| live.shows()).map(Newest::Decay),
             FacePicture::Circle(_) => self.measured_live.circle.get(&key).map(Newest::Circle),

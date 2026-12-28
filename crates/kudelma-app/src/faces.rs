@@ -99,7 +99,7 @@ pub(crate) fn hover_how(d: &ModuleDescriptor, face: &FaceSpec) -> String {
         } => RESET_COUNTS_HOW.to_string(),
         FaceDraw::Slopes(draw) => slopes::hover_how(d, draw),
         FaceDraw::Waveform(draw) => draw.note.unwrap_or("").to_string(),
-        FaceDraw::Copies => copies::HOVER.to_string(),
+        FaceDraw::Copies(_) => copies::HOVER.to_string(),
         FaceDraw::Decay(_) => decay::HOVER.to_string(),
         FaceDraw::LevelCurve(_) => level_curve::HOVER.to_string(),
         _ => String::new(),
@@ -181,7 +181,7 @@ fn archetype(d: &ModuleDescriptor, face: &FaceSpec, width: u8, values: &[f32]) -
         // fan).
         FaceDraw::Fan(_) => (kudelma_canvas::Archetype::Fan, 1),
         // Its row of numbers is part of its picture.
-        FaceDraw::Copies => (kudelma_canvas::Archetype::Copies, 0),
+        FaceDraw::Copies(_) => (kudelma_canvas::Archetype::Copies, 0),
         // No readout row: the keys draw their own rows for R and the C
         // names, and the chord's notes are the screen reader's line
         // (module-faces.md, The chord keyboard).
@@ -719,7 +719,7 @@ pub(crate) fn value<'c>(
         // how many voices there are.
         FaceDraw::Fan(_) => return fan::value(d, face, node, 1, None),
         FaceDraw::ValueBars(draw) => return value_bars::value(d, face, &draw, &node.params, 1),
-        FaceDraw::Copies => return copies::value(name(d, face, &node.params)),
+        FaceDraw::Copies(draw) => return copies::value(name(d, face, &node.params), &draw, node),
         // With no controller here, the set values' chord, which the
         // panel's live fill replaces (`scene::fill_chord_keys`).
         FaceDraw::ChordKeys { .. } => return chord_keys::set_value(face, node),

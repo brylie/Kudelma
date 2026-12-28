@@ -122,11 +122,11 @@ impl CanvasModel<'_> {
                 .voices(key)
                 .or_else(|| values.voices_live(key.0, key.1))
                 .map(|live| crate::face::voices::marks(layout, picture, live, self.style)),
-            crate::face::FacePicture::Copies => state
+            crate::face::FacePicture::Copies(picture) => state
                 .faces
                 .copies(key)
                 .or_else(|| values.copies_live(key.0, key.1))
-                .map(|live| crate::face::copies::marks(layout, live, self.style)),
+                .map(|live| crate::face::copies::marks(layout, picture, live, self.style)),
             crate::face::FacePicture::Parts(_) => state
                 .faces
                 .parts(key)
@@ -231,7 +231,7 @@ impl CanvasModel<'_> {
             (
                 crate::face::FacePicture::Voices(_)
                 | crate::face::FacePicture::Parts(_)
-                | crate::face::FacePicture::Copies,
+                | crate::face::FacePicture::Copies(_),
                 Some(values),
             ) => {
                 shapes.extend(self.cell_marks(state, (module, widget), layout, &value.picture, values));
@@ -316,7 +316,7 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::LevelCurve(_)
                 | crate::face::FacePicture::Voices(_)
                 | crate::face::FacePicture::Parts(_)
-                | crate::face::FacePicture::Copies
+                | crate::face::FacePicture::Copies(_)
                 | crate::face::FacePicture::Taps(_)
                 | crate::face::FacePicture::Transfer(_)
                 | crate::face::FacePicture::Function(_)

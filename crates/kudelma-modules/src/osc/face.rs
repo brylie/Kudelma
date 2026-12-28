@@ -1,9 +1,11 @@
 //! The Waveform face of the Oscillator (module-faces.md, Waveform): one still
 //! cycle of the chosen wave, with each voice's note as text.
 
+mod cloud;
+
 use kudelma_core::{
-    DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, SlotData, WaveCycle,
-    WaveformDraw, Widget, param_index,
+    CopiesDraw, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, SlotData,
+    WaveCycle, WaveformDraw, Widget, param_index,
 };
 use kudelma_dsp::oscillator::{self, Basic};
 
@@ -74,7 +76,12 @@ static COPIES_STRIP: FaceSpec = FaceSpec {
     handles: &[],
     reads: &[],
     mode: None,
-    draws: FaceDraw::Copies,
+    draws: FaceDraw::Copies(CopiesDraw {
+        cloud: cloud::cloud,
+        follows: &["unison", "detune", "drift"],
+        ripples: cloud::ripples,
+        ripples_follow: ["drift", "drift_speed"],
+    }),
 };
 
 /// The Oscillator's panel: its face across the tile, 4 units high with the

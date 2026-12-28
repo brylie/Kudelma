@@ -1775,7 +1775,7 @@ impl ModuleDescriptor {
     pub fn keeps_width(&self, widget: &Widget) -> bool {
         let strip = widget
             .face_spec()
-            .is_some_and(|face| matches!(face.draws, FaceDraw::Copies));
+            .is_some_and(|face| matches!(face.draws, FaceDraw::Copies(_)));
         widget.is_control() || widget.data_slot().is_some() || strip
     }
 
@@ -2484,7 +2484,7 @@ impl ModuleDescriptor {
         let widgets = self.panel.widgets;
         // The module's own face comes first, so `ModuleDescriptor::face`
         // finds it.
-        let strip = |face: &FaceSpec| matches!(face.draws, FaceDraw::Copies);
+        let strip = |face: &FaceSpec| matches!(face.draws, FaceDraw::Copies(_));
         let mut before = widgets[..index].iter().filter_map(Widget::face_spec);
         if before.any(|earlier| !strip(face) || strip(earlier)) {
             return Err("a panel holds at most one face, and one copies strip after it".to_string());

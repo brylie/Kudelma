@@ -44,7 +44,7 @@ pub use body::{BodyShape, BodyTone, BodyTones, BodyWords};
 pub use chain::{CHAIN_NOTES, ChainState};
 pub use circle::CircleDraw;
 pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
-pub use copies::{CopiesNow, CopyNow, MOST_COPIES_SHOWN};
+pub use copies::{CopiesCloud, CopiesDraw, CopiesNow, CopyNow, MOST_COPIES_SHOWN};
 pub use decay::{DecayDraw, DecayPicture};
 pub use fan::{FanDraw, VoiceFan};
 pub use field::FieldDraw;
@@ -854,7 +854,7 @@ pub enum FaceDraw {
     /// A mark for each copy of the wave the module plays, at its pitch now,
     /// from a read-out of a [`CopiesNow`] (module-faces.md, The copies strip).
     /// The one drawing that may stand beside another face on a panel.
-    Copies,
+    Copies(CopiesDraw),
     /// The input level across and the output level up, with a dot where
     /// the input lands (module-faces.md, The level form).
     Transfer(TransferDraw),
@@ -1169,7 +1169,7 @@ impl FaceDraw {
     /// that the knobs under them do not (module-faces.md, A face as a focus
     /// stop).
     pub const fn takes_focus(&self) -> bool {
-        !matches!(self, Self::LevelCurve(_) | Self::Copies)
+        !matches!(self, Self::LevelCurve(_) | Self::Copies(_))
     }
 
     /// True for a face that stands on its ports' rows, so it has no width
@@ -1206,7 +1206,7 @@ impl FaceDraw {
             | Self::Parts(_)
             | Self::Fan(_)
             | Self::Function(_)
-            | Self::Copies
+            | Self::Copies(_)
             | Self::Waveform(_)
             | Self::TimeTrace(_)
             | Self::Slice(_)
@@ -1249,7 +1249,7 @@ impl FaceSpec {
             | FaceDraw::ValueBars(_)
             | FaceDraw::Parts(_)
             | FaceDraw::Fan(_)
-            | FaceDraw::Copies
+            | FaceDraw::Copies(_)
             | FaceDraw::Transfer(_)
             | FaceDraw::Function(_)
             | FaceDraw::Waveform(_)
@@ -1316,7 +1316,7 @@ impl FaceSpec {
             | FaceDraw::ValueBars(_)
             | FaceDraw::Parts(_)
             | FaceDraw::Fan(_)
-            | FaceDraw::Copies
+            | FaceDraw::Copies(_)
             | FaceDraw::Transfer(_)
             | FaceDraw::Function(_)
             | FaceDraw::Waveform(_)

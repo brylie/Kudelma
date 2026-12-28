@@ -1454,7 +1454,7 @@ impl ControlGeometry {
                         crate::face::draw(&layout, at, (values, &bands), full, style, &mut picture);
                         let key = (module.id, index);
                         images.extend(crate::face::face_image(&layout, key, value, values, style));
-                        meshes.extend(crate::face::decay::mesh(&layout, key, value, style));
+                        meshes.extend(crate::face::face_mesh(&layout, key, value, style));
                     }
                 }
                 if let Some(beyond) = values.get(module.id, index).and_then(|v| v.beyond) {

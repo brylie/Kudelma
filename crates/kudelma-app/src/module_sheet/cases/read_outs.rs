@@ -81,6 +81,22 @@ pub(super) const OSCILLATOR: &[Case] = &[
     .played(),
     Case::of("Unison 8", &[("shape", Choice("Saw")), ("unison", Number(8.0))]).played(),
     Case::of(
+        "Unison 8, with increased contrast",
+        &[("shape", Choice("Saw")), ("unison", Number(8.0))],
+    )
+    .played()
+    .more_contrast(),
+    Case::of(
+        "Unison 7, Drift 0: still bands, no cloud",
+        &[("unison", Number(7.0)), ("drift", Number(0.0))],
+    )
+    .played(),
+    Case::of(
+        "Unison 8, Drift speed 50: no ripples",
+        &[("unison", Number(8.0)), ("drift_speed", Number(50.0))],
+    )
+    .played(),
+    Case::of(
         "Unison 7, Detune 0, Drift 0",
         &[("unison", Number(7.0)), ("detune", Number(0.0)), ("drift", Number(0.0))],
     )

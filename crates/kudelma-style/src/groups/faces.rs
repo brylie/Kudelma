@@ -841,8 +841,8 @@ crate::group! {
 }
 
 crate::group! {
-    /// The copies strip (module-faces.md, The copies strip): a mark for each
-    /// copy of a wave, on an axis of cents.
+    /// The copies strip (module-faces.md, The copies strip): a band of light
+    /// for each copy of a wave, on an axis of cents, over a soft cloud.
     pub struct FaceCopies {
         /// The room between the strip's edge and each end of the axis.
         pad: Spacing,
@@ -850,13 +850,48 @@ crate::group! {
         top: Spacing,
         /// The height of the line at the pitch.
         pitch: Size,
-        /// The height of a full copy's mark, and of the least one.
-        mark: Size,
-        least: Size,
-        /// A mark's width.
-        line: Size,
         /// The height of a tick on the axis.
         tick: Size,
+        /// The height of the cloud.
+        cloud: Size,
+        /// The most light of the cloud: its relative luminance on the well,
+        /// the same for every hue.
+        cloud_light: Ratio,
+        /// The most of a hue the cloud takes to come to that light.
+        cloud_most: Ratio,
+        /// The bars of a band, from the widest and highest to the thinnest:
+        /// their widths, their heights, and the light of each.
+        band_width: [Size; 6],
+        band_height: [Size; 6],
+        band_light: [Ratio; 6],
+        /// How much lighter than the hue of its place a band is.
+        lighter: Ratio,
+        /// The height of a band that is hardly in, as a share of a full one.
+        shortest: Ratio,
+        /// How far the ripples are from their band.
+        ripple_at: [Size; 2],
+        /// The light of each ripple, as a share of a bar's.
+        ripple_light: [Ratio; 2],
+        /// The two bars of a ripple: their widths, their heights, and the
+        /// light of each.
+        ripple_width: [Size; 2],
+        ripple_height: [Size; 2],
+        ripple_bar: Ratio,
+        /// How much lighter than the hue of its place a ripple is.
+        ripple_lighter: Ratio,
+        /// 1 when each copy is a crisp mark and the cloud has an outline, as
+        /// when the system asks for more contrast ([`crate::more_contrast`]),
+        /// and else 0.
+        crisp: Ratio,
+        /// A crisp mark's width, the height of a full copy's, and of the least.
+        line: Size,
+        mark: Size,
+        least: Size,
+        /// The width of the cloud's outline.
+        outline: Stroke,
+        /// The outline's height, and the radius of its corners.
+        outline_height: Size,
+        outline_radius: Radius,
     }
 }
 

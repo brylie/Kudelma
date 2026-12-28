@@ -622,8 +622,8 @@ pub enum FacePicture {
     Parts(parts::PartsPicture),
     /// A voice fan's axis, dots, and words.
     Fan(fan::FanPicture),
-    /// The copies strip's axis; its marks are live.
-    Copies,
+    /// The copies strip's axis and its cloud; its bands are live.
+    Copies(copies::CopiesPicture),
     /// A transfer face's modulated curve; its curve is the face's one
     /// curve.
     Transfer(transfer::TransferPicture),
@@ -1084,7 +1084,7 @@ fn build_moved(
             value_bars::build(layout, drawn, full, style, picture);
         }
         FacePicture::Parts(_) => parts::build(layout, style, shapes),
-        FacePicture::Copies => copies::build(layout, style, shapes),
+        FacePicture::Copies(drawn) => copies::build(layout, drawn, style, picture),
         FacePicture::Fan(drawn) => {
             fan::build(layout, drawn, style, picture);
         }
@@ -1174,6 +1174,17 @@ pub(crate) fn face_image(
         .face_image(key.0, key.1)
         .filter(|_| picture.image && layout.fits)?;
     Some(image::drawn(layout, key, image, picture.signal, style))
+}
+
+/// The mesh of the face at `key`: a decay face's glow, or the cloud of a copies
+/// strip (ADR-0119).
+pub(crate) fn face_mesh(
+    layout: &FaceLayout,
+    key: (u32, usize),
+    value: Option<&FaceValue>,
+    style: &Style,
+) -> Option<mesh::DrawnMesh> {
+    decay::mesh(layout, key, value, style).or_else(|| copies::mesh(layout, key, value, style))
 }
 
 /// Where the well of a face lies. A split picture stands beside a scope, so

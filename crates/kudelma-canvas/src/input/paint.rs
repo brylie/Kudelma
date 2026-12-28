@@ -638,7 +638,7 @@ impl CanvasModel<'_> {
                 }
                 // The cents under a copies strip, and whose copies they are
                 // (module-faces.md, The copies strip).
-                crate::face::FacePicture::Copies => {
+                crate::face::FacePicture::Copies(_) => {
                     self.paint_copies_words(module.voices > 1, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
                 // Each held note's name, inside its part's cell
