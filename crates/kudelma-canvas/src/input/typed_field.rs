@@ -234,7 +234,12 @@ impl CanvasModel<'_> {
         cell: bool,
     ) -> impl Fn(&str) -> Result<(), String> + '_ {
         let cell = cell && self.crossings_of(module, widget).is_none();
+        let name = self.is_scene_list(module, widget);
         move |text| {
+            // Any text is a name of a scene, and none is its letter.
+            if name {
+                return Ok(());
+            }
             if cell && self.grid_bars(module, widget) {
                 return crate::bar_field_value(text).map(|_| ()).map_err(str::to_string);
             }
@@ -259,6 +264,11 @@ impl CanvasModel<'_> {
         (module, widget): (u32, usize),
         (lane, step): (usize, usize),
     ) {
+        if let Some(name) = self.scene_name_shown((module, widget), (lane, step)) {
+            let field = TypedField::opened(name, self.draft_check(module, widget, true));
+            state.focus.open_typing(field.on_cell((lane, step)));
+            return;
+        }
         // A crossing's field takes its level, in its knob's words
         // (panel-widgets.md, Crossing grid, Context menu).
         if let Some((view, _)) = self.crossings_of(module, widget) {
@@ -300,6 +310,7 @@ impl CanvasModel<'_> {
             Some((row, column)) if let Some((view, _)) = self.crossings_of(module, widget) => {
                 self.crossing_rect(module, widget, view.cell(row, column))?
             }
+            Some(cell) if self.is_scene_list(module, widget) => self.scene_cell_rect((module, widget), cell)?,
             Some((lane, step)) => {
                 let (view, origin, _) = self.grid_parts(module, widget)?;
                 view.cell_rect(origin, lane, step)
@@ -412,6 +423,13 @@ impl CanvasModel<'_> {
                 DraftSubmit::Unchanged => {}
                 DraftSubmit::Blocked => state.focus.open_typing(field),
                 DraftSubmit::Commit => match field.cell {
+                    Some((_, scene)) if self.is_scene_list(module, widget) => {
+                        let action = super::SceneAction::Rename {
+                            scene,
+                            name: field.draft.text.trim().to_string(),
+                        };
+                        self.emit(out, CanvasEvent::Scenes { module, widget, action });
+                    }
                     // A crossing's level, which the app reads.
                     Some((row, column)) if let Some((view, _)) = self.crossings_of(module, widget) => {
                         let cell = u16::try_from(view.cell(row, column)).unwrap_or(u16::MAX);

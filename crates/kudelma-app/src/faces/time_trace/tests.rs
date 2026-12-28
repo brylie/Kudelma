@@ -325,3 +325,22 @@ fn clock_to_phase_says_its_gap() {
     assert_eq!(said(gap(0.020_83)), "Gap 20.8 ms.");
     assert_eq!((gap(0.0), gap(-1.0)), (Gap::Stopped, Gap::Measuring));
 }
+
+/// A slope that is small but over the least told from 0 is said with its
+/// sign and its size, and one under it is 0, as it is drawn.
+#[test]
+fn a_small_slope_is_not_said_as_nothing() {
+    let scale = draw(&env::SLOPE).scale;
+    for (value, said) in [
+        (0.002, "0.0020"),
+        (-0.002, "minus 0.0020"),
+        (-0.075, "minus 0.075"),
+        (1.5, "1.50"),
+        (120.0, "120.00"),
+        (0.0004, "0.00"),
+        (0.0, "0.00"),
+    ] {
+        assert_eq!(reading(value, scale), said);
+    }
+    assert_eq!(reading(0.002, TraceScale::Even), "0.00");
+}

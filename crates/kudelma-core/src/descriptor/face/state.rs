@@ -125,6 +125,10 @@ pub struct StateNow {
     /// The place its words name, where that is not the point now: the place
     /// an orbit starts from, not where the orbit is.
     pub named: Option<[f32; 2]>,
+    /// With time across, the seconds at the left and right edges now, where
+    /// they are not those of [`StateTime::across`]: a value that a cable
+    /// moves can need a longer axis than the knobs do.
+    pub across: Option<[f32; 2]>,
 }
 
 /// A picture made from the points of the module's own state
@@ -146,7 +150,8 @@ pub struct StateLive {
 #[derive(Debug, Clone, Copy)]
 pub struct StateTime {
     /// The seconds at the left and right edges, by the module's parameters.
-    /// They take the place of the view's frame across.
+    /// They take the place of the view's frame across. A live picture can
+    /// give its own ([`StateNow::across`]).
     pub across: fn(&[f32]) -> [f32; 2],
     /// True when 0 is now, false when 0 is where the system started.
     pub from_now: bool,

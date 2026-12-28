@@ -550,7 +550,7 @@ fn dot_at_now(paths: &mut Vec<TracePath>, want: &TimeTraceWant, now: &[LineNow],
     let Some(value) = bright.and_then(|line| now[line].value) else {
         return;
     };
-    let point = [1.0, y(value)];
+    let point = [1.0, y(want.scale.of_line(value))];
     // The line ends at its last whole column, so it goes on to the newest
     // value, and the dot is never apart from it.
     if let Some(line) = paths.iter_mut().find(|path| is_bright(path.look)) {

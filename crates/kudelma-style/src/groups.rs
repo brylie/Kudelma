@@ -17,8 +17,8 @@ mod type_scale;
 pub use buttons::{ButtonRole, ButtonState, Buttons};
 pub use canvas::{
     Badge, Bands, Cable, Canvas, CanvasText, ClockMark, Controls, Detail, Far, FocusGlow, FocusShape, Hover, Jack,
-    JoinButton, Knob, Map, ModulationLines, PanelEdit, Ring, RowHover, SelectPopup, Selection, Tile, TraceLines,
-    TypedField,
+    JoinButton, Knob, Map, ModulationLines, PanelEdit, Ring, RowHover, SceneListStyle, SelectPopup, Selection, Tile,
+    TraceLines, TypedField,
 };
 pub use chrome::{
     Bars, Button, Check, Chrome, Dialog, Field, Focus, Hint, Menu, Panels, Radii, Scroll, Select, Shadow, Sidebar,

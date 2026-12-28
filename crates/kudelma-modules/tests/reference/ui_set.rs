@@ -1,7 +1,7 @@
 //! Reference renders of the ui set's modules.
 
 use super::*;
-use kudelma_core::{output, param};
+use kudelma_core::{input, output, param};
 
 #[test]
 fn button() {
@@ -58,4 +58,20 @@ fn keyboard() {
         .check(reference!("keyboard"));
     let gate = render.output(output!(ui::KEYBOARD, "gate"));
     assert!(gate.iter().all(|&v| v == 1.0), "E is held throughout");
+}
+
+/// Reference render for `core.control.scene`: a new Scene has one scene, so
+/// its output rests at the middle of the one step, and a trigger into Next
+/// changes nothing. What several scenes do is in `tests/scene.rs`.
+#[test]
+fn scene() {
+    let render = Harness::new(&ui::SCENE)
+        .seconds(0.02)
+        .input(
+            input!(ui::SCENE, "next"),
+            Signal::from_fn(|frame| f32::from(frame == 480)),
+        )
+        .check(reference!("scene"));
+    let scene = render.output(output!(ui::SCENE, "scene"));
+    assert!(scene.iter().all(|&value| value == 0.5), "the only scene stays");
 }

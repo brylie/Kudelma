@@ -144,6 +144,8 @@ pub(crate) struct PatchSession {
     /// While motion is reduced, each face's range over the last second, by
     /// module, widget, and handle parameter (module-faces.md, The band).
     pub(crate) face_ranges: crate::scene::FaceRanges,
+    /// Where the Scene lists are scrolled, and the copied scene.
+    pub(crate) scene_lists: crate::scene_lists::SceneLists,
     /// What each face of voice cells shows, by module, as the light thread
     /// last woke it (module-faces.md, The voice cells).
     pub(crate) voice_cells: BTreeMap<u32, crate::faces::voice_cells::Shown>,
@@ -245,6 +247,21 @@ pub(crate) struct EngineLink {
     /// The watcher threads that read this engine (`watching.rs`). Dropped
     /// with the engine, which stops them.
     pub(crate) watchers: crate::watching::EngineWatchers,
+}
+
+impl EngineLink {
+    /// The link as a patch starts with it: nothing held, and nothing watched.
+    fn new(stream: stream::Stream, monitor: monitor::Monitor, live: Live, midi: Option<SharedMidi>) -> Self {
+        Self {
+            stream,
+            monitor,
+            live,
+            midi,
+            holding: false,
+            control_seen: None,
+            watchers: crate::watching::EngineWatchers::default(),
+        }
+    }
 }
 
 /// Opening the initial device allows one fallback to its default buffer.
@@ -350,6 +367,7 @@ impl FirstViews {
         scene::update_panel_values(&mut values, controller, hierarchy, &BTreeMap::new());
         let data_widgets = crate::data_widgets::DataWidgets::new(controller, hierarchy);
         data_widgets.fill_pickers(&mut values, controller, hierarchy);
+        crate::scene_lists::fill_still(&mut values, controller, hierarchy);
         Self {
             scene,
             patch_map,
@@ -446,6 +464,7 @@ impl PatchSession {
             chord_lists: crate::chord_lists::ChordLists::default(),
             lights: BTreeMap::new(),
             face_ranges: BTreeMap::new(),
+            scene_lists: crate::scene_lists::SceneLists::default(),
             voice_cells: BTreeMap::new(),
             part_cells: BTreeMap::new(),
             copies: BTreeMap::new(),
@@ -471,8 +490,8 @@ impl PatchSession {
             seen: crate::seen::SeenBy::default(),
             shown_triggers: BTreeSet::new(),
             audio: crate::audio_data::Audio::new(audio_store),
-            engine: EngineLink {
-                stream: stream::Stream::new(
+            engine: EngineLink::new(
+                stream::Stream::new(
                     playing.audio,
                     playing.idle_engine,
                     playing.label,
@@ -480,13 +499,10 @@ impl PatchSession {
                     playback,
                     output_safety,
                 ),
-                monitor: monitor::Monitor::new(telemetry, sample_rate, generation),
-                live: Live::with_activity(rig.store.saved().show_activity),
+                monitor::Monitor::new(telemetry, sample_rate, generation),
+                Live::with_activity(rig.store.saved().show_activity),
                 midi,
-                holding: false,
-                control_seen: None,
-                watchers: crate::watching::EngineWatchers::default(),
-            },
+            ),
         };
         Started {
             session,

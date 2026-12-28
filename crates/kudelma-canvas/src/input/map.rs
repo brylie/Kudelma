@@ -152,14 +152,14 @@ impl Projection {
         self.bend.world(point - self.corner())
     }
 
-    /// The world point under `from` once that has moved by `delta` on the
-    /// map. An axis with no move keeps its own value: where a column holds
-    /// several places of the canvas, the way back finds only their middle.
-    fn moved(&self, from: Point, delta: Vector) -> Point {
-        let to = self.world(self.point(from) + delta);
-        Point::new(
-            if delta.x == 0.0 { from.x } else { to.x },
-            if delta.y == 0.0 { from.y } else { to.y },
+    /// How far the canvas under the map's point `from` travels when that
+    /// moves by `delta`. An axis with no move is exactly 0, so a drag straight
+    /// down never moves the view across.
+    fn travel(&self, from: Point, delta: Vector) -> Vector {
+        let by = self.world(from + delta) - self.world(from);
+        Vector::new(
+            if delta.x == 0.0 { 0.0 } else { by.x },
+            if delta.y == 0.0 { 0.0 } else { by.y },
         )
     }
 
@@ -196,7 +196,8 @@ impl Projection {
     }
 
     /// Where the tile under the pointer is drawn, larger, when its own
-    /// middle is `middle`: around it, and inside the map.
+    /// middle is `middle`: around it, and a little further in at the map's
+    /// edge, so all of it is on the map (rule 46).
     fn pointed(&self, middle: Point) -> Rect {
         let tokens = &DARK.canvas.map;
         let half = tokens.point_tile / 2.0;
@@ -284,10 +285,13 @@ impl CanvasModel<'_> {
                 let delta = point - press.at;
                 press.dragging |= delta.x.abs().max(delta.y.abs()) >= 3.0;
                 if press.dragging && press.proj.rect(press.camera.visible(bounds.size())).contains(press.at) {
-                    // The middle of the view follows the pointer along the
-                    // map's curve, so the rectangle stays under it.
-                    let middle = press.proj.moved(press.camera.visible(bounds.size()).center(), delta);
-                    state.camera.centre(middle, bounds.size());
+                    // The view goes as far on the canvas as the point that
+                    // was taken, so the rectangle stays under the pointer,
+                    // wherever in it the press was.
+                    let by = press.proj.travel(press.at, delta);
+                    state
+                        .camera
+                        .centre(press.camera.visible(bounds.size()).center() + by, bounds.size());
                     self.emit(out, CanvasEvent::Camera(state.camera));
                     out.redraw();
                 }

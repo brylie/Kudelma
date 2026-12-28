@@ -61,7 +61,7 @@ impl Controller {
     }
 
     /// Asks a Scene module for one of its scenes, as a press on its letter
-    /// does. It starts at Change at. To put the letter somewhere without a
+    /// does. It starts when the module says. To put the letter somewhere without a
     /// change, set the module's Scene parameter.
     pub fn ask_scene(&mut self, module: ModuleId, scene: usize) -> Result<(), KudelmaError> {
         let node = self.node(module)?;

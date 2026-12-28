@@ -357,8 +357,10 @@ pub(crate) enum Step {
 pub(crate) struct VoiceWatch {
     /// The module's slot: its first voice, which owns the table's row.
     pub slot: u32,
-    /// The index of its `Voices` display value.
+    /// The index of its first `Voices` display value.
     pub display: u8,
+    /// The index of its second, if it publishes two.
+    pub second: Option<u8>,
     /// The run of `Schedule::voice_slots` that holds its other voices.
     pub others: (u32, u32),
 }
