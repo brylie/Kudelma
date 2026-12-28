@@ -28,10 +28,6 @@ const SIXTY_FOURTHS: f32 = 16.0;
 /// the whole travel gives a round number.
 const PARTS: f32 = 1e4;
 
-/// The greatest start or length that can be typed, in quarter notes. It is far
-/// past the longest loop, and a start is still exact as text.
-const LATEST_TYPED: f32 = 10_000.0;
-
 /// One of the number fields.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Field {
@@ -149,15 +145,22 @@ impl Field {
         })
     }
 
-    /// The least and the greatest value of its travel. A note past the longest
-    /// loop has its own place as the greatest.
+    /// The least and the greatest value of its travel. It is the longest loop,
+    /// and for a note near its end or past it one bar more than the note has.
     fn range(self, phrase: &Phrase, view: &View) -> (f32, f32) {
         match self {
             Self::Loop => (1.0, phrase.most as f32),
             Self::Note => (LOWEST, HIGHEST),
             Self::Start | Self::Length => {
-                let now = self.value(phrase, view).unwrap_or_default();
-                (0.0, now.max(phrase.most as f32 * phrase.bar()))
+                // As the drag found it, so the travel stays while it goes on.
+                let found = match &view.slide {
+                    Some(Slide::Notes { found, .. }) => found,
+                    _ => phrase.notes(),
+                };
+                let note = view.at.and_then(|at| found.get(at));
+                let now = note.map_or(0.0, |note| if self == Self::Start { note.start } else { note.length });
+                let most = (now + phrase.bar()).min(edits::LATEST.max(now));
+                (0.0, most.max(phrase.most as f32 * phrase.bar()))
             }
             Self::Velocity => (0.0, 1.0),
         }
@@ -204,8 +207,8 @@ impl Field {
         let (least, most) = match self {
             Self::Loop => (1.0, phrase.most as f32),
             Self::Note => (LOWEST, HIGHEST),
-            // As a drag and the keys, which stop at no loop's end.
-            Self::Start | Self::Length => (0.0, LATEST_TYPED),
+            // As for a drag and the keys, which stop at no loop's end.
+            Self::Start | Self::Length => (0.0, edits::LATEST),
             Self::Velocity => (0.0, 1.0),
         };
         value.filter(|value| (least..=most).contains(value))

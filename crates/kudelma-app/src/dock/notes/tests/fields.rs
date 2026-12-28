@@ -207,4 +207,34 @@ fn a_start_past_the_longest_loop_can_be_typed() {
     go_to(&mut ui, Field::Start);
     tap(&mut ui, Key::Down, Modifiers::NONE);
     assert_eq!(phrase(&ui), [(0.0, 257.0, 300.0)], "one step back from it");
+    tap(&mut ui, Key::Up, Modifiers::NONE);
+    tap(&mut ui, Key::Up, Modifiers::NONE);
+    assert_eq!(phrase(&ui), [(0.0, 259.0, 300.0)], "and on past where it was");
+    go_to(&mut ui, Field::Length);
+    tap(&mut ui, Key::Up, Modifiers::NONE);
+    assert_eq!(phrase(&ui), [(0.0, 259.0, 301.0)]);
+}
+
+/// Every way to change a note stops at one latest place, but a note that a patch
+/// has later still stays there.
+#[test]
+fn a_drag_and_a_field_have_one_latest_place() {
+    use crate::dock::notes::edits::{LATEST, after, drawn, moved, resized};
+    let all = [0].into();
+    let near = [note(0.0, LATEST - 1.0, 1.0)];
+    assert_eq!(moved(&near, &all, 5.0, 0.0)[0].start, LATEST);
+    assert_eq!(resized(&near, &all, 2.0 * LATEST)[0].length, LATEST);
+    assert_eq!(drawn(0.0, 2.0 * LATEST, 1.0).start, LATEST);
+    assert_eq!(after(Some(&note(0.0, LATEST, 4.0)), 1.0).start, LATEST);
+    let far = [note(0.0, 2.0 * LATEST, 1.0)];
+    assert_eq!(moved(&far, &all, 5.0, 0.0), far);
+    assert_eq!(moved(&far, &all, -5.0, 0.0)[0].start, 2.0 * LATEST - 5.0);
+
+    let mut ui = opened(near.to_vec());
+    type_in(&mut ui, Field::Start, "2501.1.1");
+    assert_eq!(phrase(&ui)[0].1, LATEST);
+    ui.focus(&crate::dock::editor_id());
+    go_to(&mut ui, Field::Start);
+    tap(&mut ui, Key::Up, Modifiers::NONE);
+    assert_eq!(phrase(&ui)[0].1, LATEST);
 }

@@ -956,9 +956,9 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "how fine a time from a field is: the player's data",
     ),
     behaviour(
-        "crates/kudelma-app/src/dock/notes/fields.rs",
-        "LATEST_TYPED",
-        "the greatest start that can be typed, in quarter notes: the player's data",
+        "crates/kudelma-app/src/dock/notes/edits.rs",
+        "LATEST",
+        "the latest that a note can start, in quarter notes: the player's data",
     ),
     behaviour(
         "crates/kudelma-app/src/dock/notes/layout.rs",

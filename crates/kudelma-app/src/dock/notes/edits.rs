@@ -12,6 +12,10 @@ const VELOCITY: f32 = 0.7;
 /// The shortest a note can be made, in quarter notes: a 1/64.
 pub(super) const SHORTEST: f32 = 0.0625;
 
+/// The latest that a note can start, and the longest it can be made, in quarter
+/// notes. It is far past the longest loop, and a start is still exact as text.
+pub(super) const LATEST: f32 = 10_000.0;
+
 /// How much finer a time step is with Shift.
 pub(super) const FINER: f32 = 10.0;
 
@@ -73,8 +77,8 @@ pub(super) fn in_time(notes: &[Note]) -> Vec<usize> {
 pub(super) fn drawn(pitch: f32, start: f32, length: f32) -> Note {
     Note {
         pitch: pitch / SEMITONES,
-        start: start.max(0.0),
-        length: length.max(SHORTEST),
+        start: start.clamp(0.0, LATEST),
+        length: length.clamp(SHORTEST, LATEST),
         velocity: VELOCITY,
         chance: Note::DEFAULT_CHANCE,
     }
@@ -86,7 +90,7 @@ pub(super) fn after(last: Option<&Note>, length: f32) -> Note {
     last.map_or_else(
         || drawn(0.0, 0.0, length),
         |last| Note {
-            start: last.start + last.length,
+            start: (last.start + last.length).min(LATEST.max(last.start)),
             length,
             ..*last
         },
@@ -94,12 +98,14 @@ pub(super) fn after(last: Option<&Note>, length: f32) -> Note {
 }
 
 /// `notes` with the `chosen` ones moved by `time` and by `rows` semitones, all
-/// by the same amount: as far as the first can go back and the highest and the
-/// lowest can go up and down.
+/// by the same amount: as far as the first can go back, the last can go on, and
+/// the highest and the lowest can go up and down.
 pub(super) fn moved(notes: &[Note], chosen: &BTreeSet<usize>, time: f32, rows: f32) -> Vec<Note> {
     let of = || chosen.iter().filter_map(|at| notes.get(*at));
     let first = of().map(|note| note.start).fold(f32::MAX, f32::min);
-    let time = time.max(-first);
+    let last = of().map(|note| note.start).fold(0.0, f32::max);
+    // A note that a patch put later still can stay there.
+    let time = time.min((LATEST - last).max(0.0)).max(-first);
     let low = of().map(|note| note.pitch * SEMITONES).fold(f32::MAX, f32::min);
     let high = of().map(|note| note.pitch * SEMITONES).fold(f32::MIN, f32::max);
     let rows = rows.min((HIGHEST - high).max(0.0)).max((LOWEST - low).min(0.0));
@@ -119,7 +125,9 @@ pub(super) fn moved(notes: &[Note], chosen: &BTreeSet<usize>, time: f32, rows: f
 /// `notes` with the `chosen` ones longer by `by`, or shorter.
 pub(super) fn resized(notes: &[Note], chosen: &BTreeSet<usize>, by: f32) -> Vec<Note> {
     changed(notes, chosen, |note| Note {
-        length: (note.length + by).max(SHORTEST.min(note.length)),
+        length: (note.length + by)
+            .min(LATEST.max(note.length))
+            .max(SHORTEST.min(note.length)),
         ..*note
     })
 }
