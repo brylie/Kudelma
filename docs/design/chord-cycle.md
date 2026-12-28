@@ -121,6 +121,17 @@ The example, in a 12-note tuning. "One by one" is the Chord Sequencer's way, whe
 - **Below the box:** Every, Octave, Voices, and the Gate light, then Voice leading, Drop, and Spread.
 - **Zoomed out,** the names in the cells and the loop go when they are too small to read. The rings and the name of the chord stay.
 
+### Folding the loop away
+
+A long loop is a lot to look at, and a player who knows the rows may not need it.
+
+- **A small triangle** stands before the chord's name, in the line under the loop. It points down while the loop shows, and right while it is folded away. A click on it, or Enter or Space with the focus on it, changes it. It follows the WAI-ARIA Authoring Practices' [disclosure](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/) pattern, and its name is "Loop".
+- **Folded, the tile gets shorter.** The rows, the name of the chord, and "Repeats after 12 chords" stay, so the player still sees what plays and how long the loop is.
+- **Opening it follows the rule for [a tile that grows](free-places.md#a-tile-that-grows),** so it never covers another module.
+- **A new module shows the loop.** *Why:* it is how a player sees what the two rows do.
+- **It is saved with the patch, for each module,** and it is one undo step. *Why a step:* opening the loop can move the tile.
+- **It changes no sound.** Voice leading works out the whole loop either way.
+
 ### Changing the rows
 
 | | Pointer | Keys, inside the rows |
@@ -141,7 +152,7 @@ The example, in a 12-note tuning. "One by one" is the Chord Sequencer's way, whe
 
 ### The scale guide
 
-The keys that open from a root also hold **Guide**: None, or a scale and its root. The root's list stands before the scale's, and is hidden with None. With a scale, dots mark the notes of that scale on the keys. The scales are Major, Minor, Major pentatonic, Minor pentatonic, Dorian, Phrygian, Lydian, Mixolydian, and Locrian.
+The keys that open from a root also hold **Guide**: None, or a scale and its root. The root's list stands before the scale's, and is hidden with None. With a scale, dots mark the notes of that scale on the keys. The scales are Major (Ionian), Minor (Aeolian), Major pentatonic, Minor pentatonic, Dorian, Phrygian, Lydian, Mixolydian, and Locrian.
 
 - **It helps the player choose, and it changes no sound.** Every key can be picked, and a root outside the scale looks like any other.
 - **It is one setting for the module,** saved with the patch. It does not follow the patch's Scale and Tuning module. *Why:* the roots do not follow it either, so a guide that did would suggest that they do.
@@ -172,6 +183,7 @@ The keys that open from a root also hold **Guide**: None, or a scale and its roo
 | Separate small blocks instead? | Not now (Brylie, 2026-12-28). Blocks that each know one list cannot voice the whole loop. |
 | Roots as notes or as steps of a scale? | Notes, with a scale as a guide (Brylie, 2026-12-28). |
 | Does it do drop voicings itself? | Yes (Brylie, 2026-12-28). |
+| One trigger for both rows, or one each? | One. Voice leading needs to know which chord comes next, and two triggers could meet in any order. |
 | The look | The drawing with two rows and the whole loop (Brylie, 2026-12-28). |
 
 ## Acceptance criteria
@@ -188,12 +200,14 @@ The keys that open from a root also hold **Guide**: None, or a scale and its roo
 - [ ] Working out the longest loop allocates nothing and fits the block budget at 64 frames and 48 kHz (test and benchmark).
 - [ ] The output is the same at block sizes 1, 77, and 512 (reference test).
 - [ ] Each row of the table in [Changing the rows](#changing-the-rows) works, by pointer and by keys, as one undo step (tests).
+- [ ] Folding the loop makes the tile shorter and changes no sample of the output. Opening it beside another module covers nothing. Undo restores both the fold and the place (tests).
 - [ ] A Scene changes a quality, and the loop on the tile follows (test).
 - [ ] 8 roots against 7 qualities can be read at 100% and at the zoom a new patch opens at (sheet, looked at).
 
 ## Out of scope
 
 - **Rests, repeats, accents, and chances.** The [Chord Sequencer](p2-modules.md#chord-sequencer-mt-seq-07) and the Gate input cover rests.
+- **A trigger for each row.** A row that should move more slowly repeats its cells: C, C, F, F holds each root for two chords, and voice leading still knows the whole loop.
 - **A third row,** such as inversions or lengths.
 - **Small blocks for the same technique:** a List module, and a Quality input on Chord.
 - **A signal when every pair has played.** The rows just loop.
