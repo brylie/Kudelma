@@ -148,7 +148,7 @@
   "core.seq.lanes": "Tap along with the kick while the bass moves past it. Set [Steps 2] to four to hear the bass line lock to the beat.",
   "core.seq.melody-chain": "Lower [Span] to 12 semitones to keep the melody within an octave. Move [Lowest] to shift the whole range.",
   "core.seq.note-cycle": "Follow the tune over two long bass notes until it starts again. Set [Length] to 1 to hear its first bar alone.",
-  "core.seq.phrases": "Listen for two phrases that take turns, two bars each. The bass notes tell you which one you are in.",
+  "core.seq.phrases": "Listen for two phrases that take turns, two bars each. Set [Length A] to 1 and the second phrase comes in sooner.",
   "core.struct.input": "Follow the plucked melody into the smaller patch on the map. The input passes each note through with its sharp attack intact.",
   "core.struct.output": "Listen for the ringing tail after each pluck. The output carries that whole sound back from the smaller patch.",
   "core.voice.assign": "Let the notes ring into each other, then set [Voices] to one. Listen for the next attack to cut off the previous note.",
