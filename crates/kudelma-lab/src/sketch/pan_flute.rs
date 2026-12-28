@@ -29,13 +29,14 @@ pub const ENTRY: Entry = Entry {
     ],
     tuned: Tuned::Repeats,
     controls: &[
-        Control::new("breath", "Breath", "%", [0.0, 100.0], 54.0),
+        Control::new("breath", "Pressure", "%", [0.0, 100.0], 54.0),
         Control::new("tilt", "Tilt away", "%", [0.0, 100.0], 0.0),
         Control::new("lips", "Lip opening", "%", [0.0, 100.0], 50.0),
         Control::new("puff", "Percussive air", "%", [0.0, 100.0], 12.0),
         TECHNIQUE,
         SUPPLY,
         PHASE,
+        crate::instrument::SEED,
     ],
     make: |rate| Box::new(PanFlute::new(rate)),
 };
@@ -79,7 +80,10 @@ impl PanFlute {
 impl Instrument for PanFlute {
     #[inline]
     fn tick(&mut self, play: &Play<'_>) -> f32 {
-        let [breath, tilt, lips, puff, technique, supply, phase] = play.settings();
+        let [breath, tilt, lips, puff, technique, supply, phase, seed] = play.settings();
+        if let Some(mix) = self.breath.stream(play, seed) {
+            self.seed = (754_263 ^ mix).max(1);
+        }
         let lips = share(lips);
         let puff = share(puff);
         self.breath
@@ -90,7 +94,7 @@ impl Instrument for PanFlute {
         let hz = self.breath.hz * (1.0 - 0.056126 * self.angle + 0.0014 * aim);
         let pressure = self.breath.pressure;
         let high = ((hz - 385.0) / 650.0).clamp(0.0, 1.0);
-        let over = ((pressure - 0.66 - 0.16 * lips - 0.08 * high) * 7.0).clamp(0.0, 1.0);
+        let over = ((self.breath.held_pressure - 0.66 - 0.16 * lips - 0.08 * high) * 7.0).clamp(0.0, 1.0);
 
         let base = sine(self.phase.tick(Phasor::step_for(hz, self.rate)));
         let third = base * (3.0 - 4.0 * base * base);

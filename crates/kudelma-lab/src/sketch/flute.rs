@@ -37,13 +37,14 @@ pub const ENTRY: Entry = Entry {
     ],
     tuned: Tuned::Repeats,
     controls: &[
-        Control::new("breath", "Breath", "%", [0.0, 100.0], 60.0),
+        Control::new("breath", "Pressure", "%", [0.0, 100.0], 60.0),
         Control::new("angle", "Jet angle", "%", [0.0, 100.0], 50.0),
         Control::new("aperture", "Lip opening", "%", [0.0, 100.0], 50.0),
         Control::new("noise", "Breath noise", "%", [0.0, 100.0], 20.0),
         TECHNIQUE,
         SUPPLY,
         PHASE,
+        crate::instrument::SEED,
     ],
     make: |rate| Box::new(Flute::new(rate)),
 };
@@ -84,7 +85,7 @@ impl Flute {
     /// An empty concert flute.
     fn new(rate: f32) -> Self {
         Self {
-            breath: Breath::new(rate),
+            breath: Breath::with_release(rate, 0.10),
             bore: Tube::new(rate),
             seed: 6_478_334,
             focus: 0.0,
@@ -97,13 +98,16 @@ impl Flute {
 impl Instrument for Flute {
     #[inline]
     fn tick(&mut self, play: &Play<'_>) -> f32 {
-        let [breath, angle, aperture, noise, technique, supply, phase] = play.settings();
+        let [breath, angle, aperture, noise, technique, supply, phase, seed] = play.settings();
+        if let Some(mix) = self.breath.stream(play, seed) {
+            self.seed = (6_478_334 ^ mix).max(1);
+        }
         let lips = 0.6 + 0.8 * share(aperture);
         self.breath.tick(play, share(breath), lips, [technique, supply, phase]);
         let hz = self.breath.hz;
         let pressure = self.breath.pressure;
         let strong = ((pressure - 0.49) * 8.0).clamp(0.0, 1.0);
-        let over = ((pressure - 0.73) * 5.5).clamp(0.0, 1.0);
+        let over = ((self.breath.held_pressure - 0.73) * 5.5).clamp(0.0, 1.0);
         let sway = self.breath.aim(play);
         let offset = 0.08 + 0.54 * strong + 0.60 * (share(angle) - 0.5) + 0.025 * sway;
         let flow = 0.65 * pressure * lips;
@@ -118,8 +122,9 @@ impl Instrument for Flute {
         let foot = ((415.0 - hz) / 155.0).clamp(0.0, 1.0);
         let even = strong * 1.60 * (1.0 - upper) + (1.0 - strong) * middle * 0.49 + upper * 0.185;
         let rim = (0.58 * strong * (1.0 - upper) - 0.278 * upper) * (1.0 - over);
+        let fourth_gain = 8.0 * strong * foot * (1.0 - over);
         let sounding = hz * (1.0 + 0.0016 * sway);
-        let sound = self.bore.tick(sounding, |wave| {
+        let sound = self.bore.sing(sounding, |wave| {
             // Two open ends reflect twice in one period. The odd part
             // changes sign at half a period. The octave changes sign
             // in a quarter. The faster jet favours the octave.
@@ -135,10 +140,7 @@ impl Instrument for Flute {
             // Difference of squares a quarter turn apart. A pure
             // fundamental gives its second harmonic with no DC.
             let side = (wave.at(PERIOD / 4) - wave.at(PERIOD * 3 / 4)) * 0.5;
-            let out = mouth
-                + fourth(wave) * 8.0 * strong * foot * (1.0 - over)
-                + edge(wave) * rim
-                + (odd * odd - side * side) * even;
+            let out = mouth + fourth(wave) * fourth_gain + edge(wave) * rim + (odd * odd - side * side) * even;
             (0.62 * back + emitted, out)
         });
 
@@ -147,7 +149,7 @@ impl Instrument for Flute {
             + pressure
             + 0.6 * foot * strong
             + strong * 1.75 * (1.0 - upper)
-            + 14.0 * (pressure - 0.60).max(0.0)
+            + 14.0 * (self.breath.held_pressure - 0.60).max(0.0)
             + 4.0 * (lips - 1.0).max(0.0);
         // In Soft the player finds the edge gradually. The oscillation
         // can begin well before all of it radiates through the hole.

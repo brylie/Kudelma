@@ -56,6 +56,7 @@ pub(super) struct Breath {
     flutter: Phasor,
     drift: Phasor,
     seed: u32,
+    stream: u32,
     from: f32,
     to: f32,
     technique: Tongue,
@@ -64,11 +65,16 @@ pub(super) struct Breath {
     rise: f32,
     soft: f32,
     fall: f32,
+    release: f32,
     glide: f32,
     /// The pitch of the air column, in Hz.
     pub hz: f32,
     /// Pressure at the mouth, in the instrument's own units.
     pub pressure: f32,
+    /// Pressure before the player lets go. A closing reed must
+    /// stay closed as the last air leaves. An overblown pipe can
+    /// fade in its own register without starting the lower one.
+    pub held_pressure: f32,
     /// True for the frame that the player starts a new breath.
     pub turn: bool,
 }
@@ -76,6 +82,12 @@ pub(super) struct Breath {
 impl Breath {
     /// Full lungs, at rest.
     pub fn new(rate: f32) -> Self {
+        Self::with_release(rate, 0.012)
+    }
+
+    /// The player can take longer to ease off at the end of a phrase.
+    /// Keep a tongue stroke or an inhale short enough to allow repeats.
+    pub fn with_release(rate: f32, seconds: f32) -> Self {
         Self {
             step: 1.0 / f64::from(rate),
             elapsed: 0.0,
@@ -84,6 +96,7 @@ impl Breath {
             flutter: Phasor::new(),
             drift: Phasor::new(),
             seed: 126_773,
+            stream: 0,
             from: 0.0,
             to: 0.0,
             technique: Tongue::Tongued,
@@ -92,11 +105,31 @@ impl Breath {
             rise: per_sample(0.003, rate),
             soft: per_sample(0.014, rate),
             fall: per_sample(0.012, rate),
+            release: per_sample(seconds, rate),
             glide: per_sample(0.004, rate),
             hz: 0.0,
             pressure: 0.0,
+            held_pressure: 0.0,
             turn: false,
         }
+    }
+
+    /// Pick one stream per seed and voice, even for notes in unison.
+    /// The first player at the usual seed keeps the original stream.
+    /// On a repeat keep drawing from where the last note left off.
+    #[inline]
+    pub fn stream(&mut self, play: &Play<'_>, seed: f32) -> Option<u32> {
+        if !play.strike {
+            return None;
+        }
+        let key = ((play.voice as u32) << 16) | (seed.round() as u32).saturating_sub(1);
+        if key == self.stream {
+            return None;
+        }
+        self.stream = key;
+        let mix = key.wrapping_mul(2_654_435_761);
+        self.seed = (126_773 ^ mix).max(1);
+        Some(mix)
     }
 
     /// Whether this note began with a soft attack. An instrument can
@@ -160,7 +193,7 @@ impl Breath {
     }
 
     /// Let the mouth respond to the same movement as the pressure.
-    /// The player of each pipe in a chord moves independently of the rest.
+    /// Different notes also vary the path taken by the same player.
     #[inline]
     pub fn aim(&mut self, play: &Play<'_>) -> f32 {
         if play.strike {
@@ -189,7 +222,15 @@ impl Breath {
     // about one percentage point of real time for 64 pan flutes.
     #[inline(always)]
     pub fn tick(&mut self, play: &Play<'_>, pressure: f32, opening: f32, [technique, supply, phase]: [f32; 3]) {
-        let blowing = self.supply(play.gate, opening, supply, phase);
+        // A new key can cut short an automatic inhale. A held key
+        // still needs the full rest. Follow always obeys its leader.
+        if play.strike && self.pause < 0.0 {
+            self.pause = 0.0;
+            self.used.reset();
+        }
+        // The player narrows the effective opening for a gentle note.
+        // Air speed alone makes very little difference to the length.
+        let blowing = self.supply(play.gate, opening * (0.62 + 0.38 * play.velocity), supply, phase);
         let hz = play.hz.max(LOWEST_HZ);
         if self.hz == 0.0 || (play.strike && self.pressure < 0.0001) {
             self.hz = hz;
@@ -220,7 +261,9 @@ impl Breath {
         } else {
             0.0
         };
-        let speed = if target < self.pressure {
+        let speed = if !play.gate && self.technique != Tongue::Staccato {
+            self.release
+        } else if target < self.pressure {
             self.fall
         } else if self.technique == Tongue::Soft {
             self.soft
@@ -230,6 +273,9 @@ impl Breath {
         self.pressure += speed * (target - self.pressure);
         if self.pressure < 1e-12 {
             self.pressure = 0.0;
+        }
+        if blowing && tongue > 0.0 {
+            self.held_pressure = self.pressure;
         }
     }
 }

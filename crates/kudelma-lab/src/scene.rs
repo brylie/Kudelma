@@ -108,6 +108,9 @@ fn value(control: &Control, text: &str) -> Result<f32, String> {
             control.id, control.min, control.max, control.unit
         ));
     }
+    if control.scale == Scale::Integer && number.fract() != 0.0 {
+        return Err(format!("\"{}\" needs a whole number, got {number}", control.id));
+    }
     Ok(number)
 }
 

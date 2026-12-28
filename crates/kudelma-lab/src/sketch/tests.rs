@@ -14,6 +14,7 @@ const RATE: f32 = 48_000.0;
 fn a_gesture_follows_the_note() {
     let mut hand = Gesture::new(RATE);
     let mut play = Play {
+        voice: 0,
         hz: 300.0,
         gate: true,
         strike: true,

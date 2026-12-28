@@ -137,3 +137,101 @@ fn the_flute_does_not_whistle_on_the_way_down() {
         assert!(levels[high..].iter().all(|&x| x < -35.0));
     }
 }
+
+/// Each wind player gets a stream of their own, also in unison.
+/// The seed is a whole number and changes the stream on a new attack.
+#[test]
+fn a_player_keeps_one_stream_until_the_next_attack() {
+    for id in [
+        "reed",
+        "bass-clarinet",
+        "flute",
+        "piccolo",
+        "pan-flute",
+        "recorder",
+        "ocarina",
+    ] {
+        let entry = catalogue()[find(id).unwrap()];
+        let seed = entry.controls.iter().position(|c| c.id == "seed").unwrap();
+        let hz = entry.pitches[entry.pitches.len() / 2];
+        let play = |voice, initial, change| {
+            let mut instrument = (entry.make)(RATE);
+            let mut controls: Vec<_> = entry.controls.iter().map(|c| c.default).collect();
+            controls[seed] = initial;
+            (0..24000)
+                .map(|i| {
+                    if i == 4000 {
+                        controls[seed] = change;
+                    }
+                    instrument.tick(&Play {
+                        voice,
+                        hz,
+                        gate: true,
+                        strike: i == 0 || i == 12000,
+                        velocity: 1.0,
+                        controls: &controls,
+                    })
+                })
+                .collect::<Vec<_>>()
+        };
+        let first = play(0, 1.0, 1.0);
+        let second = play(1, 1.0, 1.0);
+        let changed = play(0, 1.0, 7.0);
+        assert_eq!(first, play(0, 1.0, 1.0), "{id}");
+        assert_ne!(first[..12000], second[..12000], "{id}");
+        assert_eq!(first[..12000], changed[..12000], "{id}");
+        assert_ne!(first[12000..], changed[12000..], "{id}");
+    }
+}
+
+/// A stored seed has an exact value. A chord in unison keeps
+/// the same streams at the three block sizes used in the study.
+#[test]
+fn a_seed_is_whole_and_a_chord_does_not_depend_on_the_block() {
+    let source = "instrument = reed\nseconds = 0.6\nseed = 137\nnote = 0 0.6 261.63 0.5\nnote = 0 0.6 261.63 0.5";
+    assert!(Scene::parse(&source.replace("137", "137.5")).is_err());
+    let scene = Scene::parse(source).unwrap();
+    let play = |block| {
+        let mut player = Player::of_scene(scene.clone(), RATE);
+        let mut sound = vec![0.0; 28800];
+        for part in sound.chunks_mut(block) {
+            player.fill(part);
+        }
+        sound
+    };
+    let one = play(1);
+    assert!(sound::peak(&one) > 0.01);
+    assert_eq!(one, play(77));
+    assert_eq!(one, play(512));
+}
+
+/// Passing down through the playing pressure used to start a new note
+/// on release. The player has already shut the reed.
+#[test]
+fn a_closed_reed_stays_quiet_when_the_key_comes_up() {
+    for id in ["reed", "bass-clarinet"] {
+        let scene = Scene::parse(&format!(
+            "instrument = {id}\nseconds = 1.5\nbreath = 110\nnote = 0 1 330 1"
+        ))
+        .unwrap();
+        let sound = Player::of_scene(scene, RATE).play(1.5);
+        assert!(sound::peak(&sound[36000..]) < 0.001, "{id}");
+    }
+}
+
+/// A key release lets the upper register die away. Reducing the
+/// pressure while holding the same key can still give the lower note.
+#[test]
+fn an_overblown_pipe_ends_in_the_upper_register() {
+    for (id, multiple) in [("flute", 2), ("piccolo", 2), ("recorder", 2), ("pan-flute", 3)] {
+        let scene = Scene::parse(&format!(
+            "instrument = {id}\nseconds = 1.5\nbreath = 100\nnote = 0 1 784 1"
+        ))
+        .unwrap();
+        let sound = Player::of_scene(scene, RATE).play(1.5);
+        let tail = &sound[48000..49440];
+        let levels = tone::harmonics(tail, 48000.0, 784.0, 3);
+        assert!(levels[multiple - 1] > levels[0] + 12.0, "{id} {levels:?}");
+        assert!(sound::peak(&sound[64800..]) < 0.005, "{id}");
+    }
+}

@@ -34,7 +34,7 @@ pub const ENTRY: Entry = Entry {
     ],
     tuned: Tuned::Repeats,
     controls: &[
-        Control::new("breath", "Breath", "%", [0.0, 100.0], 50.0),
+        Control::new("breath", "Pressure", "%", [0.0, 100.0], 50.0),
         Control::new("cover", "Area covered", "%", [0.0, 25.0], 0.0),
         Control::new("rock", "Finger vibrato", "%", [0.0, 6.0], 0.0),
         Control::choice("vessel", "Vessel", &["Standard", "Small"]),
@@ -43,6 +43,7 @@ pub const ENTRY: Entry = Entry {
         TECHNIQUE,
         SUPPLY,
         PHASE,
+        crate::instrument::SEED,
     ],
     make: |rate| Box::new(Ocarina::new(rate)),
 };
@@ -151,7 +152,22 @@ impl Ocarina {
 impl Instrument for Ocarina {
     #[inline]
     fn tick(&mut self, play: &Play<'_>) -> f32 {
-        let [breath, cover, rock, vessel, noise, movement, technique, supply, phase] = play.settings();
+        let [
+            breath,
+            cover,
+            rock,
+            vessel,
+            noise,
+            movement,
+            technique,
+            supply,
+            phase,
+            seed,
+        ] = play.settings();
+        if let Some(mix) = self.breath.stream(play, seed) {
+            self.seed = (738_261 ^ mix).max(1);
+            self.stream.seed = (853_942 ^ mix).max(1);
+        }
         self.small += self.approach * (vessel - self.small);
         self.breath.tick(
             play,

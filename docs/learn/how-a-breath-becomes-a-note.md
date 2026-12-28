@@ -26,7 +26,9 @@ Three times that frequency also fits. In one trip the wave goes through one and 
 
 The tube sets the pitch. The tongue shapes the start of each note. The lungs set the length of the phrase. You can play several notes on one breath. You can also keep one key down long enough to need a second breath.
 
-In the [instrument lab](../dev/commands.md#the-instrument-lab), choose Clarinet and hold a key. Try Breath at 25%, 50% and 110%, then go back to 50%. The reed can start and stop even though the key stays down. Now try the [tongue scene](../../crates/kudelma-lab/scenes/clarinet-tongue.scene). Compare the short dips between the first four notes with the longer gap in the last note.
+In the [instrument lab](../dev/commands.md#the-instrument-lab), choose Clarinet and hold a key. Try Pressure at 25%, 50% and 110%, then go back to 50%. The reed can start and stop even though the key stays down. Now try the [tongue scene](../../crates/kudelma-lab/scenes/clarinet-tongue.scene). Compare the short dips between the first four notes with the longer gap in the last note.
+
+Try the [four players](../../crates/kudelma-lab/scenes/clarinet-players.scene). Two start together on one pitch. Each has a slightly different stream of air. Let the same scene play twice. You get the same two players back. Change the seed to hear a different pair. Near the end of the scene four players hold a chord. The louder one runs out of air first.
 
 The [clarinet study](../research/2026-12-28-clarinets.md) gives the sources and compares the model with recordings.
 

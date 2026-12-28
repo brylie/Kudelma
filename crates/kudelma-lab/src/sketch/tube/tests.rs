@@ -47,3 +47,48 @@ fn the_tube_moves_with_pitch() {
         }
     }
 }
+
+/// A ramp exposes any step lost or repeated on changing grid.
+/// Start with its past in the line. The outgoing value is the one
+/// eight cells ago, advanced by eight. The ear stays two cells behind.
+#[test]
+fn the_clock_keeps_its_delay_across_a_change_of_grid() {
+    let mut tube = Tube::<PERIOD>::new(48000.0);
+    for age in 1..=tube.wave.samples.len() {
+        let index = tube.wave.samples.len() - age;
+        tube.wave.samples[index] = 1.0 - age as f32;
+    }
+    for age in 1..tube.sound.len() {
+        let index = tube.sound.len() - age;
+        tube.sound[index] = -(age as f32);
+    }
+    let mut position = 0.0;
+    for frame in 0..2000 {
+        let hz = 100.0 + 1000_i32.abs_diff(frame) as f32;
+        let heard = tube.sing(hz, |wave| {
+            let next = wave.at(8) + 8.0;
+            (next, next)
+        });
+        position += Phasor::step_for(hz, 48000.0) * PERIOD as f64;
+        assert!((f64::from(heard) - (position - 2.0)).abs() < 0.001, "{frame}");
+        assert!(tube.ahead <= 3);
+    }
+}
+
+/// The high notes fit within a fixed number of mouth calculations
+/// per second. Count actual calls, independent of CPU load.
+#[test]
+fn the_highest_keys_cost_less_than_one_mouth_step_per_sample() {
+    let mut tube = Tube::<PERIOD>::new(48000.0);
+    for hz in [466.16, 1046.5] {
+        let mut steps = 0;
+        for _ in 0..48000 {
+            tube.sing(hz, |_| {
+                steps += 1;
+                (0.0, 0.0)
+            });
+        }
+        let expected = if hz < 500.0 { 32.0 } else { 16.0 };
+        assert!((steps as f32 - expected * hz).abs() < 2.0);
+    }
+}

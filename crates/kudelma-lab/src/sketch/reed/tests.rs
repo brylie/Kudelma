@@ -61,3 +61,20 @@ fn easing_off_brings_back_the_same_note() {
         assert!(tone::cents(pitch.hz, 220.0).abs() < 5.0);
     }
 }
+
+/// The hiss over a low note extends above the highest frequency the
+/// bore clock could carry. The noise control still reaches this band.
+#[test]
+fn the_low_bass_keeps_air_above_the_harmonics() {
+    let with = |noise| {
+        let scene = Scene::parse(&format!(
+            "instrument = bass-clarinet\nseconds = 1.6\nnoise = {noise}\nnote = 0 1.6 82.41 0.9"
+        ))
+        .unwrap();
+        let held = Player::of_scene(scene, 48000.0).play(1.6);
+        let bands = tone::bands(&held[24000..], 48000.0);
+        let high = tone::BANDS.iter().position(|&band| band == 8000.0).unwrap();
+        bands[high]
+    };
+    assert!(with(10) > with(0) + 12.0);
+}

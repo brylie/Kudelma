@@ -5,6 +5,7 @@ use super::*;
 /// A key that stays down after its first sample.
 fn held(velocity: f32) -> Play<'static> {
     Play {
+        voice: 0,
         hz: 220.0,
         gate: true,
         strike: false,
@@ -134,4 +135,64 @@ fn a_technique_belongs_to_a_note() {
         air.tick(&play, 0.5, 1.0, short);
     }
     assert!(air.pressure < 1e-5 && air.used.phase() > used);
+}
+
+/// A fresh key starts at once, even part way through an automatic rest.
+/// The leading phase, on the other hand, keeps a whole section together.
+#[test]
+fn a_new_attack_can_cut_short_only_the_automatic_inhale() {
+    let mut air = Breath::new(8_000.0);
+    let mut play = held(1.0);
+    air.used.set(0.99999);
+    air.pressure = 1.0;
+    air.tick(&play, 1.0, 1.0, [0.0; 3]);
+    assert!(air.turn);
+    for _ in 0..800 {
+        air.tick(&play, 1.0, 1.0, [0.0; 3]);
+    }
+    assert!(air.pressure < 0.001);
+    play.strike = true;
+    air.tick(&play, 1.0, 1.0, [0.0; 3]);
+    assert!(!air.turn && air.pressure > 0.01 && air.used.phase() < 0.001);
+    air.tick(&play, 1.0, 1.0, [0.0, 2.0, 95.0]);
+    assert!(air.turn && !air.blowing);
+}
+
+/// Very slow controls and a controller that sends seven-bit steps
+/// have long flat stretches. Neither breaks a held note into pieces.
+#[test]
+fn the_external_phase_can_pause_and_advance_in_steps() {
+    const RATE: usize = 8000;
+    for block in [1, 77, 512] {
+        let mut air = Breath::new(RATE as f32);
+        let play = held(1.0);
+        let mut turns = 0;
+        let length = RATE * 50;
+        for i in 0..length {
+            let value = (i / block * block * 127 / length) as f32 * (100.0 / 127.0);
+            air.tick(&play, 1.0, 1.0, [0.0, 2.0, value]);
+            turns += usize::from(air.turn);
+            if i > RATE && i < length * 9 / 10 {
+                assert!(air.pressure > 0.95);
+            }
+        }
+        assert_eq!(turns, 1);
+        assert!(air.pressure < 1e-5);
+    }
+}
+
+/// A hard and a gentle note can both speak. Partly closing the air
+/// passage on the gentle one saves more than a quarter of the supply.
+#[test]
+fn playing_gently_saves_air() {
+    let spent = |velocity| {
+        let mut air = Breath::new(8000.0);
+        let play = held(velocity);
+        for _ in 0..24000 {
+            air.tick(&play, 0.5, 1.0, [0.0; 3]);
+        }
+        assert!(air.pressure > 0.39);
+        air.used.phase()
+    };
+    assert!(spent(0.25) < 0.75 * spent(1.0));
 }

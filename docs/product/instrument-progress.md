@@ -112,7 +112,7 @@ These are sketches for [#1474](https://github.com/brylie/Kudelma/issues/1474) in
 | Instrument | Compared with | Study |
 |---|---|---|
 | Clarinet and bass clarinet (MT-ACOUS-04) | Iowa, soft and loud C4, loud A4, low D flat, E and F on the bass, and C4 on both | [Clarinets](../research/2026-12-28-clarinets.md) |
-| Flute, piccolo, recorder, pan flute and ocarina (MT-ACOUS-05) | Iowa flute. VCSL recorders and ocarinas. Published measurements for piccolo and pan flute. | [Air jets](../research/2026-12-28-air-jets.md) |
+| Flute, piccolo, recorder, pan flute and ocarina (MT-ACOUS-05) | Iowa flute. VCSL recorders and ocarinas. MTG piccolo. Published measurements for piccolo and pan flute. | [Air jets](../research/2026-12-28-air-jets.md) |
 
 ## Not built
 

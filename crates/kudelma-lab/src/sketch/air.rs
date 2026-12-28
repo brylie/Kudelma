@@ -5,7 +5,14 @@
 #[cfg(test)]
 mod tests;
 
-use kudelma_dsp::{filter::flushed, oscillator::sine, phase::Phasor};
+use kudelma_dsp::{
+    filter::{
+        flushed,
+        svf::{Coefficients, Svf},
+    },
+    oscillator::sine,
+    phase::Phasor,
+};
 
 /// Amplitude of one self-sustaining resonance.
 #[derive(Default)]
@@ -35,6 +42,20 @@ pub(super) struct Motion {
 }
 
 impl Motion {
+    /// A straight piccolo lets more of the third through.
+    #[inline]
+    pub fn third(&self) -> f32 {
+        self.strength * self.base * (3.0 - 4.0 * self.base * self.base)
+    }
+
+    /// A fourth harmonic, in cosine phase. Cosine of twice the
+    /// angle is one minus twice the squared sine of the angle.
+    #[inline]
+    pub fn fourth(&self) -> f32 {
+        let square = self.base * self.base;
+        self.strength * (1.0 - 8.0 * square * (1.0 - square))
+    }
+
     /// The fifth locked to the first register, by the sine addition law.
     #[inline]
     pub fn fifth(&self) -> f32 {
@@ -76,5 +97,29 @@ impl Registers {
         let strength = self.first.tick(self.speed, low);
         let wave = strength * base + self.second.tick(self.speed, high) * octave;
         Motion { wave, base, strength }
+    }
+}
+
+/// A region that the bore or bell brings out in the radiated sound.
+pub(super) struct Band {
+    filter: Svf,
+    coefficients: Coefficients,
+}
+
+impl Band {
+    /// A fixed resonance at the given frequency and quality factor.
+    pub fn new(rate: f32, hz: f32, q: f32) -> Self {
+        Self {
+            filter: Svf::new(),
+            coefficients: Coefficients::new(hz.min(0.45 * rate), 1.0 / q, rate),
+        }
+    }
+
+    /// Let the filter come to rest when the reed has stopped moving.
+    #[inline]
+    pub fn tick(&mut self, input: f32) -> f32 {
+        let signal = self.filter.tick(input, self.coefficients).band;
+        self.filter.flush();
+        signal
     }
 }

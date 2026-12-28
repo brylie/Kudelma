@@ -57,6 +57,49 @@ An early run with 64 bass voices reached 16.96% of real time. Keeping the last p
 
 At 48 kHz, every semitone at velocities 0.25, 0.3, 0.9 and 1 gave the same samples before and after keeping the step. The three scenes also matched sample for sample in one block and in blocks of 117. The 20 s random runs peaked at 0.65 and 0.72, with no non-finite or limited samples. The other 39 instruments matched the saved report from `main` for tuning, onset, levels, octave bands, random controls and memory. Timings vary with machine load.
 
+## A second pass on breath and the attack
+
+The ocarina comparison suggested two separate questions. How much does a held note move? What comes out between the harmonics? On the lowest clarinet notes, measuring only inside the tube misses air that escapes straight from the reed. At 82 Hz even a clock with 64 steps per period stops carrying information above about 2600 Hz.
+
+Try a second path at the audio sample rate. Filter the air through a band near 2130 Hz. On the bass the short bursts at the reed also excite that band. Round the bursts with a cubic whose slope reaches zero at each end. Let the body fill gradually. If the player aims for a quiet note on a short tube, it can reach that level early. A slow rise on all the bass notes kept even a soft C4 waiting for 130 ms. It now speaks in 80 ms. The rise between the two levels in the earlier table is a different measure. On E2 it went from 120 to 170 ms. On C4 it went from 20 to 40 ms. Both are still shorter than the Iowa rises.
+
+Use the same recordings as above. Exclude the first 410 ms and the last 190 ms of a long note, and at most 30% and 15% respectively on a short one. Stop by 2.84 s. Follow the first harmonic in 80 ms Hann windows every 5 ms, and take the difference between the 95th and fifth percentiles in dB. For the noise estimate, sum energy away from the harmonics in 200 ms windows, leaving 25 Hz either side of each line. This includes room noise and changes of pitch in the take. It cannot isolate the breath.
+
+| Measure | Iowa | First sketch | Second sketch |
+|---|---:|---:|---:|
+| E2, share of all energy from 1 to 2.5 kHz | −6 dB | −22 dB | −10 dB |
+| E2, share from 4 to 16 kHz | −28 dB | −49 dB | −34 dB |
+| E2, energy away from the harmonics relative to the first | −24 dB | −31 dB | −24 dB |
+| E2, change of level | 1.26 dB | 0.53 dB | 0.80 dB |
+
+Over all seven notes the middle span of level has a median of 0.62 dB on the takes and 0.80 dB in the second sketch. The noise estimate has medians of −32 and −31 dB respectively. The agreement on E2 hides some differences. The take has less low noise and more high harmonics. The F2 next to it moves less than the model, 0.28 against 0.83 dB.
+
+### A clock for the high notes
+
+The high keys cost more because the wave returns more often. For 64 copies on the highest key the first grid took 19.55% of real time on clarinet and 20.7% on concert flute. Keep the same grid of distances, but solve the mouth once per pair of cells above 22,800 cells per second and once per four above 41,000. Switch back at 21,400 and 39,000. Fill the missing positions by linear interpolation. Reading the return at the beginning of each group made the tube one cell too long. For a half period of 32 cells that made the note about 53 cents flat. Reading at the end of the group keeps the tuning, including in a slide. A ramp test checks the delay on both crossings.
+
+Repeating the semitone checks gives a worst error of 0.52 cents, a peak of 0.443 and a band difference of 0.36 dB on clarinet. The bass gives 3.06 cents, 0.455 and 1.21 dB. The loud spans are 3.07 and 4.08 dB. From C4 up the latest onset is 95 ms. After a minute of modulation both return within 0.02 cents.
+
+With 64 players all on the highest key, the two clarinets now took 14.0% and 14.4% of real time at 48 kHz. Holding a pitch of 5000 Hz, well outside this range, still took 26.4% on the smaller one.
+
+### When the key comes up
+
+A shut reed should stay silent as the breath dies away. Opening it too soon gave a short new note at the release. Slowing the release made that note louder. Keep the closing pressure from the held note as the flow drops. Test this by releasing the key while the gap is shut. A new attack can open it again.
+
+On the seven normal notes, measure from the last 10 ms window within 6 dB of the strongest to the last within 30 dB. This gives 40 to 50 ms for clarinet and 60 to 90 ms for bass clarinet in the revised sketch.
+
+### Sharing a breath
+
+[Clarinet players](../../crates/kudelma-lab/scenes/clarinet-players.scene) starts with two players on one pitch. Later four enter at different times. A seed and the voice number give each stream of air a repeatable starting point. Changing the seed waits for the next attack. Repeating a note keeps drawing from the same stream. A gentle key spends less air and the bass spends more. A new key can cut short the player's automatic inhale. A leader in Follow keeps control of the rest.
+
+One possible way to follow a leader is to blow only while its phase rises. On a four-second ramp at 48 kHz, holding the phase for 77 samples at a time leaves it rising on 1.30% of frames. A seven-bit controller can give 126 such starts. Reserving the last tenth of the phase for inhaling gave one turn on each ramp and each triangle, at 0.02 and 0.25 Hz, with steps of 1, 77 and 512 samples.
+
+### Letting the controls come to rest
+
+The lab glides a control with a time constant of 10 ms. At 48 kHz a move from 0 to 100 can stop just short of the end. Rounding hides the remaining motion. The lab would still keep working out all controls on every sample.
+
+Jumping straight to the target on the first repeated number affected the response to a moving control, including in the bowed strings. Instead, leave the calculation alone during modulation. When the player has left a setting alone for sixteen time constants, finish the glide on the exact value. At that time the exponential has less than one part in eight million of its starting distance left. Taking away an LFO starts a last glide too. Tests cover a nonzero end, the return to zero and taking the LFO away.
+
 ## Sources
 
 - N. H. Fletcher, [The nonlinear physics of musical instruments](https://doi.org/10.1088/0034-4885/62/5/202), 1999, section 6, equations 6.1 to 6.4. Reed opening, flow and threshold.

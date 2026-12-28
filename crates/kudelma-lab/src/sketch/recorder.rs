@@ -30,13 +30,14 @@ pub const ENTRY: Entry = Entry {
     ],
     tuned: Tuned::Repeats,
     controls: &[
-        Control::new("breath", "Breath", "%", [0.0, 100.0], 51.0),
+        Control::new("breath", "Pressure", "%", [0.0, 100.0], 51.0),
         Control::new("thumb", "Thumb leak", "%", [0.0, 100.0], 0.0),
         Control::new("windway", "Windway height", "%", [0.0, 100.0], 48.0),
         Control::new("chiff", "Tongue hiss", "%", [0.0, 100.0], 28.0),
         TECHNIQUE,
         SUPPLY,
         PHASE,
+        crate::instrument::SEED,
     ],
     make: |rate| Box::new(Recorder::new(rate)),
 };
@@ -68,13 +69,16 @@ impl Recorder {
 impl Instrument for Recorder {
     #[inline]
     fn tick(&mut self, play: &Play<'_>) -> f32 {
-        let [breath, thumb, windway, chiff, technique, supply, phase] = play.settings();
+        let [breath, thumb, windway, chiff, technique, supply, phase, seed] = play.settings();
+        if let Some(mix) = self.breath.stream(play, seed) {
+            self.seed = (138_259 ^ mix).max(1);
+        }
         let height = 0.55 + 0.6 * share(windway);
         self.breath
             .tick(play, share(breath), height, [technique, supply, phase]);
         let hz = self.breath.hz;
         let pressure = self.breath.pressure;
-        let over = ((pressure + 0.40 * share(thumb) - 0.71) * 7.0).clamp(0.0, 1.0);
+        let over = ((self.breath.held_pressure + 0.40 * share(thumb) - 0.71) * 7.0).clamp(0.0, 1.0);
         let aim = self.breath.aim(play);
         let motion = self.bore.tick(hz * (1.0 + 0.0013 * aim), pressure, over);
         // As the player eases off, less of the thin jet meets the edge.

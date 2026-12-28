@@ -1,7 +1,8 @@
 //! A tube in equal steps of travel, after McIntyre, Schumacher and Woodhouse
 //! (1983), sections I and II A. They sample a symmetric reflection at a
-//! fraction of the round trip. We move that clock with the pitch. Only the
-//! sound leaving the tube needs interpolation, never the feedback.
+//! fraction of the round trip. We move that clock with the pitch. The round
+//! trip always takes a whole number of steps. For upper notes, linear
+//! interpolation fills in the shorter distances between taps.
 
 use kudelma_dsp::{interpolate::catmull_rom, phase::Phasor};
 
@@ -57,7 +58,7 @@ impl Wave {
     }
 }
 
-/// The tube and the last four samples sent to the listener.
+/// The tube and a short history of the sound at the outlet.
 pub(super) struct Tube<const CELLS: usize = PERIOD> {
     rate: f32,
     phase: Phasor,
@@ -65,13 +66,17 @@ pub(super) struct Tube<const CELLS: usize = PERIOD> {
     step: f64,
     cell: u32,
     wave: Wave,
-    sound: [f32; 4],
+    // The outlet keeps the four samples the interpolator needs and
+    // up to three more from finishing a group of four.
+    sound: [f32; 8],
+    ahead: u32,
+    stride: usize,
 }
 
 impl<const CELLS: usize> Tube<CELLS> {
     /// An empty tube, heard at `rate` samples per second.
     pub fn new(rate: f32) -> Self {
-        const { assert!(CELLS > 0 && CELLS <= PERIOD) }
+        const { assert!(CELLS.is_multiple_of(8) && CELLS > 0 && CELLS <= PERIOD) }
         Self {
             rate,
             phase: Phasor::new(),
@@ -79,14 +84,45 @@ impl<const CELLS: usize> Tube<CELLS> {
             step: 0.0,
             cell: 0,
             wave: Wave::new(),
-            sound: [0.0; 4],
+            sound: [0.0; 8],
+            ahead: 0,
+            stride: 1,
         }
+    }
+
+    /// Keep a full grid on the lowest notes. At higher pitches
+    /// adjacent cells span less than a sample at 22 kHz. A pair
+    /// or group of four can share the expensive mouth calculation.
+    /// Hysteresis keeps a small pitch drift from changing the grid.
+    #[inline(always)]
+    pub fn sing(&mut self, hz: f32, mouth: impl FnMut(&Wave) -> (f32, f32)) -> f32 {
+        if hz != self.hz {
+            let steps = hz * CELLS as f32;
+            self.stride = if steps >= 41_000.0 || (self.stride == 4 && steps > 39_000.0) {
+                4
+            } else if steps >= 22_800.0 || (self.stride >= 2 && steps > 21_400.0) {
+                2
+            } else {
+                1
+            };
+        }
+        match self.stride {
+            4 => self.sample::<4>(hz, mouth),
+            2 => self.sample::<2>(hz, mouth),
+            _ => self.tick(hz, mouth),
+        }
+    }
+
+    /// Keep a position at every step for the lower notes.
+    #[inline]
+    pub fn tick(&mut self, hz: f32, mouth: impl FnMut(&Wave) -> (f32, f32)) -> f32 {
+        self.sample::<1>(hz, mouth)
     }
 
     /// The mouth returns the outgoing wave and the sound radiated in one
     /// step. The phasor caps the rate below half a cycle per audio sample.
-    #[inline]
-    pub fn tick(&mut self, hz: f32, mut mouth: impl FnMut(&Wave) -> (f32, f32)) -> f32 {
+    #[inline(always)]
+    fn sample<const STRIDE: usize>(&mut self, hz: f32, mut mouth: impl FnMut(&Wave) -> (f32, f32)) -> f32 {
         // A held note can keep the same step for many thousands of samples.
         // Remember the previous cell so we only split the new phase once.
         if hz != self.hz {
@@ -97,14 +133,32 @@ impl<const CELLS: usize> Tube<CELLS> {
         let now = self.phase.phase() * CELLS as f64;
         let cell = now as u32;
         let count = (cell + CELLS as u32 - self.cell) % CELLS as u32;
+        let mut write = self.cell + self.ahead;
+        let end = self.cell + count;
         self.cell = cell;
-        for _ in 0..count {
+        while write < end {
+            // The nearest tap is further back than the skipped cells.
+            // Read the wave as of the end of the group, then fill it in.
+            let start = self.wave.next;
+            self.wave.next = (start + STRIDE - 1) & (self.wave.samples.len() - 1);
             let (out, sound) = mouth(&self.wave);
-            self.wave.push(kudelma_dsp::filter::flushed(out));
-            let [_, b, c, d] = self.sound;
-            self.sound = [b, c, d, sound];
+            let out = kudelma_dsp::filter::flushed(out);
+            self.wave.next = start;
+            let previous = self.wave.at(1);
+            let heard = self.sound[write as usize & 7];
+            for i in 1..STRIDE {
+                let part = i as f32 / STRIDE as f32;
+                self.wave
+                    .push(kudelma_dsp::filter::flushed(previous + (out - previous) * part));
+                self.sound[(write as usize + i) & 7] = heard + (sound - heard) * part;
+            }
+            write += STRIDE as u32;
+            self.wave.push(out);
+            self.sound[write as usize & 7] = sound;
         }
-        let [a, b, c, d] = self.sound;
-        catmull_rom(a, b, c, d, (now - f64::from(cell)) as f32)
+        self.ahead = write - end;
+        // Keep the delay to the ear the same through a change in stride.
+        let at = |age: usize| self.sound[(cell as usize).wrapping_sub(age) & 7];
+        catmull_rom(at(3), at(2), at(1), at(0), (now - f64::from(cell)) as f32)
     }
 }

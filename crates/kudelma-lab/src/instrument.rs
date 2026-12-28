@@ -9,6 +9,8 @@ use serde::Serialize;
 pub enum Scale {
     /// In equal steps.
     Linear,
+    /// A whole number with no glide between settings.
+    Integer,
     /// In equal ratios, for a value that spans decades. The range is above 0.
     Ratio,
     /// One of the named choices: the value is the choice's place in the list.
@@ -78,13 +80,13 @@ impl Control {
         }
     }
 
-    /// `value` within the range, and a whole number for a choice.
+    /// `value` within the range, and a whole number for a stepped control.
     #[must_use]
     pub fn hold(&self, value: f32) -> f32 {
         let value = if value.is_finite() { value } else { self.default };
         let value = value.clamp(self.min, self.max);
         match self.scale {
-            Scale::Choice(_) => value.round(),
+            Scale::Integer | Scale::Choice(_) => value.round(),
             Scale::Linear | Scale::Ratio => value,
         }
     }
@@ -94,7 +96,7 @@ impl Control {
     pub fn moved(&self, value: f32, share: f32) -> f32 {
         self.hold(match self.scale {
             Scale::Ratio => value * (self.max / self.min).powf(share),
-            Scale::Linear | Scale::Choice(_) => value + (self.max - self.min) * share,
+            Scale::Linear | Scale::Integer | Scale::Choice(_) => value + (self.max - self.min) * share,
         })
     }
 
@@ -105,9 +107,18 @@ impl Control {
     }
 }
 
+/// A stored seed for independent streams. It takes effect on an
+/// attack, so sliding through the intervening numbers would be wrong.
+pub(crate) const SEED: Control = Control {
+    scale: Scale::Integer,
+    ..Control::new("seed", "Seed on the next note", "", [1.0, 65_535.0], 1.0)
+};
+
 /// What an instrument is told at each sample.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Play<'a> {
+    /// A stable number for this voice, starting at zero.
+    pub voice: usize,
     /// The pitch of the note, in hertz.
     pub hz: f32,
     /// Whether the note is held.
