@@ -74,8 +74,10 @@ fn notes_draw_at_the_note_lengths() {
     assert!((x - 1.0 / 3.0).abs() < 1e-5, "{x}");
 }
 
-/// The dot stands at the level the module plays: `place` through a rise, a
-/// held top, and a fall, read on the drawn shape, is the output.
+/// The dot stands at the level the module plays, through a rise, a held top,
+/// and a fall. The top and the fall lie on the drawn shape. The rise starts
+/// from 0 and not from the input, so it lies under the shape, and its place
+/// is how much of its time is gone.
 #[test]
 fn the_dot_stands_at_the_level_that_plays() {
     let rate = 1_000.0;
@@ -106,7 +108,7 @@ fn the_dot_stands_at_the_level_that_plays() {
             &mut [&mut out, &mut rising, &mut end],
             &[],
         );
-        let mut shown = [0.0; 3];
+        let mut shown = [0.0; 4];
         module.displays(&mut shown);
         assert_eq!(shown[2], target);
         let Some([_, y]) = shape.dot(&axis, shown[1]) else {
@@ -115,11 +117,14 @@ fn the_dot_stands_at_the_level_that_plays() {
             assert!((out[0] - target).abs() < 1e-5);
             continue;
         };
-        // This first rise starts from 0, not from the input, so only the
-        // top and the fall lie on the drawn line.
+        assert_eq!(shown[3], out[0], "frame {frame}");
+        let drawn = target + (1.0 - target) * y;
         if shown[1] >= 8.0 {
-            let level = target + (1.0 - target) * y;
-            assert!((level - out[0]).abs() < 2e-3, "frame {frame}: {level}, {}", out[0]);
+            assert!((drawn - out[0]).abs() < 2e-3, "frame {frame}: {drawn}, {}", out[0]);
+        } else {
+            let gone = (frame + 1) as f32 / 100.0;
+            assert!((shown[1] - 7.0 - gone).abs() < 2e-3, "frame {frame}: {}", shown[1]);
+            assert!(out[0] <= drawn, "frame {frame}: {drawn}, {}", out[0]);
         }
     }
 }

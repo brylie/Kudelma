@@ -36,7 +36,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply. Gate
 - **An input that is not finite** holds the slope and the gates where they are. A slope too large for `f32` holds at the largest finite value ([ADR-0037](../adr/0037-finite-inputs-hold-at-the-largest-finite-value.md)), and Smoothing then brings it back, as from any other step.
 - **Face:** a [time trace](module-faces.md#the-time-trace) of the last 2 seconds of the slope. Above the middle the input rises, and below it falls. The scale is logarithmic both ways, from 0.001 at the middle to 100 per second at each end, as the Threshold knob is.
   - **In** has a row of its own above, as its height is a value and the plot's a speed.
-  - **Threshold** is a dashed line above the middle and its mirror below, with the band between them filled faintly: there the input counts as still.
+  - **Threshold** is a dashed line above the middle and its mirror below, with the band between them filled faintly. A gate opens past the lines. Inside the band the input counts as still, except that an open gate stays open until the slope falls below half of Threshold.
   - **Rising, Falling, and Still** are three named lanes, of which one is always lit. A gate that is high stays high down to half of Threshold, so its lane ends a little after the line enters the band.
   - The description: "Slope over the last 2 seconds. In above it. Rising, Falling and Still under it. Threshold 0.10 /s. In 0.50, Slope 1.20. Rising high, rose 2 times in the last 2 seconds." and so on for the other gates.
 

@@ -431,19 +431,24 @@ impl CanvasModel<'_> {
             }
             let full = step == Detail::Full;
             for widget in 0..module.panel.widgets.len() {
-                let Some((_, layout, value)) = self.face_parts(module.id, widget).filter(|(_, layout, _)| layout.fits)
+                let Some((face, layout, value)) =
+                    self.face_parts(module.id, widget).filter(|(_, layout, _)| layout.fits)
                 else {
                     continue;
                 };
                 if !layout.fits {
                     continue;
                 }
-                let live = self.live_marks(state, (module.id, widget), &layout, value, full);
+                let mut live = self.live_marks(state, (module.id, widget), &layout, value, full);
+                live.extend(self.singing_mark(state, (module.id, widget), (face, &layout, value), full));
                 if !full {
                     overlay.shapes.extend(live);
                     continue;
                 }
                 let has_focus = focused == Some((module.id, widget));
+                let moved = self
+                    .values
+                    .is_some_and(|values| !values.live_curves(module.id, widget).is_empty());
                 // As in the picture, the first output's curve on top.
                 for (index, curve) in value.curves.iter().enumerate().rev() {
                     let on_row = ports
@@ -455,7 +460,7 @@ impl CanvasModel<'_> {
                     if !value.picture.is_swept() && (on_row || (has_focus && handles_sit_here)) {
                         overlay
                             .shapes
-                            .extend(crate::face::emphasis(&layout, value, curve, self.style));
+                            .extend(crate::face::emphasis(&layout, value, curve, moved, self.style));
                     }
                 }
                 // What happens now goes over the thicker curve too, as it
@@ -824,6 +829,13 @@ impl CanvasModel<'_> {
         self.face_marks(state, &mut overlay);
         self.corner_marks(state, &mut overlay);
         if let Some((module, widget)) = self.ringed_control(state)
+            && self.is_scene_list(module, widget)
+        {
+            // One ring, on the part that has the keys.
+            overlay
+                .shapes
+                .extend(self.scene_list_focus(state, (module, widget), px));
+        } else if let Some((module, widget)) = self.ringed_control(state)
             && let Some(m) = self.scene.module(module)
             && let (Some(rect), Some(view)) = (m.widget_bounds(widget), m.panel.widgets.get(widget))
         {
@@ -847,26 +859,7 @@ impl CanvasModel<'_> {
             overlay
                 .shapes
                 .push(marks::ring(ring, radius, p.chrome.focus.width * px, p.roles.focus));
-            // Inside a range, the picked part is filled in the focus blue
-            // and ringed in the text colour, the ring twice as wide while it
-            // is grabbed (visual-system.md, Marks on controls, the picked
-            // part's row).
-            if let (WidgetViewKind::Range { .. }, Some(inside)) = (&view.kind, state.focus.range_part()) {
-                let at = |part| self.part_position(m.id, widget, part);
-                let ends = [at(ControlPart::Main), at(ControlPart::Second)];
-                let part = range_part(&view.kind, rect, inside.part, ends, self.style);
-                let width = p.canvas.part_focus_ring_width * px * if inside.grab.is_some() { 2.0 } else { 1.0 };
-                let radius = part.width.min(part.height) * 0.5;
-                overlay
-                    .shapes
-                    .push(Shape::new(part, radius, p.canvas.part_focus, Color::TRANSPARENT, 0.0));
-                overlay.shapes.push(marks::ring(
-                    part.expand(width),
-                    radius + width,
-                    width,
-                    p.canvas.part_focus_ring,
-                ));
-            }
+            self.range_part_marks(state, (module, widget), rect, px, &mut overlay);
             overlay.shapes.extend(self.case_ring(state, (module, widget), rect, px));
             // The focused key: a ring inset inside it, against its fill,
             // and a bar in the focus colour on the tile under it. At the
@@ -1229,6 +1222,44 @@ impl CanvasModel<'_> {
             p.canvas.row_hover.radius,
             width.min(outline.height * 0.5),
             p.surfaces.control_edge,
+        ));
+    }
+}
+
+impl CanvasModel<'_> {
+    /// Inside a range, the picked part is filled in the focus blue and ringed
+    /// in the text colour, the ring twice as wide while it is grabbed
+    /// (visual-system.md, Marks on controls, the picked part's row).
+    fn range_part_marks(
+        &self,
+        state: &CanvasInput,
+        (module, widget): (u32, usize),
+        rect: Rect,
+        px: f32,
+        overlay: &mut Overlay,
+    ) {
+        let kind = self
+            .scene
+            .module(module)
+            .and_then(|m| m.panel.widgets.get(widget))
+            .map(|w| &w.kind);
+        let (Some(kind @ WidgetViewKind::Range { .. }), Some(inside)) = (kind, state.focus.range_part()) else {
+            return;
+        };
+        let canvas = &self.style.canvas;
+        let at = |part| self.part_position(module, widget, part);
+        let ends = [at(ControlPart::Main), at(ControlPart::Second)];
+        let part = range_part(kind, rect, inside.part, ends, self.style);
+        let width = canvas.part_focus_ring_width * px * if inside.grab.is_some() { 2.0 } else { 1.0 };
+        let radius = part.width.min(part.height) * 0.5;
+        overlay
+            .shapes
+            .push(Shape::new(part, radius, canvas.part_focus, Color::TRANSPARENT, 0.0));
+        overlay.shapes.push(marks::ring(
+            part.expand(width),
+            radius + width,
+            width,
+            canvas.part_focus_ring,
         ));
     }
 }

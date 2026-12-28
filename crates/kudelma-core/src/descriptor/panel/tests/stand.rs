@@ -11,6 +11,7 @@ fn at_one(_: &[f32], _: &crate::ResponseContext<'_>, _: Option<usize>) -> Option
 /// What the test's curve draws, with a handle that stands for `time`.
 const STANDS: FaceDraw = FaceDraw::ResponseCurve {
     responses: &["low"],
+    shapes: &[],
     magnitude: flat,
     axis: crate::ResponseAxis::Level([-48.0, 24.0]),
     every_response: false,

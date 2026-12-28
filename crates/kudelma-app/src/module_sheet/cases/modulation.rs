@@ -16,6 +16,12 @@ pub(super) const FUNCTION_GENERATOR: &[Case] = &[
         &[("loop", Choice("On")), ("rise", Number(0.1))],
     )
     .holding("in", -0.5),
+    // The first rise starts from 0, so its dot is under the line.
+    Case::of(
+        "In held at 0.5, a rise from 0",
+        &[("loop", Choice("On")), ("rise", Number(1.0)), ("fall", Number(1.0))],
+    )
+    .holding("in", 0.5),
     Case::of("In held at 0.5, Curve 0.6", &[("curve", Number(0.6))]).holding("in", 0.5),
     Case::of(
         "Notes, 1/4 up and 1/2 down",

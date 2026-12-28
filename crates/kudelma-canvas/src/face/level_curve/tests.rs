@@ -16,7 +16,6 @@ fn layout() -> FaceLayout {
         handles: Vec::new(),
         readout_rows: 0,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         bars_below: 0,
         name: String::new(),
@@ -28,6 +27,7 @@ fn layout() -> FaceLayout {
 fn value() -> FaceValue {
     FaceValue {
         curves: vec![FaceCurve {
+            hue: None,
             name: String::new(),
             output: 0,
             points: half(),

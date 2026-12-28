@@ -11,6 +11,19 @@ use kudelma_core::{ContourPart, FaceDraw, FaceSpec, MAX_VOICE_VALUES, ModuleDesc
 /// any face's own reads.
 pub(crate) const VOICE_READS: usize = 1000;
 
+/// The first read index of the second value of each voice, for a face whose
+/// module publishes two: voice `n` (from 0) is read `SECOND_READS + n`.
+pub(crate) const SECOND_READS: usize = VOICE_READS + MAX_VOICE_VALUES + 1;
+
+/// The second display a face reads from each voice, for a module that
+/// publishes two: the height of a contour's dot.
+pub(crate) fn second_reads(face: &FaceSpec, d: &ModuleDescriptor) -> Option<usize> {
+    let FaceDraw::Contour(draw) = face.draws else {
+        return None;
+    };
+    d.display_index(draw.height?)
+}
+
 /// The display a face reads from each voice, when the module publishes it
 /// for each voice: a contour's `place`, a waveform's note, or a level
 /// curve's level.
@@ -50,6 +63,10 @@ pub(crate) fn live_points(draw: kudelma_core::ContourDraw, set: &[f32], live: &[
     if same { Vec::new() } else { placed(b, ends) }
 }
 
+/// The levels an axis tells apart: an input that moves by less builds no
+/// picture again.
+const LEVEL_STEP: f32 = 0.01;
+
 /// How the shape's heights, 0 where it starts and ends and 1 at its top, lie
 /// up the plot. For most contours they are the plot's own; one that falls to
 /// an input stands on that input's level, on an axis that holds 0, 1, and
@@ -77,9 +94,22 @@ impl Levels {
         }
     }
 
+    /// The same with room for a voice that plays at `level`. For a level
+    /// past an end, that end goes on to the next whole number, and not to the
+    /// level itself, so it does not move while the voice does.
+    fn holding(mut self, level: f32) -> Self {
+        if level < self.axis[0] - LEVEL_STEP {
+            self.axis[0] = level.floor();
+        }
+        if level > self.axis[1] + LEVEL_STEP {
+            self.axis[1] = level.ceil();
+        }
+        self
+    }
+
     /// The levels face `widget` of module `id` draws at now: from its target
     /// display's newest reading, or from 0 before one and for a contour with
-    /// no target.
+    /// no target. The axis holds every voice that plays.
     pub(crate) fn now(
         (id, widget): (ModuleId, usize),
         face: &FaceSpec,
@@ -90,11 +120,12 @@ impl Levels {
             FaceDraw::Contour(draw) => draw.target,
             _ => None,
         };
-        Self::from(
-            target
-                .and_then(|name| place(id, widget, face, d, name, readings))
-                .unwrap_or(0.0),
-        )
+        let rest = target.and_then(|name| place(id, widget, face, d, name, readings));
+        let voices = voices((id, widget), face, d, readings).1;
+        let playing = voices.iter().filter(|voice| voice.place >= 1.0);
+        playing
+            .filter_map(|voice| voice.level)
+            .fold(Self::from(rest.unwrap_or(0.0)), Self::holding)
     }
 
     /// Where `level` stands up the plot, from 0 to 1.
@@ -177,6 +208,13 @@ pub(crate) fn value(
             ));
         }
     }
+    for index in draw.says.iter().filter_map(|name| d.param_index(name)) {
+        if d.is_shown(index, params) {
+            let spec = &d.params[index];
+            let words = super::value_words(spec, params[index]);
+            said.push(format!("{} {words}", spec.label.to_lowercase()));
+        }
+    }
     // What a rise and a fall does at its top and at its end.
     if draw.target.is_some() && contour.has_plateau() {
         said.push("holds at the top".to_string());
@@ -235,6 +273,7 @@ pub(crate) fn value(
         handles,
         yields,
         curves: vec![FaceCurve {
+            hue: None,
             name: String::new(),
             output: 0,
             points,
@@ -284,39 +323,22 @@ pub(crate) fn live(
     let contour = (draw.contour)(&node.params);
     let axis = contour.axis(held.unwrap_or_else(|| contour.seconds()));
     let levels = Levels::now((id, widget), face, node.descriptor, readings);
-    let read = |index: usize| {
-        readings
-            .reads
-            .get(&(id.0, widget, index))
-            .copied()
-            .filter(|value| value.is_finite())
-    };
-    let count = voice_reads(face, node.descriptor)
-        .and_then(|_| read(VOICE_READS + MAX_VOICE_VALUES))
-        .map_or(0, |count| count.max(0.0) as usize);
-    let places: Vec<(usize, f32)> = if count > 0 {
-        (0..count.min(MAX_VOICE_VALUES))
-            .filter_map(|voice| Some((voice, read(VOICE_READS + voice)?)))
-            .collect()
-    } else {
-        place(id, widget, face, node.descriptor, draw.place, readings)
-            .map(|place| (0, place))
-            .into_iter()
-            .collect()
-    };
+    let (every_voice, voices) = voices((id, widget), face, node.descriptor, readings);
     let mut live = ContourLive {
-        every_voice: count > 0,
+        every_voice,
         ..ContourLive::default()
     };
     // The first eight playing voices take the dots, in voice order; an
     // idle voice takes none, and "+N" counts the playing voices past them.
     let mut playing = 0;
     let mut stages = Vec::new();
-    for &(voice, place) in &places {
+    for &VoiceNow { voice, place, level } in &voices {
         let Some([x, y]) = contour.dot(&axis, place) else {
             continue;
         };
-        let dot = [x, levels.up(y)];
+        // The level it plays, where that does not follow from its place.
+        let y = level.map_or(levels.up(y), |level| levels.height(level).clamp(0.0, 1.0));
+        let dot = [x, y];
         if let Some(slot) = live.dots.get_mut(playing) {
             *slot = Some(dot);
         } else {
@@ -328,6 +350,56 @@ pub(crate) fn live(
         }
     }
     (live, stages)
+}
+
+/// Where one voice is now.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct VoiceNow {
+    /// The voice, from 0.
+    voice: usize,
+    /// Its stage's number plus how far through it, 0 at idle.
+    place: f32,
+    /// The level it plays, for a face that reads it ([`second_reads`]).
+    level: Option<f32>,
+}
+
+/// Where each voice of a contour face is now, idle ones too, and whether
+/// they are every voice: before any voice values come, it is voice 1 alone,
+/// from the face's own reads.
+fn voices(
+    (id, widget): (ModuleId, usize),
+    face: &FaceSpec,
+    d: &ModuleDescriptor,
+    readings: &FaceReadings,
+) -> (bool, Vec<VoiceNow>) {
+    let FaceDraw::Contour(draw) = face.draws else {
+        return (false, Vec::new());
+    };
+    let read = |index: usize| {
+        let value = readings.reads.get(&(id.0, widget, index)).copied();
+        value.filter(|value| value.is_finite())
+    };
+    let count = voice_reads(face, d)
+        .and_then(|_| read(VOICE_READS + MAX_VOICE_VALUES))
+        .map_or(0, |count| count.max(0.0) as usize);
+    let second = second_reads(face, d);
+    if count > 0 {
+        let each = (0..count.min(MAX_VOICE_VALUES)).filter_map(|voice| {
+            Some(VoiceNow {
+                voice,
+                place: read(VOICE_READS + voice)?,
+                level: second.and_then(|_| read(SECOND_READS + voice)),
+            })
+        });
+        return (true, each.collect());
+    }
+    let first = |name| place(id, widget, face, d, name, readings);
+    let one = first(draw.place).map(|place| VoiceNow {
+        voice: 0,
+        place,
+        level: draw.height.and_then(first),
+    });
+    (false, one.into_iter().collect())
 }
 
 /// The `place` value the face reads now, if the module has sent one.

@@ -188,6 +188,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
         parts,
         handles,
         curves: vec![FaceCurve {
+            hue: None,
             name: String::new(),
             output: 0,
             points,

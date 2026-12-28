@@ -112,6 +112,22 @@ impl PanelValues {
         self.gap_live.get(&(module, widget)).cloned()
     }
 
+    /// Sets the words under a live picture with time across. Gives whether
+    /// they changed. No generation moves: they are only words.
+    pub fn set_time_marks(&mut self, module: u32, widget: usize, marks: &[(String, f32)]) -> bool {
+        if self.time_marks.get(&(module, widget)).is_some_and(|now| now == marks) {
+            return false;
+        }
+        self.time_marks.insert((module, widget), marks.to_vec());
+        self.marks += 1;
+        true
+    }
+
+    /// The words under a live picture with time across, once it has moved.
+    pub fn time_marks(&self, module: u32, widget: usize) -> Option<&[(String, f32)]> {
+        self.time_marks.get(&(module, widget)).map(Vec::as_slice)
+    }
+
     /// Where a bar face's transport is, if it has read anything.
     pub fn bar_live(&self, module: u32, widget: usize) -> Option<&crate::BarLive> {
         self.bar_live.get(&(module, widget))

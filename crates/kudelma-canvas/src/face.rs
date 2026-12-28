@@ -8,7 +8,7 @@
 //! (ADR-0010).
 //!
 //! **Layout, not look.** The well's padding, the handle's size and target,
-//! the focus inset, the legend, and the readout row are read from the definition's
+//! the focus inset, and the readout row are read from the definition's
 //! `DARK` at compile time, because hit-testing uses them; a restyle moves no
 //! handle and no target. Colours and line widths come from the borrowed
 //! style (visual-system.md, How the definition is built).
@@ -32,7 +32,6 @@ pub mod lamps;
 pub mod lane;
 mod layout;
 pub mod level_curve;
-mod live_lines;
 pub(crate) mod mallet;
 pub(crate) mod moving;
 pub mod notes;
@@ -81,14 +80,6 @@ pub const HANDLE_SIZE: f32 = DARK.faces.handle.size;
 pub const HANDLE_TARGET: f32 = DARK.faces.handle.target;
 /// The height of the row of readouts under a response curve.
 pub const READOUT_ROW: f32 = DARK.faces.readout_row;
-/// The height of a row of the legend under a response curve.
-pub const LEGEND_ROW: f32 = DARK.faces.legend.row;
-/// The length of a legend slot's sample of its output's line.
-pub const LEGEND_SAMPLE: f32 = DARK.faces.legend.sample;
-/// The room between a legend slot's sample and its name.
-pub const LEGEND_GAP: f32 = DARK.faces.legend.gap;
-/// How many legend slots share a row: what the legend is, not a look.
-pub const LEGEND_COLUMNS: usize = 2;
 /// The room between the well's edge and its text.
 pub const WELL_PADDING: f32 = DARK.faces.well.padding;
 /// How far a focused face's ring sits inside its area.
@@ -400,11 +391,6 @@ pub struct FaceView {
     /// are [`FaceView::readout_rows`] (module-faces.md, The taps face,
     /// Readouts).
     pub readout_widths: Vec<f32>,
-    /// The legend under the curve: one slot for each of the module's
-    /// responses, in output order, whatever is patched, so patching never
-    /// changes the face's height. Empty on a face with one response
-    /// (module-faces.md, H3).
-    pub legend: Vec<LegendSlot>,
     /// True for a face that draws what it measures, as Spectrum's draws its
     /// output's spectrum from a probe, in the trace buffer (module-faces.md,
     /// Spectrum's face).
@@ -441,20 +427,6 @@ impl FaceView {
     pub fn draws_a_trace(&self) -> bool {
         self.measured || matches!(self.archetype, Archetype::StateSpace { .. })
     }
-
-    /// How many rows the legend takes.
-    pub fn legend_rows(&self) -> u8 {
-        u8::try_from(self.legend.len().div_ceil(LEGEND_COLUMNS)).unwrap_or(u8::MAX)
-    }
-}
-
-/// A place in a face's legend, kept for one output.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct LegendSlot {
-    /// The output it names, by index.
-    pub output: usize,
-    /// The output's label.
-    pub name: String,
 }
 
 /// A handle on a face: one axis, or two.
@@ -507,6 +479,9 @@ pub struct FaceValue {
     /// The height a filter starts to sing at, from 0 to 1, for its tick and
     /// its word (module-faces.md, Where a filter starts to sing).
     pub sings: Option<f32>,
+    /// For a filter that can sing: its Resonance readout, by index, and that
+    /// readout's words while it sings.
+    pub singing: Option<(usize, String)>,
     /// Each handle's place, in [`FaceView::handles`] order.
     pub handles: Vec<HandlePlace>,
     /// The spoken line: drawn as text when the face is under its minimum
@@ -705,11 +680,14 @@ impl FacePicture {
 /// One response curve.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct FaceCurve {
-    /// The response's name, for the spoken line; the legend names it on the
-    /// face.
+    /// The response's name, for the spoken line.
     pub name: String,
     /// The output it is the response of, by index.
     pub output: usize,
+    /// Its place on the scale of hues, from 0 to 1, where the picture gives
+    /// its lines hues; `None` for a line in its signal's colour
+    /// (visual-system.md, A scale of hues).
+    pub hue: Option<f32>,
     /// Its points, left to right: each one's place across the axis, from 0
     /// to 1, and its height, from 0 at the bottom to 1 at the top, and past
     /// them where the response is.
@@ -785,11 +763,9 @@ pub struct HandleStop {
 pub struct FaceLayout {
     /// The whole face: its well.
     pub area: Rect,
-    /// The axes: the area less the handle margin on each side, the legend,
-    /// and the readout rows. Every curve and handle is placed in it.
+    /// The axes: the area less the handle margin on each side and
+    /// the readout rows. Every curve and handle is placed in it.
     pub plot: Rect,
-    /// The legend, if the face has one: under the plot, over the readouts.
-    pub legend: Option<Rect>,
     /// The readout row, if the face has one.
     pub readouts: Option<Rect>,
     /// How many rows of readouts it holds: what the painter splits the
@@ -1035,7 +1011,7 @@ pub(crate) fn grid_lines(face: &FaceView) -> Vec<f32> {
 pub(crate) struct Picture<'a> {
     /// Under the curves: the well, the grid, and the bands.
     pub shapes: &'a mut Vec<Shape>,
-    /// The curves, and the legend's samples of them.
+    /// The curves.
     pub lines: &'a mut Vec<Segment>,
     /// Over the curves: the marks no curve may run over.
     pub over: &'a mut Vec<Shape>,
@@ -1043,18 +1019,18 @@ pub(crate) struct Picture<'a> {
 
 /// The face's picture, for the control buffer, bottom to top (H3): the
 /// well, the frequency grid, each band, each curve with the first output's on
-/// top; and the legend's line samples. The overlay draws the handles. The bands are live values, which already rebuild the
-/// control buffer as lights do, and a band must lie behind the curve it
+/// top. The overlay draws the handles. The bands are live values, which
+/// already rebuild the control buffer as lights do, and a band must lie behind the curve it
 /// tints. The focus rings and the thicker curve under focus or hover are
 /// the overlay's. A face under its minimum size draws its well only; its
 /// words are text in the paint list. At the Reduced step (`full` false) it
 /// draws only its main mark, the well and its curves (panel-widgets.md,
-/// rule 9).
-pub(crate) fn build(
+/// rule 9). `moved` is true while a live curve lies over the one that is set.
+fn build_moved(
     layout: &FaceLayout,
     face: &FaceView,
     value: Option<&FaceValue>,
-    bands: &[[f32; 2]],
+    (bands, moved): (&[[f32; 2]], bool),
     full: bool,
     style: &Style,
     picture: &mut Picture<'_>,
@@ -1192,9 +1168,23 @@ pub(crate) fn build(
             );
         }
         FacePicture::Response | FacePicture::Phase | FacePicture::Moving(_) => {
-            response::build(layout, face, value, bands, full, style, picture)
+            response::build(layout, face, value, (bands, moved), full, style, picture)
         }
     }
+}
+
+/// [`build_moved`], for a test of a picture that nothing moves.
+#[cfg(test)]
+pub(crate) fn build(
+    layout: &FaceLayout,
+    face: &FaceView,
+    value: Option<&FaceValue>,
+    bands: &[[f32; 2]],
+    full: bool,
+    style: &Style,
+    picture: &mut Picture<'_>,
+) {
+    build_moved(layout, face, value, (bands, false), full, style, picture);
 }
 
 /// The image of the face at `key`, if it has one that is worked out and the
@@ -1319,18 +1309,6 @@ pub(crate) fn band_shapes(layout: &FaceLayout, bands: &[[f32; 2]], style: &Style
     }
 }
 
-/// The legend slots that show now, with their places: each output whose
-/// curve is drawn. A slot keeps its place whatever the others do (H3).
-pub(crate) fn shown_slots<'a>(
-    face: &'a FaceView,
-    value: &'a FaceValue,
-) -> impl Iterator<Item = (usize, &'a LegendSlot)> {
-    face.legend.iter().enumerate().filter(|(_, slot)| {
-        let mut drawn = value.curves.iter().chain(&value.resting);
-        drawn.any(|curve| curve.output == slot.output)
-    })
-}
-
 /// The labels a face writes under its plot, each with its text, anchor, and
 /// side: a taps face's ends and decades, and a transfer face's ends and
 /// what its axis reads. None on other faces.
@@ -1353,20 +1331,25 @@ pub(crate) fn axis_labels<'a>(layout: &FaceLayout, value: &'a FaceValue) -> Vec<
     }
 }
 
-pub(crate) use live_lines::live_lines;
-
+mod live;
+mod small_shape;
 mod strokes;
+pub(crate) use live::draw;
+#[cfg(test)]
+pub(crate) use live::{LiveLook, live_curve_lines, live_mark_lines};
+pub(crate) use small_shape::shapes as small_shapes;
+pub use small_shape::{PortResponse, ResponseShape};
 use strokes::{capsule, crossings};
-pub(crate) use strokes::{cut, emphasis, line_style};
+pub(crate) use strokes::{cut, emphasis};
 
-/// A curve's line at `width`, cut to its output's line style.
+/// A curve's line at `width`, cut where it leaves the graph.
 fn curve_pieces(layout: &FaceLayout, curve: &FaceCurve, width: f32, style: &Style) -> Vec<(Point, Point)> {
     // Half the line's own width, so the thicker line is cut where the line
     // under it is.
     let touches = style.faces.curve.width * 0.5 / layout.plot.height;
     cut(
         &curve_points(layout, &curve.points, touches).collect::<Vec<_>>(),
-        line_style(curve.output, style),
+        &[],
         width,
     )
 }

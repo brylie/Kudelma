@@ -47,8 +47,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         }
         let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
         let view = view(d, face, w, h, &values);
-        let notes = f32::from(view.readout_rows) * kudelma_style::DARK.faces.readout_row
-            + f32::from(view.legend_rows()) * kudelma_style::DARK.faces.legend.row;
+        let notes = f32::from(view.readout_rows) * kudelma_style::DARK.faces.readout_row;
         let ([width, height], kind) = match face.kind {
             kudelma_core::FaceKind::ResponseCurve if matches!(face.draws, kudelma_core::FaceDraw::Stems(_)) => {
                 (kudelma_style::DARK.faces.min.stems, 0)

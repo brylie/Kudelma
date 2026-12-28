@@ -57,7 +57,7 @@ Use Multimode Filter to make a sound darker, thinner, or narrower. Low-pass, Ban
 
 ## The picture
 
-All four curves show at once. The ones you have a cable on are bright, and the others are thin and grey.
+All four curves show at once. Each has a colour of its own. Once you patch an output, the ones with no cable are thin and grey. The small shape beside each output's name has the colour of its curve.
 
 ## Following the note
 

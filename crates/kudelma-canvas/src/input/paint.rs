@@ -287,8 +287,8 @@ impl CanvasModel<'_> {
         }
     }
 
-    /// Paints a tile's faces' words (module-faces.md): the legend's
-    /// names under the curve (H3); the readouts under that (G8); and, for a face
+    /// Paints a tile's faces' words (module-faces.md): the readouts
+    /// under the curve (G8); and, for a face
     /// under its minimum size, its spoken line as text, cut from the end.
     #[expect(
         clippy::too_many_arguments,
@@ -678,7 +678,8 @@ impl CanvasModel<'_> {
                     }
                 }
                 crate::face::FacePicture::StateSpace(picture) => {
-                    self.paint_time_marks(&picture.marks, &layout, (label_px, zoom, clip), to_screen, painter);
+                    let marks = values.time_marks(module.id, widget).unwrap_or(&picture.marks);
+                    self.paint_time_marks(marks, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
                 crate::face::FacePicture::Rows(_)
                 | crate::face::FacePicture::Splits(_)
@@ -686,7 +687,6 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Fork(_)
                 | crate::face::FacePicture::LevelCurve(_) => {}
             }
-            self.paint_legend((face, value, &layout), (label_px, zoom, clip), to_screen, painter);
             self.paint_face_readouts(
                 (state, module, widget),
                 (face, value, &layout),
@@ -1245,6 +1245,7 @@ impl CanvasModel<'_> {
         self.paint_face_text(state, module, values, zoom, label_px, clip, to_screen, painter);
         self.paint_corner_marks(state, module, zoom, label_px, clip, to_screen, painter);
         self.paint_crossing_words((module, values), (zoom, clip), to_screen, painter);
+        self.paint_scene_words((module, values), (zoom, clip), to_screen, painter);
     }
 
     /// The text in a widget's box: a select list's choice, or the value text.
@@ -1506,21 +1507,6 @@ impl CanvasModel<'_> {
         let Some((label, hover, value, world)) = self.hover_content(state, target) else {
             return;
         };
-        // A port with a clock mark says which transport signal it follows
-        // (panels.md, Clock mark on transport inputs).
-        let follows = match target {
-            HoverTarget::Port(port) => self.scene.port(port).and_then(|p| p.follows_transport),
-            HoverTarget::Control(..)
-            | HoverTarget::Second(..)
-            | HoverTarget::Title(_)
-            | HoverTarget::Handle(..)
-            | HoverTarget::Grip(_)
-            | HoverTarget::Lane(..)
-            | HoverTarget::Cell(..)
-            | HoverTarget::Thumb(..)
-            | HoverTarget::AddStep(..)
-            | HoverTarget::OnMap(_) => None,
-        };
         let inner = crate::hover::text_width(bounds.width, self.style);
         // Each line is measured wrapped at word boundaries, then painted
         // in that size. The text, its style, its room, and its colour.
@@ -1589,7 +1575,7 @@ impl CanvasModel<'_> {
                 regular,
             ));
         }
-        if let Some(signal) = follows {
+        if let Some(signal) = self.followed_signal(target) {
             lines.push(line(
                 signal.hover_line(),
                 self.style.canvas.hover.text,
@@ -1696,6 +1682,7 @@ mod empty_hint;
 mod face_words;
 mod list_icons;
 mod readouts;
+mod scene_words;
 mod value_forms;
 
 #[cfg(test)]

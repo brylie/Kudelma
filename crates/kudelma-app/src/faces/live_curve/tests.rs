@@ -45,6 +45,10 @@ fn top_hz(points: &[[f32; 2]]) -> f32 {
 fn a_cable_draws_the_curve_in_use_and_no_band() {
     let (mut app, [svf, constant, _]) = app_with(&filter::SVF);
     let c = &mut app.session.controller;
+    // One output is heard, so there is one curve to follow.
+    let next = c.add_module(&filter::SVF).unwrap();
+    let (out, into) = (output!(filter::SVF, "low_pass"), input!(filter::SVF, "in"));
+    c.connect_ports(svf, out, next, into).unwrap();
     c.set(svf, param!(filter::SVF, "resonance"), 0.8).unwrap();
     c.set(constant, param!(math::CONSTANT, "value"), 0.1).unwrap();
     app.commit();
@@ -127,7 +131,8 @@ fn only_the_outputs_a_value_reaches_are_moved() {
 }
 
 /// With two outputs in use, Multimode Filter marks the cutoff in use with one line and
-/// draws no live curve; back to one output, it draws the curve again.
+/// draws no live curve; back to one output, it draws the curve again;
+/// and with none in use every response is lit, so the line is back.
 #[test]
 fn several_outputs_share_one_live_mark() {
     let (mut app, [svf, constant, _]) = app_with(&filter::SVF);
@@ -160,6 +165,13 @@ fn several_outputs_share_one_live_mark() {
     play_and_read(&mut app);
     assert!(app.session.values.live_marks(svf.0, 0).is_empty());
     assert_eq!(app.session.values.live_curves(svf.0, 0).len(), 1);
+
+    app.session.controller.remove_module(outs[0]).unwrap();
+    app.commit();
+    play_and_read(&mut app);
+    let marks = app.session.values.live_marks(svf.0, 0);
+    assert_eq!(marks.len(), 1, "with no output patched all are lit: one mark again");
+    assert!(app.session.values.live_curves(svf.0, 0).is_empty());
 }
 
 /// Crossover marks each split on its own, from 2 px away, and a knob over

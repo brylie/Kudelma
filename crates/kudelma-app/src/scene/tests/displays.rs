@@ -767,3 +767,54 @@ fn voice_splits_names_and_words_are_whole() {
     assert_eq!(said, want);
     assert_eq!(lines, 2);
 }
+
+/// A rise that starts under the plot, through the whole app: the axis goes
+/// down for it, the drawn shape and the dot stand on that one axis, and the
+/// dot is at the level that plays, off the line (module-faces.md, The contour
+/// form, A rise and a fall). The input goes to -1 and then to 0.5, so the
+/// rise starts at -1 while the shape stands on 0.5.
+#[test]
+fn a_rise_from_under_the_plot_moves_the_shape_and_its_dot() {
+    use kudelma_modules::{env::FUNCTION_GENERATOR, math};
+    let mut app = crate::tests::app();
+    let c = &mut app.session.controller;
+    let [input, trigger] = [-1.0, 0.0].map(|value| {
+        let id = c.add_module(&math::CONSTANT).unwrap();
+        c.set(id, param!(math::CONSTANT, "value"), value).unwrap();
+        id
+    });
+    let id = c.add_module(&FUNCTION_GENERATOR).unwrap();
+    c.set(id, param!(FUNCTION_GENERATOR, "rise"), 0.01).unwrap();
+    c.set(id, param!(FUNCTION_GENERATOR, "fall"), 0.01).unwrap();
+    let out = kudelma_core::output!(math::CONSTANT, "out");
+    c.connect_ports(input, out, id, input!(FUNCTION_GENERATOR, "in"))
+        .unwrap();
+    c.connect_ports(trigger, out, id, input!(FUNCTION_GENERATOR, "trigger"))
+        .unwrap();
+    app.commit();
+    app.set_visible_displays(crate::canvas::View::Canvas, vec![id.0]);
+    app.process(48_000);
+    let c = &mut app.session.controller;
+    c.set(id, param!(FUNCTION_GENERATOR, "rise"), 1.0).unwrap();
+    c.set(input, param!(math::CONSTANT, "value"), 0.5).unwrap();
+    c.set(trigger, param!(math::CONSTANT, "value"), 1.0).unwrap();
+    app.process(4_800);
+    let watch = app.watched_lights().expect("the face's reads are on screen");
+    let _ = app.send(crate::Message::Lights(watch.read()));
+
+    let widgets = FUNCTION_GENERATOR.panel.widgets;
+    let widget = widgets.iter().position(|w| w.face_spec().is_some()).unwrap();
+    let value = app.session.values.get(id.0, widget).and_then(|v| v.face.as_ref());
+    let Some(kudelma_canvas::FacePicture::Contour(picture)) = value.map(|face| &face.picture) else {
+        panic!("a contour picture");
+    };
+    assert_eq!(picture.zero, 0.5, "the axis runs from -1 to 1");
+    assert!(
+        (picture.ends[0] - 0.75).abs() < 1e-3,
+        "the shape stands on 0.5: {picture:?}"
+    );
+    let live = app.session.values.contour_live(id.0, widget).unwrap();
+    let [_, height] = live.dots[0].expect("the voice plays");
+    // A tenth of the way from -1 to 1 is -0.8, a tenth up the axis.
+    assert!((0.05..0.15).contains(&height), "{height}");
+}

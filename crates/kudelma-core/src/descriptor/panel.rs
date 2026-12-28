@@ -10,6 +10,7 @@ use super::{
     ParamMapping, ParamSpec, ShownWhen,
 };
 
+mod button_mode;
 mod cases;
 mod closing;
 mod crossings;
@@ -23,6 +24,7 @@ mod input_labels;
 mod kind_eq;
 mod text;
 mod twins;
+pub use button_mode::ButtonMode;
 use cases::check_cases;
 pub use closing::{PanelSpan, closed_lines};
 pub use crossings::{Crossing, CrossingSpec, Turns};
@@ -357,7 +359,10 @@ impl Widget {
         if self.face_spec().is_some()
             || self.data_slot().is_some()
             || self.serves_grid().is_some()
-            || matches!(self.kind, WidgetKind::Keys { .. } | WidgetKind::Cases)
+            || matches!(
+                self.kind,
+                WidgetKind::Keys { .. } | WidgetKind::Cases | WidgetKind::Scenes
+            )
         {
             return false;
         }
@@ -1144,6 +1149,14 @@ impl Widget {
         }
     }
 
+    /// A Scene list at (`x`, `y`) (panel-widgets.md, Scene list). It binds
+    /// nothing: its `bind` is only its name in an ID.
+    pub const fn scenes(x: u8, y: u8) -> Self {
+        let mut widget = Self::knob(x, y, "scenes");
+        widget.kind = WidgetKind::Scenes;
+        widget
+    }
+
     /// A piano keyboard of one octave (panel-widgets.md, Keys). `first_key`
     /// is the hold of its C, and the next [`KEYS_IN_WIDGET`] - 1 parameters
     /// hold the other keys in pitch order; `octave` names the whole-number
@@ -1255,6 +1268,7 @@ impl Widget {
                 | WidgetKind::Curve { .. }
                 | WidgetKind::GridShow
                 | WidgetKind::ChordField { .. }
+                | WidgetKind::Scenes
                 | WidgetKind::Light
                 | WidgetKind::Ring { .. }
                 | WidgetKind::Readout { .. }
@@ -1469,6 +1483,10 @@ pub enum WidgetKind {
         /// Its rows, its columns, and their crossings.
         spec: &'static CrossingSpec,
     },
+    /// What a Scene stores, and the scene that is there or comes
+    /// (panel-widgets.md, Scene list). Not a control: it binds nothing, and
+    /// the app gives it its content.
+    Scenes,
     /// The points of a curve data slot (panel-widgets.md, Curve). Not a
     /// control: the widget's `bind` is the slot, which
     /// [`Widget::data_slot`] gives, and [`Widget::binds`] is false for every
@@ -1495,6 +1513,18 @@ pub enum WidgetKind {
 }
 
 impl WidgetKind {
+    /// True for a widget with no caption and no hover text of the whole,
+    /// because its parts say what they are (panel-widgets.md). The name on the
+    /// C key says where the keys are, a crossing grid has headings and cells
+    /// with names, each line of a Scene list has its control's name, and each
+    /// rule square says its own case.
+    pub fn names_its_parts(self) -> bool {
+        matches!(
+            self,
+            Self::Keys { .. } | Self::Crossings { .. } | Self::Scenes | Self::Cases
+        )
+    }
+
     /// True for a widget that shows one number on a position, and sets it
     /// through the parameter's mapping (panel-widgets.md, One number). It
     /// takes typed values.
@@ -1574,6 +1604,7 @@ impl WidgetKind {
             Self::Face { width, height, .. } => (width, height),
             Self::Grid { spec } => spec.size(),
             Self::Crossings { spec } => spec.size(),
+            Self::Scenes => (20, 12),
             Self::Curve { spec } => spec.size(),
             Self::Toggle | Self::Light => (3, 3),
             Self::Ring { .. } => (2, 2),
@@ -1600,73 +1631,6 @@ impl WidgetKind {
             [_, _] if spec.options.held_back.is_empty() => Self::TwoWay,
             choices if (1..=MAX_SELECT_VALUES).contains(&choices.len()) => Self::Select,
             _ => Self::Knob,
-        }
-    }
-}
-
-/// How a [`WidgetKind::Button`] answers a gesture.
-///
-/// The canvas reports a press, a release, or an arrow. The editor uses this
-/// to choose the parameter value, so the canvas stays a reporter of input
-/// (ADR-0010). Spec: `docs/design/clock.md`, Button details.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ButtonMode {
-    /// A press flips the gate. A release leaves it.
-    Toggle,
-    /// The gate is high only while the button is held.
-    Momentary,
-}
-
-impl ButtonMode {
-    /// `1` is momentary. Any lower value is toggle.
-    ///
-    /// A mode parameter is a whole number from 0 to 1, so these are the only
-    /// values the editor stores.
-    #[must_use]
-    pub fn from_value(value: f32) -> Self {
-        if value >= 1.0 { Self::Momentary } else { Self::Toggle }
-    }
-
-    /// The value to write when the button is pressed.
-    ///
-    /// Toggle flips `current`. Momentary goes high.
-    #[must_use]
-    pub fn press(self, current: f32) -> Option<f32> {
-        Some(match self {
-            Self::Toggle => {
-                if current >= 0.5 {
-                    0.0
-                } else {
-                    1.0
-                }
-            }
-            Self::Momentary => 1.0,
-        })
-    }
-
-    /// The value to write when the hold ends.
-    ///
-    /// Toggle keeps its gate, so this is `None`. Momentary goes low.
-    #[must_use]
-    pub fn release(self) -> Option<f32> {
-        match self {
-            Self::Toggle => None,
-            Self::Momentary => Some(0.0),
-        }
-    }
-
-    /// The value to write for an arrow key, if the key changes anything.
-    ///
-    /// `high` is up or right. Toggle sets 0 or 1. Momentary ignores arrows.
-    /// A toggle that is already there returns `None`.
-    #[must_use]
-    pub fn arrow(self, current: f32, high: bool) -> Option<f32> {
-        match self {
-            Self::Momentary => None,
-            Self::Toggle => {
-                let next = if high { 1.0 } else { 0.0 };
-                ((current >= 0.5) != high).then_some(next)
-            }
         }
     }
 }
@@ -1941,10 +1905,10 @@ impl ModuleDescriptor {
         if self.displays.len() > MAX_DISPLAYS {
             return Err(format!("more than {MAX_DISPLAYS} display values"));
         }
-        // One value a voice is enough for a dot, and keeps the voice table
-        // small (telemetry.md, Voice values, rule 1).
-        if self.displays.iter().filter(|d| d.kind == DisplayKind::Voices).count() > 1 {
-            return Err("more than one display value for each voice".to_string());
+        // Two values a voice place any dot, and keep the voice table small
+        // (telemetry.md, Voice values, rule 1).
+        if self.displays.iter().filter(|d| d.kind == DisplayKind::Voices).count() > 2 {
+            return Err("more than two display values for each voice".to_string());
         }
         self.check_gate_displays()?;
         for param in self.params {
@@ -2367,6 +2331,10 @@ impl ModuleDescriptor {
                     && (width == 0 || label.trim().is_empty())
                 {
                     return Err(name("a shape needs a width and a caption"));
+                }
+            } else if let WidgetKind::Scenes = widget.kind {
+                if self.role.scene_param().is_none() {
+                    return Err(name("only a Scene has a Scene list"));
                 }
             } else if self.display_index(widget.bind).is_none() {
                 return Err(name("no such display value"));

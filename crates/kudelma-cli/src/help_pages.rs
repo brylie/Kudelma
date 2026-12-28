@@ -480,6 +480,9 @@ fn widget(d: &ModuleDescriptor, w: &Widget) -> String {
             "Keys: one octave, C to B, at {}; each key holds one of 12 parameters that are never saved",
             param(octave)
         ),
+        WidgetKind::Scenes => {
+            "Scene list: a line for each chosen control, a letter for each scene, + to add one, and Store".to_string()
+        }
         WidgetKind::Cases => format!("Rule squares: the 8 cases of {}, each on or off", param(w.bind())),
         WidgetKind::Light => {
             let light = d.displays.iter().find(|v| v.name == w.bind()).map_or_else(

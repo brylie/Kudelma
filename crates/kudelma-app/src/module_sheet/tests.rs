@@ -1139,6 +1139,7 @@ fn each_case_holds_what_it_names() {
         chord: None,
         midi: None,
         face_hover: false,
+        scenes: None,
         data: None,
     };
     assert!(
@@ -1248,6 +1249,7 @@ fn a_held_input_carries_its_value_past_the_constants_range() {
             chord: None,
             midi: None,
             face_hover: false,
+            scenes: None,
             data: None,
         };
         let patch = with_case(module, &case).expect("the case builds");

@@ -66,7 +66,7 @@ Use the Phaser to make a held sound swirl. It cuts a few narrow notches into the
 
 ## The picture
 
-The curve shows which frequencies pass now, and it moves with the sweep. The two faint curves are the ends of the sweep. The strip on top shows the phase the stages turn, with a dot wherever the copy is opposite to the sound that came in. With Feedback at 0, each dot is a notch.
+The white curve shows which frequencies pass now, and it moves with the sweep. The two coloured curves are the ends of the sweep: cyan is the low end and plum is the high end. The strip on top shows the phase the stages turn, with a dot wherever the copy is opposite to the sound that came in. With Feedback at 0, each dot is a notch.
 
 The solid line is the left side and the dashed one is the right. The curve shows the sound before Output.
 

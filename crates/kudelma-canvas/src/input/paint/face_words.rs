@@ -7,38 +7,6 @@ use kudelma_ui::paint::{Align, TextPainter};
 use kudelma_ui_core::{Point, Rect};
 
 impl CanvasModel<'_> {
-    /// The legend's names, each after its line sample, in its output's own place
-    /// (module-faces.md, SVF's responses, H3).
-    pub(super) fn paint_legend(
-        &self,
-        (face, value, layout): (
-            &crate::face::FaceView,
-            &crate::face::FaceValue,
-            &crate::face::FaceLayout,
-        ),
-        (label_px, zoom, clip): (f32, f32, Rect),
-        to_screen: &dyn Fn(Point) -> Point,
-        painter: &mut dyn TextPainter,
-    ) {
-        for (index, slot) in crate::face::shown_slots(face, value) {
-            let Some(at) = layout.legend_slot(index) else { continue };
-            let indent = crate::face::LEGEND_SAMPLE + crate::face::LEGEND_GAP;
-            let width = (at.width - indent).max(0.0);
-            // A name whose curve is not drawn now is dim.
-            let heard = value.curves.iter().any(|curve| curve.output == slot.output);
-            let text = [self.style.surfaces.text_dim, self.style.surfaces.text][usize::from(heard)];
-            painter.text(&one_line(
-                &crate::scene::fit_label(&slot.name, width, super::LABEL_SIZE),
-                label_px,
-                width * zoom,
-                Align::Left,
-                to_screen(Point::new(at.x + indent, at.center_y())),
-                text,
-                clip,
-            ));
-        }
-    }
-
     /// The words that move with what a face measures: a circle face's size as
     /// a number, and "Mono" on a stereo field face's band (module-faces.md,
     /// The circle face, The stereo field face).

@@ -138,7 +138,7 @@ pub(super) fn build(
             nearer.push(playing);
         }
         let place = index as f32 / last;
-        let (colour, [near, far]) = (style.stack_wave(place), stack.widths);
+        let (colour, [near, far]) = (style.scale(place), stack.widths);
         let width = near + (far - near) * place;
         for run in seen(wave, &nearer).iter().flat_map(|run| super::inside_runs(run)) {
             let points: Vec<Point> = run.iter().map(|&[x, y]| layout.at(x, y)).collect();

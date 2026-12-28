@@ -7,7 +7,14 @@ use super::{Case, E5};
 /// The Ladder under, at, and over the Resonance it sings from, on the slope
 /// that never does, and with Key track and Drive.
 pub(super) const LADDER: &[Case] = &[
+    Case::of("Resonance 0.98, silent: it can sing", &[("resonance", Number(0.98))]),
     Case::of("Resonance 0.98, struck: it sings", &[("resonance", Number(0.98))]).driven(),
+    Case::of("A cable moves Cutoff", &[("resonance", Number(0.98))])
+        .holding("cutoff", 0.15)
+        .played(),
+    Case::of("Singing, the handle hovered: no mark", &[("resonance", Number(0.98))])
+        .driven()
+        .hovered("cutoff"),
     Case::of(
         "Resonance 0.80, Drive 60%",
         &[("resonance", Number(0.8)), ("drive", Number(0.6))],

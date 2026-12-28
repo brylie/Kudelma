@@ -499,7 +499,7 @@ impl TraceGeometry {
                 } else if let WidgetViewKind::Face(face) = &widget.kind
                     && matches!(face.archetype, crate::face::Archetype::TimeTrace { .. })
                 {
-                    crate::face::time_trace::geometry(area, trace, style, &mut segments, &mut fills);
+                    crate::face::time_trace::geometry((area, face.archetype), trace, style, &mut segments, &mut fills);
                 } else if let WidgetViewKind::Face(face) = &widget.kind
                     && let crate::face::Archetype::StateSpace { signal, path, .. } = face.archetype
                 {

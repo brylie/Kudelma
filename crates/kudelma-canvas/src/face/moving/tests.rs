@@ -15,7 +15,6 @@ fn layout(archetype: Archetype) -> FaceLayout {
         handles: Vec::new(),
         readout_rows: 1,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         name: String::new(),
     };
@@ -62,7 +61,7 @@ fn a_curve_that_opens_has_no_strip() {
     assert!((plain.plot.height - swept.plot.height - BAND).abs() < 1e-3);
 }
 
-/// Both sides take the Audio colour. The right one is cut in dashes, so
+/// Both sides are white, which is now. The right one is cut in dashes, so
 /// colour alone never tells them apart, and the strip adds its line and its
 /// dots.
 #[test]
@@ -70,13 +69,34 @@ fn the_two_sides_differ_by_their_line() {
     let layout = layout(Archetype::SweptResponse);
     let (both, mut one) = (now(), now());
     one.curves.pop();
-    let audio = packed(DARK.signal(SignalRole::Audio));
+    let white = packed(DARK.faces.now);
     let count = |now: &MovingLines| {
         let drawn = lines(&layout, now, &DARK);
-        drawn.iter().filter(|segment| segment.colour() == audio).count()
+        drawn.iter().filter(|segment| segment.colour() == white).count()
     };
     assert_eq!(count(&one), 1, "the left side is one solid line");
     assert!(count(&both) > 5, "the right side is dashed: {}", count(&both));
     let grey = lines(&layout, &one, &DARK).len() - 1;
     assert_eq!(grey, 3, "the phase's piece and its two dots");
+}
+
+/// The curves behind take the scale's hues in their order, from cyan for the
+/// lowest to plum for the highest (visual-system.md, A scale of hues).
+#[test]
+fn the_curves_behind_run_from_cyan_to_plum() {
+    let layout = layout(Archetype::ResponseCurve);
+    let flat = |y: f32| vec![[0.0, y], [1.0, y]];
+    let picture = MovingPicture {
+        faint: vec![flat(0.2), flat(0.4), flat(0.6)],
+        ..MovingPicture::default()
+    };
+    let (mut shapes, mut lines, mut over) = (Vec::new(), Vec::new(), Vec::new());
+    let mut out = Picture {
+        shapes: &mut shapes,
+        lines: &mut lines,
+        over: &mut over,
+    };
+    build(&layout, &picture, &DARK, &mut out);
+    let drawn: Vec<_> = lines.iter().map(crate::trace::Segment::colour).collect();
+    assert_eq!(drawn, [0.0, 0.5, 1.0].map(|place| packed(DARK.scale(place))));
 }

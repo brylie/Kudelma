@@ -24,6 +24,7 @@ pub(super) const PHASER: &[Case] = &[
 /// Low-Pass Gate held open, struck, and in its two other modes.
 pub(super) const LOW_PASS_GATE: &[Case] = &[
     Case::of("Closed, struck", &[("decay", Number(2.0))]).driven(),
+    Case::of("Open 42%, struck", &[("open", Number(0.42)), ("decay", Number(2.0))]).driven(),
     Case::of(
         "Open 50%, Resonance 0.6",
         &[("open", Number(0.5)), ("resonance", Number(0.6))],

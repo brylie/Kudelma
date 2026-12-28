@@ -44,6 +44,8 @@ mod chord_leading;
 mod edits;
 #[path = "no_alloc/modules.rs"]
 mod modules;
+#[path = "no_alloc/scenes.rs"]
+mod scenes;
 
 #[global_allocator]
 static ALLOCATOR: AllocDisabler = AllocDisabler;

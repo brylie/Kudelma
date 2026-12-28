@@ -35,19 +35,20 @@ pub struct TimeTracePicture {
     pub live: Vec<[f32; 2]>,
 }
 
-/// The rows of a trace of `archetype` in `area`.
-fn rows(area: Rect, archetype: super::Archetype) -> Rows {
+/// The rows of a trace of `archetype` in `area`, which its lines, its levels,
+/// and its names all stand in.
+fn rows(area: Rect, archetype: super::Archetype, style: &Style) -> Rows {
     let (lanes, above) = match archetype {
         super::Archetype::TimeTrace { lanes, above, .. } => (usize::from(lanes), above),
         _ => (0, false),
     };
-    split(area, lanes, above, &DARK)
+    split(area, lanes, above, style)
 }
 
 /// The plot of a trace of `archetype` in `area`: over its lanes and under
 /// the row above it, when it has them.
 pub(crate) fn plot(area: Rect, archetype: super::Archetype) -> Rect {
-    rows(area, archetype).plot
+    rows(area, archetype, &DARK).plot
 }
 
 /// The width of the column left of a trace of `archetype` that has a scale:
@@ -88,7 +89,7 @@ pub(crate) fn build(layout: &FaceLayout, picture: &TimeTracePicture, style: &Sty
 /// the row above and the lanes, each beside its row.
 pub(crate) fn labels<'a>(layout: &FaceLayout, picture: &'a TimeTracePicture) -> Vec<(&'a str, Point, Side)> {
     let x = layout.plot.x - sweep::LABEL_GAP;
-    let rows = rows(layout.plot, layout.archetype);
+    let rows = rows(layout.plot, layout.archetype, &DARK);
     let named = |names: &'a [String], rows: &[Rect]| -> Vec<_> {
         let each = names.iter().zip(rows);
         each.map(|(name, row)| (name.as_str(), Point::new(x, row.center_y()), Side::End))
@@ -190,12 +191,17 @@ pub fn split(area: Rect, lanes: usize, above: bool, style: &Style) -> Rows {
 /// The pieces of `trace` in `area`: its lines, edges and thresholds as
 /// segments, and its lane, zones and spans as fills. What it draws at the
 /// Reduced step is the app's choice: the app sends only the output there
-/// (visual-system.md, Level of detail).
-pub fn geometry(area: Rect, trace: &Trace, style: &Style, segments: &mut Vec<Segment>, fills: &mut Vec<Shape>) {
-    let looks = |wanted: fn(&PathLook) -> bool| trace.paths.iter().filter(|path| wanted(&path.look)).count();
-    let lanes = looks(|look| matches!(look, PathLook::Lane(_)));
-    let above = looks(|look| matches!(look, PathLook::Above(_))) > 0;
-    let Rows { above, plot, lanes } = split(area, lanes, above, style);
+/// (visual-system.md, Level of detail). The rows are those of `archetype`,
+/// not of the lines that came, so the plot stands in the same place at every
+/// step, under the levels that `build` draws on it.
+pub fn geometry(
+    (area, archetype): (Rect, super::Archetype),
+    trace: &Trace,
+    style: &Style,
+    segments: &mut Vec<Segment>,
+    fills: &mut Vec<Shape>,
+) {
+    let Rows { above, plot, lanes } = rows(area, archetype, style);
     let mut lanes = lanes.into_iter();
     let within = |row: Rect| {
         move |[x, y]: [f32; 2]| {

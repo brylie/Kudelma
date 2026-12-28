@@ -30,6 +30,7 @@ pub(super) fn port_view(
         badge: 0,
         follows_transport: None,
         unused: false,
+        response: crate::faces::port_response(d, spec),
     }
 }
 

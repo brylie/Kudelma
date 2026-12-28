@@ -28,7 +28,7 @@ pub(crate) fn label_column() -> f32 {
 
 /// The space kept free round the plot, so a flat curve at an end is drawn
 /// at its whole width.
-const EDGE: f32 = DARK.faces.curve.width * 0.5 + DARK.faces.curve.lines.edge_gap;
+const EDGE: f32 = DARK.faces.curve.width * 0.5 + DARK.faces.curve.edge_gap;
 
 /// `plot` with [`EDGE`] taken off each side.
 pub(crate) fn clear(plot: Rect) -> Rect {

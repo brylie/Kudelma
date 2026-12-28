@@ -15,7 +15,6 @@ fn view() -> FaceView {
         handles: Vec::new(),
         readout_rows: 1,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         bars_below: 0,
         name: "Markov chain".to_string(),
