@@ -609,3 +609,23 @@ fn an_undo_to_another_phrase_selects_nothing() {
     tap(&mut ui, Key::Delete);
     assert_eq!(phrases(&ui, 1), [(Some(0), 1), (Some(1), 2)]);
 }
+
+/// Remove phrase moves the next one up to the same letter, and its undo moves it
+/// back. Neither leaves a note selected in it, so Delete removes none.
+#[test]
+fn a_removed_phrase_leaves_nothing_selected_in_the_next() {
+    use kudelma_ui_core::Key;
+    let mut ui = with_phrases(3);
+    ask(&mut ui, Message::Edit(1, 1));
+    ui.focus(&editor_id());
+    tap(&mut ui, Key::Right);
+    ask(&mut ui, Message::Remove(1, 1));
+    ui.focus(&editor_id());
+    tap(&mut ui, Key::Delete);
+    assert_eq!(phrases(&ui, 1), [(Some(0), 1), (Some(2), 3)]);
+    tap(&mut ui, Key::Right);
+    undo(&mut ui);
+    ui.focus(&editor_id());
+    tap(&mut ui, Key::Delete);
+    assert_eq!(phrases(&ui, 1), [(Some(0), 1), (Some(1), 2), (Some(2), 3)]);
+}

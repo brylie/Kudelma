@@ -76,9 +76,10 @@ pub(crate) struct View {
     /// The notes that the places in this view are of. When the phrase has
     /// others, [`View::follow`] finds the places again.
     known: Option<Arc<Notes>>,
-    /// Which phrase of its module this is a view of, from 0. An undo can take the
-    /// edited one away, and the view then starts again on another.
-    of: usize,
+    /// Which phrase of its module this is a view of, from 0, and how many there
+    /// were. An undo can put another phrase in its place, and the view then starts
+    /// again on that.
+    of: (usize, usize),
     /// The selected notes, by their place in the phrase.
     pub(super) selected: BTreeSet<usize>,
     /// The note the keys are on.
@@ -110,7 +111,7 @@ impl Default for View {
             only_scale: false,
             kept: Vec::new(),
             known: None,
-            of: 0,
+            of: (0, 1),
             selected: BTreeSet::new(),
             at: None,
             before: (BTreeSet::new(), None),
@@ -297,6 +298,8 @@ struct Phrase {
     module: ModuleId,
     /// Which one of the module's phrases it is, from 0.
     at: usize,
+    /// How many phrases the module has.
+    count: usize,
     /// The data slot that holds its notes.
     slot: usize,
     /// The parameter that is its length.
@@ -483,6 +486,7 @@ impl App {
         Some(Phrase {
             module,
             at,
+            count: phrase::count(&draw, node),
             slot,
             length,
             rows: Rc::new(self.note_rows(notes.notes())),
@@ -564,7 +568,7 @@ impl App {
             shows,
             only_scale,
             known: self.phrase().map(|phrase| phrase.notes),
-            of: self.phrase().map_or(0, |phrase| phrase.at),
+            of: self.phrase().map_or((0, 1), |phrase| (phrase.at, phrase.count)),
             ..View::default()
         };
         self.session.dock.notes = view;
@@ -620,7 +624,10 @@ impl App {
             self.alerts.set_held_note(String::new());
         }
         let Some(phrase) = self.phrase() else { return };
-        if phrase.at != self.session.dock.notes.of {
+        let view = &mut self.session.dock.notes;
+        let (at, count) = std::mem::replace(&mut view.of, (phrase.at, phrase.count));
+        let same = view.known.as_ref().is_none_or(|known| *known == phrase.notes);
+        if at != phrase.at || count != phrase.count && !same {
             self.leave_note_fields();
             self.fit_notes();
             if hinted && self.notes_have_focus() {
