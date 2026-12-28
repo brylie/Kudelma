@@ -1012,6 +1012,9 @@ impl Sheet {
             } else {
                 self.add(patch, frames)?
             };
+            if let Some(scenes) = case.scenes {
+                scenes.play(&mut self.patches[patch]);
+            }
             let handle = |name: Option<&str>| match name {
                 Some(name) => self
                     .handle_of(name)
@@ -1051,8 +1054,12 @@ impl Sheet {
                 .node(kudelma_core::ModuleId(MODULE))
                 .map_or_else(|| self.module.default_params(), |node| node.params.clone());
             let inside = |widget: usize| self.shown_handles(widget, &values).len() > 1;
+            // The list is the first widget of a Scene.
+            let scene = case.scenes.and_then(|scenes| scenes.focused_cell());
+            let control = control.or(scene.map(|_| 0));
             let cell = Cell::new(case.label, patch).posed(Pose {
                 selected: focus.is_some() || control.is_some(),
+                cell: scene,
                 widget: focus.map(|(widget, _)| widget).or(control),
                 handle: focus.and_then(|(widget, handle)| inside(widget).then_some(handle)),
                 hover_handle: hover,
@@ -1257,9 +1264,12 @@ const NEW_NOTE_FRAMES: usize = 4_800;
 /// The parameters that decide which controls, choices, or graph show, or
 /// which span a value reads in.
 fn modes(module: &ModuleDescriptor) -> Vec<usize> {
+    // An amount that controls wait for is a value, not a mode: the module's
+    // own cases draw it.
+    let mode_of = |when: Option<kudelma_core::ShownWhen>| when.filter(|when| !when.above_min).map(|when| when.param);
     let of_params = module.params.iter().flat_map(|spec| {
         [
-            spec.options.shown_when.map(|when| when.param),
+            mode_of(spec.options.shown_when),
             spec.options.shown_when.and_then(|when| when.or).map(|(param, _)| param),
             spec.options.count_choices.map(|count| count.param),
             spec.options.shapes_graph.then_some(spec.name),
@@ -1271,7 +1281,7 @@ fn modes(module: &ModuleDescriptor) -> Vec<usize> {
     });
     let of_widgets = module.panel.widgets.iter().flat_map(|widget| {
         [
-            widget.shown_when.map(|when| when.param),
+            mode_of(widget.shown_when),
             widget.face_spec().and_then(|face| face.mode),
         ]
     });

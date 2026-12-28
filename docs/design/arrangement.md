@@ -27,7 +27,7 @@ All primitives follow the signal model: timing is **phase**, events are **gates*
 | **Counter** | trigger, reset | phase, wrap (trigger) | Counts triggers from 0 to N-1. The first trigger after the start or a reset plays step 1 (count 0). The phase output is count ÷ N, so any phase-reading module can follow it. Wrap fires when the count returns to 0. |
 | **Step Select** | phase, enable (gate) | N gates | Exactly one output is high: the step that the phase points at (step = floor(phase × N)). All outputs are low while enable is low. Enable counts as high when not connected. |
 
-**Status:** the Counter and Step Select rows are Implemented (details below), and Clock Divide is ([clock](clock.md#clock-divide-details)). The Note Cycle and the Phrase Sequencer are Agreed and not built. The Audio Cycle is Draft.
+**Status:** the Counter and Step Select rows are Implemented (details below), and Clock Divide is ([clock](clock.md#clock-divide-details)). The Note Cycle is built ([its specification](note-cycle.md)), and the Phrase Sequencer is Agreed and not built. The Audio Cycle is Draft.
 
 Logic modules (OR, AND, compare, probability) come from FR-LIB-05 and FR-LIB-22.
 

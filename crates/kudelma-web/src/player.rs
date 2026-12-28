@@ -69,7 +69,11 @@ impl Player {
         let controller = &self.parts.controller;
         let param = controller.param_index(module, param).ok()?;
         let node = controller.graph().node(module)?;
-        if self.example.is_some() && !node.descriptor.is_shown(param, &node.params) {
+        if self.example.is_some()
+            && !node
+                .descriptor
+                .is_shown(param, &controller.graph().shown_params(module))
+        {
             return None;
         }
         let spec = node.control_spec(param)?;

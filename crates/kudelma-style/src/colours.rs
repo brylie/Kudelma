@@ -71,7 +71,7 @@ pub enum MeterZone {
 
 /// `a` mixed toward `b` by `t`, every channel and the alpha, `t` from 0
 /// (`a`) to 1 (`b`).
-pub(crate) fn mix(a: Color, b: Color, t: f32) -> Color {
+pub fn mix(a: Color, b: Color, t: f32) -> Color {
     Color::rgba(
         a.r + (b.r - a.r) * t,
         a.g + (b.g - a.g) * t,
@@ -353,12 +353,15 @@ impl Style {
         mix(self.surfaces.face_well, self.signal(role), share)
     }
 
-    /// The colour of a table's wave that does not play, at `place` in the
-    /// table, from 0 for the first, in front, to 1 for the last
-    /// (module-faces.md, A table's waves).
-    pub fn stack_wave(&self, place: f32) -> Color {
-        let [near, far] = self.faces.stack.shades;
-        mix(near, far, place.clamp(0.0, 1.0))
+    /// The hue at `place` on the scale of hues, from 0 for low, first, or the
+    /// start, to 1 for high, last, or the end (visual-system.md, A scale of
+    /// hues).
+    pub fn scale(&self, place: f32) -> Color {
+        let stops = &self.faces.scale.stops;
+        let last = stops.len() - 1;
+        let at = place.clamp(0.0, 1.0) * last as f32;
+        let from = (at as usize).min(last - 1);
+        mix(stops[from], stops[from + 1], at - from as f32)
     }
 
     /// An older dot of an orbit over an image, from grey (0) to the newest

@@ -183,6 +183,7 @@ static FACE: FaceSpec = FaceSpec {
     mode: None,
     draws: FaceDraw::ResponseCurve {
         responses: &["out"],
+        shapes: &[],
         magnitude,
         axis: ResponseAxis::Level(RANGE_DB),
         every_response: false,

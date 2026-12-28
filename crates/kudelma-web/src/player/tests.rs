@@ -170,3 +170,27 @@ fn all_pass_reads_choices_and_milliseconds() {
     player.turn(quality, 1.0);
     assert_eq!(player.value_text(quality).as_deref(), Some("High"));
 }
+
+/// A guide's example offers the controls the app shows: Detune waits for
+/// Unison, and an assignment on Unison brings it in at a set value of 1
+/// (oscillators.md, Unison).
+#[test]
+fn an_example_offers_the_controls_an_assignment_shows() {
+    for (modulation, offered) in [
+        ("", false),
+        (
+            r#"PatchModulation(source: (2, "out"), target: (1, "unison"), depth: 0.5)"#,
+            true,
+        ),
+    ] {
+        let patch = format!(
+            r#"Patch(version: 1, modules: [
+                PatchModule(id: 1, kind: "core.osc.oscillator@1"),
+                PatchModule(id: 2, kind: "core.math.constant@1"),
+            ], modulation: [{modulation}])"#
+        );
+        let mut player = Player::prepare(&patch, RATE, true).unwrap();
+        assert!(player.control(1, "unison").is_some());
+        assert_eq!(player.control(1, "detune").is_some(), offered, "{modulation}");
+    }
+}

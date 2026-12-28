@@ -287,8 +287,8 @@ impl CanvasModel<'_> {
         }
     }
 
-    /// Paints a tile's faces' words (module-faces.md): the legend's
-    /// names under the curve (H3); the readouts under that (G8); and, for a face
+    /// Paints a tile's faces' words (module-faces.md): the readouts
+    /// under the curve (G8); and, for a face
     /// under its minimum size, its spoken line as text, cut from the end.
     #[expect(
         clippy::too_many_arguments,
@@ -548,6 +548,7 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Field(_)
                 | crate::face::FacePicture::Decay(_)
                 | crate::face::FacePicture::Sweep(_)
+                | crate::face::FacePicture::TimeTrace(_)
                 | crate::face::FacePicture::Blend(_) => {
                     // A response's one word is about its handle, so it comes
                     // and goes with it.
@@ -582,6 +583,10 @@ impl CanvasModel<'_> {
                     if let crate::face::FacePicture::Transfer(picture) = &value.picture {
                         self.paint_transfer_words(picture, &layout, (label_px, zoom, clip), to_screen, painter);
                     }
+                    if let crate::face::FacePicture::TimeTrace(_) = &value.picture {
+                        let gap = values.gap_live(module.id, widget).unwrap_or_default();
+                        self.paint_gap_words(&gap, &layout, (label_px, zoom, clip), to_screen, painter);
+                    }
                 }
                 // A contour's dots say "+N" past the most it draws, or,
                 // for a module that publishes voice 1 only, "voice 1", in
@@ -603,23 +608,12 @@ impl CanvasModel<'_> {
                 crate::face::FacePicture::Fan(picture) => {
                     self.paint_fan_words(picture, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
-                crate::face::FacePicture::Contour(_) => {
-                    let words = state
-                        .faces
-                        .contour((module.id, widget))
-                        .or_else(|| values.contour_live(module.id, widget))
-                        .and_then(|live| crate::face::contour::corner_words(live, module.voices as usize));
-                    if let Some(words) = words {
-                        painter.text(&one_line(
-                            &words,
-                            label_px,
-                            inner.width * zoom,
-                            Align::Center,
-                            to_screen(crate::face::contour::words_place(&layout)),
-                            self.style.surfaces.text_dim,
-                            clip,
-                        ));
-                    }
+                crate::face::FacePicture::Contour(picture) => {
+                    let live = state.faces.contour((module.id, widget));
+                    let live = live.or_else(|| values.contour_live(module.id, widget));
+                    let words = live.and_then(|l| crate::face::contour::corner_words(l, module.voices as usize));
+                    let sizes = (label_px, inner.width * zoom, clip);
+                    self.paint_contour_words((picture, words), &layout, sizes, to_screen, painter);
                 }
                 // A bar face's words under its row: the bar at the left,
                 // the beat at the right (module-faces.md, The bar form).
@@ -648,6 +642,11 @@ impl CanvasModel<'_> {
                         .or_else(|| values.voices_live(module.id, widget));
                     self.paint_voice_words(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
+                // The cents under a copies strip, and whose copies they are
+                // (module-faces.md, The copies strip).
+                crate::face::FacePicture::Copies => {
+                    self.paint_copies_words(module.voices > 1, &layout, (label_px, zoom, clip), to_screen, painter);
+                }
                 // Each held note's name, inside its part's cell
                 // (module-faces.md, The part cells).
                 crate::face::FacePicture::Parts(_) => {
@@ -663,36 +662,28 @@ impl CanvasModel<'_> {
                     let word = stage.unwrap_or_default().word();
                     self.paint_beside_readout(word, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
+                crate::face::FacePicture::Phrase(picture) => {
+                    self.paint_phrase_words(picture, &layout, (label_px, zoom, clip), to_screen, painter);
+                }
                 crate::face::FacePicture::Stems(picture) => {
                     self.paint_beside_readout(&picture.beside, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
-                crate::face::FacePicture::TimeTrace => {
-                    let gap = values.gap_live(module.id, widget).unwrap_or_default();
-                    self.paint_gap_words(&gap, &layout, (label_px, zoom, clip), to_screen, painter);
+                // The settings under the gates, and the gate that came in
+                // (module-faces.md, The lane form).
+                crate::face::FacePicture::Lane(_) => {
+                    let live = state.faces.lane((module.id, widget));
+                    if let Some(live) = live.or_else(|| values.lane_live(module.id, widget)) {
+                        self.paint_lane_words(live, &layout, (label_px, zoom, clip), to_screen, painter);
+                    }
+                }
+                crate::face::FacePicture::StateSpace(picture) => {
+                    let marks = values.time_marks(module.id, widget).unwrap_or(&picture.marks);
+                    self.paint_time_marks(marks, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
                 crate::face::FacePicture::Rows(_)
-                | crate::face::FacePicture::StateSpace(_)
                 | crate::face::FacePicture::Splits(_)
                 | crate::face::FacePicture::Fork(_)
                 | crate::face::FacePicture::LevelCurve(_) => {}
-            }
-            // The legend's names, each after its line sample, in its output's
-            // own place (module-faces.md, SVF's responses, H3).
-            for (index, slot) in crate::face::shown_slots(face, value) {
-                let Some(at) = layout.legend_slot(index) else { continue };
-                let indent = crate::face::LEGEND_SAMPLE + crate::face::LEGEND_GAP;
-                let width = (at.width - indent).max(0.0);
-                let heard = value.curves.iter().any(|curve| curve.output == slot.output);
-                let text = [self.style.surfaces.text_dim, self.style.surfaces.text][usize::from(heard)];
-                painter.text(&one_line(
-                    &crate::scene::fit_label(&slot.name, width, LABEL_SIZE),
-                    label_px,
-                    width * zoom,
-                    Align::Left,
-                    to_screen(Point::new(at.x + indent, at.center_y())),
-                    text,
-                    clip,
-                ));
             }
             self.paint_face_readouts(
                 (state, module, widget),
@@ -750,10 +741,17 @@ impl CanvasModel<'_> {
                 ),
                 None => (crate::trace::trace_area(rect), self.style.surfaces.canvas),
             };
+            let rowed = view.face().is_none_or(crate::face::FaceView::keeps_age_row) && crate::trace::has_age_row(area);
             let right = area.x + area.width - pad;
-            let middle = area.y + area.height - pad - height * 0.5;
+            // Over a plot that keeps no row for it, the age stands above
+            // the lane, so it hides no gate.
+            let foot = match view.face() {
+                Some(face) if !face.keeps_age_row() => crate::face::time_trace::plot(area, face.archetype),
+                _ => area,
+            };
+            let middle = foot.y + foot.height - pad - height * 0.5;
             // In its own row the age lies over no trace.
-            if !(aged && crate::trace::has_age_row(area)) {
+            if !(aged && rowed) {
                 let backing = Rect::new(
                     Point::new(right - width, middle - height * 0.5),
                     Size::new(width, height),
@@ -1245,6 +1243,7 @@ impl CanvasModel<'_> {
         self.paint_face_text(state, module, values, zoom, label_px, clip, to_screen, painter);
         self.paint_corner_marks(state, module, zoom, label_px, clip, to_screen, painter);
         self.paint_crossing_words((module, values), (zoom, clip), to_screen, painter);
+        self.paint_scene_words((module, values), (zoom, clip), to_screen, painter);
     }
 
     /// The text in a widget's box: a select list's choice, or the value text.
@@ -1506,20 +1505,6 @@ impl CanvasModel<'_> {
         let Some((label, hover, value, world)) = self.hover_content(state, target) else {
             return;
         };
-        // A port with a clock mark says which transport signal it follows
-        // (panels.md, Clock mark on transport inputs).
-        let follows = match target {
-            HoverTarget::Port(port) => self.scene.port(port).and_then(|p| p.follows_transport),
-            HoverTarget::Control(..)
-            | HoverTarget::Second(..)
-            | HoverTarget::Title(_)
-            | HoverTarget::Handle(..)
-            | HoverTarget::Grip(_)
-            | HoverTarget::Lane(..)
-            | HoverTarget::Cell(..)
-            | HoverTarget::Thumb(..)
-            | HoverTarget::AddStep(..) => None,
-        };
         let inner = crate::hover::text_width(bounds.width, self.style);
         // Each line is measured wrapped at word boundaries, then painted
         // in that size. The text, its style, its room, and its colour.
@@ -1588,7 +1573,7 @@ impl CanvasModel<'_> {
                 regular,
             ));
         }
-        if let Some(signal) = follows {
+        if let Some(signal) = self.followed_signal(target) {
             lines.push(line(
                 signal.hover_line(),
                 self.style.canvas.hover.text,
@@ -1631,7 +1616,9 @@ impl CanvasModel<'_> {
             height + 2.0 * self.style.canvas.hover.padding,
         );
 
-        let anchor = super::hover_text::anchor_on_screen(state, world, bounds);
+        let Some(anchor) = self.hover_place(state, target, world, bounds) else {
+            return;
+        };
         let at = self.hover_text_place(state, target, size, anchor, bounds);
         // The pointer keeps the text by where it is drawn.
         state.hover_text.painted(crate::hover::Painted {
@@ -1693,6 +1680,7 @@ mod empty_hint;
 mod face_words;
 mod list_icons;
 mod readouts;
+mod scene_words;
 mod value_forms;
 
 #[cfg(test)]

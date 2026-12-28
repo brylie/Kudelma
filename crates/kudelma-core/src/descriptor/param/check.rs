@@ -30,7 +30,8 @@ impl ParamSpec {
     /// Checks a count that can stand part way: it is a plain linear number, so
     /// it has no unit, no other kind of text, no word for 0, and no decimals of
     /// its own. Its arrow keys go by 1, because one decimal cannot show the
-    /// 1% steps of a short range.
+    /// 1% steps of a short range. A number of things is never negative, so its
+    /// range has nothing below 0.
     fn check_part_way(&self) -> Result<(), String> {
         let options = &self.options;
         let other_text = options.centred.is_some()
@@ -52,6 +53,12 @@ impl ParamSpec {
         if options.part_way && options.key_step != Some(1.0) {
             return Err(format!(
                 "parameter `{}`: a count that can stand part way has a key step of 1",
+                self.name
+            ));
+        }
+        if options.part_way && self.min < 0.0 {
+            return Err(format!(
+                "parameter `{}`: a count that can stand part way is never below 0",
                 self.name
             ));
         }

@@ -221,7 +221,13 @@ impl crate::App {
                 read.and_then(|read| self.session.lights.get(&(id.0, widget, read)))
                     .is_some_and(|moving| *moving > 0.0)
             };
-            let behind = || self.session.stems_steps.get(&(id.0, widget)).is_some_and(|s| s.behind);
+            let behind = || {
+                self.session
+                    .read_out_steps
+                    .stems
+                    .get(&(id.0, widget))
+                    .is_some_and(|s| s.behind)
+            };
             scope.takes(id, &self.session.hierarchy) && (rings() || behind())
         })
     }
@@ -233,7 +239,7 @@ impl crate::App {
         let read: Vec<_> = faces(controller)
             .map(|(id, widget, ..)| ((id.0, widget), state_now(controller, id)))
             .collect();
-        let steps = &mut self.session.stems_steps;
+        let steps = &mut self.session.read_out_steps.stems;
         steps.retain(|key, _| read.iter().any(|(face, _)| face == key));
         read.into_iter()
             .map(|(key, state)| (key, steps.entry(key).or_default().take(state, reduced, now)))

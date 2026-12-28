@@ -27,6 +27,7 @@ pub(crate) mod exposure;
 pub(crate) mod ids;
 pub(crate) mod panel;
 mod pick_list;
+pub(crate) mod scenes;
 
 pub use pick_list::PickList;
 
@@ -101,6 +102,13 @@ pub(crate) enum Message {
         widget: usize,
         own: bool,
         expose: bool,
+    },
+    /// Adds controls to the Scene `scene`, or takes them out (scene.md,
+    /// Choosing the controls). Each is a module and a parameter's place.
+    SceneControls {
+        scene: u32,
+        controls: Vec<(u32, usize)>,
+        add: bool,
     },
     /// Edit a sub-patch's name without changing the patch yet.
     SubPatchNameDraft { module: u32, value: String },
@@ -180,6 +188,9 @@ pub struct SubPatchRows {
     /// The **Add modulation…** button and its chooser, for the surface's
     /// rows, when one takes a new assignment.
     pub add: Option<chooser::AddModulation>,
+    /// What each Scene on the level has to do with the controls.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub scenes: Vec<scenes::SceneRows>,
     /// **Displays**: the displays on the surface, in exposure order.
     pub displays: Vec<DisplayRow>,
     /// True with a meter on an output on the surface, which shows a **Reset
@@ -242,6 +253,9 @@ pub struct SlotRows {
     /// The **Add modulation…** button and its chooser, for the part's
     /// rows, when one takes a new assignment.
     pub add: Option<chooser::AddModulation>,
+    /// What each Scene on the level has to do with the controls.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub scenes: Vec<scenes::SceneRows>,
     /// **Displays**: the part's displays, inside a sub-patch. They cannot be
     /// exposed, and each row's button says why.
     pub displays: Vec<DisplayRow>,
@@ -441,6 +455,9 @@ pub struct ModuleRows {
     /// The **Add modulation…** button and its chooser, when a parameter
     /// takes a new assignment.
     pub add: Option<chooser::AddModulation>,
+    /// What each Scene on the level has to do with the controls.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub scenes: Vec<scenes::SceneRows>,
     /// **Displays**: the module's displays, inside a sub-patch. Empty shows
     /// no **Displays** section.
     pub displays: Vec<DisplayRow>,
@@ -1003,6 +1020,7 @@ impl App {
                 own,
                 expose,
             } => self.widget_exposure(tile, widget, own, expose),
+            Message::SceneControls { scene, controls, add } => self.set_scene_controls(scene, controls, add),
             Message::SubPatchNameDraft { module, value } => self.session.gestures.draft_label(module, value),
             Message::SubPatchNameApply { module } => {
                 if let Some(value) = self.session.gestures.take_label(module) {
@@ -1549,6 +1567,7 @@ impl App {
             role_params,
             other_params,
             add: None,
+            scenes: Vec::new(),
         })
     }
 
@@ -1571,10 +1590,15 @@ impl App {
         match &mut model {
             Inspector::Module(m) => {
                 let rows = m.params.iter().map(|p| (m.id, p.label.to_string(), p));
+                m.scenes = match self.own_scene_rows(m.id) {
+                    Some(own) => vec![own],
+                    None => self.scene_rows(&names, rows.clone().map(|(module, label, p)| (module, label, p.index))),
+                };
                 m.add = self.add_modulation(&names, m.id, rows);
             }
             Inspector::SubPatch(s) => {
                 let rows = s.params.iter().map(|e| (e.module, e.label.clone(), &e.row));
+                s.scenes = self.scene_rows(&names, rows.clone().map(|(module, label, p)| (module, label, p.index)));
                 s.add = self.add_modulation(&names, s.id, rows);
             }
             Inspector::Slot(s) => {
@@ -1583,6 +1607,7 @@ impl App {
                     .iter()
                     .chain(&s.other_params)
                     .map(|(label, module, row)| (*module, label.clone(), row));
+                s.scenes = self.scene_rows(&names, rows.clone().map(|(module, label, p)| (module, label, p.index)));
                 s.add = self.add_modulation(&names, s.id, rows);
             }
             _ => {}
@@ -1673,18 +1698,12 @@ impl App {
                     outputs: shown_ports(&outputs),
                     params,
                     mode: hierarchy.modes_of(ModuleId(id)).map(|m| m.mode).unwrap_or_default(),
-                    members: hierarchy
-                        .members_of(ModuleId(id))
-                        .into_iter()
-                        .map(|member| MemberRow {
-                            id: member.0,
-                            name: hierarchy.tile_name(member).unwrap_or_default(),
-                        })
-                        .collect(),
+                    members: member_rows(hierarchy, ModuleId(id)),
                     copies: hierarchy.modes_of(ModuleId(id)).map_or(1, |m| m.copy_count()),
                     stereo_spread: hierarchy.modes_of(ModuleId(id)).is_some_and(|m| m.stereo_spread),
                     spread: spread_rows(hierarchy, ModuleId(id)),
                     add: None,
+                    scenes: Vec::new(),
                     displays: self.surface_displays(id, &ids::panel(id)),
                     resets_clip: self.resets_clip(ModuleId(id)),
                     grid_note: exposure::grid_note(graph, hierarchy, ModuleId(id)),
@@ -1854,6 +1873,7 @@ impl App {
             patch_audio,
             drives: self.drives(&names, id),
             add: None,
+            scenes: Vec::new(),
         })
     }
 
@@ -2024,6 +2044,17 @@ fn shown_ports<T>(ports: &[(T, String)]) -> Vec<String> {
         .collect()
 }
 
+/// The sub-patches a select chooses from, in order.
+fn member_rows(hierarchy: &kudelma_patch::Hierarchy, instance: ModuleId) -> Vec<MemberRow> {
+    let members = hierarchy.members_of(instance).into_iter();
+    members
+        .map(|member| MemberRow {
+            id: member.0,
+            name: hierarchy.tile_name(member).unwrap_or_default(),
+        })
+        .collect()
+}
+
 /// A stack's spread rows: one per exposed item, with its amount or 0.
 fn spread_rows(hierarchy: &kudelma_patch::Hierarchy, instance: ModuleId) -> Vec<SpreadRow> {
     let (Some(definition), Some(modes)) = (hierarchy.definition_of(instance), hierarchy.modes_of(instance)) else {
@@ -2085,11 +2116,20 @@ pub(crate) fn unused_text(graph: &kudelma_core::Graph, id: ModuleId, index: usiz
     };
     let by_cable = d.cable_unused_text(spec.name, cabled);
     by_cable.or_else(|| {
-        (!d.is_shown(index, &node.params)).then(|| {
+        if let Some(count) = d.lone_choice(index, &node.params) {
+            let is_many = d.param_index(count.name).is_some_and(|i| node.params[i] > 1.0);
+            let how = if is_many { "1" } else { "above 1" };
+            return Some(format!("Used only while {} is {how}", count.label));
+        }
+        (!d.is_shown(index, &graph.shown_params(id))).then(|| {
             let mode = spec.options.shown_when.and_then(|w| d.param_index(w.param));
             match mode.map(|m| (&d.params[m], d.effective_value(m, &node.params))) {
                 Some((mode, value)) => match mode.choice_name(value) {
                     Some(choice) => format!("Not used in {choice}"),
+                    // An amount at its lowest, such as a unison of 1.
+                    None if spec.options.shown_when.is_some_and(|when| when.above_min) => {
+                        format!("Not used while {} is {}", mode.label, mode.min)
+                    }
                     // An on and off switch, such as Scope's Auto.
                     None => format!(
                         "Not used while {} is {}",

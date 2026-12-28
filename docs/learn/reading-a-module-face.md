@@ -44,9 +44,9 @@ With [reduced motion](reduced-motion.md) there is no dashed curve. A pink **band
 
 ## Which line is which output
 
-Multimode Filter has four outputs. The face draws each patched output's response, all in the Audio colour, because they all carry audio. They differ by **line style**: the first output is a solid line, the second is dashes, the third is dots, and the fourth is dashes and dots. An output keeps its style whatever else is patched, so a dotted line on Multimode Filter is always the high-pass. Line style also works with no colour at all, so the face reads the same in greyscale and with any colour vision.
+Multimode Filter has four outputs. The face draws all four responses, and each has its own colour. The colours are one scale, from **cyan** for the first output to **plum** for the last, and an output keeps its colour whatever else is patched. The same scale says low to high on other faces: the low end of the Phaser's sweep is cyan and its high end is plum. **White** is where a module is now.
 
-Under the graph is a **legend**: a short sample of each line, then its output's name. A name shows only while its curve is drawn, and always in the same place. Nothing is written in the graph itself, so no name hides a curve. The handle is on top of every curve, so you can always see the part you drag. A module with one output, such as Ladder, needs no legend.
+Colour is not the only sign. Beside each output's name is a **small shape** of what that output keeps: a low-pass is flat and then falls, and a high-pass rises and is then flat. So the face reads the same in greyscale and with any colour vision, and you see what an output does where you plug the cable in. Once you patch one output, the others have a thin grey line and a thin grey shape. The handle is on top of every curve, so you can always see the part you drag. A module with one output, such as Ladder, needs no small shapes.
 
 ## The number line: adding is walking
 

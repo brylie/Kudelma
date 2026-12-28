@@ -129,17 +129,18 @@ impl Hash for Watch {
 }
 
 /// Wakes the app on MIDI arrival or when a grid-delayed mapping publishes
-/// feedback. Several changes within an [`INTERVAL`] give one message.
+/// feedback, and when a Scene moves a control. Several changes within an [`INTERVAL`] give one message.
 pub fn run(watch: &Watch, tx: Outlet<()>) {
     let reader = watch.reader.clone();
     // Start from nothing seen, so events that arrive while the thread
     // starts are still reported.
-    let mut last = (None, None, 0);
+    let mut last = (None, None, 0, 0);
     while !tx.is_closed() {
         let now = (
             reader.last_note_on().map(|seen| seen.serial),
             reader.last_control_change().map(|seen| seen.serial),
             reader.feedback_sequence(),
+            reader.scene_sequence(),
         );
         if now != last {
             match tx.try_send(()) {

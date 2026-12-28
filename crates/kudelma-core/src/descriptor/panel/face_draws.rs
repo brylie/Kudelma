@@ -39,6 +39,11 @@ impl ModuleDescriptor {
                     return Err(format!("a voice fan has one handle, on `{}`", draw.amount));
                 }
             }
+            FaceDraw::Copies => {
+                if !face.handles.is_empty() {
+                    return Err("a copies strip has no handles: its settings are controls of their own".to_string());
+                }
+            }
             FaceDraw::Voices(draw) => {
                 if draw.words == 0 || draw.words > crate::MAX_READOUT {
                     return Err(format!(
@@ -54,6 +59,8 @@ impl ModuleDescriptor {
             FaceDraw::Parts(draw) => self.check_parts_draw(face, draw)?,
             FaceDraw::Slice(draw) => self.check_slice_draw(face, &draw)?,
             FaceDraw::Stems(draw) => self.check_stems_draw(face, &draw)?,
+            FaceDraw::Lane(draw) => draw.check(face)?,
+            FaceDraw::Phrase(draw) => self.check_phrase_draw(face, &draw)?,
             FaceDraw::Chain { words, .. } => {
                 if words == 0 || words > crate::MAX_READOUT {
                     return Err(format!(
@@ -147,6 +154,7 @@ impl ModuleDescriptor {
     fn check_response_draw(&self, face: &FaceSpec) -> Result<(), String> {
         let FaceDraw::ResponseCurve {
             responses,
+            shapes,
             motion,
             ring,
             ..
@@ -170,6 +178,11 @@ impl ModuleDescriptor {
         }
         if let Some(missing) = responses.iter().find(|r| !self.outputs.iter().any(|p| p.name == **r)) {
             return Err(format!("response `{missing}`: no such output"));
+        }
+        // Siblings never differ by hue alone (visual-system.md, A scale of
+        // hues).
+        if responses.len() > 1 && shapes.len() != responses.len() {
+            return Err("a small shape for each response, where there is more than one".to_string());
         }
         Ok(())
     }
@@ -200,6 +213,30 @@ impl ModuleDescriptor {
         }
         if !matches!(face.handles, [handle] if handle.level && handle.across.is_none()) {
             return Err("a stems face has one handle, up and down: how long the tones ring".to_string());
+        }
+        Ok(())
+    }
+
+    /// Checks a phrase picture: its clip holds notes, its length and its loop
+    /// are parameters, it reads what moves it, and it has no handle.
+    fn check_phrase_draw(&self, face: &FaceSpec, draw: &crate::PhraseDraw) -> Result<(), String> {
+        let holds = |slot: &crate::DataSlotSpec| slot.name == draw.clip && slot.kind == DataKind::Notes;
+        if !self.data.iter().any(holds) {
+            return Err(format!("a phrase picture draws `{}`: no such slot of notes", draw.clip));
+        }
+        for name in [draw.length, draw.round] {
+            if self.param_index(name).is_none() {
+                return Err(format!("a phrase picture draws `{name}`: no such parameter"));
+            }
+        }
+        if !face.reads.contains(&draw.moving) {
+            return Err(format!(
+                "a phrase picture moves by `{}`, so it must read it",
+                draw.moving
+            ));
+        }
+        if !face.handles.is_empty() {
+            return Err("a phrase picture has no handles: it shows the clip and does not change it".to_string());
         }
         Ok(())
     }
@@ -373,19 +410,45 @@ impl ModuleDescriptor {
                 "a contour face stands for `{level}`, which must be a level display"
             ));
         }
+        let each_voice = |name: &str| {
+            let index = self.display_index(name);
+            index.is_some_and(|i| self.displays[i].kind == DisplayKind::Voices)
+        };
+        if let Some(height) = draw.height
+            && !(draw.target.is_some() && face.reads.contains(&height) && each_voice(draw.place) && each_voice(height))
+        {
+            return Err(format!(
+                "a contour face that falls to an input takes each dot's height from `{height}`, \
+                 which must be a voice value it reads beside its place"
+            ));
+        }
+        if let Some(target) = draw.target
+            && (!face.reads.contains(&target)
+                || self
+                    .display_index(target)
+                    .is_none_or(|i| self.displays[i].kind != DisplayKind::Level))
+        {
+            return Err(format!(
+                "a contour face falls to `{target}`, which must be a level display it reads"
+            ));
+        }
+        if let Some(name) = draw.says.iter().find(|name| self.param_index(name).is_none()) {
+            return Err(format!("a contour face says `{name}`: no such parameter"));
+        }
         if draw.parts.len() != face.handles.len() {
             return Err("a contour face names one stage for each handle".to_string());
         }
         for (handle, &part) in face.handles.iter().zip(draw.parts) {
             // The sustain moves its level up and down; every other
-            // corner moves its time along the axis.
+            // corner moves its time along the axis, in seconds or as a
+            // choice of note lengths.
             let sustain = part == crate::descriptor::ContourPart::Sustain;
             let seconds = self
                 .param_index(handle.along)
-                .is_some_and(|i| self.params[i].unit == "s");
+                .is_some_and(|i| self.params[i].unit == "s" || !self.params[i].options.choices.is_empty());
             if handle.across.is_some() || handle.level != sustain || !(sustain || seconds) {
                 return Err(format!(
-                    "handle on `{}`: a contour's sustain moves its level, and each other corner its time in seconds",
+                    "handle on `{}`: a contour's sustain moves its level, and each other corner its time",
                     handle.along
                 ));
             }

@@ -69,11 +69,12 @@ mod panel_edit;
 mod panel_host;
 mod panel_input;
 mod reveal;
+mod scene_input;
 mod select_popup;
 mod spin_keys;
 mod tile_move;
 mod typed_field;
-pub use map::{MapGraph, MapLine, MapLineKind, MapView};
+pub use map::{MapGraph, MapLine, MapLineKind, MapPlaces, MapView};
 
 pub use crossing_keys::{
     GRAB_HINT as CROSSING_GRAB_HINT, KEYS_HINT as CROSSING_KEYS_HINT, LEARN_HINT as CROSSING_LEARN_HINT,
@@ -100,6 +101,7 @@ pub use join::{JOIN_ZOOM, JoinChoice, JoinEvent, JoinOffer, JoinPair};
 pub use panel_edit::{EditEvent, EditGrab, EditItem, EditKind, PanelEdit, outline_dashes, panel_grip, panel_room};
 pub use reveal::GrownTile;
 use reveal::{animated, reveal_clear_of};
+pub use scene_input::SceneAction;
 // What the widget's text drawing needs from the files below.
 pub(crate) use overlay::learned_label;
 pub use overlay::position::{CurveNow, PlayedNow, PlaysCurve};
@@ -1340,6 +1342,7 @@ impl<'a> CanvasModel<'a> {
         }
         self.follow_far(state, out);
         self.sync_join(state, over, bounds, now, out);
+        self.leave_gone_map_tile(state, bounds, out);
         self.sync_hover_text(state, now, out);
         self.sync_expose_hint(state, now, out);
         self.sync_grid_hint(state, out);
@@ -1809,6 +1812,8 @@ impl Interaction {
 #[derive(Default)]
 pub struct CanvasInput {
     map_press: Option<map::MapPress>,
+    /// The module whose tile on the map the pointer is on.
+    map_hover: Option<u32>,
     map_artwork: std::cell::RefCell<Option<map::Artwork>>,
     centre_key: Option<u64>,
     grown: reveal::Grown,
@@ -1949,6 +1954,10 @@ pub struct CanvasInput {
     /// at its end when it is not the app's current cell already. The app
     /// keeps the current cells (`CanvasModel::current_cells`).
     grid_moved: Option<(u32, usize, usize, usize)>,
+    /// The place in a Scene list's row of letters that the keys were on last:
+    /// the module, the list, and the place. They come back to it from the lines
+    /// (`scene_input.rs`).
+    scene_row: Option<(u32, usize, usize)>,
 }
 
 /// The moment an event arrives in: where the pointer is, where the canvas
@@ -2625,4 +2634,4 @@ fn visible_controls(scene: &Scene, camera: &Camera, size: Size, steps: Steps) ->
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

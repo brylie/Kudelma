@@ -21,8 +21,8 @@ use kudelma_rt::Smoothed;
 
 /// The `voices` parameter that the note sources share: how many output voices
 /// the module has, starting at `default`. It shapes the graph, so it is not
-/// modulated. Every source starts at 1 voice except Chord and the note effects
-/// that play several notes at once, at 8 (polyphony, rule 12).
+/// modulated. Every source starts at 1 voice except Chord, the note effects that
+/// play several notes at once, and Note Cycle, at 8 (polyphony, rule 12).
 pub(crate) const fn voices_param(default: f32) -> ParamSpec {
     ParamSpec {
         name: "voices",
@@ -57,12 +57,39 @@ pub(crate) const fn mode_param(default: f32) -> ParamSpec {
     .choices_by_count("voices", 2)
 }
 
+/// [`mode_param`] for a source with no `level` input, so no Quietest
+/// (polyphony spec, rule 20). Oldest is the only choice above one voice, so
+/// the list hides there. It starts at `default`, one of [`OLDEST`] and
+/// [`LEGATO_OF_THREE`].
+pub(crate) const fn mode_param_of_three(default: f32) -> ParamSpec {
+    ParamSpec {
+        description: "How a single voice articulates notes. With more voices, the oldest note gives way.",
+        max: 2.0,
+        ..mode_param(default)
+    }
+    .choices(&["Oldest", "Legato", "Retrigger"])
+    .choices_by_count("voices", 1)
+}
+
 /// The `mode` value of Oldest: Chord's default.
 pub(crate) const OLDEST: f32 = 0.0;
 
 /// The `mode` value of Legato: the default of the sources that start at one
 /// voice.
 pub(crate) const LEGATO: f32 = 2.0;
+
+/// The value of Legato on [`mode_param_of_three`].
+pub(crate) const LEGATO_OF_THREE: f32 = 1.0;
+
+/// [`allocator_mode`] for [`mode_param_of_three`].
+pub(crate) fn allocator_mode_of_three(value: usize) -> kudelma_dsp::voice::Mode {
+    use kudelma_dsp::voice::Mode;
+    match value {
+        0 => Mode::Oldest,
+        2 => Mode::Retrigger,
+        _ => Mode::Legato,
+    }
+}
 
 /// Maps a stored `mode` choice to the allocator's mode. Stored values stay
 /// stable; the allocator falls back when a mode does not fit the voice count.
@@ -1258,16 +1285,16 @@ impl Assign {
         pitch: Self::PITCH_IN,
         gate: Self::GATE_IN,
         velocity: Self::VELOCITY_IN,
-        pressure: Self::PRESSURE_IN,
-        timbre: Self::TIMBRE_IN,
+        pressure: Some(Self::PRESSURE_IN),
+        timbre: Some(Self::TIMBRE_IN),
     };
     /// The note outputs.
     const NOTE_OUTPUTS: NotePorts = NotePorts {
         pitch: Self::PITCH_OUT,
         gate: Self::GATE_OUT,
         velocity: Self::VELOCITY_OUT,
-        pressure: Self::PRESSURE_OUT,
-        timbre: Self::TIMBRE_OUT,
+        pressure: Some(Self::PRESSURE_OUT),
+        timbre: Some(Self::TIMBRE_OUT),
     };
     /// The note inputs' declared defaults (ADR-0043), never literals.
     const DEFAULTS: NoteValues = NoteValues {
@@ -1322,7 +1349,7 @@ impl Module for Assign {
             let mode = mode.map_or(frame, self.mode, Self::mode_from);
             let unison = unison.map_or(frame, self.unison, Self::unison_from);
             self.writer
-                .begin_frame(io, Self::LEVEL_IN, capacity, allocator_mode(mode), unison, frame);
+                .begin_frame(io, Some(Self::LEVEL_IN), capacity, allocator_mode(mode), unison, frame);
             let edges = self.reader.read(io, Self::NOTE_INPUTS, frame);
             let allocator = self.writer.allocator();
             // Note-offs first, so an ending note frees its voice for a new one.

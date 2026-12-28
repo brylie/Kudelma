@@ -136,6 +136,8 @@ Canvas.text text "" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regul
 Canvas.text text "Shape" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Sine" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M1.5 8C2.5 1.5 6.5 1.5 8 8S13.5 14.5 14.5 8", fill: "" }, grid: 16.0, rect: Rect { x: 595.2857, y: 234.14285, width: 7.714286, height: 7.714286 }, stroke: 1.5, colour: #9aa0adff, clip: Rect { x: 578.5714, y: 52.857143, width: 154.2857, height: 244.2857 } })
+Canvas.text text "Unison" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
+Canvas.text text "1" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text text "Tune" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Octave" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "0 oct" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
@@ -151,10 +153,6 @@ Canvas.text text "" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regul
 Canvas.text text "Cutoff" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Resonance" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Key track" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
-Canvas.text text "Low-pass" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
-Canvas.text text "Band-pass" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Left vertical=Center wrap=false
-Canvas.text text "High-pass" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Left vertical=Center wrap=false
-Canvas.text text "Notch" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Left vertical=Center wrap=false
 Canvas.text text "Cutoff" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#c5cbd3ff align=Left vertical=Center wrap=false
 Canvas.text text "1.0 kHz" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#c5cbd3ff align=Left vertical=Center wrap=false
 Canvas.text text "Resonance" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#c5cbd3ff align=Left vertical=Center wrap=false
@@ -205,25 +203,42 @@ Canvas.text text "" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regul
 Canvas.text text "+0.00" style=TextStyle { size: 9.0, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Center vertical=Center wrap=false
 Canvas.text Begin(Rect { x: 954.0, y: 716.0, width: 200.0, height: 150.0 })
 Canvas.text Quad(Quad { rect: Rect { x: 954.0, y: 716.0, width: 200.0, height: 150.0 }, fill: #1e2025ff, border: #454954ff, border_width: 0.0, radius: 4.0, angle: 0.0, relief: Relief { shade: 0.0, light: 0.0, sink: 3.0 } })
-Canvas.text Segment(Segment { from: Point { x: 1008.7549, y: 729.7451 }, to: Point { x: 1041.4706, y: 731.13727 }, width: 1.25, colour: #ec854dff })
-Canvas.text Segment(Segment { from: Point { x: 1041.4706, y: 731.13727 }, to: Point { x: 1070.7058, y: 733.22546 }, width: 1.25, colour: #9154f2ff })
-Canvas.text Segment(Segment { from: Point { x: 1070.7058, y: 733.22546 }, to: Point { x: 1098.5491, y: 733.9216 }, width: 1.25, colour: #35e6f5ff })
-Canvas.text Segment(Segment { from: Point { x: 1015.7157, y: 766.63727 }, to: Point { x: 1008.7549, y: 729.7451 }, width: 1.25, colour: #8399ffff })
-Canvas.text Quad(Quad { rect: Rect { x: 1000.7549, y: 721.7451, width: 16.0, height: 16.0 }, fill: #2b2e35ff, border: #777d88ff, border_width: 0.0, radius: 1.0, angle: 0.0 })
-Canvas.text Quad(Quad { rect: Rect { x: 1033.4706, y: 723.13727, width: 16.0, height: 16.0 }, fill: #2b2e35ff, border: #777d88ff, border_width: 0.0, radius: 1.0, angle: 0.0 })
-Canvas.text Quad(Quad { rect: Rect { x: 1062.7058, y: 725.22546, width: 16.0, height: 16.0 }, fill: #2b2e35ff, border: #777d88ff, border_width: 0.0, radius: 1.0, angle: 0.0 })
-Canvas.text Quad(Quad { rect: Rect { x: 1090.549, y: 725.9216, width: 16.0, height: 16.0 }, fill: #2b2e35ff, border: #777d88ff, border_width: 0.0, radius: 1.0, angle: 0.0 })
-Canvas.text Quad(Quad { rect: Rect { x: 1007.7157, y: 758.63727, width: 16.0, height: 16.0 }, fill: #2b2e35ff, border: #777d88ff, border_width: 0.0, radius: 1.0, angle: 0.0 })
-Canvas.text Quad(Quad { rect: Rect { x: 1005.62744, y: 842.86273, width: 16.0, height: 16.0 }, fill: #2b2e35ff, border: #777d88ff, border_width: 0.0, radius: 1.0, angle: 0.0 })
-Canvas.text Quad(Quad { rect: Rect { x: 1040.4314, y: 755.15686, width: 16.0, height: 16.0 }, fill: #2b2e35ff, border: #777d88ff, border_width: 0.0, radius: 1.0, angle: 0.0 })
-Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M8 1.75A6.25 6.25 0 1 1 7.99 1.75Z", fill: "M3.45 7.25a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0ZM4.55 4.95a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0ZM7.1 4.05a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0ZM9.65 4.95a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0ZM10.75 7.25a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0ZM5.7 10.75a2.3 1.6 0 1 0 4.6 0a2.3 1.6 0 1 0 -4.6 0Z" }, grid: 16.0, rect: Rect { x: 1000.7549, y: 721.7451, width: 16.0, height: 16.0 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 954.0, y: 716.0, width: 200.0, height: 150.0 } })
-Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M8 1.75A6.25 6.25 0 1 1 7.99 1.75ZM5 10.25L11 5.5V10.25", fill: "" }, grid: 16.0, rect: Rect { x: 1033.4706, y: 723.13727, width: 16.0, height: 16.0 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 954.0, y: 716.0, width: 200.0, height: 150.0 } })
-Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M1.5 8C2.5 1.5 6.5 1.5 8 8S13.5 14.5 14.5 8", fill: "" }, grid: 16.0, rect: Rect { x: 1062.7058, y: 725.22546, width: 16.0, height: 16.0 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 954.0, y: 716.0, width: 200.0, height: 150.0 } })
-Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M1.5 5.5H7.5C9 5.5 9.5 3.5 10.5 4.5C11.5 5.5 12.5 11 14.5 13.5", fill: "" }, grid: 16.0, rect: Rect { x: 1090.549, y: 725.9216, width: 16.0, height: 16.0 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 954.0, y: 716.0, width: 200.0, height: 150.0 } })
-Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M1.5 8C2.5 1.5 6.5 1.5 8 8S13.5 14.5 14.5 8", fill: "M5.6 8a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0 -4.8 0Z" }, grid: 16.0, rect: Rect { x: 1007.7157, y: 758.63727, width: 16.0, height: 16.0 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 954.0, y: 716.0, width: 200.0, height: 150.0 } })
-Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M8 1.75A6.25 6.25 0 1 1 7.99 1.75Z", fill: "M6 4.75L11.5 8L6 11.25Z" }, grid: 16.0, rect: Rect { x: 1005.62744, y: 842.86273, width: 16.0, height: 16.0 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 954.0, y: 716.0, width: 200.0, height: 150.0 } })
-Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M1.5 14L4.5 2.5L8 8.5H11L14.5 14", fill: "M7.75 8.5a1.75 1.75 0 1 0 3.5 0a1.75 1.75 0 1 0 -3.5 0Z" }, grid: 16.0, rect: Rect { x: 1040.4314, y: 755.15686, width: 16.0, height: 16.0 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 954.0, y: 716.0, width: 200.0, height: 150.0 } })
-Canvas.text Quad(Quad { rect: Rect { x: 999.7059, y: 718.60785, width: 125.60349, height: 90.08803 }, fill: #00000000, border: #e6e8eeff, border_width: 2.0, radius: 0.0, angle: 0.0 })
+Canvas.text Quad(Quad { rect: Rect { x: 955.0, y: 720.30774, width: 198.0, height: 91.98041 }, fill: #262930ff, border: #00000000, border_width: 0.0, radius: 4.0, angle: 0.0 })
+Canvas.text Segment(Segment { from: Point { x: 979.5, y: 734.9172 }, to: Point { x: 1016.08716, y: 734.9172 }, width: 1.0, colour: #604032ff })
+Canvas.text Segment(Segment { from: Point { x: 1036.5872, y: 734.9172 }, to: Point { x: 1068.7706, y: 734.9172 }, width: 1.0, colour: #523781ff })
+Canvas.text Segment(Segment { from: Point { x: 1089.2706, y: 734.9172 }, to: Point { x: 1128.5, y: 734.9172 }, width: 1.0, colour: #255f68ff })
+Canvas.text Segment(Segment { from: Point { x: 979.5, y: 777.5828 }, to: Point { x: 981.0967, y: 776.3881 }, width: 1.0, colour: #3e476bff })
+Canvas.text Segment(Segment { from: Point { x: 981.0967, y: 776.3881 }, to: Point { x: 980.26245, y: 773.1456 }, width: 1.0, colour: #3e476bff })
+Canvas.text Segment(Segment { from: Point { x: 980.26245, y: 773.1456 }, to: Point { x: 977.6046, y: 768.367 }, width: 1.0, colour: #3e476bff })
+Canvas.text Segment(Segment { from: Point { x: 977.6046, y: 768.367 }, to: Point { x: 973.7312, y: 762.56464 }, width: 1.0, colour: #3e476bff })
+Canvas.text Segment(Segment { from: Point { x: 973.7312, y: 762.56464 }, to: Point { x: 969.25, y: 756.25 }, width: 1.0, colour: #3e476bff })
+Canvas.text Segment(Segment { from: Point { x: 969.25, y: 756.25 }, to: Point { x: 964.7688, y: 749.9355 }, width: 1.0, colour: #3e476bff })
+Canvas.text Segment(Segment { from: Point { x: 964.7688, y: 749.9355 }, to: Point { x: 960.8954, y: 744.13293 }, width: 1.0, colour: #3e476bff })
+Canvas.text Segment(Segment { from: Point { x: 960.8954, y: 744.13293 }, to: Point { x: 958.2377, y: 739.3544 }, width: 1.0, colour: #3e476bff })
+Canvas.text Segment(Segment { from: Point { x: 958.2377, y: 739.3544 }, to: Point { x: 957.4032, y: 736.1118 }, width: 1.0, colour: #3e476bff })
+Canvas.text Segment(Segment { from: Point { x: 957.4032, y: 736.1118 }, to: Point { x: 959.0, y: 734.9172 }, width: 1.0, colour: #3e476bff })
+Canvas.text Quad(Quad { rect: Rect { x: 958.0, y: 724.6672, width: 22.5, height: 22.5 }, fill: #0e0f12ff, border: #00000000, border_width: 0.0, radius: 3.5, angle: 0.0 })
+Canvas.text Quad(Quad { rect: Rect { x: 958.0, y: 723.6672, width: 22.5, height: 22.5 }, fill: #2b2e35ff, border: #3a3e47ff, border_width: 0.75, radius: 3.5, angle: 0.0, relief: Relief { shade: 0.0, light: 0.07, sink: 0.0 } })
+Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M8 1.75A6.25 6.25 0 1 1 7.99 1.75Z", fill: "M3.45 7.25a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0ZM4.55 4.95a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0ZM7.1 4.05a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0ZM9.65 4.95a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0ZM10.75 7.25a0.9 0.9 0 1 0 1.8 0a0.9 0.9 0 1 0 -1.8 0ZM5.7 10.75a2.3 1.6 0 1 0 4.6 0a2.3 1.6 0 1 0 -4.6 0Z" }, grid: 16.0, rect: Rect { x: 959.25, y: 724.9172, width: 20.0, height: 20.0 }, stroke: 1.5, colour: #eceef2ff, clip: Rect { x: 954.0, y: 716.0, width: 200.0, height: 150.0 } })
+Canvas.text Quad(Quad { rect: Rect { x: 1015.08716, y: 724.6672, width: 22.5, height: 22.5 }, fill: #0e0f12ff, border: #00000000, border_width: 0.0, radius: 3.5, angle: 0.0 })
+Canvas.text Quad(Quad { rect: Rect { x: 1015.08716, y: 723.6672, width: 22.5, height: 22.5 }, fill: #2b2e35ff, border: #3a3e47ff, border_width: 0.75, radius: 3.5, angle: 0.0, relief: Relief { shade: 0.0, light: 0.07, sink: 0.0 } })
+Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M8 1.75A6.25 6.25 0 1 1 7.99 1.75ZM5 10.25L11 5.5V10.25", fill: "" }, grid: 16.0, rect: Rect { x: 1016.33716, y: 724.9172, width: 20.0, height: 20.0 }, stroke: 1.5, colour: #eceef2ff, clip: Rect { x: 954.0, y: 716.0, width: 200.0, height: 150.0 } })
+Canvas.text Quad(Quad { rect: Rect { x: 1067.7706, y: 724.6672, width: 22.5, height: 22.5 }, fill: #0e0f12ff, border: #00000000, border_width: 0.0, radius: 3.5, angle: 0.0 })
+Canvas.text Quad(Quad { rect: Rect { x: 1067.7706, y: 723.6672, width: 22.5, height: 22.5 }, fill: #2b2e35ff, border: #3a3e47ff, border_width: 0.75, radius: 3.5, angle: 0.0, relief: Relief { shade: 0.0, light: 0.07, sink: 0.0 } })
+Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M1.5 8C2.5 1.5 6.5 1.5 8 8S13.5 14.5 14.5 8", fill: "" }, grid: 16.0, rect: Rect { x: 1069.0206, y: 724.9172, width: 20.0, height: 20.0 }, stroke: 1.5, colour: #eceef2ff, clip: Rect { x: 954.0, y: 716.0, width: 200.0, height: 150.0 } })
+Canvas.text Quad(Quad { rect: Rect { x: 1127.5, y: 724.6672, width: 22.5, height: 22.5 }, fill: #0e0f12ff, border: #00000000, border_width: 0.0, radius: 3.5, angle: 0.0 })
+Canvas.text Quad(Quad { rect: Rect { x: 1127.5, y: 723.6672, width: 22.5, height: 22.5 }, fill: #2b2e35ff, border: #3a3e47ff, border_width: 0.75, radius: 3.5, angle: 0.0, relief: Relief { shade: 0.0, light: 0.07, sink: 0.0 } })
+Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M1.5 5.5H7.5C9 5.5 9.5 3.5 10.5 4.5C11.5 5.5 12.5 11 14.5 13.5", fill: "" }, grid: 16.0, rect: Rect { x: 1128.75, y: 724.9172, width: 20.0, height: 20.0 }, stroke: 1.5, colour: #eceef2ff, clip: Rect { x: 954.0, y: 716.0, width: 200.0, height: 150.0 } })
+Canvas.text Quad(Quad { rect: Rect { x: 958.0, y: 767.3328, width: 22.5, height: 22.5 }, fill: #0e0f12ff, border: #00000000, border_width: 0.0, radius: 3.5, angle: 0.0 })
+Canvas.text Quad(Quad { rect: Rect { x: 958.0, y: 766.3328, width: 22.5, height: 22.5 }, fill: #2b2e35ff, border: #3a3e47ff, border_width: 0.75, radius: 3.5, angle: 0.0, relief: Relief { shade: 0.0, light: 0.07, sink: 0.0 } })
+Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M1.5 8C2.5 1.5 6.5 1.5 8 8S13.5 14.5 14.5 8", fill: "M5.6 8a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0 -4.8 0Z" }, grid: 16.0, rect: Rect { x: 959.25, y: 767.5828, width: 20.0, height: 20.0 }, stroke: 1.5, colour: #eceef2ff, clip: Rect { x: 954.0, y: 716.0, width: 200.0, height: 150.0 } })
+Canvas.text Quad(Quad { rect: Rect { x: 958.0, y: 836.8328, width: 22.5, height: 22.5 }, fill: #0e0f12ff, border: #00000000, border_width: 0.0, radius: 3.5, angle: 0.0 })
+Canvas.text Quad(Quad { rect: Rect { x: 958.0, y: 835.8328, width: 22.5, height: 22.5 }, fill: #2b2e35ff, border: #3a3e47ff, border_width: 0.75, radius: 3.5, angle: 0.0, relief: Relief { shade: 0.0, light: 0.07, sink: 0.0 } })
+Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M8 1.75A6.25 6.25 0 1 1 7.99 1.75Z", fill: "M6 4.75L11.5 8L6 11.25Z" }, grid: 16.0, rect: Rect { x: 959.25, y: 837.0828, width: 20.0, height: 20.0 }, stroke: 1.5, colour: #8d93a0ff, clip: Rect { x: 954.0, y: 716.0, width: 200.0, height: 150.0 } })
+Canvas.text Quad(Quad { rect: Rect { x: 1015.08716, y: 767.3328, width: 22.5, height: 22.5 }, fill: #0e0f12ff, border: #00000000, border_width: 0.0, radius: 3.5, angle: 0.0 })
+Canvas.text Quad(Quad { rect: Rect { x: 1015.08716, y: 766.3328, width: 22.5, height: 22.5 }, fill: #2b2e35ff, border: #3a3e47ff, border_width: 0.75, radius: 3.5, angle: 0.0, relief: Relief { shade: 0.0, light: 0.07, sink: 0.0 } })
+Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M1.5 14L4.5 2.5L8 8.5H11L14.5 14", fill: "M7.75 8.5a1.75 1.75 0 1 0 3.5 0a1.75 1.75 0 1 0 -3.5 0Z" }, grid: 16.0, rect: Rect { x: 1016.33716, y: 767.5828, width: 20.0, height: 20.0 }, stroke: 1.5, colour: #eceef2ff, clip: Rect { x: 954.0, y: 716.0, width: 200.0, height: 150.0 } })
+Canvas.text Quad(Quad { rect: Rect { x: 955.0, y: 720.30774, width: 198.0, height: 91.98041 }, fill: #00000000, border: #9aa0adff, border_width: 1.5, radius: 4.0, angle: 0.0 })
 Canvas.text End
 canvas.camera -20 -20 0.64285713
 canvas.background #1c1e23ff
@@ -413,18 +428,35 @@ canvas.controls.shapes 619 258.5 2 9 #eceef2ff #00000000 1 0 1 0 0 0 0 0
 canvas.controls.shapes 663.5 76 20 20 #15171bff #00000000 4 0 1 0 0 0 0 3
 canvas.controls.shapes 894 168 212 80 #1e2025ff #00000000 8 0 1 0 0 0 0 3
 canvas.controls.shapes 902.625 197.5 194.75 1 #2e333bff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 894 272 212 32 #1e2025ff #00000000 8 0 1 0 0 0 0 3
-canvas.controls.shapes 1086 285.59375 10 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 1086.4546 285.59375 9.090909 0.875 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 1086.909 285.59375 8.181818 1.3125 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 1087.3636 285.59375 7.2727275 1.75 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 1087.8182 285.59375 6.363636 2.1875 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 1088.2727 285.59375 5.454545 2.625 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 1088.7273 285.59375 4.5454545 3.0625 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 1089.1818 285.59375 3.6363637 3.5 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 1089.6364 285.59375 2.7272725 3.9375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 1090.091 285.59375 1.8181819 4.375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 1090.5454 285.59375 0.90909064 4.8125 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 894 272 132 32 #1e2025ff #00000000 8 0 1 0 0 0 0 3
+canvas.controls.shapes 1006 285.59375 10 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1006.4545 285.59375 9.090909 0.875 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1006.9091 285.59375 8.181818 1.3125 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1007.36365 285.59375 7.2727275 1.75 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1007.8182 285.59375 6.363636 2.1875 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1008.2727 285.59375 5.454545 2.625 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1008.7273 285.59375 4.5454545 3.0625 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1009.1818 285.59375 3.6363637 3.5 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1009.63635 285.59375 2.7272725 3.9375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1010.0909 285.59375 1.8181819 4.375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1010.5455 285.59375 0.90909064 4.8125 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1034 272 72 32 #1e2025ff #00000000 8 0 1 0 0 0 0 3
+canvas.controls.shapes 1091.5 284.8125 7 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1091.9375 284.375 6.125 0.875 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1092.375 283.9375 5.25 1.3125 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1092.8125 283.5 4.375 1.75 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1093.25 283.0625 3.5 2.1875 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1093.6875 282.625 2.625 2.625 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1094.125 282.1875 1.75 3.0625 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1094.5625 281.75 0.875 3.5 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1091.5 290.75 7 0.4375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1091.9375 290.75 6.125 0.875 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1092.375 290.75 5.25 1.3125 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1092.8125 290.75 4.375 1.75 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1093.25 290.75 3.5 2.1875 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1093.6875 290.75 2.625 2.625 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1094.125 290.75 1.75 3.0625 #9aa0adff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1094.5625 290.75 0.875 3.5 #9aa0adff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.shapes 944 320.5 32 32 #00000080 #00000000 16 0 1 0 5 0 0 0
 canvas.controls.shapes 944 318.5 32 32 #565c69ff #00000000 16 0 1 0 0 0.16 0.22 0
 canvas.controls.shapes 959 318.5 2 9 #eceef2ff #00000000 1 0 1 0 0 0 0 0
@@ -446,15 +478,55 @@ canvas.controls.shapes 1053.6875 337.25 2.625 2.625 #9aa0adff #00000000 0 0 1 0 
 canvas.controls.shapes 1054.125 337.25 1.75 3.0625 #9aa0adff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.shapes 1054.5625 337.25 0.875 3.5 #9aa0adff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.shapes 1294 168 212 160 #1e2025ff #00000000 8 0 1 0 0 0 0 3
-canvas.controls.shapes 1321.6669 180.625 1 54.75 #2e333bff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 1341.2087 180.625 1 54.75 #2e333bff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 1360.7506 180.625 1 54.75 #2e333bff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 1380.2925 180.625 1 54.75 #2e333bff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 1399.8344 180.625 1 54.75 #2e333bff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 1419.3762 180.625 1 54.75 #2e333bff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 1438.9181 180.625 1 54.75 #2e333bff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 1458.46 180.625 1 54.75 #2e333bff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.shapes 1478.0017 180.625 1 54.75 #2e333bff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1321.6669 180.625 1 94.75 #2e333bff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1341.2087 180.625 1 94.75 #2e333bff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1360.7506 180.625 1 94.75 #2e333bff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1380.2925 180.625 1 94.75 #2e333bff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1399.8344 180.625 1 94.75 #2e333bff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1419.3762 180.625 1 94.75 #2e333bff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1438.9181 180.625 1 94.75 #2e333bff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1458.46 180.625 1 94.75 #2e333bff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1478.0017 180.625 1 94.75 #2e333bff #00000000 0 0 1 0 0 0 0 0
+canvas.controls.shapes 1482 54 11 2 #1ddee7ff #00000000 1 0 1 0 0 0 0 0
+canvas.controls.shapes 1490.9916 54.122684 3.7854948 2 #1ddee7ff #00000000 1 0 1 0.13785978 0 0 0 0
+canvas.controls.shapes 1492.6808 54.604164 3.5551026 2 #1ddee7ff #00000000 1 0 1 0.47962314 0 0 0 0
+canvas.controls.shapes 1493.8984 55.543983 3.6013455 2 #1ddee7ff #00000000 1 0 1 0.8119972 0 0 0 0
+canvas.controls.shapes 1494.8 56.914352 3.8349037 2 #1ddee7ff #00000000 1 0 1 1.0360044 0 0 0 0
+canvas.controls.shapes 1495.5474 58.6875 4.155267 2 #1ddee7ff #00000000 1 0 1 1.1503867 0 0 0 0
+canvas.controls.shapes 1496.2777 60.835648 4.509468 2 #1ddee7ff #00000000 1 0 1 1.1889215 0 0 0 0
+canvas.controls.shapes 1482.87 89.49306 4.107133 2 #3cb5feff #00000000 1 0 1 -0.50199103 0 0 0 0
+canvas.controls.shapes 1484.4559 88.104164 4.3796277 2 #3cb5feff #00000000 1 0 1 -0.83492225 0 0 0 0
+canvas.controls.shapes 1485.8904 86.173615 4.5386586 2 #3cb5feff #00000000 1 0 1 -0.9721762 0 0 0 0
+canvas.controls.shapes 1487.3372 84.11806 4.4229317 2 #3cb5feff #00000000 1 0 1 -0.98122174 0 0 0 0
+canvas.controls.shapes 1488.8824 82.35417 4.026589 2 #3cb5feff #00000000 1 0 1 -0.84356123 0 0 0 0
+canvas.controls.shapes 1490.5095 81.298615 3.5502012 2 #3cb5feff #00000000 1 0 1 -0.39548317 0 0 0 0
+canvas.controls.shapes 1491.9402 81.298615 3.5502012 2 #3cb5feff #00000000 1 0 1 0.39548317 0 0 0 0
+canvas.controls.shapes 1493.091 82.35417 4.026589 2 #3cb5feff #00000000 1 0 1 0.84356123 0 0 0 0
+canvas.controls.shapes 1494.24 84.11806 4.4229317 2 #3cb5feff #00000000 1 0 1 0.98122174 0 0 0 0
+canvas.controls.shapes 1495.571 86.173615 4.5386586 2 #3cb5feff #00000000 1 0 1 0.9721762 0 0 0 0
+canvas.controls.shapes 1497.1644 88.10417 4.379633 2 #3cb5feff #00000000 1 0 1 0.8349244 0 0 0 0
+canvas.controls.shapes 1499.0228 89.49306 4.107129 2 #3cb5feff #00000000 1 0 1 0.5019879 0 0 0 0
+canvas.controls.shapes 1485.2128 116.83565 4.509468 2 #7f80ffff #00000000 1 0 1 -1.1889215 0 0 0 0
+canvas.controls.shapes 1486.2974 114.6875 4.155267 2 #7f80ffff #00000000 1 0 1 -1.1503867 0 0 0 0
+canvas.controls.shapes 1487.365 112.91435 3.8349037 2 #7f80ffff #00000000 1 0 1 -1.0360044 0 0 0 0
+canvas.controls.shapes 1488.5002 111.543976 3.6013484 2 #7f80ffff #00000000 1 0 1 -0.81199884 0 0 0 0
+canvas.controls.shapes 1489.764 110.604164 3.555101 2 #7f80ffff #00000000 1 0 1 -0.47962096 0 0 0 0
+canvas.controls.shapes 1491.223 110.12268 3.7854948 2 #7f80ffff #00000000 1 0 1 -0.13785978 0 0 0 0
+canvas.controls.shapes 1493 110 11 2 #7f80ffff #00000000 1 0 1 0 0 0 0 0
+canvas.controls.shapes 1482 138 7 2 #b04bc7ff #00000000 1 0 1 0 0 0 0 0
+canvas.controls.shapes 1486.9912 138.12268 3.707542 2 #b04bc7ff #00000000 1 0 1 0.14420089 0 0 0 0
+canvas.controls.shapes 1488.5879 138.60417 3.365705 2 #b04bc7ff #00000000 1 0 1 0.5532272 0 0 0 0
+canvas.controls.shapes 1489.5405 139.54398 3.395761 2 #b04bc7ff #00000000 1 0 1 0.98368514 0 0 0 0
+canvas.controls.shapes 1490.055 140.91435 3.6631417 2 #b04bc7ff #00000000 1 0 1 1.2507807 0 0 0 0
+canvas.controls.shapes 1490.3491 142.6875 4.01026 2 #b04bc7ff #00000000 1 0 1 1.3643916 0 0 0 0
+canvas.controls.shapes 1490.5951 144.83565 4.369875 2 #b04bc7ff #00000000 1 0 1 1.3841265 0 0 0 0
+canvas.controls.shapes 1491.035 144.83565 4.369875 2 #b04bc7ff #00000000 1 0 1 -1.3841265 0 0 0 0
+canvas.controls.shapes 1491.6406 142.6875 4.01026 2 #b04bc7ff #00000000 1 0 1 -1.3643916 0 0 0 0
+canvas.controls.shapes 1492.2819 140.91435 3.6631417 2 #b04bc7ff #00000000 1 0 1 -1.2507807 0 0 0 0
+canvas.controls.shapes 1493.0637 139.54398 3.395761 2 #b04bc7ff #00000000 1 0 1 -0.98368514 0 0 0 0
+canvas.controls.shapes 1494.0464 138.60417 3.365705 2 #b04bc7ff #00000000 1 0 1 -0.5532272 0 0 0 0
+canvas.controls.shapes 1495.3013 138.12268 3.707542 2 #b04bc7ff #00000000 1 0 1 -0.14420089 0 0 0 0
+canvas.controls.shapes 1497 138 7 2 #b04bc7ff #00000000 1 0 1 0 0 0 0 0
 canvas.controls.shapes 1304 340.5 32 32 #00000080 #00000000 16 0 1 0 5 0 0 0
 canvas.controls.shapes 1304 338.5 32 32 #565c69ff #00000000 16 0 1 0 0 0.16 0.22 0
 canvas.controls.shapes 1322.536 339.05713 2 9 #eceef2ff #00000000 1 0 1 0.31254148 0 0 0 0
@@ -922,286 +994,373 @@ canvas.controls.lines 1093.3177 200.26788 1094.332 199.70303 #35e6f5ff 890 168 2
 canvas.controls.lines 1094.332 199.70303 1095.3463 199.13638 #35e6f5ff 890 168 220 80 2.75 1 0 0
 canvas.controls.lines 1095.3463 199.13638 1096.3607 198.5685 #35e6f5ff 890 168 220 80 2.75 1 0 0
 canvas.controls.lines 1096.3607 198.5685 1097.375 198.0001 #35e6f5ff 890 168 220 80 2.75 1 0 0
-canvas.controls.lines 1303.375 198.87859 1304.6537 198.87892 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1304.6537 198.87892 1306.6823 198.87952 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1306.6823 198.87952 1308.7109 198.88022 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1308.7109 198.88022 1309.875 198.88068 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1314.375 198.88281 1314.7969 198.88304 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1314.7969 198.88304 1314.875 198.88309 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1319.375 198.88615 1320.8828 198.88739 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1320.8828 198.88739 1322.9115 198.88931 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1322.9115 198.88931 1324.9401 198.89153 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1324.9401 198.89153 1325.875 198.8927 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1330.375 198.89937 1330.875 198.9002 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1335.375 198.90974 1337.1119 198.91426 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1337.1119 198.91426 1339.1406 198.92036 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1339.1406 198.92036 1341.1693 198.92741 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1341.1693 198.92741 1341.875 198.93025 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1346.3749 198.95117 1346.8749 198.95386 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1351.3748 198.98366 1353.3412 199.00005 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1353.3412 199.00005 1355.3698 199.01964 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1355.3698 199.01964 1357.3984 199.04233 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1357.3984 199.04233 1357.8745 199.04851 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1362.374 199.1152 1362.8739 199.12393 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1367.3729 199.21964 1367.5416 199.22362 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1367.5416 199.22362 1369.5703 199.27933 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1369.5703 199.27933 1371.599 199.34424 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1371.599 199.34424 1373.6276 199.41998 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1373.6276 199.41998 1373.8694 199.43053 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1378.3638 199.6528 1378.8629 199.68271 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1383.3508 200.0101 1383.7709 200.04497 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1383.7709 200.04497 1385.7994 200.24403 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1385.7994 200.24403 1387.8281 200.48012 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1387.8281 200.48012 1389.807 200.7543 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1394.23 201.57777 1394.7161 201.69499 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1399.0273 202.9714 1400 203.3246 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1400 203.3246 1402.0287 204.24733 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1402.0287 204.24733 1404.0573 205.42903 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1404.0573 205.42903 1404.7606 205.97252 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1407.9955 209.07861 1408.1146 209.20847 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1408.1146 209.20847 1408.2754 209.48956 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1410.3114 213.47385 1411.796 219.80203 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1412.2028 224.25838 1412.2083 224.75835 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1412.257 229.25809 1412.3232 235.375 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1413.9475 232.05823 1413.9564 231.5583 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1414.0364 227.05902 1414.1517 220.56004 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1414.7433 216.14682 1414.8984 215.67151 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1416.346 211.41835 1418.2578 208.52551 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1418.2578 208.52551 1420.2865 206.52196 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1420.2865 206.52196 1420.434 206.41661 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1424.2362 204.02548 1424.3438 203.96692 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1424.3438 203.96692 1424.6908 203.8182 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1428.9071 202.25902 1430.4297 201.83348 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1430.4297 201.83348 1432.4584 201.36774 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1432.4584 201.36774 1434.4869 200.98221 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1434.4869 200.98221 1435.2501 200.8614 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1439.7095 200.2624 1440.2064 200.20703 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1444.6886 199.81001 1446.6588 199.67683 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1446.6588 199.67683 1448.6875 199.56013 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1448.6875 199.56013 1450.7162 199.4606 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1450.7162 199.4606 1451.1779 199.44124 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1455.6748 199.27501 1456.1746 199.25963 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1460.6731 199.14497 1460.8594 199.14075 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1460.8594 199.14075 1462.8881 199.10118 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1462.8881 199.10118 1464.9166 199.06712 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1464.9166 199.06712 1466.9453 199.03781 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1466.9453 199.03781 1467.1721 199.03499 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1471.6719 198.98459 1472.1719 198.97997 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1476.6716 198.94478 1477.0885 198.94193 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1477.0885 198.94193 1479.1172 198.92995 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1479.1172 198.92995 1481.1459 198.91963 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1481.1459 198.91963 1483.1716 198.91081 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1487.6715 198.8956 1488.1715 198.89426 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1492.6715 198.88419 1493.3177 198.88298 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1493.3177 198.88298 1495.3463 198.87994 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1495.3463 198.87994 1497.375 198.87762 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1337.3844 234.29323 1337.3844 234.29323 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1341.9133 232.17462 1341.9133 232.17462 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1346.4429 230.05707 1346.4429 230.05707 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1350.973 227.94098 1350.973 227.94098 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1355.5042 225.82701 1355.5042 225.82701 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1360.0366 223.71616 1360.0366 223.71616 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1364.5713 221.60956 1364.5713 221.60956 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1369.1086 219.50903 1369.1086 219.50903 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1373.6501 217.4174 1373.6501 217.4174 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1378.198 215.33968 1378.198 215.33968 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1382.755 213.28204 1382.755 213.28204 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1387.3256 211.25485 1387.3256 211.25485 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1391.9165 209.2743 1391.9165 209.2743 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1396.5396 207.37003 1396.5396 207.37003 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1401.2068 205.57709 1401.2068 205.57709 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1405.9326 203.94537 1405.9326 203.94537 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1410.7319 202.54527 1410.7319 202.54527 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1415.602 201.41696 1415.602 201.41696 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1420.5295 200.57335 1420.5295 200.57335 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1425.4949 199.99074 1425.4949 199.99074 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1430.4794 199.5995 1430.4794 199.5995 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1435.473 199.3503 1435.473 199.3503 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1440.4703 199.18723 1440.4703 199.18723 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1445.4692 199.08302 1445.4692 199.08302 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1450.4688 199.01389 1450.4688 199.01389 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1455.4685 198.96832 1455.4685 198.96832 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1460.4684 198.9375 1460.4684 198.9375 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1465.4684 198.91663 1465.4684 198.91663 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1470.4684 198.90233 1470.4684 198.90233 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1475.4684 198.8925 1475.4684 198.8925 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1480.4684 198.88576 1480.4684 198.88576 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1485.4684 198.88112 1485.4684 198.88112 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1490.4684 198.87804 1490.4684 198.87804 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1495.4684 198.87607 1495.4684 198.87607 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1303.3552 224.55266 1304.6537 224.24855 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1304.6537 224.24855 1306.6823 223.77342 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1306.6823 223.77342 1308.7109 223.29831 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1308.7109 223.29831 1309.684 223.07045 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1315.0391 221.81645 1316.8256 221.39818 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1316.8256 221.39818 1318.8541 220.92323 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1318.8541 220.92323 1320.8828 220.44835 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1320.8828 220.44835 1321.368 220.3348 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1326.7233 219.08148 1326.9688 219.02405 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1326.9688 219.02405 1328.9974 218.54945 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1328.9974 218.54945 1331.026 218.07495 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1331.026 218.07495 1333.0525 217.60109 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1338.4082 216.34944 1339.1406 216.17834 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1339.1406 216.17834 1341.1693 215.70467 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1341.1693 215.70467 1343.1979 215.23122 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1343.1979 215.23122 1344.738 214.87201 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1350.0946 213.6242 1351.3125 213.34087 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1351.3125 213.34087 1353.3412 212.86943 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1353.3412 212.86943 1355.3698 212.3986 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1355.3698 212.3986 1356.4261 212.15381 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1361.7848 210.91518 1363.4844 210.52386 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1363.4844 210.52386 1365.5131 210.0581 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1365.5131 210.0581 1367.5416 209.59398 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1367.5416 209.59398 1368.1204 209.46213 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1373.4844 208.24677 1373.6276 208.21448 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1373.6276 208.21448 1375.6563 207.76038 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1375.6563 207.76038 1377.6849 207.31009 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1377.6849 207.31009 1379.7135 206.86436 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1379.7135 206.86436 1379.8301 206.83907 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1385.2085 205.68877 1385.7994 205.56473 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1385.7994 205.56473 1387.8281 205.14853 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1387.8281 205.14853 1389.8568 204.74385 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1389.8568 204.74385 1391.5817 204.41151 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1396.9971 203.4522 1397.9713 203.29324 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1397.9713 203.29324 1400 202.98987 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1400 202.98987 1402.0287 202.71858 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1402.0287 202.71858 1403.4342 202.55609 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1408.9147 202.10492 1410.1432 202.04553 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1410.1432 202.04553 1412.1719 201.99942 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1412.1719 201.99942 1412.9165 201.99582 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1412.9165 201.99582 1414.2006 202.00652 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1414.2006 202.00652 1415.4121 202.04248 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1420.8992 202.40115 1422.3151 202.54465 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1422.3151 202.54465 1424.3438 202.79097 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1424.3438 202.79097 1426.3724 203.0734 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1426.3724 203.0734 1427.346 203.22408 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1432.7668 204.15152 1434.4869 204.47739 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1434.4869 204.47739 1436.5156 204.87852 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1436.5156 204.87852 1438.5443 205.29398 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1438.5443 205.29398 1439.1417 205.41995 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1444.5175 206.58264 1444.6302 206.60753 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1444.6302 206.60753 1446.6588 207.06331 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1446.6588 207.06331 1448.6875 207.52658 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1448.6875 207.52658 1450.7162 207.99683 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1450.7162 207.99683 1450.8544 208.02931 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1456.2047 209.3032 1456.8021 209.44756 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1456.8021 209.44756 1458.8307 209.94478 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1458.8307 209.94478 1460.8594 210.4495 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1460.8594 210.4495 1462.5137 210.86774 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1467.8356 212.25569 1468.974 212.56113 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1468.974 212.56113 1471.0026 213.11928 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1471.0026 213.11928 1473.0313 213.69376 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1473.0313 213.69376 1474.0955 214.00531 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1479.3501 215.6288 1481.1459 216.23135 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1481.1459 216.23135 1483.1744 216.9559 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1483.1744 216.9559 1485.2031 217.73619 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1485.2031 217.73619 1485.4596 217.844 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1490.4406 220.16847 1491.2891 220.62152 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1491.2891 220.62152 1493.3177 221.8985 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1493.3177 221.8985 1495.3463 223.47621 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1495.3463 223.47621 1495.7434 223.88661 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1302.625 198.87575 1304.6537 198.87587 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1304.6537 198.87587 1306.6823 198.876 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1306.6823 198.876 1308.7109 198.87616 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1308.7109 198.87616 1310.7396 198.87634 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1310.7396 198.87634 1312.7682 198.87656 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1312.7682 198.87656 1314.7969 198.8768 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1314.7969 198.8768 1316.8256 198.87708 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1316.8256 198.87708 1318.8541 198.8774 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1318.8541 198.8774 1320.8828 198.87776 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1320.8828 198.87776 1322.9115 198.87819 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1322.9115 198.87819 1324.9401 198.87868 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1324.9401 198.87868 1326.9688 198.87926 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1326.9688 198.87926 1328.9974 198.87991 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1328.9974 198.87991 1331.026 198.88068 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1331.026 198.88068 1333.0547 198.88156 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1333.0547 198.88156 1335.0834 198.88258 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1335.0834 198.88258 1337.1119 198.88377 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1337.1119 198.88377 1339.1406 198.88513 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1339.1406 198.88513 1341.1693 198.88672 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1341.1693 198.88672 1343.1979 198.88855 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1343.1979 198.88855 1345.2266 198.89069 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1345.2266 198.89069 1347.2552 198.89314 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1347.2552 198.89314 1349.2838 198.896 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1349.2838 198.896 1351.3125 198.89929 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1351.3125 198.89929 1353.3412 198.90314 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1353.3412 198.90314 1355.3698 198.9076 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1355.3698 198.9076 1357.3984 198.91278 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1357.3984 198.91278 1359.4271 198.91881 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1359.4271 198.91881 1361.4557 198.92583 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1361.4557 198.92583 1363.4844 198.934 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1363.4844 198.934 1365.5131 198.94357 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1365.5131 198.94357 1367.5416 198.95474 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1367.5416 198.95474 1369.5703 198.96783 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1369.5703 198.96783 1371.599 198.98318 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1371.599 198.98318 1373.6276 199.00122 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1373.6276 199.00122 1375.6563 199.02248 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1375.6563 199.02248 1377.6849 199.04756 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1377.6849 199.04756 1379.7135 199.07721 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1379.7135 199.07721 1381.7422 199.11237 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1381.7422 199.11237 1383.7709 199.15413 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1383.7709 199.15413 1385.7994 199.20384 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1385.7994 199.20384 1387.8281 199.26312 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1387.8281 199.26312 1389.8568 199.33394 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1389.8568 199.33394 1391.8854 199.41862 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1391.8854 199.41862 1393.9141 199.51993 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1393.9141 199.51993 1395.9427 199.6411 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1395.9427 199.6411 1397.9713 199.7858 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1397.9713 199.7858 1400 199.95819 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1400 199.95819 1402.0287 200.16275 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1402.0287 200.16275 1404.0573 200.40417 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1404.0573 200.40417 1406.0859 200.68712 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1406.0859 200.68712 1408.1146 201.0159 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1408.1146 201.0159 1410.1432 201.39415 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1410.1432 201.39415 1412.1719 201.8245 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1412.1719 201.8245 1412.9165 201.99582 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1412.9165 201.99582 1414.2006 202.30824 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1414.2006 202.30824 1416.2291 202.8453 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1416.2291 202.8453 1418.2578 203.43419 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1418.2578 203.43419 1420.2865 204.07214 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1420.2865 204.07214 1422.3151 204.75548 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1422.3151 204.75548 1424.3438 205.4799 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1424.3438 205.4799 1426.3724 206.2409 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1426.3724 206.2409 1428.401 207.03397 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1428.401 207.03397 1430.4297 207.85483 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1430.4297 207.85483 1432.4584 208.69968 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1432.4584 208.69968 1434.4869 209.56512 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1434.4869 209.56512 1436.5156 210.44833 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1436.5156 210.44833 1438.5443 211.34694 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1438.5443 211.34694 1440.5729 212.25902 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1440.5729 212.25902 1442.6016 213.18312 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1442.6016 213.18312 1444.6302 214.11813 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1444.6302 214.11813 1446.6588 215.06331 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1446.6588 215.06331 1448.6875 216.01822 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1448.6875 216.01822 1450.7162 216.98271 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1450.7162 216.98271 1452.7448 217.95691 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1452.7448 217.95691 1454.7734 218.94127 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1454.7734 218.94127 1456.8021 219.93645 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1456.8021 219.93645 1458.8307 220.94344 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1458.8307 220.94344 1460.8594 221.96356 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1460.8594 221.96356 1462.8881 222.99852 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1462.8881 222.99852 1464.9166 224.05042 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1464.9166 224.05042 1466.9453 225.12192 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1466.9453 225.12192 1468.974 226.21628 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1468.974 226.21628 1471.0026 227.33754 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1471.0026 227.33754 1473.0313 228.49075 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1473.0313 228.49075 1475.0599 229.68219 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1475.0599 229.68219 1477.0885 230.91986 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1477.0885 230.91986 1479.1172 232.21396 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1479.1172 232.21396 1481.1459 233.57774 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1481.1459 233.57774 1483.1744 235.02881 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1483.1744 235.02881 1483.624 235.375 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1483.624 235.375 1485.2031 235.375 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1299.375 250 1317.875 250 #35e6f5ff 1290 168 220 160 2.75 1 0 0
-canvas.controls.lines 1402.75 250 1408 250 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1414.75 250 1419.875 250 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1299.375 270 1299.375 270 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1304.375 270 1304.375 270 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1309.375 270 1309.375 270 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1314.375 270 1314.375 270 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1402.75 270 1408 270 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1413.375 270 1413.375 270 #777d88ff 1290 168 220 160 1.5 1 0 0
-canvas.controls.lines 1418.75 270 1419.875 270 #777d88ff 1290 168 220 160 1.5 1 0 0
+canvas.controls.lines 1302.625 212.2142 1304.6537 212.2151 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1304.6537 212.2151 1306.6823 212.21616 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1306.6823 212.21616 1308.7109 212.21736 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1308.7109 212.21736 1310.7396 212.21877 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1310.7396 212.21877 1312.7682 212.22038 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1312.7682 212.22038 1314.7969 212.22224 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1314.7969 212.22224 1316.8256 212.22441 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1316.8256 212.22441 1318.8541 212.2269 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1318.8541 212.2269 1320.8828 212.22977 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1320.8828 212.22977 1322.9115 212.2331 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1322.9115 212.2331 1324.9401 212.23694 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1324.9401 212.23694 1326.9688 212.24136 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1326.9688 212.24136 1328.9974 212.24649 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1328.9974 212.24649 1331.026 212.25241 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1331.026 212.25241 1333.0547 212.25925 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1333.0547 212.25925 1335.0834 212.26715 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1335.0834 212.26715 1337.1119 212.27628 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1337.1119 212.27628 1339.1406 212.28685 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1339.1406 212.28685 1341.1693 212.29904 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1341.1693 212.29904 1343.1979 212.31316 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1343.1979 212.31316 1345.2266 212.32948 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1345.2266 212.32948 1347.2552 212.34836 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1347.2552 212.34836 1349.2838 212.3702 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1349.2838 212.3702 1351.3125 212.39548 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1351.3125 212.39548 1353.3412 212.42474 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1353.3412 212.42474 1355.3698 212.45863 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1355.3698 212.45863 1357.3984 212.49791 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1357.3984 212.49791 1359.4271 212.54346 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1359.4271 212.54346 1361.4557 212.59627 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1361.4557 212.59627 1363.4844 212.6576 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1363.4844 212.6576 1365.5131 212.72882 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1365.5131 212.72882 1367.5416 212.81165 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1367.5416 212.81165 1369.5703 212.90805 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1369.5703 212.90805 1371.599 213.02039 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1371.599 213.02039 1373.6276 213.15147 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1373.6276 213.15147 1375.6563 213.30466 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1375.6563 213.30466 1377.6849 213.484 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1377.6849 213.484 1379.7135 213.69435 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1379.7135 213.69435 1381.7422 213.94162 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1381.7422 213.94162 1383.7709 214.23306 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1383.7709 214.23306 1385.7994 214.57758 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1385.7994 214.57758 1387.8281 214.98615 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1387.8281 214.98615 1389.8568 215.4726 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1389.8568 215.4726 1391.8854 216.05435 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1391.8854 216.05435 1393.9141 216.7539 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1393.9141 216.7539 1395.9427 217.60059 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1395.9427 217.60059 1397.9713 218.6339 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1397.9713 218.6339 1400 219.90878 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1400 219.90878 1402.0287 221.50565 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1402.0287 221.50565 1404.0573 223.5507 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1404.0573 223.5507 1406.0859 226.26357 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1406.0859 226.26357 1408.1146 230.09135 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1408.1146 230.09135 1410.1432 236.23181 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1410.1432 236.23181 1412.1719 251.1972 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1412.1719 251.1972 1412.3232 275.375 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1413.8887 275.375 1414.2006 244.97565 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1414.2006 244.97565 1416.2291 234.22171 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1416.2291 234.22171 1418.2578 228.90945 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1418.2578 228.90945 1420.2865 225.44211 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1420.2865 225.44211 1422.3151 222.93332 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1422.3151 222.93332 1424.3438 221.02039 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1424.3438 221.02039 1426.3724 219.51611 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1426.3724 219.51611 1428.401 218.3095 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1428.401 218.3095 1430.4297 217.32825 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1430.4297 217.32825 1432.4584 216.52225 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1432.4584 216.52225 1434.4869 215.85504 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1434.4869 215.85504 1436.5156 215.29932 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1436.5156 215.29932 1438.5443 214.83408 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1438.5443 214.83408 1440.5729 214.44289 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1440.5729 214.44289 1442.6016 214.11276 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1442.6016 214.11276 1444.6302 213.83327 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1444.6302 213.83327 1446.6588 213.59598 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1446.6588 213.59598 1448.6875 213.39401 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1448.6875 213.39401 1450.7162 213.22176 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1450.7162 213.22176 1452.7448 213.07455 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1452.7448 213.07455 1454.7734 212.94856 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1454.7734 212.94856 1456.8021 212.84058 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1456.8021 212.84058 1458.8307 212.74788 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1458.8307 212.74788 1460.8594 212.66824 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1460.8594 212.66824 1462.8881 212.59976 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1462.8881 212.59976 1464.9166 212.54083 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1464.9166 212.54083 1466.9453 212.49008 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1466.9453 212.49008 1468.974 212.44637 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1468.974 212.44637 1471.0026 212.40869 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1471.0026 212.40869 1473.0313 212.37622 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1473.0313 212.37622 1475.0599 212.34825 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1475.0599 212.34825 1477.0885 212.32416 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1477.0885 212.32416 1479.1172 212.3034 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1479.1172 212.3034 1481.1459 212.28558 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1481.1459 212.28558 1483.1744 212.27028 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1483.1744 212.27028 1485.2031 212.25719 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1485.2031 212.25719 1487.2318 212.24603 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1487.2318 212.24603 1489.2604 212.23659 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1489.2604 212.23659 1491.2891 212.22867 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1491.2891 212.22867 1493.3177 212.22214 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1493.3177 212.22214 1495.3463 212.21689 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1495.3463 212.21689 1497.375 212.21288 #b04bc7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1335.0728 275.375 1335.0834 275.36646 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1335.0834 275.36646 1337.1119 273.7235 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1337.1119 273.7235 1339.1406 272.0809 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1339.1406 272.0809 1341.1693 270.43866 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1341.1693 270.43866 1343.1979 268.7968 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1343.1979 268.7968 1345.2266 267.1555 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1345.2266 267.1555 1347.2552 265.51474 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1347.2552 265.51474 1349.2838 263.87466 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1349.2838 263.87466 1351.3125 262.23535 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1351.3125 262.23535 1353.3412 260.597 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1353.3412 260.597 1355.3698 258.95966 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1355.3698 258.95966 1357.3984 257.32358 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1357.3984 257.32358 1359.4271 255.68895 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1359.4271 255.68895 1361.4557 254.05602 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1361.4557 254.05602 1363.4844 252.4251 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1363.4844 252.4251 1365.5131 250.79652 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1365.5131 250.79652 1367.5416 249.17072 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1367.5416 249.17072 1369.5703 247.54819 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1369.5703 247.54819 1371.599 245.92957 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1371.599 245.92957 1373.6276 244.31557 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1373.6276 244.31557 1375.6563 242.70706 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1375.6563 242.70706 1377.6849 241.10513 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1377.6849 241.10513 1379.7135 239.51108 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1379.7135 239.51108 1381.7422 237.92647 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1381.7422 237.92647 1383.7709 236.35323 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1383.7709 236.35323 1385.7994 234.79364 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1385.7994 234.79364 1387.8281 233.25053 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1387.8281 233.25053 1389.8568 231.72728 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1389.8568 231.72728 1391.8854 230.22787 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1391.8854 230.22787 1393.9141 228.7571 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1393.9141 228.7571 1395.9427 227.32051 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1395.9427 227.32051 1397.9713 225.92445 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1397.9713 225.92445 1400 224.57608 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1400 224.57608 1402.0287 223.2831 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1402.0287 223.2831 1404.0573 222.0536 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1404.0573 222.0536 1406.0859 220.8956 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1406.0859 220.8956 1408.1146 219.8165 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1408.1146 219.8165 1410.1432 218.82254 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1410.1432 218.82254 1412.1719 217.91815 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1412.1719 217.91815 1412.9165 217.60919 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1412.9165 217.60919 1414.2006 217.10556 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1414.2006 217.10556 1416.2291 216.3845 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1416.2291 216.3845 1418.2578 215.75223 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1418.2578 215.75223 1420.2865 215.2039 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1420.2865 215.2039 1422.3151 214.73296 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1422.3151 214.73296 1424.3438 214.3318 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1424.3438 214.3318 1426.3724 213.9924 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1426.3724 213.9924 1428.401 213.7067 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1428.401 213.7067 1430.4297 213.46707 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1430.4297 213.46707 1432.4584 213.26656 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1432.4584 213.26656 1434.4869 213.09895 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1434.4869 213.09895 1436.5156 212.9589 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1436.5156 212.9589 1438.5443 212.84177 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1438.5443 212.84177 1440.5729 212.74371 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1440.5729 212.74371 1442.6016 212.6615 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1442.6016 212.6615 1444.6302 212.5924 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1444.6302 212.5924 1446.6588 212.53423 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1446.6588 212.53423 1448.6875 212.48514 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1448.6875 212.48514 1450.7162 212.44362 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1450.7162 212.44362 1452.7448 212.40843 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1452.7448 212.40843 1454.7734 212.37854 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1454.7734 212.37854 1456.8021 212.35312 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1456.8021 212.35312 1458.8307 212.33144 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1458.8307 212.33144 1460.8594 212.31293 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1460.8594 212.31293 1462.8881 212.29709 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1462.8881 212.29709 1464.9166 212.28354 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1464.9166 212.28354 1466.9453 212.27191 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1466.9453 212.27191 1468.974 212.26195 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1468.974 212.26195 1471.0026 212.25337 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1471.0026 212.25337 1473.0313 212.24602 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1473.0313 212.24602 1475.0599 212.2397 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1475.0599 212.2397 1477.0885 212.23427 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1477.0885 212.23427 1479.1172 212.22961 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1479.1172 212.22961 1481.1459 212.2256 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1481.1459 212.2256 1483.1744 212.22217 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1483.1744 212.22217 1485.2031 212.21924 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1485.2031 212.21924 1487.2318 212.21674 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1487.2318 212.21674 1489.2604 212.21463 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1489.2604 212.21463 1491.2891 212.21286 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1491.2891 212.21286 1493.3177 212.21141 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1493.3177 212.21141 1495.3463 212.21024 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1495.3463 212.21024 1497.375 212.20935 #7f80ffff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1302.625 256.94193 1304.6537 256.11963 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1304.6537 256.11963 1306.6823 255.2974 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1306.6823 255.2974 1308.7109 254.47517 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1308.7109 254.47517 1310.7396 253.653 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1310.7396 253.653 1312.7682 252.83087 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1312.7682 252.83087 1314.7969 252.0088 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1314.7969 252.0088 1316.8256 251.1868 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1316.8256 251.1868 1318.8541 250.36487 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1318.8541 250.36487 1320.8828 249.54303 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1320.8828 249.54303 1322.9115 248.72128 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1322.9115 248.72128 1324.9401 247.89966 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1324.9401 247.89966 1326.9688 247.07816 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1326.9688 247.07816 1328.9974 246.2568 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1328.9974 246.2568 1331.026 245.43565 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1331.026 245.43565 1333.0547 244.61469 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1333.0547 244.61469 1335.0834 243.79398 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1335.0834 243.79398 1337.1119 242.97351 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1337.1119 242.97351 1339.1406 242.15338 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1339.1406 242.15338 1341.1693 241.33363 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1341.1693 241.33363 1343.1979 240.51431 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1343.1979 240.51431 1345.2266 239.69548 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1345.2266 239.69548 1347.2552 238.87723 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1347.2552 238.87723 1349.2838 238.05966 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1349.2838 238.05966 1351.3125 237.24287 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1351.3125 237.24287 1353.3412 236.427 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1353.3412 236.427 1355.3698 235.6122 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1355.3698 235.6122 1357.3984 234.79865 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1357.3984 234.79865 1359.4271 233.98654 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1359.4271 233.98654 1361.4557 233.17615 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1361.4557 233.17615 1363.4844 232.36777 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1363.4844 232.36777 1365.5131 231.56175 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1365.5131 231.56175 1367.5416 230.75853 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1367.5416 230.75853 1369.5703 229.95859 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1369.5703 229.95859 1371.599 229.16257 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1371.599 229.16257 1373.6276 228.37117 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1373.6276 228.37117 1375.6563 227.58531 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1375.6563 227.58531 1377.6849 226.80605 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1377.6849 226.80605 1379.7135 226.03468 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1379.7135 226.03468 1381.7422 225.2728 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1381.7422 225.2728 1383.7709 224.52231 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1383.7709 224.52231 1385.7994 223.78552 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1385.7994 223.78552 1387.8281 223.06528 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1387.8281 223.06528 1389.8568 222.36491 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1389.8568 222.36491 1391.8854 221.68849 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1391.8854 221.68849 1393.9141 221.04077 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1393.9141 221.04077 1395.9427 220.42732 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1395.9427 220.42732 1397.9713 219.8545 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1397.9713 219.8545 1400 219.3295 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1400 219.3295 1402.0287 218.86 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1402.0287 218.86 1404.0573 218.45416 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1404.0573 218.45416 1406.0859 218.12 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1406.0859 218.12 1408.1146 217.86493 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1408.1146 217.86493 1410.1432 217.69525 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1410.1432 217.69525 1412.1719 217.61543 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1412.1719 217.61543 1412.9165 217.60919 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1412.9165 217.60919 1414.2006 217.62772 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1414.2006 217.62772 1416.2291 217.73192 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1416.2291 217.73192 1418.2578 217.92534 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1418.2578 217.92534 1420.2865 218.20319 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1420.2865 218.20319 1422.3151 218.559 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1422.3151 218.559 1424.3438 218.98529 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1424.3438 218.98529 1426.3724 219.47406 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1426.3724 219.47406 1428.401 220.01743 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1428.401 220.01743 1430.4297 220.60793 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1430.4297 220.60793 1432.4584 221.23871 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1432.4584 221.23871 1434.4869 221.90378 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1434.4869 221.90378 1436.5156 222.59799 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1436.5156 222.59799 1438.5443 223.31699 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1438.5443 223.31699 1440.5729 224.05719 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1440.5729 224.05719 1442.6016 224.81569 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1442.6016 224.81569 1444.6302 225.5902 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1444.6302 225.5902 1446.6588 226.37897 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1446.6588 226.37897 1448.6875 227.18071 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1448.6875 227.18071 1450.7162 227.99452 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1450.7162 227.99452 1452.7448 228.81992 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1452.7448 228.81992 1454.7734 229.65672 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1454.7734 229.65672 1456.8021 230.50513 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1456.8021 230.50513 1458.8307 231.36563 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1458.8307 231.36563 1460.8594 232.23909 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1460.8594 232.23909 1462.8881 233.12671 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1462.8881 233.12671 1464.9166 234.03015 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1464.9166 234.03015 1466.9453 234.9515 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1466.9453 234.9515 1468.974 235.89346 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1468.974 235.89346 1471.0026 236.8594 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1471.0026 236.8594 1473.0313 237.85359 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1473.0313 237.85359 1475.0599 238.88138 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1475.0599 238.88138 1477.0885 239.94962 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1477.0885 239.94962 1479.1172 241.06706 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1479.1172 241.06706 1481.1459 242.24513 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1481.1459 242.24513 1483.1744 243.49902 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1483.1744 243.49902 1485.2031 244.8494 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1485.2031 244.8494 1487.2318 246.32513 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1487.2318 246.32513 1489.2604 247.96823 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1489.2604 247.96823 1491.2891 249.84271 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1491.2891 249.84271 1493.3177 252.05264 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1493.3177 252.05264 1495.3463 254.78302 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1495.3463 254.78302 1497.375 258.41098 #3cb5feff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1302.625 212.20964 1304.6537 212.20984 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1304.6537 212.20984 1306.6823 212.21008 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1306.6823 212.21008 1308.7109 212.21034 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1308.7109 212.21034 1310.7396 212.21066 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1310.7396 212.21066 1312.7682 212.21101 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1312.7682 212.21101 1314.7969 212.21144 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1314.7969 212.21144 1316.8256 212.21191 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1316.8256 212.21191 1318.8541 212.21246 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1318.8541 212.21246 1320.8828 212.21312 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1320.8828 212.21312 1322.9115 212.21385 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1322.9115 212.21385 1324.9401 212.2147 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1324.9401 212.2147 1326.9688 212.2157 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1326.9688 212.2157 1328.9974 212.21684 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1328.9974 212.21684 1331.026 212.21817 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1331.026 212.21817 1333.0547 212.2197 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1333.0547 212.2197 1335.0834 212.22147 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1335.0834 212.22147 1337.1119 212.22351 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1337.1119 212.22351 1339.1406 212.22588 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1339.1406 212.22588 1341.1693 212.22862 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1341.1693 212.22862 1343.1979 212.2318 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1343.1979 212.2318 1345.2266 212.23547 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1345.2266 212.23547 1347.2552 212.23973 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1347.2552 212.23973 1349.2838 212.24466 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1349.2838 212.24466 1351.3125 212.25038 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1351.3125 212.25038 1353.3412 212.25702 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1353.3412 212.25702 1355.3698 212.26474 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1355.3698 212.26474 1357.3984 212.2737 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1357.3984 212.2737 1359.4271 212.28413 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1359.4271 212.28413 1361.4557 212.2963 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1361.4557 212.2963 1363.4844 212.31046 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1363.4844 212.31046 1365.5131 212.327 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1365.5131 212.327 1367.5416 212.34634 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1367.5416 212.34634 1369.5703 212.36899 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1369.5703 212.36899 1371.599 212.39555 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1371.599 212.39555 1373.6276 212.42679 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1373.6276 212.42679 1375.6563 212.46356 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1375.6563 212.46356 1377.6849 212.50696 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1377.6849 212.50696 1379.7135 212.55829 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1379.7135 212.55829 1381.7422 212.61911 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1381.7422 212.61911 1383.7709 212.69139 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1383.7709 212.69139 1385.7994 212.77742 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1385.7994 212.77742 1387.8281 212.88002 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1387.8281 212.88002 1389.8568 213.00256 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1389.8568 213.00256 1391.8854 213.14911 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1391.8854 213.14911 1393.9141 213.32445 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1393.9141 213.32445 1395.9427 213.53413 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1395.9427 213.53413 1397.9713 213.78456 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1397.9713 213.78456 1400 214.0829 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1400 214.0829 1402.0287 214.43692 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1402.0287 214.43692 1404.0573 214.85472 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1404.0573 214.85472 1406.0859 215.34439 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1406.0859 215.34439 1408.1146 215.91336 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1408.1146 215.91336 1410.1432 216.56796 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1410.1432 216.56796 1412.1719 217.31271 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1412.1719 217.31271 1412.9165 217.60919 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1412.9165 217.60919 1414.2006 218.14989 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1414.2006 218.14989 1416.2291 219.07933 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1416.2291 219.07933 1418.2578 220.09843 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1418.2578 220.09843 1420.2865 221.20247 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1420.2865 221.20247 1422.3151 222.38504 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1422.3151 222.38504 1424.3438 223.63875 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1424.3438 223.63875 1426.3724 224.95572 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1426.3724 224.95572 1428.401 226.32817 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1428.401 226.32817 1430.4297 227.74878 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1430.4297 227.74878 1432.4584 229.21085 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1432.4584 229.21085 1434.4869 230.7086 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1434.4869 230.7086 1436.5156 232.23708 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1436.5156 232.23708 1438.5443 233.79219 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1438.5443 233.79219 1440.5729 235.37064 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1440.5729 235.37064 1442.6016 236.96988 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1442.6016 236.96988 1444.6302 238.58801 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1444.6302 238.58801 1446.6588 240.22372 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1446.6588 240.22372 1448.6875 241.87628 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1448.6875 241.87628 1450.7162 243.54543 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1450.7162 243.54543 1452.7448 245.23138 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1452.7448 245.23138 1454.7734 246.93489 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1454.7734 246.93489 1456.8021 248.65714 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1456.8021 248.65714 1458.8307 250.39983 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1458.8307 250.39983 1460.8594 252.16525 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1460.8594 252.16525 1462.8881 253.95634 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1462.8881 253.95634 1464.9166 255.77676 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1464.9166 255.77676 1466.9453 257.63107 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1466.9453 257.63107 1468.974 259.52496 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1468.974 259.52496 1471.0026 261.46542 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1471.0026 261.46542 1473.0313 263.46115 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1473.0313 263.46115 1475.0599 265.52307 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1475.0599 265.52307 1477.0885 267.66498 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1477.0885 267.66498 1479.1172 269.9045 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1479.1172 269.9045 1481.1459 272.26468 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1481.1459 272.26468 1483.1744 274.77588 #1ddee7ff 1290 168 220 160 2.75 1 0 0
+canvas.controls.lines 1483.1744 274.77588 1483.624 275.375 #1ddee7ff 1290 168 220 160 2.75 1 0 0
 canvas.controls.lines 22.625 660.625 26.625 660.625 #2e333bff 10 648 400 120 1 1 0 0
 canvas.controls.lines 29.625 660.625 33.625 660.625 #2e333bff 10 648 400 120 1 1 0 0
 canvas.controls.lines 36.625 660.625 40.625 660.625 #2e333bff 10 648 400 120 1 1 0 0

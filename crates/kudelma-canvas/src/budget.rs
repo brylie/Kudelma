@@ -270,6 +270,8 @@ pub(crate) enum Newest<'a> {
     Levels(&'a crate::LevelsLive),
     /// What each voice does, drawn in the overlay.
     Voices(&'a crate::VoicesLive),
+    /// Each copy's pitch and level, drawn in the overlay.
+    Copies(&'a crate::CopiesLive),
     /// What each part holds, drawn in the overlay.
     Parts(&'a crate::PartsLive),
     /// Where a taps face's running edge is, drawn in the overlay.
@@ -286,6 +288,10 @@ pub(crate) enum Newest<'a> {
     Slice(&'a crate::SliceLive),
     /// The tones of a stems face, drawn in the overlay.
     Stems(&'a crate::StemsLive),
+    /// The gates of a lane face, drawn in the overlay.
+    Lane(&'a crate::LaneLive),
+    /// A phrase picture's place and notes.
+    Phrase(&'a crate::PhraseLive),
 }
 
 /// A moving face's picture as drawn: what a [`Newest`] was when a tick let
@@ -310,6 +316,8 @@ pub(crate) enum Picture {
     Levels(crate::LevelsLive),
     /// What each voice does.
     Voices(crate::VoicesLive),
+    /// Each copy's pitch and level.
+    Copies(crate::CopiesLive),
     /// What each part holds.
     Parts(crate::PartsLive),
     /// Where a taps face's running edge is.
@@ -326,6 +334,9 @@ pub(crate) enum Picture {
     Slice(crate::SliceLive),
     /// The tones of a stems face.
     Stems(crate::StemsLive),
+    /// The gates of a lane face.
+    Lane(crate::LaneLive),
+    Phrase(crate::PhraseLive),
 }
 
 /// About how many shapes a ring's live marks build: two arcs of 48 pieces
@@ -353,6 +364,7 @@ impl Newest<'_> {
             Self::Lamps(lamps) => Picture::Lamps(*lamps),
             Self::Levels(levels) => Picture::Levels(*levels),
             Self::Voices(voices) => Picture::Voices(voices.clone()),
+            Self::Copies(copies) => Picture::Copies(*copies),
             Self::Parts(parts) => Picture::Parts(parts.clone()),
             Self::Taps(taps) => Picture::Taps(*taps),
             Self::Decay(decay) => Picture::Decay(*decay),
@@ -361,6 +373,8 @@ impl Newest<'_> {
             Self::Field(field) => Picture::Field(*field),
             Self::Slice(slice) => Picture::Slice(slice.clone()),
             Self::Stems(stems) => Picture::Stems(stems.clone()),
+            Self::Lane(lane) => Picture::Lane(lane.clone()),
+            Self::Phrase(phrase) => Picture::Phrase(phrase.clone()),
         }
     }
 
@@ -376,6 +390,7 @@ impl Newest<'_> {
             (Self::Lamps(a), Picture::Lamps(b)) => a == b,
             (Self::Levels(a), Picture::Levels(b)) => a == b,
             (Self::Voices(a), Picture::Voices(b)) => a == b,
+            (Self::Copies(a), Picture::Copies(b)) => a == b,
             (Self::Parts(a), Picture::Parts(b)) => a == b,
             (Self::Taps(a), Picture::Taps(b)) => a == b,
             (Self::Decay(a), Picture::Decay(b)) => a == b,
@@ -384,6 +399,8 @@ impl Newest<'_> {
             (Self::Field(a), Picture::Field(b)) => a == b,
             (Self::Slice(a), Picture::Slice(b)) => a == b,
             (Self::Stems(a), Picture::Stems(b)) => a == b,
+            (Self::Lane(a), Picture::Lane(b)) => a == b,
+            (Self::Phrase(a), Picture::Phrase(b)) => a == b,
             _ => false,
         }
     }
@@ -411,6 +428,7 @@ impl Newest<'_> {
             Self::Levels(_) => crate::MAX_LEVELS as u32,
             // A fill, a bar, and a ring for each voice at most.
             Self::Voices(_) => 3 * crate::MAX_VOICE_CELLS as u32,
+            Self::Copies(_) => crate::MAX_COPY_MARKS as u32,
             // A fill for each part at most.
             Self::Parts(_) => crate::MAX_PART_CELLS as u32,
             Self::Slice(slice) => u32::try_from(slice.columns.len())
@@ -418,6 +436,10 @@ impl Newest<'_> {
                 .saturating_add(SLICE_UNITS),
             // Two parts of a stem, and a bar.
             Self::Stems(stems) => u32::try_from(3 * stems.tones.len()).unwrap_or(u32::MAX),
+            // A box for each gate, and the fade, the lines, and what is white.
+            Self::Lane(lane) => u32::try_from(lane.marks.len() + 12).unwrap_or(u32::MAX),
+            // The notes that sound, and the line.
+            Self::Phrase(phrase) => u32::try_from(1 + phrase.sounding.len()).unwrap_or(u32::MAX),
         }
     }
 
@@ -523,6 +545,14 @@ impl MovingFaces {
         }
     }
 
+    /// What `face`'s copies strip shows, when the budget holds it.
+    pub fn copies(&self, face: (u32, usize)) -> Option<&crate::CopiesLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::Copies(copies), _)) => Some(copies),
+            _ => None,
+        }
+    }
+
     /// What `face`'s voice cells show, when the budget holds it.
     pub fn voices(&self, face: (u32, usize)) -> Option<&crate::VoicesLive> {
         match self.drawn.get(&face) {
@@ -581,10 +611,26 @@ impl MovingFaces {
         }
     }
 
+    /// Where `face`'s phrase picture is, when the budget holds it.
+    pub fn phrase(&self, face: (u32, usize)) -> Option<&crate::PhraseLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::Phrase(phrase), _)) => Some(phrase),
+            _ => None,
+        }
+    }
+
     /// The tones `face`'s stems face draws, when the budget holds them.
     pub fn stems(&self, face: (u32, usize)) -> Option<&crate::StemsLive> {
         match self.drawn.get(&face) {
             Some((Picture::Stems(stems), _)) => Some(stems),
+            _ => None,
+        }
+    }
+
+    /// The gates `face`'s lane face draws, when the budget holds them.
+    pub fn lane(&self, face: (u32, usize)) -> Option<&crate::LaneLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::Lane(lane), _)) => Some(lane),
             _ => None,
         }
     }

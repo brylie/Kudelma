@@ -6,7 +6,7 @@
 
 use crate::gpu::Arc as ArcShape;
 use crate::input::ControlPart;
-use crate::scene::{GRID, NameSide, SHAPE_ROWS, Scene, SymbolLines, WidgetView, WidgetViewKind};
+use crate::scene::{GRID, NameSide, Scene, SymbolLines, WidgetView, WidgetViewKind};
 use crate::trace::Segment;
 use crate::{cases, crossings};
 use kudelma_style::Style;
@@ -15,23 +15,31 @@ use kudelma_ui_core::{Color, Point, Rect, Size};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+mod beyond;
 pub(crate) mod dashes;
 mod face_live;
 mod live_curves;
 mod meter;
 pub(crate) mod parts_meter;
 mod port_meter;
+mod preview;
 mod range_cell;
 mod readout;
 mod sounding;
+mod value_drag;
 mod xy;
 
+pub use beyond::Beyond;
 pub(crate) use meter::{meter_fill, meter_hold_centre};
+pub(crate) use preview::live_dashes;
+pub use preview::preview_distance;
+use preview::{live_line, preview_line, preview_plot};
 pub(crate) use range_cell::{range_cell, range_part};
 pub(crate) use readout::readout_box;
 use readout::readout_shapes;
 #[cfg(test)]
 use readout::{readout_strip, readout_track};
+pub(crate) use value_drag::ValueDrag;
 use xy::xy_bar;
 pub use xy::{xy_area, xy_edge_point};
 pub(crate) use xy::{xy_bar_at, xy_edge_ring, xy_nearest_edge, xy_point, xy_position, xy_throw};
@@ -149,6 +157,9 @@ pub struct WidgetValue {
     /// A crossing grid: each crossing's level and mute. `None` for every
     /// other widget.
     pub crossings: Option<crate::CrossingsValue>,
+    /// A Scene list: its lines, its letters, and its words. `None` for every
+    /// other widget.
+    pub scenes: Option<crate::SceneListValue>,
     /// True for a control of a mixer strip with no cable in: drawn under
     /// the veil, still editable, and with no word of why in its hover text
     /// (module-faces.md, The Levels face).
@@ -278,34 +289,6 @@ impl KeysValue {
     }
 }
 
-/// The end of a control's travel its value is past.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Beyond {
-    /// Below the lowest value the control can set.
-    Below,
-    /// Above the highest.
-    Above,
-}
-
-impl Beyond {
-    /// What a screen reader says of it.
-    pub fn words(self) -> &'static str {
-        match self {
-            Beyond::Below => "below the range",
-            Beyond::Above => "above the range",
-        }
-    }
-
-    /// What the hover text of a control that shows `value` says of it.
-    pub fn sentence(self, value: &str) -> String {
-        let side = match self {
-            Beyond::Below => "below",
-            Beyond::Above => "above",
-        };
-        format!("{value} is {side} this control's range.")
-    }
-}
-
 impl WidgetValue {
     /// True when `other` differs at most in what moves while audio plays:
     /// the live dots and the live shape.
@@ -320,6 +303,10 @@ impl WidgetValue {
             for (theirs, ours) in theirs.cells.iter_mut().zip(&ours.cells) {
                 theirs.live = ours.live;
             }
+        }
+        if let (Some(theirs), Some(ours)) = (&mut other.scenes, &self.scenes) {
+            theirs.live.clone_from(&ours.live);
+            theirs.when.clone_from(&ours.when);
         }
         *self == other
     }
@@ -430,6 +417,9 @@ pub struct PanelValues {
     bar_live: HashMap<(u32, usize), crate::BarLive>,
     /// The gap each trace that follows a clock says.
     gap_live: HashMap<(u32, usize), crate::time_trace::Gap>,
+    /// The words under each live picture with time across, each with its
+    /// place from 0 to 1 (module-faces.md, Time across).
+    time_marks: HashMap<(u32, usize), Vec<(String, f32)>>,
     /// How lit each lamp column's cells are now (module-faces.md, The lamp
     /// column).
     lamps_live: HashMap<(u32, usize), crate::LampsLive>,
@@ -437,6 +427,8 @@ pub struct PanelValues {
     levels_live: HashMap<(u32, usize), crate::LevelsLive>,
     /// What each face of voice cells shows now, by module and widget.
     voices_live: HashMap<(u32, usize), crate::VoicesLive>,
+    /// What each copies strip shows now, by module and widget.
+    copies_live: HashMap<(u32, usize), crate::CopiesLive>,
     /// What each face of part cells shows now, by module and widget.
     parts_live: HashMap<(u32, usize), crate::PartsLive>,
     /// What each slice face shows now (module-faces.md, The slice form).
@@ -444,6 +436,10 @@ pub struct PanelValues {
     /// The tones of each stems face now (module-faces.md, The response
     /// curve's stems form).
     stems_live: HashMap<(u32, usize), crate::StemsLive>,
+    /// What each lane face shows, by module and widget.
+    lane_live: HashMap<(u32, usize), crate::LaneLive>,
+    /// Where each phrase picture is, by (module, widget).
+    phrase_live: HashMap<(u32, usize), crate::PhraseLive>,
     /// Each step grid's playing steps, for the overlay, as for the number
     /// lines.
     /// A sorted map, so the overlay draws them in the same order every run.
@@ -514,12 +510,16 @@ impl PanelValues {
             field_live: HashMap::new(),
             bar_live: HashMap::new(),
             gap_live: HashMap::new(),
+            time_marks: HashMap::new(),
             lamps_live: HashMap::new(),
             levels_live: HashMap::new(),
             voices_live: HashMap::new(),
+            copies_live: HashMap::new(),
             parts_live: HashMap::new(),
             slice_live: HashMap::new(),
             stems_live: HashMap::new(),
+            lane_live: HashMap::new(),
+            phrase_live: HashMap::new(),
             grid_playing: std::collections::BTreeMap::new(),
             grid_sounding: std::collections::BTreeMap::new(),
             curve_position: std::collections::BTreeMap::new(),
@@ -1434,6 +1434,10 @@ impl ControlGeometry {
                     // A curve's picture is in that buffer too.
                     WidgetViewKind::Note { .. } | WidgetViewKind::Grid(_) | WidgetViewKind::Curve(_) => {}
                     WidgetViewKind::Crossings(view) => shapes.extend(crossings::shapes(rect, view, value, style)),
+                    WidgetViewKind::Scenes => {
+                        let list = value.and_then(|value| value.scenes.as_ref());
+                        shapes.extend(crate::scene_list::shapes(rect, list, style));
+                    }
                     WidgetViewKind::Cases => shapes.extend(cases::shapes(rect, position, steps.of(module.id), style)),
                     WidgetViewKind::Keys => {
                         let keys = values.get(module.id, index).and_then(|v| v.keys.as_ref());
@@ -1450,8 +1454,8 @@ impl ControlGeometry {
                         };
                         let aged = aged && !value.is_some_and(crate::face::FaceValue::stands_for_a_trace);
                         let layout = crate::face::FaceLayout::drawn(rect, face, full, aged);
-                        crate::face::build(&layout, face, value, &bands, full, style, &mut picture);
-                        lines.extend(crate::face::live_lines(&layout, values, (module.id, index), style));
+                        let at = (module, index, &**face);
+                        crate::face::draw(&layout, at, (values, &bands), full, style, &mut picture);
                         let key = (module.id, index);
                         images.extend(crate::face::face_image(&layout, key, value, values, style));
                         meshes.extend(crate::face::decay::mesh(&layout, key, value, style));
@@ -1498,74 +1502,6 @@ impl ControlGeometry {
             meshes,
         }
     }
-}
-
-/// A result preview's curve: one joined line through the samples, from 0
-/// at the bottom of `plot` to 1 at the top, inside a 2-unit margin. Each
-/// piece is an anti-aliased capsule, drawn like a scope trace, so the line
-/// stays smooth at every zoom (#455).
-fn preview_line<'a>(
-    plot: Rect,
-    samples: &'a [f32],
-    colour: Color,
-    style: &Style,
-) -> impl Iterator<Item = Segment> + use<'a> {
-    let at = preview_points(plot, samples.len(), style);
-    let (width, min_px) = (style.canvas.controls.preview_line, style.canvas.trace.min_px);
-    samples
-        .windows(2)
-        .enumerate()
-        .map(move |(i, pair)| Segment::with_width(at(i, pair[0]), at(i + 1, pair[1]), colour, plot, width, min_px))
-}
-
-/// A preview's shape at the live modulated values: a thin dashed line in
-/// the assignment colour, on the same places as [`preview_line`]
-/// (panel-widgets.md, Read-only shape preview).
-fn live_line(plot: Rect, samples: &[f32], style: &Style) -> impl Iterator<Item = Segment> + use<> {
-    let at = preview_points(plot, samples.len(), style);
-    let points: Vec<Point> = samples.iter().enumerate().map(|(i, &y)| at(i, y)).collect();
-    let colour = style.roles.assignment;
-    let (width, min_px) = (style.canvas.controls.live_shape_line, style.canvas.trace.min_px);
-    dashes::dashes(&points, style.canvas.controls.live_shape_dash)
-        .into_iter()
-        .map(move |(from, to)| Segment::with_width(from, to, colour, plot, width, min_px))
-}
-
-/// A live shape's dashes along `points`, as a preview's live shape draws
-/// them, for a face that draws one too (module-faces.md, The contour form).
-pub(crate) fn live_dashes(points: &[Point], style: &Style) -> Vec<(Point, Point)> {
-    dashes::dashes(points, style.canvas.controls.live_shape_dash)
-}
-
-/// The box a preview draws in, in its widget's cell `rect`.
-fn preview_plot(rect: Rect, style: &Style) -> Rect {
-    let controls = &style.canvas.controls;
-    let side = controls.box_inset[0];
-    Rect::new(
-        Point::new(rect.x + side, rect.y),
-        Size::new(rect.width - 2.0 * side, rect.height - 2.0 * controls.box_below),
-    )
-}
-
-/// Where sample `i` of `count` at height `y` lies in a preview's `plot`.
-fn preview_points(plot: Rect, count: usize, style: &Style) -> impl Fn(usize, f32) -> Point + use<> {
-    let last = count.saturating_sub(1).max(1) as f32;
-    let inset = style.canvas.controls.preview_inset;
-    move |i, y| {
-        Point::new(
-            plot.x + inset + (plot.width - 2.0 * inset) * i as f32 / last,
-            plot.y + inset + (plot.height - 2.0 * inset) * (1.0 - y.clamp(0.0, 1.0)),
-        )
-    }
-}
-
-/// How far apart, in world units, the farthest two samples of two shapes are
-/// drawn in a preview: what a player could see of the difference.
-pub fn preview_distance(a: &[f32], b: &[f32], style: &Style) -> f32 {
-    let cell = Rect::new(Point::new(0.0, 0.0), Size::new(GRID, f32::from(SHAPE_ROWS) * GRID));
-    let travel = preview_plot(cell, style).height - 2.0 * style.canvas.controls.preview_inset;
-    let farthest = a.iter().zip(b).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);
-    farthest * travel
 }
 
 /// The live value dot: on the range arc, at the knob angle of `position`.
@@ -2179,6 +2115,8 @@ pub fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (Rect, f3
         // A step grid and a crossing grid are focus stops, but the overlay
         // places a ring in screen pixels, wholly outside it (`overlay.rs`).
         WidgetViewKind::Grid(_) | WidgetViewKind::Crossings(_) => (rect.expand(plain.gap), plain.radius),
+        // The overlay draws the ring of the part inside that has the keys.
+        WidgetViewKind::Scenes => (rect.expand(plain.gap), plain.radius),
         // Inside its own area, so it never covers a port row or a control
         // (module-faces.md, A face as a focus stop). The overlay keeps the
         // inset in screen pixels.
@@ -3012,95 +2950,6 @@ fn circle(centre: Point, radius: f32, fill: Color, border: Color, border_width: 
         Size::new(radius * 2.0, radius * 2.0),
     );
     Shape::new(rect, radius, fill, border, border_width)
-}
-
-/// How a drag on a number control turns pointer movement into a new value:
-/// which way it reads, and how many screen pixels make the full range.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct ValueDrag {
-    /// True if movement along the screen's x axis counts. Otherwise y does.
-    horizontal: bool,
-    /// True if movement along either axis counts: right and up both raise.
-    both: bool,
-    /// Screen pixels for the full range.
-    throw: f32,
-}
-
-impl ValueDrag {
-    /// A knob: up raises, and the full range is 200 pixels at any zoom.
-    pub const KNOB: Self = Self {
-        horizontal: false,
-        both: false,
-        throw: MIN_THROW,
-    };
-
-    /// A fader: along its track. The full range is the track on screen, and
-    /// at least 200 pixels, so a short fader is never coarse (panel-widgets.md,
-    /// Fader).
-    pub fn fader(rect: Rect, vertical: bool, zoom: f32, style: &Style) -> Self {
-        let track = fader_track(rect, vertical, style);
-        let length = if vertical { track.height } else { track.width };
-        Self {
-            horizontal: !vertical,
-            both: false,
-            throw: (length * zoom).max(MIN_THROW),
-        }
-    }
-
-    /// A range: along its track, like a fader.
-    pub fn range(rect: Rect, vertical: bool, zoom: f32, style: &Style) -> Self {
-        Self::fader(rect, vertical, zoom, style)
-    }
-
-    /// A bar on one axis of an XY pad: along that axis, over the pad's throw.
-    pub fn xy_axis(area: Rect, part: ControlPart, zoom: f32) -> Self {
-        Self {
-            horizontal: part != ControlPart::Second,
-            both: false,
-            throw: xy_throw(area, zoom),
-        }
-    }
-
-    /// A number: up or right raises. A whole number takes `200 / steps` pixels per
-    /// value, and at least 4, so a small range feels like a knob and a large
-    /// range never skips a value (panel-widgets.md, Number).
-    pub fn number(steps: u32) -> Self {
-        let steps = steps as f32;
-        Self {
-            horizontal: false,
-            both: true,
-            throw: (steps * (MIN_THROW / steps.max(1.0)).max(MIN_PIXELS_PER_STEP)).max(MIN_THROW),
-        }
-    }
-
-    /// Where a screen point lies along the drag, growing as the value does.
-    pub fn along(&self, screen: Point) -> f32 {
-        if self.both {
-            screen.x - screen.y
-        } else if self.horizontal {
-            screen.x
-        } else {
-            -screen.y
-        }
-    }
-
-    /// A new position after the pointer moved `moved` pixels along the drag.
-    /// Shift is 10 times finer.
-    pub fn moved(&self, position: f32, moved: f32, fine: bool) -> f32 {
-        (position + self.delta(moved, fine)).clamp(0.0, 1.0)
-    }
-
-    /// How far `moved` pixels go, as a share of the full range. Not clamped:
-    /// a change that is not one value's position can be as large as the move.
-    pub fn delta(&self, moved: f32, fine: bool) -> f32 {
-        let scale = if fine { 0.1 } else { 1.0 };
-        moved / self.throw * scale
-    }
-
-    /// Whether this drag goes left and right. Otherwise it goes up and down.
-    pub fn is_horizontal(&self) -> bool {
-        self.horizontal
-    }
 }
 
 /// What one arrow key press adds to a continuous control, as a share of its

@@ -212,7 +212,7 @@ fn module_reset_returns_to_the_start() {
 fn a_copy_steals_with_a_one_sample_low() {
     let render = one_key(0.0, 2_000)
         .param(param!(REPEAT, "voices"), 1.0)
-        .param(param!(REPEAT, "mode"), 3.0)
+        .param(param!(REPEAT, "mode"), 2.0)
         .param(param!(REPEAT, "repeats"), 1.0)
         .check_block_sizes();
     let played = played(&render, 1, NOTES);

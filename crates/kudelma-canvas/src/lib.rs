@@ -47,6 +47,7 @@ mod grid_attribute;
 mod hover;
 mod input;
 mod keys;
+mod scene_list;
 pub use keys::{KEYS, key_rect};
 mod reaction;
 mod record;
@@ -93,12 +94,14 @@ pub use face::chord_keys::{
 };
 pub use face::circle::CircleLive;
 pub use face::contour::{CONTOUR_DOTS, ContourLive, ContourPicture};
+pub use face::copies::{CopiesLive, CopyMark, MAX_COPY_MARKS};
 pub use face::decay::{DecayLive, DecayPicture};
 pub use face::fan::{FanPicture, LEVEL as FAN_LEVEL};
 pub use face::field::{FieldLive, FieldPicture};
 pub use face::fork::{FORK_AT, ForkPicture};
 pub use face::image::FaceImage;
 pub use face::lamps::{KEY_NAMES, LampPicture, LampsLive, MAX_LAMPS, cell_width as lamp_cell_width, is_sharp};
+pub use face::lane::{LaneLayout, LaneLive, LaneLook, LaneMark, LanePicture};
 pub use face::level_curve::{LevelCurvePicture, LevelsLive, MAX_LEVELS};
 pub use face::mesh::FaceMesh;
 pub use face::moving::{MovingLines, MovingPicture};
@@ -106,6 +109,7 @@ pub use face::notes::{LEVELS, NoteMark, NotesPicture, StepMarks};
 pub use face::number_line::{End, Levels, LineLive, LineMark, LinePicture, MarkKind, RulerView, Tick, ZoneEnds};
 pub use face::parts::{MAX_PART_CELLS, PART_ROWS, PartsLive, PartsPicture, cells_in as part_cells};
 pub use face::phase_ring::{RingLive, RingPicture, RingRoom};
+pub use face::phrase::{PhraseLive, PhraseNote, PhrasePicture};
 pub use face::rows::RowsPicture;
 pub use face::slice::{SliceLive, SliceStage, place as slice_place};
 pub use face::slopes::SlopesPicture;
@@ -115,18 +119,20 @@ pub use face::state_space::{PathForm, ShapeLook, ShapeRun, StatePicture};
 pub use face::stems::{StemTone, StemsLive, StemsPicture, ring_height};
 pub use face::sweep::SweepPicture;
 pub use face::taps::{BEFORE_AXIS, Decade, EchoKind, EchoPicture, EchoStem, EchoSweep, MAX_COPIES, TapsLive};
+pub use face::time_trace::TimeTracePicture;
 pub use face::transfer::{TransferLive, TransferPicture};
 pub use face::voices::{MAX_VOICE_CELLS, VoiceMark, VoiceState, VoicesLive, VoicesPicture};
 pub use face::wave::{WaveMark, WavePicture, stack, stack::StackPicture};
 pub use face::{
     AXIS_HIGH_HZ, AXIS_LOW_HZ, Archetype, AxisView, FaceCurve, FaceLayout, FacePicture, FaceValue, FaceView,
-    HandlePlace, HandleStop, HandleView, LEGEND_COLUMNS, LegendSlot, Lift, axis_hz, axis_position, log_position,
+    HandlePlace, HandleStop, HandleView, Lift, PortResponse, ResponseShape, axis_hz, axis_position, log_position,
     number_line, octave_lines, phase_ring, rows_for, stand_apart, taps, time_trace,
 };
 pub use free_place::{free_growth, free_move, free_size, group_bounds, is_free, nearest_free, next_free};
 pub use gpu::{Cable, CanvasFrame, CanvasRenderer, jack_parts, scene_shapes};
 pub use grid_attribute::{GridAttribute, MOST_REPEAT, REPEAT_STOP, repeat_of, repeat_value};
 pub use hover::{ADD_STEP, HOVER_DELAY, HoverTarget, in_patch_file};
+pub use input::SceneAction;
 pub use input::case_input::CASE_HINT;
 pub use input::{
     ARROW_WAIT, BARS_GRAB_HINT, BARS_HINT, BOTH_SCROLL_HINT, CHORD_SCROLL_HINT, GATE_SCROLL_HINT, REDUCED_SCROLL_STEP,
@@ -137,9 +143,9 @@ pub use input::{
     CanvasFocusPolicy, CanvasInput, CanvasList, CanvasModel, CanvasPointer, CanvasTyped, CanvasView, ControlPart,
     CurveEdit, CurveNow, CurvePart, DEFAULT_ZOOM, Detail, DrawKey, EditEvent, EditGrab, EditGroupView, EditItem,
     EditKind, FocusedCell, FocusedCurve, FrameCache, GATE_HINT, GATE_KEYS_HINT, GRAB_HINT, GridEdit, GrownTile,
-    HINT_DELAY, KEYS_LEARN_HINT, LearnView, ListRequest, MapGraph, MapLine, MapLineKind, MapView, Moment, Opening,
-    POINT_GRAB_HINT, POINT_KEYS_HINT, POINT_PINNED_HINT, PanelEdit, PlayedNow, PlaysCurve, PointerDrag, READABLE_ZOOM,
-    REPEAT_GRAB_HINT, REPEAT_NOT_A_NUMBER, SEGMENT_FLAT_HINT, SEGMENT_GRAB_HINT, SEGMENT_KEYS_HINT,
+    HINT_DELAY, KEYS_LEARN_HINT, LearnView, ListRequest, MapGraph, MapLine, MapLineKind, MapPlaces, MapView, Moment,
+    Opening, POINT_GRAB_HINT, POINT_KEYS_HINT, POINT_PINNED_HINT, PanelEdit, PlayedNow, PlaysCurve, PointerDrag,
+    READABLE_ZOOM, REPEAT_GRAB_HINT, REPEAT_NOT_A_NUMBER, SEGMENT_FLAT_HINT, SEGMENT_GRAB_HINT, SEGMENT_KEYS_HINT,
     SEGMENT_SMOOTH_HINT, Steps, Still, StillDrag, TypedEdit, TypedRequest, VALUE_HINT, VALUE_KEYS_HINT, ZOOM_STEP,
     cell_field_text, cell_field_value, cell_value, cell_value_text, detail, grab_hint, grid_value_step, outline_dashes,
     panel_grip, panel_room,
@@ -154,6 +160,10 @@ pub use scene::{
     LabelView, ListWords, MIN_COLUMNS, ModulationView, ModuleView, NameSide, PORT_HIT_RADIUS, PanelView, PartText,
     PortRef, PortShape, PortSymbol, PortView, ROW, Scene, SymbolLines, TARGET, TILE_WIDTH, TransportSignal, WidgetView,
     WidgetViewKind, at_least_target, beside_columns, fit_label, grip_target, snap, text_width, tile_size, tile_size_of,
+};
+pub use scene_list::{
+    MOST_SCENES, SCENE_LINES, SCENE_LIST_SIZE, SceneLine, SceneListStill, SceneListValue, SceneLive, SceneMark,
+    ScenePart, SceneTrack, part_rect as scene_part_rect, scene_letter, unnamed_scene,
 };
 pub use slot::CanvasDrawing;
 pub mod shortcuts;

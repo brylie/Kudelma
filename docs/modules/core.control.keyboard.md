@@ -13,9 +13,7 @@ A piano keyboard on the tile. Pressing keys plays notes on its own voices.
 
 ## Inputs
 
-| Port | Signal | Unconnected | Description |
-|---|---|---|---|
-| **Level** (`level`) | modulation | 0 | The loudness of each output voice, patched back from its envelope, for Quietest stealing. |
+None.
 
 ## Outputs
 
@@ -24,15 +22,13 @@ A piano keyboard on the tile. Pressing keys plays notes on its own voices.
 | **Pitch** (`pitch`) | pitch | bipolar | The pitch of this voice's note. 0 is middle C. |
 | **Gate** (`gate`) | gate | unipolar | High while this voice holds a note. |
 | **Velocity** (`velocity`) | modulation | unipolar | The velocity of this voice's note, from 0 to 1. |
-| **Pressure** (`pressure`) | modulation | unipolar | The pressure of this voice's note, from 0 to 1. |
-| **Timbre** (`timbre`) | modulation | unipolar | The timbre of this voice's note, from 0 to 1. |
 
 ## Parameters
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Voices** (`voices`) | 1 to 16, whole numbers | 1 | Number of simultaneous voices. |
-| **Mode** (`mode`) | Oldest, Quietest, Legato, or Retrigger | Legato | How notes steal voices, or how a single voice articulates notes. |
+| **Mode** (`mode`) | Oldest, Legato, or Retrigger | Legato | How a single voice articulates notes. With more voices, the oldest note gives way. |
 | **Octave** (`octave`) | -4 to 4, whole numbers | 0 | Moves the keys up or down by octaves: 0 plays C4 to B4. |
 | **Velocity** (`velocity`) | 0.01 to 1 (shown as 1% to 100%) | 80% | How hard every key plays, from 1% to 100%. |
 | **Key 1** (`key1`) | 0 to 1, whole numbers, not saved | 0 | Held while the C key is pressed. Never saved. |
@@ -97,7 +93,7 @@ Patch(
 
 ## Why it works this way
 
-- **It plays one note at a time until you ask for more.** Turn Voices up in the inspector to play chords.
+- **It plays one note at a time until you ask for more.** Turn **Voices** up in the inspector to play chords. With more keys than voices, the oldest note gives way. A [Voice Assigner](core.voice.assign.md) after the Keyboard can take the quietest voice instead.
 - **Every key plays equally hard.** A mouse cannot tell how hard you press, so the Velocity knob sets it for all keys.
 - **Held keys are not saved.** A patch opens in silence, and does not start with a chord that someone left on.
 - **Panic lets every key go,** also the ones you held with Shift-click.

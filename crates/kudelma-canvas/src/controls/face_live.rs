@@ -97,6 +97,22 @@ impl PanelValues {
         self.gap_live.get(&(module, widget)).cloned()
     }
 
+    /// Sets the words under a live picture with time across. Gives whether
+    /// they changed. No generation moves: they are only words.
+    pub fn set_time_marks(&mut self, module: u32, widget: usize, marks: &[(String, f32)]) -> bool {
+        if self.time_marks.get(&(module, widget)).is_some_and(|now| now == marks) {
+            return false;
+        }
+        self.time_marks.insert((module, widget), marks.to_vec());
+        self.marks += 1;
+        true
+    }
+
+    /// The words under a live picture with time across, once it has moved.
+    pub fn time_marks(&self, module: u32, widget: usize) -> Option<&[(String, f32)]> {
+        self.time_marks.get(&(module, widget)).map(Vec::as_slice)
+    }
+
     /// Where a bar face's transport is, if it has read anything.
     pub fn bar_live(&self, module: u32, widget: usize) -> Option<&crate::BarLive> {
         self.bar_live.get(&(module, widget))
@@ -166,6 +182,39 @@ impl PanelValues {
         self.stems_live.get(&(module, widget))
     }
 
+    /// Sets the gates of a lane face. Gives whether they changed. No
+    /// generation moves: the overlay draws them on every frame.
+    pub fn set_lane_live(&mut self, module: u32, widget: usize, live: crate::LaneLive) -> bool {
+        if self.lane_live.get(&(module, widget)) == Some(&live) {
+            return false;
+        }
+        self.lane_live.insert((module, widget), live);
+        self.marks += 1;
+        true
+    }
+
+    /// The gates of a lane face, if it has read any.
+    pub fn lane_live(&self, module: u32, widget: usize) -> Option<&crate::LaneLive> {
+        self.lane_live.get(&(module, widget))
+    }
+
+    /// Sets where a phrase picture is, and which of its notes sound. Gives
+    /// whether it changed. No generation moves: the overlay draws them on
+    /// every frame.
+    pub fn set_phrase_live(&mut self, module: u32, widget: usize, live: crate::PhraseLive) -> bool {
+        if self.phrase_live.get(&(module, widget)) == Some(&live) {
+            return false;
+        }
+        self.phrase_live.insert((module, widget), live);
+        self.marks += 1;
+        true
+    }
+
+    /// Where a phrase picture is, if it has read anything.
+    pub fn phrase_live(&self, module: u32, widget: usize) -> Option<&crate::PhraseLive> {
+        self.phrase_live.get(&(module, widget))
+    }
+
     /// Sets where a taps face's running edge is. Gives whether it changed.
     /// No generation moves: the overlay draws the edge on every frame.
     pub fn set_taps_live(&mut self, module: u32, widget: usize, live: crate::TapsLive) -> bool {
@@ -202,6 +251,22 @@ impl PanelValues {
         self.voices_live.insert((module, widget), live);
         self.marks += 1;
         true
+    }
+
+    /// Sets what a copies strip shows. Gives whether it changed. No
+    /// generation moves: the overlay draws it on every frame.
+    pub fn set_copies_live(&mut self, module: u32, widget: usize, live: crate::CopiesLive) -> bool {
+        if self.copies_live.get(&(module, widget)) == Some(&live) {
+            return false;
+        }
+        self.copies_live.insert((module, widget), live);
+        self.marks += 1;
+        true
+    }
+
+    /// What a copies strip shows, if it has read anything.
+    pub fn copies_live(&self, module: u32, widget: usize) -> Option<&crate::CopiesLive> {
+        self.copies_live.get(&(module, widget))
     }
 
     /// Sets what a face of part cells shows. Gives whether it changed. No
@@ -323,6 +388,7 @@ impl PanelValues {
             FacePicture::LevelCurve(_) => self.levels_live.get(&key).map(Newest::Levels),
             FacePicture::Voices(_) => self.voices_live.get(&key).map(Newest::Voices),
             FacePicture::Parts(_) => self.parts_live.get(&key).map(Newest::Parts),
+            FacePicture::Copies => self.copies_live.get(&key).map(Newest::Copies),
             FacePicture::Taps(_) => self.taps_live.get(&key).filter(|live| live.shows()).map(Newest::Taps),
             FacePicture::Decay(_) => self.decay_live.get(&key).filter(|live| live.shows()).map(Newest::Decay),
             FacePicture::Circle(_) => self.circle_live.get(&key).map(Newest::Circle),
@@ -330,10 +396,12 @@ impl PanelValues {
             FacePicture::Transfer(_) => self.transfer_live.get(&key).map(Newest::Transfer),
             FacePicture::Slice => self.slice_live.get(&key).map(Newest::Slice),
             FacePicture::Stems(_) => self.stems_live.get(&key).map(Newest::Stems),
+            FacePicture::Lane(_) => self.lane_live.get(&key).map(Newest::Lane),
+            FacePicture::Phrase(_) => self.phrase_live.get(&key).map(Newest::Phrase),
             FacePicture::Response
             | FacePicture::Moving(_)
             | FacePicture::Phase
-            | FacePicture::TimeTrace
+            | FacePicture::TimeTrace(_)
             | FacePicture::Chain(_)
             | FacePicture::Split(_)
             | FacePicture::Slopes(_)

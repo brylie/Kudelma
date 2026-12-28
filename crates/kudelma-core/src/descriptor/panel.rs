@@ -10,6 +10,7 @@ use super::{
     ParamMapping, ParamSpec, ShownWhen,
 };
 
+mod button_mode;
 mod cases;
 mod closing;
 mod crossings;
@@ -23,6 +24,7 @@ mod input_labels;
 mod kind_eq;
 mod text;
 mod twins;
+pub use button_mode::ButtonMode;
 use cases::check_cases;
 pub use closing::{PanelSpan, closed_lines};
 pub use crossings::{Crossing, CrossingSpec, Turns};
@@ -357,7 +359,10 @@ impl Widget {
         if self.face_spec().is_some()
             || self.data_slot().is_some()
             || self.serves_grid().is_some()
-            || matches!(self.kind, WidgetKind::Keys { .. } | WidgetKind::Cases)
+            || matches!(
+                self.kind,
+                WidgetKind::Keys { .. } | WidgetKind::Cases | WidgetKind::Scenes
+            )
         {
             return false;
         }
@@ -397,6 +402,13 @@ impl Widget {
     /// `shown_when`.
     pub const fn shown_when(mut self, param: &'static str, choices: &'static [u32]) -> Self {
         self.shown_when = Some(ShownWhen::new(param, choices));
+        self
+    }
+
+    /// The same display widget, shown only while the amount `param` is above
+    /// its lowest value, as [`ParamSpec::shown_above_min`] shows a control.
+    pub const fn shown_above_min(mut self, param: &'static str) -> Self {
+        self.shown_when = Some(ShownWhen::above_min(param));
         self
     }
 
@@ -1137,6 +1149,14 @@ impl Widget {
         }
     }
 
+    /// A Scene list at (`x`, `y`) (panel-widgets.md, Scene list). It binds
+    /// nothing: its `bind` is only its name in an ID.
+    pub const fn scenes(x: u8, y: u8) -> Self {
+        let mut widget = Self::knob(x, y, "scenes");
+        widget.kind = WidgetKind::Scenes;
+        widget
+    }
+
     /// A piano keyboard of one octave (panel-widgets.md, Keys). `first_key`
     /// is the hold of its C, and the next [`KEYS_IN_WIDGET`] - 1 parameters
     /// hold the other keys in pitch order; `octave` names the whole-number
@@ -1248,6 +1268,7 @@ impl Widget {
                 | WidgetKind::Curve { .. }
                 | WidgetKind::GridShow
                 | WidgetKind::ChordField { .. }
+                | WidgetKind::Scenes
                 | WidgetKind::Light
                 | WidgetKind::Ring { .. }
                 | WidgetKind::Readout { .. }
@@ -1462,6 +1483,10 @@ pub enum WidgetKind {
         /// Its rows, its columns, and their crossings.
         spec: &'static CrossingSpec,
     },
+    /// What a Scene stores, and the scene that is there or comes
+    /// (panel-widgets.md, Scene list). Not a control: it binds nothing, and
+    /// the app gives it its content.
+    Scenes,
     /// The points of a curve data slot (panel-widgets.md, Curve). Not a
     /// control: the widget's `bind` is the slot, which
     /// [`Widget::data_slot`] gives, and [`Widget::binds`] is false for every
@@ -1488,6 +1513,18 @@ pub enum WidgetKind {
 }
 
 impl WidgetKind {
+    /// True for a widget with no caption and no hover text of the whole,
+    /// because its parts say what they are (panel-widgets.md). The name on the
+    /// C key says where the keys are, a crossing grid has headings and cells
+    /// with names, each line of a Scene list has its control's name, and each
+    /// rule square says its own case.
+    pub fn names_its_parts(self) -> bool {
+        matches!(
+            self,
+            Self::Keys { .. } | Self::Crossings { .. } | Self::Scenes | Self::Cases
+        )
+    }
+
     /// True for a widget that shows one number on a position, and sets it
     /// through the parameter's mapping (panel-widgets.md, One number). It
     /// takes typed values.
@@ -1567,6 +1604,7 @@ impl WidgetKind {
             Self::Face { width, height, .. } => (width, height),
             Self::Grid { spec } => spec.size(),
             Self::Crossings { spec } => spec.size(),
+            Self::Scenes => (20, 12),
             Self::Curve { spec } => spec.size(),
             Self::Toggle | Self::Light => (3, 3),
             Self::Ring { .. } => (2, 2),
@@ -1593,73 +1631,6 @@ impl WidgetKind {
             [_, _] if spec.options.held_back.is_empty() => Self::TwoWay,
             choices if (1..=MAX_SELECT_VALUES).contains(&choices.len()) => Self::Select,
             _ => Self::Knob,
-        }
-    }
-}
-
-/// How a [`WidgetKind::Button`] answers a gesture.
-///
-/// The canvas reports a press, a release, or an arrow. The editor uses this
-/// to choose the parameter value, so the canvas stays a reporter of input
-/// (ADR-0010). Spec: `docs/design/clock.md`, Button details.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ButtonMode {
-    /// A press flips the gate. A release leaves it.
-    Toggle,
-    /// The gate is high only while the button is held.
-    Momentary,
-}
-
-impl ButtonMode {
-    /// `1` is momentary. Any lower value is toggle.
-    ///
-    /// A mode parameter is a whole number from 0 to 1, so these are the only
-    /// values the editor stores.
-    #[must_use]
-    pub fn from_value(value: f32) -> Self {
-        if value >= 1.0 { Self::Momentary } else { Self::Toggle }
-    }
-
-    /// The value to write when the button is pressed.
-    ///
-    /// Toggle flips `current`. Momentary goes high.
-    #[must_use]
-    pub fn press(self, current: f32) -> Option<f32> {
-        Some(match self {
-            Self::Toggle => {
-                if current >= 0.5 {
-                    0.0
-                } else {
-                    1.0
-                }
-            }
-            Self::Momentary => 1.0,
-        })
-    }
-
-    /// The value to write when the hold ends.
-    ///
-    /// Toggle keeps its gate, so this is `None`. Momentary goes low.
-    #[must_use]
-    pub fn release(self) -> Option<f32> {
-        match self {
-            Self::Toggle => None,
-            Self::Momentary => Some(0.0),
-        }
-    }
-
-    /// The value to write for an arrow key, if the key changes anything.
-    ///
-    /// `high` is up or right. Toggle sets 0 or 1. Momentary ignores arrows.
-    /// A toggle that is already there returns `None`.
-    #[must_use]
-    pub fn arrow(self, current: f32, high: bool) -> Option<f32> {
-        match self {
-            Self::Momentary => None,
-            Self::Toggle => {
-                let next = if high { 1.0 } else { 0.0 };
-                ((current >= 0.5) != high).then_some(next)
-            }
         }
     }
 }
@@ -1798,6 +1769,16 @@ impl ModuleDescriptor {
         self.holds(widget.shown_when, values)
     }
 
+    /// True for a widget that takes its rows with it when it hides, and
+    /// leaves the panel's width: a control, a step grid, a curve, or a copies
+    /// strip. A hidden display of any other kind takes its columns.
+    pub fn keeps_width(&self, widget: &Widget) -> bool {
+        let strip = widget
+            .face_spec()
+            .is_some_and(|face| matches!(face.draws, FaceDraw::Copies));
+        widget.is_control() || widget.data_slot().is_some() || strip
+    }
+
     /// The condition under which `widget` shows: its parameter's
     /// `shown_when` for a control, and its own for a display. `None` shows
     /// always.
@@ -1819,6 +1800,8 @@ impl ModuleDescriptor {
             (Some(a), Some(b)) => {
                 a.or.is_none()
                     && b.or.is_none()
+                    && !a.above_min
+                    && !b.above_min
                     && a.param == b.param
                     && !a.choices.iter().any(|c| b.choices.contains(c))
             }
@@ -1922,10 +1905,10 @@ impl ModuleDescriptor {
         if self.displays.len() > MAX_DISPLAYS {
             return Err(format!("more than {MAX_DISPLAYS} display values"));
         }
-        // One value a voice is enough for a dot, and keeps the voice table
-        // small (telemetry.md, Voice values, rule 1).
-        if self.displays.iter().filter(|d| d.kind == DisplayKind::Voices).count() > 1 {
-            return Err("more than one display value for each voice".to_string());
+        // Two values a voice place any dot, and keep the voice table small
+        // (telemetry.md, Voice values, rule 1).
+        if self.displays.iter().filter(|d| d.kind == DisplayKind::Voices).count() > 2 {
+            return Err("more than two display values for each voice".to_string());
         }
         self.check_gate_displays()?;
         for param in self.params {
@@ -1968,6 +1951,15 @@ impl ModuleDescriptor {
                 let Some(mode) = self.param_index(when).map(|i| &self.params[i]) else {
                     return problem("no such parameter");
                 };
+                if param.options.shown_when.is_some_and(|when| when.above_min) {
+                    if param.options.shown_when.is_some_and(|when| when.or.is_some()) {
+                        return problem("a condition on an amount has no second one");
+                    }
+                    if !mode.options.choices.is_empty() {
+                        return problem("only an amount has a lowest value, not a choice");
+                    }
+                    continue;
+                }
                 // Choice names, or an on and off switch (0 or 1).
                 let count = if mode.options.choices.is_empty() {
                     if mode.options.integer && mode.min == 0.0 && mode.max == 1.0 {
@@ -2018,6 +2010,14 @@ impl ModuleDescriptor {
                     }
                 } else if param.options.choices.len() != unplugged.plays.len() {
                     return problem("needs one entry for each choice name");
+                }
+                let defaults: Vec<f32> = self.params.iter().map(|p| p.default).collect();
+                if unplugged
+                    .plays
+                    .iter()
+                    .any(|plays| self.with_values(plays, &defaults).contains('{'))
+                {
+                    return problem("its words name no parameter of the module");
                 }
                 if unplugged.cabled.trim().is_empty() {
                     return problem("needs words for what a cable does");
@@ -2127,6 +2127,12 @@ impl ModuleDescriptor {
                         return Err(name("shown when a parameter this module does not have"));
                     };
                     let count = mode.options.choices.len();
+                    if when.above_min {
+                        if count > 0 {
+                            return Err(name("only an amount has a lowest value, not a choice"));
+                        }
+                        continue;
+                    }
                     if count == 0 || choices.is_empty() || choices.iter().any(|&c| c as usize >= count) {
                         return Err(name("shown when a choice the parameter does not have"));
                     }
@@ -2326,6 +2332,10 @@ impl ModuleDescriptor {
                 {
                     return Err(name("a shape needs a width and a caption"));
                 }
+            } else if let WidgetKind::Scenes = widget.kind {
+                if self.role.scene_param().is_none() {
+                    return Err(name("only a Scene has a Scene list"));
+                }
             } else if self.display_index(widget.bind).is_none() {
                 return Err(name("no such display value"));
             }
@@ -2465,19 +2475,25 @@ impl ModuleDescriptor {
     }
 
     /// Checks the face at widget `index` (module-faces.md, A face as a panel
-    /// widget, The registry checks it): one face per panel, handles on the
+    /// widget, The registry checks it): one face per panel and one
+    /// copies strip after it, handles on the
     /// module's own mapped one-number parameters, each with a twin, reads
     /// among the module's display values, the archetype's own rules, and no
     /// control above it.
     fn check_face(&self, index: usize, face: &FaceSpec) -> Result<(), String> {
         let widgets = self.panel.widgets;
-        if widgets[..index].iter().any(|w| w.face_spec().is_some()) {
-            return Err("a panel holds at most one face".to_string());
+        // The module's own face comes first, so `ModuleDescriptor::face`
+        // finds it.
+        let strip = |face: &FaceSpec| matches!(face.draws, FaceDraw::Copies);
+        let mut before = widgets[..index].iter().filter_map(Widget::face_spec);
+        if before.any(|earlier| !strip(face) || strip(earlier)) {
+            return Err("a panel holds at most one face, and one copies strip after it".to_string());
         }
         // A face that places each choice may have a handle on a choice
-        // (module-faces.md, A choice as a handle's twin). A slice face places
-        // each one by the length its note gives the slice.
-        let places_choices = face.choice_place().is_some() || matches!(face.draws, FaceDraw::Slice(_));
+        // (module-faces.md, A choice as a handle's twin). A slice face and a
+        // contour place each one by the length its note gives.
+        let places_choices =
+            face.choice_place().is_some() || matches!(face.draws, FaceDraw::Slice(_) | FaceDraw::Contour(_));
         let mut seen: Vec<&str> = Vec::new();
         for param in face.handle_params() {
             let Some(spec) = self.param_index(param).map(|i| &self.params[i]) else {
@@ -2614,9 +2630,11 @@ impl ModuleDescriptor {
         // The contour form); the overlap check keeps them inside it.
         let band = u16::from(face_widget.y) + u16::from(face.draws.band());
         let in_band = |w: &Widget| u16::from(w.y) >= u16::from(face_widget.y) && u16::from(w.y) < band;
+        // A copies strip stands among the controls it pictures.
         if let Some(above) = widgets
             .iter()
             .find(|w| w.is_control() && w.beside.is_none() && u16::from(w.y) < bottom && !in_band(w))
+            .filter(|_| !strip(face))
         {
             return Err(format!(
                 "control `{}` sits above or beside the face; a tile reads header, ports, face, controls",

@@ -13,7 +13,7 @@ mod tests;
 
 use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
 use crate::note::stream::{NotePorts, NoteReader, NoteValues, NoteWriter};
-use crate::voice::{NOTE_INPUTS, OLDEST, VOICE_OUTPUTS, allocator_mode, mode_param, voices_param};
+use crate::voice::{NOTE_INPUTS, OLDEST, VOICE_OUTPUTS, allocator_mode_of_three, mode_param_of_three, voices_param};
 use kudelma_core::signal::GateReader;
 use kudelma_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
@@ -39,7 +39,6 @@ pub static HOLD: ModuleDescriptor = ModuleDescriptor {
         NOTE_INPUTS[2],
         NOTE_INPUTS[3],
         NOTE_INPUTS[4],
-        NOTE_INPUTS[5],
         PortSpec {
             name: "hold",
             label: "Hold",
@@ -113,7 +112,7 @@ pub static HOLD: ModuleDescriptor = ModuleDescriptor {
         .integer()
         .choices(&["Off", "On"]),
         voices_param(8.0),
-        mode_param(OLDEST),
+        mode_param_of_three(OLDEST),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Hold::new(config))),
     panel: Panel::new(16, 10, &[
@@ -232,7 +231,6 @@ impl Hold {
     const VELOCITY_IN: usize = input_index!(HOLD, "velocity");
     const PRESSURE_IN: usize = input_index!(HOLD, "pressure");
     const TIMBRE_IN: usize = input_index!(HOLD, "timbre");
-    const LEVEL_IN: usize = input_index!(HOLD, "level");
     const HOLD_IN: usize = input_index!(HOLD, "hold");
     const PITCH_OUT: usize = output_index!(HOLD, "pitch");
     const GATE_OUT: usize = output_index!(HOLD, "gate");
@@ -250,16 +248,16 @@ impl Hold {
         pitch: Self::PITCH_IN,
         gate: Self::GATE_IN,
         velocity: Self::VELOCITY_IN,
-        pressure: Self::PRESSURE_IN,
-        timbre: Self::TIMBRE_IN,
+        pressure: Some(Self::PRESSURE_IN),
+        timbre: Some(Self::TIMBRE_IN),
     };
     /// The note outputs.
     const NOTE_OUTPUTS: NotePorts = NotePorts {
         pitch: Self::PITCH_OUT,
         gate: Self::GATE_OUT,
         velocity: Self::VELOCITY_OUT,
-        pressure: Self::PRESSURE_OUT,
-        timbre: Self::TIMBRE_OUT,
+        pressure: Some(Self::PRESSURE_OUT),
+        timbre: Some(Self::TIMBRE_OUT),
     };
     /// The note inputs' declared defaults (ADR-0043).
     const DEFAULTS: NoteValues = NoteValues {
@@ -305,12 +303,12 @@ impl Hold {
         }
     }
 
-    /// A `mode` value as a stored choice from 0 to 3. NaN gives the default.
+    /// A `mode` value as a stored choice from 0 to 2. NaN gives the default.
     fn mode_from(value: f32) -> usize {
         if value.is_nan() {
             Self::default_of(Self::MODE) as usize
         } else {
-            value.round().clamp(0.0, 3.0) as usize
+            value.round().clamp(0.0, 2.0) as usize
         }
     }
 
@@ -393,7 +391,7 @@ impl Module for Hold {
             let now = self.now;
             let mode = mode.map_or(frame, self.mode, Self::mode_from);
             self.writer
-                .begin_frame(io, Self::LEVEL_IN, capacity, allocator_mode(mode), 1, frame);
+                .begin_frame(io, None, capacity, allocator_mode_of_three(mode), 1, frame);
             let edges = self.reader.read(io, Self::NOTE_INPUTS, frame);
             // Whether a key on the cable was down before this frame's edges.
             // It is read after `read`, so a voice past a narrowed cable, which

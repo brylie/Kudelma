@@ -21,7 +21,6 @@ Plays the held notes one at a time, in a pattern, at a rate.
 | **Phase** (`phase`) | phase | bar phase | One cycle plays Division steps, and with no cable Phase mode follows the bar. |
 | **Clock** (`clock`) | gate | 0 | Each rising edge plays the next note, in Clock mode while the phase input has no cable. |
 | **Reset** (`reset`) | gate | transport reset | A rising edge goes back to the first note of the pattern and starts the random choices again. With no cable, the transport's return to bar 1 resets it. |
-| **Level** (`level`) | modulation | 0 | The loudness of each output voice, patched back from its envelope, for Quietest stealing. |
 
 ## Outputs
 
@@ -30,8 +29,6 @@ Plays the held notes one at a time, in a pattern, at a rate.
 | **Pitch** (`pitch`) | pitch | bipolar | The pitch of this voice's note. 0 is middle C. |
 | **Gate** (`gate`) | gate | unipolar | High while this voice holds a note. |
 | **Velocity** (`velocity`) | modulation | unipolar | The velocity of this voice's note, from 0 to 1. |
-| **Pressure** (`pressure`) | modulation | unipolar | Always 0. The arpeggiator does not send pressure. |
-| **Timbre** (`timbre`) | modulation | unipolar | Always 0. The arpeggiator does not send timbre. |
 
 ## Parameters
 
@@ -44,7 +41,7 @@ Plays the held notes one at a time, in a pattern, at a rate.
 | **Gate length** (`gate_length`) | 0.05 to 1 (shown as 5% to 100%) | 50% | How much of each step a note lasts. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the random notes. The same seed plays the same way each time. |
 | **Voices** (`voices`) | 1 to 16, whole numbers | 1 | Number of simultaneous voices. |
-| **Mode** (`mode`) | Oldest, Quietest, Legato, or Retrigger | Legato | How notes steal voices, or how a single voice articulates notes. |
+| **Mode** (`mode`) | Oldest, Legato, or Retrigger | Legato | How a single voice articulates notes. With more voices, the oldest note gives way. |
 
 ## Panel
 

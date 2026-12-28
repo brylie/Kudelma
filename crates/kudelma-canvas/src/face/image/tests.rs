@@ -8,13 +8,13 @@ fn layout() -> FaceLayout {
         archetype: Archetype::StateSpace {
             signal: SignalRole::Modulation,
             path: PathForm::Point,
+            timed: false,
         },
         width: 12,
         height: 12,
         handles: Vec::new(),
         readout_rows: 0,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         name: String::new(),
     };

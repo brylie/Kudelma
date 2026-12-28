@@ -16,7 +16,6 @@ fn face(y: f32, sings: Option<f32>) -> (FaceLayout, FaceView, FaceValue) {
         handles: Vec::new(),
         readout_rows: 3,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         name: String::new(),
     };
@@ -40,7 +39,7 @@ fn face(y: f32, sings: Option<f32>) -> (FaceLayout, FaceView, FaceValue) {
 }
 
 /// The tick and its word stand at the height singing starts, inside the
-/// face; a filter that never sings has neither, and no dot.
+/// face; a filter that never sings has neither, and no mark.
 #[test]
 fn the_tick_stands_where_singing_starts() {
     let (layout, _, value) = face(1.0, Some(0.95));
@@ -55,24 +54,31 @@ fn the_tick_stands_where_singing_starts() {
     let (layout, _, never) = face(1.0, None);
     assert!(super::tick(&layout, &never, &DARK).is_none());
     assert!(label(&layout, &never).is_none());
-    assert!(dot(&layout, &never, None, &DARK).is_none());
+    assert!(mark(&layout, &never, None, &DARK).is_empty());
 }
 
-/// The dot is white and on the curve's peak: the live curve's while something
-/// moves it, since that is what sings.
+/// The mark is white and points at the curve's peak from over it: the live
+/// curve's while something moves it, since that is what sings.
 #[test]
-fn the_dot_stands_on_the_peak_that_sings() {
+fn the_mark_points_at_the_peak_that_sings() {
     let (layout, _, mut value) = face(0.98, Some(0.95));
+    value.singing = Some((1, "0.98, singing".to_string()));
     value.curves = vec![FaceCurve {
         points: vec![[0.0, 0.5], [0.5, 0.9], [1.0, 0.0]],
         ..FaceCurve::default()
     }];
-    let still = dot(&layout, &value, None, &DARK).expect("a dot");
-    assert_eq!(still.colour(), packed(DARK.surfaces.text));
-    assert_eq!(still.ends().0, layout.at(0.5, 0.9));
     let live = [[0.0, 0.5], [0.7, 0.8], [1.0, 0.0]];
-    let moved = dot(&layout, &value, Some(&live), &DARK).expect("a dot");
-    assert_eq!(moved.ends().0, layout.at(0.7, 0.8));
+    for (over, [x, y]) in [(None, [0.5, 0.9]), (Some(&live[..]), [0.7, 0.8])] {
+        let drawn = mark(&layout, &value, over, &DARK);
+        assert!(!drawn.is_empty());
+        let peak = layout.at(x, y);
+        for shape in &drawn {
+            assert_eq!(shape.fill(), packed(DARK.faces.now));
+            let [left, top, width, height] = shape.rect();
+            assert!((left + width * 0.5 - peak.x).abs() <= DARK.faces.sings.mark[0] * 0.5);
+            assert!(top + height * 0.5 < peak.y - DARK.faces.sings.gap, "over the peak");
+        }
+    }
 }
 
 /// A response with no cable is thinner than a heard one, and grey.
@@ -92,7 +98,7 @@ fn an_unheard_response_is_thin_and_grey() {
         lines: &mut lines,
         over: &mut over,
     };
-    crate::face::response::build(&layout, &view, &value, &[], true, &DARK, &mut out);
+    crate::face::response::build(&layout, &view, &value, (&[], false), true, &DARK, &mut out);
     let grey = packed(DARK.faces.curve.unheard);
     let (unheard, heard): (Vec<&crate::trace::Segment>, Vec<_>) = lines.iter().partition(|line| line.colour() == grey);
     assert!(!unheard.is_empty() && !heard.is_empty());

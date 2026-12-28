@@ -51,7 +51,7 @@ Rules:
 3. **Time past a landing carries into the next arc,** so landings fall where the series says at any sample rate, to within one frame.
 4. **Keep stops at 0.95,** so the whole bounce ends within 79 Fall times. **Bound:** height is in 0 to 1 by construction.
 5. **One lamp** beside the Bounce jack flashes at each landing (panels.md, lights for one-sample triggers; [A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)).
-6. **Face:** none yet. It takes the Time trace archetype when that is built.
+6. **Face:** the whole fall as shrinking arcs, with the ball where it is now ([time across](module-faces.md#time-across)). It draws every arc until rest, by rule 2.
 
 ## Wandering Particle (MT-MOD-08)
 
@@ -77,7 +77,7 @@ Rules:
 2. **Velocity is signed.** *Why:* the direction, rising or falling, is the musical part. A Rectify gives the speed.
 3. **`n` is the sum of four seeded uniform draws, scaled to variance 1.** *Why:* it needs only exact arithmetic, and it is bounded at about 3.5, so one push can never be huge.
 4. **Bound:** the position is in -1 to 1 by the walls; the velocity is clamped to 10 times Speed.
-5. **Face:** none yet. It takes the State space archetype when that is built.
+5. **Face:** the last 20 s of the particle between its two walls ([time across](module-faces.md#time-across)).
 
 ## Fractal Noise (MT-MOD-10)
 
@@ -103,7 +103,7 @@ Rules:
 3. **The slopes come from the seed, the layer, and the lattice point,** mixed twice with the MurmurHash3 finaliser, as `Rng` mixes its seed.
 4. **Free rate only.** The Timebase trait's synced and phase-driven modes are not built here; see Out of scope.
 5. **Bound:** by construction. The curve repeats after 2^32 lattice points, over 2,700 years at 50 Hz.
-6. **Face:** none yet. It takes the Time trace archetype when that is built.
+6. **Face:** the curve 8 s back and 8 s on as a mountain outline, with the first layer behind it ([time across](module-faces.md#time-across)).
 
 ## Coupled Phases (MT-PHASE-10)
 

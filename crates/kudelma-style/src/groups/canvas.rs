@@ -103,6 +103,8 @@ crate::group! {
         controls: (Controls),
         /// The clock mark on an input that follows the transport.
         clock_mark: (ClockMark),
+        /// The parts of a Scene list.
+        scene_list: (SceneListStyle),
         /// The zoom edges of what a tile draws, as sizes on screen.
         detail: (Detail),
         /// How a tile is drawn far out.
@@ -160,8 +162,16 @@ crate::group! {
         border: Rule,
         /// A miniature tile's corners.
         tile_radius: Radius,
-        /// A miniature tile's edge: it separates the tile from the well.
+        /// A miniature tile's edge with increased contrast.
         tile_edge: Rule,
+        /// The thin rim that a miniature tile has always.
+        tile_rim: Rule,
+        /// The colour of that rim.
+        tile_rim_colour: Colour,
+        /// How far a miniature tile's shadow shows under it.
+        tile_drop: Size,
+        /// The colour of that shadow.
+        tile_shadow: Colour,
         /// The map's largest width.
         width: Size,
         /// The map's largest height.
@@ -171,11 +181,22 @@ crate::group! {
         wide_width: Size,
         /// Its largest height there.
         wide_height: Size,
+        /// Its largest width on a level whose icons would still be hard to
+        /// tell apart there.
+        widest_width: Size,
         /// The least side at which icons are easy to tell apart: where they
         /// would be smaller, the map takes its wide size.
         icon_clear: Size,
         /// The largest side of a module's icon on the map.
         icon: Size,
+        /// The room between an icon and the edge of its square.
+        icon_pad: Size,
+        /// The least room between two squares.
+        icon_gap: Size,
+        /// The least room between a square and the map's edge.
+        pad: Size,
+        /// An icon of a module that the canvas does not show now.
+        icon_away: Colour,
         /// The least side at which the icons can be told apart: where they
         /// would be smaller, the map draws none.
         icon_least: Size,
@@ -183,13 +204,36 @@ crate::group! {
         icon_stroke: Stroke,
         /// The mark on a module in a feedback loop, on a side.
         loop_mark: Size,
-        /// The frame of the box that shows the canvas's view: a mark, the
-        /// one line the map keeps, since it marks what is seen.
+        /// That mark's corners.
+        loop_radius: Radius,
+        /// The edge of the box that shows the canvas's view.
         view_edge: Stroke,
+        /// The corners of that box, and of the mark of a selected module.
+        view_radius: Radius,
+        /// The ground of that box: a little darker than a miniature tile.
+        view_ground: Colour,
+        /// The side of the tile under the pointer.
+        point_tile: Size,
+        /// The side of its icon.
+        point_icon: Size,
+        /// The width of its icon's stroke.
+        point_stroke: Stroke,
+        /// Its corners.
+        point_radius: Radius,
+        /// Its colour.
+        point_ground: Colour,
         /// A line between two modules.
         line: Size,
-        /// A line that carries stereo.
-        stereo_line: Size,
+        /// A line of the module under the pointer.
+        line_lit: Size,
+        /// How much of its signal's colour a line keeps on the well.
+        line_share: Ratio,
+        /// The same for the darkest signal colour, Phase's purple.
+        line_dark_share: Ratio,
+        /// The same for a line of the module under the pointer.
+        line_lit_share: Ratio,
+        /// The same for every other line then.
+        line_faint_share: Ratio,
         /// A modulation line's dash.
         dash: Size,
         /// A turned-off modulation line's dot.
@@ -765,6 +809,54 @@ crate::group! {
         /// How far an input's label moves along its row to make room for
         /// the mark.
         space: Spacing,
+    }
+}
+
+crate::group! {
+    /// A Scene list (panel-widgets.md, Scene list): the lines of the controls,
+    /// the letters of the scenes under them, and the words under those.
+    pub struct SceneListStyle {
+        /// How high the letters, the words, and the room over them are.
+        rows_height: Size,
+        /// How high the row of words is.
+        words_height: Size,
+        /// How high the line of one control is.
+        line_height: Size,
+        /// How far a line's name and value stand in from the well's sides, and
+        /// its value from its track.
+        pad: Spacing,
+        /// The room of a control's name.
+        name_width: Size,
+        /// The room of a control's value.
+        value_width: Size,
+        /// A letter's width and height.
+        letter: [Size; 2],
+        /// The room between two letters.
+        letter_gap: Spacing,
+        /// The width of Store.
+        store_width: Size,
+        /// How thick a control's track is.
+        track: Stroke,
+        /// The mark of a scene on a track: its width and its height.
+        mark: [Size; 2],
+        /// The room between a mark and its letter.
+        mark_gap: Spacing,
+        /// How far a mark's letter stands over the mark's top, so it does not
+        /// touch the track.
+        mark_rise: Spacing,
+        /// The width of the bar that says how much of the list shows.
+        thumb: Size,
+        /// Across the dot that says where a control is.
+        dot: Size,
+        /// The length of the strokes of "+".
+        plus: Size,
+        /// The width of the dashed ring round the scene that comes, and of
+        /// the strokes of "+".
+        ring: Stroke,
+        /// The room between a letter and that ring.
+        ring_gap: Spacing,
+        /// Across the dot on a letter that says "changed".
+        changed_dot: Size,
     }
 }
 

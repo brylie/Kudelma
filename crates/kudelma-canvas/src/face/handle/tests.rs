@@ -14,13 +14,12 @@ pub(crate) fn lit_marks(layout: &FaceLayout, value: &FaceValue, style: &Style) -
 /// A contour face's layout, 400 by 160 world units.
 fn layout() -> FaceLayout {
     let view = FaceView {
-        archetype: Archetype::Contour { band: 0 },
+        archetype: Archetype::Contour { band: 0, named: false },
         width: 20,
         height: 8,
         handles: Vec::new(),
         readout_rows: 0,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         bars_below: 0,
         name: String::new(),

@@ -16,7 +16,7 @@ use kudelma_ui_core::{Event, Key, KeyEvent};
 /// A light to watch before its source is known: its key, the module and
 /// the display value it reads, its range, its readout range, and whether it
 /// is a response curve's band.
-type Wanted = (
+pub(crate) type Wanted = (
     lights::Light,
     (ModuleId, usize),
     Option<kudelma_core::DisplayRange>,
@@ -169,6 +169,7 @@ fn face_lights(
         | kudelma_core::FaceDraw::Voices(_)
         | kudelma_core::FaceDraw::Parts(_)
         | kudelma_core::FaceDraw::Fan(_)
+        | kudelma_core::FaceDraw::Copies
         | kudelma_core::FaceDraw::Transfer(_)
         | kudelma_core::FaceDraw::Waveform(_)
         | kudelma_core::FaceDraw::Split(_)
@@ -181,6 +182,8 @@ fn face_lights(
         | kudelma_core::FaceDraw::TimeTrace(_)
         | kudelma_core::FaceDraw::Slice(_)
         | kudelma_core::FaceDraw::Stems(_)
+        | kudelma_core::FaceDraw::Lane(_)
+        | kudelma_core::FaceDraw::Phrase(_)
         | kudelma_core::FaceDraw::StateSpace(_)
         | kudelma_core::FaceDraw::Splits(_) => false,
     };
@@ -218,6 +221,19 @@ fn face_lights(
                     let range = Some(d.displays[display].range);
                     (0..=kudelma_core::MAX_VOICE_VALUES).map(move |voice| {
                         let read = crate::faces::contour::VOICE_READS + voice;
+                        ((id, index, read), (module, display), range, None, false)
+                    })
+                }),
+        )
+        // From `SECOND_READS` on, each voice's second value, for a module
+        // that publishes two.
+        .chain(
+            crate::faces::contour::second_reads(face, d)
+                .into_iter()
+                .flat_map(|display| {
+                    let range = Some(d.displays[display].range);
+                    (0..kudelma_core::MAX_VOICE_VALUES).map(move |voice| {
+                        let read = crate::faces::contour::SECOND_READS + voice;
                         ((id, index, read), (module, display), range, None, false)
                     })
                 }),
@@ -307,6 +323,11 @@ impl App {
                     if let Some(turns) = w.crossing_spec().and_then(|spec| spec.turns) {
                         return turn_reads((id, index), module, turns, d);
                     }
+                    // A Scene list reads which scene is there, which one
+                    // comes, and how far it is (panel-widgets.md, Scene list).
+                    if matches!(w.kind, kudelma_core::WidgetKind::Scenes) {
+                        return crate::scene_lists::live_reads((id, index), d);
+                    }
                     // A step grid reads each lane's playing step, under
                     // its own widget and the lane's index, compared by
                     // whole steps (panel-widgets.md, Step grid, Playing
@@ -395,7 +416,9 @@ impl App {
                 // A lamp column's gate lights read one gate each, and a
                 // contour face's voice lights one voice each.
                 let gate = light.2.checked_sub(crate::faces::lamps::GATE_READS);
-                let source = match light.2.checked_sub(crate::faces::contour::VOICE_READS) {
+                let voice = (light.2.checked_sub(crate::faces::contour::SECOND_READS))
+                    .or_else(|| light.2.checked_sub(crate::faces::contour::VOICE_READS));
+                let source = match voice {
                     _ if light.1 == lights::TEXTS => source.now(),
                     Some(_) if let Some(gate) = gate => source.gate(u8::try_from(gate).ok()?),
                     Some(voice) => source.voice(voice)?,
@@ -492,6 +515,17 @@ impl App {
             .is_some_and(|(_, spec)| spec.kind.latches())
     }
 
+    /// Takes new light readings, and shows what goes with them.
+    pub(crate) fn lights_arrived(&mut self, readings: lights::Sent) {
+        self.take_lights(readings);
+        // The letter and the values that go with a scene's arrival.
+        if self.session.controller.graph().scene_lists().next().is_some() {
+            self.sync_midi_values();
+        }
+        self.sync_audio_input();
+        self.refresh_values();
+    }
+
     /// Takes the light readings the watcher thread sent. A reading for a
     /// trigger light off the watched list is ignored: it was sent before the
     /// light left the screen, and would light it again after
@@ -516,6 +550,7 @@ impl App {
         }
         self.take_voices(&readings.readouts);
         self.take_parts(&readings.readouts);
+        self.take_copies(&readings.readouts);
         let mut watched = None;
         for (light, value) in readings.values {
             if self.is_trigger_light(light) && !watched.get_or_insert_with(|| self.watched_triggers()).contains(&light)
@@ -618,6 +653,8 @@ impl App {
         );
         self.update_slices(now);
         self.update_stems(now);
+        self.update_lanes(now);
+        self.update_phrases(now);
     }
 
     /// Works out every response curve's live curve after a refresh, which may
@@ -744,8 +781,9 @@ pub(crate) fn window_message(event: &kudelma_ui::WindowEvent) -> Option<Message>
 /// light of a decay face; the copies of a taps face's sweep;
 /// a transfer face's level and reduction, which its dot follows, or its
 /// reach; a circle's size and turn; a stereo field's place and levels; a
-/// waveform's phase; and whether a slice face or a stems face
-/// moves.
+/// waveform's phase; and whether a slice face, a stems face, or a phrase
+/// waveform's phase; and whether a slice face, a stems face, a phrase
+/// picture, or a lane face moves.
 fn swings(draws: kudelma_core::FaceDraw, name: &str) -> bool {
     match draws {
         kudelma_core::FaceDraw::Body {
@@ -765,6 +803,8 @@ fn swings(draws: kudelma_core::FaceDraw, name: &str) -> bool {
         // How far a curve that moves by itself is.
         kudelma_core::FaceDraw::ResponseCurve { motion, .. } => motion.is_some(),
         kudelma_core::FaceDraw::Stems(draw) => draw.moving == name,
+        kudelma_core::FaceDraw::Lane(draw) => draw.moving == name,
+        kudelma_core::FaceDraw::Phrase(draw) => draw.moving == name,
         _ => false,
     }
 }

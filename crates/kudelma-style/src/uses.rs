@@ -249,6 +249,8 @@ pub const COLOUR_USES: &[ColourUse] = &[
         "surfaces.text_dim",
         Use::Text,
         &[
+            // The edge of the part in view, on the patch map.
+            ("canvas.map.view_ground", Floor::Mark),
             ("surfaces.tile", Floor::Text),
             ("surfaces.face_well", Floor::Text),
             // The edge of a count's step now (module-faces.md, Counting steps).
@@ -287,6 +289,13 @@ pub const COLOUR_USES: &[ColourUse] = &[
     // or an outlined bar, so it touches the tile alone.
     colour("canvas.controls.cell_tick", Use::Mark, ON_TILE),
     colour("canvas.tile.shadow.colour", Use::Shade, NONE),
+    // The patch map (canvas-accessibility.md, The map). The rim only softens
+    // the step from tile to well.
+    colour("canvas.map.tile_rim_colour", Use::Decoration, NONE),
+    colour("canvas.map.tile_shadow", Use::Shade, NONE),
+    colour("canvas.map.icon_away", Use::Mark, ON_TILE),
+    colour("canvas.map.view_ground", Use::Surface, NONE),
+    colour("canvas.map.point_ground", Use::Surface, NONE),
     colour("chrome.panel_fill", Use::Surface, NONE),
     colour(
         "chrome.text",
@@ -451,12 +460,33 @@ pub const COLOUR_USES: &[ColourUse] = &[
     colour("swatches.base.olive", Use::Swatch, NONE),
     colour("swatches.base.green", Use::Swatch, NONE),
     colour("swatches.base.grey", Use::Swatch, NONE),
-    colour("faces.curve.unheard", Use::Mark, &[("surfaces.face_well", Floor::Mark)]),
-    // The scale of hues, on the well (visual-system.md, A scale of hues).
-    colour("faces.scale.stops.0", Use::Mark, &[("surfaces.face_well", Floor::Mark)]),
-    colour("faces.scale.stops.1", Use::Mark, &[("surfaces.face_well", Floor::Mark)]),
-    colour("faces.scale.stops.2", Use::Mark, &[("surfaces.face_well", Floor::Mark)]),
-    colour("faces.scale.stops.3", Use::Mark, &[("surfaces.face_well", Floor::Mark)]),
+    colour(
+        "faces.curve.unheard",
+        Use::Mark,
+        &[("surfaces.face_well", Floor::Mark), ("surfaces.tile", Floor::Mark)],
+    ),
+    // The scale of hues: lines on the well, and the small shapes on the tile
+    // (visual-system.md, A scale of hues).
+    colour(
+        "faces.scale.stops.0",
+        Use::Mark,
+        &[("surfaces.face_well", Floor::Mark), ("surfaces.tile", Floor::Mark)],
+    ),
+    colour(
+        "faces.scale.stops.1",
+        Use::Mark,
+        &[("surfaces.face_well", Floor::Mark), ("surfaces.tile", Floor::Mark)],
+    ),
+    colour(
+        "faces.scale.stops.2",
+        Use::Mark,
+        &[("surfaces.face_well", Floor::Mark), ("surfaces.tile", Floor::Mark)],
+    ),
+    colour(
+        "faces.scale.stops.3",
+        Use::Mark,
+        &[("surfaces.face_well", Floor::Mark), ("surfaces.tile", Floor::Mark)],
+    ),
     colour("faces.grid", Use::Decoration, NONE),
     colour("faces.now", Use::Mark, &[("surfaces.face_well", Floor::Mark)]),
     colour("faces.line.axis", Use::Decoration, NONE),
@@ -491,18 +521,6 @@ pub const COLOUR_USES: &[ColourUse] = &[
     // `chord_keys_meet_their_floors`.
     colour("faces.keys.chord_white", Use::Decoration, NONE),
     colour("faces.state.inside", Use::Decoration, NONE),
-    // The first and the last of a table's waves (module-faces.md, A table's
-    // waves).
-    colour(
-        "faces.stack.shades.0",
-        Use::Mark,
-        &[("surfaces.face_well", Floor::Mark)],
-    ),
-    colour(
-        "faces.stack.shades.1",
-        Use::Mark,
-        &[("surfaces.face_well", Floor::Mark)],
-    ),
     // A threshold the time trace dashes is a mark read against the well.
     colour(
         "icons.colour",

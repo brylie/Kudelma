@@ -17,6 +17,7 @@ fn module(id: u32, x: f32, y: f32) -> ModuleView {
         badge: 0,
         follows_transport: None,
         unused: false,
+        response: None,
     };
     ModuleView {
         size: None,
@@ -411,6 +412,12 @@ fn a_cable_has_its_menu_at_every_step() {
     let model = CanvasModel::new(&covered, &none);
     let state = at_zoom(&covered, steps()[1]);
     assert_eq!(model.hit(&state, middle), Hit::Module(3));
+    // So it does over a lit cable, which lies behind the tile too.
+    let from = BTreeSet::from([1]);
+    let lit = CanvasModel::new(&covered, &from);
+    for zoom in steps() {
+        assert_eq!(lit.hit(&at_zoom(&covered, zoom), middle), Hit::Module(3), "{zoom}");
+    }
 }
 
 /// Enter goes to the selected module at the default zoom, with its first

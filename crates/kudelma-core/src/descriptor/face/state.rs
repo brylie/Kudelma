@@ -92,6 +92,11 @@ pub enum StateLook {
     Reach,
     /// A dashed grey line from a handle to where the jacks move its point.
     Shift,
+    /// A thick grey line: a wall or a floor the point turns back from.
+    Wall,
+    /// A thin grey line that is read, not only a help to the eye: where now
+    /// is, or one part of a sum.
+    Thin,
     /// A grey dot at that place, where the white dot is something else.
     Held,
     /// Dots from grey to white, each with an edge that keeps it clear over an
@@ -120,6 +125,10 @@ pub struct StateNow {
     /// The place its words name, where that is not the point now: the place
     /// an orbit starts from, not where the orbit is.
     pub named: Option<[f32; 2]>,
+    /// With time across, the seconds at the left and right edges now, where
+    /// they are not those of [`StateTime::across`]: a value that a cable
+    /// moves can need a longer axis than the knobs do.
+    pub across: Option<[f32; 2]>,
 }
 
 /// A picture made from the points of the module's own state
@@ -134,6 +143,18 @@ pub struct StateLive {
     /// the module gave them, without those that are not numbers. It runs on
     /// the control thread.
     pub draw: fn(&[f32], &[[f32; 2]]) -> StateNow,
+}
+
+/// Time across, for a system of one number that moves: a path on a plane
+/// would show it as a line (module-faces.md, The shape form, Time across).
+#[derive(Debug, Clone, Copy)]
+pub struct StateTime {
+    /// The seconds at the left and right edges, by the module's parameters.
+    /// They take the place of the view's frame across. A live picture can
+    /// give its own ([`StateNow::across`]).
+    pub across: fn(&[f32]) -> [f32; 2],
+    /// True when 0 is now, false when 0 is where the system started.
+    pub from_now: bool,
 }
 
 /// The numbers a face's image is worked out from, whatever they mean to the
@@ -190,6 +211,9 @@ pub struct StateDraw {
     pub live: Option<StateLive>,
     /// The image behind the shape, if it has one.
     pub image: Option<StateImage>,
+    /// Time across in place of a second output, if it draws one number over
+    /// time. Its views then name that output twice, and the frame is its own.
+    pub time: Option<StateTime>,
     /// The parameter that holds the system's rate, in Hz, which the path's
     /// length is counted in.
     pub rate: &'static str,
@@ -250,6 +274,9 @@ impl StateDraw {
         if let Some(frame) = frames.find(|&[low, high]| !(low.is_finite() && high.is_finite() && low < high)) {
             return Err(format!("a state space face's frame runs up, not {frame:?}"));
         }
+        if self.time.is_some() && (self.live.is_none() || self.views.iter().any(|view| view.x != view.y)) {
+            return Err("a state space face with time across is live, and draws one output".to_string());
+        }
         if self.live.is_some_and(|live| live.points == 0) {
             return Err("a state space face's live picture is made from at least one point".to_string());
         }
@@ -275,6 +302,7 @@ impl PartialEq for StateDraw {
             && self.handle.is_some() == other.handle.is_some()
             && self.tether == other.tether
             && self.image.is_some() == other.image.is_some()
+            && self.time.map(|time| time.from_now) == other.time.map(|time| time.from_now)
             && self.live.map(|live| live.points) == other.live.map(|live| live.points)
     }
 }

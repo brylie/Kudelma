@@ -81,7 +81,6 @@ fn the_cases_line_up_with_the_rows() {
         handles: Vec::new(),
         readout_rows: 0,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         name: String::new(),
     };

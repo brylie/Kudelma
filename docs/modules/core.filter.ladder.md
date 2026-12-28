@@ -58,7 +58,7 @@ High resonance thins the bass, as on a classic ladder. Turn up Drive to get the 
 
 ## The picture
 
-Put the pointer in the picture, and the "sings" mark on the left shows the Resonance from which the filter can whistle. A white dot stands on the peak while it does. Drive is only in the text under the curve, because it bends the sound and not the curve.
+Put the pointer in the picture, and the "sings" mark on the left shows the Resonance from which the filter can whistle. While it does, a white mark points at the peak and the text says "singing". When a cable moves the filter, the dashed curve is what you hear, and the thin one behind it is what you set. Drive is only in the text under the curve, because it bends the sound and not the curve.
 
 ## Following the note
 

@@ -237,8 +237,7 @@ fn mixer_of(graph: &Graph, id: ModuleId, node: &Node) -> Option<Mixer> {
         .then(|| {
             let slot = node.slot?;
             let index = node.descriptor.display_index(SWAP_FADE_DONE)?;
-            let spec = node.descriptor.displays.get(index)?;
-            Some(DisplaySource::new(slot, id.0, index, spec.kind))
+            DisplaySource::new(slot, id.0, node.descriptor, index)
         })
         .flatten();
     Some(Mixer {

@@ -101,7 +101,23 @@ impl CanvasModel<'_> {
     /// box by. `None` when the target is gone.
     pub(super) fn hover_anchor(&self, state: &CanvasInput, target: HoverTarget, view: Rect) -> Option<Rect> {
         let (_, _, _, world) = self.hover_content(state, target)?;
-        Some(anchor_on_screen(state, world, view))
+        self.hover_place(state, target, world, view)
+    }
+
+    /// Where `target` is in the host's logical pixels: at `world` on the
+    /// canvas, or on the patch map, which the camera does not move. `None`
+    /// for a tile of the map while the map does not show.
+    pub(super) fn hover_place(
+        &self,
+        state: &CanvasInput,
+        target: HoverTarget,
+        world: Rect,
+        view: Rect,
+    ) -> Option<Rect> {
+        match target {
+            HoverTarget::OnMap(module) => self.map_tile(state, module, view),
+            _ => Some(anchor_on_screen(state, world, view)),
+        }
     }
 
     /// What hover text would be about now: the port or control under the
@@ -132,6 +148,9 @@ impl CanvasModel<'_> {
             if state.focus.on_add_step() {
                 return Some(HoverTarget::AddStep(module, widget));
             }
+            if self.is_scene_list(module, widget) {
+                return None;
+            }
             // On rule squares, the focused square's text shows.
             if self.is_cases(module, widget) {
                 let place = usize::from(self.roving_key(state, module, widget));
@@ -156,6 +175,9 @@ impl CanvasModel<'_> {
         if state.join.hides_hover_text() {
             return None;
         }
+        if let Some(module) = state.map_hover {
+            return Some(HoverTarget::OnMap(module));
+        }
         // The resize grip, where a press would take it: the same test as
         // the press and the cursor, so a control in the grip's corner keeps
         // its own hover text.
@@ -176,6 +198,10 @@ impl CanvasModel<'_> {
                 let cell = self.crossing_under(module, widget, state.cursor?)?;
                 let (row, column) = view.place(cell);
                 Some(HoverTarget::Cell(module, widget, row, column))
+            }
+            Some(Hit::Widget { module, widget }) if self.is_scene_list(module, widget) => {
+                let (lane, step) = self.scene_hover_cell(module, widget, state.cursor?)?;
+                Some(HoverTarget::Cell(module, widget, lane, step))
             }
             Some(Hit::Widget { module, widget }) if self.is_cases(module, widget) => {
                 let place = self.case_under(module, widget, state.cursor?)?;
@@ -418,9 +444,13 @@ impl CanvasModel<'_> {
         // neither, so the twin's text it is.
         let value = |twin: usize| {
             let label = &module.panel.widgets.get(twin)?.label;
-            let mut named = face_value.readouts.iter().filter(|(name, _)| name == label);
+            let named = |(_, (name, _)): &(usize, &(String, String))| name == label;
+            let mut named = face_value.readouts.iter().enumerate().filter(named);
             let readout = match (named.next(), named.next()) {
-                (Some((_, words)), None) => Some(words.clone()),
+                (Some((index, _)), None) => self
+                    .values
+                    .and_then(|values| values.readout_now((id, widget), face_value, index))
+                    .map(str::to_string),
                 _ => None,
             };
             readout
@@ -628,6 +658,9 @@ impl CanvasModel<'_> {
                 let (title, hover, value, place) = self.crossing_hover(id, widget, row, column)?;
                 Some((title.into(), hover, value, place))
             }
+            HoverTarget::Cell(id, widget, lane, step) if self.is_scene_list(id, widget) => {
+                self.scene_hover(id, widget, (lane, step))
+            }
             HoverTarget::Cell(id, widget, _, place) if self.is_cases(id, widget) => self.case_hover(id, widget, place),
             HoverTarget::Cell(id, widget, lane, step) => self.cell_hover(id, widget, lane, step),
             HoverTarget::Grip(id) => {
@@ -650,7 +683,25 @@ impl CanvasModel<'_> {
                 let place = self.add_step_at(id, widget)?;
                 Some((crate::hover::ADD_STEP.into(), &crate::hover::GRIP_HOVER, None, place))
             }
+            HoverTarget::OnMap(id) => self.map_hover_content(id),
         }
+    }
+
+    /// The transport signal that a port with a clock mark follows, for its
+    /// hover text (panels.md, Clock mark on transport inputs).
+    pub(super) fn followed_signal(&self, target: HoverTarget) -> Option<crate::scene::TransportSignal> {
+        let HoverTarget::Port(port) = target else {
+            return None;
+        };
+        self.scene.port(port)?.follows_transport
+    }
+
+    /// What the patch map says of module `id`: its name alone, so the grip's
+    /// empty lines serve it too.
+    fn map_hover_content(&self, id: u32) -> Option<HoverContent<'_>> {
+        let module = self.scene.module(id)?;
+        let name = module.title.as_str().into();
+        Some((name, &crate::hover::GRIP_HOVER, None, module.bounds()))
     }
 
     /// True for a bar that stands under the wave it makes. Its hover text
