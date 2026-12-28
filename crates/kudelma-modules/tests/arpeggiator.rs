@@ -628,3 +628,31 @@ fn a_reset_drops_a_step_that_waits() {
     );
     assert_eq!(melody(&render), vec![7]);
 }
+
+/// A clock and a key let go on one frame while the transport is stopped, and
+/// the transport runs from the next frame: the clock was held back, so
+/// nothing plays before a new clock.
+#[test]
+fn a_step_held_back_does_not_wait_for_the_transport() {
+    let stopped = TransportSettings {
+        running: false,
+        ..TransportSettings::default()
+    };
+    let render = Harness::new(&ARPEGGIATOR)
+        .frames(400)
+        .param(param!(ARPEGGIATOR, "read"), 1.0)
+        .transport(TransportSettings::default())
+        .transport_at(20.0 / 48_000.0, stopped)
+        .transport_at(101.0 / 48_000.0, TransportSettings::default())
+        .bundle_input(input!(ARPEGGIATOR, "pitch"), vec![pitch(0), pitch(7)])
+        .bundle_input(input!(ARPEGGIATOR, "gate"), vec![gate(0, 100), gate(0, 5_000)])
+        .input(
+            input!(ARPEGGIATOR, "clock"),
+            Signal::from_fn(|f| if matches!(f, 100..110 | 300..310) { 1.0 } else { 0.0 }),
+        )
+        .check_block_sizes();
+    let gate = render.output(output!(ARPEGGIATOR, "gate"));
+    let first = gate.iter().position(|&g| g > 0.0);
+    assert_eq!(first, Some(300), "the first note plays on the next clock");
+    assert_eq!(melody(&render), vec![7]);
+}

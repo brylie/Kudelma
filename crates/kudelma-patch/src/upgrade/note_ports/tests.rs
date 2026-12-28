@@ -86,6 +86,17 @@ fn an_older_chord_sequencer_holds_shared_notes() {
     assert_eq!(cabled(CHORDS, "", &[]), NO_NOTES);
 }
 
+/// A file with no count of steps can still be written by hand in the new
+/// form, as the patches of the library are: its own Off stays.
+#[test]
+fn a_written_hold_shared_stays() {
+    let patch = Patch::from_ron(&format!(
+        "Patch(version: 1, modules: [(id: 1, kind: \"{CHORDS}\", params: {{\"hold_shared\": \"Off\"}})])"
+    ))
+    .unwrap();
+    assert_eq!(patch.modules[0].params["hold_shared"], "Off".into());
+}
+
 /// The Arpeggiator keeps Velocity, with its cables.
 #[test]
 fn the_arpeggiator_keeps_its_velocity() {

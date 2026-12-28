@@ -710,8 +710,9 @@ impl Module for Arpeggiator {
             }
             // A key let go on the step's frame may belong to a chord that
             // changes, whose new notes rise on the next frame. The step waits
-            // for that one frame and no more, whatever comes then.
-            let waits = stepped && edges.falls.contains(&true);
+            // for that one frame and no more, whatever comes then. A step
+            // that is held back does not wait, or it would play on the start.
+            let waits = stepped && !held_back && edges.falls.contains(&true);
             let waited = std::mem::replace(&mut self.waiting, waits);
             if (waited || stepped && !waits) && !held_back {
                 let entering = std::mem::replace(&mut self.entering, false);
