@@ -51,12 +51,12 @@ pub fn phrase_letter(at: usize) -> char {
 }
 
 impl LettersView {
-    /// Every button, from the left.
+    /// Every button, from the left. "+" is there only while one more phrase fits.
     pub fn parts(self) -> impl Iterator<Item = LetterPart> {
         [LetterPart::Previous, LetterPart::Next]
             .into_iter()
             .chain((0..self.count).map(LetterPart::Phrase))
-            .chain([LetterPart::Add])
+            .chain(self.has_room().then_some(LetterPart::Add))
     }
 
     /// The number the keyboard and a screen reader know `part` by. That of "+"
@@ -70,12 +70,13 @@ impl LettersView {
         }
     }
 
-    /// The button of `number`. One of a phrase that is gone is the last letter.
+    /// The button of `number`. One that is gone, of a phrase or "+", is the last
+    /// letter.
     pub fn part(self, number: usize) -> LetterPart {
         match number {
             0 => LetterPart::Previous,
             1 => LetterPart::Next,
-            _ if number >= 2 + self.most => LetterPart::Add,
+            _ if number >= 2 + self.most && self.has_room() => LetterPart::Add,
             _ => LetterPart::Phrase((number - 2).min(self.count.saturating_sub(1))),
         }
     }
@@ -88,8 +89,13 @@ impl LettersView {
         parts[to.min(parts.len() - 1)]
     }
 
+    /// The last button: "+", or the last letter where no more phrases fit.
+    pub(crate) fn last(self) -> LetterPart {
+        self.part(2 + self.most)
+    }
+
     /// True while one more phrase fits.
-    pub fn has_room(self) -> bool {
+    fn has_room(self) -> bool {
         self.count < self.most
     }
 
@@ -128,7 +134,7 @@ impl LettersView {
     /// wide they can be.
     pub(crate) fn words_place(self, rect: Rect, style: &Style) -> (Point, f32) {
         let controls = &style.canvas.controls;
-        let last = self.place(rect, LetterPart::Add, style);
+        let last = self.place(rect, self.last(), style);
         let right = rect.x + rect.width - style.faces.well.inset;
         let left = last.x + last.width + controls.letter_apart;
         (Point::new(right, last.center_y()), (right - left).max(0.0))
@@ -226,11 +232,7 @@ pub(crate) fn shapes(
                 }
             }
             LetterPart::Add => {
-                let colour = if view.has_room() {
-                    style.surfaces.text_dim
-                } else {
-                    style.surfaces.control_track
-                };
+                let colour = style.surfaces.text_dim;
                 shapes.push(Shape::new(
                     place,
                     radius,

@@ -837,10 +837,15 @@ pub(crate) fn canvas_focus(
         && let Some(key) = ids.focus_piano
         && let Some(id) = ids.get(module, widget)
         && let Some(detail) = ids.detail(module, widget)
-        && pieces(&detail.kind).contains(&Piece::Key(usize::from(key)))
+        && let piece = Piece::Key(match &detail.kind {
+            // Where a phrase or "+" is gone, the keys are on the last letter.
+            WidgetViewKind::Letters(view) => view.number(view.part(usize::from(key))),
+            _ => usize::from(key),
+        })
+        && pieces(&detail.kind).contains(&piece)
         && widget_of(module, widget).is_some()
     {
-        return Some(piece_id(id, &detail.kind, Piece::Key(usize::from(key))));
+        return Some(piece_id(id, &detail.kind, piece));
     }
     if let Some((module, widget)) = ids.focus
         && let Some(id) = ids.get(module, widget)

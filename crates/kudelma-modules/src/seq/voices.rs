@@ -121,6 +121,11 @@ impl Voices {
             }
             Move::Go { to } => playing.go_to(to, event),
             Move::Wait { to } => playing.end_to(to, event),
+            Move::Cut { to } => {
+                // No note is from a loop that begins later than all of them.
+                playing.jump_to(to, f64::INFINITY, event);
+                playing.go_to(to, |_| false);
+            }
         }
     }
 

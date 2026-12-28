@@ -162,13 +162,13 @@ fn an_empty_phrase_says_why() {
     let layout = layout();
     assert_eq!(empty(&layout, &picture(2)), None);
     let none = PhrasePicture {
-        empty: "No notes".into(),
+        empty: "All notes are past the end".into(),
         bars: 2,
         ..PhrasePicture::default()
     };
     assert!(still(&none).is_empty());
     let (words, at) = empty(&layout, &none).unwrap();
-    assert_eq!(words, "No notes");
+    assert_eq!(words, "All notes are past the end");
     assert_eq!((at.x, at.y), (layout.area.width * 0.5, layout.area.height * 0.5));
     let live = PhraseLive {
         place: 0.5,

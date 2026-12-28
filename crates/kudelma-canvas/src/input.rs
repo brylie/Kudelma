@@ -2093,6 +2093,7 @@ impl CanvasInput {
         self.grid_moved = None;
         let typed = model.report_typed.then(|| self.focus.typed().cloned()).flatten();
         model.grid_tick(self, moment.now, &mut out);
+        model.settle_letter(self);
         model.on_event(self, event, moment.pointer, moment.bounds, moment.now, &mut out);
         model.reveal_grid_cell(self, &mut out);
         match event {

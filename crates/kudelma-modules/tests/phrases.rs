@@ -293,6 +293,68 @@ fn the_bar_phase_is_the_same_as_no_cable() {
     }
 }
 
+/// A stop ends the notes with the Transport's Bar phase in the cable as with none,
+/// and a start goes on with the same samples (rule 8). A stop on the very
+/// line where a note starts holds no note.
+#[test]
+fn a_stop_is_the_same_with_the_bar_phase_in_the_cable() {
+    const HELD: Clip = &[(0.0, 0.0, 0.75), (7.0, 1.0, 0.75)];
+    let build = |c: &mut Controller, _: ModuleId| {
+        let transport = short_bars(c, 240.0);
+        let (own, cabled) = (tile(c, &[(HELD, 2.0)]), tile(c, &[(HELD, 2.0)]));
+        let phase = output!(transport::TRANSPORT, "bar_phase");
+        c.connect_ports(transport, phase, cabled, input!(TILE, "bar_phase"))
+            .unwrap();
+        [own, cabled].into_iter().flat_map(notes_of).collect()
+    };
+    for (stop, notes) in [
+        (2_000, vec![(0, 0), (5_000, 0), (BAR + 3_000, 7), (2 * BAR + 3_000, 0)]),
+        (BAR, vec![(0, 0), (BAR + 3_000, 7), (2 * BAR + 3_000, 0)]),
+    ] {
+        for block in [1, 77, 512] {
+            let input = vec![0.0; 2 * BAR + 4_000];
+            let out = play_with(block, &input, build, &[stop, stop + 3_000], |frame, c| {
+                c.set_running(frame != stop).unwrap();
+            });
+            assert_eq!(strikes(&out[2], &out[3]), notes, "stop at {stop}, block {block}");
+            let rests = &out[2][stop..stop + 3_000];
+            assert!(rests.iter().all(|&gate| !output_high(gate)), "stop at {stop}");
+            assert!(out[..2] == out[2..], "as with no cable: stop at {stop}, block {block}");
+        }
+    }
+}
+
+/// A phase that moves on goes on starting notes while the transport is stopped. The
+/// note that sounds at the stop ends once. At the start the note under the place
+/// starts, and one that sounds already is not struck again (rule 8).
+#[test]
+fn another_phase_plays_through_a_stop() {
+    const TWO: Clip = &[(0.0, 0.0, 0.75), (7.0, 1.0, 0.75)];
+    let settings = |running| TransportSettings {
+        running,
+        ..self::running()
+    };
+    let mut tile = bench(&[(TWO, 2.0)], 2 * BAR).input(
+        input!(TILE, "bar_phase"),
+        Signal::from_fn(|frame| (frame % BAR) as f32 / BAR as f32),
+    );
+    for (frame, runs) in [(2_000, false), (5_000, true), (11_000, false), (15_000, true)] {
+        tile = tile.transport_at(seconds(frame), settings(runs));
+    }
+    let render = tile.check_block_sizes();
+    assert_eq!(notes(&render), [(0, 0), (5_000, 0), (BAR, 7)]);
+    for (frame, held) in [
+        (1_999, vec![0]),
+        (2_000, vec![]),
+        (4_999, vec![]),
+        (5_000, vec![0]),
+        (BAR + 1, vec![7]),
+        (15_001, vec![7]),
+    ] {
+        assert_eq!(sounding(&render, frame), held, "at {frame}");
+    }
+}
+
 /// A press on the tile counts also when it is over before the buffer: two presses
 /// of Next go two on, and a letter goes to its phrase. A letter with no phrase does
 /// nothing.

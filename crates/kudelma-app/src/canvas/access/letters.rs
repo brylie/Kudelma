@@ -2,7 +2,7 @@
 //! previous and next, a button for each phrase, and "+" (panel-widgets.md,
 //! Letters).
 
-use super::{Access, Action, Detail, Role, States};
+use super::{Access, Action, Detail, Role};
 use kudelma_canvas::{ADD_PHRASE, LetterPart, LettersView, NEXT_PHRASE, PREVIOUS_PHRASE};
 
 /// The whole widget. It says when the next phrase comes.
@@ -24,12 +24,6 @@ pub(super) fn button(view: LettersView, detail: &Detail, number: usize) -> Acces
             let says = detail.letters.as_ref().and_then(|letters| letters.says.get(phrase));
             button(says.cloned().unwrap_or_default())
         }
-        LetterPart::Add if view.has_room() => button(ADD_PHRASE.to_string()),
-        LetterPart::Add => Access::new(Role::Button, ADD_PHRASE)
-            .states(States {
-                disabled: true,
-                ..States::default()
-            })
-            .description(kudelma_canvas::most_phrases(view.most)),
+        LetterPart::Add => button(ADD_PHRASE.to_string()),
     }
 }

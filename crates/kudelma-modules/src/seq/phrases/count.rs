@@ -19,6 +19,8 @@ pub(super) struct Now {
     pub step: f64,
     /// Whether it runs. A cable does also while the transport is stopped.
     pub moving: bool,
+    /// Whether the transport runs.
+    pub runs: bool,
     /// Whether the place jumped to here.
     pub jumped: bool,
     /// Where the bars are counted from.
@@ -76,6 +78,7 @@ impl Count {
             count: 0.0,
             step: transport.beats_per_sample(),
             moving: transport.playing(),
+            runs: transport.playing(),
             jumped: i == 0 && transport.jumped(),
             base: 0.0,
             bar,

@@ -83,7 +83,7 @@ fn the_line_says_the_phrase_and_the_loop() {
     assert_eq!(still(&one, FOUR).line, "Note Cycle. 1 bar, 1 note. Plays once.");
     let none = node(Some(Vec::new()), 2.0, 1.0);
     assert_eq!(still(&none, FOUR).line, "Note Cycle. 2 bars, no notes. Loops.");
-    assert_eq!(drawn(&none, FOUR).empty, "No notes");
+    assert_eq!(drawn(&none, FOUR).empty, "", "the picture draws no words");
     let past = node(Some(vec![note(8.0, 1.0, 0.0)]), 2.0, 1.0);
     assert_eq!(
         still(&past, FOUR).line,

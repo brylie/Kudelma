@@ -18,6 +18,9 @@ pub(in crate::seq) enum Move {
     Go { to: f64 },
     /// The frame is at `to`, but a new loop waits: notes only end.
     Wait { to: f64 },
+    /// The frame is at `to`, where every note ends and none starts. Play goes on
+    /// from there.
+    Cut { to: f64 },
 }
 
 /// One frame: what the player does, whether the phrase came to its end, and

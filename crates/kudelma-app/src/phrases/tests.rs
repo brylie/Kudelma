@@ -7,7 +7,7 @@ use crate::ui_test::{Input, Ui};
 use kudelma_canvas::CanvasEvent;
 use kudelma_core::{Note, Notes, param};
 use kudelma_modules::seq::PHRASE_SEQUENCER;
-use kudelma_ui_core::{PointerButton, PointerEvent};
+use kudelma_ui_core::{Key, Modifiers, PointerButton, PointerEvent};
 use std::sync::Arc;
 
 /// Two Phrase Sequencers, a Note Cycle, and the transport.
@@ -137,6 +137,54 @@ fn add_copies_the_edited_phrase() {
         press(&mut ui, LetterPart::Add);
     }
     assert_eq!(phrases(&ui, 1).len(), 8);
+}
+
+/// "+" goes away at eight phrases. The keys that were on it, and a screen reader's
+/// focus, are then on the new letter, and stay on a letter when "+" comes back.
+#[test]
+fn the_keys_go_to_the_last_letter_when_add_goes() {
+    let mut ui = with_phrases(7);
+    let widgets = PHRASE_SEQUENCER.panel.widgets;
+    let widget = widgets.iter().position(|w| w.kind == WidgetKind::Letters).unwrap();
+    ui.send(crate::Message::Canvas(CanvasEvent::SelectByKey(1)));
+    ui.app_mut().a11y.request_control(Some((1, widget)));
+    let _ = ui.redraw();
+    let _ = ui.tap(Key::End, Modifiers::NONE);
+    let on = |ui: &mut Ui| {
+        let update = ui.a11y_update();
+        let node = update.nodes.into_iter().find(|(id, _)| *id == update.focus);
+        node.and_then(|(_, node)| node.label().map(str::to_owned))
+            .unwrap_or_default()
+    };
+    assert_eq!(on(&mut ui), "Add a phrase");
+    let _ = ui.tap(Key::Enter, Modifiers::NONE);
+    let _ = ui.redraw();
+    assert_eq!(phrases(&ui, 1).len(), 8);
+    assert!(on(&mut ui).starts_with("H, 1 bar,"), "{}", on(&mut ui));
+    let names = ui.a11y_update().nodes;
+    let add = |(_, node): &(_, accesskit::Node)| node.label() == Some("Add a phrase");
+    assert!(!names.iter().any(add), "no button that does nothing");
+    ask(&mut ui, Message::Remove(1, 0));
+    assert_eq!(phrases(&ui, 1).len(), 7);
+    assert!(on(&mut ui).starts_with("G, 1 bar"), "{}", on(&mut ui));
+}
+
+/// The list of the dock changes from the Note Cycle to the Phrase Sequencer and
+/// back, and the focus stays in the dock (note-editor.md, Acceptance criteria).
+#[test]
+fn the_list_changes_between_the_two_kinds() {
+    let mut ui = with_phrases(2);
+    ui.send(crate::Message::Canvas(CanvasEvent::SelectByKey(1)));
+    let _ = ui.tap(Key::Enter, Modifiers::platform_shortcut());
+    let _ = ui.redraw();
+    assert_eq!(ui.app().session.dock.shown, Some(1));
+    for (at, tile) in [(1, 2), (0, 1)] {
+        ui.focus(&crate::dock::list_id());
+        ui.send(crate::Message::Dock(crate::dock::Message::Choose(at)));
+        let _ = ui.redraw();
+        assert_eq!(ui.app().session.dock.shown, Some(tile));
+        assert!(ui.app().dock_has_focus(), "the focus stays in the dock");
+    }
 }
 
 /// Remove moves the phrases after it up with their lengths, as one undo step, and
@@ -561,8 +609,8 @@ fn the_mark_over_the_picture_opens_the_edited_phrase() {
 }
 
 /// Presses `key` with no other key held.
-fn tap(ui: &mut Ui, key: kudelma_ui_core::Key) {
-    let _ = ui.tap(key, kudelma_ui_core::Modifiers::NONE);
+fn tap(ui: &mut Ui, key: Key) {
+    let _ = ui.tap(key, Modifiers::NONE);
     let _ = ui.redraw();
 }
 
@@ -577,7 +625,6 @@ fn velocity(ui: &Ui, at: usize) -> i32 {
 /// one is edited.
 #[test]
 fn a_typed_value_stays_with_its_phrase() {
-    use kudelma_ui_core::Key;
     let mut ui = with_phrases(2);
     ask(&mut ui, Message::Edit(1, 0));
     ui.focus(&editor_id());
@@ -594,7 +641,6 @@ fn a_typed_value_stays_with_its_phrase() {
 /// that is edited then, though it has the same notes. So Delete removes none.
 #[test]
 fn an_undo_to_another_phrase_selects_nothing() {
-    use kudelma_ui_core::Key;
     let mut ui = with_phrases(2);
     ask(&mut ui, Message::Edit(1, 1));
     press(&mut ui, LetterPart::Add);
@@ -614,7 +660,6 @@ fn an_undo_to_another_phrase_selects_nothing() {
 /// back. Neither leaves a note selected in it, so Delete removes none.
 #[test]
 fn a_removed_phrase_leaves_nothing_selected_in_the_next() {
-    use kudelma_ui_core::Key;
     let mut ui = with_phrases(3);
     ask(&mut ui, Message::Edit(1, 1));
     ui.focus(&editor_id());

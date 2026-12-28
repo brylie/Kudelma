@@ -34,8 +34,8 @@ fn pressed(events: Vec<CanvasEvent>) -> Vec<LetterPart> {
     events.into_iter().filter_map(part).collect()
 }
 
-/// A click presses its button at the release, and the keys are then on it. "+"
-/// with no room does nothing.
+/// A click presses its button at the release, and the keys are then on it. Where
+/// "+" would be after the eighth letter, there is no button.
 #[test]
 fn a_click_presses_at_the_release() {
     for (count, part, sent) in [

@@ -165,6 +165,9 @@ pub(super) struct Turns {
     from: f64,
     /// The rounds that have ended, for Stop after Rounds.
     rounds: u32,
+    /// The transport runs again under a cable in Bar phase, and the notes under the
+    /// place have still to start (rule 8).
+    returns: bool,
 }
 
 impl Turns {
@@ -191,6 +194,7 @@ impl Turns {
             cabled: true,
             from: 0.0,
             rounds: 0,
+            returns: false,
         }
     }
 
@@ -316,7 +320,10 @@ impl Turns {
         self.hear(&now, home, bar_one, set, heard);
         self.requests(heard, draw);
         let step = if now.moving {
-            self.play(&now, set, heard.select.is_some())
+            let stops = self.last.runs && !now.runs;
+            self.returns |= now.runs && !self.last.runs && self.run == Run::Plays;
+            let step = self.play(&now, set, heard.select.is_some());
+            self.follow_transport(step, stops, &now)
         } else {
             if self.run == Run::Plays {
                 self.run = if self.wait.take().is_some_and(|wait| wait.starts) {
@@ -329,6 +336,28 @@ impl Turns {
         };
         self.last = now;
         step
+    }
+
+    /// What a stop and a start of the transport do to the notes of `step`, while a
+    /// cable in Bar phase plays on (rule 8): they end once at a stop, and at a start
+    /// those under the place sound. With no cable the frames before are silent, and
+    /// there is nothing left to do.
+    fn follow_transport(&mut self, step: Step, stops: bool, now: &Now) -> Step {
+        let to = now.count - self.anchor;
+        let play = match step.play {
+            Move::Silent => Move::Silent,
+            _ if stops => Move::Cut { to },
+            // They start at the end of the wait.
+            Move::Wait { .. } => return step,
+            Move::Go { .. } if self.returns => Move::Start {
+                from: to,
+                origin: Self::origin(to, now),
+                to,
+            },
+            play => play,
+        };
+        self.returns = false;
+        Step { play, ..step }
     }
 
     /// Takes a new number of phrases, which asks for nothing (rule 10).
@@ -487,14 +516,19 @@ impl Turns {
         let (from, to) = (line - self.anchor, now.count - self.anchor);
         self.turn = (to / self.length).floor();
         let past = from.rem_euclid(self.length);
-        // A whole loop came before only where the music is before the anchor.
-        let origin = if from < -NEAR || now.step < 0.0 {
+        let origin = Self::origin(from, now);
+        let start = past.min(self.length - past) <= now.step.abs() * 0.5 + 1.0e-6;
+        self.step(Move::Start { from, origin, to }, now, start)
+    }
+
+    /// Where the first loop that plays begins, for a run that goes on at the place
+    /// `from`: a whole loop came before only where the music is before the anchor.
+    fn origin(from: f64, now: &Now) -> f64 {
+        if from < -NEAR || now.step < 0.0 {
             f64::NEG_INFINITY
         } else {
             0.0
-        };
-        let start = past.min(self.length - past) <= now.step.abs() * 0.5 + 1.0e-6;
-        self.step(Move::Start { from, origin, to }, now, start)
+        }
     }
 
     /// A frame that follows the last one.

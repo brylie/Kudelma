@@ -20,11 +20,6 @@ pub const NEXT_PHRASE: &str = "Next phrase";
 /// What "+" says.
 pub const ADD_PHRASE: &str = "Add a phrase";
 
-/// What "+" says while `most` phrases are there.
-pub fn most_phrases(most: usize) -> String {
-    format!("{most} phrases is the most")
-}
-
 impl CanvasModel<'_> {
     /// The Letters widget at `widget` of tile `module`, and where it is.
     pub(super) fn letters_of(&self, module: u32, widget: usize) -> Option<(LettersView, Rect)> {
@@ -43,6 +38,22 @@ impl CanvasModel<'_> {
         view.part(usize::from(self.roving_key(state, module, widget)))
     }
 
+    /// Keeps the keyboard on the last letter once the button it was on is gone: "+" at
+    /// the last phrase that fits, or a letter. So it does not go back to that button
+    /// when the button comes back.
+    pub(super) fn settle_letter(&self, state: &mut CanvasInput) {
+        let Some(at) = state.focus.control() else {
+            return;
+        };
+        let Some((view, _)) = self.letters_of(at.0, at.1) else {
+            return;
+        };
+        let part = self.roving_letter(state, at, view);
+        if view.number(part) != usize::from(self.roving_key(state, at.0, at.1)) {
+            Self::rove_to_letter(state, at, view, part);
+        }
+    }
+
     /// Puts the keyboard on `part`.
     fn rove_to_letter(state: &mut CanvasInput, at: (u32, usize), view: LettersView, part: LetterPart) {
         let number = view.number(part) as u8;
@@ -50,13 +61,9 @@ impl CanvasModel<'_> {
         state.keys_last.insert(at, number);
     }
 
-    /// Does what a press of `part` does. "+" with no room for one more does
-    /// nothing.
+    /// Does what a press of `part` does.
     pub(super) fn press_letter_part(&self, (module, widget): (u32, usize), part: LetterPart, out: &mut Reaction) {
-        let room = self.letters_of(module, widget).is_some_and(|(view, _)| view.has_room());
-        if part != LetterPart::Add || room {
-            self.emit(out, CanvasEvent::LetterPressed { module, widget, part });
-        }
+        self.emit(out, CanvasEvent::LetterPressed { module, widget, part });
     }
 
     /// The letters, dark on the green one, and when the next phrase comes. They show
@@ -172,7 +179,7 @@ impl CanvasModel<'_> {
             Key::Left => view.step(part, false),
             Key::Right => view.step(part, true),
             Key::Home => LetterPart::Previous,
-            Key::End => LetterPart::Add,
+            Key::End => view.last(),
             // An arrow on the letters never moves the tile.
             Key::Up | Key::Down => part,
             Key::Space | Key::Enter => {
@@ -231,8 +238,7 @@ impl CanvasModel<'_> {
             LetterPart::Previous => PREVIOUS_PHRASE.into(),
             LetterPart::Next => NEXT_PHRASE.into(),
             LetterPart::Phrase(phrase) => value.and_then(|v| v.letters.as_ref())?.says.get(phrase)?.into(),
-            LetterPart::Add if view.has_room() => ADD_PHRASE.into(),
-            LetterPart::Add => most_phrases(view.most).into(),
+            LetterPart::Add => ADD_PHRASE.into(),
         };
         // The grip's empty lines serve it too.
         Some((

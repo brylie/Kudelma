@@ -15,9 +15,7 @@ use std::time::Instant;
 /// Semitones in one unit of pitch, 0.1 per octave.
 const SEMITONES: f32 = 120.0;
 
-/// What a picture says in place of its notes when the phrase has none.
-const NO_NOTES: &str = "No notes";
-/// What it says when every note starts past the end, where none can sound.
+/// What a picture says when every note starts past the end, where none can sound.
 const PAST_THE_END: &str = "All notes are past the end";
 
 /// What `face` draws, if it is a phrase picture.
@@ -129,7 +127,7 @@ fn picture(draw: &PhraseDraw, (node, at): (&Node, usize), bars: u32, tempo: Temp
         return PhrasePicture {
             bars,
             beats,
-            empty: if notes.is_empty() { NO_NOTES } else { PAST_THE_END }.to_string(),
+            empty: if notes.is_empty() { "" } else { PAST_THE_END }.to_string(),
             ..PhrasePicture::default()
         };
     };

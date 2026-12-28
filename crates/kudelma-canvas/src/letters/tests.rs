@@ -18,12 +18,18 @@ fn view(count: usize) -> LettersView {
 fn a_number_is_one_button() {
     for count in 1..=8 {
         let view = view(count);
-        assert_eq!(view.parts().count(), count + 3);
+        let add = usize::from(count < 8);
+        assert_eq!(view.parts().count(), count + 2 + add, "\"+\" only while one more fits");
         for part in view.parts() {
             assert_eq!(view.part(view.number(part)), part, "{count} phrases");
         }
     }
-    assert_eq!(view(1).number(LetterPart::Add), view(8).number(LetterPart::Add));
+    // The keys that were on "+" go to the last letter when the eighth comes, and are
+    // on "+" again when one goes.
+    let add = view(7).number(LetterPart::Add);
+    assert_eq!(view(1).number(LetterPart::Add), add);
+    assert_eq!(view(8).part(add), LetterPart::Phrase(7));
+    assert_eq!(view(7).part(add), LetterPart::Add);
 }
 
 /// Every button is a target of 24 by 24 px or more (WCAG 2.2, SC 2.5.8), in the
@@ -44,13 +50,16 @@ fn every_button_takes_its_press() {
     }
 }
 
-/// The words after the letters have room for the longest ones, with every phrase.
+/// The words after the buttons have room for the longest ones, with seven phrases
+/// and "+", and with eight.
 #[test]
 fn the_words_have_room() {
-    let (at, width) = view(8).words_place(area(), &DARK);
-    let last = view(8).place(area(), LetterPart::Add, &DARK);
-    assert!(at.x > last.x + last.width);
-    assert!(width > 100.0, "{width}");
+    for count in [7, 8] {
+        let (at, width) = view(count).words_place(area(), &DARK);
+        let last = view(count).place(area(), view(count).last(), &DARK);
+        assert!(at.x > last.x + last.width);
+        assert!(width > 100.0, "{width}");
+    }
 }
 
 /// The keys go from button to button and stop at the ends.
