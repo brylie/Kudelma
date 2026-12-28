@@ -24,6 +24,7 @@ mod port_meter;
 mod range_cell;
 mod readout;
 mod sounding;
+mod value_drag;
 mod xy;
 
 pub(crate) use meter::{meter_fill, meter_hold_centre};
@@ -32,6 +33,7 @@ pub(crate) use readout::readout_box;
 use readout::readout_shapes;
 #[cfg(test)]
 use readout::{readout_strip, readout_track};
+pub(crate) use value_drag::ValueDrag;
 use xy::xy_bar;
 pub use xy::{xy_area, xy_edge_point};
 pub(crate) use xy::{xy_bar_at, xy_edge_ring, xy_nearest_edge, xy_point, xy_position, xy_throw};
@@ -438,6 +440,8 @@ pub struct PanelValues {
     levels_live: HashMap<(u32, usize), crate::LevelsLive>,
     /// What each face of voice cells shows now, by module and widget.
     voices_live: HashMap<(u32, usize), crate::VoicesLive>,
+    /// What each copies strip shows now, by module and widget.
+    copies_live: HashMap<(u32, usize), crate::CopiesLive>,
     /// What each face of part cells shows now, by module and widget.
     parts_live: HashMap<(u32, usize), crate::PartsLive>,
     /// What each slice face shows now (module-faces.md, The slice form).
@@ -445,6 +449,8 @@ pub struct PanelValues {
     /// The tones of each stems face now (module-faces.md, The response
     /// curve's stems form).
     stems_live: HashMap<(u32, usize), crate::StemsLive>,
+    /// What each lane face shows, by module and widget.
+    lane_live: HashMap<(u32, usize), crate::LaneLive>,
     /// Where each phrase picture is, by (module, widget).
     phrase_live: HashMap<(u32, usize), crate::PhraseLive>,
     /// Each step grid's playing steps, for the overlay, as for the number
@@ -519,9 +525,11 @@ impl PanelValues {
             lamps_live: HashMap::new(),
             levels_live: HashMap::new(),
             voices_live: HashMap::new(),
+            copies_live: HashMap::new(),
             parts_live: HashMap::new(),
             slice_live: HashMap::new(),
             stems_live: HashMap::new(),
+            lane_live: HashMap::new(),
             phrase_live: HashMap::new(),
             grid_playing: std::collections::BTreeMap::new(),
             grid_sounding: std::collections::BTreeMap::new(),
@@ -3012,95 +3020,6 @@ fn circle(centre: Point, radius: f32, fill: Color, border: Color, border_width: 
         Size::new(radius * 2.0, radius * 2.0),
     );
     Shape::new(rect, radius, fill, border, border_width)
-}
-
-/// How a drag on a number control turns pointer movement into a new value:
-/// which way it reads, and how many screen pixels make the full range.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct ValueDrag {
-    /// True if movement along the screen's x axis counts. Otherwise y does.
-    horizontal: bool,
-    /// True if movement along either axis counts: right and up both raise.
-    both: bool,
-    /// Screen pixels for the full range.
-    throw: f32,
-}
-
-impl ValueDrag {
-    /// A knob: up raises, and the full range is 200 pixels at any zoom.
-    pub const KNOB: Self = Self {
-        horizontal: false,
-        both: false,
-        throw: MIN_THROW,
-    };
-
-    /// A fader: along its track. The full range is the track on screen, and
-    /// at least 200 pixels, so a short fader is never coarse (panel-widgets.md,
-    /// Fader).
-    pub fn fader(rect: Rect, vertical: bool, zoom: f32, style: &Style) -> Self {
-        let track = fader_track(rect, vertical, style);
-        let length = if vertical { track.height } else { track.width };
-        Self {
-            horizontal: !vertical,
-            both: false,
-            throw: (length * zoom).max(MIN_THROW),
-        }
-    }
-
-    /// A range: along its track, like a fader.
-    pub fn range(rect: Rect, vertical: bool, zoom: f32, style: &Style) -> Self {
-        Self::fader(rect, vertical, zoom, style)
-    }
-
-    /// A bar on one axis of an XY pad: along that axis, over the pad's throw.
-    pub fn xy_axis(area: Rect, part: ControlPart, zoom: f32) -> Self {
-        Self {
-            horizontal: part != ControlPart::Second,
-            both: false,
-            throw: xy_throw(area, zoom),
-        }
-    }
-
-    /// A number: up or right raises. A whole number takes `200 / steps` pixels per
-    /// value, and at least 4, so a small range feels like a knob and a large
-    /// range never skips a value (panel-widgets.md, Number).
-    pub fn number(steps: u32) -> Self {
-        let steps = steps as f32;
-        Self {
-            horizontal: false,
-            both: true,
-            throw: (steps * (MIN_THROW / steps.max(1.0)).max(MIN_PIXELS_PER_STEP)).max(MIN_THROW),
-        }
-    }
-
-    /// Where a screen point lies along the drag, growing as the value does.
-    pub fn along(&self, screen: Point) -> f32 {
-        if self.both {
-            screen.x - screen.y
-        } else if self.horizontal {
-            screen.x
-        } else {
-            -screen.y
-        }
-    }
-
-    /// A new position after the pointer moved `moved` pixels along the drag.
-    /// Shift is 10 times finer.
-    pub fn moved(&self, position: f32, moved: f32, fine: bool) -> f32 {
-        (position + self.delta(moved, fine)).clamp(0.0, 1.0)
-    }
-
-    /// How far `moved` pixels go, as a share of the full range. Not clamped:
-    /// a change that is not one value's position can be as large as the move.
-    pub fn delta(&self, moved: f32, fine: bool) -> f32 {
-        let scale = if fine { 0.1 } else { 1.0 };
-        moved / self.throw * scale
-    }
-
-    /// Whether this drag goes left and right. Otherwise it goes up and down.
-    pub fn is_horizontal(&self) -> bool {
-        self.horizontal
-    }
 }
 
 /// What one arrow key press adds to a continuous control, as a share of its

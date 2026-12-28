@@ -541,6 +541,7 @@ fn a_level_history_needs_an_output_and_a_real_condition() {
                 param: "view",
                 choices: &[1],
                 or: Some((param, choices)),
+                above_min: false,
             }),
             ..Widget::level_history(0, 0, "out")
         }
@@ -1029,7 +1030,6 @@ fn the_registry_refuses_each_bad_phase_ring() {
                 form: crate::RingForm::One {
                     output,
                     words: "Cycle phase",
-                    from_transport: false,
                     follows: None,
                 },
             },
@@ -1511,6 +1511,7 @@ static BANDED: FaceSpec = FaceSpec {
         place: "place",
         band: 3,
         level: None,
+        target: None,
     }),
 };
 
@@ -1664,6 +1665,7 @@ mod band_reads;
 mod blend_faces;
 mod cases;
 mod circle_faces;
+mod copies;
 mod field_faces;
 mod line_faces;
 mod motion;
@@ -1675,3 +1677,4 @@ mod stand;
 mod step_faces;
 mod sweep_faces;
 mod taps_faces;
+mod trace_faces;

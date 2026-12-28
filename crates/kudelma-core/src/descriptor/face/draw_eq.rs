@@ -67,7 +67,7 @@ impl PartialEq for FaceDraw {
                     && an.map(|t| (t.beats, t.hardness)) == bn.map(|t| (t.beats, t.hardness))
             }
             (Self::Rows(a), Self::Rows(b)) => a == b,
-            (Self::Contour(a), Self::Contour(b)) => a.parts == b.parts && a.place == b.place,
+            (Self::Contour(a), Self::Contour(b)) => a.parts == b.parts && a.place == b.place && a.target == b.target,
             (Self::Bar(a), Self::Bar(b)) => a == b,
             (Self::Lamps(a), Self::Lamps(b)) => a == b,
             (Self::Fork(a), Self::Fork(b)) => a == b,
@@ -75,6 +75,7 @@ impl PartialEq for FaceDraw {
             (Self::Voices(a), Self::Voices(b)) => a.words == b.words,
             (Self::Parts(a), Self::Parts(b)) => a.words == b.words && a.first == b.first,
             (Self::Fan(a), Self::Fan(b)) => a.amount == b.amount,
+            (Self::Copies, Self::Copies) => true,
             (Self::Transfer(a), Self::Transfer(b)) => {
                 a.range == b.range && a.form.reads() == b.form.reads() && a.band == b.band
             }
@@ -99,6 +100,7 @@ impl PartialEq for FaceDraw {
             }
             (Self::Slice(a), Self::Slice(b)) => a == b,
             (Self::Stems(a), Self::Stems(b)) => a == b,
+            (Self::Lane(a), Self::Lane(b)) => a == b,
             (Self::Phrase(a), Self::Phrase(b)) => a == b,
             // Every variant named, so a new one fails to build here until
             // it says how it compares.
@@ -120,10 +122,12 @@ impl PartialEq for FaceDraw {
                 | Self::Voices(_)
                 | Self::Parts(_)
                 | Self::Fan(_)
+                | Self::Copies
                 | Self::Transfer(_)
                 | Self::Waveform(_)
                 | Self::Slice(_)
                 | Self::Stems(_)
+                | Self::Lane(_)
                 | Self::TimeTrace(_)
                 | Self::Split(_)
                 | Self::Slopes(_)

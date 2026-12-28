@@ -190,7 +190,7 @@ pub struct Alerts {
     /// Temporary keyboard help. A warning or a later message takes precedence.
     pub(crate) canvas_hint: Option<CanvasHint>,
     /// The words of [`CanvasHint::HeldNote`].
-    pub(crate) held_note: String,
+    held_note: String,
     /// What a drag with the held shortcut key would do, such as "Drag to
     /// the panel to expose Cutoff". It shows over the line while it is
     /// set, never over a warning, and is not spoken (panels.md, Expose by
@@ -354,6 +354,26 @@ impl Alerts {
             self.status.clear();
             self.severity = Severity::Normal;
         }
+    }
+
+    /// The words of the hint that the keys hold a note.
+    pub(crate) fn held_note(&self) -> &str {
+        &self.held_note
+    }
+
+    /// Sets those words, or none. Old ones leave the line.
+    pub(crate) fn set_held_note(&mut self, words: String) {
+        if self.held_note != words {
+            if self.status == self.held_note {
+                self.status.clear();
+            }
+            self.held_note = words;
+        }
+    }
+
+    /// True while the line says that the keys hold a note.
+    pub(crate) fn says_held_note(&self) -> bool {
+        self.status() == self.held_note
     }
 
     /// Replaces the status line with info.

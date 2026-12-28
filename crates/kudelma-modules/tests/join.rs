@@ -26,17 +26,6 @@ const NO_MAIN_OUTPUT: &[(&ModuleDescriptor, &str)] = &[
     (&voice::SPLIT, "each output is one voice"),
 ];
 
-/// The parts of a note that a module has a port for and does not mark, each
-/// with the reason.
-const NO_NOTE: &[(&ModuleDescriptor, &[&str], &str)] = &[
-    (&note::ARPEGGIATOR, &["pressure", "timbre"], "it always sends 0 there"),
-    (
-        &note::CHORD_SEQUENCER,
-        &["pressure", "timbre"],
-        "it always sends 0 there",
-    ),
-];
-
 /// The cables from one module to another, as pairs of port names, with a
 /// cable already in each input of `taken`.
 fn cables(from: &ModuleDescriptor, to: &ModuleDescriptor, taken: &[&str]) -> Vec<(&'static str, &'static str)> {
@@ -97,8 +86,7 @@ fn every_module_with_several_sounds_says_which_is_the_main_one() {
 }
 
 /// Every module with a pitch and a gate on one side marks both as a note's,
-/// and a velocity, a pressure, or a timbre there too, or is listed with the
-/// reason. So a new module that takes or sends notes is not forgotten.
+/// and a velocity, a pressure, or a timbre there too. So a new module that takes or sends notes is not forgotten.
 #[test]
 fn every_module_with_a_note_says_so() {
     let registry = kudelma_modules::registry();
@@ -126,26 +114,16 @@ fn every_module_with_a_note_says_so() {
             }
         }
     }
-    let listed: BTreeSet<(&str, &str)> = NO_NOTE
-        .iter()
-        .flat_map(|(module, names, _)| names.iter().map(|name| (module.id, *name)))
-        .collect();
-    let forgotten: Vec<_> = unmarked.difference(&listed).collect();
-    assert!(
-        forgotten.is_empty(),
-        "mark these, or list them with a reason: {forgotten:?}"
-    );
-    let stale: Vec<_> = listed.difference(&unmarked).collect();
-    assert!(stale.is_empty(), "take these off the list: {stale:?}");
+    assert!(unmarked.is_empty(), "mark these: {unmarked:?}");
 }
 
 /// The note chain of the acceptance criteria, and the parts an Envelope and
-/// an Oscillator take. Pressure and Timbre, which the Chord Sequencer and
-/// the Arpeggiator always send as 0, are never joined.
+/// an Oscillator take. The Chord Sequencer has no Velocity to join, and
+/// neither it nor the Arpeggiator has Pressure or Timbre.
 #[test]
 fn notes_join_the_parts_both_modules_use() {
     let three = [("pitch", "pitch"), ("gate", "gate"), ("velocity", "velocity")];
-    assert_eq!(cables(&note::CHORD_SEQUENCER, &note::ARPEGGIATOR, &[]), three);
+    assert_eq!(cables(&note::CHORD_SEQUENCER, &note::ARPEGGIATOR, &[]), three[..2]);
     assert_eq!(cables(&note::ARPEGGIATOR, &voice::ASSIGN, &[]), three);
     assert_eq!(cables(&voice::ASSIGN, &voice::ASSIGN, &[]).len(), 5);
     assert_eq!(cables(&midi::NOTE_IN, &note::HOLD, &[]).len(), 5);

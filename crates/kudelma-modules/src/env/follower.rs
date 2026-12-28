@@ -2,6 +2,8 @@
 //! signal. Spec: `docs/design/modulation-sources.md`, Envelope follower. The
 //! algorithm is [`kudelma_dsp::dynamics::follower`].
 
+mod face;
+
 use crate::cached::Cached;
 use crate::mix::stereo_port;
 use kudelma_core::signal::pitch;
@@ -157,29 +159,23 @@ pub static ENVELOPE_FOLLOWER: ModuleDescriptor = ModuleDescriptor {
 .signed(),
     ],
     role: ModuleRole::Dsp(|config| Box::new(EnvelopeFollower::new(config))),
-    panel: Panel::new(21, 6, &[
-            Widget::select(0, 0, "filter").wide(9),
-            Widget::two_way(9, 0, "detect").wide(9),
-            // The knobs stand under the lists that go with them: the filter's
-            // cutoff, the gain, and the attack under Filter, the release and
-            // the threshold under Detect.
-            Widget::knob(0, 3, "cutoff"),
-            Widget::knob(3, 3, "gain"),
-            Widget::knob(6, 3, "attack"),
-            Widget::knob(10, 3, "release"),
-            Widget::knob(14, 3, "threshold").captioned("Thresh"),
-            Widget::light(0, 0, "gate").beside("gate"),
-
-            // The meter at the end, beside the controls that set what it
-            // shows (panels.md, Panel layout, rule 4). It meters `out`, so
-            // it reads the level in dB from the bottom, as an output meter.
-            Widget::meter(18, 0, "out").captioned("Level"),
+    panel: Panel::new(15, 12, &[
+            Widget::face(0, 0, 15, 6, &face::FACE),
+            Widget::select(0, 6, "filter").wide(8),
+            Widget::two_way(8, 6, "detect").wide(7),
+            // The filter's cutoff under Filter, and the others in the order
+            // the sound meets them.
+            Widget::knob(0, 9, "cutoff"),
+            Widget::knob(3, 9, "gain"),
+            Widget::knob(6, 9, "attack"),
+            Widget::knob(9, 9, "release"),
+            Widget::knob(12, 9, "threshold").captioned("Thresh"),
         ])
     .spoken(spoken_line),
     displays: &[DisplaySpec {
         name: "gate",
         label: "Gate",
-        description: "Lit while the level is above the threshold.",
+        description: "High while the level is above the threshold.",
         // A short hit can open and close the gate inside one block, so the
         // gate kind latches it.
         kind: DisplayKind::Gate,

@@ -10,14 +10,14 @@ use kudelma_ui_core::{Key, Modifiers, Point};
 use std::time::Duration;
 
 /// Presses and lets go of a key.
-fn tap(ui: &mut Ui, key: Key, modifiers: Modifiers) {
+pub(super) fn tap(ui: &mut Ui, key: Key, modifiers: Modifiers) {
     let _ = ui.tap(key, modifiers);
     let _ = ui.hold(Modifiers::NONE);
     let _ = ui.redraw();
 }
 
 /// Goes from the notes to `field` with Tab.
-fn go_to(ui: &mut Ui, field: Field) {
+pub(super) fn go_to(ui: &mut Ui, field: Field) {
     for _ in 0..8 {
         if ui.app().focus.as_ref() == Some(&field.id()) {
             return;
@@ -278,4 +278,51 @@ fn the_row_says_how_many_notes_are_selected() {
     ui.send(crate::Message::Dock(crate::dock::Message::Notes(both)));
     let _ = ui.redraw();
     assert!(says(&mut ui));
+}
+
+/// A note can start past the longest loop, as a drag or a key can put it there,
+/// and a key on its field then goes on from that place.
+#[test]
+fn a_start_past_the_longest_loop_can_be_typed() {
+    let mut ui = opened(vec![note(0.0, 0.0, 1.0)]);
+    type_in(&mut ui, Field::Start, "65.3.1");
+    type_in(&mut ui, Field::Length, "300");
+    assert_eq!(phrase(&ui), [(0.0, 258.0, 300.0)]);
+    ui.focus(&crate::dock::editor_id());
+    type_in(&mut ui, Field::Start, "99999.1.1");
+    assert_eq!(phrase(&ui), [(0.0, 258.0, 300.0)], "far past any loop");
+    tap(&mut ui, Key::Escape, Modifiers::NONE);
+    go_to(&mut ui, Field::Start);
+    tap(&mut ui, Key::Down, Modifiers::NONE);
+    assert_eq!(phrase(&ui), [(0.0, 257.0, 300.0)], "one step back from it");
+    tap(&mut ui, Key::Up, Modifiers::NONE);
+    tap(&mut ui, Key::Up, Modifiers::NONE);
+    assert_eq!(phrase(&ui), [(0.0, 259.0, 300.0)], "and on past where it was");
+    go_to(&mut ui, Field::Length);
+    tap(&mut ui, Key::Up, Modifiers::NONE);
+    assert_eq!(phrase(&ui), [(0.0, 259.0, 301.0)]);
+}
+
+/// Every way to change a note stops at one latest place, but a note that a patch
+/// has later still stays there.
+#[test]
+fn a_drag_and_a_field_have_one_latest_place() {
+    use crate::dock::notes::edits::{LATEST, after, drawn, moved, resized};
+    let all = [0].into();
+    let near = [note(0.0, LATEST - 1.0, 1.0)];
+    assert_eq!(moved(&near, &all, 5.0, 0.0)[0].start, LATEST);
+    assert_eq!(resized(&near, &all, 2.0 * LATEST)[0].length, LATEST);
+    assert_eq!(drawn(0.0, 2.0 * LATEST, 1.0).start, LATEST);
+    assert_eq!(after(Some(&note(0.0, LATEST, 4.0)), 0.0, 1.0).start, LATEST);
+    let far = [note(0.0, 2.0 * LATEST, 1.0)];
+    assert_eq!(moved(&far, &all, 5.0, 0.0), far);
+    assert_eq!(moved(&far, &all, -5.0, 0.0)[0].start, 2.0 * LATEST - 5.0);
+
+    let mut ui = opened(near.to_vec());
+    type_in(&mut ui, Field::Start, "2501.1.1");
+    assert_eq!(phrase(&ui)[0].1, LATEST);
+    ui.focus(&crate::dock::editor_id());
+    go_to(&mut ui, Field::Start);
+    tap(&mut ui, Key::Up, Modifiers::NONE);
+    assert_eq!(phrase(&ui)[0].1, LATEST);
 }

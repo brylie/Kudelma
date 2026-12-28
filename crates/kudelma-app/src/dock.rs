@@ -158,6 +158,34 @@ pub(crate) enum Message {
     EditPhrase(usize),
 }
 
+impl Message {
+    /// From a number field that is typed in.
+    pub(crate) fn is_typing(&self) -> bool {
+        use notes::Message as M;
+        matches!(self, Self::Notes(M::Open(..) | M::Type(..) | M::Enter))
+    }
+
+    /// Ends or gives back a drag, or the step of a key: a question that opens in
+    /// the middle of one must not leave it half done.
+    pub(crate) fn ends_a_gesture(&self) -> bool {
+        use notes::Message as M;
+        match self {
+            Self::Height(_) | Self::HeightSet => true,
+            Self::Notes(message) => matches!(
+                message,
+                M::Cancel
+                    | M::Boxed(_)
+                    | M::Release
+                    | M::Bars { first: false, .. }
+                    | M::BarsDone
+                    | M::SlideDone
+                    | M::KeyUp
+            ),
+            _ => false,
+        }
+    }
+}
+
 /// What the dock shows of the open patch.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct Dock {
@@ -188,6 +216,10 @@ impl Dock {
         dock
     }
 }
+
+/// The keys that a part of the title bar leaves to the dock: Left and Right go
+/// along it, and Enter with Ctrl closes the dock.
+pub(super) const TITLE_KEYS: [Key; 3] = [Key::Left, Key::Right, Key::Enter];
 
 /// What the dock's panel is built from.
 #[derive(Debug, Clone, PartialEq)]
@@ -406,12 +438,18 @@ impl App {
         }
     }
 
-    /// Left and Right move along the title bar. Up and Down pick the first and the
-    /// second choice of a two-way box.
+    /// Ctrl+Enter (Cmd+Return on a Mac) closes the dock from any part of it, as
+    /// it opened it. Left and Right move along the title bar. Up and Down pick
+    /// the first and the second choice of a two-way box.
     pub(crate) fn dock_panel_key(&self, id: &UiId, key: &KeyEvent) -> Option<AppMessage> {
         let KeyEvent::Pressed { key, modifiers, .. } = key else {
             return None;
         };
+        // The editor itself does this in its [`Host`], as a drag there keeps
+        // every key.
+        if *key == Key::Enter && modifiers.shortcut() && id.is_under(&dock_id()) {
+            return Some(AppMessage::Dock(Message::Close));
+        }
         let back = match key {
             Key::Left => true,
             Key::Right => false,
@@ -451,7 +489,10 @@ impl App {
                     self.show_in_dock(module);
                 }
             }
-            Message::Close => self.close_dock(true),
+            Message::Close => {
+                self.settle_draft();
+                self.close_dock(true);
+            }
             Message::Leave => self.leave_dock(),
             Message::Height(height) => {
                 let (least, most) = self.dock_range();
@@ -632,6 +673,7 @@ fn build(model: &Model) -> Element {
         .height(Length::Fixed(dock.edge))
         .key("edge")
         .focusable()
+        .takes_first([Key::Enter])
         .access(
             Access::new(Role::Slider, "Height of the dock")
                 .value(Value::Number {
@@ -646,7 +688,7 @@ fn build(model: &Model) -> Element {
     let list = |name: &str, options: Vec<String>, chosen: Option<usize>, key: &'static str, width: f32| {
         Element::select(Select::new(name, options, chosen, style::select()))
             .key(key)
-            .takes_first([Key::Left, Key::Right])
+            .takes_first(TITLE_KEYS)
             .width(Length::Fixed(width))
     };
     let role = style::Role::Secondary;
@@ -656,7 +698,7 @@ fn build(model: &Model) -> Element {
         .looks(role.looks())
         .key("close")
         .focusable()
-        .takes_first([Key::Left, Key::Right])
+        .takes_first(TITLE_KEYS)
         .access(Access::new(Role::Button, "Close").action(Action::Click));
     let snaps = notes::Snap::ALL.iter().map(|snap| snap.label().to_string()).collect();
     let title = Element::row([
@@ -672,17 +714,17 @@ fn build(model: &Model) -> Element {
         Element::text("Rows", style::CONTROL_TEXT).colour(style::TEXT_DIM),
         crate::two_way::two_way("Rows", ["All", "Scale"], model.only_scale, dock.rows)
             .key("rows")
-            .takes_first([Key::Left, Key::Right, Key::Up, Key::Down]),
+            .takes_first([Key::Left, Key::Right, Key::Up, Key::Down, Key::Enter]),
         Element::text("Below", style::CONTROL_TEXT).colour(style::TEXT_DIM),
         crate::two_way::two_way("Below", Below::NAMES, model.shows == Below::Chance, dock.two_way)
             .key("below")
-            .takes_first([Key::Left, Key::Right, Key::Up, Key::Down]),
+            .takes_first([Key::Left, Key::Right, Key::Up, Key::Down, Key::Enter]),
         crate::switch::switch(style::SWITCH_LOOK, "Hear", "Hear", model.hear)
             .key("hear")
-            .takes_first([Key::Left, Key::Right]),
+            .takes_first(TITLE_KEYS),
         crate::switch::switch(style::SWITCH_LOOK, "Follow", "Follow", model.follow)
             .key("follow")
-            .takes_first([Key::Left, Key::Right]),
+            .takes_first(TITLE_KEYS),
         Element::space(Length::FILL, Length::Shrink),
         close,
     ])

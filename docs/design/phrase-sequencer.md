@@ -34,7 +34,7 @@ A module that holds up to eight note phrases, A to H, and plays one at a time. T
 | Parameters | `phrases`: how many there are, 1 to 8, default 1. `length_a` to `length_h`: 1 to 64 whole bars, default 2. `change_at`: Loop end (default), Bar, Beat, Now. `keep_place`: off (default), on. `stop_after`: Never (default), Rounds, Bars. `stop_count`: 1 to 256, default 4, shown for Rounds and Bars. `voices`: 1 to 16, default 8. In the inspector: `mode`, which at 1 voice is Legato (default) or Retrigger ([polyphony](polyphony.md#allocation), rule 20) and with more is always Oldest, and `seed`. `by_hand`, a press on the tile: 1 to 8 for a letter, 9 for previous, 10 for next, and 11 to 18 for a phrase that is taken out. It is a [transient parameter](transient-params.md), so it is not saved. A press counts also when it is over before one buffer |
 | Data | One clip of notes for each phrase, A to H |
 
-With more notes than voices, the oldest gives way. *Why no Quietest:* it needs the loudness of each voice on an input of its own, and the tile has seven inputs already.
+With more notes than voices, the oldest gives way. *Why no Quietest:* it needs an input of its own for that one mode ([polyphony](polyphony.md#allocation), rule 20).
 
 The notes are in the clips. The lengths are parameters, one for each phrase. *Why:* a clip has no length of its own ([module data](module-data.md#notes)), and phrases of different lengths are a main use.
 

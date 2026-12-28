@@ -330,3 +330,86 @@ fn one_voice_returns_to_the_held_note_at_its_own_velocity() {
     assert_eq!(render.voice_output(output!(ASSIGN, "pitch"), 0, 0)[600], 0.1);
     assert_eq!(render.voice_output(output!(ASSIGN, "velocity"), 0, 0)[600], 0.3);
 }
+
+/// A source with no Quietest of its own gets it from a Voice Assigner after
+/// it, as its help page says. Three notes play into two voices, the second
+/// the softest, and the envelopes go back to Level: Quietest takes the second
+/// note's voice, and Oldest the first's. Audio Out adds the two pitches.
+#[test]
+fn a_voice_assigner_after_a_source_takes_the_quietest_voice() {
+    use kudelma_core::{EngineConfig, MidiEvent, ModuleDescriptor, OutputSafety, create_engine};
+    use kudelma_modules::{env, io, level, midi, note, ui};
+    const NOTES: [(u8, f32); 3] = [(0, 1.0), (4, 0.2), (7, 0.8)];
+    let sum = |source: &'static ModuleDescriptor, mode: f32| {
+        let mut parts = create_engine(
+            kudelma_modules::registry(),
+            EngineConfig {
+                output_safety: OutputSafety::Off,
+                ..EngineConfig::default()
+            },
+        );
+        let c = &mut parts.controller;
+        let out_of = |module: &'static ModuleDescriptor, name: &str| {
+            module.output_keys().find(|key| key.name() == name).unwrap()
+        };
+        let from = c.add_module(source).unwrap();
+        let voices = source.param_keys().find(|key| key.name() == "voices").unwrap();
+        c.set(from, voices, 8.0).unwrap();
+        if source.id == note::REPEAT.id {
+            // The first copy comes after the last note.
+            c.set(from, param!(note::REPEAT, "time"), 1.0).unwrap();
+        }
+        if source.id != ui::KEYBOARD.id {
+            let keys = c.add_module(&midi::NOTE_IN).unwrap();
+            c.set(keys, param!(midi::NOTE_IN, "voices"), 8.0).unwrap();
+            for name in ["pitch", "gate", "velocity"] {
+                let input = source.input_keys().find(|key| key.name() == name).unwrap();
+                c.connect_ports(keys, out_of(&midi::NOTE_IN, name), from, input)
+                    .unwrap();
+            }
+        }
+        let assign = c.add_module(&ASSIGN).unwrap();
+        c.set(assign, param!(ASSIGN, "voices"), 2.0).unwrap();
+        c.set(assign, param!(ASSIGN, "mode"), mode).unwrap();
+        for name in ["pitch", "gate", "velocity"] {
+            let input = ASSIGN.input_keys().find(|key| key.name() == name).unwrap();
+            c.connect_ports(from, out_of(source, name), assign, input).unwrap();
+        }
+        let envelope = c.add_module(&env::ENVELOPE).unwrap();
+        let loudness = c.add_module(&level::AMP).unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        let (envelope_out, loudness_out) = (output!(env::ENVELOPE, "out"), output!(level::AMP, "out"));
+        c.connect_ports(assign, output!(ASSIGN, "gate"), envelope, input!(env::ENVELOPE, "gate"))
+            .unwrap();
+        c.connect_ports(envelope, envelope_out, loudness, input!(level::AMP, "level"))
+            .unwrap();
+        c.connect_ports(assign, output!(ASSIGN, "velocity"), loudness, input!(level::AMP, "in"))
+            .unwrap();
+        c.connect_ports(loudness, loudness_out, assign, input!(ASSIGN, "level"))
+            .unwrap();
+        c.connect_ports(assign, output!(ASSIGN, "pitch"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
+        c.set_running(true).unwrap();
+        c.commit().unwrap();
+        let (mut left, mut right) = ([0.0; 4_800], [0.0; 4_800]);
+        parts.engine.process(&mut left, &mut right);
+        for (key, velocity) in NOTES {
+            if source.id == ui::KEYBOARD.id {
+                let c = &mut parts.controller;
+                c.set(from, param!(ui::KEYBOARD, "velocity"), velocity).unwrap();
+                let hold = format!("key{}", key + 1);
+                let hold = source.param_keys().find(|key| key.name() == hold).unwrap();
+                c.set(from, hold, 1.0).unwrap();
+            } else {
+                let velocity = (velocity * 127.0) as u8;
+                parts.midi.send(MidiEvent::note_on(0, 0, 60 + key, velocity));
+            }
+            parts.engine.process(&mut left, &mut right);
+        }
+        (left[4_799] * 120.0).round() as i32
+    };
+    for source in [&ui::KEYBOARD, &note::HOLD, &note::STRUM, &note::REPEAT] {
+        assert_eq!(sum(source, 1.0), 7, "{}: the first and the third", source.id);
+        assert_eq!(sum(source, 0.0), 11, "{}: the second and the third", source.id);
+    }
+}

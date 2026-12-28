@@ -61,21 +61,39 @@ pub(super) static OSCILLATOR_FACE: FaceSpec = FaceSpec {
         note: None,
         place: None,
         said: &["width"],
+        copies: Some(("unison", &["detune", "drift", "drift_speed"])),
         capture: None,
         stack: None,
     }),
 };
 
+/// The strip of the copies that Unison plays (module-faces.md, The copies
+/// strip).
+static COPIES_STRIP: FaceSpec = FaceSpec {
+    kind: FaceKind::Copies,
+    handles: &[],
+    reads: &[],
+    mode: None,
+    draws: FaceDraw::Copies,
+};
+
 /// The Oscillator's panel: its face across the tile, 4 units high with the
-/// notes row, then Shape as wide as the face, then Tune, Octave, and Width.
-/// Width shows only on Pulse. Shape has its row alone, so it does not move
-/// under the pointer that picks the wave (oscillators.md, The Oscillator).
-pub(super) static OSCILLATOR_WIDGETS: [Widget; 5] = [
+/// notes row, then Shape and Unison, then Tune, Octave, and Width. Width shows
+/// only on Pulse. Shape and Unison have their row alone, so neither moves
+/// under the pointer (oscillators.md, The Oscillator). The copies, Detune,
+/// Drift, and Drift speed stand at the bottom, and are there while Unison is above 1 or
+/// something is assigned to it, so nothing above them ever moves.
+pub(super) static OSCILLATOR_WIDGETS: [Widget; 10] = [
     Widget::face(0, 0, 11, 4, &OSCILLATOR_FACE),
-    Widget::select(0, 4, "shape").wide(11),
+    Widget::select(0, 4, "shape").wide(7),
+    Widget::number(7, 4, "unison").wide(4),
     Widget::knob(8, 7, "width"),
     Widget::knob(0, 7, "tune"),
     Widget::number(3, 7, "octave").wide(4),
+    Widget::face(0, 10, 11, 2, &COPIES_STRIP).shown_above_min("unison"),
+    Widget::knob(0, 12, "detune"),
+    Widget::knob(4, 12, "drift"),
+    Widget::knob(8, 12, "drift_speed"),
 ];
 
 /// The parameter `index` of the Oscillator at `params`, or its default.

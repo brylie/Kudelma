@@ -7,7 +7,7 @@
 
 use super::voices::{Playing, Shown, Voices};
 use crate::rand::{Streams, seed_from, seed_param};
-use crate::voice::{OLDEST, VOICE_OUTPUTS, allocator_mode, mode_param, voices_param};
+use crate::voice::{OLDEST, VOICE_OUTPUTS, allocator_mode_of_three, mode_param_of_three, voices_param};
 use kudelma_core::signal::{EdgeDetector, trigger};
 use kudelma_core::{
     BlockFlag, Channels, DataDefault, DataKind, DataSlotSpec, DisplayKind, DisplayRange, DisplaySpec, FaceDraw,
@@ -122,7 +122,7 @@ pub static NOTE_CYCLE: ModuleDescriptor = ModuleDescriptor {
         .unplugged("phase", &[OWN_PHASE, OWN_PHASE], &["reset"])
         .cable_does("moves through the phrase"),
         voices_param(8.0),
-        mode_param(OLDEST),
+        mode_param_of_three(OLDEST),
         seed_param("Picks which notes with a chance below 100% play. The same seed plays the same way each time."),
     ],
     role: ModuleRole::Dsp(|config| Box::new(NoteCycle::new(config))),
@@ -244,7 +244,7 @@ impl NoteCycle {
 
     /// A Mode value as a choice.
     fn mode(value: f32) -> usize {
-        value.round().clamp(0.0, 3.0) as usize
+        value.round().clamp(0.0, 2.0) as usize
     }
 
     /// Starts the chances from `seed` again.
@@ -309,7 +309,7 @@ impl Module for NoteCycle {
             } else {
                 self.own.frame(&transport, frame, settings, gate, reset)
             };
-            let mode = allocator_mode(mode.map_or(frame, self.mode, Self::mode));
+            let mode = allocator_mode_of_three(mode.map_or(frame, self.mode, Self::mode));
             let playing = Playing {
                 clip,
                 length: settings.length,

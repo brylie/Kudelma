@@ -559,3 +559,53 @@ fn the_mark_over_the_picture_opens_the_edited_phrase() {
     let _ = ui.redraw();
     assert_eq!((ui.app().session.dock.shown, letters(&ui).edited), (Some(1), 1));
 }
+
+/// Presses `key` with no other key held.
+fn tap(ui: &mut Ui, key: kudelma_ui_core::Key) {
+    let _ = ui.tap(key, kudelma_ui_core::Modifiers::NONE);
+    let _ = ui.redraw();
+}
+
+/// The velocity of the first note of phrase `at` of module 1, in percent.
+fn velocity(ui: &Ui, at: usize) -> i32 {
+    let (_, node, draw) = ui.app().phrases_of(1).unwrap();
+    let clip = phrase::clip(&draw, node, at).unwrap();
+    (clip.notes()[0].velocity * 100.0).round() as i32
+}
+
+/// A value that is being typed is set on the phrase it was typed on, when another
+/// one is edited.
+#[test]
+fn a_typed_value_stays_with_its_phrase() {
+    use kudelma_ui_core::Key;
+    let mut ui = with_phrases(2);
+    ask(&mut ui, Message::Edit(1, 0));
+    ui.focus(&editor_id());
+    tap(&mut ui, Key::Right);
+    ui.focus(&crate::dock::notes::fields::Field::Velocity.id());
+    tap(&mut ui, Key::Enter);
+    let _ = ui.typewrite("20");
+    assert_eq!([velocity(&ui, 0), velocity(&ui, 1)], [70, 70], "typing still");
+    ui.app_mut().edit_phrase(1, 1);
+    assert_eq!([velocity(&ui, 0), velocity(&ui, 1)], [20, 70]);
+}
+
+/// An undo that takes the edited phrase away leaves no note selected in the one
+/// that is edited then, though it has the same notes. So Delete removes none.
+#[test]
+fn an_undo_to_another_phrase_selects_nothing() {
+    use kudelma_ui_core::Key;
+    let mut ui = with_phrases(2);
+    ask(&mut ui, Message::Edit(1, 1));
+    press(&mut ui, LetterPart::Add);
+    ui.focus(&editor_id());
+    tap(&mut ui, Key::Right);
+    tap(&mut ui, Key::Delete);
+    assert_eq!(phrases(&ui, 1)[2].0, None, "the note was selected");
+    undo(&mut ui);
+    tap(&mut ui, Key::Right);
+    undo(&mut ui);
+    assert_eq!((phrases(&ui, 1).len(), letters(&ui).edited), (2, 1));
+    tap(&mut ui, Key::Delete);
+    assert_eq!(phrases(&ui, 1), [(Some(0), 1), (Some(1), 2)]);
+}

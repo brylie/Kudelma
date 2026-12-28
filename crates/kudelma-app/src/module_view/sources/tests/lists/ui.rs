@@ -18,7 +18,5 @@ pub(super) const STEADY: &[(OutputKey, &str)] = &[
 /// The ui set's part of [`super::QUIET`].
 pub(super) const QUIET: &[(OutputKey, &str)] = &[
     (output!(ui::KEYBOARD, "gate"), "nobody presses a key"),
-    (output!(ui::KEYBOARD, "pressure"), "the keys send no pressure"),
-    (output!(ui::KEYBOARD, "timbre"), "the keys send no timbre"),
     (output!(ui::KEYBOARD, "velocity"), "nobody presses a key"),
 ];

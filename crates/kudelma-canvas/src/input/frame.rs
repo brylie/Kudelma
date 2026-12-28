@@ -145,7 +145,9 @@ impl CanvasInput {
         // The overlay is built every frame.
         built += overlay.glows.len()
             + overlay.edges.len()
+            + overlay.lit.len()
             + overlay.cables.len()
+            + overlay.line_ends.len()
             + overlay.arcs.len()
             + overlay.shapes.len();
         cache.built.set(u32::try_from(built).unwrap_or(u32::MAX));

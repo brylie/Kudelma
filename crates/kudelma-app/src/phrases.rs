@@ -115,6 +115,10 @@ impl App {
     /// Edits phrase `at` of `module` from now on: its Length is on the tile, and
     /// its notes are in the editor. Only a hand does this.
     pub(crate) fn edit_phrase(&mut self, module: u32, at: usize) {
+        // A value that is being typed is for the phrase it was typed on.
+        if self.session.dock.shown == Some(module) {
+            self.settle_draft();
+        }
         let before = self.edited_phrase(module);
         self.session.dock.edited.insert(module, at);
         if self.edited_phrase(module) != before && self.session.dock.shown == Some(module) {

@@ -95,11 +95,13 @@ pub use face::chord_keys::{
 };
 pub use face::circle::CircleLive;
 pub use face::contour::{CONTOUR_DOTS, ContourLive, ContourPicture};
+pub use face::copies::{CopiesLive, CopyMark, MAX_COPY_MARKS};
 pub use face::fan::{FanPicture, LEVEL as FAN_LEVEL};
 pub use face::field::{FieldLive, FieldPicture};
 pub use face::fork::{FORK_AT, ForkPicture};
 pub use face::image::FaceImage;
 pub use face::lamps::{KEY_NAMES, LampPicture, LampsLive, MAX_LAMPS, cell_width as lamp_cell_width, is_sharp};
+pub use face::lane::{LaneLayout, LaneLive, LaneLook, LaneMark, LanePicture};
 pub use face::level_curve::{LevelCurvePicture, LevelsLive, MAX_LEVELS};
 pub use face::moving::{MovingLines, MovingPicture};
 pub use face::notes::{LEVELS, NoteMark, NotesPicture, StepMarks};
@@ -118,6 +120,7 @@ pub use face::sweep::SweepPicture;
 pub use face::taps::{
     BEFORE_AXIS, Decade, EchoKind, EchoNames, EchoPicture, EchoStem, EchoSweep, EchoTail, MAX_COPIES, TapsLive,
 };
+pub use face::time_trace::TimeTracePicture;
 pub use face::transfer::{TransferLive, TransferPicture};
 pub use face::voices::{MAX_VOICE_CELLS, VoiceMark, VoiceState, VoicesLive, VoicesPicture};
 pub use face::wave::{WaveMark, WavePicture, stack, stack::StackPicture};
@@ -141,9 +144,9 @@ pub use input::{
     CanvasFocusPolicy, CanvasInput, CanvasList, CanvasModel, CanvasPointer, CanvasTyped, CanvasView, ControlPart,
     CurveEdit, CurveNow, CurvePart, DEFAULT_ZOOM, Detail, DrawKey, EditEvent, EditGrab, EditGroupView, EditItem,
     EditKind, FocusedCell, FocusedCurve, FrameCache, GATE_HINT, GATE_KEYS_HINT, GRAB_HINT, GridEdit, GrownTile,
-    HINT_DELAY, KEYS_LEARN_HINT, LearnView, ListRequest, MapGraph, MapLine, MapLineKind, MapView, Moment, Opening,
-    POINT_GRAB_HINT, POINT_KEYS_HINT, POINT_PINNED_HINT, PanelEdit, PlayedNow, PlaysCurve, PointerDrag, READABLE_ZOOM,
-    REPEAT_GRAB_HINT, REPEAT_NOT_A_NUMBER, SEGMENT_FLAT_HINT, SEGMENT_GRAB_HINT, SEGMENT_KEYS_HINT,
+    HINT_DELAY, KEYS_LEARN_HINT, LearnView, ListRequest, MapGraph, MapLine, MapLineKind, MapPlaces, MapView, Moment,
+    Opening, POINT_GRAB_HINT, POINT_KEYS_HINT, POINT_PINNED_HINT, PanelEdit, PlayedNow, PlaysCurve, PointerDrag,
+    READABLE_ZOOM, REPEAT_GRAB_HINT, REPEAT_NOT_A_NUMBER, SEGMENT_FLAT_HINT, SEGMENT_GRAB_HINT, SEGMENT_KEYS_HINT,
     SEGMENT_SMOOTH_HINT, Steps, Still, StillDrag, TypedEdit, TypedRequest, VALUE_HINT, VALUE_KEYS_HINT, ZOOM_STEP,
     cell_field_text, cell_field_value, cell_value, cell_value_text, detail, grab_hint, grid_value_step, outline_dashes,
     panel_grip, panel_room,
@@ -151,6 +154,7 @@ pub use input::{
 pub use input::{CROSSING_GRAB_HINT, CROSSING_HINT, CROSSING_KEYS_HINT, CROSSING_LEARN_HINT};
 pub use input::{FarPlace, FarTile, FarTiles};
 pub use input::{JOIN_ZOOM, JoinChoice, JoinEvent, JoinOffer, JoinPair};
+pub use input::{ZoomKey, zoom_key};
 pub use reaction::Reaction;
 pub use record::{FrameRecord, RecordList};
 pub use scene::{

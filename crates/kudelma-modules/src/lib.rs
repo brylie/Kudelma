@@ -41,6 +41,7 @@ pub mod field;
 pub mod filter;
 pub mod fx;
 pub mod gate;
+mod history;
 pub mod io;
 mod joins;
 pub mod level;

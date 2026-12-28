@@ -17,7 +17,7 @@ use kudelma_core::{ModuleId, Note, Notes, PhraseState, SlotData, TimeSignature};
 use kudelma_ui::paint::TextPainter;
 use kudelma_ui::{CustomEvent, CustomNodes, Moment, Out, Used};
 use kudelma_ui_core::{Cursor, IdKey, Rect};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -73,10 +73,18 @@ pub(crate) struct View {
     /// Pitches whose rows stay while a drag or the keys move notes, in
     /// semitones: a row that went away under the pointer would move the rest.
     kept: Vec<f32>,
+    /// The notes that the places in this view are of. When the phrase has
+    /// others, [`View::follow`] finds the places again.
+    known: Option<Arc<Notes>>,
+    /// Which phrase of its module this is a view of, from 0. An undo can take the
+    /// edited one away, and the view then starts again on another.
+    of: usize,
     /// The selected notes, by their place in the phrase.
     pub(super) selected: BTreeSet<usize>,
     /// The note the keys are on.
     at: Option<usize>,
+    /// The two above as the last drag found them, for when it is given up.
+    before: (BTreeSet<usize>, Option<usize>),
     /// True while the arrow keys move the selected notes.
     pub(crate) held: bool,
     /// The keys are on the bars, and not on the notes.
@@ -101,8 +109,11 @@ impl Default for View {
             follow: true,
             only_scale: false,
             kept: Vec::new(),
+            known: None,
+            of: 0,
             selected: BTreeSet::new(),
             at: None,
+            before: (BTreeSet::new(), None),
             held: false,
             below: false,
             shows: Below::default(),
@@ -121,12 +132,54 @@ impl View {
         self.kept.clear();
     }
 
-    /// Forgets what is past the end of a phrase of `count` notes, as an undo
-    /// leaves it.
-    fn keep_to(&mut self, count: usize) {
-        self.selected.retain(|note| *note < count);
-        self.at = self.at.filter(|note| *note < count);
-        self.held &= self.at.is_some();
+    /// Shows `by` times as much time, and keeps the time `around` at its place.
+    fn zoom(&mut self, phrase: &Phrase, around: f32, by: f32) {
+        let span = (self.span * by).clamp(phrase.beat(), layout::latest(phrase).max(phrase.bar()));
+        let share = (around - self.from) / self.span;
+        self.from = (around - share * span).clamp(0.0, layout::latest(phrase));
+        self.span = span;
+        self.follow = false;
+    }
+
+    /// Keeps the selection, and the note the keys are on, on the same notes when
+    /// the phrase goes from `was` to `now`. Where one of them is gone it clears
+    /// both, so a key never changes a note that was not chosen, and returns
+    /// false.
+    fn follow(&mut self, was: &[Note], now: &[Note]) -> bool {
+        // An undo of a change to the selected notes leaves each at its place.
+        // This is for notes that are nowhere as they were.
+        let stays = |(at, (was, now)): (usize, (&Note, &Note))| {
+            was == now || self.selected.contains(&at) || (was.pitch, was.start) == (now.pitch, now.start)
+        };
+        let stay = was.len() == now.len() && was.iter().zip(now).enumerate().all(stays);
+        // A note that did not change keeps its place from another one like it.
+        let taken = |to: usize| was.len() == now.len() && was.get(to) == now.get(to);
+        let mut places = BTreeMap::new();
+        for at in self.selected.iter().copied().chain(self.at) {
+            if places.contains_key(&at) {
+                continue;
+            }
+            // Its own place is first, and no two go to one place.
+            let to = std::iter::once(at).chain(0..now.len()).find(|to| {
+                let same = now.get(*to).is_some_and(|note| was.get(at) == Some(note));
+                same && (*to == at || !taken(*to)) && !places.values().any(|place| place == to)
+            });
+            let Some(to) = to else {
+                if stay {
+                    return true;
+                }
+                self.selected.clear();
+                self.at = None;
+                self.held = false;
+                // The arrows go through the notes then, and set no velocity.
+                self.below = false;
+                return false;
+            };
+            places.insert(at, to);
+        }
+        self.selected = self.selected.iter().map(|at| places[at]).collect();
+        self.at = self.at.map(|at| places[&at]);
+        true
     }
 }
 
@@ -193,6 +246,8 @@ pub(crate) enum Message {
         /// The notes that are selected after it.
         select: BTreeSet<usize>,
     },
+    /// A press draws this note, as the first edit of its drag.
+    Draw(Note),
     /// The drag is over, and its notes stay.
     Release,
     /// The drag is given up, and the notes go back.
@@ -228,6 +283,12 @@ pub(crate) enum Message {
     Scroll(f32, f32),
     /// Show more or less time around a place, by this factor.
     Zoom(f32, f32),
+    /// A key shows less time, or more, around the note the keys are on. With no
+    /// note, around the middle of the view.
+    KeyZoom {
+        /// Less time.
+        closer: bool,
+    },
 }
 
 /// The phrase the editor shows, as it is now.
@@ -351,9 +412,18 @@ impl Editor for NoteEditor {
 
     fn focus(&mut self, app: &App, rest: &[IdKey], out: &mut Out<'_, crate::Message>) -> bool {
         let count = app.phrase().map_or(0, |phrase| phrase.notes().len());
-        let Some(note) = (0..count).find(|note| words::path(*note) == rest) else {
+        let of = |below: bool| (0..count).map(move |note| (note, below));
+        let path = |(note, below): &(usize, bool)| {
+            if *below {
+                words::bar_path(*note)
+            } else {
+                words::path(*note)
+            }
+        };
+        let Some((note, below)) = of(false).chain(of(true)).find(|part| path(part) == rest) else {
             return false;
         };
+        send(out, Message::Below(below));
         send(
             out,
             Message::Select {
@@ -493,6 +563,8 @@ impl App {
             follow,
             shows,
             only_scale,
+            known: self.phrase().map(|phrase| phrase.notes),
+            of: self.phrase().map_or(0, |phrase| phrase.at),
             ..View::default()
         };
         self.session.dock.notes = view;
@@ -527,7 +599,6 @@ impl App {
     pub(super) fn first_note(&mut self) {
         let Some(phrase) = self.phrase() else { return };
         let view = &mut self.session.dock.notes;
-        view.keep_to(phrase.notes().len());
         if view.at.is_none()
             && let Some(first) = edits::in_time(phrase.notes()).first()
         {
@@ -537,6 +608,44 @@ impl App {
             self.show_note();
             // The player went nowhere yet.
             self.session.dock.notes.follow = follow;
+        }
+    }
+
+    /// After an update: the places the editor holds go with their notes, however
+    /// the phrase changed: by an undo, a drag given up, or from outside.
+    pub(crate) fn follow_the_notes(&mut self) {
+        // A result, such as a refusal, keeps the line until the keys go on.
+        let hinted = self.alerts.canvas_hint.is_some() || self.alerts.says_held_note();
+        if !(self.notes_have_focus() && self.session.dock.notes.held) {
+            self.alerts.set_held_note(String::new());
+        }
+        let Some(phrase) = self.phrase() else { return };
+        if phrase.at != self.session.dock.notes.of {
+            self.leave_note_fields();
+            self.fit_notes();
+            if hinted && self.notes_have_focus() {
+                self.hint_at_the_pane();
+            }
+            return;
+        }
+        let view = &mut self.session.dock.notes;
+        let was = view.known.replace(phrase.notes.clone());
+        let all = was.is_none_or(|was| Arc::ptr_eq(&was, &phrase.notes) || view.follow(was.notes(), phrase.notes()));
+        if !all {
+            self.leave_note_fields();
+        }
+        if hinted && self.notes_have_focus() {
+            self.hint_at_the_pane();
+        }
+    }
+
+    /// Says what a key did. While the keys hold a note the line says that, and a
+    /// screen reader hears `words`.
+    fn say_in_notes(&mut self, words: String) {
+        if self.notes_hint() == CanvasHint::HeldNote {
+            self.alerts.announce_as(self.alerts.held_note().to_string(), words);
+        } else {
+            self.alerts.announce(words);
         }
     }
 
@@ -550,10 +659,28 @@ impl App {
                 self.session.dock.notes.draft = None;
                 return;
             }
-            _ => {}
+            // The field's own, and what changes no note and no selection.
+            Message::Open(..)
+            | Message::Type(..)
+            | Message::Enter
+            | Message::Slide(..)
+            | Message::Snap(_)
+            | Message::Hear
+            | Message::Play
+            | Message::KeyUp
+            | Message::Scroll(..)
+            | Message::Zoom(..)
+            | Message::KeyZoom { .. }
+            | Message::Follow
+            | Message::Page
+            | Message::Look(_)
+            | Message::OnlyScale(_)
+            | Message::Shows(_) => {}
+            // A value that is being typed is for the notes as they are now, so
+            // it is set before anything else.
+            _ => self.settle_draft(),
         }
         let Some(phrase) = self.phrase() else { return };
-        self.session.dock.notes.keep_to(phrase.notes().len());
         match message {
             Message::Snap(at) => {
                 if let Some(snap) = Snap::ALL.get(at) {
@@ -598,6 +725,13 @@ impl App {
                 }
                 self.put_notes(&phrase, notes, first, select);
             }
+            Message::Draw(note) => {
+                self.keep_rows(&phrase);
+                let mut notes = phrase.notes().to_vec();
+                notes.push(note);
+                let select = BTreeSet::from([notes.len() - 1]);
+                self.put_notes(&phrase, notes, true, select);
+            }
             Message::Bars { bars, first } => self.put_bars(&phrase, bars, first),
             Message::BarsDone | Message::SlideDone | Message::Forget => {}
             Message::Below(below) => {
@@ -622,8 +756,12 @@ impl App {
                 self.grid_release(true, Duration::ZERO);
             }
             Message::Cancel => {
-                self.session.dock.notes.kept.clear();
                 self.grid_cancel();
+                let known = self.phrase().map(|phrase| phrase.notes);
+                let view = &mut self.session.dock.notes;
+                (view.selected, view.at) = std::mem::take(&mut view.before);
+                view.known = known;
+                view.kept.clear();
             }
             Message::Nudge(nudge) => self.nudge_notes(&phrase, nudge),
             Message::KeyUp => self.arrow_event(ArrowEvent::Released(self.clock.now())),
@@ -631,8 +769,7 @@ impl App {
                 self.arrow_event(ArrowEvent::End);
                 self.session.dock.notes.held = held;
                 self.session.dock.notes.kept.clear();
-                self.alerts.announce(if held { words::HELD } else { words::LET_GO });
-                self.hint_at_the_pane();
+                self.say_in_notes(if held { words::HELD } else { words::LET_GO }.to_string());
             }
             Message::Add => self.add_note(&phrase),
             Message::Remove => {
@@ -649,13 +786,15 @@ impl App {
             Message::Repeat => self.repeat_notes(&phrase),
             Message::Play => self.toggle_run(),
             Message::Scroll(time, rows) => self.scroll_notes(&phrase, time, rows),
-            Message::Zoom(around, by) => {
+            Message::Zoom(around, by) => self.session.dock.notes.zoom(&phrase, around, by),
+            Message::KeyZoom { closer } => {
+                // It is in view then, so the zoom goes around what the player sees.
+                self.show_note();
                 let view = &mut self.session.dock.notes;
-                let span = (view.span * by).clamp(phrase.beat(), layout::latest(&phrase).max(phrase.bar()));
-                let share = (around - view.from) / view.span;
-                view.from = (around - share * span).clamp(0.0, layout::latest(&phrase));
-                view.span = span;
-                view.follow = false;
+                let note = view.at.and_then(|at| phrase.notes().get(at));
+                let around = note.map_or(view.from + view.span * 0.5, |note| note.start);
+                let by = if closer { pointer::ZOOM.recip() } else { pointer::ZOOM };
+                view.zoom(&phrase, around, by);
             }
         }
     }
@@ -674,6 +813,9 @@ impl App {
         let at = at.or(select.first().copied());
         let heard = at.and_then(|at| newly_heard(phrase.notes(), &notes, at));
         let view = &mut self.session.dock.notes;
+        if first {
+            view.before = (std::mem::take(&mut view.selected), view.at);
+        }
         view.held = false;
         view.at = at;
         view.selected = select;
@@ -717,7 +859,10 @@ impl App {
     /// Makes `notes` the notes of `phrase`, in the undo step that is open.
     fn send_notes(&mut self, phrase: &Phrase, notes: Vec<Note>, moving: bool) {
         let (notes, _) = Notes::new(notes);
-        self.put_unsent(phrase.module, phrase.slot, SlotData::Notes(Arc::new(notes)), moving);
+        let notes = Arc::new(notes);
+        // The editor's own edits set the places themselves.
+        self.session.dock.notes.known = Some(notes.clone());
+        self.put_unsent(phrase.module, phrase.slot, SlotData::Notes(notes), moving);
     }
 
     /// An edit that is an undo step of its own.
@@ -760,7 +905,7 @@ impl App {
                 Nudge::Share { of, .. } => words::share(of, note),
                 _ => words::moved(note, phrase.bar(), phrase.beat()),
             };
-            self.alerts.announce(said);
+            self.say_in_notes(said);
         }
     }
 
@@ -785,7 +930,7 @@ impl App {
         view.selected = BTreeSet::from([at]);
         view.held = true;
         self.show_note();
-        self.alerts.announce(words::note(&added, phrase.bar(), phrase.beat()));
+        self.say_in_notes(words::note(&added, phrase.bar(), phrase.beat()));
         self.hear(phrase, Some(added));
     }
 
@@ -823,7 +968,8 @@ impl App {
             };
         };
         let name = kudelma_core::note_text(note.pitch);
-        self.alerts.held_note = format!("Holding {name}. Arrows move it, Enter lets go");
+        self.alerts
+            .set_held_note(format!("Holding {name}. Arrows move it, Enter lets go"));
         CanvasHint::HeldNote
     }
 

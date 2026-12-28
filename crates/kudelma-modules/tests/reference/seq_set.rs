@@ -162,7 +162,7 @@ fn seq_note_cycle_swept() {
         .data(data!(seq::NOTE_CYCLE, "clip"), phrase())
         .param(param!(seq::NOTE_CYCLE, "length"), 1.0)
         .param(param!(seq::NOTE_CYCLE, "voices"), 1.0)
-        .param(param!(seq::NOTE_CYCLE, "mode"), 3.0)
+        .param(param!(seq::NOTE_CYCLE, "mode"), 2.0)
         .input(
             input!(seq::NOTE_CYCLE, "phase"),
             Signal::from_fn(|frame| {

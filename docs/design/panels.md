@@ -606,7 +606,7 @@ Measure on the reference laptop: idle CPU and GPU with nothing changing, and CPU
 
 ## Cables do not animate
 
-Cables do not pulse or change brightness with the signal they carry. Signal activity (FR-VIS-01) is shown on ports, as a steady state such as "carrying signal" or "silent", updated a few times a second. *Why:* when everything moves, nothing stands out, and constant motion tires the eyes. Hover focus already brings the cables you care about to the front.
+Cables do not pulse or change brightness with the signal they carry. Signal activity (FR-VIS-01) is shown on ports, as a steady state such as "carrying signal" or "silent", updated a few times a second. *Why:* when everything moves, nothing stands out, and constant motion tires the eyes. Hover focus already brings the cables you care about to full opacity.
 
 ## The inspector
 
@@ -781,6 +781,15 @@ A built-in panel gives a widget a size of its own where the kind's own size woul
 - While neither holds, the inspector names the choice of the first condition: "Not used in While high".
 - Such a control shares no place with another.
 - *Why:* two modes of one module can use the same setting. Without it, the control shows where it does nothing, or hides where it plays.
+
+#### An amount as a condition
+
+**Status:** Agreed. Code: `ParamSpec::shown_above_min` in `kudelma-core/src/descriptor/param/shown_when.rs`.
+
+- A control can show while an amount, a parameter with no named choices, is set above its lowest value, by however little. The Oscillator's Detune and Drift show so, by Unison.
+- It also shows while a modulation or a MIDI mapping is assigned to that amount. *Why:* a player who assigns something to Unison is about to hear copies, and needs their controls.
+- The value that modulation gives does not count. *Why:* a performance never moves a panel. Making the assignment is an edit, and the tile makes room at that moment.
+- While it is hidden, the inspector says "Not used while Unison is 1".
 
 #### A shared place
 
@@ -1369,6 +1378,10 @@ A choice parameter may list choices shown only while another integer parameter
 is one, or above one. Choice IDs remain stable. The panel is rebuilt when that
 integer changes. The choice's effective value may apply the source's documented
 mode fallback without rewriting its stored value (polyphony.md, Note input).
+A list that the count leaves with one choice is hidden, as it sets nothing, and
+the inspector says "Used only while Voices is 1". Every note source but
+MIDI Note and Voice Assigner has such a `mode`
+([ADR-0115](../adr/0115-a-number-may-hide-a-control.md)).
 Note input and Voice assigner use this for `mode`. A control hidden by
 `shown_when` on such a choice follows the effective choice, the one the control
 shows, not the stored value. So Voice assigner's `unison`, shown only in Oldest

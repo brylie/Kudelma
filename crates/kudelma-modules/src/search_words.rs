@@ -134,7 +134,7 @@ pub(crate) static WORDS: &[Row] = &[
     (&crate::osc::ADDITIVE, &["vco", "harmonics", "organ"]),
     (&crate::osc::MODAL, &["resonator", "physical model", "modal synthesis"]),
     (&crate::osc::NOISE, &["random", "hiss", "wind"]),
-    (&crate::osc::OSCILLATOR, &["vco", "sine", "triangle", "saw", "pulse", "square", "ramp", "pwm", "pulse width modulation", "pulse-width", "fm", "frequency modulation", "phase modulation", "hard sync", "sub oscillator", "suboscillator", "test tone"]),
+    (&crate::osc::OSCILLATOR, &["vco", "sine", "triangle", "saw", "pulse", "square", "ramp", "pwm", "pulse width modulation", "pulse-width", "fm", "frequency modulation", "phase modulation", "hard sync", "sub oscillator", "suboscillator", "test tone", "detune", "thicken", "chorus", "ensemble", "voices", "fat"]),
     (&crate::osc::SWEEP, &["chirp", "riser"]),
     (&crate::osc::WAVETABLE, &["vco", "hard sync", "morph"]),
     (&crate::pattern::ESCAPE_TIME, &[]),

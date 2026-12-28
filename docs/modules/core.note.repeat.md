@@ -20,7 +20,6 @@ Repeats notes as fading echoes, at a steady rate while held, or faster or slower
 | **Velocity** (`velocity`) | modulation | 1 | The velocity of each input voice's note, from 0 to 1. |
 | **Pressure** (`pressure`) | modulation | 0 | The pressure of each input voice's note, from 0 to 1. It follows the note while it sounds. |
 | **Timbre** (`timbre`) | modulation | 0 | The timbre of each input voice's note, from 0 to 1. It follows the note while it sounds. |
-| **Level** (`level`) | modulation | 0 | The loudness of each output voice, patched back from its envelope, for Quietest stealing. |
 
 ## Outputs
 
@@ -47,7 +46,7 @@ Repeats notes as fading echoes, at a steady rate while held, or faster or slower
 | **Gate length** (`gate_length`) | 0.05 to 1 (shown as 5% to 100%) | 50% | How much of a gap each repeat lasts. |
 | **Scale** (`scale`) | Patch or Own | Patch | Patch: scale steps follow the patch's scale. Own: this module's own scale, over the patch tuning. |
 | **Voices** (`voices`) | 1 to 16, whole numbers | 8 | Number of simultaneous voices. |
-| **Mode** (`mode`) | Oldest, Quietest, Legato, or Retrigger | Oldest | How notes steal voices, or how a single voice articulates notes. |
+| **Mode** (`mode`) | Oldest, Legato, or Retrigger | Oldest | How a single voice articulates notes. With more voices, the oldest note gives way. |
 
 ## Panel
 
@@ -76,7 +75,7 @@ Put it between a note source and a synth to repeat each note as new notes: an ec
 - **Time mode** sets the gap in seconds, or as a note length at the tempo.
 - **Scale steps** moves each copy along the scale from the one before, so 1 climbs a scale and −2 falls in thirds. It follows the patch scale, or the module's own with Scale set to Own in the inspector.
 - **Gate length** is how much of a gap each copy lasts.
-- Every copy is a note of its own on its own voice, so give it enough **Voices** for the copies that overlap.
+- Every copy is a note of its own on its own voice, so give it enough **Voices** for the copies that overlap. With too few, the oldest note gives way. A [Voice Assigner](core.voice.assign.md) after the module can take the quietest voice instead.
 
 ## Example patch
 

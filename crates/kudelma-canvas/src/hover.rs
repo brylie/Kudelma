@@ -57,6 +57,9 @@ pub enum HoverTarget {
     /// The mark that opens a phrase picture's notes: module ID and the
     /// face's widget index (note-editor.md, Where it opens).
     NotesMark(u32, usize),
+    /// A module's tile on the patch map, by module ID. Its text is the
+    /// module's name (canvas-accessibility.md, The map).
+    OnMap(u32),
 }
 
 /// The resize grip's hover text (visual-system.md, Module anatomy, the

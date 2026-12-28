@@ -35,7 +35,7 @@ Plays one phrase of stored notes, round and round or once.
 | **Length** (`length`) | 1 bar to 64 bars, whole numbers | 2 bars | How long the phrase is, in bars. Notes past it stay in the phrase and are silent. |
 | **Loop** (`loop`) | Off or On | On | On, the phrase goes round while Play is high. Off, it plays once. |
 | **Voices** (`voices`) | 1 to 16, whole numbers | 8 | Number of simultaneous voices. |
-| **Mode** (`mode`) | Oldest, Quietest, Legato, or Retrigger | Oldest | How notes steal voices, or how a single voice articulates notes. |
+| **Mode** (`mode`) | Oldest, Legato, or Retrigger | Oldest | How a single voice articulates notes. With more voices, the oldest note gives way. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks which notes with a chance below 100% play. The same seed plays the same way each time. |
 
 ## Panel
@@ -60,6 +60,8 @@ Use it to play a melody, a bass line, or chords while your hands do something el
 - **With a cable in Phase,** the phase is the place in the phrase. A slower phase plays the same notes slower, and a falling one plays them backward.
 
 **Try this:** patch a [Phase Span](core.phase.span.md) of 4 bars into **Phase**. The two-bar phrase now takes four bars, and every note keeps its pitch.
+
+**Write your own phrase:** double-click the picture, or select the tile and press Ctrl+Enter (Cmd+Return on a Mac). The notes open under the patch. Click to draw a note, drag it to move it, and double-click it to remove it. With the keys, `+` adds a note, and Enter takes hold of it for the arrows to move. Ctrl+`=` and Ctrl+`-` (Cmd on a Mac) zoom in time.
 
 ## Example patch
 

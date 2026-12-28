@@ -2,9 +2,9 @@
 
 A sub-patch can run its inside more than once. Run it as several copies and mix them, and one oscillator becomes a thick, wide unison sound. Run several different insides and pick one, and a tile becomes a switch between sounds. This explainer shows what happens to loudness when copies are mixed, why the copies must differ, how they spread across the stereo field, and how a select changes member without a click.
 
-- **Specification:** [sub-patches](../design/sub-patches.md), the section "Modes".
+- **Specification:** [sub-patches](../design/sub-patches.md), the section "Modes", and [oscillators](../design/oscillators.md#unison) for the copies inside one oscillator.
 - **Decision:** [ADR-0040](../adr/0040-stack-copies-and-mode-modules-are-implied.md), with [ADR-0031](../adr/0031-sub-patches-stored-as-definitions-and-flattened.md) and [ADR-0039](../adr/0039-editor-keeps-the-hierarchy-as-an-overlay.md).
-- **Code:** `crates/kudelma-dsp/src/blend.rs` (the gain laws and the member fade), `crates/kudelma-modules/src/structure/modes.rs` (the hidden Sum, Stereo spread sum, Member, and Select), `crates/kudelma-patch/src/flatten.rs` (copies and members flattened), `crates/kudelma-patch/src/hierarchy/modes.rs` (the editor's view of them).
+- **Code:** `crates/kudelma-dsp/src/blend.rs` (the gain laws and the member fade), `crates/kudelma-modules/src/structure/modes.rs` (the hidden Sum, Stereo spread sum, Member, and Select), `crates/kudelma-patch/src/flatten.rs` (copies and members flattened), `crates/kudelma-patch/src/hierarchy/modes.rs` (the editor's view of them), `crates/kudelma-dsp/src/unison.rs` (the copies inside one oscillator).
 
 ## Four modes
 
@@ -61,6 +61,24 @@ The flattener builds spread out of modulation: one hidden constant source of 1.0
 The built-in Synth voice has a `fine tune` control: a factor from −1 to 1 on a span of one semitone, added to the pitch of both oscillators. On one voice it is a fine tune. In a stack, spread it. A spread is a share of the knob, and this knob spans 2, so a spread `s` moves copy *i* by `2 · s · o_i` semitones, where `o_i` runs from −1 to 1. A spread of 0.1 puts the outer copies of four at ±20 cents and the inner ones at ±6.7 cents, a usual unison detune. A spread of 0.25 reaches ±50 cents.
 
 A fresh stack's copies start in phase. For the first moments they add almost as identical copies would, so the onset is louder, until the detune pulls them apart.
+
+## Copies inside one oscillator
+
+A stack copies a whole sub-patch: its filters and envelopes too. The Oscillator can also play up to eight copies of its own wave, with **Unison**, and those are cheap, because only the wave is worked out again ([oscillators](../design/oscillators.md#unison)).
+
+**Two tones close together beat.** Play 220 Hz and 221 Hz at once. They start in step, half a second later they are opposite and cancel, and after a whole second they are in step again. So the level rises and falls once a second: the beat rate is the difference of the two frequencies (H. von Helmholtz, *On the Sensations of Tone*, 1885).
+
+**A saw beats at many rates at once.** Harmonic `k` of the two tones is `k` times as far apart, so it beats `k` times as fast. The low harmonics swell slowly while the high ones shimmer. A sine has only one harmonic, so three sines swell slowly together, like a breath.
+
+**Detune is in cents,** so the beats of a high note are faster than those of a low one: 14 cents is 1.8 Hz at 220 Hz, and 7 Hz at 880 Hz.
+
+**Drift keeps the beats from repeating.** Two fixed tones make one steady beat, and the ear soon finds its cycle. With Drift, each copy's pitch wanders a few cents on its own, as the players of a string section do, so the beats speed up, slow down, and never come round the same way. **Drift speed** says how fast they wander. A copy with far to go takes longer, not faster, so a wide drift can still be a slow sway. And no two moves have quite the same speed: things that all move at one speed look like a machine.
+
+**How they read the phase.** All the copies read one phase. Copy `k` reads it a little ahead, at `phase + place`, and the place grows by `r - 1` times the step of the phase, where `r` is the copy's pitch over the oscillator's. Adding the places up is the same as running eight phases, but the sum is still a wave of one phase, so phase modulation, a phase cable, and hard sync work on all the copies at once.
+
+**Where they start.** Copies that started together would add in amplitude, and the sound would open with a peak, as a fresh stack does. Copies at random places can cancel instead, so three sines may start with almost no sound. Two sines a quarter of a cycle apart do neither: they add in power, as unrelated signals do. So each copy starts about a quarter of a cycle from the sum of the copies before it. After that they beat freely, so a later note can come in at a loud moment or a soft one. That is part of the sound: two notes in a row seldom open alike.
+
+**Between two whole numbers.** Unison can be 3.4. Three copies are full, and the fourth is at 0.4 of their level. For the loudness to hold, the squares of the gains must add up to 1, so each gain is divided by `√(3 + 0.4²)`. The new copy comes in at the top of the spread. Alone, it would pull the sound sharp, so the others move down a little, just enough that the centre of all the pitches, weighted by power, stays on the note.
 
 ## Spreading across stereo
 

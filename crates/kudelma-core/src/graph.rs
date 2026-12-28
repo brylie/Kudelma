@@ -2,6 +2,7 @@
 
 use crate::descriptor::{ModuleDescriptor, ModuleRole, ParamRange, ParamSpec, Polarity};
 use crate::midi_map::{MidiControl, MidiMapping, MidiMappingId};
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt;
 
@@ -420,6 +421,31 @@ impl Graph {
     pub fn midi_mapping_of(&self, module: ModuleId, param: usize) -> Option<(MidiMappingId, &MidiMapping)> {
         self.midi_mappings()
             .find(|(_, mapping)| mapping.target == module && mapping.param == param)
+    }
+
+    /// The parameter values that say which controls and displays of `module`
+    /// show, for [`ModuleDescriptor::is_shown`] and its like: the set values,
+    /// but an amount that others wait for
+    /// ([`ParamSpec::shown_above_min`]) counts as above its lowest value while
+    /// a modulation or a MIDI mapping is assigned to it
+    /// (`docs/design/panels.md`, An amount as a condition). Empty for a
+    /// module that is not there.
+    pub fn shown_params(&self, module: ModuleId) -> Cow<'_, [f32]> {
+        let Some(node) = self.nodes.get(&module) else {
+            return Cow::default();
+        };
+        let d = node.descriptor;
+        let mut values = Cow::from(&node.params);
+        for amount in d.amounts_waited_for() {
+            let assigned = || {
+                let mut sources = self.assignments().map(|(_, a)| (a.target, a.param));
+                sources.any(|target| target == (module, amount)) || self.midi_mapping_of(module, amount).is_some()
+            };
+            if values[amount] <= d.params[amount].min && assigned() {
+                values.to_mut()[amount] = d.params[amount].max;
+            }
+        }
+        values
     }
 
     /// The MIDI mapping on a hardware control, if any.

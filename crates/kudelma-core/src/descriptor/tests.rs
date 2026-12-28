@@ -245,6 +245,34 @@ fn a_missing_count_counts_as_its_default() {
     assert_eq!(COUNTED.effective_value(COUNTED_MODE, &[]), 2.0);
 }
 
+/// A list that a count leaves with one choice, as on a note source with no
+/// Quietest.
+static COUNTED_THREE: ModuleDescriptor = ModuleDescriptor {
+    params: &[
+        param("voices", 1.0, 16.0, 1.0, "").integer(),
+        param("mode", 0.0, 2.0, 1.0, "")
+            .integer()
+            .choices(&["Oldest", "Legato", "Retrigger"])
+            .choices_by_count("voices", 1),
+    ],
+    panel: Panel::EMPTY,
+    ..COUNTED
+};
+
+/// A list with one choice left hides, and names the count that did it. The
+/// stored choice is there again once the count offers it.
+#[test]
+fn a_list_with_one_choice_hides() {
+    let mode = param_index!(COUNTED_THREE, "mode");
+    let of = |voices: f32| COUNTED_THREE.lone_choice(mode, &[voices, 2.0]).map(|count| count.name);
+    assert_eq!((of(1.0), of(2.0)), (None, Some("voices")));
+    assert!(COUNTED_THREE.is_shown(mode, &[1.0, 2.0]));
+    assert!(!COUNTED_THREE.is_shown(mode, &[2.0, 2.0]));
+    assert_eq!(COUNTED_THREE.effective_value(mode, &[2.0, 2.0]), 0.0);
+    assert_eq!(COUNTED_THREE.effective_value(mode, &[1.0, 2.0]), 2.0);
+    assert!(COUNTED.lone_choice(COUNTED_MODE, &[2.0, 2.0]).is_none(), "two are left");
+}
+
 /// A drive that reads in dB by its mode, as Drive's does: +12, +30, and
 /// +48 dB at 1, with the middle mode the default.
 static BY_MODE: ModuleDescriptor = ModuleDescriptor {
@@ -504,6 +532,10 @@ fn shown_numbers_take_the_true_minus_sign() {
     assert_eq!(near_note_text(-0.12 / 120.0), "C4 \u{2212}12¢");
     assert_eq!(format::read_note_name("C\u{2212}1"), Some(-60.0));
     assert_eq!(format::read_note_name("C-1"), Some(-60.0));
+    // An octave past what a number holds is no note, as any other bad name.
+    for wrong in ["c999999999", "c-999999999", "c2147483647", "H4", "c"] {
+        assert_eq!(format::read_note_name(wrong), None, "{wrong}");
+    }
     assert_eq!(crate::seconds_text(-0.0124, None), "\u{2212}12.4 ms");
     let range = DisplayRange {
         min: -1.0,
