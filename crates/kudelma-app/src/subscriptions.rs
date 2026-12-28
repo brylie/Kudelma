@@ -432,6 +432,10 @@ impl App {
                     readout,
                     face,
                     playing,
+                    run: (light.0 == module.0)
+                        .then(|| graph.node(module))
+                        .flatten()
+                        .and_then(|node| crate::faces::decay::Run::of(node, light.1)),
                     reduced,
                 })
             })
@@ -781,7 +785,6 @@ pub(crate) fn window_message(event: &kudelma_ui::WindowEvent) -> Option<Message>
 /// light of a decay face; the copies of a taps face's sweep;
 /// a transfer face's level and reduction, which its dot follows, or its
 /// reach; a circle's size and turn; a stereo field's place and levels; a
-/// waveform's phase; and whether a slice face, a stems face, or a phrase
 /// waveform's phase; and whether a slice face, a stems face, a phrase
 /// picture, or a lane face moves.
 fn swings(draws: kudelma_core::FaceDraw, name: &str) -> bool {

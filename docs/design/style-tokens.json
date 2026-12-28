@@ -9658,16 +9658,6 @@
           }
         }
       },
-      "name_lift": {
-        "$type": "dimension",
-        "$value": { "value": 4, "unit": "px" },
-        "$description": "How far the word \"Damping\" is lifted off the line it stands on.",
-        "$extensions": {
-          "org.kudelma": {
-            "kind": "size"
-          }
-        }
-      },
       "cap": {
         "$type": "dimension",
         "$value": { "value": 8, "unit": "px" },

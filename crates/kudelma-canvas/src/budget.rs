@@ -274,7 +274,7 @@ pub(crate) enum Newest<'a> {
     Copies(&'a crate::CopiesLive),
     /// What each part holds, drawn in the overlay.
     Parts(&'a crate::PartsLive),
-    /// Where a taps face's running edge is, drawn in the overlay.
+    /// Where a taps face's copies are, drawn in the overlay.
     Taps(&'a crate::TapsLive),
     /// The light of a decay face, drawn with its mesh.
     Decay(&'a crate::DecayLive),
@@ -320,7 +320,7 @@ pub(crate) enum Picture {
     Copies(crate::CopiesLive),
     /// What each part holds.
     Parts(crate::PartsLive),
-    /// Where a taps face's running edge is.
+    /// Where a taps face's copies are.
     Taps(crate::TapsLive),
     /// The light of a decay face.
     Decay(crate::DecayLive),
@@ -561,8 +561,8 @@ impl MovingFaces {
         }
     }
 
-    /// Where `face`'s taps face draws its running edge, when the budget
-    /// holds it.
+    /// Where `face`'s taps face draws its copies, when the budget holds
+    /// them.
     pub fn taps(&self, face: (u32, usize)) -> Option<&crate::TapsLive> {
         match self.drawn.get(&face) {
             Some((Picture::Taps(taps), _)) => Some(taps),

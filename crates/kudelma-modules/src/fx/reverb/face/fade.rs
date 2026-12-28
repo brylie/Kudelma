@@ -161,7 +161,7 @@ impl Fade {
     fn new(params: &[f32], rate: f64) -> Self {
         let share = |index: usize| f64::from(params[index].clamp(0.0, 1.0));
         let mode = Reverb::mode_of(params[Reverb::MODE]);
-        let decay = decay_of(params);
+        let decay = decay_of(params[Reverb::DECAY]);
         let size = share(Reverb::SIZE);
         let diffusion = share(Reverb::DIFFUSION);
         let scale = Reverb::tap_scale(params[Reverb::SIZE]);
@@ -184,7 +184,8 @@ impl Fade {
                 )
             }
         };
-        let early = index.map_or_else(Vec::new, |index| {
+        // Shimmer's wisps stand where its reflections would.
+        let early = index.filter(|_| mode != SHIMMER).map_or_else(Vec::new, |index| {
             let taps = Taps::stratified(TAP_SEEDS[index], shape.taps.0, shape.taps.1, shape.taps.2);
             (0..taps.count())
                 .map(|i| {
@@ -215,7 +216,7 @@ impl Fade {
             diffusion,
             sway: share(Reverb::MODULATION).powf(1.4) * 0.10,
             swell: 36.0 + 30.0 * size * wide,
-            start: start_of(params),
+            start: start_of(params[Reverb::PREDELAY]),
             // A short tail is not dimmed by its own swell.
             fill: fill.min(0.07 * decay),
             early,
@@ -380,15 +381,15 @@ impl Fade {
     }
 }
 
-/// The decay the picture draws, in seconds.
-fn decay_of(params: &[f32]) -> f64 {
-    f64::from(params[Reverb::DECAY].clamp(0.1, 60.0))
+/// The decay the picture draws, in seconds, at this setting.
+fn decay_of(decay: f32) -> f64 {
+    f64::from(decay.clamp(0.1, 60.0))
 }
 
 /// Where the tail starts, across the well: the pre-delay on a short scale of
 /// its own, so a long one never presses a short tail into a line.
-fn start_of(params: &[f32]) -> f64 {
-    let predelay = f64::from(params[Reverb::PREDELAY].clamp(0.0, MOST_PREDELAY));
+fn start_of(predelay: f32) -> f64 {
+    let predelay = f64::from(predelay.clamp(0.0, MOST_PREDELAY));
     let most = (f64::from(MOST_PREDELAY) / 0.1).ln_1p();
     START + GAP * (predelay / 0.1).ln_1p() / most
 }
@@ -433,7 +434,7 @@ pub(super) fn picture(params: &[f32], rate: f64) -> DecayPicture {
         columns: COLUMNS,
         points,
         outline: outline(params, rate),
-        ends: [across(fade.start), light(params, 1.0)],
+        ends: [across(fade.start), light(times(params), 1.0)],
     }
 }
 
@@ -442,10 +443,16 @@ fn across(x: f64) -> f32 {
     (x / WELL[0]) as f32
 }
 
-/// Where the light stands when it has run `share` of the decay.
-pub(super) fn light(params: &[f32], share: f32) -> f32 {
-    let after = f64::from(share.clamp(0.0, 1.0)) * decay_of(params);
-    across(start_of(params) + TAIL * spread(after) / spread(LONGEST))
+/// The pre-delay and the decay as they are set: what [`light`] takes.
+fn times(params: &[f32]) -> [f32; 2] {
+    [params[Reverb::PREDELAY], params[Reverb::DECAY]]
+}
+
+/// Where the light stands when it has run `share` of the decay, at this
+/// pre-delay and this decay.
+pub(super) fn light([predelay, decay]: [f32; 2], share: f32) -> f32 {
+    let after = f64::from(share.clamp(0.0, 1.0)) * decay_of(decay);
+    across(start_of(predelay) + TAIL * spread(after) / spread(LONGEST))
 }
 
 /// The outermost line round the picture where it has faded, with the swells,
@@ -453,7 +460,7 @@ pub(super) fn light(params: &[f32], share: f32) -> f32 {
 /// up the start, then down the end. Empty where nothing is as bright as that.
 pub(super) fn outline(params: &[f32], rate: f64) -> Vec<[f32; 2]> {
     let fade = Fade::new(params, rate).plain();
-    let end = f64::from(light(params, 1.0)) * WELL[0];
+    let end = f64::from(light(times(params), 1.0)) * WELL[0];
     let from = fade.start - 4.0;
     let step = (end + 6.0 - from) / (OUTLINE_COLUMNS - 1) as f64;
     let (mut starts, mut ends) = (Vec::new(), Vec::new());

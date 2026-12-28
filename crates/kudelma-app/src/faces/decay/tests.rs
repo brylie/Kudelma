@@ -4,7 +4,7 @@
 use super::*;
 use crate::faces::tests::one;
 use kudelma_core::{FaceDraw, input, output, param_index};
-use kudelma_modules::{fx::reverb::REVERB, osc::NOISE};
+use kudelma_modules::{fx::reverb::REVERB, io::AUDIO_OUT, osc::NOISE};
 
 const TEMPO: Tempo = Tempo {
     bpm: 120.0,
@@ -84,6 +84,44 @@ fn the_light_follows_the_modules_reading() {
     );
 }
 
+/// At 20 and 60 s, as at the default, the light is never drawn more than a
+/// step behind its reading, so it moves evenly; near its end, where it hardly
+/// moves, it asks for fewer frames than it is read. With reduced motion one
+/// change lights it and one ends it (module-faces.md, The decay face).
+#[test]
+fn the_light_moves_evenly_at_a_long_decay() {
+    let (controller, id) = one(&REVERB);
+    let mut node = controller.graph().node(id).unwrap().clone();
+    let interval = crate::lights::INTERVAL.as_secs_f32();
+    for decay in [2.8, 20.0, 60.0] {
+        node.params[param_index!(REVERB, "decay")] = decay;
+        let run = Run::of(&node, face().0).unwrap();
+        let reads = (decay / interval) as usize;
+        let count = |reduced: bool| {
+            let (mut last, mut shown, mut frames) = (run.step(0.0, reduced), 0.0, 0);
+            for read in 1..reads {
+                let share = read as f32 * interval / decay;
+                let step = run.step(share, reduced);
+                if step != last {
+                    (last, shown) = (step, run.place(share));
+                    frames += 1;
+                }
+                let behind = run.place(share) - shown;
+                assert!(
+                    reduced || behind <= 1.0 / STEPS,
+                    "{decay} s, read {read}: {behind} behind"
+                );
+            }
+            frames
+        };
+        assert_eq!(count(true), 1, "{decay} s, still");
+        assert_eq!(run.step(0.0, true), 0);
+        if decay > 10.0 {
+            assert!(count(false) < reads * 2 / 3, "{decay} s: {} of {reads}", count(false));
+        }
+    }
+}
+
 /// Runs `app` for one frame of 33 ms, with the light thread's `tracker`
 /// reading what the face reads, as it does. Returns whether a light changed.
 fn frame(app: &mut crate::App, tracker: &mut crate::lights::Tracker) -> bool {
@@ -121,6 +159,24 @@ fn sounding() -> (crate::App, ModuleId, ModuleId) {
     (app, noise, reverb)
 }
 
+/// At the start of a run of 60 s the light thread sends the light at every
+/// reading, since its place moves fast there, though its share of the decay
+/// hardly does (module-faces.md, The decay face).
+#[test]
+fn a_long_run_starts_with_no_jumps() {
+    let (mut app, _, reverb) = sounding();
+    app.session
+        .controller
+        .set_param(reverb, param_index!(REVERB, "decay"), 60.0)
+        .unwrap();
+    app.refresh_values();
+    let mut tracker = crate::lights::Tracker::default();
+    frame(&mut app, &mut tracker);
+    for read in 0..12 {
+        assert!(frame(&mut app, &mut tracker), "read {read}");
+    }
+}
+
 /// A light that moves, and a knob turned on another tile, build no point of
 /// the glow; a turn of its own Decay builds it once (module-faces.md, The
 /// decay face). When the sound stops the light finishes its run and rests,
@@ -155,6 +211,20 @@ fn only_the_modules_own_settings_build_the_glow() {
     assert_eq!(builds(), built, "Output and Mix, which it does not show");
     turn(&mut app, reverb, param_index!(REVERB, "decay"), 0.4);
     assert_eq!(builds(), built + 1, "its own Decay");
+    let out = app.session.controller.add_module(&AUDIO_OUT).unwrap();
+    app.commit();
+    let built = builds();
+    app.session
+        .controller
+        .connect_ports(reverb, output!(REVERB, "out"), out, input!(AUDIO_OUT, "in"))
+        .unwrap();
+    app.commit();
+    app.session
+        .controller
+        .disconnect(kudelma_core::InputRef { module: out, port: 0 })
+        .unwrap();
+    app.commit();
+    assert_eq!(builds(), built, "a first cable on Out, and none again");
 
     app.session.controller.remove_module(noise).unwrap();
     app.commit();

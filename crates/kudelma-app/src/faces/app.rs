@@ -333,7 +333,7 @@ impl crate::App {
     }
 
     /// True for a phase ring, a body, a contour, a bar, a transfer face, a
-    /// waveform, or a taps face with a running edge or a sweep at `widget` of
+    /// waveform, or a taps face with a sweep at `widget` of
     /// module `id`: the faces whose moving parts come from display values.
     fn reads_displays(&self, id: u32, widget: usize) -> bool {
         self.session

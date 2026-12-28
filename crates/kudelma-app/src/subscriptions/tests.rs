@@ -230,7 +230,7 @@ fn a_clocks_gap_is_read_as_a_number() {
     assert!(gap[0].readout.is_some() && !gap[0].playing);
     for [from, to] in [[0.0, -1.0], [1.25, 1.5], [2.0, 9.0]] {
         let steps = |last: &[Option<i32>], reading| {
-            crate::lights::changed(last, &[reading], &[gap[0].range], &[gap[0].readout])
+            crate::lights::changed(last, &[reading], (&[gap[0].range], &[gap[0].readout]), &[None])
         };
         let last = steps(&[None], from).expect("the first is sent");
         assert!(steps(&last, to).is_some(), "{from} to {to}");

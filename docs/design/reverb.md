@@ -265,7 +265,7 @@ The Reverb has a [decay face](module-faces.md#the-decay-face) (ADR-0119): a soft
 - **The pitch scale** is `log(1 + f / 2500 Hz)`, from 40 Hz to 11 kHz. The hue follows it, from cyan at the foot to plum at the top ([a scale of hues](visual-system.md#a-scale-of-hues)).
 - **Damping makes the top fade first.** Each pitch ends where the module's own filter lets it fall 60 dB.
 - **Size and Diffusion set the swells** within the glow. A larger Size makes them larger, and more Diffusion makes them plainer. Size also sets how slowly the sound fills the space at the start.
-- **In Room, Hall, and Shimmer the early reflections** are soft patches near the start, at the times and levels the left side uses. Plate and Cloud have none.
+- **In Room and Hall the early reflections** are soft patches near the start, at the times and levels the left side uses. Plate and Cloud have none.
 - **Spring shows its bounces** as soft bands, a round trip apart. They bend where its springs delay a pitch more.
 - **In Shimmer,** each copy is a wisp that bends to its own pitch, narrows, and fades. The Interval sets where the wisps go.
 - **Mod** makes the upper edge sway.
@@ -282,6 +282,7 @@ The Reverb has a [decay face](module-faces.md#the-decay-face) (ADR-0119): a soft
 - The sound that comes in is taken to have 0.9 dB less in each octave above 500 Hz. With an even sound the top would be too bright.
 - The swells are a fixed pattern, not computed echoes. They follow Size and Diffusion alone.
 - A reflection is a patch at one pitch, though a real one holds all of them.
+- Shimmer has early reflections too, but the picture does not show them. Its wisps stand there.
 - The brightness of Shimmer's copies, and when each begins, are drawn. Their pitches are true.
 - Mod's sway is much larger than the real change in pitch, which nobody could see.
 - The shape ends at the Decay. The real sound can last longer or shorter: a Shimmer tail (rule 18), a Cloud with a Decay below 1 s (rule 10), and Spring's high sounds (rule 17).
@@ -318,7 +319,7 @@ The Reverb has a [decay face](module-faces.md#the-decay-face) (ADR-0119): a soft
 - [x] One reference render per mode, identical at block sizes 1, 77, and 512. (test)
 - [x] `tests/no_alloc.rs`: every mode, while the mode, size, decay, and every knob change, allocates nothing. (test)
 - [x] `param_glide`, `copy_state_from`, and the normals tests pass for the module. (test)
-- [x] The picture ends where the decay does at 0.1, 2.8, and 60 s, starts where the pre-delay ends, and only gets longer as Decay rises. At more Damping the top ends sooner, where the module's own filter says. Hall, Room, and Shimmer show their reflections, and Spring its bounces a round trip apart. (unit test)
+- [x] The picture ends where the decay does at 0.1, 2.8, and 60 s, starts where the pre-delay ends, and only gets longer as Decay rises. At more Damping the top ends sooner, where the module's own filter says. Room and Hall are brighter at each of their reflections, and Spring its bounces a round trip apart. (unit test)
 - [x] Mix and Output do not change the picture, and the same settings always give the same one. (unit test)
 - [x] The face has no handle and two numbers, which are the knobs' own, and its line says the damping and "Left side shown." (unit test)
 - [x] The light runs at the decay's pace while sound comes in and rests after a pass with none; it hears input above -60 dB; with reduced motion it is still. (unit test)

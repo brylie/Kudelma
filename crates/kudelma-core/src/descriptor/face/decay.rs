@@ -14,13 +14,13 @@ pub struct DecayDraw {
     /// sample rate, as [`DecayPicture::outline`]: what is drawn dashed at the
     /// values that play.
     pub outline: fn(&[f32], f64) -> Vec<[f32; 2]>,
-    /// Where across the picture the light stands when it has run this share
-    /// of the decay.
-    pub light: fn(&[f32], f32) -> f32,
+    /// Where across the picture the light stands at these values of
+    /// [`DecayDraw::times`], when it has run this share of the decay.
+    pub light: fn([f32; 2], f32) -> f32,
     /// Its words, through the panel's spoken path.
     pub line: PanelText,
     /// The parameters whose values stand under the picture's start and its
-    /// end, in seconds.
+    /// end, in seconds. They also say where the light stands.
     pub times: [&'static str; 2],
     /// The parameters that change neither the picture nor its words, so a turn
     /// of one works nothing out again.

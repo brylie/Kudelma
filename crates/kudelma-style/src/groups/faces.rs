@@ -423,8 +423,6 @@ crate::group! {
         /// middle, from the well's edge: its centre, then where the time
         /// axis starts.
         direct: [Size; 2],
-        /// How far the word "Damping" is lifted off the line it stands on.
-        name_lift: Size,
         /// The falling line's cap: a short upright mark at its end, this
         /// tall.
         cap: Size,

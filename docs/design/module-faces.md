@@ -948,7 +948,7 @@ A decay face shows how a sound fades, at each pitch. Time runs to the right, and
 - **Hue is pitch,** from cyan at the lowest to plum at the highest. Place says the same, so hue is never alone ([a scale of hues](visual-system.md#a-scale-of-hues)). The brightest part turns a little to white (`faces.decay.whiten`).
 - **Two numbers, and no other words:** the time to the start stands under the start, and the time to the end under the end, in label text and the dim colour. Each is its knob's own words. They never touch each other or the well's sides: the second one moves to the right to stay clear of the first. At the Reduced step both go.
 - **No handles.** The knobs under the face set the same values with more control. The face itself is a focus stop that says its state.
-- **The light.** While the module reports a run, a wide, soft light moves through the glow at the place the report gives. It mixes the glow's own colour toward `faces.now`, and it leans a little to the right as it goes up. It reaches 32 world units ahead of its middle and 64 behind (`faces.decay.ahead`, `behind`). It is two values, where and how strong, so it builds nothing. It takes part in the frame budget as one unit. At rest there is none, and the face asks for no frames.
+- **The light.** While the module reports a run, a wide, soft light moves through the glow at the place the report gives. It mixes the glow's own colour toward `faces.now`, and it leans a little to the right as it goes up. It reaches 32 world units ahead of its middle and 64 behind (`faces.decay.ahead`, `behind`). It is two values, where and how strong, so it builds nothing. It takes part in the frame budget as one unit. It is drawn again when it has moved one 1,024th of the well, and not by the share of the decay it has run. *Why:* the time scale is steep at the start, so equal shares of a long decay would make it jump there. At rest there is none, and the face asks for no frames.
 - **Modulation** is the edge of the glow at the values the engine plays, dashed, in the assignment colour, as wide as every dashed curve. The edge is the outermost line where the glow has faded to a low, fixed brightness, with its fine detail left out, so it never breaks up or draws a hole. There is no band and no solid edge.
 - **Increased contrast:** the same edge, at the set values, as a solid line of 1.5 px in `surfaces.text_dim` (`faces.decay.outline`). *Why:* the shape must not depend on soft light alone.
 - **Reduced motion:** the light does not move. While it would run, the whole glow is lighter by `faces.decay.light_still`, on and off at most every 250 ms.
@@ -2316,8 +2316,9 @@ Levels on a time trace, and a rise and a fall (Agreed):
 
 ### Acceptance criteria: the decay face
 
-- [x] The glow is built and sent when a setting that it shows changes. The face names the settings it leaves out, such as the Reverb's Mix and Output, and a turn of one builds and sends no point. A light that moves, a knob on another tile, a pan, and a zoom build and send no point. (test)
+- [x] The glow is built and sent when a setting that it shows changes. The face names the settings it leaves out, such as the Reverb's Mix and Output, and a turn of one builds and sends no point. A cable on an output, a light that moves, a knob on another tile, a pan, and a zoom build and send no point. (test)
 - [x] At rest the face asks for no frames. (test)
+- [x] The light moves evenly at a decay of 2.8, 20, and 60 s: it is never more than one 1,024th of the well behind its reading. With reduced motion a run asks for a frame when it starts and when it ends. (unit test)
 - [x] The two numbers never touch each other or leave the well, from a decay of 0.1 s to 60 s and with a pre-delay of 0 and 250 ms. (unit test)
 - [x] With increased contrast the glow has an edge, and at no other time. (unit test)
 - [x] A face too small for its picture shows its spoken line as text, with no glow and no light. (unit test)

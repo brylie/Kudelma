@@ -655,6 +655,11 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "APART",
         "how far a point of the Reverb's edge moves, a share of the well, before it is drawn again: behaviour (reverb.md, The picture)",
     ),
+    behaviour(
+        "crates/kudelma-app/src/faces/decay.rs",
+        "STEPS",
+        "how many places across the well the Reverb's light is drawn at: when a move is worth a frame (module-faces.md, The decay face)",
+    ),
     // #951: Chance's fork.
     behaviour(
         "crates/kudelma-canvas/src/face/fork.rs",

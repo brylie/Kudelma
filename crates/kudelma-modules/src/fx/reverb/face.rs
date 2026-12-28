@@ -78,7 +78,7 @@ impl Edge {
         }
     }
 
-    /// Where it is now, as the `edge` display value.
+    /// Where it is now, as the `light` display value.
     pub(super) fn place(self) -> f32 {
         self.place as f32
     }

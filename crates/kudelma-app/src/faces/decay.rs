@@ -13,6 +13,76 @@ pub(super) const HOVER: &str = "Time runs to the right, and high sounds are at t
 /// moved.
 const APART: f32 = 0.002;
 
+/// How far the light moves, as one of so many steps across the well, before it
+/// is drawn again.
+const STEPS: f32 = 1024.0;
+
+/// Where a decay face's light runs, at the times that are set.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Run {
+    light: fn([f32; 2], f32) -> f32,
+    times: [f32; 2],
+}
+
+impl PartialEq for Run {
+    /// The function by its address, as a face's description is compared.
+    fn eq(&self, other: &Self) -> bool {
+        std::ptr::fn_addr_eq(self.light, other.light) && self.times == other.times
+    }
+}
+
+impl Run {
+    /// The run of the light in widget `widget` of `node`, if that is a decay
+    /// face.
+    pub(crate) fn of(node: &Node, widget: usize) -> Option<Self> {
+        let face = node.descriptor.panel.widgets.get(widget)?.face_spec()?;
+        let FaceDraw::Decay(draw) = face.draws else {
+            return None;
+        };
+        Self::at(&draw, node)
+    }
+
+    /// The run of `draw`'s light at `node`'s settings.
+    fn at(draw: &DecayDraw, node: &Node) -> Option<Self> {
+        let [start, end] = draw
+            .times
+            .map(|name| node.descriptor.params.iter().position(|param| param.name == name));
+        Some(Self {
+            light: draw.light,
+            times: [*node.params.get(start?)?, *node.params.get(end?)?],
+        })
+    }
+
+    /// Where the light is across the well when it has run `share` of the
+    /// decay.
+    pub(crate) fn place(&self, share: f32) -> f32 {
+        (self.light)(self.times, share.min(1.0))
+    }
+
+    /// The step a reading of `share` shows: 0 at rest, and else the light's
+    /// place. It goes by the place and not by the share, so the light moves
+    /// evenly at every decay. While motion is reduced it only runs or rests.
+    pub(crate) fn step(&self, share: f32, reduced: bool) -> i32 {
+        if share <= 0.0 {
+            0
+        } else if reduced {
+            1
+        } else {
+            1 + (self.place(share) * STEPS).round() as i32
+        }
+    }
+}
+
+/// True for a module with a decay face, whose picture is the same whether its
+/// outputs have cables or not.
+pub(super) fn ignores_cables(d: &ModuleDescriptor) -> bool {
+    d.panel
+        .widgets
+        .iter()
+        .filter_map(kudelma_core::Widget::face_spec)
+        .any(|face| matches!(face.draws, FaceDraw::Decay(_)))
+}
+
 /// True when parameter `index` of `d` changes nothing a decay face shows, so
 /// its picture is kept while it turns.
 pub(super) fn leaves_out(d: &ModuleDescriptor, index: usize) -> bool {
@@ -87,7 +157,7 @@ pub(crate) fn live(
     DecayLive {
         at: share
             .filter(|_| !readings.reduced)
-            .map(|share| (draw.light)(&node.params, share.min(1.0))),
+            .and_then(|share| Some(Run::at(draw, node)?.place(share))),
         glow: readings.reduced && share.is_some(),
     }
 }

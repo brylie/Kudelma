@@ -5,6 +5,11 @@ use kudelma_core::{FaceDraw, PanelRead};
 
 const RATE: f64 = 48_000.0;
 
+/// Where the light stands at these parameters.
+fn light(params: &[f32], share: f32) -> f32 {
+    super::light(times(params), share)
+}
+
 /// How bright the picture is at `hz`, `share` of the decay after the start,
 /// with no swell.
 fn bright(params: &[f32], hz: f64, share: f32) -> f64 {
@@ -81,7 +86,7 @@ fn damping_ends_the_high_sounds_first() {
     let at = |damping: f32| params(&[(Reverb::DAMPING, damping)]);
     let own = |damping: f32, hz: f64| {
         let p = at(damping);
-        60.0 / Fade::new(&p, RATE).pitch(hz).fall / decay_of(&p)
+        60.0 / Fade::new(&p, RATE).pitch(hz).fall / decay_of(p[Reverb::DECAY])
     };
     assert!((own(0.7, 5000.0) - 0.37).abs() < 0.03, "{}", own(0.7, 5000.0));
     assert!((own(0.7, 100.0) - 1.0).abs() < 0.01);
@@ -157,13 +162,28 @@ fn springs_bounces_stand_a_round_trip_apart() {
     assert!(gap(1.0) > 1.3 * gap(0.4));
 }
 
-/// Only Room, Hall, and Shimmer have reflections to draw, at the module's own
-/// times.
+/// Room and Hall show each reflection as a brighter place, at the module's own
+/// time. The other modes draw none: Shimmer has its wisps there.
 #[test]
 fn the_reflections_stand_at_the_modules_times() {
-    for (mode, count) in [(0, SHAPES[0].taps.0), (1, SHAPES[1].taps.0), (2, 0), (3, 0), (4, 0)] {
+    for (mode, count) in [
+        (0, SHAPES[0].taps.0),
+        (1, SHAPES[1].taps.0),
+        (2, 0),
+        (3, 0),
+        (4, 0),
+        (5, 0),
+    ] {
         let fade = Fade::new(&params(&[(Reverb::MODE, mode as f32)]), RATE);
         assert_eq!(fade.early.len(), count, "mode {mode}");
+        let mut without = Fade::new(&params(&[(Reverb::MODE, mode as f32)]), RATE);
+        without.early.clear();
+        for &[time, _, pitch] in &fade.early {
+            let x = fade.start + TAIL * spread(time) / spread(LONGEST);
+            let y = TOP + (1.0 - pitch) * TALL;
+            let (lit, plain) = (fade.bright(x, y), without.bright(x, y));
+            assert!(lit > plain + 0.005, "mode {mode}, {time} s: {lit} over {plain}");
+        }
     }
     let first = |size: f32| Fade::new(&params(&[(Reverb::SIZE, size)]), RATE).early[0][0];
     let taps = Taps::stratified(TAP_SEEDS[1], SHAPES[1].taps.0, SHAPES[1].taps.1, SHAPES[1].taps.2);

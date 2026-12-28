@@ -625,7 +625,9 @@ pub(crate) fn value_key(
             .map(|r| (r.min.to_bits(), r.max.to_bits()))
             .hash(&mut hasher);
     }
-    for output in d.outputs {
+    // A decay face's picture is not built again for a cable (ADR-0119).
+    let outputs = if decay::ignores_cables(d) { &[] } else { d.outputs };
+    for output in outputs {
         patched(Port::Out(output.name)).hash(&mut hasher);
     }
     // A lamp column has no slot for an input with no cable, so a cable

@@ -400,8 +400,8 @@ pub struct PanelValues {
     /// Where each contour face's voice is now (module-faces.md, The contour
     /// form).
     contour_live: HashMap<(u32, usize), crate::ContourLive>,
-    /// Where each taps face's running edge is now (module-faces.md, The
-    /// running edge).
+    /// Where each taps face's copies are now (module-faces.md, A sweep on
+    /// the taps face).
     taps_live: HashMap<(u32, usize), crate::TapsLive>,
     /// The light of each decay face.
     decay_live: HashMap<(u32, usize), crate::DecayLive>,

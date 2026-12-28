@@ -1,6 +1,6 @@
 //! Each face's live marks: where a number line's inputs, a phase ring's
 //! hands, a body's corner, a contour's voice, a bar's beat, a taps face's
-//! running edge, and a transfer face's input stand now. The overlay draws
+//! copies, and a transfer face's input stand now. The overlay draws
 //! them on every frame, so setting one moves no generation, only the
 //! marks' count (module-faces.md, Reduced motion). A face's image and its
 //! bands are here too: they are drawn with the controls.
@@ -215,8 +215,8 @@ impl PanelValues {
         self.phrase_live.get(&(module, widget))
     }
 
-    /// Sets where a taps face's running edge is. Gives whether it changed.
-    /// No generation moves: the overlay draws the edge on every frame.
+    /// Sets where a taps face's copies are. Gives whether it changed.
+    /// No generation moves: the overlay draws them on every frame.
     pub fn set_taps_live(&mut self, module: u32, widget: usize, live: crate::TapsLive) -> bool {
         if self.taps_live.get(&(module, widget)) == Some(&live) {
             return false;
@@ -291,7 +291,7 @@ impl PanelValues {
         self.voices_live.get(&(module, widget))
     }
 
-    /// Where a taps face's running edge is, if it has read anything.
+    /// Where a taps face's copies are, if it has read anything.
     pub fn taps_live(&self, module: u32, widget: usize) -> Option<&crate::TapsLive> {
         self.taps_live.get(&(module, widget))
     }
