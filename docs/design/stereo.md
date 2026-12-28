@@ -238,6 +238,7 @@ An oscillator is mono until the player spreads its copies between left and right
 - [x] (Rule 29.) A parameter moved between its lowest value and just above it 1,000 times compiles the patch once, and after undo of the first turn, the first MIDI mapping, or the first assignment the output stays open and nothing jumps. (`a_knob_near_zero_compiles_once`, `undo_leaves_the_patch_stereo`.)
 - [x] (Rule 28.) An assignment, a MIDI mapping, or a Scene opens the output, and a turn then compiles nothing. (`undo_leaves_the_patch_stereo`, `opening::a_scene_opens_the_output`.)
 - [x] (Rule 30.) With no room for the copies, the turn is refused, and the patch plays on. (`a_turn_with_no_room_for_the_copies_is_refused`.)
+- [x] (Rule 33.) The registry refuses an input that opens, and a parameter that is missing, starts above its lowest value, compiles the patch by itself, or is transient. (`registry::tests::opening_outputs`.)
 - [x] A patch with the parameter at its lowest compiles with one side everywhere. (`a_patch_at_zero_is_mono`, `opening::a_closed_output_compiles_as_an_ordinary_one`.)
 - [x] Nothing at the swap allocates (`no_alloc::opening`). On an eight-voice chord through filters, a delay, and a reverb, the block of the swap took 84 µs, against 80 µs for the ones after it, of the 1,333 µs that 64 frames last. This was timed once, on 2026-12-28.
 

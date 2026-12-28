@@ -2,6 +2,7 @@ use super::*;
 
 mod fixed_voices;
 mod input_labels;
+mod opening_outputs;
 mod pattern_slots;
 mod set_to_now;
 mod unplugged_words;
