@@ -143,20 +143,39 @@ pub(super) fn after(last: Option<&Note>, first: f32, length: f32) -> Note {
 /// `copies` moved by whole steps, so that the first starts at `end` or as soon
 /// after it as that allows. By whole steps, so that a phrase whose last note
 /// ends before the line keeps time. With no `step` it starts at `end`, and with
-/// no `end` the copies stay where they are.
-pub(super) fn copied_after(copies: &[Note], end: Option<f32>, step: Option<f32>) -> Vec<Note> {
+/// no `end` the copies stay where they are. None when one would start past the
+/// latest place.
+pub(super) fn copied_after(copies: &[Note], end: Option<f32>, step: Option<f32>) -> Option<Vec<Note>> {
     let first = copies.iter().map(|note| note.start).fold(f32::MAX, f32::min);
     let by = end.map_or(0.0, |end| {
         let by = end - first;
         step.map_or(by, |step| (by / step - 1e-3).ceil() * step)
     });
     let last = copies.iter().map(|note| note.start).fold(0.0, f32::max);
-    let by = by.min((LATEST - last).max(0.0));
+    if end.is_some() && last + by > LATEST {
+        return None;
+    }
     let moved = copies.iter().map(|note| Note {
         start: (note.start + by).max(0.0),
         ..*note
     });
-    moved.collect()
+    Some(moved.collect())
+}
+
+/// Where the notes at the places `of` in `was` are in `now`: those that are still
+/// there, of which others may have come or gone. Of notes that are alike, the
+/// first stays the first.
+pub(super) fn still_there(was: &[Note], now: &[Note], of: &BTreeSet<usize>) -> BTreeSet<usize> {
+    if was == now {
+        return of.clone();
+    }
+    let place = |at: &usize| {
+        let note = was.get(*at)?;
+        let before = was[..*at].iter().filter(|other| *other == note).count();
+        let alike = now.iter().enumerate().filter(|(_, other)| *other == note);
+        alike.map(|(to, _)| to).nth(before)
+    };
+    of.iter().filter_map(place).collect()
 }
 
 /// `notes` with the `chosen` ones moved by `time` and by `semitones`, all

@@ -181,7 +181,8 @@ impl Pointer {
         if drag.doing == Doing::Box {
             out.redraw();
             if let Some(found) = drag.found {
-                send(out, Message::Boxed(found.chosen));
+                let (notes, of) = (found.chosen, found.notes);
+                send(out, Message::Boxed { notes, of });
             }
             return;
         }
@@ -418,6 +419,8 @@ impl Pointer {
             }
             drag.found = Some(Found::now(app, phrase));
             self.clicked = None;
+        } else if let Some(found) = drag.found.as_mut().filter(|_| !drag.edited) {
+            found.go_with(phrase);
         }
         let step = step(app, phrase, moment);
         let snapped = |time: f32| step.map_or(time, |step| (time / step).round() * step);
@@ -445,7 +448,8 @@ impl Pointer {
             let mut notes = found.chosen.clone();
             notes.extend(area.into_iter().flat_map(|area| touched(phrase, layout, area)));
             if notes != app.session.dock.notes.selected {
-                send(out, Message::Boxed(notes));
+                let of = phrase.notes().to_vec();
+                send(out, Message::Boxed { notes, of });
             }
             return;
         }
@@ -529,6 +533,22 @@ impl Found {
             chosen: view.selected.clone(),
             sent: phrase.notes().to_vec(),
         }
+    }
+
+    /// Goes with a change from elsewhere, such as a cut that the clipboard took
+    /// late, while the drag has changed nothing itself.
+    fn go_with(&mut self, phrase: &Phrase) {
+        if self.notes == phrase.notes() {
+            return;
+        }
+        let places = |of: &BTreeSet<usize>| edits::still_there(&self.notes, phrase.notes(), of);
+        let (note, chosen) = (places(&self.note.into_iter().collect()), places(&self.chosen));
+        *self = Self {
+            notes: phrase.notes().to_vec(),
+            note: note.first().copied(),
+            chosen,
+            sent: phrase.notes().to_vec(),
+        };
     }
 }
 

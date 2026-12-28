@@ -165,7 +165,7 @@ impl Message {
             Self::Notes(message) => matches!(
                 message,
                 M::Cancel
-                    | M::Boxed(_)
+                    | M::Boxed { .. }
                     | M::Release
                     | M::Bars { first: false, .. }
                     | M::BarsDone

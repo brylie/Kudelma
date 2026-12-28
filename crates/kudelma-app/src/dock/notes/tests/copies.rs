@@ -1,12 +1,17 @@
 //! Select all, copy, cut, paste, and repeat (note-editor.md, With the
 //! keyboard), each edit one undo step.
 
-use super::{can_undo, phrase, snap, undo};
-use crate::dock::notes::{FULL, Snap, copies::NO_NOTES};
+use super::{at, can_undo, phrase, snap, undo};
+use crate::clipboard_write::CUT_OVERTAKEN;
+use crate::dock::notes::{
+    FULL, Message, Snap,
+    copies::{NO_NOTES, NO_ROOM},
+};
 use crate::dock::tests::{note, notes_of, opened};
 use crate::dock::{Message as DockMessage, editor_id};
 use crate::ui_test::Ui;
 use kudelma_core::Notes;
+use kudelma_ui::ClipboardWritten;
 use kudelma_ui_core::{Key, Modifiers};
 
 /// The shortcut key and `letter`.
@@ -140,6 +145,11 @@ fn nothing_to_copy_or_to_paste() {
     }
     assert_eq!(phrase(&ui), []);
     assert!(!can_undo(&ui));
+    // The same text with a note in it pastes.
+    let one = "Notes(notes: [Note(pitch: 0.0, start: 0.0, length: 1.0, velocity: 0.7)])";
+    ui.set_clipboard(Some(one.to_string()));
+    press(&mut ui, 'v');
+    assert_eq!(phrase(&ui), [(0.0, 0.0, 1.0)]);
 }
 
 /// A repeat that would go over the most notes a phrase has changes nothing.
@@ -152,4 +162,115 @@ fn a_repeat_past_the_most_notes_is_refused() {
     assert_eq!(phrase(&ui).len(), Notes::MAX_NOTES * 3 / 5);
     assert_eq!(status(&ui), FULL);
     assert!(!can_undo(&ui));
+}
+
+/// Copies that have no room after the selected notes, before the latest place a
+/// note can have, are refused, and never go on top of the notes they are of.
+#[test]
+fn copies_with_no_room_after_the_notes_are_refused() {
+    let latest = super::super::edits::LATEST;
+    let notes = vec![note(0.0, latest, 1.0)];
+    let mut ui = opened(notes.clone());
+    press(&mut ui, 'c');
+    for letter in ['d', 'v'] {
+        press(&mut ui, letter);
+        assert_eq!(notes_of(&ui, 1), notes, "{letter}");
+        assert_eq!(status(&ui), NO_ROOM, "{letter}");
+    }
+    assert!(!can_undo(&ui));
+
+    let mut ui = opened(vec![note(0.0, latest - 1.0, 1.0)]);
+    press(&mut ui, 'd');
+    assert_eq!(phrase(&ui)[1], (0.0, latest, 1.0), "the last place there is");
+}
+
+/// A cut that the clipboard answers late takes out the notes that were copied,
+/// or none when the phrase changed since.
+#[test]
+fn a_late_cut_takes_no_other_note() {
+    let notes = vec![note(0.0, 0.0, 1.0), note(4.0, 1.0, 1.0), note(7.0, 2.0, 1.0)];
+    let mut ui = opened(notes);
+    let select = |app: &mut crate::App, at: usize| {
+        app.notes_message(Message::Select {
+            notes: [at].into(),
+            at: Some(at),
+            hear: false,
+        });
+    };
+    let app = ui.app_mut();
+    select(app, 1);
+    app.notes_message(Message::Copy(true));
+    select(app, 0);
+    app.notes_message(Message::Remove);
+    app.answer_write(ClipboardWritten::Accepted);
+    assert_eq!(phrase(&ui), [(4.0, 1.0, 1.0), (7.0, 2.0, 1.0)]);
+    assert_eq!(status(&ui), CUT_OVERTAKEN);
+
+    // Another selection changes nothing.
+    let app = ui.app_mut();
+    select(app, 0);
+    app.notes_message(Message::Copy(true));
+    select(app, 1);
+    app.answer_write(ClipboardWritten::Accepted);
+    assert_eq!(phrase(&ui), [(7.0, 2.0, 1.0)]);
+}
+
+/// A cut that is answered in the middle of a drag, before the drag changed a
+/// note, leaves the drag on its own notes: a box, whether it goes on or is given
+/// up, and a move.
+#[test]
+fn a_late_cut_leaves_a_drag_on_its_notes() {
+    let notes = || {
+        vec![
+            note(0.0, 0.0, 1.0),
+            note(4.0, 1.0, 1.0),
+            note(7.0, 2.0, 1.0),
+            note(9.0, 6.0, 1.0),
+        ]
+    };
+    // The second note is selected, and the first was cut before that.
+    let begun = || {
+        let mut ui = opened(notes());
+        let _ = ui.tap(Key::Right, Modifiers::NONE);
+        ui
+    };
+    let answer = |ui: &mut Ui| {
+        let app = ui.app_mut();
+        let selected = std::mem::replace(&mut app.session.dock.notes.selected, [0].into());
+        app.notes_message(Message::Copy(true));
+        app.session.dock.notes.selected = selected;
+        app.answer_write(ClipboardWritten::Accepted);
+        let _ = ui.redraw();
+        assert_eq!(phrase(ui).len(), 3);
+    };
+    for on in [true, false] {
+        let mut ui = begun();
+        let (from, small, large) = (at(&mut ui, 4.2, 2.0), at(&mut ui, 5.0, 3.0), at(&mut ui, 6.5, 9.0));
+        let _ = ui.hold(Modifiers::SHIFT);
+        let _ = ui.move_to(from);
+        let _ = ui.press();
+        let _ = ui.move_to(small);
+        answer(&mut ui);
+        if on {
+            let _ = ui.move_to(large);
+            assert_eq!(selected(&ui), [0, 2], "E4, and A4 in the box");
+        } else {
+            let _ = ui.tap(Key::Escape, Modifiers::SHIFT);
+            assert_eq!(selected(&ui), [0], "E4");
+        }
+        let _ = ui.release();
+    }
+
+    let mut ui = begun();
+    let (from, near, far) = (at(&mut ui, 1.4, 4.0), at(&mut ui, 1.8, 4.0), at(&mut ui, 5.4, 4.0));
+    let _ = ui.move_to(from);
+    let _ = ui.press();
+    let _ = ui.move_to(near);
+    answer(&mut ui);
+    let _ = ui.move_to(far);
+    let _ = ui.release();
+    let _ = ui.redraw();
+    assert_eq!(phrase(&ui).len(), 3, "the cut note stays out");
+    assert_eq!(phrase(&ui)[1..], [(7.0, 2.0, 1.0), (9.0, 6.0, 1.0)]);
+    assert_eq!(phrase(&ui)[0], (4.0, 5.0, 1.0), "E4 moved");
 }

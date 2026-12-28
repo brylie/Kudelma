@@ -142,7 +142,9 @@ fn a_drawn_note_fits_the_scale() {
     let drawn = phrase(&ui);
     assert_eq!(drawn.len(), 8);
     for (pitch, ..) in drawn {
-        assert!(MAJOR.contains(&(pitch.rem_euclid(12.0) as usize)), "{pitch}");
+        let class = pitch.rem_euclid(12.0);
+        let in_scale = MAJOR.iter().any(|note| (class - *note as f32).abs() < 0.001);
+        assert!(in_scale, "{pitch}");
     }
 }
 
@@ -179,6 +181,31 @@ fn notes_move_by_rows() {
     let _ = ui.tap(Key::Up, Modifiers::NONE);
     let _ = ui.tap(Key::Enter, Modifiers::NONE);
     assert!(!octave(&ui).contains(&(6.0, true)));
+}
+
+/// A note between two rows comes back to its pitch: no row comes or goes while
+/// the keys hold it, or in the middle of a drag.
+#[test]
+fn a_note_between_two_rows_comes_back() {
+    let mut ui = on_scale(vec![note(8.4, 0.0, 1.0), note(0.0, 2.0, 1.0)]);
+    let before = octave(&ui);
+    let _ = ui.tap(Key::Enter, Modifiers::NONE);
+    let _ = ui.tap(Key::Up, Modifiers::NONE);
+    assert_eq!(phrase(&ui)[0].0, 9.8);
+    assert_eq!(octave(&ui), before);
+    let _ = ui.tap(Key::Down, Modifiers::NONE);
+    assert_eq!(phrase(&ui)[0].0, 8.4);
+    let _ = ui.tap(Key::Up, Modifiers::NONE);
+    let _ = ui.tap(Key::Enter, Modifiers::NONE);
+    assert!(octave(&ui).contains(&(10.0, true)), "its row, once it is let go");
+
+    // A pitch that is typed in the middle of a move has its row at once.
+    let mut ui = on_scale(vec![note(0.0, 0.0, 1.0)]);
+    let _ = ui.tap(Key::Enter, Modifiers::NONE);
+    let _ = ui.tap(Key::Up, Modifiers::NONE);
+    super::fields::type_in(&mut ui, crate::dock::notes::fields::Field::Note, "F#4");
+    assert_eq!(phrase(&ui)[0].0, 6.0);
+    assert!(octave(&ui).contains(&(6.0, true)));
 }
 
 /// The rows are those of the patch's tuning, and a note goes from one to the
