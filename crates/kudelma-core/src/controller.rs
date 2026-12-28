@@ -568,7 +568,7 @@ impl Controller {
         let graph = &mut self.graph;
         for &output in &report.stereo_outputs {
             let node = graph.nodes.get(&output.module);
-            if node.is_some_and(|node| width::opened_by(node.descriptor, output.port).is_some()) {
+            if node.is_some_and(|node| node.descriptor.opened_by(output.port).is_some()) {
                 graph.opened.insert(output);
             }
         }

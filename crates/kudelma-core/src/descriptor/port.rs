@@ -293,5 +293,16 @@ impl PortDefault {
     }
 }
 
+impl super::ModuleDescriptor {
+    /// The parameter that makes output `port` stereo (ADR-0114), by index, or
+    /// `None` for an output whose width follows from its cables alone.
+    pub(crate) fn opened_by(&self, port: usize) -> Option<usize> {
+        match self.outputs.get(port)?.channels {
+            Channels::StereoWhen(param) => self.param_index(param),
+            _ => None,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests;

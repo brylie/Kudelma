@@ -3,6 +3,10 @@
 use super::*;
 use std::collections::BTreeSet;
 
+/// The values a group of edits sets, by module and parameter, and whether each
+/// shapes the graph.
+type Targets = BTreeMap<(ModuleId, usize), (f32, bool)>;
+
 /// # Parameters
 ///
 /// Ordinary parameter values take effect at the next buffer without a
@@ -247,28 +251,10 @@ impl Controller {
         Ok(())
     }
 
-    /// Sends ordinary edits together and plans a structural edit once.
-    fn apply_param_changes(&mut self, changes: &[(ModuleId, usize, f32)], stage: bool) -> Result<(), KudelmaError> {
-        let mut targets = BTreeMap::new();
-        for &(module, index, value) in changes {
-            // At the choices this group sets (ADR-0095), as in `set_params`.
-            let node = self.node(module)?;
-            let held = held_after(
-                &node.params,
-                changes
-                    .iter()
-                    .filter(|c| c.0 == module)
-                    .map(|&(_, index, value)| (index, value)),
-            );
-            let spec = node.spec_held(index, &held).ok_or_else(|| KudelmaError::NoSuchParam {
-                module,
-                param: index.to_string(),
-            })?;
-            targets.insert((module, index), (spec.clamp(value), spec.options.shapes_graph));
-        }
-        // A value whose bounds follow a changed choice is clamped into the
-        // new bounds, and a value inside them stays (ADR-0095, as
-        // control-ranges.md rule 6 does for a range).
+    /// Adds to `targets` each value whose bounds follow a choice that changes
+    /// there, clamped into the new bounds. A value inside them stays (ADR-0095,
+    /// as control-ranges.md rule 6 does for a range).
+    fn clamp_followers(&self, targets: &mut Targets) -> Result<(), KudelmaError> {
         let choices: Vec<(ModuleId, usize, f32)> = targets
             .iter()
             .filter(|(_, (_, structural))| *structural)
@@ -300,6 +286,29 @@ impl Controller {
                 }
             }
         }
+        Ok(())
+    }
+
+    /// Sends ordinary edits together and plans a structural edit once.
+    fn apply_param_changes(&mut self, changes: &[(ModuleId, usize, f32)], stage: bool) -> Result<(), KudelmaError> {
+        let mut targets = Targets::new();
+        for &(module, index, value) in changes {
+            // At the choices this group sets (ADR-0095), as in `set_params`.
+            let node = self.node(module)?;
+            let held = held_after(
+                &node.params,
+                changes
+                    .iter()
+                    .filter(|c| c.0 == module)
+                    .map(|&(_, index, value)| (index, value)),
+            );
+            let spec = node.spec_held(index, &held).ok_or_else(|| KudelmaError::NoSuchParam {
+                module,
+                param: index.to_string(),
+            })?;
+            targets.insert((module, index), (spec.clamp(value), spec.options.shapes_graph));
+        }
+        self.clamp_followers(&mut targets)?;
         // Reconcile older MIDI feedback before staging any screen values.
         // The immediate commit below must not import feedback a second time.
         self.collect_garbage();

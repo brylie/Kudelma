@@ -73,19 +73,6 @@ fn can_copy(descriptor: &ModuleDescriptor) -> bool {
                 .any(|port| port.channels.is_stereo())
 }
 
-/// The parameter that makes output `port` of a module stereo (ADR-0114), by
-/// index, or `None` for an output whose width follows from its cables alone.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "edge: a parameter named by the descriptor's own port (ADR-0080), checked by the registry"
-)]
-pub(crate) fn opened_by(descriptor: &ModuleDescriptor, port: usize) -> Option<usize> {
-    match descriptor.outputs.get(port)?.channels {
-        Channels::StereoWhen(param) => descriptor.param_index(param),
-        _ => None,
-    }
-}
-
 /// True when something other than a hand can move parameter `param` of
 /// `module`: an assignment, a MIDI mapping, or a Scene. They move it on the
 /// audio thread, so the patch must be ready before they do. An assignment
@@ -112,7 +99,7 @@ fn is_moved(graph: &Graph, module: ModuleId, param: usize) -> bool {
 /// parameter can be above its lowest value (ADR-0114).
 fn opens(graph: &Graph, module: ModuleId, port: usize) -> bool {
     let Some(node) = graph.node(module) else { return false };
-    let Some(param) = opened_by(node.descriptor, port) else {
+    let Some(param) = node.descriptor.opened_by(port) else {
         return false;
     };
     graph.opened.contains(&OutputRef { module, port })
@@ -126,7 +113,7 @@ pub(crate) fn would_open(graph: &Graph, module: ModuleId, param: usize, value: f
     graph.node(module).is_some_and(|node| {
         value > node.descriptor.params[param].min
             && (0..node.descriptor.outputs.len())
-                .any(|port| opened_by(node.descriptor, port) == Some(param) && !opens(graph, module, port))
+                .any(|port| node.descriptor.opened_by(port) == Some(param) && !opens(graph, module, port))
     })
 }
 
