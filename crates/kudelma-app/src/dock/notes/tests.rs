@@ -109,6 +109,19 @@ fn a_drag_draws_a_note_as_long_as_itself() {
     assert!(!can_undo(&ui));
 }
 
+/// A drawn note is no longer than any other way can make one.
+#[test]
+fn a_drawn_note_has_the_longest_length_too() {
+    use super::edits::LATEST;
+    let mut ui = opened(vec![note(0.0, 0.0, LATEST)]);
+    ui.app_mut().session.dock.notes.span = LATEST * 1.2;
+    let _ = ui.redraw();
+    let (from, to) = (at(&mut ui, 1.0, 3.0), at(&mut ui, LATEST * 1.1, 3.0));
+    drag(&mut ui, from, to);
+    let drawn = phrase(&ui)[1];
+    assert_eq!((drawn.0, drawn.2), (3.0, LATEST));
+}
+
 /// The second click of a double-click on an empty place keeps the note that
 /// the first one drew.
 #[test]
@@ -574,6 +587,37 @@ fn the_selected_velocities_change_together() {
     let to = layout(&mut ui).velocity_y(0.5);
     drag(&mut ui, from, Point::new(from.x, to));
     assert_eq!(velocities(&ui), [50, 50, 70]);
+}
+
+/// Where one of the selected notes comes to a limit, they all stop there, so the
+/// differences between them stay.
+#[test]
+fn the_selected_notes_stop_together() {
+    use super::edits::{LATEST, louder, resized};
+    let all = [0, 1].into();
+    let both = [note(0.0, 0.0, 1.0), note(4.0, 0.0, 2.0)];
+    let lengths = |by: f32| {
+        resized(&both, &all, by)
+            .iter()
+            .map(|note| note.length)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(lengths(-1.0), [0.0625, 1.0625]);
+    assert_eq!(lengths(LATEST), [LATEST - 1.0, LATEST]);
+    let mut loud = both;
+    (loud[0].velocity, loud[1].velocity) = (0.25, 0.75);
+    let velocities = |by: f32| {
+        louder(&loud, &all, by)
+            .iter()
+            .map(|note| note.velocity)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(velocities(0.5), [0.5, 1.0]);
+    assert_eq!(velocities(-0.5), [0.0, 0.5]);
+    // A length that a patch has past a limit stays there.
+    let past = [note(0.0, 0.0, 2.0 * LATEST), note(4.0, 0.0, 0.01)];
+    assert_eq!(resized(&past, &all, 1.0), past);
+    assert_eq!(resized(&past, &all, -1.0), past);
 }
 
 /// With Alt, a drag across the bars makes a straight line of them.

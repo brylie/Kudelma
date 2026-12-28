@@ -66,6 +66,25 @@ fn a_screen_reader_reaches_a_note() {
     }
 }
 
+/// A screen reader's Click on a note plays it, as a press of the pointer does.
+/// Its Focus, and a Click on a velocity bar, play nothing.
+#[test]
+fn a_screen_reader_s_click_plays_the_note() {
+    let part = |path: Vec<IdKey>| path.into_iter().fold(editor_id(), |id, key| id.with(key));
+    for (path, action, plays) in [
+        (words::path(1), Action::Focus, false),
+        (words::path(1), Action::Click, true),
+        (words::bar_path(0), Action::Click, false),
+    ] {
+        let mut ui = super::stopped(vec![note(0.0, 0.0, 1.0), note(4.0, 2.0, 1.0)]);
+        // The bars are in the tree while the keys are on one.
+        let _ = ui.tap(Key::Tab, Modifiers::NONE);
+        let _ = ui.redraw();
+        ui.a11y_action(&part(path), action);
+        assert_eq!(super::struck(&mut ui), plays, "{action:?}");
+    }
+}
+
 /// Focus on a velocity goes to its bar, and Focus on a note comes back from the
 /// bars.
 #[test]

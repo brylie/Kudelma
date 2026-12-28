@@ -464,6 +464,29 @@ fn tab_goes_through_the_dock() {
     assert!(ui.app().canvas_has_focus());
 }
 
+/// Tab comes back to the part of the title bar that was last used, also when a
+/// press or a screen reader took the focus there.
+#[test]
+fn tab_comes_back_to_the_part_last_used() {
+    let mut ui = opened(Vec::new());
+    let goes_back_to = |ui: &mut Ui, part: kudelma_ui_core::UiId| {
+        let _ = ui.redraw();
+        assert_eq!(ui.app().focus, Some(part.clone()));
+        for (modifiers, stop) in [(Modifiers::NONE, editor_id()), (Modifiers::SHIFT, part)] {
+            let _ = ui.tap(Key::Tab, modifiers);
+            let _ = ui.redraw();
+            assert_eq!(ui.app().focus, Some(stop));
+        }
+    };
+    ui.a11y_action(&hear_id(), accesskit::Action::Focus);
+    goes_back_to(&mut ui, hear_id());
+    let length = ui.box_of(&Field::Loop.id()).center();
+    let _ = ui.move_to(length);
+    let _ = ui.press();
+    let _ = ui.release();
+    goes_back_to(&mut ui, Field::Loop.id());
+}
+
 /// The keys that open the dock on its tile go into it while it is open, and
 /// close it from inside.
 #[test]
