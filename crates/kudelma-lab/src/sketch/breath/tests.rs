@@ -1,0 +1,137 @@
+//! Test the player without a reed, jet or lip.
+
+use super::*;
+
+/// A key that stays down after its first sample.
+fn held(velocity: f32) -> Play<'static> {
+    Play {
+        hz: 220.0,
+        gate: true,
+        strike: false,
+        velocity,
+        controls: &[],
+    }
+}
+
+/// Air speed sets the length of a phrase. Taking the next breath gives one
+/// pulse, a real gap, then a fresh attack on the same held key.
+#[test]
+fn the_player_can_run_out_of_breath() {
+    let length = |pressure, opening, velocity| {
+        let mut air = Breath::new(8_000.0);
+        let play = held(velocity);
+        let tick = |air: &mut Breath| {
+            air.tick(&play, pressure, opening, [0.0; 3]);
+        };
+        let frames = (1..120_000)
+            .find(|_| {
+                tick(&mut air);
+                air.turn
+            })
+            .expect("one turn");
+        assert!(air.used.phase() < 0.001);
+        for _ in 0..1_400 {
+            tick(&mut air);
+            assert!(!air.turn);
+        }
+        assert!(air.pressure < 1e-5);
+        for _ in 0..400 {
+            tick(&mut air);
+        }
+        assert!(air.pressure > 0.7 * pressure);
+        frames
+    };
+    let full = length(1.0, 1.0, 1.0);
+    assert!((47_000..49_000).contains(&full));
+    assert!(length(1.0, 1.0, 0.25) > full);
+    assert!(length(0.25, 1.0, 1.0) > full * 19 / 10);
+    assert!(length(1.0, 0.6, 1.0) > full * 3 / 2);
+}
+
+/// A short rest leaves a phrase in progress. A longer one refills the lungs.
+#[test]
+fn a_rest_can_take_the_place_of_a_turn() {
+    let mut air = Breath::new(8_000.0);
+    let mut play = held(1.0);
+    for _ in 0..8_000 {
+        air.tick(&play, 1.0, 1.0, [0.0; 3]);
+    }
+    let spent = air.used.phase();
+    assert!(spent > 0.15);
+    play.gate = false;
+    for _ in 0..800 {
+        air.tick(&play, 1.0, 1.0, [0.0; 3]);
+    }
+    assert_eq!(air.used.phase(), spent);
+    for _ in 0..800 {
+        air.tick(&play, 1.0, 1.0, [0.0; 3]);
+    }
+    assert_eq!(air.used.phase(), 0.0);
+}
+
+/// An endless breath ignores the end. In Follow, crossing into the last
+/// tenth triggers one rest. The phase alone cannot start a second voice.
+#[test]
+fn a_patch_can_lead_the_player_or_hold_a_drone() {
+    let mut air = Breath::new(8_000.0);
+    let mut play = held(1.0);
+    for _ in 0..56_000 {
+        air.tick(&play, 1.0, 1.0, [0.0, 1.0, 100.0]);
+        assert!(!air.turn);
+    }
+    assert!(air.pressure > 0.98);
+    assert_eq!(air.used.phase(), 0.0);
+    air.tick(&play, 1.0, 1.0, [0.0, 2.0, 89.0]);
+    assert!(!air.turn);
+    assert_eq!(air.used.phase(), 0.89);
+    air.tick(&play, 1.0, 1.0, [0.0, 2.0, 90.0]);
+    assert!(air.turn);
+    for _ in 0..1_600 {
+        air.tick(&play, 1.0, 1.0, [0.0, 2.0, 100.0]);
+        assert!(!air.turn);
+    }
+    assert!(air.pressure < 1e-5);
+    play.gate = false;
+    air.tick(&play, 1.0, 1.0, [0.0, 2.0, 0.0]);
+    assert!(air.pressure < 1e-5);
+    play.gate = true;
+    air.tick(&play, 1.0, 1.0, [0.0, 2.0, 0.0]);
+    assert!(air.pressure > 0.01);
+}
+
+/// A slur carries on. A new tongue stroke interrupts the flow, takes the
+/// selected technique and keeps using the same breath.
+#[test]
+fn a_technique_belongs_to_a_note() {
+    let mut air = Breath::new(8_000.0);
+    let mut play = held(1.0);
+    play.strike = true;
+    air.tick(&play, 0.5, 1.0, [2.0, 0.0, 0.0]);
+    play.strike = false;
+    let short = [4.0, 0.0, 0.0];
+    for _ in 0..240 {
+        air.tick(&play, 0.5, 1.0, short);
+    }
+    assert!(air.pressure > 0.55);
+    play.hz = 330.0;
+    for _ in 0..2_000 {
+        air.tick(&play, 0.5, 1.0, short);
+    }
+    assert!(air.hz > 329.0 && air.pressure > 0.48);
+    let used = air.used.phase();
+    play.strike = true;
+    air.tick(&play, 0.5, 1.0, short);
+    play.strike = false;
+    for _ in 0..64 {
+        air.tick(&play, 0.5, 1.0, short);
+    }
+    assert!(air.pressure < 0.3);
+    for _ in 0..400 {
+        air.tick(&play, 0.5, 1.0, short);
+    }
+    assert!(air.pressure > 0.48);
+    for _ in 0..2_500 {
+        air.tick(&play, 0.5, 1.0, short);
+    }
+    assert!(air.pressure < 1e-5 && air.used.phase() > used);
+}

@@ -82,6 +82,8 @@ Physics earns its cost where the player touches the instrument, because that is 
 
 ## Breath and bow are cycles
 
+See [How a breath becomes a note](../learn/how-a-breath-becomes-a-note.md) for the roles of the air, the tongue and the tube.
+
 A player breathes in and out. A bow goes down and up. Bellows open and close. Each is a cycle with a limited length, and it shapes music: phrases are as long as a breath. Kudelma is built on phase, and a phase is such a cycle. So an instrument that is blown, bowed, or pumped has one:
 
 1. **The cycle is a phase,** from 0 to 1: how much of the breath, the bow, or the bellows is used. The player can see it, and the patch can read it.
@@ -95,7 +97,7 @@ A player breathes in and out. A bow goes down and up. Bellows open and close. Ea
 
 An instrument that is struck or plucked has no such cycle.
 
-The way this reaches the player, as ports and controls, is for each family's specification. The bow tries it first (step B1), then the breath (step C1).
+Each instrument's specification says how the player uses this cycle. The bow tries it first (step B1), then the breath (step C1).
 
 *Why:* Kudelma makes living systems, and nothing is closer to life than breath.
 
@@ -119,7 +121,7 @@ flowchart LR
    - A new crate, `kudelma-physical`, holds whole instruments: exciter and resonator together, bodies, gestures, and the numbers of each instrument. It follows the same rules as `kudelma-dsp` and depends on it.
    - `kudelma-modules` wraps them, as it wraps every algorithm.
    - *Why a new crate:* an instrument joins many algorithms and carries data, while `kudelma-dsp` holds one algorithm at a time. A separate crate also lets other projects use the instruments alone. No `kudelma-math` crate is needed until two crates need the same mathematics.
-2. **One module for each family, not for each instrument.** The player picks the instrument from a select list: violin, viola, cello, double bass. Instruments of one family share code and differ in numbers. *Why:* a new instrument is then a new set of numbers, and the module browser stays short.
+2. **Give an instrument its own module when it plays differently.** The catalogue groups related instruments so they can share research and code. Choose the controls and techniques for each instrument. A trombone needs a slide. A trumpet player uses valves. A flute can jump an octave where an ocarina bends in pitch. Variations can share a selector when the same gestures and ranges suit them, as on Bowed String. *Why:* a player should find the parts they can move on their instrument, and hear those parts respond as they play.
 3. **The exciter and the resonator are one module.** A bow and its string push on each other within one sample, and a cable between two modules adds a delay of one sample. That is the exception [ADR-0081](../adr/0081-a-module-does-its-job-once.md) allows for parts that work together by design.
 4. **The body of a string is not a bank of modes that the string drives.** A plucked string has its body in the pluck. A bowed string has a tone filter after it. That filter may be a module of its own, so that other sounds can use a violin's body too. *Why:* a string and a body both answer in proportion to a pluck, so the body may come first. A bow that slips does not, so a bowed string's body comes after it ([plucked strings](../research/2026-12-15-plucked-strings.md#sources)).
 5. **The gesture is a layer of its own.** A note says "play this pitch, this hard". A violin needs bow speed, force, and position that move together through the note. The gesture layer turns the first into the second. A technique is a set of numbers in that layer, and a cable into a control takes over from it. *Why:* the lab shows that a plain note makes a poor attack, and that most techniques are movements, not new models.

@@ -9,7 +9,7 @@ The acoustic instruments Kudelma aims to play, in families, with their playing t
 
 ## How to read it
 
-Each family is one [module type](module-catalogue/acoustic-instruments.md), with a stable ID. The instruments are examples of its reach, not promises. [The order](#the-order) says which instrument comes first. A family can take several steps, and instruments that no step names follow once their family's first one is finished.
+Each family has an [entry in the module catalogue](module-catalogue/acoustic-instruments.md). It can have several modules, each with its own ID. Separate instruments when their controls or techniques differ. Variations that play the same way can share a module. [The order](#the-order) says which instrument comes first. A family can take several steps. The other instruments are examples of its reach.
 
 A name in this list is a working name. Before an instrument from a living tradition is built, its name, tuning, and techniques are checked with sources from that tradition ([limits](../design/physical-instruments.md#limits), rule 6).
 
@@ -63,7 +63,7 @@ Hit or pluck them and let go. The player's movement is short, so these are the s
 | Step | Instruments, the first one first | New foundation | Builds on | Used again in |
 |---|---|---|---|---|
 | C1 | **Clarinet**, bass clarinet | Breath, with its [cycle](../design/physical-instruments.md#breath-and-bow-are-cycles), and tongue as gestures, a reed, a tube, and tuning that is corrected for each note | B2 | C2, C3, C4, E1 |
-| C2 | **Flute**, piccolo, recorder, shakuhachi, pan flute | An air jet, breath noise, overblowing with a wide safe middle | C1, A5 | E1, E2 |
+| C2 | **Flute**, piccolo, recorder, shakuhachi, pan flute, ocarina | An air jet, breath noise, overblowing with a wide safe middle on a pipe, pitch bends on a cavity | C1, A5 | E1, E2 |
 | C3 | **Oboe**, bassoon, saxophones, duduk | A cone, and a double reed | C1 | E1 |
 | C4 | **Horn**, trumpet, trombone, tuba | Lips that follow the note, a bell, mutes, the bright edge of loud notes | C1 | E5 (the mouth as a tube) |
 

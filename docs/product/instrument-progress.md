@@ -105,11 +105,19 @@ The [drum specification](../design/drum.md#strikes-against-recordings) names the
 
 Brylie has not heard the shaken instruments since #1273.
 
+## Blown instruments in the lab
+
+These are sketches for [#1474](https://github.com/brylie/Kudelma/issues/1474). They have no modules yet. The review tour plays modules, so the linked lab studies give the measurements. Each instrument awaits listening.
+
+| Instrument | Compared with | Study |
+|---|---|---|
+| Clarinet and bass clarinet (MT-ACOUS-04) | Iowa, soft and loud C4, loud A4, low D flat, E and F on the bass, and C4 on both | [Clarinets](../research/2026-12-28-clarinets.md) |
+
 ## Not built
 
 | Family | State | Recordings at hand |
 |---|---|---|
-| Reeds (MT-ACOUS-04) | Planned | Iowa. VCSL has a tenor saxophone. |
+| Other reeds (MT-ACOUS-04) | Planned | Iowa. VCSL has a tenor saxophone. |
 | Flutes (MT-ACOUS-05) | Planned | Iowa. VCSL has recorders and ocarinas. |
 | Brass (MT-ACOUS-06) | Planned | Iowa |
 | Struck strings (MT-ACOUS-09) | Idea | Pianos in Iowa and VCSL |

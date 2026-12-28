@@ -11,8 +11,10 @@
 //! `at_rate` turns them into the same filter at another rate.
 
 pub mod brass;
+mod breath;
 pub mod flute;
 pub mod reed;
+mod tube;
 
 use crate::instrument::Play;
 use kudelma_dsp::delay::DelayLine;

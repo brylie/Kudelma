@@ -1,0 +1,204 @@
+//! One player's breath. The timing and the size of the lungs are choices for
+//! this experiment. Pressure sets air speed by Bernoulli's law (Fletcher,
+//! 1999, section 6). The same stream that plays the note spends the breath.
+
+use super::{LOWEST_HZ, per_sample};
+use crate::instrument::{Control, Play};
+use kudelma_dsp::{noise::next_white, phase::Phasor};
+
+#[cfg(test)]
+mod tests;
+
+/// What the tongue does on a new attack. A slide keeps the first attack.
+pub(super) const TECHNIQUE: Control = Control::choice(
+    "technique",
+    "Technique, from the next note",
+    &["Tongued", "Soft", "Accent", "Flutter", "Staccato"],
+);
+/// A finite breath, a drone, or a phase that shapes a held note.
+pub(super) const SUPPLY: Control = Control::choice("supply", "Air supply", &["Breathe", "Endless", "Follow"]);
+/// In Follow, an LFO can take the place of the player.
+pub(super) const PHASE: Control = Control::new("phase", "Breath used in Follow", "%", [0.0, 100.0], 50.0);
+
+/// How long it takes to take a breath, in seconds.
+const INHALE: f64 = 0.18;
+
+/// One attack, held until a new note. Order follows the lab control.
+#[derive(Clone, Copy, PartialEq)]
+enum Tongue {
+    Tongued,
+    Soft,
+    Accent,
+    Flutter,
+    Staccato,
+}
+
+impl Tongue {
+    /// Read a choice at the start of a note.
+    fn from_choice(choice: f32) -> Self {
+        match choice as usize {
+            1 => Self::Soft,
+            2 => Self::Accent,
+            3 => Self::Flutter,
+            4 => Self::Staccato,
+            _ => Self::Tongued,
+        }
+    }
+}
+
+/// A player can tongue several notes in one breath, or take several breaths
+/// during one note. The age of the attack and the air left are separate.
+pub(super) struct Breath {
+    step: f64,
+    elapsed: f64,
+    pause: f64,
+    used: Phasor,
+    flutter: Phasor,
+    drift: Phasor,
+    seed: u32,
+    from: f32,
+    to: f32,
+    technique: Tongue,
+    repeat: bool,
+    blowing: bool,
+    rise: f32,
+    soft: f32,
+    fall: f32,
+    glide: f32,
+    /// The pitch of the air column, in Hz.
+    pub hz: f32,
+    /// Pressure at the mouth, in the instrument's own units.
+    pub pressure: f32,
+    /// True for the frame that the player starts a new breath.
+    pub turn: bool,
+}
+
+impl Breath {
+    /// Full lungs, at rest.
+    pub fn new(rate: f32) -> Self {
+        Self {
+            step: 1.0 / f64::from(rate),
+            elapsed: 0.0,
+            pause: 0.0,
+            used: Phasor::new(),
+            flutter: Phasor::new(),
+            drift: Phasor::new(),
+            seed: 126_773,
+            from: 0.0,
+            to: 0.0,
+            technique: Tongue::Tongued,
+            repeat: false,
+            blowing: false,
+            rise: per_sample(0.003, rate),
+            soft: per_sample(0.014, rate),
+            fall: per_sample(0.012, rate),
+            glide: per_sample(0.004, rate),
+            hz: 0.0,
+            pressure: 0.0,
+            turn: false,
+        }
+    }
+
+    /// Time since this attack in seconds, up to one second.
+    pub fn age(&self) -> f32 {
+        self.elapsed as f32
+    }
+
+    /// Whether air flows this frame. Flow is speed times the mean open
+    /// area. One supply lasts six seconds at unit pressure and opening.
+    /// A sufficiently long rest refills it before the next note.
+    #[inline]
+    fn supply(&mut self, held: bool, opening: f32, mode: f32, phase: f32) -> bool {
+        self.turn = false;
+        if mode == 2.0 {
+            let phase = f64::from(phase) / 100.0;
+            self.turn = phase >= 0.9 && self.used.phase() < 0.9;
+            self.used.set(phase.min(f64::from(kudelma_dsp::phase::LAST)));
+            self.pause = 0.0;
+            return held && phase < 0.9;
+        }
+        if mode == 1.0 {
+            self.used.set(0.0);
+            self.pause = 0.0;
+            return held;
+        }
+        if !held || self.pause < 0.0 {
+            self.pause = (self.pause + self.step).min(INHALE);
+            if self.pause >= INHALE {
+                self.used.set(0.0);
+            }
+            return false;
+        }
+        self.pause = 0.0;
+        let before = self.used.phase();
+        self.used
+            .advance(f64::from(self.pressure.sqrt() * opening) * self.step / 6.0);
+        self.turn = self.used.phase() < before;
+        if self.turn {
+            self.pause = -INHALE;
+        }
+        !self.turn
+    }
+
+    /// The player holds a loud note more steadily. Pick a new pressure a
+    /// few times a second and glide to it, independently of sample rate.
+    #[inline]
+    fn movement(&mut self, velocity: f32) -> f32 {
+        let before = self.drift.phase();
+        self.drift.advance(6.5 * self.step);
+        if self.drift.phase() < before {
+            self.from = self.to;
+            self.to = next_white(&mut self.seed);
+        }
+        let change = self.from + (self.to - self.from) * self.drift.phase() as f32;
+        1.0 + change * (0.034 - 0.022 * velocity)
+    }
+
+    /// Shape pressure and pitch once per audio sample. A key played softly
+    /// must still cross the threshold of the valve.
+    #[inline]
+    pub fn tick(&mut self, play: &Play<'_>, pressure: f32, opening: f32, [technique, supply, phase]: [f32; 3]) {
+        let blowing = self.supply(play.gate, opening, supply, phase);
+        let hz = play.hz.max(LOWEST_HZ);
+        if self.hz == 0.0 || (play.strike && self.pressure < 0.0001) {
+            self.hz = hz;
+        }
+        self.hz += self.glide * (hz - self.hz);
+        if play.strike {
+            self.technique = Tongue::from_choice(technique);
+        }
+        if play.strike || (blowing && !self.blowing) {
+            self.repeat = self.blowing;
+            self.elapsed = 0.0;
+            self.flutter.set(0.0);
+        }
+        self.blowing = blowing;
+        let tongue = match self.technique {
+            _ if self.repeat && self.elapsed < 0.009 => 0.0,
+            Tongue::Accent => 1.0 + 0.18 * (1.0 - self.elapsed as f32 * 10.0).max(0.0),
+            Tongue::Flutter => {
+                self.flutter.advance(22.0 * self.step);
+                1.0 - 0.28 * (2.0 * self.flutter.phase() as f32 - 1.0).abs()
+            }
+            Tongue::Staccato if self.elapsed >= 0.15 => 0.0,
+            _ => 1.0,
+        };
+        self.elapsed = (self.elapsed + self.step).min(1.0);
+        let target = if blowing {
+            pressure * tongue * (0.76 + 0.24 * play.velocity) * self.movement(play.velocity)
+        } else {
+            0.0
+        };
+        let speed = if target < self.pressure {
+            self.fall
+        } else if self.technique == Tongue::Soft {
+            self.soft
+        } else {
+            self.rise + 0.30 * (1.0 - play.velocity) * (self.soft - self.rise)
+        };
+        self.pressure += speed * (target - self.pressure);
+        if self.pressure < 1e-12 {
+            self.pressure = 0.0;
+        }
+    }
+}

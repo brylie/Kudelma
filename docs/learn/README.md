@@ -19,6 +19,7 @@ Kudelma is also a way to learn modular sound design, for musicians and for the p
 | [Plucked strings](plucked-strings.md) | How a loop one period long turns a burst of noise into a string, why higher notes die sooner, how the pick point and a harder pluck change the tone, and why a guitar's body can come before its string. |
 | [How struck things ring](how-struck-things-ring.md) | What a mode is, why the ratios of a few sines tell a bar from a bell from a skin, how the place and the mallet choose among them, and how many small hits make a maraca. |
 | [How a bow sticks and slips](how-a-bow-sticks-and-slips.md) | Why a steady bow makes a string swing, why the string and not the bow keeps time, what too much weight does, and why a bow's end shapes music. |
+| [How a breath becomes a note](how-a-breath-becomes-a-note.md) | Why a clarinet needs enough pressure to start and can stop under too much, what sets the pitch, and how the tongue and the lungs shape a phrase. |
 | [Feedback loops and the unit delay](feedback-loops.md) | Why a loop needs a one-sample delay, why loops run one sample at a time, and where the compiler puts the delay. |
 | [Reading a patch by ear](reading-a-patch-by-ear.md) | Why a screen reader needs an overview before details, why the outline lists modules in signal-flow order, and why it handles its own keys. |
 | [Phase modulation and FM](phase-modulation.md) | Why phase modulation keeps the pitch and exponential FM detunes, what the index means in cycles and radians, where the sidebands go, and where the sound starts to alias. |

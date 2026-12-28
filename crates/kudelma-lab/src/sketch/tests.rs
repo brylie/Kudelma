@@ -125,3 +125,5 @@ fn the_ear_is_the_k_weighting() {
         assert!((said - real).abs() < 1.0, "{hz} Hz: {said}, not {real}");
     }
 }
+
+mod winds;
