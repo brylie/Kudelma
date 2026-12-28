@@ -3,7 +3,7 @@
 A module that puts the notes of two sources on one set of voices.
 
 - **Kind:** living specification.
-- **Status:** Agreed. Not built.
+- **Status:** Implemented (`crates/kudelma-modules/src/note/join.rs`).
 - **Decision behind it:** None (builds on [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md)).
 - **Use cases and requirements:** UC2, UC10. It has no requirement of its own.
 - **Related:** [polyphony](polyphony.md), [Phrase Sequencer](phrase-sequencer.md).
@@ -19,7 +19,7 @@ A module that puts the notes of two sources on one set of voices.
 | ID | `core.note.join` |
 | Inputs | `pitch1`, `gate1`, `velocity1`, `pitch2`, `gate2`, `velocity2` (bundles; pitch and gate default 0, velocity defaults 1) |
 | Outputs | `pitch`, `gate`, `velocity` (bundles) |
-| Parameters | `voices`: 1 to 16, default 8. In the inspector: `mode`, shown at 1 voice: Legato (default), Retrigger |
+| Parameters | `voices`: 1 to 16, default 8. In the inspector: `mode`, with Legato (default) and Retrigger at 1 voice, and hidden with more, where the oldest note gives way ([polyphony](polyphony.md#allocation), rule 20). It is stored as Oldest until the player picks one, as on every source that starts at 8 voices |
 | Panel | Voices (Number), centred under the ports |
 
 ## Rules
@@ -41,12 +41,12 @@ A module that puts the notes of two sources on one set of voices.
 
 ## Acceptance criteria
 
-- [ ] A chord on side 1 and a note on side 2 sound together, each at its own pitch (test).
-- [ ] The same pitch on both sides sounds on two voices, and the end of one leaves the other (test).
-- [ ] With two sides of 16 voices into 16, no note hangs after both sides have ended (test).
-- [ ] A tail of side 1 keeps its pitch while side 2 starts, with a voice free (test).
-- [ ] With one side unplugged, the notes are those of a Voice Assigner with the same voices (test).
-- [ ] The output is the same at block sizes 1, 77, and 512 (reference test).
+- [x] A chord on side 1 and a note on side 2 sound together, each at its own pitch (test: `a_chord_and_a_note_sound_together`).
+- [x] The same pitch on both sides sounds on two voices, and the end of one leaves the other (test: `one_pitch_from_both_sides_is_two_notes`).
+- [x] With two sides of 16 voices into 16, no note hangs after both sides have ended (test: `no_note_hangs_after_two_full_sides_end`).
+- [x] A tail of side 1 keeps its pitch while side 2 starts, with a voice free (test: `a_tail_keeps_its_pitch_while_the_other_side_starts`).
+- [x] With one side unplugged, the notes are those of a Voice Assigner with the same voices (test: `with_one_side_unplugged_it_plays_as_a_voice_assigner`).
+- [x] The output is the same at block sizes 1, 77, and 512 (reference test: `note_join`).
 
 ## Out of scope
 

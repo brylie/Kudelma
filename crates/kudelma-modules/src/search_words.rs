@@ -127,6 +127,7 @@ pub(crate) static WORDS: &[Row] = &[
     (&crate::note::CHORD_SEQUENCER, &["harmony", "triad", "progression", "chord progression", "voice leading"]),
     (&crate::note::FILTER, &["keyboard split", "key zone", "velocity split"]),
     (&crate::note::HOLD, &["sustain pedal", "latch", "gate length"]),
+    (&crate::note::JOIN, &["merge notes", "combine", "layer", "two keyboards", "voice allocator"]),
     (&crate::note::NOTE_VALUES, &[]),
     (&crate::note::REPEAT, &["ratchet", "note echo", "midi delay", "retrigger"]),
     (&crate::note::STRUM, &[]),

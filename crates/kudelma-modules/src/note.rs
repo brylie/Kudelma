@@ -1,6 +1,7 @@
 //! Note sources and note effects: the Chord Sequencer, which plays from data of
 //! its own (`docs/design/p2-modules.md`, Chord Sequencer), and the shared
 //! halves every note source is built from (`docs/design/note-effects.md`).
+//! Note Join puts two sources on one set of voices (`docs/design/note-join.md`).
 //! Also Note values, which reads the notes held
 //! (`docs/design/modulation-sources.md`).
 
@@ -8,6 +9,7 @@ pub(crate) mod arpeggiator;
 mod chord;
 mod filter;
 mod hold;
+mod join;
 pub mod picture;
 mod repeat;
 pub(crate) mod stream;
@@ -18,6 +20,7 @@ pub use arpeggiator::ARPEGGIATOR;
 pub use chord::CHORD_SEQUENCER;
 pub use filter::FILTER;
 pub use hold::HOLD;
+pub use join::JOIN;
 pub use repeat::REPEAT;
 pub use strum::STRUM;
 pub use values::NOTE_VALUES;
@@ -37,4 +40,5 @@ pub(crate) static MODULES: &[&kudelma_core::ModuleDescriptor] = &[
     &HOLD,
     &ARPEGGIATOR,
     &REPEAT,
+    &JOIN,
 ];

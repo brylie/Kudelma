@@ -302,3 +302,41 @@ fn note_filter() {
         )
         .check(reference!("note_filter"));
 }
+
+/// Reference render for `core.note.join`: a held chord of three notes on side
+/// 1 that changes at 0.05 s, and a quicker line on side 2, into 4 voices, so
+/// the two sides take voices from each other.
+#[test]
+fn note_join() {
+    Harness::new(&note::JOIN)
+        .reference_outputs(&[
+            output!(note::JOIN, "pitch"),
+            output!(note::JOIN, "gate"),
+            output!(note::JOIN, "velocity"),
+        ])
+        .seconds(0.1)
+        .param(param!(note::JOIN, "voices"), 4.0)
+        .bundle_input(
+            input!(note::JOIN, "pitch1"),
+            [0, 4, 7]
+                .map(|semitones| Signal::from_fn(move |frame| (semitones + frame / 2400 * 5) as f32 / 120.0))
+                .into(),
+        )
+        .bundle_input(
+            input!(note::JOIN, "gate1"),
+            (0..3)
+                .map(|_| Signal::from_fn(|frame| if frame % 2400 < 2000 { 1.0 } else { 0.0 }))
+                .collect(),
+        )
+        .input(input!(note::JOIN, "velocity1"), Signal::constant(0.5))
+        .input(
+            input!(note::JOIN, "pitch2"),
+            Signal::from_fn(|frame| (12 + frame / 600 * 2) as f32 / 120.0),
+        )
+        .input(
+            input!(note::JOIN, "gate2"),
+            Signal::from_fn(|frame| if frame % 600 < 400 { 1.0 } else { 0.0 }),
+        )
+        .input(input!(note::JOIN, "velocity2"), Signal::constant(0.9))
+        .check(reference!("note_join"));
+}

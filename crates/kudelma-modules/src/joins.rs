@@ -47,6 +47,7 @@ pub static JOINS: &[JoinMarks] = &[
     marks!(note::CHORD_SEQUENCER, in: [], out: ["pitch" => NotePitch, "gate" => NoteGate]),
     marks!(note::FILTER, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity], out: []),
     marks!(note::HOLD, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity, "pressure" => NotePressure, "timbre" => NoteTimbre], out: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity, "pressure" => NotePressure, "timbre" => NoteTimbre]),
+    marks!(note::JOIN, in: ["pitch1" => NotePitch, "gate1" => NoteGate, "velocity1" => NoteVelocity, "pitch2" => NotePitch, "gate2" => NoteGate, "velocity2" => NoteVelocity], out: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity]),
     marks!(note::NOTE_VALUES, in: ["pitch" => NotePitch, "gate" => NoteGate], out: []),
     marks!(note::REPEAT, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity, "pressure" => NotePressure, "timbre" => NoteTimbre], out: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity, "pressure" => NotePressure, "timbre" => NoteTimbre]),
     marks!(note::STRUM, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity, "pressure" => NotePressure, "timbre" => NoteTimbre], out: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity, "pressure" => NotePressure, "timbre" => NoteTimbre]),

@@ -10,6 +10,8 @@ pub(super) const EXCEPTIONS: &[(kudelma_core::InputKey, &str)] = &[
     (input!(note::ARPEGGIATOR, "pitch"), NOTE_HOLDS),
     (input!(note::ARPEGGIATOR, "velocity"), NOTE_HOLDS),
     (input!(note::HOLD, "gate"), NOTE_HOLDS),
+    (input!(note::JOIN, "gate1"), NOTE_HOLDS),
+    (input!(note::JOIN, "gate2"), NOTE_HOLDS),
     (input!(note::REPEAT, "gate"), NOTE_HOLDS),
     (input!(note::STRUM, "gate"), NOTE_HOLDS),
     // Its Velocity is above 0 by default, so each note has a level of its own.
@@ -20,6 +22,7 @@ pub(super) const EXCEPTIONS: &[(kudelma_core::InputKey, &str)] = &[
 pub(super) const NOTE_SOURCES_HOLD: &[(&str, Option<bool>)] = &[
     (note::ARPEGGIATOR.id, Some(false)),
     (note::HOLD.id, None),
+    (note::JOIN.id, None),
     (note::REPEAT.id, None),
     (note::STRUM.id, None),
 ];

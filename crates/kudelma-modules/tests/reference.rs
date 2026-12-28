@@ -500,6 +500,7 @@ static TESTED: &[&kudelma_core::ModuleDescriptor] = &[
     &note::HOLD,
     &note::ARPEGGIATOR,
     &note::REPEAT,
+    &note::JOIN,
     &midi::CONTROLLER_IN,
     &display::METER,
     &display::NUMBER,

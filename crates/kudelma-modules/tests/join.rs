@@ -2,7 +2,7 @@
 //! ports (`docs/design/join.md`).
 
 use kudelma_core::{JoinMark, JoinPort, ModuleDescriptor, PortSpec, SignalType, join_cables};
-use kudelma_modules::{display, dynamics, env, filter, midi, mix, note, osc, route, voice};
+use kudelma_modules::{display, dynamics, env, filter, midi, mix, note, osc, route, seq, voice};
 use std::collections::BTreeSet;
 
 /// The modules with several audio inputs and none marked as the main one,
@@ -147,4 +147,22 @@ fn sound_takes_the_first_free_input_of_a_mixer() {
         [],
         "the sidechain is never filled"
     );
+}
+
+/// A second source of notes goes into Note Join's second side.
+#[test]
+fn a_second_source_joins_the_second_side() {
+    let side_1 = [("pitch", "pitch1"), ("gate", "gate1"), ("velocity", "velocity1")];
+    let side_2 = [("pitch", "pitch2"), ("gate", "gate2"), ("velocity", "velocity2")];
+    assert_eq!(cables(&seq::NOTE_CYCLE, &note::JOIN, &[]), side_1);
+    let taken = ["pitch1", "gate1", "velocity1"];
+    assert_eq!(cables(&seq::NOTE_CYCLE, &note::JOIN, &taken), side_2);
+}
+
+/// After a source with no velocity on side 1, the second source's velocity
+/// still goes to side 2, with its own pitch and gate.
+#[test]
+fn a_velocity_never_joins_the_other_side() {
+    let side_2 = [("pitch", "pitch2"), ("gate", "gate2"), ("velocity", "velocity2")];
+    assert_eq!(cables(&seq::NOTE_CYCLE, &note::JOIN, &["pitch1", "gate1"]), side_2);
 }

@@ -101,6 +101,7 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(note::STRUM, "voices"),
             param!(note::STRUM, "seed"),
             param!(note::HOLD, "voices"),
+            param!(note::JOIN, "voices"),
             param!(note::ARPEGGIATOR, "division"),
             param!(note::ARPEGGIATOR, "octaves"),
             param!(note::ARPEGGIATOR, "voices"),

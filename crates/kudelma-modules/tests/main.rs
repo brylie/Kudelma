@@ -62,6 +62,7 @@ mod normals;
 mod note_cycle;
 mod note_filter;
 mod note_hold;
+mod note_join;
 mod note_pictures;
 mod note_repeat;
 mod note_variation;

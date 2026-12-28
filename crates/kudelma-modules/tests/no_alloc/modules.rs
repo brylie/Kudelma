@@ -481,6 +481,55 @@ fn voice_assigner_never_allocates_at_eight_voices() {
     }
 }
 
+/// Note Join with the notes of a keyboard on both sides, so more notes than
+/// voices and stealing across the sides, and a count edit from 8 to 4, never
+/// allocates on the audio thread.
+#[test]
+fn note_join_never_allocates_while_its_sides_steal() {
+    let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::default());
+    let c = &mut parts.controller;
+    let keys = c.add_module(&midi::NOTE_IN).unwrap();
+    c.set(keys, param!(midi::NOTE_IN, "voices"), 8.0).unwrap();
+    c.set(keys, param!(midi::NOTE_IN, "mode"), 0.0).unwrap();
+    let join = c.add_module(&note::JOIN).unwrap();
+    let merge = c.add_module(&voice::MERGE).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    for (from, to) in [
+        (output!(midi::NOTE_IN, "pitch"), input!(note::JOIN, "pitch1")),
+        (output!(midi::NOTE_IN, "gate"), input!(note::JOIN, "gate1")),
+        (output!(midi::NOTE_IN, "velocity"), input!(note::JOIN, "velocity1")),
+        (output!(midi::NOTE_IN, "pitch"), input!(note::JOIN, "pitch2")),
+        (output!(midi::NOTE_IN, "gate"), input!(note::JOIN, "gate2")),
+        (output!(midi::NOTE_IN, "velocity"), input!(note::JOIN, "velocity2")),
+    ] {
+        c.connect_ports(keys, from, join, to).unwrap();
+    }
+    for (from, to) in [
+        (output!(note::JOIN, "pitch"), input!(voice::MERGE, "in")),
+        (output!(note::JOIN, "gate"), input!(voice::MERGE, "gate")),
+    ] {
+        c.connect_ports(join, from, merge, to).unwrap();
+    }
+    c.connect_ports(merge, output!(voice::MERGE, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
+    c.commit().unwrap();
+    let mut left = vec![0.0; 512];
+    let mut right = vec![0.0; 512];
+    for i in 0..40usize {
+        if i == 20 {
+            parts.controller.set(join, param!(note::JOIN, "voices"), 4.0).unwrap();
+            parts.controller.commit().unwrap();
+        }
+        let key = 48 + (i % 12) as u8;
+        parts.midi.send(MidiEvent::note_on(0, 0, key, 100));
+        if i % 3 == 0 {
+            parts.midi.send(MidiEvent::note_off(7, 0, key.wrapping_sub(5)));
+        }
+        let frames = [1, 77, 128, 512][i % 4];
+        on_audio_thread(|| parts.engine.process(&mut left[..frames], &mut right[..frames]));
+    }
+}
+
 /// Divide counting its guard events and its clips never allocates: one
 /// Divide's B sits at 0, so its guard holds, and another divides a value
 /// held at the largest `f32` by 0.5, so its result clips (module-faces.md,

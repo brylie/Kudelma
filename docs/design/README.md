@@ -116,7 +116,7 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | [Note Cycle](note-cycle.md) | [ADR-0111](../adr/0111-a-note-cycle-plays-one-phrase.md) | Implemented (M3) |
 | [Note editor](note-editor.md) | [ADR-0111](../adr/0111-a-note-cycle-plays-one-phrase.md), [ADR-0079](../adr/0079-data-editors-live-in-an-editor-host-with-two-placements.md) | Agreed, M3; not built |
 | [Note effects and players](note-effects.md) | None (builds on [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md)) | Implemented, M3: shared rules, Pitch math, Note filter, Note variation, Note hold, Strum, Arpeggiator, Note repeat ([#997](https://github.com/brylie/LoomDSP/issues/997)) |
-| [Note Join](note-join.md) | None (builds on [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md)) | Agreed, M3; not built |
+| [Note Join](note-join.md) | None (builds on [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md)) | Implemented (M3) |
 | [Open, Save, and Save As](files.md) | None (builds on [ADR-0008](../adr/0008-patch-format-ron.md)) | Implemented, M1; recent files and dropping a file Implemented, M2 |
 | [Oscillators](oscillators.md) | None (builds on [ADR-0007](../adr/0007-polymorphic-signal-model.md) and [ADR-0017](../adr/0017-primitives-traits-and-abstractions.md)) | Implemented, M1; rule 2's phase replug fade Implemented ([#763](https://github.com/brylie/LoomDSP/issues/763)), 2026-11-15; the Phase Generator's purpose Implemented ([#712](https://github.com/brylie/LoomDSP/issues/712)), M3; hard sync Implemented ([#547](https://github.com/brylie/LoomDSP/issues/547)), M3 |
 | [Output safety](output-safety.md) | [ADR-0019](../adr/0019-output-safety-stage.md) | Implemented, M1; rule 15 (fade in on restart) Agreed |

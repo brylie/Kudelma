@@ -20,7 +20,7 @@ fn whole_numbers_are_rounded_into_their_range() {
 }
 
 /// Every note source starts at one voice in Legato, except Chord, the
-/// note effects that play several notes at once, and Note Cycle, which start at 8 voices in
+/// note effects that play several notes at once, Note Join, and Note Cycle, which start at 8 voices in
 /// Oldest (polyphony, rule 12; note effects, Rules for sources, rule 5).
 #[test]
 #[expect(
@@ -28,11 +28,12 @@ fn whole_numbers_are_rounded_into_their_range() {
     reason = "edge: reads every module's voice count and mode by their shared names (ADR-0080)"
 )]
 fn every_source_starts_at_its_rule_12_voice_count() {
-    const EIGHT: [&str; 5] = [
+    const EIGHT: [&str; 6] = [
         note::CHORD_SEQUENCER.id,
         note::STRUM.id,
         note::HOLD.id,
         note::REPEAT.id,
+        note::JOIN.id,
         crate::seq::NOTE_CYCLE.id,
     ];
     for descriptor in crate::ALL {

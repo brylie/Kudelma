@@ -12,6 +12,8 @@ pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[
     param!(note::CHORD_SEQUENCER, "spread"),
     param!(note::VARIATION, "scale"),
     param!(note::REPEAT, "scale"),
+    // Set once per patch, and used by one voice only (note-join.md).
+    param!(note::JOIN, "mode"),
 ];
 
 /// The note set's part of [`super::NON_KNOB`].
