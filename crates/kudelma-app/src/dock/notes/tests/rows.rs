@@ -10,6 +10,7 @@ use crate::ui_test::Ui;
 use kudelma_core::scale::{BuiltIn, Scale, Tuning};
 use kudelma_core::{ModuleId, Note, param};
 use kudelma_modules::pitch::SCALE;
+use kudelma_theory::snap;
 use kudelma_ui::Layer;
 use kudelma_ui_core::{Key, Modifiers};
 
@@ -125,6 +126,37 @@ fn every_note_has_a_row_on_the_scale() {
     let choice = ui.box_of(&rows_id()).center();
     click(&mut ui, choice);
     assert_eq!(octave(&ui).len(), 13);
+}
+
+/// In G minor the rows are the notes that the shared scale code leaves where
+/// they are, as the Pitch Quantiser does, and those that count the octaves are
+/// the Gs.
+#[test]
+fn the_rows_are_those_of_a_scale_with_another_root() {
+    let g_minor = C_MAJOR
+        .replace("data:", "params: {\"root1\": 7}, data:")
+        .replace("[0, 2, 4, 5, 7, 9, 11]", "[0, 2, 3, 5, 7, 9, 10]");
+    let mut ui = opened_with(&g_minor, Vec::new());
+    let choice = ui.box_of(&rows_id()).center();
+    click(&mut ui, choice);
+    let rows = ui.app().phrase().unwrap().rows;
+    let shown = |only_roots: bool| -> Vec<f32> {
+        let each = (0..=rows.last()).map(|at| rows.row(at));
+        let each = each.filter(|row| row.root || !only_roots);
+        each.map(|row| row.semitone).collect()
+    };
+
+    let tables = ui.app().session.controller.graph().scale_tables();
+    let (tuning, scale) = (tables.tuning, *tables.view(0).scale);
+    assert_eq!(scale.root(), 7);
+    let keys = || (LOWEST as i32..=HIGHEST as i32).map(|key| key as f32);
+    let stays = |key: &f32| {
+        let cents = f64::from(*key) * 100.0;
+        snap::nearest(&tuning, scale, cents).is_some_and(|note| note.cents(&tuning) == cents)
+    };
+    assert_eq!(shown(false), keys().filter(stays).collect::<Vec<_>>());
+    let gs = keys().filter(|key| key.rem_euclid(12.0) == 7.0);
+    assert_eq!(shown(true), gs.collect::<Vec<_>>());
 }
 
 /// Every note drawn on the scale's rows is in the scale.
