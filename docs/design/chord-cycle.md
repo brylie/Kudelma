@@ -117,7 +117,7 @@ The example, in a 12-note tuning. "One by one" is the Chord Sequencer's way, whe
 - **"+"** follows the last cell of each row. It opens the same choices, and the pick is added at the end. With eight cells it goes away.
 - **The loop** is a box under the rows with every chord the two rows make. A line is one pass of the roots, so each chord stands under its root. No loop needs more than eight lines, and the box keeps its size.
 - **Now:** a green ring goes round the root, the quality, and their chord in the loop. The ring is a shape, so it does not depend on hue. No ring shows before the first chord.
-- **Under the loop** are the full name of the chord that plays, such as "F minor", and "Repeats after 12 chords". With one chord, it is "Repeats after 1 chord".
+- **Above the loop,** in the same box, are the full name of the chord that plays, such as "F minor", and "Repeats after 12 chords". With one chord, it is "Repeats after 1 chord".
 - **Below the box:** Every, Octave, Voices, and the Gate light, then Voice leading, Drop, and Spread.
 - **Zoomed out,** the names in the cells and the loop go when they are too small to read. The rings and the name of the chord stay.
 
@@ -125,7 +125,8 @@ The example, in a 12-note tuning. "One by one" is the Chord Sequencer's way, whe
 
 A long loop is a lot to look at, and a player who knows the rows may not need it.
 
-- **A small triangle** stands before the chord's name, in the line under the loop. It points down while the loop shows, and right while it is folded away. A click on it, or Enter or Space with the focus on it, changes it. It follows the WAI-ARIA Authoring Practices' [disclosure](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/) pattern, and its name is "Loop".
+- **A small triangle** stands before the chord's name, in the line above the loop. It points down while the loop shows, and right while it is folded away. A click on it, or Enter or Space with the focus on it, changes it. It follows the WAI-ARIA Authoring Practices' [disclosure](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/) pattern, and its name is "Loop".
+- **The line stands above the loop,** so the triangle stays under the pointer and the name of the chord stays in its place when the loop folds.
 - **Folded, the tile gets shorter.** The rows, the name of the chord, and "Repeats after 12 chords" stay, so the player still sees what plays and how long the loop is.
 - **Opening it follows the rule for [a tile that grows](free-places.md#a-tile-that-grows),** so it never covers another module.
 - **A new module shows the loop.** *Why:* it is how a player sees what the two rows do.
