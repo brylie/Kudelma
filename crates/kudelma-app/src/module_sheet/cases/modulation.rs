@@ -1,4 +1,4 @@
-//! The cases of the Function Generator, Random, the Envelope Follower, and
+//! The cases of the Envelope, the Function Generator, Random, the Envelope Follower, and
 //! the Slope Detector.
 
 use super::Case;
@@ -60,4 +60,62 @@ pub(super) const SLOPE: &[Case] = &[
     Case::of("Threshold 50", &[("threshold", Number(50.0))]).driven_for(3.0),
     Case::of("Threshold 0.001", &[("threshold", Number(0.001))]).driven_for(3.0),
     Case::of("An LFO on Threshold", &[]).assigned("threshold"),
+];
+
+/// The Envelope's modes, a loop, and its handles stacked at the extreme:
+/// every stage before the release as short as it goes and a 10 s
+/// release, so five handles meet at the left edge. A later stage's dot hangs
+/// under the corner it shares (module-faces.md, The contour form, Handles
+/// that meet).
+pub(super) const ENVELOPE: &[Case] = &[
+    Case::of("Mode AD", &[("mode", Choice("AD"))]),
+    Case::of("Mode AR", &[("mode", Choice("AR"))]),
+    Case::of("Looping ADSR", &[("loop", Choice("On"))]),
+    Case::of("Delay and hold", &[("delay", Number(0.1)), ("hold", Number(0.1))]),
+    Case::of(
+        "Stacked: every stage short, release 10 s",
+        &[
+            ("delay", Number(0.0)),
+            ("attack", Number(0.0005)),
+            ("hold", Number(0.0)),
+            ("decay", Number(0.0005)),
+            ("release", Number(10.0)),
+        ],
+    ),
+    Case::of(
+        "Stacked, the decay hovered",
+        &[
+            ("delay", Number(0.0)),
+            ("attack", Number(0.0005)),
+            ("hold", Number(0.0)),
+            ("decay", Number(0.0005)),
+            ("release", Number(10.0)),
+        ],
+    )
+    .hovered("decay"),
+    Case::of("Hold 0 ms, hovered under the attack", &[("hold", Number(0.0))]).hovered("hold"),
+    Case::of("Hold 200 ms, back on its corner", &[("hold", Number(0.2))]),
+    Case::of(
+        "Attack and decay as short as they go",
+        &[("attack", Number(0.0005)), ("decay", Number(0.0005))],
+    ),
+    Case::of(
+        "Decay under hold: sustain 1",
+        &[
+            ("hold", Number(0.1)),
+            ("decay", Number(0.0005)),
+            ("sustain", Number(1.0)),
+        ],
+    ),
+    Case::of(
+        "Attack, hold, and decay on one point: sustain 1",
+        &[("decay", Number(0.0005)), ("sustain", Number(1.0))],
+    ),
+    Case::of("Playing", &[]).driven(),
+    Case::of(
+        "Attack 100 ms, armed for MIDI learn and focused",
+        &[("attack", Number(0.1))],
+    )
+    .armed("attack")
+    .control("attack"),
 ];

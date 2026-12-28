@@ -36,7 +36,6 @@ fn a_part_with_no_note_is_not_filled() {
         handles: Vec::new(),
         readout_rows: 0,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         bars_below: 0,
         name: String::new(),

@@ -37,12 +37,15 @@ A queue or a stack of values: stores them on a trigger and gives them back on an
 
 ## Panel
 
-9 by 3 grid units.
+12 by 9 grid units.
 
+- Value bars face
 - Two-way box: **Order** (`order`)
 - Number: **Size** (`size`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
+
+The picture has a bar for each stored value, the oldest at the left. The triangle under the bars points at the value that leaves next: the oldest in Queue, the newest in Stack.
 
 ## When to use it
 

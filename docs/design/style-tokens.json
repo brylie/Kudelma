@@ -7127,6 +7127,451 @@
           }
         }
       }
+    },
+    "dock": {
+      "$description": "The dock along the bottom, and the note editor in it.",
+      "height": {
+        "$type": "dimension",
+        "$value": { "value": 436, "unit": "px" },
+        "$description": "Its height in a new patch.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "min_height": {
+        "$type": "dimension",
+        "$value": { "value": 160, "unit": "px" },
+        "$description": "Its least height: the title bar, the ruler, and a few rows.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "canvas_min": {
+        "$type": "dimension",
+        "$value": { "value": 60, "unit": "px" },
+        "$description": "The least height of the canvas over it.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "canvas_open": {
+        "$type": "dimension",
+        "$value": { "value": 200, "unit": "px" },
+        "$description": "The canvas it leaves when it opens, until the player sets a height.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "edge": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The bar along its top edge that a drag moves.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "grip": {
+        "$description": "The mark in the middle of that bar: its width and height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 40, "unit": "px" },
+          "$description": "The mark in the middle of that bar: its width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 3, "unit": "px" },
+          "$description": "The mark in the middle of that bar: its width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "title": {
+        "$type": "dimension",
+        "$value": { "value": 40, "unit": "px" },
+        "$description": "Its title bar.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "list": {
+        "$type": "dimension",
+        "$value": { "value": 180, "unit": "px" },
+        "$description": "The width of the list that chooses what it shows.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "snap": {
+        "$type": "dimension",
+        "$value": { "value": 96, "unit": "px" },
+        "$description": "The width of the Snap list.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "two_way": {
+        "$type": "dimension",
+        "$value": { "value": 104, "unit": "px" },
+        "$description": "The width of the two-way box Below in the title bar.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "rows": {
+        "$type": "dimension",
+        "$value": { "value": 84, "unit": "px" },
+        "$description": "The width of the one for Rows, whose names are shorter.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "root": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The width of the edge that marks the scale's root on its key.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "fields": {
+        "$type": "dimension",
+        "$value": { "value": 36, "unit": "px" },
+        "$description": "The row of number fields under the notes.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "pull": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "How far a drag of a number field goes for one step.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "strip": {
+        "$type": "dimension",
+        "$value": { "value": 28, "unit": "px" },
+        "$description": "The strip of the whole loop over the ruler, with the room under it. It shows only in a dock that has room for the number fields too.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "strip_note": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "How high a note on that strip is.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "window": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "The least width of the window on that strip.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "ruler": {
+        "$type": "dimension",
+        "$value": { "value": 24, "unit": "px" },
+        "$description": "The ruler over the notes.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "keys": {
+        "$type": "dimension",
+        "$value": { "value": 52, "unit": "px" },
+        "$description": "The column of keys, with the names beside them.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "key_names": {
+        "$type": "dimension",
+        "$value": { "value": 28, "unit": "px" },
+        "$description": "The names' share of that column.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "row": {
+        "$type": "dimension",
+        "$value": { "value": 20, "unit": "px" },
+        "$description": "The highest a row of the notes is.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "row_min": {
+        "$type": "dimension",
+        "$value": { "value": 10, "unit": "px" },
+        "$description": "The least, where a phrase needs more rows than fit.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "row_named": {
+        "$type": "dimension",
+        "$value": { "value": 14, "unit": "px" },
+        "$description": "The least row whose notes have room for their names.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "line_apart": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The least room between two lines of the grid.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "number_apart": {
+        "$type": "dimension",
+        "$value": { "value": 48, "unit": "px" },
+        "$description": "The least room between two numbers on the ruler.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "end": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "How far from its end a note is still taken by its end.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "end_grip": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The grip of the loop's end in the ruler, on the side after it.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "below": {
+        "$type": "dimension",
+        "$value": { "value": 52, "unit": "px" },
+        "$description": "The velocity bars under the notes. They show where the notes still have twice as much height.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "head": {
+        "$description": "The head of a velocity bar: its width and height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 10, "unit": "px" },
+          "$description": "The head of a velocity bar: its width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 4, "unit": "px" },
+          "$description": "The head of a velocity bar: its width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "stem": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The width of a velocity bar's stem.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "still": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "How far a drag may go and still be a click.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "ring": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The width of the ring round a selected note.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "ring_gap": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "The dark gap between a note and its ring.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "ring_focus": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The width of the ring round the note the keys are on.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "lead": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The room before the time at the left edge, where the ring and the arrowhead of a note at the start show.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "arrow": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "How long the arrowheads of a held note are.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "mark": {
+        "$description": "The mark for a note out of view: its width and height. The mark on the now line is the same.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 8, "unit": "px" },
+          "$description": "The mark for a note out of view: its width and height. The mark on the now line is the same.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 5, "unit": "px" },
+          "$description": "The mark for a note out of view: its width and height. The mark on the now line is the same.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "mark_apart": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "The least room between two of those marks. Nearer ones are one.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "past": {
+        "$type": "number",
+        "$value": 0.4,
+        "$description": "The opacity of what is past the end of the loop.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "fine": {
+        "$type": "number",
+        "$value": 0.7,
+        "$description": "The opacity of the lines finer than a beat.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      }
     }
   },
   "buttons": {
@@ -8752,100 +9197,41 @@
           "org.kudelma": {
             "kind": "colour",
             "use": "mark",
-            "checked_on": [{ "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 3.94 }],
+            "checked_on": [{ "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 3.94 }, { "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 3.28 }],
             "nearest_role": { "role": "roles.light_off", "delta_e": 0.0, "vision": "normal" }
           }
         }
       },
-      "lines": {
-        "$description": "The line styles that tell a face's responses apart (H2).",
-        "dash": {
-          "$description": "The second output's dashes.",
-          "0": {
-            "$type": "dimension",
-            "$value": { "value": 8, "unit": "px" },
-            "$description": "The second output's dashes.",
-            "$extensions": {
-              "org.kudelma": {
-                "kind": "size"
-              }
-            }
-          },
-          "1": {
-            "$type": "dimension",
-            "$value": { "value": 4, "unit": "px" },
-            "$description": "The second output's dashes.",
-            "$extensions": {
-              "org.kudelma": {
-                "kind": "size"
-              }
+      "dash": {
+        "$description": "The dashes of a line that is another line's second side, as a sweep's right one is: a mark and the space after it.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 8, "unit": "px" },
+          "$description": "The dashes of a line that is another line's second side, as a sweep's right one is: a mark and the space after it.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
             }
           }
         },
-        "dot": {
-          "$description": "The third output's dots: no length of their own, so each is as wide as the line.",
-          "0": {
-            "$type": "dimension",
-            "$value": { "value": 0, "unit": "px" },
-            "$description": "The third output's dots: no length of their own, so each is as wide as the line.",
-            "$extensions": {
-              "org.kudelma": {
-                "kind": "size"
-              }
-            }
-          },
-          "1": {
-            "$type": "dimension",
-            "$value": { "value": 5, "unit": "px" },
-            "$description": "The third output's dots: no length of their own, so each is as wide as the line.",
-            "$extensions": {
-              "org.kudelma": {
-                "kind": "size"
-              }
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 4, "unit": "px" },
+          "$description": "The dashes of a line that is another line's second side, as a sweep's right one is: a mark and the space after it.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
             }
           }
-        },
-        "dash_dot": {
-          "$description": "The fourth output's dash and dot.",
-          "0": {
-            "$type": "dimension",
-            "$value": { "value": 8, "unit": "px" },
-            "$description": "The fourth output's dash and dot.",
-            "$extensions": {
-              "org.kudelma": {
-                "kind": "size"
-              }
-            }
-          },
-          "1": {
-            "$type": "dimension",
-            "$value": { "value": 3, "unit": "px" },
-            "$description": "The fourth output's dash and dot.",
-            "$extensions": {
-              "org.kudelma": {
-                "kind": "size"
-              }
-            }
-          },
-          "2": {
-            "$type": "dimension",
-            "$value": { "value": 2, "unit": "px" },
-            "$description": "The fourth output's dash and dot.",
-            "$extensions": {
-              "org.kudelma": {
-                "kind": "size"
-              }
-            }
-          },
-          "3": {
-            "$type": "dimension",
-            "$value": { "value": 3, "unit": "px" },
-            "$description": "The fourth output's dash and dot.",
-            "$extensions": {
-              "org.kudelma": {
-                "kind": "size"
-              }
-            }
+        }
+      },
+      "edge_gap": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The space a function curve keeps between its line at an end of an axis and the plot's edge.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
           }
         }
       },
@@ -8910,35 +9296,129 @@
         }
       }
     },
-    "legend": {
-      "$description": "The legend under a face with more than one response (H3).",
-      "row": {
-        "$type": "dimension",
-        "$value": { "value": 20, "unit": "px" },
-        "$description": "A row's height.",
-        "$extensions": {
-          "org.kudelma": {
-            "kind": "size"
+    "scale": {
+      "$description": "The hues that say the order of a picture's lines, or which of a module's outputs each one is (visual-system.md, A scale of hues).",
+      "stops": {
+        "$description": "Its stops, from the first to the last: a place between two is their mix.",
+        "0": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.1137, 0.8706, 0.9059], "alpha": 1.0000, "hex": "#1ddee7" },
+          "$description": "Its stops, from the first to the last: a place between two is their mix.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "colour",
+              "use": "mark",
+              "checked_on": [{ "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 9.82 }, { "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 8.19 }],
+              "nearest_role": { "role": "roles.audio", "delta_e": 3.2, "vision": "tritanopia" }
+            }
+          }
+        },
+        "1": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.2353, 0.7098, 0.9961], "alpha": 1.0000, "hex": "#3cb5fe" },
+          "$description": "Its stops, from the first to the last: a place between two is their mix.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "colour",
+              "use": "mark",
+              "checked_on": [{ "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 7.17 }, { "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 5.98 }],
+              "nearest_role": { "role": "roles.focus", "delta_e": 1.9, "vision": "tritanopia" }
+            }
+          }
+        },
+        "2": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.4980, 0.5020, 1.0000], "alpha": 1.0000, "hex": "#7f80ff" },
+          "$description": "Its stops, from the first to the last: a place between two is their mix.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "colour",
+              "use": "mark",
+              "checked_on": [{ "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 4.99 }, { "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 4.16 }],
+              "nearest_role": { "role": "roles.modulation", "delta_e": 8.4, "vision": "tritanopia" }
+            }
+          }
+        },
+        "3": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.6902, 0.2941, 0.7804], "alpha": 1.0000, "hex": "#b04bc7" },
+          "$description": "Its stops, from the first to the last: a place between two is their mix.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "colour",
+              "use": "mark",
+              "checked_on": [{ "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 3.63 }, { "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 3.03 }],
+              "nearest_role": { "role": "roles.modulation", "delta_e": 17.5, "vision": "deuteranopia" }
+            }
           }
         }
       },
-      "sample": {
+      "line": {
         "$type": "dimension",
-        "$value": { "value": 21.25, "unit": "px" },
-        "$description": "The length of a slot's sample of its output's line.",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The width of a line that says an order.",
         "$extensions": {
           "org.kudelma": {
-            "kind": "size"
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "now": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The width of the white line that is now, over them.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      }
+    },
+    "small_shape": {
+      "$description": "The small shape of a response beside its output's name.",
+      "size": {
+        "$description": "Its width and its height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 20, "unit": "px" },
+          "$description": "Its width and its height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 10, "unit": "px" },
+          "$description": "Its width and its height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
           }
         }
       },
       "gap": {
         "$type": "dimension",
-        "$value": { "value": 5.25, "unit": "px" },
-        "$description": "The room between the sample and the name.",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The room between it and the name.",
         "$extensions": {
           "org.kudelma": {
             "kind": "spacing"
+          }
+        }
+      },
+      "line": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The width of its line while its output is heard.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
           }
         }
       }
@@ -9153,6 +9633,37 @@
           }
         }
       },
+      "track": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "The height of the track a followed value fills, as MIDI Controller's.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "arriving_width": {
+        "$type": "dimension",
+        "$value": { "value": 2.5, "unit": "px" },
+        "$description": "The width of the upright mark at the value a module follows.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "arriving": {
+        "$type": "dimension",
+        "$value": { "value": 28, "unit": "px" },
+        "$description": "That mark's height: past the track on both sides, so it reads by shape on the fill too.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
       "arrow_width": {
         "$type": "dimension",
         "$value": { "value": 4, "unit": "px" },
@@ -9222,6 +9733,16 @@
         "$type": "number",
         "$value": 0.6,
         "$description": "The height of a single axis in the plot, from its bottom (0) to its top (1): layout, so a handle sits on it.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "level_track": {
+        "$type": "number",
+        "$value": 0.8,
+        "$description": "How high a followed value's track stands.",
         "$extensions": {
           "org.kudelma": {
             "kind": "ratio"
@@ -9630,16 +10151,6 @@
             "org.kudelma": {
               "kind": "size"
             }
-          }
-        }
-      },
-      "name_lift": {
-        "$type": "dimension",
-        "$value": { "value": 4, "unit": "px" },
-        "$description": "How far the word \"Damping\" is lifted off the line it stands on.",
-        "$extensions": {
-          "org.kudelma": {
-            "kind": "size"
           }
         }
       },
@@ -10641,13 +11152,36 @@
           }
         }
       },
-      "dot": {
+      "mark": {
+        "$description": "The white mark that points down at the peak: its width, and how deep it is.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 10, "unit": "px" },
+          "$description": "The white mark that points down at the peak: its width, and how deep it is.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 6, "unit": "px" },
+          "$description": "The white mark that points down at the peak: its width, and how deep it is.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "gap": {
         "$type": "dimension",
-        "$value": { "value": 8, "unit": "px" },
-        "$description": "The white dot, across.",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The room between its tip and the peak.",
         "$extensions": {
           "org.kudelma": {
-            "kind": "size"
+            "kind": "spacing"
           }
         }
       }
@@ -11097,8 +11631,18 @@
       },
       "pad": {
         "$type": "dimension",
-        "$value": { "value": 6, "unit": "px" },
-        "$description": "The room before a number at the left of its cell.",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The room before a number at the left of its cell, and after a note's name at the right.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "name_gap": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The least room between a number and its note's name.",
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
@@ -11115,6 +11659,122 @@
             "use": "text",
             "checked_on": [{ "surface": "roles.gate", "floor": "text 4.5:1", "contrast": 13.27 }],
             "nearest_role": { "role": "roles.warning", "delta_e": 44.3, "vision": "protanopia" }
+          }
+        }
+      }
+    },
+    "stored": {
+      "$description": "The value bars (module-faces.md, The value bars).",
+      "raise": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The room between the plot and the arrow over it, which says that the size that plays is past the row.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "foot": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The room taken from the plot's foot for the triangle.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "widest": {
+        "$type": "dimension",
+        "$value": { "value": 24, "unit": "px" },
+        "$description": "The widest a bar gets.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "gap": {
+        "$type": "number",
+        "$value": 0.2,
+        "$description": "The gap between two bars, as a share of a place.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "least_gap": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "The least gap between two bars.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "least": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The least height of a stored value's bar.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "empty": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The height of an empty place's mark.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "line": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "The width of the line at the size.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "triangle": {
+        "$description": "The triangle under the value that leaves next: its width, and its height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 8, "unit": "px" },
+          "$description": "The triangle under the value that leaves next: its width, and its height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 5, "unit": "px" },
+          "$description": "The triangle under the value that leaves next: its width, and its height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "triangle_gap": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The room between a bar's foot and the triangle.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
           }
         }
       }
@@ -11771,35 +12431,6 @@
     },
     "stack": {
       "$description": "A table's waves, one behind another (module-faces.md, A table's waves).",
-      "shades": {
-        "$description": "The colours of the waves that do not play, the first wave's and the last's: each between is a mix, and each is a mark on the well.",
-        "0": {
-          "$type": "color",
-          "$value": { "colorSpace": "srgb", "components": [0.1843, 0.8588, 0.9333], "alpha": 1.0000, "hex": "#2fdbee" },
-          "$description": "The colours of the waves that do not play, the first wave's and the last's: each between is a mix, and each is a mark on the well.",
-          "$extensions": {
-            "org.kudelma": {
-              "kind": "colour",
-              "use": "mark",
-              "checked_on": [{ "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 9.69 }],
-              "nearest_role": { "role": "roles.audio", "delta_e": 3.8, "vision": "deuteranopia" }
-            }
-          }
-        },
-        "1": {
-          "$type": "color",
-          "$value": { "colorSpace": "srgb", "components": [0.4118, 0.4235, 0.8275], "alpha": 1.0000, "hex": "#696cd3" },
-          "$description": "The colours of the waves that do not play, the first wave's and the last's: each between is a mix, and each is a mark on the well.",
-          "$extensions": {
-            "org.kudelma": {
-              "kind": "colour",
-              "use": "mark",
-              "checked_on": [{ "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 3.64 }],
-              "nearest_role": { "role": "roles.modulation", "delta_e": 15.3, "vision": "deuteranopia" }
-            }
-          }
-        }
-      },
       "widths": {
         "$description": "The line widths of the first wave and the last, which stands at the back.",
         "0": {
@@ -11862,6 +12493,130 @@
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
+          }
+        }
+      }
+    },
+    "decay": {
+      "$description": "A decay face's light, its edge, and its two numbers.",
+      "whiten": {
+        "$type": "number",
+        "$value": 0.32,
+        "$description": "How far the brightest part turns to white.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "light": {
+        "$type": "number",
+        "$value": 0.55,
+        "$description": "How far the light turns the glow to `faces.now` at its middle.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "light_still": {
+        "$type": "number",
+        "$value": 0.35,
+        "$description": "How far it does so over the whole glow while motion is reduced.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "ahead": {
+        "$type": "dimension",
+        "$value": { "value": 32, "unit": "px" },
+        "$description": "How far the light reaches ahead of its middle.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "behind": {
+        "$type": "dimension",
+        "$value": { "value": 64, "unit": "px" },
+        "$description": "How far it reaches behind.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "lean": {
+        "$type": "number",
+        "$value": 0.22,
+        "$description": "How far the light leans, across for each step up.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "outline": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The width of the glow's edge.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "outline_alpha": {
+        "$type": "number",
+        "$value": 0,
+        "$description": "How much of the edge shows: none, and all of it when the system asks for more contrast ([`crate::more_contrast`]).",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "margin": {
+        "$type": "dimension",
+        "$value": { "value": 14, "unit": "px" },
+        "$description": "The room between the well's sides and the numbers.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "back": {
+        "$type": "dimension",
+        "$value": { "value": 16, "unit": "px" },
+        "$description": "How far before the start its number begins.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "foot": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "How far over the well's foot the numbers' middle is.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "apart": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "The least room between the two numbers.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
           }
         }
       }
@@ -12495,6 +13250,29 @@
           "$type": "dimension",
           "$value": { "value": 56, "unit": "px" },
           "$description": "A stereo field face: width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "decay": {
+        "$description": "A decay face: width and height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 160, "unit": "px" },
+          "$description": "A decay face: width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 64, "unit": "px" },
+          "$description": "A decay face: width and height.",
           "$extensions": {
             "org.kudelma": {
               "kind": "size"

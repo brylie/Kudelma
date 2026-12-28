@@ -1,6 +1,7 @@
 //! The voice cells' picture, live marks, and words, from their module's
 //! read-out (module-faces.md, The voice cells; telemetry.md, Module
-//! read-outs). Voice Merge draws them.
+//! read-outs). Voice Merge draws them, and Voice Assigner and MIDI Note with
+//! each voice's note.
 
 use kudelma_canvas::{FacePicture, FaceValue, MAX_VOICE_CELLS, VoiceMark, VoiceState, VoicesLive, VoicesPicture};
 use kudelma_core::{Controller, FaceDraw, FaceSpec, Followed, MAX_READOUT, ModuleId, VoiceCell, VoiceCells};
@@ -80,11 +81,11 @@ fn out_words(cells: &VoiceCells) -> String {
 }
 
 /// The spoken sentences that move with the voices: what goes to the output,
-/// and how many voices are held.
+/// and how many voices are held. Empty while no voice is known.
 pub(crate) fn live_words(cells: &VoiceCells) -> String {
     let count = cells.count;
     if count == 0 {
-        return "No voices yet.".to_string();
+        return String::new();
     }
     let held = format!("{} of {count} held.", cells.held());
     match said(cells) {
@@ -92,6 +93,76 @@ pub(crate) fn live_words(cells: &VoiceCells) -> String {
         Followed::One(voice) => format!("Out follows voice {}. {held}", voice + 1),
         Followed::Sum => format!("Out is the sum of {count} voices. {held}"),
         Followed::Average => format!("Out is the average of {count} voices. {held}"),
+    }
+}
+
+/// Whether `face` names each voice's note.
+pub(crate) fn names_notes(face: &FaceSpec) -> bool {
+    matches!(face.draws, FaceDraw::Voices(draw) if draw.notes)
+}
+
+/// The most voices whose cells have room for a note name.
+const NAMED_VOICES: usize = 8;
+
+/// The name of `cell`'s note, or nothing for a voice not used yet.
+fn note_name(cell: &VoiceCell) -> String {
+    cell.pitch.map_or_else(String::new, kudelma_core::note_text)
+}
+
+/// The spoken sentence of cells that name their notes: how many voices are
+/// held, then each note once, in the cells' order (module-faces.md, Note
+/// names in the voice cells).
+pub(crate) fn note_words(cells: &VoiceCells) -> String {
+    let (held, count) = (cells.held(), cells.count);
+    if count == 0 {
+        return String::new();
+    }
+    let mut names: Vec<String> = Vec::new();
+    for name in cells.voices().iter().filter(|cell| cell.held).map(note_name) {
+        if !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    if names.is_empty() {
+        format!("{held} of {count} held.")
+    } else {
+        format!("{held} of {count} held: {}.", names.join(", "))
+    }
+}
+
+/// The hover text's value line past [`NAMED_VOICES`]: the held voices, each
+/// with its number and its note, or nothing with none held.
+fn held_words(cells: &VoiceCells) -> String {
+    let held: Vec<String> = (cells.voices().iter().enumerate())
+        .filter(|(_, cell)| cell.held)
+        .map(|(voice, cell)| format!("{} {}", voice + 1, note_name(cell)))
+        .collect();
+    if held.is_empty() {
+        String::new()
+    } else {
+        format!("Held: {}", held.join(", "))
+    }
+}
+
+/// [`live`] for a module that names each voice's note: its words count the
+/// held voices, and are empty with none held and for one voice, whose cell
+/// says it.
+pub(crate) fn live_notes(shown: &Shown) -> VoicesLive {
+    let cells = &shown.cells;
+    let count = cells.count;
+    VoicesLive {
+        names: cells.voices().iter().map(note_name).collect(),
+        words: if count > 1 && cells.held() > 0 {
+            format!("{} held of {count}", cells.held())
+        } else {
+            String::new()
+        },
+        hover: if count > NAMED_VOICES {
+            held_words(cells)
+        } else {
+            String::new()
+        },
+        ..live(shown)
     }
 }
 
@@ -114,6 +185,7 @@ pub(crate) fn live(shown: &Shown) -> VoicesLive {
     VoicesLive {
         voices,
         words: out_words(&shown.cells),
+        ..VoicesLive::default()
     }
 }
 

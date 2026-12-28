@@ -30,7 +30,7 @@ fn the_handle_is_level_with_its_wave() {
 #[test]
 fn every_wave_is_a_mark_on_the_well() {
     for step in 0..8 {
-        let ratio = contrast_ratio(DARK.stack_wave(step as f32 / 7.0), DARK.surfaces.face_well);
+        let ratio = contrast_ratio(DARK.scale(step as f32 / 7.0), DARK.surfaces.face_well);
         assert!(ratio >= kudelma_style::floors::MARK_CONTRAST, "{step}: {ratio}");
     }
 }

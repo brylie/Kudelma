@@ -4,12 +4,26 @@
 
 use kudelma_core::signal::{EdgeDetector, trigger};
 use kudelma_core::{
-    Channels, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
-    ProcessContext, SignalType, Widget, param_index,
+    Channels, FaceDraw, FaceKind, FaceSpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec,
+    PortDefault, PortIo, PortSpec, ProcessContext, SignalType, StoredValues, ValueBarsDraw, Widget, param_index,
 };
 
 /// The most values a Value Queue holds: the top of `size`.
-const CAPACITY: usize = 64;
+const CAPACITY: usize = kudelma_core::MAX_STORED;
+
+/// The stored values as bars, oldest first, with a triangle under the one
+/// that leaves next (module-faces.md, The value bars).
+static STORED_FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::ValueBars,
+    handles: &[],
+    reads: &[],
+    mode: Some("order"),
+    draws: FaceDraw::ValueBars(ValueBarsDraw {
+        size: "size",
+        output: "out",
+        newest_leaves: |params| params[ValueStack::ORDER] >= 0.5,
+    }),
+};
 
 /// One trigger input of the Value Queue.
 const fn trigger_input(name: &'static str, label: &'static str, description: &'static str) -> PortSpec {
@@ -98,10 +112,11 @@ pub static VALUE_STACK: ModuleDescriptor = ModuleDescriptor {
         .integer(),
     ],
     role: ModuleRole::Dsp(|_| Box::new(ValueStack::new())),
-    panel: Panel::new(9, 3, &[
-            Widget::two_way(0, 0, "order"),
-            Widget::number(6, 0, "size").wide(3),
-        ]),
+    panel: Panel::new(12, 9, &[
+        Widget::face(0, 0, 12, 6, &STORED_FACE),
+        Widget::two_way(0, 6, "order"),
+        Widget::number(9, 6, "size").wide(3),
+    ]),
     displays: &[],
     data: &[],
     roles: &[],
@@ -120,6 +135,8 @@ pub(crate) struct ValueStack {
     push: EdgeDetector,
     pop: EdgeDetector,
     clear: EdgeDetector,
+    /// Moves on with every change of the store, and never goes back.
+    version: u32,
 }
 
 impl ValueStack {
@@ -138,6 +155,7 @@ impl ValueStack {
             push: EdgeDetector::new(),
             pop: EdgeDetector::new(),
             clear: EdgeDetector::new(),
+            version: 0,
         }
     }
 
@@ -159,6 +177,7 @@ impl ValueStack {
             self.head = (self.head + 1) % CAPACITY;
         }
         self.count -= 1;
+        self.touch();
     }
 
     /// Stores `value` after the newest, unless the store holds `size` or more.
@@ -166,7 +185,22 @@ impl ValueStack {
         if self.count < size {
             self.values[(self.head + self.count) % CAPACITY] = value;
             self.count += 1;
+            self.touch();
         }
+    }
+
+    /// Empties the store.
+    fn empty(&mut self) {
+        if self.count > 0 {
+            self.touch();
+        }
+        self.count = 0;
+        self.head = 0;
+    }
+
+    /// Says that the face has something new to read.
+    fn touch(&mut self) {
+        self.version = self.version.wrapping_add(1);
     }
 }
 
@@ -186,8 +220,7 @@ impl Module for ValueStack {
             // Clear, then pop, then push (spec): a full Queue with one clock on
             // both pop and push is a fixed delay of `size` events.
             if self.clear.rising(clear[i]) {
-                self.count = 0;
-                self.head = 0;
+                self.empty();
             }
             if self.pop.rising(pop[i]) {
                 self.take(stack);
@@ -211,11 +244,20 @@ impl Module for ValueStack {
 
     /// Empty, with 0 at the output.
     fn reset(&mut self) {
-        self.count = 0;
-        self.head = 0;
+        self.empty();
         self.out = 0.0;
         self.push.reset();
         self.pop.reset();
         self.clear.reset();
+    }
+
+    fn readout_version(&self) -> u32 {
+        self.version
+    }
+
+    /// The stored values, oldest first (telemetry.md, Module read-outs).
+    fn readout(&self, words: &mut [u32]) {
+        let values = (0..self.count).map(|n| self.values[(self.head + n) % CAPACITY]);
+        StoredValues::write(values, words);
     }
 }

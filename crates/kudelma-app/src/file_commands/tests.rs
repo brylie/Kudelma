@@ -47,6 +47,7 @@ fn fill_what_goes_with_the_patch(app: &mut App, added: kudelma_core::ModuleId) {
     app.session.seen.canvas.full_traces = false;
     app.session.seen.canvas.displays.push(added.0);
     app.session.selection.insert(added.0);
+    app.session.dock.shown = Some(added.0);
     app.session.engine.holding = true;
     app.session.patch_info.tag_draft = "draft".to_string();
     app.drops.push("dropped.ron".into());
@@ -244,6 +245,8 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         pane,
         // Goes with the old patch's tile (`larger/tests.rs`).
         larger,
+        // Shows a module of the old patch (`dock/tests.rs`).
+        dock,
         holds,
         // Rebuilt from the new patch, as the scene is.
         values: _,
@@ -281,6 +284,8 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         note_steps: _,
         // What the slice, stems, phrase, and lane faces hold between steps, read again
         // from the new patch's modules.
+        // The same for what the stores hold.
+        stored_values: _,
         read_out_steps: _,
         // The runners' starts, noted again from the new patch's lamps.
         runner_fires: _,
@@ -315,6 +320,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     assert!(!outline.active && !outline.has_jump());
     assert!(pane.scene.modules().is_empty(), "the pane is closed");
     assert!(larger.shown.is_none(), "the larger view is closed");
+    assert!(dock.shown.is_none(), "the dock is closed");
     assert!(holds.is_empty());
     assert!(retry_commit.is_none());
     assert!(grid.unsent.is_none() && !grid.waiting());

@@ -69,7 +69,8 @@ The README pictures and the social preview come from the app:
 
 - `docs/images/readme-subtractive.png` (2720 by 1320) is the whole window, with the inspector showing the filter:
   `kudelma-app patch-library/patches/subtractive.ron --screenshot-window readme-subtractive.png --size 1700x825 --scale 1.6 --frames 200000 --sidebar --select 4`
-- `docs/images/readme-fm-feedback.png` (2400 by 840) is the canvas of `fm-feedback.ron`, from the command above, cut around its tiles with a small margin at the picture's aspect, and scaled to size.
+- `docs/images/readme-fm-feedback.png` (2400 by 990) is the canvas of `fm-feedback.ron` with a note held, cut around its tiles with a small margin, and scaled to size:
+  `kudelma-app patch-library/patches/fm-feedback.ron --screenshot-window fm-feedback.png --size 2100x1000 --scale 1.5 --zoom 0.95 --frames 200000 --hold-note`
 - `docs/images/social-preview.png` (1280 by 640) is `docs/images/social-preview.html` drawn at 1280 by 640 in any browser. It embeds `readme-subtractive.png`, so make it again after that one.
 
 ### Patch pictures

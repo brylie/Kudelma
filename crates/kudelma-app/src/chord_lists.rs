@@ -60,26 +60,6 @@ thread_local! {
     static EMPTY: Arc<Pattern> = Arc::new(Pattern::empty());
 }
 
-/// What an inert Shape or Inversion list shows in its box. Why it is not
-/// used is its hover text's value line and its screen reader description.
-pub(crate) const NOT_USED: &str = "Not used";
-
-/// Why Shape and Inversion are not used while the cell is empty and
-/// continues an entry before it.
-pub(crate) const WHY_CONTINUE: &str = "Continue uses the chord before it";
-
-/// Why Shape and Inversion are not used while the cell is empty and no
-/// entry comes before it, where Root says "No chord".
-pub(crate) const WHY_NO_CHORD: &str = "Pick a root first";
-
-/// Why Shape and Inversion are not used while the cell is a Rest.
-pub(crate) const WHY_REST: &str = "A rest has no shape";
-
-/// What the Root list shows for an empty cell with no chord before it,
-/// where "Continue" would name a chord that is not there. Its current
-/// choice is still Continue.
-pub(crate) const NO_CHORD: &str = "No chord";
-
 /// What a choice of a chord list writes into the current cell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Write {
@@ -101,7 +81,7 @@ pub(crate) enum Write {
 }
 
 /// A chord list as the app gives it for one cell: its choices, what each
-/// writes, the current one, what its box shows, and why it is inert.
+/// writes, the current one, what its box shows, and whether it is used.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct ListState {
     /// The choices, as written, in sentence case.
@@ -110,12 +90,23 @@ pub(crate) struct ListState {
     pub(crate) writes: Vec<Write>,
     /// The choice the cell holds, which the open list highlights.
     pub(crate) current: usize,
-    /// What the box shows: the current choice, a spelling as written ("A#",
-    /// on the Bb choice), "No chord", or "Not used" on an inert list.
+    /// What the box shows: the current choice, or a spelling as written ("A#",
+    /// on the Bb choice).
     pub(crate) text: String,
-    /// Why the list has nothing to choose, which its hover text and a
-    /// screen reader's description give. `None` for a list in use.
-    pub(crate) inert: Option<&'static str>,
+    /// False for a Shape or an Inversion list while the cell holds no chord:
+    /// it is hidden.
+    pub(crate) used: bool,
+}
+
+impl ListState {
+    /// The current choice and text, as the panel values hold them.
+    fn value(&self) -> WidgetValue {
+        WidgetValue {
+            position: self.current as f32,
+            text: self.text.clone(),
+            ..WidgetValue::default()
+        }
+    }
 }
 
 /// The canvas view of a chord list before the app works out its cell: an
@@ -123,7 +114,7 @@ pub(crate) struct ListState {
 /// change, since its reset would be an edit ([`App::fill_chord_lists`]
 /// gives it its own).
 pub(crate) fn list_view(field: ChordField) -> kudelma_canvas::WidgetViewKind {
-    let state = list_state(field, &Pattern::empty(), 0, 0, 1, 12);
+    let state = list_state(field, &Pattern::empty(), 0, 0, 12);
     kudelma_canvas::WidgetViewKind::Select {
         words: Default::default(),
         icons: Vec::new(),
@@ -133,7 +124,6 @@ pub(crate) fn list_view(field: ChordField) -> kudelma_canvas::WidgetViewKind {
         app: Some(AppList {
             reset: None,
             generation: 0,
-            inert: state.inert,
         }),
     }
 }
@@ -159,44 +149,25 @@ pub(crate) fn list_name(field: ChordField, step: usize) -> String {
     format!("{}, step {}", field.label(), step + 1)
 }
 
-/// The list `field` for step `step` of chord lane `lane` of `pattern`, in a
-/// lane of `steps` steps, over a scale of `scale_notes` notes.
+/// The list `field` for step `step` of chord lane `lane` of `pattern`, over a
+/// scale of `scale_notes` notes.
 pub(crate) fn list_state(
     field: ChordField,
     pattern: &Pattern,
     lane: usize,
     step: usize,
-    steps: usize,
     scale_notes: usize,
 ) -> ListState {
     let cell = pattern.chord(lane, step);
-    // An empty cell with no entry before it: Continue would name a chord
-    // that is not there.
-    let no_chord = cell.is_none() && pattern.chord_entry_at(lane, step, steps).is_none();
     match field {
-        ChordField::Root => {
-            let mut list = root_list(pattern, cell, scale_notes);
-            if no_chord {
-                list.text = NO_CHORD.to_owned();
-            }
-            list
-        }
+        ChordField::Root => root_list(pattern, cell, scale_notes),
         ChordField::Shape | ChordField::Inversion => {
-            let inert = match cell {
-                None if no_chord => Some(WHY_NO_CHORD),
-                None => Some(WHY_CONTINUE),
-                Some(ChordEntry::Rest) => Some(WHY_REST),
-                Some(ChordEntry::Chord(_)) => None,
-            };
             let chord = cell.and_then(ChordEntry::chord);
             let mut list = match field {
                 ChordField::Shape => shape_list(pattern, chord),
                 _ => inversion_list(chord),
             };
-            if let Some(reason) = inert {
-                list.text = NOT_USED.to_owned();
-                list.inert = Some(reason);
-            }
+            list.used = chord.is_some();
             list
         }
     }
@@ -211,7 +182,7 @@ fn chosen(choices: Vec<String>, writes: Vec<Write>, current: usize) -> ListState
         writes,
         current,
         text,
-        inert: None,
+        used: true,
     }
 }
 
@@ -517,8 +488,6 @@ struct Published {
     /// The pattern and the step count the state was worked out from, kept
     /// so a sync where neither changed works nothing out again.
     pattern: Arc<Pattern>,
-    /// The lane's drawn steps when the state was worked out.
-    steps: usize,
     /// The scale count the state was worked out with.
     notes: usize,
 }
@@ -531,16 +500,6 @@ impl Published {
         AppList {
             reset: None,
             generation: self.generation,
-            inert: self.state.inert,
-        }
-    }
-
-    /// The list's current choice and text, as the panel values hold them.
-    fn widget_value(&self) -> WidgetValue {
-        WidgetValue {
-            position: self.state.current as f32,
-            text: self.state.text.clone(),
-            ..WidgetValue::default()
         }
     }
 }
@@ -584,32 +543,60 @@ struct Found {
     slot: usize,
 }
 
-impl App {
-    /// Every chord list of the patch.
-    fn chord_lists_found(&self) -> Vec<Found> {
-        let hierarchy = &self.session.hierarchy;
-        let mut found = Vec::new();
-        for (id, node) in self.session.controller.graph().nodes() {
-            let d = node.descriptor;
-            for (widget, w) in d.panel.widgets.iter().enumerate() {
-                let Some((slot_name, field)) = w.picks_chord() else {
-                    continue;
-                };
-                let grid = d.panel.widgets.iter().position(|w| w.data_slot() == Some(slot_name));
-                let slot = d.data_index(slot_name);
-                if let (Some(grid), Some(slot)) = (grid, slot) {
-                    found.push(Found {
-                        tile: crate::surface::drawn_tile(hierarchy, id.0),
-                        widget,
-                        module: id,
-                        field,
-                        grid,
-                        slot,
-                    });
-                }
+/// Every chord list of the patch.
+fn lists_of(controller: &Controller, hierarchy: &kudelma_patch::hierarchy::Hierarchy) -> Vec<Found> {
+    let mut found = Vec::new();
+    for (id, node) in controller.graph().nodes() {
+        let d = node.descriptor;
+        for (widget, w) in d.panel.widgets.iter().enumerate() {
+            let Some((slot_name, field)) = w.picks_chord() else {
+                continue;
+            };
+            let grid = d.panel.widgets.iter().position(|w| w.data_slot() == Some(slot_name));
+            let slot = d.data_index(slot_name);
+            if let (Some(grid), Some(slot)) = (grid, slot) {
+                found.push(Found {
+                    tile: crate::surface::drawn_tile(hierarchy, id.0),
+                    widget,
+                    module: id,
+                    field,
+                    grid,
+                    slot,
+                });
             }
         }
-        found
+    }
+    found
+}
+
+/// Gives every chord list what it shows for step 1, which a grid that was
+/// never entered selects. For a patch just opened, whose first frame is drawn
+/// before [`App::fill_chord_lists`] runs, and for a canvas image, which has
+/// no [`App`].
+pub(crate) fn fill_first(
+    scene: &mut kudelma_canvas::Scene,
+    values: &mut kudelma_canvas::PanelValues,
+    controller: &Controller,
+    hierarchy: &kudelma_patch::hierarchy::Hierarchy,
+) {
+    let active = (controller.graph().scale_module()).map_or(0.0, |id| active_scale(controller, id));
+    for found in lists_of(controller, hierarchy) {
+        let data = (controller.graph().node(found.module)).and_then(|node| node.data(found.slot));
+        let pattern = match data {
+            Some(SlotData::Pattern(pattern)) => pattern.clone(),
+            _ => EMPTY.with(Arc::clone),
+        };
+        let notes = scale_notes(controller, found.module, active);
+        let state = list_state(found.field, &pattern, 0, 0, notes);
+        scene.set_app_list(found.tile, found.widget, &state.choices, AppList::default(), state.used);
+        values.set(found.tile, found.widget, state.value());
+    }
+}
+
+impl App {
+    /// Every chord list of the open patch.
+    fn chord_lists_found(&self) -> Vec<Found> {
+        lists_of(&self.session.controller, &self.session.hierarchy)
     }
 
     /// The pattern a chord grid shows and the steps its lane `lane` draws:
@@ -681,26 +668,29 @@ impl App {
             let kept = self.session.chord_lists.published.get(&key).filter(|before| {
                 before.field == found.field
                     && before.cell == cell
-                    && before.steps == steps
                     && before.notes == notes
                     && (Arc::ptr_eq(&before.pattern, &pattern) || before.pattern == pattern)
             });
             if let Some(kept) = kept {
                 // Only the canvas draws a chord list: the Panel pane shows
                 // exposed parameters, displays, and outputs, never a list.
-                self.session
-                    .scene
-                    .set_app_list(found.tile, found.widget, &kept.state.choices, kept.app_list());
+                self.session.scene.set_app_list(
+                    found.tile,
+                    found.widget,
+                    &kept.state.choices,
+                    kept.app_list(),
+                    kept.state.used,
+                );
                 let shown = self.session.values.get(found.tile, found.widget);
                 if shown
                     .is_none_or(|value| value.position != kept.state.current as f32 || value.text != kept.state.text)
                 {
-                    let value = kept.widget_value();
+                    let value = kept.state.value();
                     self.session.values.set(found.tile, found.widget, value);
                 }
                 continue;
             }
-            let state = list_state(found.field, &pattern, cell.0, cell.1, steps, notes);
+            let state = list_state(found.field, &pattern, cell.0, cell.1, notes);
             let lists = &mut self.session.chord_lists;
             let before = lists.published.get(&key);
             let generation = match before {
@@ -709,7 +699,7 @@ impl App {
                 Some(before)
                     if before.state.choices == state.choices
                         && before.cell == cell
-                        && before.state.inert == state.inert =>
+                        && before.state.used == state.used =>
                 {
                     before.generation
                 }
@@ -724,15 +714,18 @@ impl App {
                 cell,
                 generation,
                 pattern,
-                steps,
                 notes,
             };
-            self.session
-                .scene
-                .set_app_list(found.tile, found.widget, &published.state.choices, published.app_list());
+            self.session.scene.set_app_list(
+                found.tile,
+                found.widget,
+                &published.state.choices,
+                published.app_list(),
+                published.state.used,
+            );
             self.session
                 .values
-                .set(found.tile, found.widget, published.widget_value());
+                .set(found.tile, found.widget, published.state.value());
             self.session.chord_lists.published.insert(key, published);
         }
         let lists = &mut self.session.chord_lists;

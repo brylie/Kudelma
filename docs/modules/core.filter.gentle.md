@@ -53,7 +53,7 @@ Low-pass and High-pass come from the same cutoff, so together they split a signa
 
 ## The picture
 
-The two halves cross at the cutoff. A half with no cable is thin and grey.
+The two halves cross at the cutoff. The small shape beside each output's name has the colour of its curve. Once you patch one, a half with no cable is thin and grey.
 
 ## Following the note
 

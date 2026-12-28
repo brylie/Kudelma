@@ -54,6 +54,15 @@ fn unplugged_words_say_a_parameters_value() {
     assert!(refused.unwrap_err().contains("name no parameter"));
 }
 
+/// A choice in braces reads as its name, not as its number.
+#[test]
+fn unplugged_words_say_the_name_of_a_choice() {
+    let (descriptor, result) = with!(&[MODE.unplugged("phase", &["{mode}, on its own", "{mode}"], &[])]);
+    assert_eq!(result, Ok(()));
+    assert_eq!(descriptor.unplugged_text(0, &[]), "A, on its own", "the default");
+    assert_eq!(descriptor.unplugged_text(0, &[1.0]), "B");
+}
+
 /// What a mode says an unplugged input plays (ADR-0066): an input the
 /// module has, a parameter with choice names, one entry per choice name,
 /// unused names the module has, each only an input or only a parameter,

@@ -179,26 +179,77 @@ fn the_keys_alone_write_a_minor_first_inversion_at_step_3() {
     assert_eq!(ui.app().session.edits.history.len(), 3);
 }
 
-/// An empty cell's Shape list is reached by Tab after Root, is read-only
-/// for a screen reader, is named by its step, shows "Not used" as its
-/// value, and says why as its description.
+/// On a cell with no chord only Root shows. Shape and Inversion are out of
+/// the tree and of Tab order, and nothing on the tile moves when a root brings
+/// them back (p2-modules.md, The chord picker).
 #[test]
-fn an_inert_list_is_read_only_and_named_by_its_step() {
+fn a_cell_with_no_chord_shows_only_root() {
     let mut ui = chord_window();
-    let id = list_id(1, ChordField::Shape);
+    let there = |ui: &mut Ui, field| ui.a11y_tree().has_part_under(&list_id(1, field));
+    let bounds = |ui: &Ui| {
+        let tile = ui.app().session.scene.module(1).unwrap();
+        let places: Vec<_> = (0..tile.panel.widgets.len()).map(|w| tile.widget_bounds(w)).collect();
+        (tile.bounds(), places)
+    };
+    let (size, empty) = bounds(&ui);
+    let hidden: Vec<usize> = (0..empty.len()).filter(|&w| empty[w].is_none()).collect();
+    assert!(there(&mut ui, ChordField::Root));
+    assert!(!there(&mut ui, ChordField::Shape) && !there(&mut ui, ChordField::Inversion));
     ui.a11y_action(&list_id(1, ChordField::Root), Action::Focus);
     let _ = ui.redraw();
     key(&mut ui, Key::Tab);
+    assert_eq!(ui.a11y_tree().focused().name(), Some("Source"));
+
+    write(&mut ui, 0, Some(chord("A", ChordShape::Minor, None)), 0);
+    assert!(there(&mut ui, ChordField::Shape) && there(&mut ui, ChordField::Inversion));
+    let (size_now, now) = bounds(&ui);
+    assert_eq!(size, size_now, "the tile keeps its size");
+    let back: Vec<usize> = hidden.into_iter().filter(|&w| now[w].is_some()).collect();
+    assert_eq!(back.len(), 2, "the two lists come back");
+    for (w, (was, is)) in empty.iter().zip(&now).enumerate() {
+        assert!(back.contains(&w) || was == is, "widget {w} stays where it was");
+    }
+    write(&mut ui, 0, Some(ChordEntry::Rest), 0);
+    assert!(!there(&mut ui, ChordField::Shape) && !there(&mut ui, ChordField::Inversion));
+}
+
+/// A patch that opens with a chord in step 1 shows it in the lists at once,
+/// before anything is clicked, and so does a canvas image, which has no app
+/// behind it.
+#[test]
+fn an_opened_patch_shows_the_chord_of_step_1() {
+    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.seq.chords@1", data: {
+        "chords": Pattern(lanes: [Chords(chords: {0: Chord(root: Name("A"), shape: "minor")})]),
+    })])"#;
+    let mut app = crate::tests::app_with_text(text);
+    let lists: Vec<usize> = (note::CHORD_SEQUENCER.panel.widgets.iter().enumerate())
+        .filter_map(|(index, widget)| widget.picks_chord().map(|_| index))
+        .collect();
+    let shown = |values: &kudelma_canvas::PanelValues| -> Vec<String> {
+        (lists.iter())
+            .map(|&list| values.get(1, list).map(|value| value.text.clone()).unwrap_or_default())
+            .collect()
+    };
+    assert_eq!(shown(&app.session.values), ["A", "Minor", "Auto"]);
+
+    let mut values = kudelma_canvas::PanelValues::new();
+    let session = &mut app.session;
+    fill_first(&mut session.scene, &mut values, &session.controller, &session.hierarchy);
+    assert_eq!(shown(&values), ["A", "Minor", "Auto"]);
+}
+
+/// An undo that takes the chord away while Shape has the keys gives them to
+/// Root, never to a list that is not there.
+#[test]
+fn a_shape_list_that_goes_hands_its_keys_to_root() {
+    let mut ui = chord_window();
+    write(&mut ui, 0, Some(chord("A", ChordShape::Minor, None)), 0);
+    ui.a11y_action(&list_id(1, ChordField::Shape), Action::Focus);
+    let _ = ui.redraw();
+    write(&mut ui, 0, None, 0);
     let tree = ui.a11y_tree();
-    let node = tree.node_by_id(&id);
-    assert!(node.is_focused());
-    assert!(node.is_read_only() && !node.is_disabled());
-    assert_eq!(node.name(), Some("Shape, step 1"));
-    assert_eq!(node.value(), Some(NOT_USED));
-    assert_eq!(node.description(), Some(WHY_NO_CHORD));
-    // It opens nothing, so it reports no expanded state at all.
-    assert_eq!(node.expanded(), None);
-    assert!(!node.offers(Action::Expand));
+    assert_eq!(tree.focused().name(), Some("Root, step 1"));
+    assert_eq!(tree.focused().value(), Some("Continue"));
 }
 
 /// The app with one Chord on a stepped clock, in an engine with room for
@@ -476,16 +527,17 @@ fn write(ui: &mut Ui, step: usize, entry: Option<ChordEntry>, at: usize) {
 fn read_lists(ui: &mut Ui) -> [String; 3] {
     let tree = ui.a11y_tree();
     ChordField::ALL.map(|field| {
-        tree.node_by_id(&list_id(1, field))
-            .value()
-            .unwrap_or_default()
-            .to_owned()
+        let id = list_id(1, field);
+        if !tree.has_part_under(&id) {
+            return String::new();
+        }
+        tree.node_by_id(&id).value().unwrap_or_default().to_owned()
     })
 }
 
 /// A screen reader hears each kind of cell through its three lists: a
-/// scale step, a scale shape on a name, "Auto", Continue, Rest,
-/// and an inert list's reason; and its actions pick as the keys do
+/// scale step, a scale shape on a name, "Auto", Continue, and Rest, which
+/// have Root alone; and its actions pick as the keys do
 /// (p2-modules.md, The chord picker).
 #[test]
 fn a_screen_reader_reads_each_kind_of_cell_in_the_lists() {
@@ -501,10 +553,10 @@ fn a_screen_reader_reads_each_kind_of_cell_in_the_lists() {
     write(&mut ui, 1, Some(chord("D", ChordShape::Scale7, None)), 1);
     assert_eq!(read_lists(&mut ui), ["D", "Scale seventh", "Auto"]);
     write(&mut ui, 2, Some(ChordEntry::Rest), 2);
-    assert_eq!(read_lists(&mut ui), ["Rest", NOT_USED, NOT_USED]);
+    assert_eq!(read_lists(&mut ui), ["Rest", "", ""]);
     ui.app_mut().session.grid_cells.moved(1, grid(), 0, 3);
     ui.app_mut().fill_chord_lists();
-    assert_eq!(read_lists(&mut ui), ["Continue", NOT_USED, NOT_USED]);
+    assert_eq!(read_lists(&mut ui), ["Continue", "", ""]);
     // The reader's Expand and a Click on an option pick, as the keys do.
     let root = list_id(1, ChordField::Root);
     ui.a11y_action(&root, Action::Expand);
@@ -772,8 +824,7 @@ fn a_sync_with_nothing_new_rebuilds_no_list() {
 }
 
 /// A closed chord list shows the text the app gives it, not its choice's
-/// name: a read-only list's reason, and a spelling no choice holds (A#,
-/// whose choice is Bb).
+/// name: a spelling no choice holds (A#, whose choice is Bb). Of a list that is not used it shows nothing.
 #[test]
 fn a_closed_list_shows_the_app_s_text() {
     let mut ui = chord_window();
@@ -788,8 +839,10 @@ fn a_closed_list_shows_the_app_s_text() {
         .collect()
     };
     let shown = painted(&mut ui);
-    assert_eq!(shown.iter().filter(|text| *text == NOT_USED).count(), 2, "{shown:?}");
-    assert!(!shown.iter().any(|text| text == "Major" || text == "Auto"), "{shown:?}");
+    assert!(shown.iter().any(|text| text == "Continue"), "{shown:?}");
+    for gone in ["Shape", "Major", "Inversion", "Auto"] {
+        assert!(!shown.iter().any(|text| text == gone), "{gone} in {shown:?}");
+    }
     write(&mut ui, 0, Some(chord("A#", ChordShape::Major, None)), 0);
     let shown = painted(&mut ui);
     assert!(shown.iter().any(|text| text == "A#"), "{shown:?}");

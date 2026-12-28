@@ -313,7 +313,8 @@ impl ModuleView {
         } else {
             0.0
         };
-        kudelma_style::DARK.label_start(port.shape) + mark
+        let shape = port.response.map_or(0.0, |_| super::small_shape::room());
+        kudelma_style::DARK.label_start(port.shape) + mark + shape
     }
 
     /// True when the tile has a lamp column on side `output` whose ports

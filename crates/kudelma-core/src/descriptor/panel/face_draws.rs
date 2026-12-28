@@ -12,6 +12,8 @@ impl ModuleDescriptor {
     pub(super) fn check_face_draws(&self, face: &FaceSpec) -> Result<(), String> {
         match face.draws {
             FaceDraw::Transfer(_) => self.check_transfer_draw(face)?,
+            FaceDraw::Function(draw) => draw.check(self, face)?,
+            FaceDraw::ValueBars(draw) => draw.check(self, face)?,
             FaceDraw::Bar(_) => self.check_bar_draw(face)?,
             FaceDraw::Lamps(_) => self.check_lamps_draw(face)?,
             FaceDraw::Fork(_) => self.check_fork_draw(face)?,
@@ -23,6 +25,7 @@ impl ModuleDescriptor {
             FaceDraw::Blend(draw) => draw.check(self, face)?,
             FaceDraw::Circle(draw) => draw.check(self, face)?,
             FaceDraw::Field(draw) => draw.check(self, face)?,
+            FaceDraw::Decay(draw) => draw.check(self, face)?,
             FaceDraw::StateSpace(draw) => draw.check(self, face)?,
             FaceDraw::Splits(draw) => draw.check(self, face)?,
             FaceDraw::Waveform(_) => self.check_waveform_draw(face)?,
@@ -108,6 +111,13 @@ impl ModuleDescriptor {
                 if !self.outputs.iter().any(|p| p.name == form.output()) {
                     return Err(format!("draws output `{}`: no such output", form.output()));
                 }
+                if let crate::LineForm::Follow { arriving, heard, .. } = form
+                    && let Some(read) = [arriving, heard].into_iter().find(|r| !face.reads.contains(r))
+                {
+                    return Err(format!(
+                        "draws the display value `{read}`, which its face does not read"
+                    ));
+                }
                 if let crate::LineForm::Pitch(draw) = form
                     && let Some(slot) = draw
                         .own_scale
@@ -153,6 +163,7 @@ impl ModuleDescriptor {
     fn check_response_draw(&self, face: &FaceSpec) -> Result<(), String> {
         let FaceDraw::ResponseCurve {
             responses,
+            shapes,
             motion,
             ring,
             ..
@@ -176,6 +187,11 @@ impl ModuleDescriptor {
         }
         if let Some(missing) = responses.iter().find(|r| !self.outputs.iter().any(|p| p.name == **r)) {
             return Err(format!("response `{missing}`: no such output"));
+        }
+        // Siblings never differ by hue alone (visual-system.md, A scale of
+        // hues).
+        if responses.len() > 1 && shapes.len() != responses.len() {
+            return Err("a small shape for each response, where there is more than one".to_string());
         }
         Ok(())
     }
@@ -300,7 +316,6 @@ impl ModuleDescriptor {
             axis,
             follows_tempo,
             beats,
-            edge,
             sweep,
             ..
         } = face.draws
@@ -319,11 +334,6 @@ impl ModuleDescriptor {
         }
         if beats && !follows_tempo {
             return Err("draws beat ticks, but does not follow the tempo".to_string());
-        }
-        if let Some(edge) = edge
-            && !face.reads.contains(&edge)
-        {
-            return Err(format!("a taps face draws its edge from `{edge}`, so it must read it"));
         }
         if !face.reads.contains(&crate::shared_names::taps::TIME_NOW) {
             return Err("a taps face reads `time_now`, the time its band runs to".to_string());

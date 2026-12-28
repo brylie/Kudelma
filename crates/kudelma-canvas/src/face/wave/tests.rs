@@ -44,7 +44,6 @@ fn what_goes_in_is_thin_and_under_the_wave() {
         handles: Vec::new(),
         readout_rows: 1,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         name: String::new(),
     };

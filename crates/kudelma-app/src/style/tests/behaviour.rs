@@ -649,21 +649,16 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "END",
         "the cents at a copies strip's ends, the widest detune and drift together: what the axis means (module-faces.md, The copies strip)",
     ),
-    // #951: the Reverb's tail, with reduced motion.
+    // The Reverb's glow.
     behaviour(
-        "crates/kudelma-canvas/src/face/taps.rs",
-        "GLOW_SHARE",
-        "the share of the Reverb's tail that glows in place of the running edge with reduced motion, a share of its drawn length: behaviour (reverb.md, The running edge)",
+        "crates/kudelma-app/src/faces/decay.rs",
+        "APART",
+        "how far a point of the Reverb's edge moves, a share of the well, before it is drawn again: behaviour (reverb.md, The picture)",
     ),
     behaviour(
-        "crates/kudelma-canvas/src/face/taps.rs",
-        "FADE_SPAN",
-        "the share of the Reverb's drawn tail over which its colour turns dim past the bright share, so the damped part reads dim: behaviour (reverb.md, The taps face)",
-    ),
-    behaviour(
-        "crates/kudelma-canvas/src/face/taps.rs",
-        "GLOW_STEP",
-        "how far apart the glow's dots stand, a share of their width, so they join into one segment: rendering",
+        "crates/kudelma-app/src/faces/decay.rs",
+        "STEPS",
+        "how many places across the well the Reverb's light is drawn at: when a move is worth a frame (module-faces.md, The decay face)",
     ),
     // #951: Chance's fork.
     behaviour(
@@ -888,6 +883,42 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "HANG",
         "how high the bars hang from, as a share of the plot: the picture's own shape, not a size in px",
     ),
+    // The function curve and the value bars (#1352).
+    behaviour(
+        "crates/kudelma-app/src/faces/function.rs",
+        "BESIDE",
+        "how far beside a jump its two sides are read, as a share of the axis: a number tolerance",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/function.rs",
+        "OFF_LINE",
+        "how far a point stands off a line before the curve keeps it, as a share of the plot: a number tolerance",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/function.rs",
+        "LEAST_CHANGE",
+        "the least change that draws the curve again: a rendering detail",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/function.rs",
+        "LEAST_STEP",
+        "steps closer than this are drawn as one line, since they cannot be seen apart: a rendering detail",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/value_bars.rs",
+        "SHRINK",
+        "how full the step below may be for the scale to go down to it: behaviour (module-faces.md, The value bars)",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/value_bars.rs",
+        "FINE",
+        "the scale at which a value has three decimals: a signal threshold",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/module_view/sources.rs",
+        "VALUES_A_WAVE",
+        "how fast a sheet's test signal changes between two values: a signal, not a look",
+    ),
     // #1351: the Envelope Follower and the Slope Detector.
     behaviour(
         "crates/kudelma-app/src/faces/time_trace.rs",
@@ -908,5 +939,111 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "crates/kudelma-app/src/faces/phrase.rs",
         "SEMITONES",
         "semitones in one unit of pitch: the signal's own scale",
+    ),
+    // The note editor in the dock (#681).
+    behaviour(
+        "crates/kudelma-app/src/dock/notes.rs",
+        "SEMITONES",
+        "semitones in one unit of pitch: the signal's own scale",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes.rs",
+        "BARS_AT_FIRST",
+        "how many bars show when the editor opens: a time, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes.rs",
+        "AFTER_THE_END",
+        "the time after the end that shows at first, as a share: the view, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes/strip.rs",
+        "PAGED_TO",
+        "where the now line goes on a new page, as a share of the view: not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes/rows.rs",
+        "MOST",
+        "the most rows, so a tuning with tiny steps cannot stall the app: not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes/rows.rs",
+        "ON_A_ROW",
+        "how near to a row counts as on it, against rounding: not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes/edits.rs",
+        "VELOCITY",
+        "how loud a drawn note is: the player's data",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes/edits.rs",
+        "SHORTEST",
+        "the shortest note, in quarter notes: the player's data",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes/edits.rs",
+        "FINER",
+        "how much finer a key's step is with Shift: a gesture",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes/edits.rs",
+        "FREE_STEP",
+        "a key's step while Snap is off, in quarter notes: a gesture",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes/fields.rs",
+        "HUNDREDTHS",
+        "hundredths of a sixteenth in a quarter note: how a start is written",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes/fields.rs",
+        "SIXTY_FOURTHS",
+        "1/64 notes in a quarter note: how a length is written",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes/fields.rs",
+        "PARTS",
+        "how fine a time from a field is: the player's data",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes/edits.rs",
+        "LATEST",
+        "the latest that a note can start, in quarter notes: the player's data",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes/layout.rs",
+        "LOWEST",
+        "the lowest row, MIDI note 0: a pitch",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes/layout.rs",
+        "HIGHEST",
+        "the highest row, MIDI note 127: a pitch",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes/layout.rs",
+        "PAST",
+        "how far past the last bar the view goes, in bars: the camera",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes/pointer.rs",
+        "WHEEL_ROWS",
+        "rows that a step of the wheel scrolls: a gesture",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes/pointer.rs",
+        "WHEEL_TIME",
+        "the share of the time in view that a step of the wheel scrolls: a gesture",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes/pointer.rs",
+        "ZOOM",
+        "how much a step of the wheel, or a zoom key, zooms: a gesture",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/dock/notes/pointer.rs",
+        "PAD_ZOOM",
+        "how much a pixel of a touch pad zooms: a gesture",
     ),
 ];

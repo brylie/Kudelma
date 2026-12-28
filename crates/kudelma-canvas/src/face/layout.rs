@@ -22,7 +22,7 @@ impl FaceLayout {
         };
         let mut layout = Self {
             archetype: face.archetype,
-            ..Self::sized(rect, face.legend_rows(), readout_rows, face.archetype.min_size())
+            ..Self::sized(rect, readout_rows, face.archetype.min_size())
         };
         // A taps face and a transfer face keep a row under the plot for
         // their axis's labels; a transfer face's clears a handle on its
@@ -30,6 +30,8 @@ impl FaceLayout {
         let band = match face.archetype {
             Archetype::Taps { .. } => taps::LABEL_BAND,
             Archetype::Transfer { ends: true, .. } => transfer::LABEL_BAND,
+            Archetype::Function => function::LABEL_BAND,
+            Archetype::ValueBars => value_bars::FOOT_BAND,
             Archetype::Split => split::LABEL_BAND,
             Archetype::Slopes => slopes::LABEL_BAND,
             _ if face.frequency_axis() => FREQUENCY_BAND,
@@ -54,6 +56,11 @@ impl FaceLayout {
         if let Archetype::NumberLine { named: true } = face.archetype {
             layout.plot = number_line::band_plot(layout.plot, layout.well());
         }
+        // The arrow of a size past the row stands over the bars.
+        if matches!(face.archetype, Archetype::ValueBars) {
+            layout.plot.y += value_bars::TOP_BAND;
+            layout.plot.height = (layout.plot.height - value_bars::TOP_BAND).max(0.0);
+        }
         // A swept response keeps the strip of its phase over its plot.
         if matches!(face.archetype, Archetype::SweptResponse) {
             layout.plot.y += super::moving::BAND;
@@ -65,15 +72,21 @@ impl FaceLayout {
             layout.plot.height = (layout.plot.height - split::TOP_BAND).max(0.0);
         }
         // A sweep face keeps a column left of its plot for its axis's labels.
-        // So does a contour that names the level it falls to, and a trace
+        // So does a function curve, a contour that names the level it falls to, and a trace
         // with a scale.
         if matches!(
             face.archetype,
-            Archetype::Sweep | Archetype::Contour { named: true, .. } | Archetype::TimeTrace { scaled: true, .. }
+            Archetype::Sweep
+                | Archetype::Function
+                | Archetype::Contour { named: true, .. }
+                | Archetype::TimeTrace { scaled: true, .. }
         ) {
             let column = time_trace::column(face.archetype).min(layout.plot.width);
             layout.plot.x += column;
             layout.plot.width -= column;
+        }
+        if matches!(face.archetype, Archetype::Function) {
+            layout.plot = function::clear(layout.plot);
         }
         if matches!(face.archetype, Archetype::Slice) {
             layout.plot.y -= DARK.faces.slice.raise;
@@ -163,9 +176,9 @@ impl FaceLayout {
     }
 
     /// The layout of a face in `rect` at the Reduced step. A response curve
-    /// draws no legend and no readouts there, so its graph takes their
+    /// draws no readouts there, so its graph takes their
     /// rows: a zoom step changes the detail, not the size, and the graph
-    /// fills the box it keeps (module-faces.md, SVF's responses). Every
+    /// fills the box it keeps (module-faces.md, Multimode Filter's responses). Every
     /// other face keeps its Full layout.
     /// So does a measured one, whose trace lays out one plot at every step.
     pub fn reduced(rect: Rect, face: &FaceView) -> Self {
@@ -179,6 +192,7 @@ impl FaceLayout {
             | Archetype::Fork { .. }
             | Archetype::LevelCurve { .. }
             | Archetype::Voices
+            | Archetype::ValueBars
             | Archetype::Fan
             | Archetype::Copies
             | Archetype::TimeTrace { .. }
@@ -193,6 +207,7 @@ impl FaceLayout {
             | Archetype::Contour { .. }
             | Archetype::Transfer { .. }
             | Archetype::Waveform
+            | Archetype::Function
             | Archetype::Slice
             | Archetype::Stems
             | Archetype::Lane
@@ -203,6 +218,7 @@ impl FaceLayout {
             | Archetype::Blend
             | Archetype::Circle
             | Archetype::Field
+            | Archetype::Decay
             | Archetype::Notes => Self::new(rect, face),
         }
     }
@@ -223,19 +239,18 @@ impl FaceLayout {
     /// The layout of a response curve with `readout_rows` rows of readouts
     /// in `rect`.
     pub fn curve(rect: Rect, readout_rows: u8) -> Self {
-        Self::sized(rect, 0, readout_rows, MIN_SIZE)
+        Self::sized(rect, readout_rows, MIN_SIZE)
     }
 
-    /// The layout in `rect` of a face with `legend_rows` rows of legend,
-    /// `readout_rows` rows of readouts, and a smallest size of `min`.
-    fn sized(rect: Rect, legend_rows: u8, readout_rows: u8, min: [f32; 2]) -> Self {
+    /// The layout in `rect` of a face with `readout_rows` rows of readouts
+    /// and a smallest size of `min`.
+    fn sized(rect: Rect, readout_rows: u8, min: [f32; 2]) -> Self {
         let row = f32::from(readout_rows) * READOUT_ROW;
-        let legend = f32::from(legend_rows) * LEGEND_ROW;
         let plot = Rect::new(
             Point::new(rect.x + HANDLE_MARGIN, rect.y + HANDLE_MARGIN),
             Size::new(
                 (rect.width - 2.0 * HANDLE_MARGIN).max(0.0),
-                (rect.height - 2.0 * HANDLE_MARGIN - legend - row).max(0.0),
+                (rect.height - 2.0 * HANDLE_MARGIN - row).max(0.0),
             ),
         );
         let readouts = (readout_rows > 0).then(|| {
@@ -244,20 +259,10 @@ impl FaceLayout {
                 Size::new((rect.width - 2.0 * WELL_PADDING).max(0.0), row),
             )
         });
-        let legend = (legend_rows > 0).then(|| {
-            Rect::new(
-                Point::new(
-                    rect.x + WELL_PADDING,
-                    rect.y + rect.height - WELL_PADDING - row - legend,
-                ),
-                Size::new((rect.width - 2.0 * WELL_PADDING).max(0.0), legend),
-            )
-        });
         Self {
             readout_rows,
             area: rect,
             plot,
-            legend,
             readouts,
             words: None,
             fits: rect.width >= min[0] && rect.height >= min[1],
@@ -303,6 +308,7 @@ impl FaceLayout {
             Archetype::ResponseCurve
             | Archetype::SweptResponse
             | Archetype::Bar
+            | Archetype::ValueBars
             | Archetype::Lamps { .. }
             | Archetype::Parts { .. }
             | Archetype::Fork { .. }
@@ -325,9 +331,11 @@ impl FaceLayout {
             | Archetype::Contour { .. }
             | Archetype::Split
             | Archetype::Slopes
+            | Archetype::Function
             | Archetype::Blend
             | Archetype::Circle
             | Archetype::Field
+            | Archetype::Decay
             | Archetype::Transfer { .. } => self.at(place.x, place.y),
         }
     }
@@ -356,19 +364,6 @@ impl FaceLayout {
             _ => (self.plot.x, self.plot.width),
         };
         (x - from) / width.max(f32::EPSILON)
-    }
-
-    /// Slot `index` of the legend: two to a row, by rows, in output order.
-    pub fn legend_slot(&self, index: usize) -> Option<Rect> {
-        let legend = self.legend?;
-        let width = legend.width / LEGEND_COLUMNS as f32;
-        Some(Rect::new(
-            Point::new(
-                legend.x + (index % LEGEND_COLUMNS) as f32 * width,
-                legend.y + (index / LEGEND_COLUMNS) as f32 * LEGEND_ROW,
-            ),
-            Size::new(width, LEGEND_ROW),
-        ))
     }
 
     /// The well as it is drawn: the area, less its inset at each side.

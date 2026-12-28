@@ -18,6 +18,7 @@ mod cable_fade;
 mod chord;
 mod chord_leading;
 mod chord_parts;
+mod chord_strike;
 mod clock_logic;
 mod compare_threshold;
 mod control_modules;

@@ -161,12 +161,13 @@ impl App {
         let Some(tile) = self.view_tile(from, module) else {
             return;
         };
-        let Some(view) = tile
-            .panel
-            .widgets
-            .get(widget)
-            .filter(|view| larger_word(view).is_some())
-        else {
+        // A phrase picture's notes open in the dock (note-editor.md).
+        let view = tile.panel.widgets.get(widget);
+        if view.is_some_and(|view| view.face().is_some()) {
+            self.open_dock(module);
+            return;
+        }
+        let Some(view) = view.filter(|view| larger_word(view).is_some()) else {
             return;
         };
         // A grid of several lanes draws no caption, so the title takes the

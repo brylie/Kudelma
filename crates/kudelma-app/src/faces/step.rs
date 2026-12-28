@@ -117,6 +117,7 @@ pub(crate) fn value(
         key: hasher.finish(),
         parts,
         curves: vec![FaceCurve {
+            hue: None,
             name: String::new(),
             output: 0,
             points,

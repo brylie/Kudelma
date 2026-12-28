@@ -1,9 +1,10 @@
-//! Filling the faces whose axis moves with their settings: a voice fan and a
-//! lane face (module-faces.md, The voice fan, The lane form).
+//! Filling the faces whose axis moves with their settings: a voice fan, a
+//! lane face, and value bars (module-faces.md, The voice fan, The lane form, The
+//! value bars).
 
 use super::*;
 
-/// Fills a voice fan or a lane face, whose axis moves with its settings, and
+/// Fills a voice fan, a lane face, or value bars, whose axis moves with its settings, and
 /// its dashed marks on the axis it shows now.
 pub(super) fn fill(
     values: &mut PanelValues,
@@ -16,6 +17,8 @@ pub(super) fn fill(
     if matches!(face.draws, kudelma_core::FaceDraw::Lane(_)) {
         let asked = crate::faces::lane::Asked::read(controller, (id, index), readings);
         fill_lane(values, hierarchy, from, &asked);
+    } else if let kudelma_core::FaceDraw::ValueBars(draw) = face.draws {
+        crate::faces::value_bars::fill(values, controller, hierarchy, from, (&draw, readings));
     } else {
         let held = readings.held_axes.get(&(id.0, index)).copied();
         fill_fan(values, controller, hierarchy, from, held);

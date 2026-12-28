@@ -209,6 +209,24 @@ fn gate(spans: &'static [(usize, usize)]) -> Signal {
 /// A phrase with a note at its start and one in its middle.
 const TWO: &[(f32, f32, f32)] = &[(0.0, 0.0, 0.25), (7.0, 0.5, 0.25)];
 
+/// A pitch of -0 is the pitch 0: a note at one takes the voice of a note at the
+/// other, and no gate stays high after the second one ends.
+#[test]
+fn both_zeros_are_one_pitch() {
+    for [first, second] in [[0.0, -0.0], [-0.0, 0.0]] {
+        let render = bench(&[(first, 0.0, 0.5), (second, 0.25, 0.5)], BEAT)
+            .param(param!(NOTE_CYCLE, "loop"), 0.0)
+            .check_block_sizes();
+        // The second takes the voice again, after its gate is low for a frame.
+        assert_eq!(notes(&render), [(0, 0), (BEAT / 4 + 1, 0)], "{first} then {second}");
+        assert!(sounds(&render, BEAT * 3 / 4 - 1));
+        assert!(
+            !sounds(&render, BEAT * 3 / 4 + 1),
+            "{first} then {second}: a gate stays high"
+        );
+    }
+}
+
 /// With nothing in Play, a Phase Span over the same bars plays the same samples
 /// as no cable, in the same frames, over the loop point and after a reset.
 #[test]
@@ -724,4 +742,163 @@ fn a_phase_cable_taken_out_leaves_a_low_play_silent() {
     };
     assert!(!sounds_after(&out), "the cable is out, and Play is low");
     assert!(sounds_after(&|c| set(c, 1.0)), "Play rose");
+}
+
+/// A note that the player draws sounds at once, for 0.3 s, with its pitch and
+/// velocity, also while the transport is stopped. A next one takes its place.
+#[test]
+fn a_heard_note_sounds_while_stopped() {
+    let input = vec![0.0; 48_000];
+    let heard = |semitones: f32| Note {
+        pitch: semitones / 120.0,
+        start: 3.0,
+        length: 0.1,
+        velocity: 0.5,
+        chance: 0.0,
+    };
+    let mut before: Option<Vec<Vec<f32>>> = None;
+    for block in [1, 77, 512] {
+        let id = std::cell::Cell::new(None);
+        let build = |c: &mut Controller, _: ModuleId| {
+            let cycle = cycle(c, &[(0.0, 0.0, 1.0)]);
+            let transport = add(c, &transport::TRANSPORT, &[]);
+            c.set(transport, param!(transport::TRANSPORT, "run"), 0.0).unwrap();
+            id.set(Some(cycle));
+            vec![
+                (cycle, output!(NOTE_CYCLE, "gate")),
+                (cycle, output!(NOTE_CYCLE, "pitch")),
+                (cycle, output!(NOTE_CYCLE, "velocity")),
+            ]
+        };
+        let out = play_with(block, &input, build, &[1_000, 30_000, 33_000], |frame, c| {
+            let semitones = if frame == 33_000 { 7.0 } else { 4.0 };
+            c.hear(id.get().unwrap(), heard(semitones)).unwrap();
+        });
+        let high = spans(&out[0]);
+        let last = high.last().copied().unwrap();
+        assert_eq!(high[0], (1_000, 15_400), "block {block}");
+        assert_eq!(high[1].0, 30_000);
+        assert_eq!(last.1, 33_000 + 14_400, "the next one has its whole time");
+        assert!((out[1][2_000] - 4.0 / 120.0).abs() < 1e-6);
+        assert!((out[1][40_000] - 7.0 / 120.0).abs() < 1e-6);
+        assert_eq!(out[2][2_000], 0.5);
+        if let Some(before) = &before {
+            assert_eq!(&out, before, "block {block}");
+        }
+        before = Some(out);
+    }
+}
+
+/// A heard note beside the phrase changes none of the phrase's own notes, and
+/// none of its chances.
+#[test]
+fn a_heard_note_leaves_the_phrase_alone() {
+    let strikes = |hears: bool| {
+        let input = vec![0.0; 8 * BEAT];
+        let id = std::cell::Cell::new(None);
+        let build = |c: &mut Controller, _: ModuleId| {
+            let cycle = add(
+                c,
+                &NOTE_CYCLE,
+                &[(param!(NOTE_CYCLE, "length"), 1.0), (param!(NOTE_CYCLE, "voices"), 4.0)],
+            );
+            let notes = (0..8_u8).map(|index| Note {
+                pitch: 0.0,
+                start: f32::from(index) / 8.0,
+                length: 0.05,
+                velocity: 1.0,
+                chance: 0.5,
+            });
+            let clip = SlotData::Notes(Arc::new(Notes::new(notes.collect()).0));
+            c.set_data(cycle, data!(NOTE_CYCLE, "clip").index(), clip).unwrap();
+            short_bars(c);
+            id.set(Some(cycle));
+            vec![(cycle, output!(NOTE_CYCLE, "end"))]
+        };
+        let mut states = Vec::new();
+        let mut heard = 0;
+        let at: Vec<usize> = (1..64).map(|step| step * BEAT / 8 + 100).collect();
+        let _ = play_with(512, &input, build, &at, |_, c| {
+            let mut words = [0; PhraseState::WORDS];
+            c.readout(id.get().unwrap(), &mut words);
+            let state = PhraseState::read(&words);
+            states.push((0..8).map(|note| state.sounds(note)).collect::<Vec<_>>());
+            if hears && states.len() % 3 == 0 {
+                heard += 1;
+                let note = Note {
+                    pitch: 0.05,
+                    start: 0.0,
+                    length: 1.0,
+                    velocity: 1.0,
+                    chance: 1.0,
+                };
+                c.hear(id.get().unwrap(), note).unwrap();
+            }
+        });
+        assert_eq!(heard, if hears { 21 } else { 0 });
+        states
+    };
+    let alone = strikes(false);
+    assert!(alone.iter().flatten().any(|sounds| *sounds));
+    assert_eq!(strikes(true), alone);
+}
+
+/// With one voice a heard note takes it from the phrase's own long note, which
+/// comes back as the heard one ends.
+#[test]
+fn a_heard_note_gives_the_one_voice_back() {
+    let input = vec![0.0; 40_000];
+    let id = std::cell::Cell::new(None);
+    let build = |c: &mut Controller, _: ModuleId| {
+        let cycle = cycle(c, &[(0.0, 0.0, 4.0)]);
+        c.set(cycle, param!(NOTE_CYCLE, "length"), 4.0).unwrap();
+        short_bars(c);
+        id.set(Some(cycle));
+        vec![
+            (cycle, output!(NOTE_CYCLE, "pitch")),
+            (cycle, output!(NOTE_CYCLE, "gate")),
+        ]
+    };
+    let out = play_with(512, &input, build, &[6_000], |_, c| {
+        let note = Note {
+            pitch: 4.0 / 120.0,
+            start: 0.0,
+            length: 1.0,
+            velocity: 1.0,
+            chance: 1.0,
+        };
+        c.hear(id.get().unwrap(), note).unwrap();
+    });
+    for (frame, semitones) in [(5_000, 0.0), (7_000, 4.0), (20_000, 4.0), (21_000, 0.0), (39_000, 0.0)] {
+        assert!((out[0][frame] - semitones / 120.0).abs() < 1e-6, "frame {frame}");
+        assert!(output_high(out[1][frame]), "frame {frame}");
+    }
+}
+
+/// A reset ends a heard note.
+#[test]
+fn a_reset_ends_a_heard_note() {
+    let input = vec![0.0; 10_000];
+    let id = std::cell::Cell::new(None);
+    let build = |c: &mut Controller, _: ModuleId| {
+        let cycle = cycle(c, &[]);
+        id.set(Some(cycle));
+        vec![(cycle, output!(NOTE_CYCLE, "gate"))]
+    };
+    let out = play_with(512, &input, build, &[1_000, 5_000], |frame, c| {
+        let id = id.get().unwrap();
+        if frame == 1_000 {
+            let note = Note {
+                pitch: 0.0,
+                start: 0.0,
+                length: 1.0,
+                velocity: 1.0,
+                chance: 1.0,
+            };
+            c.hear(id, note).unwrap();
+        } else {
+            c.reset_module(id).unwrap();
+        }
+    });
+    assert_eq!(spans(&out[0]), [(1_000, 5_000)]);
 }

@@ -146,6 +146,26 @@ impl Absorption {
         let g = self.integrator_gain.unwrap_or(MOST_INTEGRATOR_GAIN);
         Coefficients::from_gain(g as f32, BUTTERWORTH)
     }
+
+    /// How fast a sound at `at_hz` fades in a loop of `length` samples with
+    /// this filter in it, in dB a second: what one pass takes from it, over
+    /// the time of a pass, the low-pass's delay at 0 Hz with it. The low-pass
+    /// is a Butterworth one, whose power gain is
+    /// `1 / (1 + (tan(π f / f_s) / tan(π f_c / f_s))^4)` in its bilinear
+    /// form. For a picture of the decay; the sound does not need it.
+    #[must_use]
+    #[inline]
+    pub fn fall_db(&self, length: f64, at_hz: f64, sample_rate: f64) -> f64 {
+        let nyquist = 0.499 * sample_rate;
+        let (extra, delay) = self.integrator_gain.map_or((0.0, 0.0), |g| {
+            let ratio = (PI * at_hz.min(nyquist) / sample_rate).tan() / g;
+            (
+                10.0 * ratio.powi(4).ln_1p() / LN_10,
+                core::f64::consts::SQRT_2 / (2.0 * g),
+            )
+        });
+        (extra - 20.0 * self.gain.log10()) * sample_rate / (length + delay)
+    }
 }
 
 /// Works out absorption filters at one sample rate. The tangents it needs are

@@ -51,25 +51,12 @@ pub struct EchoPicture {
     /// 0: 1 on the All-Pass when it draws its stem at 0, else 0. The
     /// Reduced step keeps it, so a face still says its time.
     pub first_echo: usize,
-    /// A falling envelope after the stems, as the Reverb's tail; `None`
-    /// on a face of echoes alone.
-    pub tail: Option<EchoTail>,
-    /// The level at the axis, as "−60 dB", on a face whose heights are in
-    /// dB, as the Reverb's: drawn small and dim at the plot's bottom left,
-    /// the one sign that its heights are not linear as the Delay's are.
-    pub floor: Option<String>,
-    /// The tail at the values the module plays now, while a parameter is
-    /// modulated: its points, as [`EchoTail::points`], drawn dashed over
-    /// the solid tail. Empty draws none (reverb.md, The taps face).
-    pub live: Vec<[f32; 2]>,
     /// The name of the sound at time 0, beside its stem; `None` on a face
     /// that draws none.
     pub direct: Option<&'static str>,
     /// The band a delay sweeps through; `None` on a face whose delay stands
     /// still.
     pub sweep: Option<EchoSweep>,
-    /// The names of a reverb's parts; `None` on a face with no tail.
-    pub names: Option<&'static EchoNames>,
     /// For each handle, in the face's order, true for one that only moves
     /// up and down, drawn as a short bar.
     pub bars: Vec<bool>,
@@ -83,19 +70,6 @@ pub struct EchoSweep {
     pub band: [f32; 2],
     /// The level of each copy, which its white stem now stands at.
     pub level: f32,
-}
-
-/// What a reverb's parts are called (reverb.md, The names).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct EchoNames {
-    /// The gap before the first sound comes back.
-    pub gap: &'static str,
-    /// The stems.
-    pub early: &'static str,
-    /// The falling line.
-    pub tail: &'static str,
-    /// The falling line's grey end.
-    pub damping: &'static str,
 }
 
 /// What a stem is, told by its shape (module-faces.md, The taps face, The
@@ -115,32 +89,10 @@ pub enum EchoKind {
     Dulled(f32),
 }
 
-/// A tail on a taps face: its line from full level to -60 dB, and how far
-/// along it the high frequencies last (reverb.md, The Taps face for the
-/// Reverb).
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct EchoTail {
-    /// Its points, in time order: each one's place along the axis, from 0
-    /// to 1, and its height, from 1 at full level to 0 at -60 dB.
-    pub points: Vec<[f32; 2]>,
-    /// The share of the tail, from its start, drawn bright: after it the
-    /// line fades to the face dim token by its end, as Damping makes the
-    /// high frequencies die first. 1 for no damping.
-    pub bright: f32,
-}
-
-/// Where a taps face's bright edge runs down its tail now: the share of
-/// the tail from its start, or `None` while none runs (reverb.md, The
-/// running edge). The overlay draws it, so a running edge builds no tile
-/// again.
+/// Where the copies of a sweep are now (module-faces.md, A sweep on the taps
+/// face). The overlay draws them, so a moving copy builds no tile again.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct TapsLive {
-    /// The edge's share of the tail, from 0 at its start to 1 at its end.
-    pub edge: Option<f32>,
-    /// With reduced motion, in place of the edge: true while sound comes
-    /// in, when the tail's first tenth is white, on and off at most every
-    /// 250 ms as a light holds (reverb.md, The running edge).
-    pub glow: bool,
     /// Where each copy of a sweep is now, from 0 at the axis start to 1 at
     /// its end; 0 for none. All 0 with reduced motion, when the band stands
     /// for the sweep.
@@ -154,200 +106,27 @@ pub const MAX_COPIES: usize = 6;
 impl TapsLive {
     /// True while anything is drawn: at rest the face asks for no frames.
     pub fn shows(&self) -> bool {
-        self.edge.is_some() || self.glow || self.copies.iter().any(|at| *at > 0.0)
+        self.copies.iter().any(|at| *at > 0.0)
     }
 }
 
-/// The share of the tail's drawn length over which its colour turns from
-/// the audio colour to the dim token, past the bright share.
-const FADE_SPAN: f32 = 0.15;
-
-/// The share of the tail, from its start, that glows with reduced motion.
-const GLOW_SHARE: f32 = 0.1;
-
-/// The glow's dots stand this share of their width apart, so they join
-/// into one solid segment.
-const GLOW_STEP: f32 = 0.4;
-
-/// A colour `share` of the way from `from` to `to`: both style tokens, so
-/// every colour between them keeps their contrast on the well.
-fn between(from: Color, to: Color, share: f32) -> Color {
-    let share = share.clamp(0.0, 1.0);
-    let mix = |a: f32, b: f32| a + (b - a) * share;
-    Color {
-        r: mix(from.r, to.r),
-        g: mix(from.g, to.g),
-        b: mix(from.b, to.b),
-        a: mix(from.a, to.a),
-    }
-}
-
-/// The tail's colour `along` its drawn length, from 0 to 1: the audio
-/// colour up to `bright`, then a short smooth fade, [`FADE_SPAN`] of the
-/// length, to the dim token, which holds to the end. So Damping 40% dims
-/// the last 40% of the line, and 100% dims all of it (module designer,
-/// 2026-12-20).
-fn tail_colour(style: &Style, bright: f32, along: f32) -> Color {
-    let fade = ((along - bright) / FADE_SPAN).clamp(0.0, 1.0);
-    between(style.signal(SignalRole::Audio), style.surfaces.text_dim, fade)
-}
-
-/// A tail's point at `x` across and `level` from 0 to 1, placed on the
-/// face: full level stands where a handle at full level does, one handle
-/// radius under the plot's top, so the Pre-delay handle sits on the tail's
-/// first point (reverb.md, The taps face).
-fn tail_at(layout: &FaceLayout, x: f32, level: f32) -> Point {
-    let top = handle_centre(
-        layout,
-        HandlePlace {
-            x,
-            y: 1.0,
-            shown: true,
-            lifted: None,
-        },
-    )
-    .y;
-    let axis = axis_y(layout);
-    Point::new(layout.at(x, 0.0).x, axis - (axis - top) * level.clamp(0.0, 1.0))
-}
-
-/// The point on `tail` at `share` of its length, by its points' order,
-/// placed on the face.
-fn tail_point(layout: &FaceLayout, tail: &EchoTail, share: f32) -> Option<Point> {
-    let last = tail.points.len().checked_sub(1)?;
-    let at = share.clamp(0.0, 1.0) * last as f32;
-    let i = (at.floor() as usize).min(last.saturating_sub(1));
-    let (a, b) = (tail.points[i], tail.points[(i + 1).min(last)]);
-    let t = at - i as f32;
-    let x = a[0] + (b[0] - a[0]) * t;
-    let y = a[1] + (b[1] - a[1]) * t;
-    Some(tail_at(layout, x, y))
-}
-
-/// The tail placed on the face, with each point's drawn length from the
-/// start, in px: the time axis is a log scale, so a share of the tail's
-/// time is not a share of what the player sees.
-fn tail_path(layout: &FaceLayout, tail: &EchoTail) -> (Vec<Point>, Vec<f32>) {
-    let points: Vec<Point> = tail.points.iter().map(|p| tail_at(layout, p[0], p[1])).collect();
-    let mut lengths = Vec::with_capacity(points.len());
-    let mut total = 0.0;
-    for (i, point) in points.iter().enumerate() {
-        if i > 0 {
-            total += (point.x - points[i - 1].x).hypot(point.y - points[i - 1].y);
-        }
-        lengths.push(total);
-    }
-    (points, lengths)
-}
-
-/// The tail as solid pieces, each in its colour by its share of the drawn
-/// length, in the line buffer: part of the still picture, built on change.
-/// So Damping 40% dims the last 40% of the line the player sees
-/// (reverb.md, The taps face).
-fn tail_lines(layout: &FaceLayout, tail: &EchoTail, style: &Style, out: &mut super::Picture<'_>) {
-    let (points, lengths) = tail_path(layout, tail);
-    let total = lengths.last().copied().unwrap_or(0.0).max(f32::EPSILON);
-    let (width, min_px) = (TAPS.fall_width, style.canvas.trace.min_px);
-    for (i, pair) in points.windows(2).enumerate() {
-        let middle = (lengths[i] + lengths[i + 1]) * 0.5 / total;
-        let colour = tail_colour(style, tail.bright, middle);
-        out.lines.push(Segment::with_width(
-            pair[0],
-            pair[1],
-            colour,
-            layout.area,
-            width,
-            min_px,
-        ));
-    }
-}
-
-/// The tail at the modulated values, `points`, dashed in the assignment
-/// colour over the solid tail, as a contour's modulated curve is
-/// (reverb.md, The taps face).
-fn live_tail(layout: &FaceLayout, points: &[[f32; 2]], style: &Style, out: &mut super::Picture<'_>) {
-    let points: Vec<Point> = points.iter().map(|p| tail_at(layout, p[0], p[1])).collect();
-    let (colour, width) = (style.roles.assignment, style.canvas.controls.live_shape_line);
-    let min_px = style.canvas.trace.min_px;
-    out.lines.extend(
-        crate::controls::live_dashes(&points, style)
-            .into_iter()
-            .map(|(from, to)| Segment::with_width(from, to, colour, layout.area, width, min_px)),
-    );
-}
-
-/// The point at `px` of drawn length from the tail's start.
-fn at_length(points: &[Point], lengths: &[f32], px: f32) -> Option<Point> {
-    let i = lengths.iter().rposition(|l| *l <= px)?;
-    let (a, b) = (points[i], *points.get(i + 1)?);
-    let span = (lengths[i + 1] - lengths[i]).max(f32::EPSILON);
-    let t = ((px - lengths[i]) / span).clamp(0.0, 1.0);
-    Some(Point::new(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t))
-}
-
-/// The live marks: a white stem for each copy of a sweep where it is now;
-/// and a white dot where the edge runs on the tail, ringed in the well's
-/// colour so it reads over the line, as a contour's voice dot.
+/// The live marks: a white stem for each copy of a sweep where it is now.
 pub(crate) fn marks(layout: &FaceLayout, picture: &EchoPicture, live: &TapsLive, style: &Style) -> Vec<Shape> {
-    if let Some(sweep) = picture.sweep {
-        let axis = axis_y(layout);
-        return live
-            .copies
-            .iter()
-            .filter(|at| **at > 0.0)
-            .flat_map(|at| {
-                let top = layout.at(*at, height(layout, sweep.level));
-                [
-                    upright(top.x, axis, top.y, TAPS.stem_width, style.faces.now),
-                    stem_head(layout, top, style.faces.now),
-                ]
-            })
-            .collect();
-    }
-    let Some(tail) = &picture.tail else {
+    let Some(sweep) = picture.sweep else {
         return Vec::new();
     };
-    if live.glow {
-        // The first tenth of the drawn tail in white, as one solid
-        // segment over the line: round dots as wide as the line, set close
-        // enough that they join, with nothing moving.
-        let size = TAPS.fall_width * 2.0;
-        let (points, lengths) = tail_path(layout, tail);
-        let reach = lengths.last().copied().unwrap_or(0.0) * GLOW_SHARE;
-        let count = (reach / (size * GLOW_STEP)).ceil().max(1.0) as usize;
-        return (0..=count)
-            .filter_map(|i| at_length(&points, &lengths, reach * i as f32 / count as f32))
-            .map(|centre| {
-                Shape::new(
-                    Rect::new(
-                        Point::new(centre.x - size * 0.5, centre.y - size * 0.5),
-                        Size::new(size, size),
-                    ),
-                    size * 0.5,
-                    style.faces.now,
-                    style.faces.now,
-                    0.0,
-                )
-            })
-            .collect();
-    }
-    let Some(edge) = live.edge else {
-        return Vec::new();
-    };
-    let Some(centre) = tail_point(layout, tail, edge) else {
-        return Vec::new();
-    };
-    let size = style.faces.contour.dot;
-    vec![Shape::new(
-        Rect::new(
-            Point::new(centre.x - size * 0.5, centre.y - size * 0.5),
-            Size::new(size, size),
-        ),
-        size * 0.5,
-        style.faces.now,
-        style.surfaces.face_well,
-        style.faces.contour.dot_edge,
-    )]
+    let axis = axis_y(layout);
+    live.copies
+        .iter()
+        .filter(|at| **at > 0.0)
+        .flat_map(|at| {
+            let top = layout.at(*at, height(layout, sweep.level));
+            [
+                upright(top.x, axis, top.y, TAPS.stem_width, style.faces.now),
+                stem_head(layout, top, style.faces.now),
+            ]
+        })
+        .collect()
 }
 
 /// A decade tick: its place on the axis and the label it takes where there
@@ -668,25 +447,8 @@ pub(crate) fn build(
             solid_stem(layout, stem, top, reach(&xs, i), colour(stem), shapes);
         }
     }
-    // A delay's crowd is many repeats of one sound, so it merges into one
-    // falling line. A reverb's is separate echoes, and stays thin stems.
-    if full && picture.tail.is_none() {
-        falling_line(layout, picture, &drawn, style, out);
-    } else if full {
-        for i in crowd(layout, &picture.stems, &drawn) {
-            let stem = &picture.stems[i];
-            let top = stem_top(layout, stem.at, stem.level);
-            out.shapes
-                .push(upright(top.x, axis, top.y, TAPS.crowd_width, colour(stem)));
-        }
-        out.shapes.extend(damping_line(layout, picture, style));
-    }
-    // The tail is the main mark, so it shows at the Reduced step too.
-    if let Some(tail) = &picture.tail {
-        tail_lines(layout, tail, style, out);
-    }
     if full {
-        live_tail(layout, &picture.live, style, out);
+        falling_line(layout, picture, &drawn, style, out);
     }
 }
 
@@ -726,7 +488,7 @@ pub(super) fn handle_mark(
     if picture.hollow == Some(index) {
         let foot = Point::new(centre.x, layout.plot.y + layout.plot.height);
         let top = Point::new(centre.x, mark.rect.y + mark.rect.height);
-        let dashes = super::cut(&[(top, foot, true)], &style.faces.curve.lines.dash, LINE.tick_width);
+        let dashes = super::cut(&[(top, foot, true)], &style.faces.curve.dash, LINE.tick_width);
         let dim = style.surfaces.text_dim;
         shapes.extend(
             dashes
@@ -760,164 +522,6 @@ pub(super) fn handle_mark(
     shapes
 }
 
-/// The stems of a reverb's crowd that are drawn, thin and with no dot:
-/// each not already `drawn`, but where two would touch, only the louder.
-fn crowd(layout: &FaceLayout, stems: &[EchoStem], drawn: &[bool]) -> Vec<usize> {
-    let mut kept: Vec<usize> = Vec::new();
-    for i in (0..stems.len()).filter(|&i| !drawn[i]) {
-        let x = |i: usize| along(layout, stems[i].at);
-        match kept.last().copied() {
-            Some(last) if x(i) - x(last) <= TAPS.crowd_width => {
-                if stems[i].level.abs() > stems[last].level.abs() {
-                    kept.pop();
-                    kept.push(i);
-                }
-            }
-            _ => kept.push(i),
-        }
-    }
-    kept
-}
-
-/// The drawn tail at `x`: its y there, or `None` before its start or past
-/// its end.
-fn tail_y(points: &[Point], x: f32) -> Option<f32> {
-    let pair = points.windows(2).find(|pair| pair[0].x <= x && x <= pair[1].x)?;
-    let share = (x - pair[0].x) / (pair[1].x - pair[0].x).max(f32::EPSILON);
-    Some(pair[0].y + (pair[1].y - pair[0].y) * share)
-}
-
-/// The x where the tail turns grey and the x of its end; `None` with no
-/// damping, when nothing is grey.
-fn grey_end(layout: &FaceLayout, tail: &EchoTail) -> Option<[f32; 2]> {
-    if tail.bright >= 1.0 {
-        return None;
-    }
-    let (points, lengths) = tail_path(layout, tail);
-    let total = lengths.last().copied()?;
-    let start = at_length(&points, &lengths, total * tail.bright.max(0.0))?;
-    Some([start.x, points.last()?.x])
-}
-
-/// The room a name keeps from every mark round it.
-const NAME_ROOM: f32 = LINE.tick * 0.5;
-
-/// The x that the grey end's word and line stay left of: clear of the
-/// handle at the tail's end, `end`, and of its arrow when the tail runs
-/// past the axis.
-fn grey_limit(picture: &EchoPicture, end: f32) -> f32 {
-    let arrow = if picture.past.contains(&Some(End::High)) {
-        LINE.arrow_width * 1.5 + LINE.arrow_head
-    } else {
-        0.0
-    };
-    end - super::HANDLE_SIZE * 0.5 - arrow - NAME_ROOM
-}
-
-/// Where the word "Damping" stands, as its right end and its middle: under
-/// the grey end of the tail, as far right as the falling line leaves room,
-/// and clear of the last early reflection. `None` where it does not fit.
-fn damping_place(layout: &FaceLayout, picture: &EchoPicture) -> Option<Point> {
-    let tail = picture.tail.as_ref()?;
-    let [grey, end] = grey_end(layout, tail)?;
-    let size = crate::tile_text::LABEL_SIZE;
-    let high = size * super::LINE_HEIGHT;
-    // Clear of the line it stands on, so the tails of its letters do not
-    // cross it.
-    let middle = axis_y(layout) - LINE.tick - TAPS.name_lift - high * 0.5;
-    let (points, _) = tail_path(layout, tail);
-    // The word's top right corner is under the line there, by its room.
-    let clear = |x: f32| tail_y(&points, x).is_some_and(|y| y + NAME_ROOM <= middle - high * 0.5);
-    let far = if picture.past.contains(&Some(End::High)) {
-        grey_limit(picture, end)
-    } else {
-        end
-    };
-    let right = (grey as i32..=far as i32).rev().map(|x| x as f32).find(|&x| clear(x))?;
-    let left = right - crate::scene::text_width(picture.names?.damping, size) - NAME_ROOM;
-    let stems = picture.stems.iter().map(|stem| along(layout, stem.at));
-    let start = points.first()?.x;
-    stems
-        .chain([start])
-        .all(|x| x + TAPS.stem_width * 0.5 <= left)
-        .then_some(Point::new(right, middle))
-}
-
-/// The thin line under the grey end of the tail, over the axis, which the
-/// word "Damping" stands on. Drawn only with its word.
-fn damping_line(layout: &FaceLayout, picture: &EchoPicture, style: &Style) -> Option<Shape> {
-    damping_place(layout, picture)?;
-    let [grey, end] = grey_end(layout, picture.tail.as_ref()?)?;
-    let end = grey_limit(picture, end);
-    (end > grey).then(|| {
-        Shape::new(
-            Rect::new(
-                Point::new(grey, axis_y(layout) - LINE.tick),
-                Size::new(end - grey, LINE.tick_width),
-            ),
-            0.0,
-            style.surfaces.text_dim,
-            Color::TRANSPARENT,
-            0.0,
-        )
-    })
-}
-
-/// The names of a reverb's parts that fit, each clear of every stem, the
-/// tail, and the handle at its start: at the plot's top, over the part.
-/// The rest are in the face's hover text (reverb.md, The names).
-fn part_names(layout: &FaceLayout, picture: &EchoPicture) -> Vec<(&'static str, Point, Side)> {
-    let (Some(names), Some(tail)) = (picture.names, &picture.tail) else {
-        return Vec::new();
-    };
-    let (points, _) = tail_path(layout, tail);
-    let (Some(start), Some(end)) = (points.first(), points.last()) else {
-        return Vec::new();
-    };
-    let size = crate::tile_text::LABEL_SIZE;
-    let half = size * super::LINE_HEIGHT * 0.5;
-    let middle = layout.plot.y + half;
-    let width = |name: &str| crate::scene::text_width(name, size);
-    let radius = super::HANDLE_SIZE * 0.5;
-    let mut labels = Vec::new();
-    // The gap runs from the axis start to the tail's first point.
-    let gap = layout.plot.x + LINE.tick;
-    if gap + width(names.gap) + NAME_ROOM <= start.x - radius {
-        labels.push((names.gap, Point::new(gap, middle), Side::Start));
-    }
-    let bottom = middle + half + NAME_ROOM;
-    // The tops of the stems that stand under a name from `from` to `to`.
-    let clear = |from: f32, to: f32| {
-        let stems = picture.stems.iter().all(|stem| {
-            let top = spot(layout, stem.at, stem.level);
-            top.x + TAPS.stem_width * 0.5 <= from || top.x - TAPS.stem_width * 0.5 >= to || top.y >= bottom
-        });
-        // The line falls, so its place at the name's left is its highest.
-        let line = from >= start.x && tail_y(&points, from).is_none_or(|y| y >= bottom);
-        stems && line && to <= layout.plot.x + layout.plot.width
-    };
-    let mut over = |name: &'static str, from: f32| {
-        let to = from + width(name) + NAME_ROOM;
-        if clear(from, to) {
-            labels.push((name, Point::new(from, middle), Side::Start));
-        }
-    };
-    if let Some(first) = picture.stems.first() {
-        over(names.early, layout.at(first.at, 0.0).x + radius + NAME_ROOM);
-    }
-    // The tail's own name starts where the line has fallen under it.
-    if let Some(from) = (start.x as i32..=end.x as i32)
-        .map(|x| x as f32)
-        .find(|&x| tail_y(&points, x).is_some_and(|y| y >= bottom))
-    {
-        over(names.tail, from);
-    }
-    if let Some(place) = damping_place(layout, picture) {
-        labels.push((names.damping, place, Side::End));
-    }
-    labels
-}
-
 /// Each run of merged stems as one dashed line through their tops at
 /// their sizes, |level|, so it never crosses the axis, in the colour of the
 /// run's first stem; and an upright cap at the last merged echo. On the log
@@ -930,7 +534,7 @@ fn falling_line(
     out: &mut super::Picture<'_>,
 ) {
     let top = |stem: &EchoStem| layout.at(stem.at, height(layout, stem.level.abs()));
-    let pattern = &style.faces.curve.lines.dash;
+    let pattern = &style.faces.curve.dash;
     let (width, min_px) = (TAPS.fall_width, style.canvas.trace.min_px);
     let mut last = None;
     let merged: Vec<usize> = (0..picture.stems.len()).filter(|&i| !drawn[i]).collect();
@@ -993,21 +597,7 @@ pub fn labels<'a>(layout: &FaceLayout, picture: &'a EchoPicture) -> Vec<(&'a str
         labels.push((picture.ends[0].as_str(), Point::new(left, y), Side::Start));
     }
     labels.push((picture.ends[1].as_str(), Point::new(right, y), Side::End));
-    if let Some(floor) = &picture.floor {
-        // Just above the axis, at the plot's left, where the tail ends;
-        // left out where a tap stands under it, so no stem cuts its words.
-        let above = plot_bottom(layout) - LINE.tick - size * super::LINE_HEIGHT * 0.5;
-        let (from, to) = (left + LINE.tick, left + LINE.tick + width(floor));
-        let clear = picture.stems.iter().all(|stem| {
-            let x = along(layout, stem.at);
-            stem.level <= 0.0 || x + TAPS.label_room < from || x - TAPS.label_room > to
-        });
-        if clear {
-            labels.push((floor.as_str(), Point::new(from, above), Side::Start));
-        }
-    }
     labels.extend(direct_label(layout, picture));
-    labels.extend(part_names(layout, picture));
     for decade in &picture.decades {
         let x = layout.at(decade.at, 0.0).x;
         let half = width(&decade.label) * 0.5;

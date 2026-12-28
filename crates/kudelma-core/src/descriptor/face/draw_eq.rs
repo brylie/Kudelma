@@ -10,17 +10,19 @@ impl PartialEq for FaceDraw {
             (
                 Self::ResponseCurve {
                     responses: a,
+                    shapes: ash,
                     axis: ar,
                     every_response: ae,
                     ..
                 },
                 Self::ResponseCurve {
                     responses: b,
+                    shapes: bsh,
                     axis: br,
                     every_response: be,
                     ..
                 },
-            ) => a == b && ar == br && ae == be,
+            ) => a == b && ash == bsh && ar == br && ae == be,
             (Self::Measured { output: a }, Self::Measured { output: b }) => a == b,
             (Self::PhaseRing { form: a }, Self::PhaseRing { form: b }) => {
                 std::mem::discriminant(a) == std::mem::discriminant(b)
@@ -72,13 +74,15 @@ impl PartialEq for FaceDraw {
             (Self::Lamps(a), Self::Lamps(b)) => a == b,
             (Self::Fork(a), Self::Fork(b)) => a == b,
             (Self::LevelCurve(a), Self::LevelCurve(b)) => a.form() == b.form(),
-            (Self::Voices(a), Self::Voices(b)) => a.words == b.words,
+            (Self::Voices(a), Self::Voices(b)) => a.words == b.words && a.notes == b.notes,
             (Self::Parts(a), Self::Parts(b)) => a.words == b.words && a.first == b.first,
             (Self::Fan(a), Self::Fan(b)) => a.amount == b.amount,
             (Self::Copies, Self::Copies) => true,
             (Self::Transfer(a), Self::Transfer(b)) => {
                 a.range == b.range && a.form.reads() == b.form.reads() && a.band == b.band
             }
+            (Self::Function(a), Self::Function(b)) => a == b,
+            (Self::ValueBars(a), Self::ValueBars(b)) => a == b,
             (Self::Waveform(a), Self::Waveform(b)) => {
                 a.range == b.range
                     && a.phase == b.phase
@@ -93,6 +97,7 @@ impl PartialEq for FaceDraw {
             (Self::Blend(a), Self::Blend(b)) => a == b,
             (Self::Circle(a), Self::Circle(b)) => a == b,
             (Self::Field(a), Self::Field(b)) => a == b,
+            (Self::Decay(a), Self::Decay(b)) => a == b,
             (Self::StateSpace(a), Self::StateSpace(b)) => a == b,
             (Self::Splits(a), Self::Splits(b)) => a == b,
             (Self::Notes(a), Self::Notes(b)) => {
@@ -120,10 +125,12 @@ impl PartialEq for FaceDraw {
                 | Self::Fork(_)
                 | Self::LevelCurve(_)
                 | Self::Voices(_)
+                | Self::ValueBars(_)
                 | Self::Parts(_)
                 | Self::Fan(_)
                 | Self::Copies
                 | Self::Transfer(_)
+                | Self::Function(_)
                 | Self::Waveform(_)
                 | Self::Slice(_)
                 | Self::Stems(_)
@@ -135,6 +142,7 @@ impl PartialEq for FaceDraw {
                 | Self::Blend(_)
                 | Self::Circle(_)
                 | Self::Field(_)
+                | Self::Decay(_)
                 | Self::Notes(_)
                 | Self::Phrase(_)
                 | Self::StateSpace(_)
@@ -157,13 +165,11 @@ fn same_taps(one: &FaceDraw, other: &FaceDraw) -> bool {
             beats,
             signed,
             choice_place,
-            band,
-            edge,
             direct,
             sweep,
             ..
         } => Some((
-            (axis, band, edge, direct),
+            (axis, direct),
             [follows_tempo, beats, signed, choice_place.is_some()],
             sweep.map(|sweep| (sweep.depth, sweep.copies)),
         )),

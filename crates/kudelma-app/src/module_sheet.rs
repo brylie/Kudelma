@@ -17,7 +17,7 @@ use kudelma_canvas::{
     Camera, CanvasDrawing, CanvasInput, CanvasModel, DEFAULT_ZOOM, FaceLayout, FrameCache, Moment, Opening, PortRef,
     READABLE_ZOOM, Still, TARGET,
 };
-use kudelma_core::{DbSpan, EngineConfig, ModuleDescriptor, ParamSpec, WidgetKind, output};
+use kudelma_core::{DbSpan, EngineConfig, ModuleDescriptor, ParamSpec, WidgetKind, output, param_index};
 use kudelma_modules::lfo::LFO;
 use kudelma_modules::transport;
 use kudelma_patch::{NoLibrary, Patch, PatchCable, PatchModulation, PatchModule};
@@ -1001,7 +1001,15 @@ impl Sheet {
             let patch = with_case(self.module, case)?;
             let frames = (case.seconds).map_or(frames, |seconds| (seconds * SAMPLE_RATE) as usize);
             let played = case.played || case.swept.is_some() || case.playing.is_some();
-            let patch = if case.voices.is_some() {
+            let patch = if let Some([first, then]) = case.midi {
+                let mut app = open(patch, ReducedMotion::Off)?;
+                app.play_events(first.iter().map(|message| message.event()));
+                app.run_engine(frames);
+                app.play_events(then.iter().map(|message| message.event()));
+                app.run_engine(NEW_NOTE_FRAMES);
+                self.patches.push(app);
+                self.patches.len() - 1
+            } else if case.voices.is_some() {
                 let patch = self.add_played(patch, frames)?;
                 // A short second run, so a note that starts in it shows as
                 // new.
@@ -1012,6 +1020,12 @@ impl Sheet {
             } else {
                 self.add(patch, frames)?
             };
+            if let Some(size) = case.pushed.and_then(|pushed| pushed.lowered) {
+                let index = param_index!(kudelma_modules::logic::VALUE_STACK, "size");
+                let app = &mut self.patches[patch];
+                app.set_param(MODULE, index, size);
+                app.run_engine(NEW_NOTE_FRAMES);
+            }
             if let Some(scenes) = case.scenes {
                 scenes.play(&mut self.patches[patch]);
             }
@@ -1063,7 +1077,9 @@ impl Sheet {
                 widget: focus.map(|(widget, _)| widget).or(control),
                 handle: focus.and_then(|(widget, handle)| inside(widget).then_some(handle)),
                 hover_handle: hover,
+                hover: self.face().filter(|_| case.face_hover),
                 open: case.open,
+                more_contrast: case.more_contrast,
                 ..Pose::default()
             });
             // A case played in a scale is drawn close, as a player meets it.
@@ -1074,6 +1090,11 @@ impl Sheet {
             });
         }
         Ok(())
+    }
+
+    /// The module's face, among its widgets.
+    fn face(&self) -> Option<usize> {
+        self.module.panel.widgets.iter().position(|w| w.face_spec().is_some())
     }
 
     /// The header's lines: the ID and version, the scale and the commit when
@@ -1087,8 +1108,9 @@ impl Sheet {
                 None => format!("Scale {scale}"),
             },
         ];
-        let face = self.module.panel.widgets.iter().position(|w| w.face_spec().is_some());
-        let spoken = face.and_then(|widget| self.patches.first()?.session.values.face_text(MODULE, widget));
+        let spoken = self
+            .face()
+            .and_then(|widget| self.patches.first()?.session.values.face_text(MODULE, widget));
         lines.push(format!("Spoken: {}", spoken.unwrap_or("none")));
         lines
     }

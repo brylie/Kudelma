@@ -191,6 +191,7 @@ impl CanvasModel<'_> {
             // too.
             Some(Hit::Port(port)) => Some(HoverTarget::Port(port)),
             Some(Hit::Handle { module, widget, handle }) => Some(HoverTarget::Handle(module, widget, handle)),
+            Some(Hit::NotesMark { module, widget }) => Some(HoverTarget::NotesMark(module, widget)),
             // A crossing grid's cell has its crossing's text; between cells
             // there is none.
             Some(Hit::Widget { module, widget }) if self.crossings_of(module, widget).is_some() => {
@@ -308,7 +309,35 @@ impl CanvasModel<'_> {
                     || !w.hover.description.is_empty()
                     || (self.reduced_motion && w.is_snapshot())
                     || state.is_simplified(module, widget)
+                    || self.held_voices(module, widget).is_some()
             })
+    }
+
+    /// What a picture's hover text says about its state now, as its value
+    /// line: that its signal is not a number, why it is still, that the frame
+    /// budget stepped it down, or which voices it holds.
+    fn picture_state(&self, state: &CanvasInput, (id, widget): (u32, usize), view: &WidgetView) -> Option<&str> {
+        let trace = self.traces.and_then(|traces| traces.get(id, widget));
+        if trace.is_some_and(|trace| trace.invalid) {
+            return Some(crate::Trace::INVALID_LABEL);
+        }
+        // A still snapshot says why it is still (module-faces.md, Reduced
+        // motion, The age label says why).
+        if self.reduced_motion && view.is_snapshot() {
+            return Some(crate::Trace::REDUCED_MOTION);
+        }
+        // A face the frame budget stepped down says so (rule 5).
+        if state.is_simplified(id, widget) {
+            return Some(crate::SIMPLIFIED_WHY);
+        }
+        self.held_voices(id, widget)
+    }
+
+    /// The held voices with their notes, on a face of voice cells too small
+    /// for the names (module-faces.md, Note names in the voice cells).
+    fn held_voices(&self, module: u32, widget: usize) -> Option<&str> {
+        let live = self.values?.voices_live(module, widget)?;
+        (!live.hover.is_empty()).then_some(live.hover.as_str())
     }
 
     /// The pinned output, while its badge shows. A pin on an output that
@@ -346,7 +375,7 @@ impl CanvasModel<'_> {
             return drag_cursor(&self.value_drag(module, widget, state.camera.zoom));
         }
         match state.hover {
-            Some(Hit::Port(_) | Hit::Badge(_)) => Cursor::Pointer,
+            Some(Hit::Port(_) | Hit::Badge(_) | Hit::NotesMark { .. }) => Cursor::Pointer,
             Some(Hit::Handle { module, widget, handle }) => self.handle_cursor(module, widget, handle),
             // A curve's point moves every way, a segment bends up and down,
             // a marker's flag moves across, and empty space in it moves the
@@ -444,9 +473,13 @@ impl CanvasModel<'_> {
         // neither, so the twin's text it is.
         let value = |twin: usize| {
             let label = &module.panel.widgets.get(twin)?.label;
-            let mut named = face_value.readouts.iter().filter(|(name, _)| name == label);
+            let named = |(_, (name, _)): &(usize, &(String, String))| name == label;
+            let mut named = face_value.readouts.iter().enumerate().filter(named);
             let readout = match (named.next(), named.next()) {
-                (Some((_, words)), None) => Some(words.clone()),
+                (Some((index, _)), None) => self
+                    .values
+                    .and_then(|values| values.readout_now((id, widget), face_value, index))
+                    .map(str::to_string),
                 _ => None,
             };
             readout
@@ -528,44 +561,11 @@ impl CanvasModel<'_> {
                         module.widget_bounds(widget)?,
                     ));
                 }
-                if self
-                    .traces
-                    .and_then(|traces| traces.get(id, widget))
-                    .is_some_and(|trace| trace.invalid)
-                {
+                if let Some(words) = self.picture_state(state, (id, widget), view) {
                     return Some((
                         view.hover_title().into(),
                         &view.hover,
-                        Some(crate::Trace::INVALID_LABEL.into()),
-                        module.widget_bounds(widget)?,
-                    ));
-                }
-                // A still snapshot says why it is still (module-faces.md,
-                // Reduced motion, The age label says why).
-                if self.reduced_motion && view.is_snapshot() {
-                    return Some((
-                        view.hover_title().into(),
-                        &view.hover,
-                        Some(crate::Trace::REDUCED_MOTION.into()),
-                        module.widget_bounds(widget)?,
-                    ));
-                }
-                // A face the frame budget stepped down says so (rule 5).
-                if state.is_simplified(id, widget) {
-                    return Some((
-                        view.hover_title().into(),
-                        &view.hover,
-                        Some(crate::SIMPLIFIED_WHY.into()),
-                        module.widget_bounds(widget)?,
-                    ));
-                }
-                // A read-only app list says why it is not used, as its value
-                // line (panel-widgets.md, App list).
-                if let Some(why) = view.app_list().and_then(|list| list.inert) {
-                    return Some((
-                        view.hover_title().into(),
-                        &view.hover,
-                        Some(why.into()),
+                        Some(words.into()),
                         module.widget_bounds(widget)?,
                     ));
                 }
@@ -659,27 +659,34 @@ impl CanvasModel<'_> {
             }
             HoverTarget::Cell(id, widget, _, place) if self.is_cases(id, widget) => self.case_hover(id, widget, place),
             HoverTarget::Cell(id, widget, lane, step) => self.cell_hover(id, widget, lane, step),
+            HoverTarget::Grip(_) | HoverTarget::Thumb(..) | HoverTarget::NotesMark(..) | HoverTarget::AddStep(..) => {
+                let (text, place) = self.one_line_hover(target)?;
+                // The grip's empty lines serve them all.
+                Some((text.into(), &crate::hover::GRIP_HOVER, None, place))
+            }
+            HoverTarget::OnMap(id) => self.map_hover_content(id),
+        }
+    }
+
+    /// The hover text of a part that has one line and no more, and where the
+    /// part is.
+    fn one_line_hover(&self, target: HoverTarget) -> Option<(&'static str, Rect)> {
+        match target {
             HoverTarget::Grip(id) => {
                 let grip = crate::scene::grip_target(self.scene.module(id)?)?;
-                Some((crate::hover::GRIP_TEXT.into(), &crate::hover::GRIP_HOVER, None, grip))
+                Some((crate::hover::GRIP_TEXT, grip))
             }
             HoverTarget::Thumb(id, widget) => {
                 let (view, place, data) = self.grid_parts(id, widget)?;
                 let scroll = &self.style.chrome.scroll;
                 let parts = view.bar_parts(place, data, scroll.width, scroll.min_thumb)?;
-                // Its one line; the grip's empty lines serve it too.
-                Some((
-                    data.unit.thumb_hover().into(),
-                    &crate::hover::GRIP_HOVER,
-                    None,
-                    parts.thumb,
-                ))
+                Some((data.unit.thumb_hover(), parts.thumb))
             }
-            HoverTarget::AddStep(id, widget) => {
-                let place = self.add_step_at(id, widget)?;
-                Some((crate::hover::ADD_STEP.into(), &crate::hover::GRIP_HOVER, None, place))
+            HoverTarget::NotesMark(id, widget) => {
+                Some((crate::hover::EDIT_NOTES_TEXT, self.notes_mark_target(id, widget)?))
             }
-            HoverTarget::OnMap(id) => self.map_hover_content(id),
+            HoverTarget::AddStep(id, widget) => Some((crate::hover::ADD_STEP, self.add_step_at(id, widget)?)),
+            _ => None,
         }
     }
 

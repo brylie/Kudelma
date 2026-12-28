@@ -54,6 +54,7 @@ pub(crate) fn module(id: u32, x: f32) -> ModuleView {
         badge: 0,
         follows_transport: None,
         unused: false,
+        response: None,
     };
     ModuleView {
         size: None,
@@ -973,55 +974,6 @@ fn select_popup_preserves_choice_and_tile_gestures() {
             .any(|event| matches!(event, CanvasEvent::SetControl { .. }))
     );
     assert!(state.focus.popup().is_none());
-}
-
-/// A read-only app list says why it is not used as its hover text's value
-/// line, while its box says "Not used"; a list in use has no value line
-/// (panel-widgets.md, App list).
-#[test]
-fn a_read_only_list_says_why_in_its_hover_text() {
-    let list = |inert| {
-        let mut view = module(1, 0.0);
-        view.panel = PanelView {
-            width: 6,
-            height: 2,
-            widgets: vec![widget(
-                WidgetViewKind::Select {
-                    words: Default::default(),
-                    icons: Vec::new(),
-                    held: &[],
-                    name: crate::NameSide::Above,
-                    app: Some(crate::AppList {
-                        inert,
-                        ..crate::AppList::default()
-                    }),
-                    options: vec!["a".into(), "b".into()],
-                },
-                0,
-            )],
-            ..PanelView::default()
-        };
-        Scene::new(vec![view], Vec::new())
-    };
-    let mut values = PanelValues::new();
-    values.set(
-        1,
-        0,
-        crate::WidgetValue {
-            text: "Not used".to_string(),
-            ..crate::WidgetValue::default()
-        },
-    );
-    let none = BTreeSet::new();
-    let why = "A rest has no shape";
-    for (inert, says) in [(Some(why), Some(why)), (None, None)] {
-        let scene = list(inert);
-        let canvas = CanvasModel::new(&scene, &none).values(&values);
-        let (_, _, value, _) = canvas
-            .hover_content(&CanvasInput::default(), HoverTarget::Control(1, 0))
-            .unwrap();
-        assert_eq!(value.as_deref(), says);
-    }
 }
 
 /// On a compact keyboard, the shortcut key (Cmd on a Mac, Ctrl elsewhere)

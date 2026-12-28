@@ -4,7 +4,12 @@ use kudelma_modules::{dynamics, filter, logic, math, test_modules};
 
 /// [`super::changed`], for entries that are not readouts.
 fn changed(last: &[Option<i32>], readings: &[f32], ranges: &[Option<DisplayRange>]) -> Option<Vec<Option<i32>>> {
-    super::changed(last, readings, ranges, &vec![None; readings.len()])
+    super::changed(
+        last,
+        readings,
+        (ranges, &vec![None; readings.len()]),
+        &vec![None; readings.len()],
+    )
 }
 
 #[test]
@@ -172,8 +177,8 @@ fn a_readout_sends_nothing_while_its_text_is_the_same() {
     assert_eq!(hold.held(9.0, &range, later), 8.0, "too soon");
     let readouts = [Some(range)];
     let ranges = [None];
-    let first = super::changed(&[None], &[8.0], &ranges, &readouts).unwrap();
-    assert_eq!(super::changed(&first, &[8.0], &ranges, &readouts), None);
+    let first = super::changed(&[None], &[8.0], (&ranges, &readouts), &[None]).unwrap();
+    assert_eq!(super::changed(&first, &[8.0], (&ranges, &readouts), &[None]), None);
 }
 
 /// The range of a value a module's own text reads, as Number's: a number
@@ -964,6 +969,7 @@ fn looping_generator() -> (kudelma_core::EngineParts, [Entry; 2]) {
             readout: None,
             face: false,
             playing: true,
+            run: None,
             reduced: false,
         }
     });

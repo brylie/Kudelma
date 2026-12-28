@@ -1987,7 +1987,7 @@ fn jacks_moved(by: f32) -> Vec<String> {
 
 /// The gate itself, on a fixture: the jacks patch with the filter's tile,
 /// and so its jacks, moved by 1 px fails against the jacks view's
-/// reference, the same patch unmoved passes, and a move of a hundredth
+/// reference, the same patch unmoved passes, and a move of a two-hundredth
 /// of a pixel passes; a colour one 8-bit step off passes, and two steps
 /// off fails (visual-system.md, How CI compares the gallery).
 #[test]
@@ -1997,7 +1997,9 @@ fn a_jack_moved_one_pixel_fails_the_gate() {
     assert_eq!(compare(&jacks_moved(0.0), &want), Ok(()), "the fixture unmoved");
     let px = 1.0 / DARK.detail_zooms().full;
     assert!(compare(&jacks_moved(px), &want).is_err(), "a jack 1 px off fails");
-    assert_eq!(compare(&jacks_moved(px / 100.0), &want), Ok(()), "1/100 px is the same");
+    // At this zoom 1/100 px is 0.0156 world units, which is the gate's own
+    // limit: there the last digit of a sum would decide.
+    assert_eq!(compare(&jacks_moved(px / 200.0), &want), Ok(()), "1/200 px is the same");
     let jack = want
         .iter()
         .rposition(|line| line.starts_with("canvas.scene.shapes "))

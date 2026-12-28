@@ -60,7 +60,7 @@ mod trace;
 pub use budget::{Candidate, FrameBudget, Pace, SIMPLIFIED, SIMPLIFIED_WHY, SLICE, TICK};
 pub use camera::{Camera, MAX_ZOOM, MIN_ZOOM};
 pub use controls::{
-    ArmedInFocus, Beyond, GridPlaying, KeysValue, ModulationMark, PanelValues, PartValue, Reading, SlotMeter,
+    ArmedInFocus, Beyond, GridPlaying, KeysValue, LiveLine, ModulationMark, PanelValues, PartValue, Reading, SlotMeter,
     WidgetValue, armed_in_focus, fader_bar_point, focus_ring, knob_range_ring, modulation_dot_centre, preview_distance,
     xy_area, xy_edge_point,
 };
@@ -95,13 +95,16 @@ pub use face::chord_keys::{
 pub use face::circle::CircleLive;
 pub use face::contour::{CONTOUR_DOTS, ContourLive, ContourPicture};
 pub use face::copies::{CopiesLive, CopyMark, MAX_COPY_MARKS};
+pub use face::decay::{DecayLive, DecayPicture};
 pub use face::fan::{FanPicture, LEVEL as FAN_LEVEL};
 pub use face::field::{FieldLive, FieldPicture};
 pub use face::fork::{FORK_AT, ForkPicture};
+pub use face::function::{FunctionLive, FunctionPicture};
 pub use face::image::FaceImage;
 pub use face::lamps::{KEY_NAMES, LampPicture, LampsLive, MAX_LAMPS, cell_width as lamp_cell_width, is_sharp};
 pub use face::lane::{LaneLayout, LaneLive, LaneLook, LaneMark, LanePicture};
 pub use face::level_curve::{LevelCurvePicture, LevelsLive, MAX_LEVELS};
+pub use face::mesh::FaceMesh;
 pub use face::moving::{MovingLines, MovingPicture};
 pub use face::notes::{LEVELS, NoteMark, NotesPicture, StepMarks};
 pub use face::number_line::{End, Levels, LineLive, LineMark, LinePicture, MarkKind, RulerView, Tick, ZoneEnds};
@@ -116,22 +119,21 @@ pub use face::splits::SplitsPicture;
 pub use face::state_space::{PathForm, ShapeLook, ShapeRun, StatePicture};
 pub use face::stems::{StemTone, StemsLive, StemsPicture, ring_height};
 pub use face::sweep::SweepPicture;
-pub use face::taps::{
-    BEFORE_AXIS, Decade, EchoKind, EchoNames, EchoPicture, EchoStem, EchoSweep, EchoTail, MAX_COPIES, TapsLive,
-};
+pub use face::taps::{BEFORE_AXIS, Decade, EchoKind, EchoPicture, EchoStem, EchoSweep, MAX_COPIES, TapsLive};
 pub use face::time_trace::TimeTracePicture;
 pub use face::transfer::{TransferLive, TransferPicture};
+pub use face::value_bars::{ValueBarsLive, ValueBarsPicture};
 pub use face::voices::{MAX_VOICE_CELLS, VoiceMark, VoiceState, VoicesLive, VoicesPicture};
 pub use face::wave::{WaveMark, WavePicture, stack, stack::StackPicture};
 pub use face::{
     AXIS_HIGH_HZ, AXIS_LOW_HZ, Archetype, AxisView, FaceCurve, FaceLayout, FacePicture, FaceValue, FaceView,
-    HandlePlace, HandleStop, HandleView, LEGEND_COLUMNS, LegendSlot, Lift, axis_hz, axis_position, log_position,
+    HandlePlace, HandleStop, HandleView, Lift, PortResponse, ResponseShape, axis_hz, axis_position, log_position,
     number_line, octave_lines, phase_ring, rows_for, stand_apart, taps, time_trace,
 };
 pub use free_place::{free_growth, free_move, free_size, group_bounds, is_free, nearest_free, next_free};
 pub use gpu::{Cable, CanvasFrame, CanvasRenderer, jack_parts, scene_shapes};
 pub use grid_attribute::{GridAttribute, MOST_REPEAT, REPEAT_STOP, repeat_of, repeat_value};
-pub use hover::{ADD_STEP, HOVER_DELAY, HoverTarget, in_patch_file};
+pub use hover::{ADD_STEP, EDIT_NOTES, HOVER_DELAY, HoverTarget, in_patch_file};
 pub use input::SceneAction;
 pub use input::case_input::CASE_HINT;
 pub use input::{
@@ -153,6 +155,7 @@ pub use input::{
 pub use input::{CROSSING_GRAB_HINT, CROSSING_HINT, CROSSING_KEYS_HINT, CROSSING_LEARN_HINT};
 pub use input::{FarPlace, FarTile, FarTiles};
 pub use input::{JOIN_ZOOM, JoinChoice, JoinEvent, JoinOffer, JoinPair};
+pub use input::{ZoomKey, zoom_key};
 pub use reaction::Reaction;
 pub use record::{FrameRecord, RecordList};
 pub use scene::{

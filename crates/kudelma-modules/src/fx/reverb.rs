@@ -22,14 +22,14 @@ use crate::fx::blend::Blend;
 use crate::fx::{OUTPUT_TOP, output_level};
 use crate::mix::stereo_port;
 use crate::time::MappedKnob;
-use face::{EDGE, Edge, REVERB_FACE};
+use face::{Edge, LIGHT, REVERB_FACE};
 use interval_fade::IntervalFade;
 use kudelma_core::safety::DC_CUTOFF_HZ;
 use kudelma_core::signal::hold_finite;
 use kudelma_core::{
-    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FillsRole, Module, ModuleConfig, ModuleDescriptor,
-    ModuleRole, Panel, ParamOptions, ParamSpec, PortIo, ProcessContext, Widget, input_index, output_index, param_index,
-    roles,
+    Channels, DisplayKind, DisplayRange, DisplaySpec, FillsRole, Module, ModuleConfig, ModuleDescriptor, ModuleRole,
+    Panel, ParamOptions, ParamSpec, PortIo, ProcessContext, Widget, display_index, input_index, output_index,
+    param_index, roles,
 };
 use kudelma_dsp::delay::DelayLine;
 use kudelma_dsp::filter::dc_blocker::DcBlocker;
@@ -364,29 +364,14 @@ pub static REVERB: ModuleDescriptor = ModuleDescriptor {
             Widget::knob(16, 13, "output"),
         ],
     ),
-    displays: &[
-        DisplaySpec {
-            name: "time_now",
-            label: "Decay time now",
-            description: "The decay the reverb plays now, after its glide and any modulation.",
-            kind: DisplayKind::Level,
-            range: DisplayRange {
-                format: DisplayFormat::Number { decimals: 2 },
-                min: 0.1,
-                max: 60.0,
-                unit: "s",
-            },
-            text: None,
-        },
-        DisplaySpec {
-            name: EDGE,
-            label: "Tail edge",
-            description: "Where the bright edge runs down the tail while sound comes in: 0 while none runs, else the share of the decay it has run.",
-            kind: DisplayKind::Level,
-            range: DisplayRange::UNIT,
-            text: None,
-        },
-    ],
+    displays: &[DisplaySpec {
+        name: LIGHT,
+        label: "Tail light",
+        description: "Where the light runs through the picture of the tail while sound comes in: 0 while none runs, else the share of the decay it has run.",
+        kind: DisplayKind::Level,
+        range: DisplayRange::UNIT,
+        text: None,
+    }],
     data: &[],
     roles: &[FillsRole::of(&roles::EFFECT)],
 };
@@ -491,9 +476,7 @@ struct State {
     shimmer: Smoothed,
     mix: Smoothed,
     output: MappedKnob,
-    /// The decay played on the last frame, for the face's band.
-    decay_now: f32,
-    /// Where the face's bright edge runs down the tail.
+    /// Where the light of the face's picture runs.
     edge: Edge,
 }
 
@@ -517,12 +500,10 @@ pub(crate) struct Reverb {
 }
 
 impl State {
-    /// Keeps what the face shows up to date for one frame: the decay played
-    /// now, and the edge running down the tail at the decay's pace while
-    /// sound comes in, from input `x` at `rate` frames a second (reverb.md,
-    /// The running edge). Arithmetic only, for the audio thread.
+    /// Keeps what the face shows up to date for one frame: the light that
+    /// runs at the decay's pace while sound comes in, from input `x` at `rate`
+    /// frames a second (reverb.md, The light). Arithmetic only, for the audio thread.
     fn follow_face(&mut self, decay: f32, x: [f32; 2], rate: f64) {
-        self.decay_now = decay;
         self.edge
             .tick(x[0].abs().max(x[1].abs()), 1.0 / (f64::from(decay) * rate));
     }
@@ -608,7 +589,6 @@ impl Reverb {
             },
             state: State {
                 settle: true,
-                decay_now: params[Self::DECAY].default,
                 edge: Edge::default(),
                 mode,
                 blend: Blend::new(mode),
@@ -697,6 +677,12 @@ impl Reverb {
     /// nearest.
     fn interval_of(value: f32) -> u32 {
         (value.round().max(0.0) as u32).min(INTERVALS.len() as u32 - 1)
+    }
+
+    /// The cutoff of the low-pass in the spring's loops at `damping`, in Hz
+    /// (rule 17).
+    fn spring_cutoff(damping: f32) -> f32 {
+        SPRING_DAMPING_HZ * SPRING_DAMPING_FALL.powf(damping)
     }
 
     /// The structure `mode` runs on: the network, or the spring.
@@ -872,8 +858,7 @@ impl Reverb {
             state.spring_decay = decay;
         }
         if damping != state.spring_damping {
-            let cutoff = SPRING_DAMPING_HZ * SPRING_DAMPING_FALL.powf(damping);
-            state.spring.damping = Coefficients::new(cutoff, BUTTERWORTH, rate as f32);
+            state.spring.damping = Coefficients::new(Self::spring_cutoff(damping), BUTTERWORTH, rate as f32);
             state.spring_damping = damping;
         }
         state.spring.depth = f64::from(modulation) * SPRING_DEPTH * rate;
@@ -1265,10 +1250,9 @@ impl Module for Reverb {
         }
     }
 
-    /// The decay played now, for the face's band, and where its edge runs.
+    /// Where the light of the face's picture runs.
     fn displays(&self, values: &mut [f32]) {
-        values[0] = self.state.decay_now;
-        values[1] = self.state.edge.place();
+        values[display_index!(REVERB, "light")] = self.state.edge.place();
     }
 
     /// Clears every line and filter and snaps every smoother (rule 20). The

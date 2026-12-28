@@ -249,25 +249,51 @@ For each side:
 
 ## Panel
 
-- **The order:** header; the ports, `in` on the left and `out` on the right; the Taps face, 7 units high; Mode at the left and Interval (Shimmer) at the right of one row under it, each with its caption, as the Delay's Mode is ([module faces, The band](module-faces.md#the-band)); then two rows of knobs.
+- **The order:** header; the ports, `in` on the left and `out` on the right; the picture, 7 units high; Mode at the left and Interval (Shimmer) at the right of one row under it, each with its caption, as the Delay's Mode is ([module faces, The band](module-faces.md#the-band)); then two rows of knobs.
 - **The Space row:** Size, Decay, Pre-delay, Diffusion (all but Spring).
 - **The Sound row:** Damping, Mod (Modulation), Shimmer (Shimmer), Mix, Output.
 - **Rows close up.** A hidden control's row closes up and is centred again (ADR-0030). Each row holds at least one control in every mode (Size, Decay, and Pre-delay; Damping, Mod, Mix, and Output), so no row ever empties. The tile is 20 units wide and 16 high, five knob places of 4 units, the same in every mode, so a mode change never resizes the tile or moves the face (module designer, 2026-12-20).
 - **Why two rows of four.** The knobs fall into what shapes the space and what shapes the sound, so a player finds a knob by its group. Brylie's call, 2026-12-18 (overhaul entry 6).
 
-### The Taps face for the Reverb
+### The picture
 
-- **The axis:** a fixed logarithmic time axis from 1 ms to 60 s, the Reverb's longest decay, so the picture never rescales as Decay turns.
-- **Draws:** the pre-delay as a gap. Then, in Room, Hall, and Shimmer, the early reflections as stems after the gap, at the times and levels the audio uses, Size scaling their times. Heights are in dB, 0 at the top to -60 dB at the axis, for the stems and the tail alike, so one height is one level (module designer, 2026-12-20). A "−60 dB" label, small and in `text_dim`, stands just above the axis at the plot's left: the one sign that these heights are in dB while the Delay's are linear. Where a tap stands under it, the label is left out, so no stem cuts its words. Then the late part as a tail that falls from the end of the gap to -60 dB a decay later, its height in dB from full level at the top to -60 dB at the axis. The stems are in the audio role's colour, each with a dot on its top. Plate, Cloud, and Spring have no early reflections, so they draw the gap and the tail alone.
-- **A crowd of reflections stays stems.** Reflections closer than `faces.taps.stem_gap` are thin stems, `faces.taps.crowd_width` wide, with no dot. Where two would touch, only the louder is drawn. A delay's crowd is many repeats of one sound and merges into one falling line. A reverb's crowd is a dozen separate echoes and stays as thin stems. So the Reverb draws no dashed line but the modulated tail.
-- **The names.** "Pre-delay", "Early reflections", and "Tail" stand small at the plot's top, each over its part. "Damping" stands under the grey end of the tail, lifted a little off a thin line as long as the grey end, so the line does not cross its letters (`faces.taps.name_lift`). A name shows only where it is clear of every stem, the tail, and the handles. The face's hover text names all four at every setting, and the spoken line has their values.
-- **Damping dims the tail.** The tail is in the audio role's colour for the share of it that `1 - damping` gives, then turns to the face dim over a short smooth fade, 15% of its length in many short pieces, and stays dim to its end, as Damping makes the high frequencies die first. So Damping 40% dims the last 40% of the line, and 100% dims all of it. Shares are measured along the line as drawn and not in time, since the time axis is a log scale. At damping 0 it is bright to its end. The tail is part of the still picture, built again only when a parameter changes.
-- **Handles:** one at the tail's end, the -60 dB point, which moves along x (twin: Decay), and one at the end of the gap (twin: Pre-delay), centred on the tail's first point: the tail's full level stands one handle radius under the plot's top, where a handle at full level does (module designer, 2026-12-21). Their keys are the twins'. The Decay handle stands at the pre-delay plus the decay, where the tail ends, so it sits a little to the right of the decay alone.
-- **Modulation is a dashed tail.** While an assignment moves Decay or Pre-delay, the tail at the values the engine plays is drawn dashed over the solid one in the assignment colour, as on the Dynamics' curve, and the face has no band ([module faces, The taps face](module-faces.md#the-taps-face)). With nothing modulated there is no dashed tail.
-- **The running edge.** While sound comes in, a white dot runs down the tail at the decay's pace: from the start of the tail to its end in one decay. A run starts when either side's input passes -60 dB, and at its end starts again only if sound came in during it, so the edge finishes its pass after the input stops, then rests. The module reports where the edge is as the `edge` display value, from 0 at rest to 1 at the tail's end, and the overlay draws the dot each frame. Nothing is built again for it: one dot, no picture. At rest the face asks for no frames.
-- **Spoken line:** "Reverb, Hall. Decay 2.8 s, pre-delay 20.0 ms, size 70%. Damping 40%: high sounds fade sooner. Left side shown." Times are said in the one format for seconds, as the Delay's readout says them: two decimals below 1 ms, one decimal from 1 to 100 ms, whole milliseconds to 1 s, and one decimal from 1 s ([module faces, The taps face](module-faces.md#the-taps-face); [delay, Panel](delay-effect.md#panel)). Size is a whole percent. In Shimmer it adds the interval after the mode, as the Delay's line does, then the amount: "Reverb, Shimmer, octave up. Shimmer 30%. Decay 2.8 s, pre-delay 20.0 ms, size 70%. Damping 40%: high sounds fade sooner. Left side shown." The damping is said in words because the tail's colour alone must not carry it. The face shows the left side's reflections, since the right side's differ, and says so. It is read on focus and on change.
-- **Reduced motion:** the edge does not run. While sound comes in, the first tenth of the drawn tail is lit in `faces.now` white, as one solid segment over the line, as wide as it, on and off at most every 250 ms, as a light holds (module designer, 2026-12-20).
-- **Tokens:** the audio role colour, the existing face dim (`text_dim`, which the faded stems use too, 6.21:1 on the well), the face's `now` white for the edge, and orange handles. The size `faces.taps.crowd_width` is a thin stem's.
+The Reverb has a [decay face](module-faces.md#the-decay-face) (ADR-0119): a soft glow that shows how the sound fades. Time runs to the right, and high sounds are at the top. *Why:* a reverb is a cloud that thins out, and lines cannot show that. Time and pitch are what every reverb has, whatever makes it (Brylie, 2026-12-27).
+
+- **The start** is where the pre-delay ends. The pre-delay has 40 px of its own at the left of a 392 px well. *Why:* on one scale with the decay, a long pre-delay would press a short decay into a line.
+- **The end** is where the sound has fallen 60 dB, one decay after the start.
+- **The time scale** is `s(t) = t^0.8 / (t^0.8 + 1.6)` with t in seconds, over 326 px from 0 to 60 s. It never changes, so a longer Decay always makes a longer shape. *What it costs:* the decays from 20 to 60 s share 7% of the width, so there the number tells them apart.
+- **The pitch scale** is `log(1 + f / 2500 Hz)`, from 40 Hz to 11 kHz. The hue follows it, from cyan at the foot to plum at the top ([a scale of hues](visual-system.md#a-scale-of-hues)).
+- **Damping makes the top fade first.** Each pitch ends where the module's own filter lets it fall 60 dB.
+- **Size and Diffusion set the swells** within the glow. A larger Size makes them larger, and more Diffusion makes them plainer. Size also sets how slowly the sound fills the space at the start.
+- **In Room and Hall the early reflections** are soft patches near the start, at the times and levels the left side uses. Plate and Cloud have none.
+- **Spring shows its bounces** as soft bands, a round trip apart. They bend where its springs delay a pitch more.
+- **In Shimmer,** each copy is a wisp that bends to its own pitch, narrows, and fades. The Interval sets where the wisps go.
+- **Mod** makes the upper edge sway.
+- **Mix and Output** do not change the picture.
+- **Two numbers and no other words:** the pre-delay under the start and the decay under the end, each as its knob says it.
+- **Nothing in it can be dragged.** The Decay and Pre-delay knobs are under it, with the same keys (Brylie, 2026-12-27). So it has no orange.
+- **Spoken line:** "Reverb, Hall. Decay 2.8 s, pre-delay 20.0 ms, size 70%. Damping 40%: high sounds fade sooner. Left side shown." Times are said in the one format for seconds, as the Delay's readout says them ([delay, Panel](delay-effect.md#panel)). Size is a whole percent. In Shimmer it adds the interval after the mode, as the Delay's line does, then the amount: "Reverb, Shimmer, octave up. Shimmer 30%. Decay 2.8 s, pre-delay 20.0 ms, size 70%. Damping 40%: high sounds fade sooner. Left side shown." The damping is said in words because the picture alone must not carry it. The face shows the left side, since the right side's reflections differ, and says so. It is read on focus and on change.
+
+**What is true and what is drawn.** These come from the code and the numbers the sound uses: where the sound starts and ends, how fast each pitch fades, the times and levels of the reflections, and Spring's round trip and its bend. These are simplified:
+
+- One delay line of the mean length stands for all eight.
+- **Brightness is not a level in dB.** It falls with the place on the time scale, so that the shape dissolves and does not stop. It only ever falls, and it is gone where the pitch has fallen 60 dB.
+- **Damping looks stronger than it is.** A pitch that fades sooner is also drawn dimmer on the way. The place where it ends is true.
+- The sound that comes in is taken to have 0.9 dB less in each octave above 500 Hz. With an even sound the top would be too bright.
+- The swells are a fixed pattern, not computed echoes. They follow Size and Diffusion alone.
+- A reflection is a patch at one pitch, though a real one holds all of them.
+- Shimmer has early reflections too, but the picture does not show them. Its wisps stand there.
+- The brightness of Shimmer's copies, and when each begins, are drawn. Their pitches are true.
+- Mod's sway is much larger than the real change in pitch, which nobody could see.
+- The shape ends at the Decay. The real sound can last longer or shorter: a Shimmer tail (rule 18), a Cloud with a Decay below 1 s (rule 10), and Spring's high sounds (rule 17).
+- Spring shows the left side's bounces alone.
+
+### The light
+
+- **While sound comes in, a soft light runs through the glow** from the start to the end in one decay. A run starts when either side's input passes -60 dB. At its end it starts again only if sound came in during it, so it finishes its pass after the input stops, and then rests.
+- The module reports where the light is as the `light` display value, from 0 at rest to 1 at the end of a run. The place on the picture follows the time scale.
+- **Modulation is a dashed edge.** While an assignment moves a value the picture shows, the edge of the glow at the values the engine plays is drawn dashed over it, in the assignment colour. With nothing modulated there is none.
+- **Reduced motion:** the light does not run. While sound comes in the whole glow is a little lighter, on and off at most every 250 ms, as a light holds.
 
 ## Acceptance criteria
 
@@ -293,8 +319,11 @@ For each side:
 - [x] One reference render per mode, identical at block sizes 1, 77, and 512. (test)
 - [x] `tests/no_alloc.rs`: every mode, while the mode, size, decay, and every knob change, allocates nothing. (test)
 - [x] `param_glide`, `copy_state_from`, and the normals tests pass for the module. (test)
-- [x] The face draws Hall's twelve reflections and the tail, Plate, Cloud, and Spring the tail alone, Size scales the reflections, Damping dims the tail, the stems stand in dB, and the line says the damping and "Left side shown." (unit test)
-- [x] The edge runs at the decay's pace while sound comes in and rests after a pass with none; it hears input above -60 dB; the overlay draws it as one dot on the tail, and nothing while it rests. (unit test)
+- [x] The picture ends where the decay does at 0.1, 2.8, and 60 s, starts where the pre-delay ends, and only gets longer as Decay rises. At more Damping the top ends sooner, where the module's own filter says. Room and Hall are brighter at each of their reflections, and Spring its bounces a round trip apart. (unit test)
+- [x] Mix and Output do not change the picture, and the same settings always give the same one. (unit test)
+- [x] The face has no handle and two numbers, which are the knobs' own, and its line says the damping and "Left side shown." (unit test)
+- [x] The light runs at the decay's pace while sound comes in and rests after a pass with none; it hears input above -60 dB; with reduced motion it is still. (unit test)
+- [x] The dashed edge shows while the values that play are not the set ones, and at no other time. (unit test)
 - [x] Spring: at 44.1, 48, and 96 kHz, a click gives chirps whose peak group delay falls at f_C within 10% of 4.5 kHz, and repeat every T_loop, the round trip plus the cascade's delay at 0 Hz (rule 17). Successive echoes alternate in sign. (unit test)
 - [x] Spring's DC: a DC offset held at the input of Spring at decay 60 s does not build up: the output's DC stays below the input's (rule 17). (unit test)
 - [x] Spring's decay: at decays of 1, 2.8, and 20 s at sizes 0, 70, and 100%, and 0.5 s at sizes 0 and 70%, with modulation 0, the impulse response's energy in the octave at 250 Hz falls 60 dB in the decay within 10% (rule 17). (unit test)
@@ -303,7 +332,7 @@ For each side:
 ## Out of scope
 
 - **Freeze** is MT-FX-08, #1014.
-- **The Taps face** is [#951](https://github.com/brylie/LoomDSP/issues/951).
+- **A view of the picture that turns,** to show left and right.
 - **A tonal correction filter** (rule 11).
 - **Pre-delay in notes.** It is in seconds only.
 - **A Width control.** Both sides always spread fully.

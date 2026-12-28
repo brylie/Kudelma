@@ -62,6 +62,7 @@ mod hover_text;
 mod join;
 mod keys_input;
 mod map;
+mod notes_mark;
 mod overlay;
 mod paint;
 mod panel_bars;
@@ -74,6 +75,7 @@ mod select_popup;
 mod spin_keys;
 mod tile_move;
 mod typed_field;
+pub use handle::{ZoomKey, zoom_key};
 pub use map::{MapGraph, MapLine, MapLineKind, MapPlaces, MapView};
 
 pub use crossing_keys::{
@@ -793,6 +795,13 @@ impl<'a> CanvasModel<'a> {
             self.steps(state),
             &self.style.canvas.cable,
         );
+        // The mark that opens a phrase's notes, where a tile draws its controls.
+        if let Hit::Module(module) | Hit::Widget { module, .. } = hit
+            && self.steps(state).of(module) != Detail::HeaderAndJacks
+            && let Some(mark) = self.notes_mark_at(module, world)
+        {
+            return mark;
+        }
         if let Hit::Module(module) = hit
             // A handle is drawn, and so hit, only at Full.
             && self.steps(state).of(module) == Detail::Full
@@ -1352,8 +1361,7 @@ impl<'a> CanvasModel<'a> {
     /// list, an arrow on it closed, or a double-click's reset) is reported
     /// as [`CanvasEvent::AppListPicked`]: this is the one place it is made,
     /// so every select list path reaches the app list too (panel-widgets.md,
-    /// App list). A change of an inert app list, and a reset of one that
-    /// names no reset, are dropped.
+    /// App list). A reset of one that names no reset is dropped.
     fn emit(&self, out: &mut Reaction, event: CanvasEvent) {
         if let Some(event) = self.app_list_event(event) {
             out.emit(event);
@@ -1378,7 +1386,6 @@ impl<'a> CanvasModel<'a> {
                 part: ControlPart::Main,
                 position,
             } => match self.app_list(module, widget) {
-                Some(list) if list.inert.is_some() => None,
                 Some(list) => Some(CanvasEvent::AppListPicked {
                     module,
                     widget,
@@ -1388,7 +1395,6 @@ impl<'a> CanvasModel<'a> {
                 None => Some(event),
             },
             CanvasEvent::ResetControl { module, widget, .. } => match self.app_list(module, widget) {
-                Some(list) if list.inert.is_some() => None,
                 Some(list) => list.reset.map(|choice| CanvasEvent::AppListPicked {
                     module,
                     widget,
@@ -2634,4 +2640,4 @@ fn visible_controls(scene: &Scene, camera: &Camera, size: Size, steps: Steps) ->
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

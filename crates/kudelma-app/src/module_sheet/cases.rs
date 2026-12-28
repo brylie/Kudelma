@@ -54,6 +54,10 @@ pub(super) struct Case {
     pub(super) hover: Option<&'static str>,
     /// An input held at a value by a Constant, so a readout shows it.
     pub(super) held: Option<(&'static str, f32)>,
+    /// A second input held at a value.
+    pub(super) also_held: Option<(&'static str, f32)>,
+    /// Values that a store takes in, from an LFO.
+    pub(super) pushed: Option<value_queue::Pushed>,
     /// An input that a sine plays into, with its peak on the left and the
     /// right side. The case is played for the whole run.
     pub(super) playing: Option<(&'static str, [f32; 2])>,
@@ -88,6 +92,12 @@ pub(super) struct Case {
     /// A Chord of this shape, its gate held high, cabled into the module's
     /// pitch and gate.
     pub(super) chord: Option<&'static str>,
+    /// The MIDI messages the case plays.
+    pub(super) midi: Option<midi::Played>,
+    /// True to open the face's hover text.
+    pub(super) face_hover: bool,
+    /// Drawn as with the system's increased-contrast setting on.
+    pub(super) more_contrast: bool,
     /// What a Scene stores, and what was done with it.
     pub(super) scenes: Option<scene::Stored>,
     /// What a data slot holds: its name, and the data as a patch file writes it.
@@ -108,6 +118,8 @@ impl Case {
             armed: None,
             hover: None,
             held: None,
+            also_held: None,
+            pushed: None,
             playing: None,
             swept: None,
             zoom: None,
@@ -119,9 +131,18 @@ impl Case {
             in_major: false,
             level_db: None,
             chord: None,
+            midi: None,
+            face_hover: false,
+            more_contrast: false,
             scenes: None,
             data: None,
         }
+    }
+
+    /// The case with the system's increased-contrast setting on.
+    const fn more_contrast(mut self) -> Self {
+        self.more_contrast = true;
+        self
     }
 
     /// The case with these scenes and their controls in its patch.
@@ -139,6 +160,18 @@ impl Case {
     /// The case with a held Chord of `shape` cabled into it.
     const fn chorded(mut self, shape: &'static str) -> Self {
         self.chord = Some(shape);
+        self
+    }
+
+    /// The case played with these MIDI messages.
+    const fn sent(mut self, played: midi::Played) -> Self {
+        self.midi = Some(played);
+        self
+    }
+
+    /// The case with the pointer on the face and its hover text open.
+    const fn face_hovered(mut self) -> Self {
+        self.face_hover = true;
         self
     }
 
@@ -195,6 +228,12 @@ impl Case {
     /// The case with `input` held at `value`.
     const fn holding(mut self, input: &'static str, value: f32) -> Self {
         self.held = Some((input, value));
+        self
+    }
+
+    /// The case with a second input held at `value`.
+    const fn and_holding(mut self, input: &'static str, value: f32) -> Self {
+        self.also_held = Some((input, value));
         self
     }
 
@@ -265,10 +304,14 @@ impl Case {
 mod blend;
 mod circle;
 mod clocks;
+mod decays;
 mod delays;
 mod field;
 mod filters;
+mod function;
 mod levels;
+mod logic_cells;
+mod midi;
 mod modulation;
 mod moving;
 mod read_outs;
@@ -276,10 +319,12 @@ mod scene;
 mod stereo;
 mod struck;
 mod systems;
+mod value_queue;
 
 use Set::{Choice, Number};
 use clocks::{FROM_CLOCK, SPAN, WARP};
 use delays::{DELAY, DELAY_LINE};
+use function::FUNCTION;
 use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
@@ -287,10 +332,12 @@ use kudelma_modules::{
     note, osc, phase, phys, pitch, rand, route, seq, time, transport, ui, voice,
 };
 use levels::AMPLIFIER;
-use modulation::{ENVELOPE_FOLLOWER, FUNCTION_GENERATOR, RANDOM, SLOPE};
+use logic_cells::COMPARE;
+use modulation::{ENVELOPE, ENVELOPE_FOLLOWER, FUNCTION_GENERATOR, RANDOM, SLOPE};
 use read_outs::{CLOCK, GATE_SHAPER, OSCILLATOR, QUANTISE, REPEATER, RESONANT_BODY, STUTTER};
 use struck::{BARS, DRUM};
 use systems::{BOUNCE, FRACTAL_NOISE, WANDERING_PARTICLE};
+use value_queue::VALUE_QUEUE;
 
 /// Note Repeat's cases: copies that climb and fade in C major, a bounce, a
 /// roll, and a note length.
@@ -425,6 +472,12 @@ const BANK: &[Case] = &[
 /// same with damping, and the peaks an octave down that a negative Feedback
 /// gives (module-faces.md, A curve with many teeth; filters.md, rule 20).
 const COMB: &[Case] = &[
+    Case::of("A cable moves Frequency", &[])
+        .holding("frequency", 0.05)
+        .played(),
+    Case::of("Crowded, and a cable moves it", &[("frequency", Number(60.0))])
+        .holding("frequency", 0.05)
+        .played(),
     Case::of("Crowded: 20 Hz", &[("frequency", Number(20.0))]),
     Case::of(
         "Crowded and damped: 60 Hz, Damping 50%",
@@ -792,6 +845,7 @@ const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&rand::FRACTAL_NOISE, FRACTAL_NOISE),
     (&env::ENVELOPE_FOLLOWER, ENVELOPE_FOLLOWER),
     (&env::SLOPE, SLOPE),
+    (&math::FUNCTION, FUNCTION),
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),
@@ -826,8 +880,10 @@ const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&gate::AUTOMATON, GROWING_PATTERN),
     (&logic::COUNTER, COUNTER),
     (&logic::DIVIDE, DIVIDE),
+    (&logic::VALUE_STACK, VALUE_QUEUE),
     (&eq::EQ, EQ),
     (&fx::delay::DELAY, DELAY),
+    (&fx::reverb::REVERB, decays::REVERB),
     (&fx::ring::RING, RING_MODULATOR),
     (&osc::NOISE, NOISE),
     (&mix::CROSSFADE, blend::CROSSFADE),
@@ -873,7 +929,11 @@ const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&filter::biquad::BIQUAD, filters::BIQUAD),
     (&filter::slope::SLOPE, KEY_TRACK),
     (&filter::comb::COMB, COMB),
+    (&filter::formant::FORMANT, filters::FORMANT),
     (&logic::LOGIC, LOGIC),
+    (&kudelma_modules::midi::NOTE_IN, midi::MIDI_NOTE),
+    (&kudelma_modules::midi::CONTROLLER_IN, midi::MIDI_CONTROLLER),
+    (&voice::ASSIGN, midi::VOICE_ASSIGNER),
     (&voice::MERGE, VOICE_MERGE),
     (&voice::SPLIT, VOICE_SPLIT),
     (&voice::SPREAD, VOICE_SPREAD),
@@ -1075,64 +1135,6 @@ const MIXER: &[Case] = &[
     .driven(),
 ];
 
-/// The Envelope's modes, a loop, and its handles stacked at the extreme:
-/// every stage before the release as short as it goes and a 10 s
-/// release, so five handles meet at the left edge. A later stage's dot hangs
-/// under the corner it shares (module-faces.md, The contour form, Handles
-/// that meet).
-const ENVELOPE: &[Case] = &[
-    Case::of("Mode AD", &[("mode", Choice("AD"))]),
-    Case::of("Mode AR", &[("mode", Choice("AR"))]),
-    Case::of("Looping ADSR", &[("loop", Choice("On"))]),
-    Case::of("Delay and hold", &[("delay", Number(0.1)), ("hold", Number(0.1))]),
-    Case::of(
-        "Stacked: every stage short, release 10 s",
-        &[
-            ("delay", Number(0.0)),
-            ("attack", Number(0.0005)),
-            ("hold", Number(0.0)),
-            ("decay", Number(0.0005)),
-            ("release", Number(10.0)),
-        ],
-    ),
-    Case::of(
-        "Stacked, the decay hovered",
-        &[
-            ("delay", Number(0.0)),
-            ("attack", Number(0.0005)),
-            ("hold", Number(0.0)),
-            ("decay", Number(0.0005)),
-            ("release", Number(10.0)),
-        ],
-    )
-    .hovered("decay"),
-    Case::of("Hold 0 ms, hovered under the attack", &[("hold", Number(0.0))]).hovered("hold"),
-    Case::of("Hold 200 ms, back on its corner", &[("hold", Number(0.2))]),
-    Case::of(
-        "Attack and decay as short as they go",
-        &[("attack", Number(0.0005)), ("decay", Number(0.0005))],
-    ),
-    Case::of(
-        "Decay under hold: sustain 1",
-        &[
-            ("hold", Number(0.1)),
-            ("decay", Number(0.0005)),
-            ("sustain", Number(1.0)),
-        ],
-    ),
-    Case::of(
-        "Attack, hold, and decay on one point: sustain 1",
-        &[("decay", Number(0.0005)), ("sustain", Number(1.0))],
-    ),
-    Case::of("Playing", &[]).driven(),
-    Case::of(
-        "Attack 100 ms, armed for MIDI learn and focused",
-        &[("attack", Number(0.1))],
-    )
-    .armed("attack")
-    .control("attack"),
-];
-
 /// Note Hold's cases: the Clock's two long names, with lengths set in notes, as its
 /// note list shows only then, then a note longer than its key, one with an
 /// LFO, and a latched one (module-faces.md, The note picture).
@@ -1318,29 +1320,6 @@ const SHAPER: &[Case] = &[
     Case::of("Bias moved by an LFO at +9 dB, driven", &[("bias", Number(0.0))])
         .assigned("bias")
         .driven(),
-];
-
-/// Compare's cases (p1-modules.md, Compare): the level set by Threshold
-/// alone, drawn solid and dim; the level live, B plus Threshold, dashed,
-/// with a cable in B; Window with Width shown; and a negative Threshold
-/// with its hold zone.
-const COMPARE: &[Case] = &[
-    Case::of("Threshold 0.5, no cable in B, A at 0.3", &[("threshold", Number(0.5))]).holding("a", 0.3),
-    Case::of("Threshold 0.5 over a cable in B, driven", &[("threshold", Number(0.5))]).driven(),
-    Case::of(
-        "Window round Threshold 0.5, Width 0.2, A at 0.4",
-        &[
-            ("mode", Choice("Window")),
-            ("threshold", Number(0.5)),
-            ("width", Number(0.2)),
-        ],
-    )
-    .holding("a", 0.4),
-    Case::of(
-        "Above, Threshold −0.25, Hysteresis 0.1, A at 0",
-        &[("threshold", Number(-0.25)), ("hysteresis", Number(0.1))],
-    )
-    .holding("a", 0.0),
 ];
 
 /// The cases of this module, in sheet order.

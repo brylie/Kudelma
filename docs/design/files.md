@@ -49,7 +49,7 @@ A patch whose panel was put right when it opened also counts ([saved format](pan
 
 A patch that an [upgrade](patch-upgrades.md) changed when it opened also counts, for the same reason.
 
-A change to the Automation dock's Snap or Show, a lane's height, or a group's collapse also counts, though it is not in the history. Follow does not, and neither does a control that a lane moves: they are not saved ([automation lanes](automation-lanes.md#lane-heights); not built yet, M3.5). *Why:* they are saved in the patch, as positions are. The dock's own height and open state follow the editor host ([panel widgets](panel-widgets.md)).
+A change to the Automation dock's Show, a lane's height, or a group's collapse also counts, though it is not in the history. Follow does not, and neither does a control that a lane moves: they are not saved ([automation lanes](automation-lanes.md#lane-heights); not built yet, M3.5). *Why:* they are saved in the patch, as positions are. The dock's height and Snap do not count: they are in the app's [preferences](preferences.md#format).
 
 Not counted: selection, pan, zoom, transport start or stop, playing notes, and Hold note. They are not in the patch file. Audio that loads after a patch was opened is not counted either: the patch is the one on disk.
 

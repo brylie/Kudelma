@@ -41,6 +41,7 @@ mod curve_edits;
 mod data_widgets;
 mod devices;
 mod dialogs;
+mod dock;
 mod document;
 mod documents;
 mod drafts;
@@ -165,6 +166,7 @@ mod time_traces;
 mod timers;
 mod toolbar;
 mod tuning_import;
+mod two_way;
 #[cfg(test)]
 mod two_way_tests;
 mod ui_ids;
@@ -822,6 +824,8 @@ enum Message {
     AudioData(audio_data::Message),
     /// A tuning slot: import a Scala file, or clear it (`tuning_import.rs`).
     Tuning(tuning_import::Message),
+    /// The dock along the bottom, and the editor in it (`dock.rs`).
+    Dock(dock::Message),
     /// Ask the crash recovery question, once the window is open.
     AskRecovery,
     /// This check of whole audio files ended (`whole_audio.rs`).
@@ -1004,6 +1008,7 @@ impl Message {
                 };
                 from(field, InputOwner::Chooser)
             }
+            Self::Dock(message) => from(message.is_typing(), InputOwner::Canvas),
             // No other message comes from a view's text field.
             _ => None,
         }
@@ -1095,6 +1100,7 @@ impl Message {
                     | CanvasEvent::AssignCancel
                     | CanvasEvent::ExposeCancel { .. }
             ),
+            Self::Dock(message) => message.ends_a_gesture(),
             // A close asks over the browser, and Cancel returns to it: rows
             // read meanwhile must not go missing.
             Self::Patches(message) => matches!(message, patches::Message::Found { .. }),
@@ -2356,8 +2362,7 @@ impl App {
             _ => None,
         };
         self.apply_at(message, now);
-        self.follow_selection();
-        self.mark_the_panel();
+        self.views_follow();
         if let Some(row) = drag_row {
             let allowed = !self.session.learn.is_on();
             self.session.gestures.hover_row(row, allowed);
@@ -2573,15 +2578,12 @@ impl App {
                     let control = self.a11y.focus_in(canvas::View::Canvas);
                     self.session.outline.leave_canvas(control);
                 }
-                // The line says what the command of a menu did, as the menu
-                // gives the keys back.
-                let menu = pane::menu::menu_id();
-                let from_a_menu = self.focus.as_ref().is_some_and(|old| old.is_under(&menu));
+                let line_stays = self.line_stays(focus.as_ref());
                 self.focus_moved(focus);
                 if !self.view_has_focus(pane) {
                     self.end_held_arrow();
                 }
-                if !from_a_menu {
+                if !line_stays {
                     self.hint_at_the_pane();
                 }
             }
@@ -2897,6 +2899,7 @@ impl App {
     /// which has done the shared work first.
     fn handle(&mut self, message: Message) {
         match message {
+            Message::Dock(message) => self.dock_message(message),
             // `apply` gives these to their own handlers.
             Message::Dialog(_)
             | Message::AudioData(_)
@@ -3383,7 +3386,7 @@ With a control focused, Tab moves between controls and arrow keys change values.
 On a curve, Enter goes in to its points. Left and Right choose a point or a line, and Enter grabs it. On a point, C turns it smooth or into a corner, and Delete removes it.\n\
 Escape clears control focus, then the selection. With a module selected and no control focused, arrow keys move it, past any tile in the way.\n\
 While a patch or a library item is being checked, Escape cancels the check. An open menu, a field, or a selection takes Escape first.\n\
-Right-drag or two-finger scroll to pan. Wheel or Cmd/Ctrl-scroll to zoom.\n\
+Right-drag or two-finger scroll to pan. Wheel or Cmd/Ctrl-scroll to zoom. In the note editor, Cmd/Ctrl+= and Cmd/Ctrl+- zoom the notes in time.\n\
 F1, or Cmd/Ctrl+/, opens help for the selected module, or this page.\n\
 Shift+F10, the menu key, or Alt+Enter (Option+Return) opens the selected module's menu.\n\
 Ctrl+Tab and Ctrl+Shift+Tab, or F6 and Shift+F6, move between the canvas, the Panel pane (while it is open), the sidebar (while it is open), and the toolbar.\n\

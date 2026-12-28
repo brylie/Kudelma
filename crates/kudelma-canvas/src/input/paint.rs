@@ -287,8 +287,8 @@ impl CanvasModel<'_> {
         }
     }
 
-    /// Paints a tile's faces' words (module-faces.md): the legend's
-    /// names under the curve (H3); the readouts under that (G8); and, for a face
+    /// Paints a tile's faces' words (module-faces.md): the readouts
+    /// under the curve (G8); and, for a face
     /// under its minimum size, its spoken line as text, cut from the end.
     #[expect(
         clippy::too_many_arguments,
@@ -518,14 +518,15 @@ impl CanvasModel<'_> {
                     let notes = values.line_live(module.id, widget).map_or(&[][..], |live| &live.notes);
                     if let Some(row) = layout.readouts {
                         let height = crate::face::READOUT_ROW;
+                        let (left, width) = crate::face::number_line::words_span(&layout, picture, row);
                         for (n, note) in notes.iter().enumerate() {
                             let y = row.y + (n as f32 + 0.5) * height;
                             painter.text(&one_line(
                                 note,
                                 label_px,
-                                row.width * zoom,
+                                width * zoom,
                                 Align::Left,
-                                to_screen(Point::new(row.x, y)),
+                                to_screen(Point::new(left, y)),
                                 colour,
                                 clip,
                             ));
@@ -542,10 +543,12 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Response
                 | crate::face::FacePicture::Taps(_)
                 | crate::face::FacePicture::Transfer(_)
+                | crate::face::FacePicture::Function(_)
                 | crate::face::FacePicture::Split(_)
                 | crate::face::FacePicture::Slopes(_)
                 | crate::face::FacePicture::Circle(_)
                 | crate::face::FacePicture::Field(_)
+                | crate::face::FacePicture::Decay(_)
                 | crate::face::FacePicture::Sweep(_)
                 | crate::face::FacePicture::TimeTrace(_)
                 | crate::face::FacePicture::Blend(_) => {
@@ -681,10 +684,10 @@ impl CanvasModel<'_> {
                 }
                 crate::face::FacePicture::Rows(_)
                 | crate::face::FacePicture::Splits(_)
+                | crate::face::FacePicture::ValueBars(_)
                 | crate::face::FacePicture::Fork(_)
                 | crate::face::FacePicture::LevelCurve(_) => {}
             }
-            self.paint_legend((face, value, &layout), (label_px, zoom, clip), to_screen, painter);
             self.paint_face_readouts(
                 (state, module, widget),
                 (face, value, &layout),

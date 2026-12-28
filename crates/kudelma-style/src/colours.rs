@@ -287,6 +287,13 @@ impl Style {
         self.surfaces.text_dim
     }
 
+    /// The edge of a decay face's glow, or `None` where it has none: it shows
+    /// when the system asks for more contrast ([`crate::more_contrast`]).
+    pub fn decay_edge(&self) -> Option<Color> {
+        let alpha = self.faces.decay.outline_alpha;
+        (alpha > 0.0).then(|| with_alpha(self.surfaces.text_dim, alpha))
+    }
+
     /// A turned-off assignment's colour: the assignment colour at
     /// `canvas.assignment_off_alpha` of its alpha.
     pub fn assignment_off(&self) -> Color {
@@ -346,12 +353,15 @@ impl Style {
         mix(self.surfaces.face_well, self.signal(role), share)
     }
 
-    /// The colour of a table's wave that does not play, at `place` in the
-    /// table, from 0 for the first, in front, to 1 for the last
-    /// (module-faces.md, A table's waves).
-    pub fn stack_wave(&self, place: f32) -> Color {
-        let [near, far] = self.faces.stack.shades;
-        mix(near, far, place.clamp(0.0, 1.0))
+    /// The hue at `place` on the scale of hues, from 0 for low, first, or the
+    /// start, to 1 for high, last, or the end (visual-system.md, A scale of
+    /// hues).
+    pub fn scale(&self, place: f32) -> Color {
+        let stops = &self.faces.scale.stops;
+        let last = stops.len() - 1;
+        let at = place.clamp(0.0, 1.0) * last as f32;
+        let from = (at as usize).min(last - 1);
+        mix(stops[from], stops[from + 1], at - from as f32)
     }
 
     /// An older dot of an orbit over an image, from grey (0) to the newest

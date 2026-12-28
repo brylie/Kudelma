@@ -118,6 +118,8 @@ pub(crate) struct PatchSession {
     /// The larger view of a curve or a step grid, and its scene
     /// (panel-widgets.md, Larger view).
     pub(crate) larger: crate::larger::Larger,
+    /// The dock, and the editor in it (note-editor.md).
+    pub(crate) dock: crate::dock::Dock,
     /// The buttons held down now.
     pub(crate) holds: Vec<crate::holds::Hold>,
     pub(crate) patch_map: crate::patch_map::PatchMap,
@@ -152,6 +154,9 @@ pub(crate) struct PatchSession {
     /// What each face of part cells shows, by module (module-faces.md, The
     /// part cells).
     pub(crate) part_cells: BTreeMap<u32, crate::faces::parts::Shown>,
+    /// What each face of value bars shows, by module (module-faces.md, The
+    /// value bars).
+    pub(crate) stored_values: BTreeMap<u32, crate::faces::value_bars::Shown>,
     /// The copies each copies strip shows, by module, as the light thread
     /// last woke it (module-faces.md, The copies strip).
     pub(crate) copies: BTreeMap<u32, kudelma_core::CopiesNow>,
@@ -360,13 +365,14 @@ impl FirstViews {
         positions: &BTreeMap<u32, (f32, f32)>,
         sizes: &BTreeMap<u32, (u8, u8)>,
     ) -> Self {
-        let scene = scene::build(controller, hierarchy, &ModulePath::root(), positions, sizes);
+        let mut scene = scene::build(controller, hierarchy, &ModulePath::root(), positions, sizes);
         let patch_map = crate::patch_map::PatchMap::new(controller, hierarchy, &ModulePath::root(), &scene);
         let mode_key = scene::mode_key(controller);
         let mut values = PanelValues::new();
         scene::update_panel_values(&mut values, controller, hierarchy, &BTreeMap::new());
         let data_widgets = crate::data_widgets::DataWidgets::new(controller, hierarchy);
         data_widgets.fill_pickers(&mut values, controller, hierarchy);
+        crate::chord_lists::fill_first(&mut scene, &mut values, controller, hierarchy);
         crate::scene_lists::fill_still(&mut values, controller, hierarchy);
         Self {
             scene,
@@ -454,6 +460,7 @@ impl PatchSession {
             scene: views.scene,
             pane: crate::pane::Pane::default(),
             larger: crate::larger::Larger::default(),
+            dock: crate::dock::Dock::as_left(&rig.store.saved().note_editor),
             holds: Vec::new(),
             patch_map: views.patch_map,
             outline: crate::outline::State::default(),
@@ -467,6 +474,7 @@ impl PatchSession {
             scene_lists: crate::scene_lists::SceneLists::default(),
             voice_cells: BTreeMap::new(),
             part_cells: BTreeMap::new(),
+            stored_values: BTreeMap::new(),
             copies: BTreeMap::new(),
             band_rings: std::collections::HashMap::new(),
             held_curves: Default::default(),

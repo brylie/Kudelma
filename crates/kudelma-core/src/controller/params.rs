@@ -566,6 +566,28 @@ impl Controller {
         Ok(())
     }
 
+    /// Plays `note` on `module` once and at once ([`Module::hear`](crate::Module::hear)):
+    /// for an editor, as a player draws or moves it. It changes nothing in the
+    /// patch. A module that the engine does not have yet stays silent: a note
+    /// that sounds later is not the one the player just drew.
+    ///
+    /// # Errors
+    ///
+    /// [`KudelmaError::UnknownModule`] when the patch has no such module, and
+    /// [`KudelmaError::QueueFull`] when the engine takes no more commands now.
+    /// The note is not played then.
+    pub fn hear(&mut self, module: ModuleId, note: crate::Note) -> Result<(), KudelmaError> {
+        if let Some(slot) = self.node(module)?.slot {
+            if self.slots.fresh_mut(slot).is_some() {
+                return Ok(());
+            }
+            self.commands
+                .push(Command::Hear { slot, note })
+                .map_err(|_| KudelmaError::QueueFull)?;
+        }
+        Ok(())
+    }
+
     /// Clears a module's internal state.
     pub fn reset_module(&mut self, module: ModuleId) -> Result<(), KudelmaError> {
         if let Some(slot) = self.node(module)?.slot {

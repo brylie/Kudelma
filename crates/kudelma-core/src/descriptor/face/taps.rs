@@ -1,4 +1,4 @@
-//! What a taps face reads from its module: its echoes, its tail, its sweep,
+//! What a taps face reads from its module: its echoes, its sweep,
 //! and where its handles and choices stand (module-faces.md, The taps face).
 
 use super::Tempo;
@@ -24,9 +24,6 @@ pub struct TapsPicture {
     pub held: bool,
     /// The echoes, in time order, before any merge.
     pub stems: Vec<Stem>,
-    /// A falling envelope after the stems, as the Reverb's tail; `None`
-    /// for a module of echoes alone.
-    pub tail: Option<Tail>,
     /// Each handle's place, (seconds, level), in the order of
     /// [`FaceSpec::handles`](super::FaceSpec::handles).
     pub handles: Vec<[f32; 2]>,
@@ -92,18 +89,4 @@ pub struct TapsSweep {
     /// What moves the sweep, in words, from a reading that knows the
     /// cables.
     pub words: crate::PanelText,
-}
-
-/// A falling envelope on a taps face, in seconds: from its level 1 point
-/// to -60 dB.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Tail {
-    /// Where it starts at full level.
-    pub from: f32,
-    /// Where it reaches -60 dB.
-    pub to: f32,
-    /// The share of it, from its start, drawn bright, from 0 to 1: after
-    /// it the line fades to the dim colour by its end, as a module's
-    /// damping makes the high frequencies die first. 1 for none.
-    pub bright: f32,
 }

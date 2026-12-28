@@ -5,6 +5,10 @@
 //! The audio thread keeps a `VoiceRows` and writes it as words when it
 //! changed. The control thread reads the words back as [`VoiceCells`].
 
+mod notes;
+
+pub(crate) use notes::NoteRows;
+
 use kudelma_core::{Followed, VoiceCell, VoiceCells, VoicesDraw};
 use kudelma_dsp::voice::MAX_VOICES;
 
@@ -25,7 +29,12 @@ const AVERAGE: u32 = SUM + 1;
 pub(crate) const VOICES: VoicesDraw = VoicesDraw {
     words: VOICE_WORDS,
     read,
+    notes: false,
 };
+
+/// The voice cells of a module that keeps a [`NoteRows`]: each voice with
+/// its note's name.
+pub(crate) const NOTES: VoicesDraw = VoicesDraw { notes: true, ..VOICES };
 
 /// The rows as the audio thread keeps them: a fixed size, so nothing here
 /// allocates.
@@ -93,7 +102,20 @@ impl VoiceRows {
 
     /// Voice `voice` is let go. It keeps its pitch.
     pub fn end(&mut self, voice: usize) {
-        self.held[voice] = false;
+        self.set_held(voice, false);
+    }
+
+    /// Whether voice `voice` is held, with no new start.
+    pub fn set_held(&mut self, voice: usize, held: bool) {
+        if held != self.held[voice] {
+            self.held[voice] = held;
+            self.touch();
+        }
+    }
+
+    /// Voice `voice` moves to `pitch` with no new start.
+    pub fn move_to(&mut self, voice: usize, pitch: f32) {
+        self.pitches[voice] = pitch;
         self.touch();
     }
 

@@ -32,8 +32,9 @@ None.
 
 ## Panel
 
-11 by 6 grid units.
+11 by 10 grid units.
 
+- Number line face
 - Select: **Source** (`source`)
 - Number: **Controller** (`controller`)
 - Number: **Channel** (`channel`)
@@ -44,6 +45,8 @@ None.
 ## When to use it
 
 Use MIDI Controller to play any part of a patch from a knob, fader, pedal, wheel, or key pressure on your MIDI controller. Pick the source on the panel. Controller follows one controller number, such as 1 for the modulation wheel or 64 for the sustain pedal, from 0 to 1. Pitch bend gives the raw wheel from -1 to 1, with the centre at 0. Aftertouch gives channel pressure from 0 to 1.
+
+The bar on the tile shows two values. The upright mark is the value that arrives from your controller, and the filled bar is Out, which follows it. If no upright mark appears while you move a control, the module follows another source, controller number, or channel.
 
 Most controllers send 128 steps, so a slow move can sound stepped. Smoothing glides between steps. Turn it to 0 for switches and pedals that should act at once. To move a knob on a module with no cable, use MIDI learn instead.
 
