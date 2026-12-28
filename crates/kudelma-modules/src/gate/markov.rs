@@ -211,7 +211,7 @@ pub static MARKOV: ModuleDescriptor = ModuleDescriptor {
             name: "phase",
             label: "Phase",
             signal: SignalType::Phase,
-            description: "One cycle plays Steps steps. A cable here drives it in either mode. With no cable, Phase mode follows the bar and waits while the transport is stopped.",
+            description: "One cycle plays Steps steps. A cable here drives it in either mode. With no cable, Phase mode follows the bar. It waits while the transport is stopped.",
             default: PortDefault::BarPhase,
             range: kudelma_core::PortRange::Signal,
             channels: Channels::Downmix,

@@ -96,6 +96,7 @@ mod spike_recovery;
 mod stereo_field;
 mod stereo_mixer;
 mod stereo_tools;
+mod stop_is_a_note_off;
 mod string_model;
 mod strum;
 mod subpatches;

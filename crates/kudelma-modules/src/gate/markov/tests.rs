@@ -71,7 +71,13 @@ fn process(
     let frames = clock.len();
     let phase = vec![0.0; frames];
     let (mut pitch_out, mut gate, mut trigger) = (vec![0.0; frames], vec![0.0; frames], vec![0.0; frames]);
-    let ctx = ProcessContext::new(48_000.0, frames, &[]).with_scale(tables, active);
+    let ctx = ProcessContext::new(48_000.0, frames, &[])
+        .with_scale(tables, active)
+        .with_transport(kudelma_core::TransportInfo::new(
+            48_000.0,
+            kudelma_core::TransportSettings::default(),
+            0.0,
+        ));
     kudelma_core::testing::run_with_context(
         m,
         &ctx,

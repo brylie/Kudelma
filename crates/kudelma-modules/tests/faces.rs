@@ -585,7 +585,7 @@ fn euclid(source: f32, steps: f32, hits: f32, rotation: f32) -> Box<dyn kudelma_
 /// (module-faces.md, Which phase ring is which; G21).
 #[test]
 fn the_euclid_faces_pattern_is_the_modules_gates() {
-    use kudelma_core::{FaceDraw, RingForm, testing::run};
+    use kudelma_core::{FaceDraw, RingForm, TransportInfo, TransportSettings, testing::run_with_transport};
     let d = &gate::EUCLID;
     let FaceDraw::PhaseRing {
         form: RingForm::Euclid { pattern, .. },
@@ -605,9 +605,10 @@ fn the_euclid_faces_pattern_is_the_modules_gates() {
         let (mut trigger, mut gate, mut accent) =
             (vec![0.0; phase.len()], vec![0.0; phase.len()], vec![0.0; phase.len()]);
         let zeros = vec![0.0; phase.len()];
-        run(
+        run_with_transport(
             module.as_mut(),
             SAMPLE_RATE,
+            TransportInfo::new(SAMPLE_RATE, TransportSettings::default(), 0.0),
             &[&phase, &zeros, &zeros],
             &[true, false, false],
             &mut [&mut trigger, &mut gate, &mut accent],
@@ -625,7 +626,7 @@ fn the_euclid_faces_pattern_is_the_modules_gates() {
 /// phase ring is which).
 #[test]
 fn euclid_publishes_the_step_it_is_on() {
-    use kudelma_core::testing::run;
+    use kudelma_core::{TransportInfo, TransportSettings, testing::run_with_transport};
     let n = 2_048;
     // Five rising edges.
     let clock: Vec<f32> = (0..n)
@@ -642,9 +643,10 @@ fn euclid_publishes_the_step_it_is_on() {
             let end = (start + block).min(n);
             let mut outs = [vec![0.0; end - start], vec![0.0; end - start], vec![0.0; end - start]];
             let [a, b, c] = &mut outs;
-            run(
+            run_with_transport(
                 module.as_mut(),
                 SAMPLE_RATE,
+                TransportInfo::new(SAMPLE_RATE, TransportSettings::default(), 0.0),
                 &[&phase[start..end], &clock[start..end], &zeros[start..end]],
                 &[false, true, false],
                 &mut [a, b, c],

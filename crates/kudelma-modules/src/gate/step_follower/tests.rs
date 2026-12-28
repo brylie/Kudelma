@@ -126,3 +126,37 @@ fn a_clock_goes_round_from_the_last_step() {
     assert!(!went_round(one.frame(0.0, 1, clock, &t, 0)));
     assert!(went_round(one.frame(0.0, 1, clock, &t, 1)));
 }
+
+/// A stop ends the step under a cable and under a clock too. At the start a
+/// cable enters its step silently, unless its cycle begins there, and a clock
+/// goes on with the next step (clock.md, rule 12).
+#[test]
+fn a_stop_ends_the_step_whatever_leads_it() {
+    let (runs, stops) = (transport(true), transport(false));
+    let cable = StepSource::Phase { follows_bar: false };
+    let silent = |frame| match frame {
+        StepFrame::Running { enter, silent, .. } => (enter, silent),
+        StepFrame::Stopped => panic!("stopped"),
+    };
+    let mut follower = StepFollower::new();
+    assert_eq!(silent(follower.frame(0.3, 4, cable, &runs, 1)), (Some(1), false));
+    assert_eq!(follower.frame(0.6, 4, cable, &stops, 1), StepFrame::Stopped);
+    assert_eq!(silent(follower.frame(0.6, 4, cable, &runs, 1)), (Some(2), true));
+    assert_eq!(silent(follower.frame(0.75, 4, cable, &runs, 1)), (Some(3), false));
+    assert_eq!(follower.frame(0.0, 4, cable, &stops, 1), StepFrame::Stopped);
+    assert_eq!(silent(follower.frame(0.0, 4, cable, &runs, 1)), (Some(0), false));
+
+    let clock = |clock, reset| StepSource::Clock { clock, reset };
+    let mut follower = StepFollower::new();
+    assert_eq!(entered(follower.frame(0.0, 4, clock(true, false), &runs, 1)), Some(0));
+    assert_eq!(
+        follower.frame(0.0, 4, clock(true, false), &stops, 1),
+        StepFrame::Stopped
+    );
+    assert_eq!(entered(follower.frame(0.0, 4, clock(true, false), &runs, 1)), Some(1));
+    assert_eq!(
+        follower.frame(0.0, 4, clock(false, true), &stops, 1),
+        StepFrame::Stopped
+    );
+    assert_eq!(follower.step(), None, "a reset while stopped returns to the wait");
+}
