@@ -565,7 +565,7 @@ fn a_number_line_probes_its_output_and_its_inputs_sources() {
         lasts: [(lfo_out, 0.25), (add_out, 0.25)].into_iter().collect(),
         ..Default::default()
     };
-    let now = inputs_now(&c, add_id, &form_of(&c, add_id), &readings);
+    let now = inputs_now(&c, (add_id, 0), &form_of(&c, add_id), &readings);
     assert_eq!(now.inputs, [Some(0.25), Some(0.0)], "B reads its normal, 0");
     assert_eq!(now.output, Some(0.25));
 }
@@ -1048,7 +1048,7 @@ fn a_note_range_says_where_the_note_went() {
     let (c, id) = split(-12.0, 12.0);
     let (dots, words) = split_note(&c, id, 0.0, NoteRoute::None);
     assert!(dots.is_empty());
-    assert_eq!(words, "No note yet.");
+    assert_eq!(words, "", "nothing is said of a note that has not come");
     for (route, filled, expected) in [
         (NoteRoute::Gate, true, "E4 to Gate."),
         (NoteRoute::TooLow, false, "E4 to Rest, too low."),
@@ -1079,4 +1079,99 @@ fn a_note_ranges_names_start_at_the_lower_note() {
         assert_eq!(range.one, "C3 to C5");
     }
     assert_eq!(names(-12.0, -12.0).one, "C3");
+}
+
+/// MIDI Controller's marks and words for a reading, at Pitch bend or not.
+fn followed(bend: bool, arriving: Option<f32>, out: f32) -> (LinePicture, Vec<LineMark>, String, Vec<String>) {
+    let mut c = controller();
+    let source = param!(midi::CONTROLLER_IN, "source");
+    let id = add(&mut c, &midi::CONTROLLER_IN, &[(source, f32::from(u8::from(bend)))]);
+    let node = c.graph().node(id).unwrap();
+    let d = node.descriptor;
+    let form = form_of(&c, id);
+    let now = LineInputs {
+        inputs: vec![arriving],
+        output: Some(out),
+        counts: None,
+    };
+    (
+        picture(d, d.face().unwrap().1, &form, node).0,
+        marks(d, &form, node, &now),
+        live_words(d, &form, node, &now).join(" "),
+        notes(&form, &now),
+    )
+}
+
+/// The mark stands at the value that arrives and the fill ends at Out, so
+/// while Smoothing moves Out the mark leads, on both sides.
+#[test]
+fn a_controllers_mark_leads_its_fill() {
+    for (arriving, out) in [(0.7, 0.58), (0.2, 0.9)] {
+        let (picture, marks, said, note) = followed(false, Some(arriving), out);
+        assert!(picture.track);
+        assert_eq!(picture.zero, None);
+        assert_eq!(
+            [(marks[0].kind, marks[0].at), (marks[1].kind, marks[1].at)],
+            [(MarkKind::Fill { from: 0.0 }, out), (MarkKind::Arriving, arriving)]
+        );
+        assert_eq!(said, format!("In {arriving:.2}, out {out:.2}."));
+        assert_eq!(note, [format!("In {arriving:.2}, out {out:.2}")]);
+    }
+}
+
+/// Before the chosen source's first message there is no mark, and nothing is
+/// said about it.
+#[test]
+fn a_controller_says_nothing_before_a_message_has_come() {
+    let (_, marks, said, note) = followed(false, None, 0.0);
+    assert!(marks.iter().all(|mark| mark.kind != MarkKind::Arriving));
+    assert_eq!((said.as_str(), note), ("", Vec::new()));
+    // Out still sends the value from before a change of the source.
+    let (_, marks, said, note) = followed(false, None, 0.79);
+    assert!(marks.iter().all(|mark| mark.kind != MarkKind::Arriving));
+    assert_eq!(said, "Out 0.79.");
+    assert_eq!(note, ["Out 0.79"]);
+}
+
+/// The pitch bend's axis goes from -1 to 1 with a line at 0, where its fill
+/// starts, on both sides of it.
+#[test]
+fn a_pitch_bend_fills_from_the_middle() {
+    let (picture, marks, said, note) = followed(true, Some(-0.5), -0.5);
+    assert_eq!(picture.zero, Some(0.5));
+    let labels: Vec<&str> = picture.rulers[0].ticks.iter().map(|tick| tick.label.as_str()).collect();
+    assert_eq!(labels, ["\u{2212}1", "0", "1"]);
+    assert_eq!((marks[0].kind, marks[0].at), (MarkKind::Fill { from: 0.5 }, 0.25));
+    assert_eq!(said, "In minus 0.50, out minus 0.50.");
+    assert_eq!(note, ["In \u{2212}0.50, out \u{2212}0.50"]);
+}
+
+/// From the engine to the app: MIDI Controller says nothing before a
+/// message, then shows its own controller's value at once and Out on its way,
+/// and never another controller's.
+#[test]
+fn a_moved_controller_reaches_its_face() {
+    use kudelma_core::MidiEvent;
+    let mut app = crate::module_sheet::open(
+        crate::module_view::hollow(&midi::CONTROLLER_IN),
+        crate::preferences::ReducedMotion::Off,
+    )
+    .expect("a patch");
+    let id = crate::module_view::MODULE;
+    let c = &mut app.session.controller;
+    c.set(ModuleId(id), param!(midi::CONTROLLER_IN, "smoothing"), 0.5)
+        .unwrap();
+    app.commit();
+    let note = |app: &crate::App| app.session.values.line_live(id, 0).expect("live").notes.clone();
+    app.play_events([MidiEvent::control_change(0, 0, 7, 127)]);
+    app.run_engine(4_800);
+    assert!(note(&app).is_empty(), "another controller");
+    app.play_events([MidiEvent::control_change(0, 0, 1, 127)]);
+    app.run_engine(4_800);
+    let live = app.session.values.line_live(id, 0).expect("live");
+    let at = |kind: fn(&MarkKind) -> bool| live.marks.iter().find(|mark| kind(&mark.kind)).map(|mark| mark.at);
+    let arriving = at(|kind| *kind == MarkKind::Arriving).expect("the mark");
+    let out = at(|kind| matches!(kind, MarkKind::Fill { .. })).expect("the fill");
+    assert_eq!(arriving, 1.0);
+    assert!((0.3..0.95).contains(&out), "on its way: {out}");
 }

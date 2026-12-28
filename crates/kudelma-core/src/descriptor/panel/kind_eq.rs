@@ -40,6 +40,7 @@ impl PartialEq for WidgetKind {
             ) => a == b && ah == bh && sa.is_some() == sb.is_some() && xa == xb && la == lb,
             (Self::Number { symbol: a }, Self::Number { symbol: b }) => a == b,
             (Self::Ring { steps: a }, Self::Ring { steps: b }) => a == b,
+            (Self::PartsMeter { side: a }, Self::PartsMeter { side: b }) => a == b,
             (Self::Knob, Self::Knob)
             | (Self::Toggle, Self::Toggle)
             | (Self::Select, Self::Select)
@@ -98,7 +99,7 @@ impl PartialEq for WidgetKind {
             (Self::Grid { spec: a }, Self::Grid { spec: b }) => a == b,
             (Self::Crossings { spec: a }, Self::Crossings { spec: b }) => a == b,
             (Self::Curve { spec: a }, Self::Curve { spec: b }) => a == b,
-            (Self::GridShow, Self::GridShow) => true,
+            (Self::GridShow, Self::GridShow) | (Self::Scenes, Self::Scenes) => true,
             (Self::Keys { octave: a }, Self::Keys { octave: b }) => a == b,
             (Self::ChordField { field: a }, Self::ChordField { field: b }) => a == b,
             // Every kind is named here, not matched by `_`, so a new kind
@@ -114,6 +115,7 @@ impl PartialEq for WidgetKind {
                 | Self::Ring { .. }
                 | Self::Readout { .. }
                 | Self::Meter
+                | Self::PartsMeter { .. }
                 | Self::Scope
                 | Self::LevelHistory
                 | Self::Spectrum
@@ -127,6 +129,7 @@ impl PartialEq for WidgetKind {
                 | Self::Cases
                 | Self::Grid { .. }
                 | Self::Crossings { .. }
+                | Self::Scenes
                 | Self::Curve { .. }
                 | Self::GridShow
                 | Self::ChordField { .. },

@@ -24,6 +24,8 @@
 //!   `target/gallery` (`mise run gallery-pictures`). They are never compared,
 //!   and CI does not draw them.
 
+mod detail;
+
 use crate::canvas::View as PatchView;
 use crate::preferences::{Preferences, ReducedMotion};
 use crate::ui_test::Ui;
@@ -648,12 +650,6 @@ fn three(g: &mut Gallery) {
     run(g, 0.25);
 }
 
-/// The three-tile patch's filter alone at `zoom`.
-fn detail(g: &mut Gallery, zoom: f32) -> Recording {
-    look(g, Point::new(300.0, -20.0), zoom);
-    record(g)
-}
-
 /// `test.sequence` at `zoom`, its pattern holding every form a cell takes:
 /// in the lane of gates and values, an on gate with a value, an off gate
 /// with a value, an on gate at value 0, and an off gate at a low value; on
@@ -993,36 +989,6 @@ fn views() -> Vec<View> {
                 look(g, Point::new(-20.0, -20.0), 1.0);
                 record(g)
             },
-        },
-        View {
-            name: "detail-full",
-            shows: &["detail: full"],
-            patch: Some("gallery-three.ron"),
-            test_modules: false,
-            reduced: false,
-            build: |g| detail(g, DARK.detail_zooms().full),
-        },
-        View {
-            name: "detail-reduced",
-            shows: &["detail: reduced"],
-            patch: Some("gallery-three.ron"),
-            test_modules: false,
-            reduced: false,
-            build: |g| {
-                let zooms = DARK.detail_zooms();
-                detail(g, (zooms.full + zooms.reduced) * 0.5)
-            },
-        },
-        View {
-            // Past the Reduced step the patch canvas shows icons view, which
-            // takes the header-and-jacks step's place (zoom-to-icons.md).
-            // Motion is reduced so the change is whole at once.
-            name: "icons",
-            shows: &["detail: icons view"],
-            patch: Some("gallery-three.ron"),
-            test_modules: false,
-            reduced: true,
-            build: |g| detail(g, DARK.detail_zooms().reduced * 0.8),
         },
         View {
             name: "jacks",
@@ -1760,6 +1726,7 @@ fn views() -> Vec<View> {
         reduced: false,
         build: question_focus,
     });
+    views.extend(detail::views());
     views
 }
 
@@ -2020,7 +1987,7 @@ fn jacks_moved(by: f32) -> Vec<String> {
 
 /// The gate itself, on a fixture: the jacks patch with the filter's tile,
 /// and so its jacks, moved by 1 px fails against the jacks view's
-/// reference, the same patch unmoved passes, and a move of a hundredth
+/// reference, the same patch unmoved passes, and a move of a two-hundredth
 /// of a pixel passes; a colour one 8-bit step off passes, and two steps
 /// off fails (visual-system.md, How CI compares the gallery).
 #[test]
@@ -2030,7 +1997,9 @@ fn a_jack_moved_one_pixel_fails_the_gate() {
     assert_eq!(compare(&jacks_moved(0.0), &want), Ok(()), "the fixture unmoved");
     let px = 1.0 / DARK.detail_zooms().full;
     assert!(compare(&jacks_moved(px), &want).is_err(), "a jack 1 px off fails");
-    assert_eq!(compare(&jacks_moved(px / 100.0), &want), Ok(()), "1/100 px is the same");
+    // At this zoom 1/100 px is 0.0156 world units, which is the gate's own
+    // limit: there the last digit of a sum would decide.
+    assert_eq!(compare(&jacks_moved(px / 200.0), &want), Ok(()), "1/200 px is the same");
     let jack = want
         .iter()
         .rposition(|line| line.starts_with("canvas.scene.shapes "))
@@ -2229,7 +2198,8 @@ fn the_gallery_holds_every_view_in_every_vision() {
         "two-state buttons standing up and pressed in",
         "detail: full",
         "detail: reduced",
-        "detail: icons view",
+        "detail: icon and name",
+        "detail: icon",
         "jacks: hollow and filled",
         "jacks: activity ring",
         "jacks: hovered row",

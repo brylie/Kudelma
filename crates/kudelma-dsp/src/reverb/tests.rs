@@ -166,6 +166,33 @@ fn absorption_meets_its_targets_over_the_grid() {
     }
 }
 
+/// The fall the picture reads is the loop's own: 60 dB in the decay at the
+/// foot, and at 5 kHz as fast as the filter's measured response says, within
+/// 6%, since the pass's time is counted with the delay at 0 Hz (rule 11).
+#[test]
+fn the_fall_in_db_is_the_loops_own() {
+    for sample_rate in [44_100.0, 48_000.0, 96_000.0] {
+        let absorber = Absorber::new(sample_rate);
+        for length in [0.004, 0.02, 0.07] {
+            for (decay, damping) in [(0.3, 0.4), (2.8, 0.0), (2.8, 0.4), (2.8, 1.0), (20.0, 0.7)] {
+                let samples = length * sample_rate;
+                let absorption = absorber.absorption(samples, decay, damping);
+                let case = format!("{sample_rate} Hz, {length} s, {decay} s, damping {damping}");
+                let foot = 60.0 / absorption.fall_db(samples, 20.0, sample_rate);
+                assert!((foot / decay - 1.0).abs() < 0.01, "{case}: {foot} at the foot");
+                for hz in [1000.0, DAMPING_HZ] {
+                    let drawn = 60.0 / absorption.fall_db(samples, hz, sample_rate);
+                    let measured = decay_at(&absorption, samples, hz, sample_rate);
+                    assert!(
+                        (drawn / measured - 1.0).abs() < 0.06,
+                        "{case}, {hz} Hz: {drawn} drawn, {measured} measured"
+                    );
+                }
+            }
+        }
+    }
+}
+
 /// Damping 0 is the gain alone, and damping a hair above 0 is a low-pass so
 /// close to a plain pass that the loop hardly changes: no step (rule 11).
 #[test]

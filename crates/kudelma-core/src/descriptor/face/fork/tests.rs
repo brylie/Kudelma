@@ -84,7 +84,10 @@ fn a_fork_on_its_ports_passes() {
 fn a_fork_has_no_size_of_its_own() {
     static FACE: FaceSpec = face(DRAW, READS);
     let error = check(&FACE, 3, &DISPLAYS).unwrap_err();
-    assert!(error.contains("a fork or part cells, on their ports' rows"), "{error}");
+    assert!(
+        error.contains("a fork, part cells, or a level curve, on their ports' rows"),
+        "{error}"
+    );
 }
 
 /// Each name it draws must be a port, a read, and a display of the right

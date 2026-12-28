@@ -6,10 +6,13 @@
 //! handles, and the words are live, drawn by the overlay and the paint
 //! list, so a playing bar builds no tile again.
 
+pub mod span;
+
 use super::{FaceLayout, HandlePlace};
 use kudelma_style::Style;
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
+use span::SpanNow;
 
 /// The still picture: one entry for each beat of the bar, true where a
 /// group of the bar's pulses starts (clock.md, Signals derived from the
@@ -27,6 +30,8 @@ pub struct BarPicture {
     /// For a count of pulses, the cell of the one that goes through; its
     /// words are "Pulse 3". `None` for every other row.
     pub fires: Option<usize>,
+    /// True for the bars of a span ([`span`]).
+    pub span: bool,
 }
 
 impl BarPicture {
@@ -39,7 +44,16 @@ impl BarPicture {
             starts: (0..n).map(|i| i % 4 == 0).collect(),
             row: Self::ROW,
             steps: true,
-            fires: None,
+            ..Self::default()
+        }
+    }
+
+    /// The `n` bars of a span: one row, a group every 4 bars.
+    pub fn span(n: usize) -> Self {
+        Self {
+            starts: (0..n).map(|i| i % 4 == 0).collect(),
+            span: true,
+            ..Self::default()
         }
     }
 
@@ -93,6 +107,11 @@ pub struct BarLive {
     /// count when modulation raises it, while `beat` stays on the last
     /// cell. 0 for the transport.
     pub step: usize,
+    /// For the bars of a span, what it does now.
+    pub span: SpanNow,
+    /// For the bars of a span, how many the one that plays has, which can
+    /// be another number than the set one the row draws.
+    pub count: usize,
 }
 
 /// Each cell's place in `layout`'s plot, left to right and then row by
@@ -207,6 +226,10 @@ fn count_edge(style: &Style) -> (Color, f32) {
 /// the pulse that goes through in the gate's. A count's cells have an edge,
 /// so they can be counted: the slot is close to the well's own colour.
 pub(crate) fn build(layout: &FaceLayout, picture: &BarPicture, style: &Style, shapes: &mut Vec<Shape>) {
+    if picture.span {
+        span::build(layout, picture, style, shapes);
+        return;
+    }
     let r = radius(style);
     shapes.extend(cells(layout, picture, style).into_iter().enumerate().map(|(i, cell)| {
         if picture.fires == Some(i) {
@@ -228,6 +251,9 @@ pub(crate) fn build(layout: &FaceLayout, picture: &BarPicture, style: &Style, sh
 /// goes through keeps its colour, and only the edge passes over it; a count
 /// of pulses with none counted yet draws nothing.
 pub(crate) fn marks(layout: &FaceLayout, picture: &BarPicture, live: &BarLive, style: &Style) -> Vec<Shape> {
+    if picture.span {
+        return span::marks(layout, picture, live, style);
+    }
     let bar = &style.faces.bar;
     let r = radius(style);
     let cells = cells(layout, picture, style);
@@ -279,7 +305,8 @@ pub(crate) fn marks(layout: &FaceLayout, picture: &BarPicture, live: &BarLive, s
 /// The words under the row: "Bar 12" at the left and "beat 3 of 4" at the
 /// right, or for a count "Step 3" and "of 16", or for pulses "Pulse 3",
 /// "Pulse 4: through", or "Waiting" and "of 4", each with the point it stands
-/// at, on the row's middle line below the cells. Past the set count the right
+/// at, on the row's middle line below the cells. A span says it all at the
+/// left. Past the set count the right
 /// one is empty, since "of 4" is not true there.
 pub fn words(layout: &FaceLayout, picture: &BarPicture, live: &BarLive, style: &Style) -> [(String, Point); 2] {
     let plot = layout.plot;
@@ -293,7 +320,9 @@ pub fn words(layout: &FaceLayout, picture: &BarPicture, live: &BarLive, style: &
     } else {
         format!("of {beats}")
     };
-    let (left, right) = if let Some(fires) = picture.fires {
+    let (left, right) = if picture.span {
+        (span::words(live), String::new())
+    } else if let Some(fires) = picture.fires {
         let left = match live.step {
             0 => "Waiting".to_string(),
             step if step == fires + 1 => format!("Pulse {step}: through"),

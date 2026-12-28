@@ -22,7 +22,7 @@ A note effect is one of two kinds. The question that sorts them: does it need to
 | Kind | Ports | What it costs |
 |---|---|---|
 | **Per voice.** No. | Its note inputs are `Downmix`, so a bundle makes it run once per voice ([polyphony](polyphony.md), rule 4). Each copy changes the note on its own voice. | Nothing new: the engine copies it, and it allocates no voice. |
-| **Source.** Yes. | `Channels::Voices` note inputs, the shared allocator, the five outputs, and `voices`, `mode`, and `level` ([polyphony](polyphony.md), rules 12, 18 to 28). | It runs as one instance and hands its notes to its own voices. |
+| **Source.** Yes. | `Channels::Voices` note inputs, the shared allocator, the note outputs, and `voices` and `mode` ([polyphony](polyphony.md), rules 12, 18 to 28). | It runs as one instance and hands its notes to its own voices. |
 
 Pitch math, Note filter, and Note variation are per voice. Note hold, Strum, Arpeggiator, and Note repeat are sources ([rules for sources](#rules-for-sources)).
 
@@ -133,7 +133,7 @@ Note hold, Strum, Arpeggiator, and Note repeat are sources. These rules add to t
 
 | | |
 |---|---|
-| Inputs | `pitch`, `gate`, `velocity`, `pressure`, `timbre`, `level` (`Voices`), as Voice assigner's. `hold` (gate, `Downmix`, default 0). |
+| Inputs | `pitch`, `gate`, `velocity`, `pressure`, `timbre` (`Voices`), as Voice assigner's. `hold` (gate, `Downmix`, default 0). |
 | Outputs | The five note outputs. |
 | Parameters | `length_mode`: 0 From input (default), 1 Seconds, 2 Notes, 3 Scaled. `length`: 0.001 to 10 s, logarithmic, default 0.25 (Seconds only). `note`: one of the Clock's note lengths ([clock](clock.md)), default 1/4 (Notes only). `factor`: 1 to 8, default 2 (Scaled only). `latch`: 0 Off (default), 1 On. `voices` default 8, `mode` default Oldest. |
 | Panel | The [note picture](module-faces.md#the-note-picture) across the top, 16 × 4. Under it `length_mode` and `mode` as selects. On the last row `length` and `factor` as knobs or `note` (captioned "Length") as a select, of which one shows by the mode, then `voices` as a number and `latch` as a switch. 16 × 10. |
@@ -156,7 +156,7 @@ Note hold, Strum, Arpeggiator, and Note repeat are sources. These rules add to t
 
 | | |
 |---|---|
-| Inputs | `pitch`, `gate`, `velocity`, `pressure`, `timbre`, `level` (`Voices`), as Voice assigner's. `reset` (trigger, `Downmix`, default **transport reset**). |
+| Inputs | `pitch`, `gate`, `velocity`, `pressure`, `timbre` (`Voices`), as Voice assigner's. `reset` (trigger, `Downmix`, default **transport reset**). |
 | Outputs | The five note outputs. |
 | Parameters | `time`: 0 to 0.25 s on the [time mapping](modulation.md#parameter-mapping), default 0.03. `direction`: 0 Up (default), 1 Down, 2 Alternate, 3 Random. `seed` (rule 7, Random only). `voices` default 8, `mode` default Oldest. |
 | Panel | The [note picture](module-faces.md#the-note-picture) across the top, 12 × 6. Under it `direction` and `mode` as selects in a row, then `time` as a knob and `seed` and `voices` as numbers, `seed` shown for Random. 12 × 12. |
@@ -176,9 +176,9 @@ Note hold, Strum, Arpeggiator, and Note repeat are sources. These rules add to t
 
 | | |
 |---|---|
-| Inputs | `pitch`, `gate`, `velocity`, `level` (`Voices`), as Voice assigner's. `phase` (phase, default the bar phase), `clock` (trigger, default 0), `reset` (trigger, default **transport reset**), all `Downmix`, as Chord's. |
-| Outputs | The five note outputs. `pressure` and `timbre` are always 0, as on Chord. |
-| Parameters | `read`: 0 Phase (default), 1 Clock, as Chord's step reader. `division`: whole 1 to 64, default 16 (Phase). `pattern`: 0 Up (default), 1 Down, 2 Up and down, 3 As played, 4 Random. `octaves`: whole 1 to 4, default 1. `gate_length`: 0.05 to 1, shown as a percent, default 0.5. `seed` (rule 7, Random only). `voices` default 1, `mode` default Legato. |
+| Inputs | `pitch`, `gate`, `velocity` (`Voices`), as Voice assigner's. `phase` (phase, default the bar phase), `clock` (trigger, default 0), `reset` (trigger, default **transport reset**), all `Downmix`, as Chord's. |
+| Outputs | `pitch`, `gate`, `velocity`. *Why velocity and no more:* each note has the velocity of its own key, which cannot be worked out after the module. It plays no pressure or timbre ([rule for ports](p1-modules.md#rules-for-all-modules-here), rule 8). |
+| Parameters | `read`: 0 Phase (default), 1 Clock, as Chord's step reader. `division`: whole 1 to 64, default 16 (Phase). `pattern`: 0 Up (default), 1 Down, 2 Up and down, 3 As played, 4 Random. `octaves`: whole 1 to 4, default 1. `gate_length`: 0.05 to 1, shown as a percent, default 0.5. `seed` (rule 7, Random only). `voices` default 1. `mode`: Legato (default) or Retrigger, shown at 1 voice; with more, the oldest note gives way ([polyphony](polyphony.md#allocation), rule 20). |
 | Panel | `pattern`, `read`, and `mode` as selects on the top row; `division`, `octaves`, and `voices` as numbers 6 units wide below; `seed` as a number shown for Random, `gate_length` as a knob on the last row, and a [gate lamp](module-faces.md#a-lamp-beside-one-jack) beside the `gate` jack. Above them its [note picture](module-faces.md#the-note-picture), 18 × 6, with a handle on `gate_length`. 18 × 15. |
 | Displays | `gate`, lit while a note plays. `changes`, a count that moves on each step and each change of the held notes, so the picture follows them. |
 
@@ -193,6 +193,7 @@ Note hold, Strum, Arpeggiator, and Note repeat are sources. These rules add to t
 - **`gate_length` and `division`** are read on the step and kept for its note (rule 3). With Phase, a note ends when how far the phase is from where the note started, in steps, either way, reaches `gate_length`. A note entered inside a step, on the first frame or after a `reset`, counts the part of the step already passed in the direction the phase moves: its place in the step if the phase runs forward, 1 minus its place if it runs back. One entered exactly at its gate length ends on the first frame the phase moves; one entered past it lasts to the next step. A note timed by the phase ends when `read` turns to Clock or Select, since its phase no longer counts. With Clock, a note ends `gate_length` × the frames between the last two clocks after its start; until two clocks have come it lasts the whole step, so under Legato the first note ties into the second. A `reset` forgets the interval, and this happens again. At 1 a note has no end of its own: it lasts until the next step starts, in Phase and in Clock, whatever the clock's interval.
 - **`mode` at one voice:** in Legato a note that lasts to the next step ties into it: the gate stays high and the pitch moves, a slide. In Retrigger the next note rises after the one-sample low of polyphony rule 21. With more voices each step's note takes the voice free the longest ([polyphony](polyphony.md), rule 19), and a note that lasts to the next step ends on the frame the next one starts, so neighbouring notes overlap by nothing and need no low sample.
 - **Order in a frame:** `reset`, the keys' note-offs and note-ons, the end of a note whose gate length has passed (never at a gate length of 1), then the step, so a chord struck on a step's frame plays on that step. *Why keys first:* a player who strikes a chord on the beat means it for that beat. With the step first, the step would find no key down and play nothing, and the chord would wait a whole step, so a chord sent on the beat by a sequencer would always sound one step late.
+- **A step on a frame where a key is let go waits one frame,** and then plays the keys that are down. It waits no longer, also when another key is let go on that next frame, so a step on every frame still plays. A `reset` on that next frame drops the step that waits. A step that a stopped transport holds back does not wait, so it does not play when the transport starts. *Why:* a chord that changes on the beat can take two frames, because a voice that starts again has a low sample first ([polyphony](polyphony.md#rules), rule 21). A step on the first of them would find no key down, or some of the new chord only, and play a wrong note.
 - **`reset`** goes back to the first note of the sequence, restarts the Random stream, and resets the step reader, as on Chord.
 - **Latch** is Note hold's job. *Why:* there is one way to latch, before any note effect.
 - **Words:** module "Plays the held notes one at a time, in a pattern, at a rate." `read` "Where the step comes from: the phase, or each clock, with a phase cable overriding both." `division` "Steps per phase cycle." `pattern` "The order the held notes play in." `octaves` "How many octaves the pattern climbs before it turns." `gate_length` "How much of each step a note lasts."
@@ -203,7 +204,7 @@ Note hold, Strum, Arpeggiator, and Note repeat are sources. These rules add to t
 
 | | |
 |---|---|
-| Inputs | `pitch`, `gate`, `velocity`, `pressure`, `timbre`, `level` (`Voices`), as Voice assigner's. |
+| Inputs | `pitch`, `gate`, `velocity`, `pressure`, `timbre` (`Voices`), as Voice assigner's. |
 | Outputs | The five note outputs. |
 | Parameters | `pattern`: 0 Echo (default), 1 Roll, 2 Bounce. `time_mode`: 0 Seconds (default), 1 Notes. `time`: 0.01 to 2 s, logarithmic, default 0.25 (Seconds). `note`: one of the Clock's note lengths ([clock](clock.md)), default 1/8 (Notes). `repeats`: whole 1 to 16, default 4 (Echo and Bounce). `velocity`: 0 to 1, shown as a percent, default 0.7. `ratio`: 0.5 to 2, default 0.75 (Bounce). `scale_steps`: whole −7 to 7, default 0. `gate_length`: 0.05 to 1, shown as a percent, default 0.5. `scale`: 0 Patch (default), 1 Own (rule 5). `voices` default 8, `mode` default Oldest. |
 | Data | `scale`: as on Pitch math (Own only). |
@@ -225,7 +226,7 @@ Note hold, Strum, Arpeggiator, and Note repeat are sources. These rules add to t
 Every source that reads a note bundle shares two pieces of `crates/kudelma-modules/src/note/stream.rs` with Voice assigner, so the sources agree on what a note is:
 
 - **The input half (`NoteReader`)** reads the note inputs of every input voice up to the widest of them, with one gate reader per input voice, and gives each frame's rises, falls, and latest finite values. On the first frame of a call, input voices past a narrower cable are released. This is Voice assigner's input, moved and named, with no change in behaviour.
-- **The output half (`NoteWriter`)** holds the allocator, begins its frame with the `level` input when it has a cable, and writes the five outputs, with a voice that never had a note writing Note input's unused pitch.
+- **The output half (`NoteWriter`)** holds the allocator, begins its frame with the `level` input when the module has one with a cable (Voice assigner does, the note effects do not), and writes the note outputs that the module has, with a voice that never had a note writing Note input's unused pitch.
 
 Voice assigner uses both, and its reference renders are unchanged by the move.
 
@@ -298,13 +299,13 @@ Modules a player plays by hand, or reads to check what a MIDI device sends. XY p
 
 | | |
 |---|---|
-| Inputs | `level` (modulation, `Voices`, default 0), for Quietest, as on MIDI Note. |
-| Outputs | `pitch`, `gate`, `velocity`, `pressure`, `timbre`, per voice, as on MIDI Note. `pressure` and `timbre` are always 0. |
+| Inputs | None. |
+| Outputs | `pitch`, `gate`, `velocity`, per voice, as on MIDI Note. *Why no pressure or timbre:* the keys on the tile make neither ([rule for ports](p1-modules.md#rules-for-all-modules-here), rule 8). |
 | Parameters | `octave`: whole −4 to 4, default 0, so the keys play C4 to B4 moved by `octave` octaves, from C0 to B8. `velocity`: 0.01 to 1, shown as a percent, default 0.8. `voices`: default 1. `mode`: default Legato. Transient: `key1` to `key12`, whole 0 to 1, default 0, each the hold of one key in pitch order from C ([transient parameters](transient-params.md)). |
 | Panel | The [Keys](panel-widgets.md#keys) widget, 14 × 5, one unit in from each side, first. Under it one row: `octave` as a number and `velocity` as a knob. 14 × 8. `voices` and `mode` are in the inspector. *Why:* the keys and what changes how they play come first; voices and mode are set once per patch, not while playing (module designer, 2026-12-13). |
 
 - **A key's rise is a note-on, its fall a note-off.** The note-on takes the key's pitch under `octave` and `velocity` on that frame, and keeps both until the note ends (rule 3), so turning `octave` while a key is held or latched never bends it. Every press plays at the one `velocity`, 80% unless the player turns it: the widget has no way to play softer or harder per key.
-- **The voices** are handed out as on MIDI Note: `voices`, `mode`, and `level` follow [polyphony](polyphony.md), rules 12 and 18 to 28. *Why the default of one voice in Legato:* as on MIDI Note, a monophonic synth is the most common thing to play first.
+- **The voices** are handed out as on MIDI Note, without Quietest: `voices` and `mode` follow [polyphony](polyphony.md), rules 12 and 18 to 28. *Why the default of one voice in Legato:* as on MIDI Note, a monophonic synth is the most common thing to play first.
 - **A tap is at least 10 ms long.** A press and a release before the same buffer reach the module in order before it ([transient parameters](transient-params.md), rule 4), so the module keeps a latch for each key and a tap is never lost. Its gate then stays high for 10 ms, counted in samples, or until the key's next press. *Why 10 ms:* a gate one sample long is too short for an envelope to rise. *Why not one buffer:* a buffer's length changes with the audio settings, and the output must not (block-size invariance).
 - **Keys are applied in pitch order** when several change before one buffer, so the same presses give the same voices at any block size.
 - **Latched keys** are holds the widget keeps after the pointer or key lets go ([Keys](panel-widgets.md#keys)). The module sees them as held keys, so they follow every rule above. Backspace or Delete in the widget, or Panic, releases them.
@@ -345,6 +346,7 @@ Modules a player plays by hand, or reads to check what a MIDI device sends. XY p
 - [x] Arpeggiator: with nothing on `phase` and the transport stopped, Phase mode plays no step, on the first frame or a `reset`; the clocks while stopped still measure the interval; octaves play the held set pass by pass for Up and Down (`a_stopped_transport_holds_back_phase_steps`, `a_transport_stop_holds_back_clock_steps`, `octaves_play_the_held_set_pass_by_pass`).
 - [x] Strum: `time` reads NaN as its default and +inf as its top (`time_reads_nan_as_the_default_and_infinity_as_the_top`); starts due on one frame keep the order they were queued in (`starts_due_together_keep_the_order_they_were_queued_in`). Note hold: a key past a narrowed cable does not keep the latch (`a_key_past_a_narrowed_cable_does_not_keep_the_latch`).
 - [x] Strum: equal pitches keep input voice order under Up and Down (`equal_pitches_keep_voice_order_both_ways`). Note repeat: a copy steals a voice with a one-sample low (rule 2; `a_copy_steals_with_a_one_sample_low`).
+- [x] Arpeggiator: after a Chord Sequencer with 4 voices, a chord change on a step's frame plays the right note of the new chord; with a step and a key let go on every frame, every step plays; a `reset` drops a step that waits; a step held back by a stopped transport does not play when it starts (`a_step_waits_for_a_chord_that_changes_on_its_frame`, `steps_on_every_frame_do_not_wait_for_ever`, `a_reset_drops_a_step_that_waits`, `a_step_held_back_does_not_wait_for_the_transport`).
 - [x] Sources never allocate with many keys and full lists: a 16-key Arpeggiator over four octaves, 16-note strums, a full Note repeat list, and a full Note hold list (`note_sources_never_allocate_with_full_lists` in `no_alloc.rs`). Each recovers from huge inputs once clean notes follow (`every_note_source_recovers_after_clean_notes` in `extreme.rs`), and a voice past the first drops a huge note once a clean one takes it again (`a_note_source_reusing_a_voice_drops_its_huge_note`).
 - [x] Each module has a reference render, a help page, a module sheet, and its catalogue status (`reference::note_set::note_filter`, `reference::pitch_set::pitch_math`, `reference::note_set::note_variation`, `reference::note_set::note_hold`, `reference::note_set::strum`, `reference::note_set::arpeggiator`, `reference::note_set::note_repeat`; `docs/modules/`; the sheets were drawn and looked at for review).
 

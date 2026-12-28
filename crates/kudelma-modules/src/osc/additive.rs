@@ -107,7 +107,8 @@ pub static ADDITIVE: ModuleDescriptor = ModuleDescriptor {
             default: 0.3,
             unit: "",
             options: ParamOptions::DEFAULT,
-        },
+        }
+        .percent(),
         ParamSpec {
             name: "seed",
             label: "Seed",

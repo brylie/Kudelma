@@ -34,8 +34,6 @@ pub struct ChainPicture {
     pub chip: Option<String>,
     /// The words at the top right: "Take 2", or "16 of 16".
     pub corner: Option<String>,
-    /// The two lines of text an empty face shows instead of notes.
-    pub empty: Option<[String; 2]>,
     /// The keyboard under the chain with the range its notes come from, on a
     /// face that has one.
     pub strip: Option<ChainStrip>,
@@ -247,8 +245,7 @@ pub(crate) fn build(layout: &FaceLayout, picture: &ChainPicture, full: bool, sty
 }
 
 /// Where each of a chain face's words goes: the chip at the top left, the
-/// corner words at the top right, and an empty face's two lines in the
-/// middle.
+/// corner words at the top right, and the names under its keyboard.
 pub fn labels<'a>(layout: &FaceLayout, style: &Style, picture: &'a ChainPicture) -> Vec<(&'a str, Point, Side)> {
     let mut out = Vec::new();
     if picture.strip.is_some() {
@@ -261,13 +258,6 @@ pub fn labels<'a>(layout: &FaceLayout, style: &Style, picture: &'a ChainPicture)
     }
     if let Some(corner) = &picture.corner {
         out.push((corner.as_str(), Point::new(plot.x + plot.width, plot.y), Side::End));
-    }
-    if let Some([first, second]) = &picture.empty {
-        let middle = plot.x + plot.width * 0.5;
-        let row = style.faces.readout_row;
-        let y = plot.y + plot.height * 0.5;
-        out.push((first.as_str(), Point::new(middle, y - row), Side::Centre));
-        out.push((second.as_str(), Point::new(middle, y + row * 0.5), Side::Centre));
     }
     out
 }

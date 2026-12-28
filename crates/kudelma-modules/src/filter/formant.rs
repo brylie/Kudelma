@@ -183,6 +183,7 @@ static FACE: FaceSpec = FaceSpec {
     mode: None,
     draws: FaceDraw::ResponseCurve {
         responses: &["out"],
+        shapes: &[],
         magnitude,
         axis: ResponseAxis::Level(RANGE_DB),
         every_response: false,
@@ -190,6 +191,8 @@ static FACE: FaceSpec = FaceSpec {
         turns: None,
         whole: Some(levels),
         follows_scale: false,
+        motion: None,
+        ring: None,
         stand: None,
         line: Some(spoken_line),
     },

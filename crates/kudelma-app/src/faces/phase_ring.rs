@@ -32,9 +32,6 @@ pub(crate) struct RingInputs {
     /// Euclidean Rhythm's step in Clock mode, counted from 1; 0 before the
     /// first.
     pub step: Option<f32>,
-    /// Whether the phase it makes runs, from Clock to Phase's `running`
-    /// output.
-    pub running: Option<bool>,
     /// True when the phase input has no cable, so it reads the bar phase,
     /// whether or not a reading has come: Phase Ratio counts its meeting
     /// point in bars then.
@@ -98,9 +95,6 @@ pub(crate) fn inputs_now(
             .copied()
     };
     let output = form.output().and_then(own);
-    // The running output is the module's own 0 or 1, not a cable to read
-    // with the gate thresholds, so it is a plain flag like the other lights.
-    let running = form.running().and_then(own).map(|v| v >= 0.5);
     let face = d.panel.widgets.get(widget).and_then(|w| w.face_spec());
     let read = |name: &str| {
         let index = face?.reads.iter().position(|r| *r == name)?;
@@ -126,7 +120,6 @@ pub(crate) fn inputs_now(
         input,
         output,
         step,
-        running,
         from_bar,
         cabled,
         turn,
@@ -522,16 +515,12 @@ pub(crate) fn live_words(form: &RingForm, node: &Node, now: &RingInputs) -> Vec<
         })
     };
     match *form {
-        RingForm::One {
-            words, from_transport, ..
-        } => now
+        RingForm::One { words, .. } => now
             .output
             .map(|v| {
-                let from = if from_transport { ", from the transport" } else { "" };
-                let stopped = (now.running == Some(false)).then(|| "Stopped.".to_string());
-                let phase = format!("{words} {}{from}.", said_phase(wrap(v)));
+                let phase = format!("{words} {}.", said_phase(wrap(v)));
                 let follows = now.cabled.then(|| "Following a cable.".to_string());
-                follows.into_iter().chain(stopped).chain([phase]).collect()
+                follows.into_iter().chain([phase]).collect()
             })
             .unwrap_or_default(),
         RingForm::Two { .. } | RingForm::Ratio { .. } => {
@@ -582,7 +571,7 @@ pub(crate) fn live_words(form: &RingForm, node: &Node, now: &RingInputs) -> Vec<
 }
 
 /// True when the transport drives the ring at `widget` of module `id`:
-/// Clock's ring, a phase input that reads the bar phase
+/// a phase input that reads the bar phase
 /// with no cable, and one cabled from Transport's or Clock's phase,
 /// directly or through a chain of Phase Generator, Phase Ratio, and Phase Shift,
 /// each of which keeps the transport's timing and the wrap that shows it.
@@ -602,9 +591,6 @@ pub(crate) fn is_driven(controller: &Controller, id: ModuleId, form: &RingForm) 
         return false;
     }
     match *form {
-        RingForm::One {
-            from_transport: true, ..
-        } => true,
         // A ring that can follow a phase is driven only through a cable.
         RingForm::One { .. } if !phase_cabled(graph, id, form) => false,
         _ => form
@@ -735,7 +721,6 @@ impl RingSteps {
     /// ring while the transport is stopped, and every ring when beats are
     /// faster than the step, the reading at each 250 ms boundary
     /// (`boundary`). The ring's cycle is judged again at each of its wraps.
-    /// Whether the phase runs is never held: a stop is said at once.
     pub(crate) fn step(
         &mut self,
         key: (u32, usize),
@@ -746,7 +731,6 @@ impl RingSteps {
         now: std::time::Instant,
     ) -> RingInputs {
         let beat_length = self.beat_length;
-        let phase_runs = now_inputs.running;
         let held = self.rings.entry(key).or_insert_with(|| Held {
             shown: now_inputs.clone(),
             // A start that still shows as motion becomes reduced is new to
@@ -786,10 +770,7 @@ impl RingSteps {
                 .map(|at| at.is_some_and(|at| since.is_none_or(|since| at > since)));
             held.shown = taken;
         }
-        RingInputs {
-            running: phase_runs,
-            ..held.shown.clone()
-        }
+        held.shown.clone()
     }
 
     /// Forgets the rings not in `keep`, as when they leave the screen.

@@ -69,6 +69,8 @@ crate::group! {
         hover_ring: (Ring),
         /// A selected tile's or cable's edge.
         selection: (Selection),
+        /// The soft light round the tile the keys are on.
+        focus_glow: (FocusGlow),
         /// The width of a control's outline while MIDI learn has it armed.
         learn_armed_width: Stroke,
         /// The width of the dashed ring round every control MIDI learn can
@@ -101,8 +103,12 @@ crate::group! {
         controls: (Controls),
         /// The clock mark on an input that follows the transport.
         clock_mark: (ClockMark),
+        /// The parts of a Scene list.
+        scene_list: (SceneListStyle),
         /// The zoom edges of what a tile draws, as sizes on screen.
         detail: (Detail),
+        /// How a tile is drawn far out.
+        far: (Far),
         /// The room between a tile's left and right edges and its
         /// header's parts.
         header_pad: Spacing,
@@ -133,6 +139,8 @@ crate::group! {
         cable: (Cable),
         /// The list a select opens over the canvas, in screen pixels.
         select: (SelectPopup),
+        /// The button that joins two modules, in screen pixels.
+        join: (JoinButton),
         /// The field that types a value on a control, in screen pixels.
         typed_field: (TypedField),
         /// The outlines that pick out a modulation line's ends.
@@ -154,24 +162,82 @@ crate::group! {
         border: Rule,
         /// A miniature tile's corners.
         tile_radius: Radius,
-        /// A miniature tile's edge: it separates the tile from the well.
+        /// A miniature tile's edge with increased contrast.
         tile_edge: Rule,
+        /// The thin rim that a miniature tile has always.
+        tile_rim: Rule,
+        /// The colour of that rim.
+        tile_rim_colour: Colour,
+        /// How far a miniature tile's shadow shows under it.
+        tile_drop: Size,
+        /// The colour of that shadow.
+        tile_shadow: Colour,
+        /// The map's largest width.
+        width: Size,
+        /// The map's largest height.
+        height: Size,
+        /// Its largest width on a level whose icons would be hard to tell
+        /// apart.
+        wide_width: Size,
+        /// Its largest height there.
+        wide_height: Size,
+        /// Its largest width on a level whose icons would still be hard to
+        /// tell apart there.
+        widest_width: Size,
+        /// The least side at which icons are easy to tell apart: where they
+        /// would be smaller, the map takes its wide size.
+        icon_clear: Size,
+        /// The largest side of a module's icon on the map.
+        icon: Size,
+        /// The room between an icon and the edge of its square.
+        icon_pad: Size,
+        /// The least room between two squares.
+        icon_gap: Size,
+        /// The least room between a square and the map's edge.
+        pad: Size,
+        /// An icon of a module that the canvas does not show now.
+        icon_away: Colour,
+        /// The least side at which the icons can be told apart: where they
+        /// would be smaller, the map draws none.
+        icon_least: Size,
+        /// The width of an icon's stroke, at every size.
+        icon_stroke: Stroke,
         /// The mark on a module in a feedback loop, on a side.
         loop_mark: Size,
-        /// The frame of the box that shows the canvas's view: a mark, the
-        /// one line the map keeps, since it marks what is seen.
+        /// That mark's corners.
+        loop_radius: Radius,
+        /// The edge of the box that shows the canvas's view.
         view_edge: Stroke,
+        /// The corners of that box, and of the mark of a selected module.
+        view_radius: Radius,
+        /// The ground of that box: a little darker than a miniature tile.
+        view_ground: Colour,
+        /// The side of the tile under the pointer.
+        point_tile: Size,
+        /// The side of its icon.
+        point_icon: Size,
+        /// The width of its icon's stroke.
+        point_stroke: Stroke,
+        /// Its corners.
+        point_radius: Radius,
+        /// Its colour.
+        point_ground: Colour,
         /// A line between two modules.
         line: Size,
-        /// A line that carries stereo.
-        stereo_line: Size,
+        /// A line of the module under the pointer.
+        line_lit: Size,
+        /// How much of its signal's colour a line keeps on the well.
+        line_share: Ratio,
+        /// The same for the darkest signal colour, Phase's purple.
+        line_dark_share: Ratio,
+        /// The same for a line of the module under the pointer.
+        line_lit_share: Ratio,
+        /// The same for every other line then.
+        line_faint_share: Ratio,
         /// A modulation line's dash.
         dash: Size,
         /// A turned-off modulation line's dot.
         off_dash: Size,
-        /// The line height of a miniature tile's name, as a multiple of
-        /// its size.
-        line_height: Ratio,
     }
 }
 
@@ -231,6 +297,17 @@ crate::group! {
     pub struct Selection {
         /// Its width, on a tile and on each side of a cable.
         edge: Stroke,
+    }
+}
+
+crate::group! {
+    /// The glow round the focus ring of a tile, behind every tile
+    /// (visual-system.md, Selection and focus).
+    pub struct FocusGlow {
+        /// How far its edge fades, half of it outside the ring, on screen.
+        blur: Size,
+        /// The share of the focus colour at the ring.
+        strength: Ratio,
     }
 }
 
@@ -308,6 +385,11 @@ crate::group! {
         /// The room in a select list before its text, and the room its text
         /// leaves to the box's far edge for the mark.
         box_text: [Spacing; 2],
+        /// The down mark of a list that says what a step grid's row is for,
+        /// the room before its text, and the room its text leaves to the
+        /// box's far edge for the mark.
+        lane_list_arrow: Size,
+        lane_list_text: [Spacing; 2],
         /// The room before the text of a number as narrow as a knob.
         box_text_narrow: Spacing,
         /// A number's small arrows: how wide, and each stroke's thickness.
@@ -731,6 +813,54 @@ crate::group! {
 }
 
 crate::group! {
+    /// A Scene list (panel-widgets.md, Scene list): the lines of the controls,
+    /// the letters of the scenes under them, and the words under those.
+    pub struct SceneListStyle {
+        /// How high the letters, the words, and the room over them are.
+        rows_height: Size,
+        /// How high the row of words is.
+        words_height: Size,
+        /// How high the line of one control is.
+        line_height: Size,
+        /// How far a line's name and value stand in from the well's sides, and
+        /// its value from its track.
+        pad: Spacing,
+        /// The room of a control's name.
+        name_width: Size,
+        /// The room of a control's value.
+        value_width: Size,
+        /// A letter's width and height.
+        letter: [Size; 2],
+        /// The room between two letters.
+        letter_gap: Spacing,
+        /// The width of Store.
+        store_width: Size,
+        /// How thick a control's track is.
+        track: Stroke,
+        /// The mark of a scene on a track: its width and its height.
+        mark: [Size; 2],
+        /// The room between a mark and its letter.
+        mark_gap: Spacing,
+        /// How far a mark's letter stands over the mark's top, so it does not
+        /// touch the track.
+        mark_rise: Spacing,
+        /// The width of the bar that says how much of the list shows.
+        thumb: Size,
+        /// Across the dot that says where a control is.
+        dot: Size,
+        /// The length of the strokes of "+".
+        plus: Size,
+        /// The width of the dashed ring round the scene that comes, and of
+        /// the strokes of "+".
+        ring: Stroke,
+        /// The room between a letter and that ring.
+        ring_gap: Spacing,
+        /// Across the dot on a letter that says "changed".
+        changed_dot: Size,
+    }
+}
+
+crate::group! {
     /// The sizes on screen below which a tile leaves a part out
     /// (visual-system.md, Level of detail). Each over its size at 100%
     /// is a step's edge as a zoom (`Style::detail_zooms`).
@@ -739,8 +869,9 @@ crate::group! {
         opening: Size,
         /// Port labels at least this on screen: the Full step.
         full: Size,
-        /// Port labels at least this on screen: the Reduced step. Under it,
-        /// the header-and-jacks step.
+        /// Port labels at least this on screen: the Reduced step of a panel
+        /// that is edited, which has the header-and-jacks step under it. A
+        /// patch opens no farther out than this either.
         reduced: Size,
         /// A header's title is drawn as text while it is at least this on
         /// screen, and as a bar below, at every step.
@@ -748,6 +879,39 @@ crate::group! {
         /// A header's icon is drawn while it is at least this across on
         /// screen, at every step.
         icon: Size,
+    }
+}
+
+crate::group! {
+    /// How a tile is drawn far out: its icon and its name, in its own place
+    /// (zoom.md). The two edges are zooms, the same on the way out and in.
+    pub struct Far {
+        /// Under this zoom a tile shows its icon in place of its parts.
+        tiles: Ratio,
+        /// Under this zoom a tile's name is left out too.
+        names: Ratio,
+        /// The least size of a module's name on screen, in a header too.
+        name: Size,
+        /// The least size of a far name that has no room of its own under
+        /// its tile and is too long for the tile.
+        name_least: Size,
+        /// The height of one line of a name.
+        name_line: Size,
+        /// The largest side of the icon.
+        icon: Size,
+        /// The least side of an icon that shares its tile with a name: in a
+        /// tile too low for that, the name stands under the tile.
+        icon_least: Size,
+        /// The width of the icon's stroke at its largest side.
+        icon_stroke: Stroke,
+        /// The room round the icon and the name inside the tile.
+        pad: Spacing,
+        /// The gap between the icon and the name.
+        gap: Spacing,
+        /// The room round a name's words on its own box.
+        box_pad: Spacing,
+        /// The corners of that box.
+        box_radius: Radius,
     }
 }
 
@@ -880,6 +1044,43 @@ crate::group! {
 }
 
 crate::group! {
+    /// The button that joins two modules, and the room the pointer has for
+    /// it, in screen pixels (join.md, In the gap).
+    pub struct JoinButton {
+        /// Its width and height at every zoom.
+        size: [Size; 2],
+        /// Its corners.
+        radius: Radius,
+        /// Its edge.
+        edge: Stroke,
+        /// Its word's size.
+        text: Size,
+        /// Its word's weight.
+        weight: Weight,
+        /// The room between it and the jack above it.
+        clear: Spacing,
+        /// The least width of a gap that the pointer can rest in.
+        gap: Size,
+        /// How far the pointer may drift outside the gap and the button
+        /// before the suggestion goes.
+        reach: Size,
+        /// The least size of a port's name on screen at which a join is
+        /// offered: a player reads what the cables are for.
+        names: Size,
+        /// The room between it and the tile it stands beside.
+        lift: Spacing,
+        /// How far a dragged tile reaches for a neighbour, in world units:
+        /// between the tiles, and up or down between the ports.
+        magnet: [Size; 2],
+        /// How near a neighbour is when its cables show in full, in world
+        /// units.
+        magnet_near: Size,
+        /// How strongly the cables show at the edge of that range.
+        faint: Ratio,
+    }
+}
+
+crate::group! {
     /// The list a select opens over the canvas, in screen pixels.
     pub struct SelectPopup {
         /// One row's height: a pointer target.
@@ -895,6 +1096,13 @@ crate::group! {
         /// The highlighted row's edge, which marks it: its fill is close to
         /// the list's own.
         highlight_edge: Stroke,
+        /// The size of its text.
+        text: Size,
+        /// The room before the column of check marks.
+        lead: Spacing,
+        /// The room between a choice's name and the words beside it, and
+        /// after those words.
+        note_gap: Spacing,
         /// The column before every name that holds the chosen one's check
         /// mark.
         mark_column: Size,

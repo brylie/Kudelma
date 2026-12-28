@@ -50,6 +50,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
         note: Some("The steps are drawn coarser than they sound at high Bits, so you can see them."),
         place: None,
         said: &["jitter", "mix"],
+        copies: None,
         capture: None,
         stack: None,
     }),
@@ -61,8 +62,8 @@ fn at(params: &[f32], index: usize) -> f32 {
 }
 
 /// How many bits the picture draws for `bits`: its own number up to 2, and
-/// from there evenly over each doubling to 5 at the most, so every turn of
-/// the knob moves the picture.
+/// from there evenly over each doubling to 5 at the most, so the steps
+/// shrink over the whole knob.
 fn drawn_bits(bits: f32) -> f32 {
     if bits <= TRUE_BITS {
         return bits;
@@ -76,8 +77,11 @@ fn drawn_bits(bits: f32) -> f32 {
 struct Drawn {
     /// A hold's length, as a share of the plot.
     hold: f32,
-    /// The height of one step.
-    step: f32,
+    /// The heights of one step at the whole numbers of drawn bits below and
+    /// above the knob's.
+    steps: [f32; 2],
+    /// How far the knob is from the first of them to the second, from 0 to 1.
+    turned: f32,
     /// How uneven the holds are, from 0 to 1.
     jitter: f32,
     /// Whether the steps are softened.
@@ -91,9 +95,12 @@ impl Drawn {
         // The rate's place on its knob, which is logarithmic.
         let place = (at(params, Reducer::RATE) / spec.min).ln() / (spec.max / spec.min).ln();
         let holds = HOLDS[0] + (HOLDS[1] - HOLDS[0]) * place.clamp(0.0, 1.0);
+        let bits = drawn_bits(at(params, Reducer::BITS));
+        let whole = bits.floor();
         Self {
             hold: 1.0 / holds,
-            step: step_size(drawn_bits(at(params, Reducer::BITS))),
+            steps: [step_size(whole), step_size(whole + 1.0)],
+            turned: bits - whole,
             jitter: at(params, Reducer::JITTER).clamp(0.0, 1.0),
             smooth: at(params, Reducer::SMOOTH) >= 0.5,
         }
@@ -111,15 +118,30 @@ impl Drawn {
         TOP - 0.5 * self.hold + self.hold * (index as f32 + moved)
     }
 
+    /// The value between `below` and `above`, those at the two whole numbers
+    /// of drawn bits, where the knob stands.
+    fn between(&self, [below, above]: [f32; 2]) -> f32 {
+        below + (above - below) * self.turned
+    }
+
+    /// The height of the last step up to the top.
+    fn step(&self) -> f32 {
+        self.between(self.steps)
+    }
+
     /// The level hold `index` keeps: the sine at the middle of an even hold,
-    /// so the steps stand over the wave, rounded to a whole number of steps
-    /// down from the top, and never under 0. *Why from the top:* a drawn
-    /// step need not go into 1 a whole number of times, and the top level
-    /// then stays at the top while Bits turns. Where it does, as at 1 and 2
-    /// bits, the levels are the module's.
+    /// so the steps stand over the wave, rounded to a whole number of steps,
+    /// and never under 0. Where the drawn bits are not whole, it is on the way
+    /// from its level at the number below to the one at the number above.
+    /// *Why:* rounded afresh for every part of a bit, the levels jump up and
+    /// down while Bits turns. One more bit halves the step, so each level then
+    /// moves half a step at the most, in one direction.
     fn value(&self, index: i32) -> f32 {
         let sine = plain(&[], TOP + self.hold * index as f32);
-        (1.0 - ((1.0 - sine) / self.step).round() * self.step).max(0.0)
+        self.between(
+            self.steps
+                .map(|step| (1.0 - ((1.0 - sine) / step).round() * step).max(0.0)),
+        )
     }
 
     /// The hold that runs at `t` across the cycle.
@@ -151,7 +173,7 @@ fn plain(_: &[f32], t: f32) -> f32 {
     (PI * t).sin()
 }
 
-/// The handle: on the last step up to the top level, one step under it.
+/// The handle: at the last step up to the top level, one step under it.
 /// More bits make the step smaller, so the handle rises.
 fn corner(params: &[f32], _handle: usize) -> [f32; 2] {
     let drawn = Drawn::new(params);
@@ -159,11 +181,11 @@ fn corner(params: &[f32], _handle: usize) -> [f32; 2] {
     // The first hold of the top level, going back from the sine's top.
     let first = (-(HOLDS[1] as i32)..0)
         .rev()
-        .take_while(|&index| drawn.value(index) >= top)
+        .take_while(|&index| drawn.value(index) >= top - 0.5 * drawn.step())
         .last()
         .unwrap_or(0);
     // At 1 bit, Jitter can move that start off the plot.
-    [drawn.start(first).max(0.0), top - drawn.step]
+    [drawn.start(first).max(0.0), top - drawn.step()]
 }
 
 /// The picture starts where the sine does.

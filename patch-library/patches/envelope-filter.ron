@@ -72,7 +72,7 @@ Patch(
         PatchModule(id: 5, kind: "core.struct.subpatch@1", subpatch: Some("envelope filter"), position: Some((700.0, 0.0))),
         PatchModule(id: 6, kind: "core.level.amplifier@1", label: Some("Level"), position: Some((1020.0, 0.0))),
         PatchModule(id: 7, kind: "core.io.audio-out@1", position: Some((1320.0, 0.0))),
-        PatchModule(id: 8, kind: "core.clock.transport@1", position: Some((-320.0, 320.0))),
+        PatchModule(id: 8, kind: "core.clock.transport@1", position: Some((-320.0, 420.0))),
     ],
     cables: [
         PatchCable(from: (1, "pitch"), to: (2, "pitch")),

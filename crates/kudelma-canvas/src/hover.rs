@@ -54,6 +54,12 @@ pub enum HoverTarget {
     /// A step grid's "+" cell: module ID and the grid's widget index
     /// (panel-widgets.md, Step grid, The + cell).
     AddStep(u32, usize),
+    /// The mark that opens a phrase picture's notes: module ID and the
+    /// face's widget index (note-editor.md, Where it opens).
+    NotesMark(u32, usize),
+    /// A module's tile on the patch map, by module ID. Its text is the
+    /// module's name (canvas-accessibility.md, The map).
+    OnMap(u32),
 }
 
 /// The resize grip's hover text (visual-system.md, Module anatomy, the
@@ -63,6 +69,17 @@ pub const GRIP_TEXT: &str = "Drag to resize.";
 /// The "+" cell's hover text, and its name for a screen reader
 /// (panel-widgets.md, Step grid, The + cell).
 pub const ADD_STEP: &str = "Add chord";
+
+/// The name of the mark under a phrase picture, for a screen reader
+/// (note-editor.md, Where it opens).
+pub const EDIT_NOTES: &str = "Edit notes";
+
+/// Its hover text, with the keys that do the same.
+pub(crate) const EDIT_NOTES_TEXT: &str = if cfg!(target_os = "macos") {
+    "Edit notes (Cmd+Return)"
+} else {
+    "Edit notes (Ctrl+Enter)"
+};
 
 /// The resize grip's hover text has no more lines than its one.
 pub(crate) static GRIP_HOVER: crate::scene::HoverText = crate::scene::HoverText {

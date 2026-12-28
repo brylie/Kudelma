@@ -106,6 +106,7 @@ impl Controller {
             mapping.learned = false;
         }
         next.graph.midi_followers.clone_from(&self.graph.midi_followers);
+        next.graph.scenes.clone_from(&self.graph.scenes);
         next.next_id = self.next_id;
         next.next_assignment = self.next_assignment;
         next.midi.keep_mapping_ids(&self.midi);
@@ -329,6 +330,7 @@ impl Controller {
         self.probes.remove_on(id);
         self.voice_watched.remove(&id);
         self.graph.midi_mappings.retain(|_, mapping| mapping.target != id);
+        scenes::forget_module(&mut self.graph, id);
         self.tables.retain(|&(module, _), _| module != id);
         self.readouts.remove(&id);
         if let Some(slot) = node.slot {

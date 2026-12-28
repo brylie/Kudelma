@@ -31,7 +31,8 @@ Applies one chosen function to A, and to B where the function takes two values.
 | Inputs | `a` (signal, default 0), `b` (signal, default **1**) |
 | Output | `out` |
 | Parameters | `function` ("Function"): a choice from the table below, default Power. |
-| Panel | A select list for `function`. |
+| Panel | The face, and under it a select list for `function`. |
+| Face | [The function curve](module-faces.md#the-function-curve): Out for each A at the B it reads now, and a dot where A is. |
 
 | Choice | Output | Uses B |
 |---|---|---|
@@ -129,7 +130,7 @@ Repeats a gate while it is high, or splits one gate into a quick run, a ratchet.
 | Outputs | `trigger`, `gate`, `end` |
 | Parameters | `mode` ("Mode"): While high (default) or Burst. `time_mode` ("Time mode"): Seconds (default), Notes, or Fit. `time` ("Time"): the spacing, 0.001 to 2 s, default 0.125 s, on a logarithmic mapping. `note` ("Note length"): the spacing as one of the Clock's 24 rates ([clock](clock.md)), default 1/16. `count` ("Count"): whole number 1 to 64, default 4. `width` ("Width"): a share of the spacing, saved 0 to 1 and shown as a percent, default 0.5. |
 | Displays | `fired`: a trigger light. |
-| Panel | Select lists for `mode` and `time_mode`; a knob for `time` and one for `note`, of which one shows by `time_mode`, both captioned "Time" (ADR-0030); a number for `count`, shown in Burst mode and in Fit, where the row closes up and it takes the place of the time; a knob for `width`; and the `fired` lamp beside the Trigger jack ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). No face yet: it takes the Event lanes face ([#951](https://github.com/brylie/LoomDSP/issues/951)). |
+| Panel | Select lists for `mode` and `time_mode`; a knob for `time` and one for `note`, of which one shows by `time_mode`, both captioned "Time" (ADR-0030); a number for `count`, shown in Burst mode and in Fit, where the row closes up and it takes the place of the time; a knob for `width`; and the `fired` lamp beside the Trigger jack ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). Above them its [face](module-faces.md#repeaters-repeats): the gate that came in, and its repeats below. |
 
 - **The first repeat fires on the input's rising edge,** with no latency.
 - **Repeat times are kept in `f64` samples.** Each repeat is due at the last repeat's exact time plus the gap after it, and fires on the first frame at or after it, within a tolerance. *Why:* rounding errors never add up, and the frames are the same at every block size.
@@ -213,6 +214,6 @@ Four Euclidean rhythms read from one phase, each with its own steps, hits, rotat
 
 ## Out of scope
 
-- A face for each module. Function's number line face and the Event lanes face ([#951](https://github.com/brylie/LoomDSP/issues/951)) come later.
+- A face for each module. The Event lanes face ([#951](https://github.com/brylie/LoomDSP/issues/951)) comes later.
 - Named states and a table editor for the State Machine: they wait for a table kind of module data.
 - A Shift Register with more than eight outputs.

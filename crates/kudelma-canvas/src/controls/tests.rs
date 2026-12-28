@@ -6,16 +6,7 @@ fn scene() -> Scene {
     scene_with(vec![
         (WidgetViewKind::Knob { steps: 0 }, 0),
         (WidgetViewKind::TOGGLE, 3),
-        (
-            WidgetViewKind::Select {
-                icons: Vec::new(),
-                held: &[],
-                options: vec!["a".into(), "b".into(), "c".into()],
-                app: None,
-                name: crate::NameSide::Above,
-            },
-            6,
-        ),
+        (WidgetViewKind::list(&["a", "b", "c"]), 6),
     ])
 }
 
@@ -50,7 +41,7 @@ fn scene_of(widgets: Vec<(WidgetViewKind, u8)>, inert: bool) -> Scene {
             id: 1,
             title: String::new(),
             hover: crate::scene::HoverText::default(),
-            choice_icon: None,
+            family: None,
             icon: None,
             position: Point::ORIGIN,
             inputs: Vec::new(),
@@ -450,7 +441,7 @@ fn the_peak_line_is_never_below_the_bar() {
             id: 1,
             title: String::new(),
             hover: crate::scene::HoverText::default(),
-            choice_icon: None,
+            family: None,
             icon: None,
             position: Point::ORIGIN,
             inputs: Vec::new(),
@@ -512,7 +503,7 @@ fn stereo_meter_draws_two_tracks() {
             id: 1,
             title: String::new(),
             hover: crate::scene::HoverText::default(),
-            choice_icon: None,
+            family: None,
             icon: None,
             position: Point::ORIGIN,
             size: None,
@@ -1049,13 +1040,7 @@ fn an_arrow_step_on_a_toggle_and_a_choice() {
         |kind: &WidgetViewKind, at: f32, up: bool| arrow_step(kind, ControlPart::Main, at, 0.0, up, false).unwrap().0;
     assert_eq!(step(&WidgetViewKind::TOGGLE, 0.0, true), 1.0);
     assert_eq!(step(&WidgetViewKind::TOGGLE, 1.0, false), 0.0);
-    let select = WidgetViewKind::Select {
-        icons: Vec::new(),
-        held: &[],
-        name: crate::NameSide::Above,
-        app: None,
-        options: vec!["a".into(), "b".into(), "c".into()],
-    };
+    let select = WidgetViewKind::list(&["a", "b", "c"]);
     assert_eq!(step(&select, 1.0, true), 2.0);
     assert_eq!(step(&select, 2.0, true), 2.0);
     assert_eq!(step(&select, 0.0, false), 0.0);
@@ -1548,7 +1533,6 @@ fn a_cut_does_not_move_with_the_zoom() {
         handles: Vec::new(),
         readout_rows: 0,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         bars_below: 0,
         name: "Response curve".into(),
@@ -1609,12 +1593,14 @@ fn a_spoken_line_is_a_live_value() {
     assert_eq!(values.spoken(4), None);
 }
 
-/// A read-only app list draws no down mark, and turning a list read-only
-/// or back moves the control geometry's key, while new choices that keep
-/// its state do not (panel-widgets.md, App list).
+/// An app list with nothing to choose is hidden: nothing of it is drawn, and
+/// its place on the panel stays, so nothing moves when it comes back. That
+/// moves the control geometry's key, while new choices alone do not
+/// (panel-widgets.md, App list).
 #[test]
-fn a_read_only_list_draws_no_down_mark() {
+fn a_list_with_nothing_to_choose_is_hidden() {
     let list = WidgetViewKind::Select {
+        words: Default::default(),
         icons: Vec::new(),
         held: &[],
         name: crate::NameSide::Above,
@@ -1626,24 +1612,23 @@ fn a_read_only_list_draws_no_down_mark() {
     let values = PanelValues::new();
     let build = |scene: &Scene| ControlGeometry::build(scene, &values, crate::Steps::default(), &style);
     let open = build(&scene);
+    let place = scene.module(1).unwrap().widget_bounds(0);
+    assert!(place.is_some());
     let options = ["a".to_owned(), "c".to_owned()];
-    let live = crate::scene::AppList::default();
-    assert!(scene.set_app_list(1, 0, &options, live));
-    assert_eq!(build(&scene).key, open.key, "new choices, same state");
-    let read_only = crate::scene::AppList {
-        inert: Some("Nothing to choose"),
-        ..live
-    };
-    assert!(scene.set_app_list(1, 0, &options, read_only));
-    let closed = build(&scene);
-    assert_ne!(closed.key, open.key);
-    // The box is still drawn; only the mark's shapes are gone.
-    assert!(!closed.shapes.is_empty());
-    assert!(closed.shapes.len() < open.shapes.len());
-    assert!(scene.set_app_list(1, 0, &options, live));
+    let app = crate::scene::AppList::default();
+    assert!(scene.set_app_list(1, 0, &options, app, true));
+    assert_eq!(build(&scene).key, open.key, "new choices, still used");
+    assert!(scene.set_app_list(1, 0, &options, app, false));
+    let hidden = build(&scene);
+    assert_ne!(hidden.key, open.key);
+    assert!(hidden.shapes.len() < open.shapes.len());
+    assert_eq!(scene.module(1).unwrap().widget_bounds(0), None);
+    assert!(!scene.set_app_list(1, 0, &options, app, false), "nothing changed");
+    assert!(scene.set_app_list(1, 0, &options, app, true));
     let again = build(&scene);
-    assert_ne!(again.key, closed.key);
+    assert_ne!(again.key, hidden.key);
     assert_eq!(again.shapes.len(), open.shapes.len());
+    assert_eq!(scene.module(1).unwrap().widget_bounds(0), place, "at its place");
 }
 
 /// A select list on an empty slot, a control with nothing behind it,
@@ -1651,13 +1636,7 @@ fn a_read_only_list_draws_no_down_mark() {
 /// slots).
 #[test]
 fn a_select_on_an_empty_slot_draws_no_down_mark() {
-    let list = || WidgetViewKind::Select {
-        icons: Vec::new(),
-        held: &[],
-        name: crate::NameSide::Above,
-        app: None,
-        options: vec!["a".into(), "b".into()],
-    };
+    let list = || WidgetViewKind::list(&["a", "b"]);
     let style = kudelma_style::DARK;
     let values = PanelValues::new();
     let live = scene_with(vec![(list(), 0)]);
@@ -1996,13 +1975,7 @@ fn a_select_is_one_step_deeper_than_what_it_sits_on() {
     let style = kudelma_style::DARK;
     let values = PanelValues::new();
     let fill_of = |name: NameSide| {
-        let list = WidgetViewKind::Select {
-            icons: Vec::new(),
-            held: &[],
-            name,
-            app: None,
-            options: vec!["ADSR".into(), "AR".into()],
-        };
+        let list = WidgetViewKind::list(&["ADSR", "AR"]).named(name);
         let scene = scene_with(vec![(list, 0)]);
         let geometry = ControlGeometry::build(&scene, &values, crate::Steps::default(), &style);
         geometry.shapes.first().expect("the select's box").fill()

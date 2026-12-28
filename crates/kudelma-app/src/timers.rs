@@ -40,7 +40,7 @@ pub(crate) enum Timer {
     MidiGhosts,
     /// While dropped files are being collected.
     DropsDone,
-    /// While modulation moves a choice whose icon shows in icons view, so
+    /// While modulation moves a choice whose icon shows far out, so
     /// the icon's words follow it.
     ChoiceWords,
 }
@@ -145,6 +145,7 @@ impl Timer {
             | Message::GridRemoveStep { .. }
             | Message::GridSetValue { .. }
             | Message::CrossingMenu { .. }
+            | Message::SceneMenu { .. }
             | Message::HelpExample
             | Message::HelpLink(_)
             | Message::HoldNote
@@ -173,13 +174,14 @@ impl Timer {
             | Message::OpenRecent
             | Message::BarMenu(_)
             | Message::OpenTile(_)
+            | Message::OpenJoin(_)
             | Message::OutlineKey { .. }
             | Message::OutlineRow(_)
             | Message::Pane(_)
             | Message::Larger(_)
             | Message::CloseLarger
             | Message::OpenLarger { .. }
-            | Message::LargerWidget
+            | Message::LargerWidget { .. }
             | Message::LargerLane(_)
             | Message::PaneMenu(_)
             | Message::PanelEdit(_)
@@ -187,7 +189,6 @@ impl Timer {
             | Message::Pasted { .. }
             | Message::PatchInfo(_)
             | Message::Patches(_)
-            | Message::IconMap { .. }
             | Message::Preferences(_)
             | Message::PressedOutside { .. }
             | Message::ProbeMenu(_)
@@ -217,6 +218,7 @@ impl Timer {
             | Message::ToolbarFocus(_)
             | Message::ToolbarMeasured(_)
             | Message::Tuning(_)
+            | Message::Dock(_)
             | Message::Undo
             | Message::Unlink(_)
             | Message::WindowRescaled
@@ -281,7 +283,7 @@ impl Timers {
     ///
     /// The live choices' words are held for a whole period, so theirs counts
     /// from `now`: after a late turn, the next would otherwise change a word
-    /// that has just been set (zoom-to-icons.md, rule 20).
+    /// that has just been set (zoom.md, rule 22).
     pub(crate) fn taken(&mut self, timer: Timer, now: Instant) {
         let period = timer.period(self.frame);
         let due = &mut self.due[timer.index()];
@@ -354,9 +356,10 @@ impl App {
                 crate::scene::LiveScope::of(shown.as_deref()),
                 self.session.face_tempo.now(),
             )
-            // Sound or a slice that moves in a slice face, and tones that
-            // ring in a stems face.
-            || (stream.is_playing() && (self.a_slice_moves() || self.a_stem_moves()));
+            // Sound or a slice that moves in a slice face, tones that ring in
+            // a stems face, a phrase that plays, and gates in a lane face.
+            || (stream.is_playing()
+                && (self.a_slice_moves() || self.a_stem_moves() || self.a_phrase_moves() || self.a_lane_moves()));
         // While audio plays, the audio watcher reports stalled callbacks.
         // Once a device is lost, reconnection is tried by polling four
         // times a second (device-changes.md, Audio device loss).

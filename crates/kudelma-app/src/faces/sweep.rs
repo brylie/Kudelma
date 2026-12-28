@@ -168,6 +168,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, follows:
         handles: ends.to_vec(),
         readouts: super::handle_readouts(d, face, node),
         curves: vec![FaceCurve {
+            hue: None,
             name: String::new(),
             output: 0,
             points: points(draw, draw.path, params),

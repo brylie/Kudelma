@@ -72,4 +72,8 @@ pub struct VoicesDraw {
     pub words: usize,
     /// The voices in those words.
     pub read: fn(&[u32]) -> VoiceCells,
+    /// Whether each cell also names its voice's note (module-faces.md, Note
+    /// names in the voice cells). Such a module follows no voice, so its
+    /// words count the held ones.
+    pub notes: bool,
 }

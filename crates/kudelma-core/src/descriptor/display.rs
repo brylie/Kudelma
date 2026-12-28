@@ -198,7 +198,9 @@ pub enum DisplayKind {
     Gate,
     /// The latest value, as [`Level`](Self::Level), which each voice can
     /// publish too, for a face that shows every voice
-    /// (`docs/design/telemetry.md`, Voice values). A module has at most one.
+    /// (`docs/design/telemetry.md`, Voice values). A module has one, or two
+    /// where a dot needs a place and a height that do not follow from each
+    /// other.
     Voices,
 }
 

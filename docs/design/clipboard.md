@@ -58,6 +58,7 @@ How a user copies modules with their cables and modulation, pastes them into the
 | Incoming assignments (outside source, selected parameter) | Dropped | Kept: the source also moves the copy's parameter |
 | Outgoing assignments (selected source, outside parameter) | Dropped | Dropped |
 | MIDI mappings | Dropped | Dropped |
+| [Lanes](automation-lanes.md#a-controls-lane) of the modules' controls (not built) | Kept | Kept |
 
 *Why duplicate keeps incoming cables:* an output can feed any number of inputs, so the copy can share the original's source without changing the original. A duplicated voice is still played by the same keyboard. *Why it drops outgoing cables:* an input takes one cable. Keeping an outgoing cable would replace the original's cable into that input, and the original would go silent.
 
@@ -66,6 +67,8 @@ How a user copies modules with their cables and modulation, pastes them into the
 *Why assignments follow the same rules as cables:* a source can drive any number of parameters, as an output can feed any number of inputs. An outgoing assignment is dropped because it would add a second, equal modulation to the outside parameter, and its sound would change.
 
 *Why MIDI mappings are dropped:* a hardware control maps to one parameter only ([MIDI learn](midi-learn.md)). A copied mapping would take the control away from the original. A mapping inside a sub-patch tile is part of its definition, and goes with the tile.
+
+*Why lanes are kept:* a copy should sound the same, and two controls can each have a lane. Brylie's decision, 2026-12-27.
 
 *Why port tiles are dropped:* a port belongs to its definition. Pasting one elsewhere would give that sub-patch a port nobody asked for.
 

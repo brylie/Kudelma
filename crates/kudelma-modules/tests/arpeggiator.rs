@@ -2,9 +2,13 @@
 //! Arpeggiator. Every harness test runs at block sizes 1, 77, and 512.
 
 use crate::common::{NoteOutputs, note_outputs, played};
-use kudelma_core::{TransportSettings, input, output, param};
-use kudelma_modules::note::ARPEGGIATOR;
+use kudelma_core::{
+    Chord, ChordEntry, ChordRoot, ChordShape, Lane, NoteName, Pattern, SlotData, TransportSettings, data, input,
+    output, param,
+};
+use kudelma_modules::note::{ARPEGGIATOR, CHORD_SEQUENCER};
 use kudelma_test::{Harness, Render, Signal};
+use std::sync::Arc;
 
 /// The note outputs of the module under test.
 const NOTES: NoteOutputs = note_outputs!(ARPEGGIATOR);
@@ -25,7 +29,10 @@ fn clock() -> Signal {
 }
 
 /// Retrigger, the `mode` that gives each step its own rise.
-const RETRIGGER: f32 = 3.0;
+const RETRIGGER: f32 = 2.0;
+
+/// Legato, which slides from step to step.
+const LEGATO: f32 = 1.0;
 
 /// The Arpeggiator in Clock mode with C, E, and G down from frame 0, given
 /// out of order (G, C, E), in `pattern`, on a running transport. It plays in
@@ -247,7 +254,7 @@ fn legato_at_full_gate_length_ties_the_steps() {
             .input(input!(ARPEGGIATOR, "clock"), clock())
             .check_block_sizes()
     };
-    let legato = tied(2.0);
+    let legato = tied(LEGATO);
     let notes: Vec<(usize, usize)> = played(&legato, 1, NOTES).iter().map(|n| (n.start, n.end)).collect();
     assert_eq!(notes, vec![(100, 800)]);
     let pitches = legato.voice_output(output!(ARPEGGIATOR, "pitch"), 0, 0);
@@ -514,4 +521,138 @@ fn octaves_play_the_held_set_pass_by_pass() {
             .check_block_sizes();
         assert_eq!(melody(&render), expected, "pattern {pattern}");
     }
+}
+
+/// The Chord Sequencer's four voices with voice leading off over `chords`, a
+/// root and a shape each, one every 200 frames: pitch and gate, a signal for
+/// each voice. `hold_shared` is its Hold shared notes.
+fn sequencer(chords: &[(&str, &str)], hold_shared: f32) -> [Vec<Signal>; 2] {
+    let mut steps = vec![None; 64];
+    for (step, (root, shape)) in steps.iter_mut().zip(chords) {
+        *step = Some(ChordEntry::Chord(Chord {
+            root: ChordRoot::Name(NoteName::parse(root).unwrap()),
+            shape: ChordShape::parse(shape).unwrap(),
+            inversion: None,
+            octave_spread: None,
+        }));
+    }
+    let lane = SlotData::Pattern(Arc::new(Pattern::new(vec![Lane::Chords(steps)], Vec::new()).0));
+    let render = Harness::new(&CHORD_SEQUENCER)
+        .frames(chords.len() * 200)
+        .data(data!(CHORD_SEQUENCER, "chords"), lane)
+        .param(param!(CHORD_SEQUENCER, "read"), 1.0)
+        .param(param!(CHORD_SEQUENCER, "voices"), 4.0)
+        .param(param!(CHORD_SEQUENCER, "voice_leading"), 0.0)
+        .param(param!(CHORD_SEQUENCER, "hold_shared"), hold_shared)
+        .input(input!(CHORD_SEQUENCER, "clock"), clock_every(200))
+        .input(input!(CHORD_SEQUENCER, "gate"), Signal::constant(1.0))
+        .render();
+    [output!(CHORD_SEQUENCER, "pitch"), output!(CHORD_SEQUENCER, "gate")].map(|output| {
+        (0..4)
+            .map(|voice| Signal::samples(render.voice_output(output, voice, 0).to_vec()))
+            .collect()
+    })
+}
+
+/// A clock pulse 10 frames long, every `period` frames from frame 0.
+fn clock_every(period: usize) -> Signal {
+    Signal::from_fn(move |f| if f % period < 10 { 1.0 } else { 0.0 })
+}
+
+/// A chord change on the frame of a step takes two frames when the chord is
+/// struck, and when a new note needs a voice that still sounds: the step waits for the whole chord, so
+/// it starts on the lowest note of A minor and then of G 7.
+#[test]
+fn a_step_waits_for_a_chord_that_changes_on_its_frame() {
+    for hold_shared in [0.0, 1.0] {
+        let [pitches, gates] = sequencer(&[("C", "major"), ("A", "minor"), ("G", "7")], hold_shared);
+        let render = Harness::new(&ARPEGGIATOR)
+            .frames(600)
+            .param(param!(ARPEGGIATOR, "read"), 1.0)
+            .transport(TransportSettings::default())
+            .param(param!(ARPEGGIATOR, "mode"), RETRIGGER)
+            .bundle_input(input!(ARPEGGIATOR, "pitch"), pitches)
+            .bundle_input(input!(ARPEGGIATOR, "gate"), gates)
+            .input(input!(ARPEGGIATOR, "clock"), clock_every(50))
+            .check_block_sizes();
+        assert_eq!(
+            melody(&render),
+            // The place in the pattern goes on over a chord change: the fifth
+            // step plays the second note of A minor, the ninth the first of G 7.
+            vec![0, 4, 7, 0, 12, 16, 9, 12, 7, 11, 14, 17]
+        );
+    }
+}
+
+/// A step waits one frame and no more: with a step and a key let go on every
+/// frame, each step plays the key that is down, one frame late.
+#[test]
+fn steps_on_every_frame_do_not_wait_for_ever() {
+    let every = |first: usize| Signal::from_fn(move |f| if f % 2 == first { 1.0 } else { 0.0 });
+    let render = Harness::new(&ARPEGGIATOR)
+        .frames(400)
+        .param(param!(ARPEGGIATOR, "division"), 64.0)
+        .param(param!(ARPEGGIATOR, "gate_length"), 1.0)
+        .bundle_input(input!(ARPEGGIATOR, "pitch"), vec![pitch(0), pitch(7)])
+        .bundle_input(input!(ARPEGGIATOR, "gate"), vec![every(0), every(1)])
+        // Four steps in each frame.
+        .input(
+            input!(ARPEGGIATOR, "phase"),
+            Signal::from_fn(|f| (f % 16) as f32 / 16.0),
+        )
+        .check_block_sizes();
+    let out = render.output(output!(ARPEGGIATOR, "pitch"));
+    for (frame, &played) in out.iter().enumerate().skip(2) {
+        let down = if frame % 2 == 0 { 0 } else { 7 };
+        assert_eq!((played * 120.0).round() as i32, down, "frame {frame}");
+    }
+}
+
+/// A `reset` on the frame a step waits for takes the step back: in Clock
+/// mode the pattern then starts on the next clock.
+#[test]
+fn a_reset_drops_a_step_that_waits() {
+    let render = Harness::new(&ARPEGGIATOR)
+        .frames(400)
+        .param(param!(ARPEGGIATOR, "read"), 1.0)
+        .transport(TransportSettings::default())
+        .bundle_input(input!(ARPEGGIATOR, "pitch"), vec![pitch(0), pitch(7)])
+        .bundle_input(input!(ARPEGGIATOR, "gate"), vec![gate(0, 100), gate(0, 5_000)])
+        .input(input!(ARPEGGIATOR, "clock"), clock())
+        .input(input!(ARPEGGIATOR, "reset"), gate(101, 110))
+        .check_block_sizes();
+    let gate = render.output(output!(ARPEGGIATOR, "gate"));
+    assert!(
+        gate[..300].iter().all(|&g| g == 0.0),
+        "nothing plays before the next clock"
+    );
+    assert_eq!(melody(&render), vec![7]);
+}
+
+/// A clock and a key let go on one frame while the transport is stopped, and
+/// the transport runs from the next frame: the clock was held back, so
+/// nothing plays before a new clock.
+#[test]
+fn a_step_held_back_does_not_wait_for_the_transport() {
+    let stopped = TransportSettings {
+        running: false,
+        ..TransportSettings::default()
+    };
+    let render = Harness::new(&ARPEGGIATOR)
+        .frames(400)
+        .param(param!(ARPEGGIATOR, "read"), 1.0)
+        .transport(TransportSettings::default())
+        .transport_at(20.0 / 48_000.0, stopped)
+        .transport_at(101.0 / 48_000.0, TransportSettings::default())
+        .bundle_input(input!(ARPEGGIATOR, "pitch"), vec![pitch(0), pitch(7)])
+        .bundle_input(input!(ARPEGGIATOR, "gate"), vec![gate(0, 100), gate(0, 5_000)])
+        .input(
+            input!(ARPEGGIATOR, "clock"),
+            Signal::from_fn(|f| if matches!(f, 100..110 | 300..310) { 1.0 } else { 0.0 }),
+        )
+        .check_block_sizes();
+    let gate = render.output(output!(ARPEGGIATOR, "gate"));
+    let first = gate.iter().position(|&g| g > 0.0);
+    assert_eq!(first, Some(300), "the first note plays on the next clock");
+    assert_eq!(melody(&render), vec![7]);
 }

@@ -83,8 +83,6 @@ impl Message {
             Self::Frame(_) => reading(FrameCause::Forced),
             Self::AudioPoll => reading(FrameCause::Audio),
             Self::Autosave | Self::MidiPoll | Self::MidiGhosts => NEWS,
-            // Icons view's map, worked out on another thread.
-            Self::IconMap { .. } => NEWS,
             // The player dropped the files it collects, and opening them
             // may change the patch.
             Self::DropsDone => EDIT,
@@ -119,7 +117,7 @@ impl Message {
             | Self::Larger(_)
             | Self::CloseLarger
             | Self::OpenLarger { .. }
-            | Self::LargerWidget
+            | Self::LargerWidget { .. }
             | Self::LargerLane(_)
             | Self::RowDrag(..)
             | Self::Key(_)
@@ -178,6 +176,7 @@ impl Message {
             | Self::GridRemoveStep { .. }
             | Self::GridSetValue { .. }
             | Self::CrossingMenu { .. }
+            | Self::SceneMenu { .. }
             | Self::ResetCounts(_)
             | Self::CloseHelp
             | Self::HelpExample
@@ -185,6 +184,7 @@ impl Message {
             | Self::CloseTileMenu
             | Self::OpenLevel(_)
             | Self::OpenTile(_)
+            | Self::OpenJoin(_)
             | Self::MakeSubPatch(_)
             | Self::DissolveSubPatch(_)
             | Self::SaveToLibrary(_)
@@ -237,6 +237,7 @@ impl Message {
             | Self::A11y(_)
             | Self::Dialog(_)
             | Self::AudioData(_)
+            | Self::Dock(_)
             | Self::Tuning(_) => EDIT,
         }
     }

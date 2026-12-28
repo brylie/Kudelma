@@ -304,7 +304,7 @@ pub static MARKOV: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "lowest",
             label: "Lowest",
-            description: "The lowest note it plays, in semitones from middle C.",
+            description: "The lowest note it plays, in semitones from middle C. With no scale note from Lowest to the end of Span, it plays nothing.",
             min: -36.0,
             max: 36.0,
             default: 0.0,
@@ -317,7 +317,7 @@ pub static MARKOV: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "span",
             label: "Span",
-            description: "How far above Lowest it may go, in semitones. The scale's notes in this register are the notes it plays, at most 32.",
+            description: "How far above Lowest it may go, in semitones. The scale's notes in this register are the notes it plays, at most 32. With no scale note from Lowest to the end of Span, it plays nothing.",
             min: 1.0,
             max: 48.0,
             default: 24.0,

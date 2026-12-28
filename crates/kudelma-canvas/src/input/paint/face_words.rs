@@ -2,11 +2,63 @@
 //! a ring's ratio, a bar's place, and a key column's names (module-faces.md, The Waveform
 //! face, The bar form, The lamp column).
 
-use super::{CanvasModel, one_line};
+use super::{CanvasInput, CanvasModel, PanelValues, one_line};
 use kudelma_ui::paint::{Align, TextPainter};
 use kudelma_ui_core::{Point, Rect};
 
 impl CanvasModel<'_> {
+    /// The words that move with what a face measures: a circle face's size as
+    /// a number, and "Mono" on a stereo field face's band (module-faces.md,
+    /// The circle face, The stereo field face).
+    pub(super) fn paint_measured_words(
+        &self,
+        (state, values): (&CanvasInput, &PanelValues),
+        face: (u32, usize),
+        (layout, value): (&crate::face::FaceLayout, &crate::face::FaceValue),
+        (label_px, room, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let dim = self.style.surfaces.text_dim;
+        if let crate::face::FacePicture::Circle(names) = &value.picture {
+            let live = state.faces.circle(face).or_else(|| values.circle_live(face.0, face.1));
+            let (text, at) = crate::face::circle::size_words(layout, *names, live);
+            painter.text(&one_line(&text, label_px, room, Align::Left, to_screen(at), dim, clip));
+        }
+        if let crate::face::FacePicture::Field(picture) = &value.picture {
+            let live = state.faces.field(face).or_else(|| values.field_live(face.0, face.1));
+            if let Some((text, at)) = live.and_then(|live| crate::face::field::mono_word(layout, picture, live)) {
+                painter.text(&one_line(text, label_px, room, Align::Left, to_screen(at), dim, clip));
+            }
+        }
+    }
+
+    /// A transfer face's words beside its plot: the first fact in the text
+    /// colour, the rest dim (module-faces.md, G8).
+    pub(super) fn paint_transfer_words(
+        &self,
+        picture: &crate::face::transfer::TransferPicture,
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let room = layout.words.map_or(0.0, |column| column.width) * zoom;
+        let lines = crate::face::transfer::word_lines(layout, picture);
+        for (n, (text, at)) in lines.into_iter().enumerate() {
+            let colour = [self.style.surfaces.text, self.style.surfaces.text_dim][usize::from(n > 0)];
+            painter.text(&one_line(
+                text,
+                label_px,
+                room,
+                Align::Left,
+                to_screen(at),
+                colour,
+                clip,
+            ));
+        }
+    }
+
     /// A waveform face's words, dim, in the row under the picture: where a
     /// slow cycle is now or the module's own readout at the left, and its
     /// voices' notes or its table at the right (module-faces.md, The Waveform face, The row of words).
@@ -70,30 +122,6 @@ impl CanvasModel<'_> {
         for (text, anchor) in labels {
             let (at, dim) = (to_screen(anchor), self.style.surfaces.text_dim);
             painter.text(&one_line(text, label_px, room, Align::Center, at, dim, clip));
-        }
-    }
-
-    /// The names of a time trace's gates, each at the left of its lane in
-    /// `area`, which its trace is drawn in (module-faces.md, Gates alone).
-    pub(super) fn paint_lane_names(
-        &self,
-        names: &[&'static str],
-        area: Rect,
-        (label_px, zoom, clip): (f32, f32, Rect),
-        to_screen: &dyn Fn(Point) -> Point,
-        painter: &mut dyn TextPainter,
-    ) {
-        for (i, name) in names.iter().enumerate() {
-            let (at, lane) = crate::face::time_trace::stacked(area, (i, names.len()), self.style);
-            painter.text(&one_line(
-                name,
-                label_px,
-                (lane.x - at.x) * zoom,
-                Align::Left,
-                to_screen(at),
-                self.style.surfaces.text_dim,
-                clip,
-            ));
         }
     }
 
@@ -183,6 +211,40 @@ impl CanvasModel<'_> {
         }
     }
 
+    /// The names of a phrase picture's highest and lowest note, left of them, or
+    /// why it has no notes, in the middle (module-faces.md, The phrase picture).
+    pub(super) fn paint_phrase_words(
+        &self,
+        picture: &crate::face::phrase::PhrasePicture,
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        for (name, at) in crate::face::phrase::labels(layout, picture) {
+            painter.text(&one_line(
+                name,
+                label_px,
+                self.style.faces.phrase.names * zoom,
+                Align::Left,
+                to_screen(at),
+                self.style.surfaces.text_dim,
+                clip,
+            ));
+        }
+        if let Some((words, middle)) = crate::face::phrase::empty(layout, picture) {
+            painter.text(&one_line(
+                words,
+                label_px,
+                layout.area.width * zoom,
+                Align::Center,
+                to_screen(middle),
+                self.style.surfaces.text_dim,
+                clip,
+            ));
+        }
+    }
+
     /// A phase ring's words: in its middle at the readout's size, and the
     /// rest dim (module-faces.md, The phase ring as built).
     pub(super) fn paint_ring_words(
@@ -238,6 +300,64 @@ impl CanvasModel<'_> {
         ));
     }
 
+    /// A lane face's words: the settings under its rows, and beside the gates
+    /// in the upper row how long the last one was, and which comes next
+    /// (module-faces.md, The lane form).
+    pub(super) fn paint_lane_words(
+        &self,
+        live: &crate::LaneLive,
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let room = layout.plot.width * zoom;
+        let dim = self.style.surfaces.text_dim;
+        // Under the boxes' left edge, where the words over them stand too.
+        let row = layout.readouts.map(|row| Point::new(layout.plot.x, row.center_y()));
+        let words = row.map(|at| (live.words.as_str(), at, self.style.surfaces.text));
+        let words = words.filter(|(text, ..)| !text.is_empty());
+        let upper = crate::face::lane::upper_words(layout, live, self.style);
+        for (text, at, colour) in words
+            .into_iter()
+            .chain(upper.into_iter().map(|(text, at)| (text, at, dim)))
+        {
+            painter.text(&one_line(
+                text,
+                label_px,
+                room,
+                Align::Left,
+                to_screen(at),
+                colour,
+                clip,
+            ));
+        }
+    }
+
+    /// The gap between two clocks, under the lane, where the trace follows
+    /// one (module-faces.md, A clock's gap).
+    pub(super) fn paint_gap_words(
+        &self,
+        gap: &crate::time_trace::Gap,
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let Some(row) = layout.readouts else {
+            return;
+        };
+        painter.text(&one_line(
+            &gap.words(),
+            label_px,
+            layout.plot.width * zoom,
+            Align::Left,
+            to_screen(Point::new(layout.plot.x, row.center_y())),
+            self.style.surfaces.text,
+            clip,
+        ));
+    }
+
     /// A bar face's words: the bar at the left, and the beat at the right
     /// at the badge's size (module-faces.md, The bar form).
     pub(super) fn paint_bar_words(
@@ -250,7 +370,8 @@ impl CanvasModel<'_> {
         painter: &mut dyn TextPainter,
     ) {
         let [(bar, left), (beat, right)] = crate::face::bar::words(layout, picture, live, self.style);
-        let room = layout.plot.width * 0.5 * zoom;
+        // The left words have the whole row where none stand at the right.
+        let room = layout.plot.width * if beat.is_empty() { 1.0 } else { 0.5 } * zoom;
         painter.text(&one_line(
             &bar,
             label_px,
@@ -385,6 +506,17 @@ impl CanvasModel<'_> {
             let align = if centred { Align::Center } else { Align::Left };
             painter.text(&one_line(&number, label_px, room, align, to_screen(at), colour, clip));
         }
+        for (name, at, colour) in crate::face::voices::names(layout, picture, live, self.style) {
+            painter.text(&one_line(
+                &name,
+                label_px,
+                room,
+                Align::Right,
+                to_screen(at),
+                colour,
+                clip,
+            ));
+        }
         if let (Some(live), Some(row)) = (live, layout.readouts) {
             let right = Point::new(layout.plot.x + layout.plot.width, row.center_y());
             painter.text(&one_line(
@@ -396,6 +528,154 @@ impl CanvasModel<'_> {
                 self.style.surfaces.text_dim,
                 clip,
             ));
+        }
+    }
+
+    /// The words under a picture with time across, dim: its two ends at the
+    /// ends of the row, and now under its line (module-faces.md, The shape
+    /// form, Time across).
+    pub(super) fn paint_time_marks(
+        &self,
+        marks: &[(String, f32)],
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let Some(row) = layout.readouts else {
+            return;
+        };
+        for (text, place) in marks {
+            let align = match *place {
+                ..=0.0 => Align::Left,
+                1.0.. => Align::Right,
+                _ => Align::Center,
+            };
+            let x = layout.plot.x + place * layout.plot.width;
+            painter.text(&one_line(
+                text,
+                label_px,
+                row.width * zoom,
+                align,
+                to_screen(Point::new(x, row.center_y())),
+                self.style.surfaces.text_dim,
+                clip,
+            ));
+        }
+    }
+
+    /// A contour's words: how many voices it does not show, in the middle of
+    /// its title band, and the name of the level it falls to, left of that
+    /// level's line (module-faces.md, The contour form).
+    pub(super) fn paint_contour_words(
+        &self,
+        (picture, words): (&crate::face::contour::ContourPicture, Option<String>),
+        layout: &crate::face::FaceLayout,
+        (label_px, room, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let corner = words.map(|words| (words, crate::face::contour::words_place(layout), Align::Center));
+        let named = crate::face::contour::label(layout, picture);
+        let named = named.into_iter().map(|(name, at)| (name.to_string(), at, Align::Right));
+        for (text, at, align) in corner.into_iter().chain(named) {
+            painter.text(&one_line(
+                &text,
+                label_px,
+                room,
+                align,
+                to_screen(at),
+                self.style.surfaces.text_dim,
+                clip,
+            ));
+        }
+    }
+
+    /// The numbers under a copies strip, and "voice 1" at the left where the
+    /// module has more than one (module-faces.md, The copies strip).
+    pub(super) fn paint_copies_words(
+        &self,
+        many: bool,
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let (numbers, left) = crate::face::copies::numbers(layout);
+        let room = layout.plot.width * zoom;
+        let dim = self.style.surfaces.text_dim;
+        for (number, at) in numbers {
+            painter.text(&one_line(
+                &number,
+                label_px,
+                room,
+                Align::Center,
+                to_screen(at),
+                dim,
+                clip,
+            ));
+        }
+        if many {
+            painter.text(&one_line(
+                "voice 1",
+                label_px,
+                room,
+                Align::Left,
+                to_screen(left),
+                dim,
+                clip,
+            ));
+        }
+    }
+
+    /// One line of words at the left of the row under a picture, dim: what a
+    /// function curve reads and gives now. Any other face writes none
+    /// (module-faces.md, The function curve).
+    pub(super) fn paint_row_now(
+        &self,
+        (state, module, widget): (&super::CanvasInput, u32, usize),
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let live = state.faces.function((module, widget));
+        let live = live.or_else(|| self.values?.function_live(module, widget));
+        let (Some(row), Some(live)) = (layout.readouts, live) else {
+            return;
+        };
+        painter.text(&one_line(
+            &live.words,
+            label_px,
+            row.width * zoom,
+            Align::Left,
+            to_screen(Point::new(row.x, row.center_y())),
+            self.style.surfaces.text,
+            clip,
+        ));
+    }
+
+    /// The two words in the row under value bars, at its ends, dim
+    /// (module-faces.md, The value bars).
+    pub(super) fn paint_bar_ends(
+        &self,
+        (state, module, widget): (&super::CanvasInput, u32, usize),
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let live = state.faces.value_bars((module, widget));
+        let Some(live) = live.or_else(|| self.values?.value_bars_live(module, widget)) else {
+            return;
+        };
+        for (text, at, side) in crate::face::value_bars::labels(layout, live) {
+            let (align, colour) = match side {
+                crate::face::taps::Side::End => (Align::Right, self.style.surfaces.text_dim),
+                _ => (Align::Left, self.style.surfaces.text),
+            };
+            let room = layout.area.width * zoom;
+            painter.text(&one_line(text, label_px, room, align, to_screen(at), colour, clip));
         }
     }
 }

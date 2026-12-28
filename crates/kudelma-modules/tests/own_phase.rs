@@ -14,8 +14,10 @@
 use crate::common::slot_data;
 use kudelma_core::shared_names::own_phase::PHASE_MOD;
 use kudelma_core::testing::run_with_context;
-use kudelma_core::{ModuleConfig, ModuleDescriptor, PortDefault, ProcessContext, SignalType};
-use kudelma_modules::sample;
+use kudelma_core::{
+    ModuleConfig, ModuleDescriptor, PortDefault, ProcessContext, SignalType, TransportInfo, TransportSettings,
+};
+use kudelma_modules::{sample, seq};
 
 const RATE: f32 = 48_000.0;
 /// One second, so a module that steps once per cycle of its own phase moves
@@ -52,7 +54,8 @@ fn render(descriptor: &'static ModuleDescriptor, phase_in: usize, cabled: bool) 
 /// such as the Phaser, has a sound to move; another `Value` input reads its
 /// value, and any other input reads zeros, what an own phase feeds, and
 /// what bar phase, beat phase, and the play gate read on the stopped
-/// transport `run` uses.
+/// transport this uses. It runs for the Note Cycle, whose own phase is the
+/// transport's position.
 fn render_with(descriptor: &'static ModuleDescriptor, cables: &[(usize, &[f32])]) -> Vec<f32> {
     let Some(create) = descriptor.role.factory() else {
         unreachable!("filtered to DSP modules")
@@ -82,7 +85,13 @@ fn render_with(descriptor: &'static ModuleDescriptor, cables: &[(usize, &[f32])]
     let mut outputs: Vec<Vec<f32>> = descriptor.outputs.iter().map(|_| vec![0.0; FRAMES]).collect();
     let mut outputs: Vec<&mut [f32]> = outputs.iter_mut().map(Vec::as_mut_slice).collect();
     let data = slot_data(descriptor);
-    let ctx = ProcessContext::new(RATE, FRAMES, &[]).with_data(&data);
+    let settings = TransportSettings {
+        running: descriptor.id == seq::NOTE_CYCLE.id,
+        ..TransportSettings::default()
+    };
+    let ctx = ProcessContext::new(RATE, FRAMES, &[])
+        .with_data(&data)
+        .with_transport(TransportInfo::new(RATE, settings, 0.0));
     run_with_context(module.as_mut(), &ctx, &inputs, &connected, &mut outputs);
     outputs[0].to_vec()
 }

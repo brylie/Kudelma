@@ -6,10 +6,10 @@
 use super::MODULE;
 use kudelma_core::{MidiEvent, ModuleDescriptor, ModuleRole, PortSpec, SignalType, param_index};
 use kudelma_modules::{
-    acoustic::CYMBAL,
+    acoustic::{CYMBAL, DRUM},
     chaos,
     clock::{CLOCK, START_RESET},
-    display, gate,
+    display, env, gate,
     lfo::LFO,
     logic, math, midi, mix,
     note::CHORD_SEQUENCER,
@@ -17,7 +17,7 @@ use kudelma_modules::{
     pitch::SCALE,
     rand::RANDOM,
     sample,
-    seq::LANES,
+    seq::{LANES, NOTE_CYCLE},
     transport::TRANSPORT,
     ui,
 };
@@ -40,6 +40,8 @@ const GATE_RATES: [&str; 3] = ["1/8", "1/8 triplet", "1/16"];
 const MEMORY_RATES: [f32; 2] = [4.0, 2.7];
 /// The Clock rate that triggers a pitch source.
 const PITCH_RATE: &str = "1/8";
+/// The Clock rate that strikes the drum: slow enough that each hit dies away.
+const STRIKE_RATE: &str = "1/4";
 /// How far a pitch source goes to each side of middle C: one octave.
 const PITCH_REACH: f32 = 0.1;
 /// What the first slow source's rate adds to its input's number, in Hz. The
@@ -154,6 +156,29 @@ pub(crate) fn hold(patch: &mut Patch, input: &str, value: f32) {
     bench.join(from, (MODULE, input));
 }
 
+/// Stores `rate` values a second in the module, through its inputs `in` and
+/// `push`: from an LFO that goes `amount` to each side of `offset`, each time
+/// a second LFO starts a wave.
+pub(crate) fn store(patch: &mut Patch, rate: f32, amount: f32, offset: f32) {
+    let next = patch.modules.iter().map(|module| module.id + 1).max();
+    let mut bench = Bench {
+        patch,
+        next: next.unwrap_or(FIRST).max(FIRST),
+        left: 0,
+        right: 0,
+    };
+    // Not a whole number of waves for each value, so the values differ.
+    let slower = (rate * VALUES_A_WAVE).max(LFO.params[param_index!(LFO, "rate")].min);
+    let value = [("rate", slower), ("amount", amount), ("offset", offset), ("start", 0.1)];
+    let value = bench.add(&LFO, Side::Left, &value);
+    let push = bench.add(&LFO, Side::Left, &[("rate", rate)]);
+    bench.join((value, "out"), (MODULE, "in"));
+    bench.join((push, "out"), (MODULE, "push"));
+}
+
+/// How many waves of [`store`]'s LFO pass for each value it gives.
+const VALUES_A_WAVE: f32 = 0.23;
+
 /// Plays a sine of this peak on each side, left then right, into the
 /// module's input `input`: for a sheet only, which plays no sound, so an
 /// audio output's meter can be seen at work.
@@ -253,6 +278,9 @@ fn values(descriptor: &ModuleDescriptor) -> &'static [(&'static str, f32)] {
 /// The Oscillator keeps its own phase, so the pitch source plays it and its
 /// face names the note: a phase cable would leave it no pitch of its own
 /// (module-faces.md, The Waveform face).
+/// The Note Cycle keeps the normal of Play, which is always on: a clock there
+/// would leave it silent half the time, so its picture would show a line over
+/// notes that do not sound.
 /// The Cymbal's Pedal keeps its normal, the knob: a cable there replaces the
 /// knob, so each case's foot would be the cable's, and the cases would show
 /// one picture under different names.
@@ -275,8 +303,8 @@ fn driven(descriptor: &ModuleDescriptor, input: &PortSpec) -> bool {
         input.name != "trigger"
     } else if descriptor.id == START_RESET.id {
         true
-    } else if descriptor.id == CHORD_SEQUENCER.id {
-        !matches!(input.name, "reset" | "velocity")
+    } else if descriptor.id == NOTE_CYCLE.id {
+        !matches!(input.name, "play" | "reset")
     } else {
         input.name != "reset"
     }
@@ -316,6 +344,14 @@ impl Bench<'_> {
             SignalType::Audio if [display::SCOPE.id, display::XY.id].contains(&descriptor.id) => {
                 let octave = FIRST_OCTAVE + number - 1.0;
                 (self.add(&osc::OSCILLATOR, Side::Left, &[("octave", octave)]), "out")
+            }
+            // Its picture is of a level that rises and falls, and a noise
+            // holds one level: a struck drum.
+            SignalType::Audio if descriptor.id == env::ENVELOPE_FOLLOWER.id => {
+                let clock = self.clock(STRIKE_RATE);
+                let drum = self.add(&DRUM, Side::Left, &[]);
+                self.join((clock, "gate"), (drum, "gate"));
+                (drum, "out")
             }
             SignalType::Audio => (self.add(&osc::NOISE, Side::Left, &[("seed", number)]), "out"),
             // A Clock follows the Transport, so it cannot time its reset.

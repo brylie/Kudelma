@@ -59,9 +59,9 @@ pub(crate) fn canvas_access(level: Option<&str>, empty: bool) -> Access {
 /// the patch map. In the Panel pane: its panel's widgets. `view` places it
 /// in the window; `typed` is its open value field and `list` its open
 /// choice list, if one is open. `ids` names each widget and port
-/// (`App::a11y_canvas_ids`). In icons view, `icons` is the map shown: each
-/// tile's node is its icon, with no ports or widgets inside, since none is
-/// drawn, and the small map is hidden (zoom-to-icons.md, rules 18 to 24).
+/// (`App::a11y_canvas_ids`). Far out each tile is one item, named by its
+/// entry in `far`, with no ports or widgets inside, since none is drawn
+/// (zoom.md, rules 19 and 22).
 #[expect(
     clippy::too_many_arguments,
     reason = "reads each part of the canvas a screen reader is told about"
@@ -70,7 +70,7 @@ pub(crate) fn canvas_nodes(
     shown: View,
     snapshot: &UiSnapshot,
     view: &CanvasView,
-    icons: Option<&kudelma_canvas::IconMap>,
+    far: &kudelma_canvas::FarTiles,
     typed: Option<&CanvasTyped>,
     list: Option<&CanvasList>,
     ids: &WidgetIds,
@@ -99,20 +99,12 @@ pub(crate) fn canvas_nodes(
         }
         return;
     }
-    let icons = icons.filter(|_| view.icons.is_some());
     for tile in snapshot.tiles.iter().filter(|tile| !covered(tile.id)) {
-        let icon = icons.map(|map| map.icon(tile.id).and_then(|icon| view.icon_to_window(icon.square)));
-        let tile_rect = match icon {
-            Some(Some(icon)) => icon,
-            // A tile with no icon is not drawn in icons view.
-            Some(None) => continue,
-            None => window(tile.bounds),
-        };
         // The family word is in the name, since the header's icon is
         // decorative: "Multimode Filter, Filters and effects" (visual-system.md, Family
         // icons).
-        let icon = icons.and_then(|map| map.icon(tile.id));
-        let title = icon.map_or_else(|| tile.title.clone(), |icon| icon.with_choice(&tile.title));
+        let shown = far.tiles.get(&tile.id).filter(|_| view.far);
+        let title = shown.map_or_else(|| tile.title.clone(), |shown| shown.with_choice(&tile.title));
         let name = tile.family.map_or(title.clone(), |family| format!("{title}, {family}"));
         let mut node = Access::new(Role::Group, name)
             // Click selects the tile's module, so the inspector follows.
@@ -144,8 +136,8 @@ pub(crate) fn canvas_nodes(
         }
         // Focus on a tile changes nothing (section 7, rule 9), but the
         // tile offers it, so a screen reader can put its cursor there.
-        add(nodes, &tile_id(tile.id), node, tile_rect).focusable();
-        if icons.is_some() {
+        add(nodes, &tile_id(tile.id), node, window(tile.bounds)).focusable();
+        if view.far {
             continue;
         }
         // A screen reader meets a tile's parts in the anatomy's order: the
@@ -171,11 +163,18 @@ pub(crate) fn canvas_nodes(
         }
         panel_nodes(tile, true, typed, list, ids, &window, nodes);
     }
-    if let Some(map) = ids.map.filter(|_| icons.is_none()) {
+    if let Some(map) = ids.map {
         let image = Access::new(Role::Image, "Patch map")
             .description("Overview of this level. Open Outline for a text description.");
         add(nodes, &canvas_id().with("patch-map"), image, map);
     }
+}
+
+/// Adds the button that joins two modules, at `place` in the window, with
+/// a name that says which cables it makes (join.md, Words).
+pub(crate) fn join_node(name: String, place: Rect, nodes: &mut CustomNodes) {
+    let button = Access::new(Role::Button, name).action(Action::Click);
+    add(nodes, &crate::join::join_id(), button, place);
 }
 
 /// Adds the nodes of a tile's panel: its widgets, the pieces of a widget
@@ -242,25 +241,6 @@ fn panel_nodes(
             designed.hold(index, built);
             continue;
         }
-        // An app list with nothing to choose keeps its place in Tab order,
-        // so it is read-only, not turned off: a reader reaches it and hears
-        // why as its value (panel-widgets.md, App list).
-        if let Some(Detail {
-            kind:
-                WidgetViewKind::Select {
-                    app: Some(kudelma_canvas::AppList { inert: Some(why), .. }),
-                    ..
-                },
-            ..
-        }) = detail
-        {
-            let built = add(nodes, widget_id, read_only_list(widget, detail, why), bounds);
-            if !ids.is_live(widget_id) {
-                built.focusable();
-            }
-            designed.hold(index, built);
-            continue;
-        }
         // A control can take keyboard focus, and so can each of its
         // pieces, which focus the control.
         let control = !ids.is_live(widget_id);
@@ -300,6 +280,14 @@ fn panel_nodes(
                 window,
                 nodes,
             );
+            continue;
+        }
+        if scenes::add(
+            nodes,
+            (widget_id, detail, widget.bounds),
+            (control, menu, typed),
+            window,
+        ) {
             continue;
         }
         if crossings::add(
@@ -590,23 +578,6 @@ fn slider(name: impl Into<String>, kind: &WidgetViewKind, spec: Option<&ParamSpe
         .action(Action::SetValue)
 }
 
-/// The node of an app list with nothing to choose: a combo box that is
-/// read-only, named as it is while in use, whose value is its box's text
-/// ("Not used") and whose description is why ("A rest has no shape"). It
-/// offers nothing to open or step, so it reports no expanded state, and
-/// stays a focus stop, as a turned-off node would not.
-fn read_only_list(widget: &Widget, detail: Option<&Detail>, why: &str) -> Access {
-    let name = detail.map_or(widget.label.as_str(), |detail| detail.name.as_str());
-    let states = States {
-        read_only: true,
-        ..States::default()
-    };
-    Access::new(Role::ComboBox, name)
-        .states(states)
-        .value(Value::Text(widget.text.clone()))
-        .description(why)
-}
-
 /// The node of a control with nothing behind it: the role its kind gives a
 /// live control, so the role does not change under the focus when the
 /// slot fills, turned off, with the reason as its description.
@@ -664,7 +635,10 @@ pub(crate) fn control_role(kind: &WidgetViewKind) -> Role {
         // change (panel-widgets.md, Two-way box).
         WidgetViewKind::TwoWay { .. } => Role::Button,
         // A crossing grid groups its rows (panel-widgets.md, Crossing grid).
-        WidgetViewKind::XyPad { .. } | WidgetViewKind::Range { .. } | WidgetViewKind::Crossings(_) => Role::Group,
+        WidgetViewKind::XyPad { .. }
+        | WidgetViewKind::Range { .. }
+        | WidgetViewKind::Crossings(_)
+        | WidgetViewKind::Scenes => Role::Group,
         WidgetViewKind::Keys | WidgetViewKind::Cases => Role::Toolbar,
         _ => Role::Image,
     }
@@ -741,6 +715,7 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
             return Access::new(Role::Group, detail.name.clone()).description(text);
         }
         WidgetViewKind::Cases => return cases::toolbar(widget, detail),
+        WidgetViewKind::Scenes => return scenes::group(detail),
         // A toolbar of toggle buttons, one per key, inside; it says how
         // many keys are held (panel-widgets.md, Keys).
         WidgetViewKind::Keys => {
@@ -789,6 +764,10 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
             Access::new(role, detail.name.clone())
         }
         WidgetViewKind::Meter { .. } => meter::panel(widget, detail, &mut description),
+        WidgetViewKind::PartsMeter { .. } => {
+            description = Some(widget.text.clone());
+            Access::new(Role::Meter, detail.name.clone())
+        }
         WidgetViewKind::PortMeter { .. } => meter::port_row(widget, detail, &mut description),
         WidgetViewKind::Readout { .. } => return Access::label(readout::words(widget, &detail.name)),
         // A ring is a picture of its cycle, whose value says the step out
@@ -1420,8 +1399,9 @@ fn piece_access(widget: &Widget, detail: &Detail, piece: Piece) -> Access {
         | Piece::Bar
         | Piece::CurvePoint { .. }
         | Piece::CurveSegment(_)
-        | Piece::AddStep
-        | Piece::Expand => Access::label(detail.name.clone()),
+        | Piece::AddStep => Access::label(detail.name.clone()),
+        // A phrase picture's mark. A curve's and a grid's add their own.
+        Piece::Expand => Access::new(Role::Button, kudelma_canvas::EDIT_NOTES.to_owned()).action(Action::Click),
         Piece::Key(place) if matches!(detail.kind, WidgetViewKind::Cases) => cases::square(widget, place),
         // A key is a toggle button with a pressed state. A click latches
         // it, as Enter does, because a click cannot hold
@@ -1461,8 +1441,11 @@ fn piece_bounds(widget: &Widget, detail: &Detail, piece: Piece, rect: WorldRect)
         | Piece::CurvePoint { .. }
         | Piece::CurveSegment(_)
         | Piece::Crossing { .. }
-        | Piece::AddStep
-        | Piece::Expand => None,
+        | Piece::AddStep => None,
+        Piece::Expand => match &detail.kind {
+            WidgetViewKind::Face(face) => face.notes_mark_target(core, crate::canvas::canvas_style()),
+            _ => None,
+        },
         Piece::Key(place) if matches!(detail.kind, WidgetViewKind::Cases) => {
             Some(kudelma_canvas::case_square(core, place, crate::canvas::canvas_style()))
         }
@@ -1501,6 +1484,7 @@ mod curve;
 mod level;
 mod meter;
 mod readout;
+mod scenes;
 mod select;
 
 #[cfg(test)]
@@ -1522,10 +1506,19 @@ impl crate::App {
         let view = CanvasView {
             bounds: Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
             camera: kudelma_canvas::Camera::default(),
-            icons: None,
+            far: false,
         };
         let mut parts = CustomNodes::default();
-        canvas_nodes(View::Canvas, snapshot, &view, None, None, None, ids, &mut parts);
+        canvas_nodes(
+            View::Canvas,
+            snapshot,
+            &view,
+            &self.session.far.tiles,
+            None,
+            None,
+            ids,
+            &mut parts,
+        );
         let (nodes, _) = parts.kit_nodes(&canvas_id(), table, 1.0);
         accesskit::TreeUpdate {
             nodes,

@@ -3,7 +3,14 @@
 use crate::osc;
 use kudelma_core::{ParamKey, param};
 /// The osc set's part of [`super::INSPECTOR_ONLY`].
-pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[param!(osc::NOISE, "seed"), param!(osc::ADDITIVE, "seed")];
+pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[
+    param!(osc::NOISE, "seed"),
+    param!(osc::ADDITIVE, "seed"),
+    param!(osc::OSCILLATOR, "seed"),
+];
+
+/// The osc set's part of [`super::MULTIPLES`].
+pub(super) const MULTIPLES: &[ParamKey] = &[param!(osc::OSCILLATOR, "drift_speed")];
 
 /// The osc set's part of [`super::NON_KNOB`].
 pub(super) const NON_KNOB: &[ParamKey] = &[
@@ -19,4 +26,5 @@ pub(super) const NON_KNOB: &[ParamKey] = &[
 pub(super) const STREAMS: &[&crate::rand::Streams] = &[
     &osc::NOISE_STREAMS,
     &osc::additive::STREAMS,
+    &osc::copies::STREAMS,
 ];

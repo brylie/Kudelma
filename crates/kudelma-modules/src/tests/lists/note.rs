@@ -22,6 +22,7 @@ pub(super) const NON_KNOB: &[ParamKey] = &[
     param!(note::CHORD_SEQUENCER, "mode"),
     // A switch (p2-modules.md, Chord Sequencer, Panel).
     param!(note::CHORD_SEQUENCER, "voice_leading"),
+    param!(note::CHORD_SEQUENCER, "hold_shared"),
     param!(note::STRUM, "direction"),
     param!(note::STRUM, "mode"),
     param!(note::HOLD, "length_mode"),

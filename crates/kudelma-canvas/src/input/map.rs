@@ -1,7 +1,15 @@
 //! The overview's projection and pointer handling.
 
 use super::*;
-use kudelma_ui::paint::{Align, Quad, Segment, TextPainter, TextRun, TextStyle, Vertical, Weight};
+use bend::Bend;
+use kudelma_ui::paint::{IconRun, Quad, Segment, TextPainter, VectorIcon};
+use std::sync::Arc;
+
+mod bend;
+mod draw;
+
+pub use bend::MapPlaces;
+pub(super) use draw::Artwork;
 
 /// What a line on the patch map stands for, which picks its colour from
 /// the style: a cable, in its signal's colour, or a modulation assignment,
@@ -37,18 +45,9 @@ pub struct MapLine {
     pub to: u32,
     /// What the line is, and so its colour and its dash.
     pub kind: MapLineKind,
-    /// True when any cable it stands for carries stereo, which draws it
-    /// thicker.
-    pub stereo: bool,
 }
 
 impl MapLine {
-    /// Its thickness in logical pixels, from the style.
-    pub fn width(&self, style: &Style) -> f32 {
-        let map = &style.canvas.map;
-        if self.stereo { map.stereo_line } else { map.line }
-    }
-
     /// Its repeating mark length in logical pixels, or zero for a solid
     /// line, from the style.
     pub fn dash(&self, style: &Style) -> f32 {
@@ -67,6 +66,14 @@ pub struct MapGraph {
     pub lines: Vec<MapLine>,
     /// Tiles in compiled feedback loops.
     pub loops: BTreeSet<u32>,
+    /// Each tile's module's own icon, the one a far tile shows. A tile with
+    /// none, such as an empty slot, is not here.
+    pub icons: std::collections::BTreeMap<u32, kudelma_style::Icon>,
+    /// How many times an icon was swapped for another choice's, so the
+    /// artwork follows it.
+    pub swaps: u64,
+    /// Where the map places the tiles.
+    pub places: MapPlaces,
 }
 
 /// How the overview is drawn and when it shows.
@@ -78,29 +85,13 @@ pub struct MapView<'a> {
     pub generation: u64,
     /// True to hide the map when the whole level is in view.
     pub auto: bool,
-    /// Readable label size from the app's text tokens.
-    pub text_size: f32,
 }
 
-/// A world-to-overview projection.
-#[derive(Debug, Clone, Copy)]
+/// The map in the window: its area, and where it places the level.
+#[derive(Debug, Clone)]
 struct Projection {
     area: Rect,
-    origin: Point,
-    scale: f32,
-}
-
-/// Static map drawings, rebuilt for geometry, line styles, or a new map size.
-#[derive(Debug)]
-pub(super) struct Artwork {
-    generation: (u64, u64, u64),
-    area: Rect,
-    /// The fingerprint of the style it was drawn with.
-    style_key: u64,
-    style: TextStyle,
-    segments: Vec<Segment>,
-    boxes: Vec<Quad>,
-    labels: Vec<(Rect, String)>,
+    bend: Arc<Bend>,
 }
 
 impl MapView<'_> {
@@ -117,47 +108,127 @@ impl MapView<'_> {
         {
             return None;
         }
-        let size = Size::new(200.0_f32.min(canvas.width * 0.25), 150.0_f32.min(canvas.height * 0.25));
-        (size.width > 8.0 && size.height > 8.0).then(|| {
-            Rect::new(
-                Point::new(
-                    canvas.x + canvas.width - size.width - 6.0,
-                    canvas.y + canvas.height - size.height - 6.0,
-                ),
-                size,
-            )
-        })
+        let size = self.graph.places.get(scene, canvas.size()).size;
+        let place = Rect::new(
+            Point::new(
+                canvas.x + canvas.width - size.width - 6.0,
+                canvas.y + canvas.height - size.height - 6.0,
+            ),
+            size,
+        );
+        (place.width > 8.0 && place.height > 8.0).then_some(place)
     }
 
-    /// Fits the patch into its miniature area, keeping its aspect ratio.
+    /// The map of the patch in its area.
     fn project(self, scene: &Scene, camera: Camera, canvas: Rect) -> Option<Projection> {
         let area = self.bounds(scene, camera, canvas)?;
-        let world = scene.bounds().unwrap_or_else(|| camera.visible(canvas.size()));
-        let scale = ((area.width - 8.0) / world.width.max(1.0)).min((area.height - 8.0) / world.height.max(1.0));
-        let origin = area.center() - (world.center() - Point::ORIGIN) * scale;
-        Some(Projection { area, origin, scale })
+        let bend = if scene.modules().is_empty() {
+            Arc::new(Bend::plain(&[(0, camera.visible(canvas.size()))], area.size()))
+        } else {
+            self.graph.places.get(scene, canvas.size())
+        };
+        Some(Projection { area, bend })
     }
 }
 
 impl Projection {
+    /// True for the same map in the same area.
+    fn same(&self, other: &Self) -> bool {
+        self.area == other.area && Arc::ptr_eq(&self.bend, &other.bend)
+    }
+
+    /// The map's corner in the window.
+    fn corner(&self) -> Vector {
+        self.area.position() - Point::ORIGIN
+    }
+
     /// Projects a world point into the overview.
-    fn point(self, point: Point) -> Point {
-        self.origin + (point - Point::ORIGIN) * self.scale
+    fn point(&self, point: Point) -> Point {
+        self.bend.map(point) + self.corner()
     }
 
     /// Converts an overview point to the world it represents.
-    fn world(self, point: Point) -> Point {
-        Point::ORIGIN + (point - self.origin) * self.scale.recip()
+    fn world(&self, point: Point) -> Point {
+        self.bend.world(point - self.corner())
+    }
+
+    /// How far the canvas under the map's point `from` travels when that
+    /// moves by `delta`. An axis with no move is exactly 0, so a drag straight
+    /// down never moves the view across.
+    fn travel(&self, from: Point, delta: Vector) -> Vector {
+        let by = self.world(from + delta) - self.world(from);
+        Vector::new(
+            if delta.x == 0.0 { 0.0 } else { by.x },
+            if delta.y == 0.0 { 0.0 } else { by.y },
+        )
     }
 
     /// Projects a world rectangle into the overview.
-    fn rect(self, rect: Rect) -> Rect {
-        Rect::new(self.point(rect.position()), rect.size() * self.scale)
+    fn rect(&self, rect: Rect) -> Rect {
+        let (from, to) = (
+            self.point(rect.position()),
+            self.point(rect.position() + Vector::new(rect.width, rect.height)),
+        );
+        Rect::new(from, Size::new(to.x - from.x, to.y - from.y))
+    }
+
+    /// The middle of `tile`'s icon.
+    fn place(&self, tile: &crate::ModuleView) -> Point {
+        match self.bend.place(tile.id) {
+            Some(place) => place + self.corner(),
+            None => self.point(tile.bounds().center()),
+        }
+    }
+
+    /// Where the map draws `tile`: its icon's square, or its own shape made
+    /// small on a map with no icons.
+    fn mark(&self, tile: &crate::ModuleView) -> Rect {
+        match self.bend.side {
+            Some(side) => {
+                let side = side + 2.0 * DARK.canvas.map.icon_pad;
+                Rect::new(
+                    self.place(tile) - Vector::new(side / 2.0, side / 2.0),
+                    Size::new(side, side),
+                )
+            }
+            None => self.rect(tile.bounds()),
+        }
+    }
+
+    /// Where the tile under the pointer is drawn, larger, when its own
+    /// middle is `middle`: around it, and a little further in at the map's
+    /// edge, so all of it is on the map (rule 46).
+    fn pointed(&self, middle: Point) -> Rect {
+        let tokens = &DARK.canvas.map;
+        let half = tokens.point_tile / 2.0;
+        let edge = half + tokens.view_edge;
+        let hold = |at: f32, from: f32, length: f32| at.min(from + length - edge).max(from + edge);
+        let middle = Point::new(
+            hold(middle.x, self.area.x, self.area.width),
+            hold(middle.y, self.area.y, self.area.height),
+        );
+        Rect::new(
+            middle - Vector::new(half, half),
+            Size::new(tokens.point_tile, tokens.point_tile),
+        )
+    }
+
+    /// The part of the level that `visible` shows, kept inside the map, so
+    /// all its edges can be seen.
+    fn window(&self, visible: Rect) -> Rect {
+        let (rect, room) = (self.rect(visible), self.area.expand(-1.0));
+        let hold = |at: f32, from: f32, length: f32| at.clamp(from, from + length);
+        let from = Point::new(hold(rect.x, room.x, room.width), hold(rect.y, room.y, room.height));
+        let to = Point::new(
+            hold(rect.x + rect.width, room.x, room.width),
+            hold(rect.y + rect.height, room.y, room.height),
+        );
+        Rect::new(from, Size::new(to.x - from.x, to.y - from.y))
     }
 }
 
 /// A press on the map. A click activates on release, a viewport drag pans.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub(super) struct MapPress {
     at: Point,
     camera: Camera,
@@ -167,6 +238,30 @@ pub(super) struct MapPress {
 }
 
 impl CanvasModel<'_> {
+    /// The pointer is on `module`'s tile on the map, or on none.
+    fn point_on_map(&self, state: &mut CanvasInput, module: Option<u32>, out: &mut Reaction) {
+        if state.map_hover != module {
+            state.map_hover = module;
+            out.redraw();
+        }
+    }
+
+    /// Lets go of the module under the pointer once the map, or its tile on
+    /// the map, is gone, so its name goes with it.
+    pub(super) fn leave_gone_map_tile(&self, state: &mut CanvasInput, canvas: Rect, out: &mut Reaction) {
+        let gone = |module| self.map_tile(state, module, canvas).is_none();
+        if state.map_hover.is_some_and(gone) {
+            self.point_on_map(state, None, out);
+        }
+    }
+
+    /// The tile of `module` under the pointer, as the map draws it in a
+    /// window whose canvas is at `canvas`.
+    pub(super) fn map_tile(&self, state: &CanvasInput, module: u32, canvas: Rect) -> Option<Rect> {
+        let project = self.map?.project(self.scene, state.camera, canvas)?;
+        Some(project.pointed(project.mark(self.scene.module(module)?).center()))
+    }
+
     /// Offers pointer events to the map before any tile or cable.
     pub(super) fn map_event(
         &self,
@@ -182,21 +277,28 @@ impl CanvasModel<'_> {
         let Event::Pointer(event) = event else {
             return false;
         };
-        if let Some(mut press) = state.map_press {
+        if let Some(mut press) = state.map_press.take() {
+            self.point_on_map(state, None, out);
             if matches!(event, PointerEvent::Moved)
                 && let Some(point) = pointer
             {
                 let delta = point - press.at;
                 press.dragging |= delta.x.abs().max(delta.y.abs()) >= 3.0;
                 if press.dragging && press.proj.rect(press.camera.visible(bounds.size())).contains(press.at) {
-                    state.camera.origin = press.camera.origin + delta * press.proj.scale.recip();
+                    // The view goes as far on the canvas as the point that
+                    // was taken, so the rectangle stays under the pointer,
+                    // wherever in it the press was.
+                    let by = press.proj.travel(press.at, delta);
+                    state
+                        .camera
+                        .centre(press.camera.visible(bounds.size()).center() + by, bounds.size());
                     self.emit(out, CanvasEvent::Camera(state.camera));
                     out.redraw();
                 }
-                state.map_press = Some(press);
             }
-            if matches!(event, PointerEvent::Released(PointerButton::Left)) {
-                state.map_press = None;
+            if !matches!(event, PointerEvent::Released(PointerButton::Left)) {
+                state.map_press = Some(press);
+            } else {
                 if !press.dragging && pointer.is_some_and(|point| press.proj.area.contains(point)) {
                     let world = press
                         .tile
@@ -214,13 +316,40 @@ impl CanvasModel<'_> {
             out.take();
             return true;
         }
-        let Some(point) = pointer else { return false };
-        let Some(project) = self.map.and_then(|map| map.project(self.scene, state.camera, bounds)) else {
+        let on = pointer.and_then(|point| {
+            let project = self.map?.project(self.scene, state.camera, bounds)?;
+            (project.area.contains(point) && matches!(state.interaction, Interaction::Idle)).then_some((point, project))
+        });
+        let Some((point, project)) = on else {
+            // On the way to its name the module stays pointed at, as every
+            // target of hover text does.
+            if state.map_hover.is_some() && !self.keeps_hover_text(state, pointer, bounds) {
+                self.point_on_map(state, None, out);
+            }
             return false;
         };
-        if !project.area.contains(point) || !matches!(state.interaction, Interaction::Idle) {
-            return false;
+        // While its name shows, a module keeps the pointer on its large
+        // tile, on its name, and between them, as every target of hover
+        // text does. A press on the name finds what is under it.
+        let kept = state
+            .map_hover
+            .filter(|_| self.keeps_hover_text(state, pointer, bounds));
+        if kept.is_some() && matches!(event, PointerEvent::Moved) {
+            out.take();
+            return true;
         }
+        // The large tile is drawn at once, before the name, so a press on
+        // its border is on its module from the start.
+        let large = state.map_hover.filter(|&id| {
+            self.map_tile(state, id, bounds)
+                .is_some_and(|rect| rect.contains(point))
+        });
+        let tile = large.or_else(|| {
+            (self.scene.modules().iter().rev())
+                .find(|tile| project.mark(tile).contains(point))
+                .map(|tile| tile.id)
+        });
+        self.point_on_map(state, tile.filter(|_| project.bend.side.is_some()), out);
         let was_hovering = state.hover.take().is_some();
         state.cursor = None;
         if was_hovering {
@@ -228,14 +357,6 @@ impl CanvasModel<'_> {
         }
         match event {
             PointerEvent::Pressed(PointerButton::Left) => {
-                let world = project.world(point);
-                let tile = self
-                    .scene
-                    .modules()
-                    .iter()
-                    .rev()
-                    .find(|tile| tile.bounds().contains(world))
-                    .map(|tile| tile.id);
                 state.map_press = Some(MapPress {
                     at: point,
                     camera: state.camera,
@@ -259,176 +380,6 @@ impl CanvasModel<'_> {
         }
         out.take();
         true
-    }
-
-    /// Paints the overview before foreground canvas editors and hints.
-    pub(super) fn paint_map(&self, state: &CanvasInput, canvas: Rect, painter: &mut dyn TextPainter) {
-        let Some(map) = self.map else { return };
-        let Some(project) = map.project(self.scene, state.camera, canvas) else {
-            return;
-        };
-        painter.begin_layer(project.area);
-        // A sunk well with no outline: its tone sets it apart, and the
-        // outline comes back only with increased contrast, as a tile's does
-        // (canvas-accessibility.md, The map).
-        let edge = |width: f32| {
-            if self.style.canvas.tile.outline > 0.0 {
-                width
-            } else {
-                0.0
-            }
-        };
-        painter.quad(Quad {
-            relief: kudelma_ui::paint::Relief::sunk(self.style.canvas.controls.well_shade),
-            angle: 0.0,
-            rect: project.area,
-            fill: self.style.surfaces.face_well,
-            border: self.style.surfaces.control_track,
-            border_width: edge(self.style.canvas.map.border),
-            radius: self.style.canvas.map.radius,
-        });
-        let mut cache = state.map_artwork.borrow_mut();
-        let generation = (map.generation, self.scene.generation(), self.scene.overlay_generation());
-        let style = TextStyle {
-            size: map.text_size,
-            weight: Weight::Regular,
-            line_height: self.style.canvas.map.line_height,
-        };
-        if cache.as_ref().is_none_or(|art| {
-            art.generation != generation
-                || art.area != project.area
-                || art.style_key != self.style_key
-                || art.style != style
-        }) {
-            *cache = Some(self.map_artwork(map, project, generation, style));
-        }
-        let art = cache.as_ref().expect("the map artwork was built");
-        for &segment in &art.segments {
-            painter.segment(segment);
-        }
-        for &shape in &art.boxes {
-            painter.quad(shape);
-        }
-        for (rect, text) in &art.labels {
-            painter.text(&TextRun {
-                text,
-                anchor: rect.center(),
-                bounds: Size::new(rect.width - 4.0, rect.height),
-                align: Align::Center,
-                vertical: Vertical::Center,
-                style,
-                wrap: false,
-                colour: self.style.surfaces.text,
-                clip: *rect,
-            });
-        }
-        let view = project.rect(state.camera.visible(canvas.size()));
-        painter.quad(Quad {
-            relief: Default::default(),
-            angle: 0.0,
-            rect: view,
-            // The one line the map keeps, since it marks what is seen.
-            fill: Color::TRANSPARENT,
-            border: self.style.chrome.text,
-            border_width: self.style.canvas.map.view_edge,
-            radius: 0.0,
-        });
-        painter.end_layer();
-    }
-    /// Builds the static marks of the map apart from the moving view rectangle.
-    fn map_artwork(
-        &self,
-        map: MapView<'_>,
-        project: Projection,
-        generation: (u64, u64, u64),
-        style: TextStyle,
-    ) -> Artwork {
-        let mut segments = Vec::new();
-        let mut boxes = Vec::new();
-        let mut labels = Vec::new();
-        for line in &map.graph.lines {
-            let (Some(a), Some(b)) = (self.scene.module(line.from), self.scene.module(line.to)) else {
-                continue;
-            };
-            line_marks(
-                &mut segments,
-                project.point(a.bounds().center()),
-                project.point(b.bounds().center()),
-                *line,
-                self.style,
-            );
-        }
-        for tile in self.scene.modules() {
-            let rect = project.rect(tile.bounds());
-            let tokens = &self.style.canvas.map;
-            // A filled shape in the tile colour, as on the canvas: no family
-            // has a colour (visual-system.md, What stays of the family
-            // colours), and no outline but with increased contrast.
-            boxes.push(Quad {
-                relief: Default::default(),
-                rect,
-                fill: self.style.surfaces.tile,
-                border: self.style.surfaces.tile_edge,
-                border_width: if self.style.canvas.tile.outline > 0.0 {
-                    tokens.tile_edge
-                } else {
-                    0.0
-                },
-                radius: tokens.tile_radius,
-                angle: 0.0,
-            });
-            if map.graph.loops.contains(&tile.id) {
-                boxes.push(Quad::filled(
-                    Rect::new(rect.position(), Size::new(tokens.loop_mark, tokens.loop_mark)),
-                    self.style.surfaces.text,
-                    tokens.tile_radius,
-                ));
-            }
-            if rect.height >= style.size && rect.width > 4.0 {
-                let text = crate::scene::fit_label(&tile.title, rect.width - 4.0, style.size);
-                if text != "…" {
-                    labels.push((rect, text.into_owned()));
-                }
-            }
-        }
-        Artwork {
-            generation,
-            area: project.area,
-            style_key: self.style_key,
-            style,
-            segments,
-            boxes,
-            labels,
-        }
-    }
-}
-
-/// Builds one mark per solid line or dash.
-fn line_marks(segments: &mut Vec<Segment>, a: Point, b: Point, line: MapLine, style: &Style) {
-    let colour = line.kind.colour(style);
-    let (width, dash) = (line.width(style), line.dash(style));
-    let delta = b - a;
-    let length = delta.x.hypot(delta.y);
-    if length == 0.0 {
-        return;
-    }
-    let mut push = |from, to| {
-        segments.push(Segment {
-            from,
-            to,
-            width,
-            colour,
-        })
-    };
-    if dash <= 0.0 {
-        push(a, b);
-        return;
-    }
-    let mut start = 0.0;
-    while start < length {
-        let end = (start + dash).min(length);
-        push(a + delta * (start / length), a + delta * (end / length));
-        start += 2.0 * dash;
     }
 }
 

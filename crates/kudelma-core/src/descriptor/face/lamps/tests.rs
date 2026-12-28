@@ -299,6 +299,73 @@ fn a_port_meter_needs_its_port_and_its_room() {
     );
 }
 
+/// One output, so the second input's row has room.
+static ONE_HIGH: [PortSpec; 1] = [port("high")];
+
+/// A meter of an output stands in the row of an input whose other half is
+/// empty (module-faces.md, Mute's meter).
+#[test]
+fn a_meter_of_an_output_stands_in_an_inputs_row() {
+    static METER: [Widget; 1] = [Widget::port_meter_in_row("high", "cutoff")];
+    static MISSING: [Widget; 1] = [Widget::port_meter_in_row("nowhere", "cutoff")];
+    let (inputs, outputs) = (NAMED.inputs, NAMED.outputs);
+    assert_eq!(check_port_meter(inputs, &ONE_HIGH, NAMED.role, &METER), Ok(()));
+    let error = check_port_meter(inputs, outputs, NAMED.role, &METER).expect_err("no room");
+    assert!(error.contains("the other half"), "{error}");
+    let error = check_port_meter(inputs, &ONE_HIGH, NAMED.role, &MISSING).expect_err("no such output");
+    assert!(error.contains("meters that port, or an output"), "{error}");
+}
+
+/// A mid and side meter reads two outputs or one stereo one, and stands
+/// where its row has room (module-faces.md, The mid and side meter).
+#[test]
+fn a_parts_meter_needs_its_outputs_and_its_room() {
+    static ONE: [Widget; 1] = [Widget::parts_meter("high", None, "cutoff")];
+    static SAME: [Widget; 1] = [Widget::parts_meter("high", Some("high"), "cutoff")];
+    static MISSING: [Widget; 1] = [Widget::parts_meter("nowhere", None, "cutoff")];
+    static STEREO: [PortSpec; 1] = [PortSpec {
+        channels: crate::Channels::Stereo,
+        ..port("high")
+    }];
+    let stereo = &STEREO;
+    let refused = |result: Result<(), String>, why: &str| {
+        let error = result.expect_err(why);
+        assert!(error.contains(why), "{error}");
+    };
+    let inputs = NAMED.inputs;
+    assert_eq!(check_port_meter(inputs, stereo, NAMED.role, &ONE), Ok(()));
+    refused(
+        check_port_meter(inputs, &ONE_HIGH, NAMED.role, &ONE),
+        "needs a stereo one",
+    );
+    refused(check_port_meter(inputs, stereo, NAMED.role, &SAME), "another output");
+    refused(
+        check_port_meter(inputs, stereo, NAMED.role, &MISSING),
+        "reads an output",
+    );
+    refused(
+        check_port_meter(&inputs[1..], stereo, NAMED.role, &ONE),
+        "the other half",
+    );
+}
+
+/// A mid and side meter is drawn only in a port's row, so one that names no
+/// row is refused: it would show nothing.
+#[test]
+fn a_parts_meter_needs_a_row() {
+    static NO_ROW: [Widget; 1] = [{
+        let mut meter = Widget::parts_meter("high", None, "cutoff");
+        meter.beside = None;
+        meter
+    }];
+    static STEREO: [PortSpec; 1] = [PortSpec {
+        channels: crate::Channels::Stereo,
+        ..port("high")
+    }];
+    let error = check_port_meter(NAMED.inputs, &STEREO, NAMED.role, &NO_ROW).expect_err("no row");
+    assert!(error.contains("needs a port"), "{error}");
+}
+
 /// A mask of the two outputs' gates, and one of a single gate.
 static GATES: [DisplaySpec; 2] = [
     DisplaySpec {

@@ -62,6 +62,10 @@ impl App {
         {
             return Some(message);
         }
+        // The note editor's number fields.
+        if let Some(message) = self.dock_field(id, event) {
+            return Some(message);
+        }
         // Preferences' **Your name**: each edit is the text as typed, and
         // Enter saves it (preferences.md, Keys and focus).
         if *id == crate::settings::author_part() {

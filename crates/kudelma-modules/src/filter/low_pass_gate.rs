@@ -10,12 +10,13 @@
 use super::svf_damping;
 use kudelma_core::signal::EdgeDetector;
 use kudelma_core::{
-    Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec,
-    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
+    Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, HandleStand, Module, ModuleConfig,
+    ModuleDescriptor, ModuleRole, MotionForm, Panel, PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo,
+    PortRange, PortSpec, ProcessContext, ResponseAxis, ResponseMotion, SignalType, Widget, param_index,
 };
 use kudelma_dsp::blend::{Law, MemberFade};
 use kudelma_dsp::filter::flushed;
-use kudelma_dsp::filter::svf::{Coefficients, Svf};
+use kudelma_dsp::filter::svf::{Coefficients, Response, Svf, magnitude_db};
 use kudelma_rt::Smoothed;
 
 /// The modes, in choice order.
@@ -156,17 +157,91 @@ pub static LOW_PASS_GATE: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(LowPassGate::new(config))),
     // A unit of margin each side, so the edge knobs' labels fit, and the
     // select is wide enough for "Amplifier only".
-    panel: Panel::new(11, 6, &[
-            Widget::select(1, 0, "mode").wide(9),
-            Widget::knob(0, 3, "open"),
-            Widget::knob(4, 3, "decay"),
-            Widget::knob(8, 3, "resonance"),
+    panel: Panel::new(13, 12, &[
+            Widget::face(0, 0, 13, 6, &FACE),
+            Widget::select(2, 6, "mode").wide(9),
+            Widget::knob(1, 9, "open"),
+            Widget::knob(5, 9, "decay"),
+            Widget::knob(9, 9, "resonance"),
         ])
     .spoken(spoken_line),
-    displays: &[],
+    displays: &[DisplaySpec {
+        name: "open_now",
+        label: "Open now",
+        description: "How far the gate is open now: Open with its input and the strike, after the gate's own delay.",
+        kind: DisplayKind::Level,
+        range: DisplayRange::UNIT,
+        text: None,
+    }],
     data: &[],
     roles: &[],
 };
+
+/// The gate's face: its response at Open, over the ones at three openings,
+/// and where the gate is now (rule 25).
+static FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::ResponseCurve,
+    handles: &[],
+    reads: &["open_now"],
+    mode: None,
+    draws: FaceDraw::ResponseCurve {
+        responses: &["out"],
+        shapes: &[],
+        magnitude,
+        axis: ResponseAxis::Level([-48.0, 24.0]),
+        every_response: false,
+        peaks: None,
+        turns: None,
+        whole: None,
+        follows_scale: false,
+        motion: Some(ResponseMotion {
+            param: "open",
+            at: |_, reading| reading,
+            faint: &[0.3, 0.6, 1.0],
+            form: MotionForm::Opening,
+        }),
+        ring: None,
+        stand: Some(HandleStand {
+            param: "open",
+            at: |params, context, _| Some((0, cutoff_hz(params[LowPassGate::OPEN], context.sample_rate))),
+        }),
+        line: Some(spoken_line),
+    },
+};
+
+/// The filter's cutoff in Hz with the gate `r` open (rule 21).
+#[inline]
+fn cutoff_hz(r: f32, sample_rate: f32) -> f32 {
+    (CLOSED_HZ * 1000f32.powf(r)).clamp(5.0, 0.45 * sample_rate)
+}
+
+/// The level in dB of the gate held at Open: the filter's, the amplifier's,
+/// or both, by the mode. A closed gate's is minus infinity where the amplifier
+/// is in.
+fn magnitude(params: &[f32], _response: usize, at_hz: f32, sample_rate: f32) -> f32 {
+    let (Some(&mode), Some(&open), Some(&resonance)) = (
+        params.get(LowPassGate::MODE),
+        params.get(LowPassGate::OPEN),
+        params.get(LowPassGate::RESONANCE),
+    ) else {
+        return f32::NAN;
+    };
+    let r = finite_in(open, 0.0, 1.0, 0.0);
+    let resonance = finite_in(resonance, 0.0, 1.0, 0.0);
+    let filter = magnitude_db(
+        Response::Low,
+        cutoff_hz(r, sample_rate),
+        svf_damping(resonance),
+        at_hz,
+        sample_rate,
+    );
+    let amplifier = 40.0 * r.log10();
+    match mode_index(mode) {
+        BOTH => filter + amplifier,
+        FILTER_ONLY => filter,
+        _ => amplifier,
+    }
+}
 
 /// "Low-Pass Gate, both, closed. Decay 0.4 s." With Open above 0:
 /// "Low-Pass Gate, both, 40% open." (rule 25).
@@ -309,7 +384,7 @@ impl Module for LowPassGate {
             let resonance = finite_in(resonance_p.at_or(i, self.resonance.tick()), 0.0, 1.0, 0.0);
             let r = self.control(open, kudelma_dsp::guard(open_in[i]), trigger_in[i], decay);
 
-            let cutoff = (CLOSED_HZ * 1000f32.powf(r)).clamp(5.0, 0.45 * self.sample_rate);
+            let cutoff = cutoff_hz(r, self.sample_rate);
             let coefficients = Coefficients::new(cutoff, svf_damping(resonance), self.sample_rate);
             let low = self.filter.tick(x, coefficients).low;
             let low = if low.is_finite() {
@@ -345,6 +420,12 @@ impl Module for LowPassGate {
             Self::RESONANCE => self.resonance.set_target(value),
             _ => {}
         }
+    }
+
+    /// How far the gate is open (module-faces.md, A curve that moves by
+    /// itself).
+    fn displays(&self, values: &mut [f32]) {
+        values[0] = self.response.clamp(ResponseMotion::LEAST, 1.0);
     }
 
     fn param_glide(&self, index: usize) -> Option<f32> {

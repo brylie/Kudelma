@@ -84,6 +84,99 @@ crate::group! {
         stats: (Stats),
         /// A dialog's room.
         dialog: (Dialog),
+        /// The dock along the bottom, and the note editor in it.
+        dock: (Dock),
+    }
+}
+
+crate::group! {
+    /// The dock along the bottom of the window, and the note editor in it
+    /// (note-editor.md; automation-lanes.md, The dock).
+    pub struct Dock {
+        /// Its height in a new patch.
+        height: Size,
+        /// Its least height: the title bar, the ruler, and a few rows.
+        min_height: Size,
+        /// The least height of the canvas over it.
+        canvas_min: Size,
+        /// The canvas it leaves when it opens, until the player sets a height.
+        canvas_open: Size,
+        /// The bar along its top edge that a drag moves.
+        edge: Size,
+        /// The mark in the middle of that bar: its width and height.
+        grip: [Size; 2],
+        /// Its title bar.
+        title: Size,
+        /// The width of the list that chooses what it shows.
+        list: Size,
+        /// The width of the Snap list.
+        snap: Size,
+        /// The width of the two-way box Below in the title bar.
+        two_way: Size,
+        /// The width of the one for Rows, whose names are shorter.
+        rows: Size,
+        /// The width of the edge that marks the scale's root on its key.
+        root: Size,
+        /// The row of number fields under the notes.
+        fields: Size,
+        /// How far a drag of a number field goes for one step.
+        pull: Size,
+        /// The strip of the whole loop over the ruler, with the room under it.
+        /// It shows only in a dock that has room for the number fields too.
+        strip: Size,
+        /// How high a note on that strip is.
+        strip_note: Size,
+        /// The least width of the window on that strip.
+        window: Size,
+        /// The ruler over the notes.
+        ruler: Size,
+        /// The column of keys, with the names beside them.
+        keys: Size,
+        /// The names' share of that column.
+        key_names: Size,
+        /// The highest a row of the notes is.
+        row: Size,
+        /// The least, where a phrase needs more rows than fit.
+        row_min: Size,
+        /// The least row whose notes have room for their names.
+        row_named: Size,
+        /// The least room between two lines of the grid.
+        line_apart: Size,
+        /// The least room between two numbers on the ruler.
+        number_apart: Size,
+        /// How far from its end a note is still taken by its end.
+        end: Size,
+        /// The grip of the loop's end in the ruler, on the side after it.
+        end_grip: Size,
+        /// The velocity bars under the notes. They show where the notes still
+        /// have twice as much height.
+        below: Size,
+        /// The head of a velocity bar: its width and height.
+        head: [Size; 2],
+        /// The width of a velocity bar's stem.
+        stem: Stroke,
+        /// How far a drag may go and still be a click.
+        still: Size,
+        /// The width of the ring round a selected note.
+        ring: Stroke,
+        /// The dark gap between a note and its ring.
+        ring_gap: Size,
+        /// The width of the ring round the note the keys are on.
+        ring_focus: Stroke,
+        /// The room before the time at the left edge, where the ring and the
+        /// arrowhead of a note at the start show.
+        lead: Size,
+        /// How long the arrowheads of a held note are.
+        arrow: Size,
+        /// The mark for a note out of view: its width and height. The mark on
+        /// the now line is the same.
+        mark: [Size; 2],
+        /// The least room between two of those marks. Nearer ones are one.
+        mark_apart: Size,
+        /// The opacity of what is past the end of the loop.
+        past: Ratio,
+        /// The opacity of the lines finer than a beat.
+        fine: Ratio,
     }
 }
 

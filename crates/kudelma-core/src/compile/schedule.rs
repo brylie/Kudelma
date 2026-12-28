@@ -151,6 +151,14 @@ pub(crate) struct ParamFill {
 }
 
 impl ParamFill {
+    /// Sets the base value. A smoothed base glides to it.
+    pub fn set_base(&mut self, value: f32) {
+        self.base = value;
+        if let Some(smooth) = self.smooth.as_mut() {
+            smooth.set_target(self.mapper.spec().normalize(value));
+        }
+    }
+
     /// True for an extra voice or side. Live values show voice 1, left side.
     pub fn is_extra_copy(&self) -> bool {
         self.key.is_extra_copy()
@@ -287,6 +295,9 @@ pub(crate) struct ProbeOp {
     pub buffer: *const f32,
     pub right: Option<*const f32>,
     pub kind: ProbeKind,
+    /// True to measure the mid and side parts of the two buffers, not the
+    /// buffers themselves.
+    pub parts: bool,
 }
 
 /// A paired probe's buffers. Read after each block for telemetry. A side with
@@ -343,8 +354,10 @@ pub(crate) enum Step {
 pub(crate) struct VoiceWatch {
     /// The module's slot: its first voice, which owns the table's row.
     pub slot: u32,
-    /// The index of its `Voices` display value.
+    /// The index of its first `Voices` display value.
     pub display: u8,
+    /// The index of its second, if it publishes two.
+    pub second: Option<u8>,
     /// The run of `Schedule::voice_slots` that holds its other voices.
     pub others: (u32, u32),
 }
@@ -407,6 +420,12 @@ pub(crate) struct Schedule {
     pub copy_param_updates: Vec<(usize, Vec<(usize, f32)>)>,
     /// MIDI mappings, sorted by control.
     pub midi_maps: Vec<MidiMapOp>,
+    /// The Scenes, and each parameter that one of them can set, sorted by key
+    /// (scene.md, In the engine).
+    pub scenes: Vec<SceneOp>,
+    pub scene_params: Vec<SceneParam>,
+    /// Scene cells the previous schedule used and this one does not.
+    pub scene_release: Vec<u32>,
     /// Live value cells the previous schedule used and this one does not.
     /// The engine releases them when it swaps this schedule in.
     pub live_release: Vec<u32>,
@@ -474,6 +493,9 @@ impl Schedule {
             structural_params: Vec::new(),
             copy_param_updates: Vec::new(),
             midi_maps: Vec::new(),
+            scenes: Vec::new(),
+            scene_params: Vec::new(),
+            scene_release: Vec::new(),
             live_release: Vec::new(),
             cable_fades: Vec::new(),
             cable_fade_order: Vec::new(),

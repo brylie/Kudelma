@@ -2,12 +2,14 @@
 //! (free-places.md, A tile that grows).
 
 use super::moved_text;
+use crate::patch_map::Unit;
 use crate::slots::SwapTarget;
 use crate::ui_test::Ui;
-use crate::{Message, inspector};
-use kudelma_canvas::{CanvasEvent, GRID, is_free};
+use crate::{Message, inspector, learn};
+use kudelma_canvas::{CanvasEvent, ControlPart, GRID, PortRef, is_free};
 use kudelma_core::{MidiControl, MidiEvent, ModuleId, param};
 use kudelma_modules::display::METER;
+use kudelma_modules::osc::OSCILLATOR;
 use kudelma_modules::pitch::QUANTISE;
 use kudelma_patch::ModulePath;
 use kudelma_ui_core::{Key, Modifiers, Point, Rect, Vector};
@@ -179,6 +181,74 @@ fn midi_never_moves_a_tile() {
     }
 }
 
+/// The Oscillator's copies show once Unison is in use, so an assignment, a
+/// learned control, and a value above 1 each make the tile taller and make
+/// room, in one undo step. Then neither the modulation nor the control
+/// changes its size or its place (free-places.md, rules 19 to 21).
+#[test]
+fn unison_makes_room_when_it_is_assigned_and_then_holds_still() {
+    let unison = param!(OSCILLATOR, "unison").index();
+    let widget = OSCILLATOR.panel.widgets.iter().position(|w| w.binds("unison")).unwrap();
+    let control = |value| MidiEvent::from_bytes(0, &[0xB0, 74, value]);
+    for way in ["modulation", "learn", "value"] {
+        let (_dir, mut ui) = open(kudelma_ui::Motion::Allow);
+        let at = kudelma_canvas::BrowserPlacement::Pointer(Point::new(1000.0, 0.0));
+        ui.app_mut().add_module(&OSCILLATOR, at);
+        let osc = *ui.app().session.selection.iter().next().unwrap();
+        put_under(&mut ui, 2, osc);
+        let start = bounds(&ui, osc);
+        let midi = ui.app().rig.midi.input.clone().unwrap();
+        let play = |ui: &mut Ui, value| {
+            assert!(kudelma_host_desktop::send_midi(&midi, control(value)));
+            ui.app_mut().process(128);
+            ui.send(Message::Midi);
+        };
+        match way {
+            "modulation" => ui.send(Message::Canvas(CanvasEvent::Assign {
+                from: PortRef {
+                    module: 2,
+                    output: true,
+                    index: 0,
+                },
+                module: osc,
+                widget,
+                part: ControlPart::Main,
+            })),
+            "learn" => {
+                ui.send(Message::Learn(learn::Message::Toggle));
+                ui.send(Message::Learn(learn::Message::Arm((osc, unison))));
+                play(&mut ui, 64);
+                ui.send(Message::Learn(learn::Message::Toggle));
+            }
+            _ => {
+                ui.send(Message::Inspector(inspector::Message::ParamValue {
+                    module: osc,
+                    index: unison,
+                    value: 3.0,
+                }));
+                ui.send(Message::SliderReleased);
+            }
+        }
+        ui.redraw();
+        let grown = bounds(&ui, osc);
+        assert!(grown.height > start.height, "{way}: {start:?} {grown:?}");
+        assert_ne!(place(&ui, osc), start.position(), "{way}");
+        assert!(clear(&ui, osc), "{way}: {grown:?}");
+        if way == "learn" {
+            for value in [127, 0, 40] {
+                play(&mut ui, value);
+                assert_eq!(bounds(&ui, osc), grown, "{way} at {value}");
+            }
+        } else {
+            ui.app_mut().process(48_000);
+            ui.redraw();
+            assert_eq!(bounds(&ui, osc), grown, "{way}");
+        }
+        ui.app_mut().undo();
+        assert_eq!(bounds(&ui, osc), start, "{way}: one step takes both back");
+    }
+}
+
 /// A slot whose new part has a larger tile makes room, after the swap's own
 /// words.
 #[test]
@@ -290,4 +360,53 @@ fn the_words_say_the_way() {
         text(by(-4.0, 0.0), 2),
         "Scale grew and moved 4 steps left to stay clear, 2 levels up."
     );
+}
+
+/// A tile that made room is in its new place in the Outline's order too.
+#[test]
+fn the_order_follows_a_tile_that_made_room() {
+    let (_dir, mut ui) = open(kudelma_ui::Motion::Allow);
+    // Four steps above the Quantiser and to its right: read before it, until
+    // the Quantiser goes up into the same row.
+    let to = bounds(&ui, 1).position() + Vector::new(60.0 * GRID, -4.0 * GRID);
+    let delta = to - bounds(&ui, 3).position();
+    ui.send(Message::Canvas(CanvasEvent::Move { ids: vec![3], delta }));
+    ui.send(Message::Canvas(CanvasEvent::GestureEnd));
+    let read_first = |ui: &Ui| {
+        let tiles = ui.app().session.patch_map.order.iter();
+        let mut tiles = tiles.filter(|unit| [Unit::Tile(1), Unit::Tile(3)].contains(unit));
+        *tiles.next().expect("both tiles")
+    };
+    assert_eq!(read_first(&ui), Unit::Tile(3));
+    let start = place(&ui, 1);
+    set_scale(&mut ui, 1.0);
+    assert!(place(&ui, 1).y < start.y, "it went up");
+    assert_eq!(read_first(&ui), Unit::Tile(1));
+}
+
+/// A value from MIDI that is read in just before the player's edit, and is
+/// not on the canvas yet, does not count as the player's.
+#[test]
+fn midi_read_in_before_an_edit_moves_nothing() {
+    let (_dir, mut ui) = open(kudelma_ui::Motion::Allow);
+    put_right(&mut ui, 2, 4);
+    let app = ui.app_mut();
+    let control = MidiControl {
+        channel: 0,
+        controller: 74,
+    };
+    let history = param!(METER, "history").index();
+    app.session.controller.map_midi(control, ModuleId(4), history).unwrap();
+    app.commit();
+    let (start, midi) = (bounds(&ui, 4), ui.app().rig.midi.input.clone().unwrap());
+    let change = MidiEvent::from_bytes(0, &[0xB0, 74, 127]);
+    assert!(kudelma_host_desktop::send_midi(&midi, change));
+    let app = ui.app_mut();
+    app.process(128);
+    assert!(app.sync_midi_values());
+    app.edit(|app| app.shift_positions(&[3], Vector::new(GRID, 0.0)));
+    app.refresh();
+    let grown = bounds(&ui, 4);
+    assert!(grown.width > start.width, "the tile grew");
+    assert_eq!(grown.position(), start.position());
 }

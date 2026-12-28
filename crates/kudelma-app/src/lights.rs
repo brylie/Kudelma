@@ -6,7 +6,8 @@
 //! 30 frames a second even when nothing moves. This watcher reads the
 //! engine's display table on its own thread and sends a message only when a
 //! light's brightness, or a meter's place in its range, changes by at least
-//! one of 256 levels.
+//! one of 256 levels. The light that runs through a decay face counts by its
+//! place in the picture instead ([`crate::faces::decay::Run`]).
 //!
 //! A trigger light holds its flash: a read of 1.0 lights it at full, and it
 //! fades to dark over [`FADE`]. The watcher is the only reader of trigger
@@ -32,7 +33,8 @@ use crate::faces::BandRing;
 use crate::motion::{STEP, Stepped};
 use crate::watcher::{Outlet, Watched};
 use kudelma_core::{
-    DisplayFormat, DisplayKind, DisplayRange, DisplayReader, DisplaySource, ModuleDescriptor, Widget, WidgetKind,
+    DisplayFormat, DisplayKind, DisplayRange, DisplayReader, DisplaySource, ModuleDescriptor, VoicePair,
+    VoicePairSource, Widget, WidgetKind,
 };
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
@@ -113,6 +115,8 @@ pub struct Entry {
     /// (panel-widgets.md, Step grid, Playing step; module-faces.md, One
     /// voice).
     pub playing: bool,
+    /// Where a decay face's light runs, for its read.
+    pub(crate) run: Option<crate::faces::decay::Run>,
     /// True while motion is reduced: the app sets it with the list, so a
     /// change reaches the running thread at once.
     pub reduced: bool,
@@ -186,12 +190,18 @@ impl OnScreen {
 /// What every light in `lights` reads now, in their order. Each value is
 /// read once, however many lights show it: a trigger's read takes it, so a
 /// second read would find nothing (`docs/design/panels.md`, One reading,
-/// several widgets).
+/// several widgets). Both values of a voice are read at once, so a dot never
+/// has the place of one block and the height of the next (telemetry.md, Voice
+/// values, rule 3).
 fn read_all(reader: &DisplayReader, lights: &[Entry]) -> Vec<f32> {
     let mut read: HashMap<DisplaySource, f32> = HashMap::new();
+    let mut voices: HashMap<VoicePairSource, VoicePair> = HashMap::new();
     lights
         .iter()
-        .map(|entry| *read.entry(entry.source).or_insert_with(|| reader.read(entry.source)))
+        .map(|entry| match entry.source.voice_pair() {
+            Some((pair, second)) => voices.entry(pair).or_insert_with(|| reader.voice_pair(pair))[usize::from(second)],
+            None => *read.entry(entry.source).or_insert_with(|| reader.read(entry.source)),
+        })
         .collect()
 }
 
@@ -348,7 +358,8 @@ impl Tracker {
         }
         let meters: Vec<_> = lights.iter().map(|entry| entry.range).collect();
         let readouts: Vec<_> = lights.iter().map(|entry| entry.readout).collect();
-        let steps = match changed(&last, &values, &meters, &readouts) {
+        let runs: Vec<_> = lights.iter().map(|entry| Some((entry.run?, entry.reduced))).collect();
+        let steps = match changed(&last, &values, (&meters, &readouts), &runs) {
             Some(steps) => steps,
             None if range_moved => last,
             None => return None,
@@ -575,19 +586,24 @@ fn step(reading: f32, range: Option<DisplayRange>) -> i32 {
 }
 
 /// The steps of `readings`, if any differs from `last`. A held readout value
-/// only changes when its text does, so any change at all counts for it.
-pub fn changed(
+/// only changes when its text does, so any change at all counts for it. A
+/// decay face's light in `runs`, with whether motion is reduced, has the steps
+/// of its run.
+pub(crate) fn changed(
     last: &[Option<i32>],
     readings: &[f32],
-    ranges: &[Option<DisplayRange>],
-    readouts: &[Option<DisplayRange>],
+    (ranges, readouts): (&[Option<DisplayRange>], &[Option<DisplayRange>]),
+    runs: &[Option<(crate::faces::decay::Run, bool)>],
 ) -> Option<Vec<Option<i32>>> {
     let steps: Vec<Option<i32>> = readings
         .iter()
         .zip(ranges)
         .zip(readouts)
-        .map(|((&reading, &range), readout)| {
-            Some(if readout.is_some() {
+        .zip(runs)
+        .map(|(((&reading, &range), readout), run)| {
+            Some(if let Some((run, reduced)) = run {
+                run.step(reading, *reduced)
+            } else if readout.is_some() {
                 reading.to_bits() as i32
             } else {
                 step(reading, range)

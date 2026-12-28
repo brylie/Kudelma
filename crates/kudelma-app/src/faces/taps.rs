@@ -13,8 +13,7 @@
 
 use super::value_words;
 use kudelma_canvas::{
-    Decade, EchoKind, EchoNames, EchoPicture, EchoStem, EchoSweep, EchoTail, End, FacePicture, FaceValue, HandlePlace,
-    log_position,
+    Decade, EchoKind, EchoPicture, EchoStem, EchoSweep, End, FacePicture, FaceValue, HandlePlace, log_position,
 };
 use kudelma_core::{FaceDraw, FaceSpec, ModuleDescriptor, Node, PanelRead, StemKind, TapsPicture, Tempo};
 
@@ -32,122 +31,25 @@ const DECADES: [(f32, &str); 5] = [
 /// stems the face keeps (see [`thinned`]).
 const THIN: f32 = 0.001;
 
-/// The names of a reverb's parts, as its hover text and its knobs say them
-/// (reverb.md, The names).
-const NAMES: EchoNames = EchoNames {
-    gap: "Pre-delay",
-    early: "Early reflections",
-    tail: "Tail",
-    damping: "Damping",
-};
-
-/// What the hover text of a face with a tail says: every part, since a name
-/// shows in the picture only where it fits.
-const PARTS_HOVER: &str = "Pre-delay is the gap at the start. The stems are the early reflections, the first echoes from the walls. The falling line is the tail, and its grey end is Damping.";
-
-/// The hover text of a taps face: its parts, for one with a tail.
-pub(crate) fn hover(face: &FaceSpec) -> Option<&'static str> {
-    matches!(face.draws, FaceDraw::Taps { edge: Some(_), .. }).then_some(PARTS_HOVER)
-}
-
-/// The points a tail is drawn with: enough for a smooth fall at every
-/// size the face takes.
-const TAIL_POINTS: usize = 48;
-
-/// The tail at the values the module plays, `live`, to draw dashed over
-/// the tail at the knobs', `set`; empty for a face with no tail, or where
-/// the two are too close to tell apart, under a thousandth of the face.
-/// A taps face with a tail marks modulation so, as a contour and a
-/// transfer face do, and has no band (reverb.md, The taps face).
-pub(crate) fn live_points(
-    face: &FaceSpec,
-    (set, live): (&[f32], &[f32]),
-    (tempo, sample_rate): (Tempo, f32),
-) -> Vec<[f32; 2]> {
-    let FaceDraw::Taps { stems, axis, .. } = face.draws else {
-        return Vec::new();
-    };
-    let tail = |params: &[f32]| {
-        stems(params, tempo, f64::from(sample_rate))
-            .tail
-            .map(|t| tail_picture(t, axis).points)
-    };
-    let (Some(solid), Some(moved)) = (tail(set), tail(live)) else {
-        return Vec::new();
-    };
-    let same = solid
-        .iter()
-        .zip(&moved)
-        .all(|(p, q)| (p[0] - q[0]).abs() < 1e-3 && (p[1] - q[1]).abs() < 1e-3);
-    if same { Vec::new() } else { moved }
-}
-
-/// A tail on the axis: points evenly spaced in time from its start to its
-/// end, each at its place along the axis and its height, falling evenly
-/// in decibels from 1 at full level to 0 at -60 dB. Even in time, a
-/// share of the points is the same share of the tail, so the running
-/// edge's place needs no axis (reverb.md, The running edge).
-pub(crate) fn tail_picture(tail: kudelma_core::Tail, axis: [f32; 2]) -> EchoTail {
-    let last = (TAIL_POINTS - 1) as f32;
-    let points = (0..TAIL_POINTS)
-        .map(|i| {
-            let share = i as f32 / last;
-            let seconds = tail.from + (tail.to - tail.from) * share;
-            [log_position(seconds.max(axis[0]), axis), 1.0 - share]
-        })
-        .collect();
-    EchoTail {
-        points,
-        bright: tail.bright.clamp(0.0, 1.0),
-    }
-}
-
-/// What the face shows of the sound now: where each copy of a sweep is,
-/// none while motion is reduced, when the still band stands for it
-/// (module-faces.md, A sweep on the taps face); or where the bright edge
-/// runs down the tail, from its `edge` display value: nothing at rest or before any reading. While motion is
-/// reduced the edge does not run, and the tail's start glows instead while
-/// sound comes in (reverb.md, The running edge).
+/// Where each copy of a sweep is now; none while motion is reduced, when the
+/// still band stands for it (module-faces.md, A sweep on the taps face).
 pub(crate) fn live(
     id: kudelma_core::ModuleId,
     widget: usize,
     face: &FaceSpec,
     readings: &super::FaceReadings,
 ) -> kudelma_canvas::TapsLive {
-    let still = kudelma_canvas::TapsLive::default();
-    let read = |name: &str| {
-        face.reads
-            .iter()
-            .position(|read| *read == name)
-            .and_then(|index| readings.reads.get(&(id.0, widget, index)).copied())
-            .filter(|place| place.is_finite() && *place > 0.0)
-    };
-    let edge = match face.draws {
-        FaceDraw::Taps { sweep: Some(sweep), .. } if !readings.reduced => {
-            let mut live = still;
-            for (at, name) in live.copies.iter_mut().zip(sweep.copies) {
-                *at = read(name).unwrap_or(0.0).min(1.0);
-            }
-            return live;
+    let mut live = kudelma_canvas::TapsLive::default();
+    if let FaceDraw::Taps { sweep: Some(sweep), .. } = face.draws
+        && !readings.reduced
+    {
+        for (at, name) in live.copies.iter_mut().zip(sweep.copies) {
+            *at = super::field::read(id, widget, face, name, readings)
+                .unwrap_or(0.0)
+                .min(1.0);
         }
-        FaceDraw::Taps { edge: Some(edge), .. } => edge,
-        _ => return still,
-    };
-    let place = read(edge);
-    // With reduced motion the edge does not run: the tail's start glows
-    // while it would, held as a light is, for 250 ms steps.
-    if readings.reduced {
-        return kudelma_canvas::TapsLive {
-            edge: None,
-            glow: place.is_some(),
-            ..still
-        };
     }
-    kudelma_canvas::TapsLive {
-        edge: place.map(|place| place.min(1.0)),
-        glow: false,
-        ..still
-    }
+    live
 }
 
 /// What a taps face shows now: its stems from the module's own function,
@@ -225,6 +127,9 @@ pub(crate) fn value(
                 (false, _) => "",
             })
             .collect(),
+        resting: Vec::new(),
+        sings: None,
+        singing: None,
         ticks: Vec::new(),
     }
 }
@@ -264,12 +169,6 @@ fn echoes(face: &FaceSpec, params: &[f32], tempo: Tempo, picture: &TapsPicture) 
             .zip(&picture.handles)
             .map(|(handle, &[seconds, _])| past(handle, seconds, axis))
             .collect(),
-        // A tail runs from 0 dB to -60 dB, so a face with one has its
-        // heights in dB, and says so (reverb.md, The taps face).
-        floor: picture.tail.map(|_| "\u{2212}60 dB".to_string()),
-        names: picture.tail.map(|_| &NAMES),
-        tail: picture.tail.map(|tail| tail_picture(tail, axis)),
-        live: Vec::new(),
         direct,
         sweep: sweep.map(|sweep| EchoSweep {
             band: (sweep.band)(params).map(|seconds| log_position(seconds, axis)),

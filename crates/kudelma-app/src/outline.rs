@@ -645,6 +645,9 @@ impl App {
             if kudelma_canvas::shortcuts::CABLE.matches_letter(&letter) {
                 return self.open_cable_picker();
             }
+            if !repeat && kudelma_canvas::shortcuts::JOIN.matches_letter(&letter) {
+                return self.open_join();
+            }
             // The canvas uses the pointer when it has one over the patch.
             // Elsewhere only a key the window's widgets left reaches here.
             if !repeat && kudelma_canvas::shortcuts::ADD.matches_letter(&letter) {
@@ -691,9 +694,12 @@ impl App {
         // A part of the runtime's other than the canvas and the pane: the
         // right column's.
         let part = self.part_focus().is_some();
+        let dock = self.dock_has_focus();
         let state = &mut self.session.outline;
         let current = if toolbar {
             Region::Toolbar
+        } else if dock {
+            Region::Dock
         } else if pane {
             Region::Pane
         } else if state.active || state.inspector_action.is_some() || part {
@@ -705,7 +711,12 @@ impl App {
             state.last_canvas = self.a11y.focus_in(View::Canvas);
         }
         state.close_jump();
-        let next = current.next(back, self.pane_open, self.sidebar_open);
+        let next = current.next(
+            back,
+            self.session.dock.shown.is_some(),
+            self.pane_open,
+            self.sidebar_open,
+        );
         state.active = false;
         state.inspector_action = None;
         // The pane's control lets go as the keys leave it.
@@ -713,6 +724,10 @@ impl App {
             self.a11y.request_in(View::Pane, None);
         }
         let state = &mut self.session.outline;
+        if next == Region::Dock {
+            self.focus_dock();
+            return;
+        }
         if next == Region::Pane {
             self.focus_pane_region();
             return;
@@ -1059,7 +1074,7 @@ impl App {
     }
 
     /// Selects and centres a tile without recording a patch edit.
-    fn centre_tile(&mut self, module: u32) {
+    pub(crate) fn centre_tile(&mut self, module: u32) {
         if let Some(tile) = self.session.scene.module(module) {
             self.session.selection = [module].into();
             let request = &mut self.session.outline.centre;
@@ -1209,6 +1224,8 @@ enum Region {
     Toolbar,
     /// The patch canvas.
     Canvas,
+    /// The dock, while it is open.
+    Dock,
     /// The Panel pane, while it is open.
     Pane,
     /// The right column.
@@ -1217,17 +1234,20 @@ enum Region {
 
 impl Region {
     /// The region after this one, or before it with `back`, in reading
-    /// order, round the ends. A closed pane, and a closed sidebar, are
-    /// passed over.
-    fn next(self, back: bool, pane: bool, column: bool) -> Self {
+    /// order, round the ends. A closed dock, pane, or sidebar is passed
+    /// over.
+    fn next(self, back: bool, dock: bool, pane: bool, column: bool) -> Self {
         let after = match (self, back) {
-            (Self::Canvas, false) | (Self::Column, true) => Self::Pane,
+            (Self::Canvas, false) | (Self::Pane, true) => Self::Dock,
+            (Self::Dock, false) | (Self::Column, true) => Self::Pane,
             (Self::Pane, false) | (Self::Toolbar, true) => Self::Column,
             (Self::Column, false) | (Self::Canvas, true) => Self::Toolbar,
-            (Self::Toolbar, false) | (Self::Pane, true) => Self::Canvas,
+            (Self::Toolbar, false) | (Self::Dock, true) => Self::Canvas,
         };
-        if (after == Self::Pane && !pane) || (after == Self::Column && !column) {
-            return after.next(back, pane, column);
+        let closed =
+            (after == Self::Dock && !dock) || (after == Self::Pane && !pane) || (after == Self::Column && !column);
+        if closed {
+            return after.next(back, dock, pane, column);
         }
         after
     }

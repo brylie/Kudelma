@@ -19,7 +19,7 @@ pub const GATE_KEYS_HINT: &str = "Space or Enter flips. Delete resets.";
 /// What the status line says on a focused value cell.
 pub const VALUE_KEYS_HINT: &str = "Enter to change. Delete resets.";
 /// What the status line says on a focused cell of both lanes.
-pub const BOTH_KEYS_HINT: &str = "Space flips. Enter to change the value. Delete resets.";
+pub const BOTH_KEYS_HINT: &str = "Space flips. Enter to change the value, which turns the step on. Delete resets.";
 /// What the status line says for a focused chord cell of a grid with chord
 /// lists (p2-modules.md, The chord picker).
 pub const CHORD_PICK_KEYS_HINT: &str = "Delete clears. The lists below set its chord.";
@@ -497,6 +497,9 @@ impl CanvasModel<'_> {
         let (module, widget) = state.focus.control()?;
         if self.crossings_of(module, widget).is_some() {
             return Some(super::crossing_keys::keys_hint(cell.grab, self.learn.is_some()));
+        }
+        if self.is_scene_list(module, widget) {
+            return Some(super::scene_input::keys_hint(cell));
         }
         if cell.grab && self.grid_bars(module, widget) {
             return Some(super::BARS_GRAB_HINT);

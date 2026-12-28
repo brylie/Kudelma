@@ -248,3 +248,29 @@ fn each_gate_read_alone_takes_only_its_own_latch() {
     // Another owner reads nothing.
     assert_eq!(table.read_gate(0, 9, 0, 1), 0.0);
 }
+
+/// Both values of a voice always come from one block: a reader on another
+/// thread never gets the first of one and the second of the next
+/// (telemetry.md, Voice values, rule 3).
+#[test]
+fn a_voices_two_values_never_mix_blocks() {
+    let table = std::sync::Arc::new(DisplayTable::new(1));
+    table.claim(0, 7, Latches::default());
+    table.set_voice_count(0, 1);
+    let done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let writer = std::thread::spawn({
+        let (table, done) = (table.clone(), done.clone());
+        move || {
+            for block in 0..200_000u32 {
+                table.write_voice(0, 0, [block as f32, -(block as f32)]);
+            }
+            done.store(true, Ordering::Release);
+        }
+    });
+    let mut out = [[0.0; 2]; MAX_VOICE_VALUES];
+    while !done.load(Ordering::Acquire) {
+        assert_eq!(table.read_voices(0, 7, &mut out), 1);
+        assert_eq!(out[0][0], -out[0][1]);
+    }
+    writer.join().expect("the writer ends");
+}

@@ -45,7 +45,10 @@ impl App {
                     TimeTraceWant {
                         lines,
                         range: face.range,
+                        scale: face.scale,
                         marks: face.marks,
+                        // A snapshot is a second old, so nothing on it is now.
+                        dot: face.dot && !self.motion_reduced(),
                         drawn,
                     },
                 ))

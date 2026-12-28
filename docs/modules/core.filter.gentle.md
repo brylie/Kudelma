@@ -51,6 +51,10 @@ Use Gentle Filter for a gentle slope: soften a bright sound, take away some low 
 
 Low-pass and High-pass come from the same cutoff, so together they split a signal into a low part and a high part. The cutoff input tracks pitch at 0.1 per octave.
 
+## The picture
+
+The two halves cross at the cutoff. The small shape beside each output's name has the colour of its curve. Once you patch one, a half with no cable is thin and grey.
+
 ## Following the note
 
 Higher notes have brighter harmonics. Turn Key track on, and the filter opens as the note rises, so every note keeps the same tone. It finds the note that plays this sound and patches it into Pitch. Turn it off to hear the difference. For half the effect, set Key track amount in the inspector to 50%.

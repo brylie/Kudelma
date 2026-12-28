@@ -81,6 +81,9 @@ pub(crate) struct PatchMap {
     pub(crate) structure: Structure,
     pub(crate) order: Vec<Unit>,
     pub(crate) drawing: kudelma_canvas::MapGraph,
+    /// The tiles whose icon follows a choice, such as an Oscillator's
+    /// Shape. A value change looks at these alone.
+    choosing: Vec<u32>,
     reading: Vec<u32>,
 }
 
@@ -142,6 +145,43 @@ pub(crate) fn output_named(graph: &Graph, module: ModuleId, name: &str) -> Optio
 pub(crate) fn output_behind(graph: &Graph, hierarchy: &Hierarchy, level: &ModulePath, end: &End) -> Option<OutputRef> {
     let (module, name) = hierarchy.source_behind(graph, level, end)?;
     output_named(graph, module, &name)
+}
+
+/// What the small map draws of a level: one line for each pair of modules
+/// that cables join, the modulations, the loops, and each tile's icon.
+fn drawing(structure: &Structure, icons: &[(u32, kudelma_picture::TileIcon)]) -> kudelma_canvas::MapGraph {
+    let mut lines = BTreeMap::<_, kudelma_canvas::MapLine>::new();
+    for wire in &structure.cables {
+        let key = (wire.from.module, wire.to.module);
+        lines.entry(key).or_insert(kudelma_canvas::MapLine {
+            from: key.0,
+            to: key.1,
+            kind: kudelma_canvas::MapLineKind::Signal(wire.role),
+        });
+    }
+    kudelma_canvas::MapGraph {
+        icons: icons
+            .iter()
+            .filter_map(|&(id, icon)| Some((id, icon.drawing(&kudelma_style::DARK)?)))
+            .collect(),
+        swaps: 0,
+        places: kudelma_canvas::MapPlaces::default(),
+        lines: lines
+            .into_values()
+            .chain(structure.modulations.iter().map(|assignment| kudelma_canvas::MapLine {
+                from: assignment.from.module,
+                to: assignment.to,
+                kind: kudelma_canvas::MapLineKind::Assignment {
+                    enabled: assignment.enabled,
+                },
+            }))
+            .collect(),
+        loops: structure
+            .loops
+            .iter()
+            .flat_map(|group| group.members.iter().copied())
+            .collect(),
+    }
 }
 
 impl PatchMap {
@@ -332,45 +372,40 @@ impl PatchMap {
                 delays: delays.join(". "),
             });
         }
-        let mut lines = BTreeMap::<_, kudelma_canvas::MapLine>::new();
-        for wire in &structure.cables {
-            let key = (wire.from.module, wire.to.module);
-            let line = lines.entry(key).or_insert(kudelma_canvas::MapLine {
-                from: key.0,
-                to: key.1,
-                kind: kudelma_canvas::MapLineKind::Signal(wire.role),
-                stereo: false,
-            });
-            line.stereo |= wire.stereo;
-        }
-        let drawing = kudelma_canvas::MapGraph {
-            lines: lines
-                .into_values()
-                .chain(structure.modulations.iter().map(|assignment| kudelma_canvas::MapLine {
-                    from: assignment.from.module,
-                    to: assignment.to,
-                    kind: kudelma_canvas::MapLineKind::Assignment {
-                        enabled: assignment.enabled,
-                    },
-                    stereo: false,
-                }))
-                .collect(),
-            loops: structure
-                .loops
-                .iter()
-                .flat_map(|group| group.members.iter().copied())
-                .collect(),
-        };
+        let icons = kudelma_picture::tile_icons(controller, hierarchy, level);
+        let drawing = drawing(&structure, &icons);
         use std::sync::atomic::{AtomicU64, Ordering};
         static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
         let mut map = Self {
             generation: NEXT_GENERATION.fetch_add(1, Ordering::Relaxed),
             structure,
             drawing,
+            choosing: icons
+                .iter()
+                .filter(|(_, icon)| icon.choice().is_some())
+                .map(|&(id, _)| id)
+                .collect(),
             ..Self::default()
         };
         map.reorder(scene);
         map
+    }
+
+    /// Shows each choice's icon as it is set now. Where one changed, the map
+    /// draws its artwork again, and no line or place is worked out.
+    pub(crate) fn swap_icons(&mut self, controller: &Controller, hierarchy: &Hierarchy) {
+        let mut swapped = false;
+        for &id in &self.choosing {
+            let icon = kudelma_picture::TileIcon::now(controller, hierarchy, id)
+                .and_then(|icon| icon.drawing(&kudelma_style::DARK));
+            if let (Some(icon), Some(shown)) = (icon, self.drawing.icons.get_mut(&id))
+                && *shown != icon
+            {
+                *shown = icon;
+                swapped = true;
+            }
+        }
+        self.drawing.swaps += u64::from(swapped);
     }
 
     /// Updates only the depth announced in the outline.
@@ -507,7 +542,9 @@ impl crate::App {
             graph: &self.session.patch_map.drawing,
             generation: self.session.patch_map.generation,
             auto: mode == MapMode::Auto,
-            text_size: crate::style::SMALL,
         })
     }
 }
+
+#[cfg(test)]
+mod tests;

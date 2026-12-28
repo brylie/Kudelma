@@ -435,7 +435,8 @@ impl ModuleView {
         } else {
             0.0
         };
-        kudelma_style::DARK.label_start(port.shape) + mark
+        let shape = port.response.map_or(0.0, |_| super::small_shape::room());
+        kudelma_style::DARK.label_start(port.shape) + mark + shape
     }
 
     /// True when the tile has a lamp column on side `output` whose ports
@@ -478,8 +479,8 @@ impl ModuleView {
     }
 
     /// The bounds of a widget that stands on port rows rather than on the
-    /// panel grid: a lamp column, a lamp beside one jack, or a number in a
-    /// port row. `None` for any other widget, which the panel grid places.
+    /// panel grid: a lamp column, a fork, a level curve, a lamp beside one
+    /// jack, or a number in a port row. `None` for any other widget, which the panel grid places.
     pub(crate) fn port_widget_bounds(&self, kind: &WidgetViewKind) -> Option<Option<Rect>> {
         match kind {
             WidgetViewKind::Face(face)
@@ -487,7 +488,11 @@ impl ModuleView {
             {
                 Some(self.lamp_bounds())
             }
-            WidgetViewKind::Face(face) if matches!(face.archetype, Archetype::Fork { .. }) => Some(self.fork_bounds()),
+            WidgetViewKind::Face(face) => match face.archetype {
+                Archetype::Fork { .. } => Some(self.fork_bounds()),
+                Archetype::LevelCurve { port } => Some(Some(self.level_curve_bounds(usize::from(port)))),
+                _ => None,
+            },
             WidgetViewKind::Light { beside: Some(port), .. } => Some(Some(self.port_lamp_bounds(*port))),
             _ => match kind.name_side() {
                 NameSide::InPortRow(row) => Some(Some(self.row_room(row))),

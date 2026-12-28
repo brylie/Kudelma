@@ -245,6 +245,27 @@ fn a_ring_has_room_for_a_root_only_where_it_can_have_one() {
     assert!(reach <= out(&rooted) - GRID * 0.5, "clear of the numbers");
 }
 
+/// In a tuning of several blocks a drag takes the root to any of them: along
+/// its bar it stays in its block, and over another block it goes to the note
+/// there. Past the first or the last block it stays in that one.
+#[test]
+fn a_drag_takes_the_root_to_another_block() {
+    let (view, data) = note_row(53, Some(3));
+    let view = view.enlarged();
+    let place = GridPlace::new(Point::new(30.0, 45.0), 0);
+    let to = |from, point| view.root_at(place, &data, from, point);
+    for note in 0..53 {
+        let cell = view.cell_rect(place, 0, note);
+        assert_eq!(to(3, cell.center()), Some(note), "over note {note}");
+        let bar = Point::new(cell.center_x(), cell.y + cell.height + GRID - 0.5);
+        assert!(view.root_holds(place, note, bar), "{note}");
+        assert_eq!(to(note, bar), Some(note), "along the bar of note {note}");
+    }
+    let column = view.cell_rect(place, 0, 3).center_x();
+    assert_eq!(to(19, Point::new(column, -500.0)), Some(3));
+    assert_eq!(to(19, Point::new(column, 5000.0)), Some(51));
+}
+
 /// A step counts from 1, and a note of a tuning from 0, as Root does.
 #[test]
 fn notes_count_from_0_and_steps_from_1() {

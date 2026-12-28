@@ -20,7 +20,6 @@ Spreads the notes of a chord in time, from low to high or high to low.
 | **Velocity** (`velocity`) | modulation | 1 | The velocity of each input voice's note, from 0 to 1. |
 | **Pressure** (`pressure`) | modulation | 0 | The pressure of each input voice's note, from 0 to 1. It follows the note while it sounds. |
 | **Timbre** (`timbre`) | modulation | 0 | The timbre of each input voice's note, from 0 to 1. It follows the note while it sounds. |
-| **Level** (`level`) | modulation | 0 | The loudness of each output voice, patched back from its envelope, for Quietest stealing. |
 | **Reset** (`reset`) | gate | transport reset | A rising edge starts the random order again from the seed, and Alternate again from Up. With no cable, the transport's return to bar 1 resets it. |
 
 ## Outputs
@@ -41,7 +40,7 @@ Spreads the notes of a chord in time, from low to high or high to low.
 | **Direction** (`direction`) | Up, Down, Alternate, or Random | Up | Up: from the lowest note. Down: from the highest. Alternate: up, then down. Random: a new order for each chord. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the random orders. The same seed plays the same way each time. |
 | **Voices** (`voices`) | 1 to 16, whole numbers | 8 | Number of simultaneous voices. |
-| **Mode** (`mode`) | Oldest, Quietest, Legato, or Retrigger | Oldest | How notes steal voices, or how a single voice articulates notes. |
+| **Mode** (`mode`) | Oldest, Legato, or Retrigger | Oldest | How a single voice articulates notes. With more voices, the oldest note gives way. |
 
 ## Panel
 
@@ -64,6 +63,7 @@ Put it between a chord source and a synth to play each chord like a hand across 
 - **Time** is the gap between two notes of a strum. A few tens of milliseconds sound like a guitar; a tenth of a second or more is a slow arpeggio.
 - **Direction** picks low to high, high to low, the two in turn, or a new random order for each chord. **Seed** picks the random orders, and **Reset** starts them again.
 - Each note still ends when its key does. A key let go before its turn never plays.
+- With more notes than **Voices**, the oldest note gives way. A [Voice Assigner](core.voice.assign.md) after the module can take the quietest voice instead.
 
 ## Example patch
 
@@ -75,7 +75,7 @@ Patch(
     metadata: Metadata(name: "Strummed chords"),
     modules: [
         PatchModule(id: 1, kind: "core.clock.transport@1"),
-        PatchModule(id: 2, kind: "core.seq.chords@1", params: {"steps": 8, "division": 2}, data: {
+        PatchModule(id: 2, kind: "core.seq.chords@1", params: {"steps": 8, "division": 2, "hold_shared": "On"}, data: {
             "chords": Pattern(lanes: [Chords(chords: {
                 0: Chord(root: Name("C"), shape: "major"),
                 2: Chord(root: Name("A"), shape: "minor"),
@@ -93,7 +93,6 @@ Patch(
     cables: [
         PatchCable(from: (2, "pitch"), to: (3, "pitch")),
         PatchCable(from: (2, "gate"), to: (3, "gate")),
-        PatchCable(from: (2, "velocity"), to: (3, "velocity")),
         PatchCable(from: (3, "pitch"), to: (4, "pitch")),
         PatchCable(from: (3, "gate"), to: (5, "gate")),
         PatchCable(from: (4, "out"), to: (6, "in")),

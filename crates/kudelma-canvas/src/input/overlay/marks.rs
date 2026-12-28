@@ -4,6 +4,7 @@
 //! screen pixels over the zoom, so a mark keeps its width on screen at every
 //! zoom. A dash is a box of its own, so no new shader stage runs.
 
+use crate::scene::PortShape;
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
 
@@ -11,6 +12,22 @@ use kudelma_ui_core::{Color, Point, Rect, Size};
 /// `rect`: a ring whose outer edge is `rect`.
 pub(in crate::input) fn ring(rect: Rect, radius: f32, width: f32, colour: Color) -> Shape {
     Shape::new(rect, radius, Color::TRANSPARENT, colour, width)
+}
+
+/// A ring round the jack at `centre`: `size` across and high outside, with
+/// corners that run beside the jack's.
+pub(in crate::input) fn jack_ring(
+    centre: Point,
+    shape: PortShape,
+    size: (f32, f32),
+    width: f32,
+    colour: Color,
+) -> Shape {
+    let rect = Rect::new(
+        Point::new(centre.x - size.0 * 0.5, centre.y - size.1 * 0.5),
+        Size::new(size.0, size.1),
+    );
+    ring(rect, kudelma_style::DARK.round_jack(shape, size), width, colour)
 }
 
 /// A straight stroke `width` wide from `from` to `to`: a box turned to the

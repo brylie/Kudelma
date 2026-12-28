@@ -13,8 +13,8 @@ use kudelma_modules::filter::{
     CROSSOVER, LADDER, ONEPOLE, SVF, all_pass_stage::ALL_PASS_STAGE, comb::COMB, slope::SLOPE,
 };
 use kudelma_modules::{
-    acoustic, clock, display, distort, env, eq, filter, fx, gate, io, level, lfo, logic, math, note, osc, phase, pitch,
-    rand, time, transport, ui, voice,
+    acoustic, clock, display, distort, env, eq, filter, fx, gate, io, level, lfo, logic, math, mix, note, osc, phase,
+    pitch, rand, time, transport, ui, voice,
 };
 
 /// What [`filter_with_a_ramp`] wires on one filter: its cutoff knob, its
@@ -298,29 +298,40 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 /// Convert, Macro, and Phase Wrap and Fold (G22); and the phase ring on
 /// Phase Generator, Phase Mirror, Reset, Reverse, Ratio, Shift, and Trigger, Clock,
 /// Clock to Phase, Phase Split, Phase Span, Transport, and Euclidean Rhythm; and the taps face on the
-/// Simple Delay, the Diffuser, the Delay, and the Reverb (The taps face); the
+/// Simple Delay, the Diffuser, the Delay, and the Modulated Delay (The taps
+/// face); the decay face on the Reverb (The decay face); the
 /// level form on Dynamics (The level form); the body form on Bars and
 /// Bells, Drum, Plucked String, and Shaker; and the time trace
 /// on Compare, Slew, Random, and Sample and Hold; and the note picture on
 /// Note Hold, Note Repeat, Strum, and Note Variation; and the shape form on
-/// Attractor, Chaos Steps, Pendulum, Drifting Cells, and Escape-Time
-/// Fractal; the slice form on Stutter; and the stems form on the Resonant
+/// Attractor, Chaos Steps, Pendulum, Drifting Cells, Escape-Time
+/// Fractal, Bounce, Wandering Particle, and Fractal Noise; the slice form on Stutter; and the stems form on the Resonant
 /// Body. Spectrum's face draws its
 /// spectrum, so its panel has no Spectrum widget beside it
 /// (module-faces.md, A face on a tile).
 #[test]
 fn the_built_faces_match_their_archetype() {
     use kudelma_core::FaceKind::{
-        Bar, Body, Chain, ChordKeys, Contour, Fan, Fork, Lamps, Notes, NumberLine, Parts, PhaseRing, ResponseCurve,
-        Rows, Slice, Slopes, Split, Splits, StateSpace, Sweep, Taps, TimeTrace, Transfer, Voices, Waveform,
+        Bar, Blend, Body, Chain, ChordKeys, Circle, Contour, Decay, Fan, Field, Fork, Function, Lamps, Lane,
+        LevelCurve, Notes, NumberLine, Parts, PhaseRing, ResponseCurve, Rows, Slice, Slopes, Split, Splits, StateSpace,
+        Sweep, Taps, TimeTrace, Transfer, ValueBars, Voices, Waveform,
     };
     let built = [
         (env::ENVELOPE.id, Contour),
+        (gate::REPEATER.id, Lane),
+        (clock::CLOCK.id, Lane),
+        (clock::QUANTISE.id, Lane),
+        (gate::SHAPER.id, Lane),
+        (env::FUNCTION_GENERATOR.id, Contour),
+        (kudelma_modules::phys::BOUNCE.id, StateSpace),
+        (kudelma_modules::phys::BROWNIAN.id, StateSpace),
+        (rand::FRACTAL_NOISE.id, StateSpace),
         (note::HOLD.id, Notes),
         (note::REPEAT.id, Notes),
         (note::STRUM.id, Notes),
         (note::VARIATION.id, Notes),
         (note::ARPEGGIATOR.id, Notes),
+        (kudelma_modules::seq::NOTE_CYCLE.id, Notes),
         (acoustic::BARS.id, Body),
         (acoustic::BELLS.id, Body),
         (acoustic::DRUM.id, Body),
@@ -339,6 +350,9 @@ fn the_built_faces_match_their_archetype() {
         (ALL_PASS_STAGE.id, ResponseCurve),
         (COMB.id, ResponseCurve),
         (filter::bank::BANK.id, ResponseCurve),
+        (filter::low_pass_gate::LOW_PASS_GATE.id, ResponseCurve),
+        (fx::phaser::PHASER.id, ResponseCurve),
+        (filter::biquad::BIQUAD.id, ResponseCurve),
         (display::SPECTRUM.id, ResponseCurve),
         (math::ADD.id, NumberLine),
         (math::SUB.id, NumberLine),
@@ -346,6 +360,8 @@ fn the_built_faces_match_their_archetype() {
         (level::SCALE.id, NumberLine),
         (level::REMAP.id, NumberLine),
         (math::CONVERT.id, NumberLine),
+        (math::FUNCTION.id, Function),
+        (logic::VALUE_STACK.id, ValueBars),
         (ui::MACRO.id, NumberLine),
         (phase::WRAP.id, NumberLine),
         (kudelma_modules::pitch::MATH.id, NumberLine),
@@ -354,11 +370,10 @@ fn the_built_faces_match_their_archetype() {
         (phase::MIRROR.id, Waveform),
         (phase::SCALE.id, PhaseRing),
         (phase::SHIFT.id, PhaseRing),
-        (phase::FROM_CLOCK.id, PhaseRing),
+        (phase::FROM_CLOCK.id, TimeTrace),
         (phase::SPLIT.id, PhaseRing),
         (phase::COUPLED.id, PhaseRing),
-        (phase::SPAN.id, PhaseRing),
-        (clock::CLOCK.id, PhaseRing),
+        (phase::SPAN.id, Bar),
         (transport::TRANSPORT.id, Bar),
         (logic::COUNTER.id, Bar),
         (logic::DIVIDE.id, Bar),
@@ -375,12 +390,13 @@ fn the_built_faces_match_their_archetype() {
         (logic::FROM_BITS.id, Lamps),
         (kudelma_modules::note::NOTE_VALUES.id, Lamps),
         (rand::CHANCE.id, Fork),
+        (level::AMP.id, LevelCurve),
         (logic::LOGIC.id, Lamps),
         (time::DELAY.id, Taps),
         (time::ALLPASS.id, Taps),
         (fx::delay::DELAY.id, Taps),
         (fx::modulated_delay::MODULATED_DELAY.id, Taps),
-        (fx::reverb::REVERB.id, Taps),
+        (fx::reverb::REVERB.id, Decay),
         (kudelma_modules::dynamics::DYNAMICS.id, Transfer),
         (kudelma_modules::distort::drive::DRIVE.id, Transfer),
         (kudelma_modules::distort::shaper::SHAPER.id, Transfer),
@@ -399,11 +415,20 @@ fn the_built_faces_match_their_archetype() {
         (fx::ring::RING.id, Split),
         (osc::NOISE.id, Slopes),
         (osc::SWEEP.id, Sweep),
+        (mix::CROSSFADE.id, Blend),
+        (filter::hilbert::HILBERT.id, Circle),
+        (mix::PAN.id, Field),
+        (mix::WIDTH.id, Field),
         (fx::buffer_repeat::BUFFER_REPEAT.id, Slice),
         (osc::MODAL.id, ResponseCurve),
         (math::MUL.id, TimeTrace),
+        (env::ENVELOPE_FOLLOWER.id, TimeTrace),
+        (env::SLOPE.id, TimeTrace),
         (kudelma_modules::chaos::ATTRACTOR.id, StateSpace),
         (voice::MERGE.id, Voices),
+        (voice::ASSIGN.id, Voices),
+        (kudelma_modules::midi::NOTE_IN.id, Voices),
+        (kudelma_modules::midi::CONTROLLER_IN.id, NumberLine),
         (voice::PARTS.id, Parts),
         (voice::SPLIT.id, Lamps),
         (voice::SPREAD.id, Fan),
@@ -645,8 +670,6 @@ fn the_phase_rings_have_exactly_their_handles() {
         (&phase::SPLIT, &[param!(phase::SPLIT, "parts")]),
         (&phase::COUPLED, &[]),
         (&phase::SHIFT, &[param!(phase::SHIFT, "offset")]),
-        (&phase::FROM_CLOCK, &[]),
-        (&clock::CLOCK, &[]),
         (&transport::TRANSPORT, &[]),
         (&gate::EUCLID, &[param!(gate::EUCLID, "rotation")]),
     ] {

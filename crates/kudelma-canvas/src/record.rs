@@ -9,7 +9,7 @@
 //! the gallery compares a colour by its 8-bit steps and a place within
 //! 1/64 of a logical pixel.
 
-use crate::CanvasFrame;
+use crate::{Cable, CanvasFrame};
 use bytemuck::Pod;
 
 /// One list of instances: its name, which of each item's quads of four are
@@ -24,8 +24,9 @@ pub struct RecordList {
     pub items: Vec<Vec<f32>>,
 }
 
-/// A frame's instance data, list by list, in the order the renderer draws
-/// them.
+/// A frame's instance data, list by list, in a fixed order that keeps two
+/// records easy to compare. It is not the order the renderer draws them in:
+/// a list says what is in a buffer, and only pixels show what lies in front.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FrameRecord {
     /// The camera: x, y, and zoom.
@@ -44,10 +45,23 @@ fn numbers<T: Pod>(items: &[T]) -> Vec<Vec<f32>> {
         .collect()
 }
 
+/// The numbers of each cable in `cables`. A cable drawn whole leaves out its
+/// clip, which is four zeros.
+fn cable_numbers(cables: &[Cable]) -> Vec<Vec<f32>> {
+    let mut items = numbers(cables);
+    for (item, cable) in items.iter_mut().zip(cables) {
+        if cable.clip().is_none() {
+            item.truncate(item.len() - 4);
+        }
+    }
+    items
+}
+
 /// A rounded box (`kudelma_ui::paint::Shape`): its rect, then its fill and
 /// border colours, then its radius and border width, then its soft edge.
 const SHAPE: &[usize] = &[1, 2];
-/// A cable: its ends, then its colour, then its width and dash.
+/// A cable: its ends, then its colour, then its width and dash, then its
+/// clip where it has one.
 const CABLE: &[usize] = &[1];
 /// A knob's arc: its circle, its angles, then its colour.
 const ARC: &[usize] = &[2];
@@ -66,7 +80,7 @@ impl CanvasFrame {
             RecordList {
                 name: "scene.cables",
                 colours: CABLE,
-                items: numbers(&geometry.cables),
+                items: cable_numbers(&geometry.cables),
             },
             RecordList {
                 name: "scene.shapes",
@@ -142,11 +156,31 @@ impl CanvasFrame {
                 items: numbers(&traces.fills),
             });
         }
-        lists.push(RecordList {
-            name: "overlay.cables",
-            colours: CABLE,
-            items: numbers(&self.overlay.cables),
-        });
+        for (name, shapes) in [
+            ("overlay.glows", &self.overlay.glows),
+            ("overlay.edges", &self.overlay.edges),
+        ] {
+            if !shapes.is_empty() {
+                lists.push(RecordList {
+                    name,
+                    colours: SHAPE,
+                    items: numbers(shapes),
+                });
+            }
+        }
+        for (name, cables) in [
+            ("overlay.lit", &self.overlay.lit),
+            ("overlay.cables", &self.overlay.cables),
+            ("overlay.line_ends", &self.overlay.line_ends),
+        ] {
+            if !cables.is_empty() {
+                lists.push(RecordList {
+                    name,
+                    colours: CABLE,
+                    items: cable_numbers(cables),
+                });
+            }
+        }
         if !self.overlay.arcs.is_empty() {
             lists.push(RecordList {
                 name: "overlay.arcs",

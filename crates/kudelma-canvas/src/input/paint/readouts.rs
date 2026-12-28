@@ -48,7 +48,16 @@ impl CanvasModel<'_> {
         let Some(row) = layout.readouts else {
             return;
         };
+        let at = (state, module.id, widget);
+        self.paint_own_row(at, (value, layout), (label_px, zoom, clip), to_screen, painter);
         let colour = self.style.canvas.port_label;
+        let words = |axis: usize| {
+            let (label, number) = value.readouts.get(axis)?;
+            let now = self
+                .values
+                .and_then(|values| values.readout_now((module.id, widget), value, axis));
+            Some((label.as_str(), now.unwrap_or(number)))
+        };
         let picked = state
             .focus
             .face_handle()
@@ -88,19 +97,14 @@ impl CanvasModel<'_> {
             // (module-faces.md, The taps face, The readouts).
             let shorts: Vec<String> = axes
                 .iter()
-                .map(|&a| {
-                    value
-                        .readouts
-                        .get(a)
-                        .map_or_else(String::new, |(_, number)| short_readout(number))
-                })
+                .map(|&a| words(a).map_or_else(String::new, |(_, number)| short_readout(number)))
                 .collect();
             let mut pieces_of = |short: bool| -> Vec<Readout<'_>> {
                 axes.iter()
                     .zip(&shorts)
                     .filter_map(|(&a, shortened)| {
-                        let (label, number) = value.readouts.get(a)?;
-                        let number = if short { shortened.as_str() } else { number.as_str() };
+                        let (label, number) = words(a)?;
+                        let number = if short { shortened.as_str() } else { number };
                         let widest = crate::face::axis(face, value, a).map_or(number, |axis| &axis.widest);
                         let mut width = |text: &str, style| painter.measure(text, style, None).width / zoom;
                         Some(Readout {
@@ -175,6 +179,24 @@ impl CanvasModel<'_> {
                 to_screen,
                 painter,
             );
+        }
+    }
+
+    /// Paints what a function curve and a row of stored values say now, in the
+    /// readout row, as they have no readouts of a handle there (module-faces.md,
+    /// The function curve, The value bars). Any other face paints none.
+    fn paint_own_row(
+        &self,
+        at: (&CanvasInput, u32, usize),
+        (value, layout): (&crate::face::FaceValue, &crate::face::FaceLayout),
+        text: (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        match value.picture {
+            crate::face::FacePicture::Function(_) => self.paint_row_now(at, layout, text, to_screen, painter),
+            crate::face::FacePicture::ValueBars(_) => self.paint_bar_ends(at, layout, text, to_screen, painter),
+            _ => {}
         }
     }
 

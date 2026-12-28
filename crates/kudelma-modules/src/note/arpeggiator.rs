@@ -7,12 +7,15 @@
 //! change the held set, and the end of the note that plays when the last key
 //! is released or the transport stops under the bar phase; the end of the
 //! note that plays, when its gate length has passed; then the step, which
-//! starts the next note and ends the one before.
+//! starts the next note and ends the one before. A step on a frame where a
+//! key is let go waits one frame, for the rest of a chord that changes.
 
 use crate::note::stream::{NoteEdges, NotePorts, NoteReader, NoteValues, NoteWriter};
 use crate::rand::{Streams, seed_from, seed_param};
 use crate::steps::{Enter, Input, LaneEntry, Position, Source, StepReader};
-use crate::voice::{LEGATO, NOTE_INPUTS, VOICE_OUTPUTS, allocator_mode, assign_port, mode_param, voices_param};
+use crate::voice::{
+    LEGATO_OF_THREE, NOTE_INPUTS, VOICE_OUTPUTS, allocator_mode_of_three, mode_param_of_three, voices_param,
+};
 use kudelma_core::{
     Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor,
     ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType,
@@ -105,29 +108,8 @@ pub static ARPEGGIATOR: ModuleDescriptor = ModuleDescriptor {
             SignalType::Gate,
             PortDefault::TransportReset,
         ),
-        NOTE_INPUTS[5],
     ],
-    outputs: &[
-        VOICE_OUTPUTS[0],
-        VOICE_OUTPUTS[1],
-        VOICE_OUTPUTS[2],
-        assign_port(
-            "pressure",
-            "Pressure",
-            "Always 0. The arpeggiator does not send pressure.",
-            SignalType::Modulation,
-            0.0,
-            PortRange::Span(0.0, 1.0),
-        ),
-        assign_port(
-            "timbre",
-            "Timbre",
-            "Always 0. The arpeggiator does not send timbre.",
-            SignalType::Modulation,
-            0.0,
-            PortRange::Span(0.0, 1.0),
-        ),
-    ],
+    outputs: &[VOICE_OUTPUTS[0], VOICE_OUTPUTS[1], VOICE_OUTPUTS[2]],
     params: &[
         whole(
             "read",
@@ -175,7 +157,7 @@ pub static ARPEGGIATOR: ModuleDescriptor = ModuleDescriptor {
         .percent(),
         seed_param("Picks the random notes. The same seed plays the same way each time.").shown_when("pattern", &[4]),
         voices_param(1.0),
-        mode_param(LEGATO),
+        mode_param_of_three(LEGATO_OF_THREE),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Arpeggiator::new(config))),
     panel: Panel::new(
@@ -416,6 +398,9 @@ struct Arpeggiator {
     /// True until the first step after the start or a reset, which enters
     /// the lane inside a step.
     entering: bool,
+    /// Whether the step of the frame before waits for this one, because a key
+    /// was let go on its frame.
+    waiting: bool,
     /// Whether the transport played on the last call.
     was_playing: bool,
     /// What the picture's page of steps is made with now: the pattern, the
@@ -443,12 +428,9 @@ impl Arpeggiator {
     const PHASE_IN: usize = input_index!(ARPEGGIATOR, "phase");
     const CLOCK_IN: usize = input_index!(ARPEGGIATOR, "clock");
     const RESET_IN: usize = input_index!(ARPEGGIATOR, "reset");
-    const LEVEL_IN: usize = input_index!(ARPEGGIATOR, "level");
     const PITCH_OUT: usize = output_index!(ARPEGGIATOR, "pitch");
     const GATE_OUT: usize = output_index!(ARPEGGIATOR, "gate");
     const VELOCITY_OUT: usize = output_index!(ARPEGGIATOR, "velocity");
-    const PRESSURE_OUT: usize = output_index!(ARPEGGIATOR, "pressure");
-    const TIMBRE_OUT: usize = output_index!(ARPEGGIATOR, "timbre");
     const READ: usize = param_index!(ARPEGGIATOR, "read");
     const DIVISION: usize = param_index!(ARPEGGIATOR, "division");
     const PATTERN: usize = param_index!(ARPEGGIATOR, "pattern");
@@ -456,23 +438,21 @@ impl Arpeggiator {
     const GATE_LENGTH: usize = param_index!(ARPEGGIATOR, "gate_length");
     const SEED: usize = param_index!(ARPEGGIATOR, "seed");
     const MODE: usize = param_index!(ARPEGGIATOR, "mode");
-    /// The note inputs. The module has no pressure or timbre input, so those
-    /// two read the velocity input: the reader's values for them go unused,
-    /// and the input count is the widest of pitch, gate, and velocity.
+    /// The note inputs.
     const NOTE_INPUTS: NotePorts = NotePorts {
         pitch: Self::PITCH_IN,
         gate: Self::GATE_IN,
         velocity: Self::VELOCITY_IN,
-        pressure: Self::VELOCITY_IN,
-        timbre: Self::VELOCITY_IN,
+        pressure: None,
+        timbre: None,
     };
     /// The note outputs.
     const NOTE_OUTPUTS: NotePorts = NotePorts {
         pitch: Self::PITCH_OUT,
         gate: Self::GATE_OUT,
         velocity: Self::VELOCITY_OUT,
-        pressure: Self::PRESSURE_OUT,
-        timbre: Self::TIMBRE_OUT,
+        pressure: None,
+        timbre: None,
     };
     /// The note inputs' declared defaults (ADR-0043).
     const DEFAULTS: NoteValues = NoteValues {
@@ -524,6 +504,7 @@ impl Arpeggiator {
             last_clock: None,
             interval: None,
             entering: true,
+            waiting: false,
             was_playing: false,
             rule: (Pattern::Up, 1, 0),
             page: [(0.0, 0.0); STEPS],
@@ -660,7 +641,7 @@ impl Module for Arpeggiator {
             }
             let mode = mode.map_or(frame, self.mode, |value| Self::whole_of(Self::MODE, value) as usize);
             self.writer
-                .begin_frame(io, Self::LEVEL_IN, capacity, allocator_mode(mode), 1, frame);
+                .begin_frame(io, None, capacity, allocator_mode_of_three(mode), 1, frame);
             let step_frame = self.steps.frame(Input {
                 source: read.map_or(frame, self.read, Self::read_from),
                 cabled,
@@ -677,6 +658,7 @@ impl Module for Arpeggiator {
                 self.last_clock = None;
                 self.interval = None;
                 self.entering = true;
+                self.waiting = false;
                 self.end_page();
             }
             // The keys.
@@ -726,7 +708,13 @@ impl Module for Arpeggiator {
                 self.interval = self.last_clock.map(|last| now - last);
                 self.last_clock = Some(now);
             }
-            if stepped && !held_back {
+            // A key let go on the step's frame may belong to a chord that
+            // changes, whose new notes rise on the next frame. The step waits
+            // for that one frame and no more, whatever comes then. A step
+            // that is held back does not wait, or it would play on the start.
+            let waits = stepped && !held_back && edges.falls.contains(&true);
+            let waited = std::mem::replace(&mut self.waiting, waits);
+            if (waited || stepped && !waits) && !held_back {
                 let entering = std::mem::replace(&mut self.entering, false);
                 // The next note starts before the one that plays ends, so in
                 // Legato on one voice a note that lasts to its step ties.
@@ -804,6 +792,7 @@ impl Module for Arpeggiator {
             last_clock: None,
             interval: None,
             entering: true,
+            waiting: false,
             was_playing: false,
             paged: 0,
             stepping: false,

@@ -1,6 +1,7 @@
 //! Display values and probes: one group of [`Controller`]'s methods.
 
 use super::*;
+use crate::display::voice_displays;
 
 /// # Display values and probes
 ///
@@ -53,8 +54,7 @@ impl Controller {
     pub fn display_source(&self, module: ModuleId, index: usize) -> Option<DisplaySource> {
         let node = self.graph.nodes.get(&module)?;
         let slot = node.slot?;
-        let spec = node.descriptor.displays.get(index)?;
-        Some(DisplaySource::new(slot, module.0, index, spec.kind))
+        DisplaySource::new(slot, module.0, node.descriptor, index)
     }
 
     /// A handle that reads display values from any thread.
@@ -62,8 +62,8 @@ impl Controller {
         self.live.display_reader()
     }
 
-    /// Starts or stops watching one display value from each voice of
-    /// `module`: its display of kind [`DisplayKind::Voices`]. The engine
+    /// Starts or stops watching the values each voice of `module` publishes:
+    /// its displays of kind [`DisplayKind::Voices`]. The engine
     /// publishes them from the next [`Controller::commit`] on; read them
     /// with [`DisplayReader::voices`] (`docs/design/telemetry.md`, Voice
     /// values). Watches are view state, as probes are: not saved, and gone
@@ -72,7 +72,7 @@ impl Controller {
     /// [`DisplayKind::Voices`]: crate::DisplayKind::Voices
     pub fn watch_voices(&mut self, module: ModuleId, on: bool) -> Result<(), KudelmaError> {
         let node = self.node(module)?;
-        if on && voices_display(node.descriptor).is_none() {
+        if on && voice_displays(node.descriptor)[0].is_none() {
             return Err(KudelmaError::NoVoiceValues(module));
         }
         let changed = if on {
@@ -94,7 +94,7 @@ impl Controller {
     /// Where `module`'s voice values live, for [`DisplayReader::voices`].
     pub fn voice_source(&self, module: ModuleId) -> Option<crate::VoiceSource> {
         let node = self.graph.nodes.get(&module)?;
-        voices_display(node.descriptor)?;
+        voice_displays(node.descriptor)[0]?;
         Some(crate::VoiceSource::new(node.slot?, module.0))
     }
 
@@ -107,7 +107,7 @@ impl Controller {
             let Some(node) = self.graph.nodes.get(&id) else {
                 continue;
             };
-            let (Some(slot), Some(display)) = (node.slot, voices_display(node.descriptor)) else {
+            let (Some(slot), [Some(display), second]) = (node.slot, voice_displays(node.descriptor)) else {
                 continue;
             };
             let start = schedule.voice_slots.len() as u32;
@@ -123,6 +123,7 @@ impl Controller {
             schedule.voice_watch.push(crate::compile::VoiceWatch {
                 slot: slot as u32,
                 display: display as u8,
+                second: second.map(|display| display as u8),
                 others: (start, schedule.voice_slots.len() as u32),
             });
         }
@@ -147,6 +148,20 @@ impl Controller {
                 }
                 if kind.scope() {
                     return Err(KudelmaError::PlayedIsMeterOnly(module));
+                }
+            }
+            ProbeTarget::Both(module, ports) => {
+                for port in ports {
+                    self.check_output(OutputRef { module, port })?;
+                }
+                if kind.scope() {
+                    return Err(KudelmaError::PartsAreMeterOnly(module));
+                }
+            }
+            ProbeTarget::MidSide(output) => {
+                self.check_output(output)?;
+                if kind.scope() {
+                    return Err(KudelmaError::PartsAreMeterOnly(output.module));
                 }
             }
             ProbeTarget::BarPhase | ProbeTarget::BeatPhase => {}
@@ -355,11 +370,3 @@ fn live_key(module: ModuleId, param: usize) -> u64 {
 
 #[cfg(test)]
 mod tests;
-
-/// The index of `descriptor`'s display value for each voice, if it has one.
-fn voices_display(descriptor: &crate::ModuleDescriptor) -> Option<usize> {
-    descriptor
-        .displays
-        .iter()
-        .position(|d| d.kind == crate::DisplayKind::Voices)
-}

@@ -39,6 +39,20 @@ pub(super) fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -
     } else {
         with_values(module, &values)
     };
+    if let Some((slot, text)) = case.data {
+        module
+            .data
+            .iter()
+            .find(|own| own.name == slot)
+            .ok_or_else(|| unknown(&format!("no data slot {slot}")))?;
+        let own = patch
+            .modules
+            .iter_mut()
+            .find(|m| m.id == module_view::MODULE)
+            .ok_or_else(|| unknown("no module in its patch"))?;
+        own.data
+            .insert(slot.to_owned(), kudelma_patch::PatchData::from_text(text));
+    }
     if let Some(tempo) = case.tempo {
         let transport = patch
             .modules
@@ -66,13 +80,16 @@ pub(super) fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -
         ));
         patch.modules.push(module);
     }
-    if let Some((input, value)) = case.held {
+    for (input, value) in case.held.into_iter().chain(case.also_held) {
         module
             .inputs
             .iter()
             .find(|port| port.name == input)
             .ok_or_else(|| unknown(&format!("no input {input}")))?;
         module_view::sources::hold(&mut patch, input, value);
+    }
+    if let Some(pushed) = case.pushed {
+        module_view::sources::store(&mut patch, pushed.rate, pushed.amount, pushed.offset);
     }
     if let Some((input, peaks)) = case.playing {
         module
@@ -99,7 +116,10 @@ pub(super) fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -
         extras::c_major(&mut patch);
     }
     if let Some(shape) = case.chord {
-        extras::chord(&mut patch, shape);
+        extras::chord(&mut patch, module, shape);
+    }
+    if let Some(scenes) = case.scenes {
+        scenes.write(&mut patch);
     }
     Ok(patch)
 }

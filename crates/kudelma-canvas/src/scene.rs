@@ -4,6 +4,7 @@
 //! the canvas. The canvas never edits the scene. It reports gestures as
 //! messages, and the application changes its model and the scene.
 
+pub(crate) use cable::{CABLE_SEGMENTS, cable_curve};
 pub use kudelma_style::text::{fit_label, text_width};
 /// Tile geometry is plain arithmetic on the style's tokens, so it lives in
 /// `kudelma-style`, where code with no GPU can use it too.
@@ -112,48 +113,6 @@ impl HoverText {
         Self {
             title: title.to_string(),
             ..self
-        }
-    }
-}
-
-/// One input or output port.
-#[derive(Debug, Clone)]
-pub struct PortView {
-    /// Label shown next to the port when zoomed in.
-    pub label: String,
-    /// Shown below the label when the pointer rests on the port.
-    pub hover: HoverText,
-    /// The signal it carries: the canvas draws its jack and its cables in
-    /// this role's colour, read from the style (ADR-0054).
-    pub signal: SignalRole,
-    /// Marker shape.
-    pub shape: PortShape,
-    /// On an output: how many modulation assignments it drives, counting
-    /// those that are off. 0 shows no badge (`docs/design/modulation.md`,
-    /// Seeing assignments).
-    pub badge: u32,
-    /// On an input with no cable: the transport signal it follows, if its
-    /// default is one. `Some` shows the clock mark (panels.md, Clock mark on
-    /// transport inputs). The app sets it from the descriptor and the cables.
-    pub follows_transport: Option<TransportSignal>,
-    /// True while the module does not use this port as it is set, as an
-    /// output past its count: its label is dim, and so is its jack while it
-    /// has no cable. It still takes one. The app says why in the hover text
-    /// (module-faces.md, Past the count).
-    pub unused: bool,
-}
-
-impl PortView {
-    /// A port in use, with no badge and no clock mark.
-    pub fn new(label: String, hover: HoverText, signal: SignalRole, shape: PortShape) -> Self {
-        Self {
-            label,
-            hover,
-            signal,
-            shape,
-            badge: 0,
-            follows_transport: None,
-            unused: false,
         }
     }
 }
@@ -273,6 +232,8 @@ pub enum WidgetViewKind {
         /// choice the app gives, bound to no parameter (panel-widgets.md,
         /// App list). `None` for a select list of a parameter.
         app: Option<AppList>,
+        /// What it says besides its choices.
+        words: ListWords,
         /// The side its name is on.
         name: NameSide,
     },
@@ -344,6 +305,14 @@ pub enum WidgetViewKind {
         /// The port whose row it is in, on its side.
         port: usize,
     },
+    /// A meter of a stereo sound's mid and side parts, in the empty half of a
+    /// port's row (module-faces.md, The mid and side meter).
+    PartsMeter {
+        /// True when the port is an output, so the meter is in the left half.
+        output: bool,
+        /// The port whose row it is in, on its side.
+        port: usize,
+    },
     /// A scope: a frame, and the trace the app sets in
     /// [`crate::ScopeTraces`].
     Scope {
@@ -387,6 +356,9 @@ pub enum WidgetViewKind {
     /// A grid of crossings, each a level and a mute (panel-widgets.md,
     /// Crossing grid): a control of many parameters, one focus stop.
     Crossings(Box<crate::CrossingsView>),
+    /// What a Scene stores (panel-widgets.md, Scene list): one focus stop,
+    /// with its letters and its lines inside. It binds no parameter.
+    Scenes,
     /// A curve on a curve slot (panel-widgets.md, Curve): not a control,
     /// but a focus stop. Its picture is drawn from [`crate::DataViews`], in
     /// the step grids' buffer.
@@ -414,6 +386,18 @@ impl WidgetViewKind {
     };
 }
 
+/// What a select list says besides its choices.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct ListWords {
+    /// The row of a step grid it says the kind of, counted from 0: the box
+    /// has the row's number before the choice, "2 Pitch" (panel-widgets.md,
+    /// Step grid, What a lane is for).
+    pub lane: Option<u8>,
+    /// A few words for each choice, or empty. The open list has them beside
+    /// the choice.
+    pub notes: &'static [&'static str],
+}
+
 /// What makes a select list an app list (panel-widgets.md, App list): its
 /// choices and current choice come from the app, not from a parameter, so a
 /// pick is a [`crate::CanvasEvent::AppListPicked`] the app applies, as view
@@ -431,12 +415,6 @@ pub struct AppList {
     /// (p2-modules.md, The chord picker). 0 for a list whose choices never
     /// change.
     pub generation: u64,
-    /// Why the list has nothing to choose, while it has nothing: it keeps
-    /// the focus, but opens for nobody, the arrows step nothing, and it
-    /// draws no down mark. The reason is its hover text's value line and
-    /// its screen reader description (panel-widgets.md, App list). `None`
-    /// for a list in use.
-    pub inert: Option<&'static str>,
 }
 
 /// One widget on a panel, placed in grid units from the panel's corner.
@@ -453,7 +431,8 @@ pub struct WidgetView {
     /// Shown below the label when the pointer rests on a control. Empty
     /// for lights and meters, which have no hover text.
     pub hover: HoverText,
-    /// True while the module's mode does not use this control (ADR-0030).
+    /// True while the module's mode does not use this control (ADR-0030), or
+    /// while an app list has nothing to choose ([`Scene::set_app_list`]).
     /// A hidden widget has no bounds, so it is not drawn, hit, or focused.
     pub hidden: bool,
     /// True for a control inside a sub-patch that is exposed on its
@@ -527,7 +506,7 @@ impl WidgetView {
             } => (*width, *height + u8::from(*status)),
             WidgetViewKind::Meter { .. } => (3, 6),
             // It stands in a port row, not on the panel's grid.
-            WidgetViewKind::PortMeter { .. } => (0, 0),
+            WidgetViewKind::PortMeter { .. } | WidgetViewKind::PartsMeter { .. } => (0, 0),
             WidgetViewKind::Scope { .. } => (9, 5),
             WidgetViewKind::LevelHistory => (9, 6),
             WidgetViewKind::Spectrum => (9, 5),
@@ -544,6 +523,7 @@ impl WidgetView {
             WidgetViewKind::Face(face) => (face.width, face.height),
             WidgetViewKind::Grid(grid) => grid.size(),
             WidgetViewKind::Crossings(view) => view.size,
+            WidgetViewKind::Scenes => crate::scene_list::SCENE_LIST_SIZE,
             WidgetViewKind::Curve(curve) => curve.size,
         }
     }
@@ -565,11 +545,15 @@ impl WidgetView {
         !self.hidden && !self.inert && self.kind.is_one_number()
     }
 
-    /// True for a control MIDI learn arms: every control but an app list,
-    /// which binds no parameter. A press or a key in learn mode acts on an
+    /// True for a control MIDI learn arms: every control but an app list and
+    /// a Scene list, which bind no parameter. A press or a key in learn mode acts on an
     /// app list as usual.
     pub fn learns(&self) -> bool {
-        self.is_control() && !matches!(self.kind, WidgetViewKind::Select { app: Some(_), .. })
+        self.is_control()
+            && !matches!(
+                self.kind,
+                WidgetViewKind::Select { app: Some(_), .. } | WidgetViewKind::Scenes
+            )
     }
 
     /// The app list this widget is, or `None` for any other widget.
@@ -591,6 +575,7 @@ impl WidgetView {
                     | WidgetViewKind::Readout { .. }
                     | WidgetViewKind::Meter { .. }
                     | WidgetViewKind::PortMeter { .. }
+                    | WidgetViewKind::PartsMeter { .. }
                     | WidgetViewKind::Scope { .. }
                     | WidgetViewKind::LevelHistory
                     | WidgetViewKind::Spectrum
@@ -605,10 +590,11 @@ impl WidgetView {
     }
 
     /// True for a widget that draws live readings, so its tile is reported
-    /// while on screen: every display, and a crossing grid, whose bars and
-    /// turn move with the sound (panel-widgets.md, Crossing grid).
+    /// while on screen: every display, a crossing grid, whose bars and turn
+    /// move with the sound (panel-widgets.md, Crossing grid), and a Scene
+    /// list, whose dots move in a morph.
     pub fn reads_live(&self) -> bool {
-        !self.is_control() || matches!(self.kind, WidgetViewKind::Crossings(_))
+        !self.is_control() || matches!(self.kind, WidgetViewKind::Crossings(_) | WidgetViewKind::Scenes)
     }
 
     /// True for a display that shows a still snapshot while motion is
@@ -633,15 +619,16 @@ impl WidgetView {
         }
     }
 
-    /// True for a widget the keyboard can land on: a control, or a face, a
+    /// True for a widget the keyboard can land on: a control, or most faces, a
     /// step grid, or a curve, which are focus stops though they are no
     /// controls (module-faces.md, A face as a focus stop; panel-widgets.md,
     /// rule 4). The Keys widget is one stop, with a roving key inside
-    /// (panel-widgets.md, Keys).
+    /// (panel-widgets.md, Keys). A copies strip is none: the module's own
+    /// face says what it shows (module-faces.md, The copies strip).
     pub fn is_focus_stop(&self) -> bool {
         !self.hidden
             && (self.is_control()
-                || self.face().is_some()
+                || self.face().is_some_and(|face| face.archetype.takes_focus())
                 || matches!(self.kind, WidgetViewKind::Grid(_) | WidgetViewKind::Curve(_))
                 || (matches!(self.kind, WidgetViewKind::Keys) && !self.inert))
     }
@@ -782,14 +769,14 @@ pub struct ModuleView {
     /// Shown when the pointer rests on the header: the module's family
     /// and description, and its type ID as the name (ADR-0029).
     pub hover: HoverText,
-    /// The name of the icon on its header (`kudelma_style::Style::icon`): its
-    /// family's, or `sub_patch`. `None` for a tile with no family, such as
-    /// an empty slot or an unknown module (visual-system.md, Family icons).
-    pub icon: Option<&'static str>,
-    /// The drawing its header shows in place of [`icon`](Self::icon)'s, for a
-    /// module whose icon follows a choice: the icon of the choice that is
-    /// set (ADR-0110).
-    pub choice_icon: Option<kudelma_style::Icon>,
+    /// Its family, by the name of the family's icon, or `sub_patch`: what the
+    /// words about the tile say. `None` for a tile with no family, such as an
+    /// empty slot or an unknown module (visual-system.md, Module families).
+    pub family: Option<&'static str>,
+    /// The drawing on its header: its module's own icon (ADR-0117), or the
+    /// one of the choice that is set (ADR-0110). `None` for an empty slot and
+    /// an unknown module.
+    pub icon: Option<kudelma_style::Icon>,
     /// Top-left corner in world coordinates.
     pub position: Point,
     /// Optional tile dimensions in grid units for growable panels.
@@ -982,7 +969,7 @@ impl ModuleView {
         if let Some(bounds) = self.port_widget_bounds(&widget.kind) {
             return bounds;
         }
-        if let WidgetViewKind::PortMeter { output, port } = widget.kind {
+        if let WidgetViewKind::PortMeter { output, port } | WidgetViewKind::PartsMeter { output, port } = widget.kind {
             return Some(self.port_meter_bounds(output, port));
         }
         let origin = self.panel_origin();
@@ -1341,10 +1328,9 @@ pub struct Scene {
     /// ([`Scene::set_app_list`]). Apart from `generation`, since no built
     /// picture draws from them: a frame draws them as text.
     lists_generation: u64,
-    /// Moves when an app list turns read-only or back, which draws or
-    /// drops its down mark in the control geometry
-    /// ([`Scene::controls_generation`]).
-    inert_generation: u64,
+    /// Moves when an app list is hidden or shown again, which changes the
+    /// control geometry ([`Scene::controls_generation`]).
+    hidden_generation: u64,
     non_live_controls: HashSet<(u32, usize)>,
     /// Tiles with a toggle that a cable decides over.
     driven_tiles: HashSet<u32>,
@@ -1414,7 +1400,7 @@ impl Scene {
             generation: next_generation(),
             overlay_generation: next_generation(),
             lists_generation: next_generation(),
-            inert_generation: 0,
+            hidden_generation: 0,
             non_live_controls: HashSet::new(),
             driven_tiles: HashSet::new(),
             faces,
@@ -1530,12 +1516,11 @@ impl Scene {
     }
 
     /// The generation the control geometry keys on: the scene's, moved
-    /// also when an app list turns read-only or back, since a read-only
-    /// list draws no down mark. Both come from one rising counter, so the
+    /// also when an app list is hidden or shown again. Both come from one rising counter, so the
     /// larger changes whenever either does. A cell move that keeps every
     /// list's state keeps it.
     pub fn controls_generation(&self) -> u64 {
-        self.generation.max(self.inert_generation)
+        self.generation.max(self.hidden_generation)
     }
 
     /// All modules, in drawing order.
@@ -1575,10 +1560,13 @@ impl Scene {
     /// follow its grid's current cell and the scale. True when either
     /// changed, which moves [`Scene::lists_generation`], not the
     /// generation the built pictures key on: the choices are painted as
-    /// text each frame, so a cell move rebuilds no tile. A change of the
-    /// read-only state also moves [`Scene::controls_generation`]. A widget that is
-    /// no app list is left alone.
-    pub fn set_app_list(&mut self, module: u32, widget: usize, options: &[String], list: AppList) -> bool {
+    /// text each frame, so a cell move rebuilds no tile.
+    ///
+    /// A list that is not `used` is hidden. Its place stays empty, so
+    /// nothing on the panel moves when it comes back. That also moves
+    /// [`Scene::controls_generation`]. A widget that is no app list is left
+    /// alone.
+    pub fn set_app_list(&mut self, module: u32, widget: usize, options: &[String], list: AppList, used: bool) -> bool {
         let Some(&i) = self.index.get(&module) else {
             return false;
         };
@@ -1593,11 +1581,12 @@ impl Scene {
         else {
             return false;
         };
-        if *app == list && shown.as_slice() == options {
+        if *app == list && shown.as_slice() == options && view.hidden != used {
             return false;
         }
-        if app.inert.is_some() != list.inert.is_some() {
-            self.inert_generation = next_generation();
+        if view.hidden == used {
+            view.hidden = !used;
+            self.hidden_generation = next_generation();
         }
         *app = list;
         if shown.as_slice() != options {
@@ -1655,7 +1644,7 @@ impl Scene {
     /// has none, as [`Scene::hit_at_scale`] finds no control there.
     pub(crate) fn widget_under(&self, module: u32, point: Point, steps: crate::Steps) -> Option<usize> {
         let module = self.module(module)?;
-        if steps.of(module.id) == crate::Detail::HeaderAndJacks {
+        if !steps.of(module.id).has_parts() {
             return None;
         }
         (0..module.panel.widgets.len()).find(|&i| module.widget_bounds(i).is_some_and(|b| b.contains(point)))
@@ -1768,7 +1757,7 @@ impl Scene {
                 // belong to the tile, so dragging them moves it. A tile at
                 // the header-and-jacks step draws no control, so its panel
                 // is the tile's.
-                let drawn = steps.of(module.id) != crate::Detail::HeaderAndJacks;
+                let drawn = steps.of(module.id).has_parts();
                 let control = (0..module.panel.widgets.len()).filter(|_| drawn).find(|&i| {
                     module.panel.widgets[i].is_control() && module.widget_bounds(i).is_some_and(|b| b.contains(point))
                 });
@@ -1791,7 +1780,7 @@ impl Scene {
 
     /// The topmost cable within `tolerance` of a world point, or of its
     /// stroke at `widths`, as drawn.
-    fn cable_at(
+    pub(crate) fn cable_at(
         &self,
         point: Point,
         tolerance: f32,
@@ -1827,15 +1816,7 @@ impl Scene {
             {
                 return None;
             }
-            let mut previous = from;
-            for i in 1..=CABLE_SEGMENTS {
-                let next = bezier(&curve, i as f32 / CABLE_SEGMENTS as f32);
-                if distance_squared_to_segment(point, previous, next) <= t2 {
-                    return Some(index);
-                }
-                previous = next;
-            }
-            None
+            cable::touches(&curve, point, t2).then_some(index)
         })
     }
 
@@ -1865,6 +1846,14 @@ pub enum Hit {
         widget: usize,
         /// The handle's index in the face's handles.
         handle: usize,
+    },
+    /// The mark that opens a phrase picture's notes, ahead of the caption row
+    /// it stands in (note-editor.md, Where it opens).
+    NotesMark {
+        /// Module ID.
+        module: u32,
+        /// The face's index in the module's panel widgets.
+        widget: usize,
     },
     /// A step grid, ahead of the tile under it: a press there never moves
     /// the tile (panel-widgets.md, Step grid).
@@ -1918,61 +1907,18 @@ pub enum Hit {
     Nothing,
 }
 
-/// Segments per cable. Must match `SEGMENTS` in `canvas.wgsl`.
-pub(crate) const CABLE_SEGMENTS: u32 = 32;
-
-/// Control points of a cable's cubic Bezier curve.
-///
-/// Must match `vs_cable` in `canvas.wgsl`, so a cable is hit where it is
-/// drawn. Horizontal tangents at both ends; cables that run backwards (right
-/// to left, usually feedback) loop out and sag below the modules.
-pub(crate) fn cable_curve(from: Point, to: Point) -> [Point; 4] {
-    let span = (to.x - from.x).abs();
-    let (reach, sag) = if to.x < from.x {
-        (40.0 + span * 0.15, 30.0 + (span * 0.2).min(120.0))
-    } else {
-        ((span * 0.5).max(30.0), 0.0)
-    };
-    [
-        from,
-        Point::new(from.x + reach, from.y + sag),
-        Point::new(to.x - reach, to.y + sag),
-        to,
-    ]
-}
-
-fn bezier(c: &[Point; 4], t: f32) -> Point {
-    let u = 1.0 - t;
-    let (a, b, cc, d) = (u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t);
-    Point::new(
-        a * c[0].x + b * c[1].x + cc * c[2].x + d * c[3].x,
-        a * c[0].y + b * c[1].y + cc * c[2].y + d * c[3].y,
-    )
-}
-
-fn distance_squared_to_segment(p: Point, a: Point, b: Point) -> f32 {
-    let ab = b - a;
-    let ap = p - a;
-    let length2 = ab.x * ab.x + ab.y * ab.y;
-    let t = if length2 > 0.0 {
-        ((ap.x * ab.x + ap.y * ab.y) / length2).clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
-    let closest = Point::new(a.x + ab.x * t, a.y + ab.y * t);
-    let d = p - closest;
-    d.x * d.x + d.y * d.y
-}
-
 /// Rounds a world point to the snap grid.
 pub fn snap(point: Point) -> Point {
     Point::new((point.x / GRID).round() * GRID, (point.y / GRID).round() * GRID)
 }
 
+mod cable;
 mod driven;
 mod meters;
 mod modulations;
 mod placement;
+mod port_view;
 #[cfg(test)]
 pub(crate) mod tests;
+pub use port_view::PortView;
 mod widget_kind;

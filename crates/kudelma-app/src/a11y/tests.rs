@@ -15,8 +15,10 @@ use kudelma_modules::{clock, display, distort, eq, filter, fx, gate, io, lfo, mi
 
 mod additive;
 mod announced;
+mod bare_widget;
 mod bars_grid;
 mod cases;
+mod copies;
 mod curve;
 mod empty_canvas;
 mod grid;
@@ -715,79 +717,6 @@ fn every_widget_kind_has_its_role_a_name_and_a_value() {
             _ => {}
         }
     }
-}
-
-/// A widget the app says nothing of is a plain label with its text. One
-/// with a kind but no parameter is a slider over the control's travel,
-/// from 0 to 1, and still takes a value and a step.
-#[test]
-fn a_widget_without_a_detail_or_a_parameter() {
-    let (mut app, module, knob) = app_with_filter();
-    let snapshot = app.ui_snapshot();
-    let count = snapshot.tiles.iter().find(|t| t.id == module).unwrap().widgets.len();
-    let named = |ids: &mut WidgetIds| {
-        ids.add_tile(
-            module,
-            &tile_id(module),
-            (0..count).map(|i| (WidgetKey::Param, (i == knob).then(|| "cutoff".to_string()))),
-        );
-    };
-    let mut bare = WidgetIds::default();
-    named(&mut bare);
-    let id = bare.get(module, knob).unwrap().clone();
-    let update = canvas_update(&mut app, &snapshot, &bare);
-    let target = node_of(&mut app, &id);
-    let found = node(&update, target);
-    // A label is read by its text, which says its caption and what it
-    // shows, as a readout's does (section 7, rule 17).
-    assert_eq!(found.role(), Role::Label);
-    assert!(
-        found.value().is_some_and(|text| text.contains(':')),
-        "{:?}",
-        found.value()
-    );
-    assert_eq!(found.label(), None);
-    let up = request(Action::Increment, target, None);
-    assert!(bare_events_with(&app, &snapshot, &bare, &up).is_empty());
-
-    let mut travel = WidgetIds::default();
-    named(&mut travel);
-    let kind = kudelma_canvas::WidgetViewKind::Knob { steps: 0 };
-    travel.set_detail(
-        module,
-        knob,
-        tree::Detail {
-            kind: kind.clone(),
-            name: "Cutoff".into(),
-            main: None,
-            second: None,
-            values: [None, None],
-            reading: None,
-            limit: None,
-            resets_clip: false,
-            grid: None,
-            curve: None,
-            about: None,
-            keys: None,
-            crossings: None,
-        },
-    );
-    assert_eq!(tree::piece_id(&id, &kind, tree::Piece::Whole), id);
-    let update = canvas_update(&mut app, &snapshot, &travel);
-    let found = node(&update, target);
-    assert_eq!(found.role(), Role::Slider);
-    assert_eq!(found.min_numeric_value(), Some(0.0));
-    assert_eq!(found.max_numeric_value(), Some(1.0));
-    let set = request(Action::SetValue, target, Some(ActionData::NumericValue(3.0)));
-    assert_eq!(
-        bare_events_with(&app, &snapshot, &travel, &set),
-        vec![CanvasEvent::SetControl {
-            module,
-            widget: knob,
-            position: 1.0,
-            part: ControlPart::Main,
-        }]
-    );
 }
 
 /// A scope is an image that says its trace's lowest and highest points in
@@ -5072,16 +5001,7 @@ fn an_inert_control_keeps_the_role_of_its_kind() {
         Role::Switch
     );
     assert_eq!(role(&WidgetViewKind::Button), Role::Button);
-    assert_eq!(
-        role(&WidgetViewKind::Select {
-            icons: Vec::new(),
-            held: &[],
-            name: kudelma_canvas::NameSide::Above,
-            options: Vec::new(),
-            app: None
-        }),
-        Role::ComboBox
-    );
+    assert_eq!(role(&WidgetViewKind::list(&[])), Role::ComboBox);
 }
 
 /// A screen reader that starts takes the window's scale, so the first
@@ -5183,7 +5103,7 @@ fn a_reverb_face_says_its_settings_and_the_side_it_shows() {
     let words = node(&tree_update, reverb).description().unwrap().to_string();
     assert!(words.contains("Amplifier"), "the neighbours: {words}");
     let tree = ui.a11y_tree();
-    let face = tree.node("Reverb taps, Hall mode");
+    let face = tree.node("Reverb decay, Hall mode");
     let said = face.description().expect("a description").to_string();
     assert!(said.contains("Decay 3.5 s, pre-delay 30.0 ms, size 70%."), "{said}");
     assert!(said.contains("Left side shown."), "{said}");
@@ -6534,11 +6454,10 @@ fn the_delays_line_follows_a_ramp_and_an_assignment_at_most_every_250_ms() {
 }
 
 /// Every built face's node is in the tree at every zoom step that draws
-/// tiles, with its name and a description; and the 1-Sample Delay's tile
-/// node has its name and description at every zoom, icons view included,
-/// where it is the module's icon (module-faces.md, The taps face,
-/// Acceptance criteria; zoom-to-icons.md, rule 18; one table-driven tree
-/// test).
+/// it, with its name and a description; and the 1-Sample Delay's tile node
+/// has its name and description at every zoom, the far steps included
+/// (module-faces.md, The taps face, Acceptance criteria; zoom.md, rule 19;
+/// one table-driven tree test).
 #[test]
 fn every_built_faces_node_is_in_the_tree_at_every_zoom_step() {
     let mut app = crate::tests::app();
@@ -6562,17 +6481,12 @@ fn every_built_faces_node_is_in_the_tree_at_every_zoom_step() {
     let mut ui = crate::ui_test::Ui::with_app(app);
     ui.reader_starts();
     let zooms = kudelma_style::DARK.detail_zooms();
-    for zoom in [zooms.full, zooms.reduced, zooms.reduced * 0.8] {
+    for zoom in [zooms.full, zooms.reduced, zooms.reduced * 0.8, zooms.far * 0.8] {
         ui.zoom_canvas(zoom);
-        let _ = ui.wake_after(kudelma_canvas::ICONS_MOVE * 2);
-        let icons = ui.app().session.icons.shown;
-        assert_eq!(
-            icons,
-            zoom < zooms.reduced,
-            "icons view only past the Reduced step at {zoom}"
-        );
+        let far = ui.app().session.far.shown;
+        assert_eq!(far, zoom < zooms.far, "far only past the far edge at {zoom}");
         let tree = ui.a11y_tree();
-        for name in faces.iter().filter(|_| !icons) {
+        for name in faces.iter().filter(|_| !far) {
             let node = tree.node(name);
             assert!(
                 node.description().is_some_and(|words| !words.is_empty()),

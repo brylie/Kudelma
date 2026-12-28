@@ -13,7 +13,6 @@ fn layout() -> FaceLayout {
         handles: Vec::new(),
         readout_rows: 0,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         bars_below: 0,
         name: String::new(),
@@ -138,6 +137,7 @@ fn running_the_past_the_fill_and_the_edge() {
         running: true,
         whole: false,
         step: 0,
+        ..BarLive::default()
     };
     let shapes = marks(&layout, &picture, &live, &DARK);
     let fills: Vec<[f32; 4]> = shapes.iter().map(|shape| shape.fill()).collect();
@@ -172,6 +172,7 @@ fn stopped_nothing_is_white() {
         running: false,
         whole: false,
         step: 0,
+        ..BarLive::default()
     };
     let shapes = marks(&layout, &picture, &live, &DARK);
     assert_eq!(shapes.len(), 2, "one beat past and the fill");
@@ -194,6 +195,7 @@ fn reduced_motion_fills_the_beat_whole_with_the_edge_at_its_end() {
         running: true,
         whole: true,
         step: 0,
+        ..BarLive::default()
     };
     let shapes = marks(&layout, &picture, &live, &DARK);
     assert_eq!(shapes.len(), 2);
@@ -220,6 +222,7 @@ fn a_beat_past_the_last_cell_stays_in_the_row() {
         running: true,
         whole: false,
         step: 0,
+        ..BarLive::default()
     };
     let shapes = marks(&layout, &picture, &live, &DARK);
     for shape in &shapes {
@@ -365,6 +368,7 @@ fn the_pulse_that_goes_through_stays_yellow() {
             running: true,
             whole: true,
             step,
+            ..BarLive::default()
         };
         let fills: Vec<[f32; 4]> = marks(&layout, &picture, &live, &DARK)
             .iter()

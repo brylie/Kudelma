@@ -15,7 +15,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Cymbal](core.acoustic.cymbal.md) | `core.acoustic.cymbal` | Thin metal plates that are struck, calculated as you play: a hi-hat that a pedal opens and closes. |
 | [Drum](core.acoustic.drum.md) | `core.acoustic.drum` | A struck skin, calculated as you play: tom, bass drum, snare drum, and the kick drum of a drum kit. |
 | [Noise](core.osc.noise.md) | `core.osc.noise` | White, pink, or brown noise. The same Seed value repeats the same noise sequence. |
-| [Oscillator](core.osc.oscillator.md) | `core.osc.oscillator` | A sine, triangle, saw, or pulse wave at the pitch, clean on high notes too. A Phase cable drives it, Phase mod moves where the wave is read, and Sync restarts it when another phase wraps. |
+| [Oscillator](core.osc.oscillator.md) | `core.osc.oscillator` | A sine, triangle, saw, or pulse wave at the pitch, clean on high notes too. Unison adds copies a little out of tune, Phase drives the wave, Phase mod moves where it is read, and Sync restarts it. |
 | [Plucked String](core.acoustic.plucked-string.md) | `core.acoustic.plucked-string` | A plucked string and the body it is tied to, calculated as you play: guitars, harp, lute, koto, and kora. |
 | [Resonant Body](core.acoustic.resonant-body.md) | `core.acoustic.resonant-body` | A modal resonator: a bank of tuned modes that rings like a string, a bar, a plate, a drum skin, or a tube when it is struck or fed a sound. |
 | [Shaker](core.acoustic.shaker.md) | `core.acoustic.shaker` | Many small hits, calculated as you play: maracas, shaker, and sleigh bells. A moving hand plays them. |
@@ -94,13 +94,14 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Growing Pattern](core.seq.growing-pattern.md) | `core.seq.growing-pattern` | A cellular automaton: plays a row of steps as gates, and each time round grows the next row by a rule over each step and its neighbours. Some rules give order, some look random, and some build moving shapes. |
 | [Melody Chain](core.seq.melody-chain.md) | `core.seq.melody-chain` | A Markov chain of notes: a line in the patch scale, each note picked from a style (Folk, Hymn, Song, or Wide) and from what you teach it. What it learns is not saved: reopening or Panic forgets it. |
 | [Multi-Lane Sequencer](core.seq.lanes.md) | `core.seq.lanes` | Four rows of steps, each with its own length and rate, that drift against each other and line up again. |
+| [Note Cycle](core.seq.note-cycle.md) | `core.seq.note-cycle` | Plays one phrase of stored notes, round and round or once. |
 | [Phase Generator](core.phase.generator.md) | `core.phase.generator` | A phase generator: a ramp from 0 to 1 at a pitch, to share between oscillators or to bend. With a cable in Phase, it follows that phase, and Reset restarts only this copy. |
 | [Phase Mirror](core.phase.mirror.md) | `core.phase.mirror` | Runs a phase to its end and back within one cycle. Turn sets where it turns back, and at 0% it only runs backward. |
 | [Phase Ratio](core.phase.ratio.md) | `core.phase.ratio` | Scales a phase: runs it at a ratio of its speed, multiply / divide, locked to the input. With no cable it follows the bar. |
 | [Phase Shift](core.phase.shift.md) | `core.phase.shift` | Moves a phase along its cycle, at the same speed. Trigger then fires at a chosen point of the input's cycle. |
 | [Phase Span](core.phase.span.md) | `core.phase.span` | A phase that runs across a number of bars, again and again from bar 1, or once from a trigger. |
 | [Phase Split](core.phase.split.md) | `core.phase.split` | Divides each cycle of a phase into equal parts, and gives each part a phase of its own that runs from 0 to 1 across it. With no cable it splits the bar. |
-| [Phase Warp](core.phase.warp.md) | `core.phase.warp` | Speeds a phase up and slows it down inside its cycle. The cycles still line up. |
+| [Phase Warp](core.phase.warp.md) | `core.phase.warp` | Speeds a phase up and slows it down inside its cycle, along a curve you draw. The cycles still line up. |
 | [Phase Wrap and Fold](core.phase.wrap.md) | `core.phase.wrap` | Brings any signal into the phase range, 0 to 1. Wrap goes round the edge; fold turns back at the edges. |
 | [Repeater](core.gate.repeater.md) | `core.gate.repeater` | Repeats a gate while it is high, or splits one gate into a quick run, a ratchet. The first repeat fires on the gate itself. |
 | [Start and Reset Hub](core.clock.start-reset.md) | `core.clock.start-reset` | Turns a run gate and a reset into start, stop, and reset triggers for many modules, and resets them all once, a set time after the patch opens. With no cables it follows the transport. |
@@ -190,6 +191,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Macro](core.control.macro.md) | `core.control.macro` | One knob whose value is a signal. Assign it to many parameters, so one knob shapes a whole sound. |
 | [Note Monitor](core.display.note-monitor.md) | `core.display.note-monitor` | Shows the last note and the last controller the MIDI input sent, to check a setup. |
 | [Number Display](core.display.number.md) | `core.display.number` | A readout that shows its input as a number: a value, a pitch as a note or in Hz, or a level in dB. Passes the input through unchanged. |
+| [Scene](core.control.scene.md) | `core.control.scene` | Stores the values of chosen controls, and goes from one set of values to another, at once or over some bars. |
 | [Scope](core.display.scope.md) | `core.display.scope` | Shows its input over time. Passes the input through unchanged. |
 | [Spectrum](core.display.spectrum.md) | `core.display.spectrum` | Shows the frequency content of its input. Passes the input through unchanged. |
 | [Sub-patch Input](core.struct.input.md) | `core.struct.input` | An input port of a sub-patch. Inside a sub-patch, cables into the port continue from here; at the top level it outputs silence. |

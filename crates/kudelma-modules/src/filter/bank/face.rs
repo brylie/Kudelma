@@ -19,6 +19,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
     mode: None,
     draws: FaceDraw::ResponseCurve {
         responses: &["out"],
+        shapes: &[],
         magnitude,
         axis: ResponseAxis::Level([-48.0, 24.0]),
         every_response: false,
@@ -26,6 +27,8 @@ pub(super) static FACE: FaceSpec = FaceSpec {
         turns: None,
         whole: Some(levels),
         follows_scale: true,
+        motion: None,
+        ring: None,
         stand: Some(HandleStand {
             param: "spacing",
             at: spacing_stands,

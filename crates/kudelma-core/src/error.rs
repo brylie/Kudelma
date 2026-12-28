@@ -81,6 +81,10 @@ pub enum KudelmaError {
     /// only (telemetry.md, How it works, step 3).
     #[error("what module {0} plays can be metered, not drawn as a scope")]
     PlayedIsMeterOnly(ModuleId),
+    /// A scope asked for on two parts read as one, which have a meter only
+    /// (telemetry.md, How it works, step 3).
+    #[error("the parts module {0} shows can be metered, not drawn as a scope")]
+    PartsAreMeterOnly(ModuleId),
     /// A module ID is already used.
     #[error("module id {0} is already in use")]
     DuplicateModuleId(ModuleId),
@@ -169,6 +173,12 @@ pub enum KudelmaError {
     /// A MIDI mapping's options cannot be used. The text says why.
     #[error("invalid MIDI mapping: {0}")]
     InvalidMidiOptions(&'static str),
+    /// The module is not a Scene.
+    #[error("{0} is not a Scene")]
+    NotAScene(ModuleId),
+    /// What a Scene should store cannot be used. The text says why.
+    #[error("{0}")]
+    InvalidScenes(&'static str),
     /// The patch has more modules than the engine was configured for.
     #[error("too many modules (limit is {0})")]
     TooManyModules(usize),

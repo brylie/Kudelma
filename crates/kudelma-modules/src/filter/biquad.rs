@@ -3,11 +3,11 @@
 //! Biquad, rules 46 to 50. The algorithm is [`kudelma_dsp::filter::biquad`].
 
 use kudelma_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
-    param_index,
+    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Module,
+    ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo,
+    PortRange, PortSpec, ProcessContext, ResponseAxis, SignalType, Widget, param_index,
 };
-use kudelma_dsp::filter::biquad::{Biquad as Filter, Coefficients};
+use kudelma_dsp::filter::biquad::{Biquad as Filter, Coefficients, magnitude_db};
 use kudelma_rt::Smoothed;
 
 /// How long the knobs glide (rule 49).
@@ -142,26 +142,91 @@ pub static BIQUAD: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(Biquad::new(config))),
     panel: Panel::new(
         15,
-        6,
+        11,
         &[
-            Widget::number(0, 0, "forward0"),
-            Widget::number(5, 0, "forward1"),
-            Widget::number(10, 0, "forward2"),
-            Widget::number(5, 3, "back1"),
-            Widget::number(10, 3, "back2"),
+            Widget::face(0, 0, 15, 5, &FACE),
+            Widget::number(0, 5, "forward0"),
+            Widget::number(5, 5, "forward1"),
+            Widget::number(10, 5, "forward2"),
+            Widget::number(5, 8, "back1"),
+            Widget::number(10, 8, "back2"),
         ],
     )
     .spoken(spoken_line),
-    displays: &[DisplaySpec {
-        name: "held",
-        label: "Held stable",
-        description: "1 while the poles are held inside the unit circle (rule 47).",
-        kind: DisplayKind::Level,
-        range: DisplayRange::UNIT,
-        text: None,
-    }],
+    displays: &[
+        DisplaySpec {
+            name: "held",
+            label: "Held stable",
+            description: "1 while the poles are held inside the unit circle (rule 47).",
+            kind: DisplayKind::Level,
+            range: DisplayRange::UNIT,
+            text: None,
+        },
+        now(
+            "forward0",
+            "Forward 0 now",
+            "Forward 0 with its input, on the last sample.",
+            4.0,
+        ),
+        now(
+            "forward1",
+            "Forward 1 now",
+            "Forward 1 with its input, on the last sample.",
+            4.0,
+        ),
+        now(
+            "forward2",
+            "Forward 2 now",
+            "Forward 2 with its input, on the last sample.",
+            4.0,
+        ),
+        now("back1", "Back 1 now", "Back 1 with its input, on the last sample.", 2.0),
+        now("back2", "Back 2 now", "Back 2 with its input, on the last sample.", 1.0),
+    ],
     data: &[],
     roles: &[],
+};
+
+/// A display value of a coefficient as the last sample used it, from
+/// `-limit` to `limit`.
+const fn now(name: &'static str, label: &'static str, description: &'static str, limit: f32) -> DisplaySpec {
+    DisplaySpec {
+        name,
+        label,
+        description,
+        kind: DisplayKind::Level,
+        range: DisplayRange {
+            min: -limit,
+            max: limit,
+            unit: "",
+            format: DisplayFormat::Number { decimals: 4 },
+        },
+        text: None,
+    }
+}
+
+/// The face: the level the coefficients give at each frequency. It has no
+/// handle: no one coefficient sets a place on the curve.
+static FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::ResponseCurve,
+    handles: &[],
+    reads: &["forward0", "forward1", "forward2", "back1", "back2"],
+    mode: None,
+    draws: FaceDraw::ResponseCurve {
+        responses: &["out"],
+        shapes: &[],
+        magnitude: |params, _, at_hz, sample_rate| magnitude_db(knob_coefficients(params), at_hz, sample_rate),
+        axis: ResponseAxis::Level([-48.0, 24.0]),
+        every_response: false,
+        peaks: None,
+        turns: None,
+        whole: None,
+        follows_scale: false,
+        motion: None,
+        ring: None,
+        stand: None,
+        line: Some(spoken_line),
+    },
 };
 
 /// "Biquad, low-pass shape, poles at radius 0.95." (rule 50), with "Held
@@ -207,6 +272,8 @@ struct Biquad {
     knobs: [Smoothed; 5],
     /// Whether the clamp acted in the last block.
     held: bool,
+    /// The coefficients the last sample asked for, for the face's live curve.
+    used: [f32; 5],
 }
 
 impl Biquad {
@@ -225,6 +292,7 @@ impl Biquad {
             filter: Filter::new(),
             knobs: Self::ORDER.map(|index| Smoothed::new(BIQUAD.params[index].default, rate, GLIDE_SECONDS)),
             held: false,
+            used: Self::ORDER.map(|index| BIQUAD.params[index].default),
         }
     }
 }
@@ -255,6 +323,7 @@ impl Module for Biquad {
             }
             let coefficients = Coefficients::new([values[0], values[1], values[2]], [values[3], values[4]]);
             held |= coefficients.is_held();
+            self.used = values;
             out[i] = self.filter.tick(x, coefficients);
         }
         self.held = held;
@@ -278,10 +347,14 @@ impl Module for Biquad {
             knob.reset(knob.target());
         }
         self.held = false;
+        self.used = core::array::from_fn(|k| self.knobs[k].target());
     }
 
     fn displays(&self, values: &mut [f32]) {
         values[0] = if self.held { 1.0 } else { 0.0 };
+        for (value, used) in values.iter_mut().skip(1).zip(self.used) {
+            *value = used;
+        }
     }
 }
 

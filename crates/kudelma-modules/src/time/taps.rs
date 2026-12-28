@@ -75,7 +75,6 @@ pub(super) fn line_stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPicture
             faded: false,
             kind: StemKind::Echo,
         }],
-        tail: None,
         handles: vec![[params[LINE_TIME], 1.0], [note as f32, 1.0]],
         handle_stems: if line_in_notes(params) {
             vec![None, on_stem]
@@ -137,10 +136,8 @@ pub(super) static LINE_FACE: FaceSpec = FaceSpec {
         beats: false,
         signed: false,
         choice_place: Some(note_place),
-        band: 0,
         direct: None,
         sweep: None,
-        edge: None,
     },
 };
 
@@ -197,7 +194,6 @@ pub(super) fn pass_stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPicture
         time,
         held,
         stems: first.into_iter().chain(echoes).collect(),
-        tail: None,
         handles: vec![[params[PASS_TIME], 1.0 - gain * gain], [0.0, -gain]],
         handle_stems: vec![(!held).then_some(first_echo), first.map(|_| 0)],
         hollow: None,
@@ -238,10 +234,8 @@ pub(super) static PASS_FACE: FaceSpec = FaceSpec {
         beats: false,
         signed: true,
         choice_place: None,
-        band: 0,
         direct: Some("Direct"),
         sweep: None,
-        edge: None,
     },
 };
 

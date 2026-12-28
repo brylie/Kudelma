@@ -25,16 +25,20 @@ use std::collections::{BTreeMap, BTreeSet};
 
 mod driven;
 mod face_fill;
+mod header;
 mod live_curves;
 mod live_positions;
 mod live_shape;
+pub(crate) mod parts_meter;
 mod port_view;
 mod second_value;
 mod sounding;
 use driven::{driven_run, driven_tiles};
-pub(crate) use face_fill::update_drawn_waves;
 use face_fill::{fill_any_face, fill_face};
-pub(crate) use face_fill::{fill_slice, fill_stems};
+pub(crate) use face_fill::{fill_lane, fill_slice, fill_stems, move_phrase, update_drawn_waves};
+pub(crate) use header::header_icon;
+use header::kind_icon;
+pub use header::{SUB_PATCH_ICON, family_word};
 use port_view::{output_indexes, port_view};
 
 pub(crate) use driven::{driven_ports, driven_toggle};
@@ -198,23 +202,6 @@ pub(crate) fn add_cable_words(
     }
 }
 
-/// The name of the sub-patch's icon, a box inside a box: a sub-patch has
-/// no family, so the app names it (visual-system.md, Family icons).
-pub const SUB_PATCH_ICON: &str = "sub_patch";
-
-/// The word for the family an icon stands for: the family's name, or
-/// "Sub-patch". The word a screen reader hears beside the icon, which is
-/// decorative (visual-system.md, Family icons).
-pub fn family_word(icon: &str) -> Option<&'static str> {
-    if icon == SUB_PATCH_ICON {
-        return Some("Sub-patch");
-    }
-    kudelma_core::Family::ALL
-        .into_iter()
-        .find(|family| family.icon() == icon)
-        .map(kudelma_core::Family::label)
-}
-
 /// Adds the same width hint to direct and sub-patch output ports.
 fn append_width(hover: &mut HoverText, width: kudelma_core::Width) {
     if let Some(label) = width_label(width) {
@@ -278,6 +265,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     parts: Box::new([part_text(d, w.bind()), part_text(d, high)]),
                 },
                 WidgetKind::Meter if w.beside.is_some() => port_meter_view(d, w),
+                WidgetKind::PartsMeter { .. } => parts_meter::view(d, w),
                 WidgetKind::Meter => WidgetViewKind::Meter {
                     zero: d.meter_display(w).map_or(0.0, |display| display.range.zero()),
                     clips: d.meter_display(w).is_none(),
@@ -350,6 +338,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 },
                 WidgetKind::ChordField { field } => crate::chord_lists::list_view(field),
                 WidgetKind::Keys { .. } => WidgetViewKind::Keys,
+                WidgetKind::Scenes => WidgetViewKind::Scenes,
                 kind if w.is_control() => {
                     let spec = d.param_index(w.bind()).and_then(|index| d.control_spec(index, values));
                     crate::surface::view_kind(kind, d.id, spec.as_ref())
@@ -377,14 +366,13 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
             } else {
                 NameSide::Above
             });
-            let (label, hover) = if matches!(w.kind, WidgetKind::Keys { .. } | WidgetKind::Crossings { .. }) {
-                // No caption and no hover text of the whole: the name on the
-                // C key says where the keys are, and a crossing grid's
-                // headings and cells name its parts (panel-widgets.md).
-                ("", HoverText::default())
-            } else if w.kind == WidgetKind::Cases {
-                // No caption: the number for the same parameter has it. Each
-                // square says its own case.
+            // A list that says what a grid's row is for has the row's number.
+            let kind = if w.kind == WidgetKind::Select {
+                kind.in_lane(crate::row_types::list_lane(d, w.bind()))
+            } else {
+                kind
+            };
+            let (label, hover) = if w.kind.names_its_parts() {
                 ("", HoverText::default())
             } else if w.is_control() {
                 let param = d.params.iter().find(|p| p.name == w.bind());
@@ -416,6 +404,8 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 slot.map_or((caption, HoverText::default()), |s| {
                     (caption, HoverText::new(s.label, s.description, s.name).titled(s.label))
                 })
+            } else if matches!(w.kind, WidgetKind::PartsMeter { .. }) {
+                ("", HoverText::default().titled(parts_meter::NAME))
             } else if w.kind == WidgetKind::Meter && w.beside.is_some() {
                 // It says what it measures, and its value line the peak
                 // (module-faces.md, The meter in a port row).
@@ -632,7 +622,7 @@ pub fn panel_for(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
         .panel
         .widgets
         .iter()
-        .map(|w| !w.is_control() && w.data_slot().is_none() && !d.is_widget_shown(w, values))
+        .map(|w| !d.keeps_width(w) && !d.is_widget_shown(w, values))
         .collect();
     if displays.iter().any(|&h| h) {
         close_up_columns(&mut panel, &displays);
@@ -641,12 +631,7 @@ pub fn panel_for(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
         .panel
         .widgets
         .iter()
-        .map(|w| {
-            let control = w.is_control() && d.param_index(w.bind()).is_some_and(|i| !d.is_shown(i, values));
-            // A step grid or a curve closes up as a control does: its rows
-            // go, and the tile keeps its width.
-            control || (w.data_slot().is_some() && !d.is_widget_shown(w, values))
-        })
+        .map(|w| d.keeps_width(w) && !d.is_widget_shown(w, values))
         .collect();
     if hidden.iter().any(|&h| h) {
         close_up(&mut panel, &hidden);
@@ -920,6 +905,7 @@ pub fn mode_key(controller: &Controller) -> Vec<(u32, usize, i64)> {
     let mut key = Vec::new();
     for (id, node) in controller.graph().nodes() {
         let d = node.descriptor;
+        let shown = controller.graph().shown_params(id);
         for (index, p) in d.params.iter().enumerate() {
             if let Some(filter) = p.options.count_choices
                 && let Some(count) = d.param_index(filter.param)
@@ -938,13 +924,7 @@ pub fn mode_key(controller: &Controller) -> Vec<(u32, usize, i64)> {
             {
                 key.push((id.0, index, node.params[index].round() as i64));
             }
-            for (mode, _) in p.options.shown_when.into_iter().flat_map(|when| when.conditions()) {
-                let Some(mode) = d.param_index(mode) else {
-                    continue;
-                };
-                let value = node.params.get(mode).copied().unwrap_or(d.params[mode].default);
-                key.push((id.0, mode, value.round() as i64));
-            }
+            key.extend(condition_states(d, &shown, p.options.shown_when).map(|(mode, state)| (id.0, mode, state)));
         }
         // The count of a lamp column says which of its ports are in use.
         if let Some((count, now)) = crate::faces::lamps::set_count(controller.graph(), id) {
@@ -963,13 +943,7 @@ pub fn mode_key(controller: &Controller) -> Vec<(u32, usize, i64)> {
                     key.push((id.0, kind, node.params[kind].round() as i64));
                 }
             }
-            for (mode, _) in w.shown_when.into_iter().flat_map(|when| when.conditions()) {
-                let Some(mode) = d.param_index(mode) else {
-                    continue;
-                };
-                let value = node.params.get(mode).copied().unwrap_or(d.params[mode].default);
-                key.push((id.0, mode, value.round() as i64));
-            }
+            key.extend(condition_states(d, &shown, w.shown_when).map(|(mode, state)| (id.0, mode, state)));
         }
     }
     key.dedup();
@@ -977,6 +951,28 @@ pub fn mode_key(controller: &Controller) -> Vec<(u32, usize, i64)> {
     // from the tables, as an imported file changes them with no parameter.
     key.push((u32::MAX, 0, controller.graph().scale_tables().tuning.count() as i64));
     key
+}
+
+/// Each parameter `when` reads, with what it says now: the choice, or for an
+/// amount whether it is above its lowest value.
+fn condition_states<'a>(
+    d: &'a ModuleDescriptor,
+    values: &'a [f32],
+    when: Option<kudelma_core::ShownWhen>,
+) -> impl Iterator<Item = (usize, i64)> + 'a {
+    when.into_iter().flat_map(move |when| {
+        when.conditions().filter_map(move |(mode, _)| {
+            let mode = d.param_index(mode)?;
+            let spec = &d.params[mode];
+            let value = values.get(mode).copied().unwrap_or(spec.default);
+            let state = if when.above_min {
+                i64::from(value > spec.min)
+            } else {
+                value.round() as i64
+            };
+            Some((mode, state))
+        })
+    })
 }
 
 /// A control's position for the canvas: the knob position from 0 to 1, the
@@ -1190,29 +1186,26 @@ fn update_live_shapes(
                 let live = live_shape::live_params(controller, (id, node), moved, source);
                 let live = live.as_deref().unwrap_or(&node.params);
                 face_fill::live_note_words(values, hierarchy, (id, node, index, face), live);
-                let side = face_fill::fan_side(values, id, index);
-                if let Some(points) = face_fill::modulated(face, (id, node), (controller, newest), live, side) {
+                if let kudelma_core::FaceDraw::ValueBars(draw) = face.draws {
+                    crate::faces::value_bars::replay(values, (controller, hierarchy), (id, node, index), &draw, live);
+                }
+                let drawn = live_shape::Drawn::of(values, id, index);
+                if let Some(points) = face_fill::modulated(face, (id, node), (controller, newest), live, drawn) {
                     set_contour_live_shape(values, hierarchy, (id, index), points, true);
                 }
                 // A bell's beat at the played Beats, dashed over the set
                 // line by the overlay: a live value, which builds no tile
                 // again (module-faces.md, The bells form, The beat).
-                // A shaken shell's size at the played Size, the same way
-                // (module-faces.md, The body form, A shaken shell).
+                // A shaken shell's size and a tube's disc, the same way
+                // (module-faces.md, The body form).
                 if let kudelma_core::FaceDraw::Body { .. } = face.draws {
-                    let played = crate::faces::body::played_rate(face, node, live);
-                    let size = crate::faces::body::played_size(face, node, live);
                     let tiles = hierarchy.slot_of_part(id).map(|slot| slot.0).into_iter().chain([id.0]);
                     for tile in tiles {
-                        if let Some(now) = values
-                            .body_live(tile, index)
-                            .filter(|now| now.played != played || now.size != size)
-                        {
-                            let next = kudelma_canvas::BodyLive {
-                                played,
-                                size,
-                                ..now.clone()
-                            };
+                        let Some(now) = values.body_live(tile, index) else {
+                            continue;
+                        };
+                        let next = crate::faces::body::with_played(now, face, node, live);
+                        if *now != next {
                             values.set_body_live(tile, index, next);
                         }
                     }
@@ -1258,21 +1251,9 @@ fn set_contour_live_shape(
         return;
     };
     let mut next = value.clone();
-    // A contour's, a transfer face's, and a waveform's modulated curve,
-    // dashed over it.
-    let shown = match next.face.as_mut().map(|f| &mut f.picture) {
-        Some(kudelma_canvas::FacePicture::Contour(picture)) => &mut picture.live,
-        Some(kudelma_canvas::FacePicture::Transfer(picture)) => &mut picture.live,
-        Some(kudelma_canvas::FacePicture::Wave(picture)) => &mut picture.live,
-        Some(kudelma_canvas::FacePicture::Taps(picture)) => &mut picture.live,
-        Some(kudelma_canvas::FacePicture::StateSpace(picture)) => &mut picture.live,
-        Some(kudelma_canvas::FacePicture::Split(picture)) => &mut picture.live,
-        Some(kudelma_canvas::FacePicture::Slopes(picture)) => &mut picture.live,
-        Some(kudelma_canvas::FacePicture::Sweep(picture)) => &mut picture.live,
-        Some(kudelma_canvas::FacePicture::Notes(picture)) => &mut picture.live,
-        Some(kudelma_canvas::FacePicture::Fan(picture)) => &mut picture.live,
-        Some(kudelma_canvas::FacePicture::Splits(picture)) => &mut picture.live,
-        _ => return,
+    let picture = next.face.as_mut().map(|face| &mut face.picture);
+    let Some(shown) = picture.and_then(live_shape::dashed_points) else {
+        return;
     };
     if *shown == live {
         return;
@@ -1391,6 +1372,9 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                 Some(kudelma_core::FaceDraw::NumberLine { form }) => (vec![form.output()], form.inputs()),
                 // A sweep's dot reads the module's own pitch output.
                 Some(kudelma_core::FaceDraw::Sweep(draw)) => (vec![draw.now], Vec::new()),
+                // Its Out is worked out from A and B, so its dot never
+                // leaves its curve.
+                Some(kudelma_core::FaceDraw::Function(draw)) => (Vec::new(), vec![draw.a, draw.b]),
                 Some(kudelma_core::FaceDraw::PhaseRing { form }) => {
                     // Euclidean Rhythm in Clock mode reads no phase input
                     // unless a cable drives it (ADR-0066).
@@ -1411,16 +1395,25 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | kudelma_core::FaceDraw::Bar(_)
                     | kudelma_core::FaceDraw::Lamps(_)
                     | kudelma_core::FaceDraw::Fork(_)
+                    | kudelma_core::FaceDraw::LevelCurve(_)
                     | kudelma_core::FaceDraw::Voices(_)
+                    | kudelma_core::FaceDraw::ValueBars(_)
                     | kudelma_core::FaceDraw::Parts(_)
                     | kudelma_core::FaceDraw::Fan(_)
+                    | kudelma_core::FaceDraw::Copies
                     | kudelma_core::FaceDraw::Transfer(_)
+                    | kudelma_core::FaceDraw::Circle(_)
+                    | kudelma_core::FaceDraw::Field(_)
+                    | kudelma_core::FaceDraw::Decay(_)
                     | kudelma_core::FaceDraw::Waveform(_)
                     | kudelma_core::FaceDraw::TimeTrace(_)
                     | kudelma_core::FaceDraw::Slice(_)
                     | kudelma_core::FaceDraw::Stems(_)
+                    | kudelma_core::FaceDraw::Lane(_)
+                    | kudelma_core::FaceDraw::Phrase(_)
                     | kudelma_core::FaceDraw::Split(_)
                     | kudelma_core::FaceDraw::Slopes(_)
+                    | kudelma_core::FaceDraw::Blend(_)
                     | kudelma_core::FaceDraw::Notes(_)
                     | kudelma_core::FaceDraw::StateSpace(_)
                     | kudelma_core::FaceDraw::Splits(_),
@@ -1463,11 +1456,11 @@ pub fn modulated_faces<'g>(
         .flat_map(move |(id, node)| {
             let d = node.descriptor;
             d.panel.widgets.iter().enumerate().filter_map(move |(index, w)| {
-                // A note picture and a voice fan have no band: a live line
+                // A note picture, a voice fan, and value bars have no band: a live line
                 // shows what moves.
                 let face = w.face_spec().filter(|face| {
-                    use kudelma_core::FaceDraw::{Fan, Notes};
-                    face.reads.is_empty() && !matches!(face.draws, Notes(_) | Fan(_))
+                    use kudelma_core::FaceDraw::{Fan, Notes, ValueBars};
+                    !face.reads_bands() && !matches!(face.draws, Notes(_) | Fan(_) | ValueBars(_))
                 })?;
                 let moved: Vec<usize> = face
                     .handles
@@ -2078,6 +2071,9 @@ fn display_text(d: &ModuleDescriptor, w: &kudelma_core::Widget, position: f32, r
             .trim_end()
             .to_string();
     }
+    if matches!(w.kind, WidgetKind::PartsMeter { .. }) {
+        return parts_meter::words(position, right.map_or(0.0, |(rms, _)| rms));
+    }
     if w.kind == WidgetKind::Meter {
         let label = d
             .outputs
@@ -2132,11 +2128,16 @@ fn display_text(d: &ModuleDescriptor, w: &kudelma_core::Widget, position: f32, r
 
 /// The view of a meter in a port row, with the port whose row it shares.
 fn port_meter_view(d: &ModuleDescriptor, w: &kudelma_core::Widget) -> WidgetViewKind {
-    let output = d.output_index(w.bind());
-    WidgetViewKind::PortMeter {
-        output: output.is_some(),
-        port: output.or_else(|| d.input_index(w.bind())).unwrap_or(0),
-    }
+    let (output, port) = row_beside(d, w);
+    WidgetViewKind::PortMeter { output, port }
+}
+
+/// The port whose row a meter shares: whether it is an output, and its
+/// index on its side.
+fn row_beside(d: &ModuleDescriptor, w: &kudelma_core::Widget) -> (bool, usize) {
+    let port = w.beside.unwrap_or(w.bind());
+    let output = d.output_index(port);
+    (output.is_some(), output.or_else(|| d.input_index(port)).unwrap_or(0))
 }
 
 /// What a meter in a port row measures, which titles its hover text and is
@@ -2146,6 +2147,8 @@ fn port_meter_words(d: &ModuleDescriptor, w: &kudelma_core::Widget) -> &'static 
         "Level before output safety"
     } else if d.id == kudelma_modules::io::AUDIO_IN.id {
         "Level after Gain and Mute"
+    } else if d.id == kudelma_modules::route::MUTE.id {
+        "Level after the mute"
     } else {
         "Level"
     }
@@ -2171,7 +2174,7 @@ pub fn meter_targets(
     tiles: &[u32],
 ) -> Vec<((u32, usize), ProbeTarget)> {
     crate::surface::tile_displays(controller.graph(), hierarchy, tiles)
-        .filter(|display| display.widget.kind == WidgetKind::Meter)
+        .filter(|display| matches!(display.widget.kind, WidgetKind::Meter | WidgetKind::PartsMeter { .. }))
         .filter_map(|display| Some((display.key, display.metered()?)))
         .collect()
 }
@@ -2719,6 +2722,7 @@ pub fn build_with_clock(
                         &node.params,
                         controller.last_report().width(OutputRef { module: id, port }),
                     )
+                    .sending(d.lane_sends(port, &node.params))
                 })
                 .collect();
             if let Some(unknown) = &node.unknown {
@@ -2749,8 +2753,8 @@ pub fn build_with_clock(
                     names.module(id)
                 },
                 // A module missing from this build has no family to show.
-                icon: node.unknown.is_none().then(|| d.family.icon()),
-                choice_icon: kudelma_picture::set_choice_icon(node),
+                family: node.unknown.is_none().then(|| d.family.icon()),
+                icon: header_icon(node),
                 // The header's hover text: the family word first, since the
                 // header's icon is decorative and stands for it, and the
                 // type ID as the name.
@@ -2774,7 +2778,7 @@ pub fn build_with_clock(
                     let mut panel = if [structure::INPUT.id, structure::OUTPUT.id].contains(&d.id) {
                         port_place_panel(NO_PORT_PLACE)
                     } else {
-                        panel_for(d, &node.params)
+                        panel_for(d, &graph.shown_params(id))
                     };
                     show_cabled_signal(graph, id, d, &mut panel);
                     snap_to_the_bar(signature, d, &mut panel);
@@ -2864,8 +2868,8 @@ pub fn build_with_clock(
                         name: Some(kudelma_patch::SUBPATCH_KIND.to_string()),
                         ..HoverText::default()
                     },
-                    choice_icon: None,
-                    icon: Some(SUB_PATCH_ICON),
+                    family: Some(SUB_PATCH_ICON),
+                    icon: Some(kudelma_style::DARK.icons.sub_patch),
                     position: place(id),
                     size: sizes.get(&id.0).copied(),
                     unknown: false,
@@ -2928,8 +2932,8 @@ pub fn build_with_clock(
                         name: Some(direction.kind().to_string()),
                         ..HoverText::default()
                     },
-                    choice_icon: None,
-                    icon: Some(d.map_or(kudelma_core::Family::Interface, |d| d.family).icon()),
+                    family: Some(d.map_or(kudelma_core::Family::Interface, |d| d.family).icon()),
+                    icon: d.and_then(kind_icon),
                     position: place(id),
                     size: sizes.get(&id.0).copied(),
                     unknown: false,
@@ -2950,10 +2954,6 @@ pub fn build_with_clock(
                 });
                 let note = kudelma_patch::hierarchy::no_part_text(state.role);
                 let role_port = |port: &kudelma_core::RolePort, into: bool| PortView {
-                    label: port.label.to_string(),
-                    hover: HoverText::new(port.label, port.description, port.name),
-                    signal: signal_role(port.signal),
-                    shape: signal_shape(port.signal),
                     badge: if into {
                         0
                     } else {
@@ -2965,12 +2965,16 @@ pub fn build_with_clock(
                             })
                             .unwrap_or(0)
                     },
-                    follows_transport: None,
-                    unused: false,
+                    ..PortView::new(
+                        port.label.to_string(),
+                        HoverText::new(port.label, port.description, port.name),
+                        signal_role(port.signal),
+                        signal_shape(port.signal),
+                    )
                 };
                 let panel = match (part, part_node) {
                     (Some(part), Some(node)) => {
-                        let mut panel = panel_for(node.descriptor, &node.params);
+                        let mut panel = panel_for(node.descriptor, &graph.shown_params(part));
                         show_cabled_signal(graph, part, node.descriptor, &mut panel);
                         snap_to_the_bar(signature, node.descriptor, &mut panel);
                         lay_out_notes(tuning_steps, node.descriptor, &node.params, &mut panel);
@@ -3019,10 +3023,10 @@ pub fn build_with_clock(
                         name: Some(state.role.kind()),
                         ..HoverText::default()
                     },
-                    // A filled slot shows its part's family; an empty one
-                    // has none to show.
-                    icon: part_node.map(|node| node.descriptor.family.icon()),
-                    choice_icon: part_node.and_then(kudelma_picture::set_choice_icon),
+                    // A filled slot shows its part's icon; an empty one has
+                    // none to show.
+                    family: part_node.map(|node| node.descriptor.family.icon()),
+                    icon: part_node.and_then(header_icon),
                     position: place(id),
                     size: sizes.get(&id.0).copied(),
                     unknown: false,
@@ -3190,7 +3194,7 @@ pub(crate) fn panel_scene(controller: &Controller, hierarchy: &Hierarchy, tile: 
         id: tile.0,
         title,
         hover: HoverText::default(),
-        choice_icon: None,
+        family: None,
         icon: None,
         position: Point::ORIGIN,
         size: None,

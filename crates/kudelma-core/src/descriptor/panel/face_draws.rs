@@ -27,13 +27,20 @@ impl ModuleDescriptor {
     pub(super) fn check_face_draws(&self, face: &FaceSpec) -> Result<(), String> {
         match face.draws {
             FaceDraw::Transfer(_) => self.check_transfer_draw(face)?,
+            FaceDraw::Function(draw) => draw.check(self, face)?,
+            FaceDraw::ValueBars(draw) => draw.check(self, face)?,
             FaceDraw::Bar(_) => self.check_bar_draw(face)?,
             FaceDraw::Lamps(_) => self.check_lamps_draw(face)?,
             FaceDraw::Fork(_) => self.check_fork_draw(face)?,
+            FaceDraw::LevelCurve(draw) => draw.check(self, face)?,
             FaceDraw::TimeTrace(draw) => draw.check(self, face)?,
             FaceDraw::Split(draw) => draw.check(self, face)?,
             FaceDraw::Slopes(draw) => draw.check(self, face)?,
             FaceDraw::Sweep(draw) => draw.check(self, face)?,
+            FaceDraw::Blend(draw) => draw.check(self, face)?,
+            FaceDraw::Circle(draw) => draw.check(self, face)?,
+            FaceDraw::Field(draw) => draw.check(self, face)?,
+            FaceDraw::Decay(draw) => draw.check(self, face)?,
             FaceDraw::StateSpace(draw) => draw.check(self, face)?,
             FaceDraw::Splits(draw) => draw.check(self, face)?,
             FaceDraw::Waveform(_) => self.check_waveform_draw(face)?,
@@ -47,6 +54,11 @@ impl ModuleDescriptor {
                 let one = matches!(face.handles, [h] if h.along == draw.amount && h.across.is_none() && !h.level);
                 if !one {
                     return Err(format!("a voice fan has one handle, on `{}`", draw.amount));
+                }
+            }
+            FaceDraw::Copies => {
+                if !face.handles.is_empty() {
+                    return Err("a copies strip has no handles: its settings are controls of their own".to_string());
                 }
             }
             FaceDraw::Voices(draw) => {
@@ -64,6 +76,8 @@ impl ModuleDescriptor {
             FaceDraw::Parts(draw) => self.check_parts_draw(face, draw)?,
             FaceDraw::Slice(draw) => self.check_slice_draw(face, &draw)?,
             FaceDraw::Stems(draw) => self.check_stems_draw(face, &draw)?,
+            FaceDraw::Lane(draw) => draw.check(face)?,
+            FaceDraw::Phrase(draw) => self.check_phrase_draw(face, &draw)?,
             FaceDraw::Chain { words, range, .. } => {
                 if words == 0 || words > crate::MAX_READOUT {
                     return Err(format!(
@@ -99,14 +113,7 @@ impl ModuleDescriptor {
                     return Err("a chord keyboard has no handles: its controls set the chord".to_string());
                 }
             }
-            FaceDraw::ResponseCurve { responses, .. } => {
-                if responses.is_empty() {
-                    return Err("a response curve names at least one response".to_string());
-                }
-                if let Some(missing) = responses.iter().find(|r| !self.outputs.iter().any(|p| p.name == **r)) {
-                    return Err(format!("response `{missing}`: no such output"));
-                }
-            }
+            FaceDraw::ResponseCurve { .. } => self.check_response_draw(face)?,
             FaceDraw::Measured { output } => {
                 if !self.outputs.iter().any(|p| p.name == output) {
                     return Err(format!("measures `{output}`: no such output"));
@@ -125,6 +132,13 @@ impl ModuleDescriptor {
                 }
                 if let crate::LineForm::NoteRange(draw) = form {
                     self.check_note_range(face, draw)?;
+                }
+                if let crate::LineForm::Follow { arriving, heard, .. } = form
+                    && let Some(read) = [arriving, heard].into_iter().find(|r| !face.reads.contains(r))
+                {
+                    return Err(format!(
+                        "draws the display value `{read}`, which its face does not read"
+                    ));
                 }
                 if let crate::LineForm::Pitch(draw) = form
                     && let Some(slot) = draw
@@ -145,9 +159,6 @@ impl ModuleDescriptor {
                 if let Some(input) = form.input().filter(|i| !self.inputs.iter().any(|p| p.name == *i)) {
                     return Err(format!("ring on input `{input}`: no such input"));
                 }
-                if let Some(gate) = form.running().filter(|g| !self.outputs.iter().any(|p| p.name == *g)) {
-                    return Err(format!("ring that runs with `{gate}`: no such output"));
-                }
                 if let Some(output) = form
                     .outputs()
                     .into_iter()
@@ -165,6 +176,44 @@ impl ModuleDescriptor {
                     ));
                 }
             }
+        }
+        Ok(())
+    }
+
+    /// Checks a response curve: its responses are outputs, how it moves by
+    /// itself, and what it reads where it can ring.
+    fn check_response_draw(&self, face: &FaceSpec) -> Result<(), String> {
+        let FaceDraw::ResponseCurve {
+            responses,
+            shapes,
+            motion,
+            ring,
+            ..
+        } = face.draws
+        else {
+            return Ok(());
+        };
+        if let Some(motion) = motion {
+            self.check_motion(face, motion)?;
+        }
+        if let Some(ring) = ring {
+            if !face.reads.contains(&ring.now) {
+                return Err(format!("a filter that rings reads `{}`", ring.now));
+            }
+            if self.param_index(ring.also).is_none() {
+                return Err(format!("a readout of `{}`: no such parameter", ring.also));
+            }
+        }
+        if responses.is_empty() {
+            return Err("a response curve names at least one response".to_string());
+        }
+        if let Some(missing) = responses.iter().find(|r| !self.outputs.iter().any(|p| p.name == **r)) {
+            return Err(format!("response `{missing}`: no such output"));
+        }
+        // Siblings never differ by hue alone (visual-system.md, A scale of
+        // hues).
+        if responses.len() > 1 && shapes.len() != responses.len() {
+            return Err("a small shape for each response, where there is more than one".to_string());
         }
         Ok(())
     }
@@ -195,6 +244,30 @@ impl ModuleDescriptor {
         }
         if !matches!(face.handles, [handle] if handle.level && handle.across.is_none()) {
             return Err("a stems face has one handle, up and down: how long the tones ring".to_string());
+        }
+        Ok(())
+    }
+
+    /// Checks a phrase picture: its clip holds notes, its length and its loop
+    /// are parameters, it reads what moves it, and it has no handle.
+    fn check_phrase_draw(&self, face: &FaceSpec, draw: &crate::PhraseDraw) -> Result<(), String> {
+        let holds = |slot: &crate::DataSlotSpec| slot.name == draw.clip && slot.kind == DataKind::Notes;
+        if !self.data.iter().any(holds) {
+            return Err(format!("a phrase picture draws `{}`: no such slot of notes", draw.clip));
+        }
+        for name in [draw.length, draw.round] {
+            if self.param_index(name).is_none() {
+                return Err(format!("a phrase picture draws `{name}`: no such parameter"));
+            }
+        }
+        if !face.reads.contains(&draw.moving) {
+            return Err(format!(
+                "a phrase picture moves by `{}`, so it must read it",
+                draw.moving
+            ));
+        }
+        if !face.handles.is_empty() {
+            return Err("a phrase picture has no handles: it shows the clip and does not change it".to_string());
         }
         Ok(())
     }
@@ -265,7 +338,6 @@ impl ModuleDescriptor {
             axis,
             follows_tempo,
             beats,
-            edge,
             sweep,
             ..
         } = face.draws
@@ -284,11 +356,6 @@ impl ModuleDescriptor {
         }
         if beats && !follows_tempo {
             return Err("draws beat ticks, but does not follow the tempo".to_string());
-        }
-        if let Some(edge) = edge
-            && !face.reads.contains(&edge)
-        {
-            return Err(format!("a taps face draws its edge from `{edge}`, so it must read it"));
         }
         if !face.reads.contains(&crate::shared_names::taps::TIME_NOW) {
             return Err("a taps face reads `time_now`, the time its band runs to".to_string());
@@ -374,19 +441,45 @@ impl ModuleDescriptor {
                 "a contour face stands for `{level}`, which must be a level display"
             ));
         }
+        let each_voice = |name: &str| {
+            let index = self.display_index(name);
+            index.is_some_and(|i| self.displays[i].kind == DisplayKind::Voices)
+        };
+        if let Some(height) = draw.height
+            && !(draw.target.is_some() && face.reads.contains(&height) && each_voice(draw.place) && each_voice(height))
+        {
+            return Err(format!(
+                "a contour face that falls to an input takes each dot's height from `{height}`, \
+                 which must be a voice value it reads beside its place"
+            ));
+        }
+        if let Some(target) = draw.target
+            && (!face.reads.contains(&target)
+                || self
+                    .display_index(target)
+                    .is_none_or(|i| self.displays[i].kind != DisplayKind::Level))
+        {
+            return Err(format!(
+                "a contour face falls to `{target}`, which must be a level display it reads"
+            ));
+        }
+        if let Some(name) = draw.says.iter().find(|name| self.param_index(name).is_none()) {
+            return Err(format!("a contour face says `{name}`: no such parameter"));
+        }
         if draw.parts.len() != face.handles.len() {
             return Err("a contour face names one stage for each handle".to_string());
         }
         for (handle, &part) in face.handles.iter().zip(draw.parts) {
             // The sustain moves its level up and down; every other
-            // corner moves its time along the axis.
+            // corner moves its time along the axis, in seconds or as a
+            // choice of note lengths.
             let sustain = part == crate::descriptor::ContourPart::Sustain;
             let seconds = self
                 .param_index(handle.along)
-                .is_some_and(|i| self.params[i].unit == "s");
+                .is_some_and(|i| self.params[i].unit == "s" || !self.params[i].options.choices.is_empty());
             if handle.across.is_some() || handle.level != sustain || !(sustain || seconds) {
                 return Err(format!(
-                    "handle on `{}`: a contour's sustain moves its level, and each other corner its time in seconds",
+                    "handle on `{}`: a contour's sustain moves its level, and each other corner its time",
                     handle.along
                 ));
             }
@@ -401,8 +494,11 @@ impl ModuleDescriptor {
             return Ok(());
         };
         let reads = match draw {
-            BarDraw::Transport { place, running, .. } => [place, running],
-            BarDraw::Steps { step, .. } => [step, step],
+            BarDraw::Transport { place, running, .. } => [place, running, running],
+            BarDraw::Steps { step, .. } => [step, step, step],
+            BarDraw::Span {
+                place, running, now, ..
+            } => [place, running, now],
         };
         for name in reads {
             if !face.reads.contains(&name) {
@@ -418,7 +514,7 @@ impl ModuleDescriptor {
                 "a bar face stands for `{beat}`, which must be a trigger display"
             ));
         }
-        if let BarDraw::Steps { steps, .. } = draw
+        if let BarDraw::Steps { steps, .. } | BarDraw::Span { bars: steps, .. } = draw
             && self
                 .param_index(steps)
                 .is_none_or(|i| !self.params[i].options.integer || self.params[i].min < 1.0)
@@ -437,6 +533,7 @@ impl ModuleDescriptor {
         let held = match draw {
             BarDraw::Transport { .. } => [None, None],
             BarDraw::Steps { steps, fires, .. } => [Some(steps), fires],
+            BarDraw::Span { bars, .. } => [Some(bars), None],
         };
         if let Some(handle) = face
             .handles
@@ -555,6 +652,33 @@ impl ModuleDescriptor {
             [handle] if handle.level && handle.along == stack.position => Ok(()),
             _ => Err("a stack of waves has one level handle, on its position".to_string()),
         }
+    }
+
+    /// Checks a curve that moves by itself: a parameter its reading stands in
+    /// for, faint curves within the reading's range, one display value for
+    /// each side of a sweep, and for an opening one, a place for its
+    /// parameter that stands on the curve.
+    fn check_motion(&self, face: &FaceSpec, motion: crate::ResponseMotion) -> Result<(), String> {
+        if self.param_index(motion.param).is_none() {
+            return Err(format!("a curve that moves by `{}`: no such parameter", motion.param));
+        }
+        if motion.faint.iter().any(|reading| !(0.0..=1.0).contains(reading)) {
+            return Err("a moving curve's faint readings lie from 0 to 1".to_string());
+        }
+        let (reads, stands) = match motion.form {
+            crate::MotionForm::Sweep { .. } => (2, true),
+            crate::MotionForm::Opening => (1, face.stand().is_some_and(|stand| stand.param == motion.param)),
+        };
+        if face.reads.len() != reads {
+            return Err(format!(
+                "a moving curve reads {reads} display values, not {}",
+                face.reads.len()
+            ));
+        }
+        if !stands {
+            return Err(format!("no place stands on the curve for `{}`", motion.param));
+        }
+        Ok(())
     }
 }
 

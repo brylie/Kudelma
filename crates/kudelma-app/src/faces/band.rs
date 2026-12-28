@@ -132,16 +132,20 @@ pub(crate) fn band_terms(
 ) -> Option<(f32, BandAxis, kudelma_core::ParamSpec)> {
     let spec = node.spec(along)?;
     match face.draws {
-        FaceDraw::Taps { time, axis, stems, .. } => {
+        FaceDraw::Taps { time, axis, .. } => {
             (taps::time_param(node.descriptor, face) == Some(along)).then_some(())?;
-            // A face with a tail marks modulation with its dashed tail, so
-            // it has no band (reverb.md, The taps face).
-            if stems(&node.params, tempo, f64::from(sample_rate)).tail.is_some() {
-                return None;
-            }
             let (seconds, _) = time(&node.params, tempo, f64::from(sample_rate));
             Some((seconds as f32, BandAxis::Seconds { ends: axis }, spec))
         }
+        // How open a gate is has no place on the frequency axis.
+        FaceDraw::ResponseCurve {
+            motion:
+                Some(kudelma_core::ResponseMotion {
+                    form: kudelma_core::MotionForm::Opening,
+                    ..
+                }),
+            ..
+        } => None,
         FaceDraw::ResponseCurve { .. }
         | FaceDraw::Measured { .. }
         | FaceDraw::NumberLine { .. }
@@ -157,17 +161,27 @@ pub(crate) fn band_terms(
         | FaceDraw::Bar(_)
         | FaceDraw::Lamps(_)
         | FaceDraw::Fork(_)
+        | FaceDraw::LevelCurve(_)
         | FaceDraw::Voices(_)
+        | FaceDraw::ValueBars(_)
         | FaceDraw::Parts(_)
         | FaceDraw::Fan(_)
+        | FaceDraw::Copies
         | FaceDraw::Transfer(_)
+        | FaceDraw::Function(_)
         | FaceDraw::Waveform(_)
         | FaceDraw::Split(_)
         | FaceDraw::Slopes(_)
         | FaceDraw::Sweep(_)
+        | FaceDraw::Blend(_)
+        | FaceDraw::Circle(_)
+        | FaceDraw::Field(_)
+        | FaceDraw::Decay(_)
         | FaceDraw::TimeTrace(_)
         | FaceDraw::Slice(_)
         | FaceDraw::Stems(_)
+        | FaceDraw::Lane(_)
+        | FaceDraw::Phrase(_)
         | FaceDraw::Notes(_)
         | FaceDraw::StateSpace(_)
         | FaceDraw::Splits(_) => None,

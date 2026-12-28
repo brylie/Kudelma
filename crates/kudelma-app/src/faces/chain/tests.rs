@@ -16,7 +16,8 @@ fn notes_are_named_by_their_nearest_semitone() {
     assert_eq!(note_name(-6000), "C\u{2212}1");
 }
 
-/// An empty register says so, and a module before its first step waits.
+/// An empty register says why to a screen reader and shows only its empty
+/// line, and a module before its first step says nothing.
 #[test]
 fn an_empty_register_says_so() {
     let empty = ChainState {
@@ -25,17 +26,16 @@ fn an_empty_register_says_so() {
     };
     let words = words(&empty, 1);
     assert_eq!(words.readout, "No scale notes in this range");
-    assert!(words.picture.empty.is_some());
+    assert_eq!(words.picture, ChainPicture::default(), "the reason is only spoken");
     let first = super::words(&ChainState::default(), 1);
-    assert_eq!(first.readout, "Waiting for the first step");
-    assert!(first.picture.empty.is_none());
+    assert_eq!(first.readout, "");
     let mut waiting = ChainState {
         notes: 3,
         ..ChainState::default()
     };
     waiting.cents[..3].copy_from_slice(&[0, 200, 400]);
     let words = super::words(&waiting, 1);
-    assert_eq!(words.readout, "Waiting for the first step");
+    assert_eq!(words.readout, "");
     assert!(words.picture.arcs.is_empty());
 }
 

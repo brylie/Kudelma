@@ -15,6 +15,7 @@ fn a_still_opens_a_focused_select_list() {
         widgets: vec![
             widget(
                 WidgetViewKind::Select {
+                    words: Default::default(),
                     icons: Vec::new(),
                     held: &[],
                     name: crate::NameSide::Above,

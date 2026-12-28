@@ -40,9 +40,12 @@ impl From<Point> for BrowserPlacement {
 pub enum CanvasEvent {
     /// The pointer pressed on the canvas while matrix keys had focus.
     PointerDown,
-    /// The canvas went to icons view (true) or back to tiles (false):
-    /// the app says so once (zoom-to-icons.md, rule 19).
-    IconsView(bool),
+    /// The canvas went to the far steps (true) or back to working tiles
+    /// (false): the app says so once (zoom.md, rule 20).
+    Far(bool),
+    /// The suggestion to join two modules showed, went, or was taken
+    /// (join.md).
+    Join(JoinEvent),
     /// Replace the selection.
     Select(Vec<u32>),
     /// Tab selected one tile in reading order.
@@ -350,9 +353,20 @@ pub enum CanvasEvent {
         /// Up or right. Down or left is false.
         high: bool,
     },
+    /// A part of a Scene list was pressed, or its lines scrolled
+    /// (panel-widgets.md, Scene list).
+    Scenes {
+        /// Module ID.
+        module: u32,
+        /// Index in the module's panel widgets.
+        widget: usize,
+        /// What is asked for.
+        action: super::SceneAction,
+    },
     /// Ctrl+Enter (Cmd+Return on a Mac) on a focused curve or step grid,
     /// or a press on its corner mark: the app opens the widget's larger
-    /// view (panel-widgets.md, Larger view). Sent once per press, never on
+    /// view (panel-widgets.md, Larger view), and for a phrase picture's mark
+    /// its notes in the editor. Sent once per press, never on
     /// repeat, and never from a larger view itself.
     OpenLarger {
         /// Module ID.
@@ -806,6 +820,15 @@ pub enum GridEdit {
         /// The lane.
         lane: usize,
     },
+    /// The root of a keys grid moves to a note, and no note goes on or off
+    /// (panel-widgets.md, Step grid, Layouts, Marks on a key). It sets the
+    /// parameter that holds the root, not the pattern.
+    Root {
+        /// The lane.
+        lane: usize,
+        /// The note.
+        step: usize,
+    },
 }
 
 impl GridEdit {
@@ -816,7 +839,8 @@ impl GridEdit {
             | Self::Value { lane, .. }
             | Self::Draw { lane, .. }
             | Self::Reset { lane, .. }
-            | Self::ResetAll { lane } => *lane,
+            | Self::ResetAll { lane }
+            | Self::Root { lane, .. } => *lane,
         }
     }
 
@@ -830,7 +854,8 @@ impl GridEdit {
             | Self::Value { lane, .. }
             | Self::Draw { lane, .. }
             | Self::Reset { lane, .. }
-            | Self::ResetAll { lane } => {
+            | Self::ResetAll { lane }
+            | Self::Root { lane, .. } => {
                 *lane = to;
             }
         }

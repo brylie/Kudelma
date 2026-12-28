@@ -24,6 +24,9 @@ const FRAMES: usize = 1_000;
 /// Output voices at the default.
 const VOICES: usize = 8;
 
+/// Legato, for one voice.
+const LEGATO: f32 = 1.0;
+
 /// The 12-equal pitch of `class` in octave `octave`, octave 0 holding middle
 /// C.
 fn p(class: usize, octave: i32) -> f32 {
@@ -84,11 +87,14 @@ fn pulses(at: &[usize]) -> Signal {
     Signal::from_fn(move |f| if at.contains(&f) { 1.0 } else { 0.0 })
 }
 
-/// A Chord Sequencer with voice leading off: every chord plays its own
-/// inversion or the module's, as the tests in this file expect. Voice
-/// leading has its own tests (`chord_leading.rs`).
+/// A Chord Sequencer with voice leading off and shared notes held: every
+/// chord plays its own inversion or the module's, and a note that two chords
+/// share sounds on. Voice leading has its own tests (`chord_leading.rs`), and
+/// so has a chord that is struck (`chord_strike.rs`).
 fn old_rules() -> Harness {
-    Harness::new(&CHORD_SEQUENCER).param(param!(CHORD_SEQUENCER, "voice_leading"), 0.0)
+    Harness::new(&CHORD_SEQUENCER)
+        .param(param!(CHORD_SEQUENCER, "voice_leading"), 0.0)
+        .param(param!(CHORD_SEQUENCER, "hold_shared"), 1.0)
 }
 
 /// Chord at 1 kHz in Clock mode over `entries`, clocked on `clocks`, with
@@ -315,7 +321,7 @@ fn every_cell_plays_what_its_words_name() {
 fn one_legato_voice_plays_the_bass() {
     let render = clocked(&[(0, named("G", "major")), (1, named("C", "major"))], &[10, 500])
         .param(param!(CHORD_SEQUENCER, "voices"), 1.0)
-        .param(param!(CHORD_SEQUENCER, "mode"), 2.0)
+        .param(param!(CHORD_SEQUENCER, "mode"), LEGATO)
         .check_block_sizes();
     assert_eq!(sounding(&render, 1, 400), [p(7, 0)]);
     assert_eq!(sounding(&render, 1, 600), [p(0, 0)]);
@@ -328,7 +334,7 @@ fn one_legato_voice_plays_the_bass() {
 fn a_legato_voice_falls_back_to_a_held_pitch() {
     let render = clocked(&[(0, named("C", "maj7")), (1, named("E", "minor"))], &[10, 500])
         .param(param!(CHORD_SEQUENCER, "voices"), 1.0)
-        .param(param!(CHORD_SEQUENCER, "mode"), 2.0)
+        .param(param!(CHORD_SEQUENCER, "mode"), LEGATO)
         .check_block_sizes();
     assert_eq!(sounding(&render, 1, 400), [p(0, 0)]);
     assert_eq!(sounding(&render, 1, 600), [p(4, 0)]);
@@ -360,31 +366,6 @@ fn a_stolen_pitch_stays_silent_until_a_rise() {
     assert_eq!(sounding(&render, 3, 600), [p(2, 1), p(7, 0)]);
     let after = sounding(&render, 3, 900);
     assert!(after.contains(&p(10, 0)), "Bb4 sounds after the rise: {after:?}");
-}
-
-/// The frame order: `level` is read before the note-on, so in Quietest mode
-/// the voice that is quieter on the frame of the steal is stolen. C major
-/// into 2 voices: G4 and E4 take the two voices, and C4 steals one of them.
-/// The levels cross on that frame, so a level read after the note-on would
-/// steal the other voice.
-#[test]
-fn quietest_steals_by_this_frames_level() {
-    let steal = |quiet_first: bool| {
-        let level = move |voice: usize| {
-            Signal::from_fn(move |f| {
-                let quiet = (f >= 10) == quiet_first;
-                if quiet == (voice == 0) { 0.1 } else { 0.9 }
-            })
-        };
-        let render = clocked(&[(0, named("C", "major"))], &[10])
-            .param(param!(CHORD_SEQUENCER, "voices"), 2.0)
-            .param(param!(CHORD_SEQUENCER, "mode"), 1.0)
-            .bundle_input(input!(CHORD_SEQUENCER, "level"), vec![level(0), level(1)])
-            .check_block_sizes();
-        voice_of(&render, 2, p(0, 0), 100)
-    };
-    assert_ne!(steal(true), steal(false));
-    assert!(steal(true).is_some());
 }
 
 /// Criterion 486: a `gate` fall releases every note and a rise strikes the
@@ -548,6 +529,7 @@ fn a_bundle_into_phase_is_read_from_voice_one() {
         let chord = c.add_module(&note::CHORD_SEQUENCER).unwrap();
         c.set(chord, param!(note::CHORD_SEQUENCER, "voice_leading"), 0.0)
             .unwrap();
+        c.set(chord, param!(note::CHORD_SEQUENCER, "hold_shared"), 1.0).unwrap();
         c.set(chord, param!(note::CHORD_SEQUENCER, "division"), 4.0).unwrap();
         c.set_data(chord, data_index!(CHORD_SEQUENCER, "chords"), lane(&entries))
             .unwrap();
@@ -584,31 +566,9 @@ fn a_bundle_into_phase_is_read_from_voice_one() {
     }
 }
 
-/// Criterion 489: `velocity` is taken at each note-on; a non-finite
-/// `velocity` reads its port default, 1, and a non-finite `select` reads its
-/// port default, 0.
+/// Criterion 489: a non-finite `select` reads its port default, 0.
 #[test]
-fn velocity_is_taken_at_each_note_on() {
-    let velocity = Signal::from_fn(|f| match f {
-        0..300 => 0.25,
-        300..550 => f32::NAN,
-        _ => 0.75,
-    });
-    let render = clocked(&[(0, named("C", "major")), (1, named("E", "minor"))], &[10, 500])
-        .input(input!(CHORD_SEQUENCER, "velocity"), velocity)
-        .check_block_sizes();
-    let b4 = voice_of(&render, VOICES, p(11, 0), 600).unwrap();
-    assert_eq!(
-        render.voice_output(output!(CHORD_SEQUENCER, "velocity"), b4, 0)[600],
-        1.0,
-        "struck at 500 with NaN"
-    );
-    let e4 = voice_of(&render, VOICES, p(4, 0), 600).unwrap();
-    assert_eq!(
-        render.voice_output(output!(CHORD_SEQUENCER, "velocity"), e4, 0)[600],
-        0.25,
-        "kept from 10"
-    );
+fn a_select_that_is_no_number_reads_its_default() {
     let select = clocked(&[(0, named("C", "major")), (3, named("F", "major"))], &[])
         .param(param!(CHORD_SEQUENCER, "read"), 2.0)
         .input(input!(CHORD_SEQUENCER, "select"), Signal::constant(f32::NAN))
@@ -675,6 +635,7 @@ fn summed_chord(parts: &mut EngineParts, entries: &[(usize, ChordEntry)], voices
     let chord = c.add_module(&note::CHORD_SEQUENCER).unwrap();
     c.set(chord, param!(note::CHORD_SEQUENCER, "voice_leading"), 0.0)
         .unwrap();
+    c.set(chord, param!(note::CHORD_SEQUENCER, "hold_shared"), 1.0).unwrap();
     c.set(chord, param!(note::CHORD_SEQUENCER, "voices"), voices).unwrap();
     c.set_data(chord, data_index!(CHORD_SEQUENCER, "chords"), lane(entries))
         .unwrap();

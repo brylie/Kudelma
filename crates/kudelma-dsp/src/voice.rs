@@ -78,6 +78,16 @@ pub struct Voice {
     fall_next: bool,
 }
 
+impl Voice {
+    /// A number that changes each time a note starts on this voice, also one
+    /// that raises no new gate, as in Legato. The return to a mono key still
+    /// held starts no note and leaves it. 0 before the first note.
+    #[inline]
+    pub fn started(&self) -> u64 {
+        self.started
+    }
+}
+
 /// A bounded allocator. Construction, edits, and processing allocate no memory.
 #[derive(Debug, Clone)]
 pub struct Allocator {
@@ -249,6 +259,22 @@ impl Allocator {
                 voice.gate = false;
                 voice.rise_next = false;
                 voice.fall_next = false;
+            }
+        }
+    }
+
+    /// Starts a note as [`Allocator::note_on`] does, with its gate low on this
+    /// sample and high from the next, also on a voice that was free. A source
+    /// that strikes a chord again uses it for every note, so that a note that
+    /// must fall first and one that need not start together.
+    #[inline]
+    pub fn note_on_next(&mut self, note: Note) {
+        self.note_on(note);
+        let serial = self.serial;
+        for voice in &mut self.voices[..self.capacity] {
+            if voice.held && voice.started == serial {
+                voice.gate = false;
+                voice.rise_next = true;
             }
         }
     }

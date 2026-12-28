@@ -1,11 +1,26 @@
 //! Each face's live marks: where a number line's inputs, a phase ring's
 //! hands, a body's corner, a contour's voice, a bar's beat, a taps face's
-//! running edge, and a transfer face's input stand now. The overlay draws
+//! copies, and a transfer face's input stand now. The overlay draws
 //! them on every frame, so setting one moves no generation, only the
 //! marks' count (module-faces.md, Reduced motion). A face's image and its
 //! bands are here too: they are drawn with the controls.
 
 use super::PanelValues;
+use std::collections::HashMap;
+
+/// What the faces that draw what their module reads out or measures show now,
+/// each by module and widget.
+#[derive(Debug, Clone, Default)]
+pub(super) struct MeasuredLive {
+    /// Function curves (module-faces.md, The function curve).
+    function: HashMap<(u32, usize), crate::FunctionLive>,
+    /// Value bars (module-faces.md, The value bars).
+    value_bars: HashMap<(u32, usize), crate::ValueBarsLive>,
+    /// Stereo circles (module-faces.md, The stereo circle face).
+    circle: HashMap<(u32, usize), crate::CircleLive>,
+    /// Stereo fields (module-faces.md, The stereo field face).
+    field: HashMap<(u32, usize), crate::FieldLive>,
+}
 
 impl PanelValues {
     /// Sets what a number line shows live. Gives whether it changed, so the
@@ -81,6 +96,38 @@ impl PanelValues {
         true
     }
 
+    /// Sets the gap a trace that follows a clock says. Gives whether it
+    /// changed. No generation moves: it is only words.
+    pub fn set_gap_live(&mut self, module: u32, widget: usize, live: crate::time_trace::Gap) -> bool {
+        if self.gap_live.get(&(module, widget)) == Some(&live) {
+            return false;
+        }
+        self.gap_live.insert((module, widget), live);
+        self.marks += 1;
+        true
+    }
+
+    /// The gap a trace that follows a clock says, if it has read any.
+    pub fn gap_live(&self, module: u32, widget: usize) -> Option<crate::time_trace::Gap> {
+        self.gap_live.get(&(module, widget)).cloned()
+    }
+
+    /// Sets the words under a live picture with time across. Gives whether
+    /// they changed. No generation moves: they are only words.
+    pub fn set_time_marks(&mut self, module: u32, widget: usize, marks: &[(String, f32)]) -> bool {
+        if self.time_marks.get(&(module, widget)).is_some_and(|now| now == marks) {
+            return false;
+        }
+        self.time_marks.insert((module, widget), marks.to_vec());
+        self.marks += 1;
+        true
+    }
+
+    /// The words under a live picture with time across, once it has moved.
+    pub fn time_marks(&self, module: u32, widget: usize) -> Option<&[(String, f32)]> {
+        self.time_marks.get(&(module, widget)).map(Vec::as_slice)
+    }
+
     /// Where a bar face's transport is, if it has read anything.
     pub fn bar_live(&self, module: u32, widget: usize) -> Option<&crate::BarLive> {
         self.bar_live.get(&(module, widget))
@@ -100,6 +147,22 @@ impl PanelValues {
     /// How lit a lamp column's cells are, if it has read anything.
     pub fn lamps_live(&self, module: u32, widget: usize) -> Option<&crate::LampsLive> {
         self.lamps_live.get(&(module, widget))
+    }
+
+    /// Sets each voice's level on a level curve. Gives whether it changed.
+    /// No generation moves: the overlay draws the dots on every frame.
+    pub fn set_levels_live(&mut self, module: u32, widget: usize, live: crate::LevelsLive) -> bool {
+        if self.levels_live.get(&(module, widget)) == Some(&live) {
+            return false;
+        }
+        self.levels_live.insert((module, widget), live);
+        self.marks += 1;
+        true
+    }
+
+    /// Each voice's level on a level curve, if it has read any.
+    pub fn levels_live(&self, module: u32, widget: usize) -> Option<&crate::LevelsLive> {
+        self.levels_live.get(&(module, widget))
     }
 
     /// Sets what a slice face shows. Gives whether it changed. No
@@ -134,8 +197,41 @@ impl PanelValues {
         self.stems_live.get(&(module, widget))
     }
 
-    /// Sets where a taps face's running edge is. Gives whether it changed.
-    /// No generation moves: the overlay draws the edge on every frame.
+    /// Sets the gates of a lane face. Gives whether they changed. No
+    /// generation moves: the overlay draws them on every frame.
+    pub fn set_lane_live(&mut self, module: u32, widget: usize, live: crate::LaneLive) -> bool {
+        if self.lane_live.get(&(module, widget)) == Some(&live) {
+            return false;
+        }
+        self.lane_live.insert((module, widget), live);
+        self.marks += 1;
+        true
+    }
+
+    /// The gates of a lane face, if it has read any.
+    pub fn lane_live(&self, module: u32, widget: usize) -> Option<&crate::LaneLive> {
+        self.lane_live.get(&(module, widget))
+    }
+
+    /// Sets where a phrase picture is, and which of its notes sound. Gives
+    /// whether it changed. No generation moves: the overlay draws them on
+    /// every frame.
+    pub fn set_phrase_live(&mut self, module: u32, widget: usize, live: crate::PhraseLive) -> bool {
+        if self.phrase_live.get(&(module, widget)) == Some(&live) {
+            return false;
+        }
+        self.phrase_live.insert((module, widget), live);
+        self.marks += 1;
+        true
+    }
+
+    /// Where a phrase picture is, if it has read anything.
+    pub fn phrase_live(&self, module: u32, widget: usize) -> Option<&crate::PhraseLive> {
+        self.phrase_live.get(&(module, widget))
+    }
+
+    /// Sets where a taps face's copies are. Gives whether it changed.
+    /// No generation moves: the overlay draws them on every frame.
     pub fn set_taps_live(&mut self, module: u32, widget: usize, live: crate::TapsLive) -> bool {
         if self.taps_live.get(&(module, widget)) == Some(&live) {
             return false;
@@ -143,6 +239,21 @@ impl PanelValues {
         self.taps_live.insert((module, widget), live);
         self.marks += 1;
         true
+    }
+
+    /// Sets the light of a decay face. Gives whether it changed. No
+    /// generation moves: the light is drawn with the mesh on every frame.
+    pub fn set_decay_live(&mut self, module: u32, widget: usize, live: crate::DecayLive) -> bool {
+        if self.decay_live.insert((module, widget), live) == Some(live) {
+            return false;
+        }
+        self.marks += 1;
+        true
+    }
+
+    /// The light of a decay face, if it has read anything.
+    pub fn decay_live(&self, module: u32, widget: usize) -> Option<&crate::DecayLive> {
+        self.decay_live.get(&(module, widget))
     }
 
     /// Sets what a face of voice cells shows. Gives whether it changed. No
@@ -155,6 +266,22 @@ impl PanelValues {
         self.voices_live.insert((module, widget), live);
         self.marks += 1;
         true
+    }
+
+    /// Sets what a copies strip shows. Gives whether it changed. No
+    /// generation moves: the overlay draws it on every frame.
+    pub fn set_copies_live(&mut self, module: u32, widget: usize, live: crate::CopiesLive) -> bool {
+        if self.copies_live.get(&(module, widget)) == Some(&live) {
+            return false;
+        }
+        self.copies_live.insert((module, widget), live);
+        self.marks += 1;
+        true
+    }
+
+    /// What a copies strip shows, if it has read anything.
+    pub fn copies_live(&self, module: u32, widget: usize) -> Option<&crate::CopiesLive> {
+        self.copies_live.get(&(module, widget))
     }
 
     /// Sets what a face of part cells shows. Gives whether it changed. No
@@ -179,7 +306,7 @@ impl PanelValues {
         self.voices_live.get(&(module, widget))
     }
 
-    /// Where a taps face's running edge is, if it has read anything.
+    /// Where a taps face's copies are, if it has read anything.
     pub fn taps_live(&self, module: u32, widget: usize) -> Option<&crate::TapsLive> {
         self.taps_live.get(&(module, widget))
     }
@@ -198,6 +325,67 @@ impl PanelValues {
     /// Where a transfer face's input lands, if it has read anything.
     pub fn transfer_live(&self, module: u32, widget: usize) -> Option<&crate::TransferLive> {
         self.transfer_live.get(&(module, widget))
+    }
+
+    /// Sets what a function curve shows. Gives whether it changed. No
+    /// generation moves: the overlay draws it on every frame.
+    pub fn set_function_live(&mut self, module: u32, widget: usize, live: crate::FunctionLive) -> bool {
+        if self.measured_live.function.get(&(module, widget)) == Some(&live) {
+            return false;
+        }
+        self.measured_live.function.insert((module, widget), live);
+        self.marks += 1;
+        true
+    }
+
+    /// Sets what a circle face shows now. Gives whether it changed. The
+    /// overlay draws it on every frame, so no generation moves.
+    pub fn set_circle_live(&mut self, module: u32, widget: usize, live: crate::CircleLive) -> bool {
+        if self.measured_live.circle.insert((module, widget), live) == Some(live) {
+            return false;
+        }
+        self.marks += 1;
+        true
+    }
+    /// Sets what a stereo field face shows now. Gives whether it changed. The
+    /// overlay draws it on every frame, so no generation moves.
+    pub fn set_field_live(&mut self, module: u32, widget: usize, live: crate::FieldLive) -> bool {
+        if self.measured_live.field.insert((module, widget), live) == Some(live) {
+            return false;
+        }
+        self.marks += 1;
+        true
+    }
+
+    /// What a function curve shows, if it has read anything.
+    pub fn function_live(&self, module: u32, widget: usize) -> Option<&crate::FunctionLive> {
+        self.measured_live.function.get(&(module, widget))
+    }
+
+    /// Sets what a face of value bars shows. Gives whether it changed. No
+    /// generation moves: the overlay draws it on every frame.
+    pub fn set_value_bars_live(&mut self, module: u32, widget: usize, live: crate::ValueBarsLive) -> bool {
+        if self.measured_live.value_bars.get(&(module, widget)) == Some(&live) {
+            return false;
+        }
+        self.measured_live.value_bars.insert((module, widget), live);
+        self.marks += 1;
+        true
+    }
+
+    /// What a face of value bars shows, if it has read anything.
+    pub fn value_bars_live(&self, module: u32, widget: usize) -> Option<&crate::ValueBarsLive> {
+        self.measured_live.value_bars.get(&(module, widget))
+    }
+
+    /// What a circle face shows now, if it has read anything.
+    pub fn circle_live(&self, module: u32, widget: usize) -> Option<&crate::CircleLive> {
+        self.measured_live.circle.get(&(module, widget))
+    }
+
+    /// What a stereo field face shows now, if it has read anything.
+    pub fn field_live(&self, module: u32, widget: usize) -> Option<&crate::FieldLive> {
+        self.measured_live.field.get(&(module, widget))
     }
 
     /// Where a contour face's voice is, if it has read anything.
@@ -244,19 +432,29 @@ impl PanelValues {
             FacePicture::Bar(_) | FacePicture::Rows(_) => self.bar_live.get(&key).map(Newest::Bar),
             // A fork's two ways light as two lamps do.
             FacePicture::Lamps(_) | FacePicture::Fork(_) => self.lamps_live.get(&key).map(Newest::Lamps),
+            FacePicture::LevelCurve(_) => self.levels_live.get(&key).map(Newest::Levels),
             FacePicture::Voices(_) => self.voices_live.get(&key).map(Newest::Voices),
             FacePicture::Parts(_) => self.parts_live.get(&key).map(Newest::Parts),
+            FacePicture::Copies => self.copies_live.get(&key).map(Newest::Copies),
             FacePicture::Taps(_) => self.taps_live.get(&key).filter(|live| live.shows()).map(Newest::Taps),
+            FacePicture::Decay(_) => self.decay_live.get(&key).filter(|live| live.shows()).map(Newest::Decay),
+            FacePicture::Circle(_) => self.measured_live.circle.get(&key).map(Newest::Circle),
+            FacePicture::Field(_) => self.measured_live.field.get(&key).map(Newest::Field),
             FacePicture::Transfer(_) => self.transfer_live.get(&key).map(Newest::Transfer),
+            FacePicture::Function(_) => self.measured_live.function.get(&key).map(Newest::Function),
+            FacePicture::ValueBars(_) => self.measured_live.value_bars.get(&key).map(Newest::ValueBars),
             FacePicture::Slice => self.slice_live.get(&key).map(Newest::Slice),
             FacePicture::Stems(_) => self.stems_live.get(&key).map(Newest::Stems),
+            FacePicture::Lane(_) => self.lane_live.get(&key).map(Newest::Lane),
+            FacePicture::Phrase(_) => self.phrase_live.get(&key).map(Newest::Phrase),
             FacePicture::Response
+            | FacePicture::Moving(_)
             | FacePicture::Phase
-            | FacePicture::TimeTrace
-            | FacePicture::GateLanes(_)
+            | FacePicture::TimeTrace(_)
             | FacePicture::Chain(_)
             | FacePicture::Split(_)
             | FacePicture::Slopes(_)
+            | FacePicture::Blend(_)
             | FacePicture::ChordKeys(_)
             | FacePicture::Notes(_)
             | FacePicture::Fan(_)
@@ -281,8 +479,13 @@ impl PanelValues {
     }
 
     /// The bands of the face at `key`: one for each handle whose first axis
-    /// has one.
+    /// has one, and on a face with no handle every one it has, as that of a
+    /// curve that moves by itself.
     pub(super) fn face_bands(&self, key: (u32, usize), face: &crate::face::FaceView) -> Vec<[f32; 2]> {
+        if face.handles.is_empty() {
+            let bands = self.bands.get(&key).into_iter().flatten();
+            return bands.map(|&(_, band)| band).collect();
+        }
         let axes = face.handles.iter().filter_map(|handle| handle.axes.first());
         axes.filter_map(|axis| self.band(key.0, key.1, &axis.param)).collect()
     }

@@ -42,8 +42,9 @@ Gives notes from any source to this module's own voices, with unison.
 
 ## Panel
 
-12 by 3 grid units.
+12 by 8 grid units.
 
+- Voice cells face
 - Select: **Mode** (`mode`)
 - Number: **Voices** (`voices`)
 - Number: **Unison** (`unison`)
@@ -55,6 +56,7 @@ Gives notes from any source to this module's own voices, with unison.
 
 Use Voice assigner to play notes from any source on several voices: a sequencer, a Euclidean pattern, a random melody, or another bundle. MIDI Note does this for MIDI. Voice assigner does it for notes that arrive on cables.
 
+- **The cells on the tile show each voice's note.** A filled cell is a held note, with its name. A ring marks a note that has just started, and an outline is a voice whose note has ended. With Unison, one note fills several cells. From 9 voices the cells have numbers only; point at them to read the names.
 - **Nothing plays with no cable on Gate.** Each rising edge on an input voice's gate starts a note, and its fall ends it.
 - **How many notes can arrive at once** is the widest of the Pitch, Gate, Velocity, Pressure, and Timbre cables. A mono pitch and a mono gate give one note per edge. A 4-voice pitch bundle with a mono gate gives a 4-note chord per edge.
 - **A note follows its input voice.** While its gate stays high, its output voice follows that input voice's pitch, velocity, pressure, and timbre. A pitch that moves while the gate stays high changes pitch on the same voice, with no new attack. So a sequencer needs a gap between its gates for release tails to overlap on different voices.

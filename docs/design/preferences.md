@@ -64,6 +64,7 @@ RON, like patches (ADR-0008):
 | `default_license` | `Some("<SPDX expression>")`, or `None` | `None` (no default) |
 | `library` | `Some("<folder>")`, or `None` | `None`: `Kudelma/Library` in your Documents folder |
 | `reduced_motion` | `FollowSystem`, `On`, `Off` | `FollowSystem` |
+| `note_editor` | `(height: Some(<pixels>), snap: "<choice>")`: how the [note editor](note-editor.md#where-it-opens) was left. `height` is in logical pixels, and `None` until the player sets one. `snap` is a choice as its list writes it, such as `"1/8 triplet"` | `(height: None, snap: "Beat")` |
 
 `author`, `default_license`, and `library` are described in [patch metadata](patch-metadata.md#defaults-preferences). A `default_license` that is not a valid SPDX expression falls back to no default, with the usual note, so the app never starts a patch with a licence the player did not choose.
 

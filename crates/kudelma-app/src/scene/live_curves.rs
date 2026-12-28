@@ -72,6 +72,26 @@ pub(crate) fn update_live_curves(
                 continue;
             };
             let key = (id.0, index);
+            if let Some(motion) = face.motion() {
+                move_curve(
+                    values,
+                    (controller, hierarchy),
+                    (id, node, index, face, motion),
+                    lights,
+                    source,
+                    (held, now, reduced),
+                );
+                continue;
+            }
+            if let Some(ring) = face.ring() {
+                let read = face.reads.iter().position(|name| *name == ring.now);
+                let value = read.and_then(|read| lights.get(&(id.0, index, read)));
+                let sings = value.is_some_and(|value| *value >= 0.5);
+                let slot = hierarchy.slot_of_part(id).map(|slot| slot.0);
+                for tile in slot.into_iter().chain([id.0]) {
+                    values.set_singing(tile, index, sings);
+                }
+            }
             let params = (!reduced)
                 .then(|| params_now(controller, (id, node, index, face), lights, source))
                 .flatten();
@@ -99,7 +119,7 @@ pub(crate) fn update_live_curves(
                     crate::faces::live_curves(d, face, &solid.curves, &params, context, &patched)
                         .into_iter()
                         .filter(|curve| held.keeps(key, Held::Curve(curve.output), curve.moved, now))
-                        .map(|curve| curve.points)
+                        .map(|curve| curve.line)
                         .collect()
                 }
                 _ => {
@@ -113,5 +133,58 @@ pub(crate) fn update_live_curves(
                 values.set_live_marks(tile, index, &marks);
             }
         }
+    }
+}
+
+/// Sets where a response curve that moves by itself is now, from its module's
+/// display values (module-faces.md, A curve that moves by itself): a sweep's
+/// lines, or the live curve of a gate that opens. With `reduced` motion a
+/// sweep stands at its start, and a gate has its band alone. A module that
+/// has not run reads 0, and its curve is the still one.
+fn move_curve(
+    values: &mut PanelValues,
+    (controller, hierarchy): (&Controller, &Hierarchy),
+    (id, node, index, face, motion): (ModuleId, &Node, usize, &FaceSpec, kudelma_core::ResponseMotion),
+    lights: &BTreeMap<Light, f32>,
+    source: &mut LiveSource<'_>,
+    (held, now, reduced): (&mut HeldCurves, Instant, bool),
+) {
+    let d = node.descriptor;
+    let key = (id.0, index);
+    let reading = |read: usize| lights.get(&(id.0, index, read)).copied().filter(|value| *value > 0.0);
+    let assigned = controller.graph().assignments();
+    let assigned = assigned
+        .filter(|(_, a)| a.enabled && a.target == id)
+        .map(|(_, a)| a.param);
+    let params =
+        live_shape::live_params(controller, (id, node), assigned, source).unwrap_or_else(|| node.params.clone());
+    let tables = crate::faces::scale_in_force(controller, face);
+    let context = crate::faces::context(controller, &tables);
+    let (mut sweep, mut curves) = (None, Vec::new());
+    match motion.form {
+        kudelma_core::MotionForm::Sweep { .. } => {
+            let sides = (!reduced).then(|| Some([reading(0)?, reading(1)?])).flatten();
+            sweep = sides.and_then(|sides| crate::faces::moving::lines(d, face, &params, sides, &context));
+        }
+        kudelma_core::MotionForm::Opening => {
+            let solid = values.get(id.0, index).and_then(|value| value.face.as_ref());
+            // With reduced motion the band says how far it opened.
+            if let (false, Some(open), Some(solid)) = (reduced, reading(0), solid) {
+                let params = crate::faces::moving::params_at(d, motion, &params, open);
+                let patched = crate::faces::cabled(controller.graph(), id, d);
+                curves = crate::faces::live_curves(d, face, &solid.curves, &params, context, &patched)
+                    .into_iter()
+                    .filter(|curve| held.keeps(key, Held::Curve(curve.output), curve.moved, now))
+                    .map(|curve| curve.line)
+                    .collect();
+            } else {
+                held.forget(key);
+            }
+        }
+    }
+    let slot = hierarchy.slot_of_part(id).map(|slot| slot.0);
+    for tile in slot.into_iter().chain([id.0]) {
+        values.set_moving_lines(tile, index, sweep.clone());
+        values.set_live_curves(tile, index, &curves);
     }
 }

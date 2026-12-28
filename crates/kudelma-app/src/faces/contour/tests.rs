@@ -3,6 +3,11 @@ use crate::faces::tests::one;
 use kudelma_canvas::Lift;
 use kudelma_modules::env::ENVELOPE;
 
+/// The Envelope's value: it starts and ends at 0.
+fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, held: Option<f32>) -> FaceValue {
+    super::value(d, face, node, held, Levels::from(0.0))
+}
+
 /// An Envelope's node with its defaults, and then `params` set.
 fn node(params: &[(&str, f32)]) -> Node {
     let (controller, id) = one(&ENVELOPE);
@@ -206,4 +211,125 @@ fn a_later_stage_hangs_under_the_corner_it_shares() {
         [None, None, once, twice, None, None],
         "three on the peak"
     );
+}
+
+/// A Function Generator's value with `params` set and its input at `rest`.
+fn rise_and_fall(params: &[(&str, f32)], rest: f32) -> FaceValue {
+    let d = &kudelma_modules::env::FUNCTION_GENERATOR;
+    let (controller, id) = one(d);
+    let mut node = controller.graph().node(id).unwrap().clone();
+    for &(name, value) in params {
+        node.params[d.param_index(name).unwrap()] = value;
+    }
+    let face = d.panel.widgets.iter().find_map(|w| w.face_spec()).unwrap();
+    super::value(d, face, &node, None, Levels::from(rest))
+}
+
+/// The contour picture of a value.
+fn picture(value: &FaceValue) -> &ContourPicture {
+    let FacePicture::Contour(picture) = &value.picture else {
+        panic!("a contour picture");
+    };
+    picture
+}
+
+/// A shape that falls to its input stands on the input's level. The plot
+/// starts at 0 for an input over 0, and at the input for one under it.
+#[test]
+fn a_shape_stands_on_its_input() {
+    let first = |value: &FaceValue| value.curves[0].points[0][1];
+    let at_zero = rise_and_fall(&[], 0.0);
+    assert_eq!((first(&at_zero), picture(&at_zero).zero), (0.0, 0.0));
+    let above = rise_and_fall(&[], 0.5);
+    assert_eq!((first(&above), picture(&above).zero), (0.5, 0.0));
+    let below = rise_and_fall(&[], -1.0);
+    assert_eq!((first(&below), picture(&below).zero), (0.0, 0.5));
+    assert_eq!(picture(&below).rest, Some("In"));
+    assert_ne!(at_zero.key, below.key, "a moved input draws again");
+}
+
+/// Loop draws the next round after a seam, Hold draws no fall, and the words
+/// say both. The picture has no handles.
+#[test]
+fn a_loop_and_a_hold_show_and_are_said() {
+    let once = rise_and_fall(&[], 0.0);
+    assert!(picture(&once).seam.is_none() && picture(&once).next.is_empty());
+    assert!(once.handles.is_empty());
+    let looping = rise_and_fall(&[("loop", 1.0)], 0.0);
+    assert!(picture(&looping).seam.is_some() && !picture(&looping).next.is_empty());
+    assert!(looping.line.ends_with(", loops."), "{}", looping.line);
+    let held = rise_and_fall(&[("hold", 1.0)], 0.0);
+    assert!(held.line.ends_with(", holds at the top."), "{}", held.line);
+}
+
+/// A shape with no handles still says its times: in seconds, or as the notes
+/// that Notes sets them to.
+#[test]
+fn a_rise_and_a_fall_say_their_times() {
+    let seconds = rise_and_fall(&[], 0.0);
+    assert_eq!(seconds.line, "Function Generator contour. Rise 10.0 ms, fall 200 ms.");
+    let notes = rise_and_fall(&[("time_mode", 1.0), ("loop", 1.0)], 0.0);
+    assert_eq!(
+        notes.line,
+        "Function Generator contour. Rise note 1/16, fall note 1/4, loops."
+    );
+}
+
+/// The Function Generator's dots with its input at `rest`, for voices each
+/// at a place and a level, and the axis they stand on.
+fn dots(rest: f32, voices: &[[f32; 2]]) -> (Vec<[f32; 2]>, Levels) {
+    let d = &kudelma_modules::env::FUNCTION_GENERATOR;
+    let (controller, id) = one(d);
+    let node = controller.graph().node(id).unwrap();
+    let widget = d.panel.widgets.iter().position(|w| w.face_spec().is_some()).unwrap();
+    let face = d.panel.widgets[widget].face_spec().unwrap();
+    let mut readings = FaceReadings::default();
+    let mut read = |index: usize, value: f32| readings.reads.insert((id.0, widget, index), value);
+    read(face.reads.iter().position(|name| *name == "in").unwrap(), rest);
+    read(VOICE_READS + MAX_VOICE_VALUES, voices.len() as f32);
+    for (voice, &[place, level]) in voices.iter().enumerate() {
+        read(VOICE_READS + voice, place);
+        read(SECOND_READS + voice, level);
+    }
+    let (live, _) = live(id, widget, face, node, &readings, None);
+    let levels = Levels::now((id, widget), face, d, &readings);
+    (live.dots.into_iter().flatten().collect(), levels)
+}
+
+/// Each voice's dot stands at its own level: two voices halfway through falls
+/// to 0 and to 0.5 are at 0.5 and 0.75, at one place across.
+#[test]
+fn each_voice_has_a_height_of_its_own() {
+    let (dots, _) = dots(0.0, &[[9.5, 0.5], [9.5, 0.75]]);
+    assert_eq!([dots[0][1], dots[1][1]], [0.5, 0.75]);
+    assert_eq!(dots[0][0], dots[1][0]);
+}
+
+/// A rise that starts from 0 while the input is at 0.5 has its dot at the
+/// level that plays, under the line, as far across as the rise is.
+#[test]
+fn a_rise_from_another_level_leaves_the_line() {
+    let (at_start, _) = dots(0.5, &[[7.0, 0.0]]);
+    let (halfway, _) = dots(0.5, &[[7.5, 0.5]]);
+    assert_eq!([at_start[0][1], halfway[0][1]], [0.0, 0.5]);
+    // The rise is 10 ms of the 210 ms across.
+    assert!((halfway[0][0] - 0.5 * 10.0 / 210.0).abs() < 1e-5, "{halfway:?}");
+}
+
+/// A voice that plays past the plot takes that end of the axis to the next
+/// whole number, so its dot shows, and the axis stays while the voice moves.
+/// One at rest does not.
+#[test]
+fn a_voice_past_the_plot_makes_room() {
+    for level in [-0.3, -0.6] {
+        let (dots, levels) = dots(0.0, &[[9.5, 0.5], [9.5, level]]);
+        assert_eq!(levels.axis, [-1.0, 1.0]);
+        assert!((dots[1][1] - (level + 1.0) / 2.0).abs() < 1e-6, "{dots:?}");
+    }
+    for level in [1.3, 1.6] {
+        let (dots, levels) = dots(0.0, &[[9.5, 0.5], [9.5, level]]);
+        assert_eq!(levels.axis, [0.0, 2.0]);
+        assert!((dots[1][1] - level / 2.0).abs() < 1e-6, "{dots:?}");
+    }
+    assert_eq!(dots(0.0, &[[9.5, 0.5], [0.0, -0.6]]).1.axis, [0.0, 1.0]);
 }

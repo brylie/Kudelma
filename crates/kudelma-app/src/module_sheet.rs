@@ -17,7 +17,7 @@ use kudelma_canvas::{
     Camera, CanvasDrawing, CanvasInput, CanvasModel, DEFAULT_ZOOM, FaceLayout, FrameCache, Moment, Opening, PortRef,
     READABLE_ZOOM, Still, TARGET,
 };
-use kudelma_core::{DbSpan, EngineConfig, ModuleDescriptor, ParamSpec, WidgetKind, output};
+use kudelma_core::{DbSpan, EngineConfig, ModuleDescriptor, ParamSpec, WidgetKind, output, param_index};
 use kudelma_modules::lfo::LFO;
 use kudelma_modules::transport;
 use kudelma_patch::{NoLibrary, Patch, PatchCable, PatchModulation, PatchModule};
@@ -48,8 +48,6 @@ const RUN: usize = 52_800;
 /// With no run at all, nothing is measured, so a ring has no hand and a face
 /// says no reading, which the running app never shows.
 const STILL: usize = 12_000;
-/// How far below the Reduced step's edge the Header and jacks cell is.
-const HEADER_SHARE: f32 = 0.75;
 /// How many even steps each parameter's text is tried at.
 const TEXT_STEPS: u16 = 256;
 /// The most cells in a row.
@@ -295,13 +293,14 @@ impl Sheet {
     fn add_steps(&mut self, plain: usize) {
         let close = self.close_zoom(plain);
         let percent = |zoom: f32| format!("{:.0}%", zoom * 100.0);
-        let header = READABLE_ZOOM * HEADER_SHARE;
+        let edges = kudelma_style::DARK.detail_zooms();
         self.cells.extend([
             Cell::new(format!("Close, {}", percent(close)), plain).at(close),
             Cell::new("100%", plain),
             Cell::new(format!("Default zoom, {}", percent(DEFAULT_ZOOM)), plain).at(DEFAULT_ZOOM),
             Cell::new(format!("Reduced, {}", percent(READABLE_ZOOM)), plain).at(READABLE_ZOOM),
-            Cell::new(format!("Header and jacks, {}", percent(header)), plain).at(header),
+            Cell::new(format!("Reduced, {}", percent(edges.far)), plain).at(edges.far),
+            Cell::new(format!("Icon and name, {}", percent(edges.names)), plain).at(edges.names),
         ]);
     }
 
@@ -749,9 +748,31 @@ impl Sheet {
         } else {
             0.0
         };
+        // The tile stays in the middle, so a name past one side takes the
+        // same room on the other.
+        let past = self.far_name_past(cell);
         Size::new(
-            (tile.width * cell.zoom + room).max(least).ceil(),
-            (tile.height * cell.zoom + room).ceil(),
+            (tile.width * cell.zoom + room.max(2.0 * past.width)).max(least).ceil(),
+            (tile.height * cell.zoom + room.max(2.0 * past.height)).ceil(),
+        )
+    }
+
+    /// How far the module's far name reaches past its tile, to each side
+    /// and below, on screen.
+    fn far_name_past(&self, cell: &Cell) -> Size {
+        let tile = self.tile(cell);
+        let camera = Camera {
+            origin: tile.position(),
+            zoom: cell.zoom,
+        };
+        let places = self.patches[cell.patch].canvas_model().far_places(camera);
+        let Some(place) = places.iter().find(|place| place.module == MODULE && place.under) else {
+            return Size::default();
+        };
+        let pad = crate::canvas::canvas_style().canvas.far.box_pad;
+        Size::new(
+            pad - place.name.x,
+            place.name.y + place.name.height + pad - tile.height * cell.zoom,
         )
     }
 
@@ -980,7 +1001,15 @@ impl Sheet {
             let patch = with_case(self.module, case)?;
             let frames = (case.seconds).map_or(frames, |seconds| (seconds * SAMPLE_RATE) as usize);
             let played = case.played || case.swept.is_some() || case.playing.is_some();
-            let patch = if case.voices.is_some() {
+            let patch = if let Some([first, then]) = case.midi {
+                let mut app = open(patch, ReducedMotion::Off)?;
+                app.play_events(first.iter().map(|message| message.event()));
+                app.run_engine(frames);
+                app.play_events(then.iter().map(|message| message.event()));
+                app.run_engine(NEW_NOTE_FRAMES);
+                self.patches.push(app);
+                self.patches.len() - 1
+            } else if case.voices.is_some() {
                 let patch = self.add_played(patch, frames)?;
                 // A short second run, so a note that starts in it shows as
                 // new.
@@ -991,6 +1020,15 @@ impl Sheet {
             } else {
                 self.add(patch, frames)?
             };
+            if let Some(size) = case.pushed.and_then(|pushed| pushed.lowered) {
+                let index = param_index!(kudelma_modules::logic::VALUE_STACK, "size");
+                let app = &mut self.patches[patch];
+                app.set_param(MODULE, index, size);
+                app.run_engine(NEW_NOTE_FRAMES);
+            }
+            if let Some(scenes) = case.scenes {
+                scenes.play(&mut self.patches[patch]);
+            }
             let handle = |name: Option<&str>| match name {
                 Some(name) => self
                     .handle_of(name)
@@ -1030,12 +1068,18 @@ impl Sheet {
                 .node(kudelma_core::ModuleId(MODULE))
                 .map_or_else(|| self.module.default_params(), |node| node.params.clone());
             let inside = |widget: usize| self.shown_handles(widget, &values).len() > 1;
+            // The list is the first widget of a Scene.
+            let scene = case.scenes.and_then(|scenes| scenes.focused_cell());
+            let control = control.or(scene.map(|_| 0));
             let cell = Cell::new(case.label, patch).posed(Pose {
                 selected: focus.is_some() || control.is_some(),
+                cell: scene,
                 widget: focus.map(|(widget, _)| widget).or(control),
                 handle: focus.and_then(|(widget, handle)| inside(widget).then_some(handle)),
                 hover_handle: hover,
+                hover: self.face().filter(|_| case.face_hover),
                 open: case.open,
+                more_contrast: case.more_contrast,
                 ..Pose::default()
             });
             // A case played in a scale is drawn close, as a player meets it.
@@ -1046,6 +1090,11 @@ impl Sheet {
             });
         }
         Ok(())
+    }
+
+    /// The module's face, among its widgets.
+    fn face(&self) -> Option<usize> {
+        self.module.panel.widgets.iter().position(|w| w.face_spec().is_some())
     }
 
     /// The header's lines: the ID and version, the scale and the commit when
@@ -1059,8 +1108,9 @@ impl Sheet {
                 None => format!("Scale {scale}"),
             },
         ];
-        let face = self.module.panel.widgets.iter().position(|w| w.face_spec().is_some());
-        let spoken = face.and_then(|widget| self.patches.first()?.session.values.face_text(MODULE, widget));
+        let spoken = self
+            .face()
+            .and_then(|widget| self.patches.first()?.session.values.face_text(MODULE, widget));
         lines.push(format!("Spoken: {}", spoken.unwrap_or("none")));
         lines
     }
@@ -1235,9 +1285,12 @@ const NEW_NOTE_FRAMES: usize = 4_800;
 /// The parameters that decide which controls, choices, or graph show, or
 /// which span a value reads in.
 fn modes(module: &ModuleDescriptor) -> Vec<usize> {
+    // An amount that controls wait for is a value, not a mode: the module's
+    // own cases draw it.
+    let mode_of = |when: Option<kudelma_core::ShownWhen>| when.filter(|when| !when.above_min).map(|when| when.param);
     let of_params = module.params.iter().flat_map(|spec| {
         [
-            spec.options.shown_when.map(|when| when.param),
+            mode_of(spec.options.shown_when),
             spec.options.shown_when.and_then(|when| when.or).map(|(param, _)| param),
             spec.options.count_choices.map(|count| count.param),
             spec.options.shapes_graph.then_some(spec.name),
@@ -1249,7 +1302,7 @@ fn modes(module: &ModuleDescriptor) -> Vec<usize> {
     });
     let of_widgets = module.panel.widgets.iter().flat_map(|widget| {
         [
-            widget.shown_when.map(|when| when.param),
+            mode_of(widget.shown_when),
             widget.face_spec().and_then(|face| face.mode),
         ]
     });

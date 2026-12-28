@@ -39,8 +39,9 @@ Allocates MIDI notes to voices, with pitch bend, pressure, and timbre.
 
 ## Panel
 
-9 by 3 grid units.
+12 by 8 grid units.
 
+- Voice cells face
 - Select: **Mode** (`mode`)
 - Number: **Voices** (`voices`)
 - Light: **Gate** (`gate`): Lit while a key is held.
@@ -50,6 +51,8 @@ Allocates MIDI notes to voices, with pitch bend, pressure, and timbre.
 ## When to use it
 
 Use MIDI Note to play a patch from a keyboard. Voices sets how many notes can overlap. Pitch, gate, velocity, pressure, and timbre travel together as one signal per voice. The modules after it run one copy per voice automatically. At one voice, Legato keeps the gate high while any key is held; Retrigger gives each new note a low gate sample first.
+
+The cells on the tile show the notes that arrive, one cell for each voice. A filled cell is a held note, with its name. A ring marks a note that has just started. An outline is a voice you let go. From 9 voices the cells have numbers only; point at them to read the names. If the cells stay empty when you play, no notes reach the module: check Channel, and the MIDI input in the settings.
 
 Pitch uses 0.1 per octave with 0 at middle C, and includes pitch bend. Bend Range sets how far a full bend moves ordinary MIDI. Channel picks one MIDI channel, or 0 for all. An announced MPE zone uses its member bend range (48 semitones initially) plus its manager bend (2 semitones initially). Channel 1 follows the lower zone, and channel 16 the upper zone. Pressure and timbre follow each note. Zone announcements survive New and Open; if a device announced before Kudelma started listening, toggle its MPE mode or reconnect it to announce again.
 

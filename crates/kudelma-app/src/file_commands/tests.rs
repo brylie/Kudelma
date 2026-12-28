@@ -5,7 +5,7 @@ use crate::session::{EngineLink, PatchSession};
 use crate::tests::{app, app_args};
 use crate::ui_test::Ui;
 use crate::{App, Source, alerts, control, controls, help, live, settings};
-use kudelma_core::{OutputRef, OutputSafety, ProbeId};
+use kudelma_core::{EngineConfig, OutputRef, OutputSafety, ProbeId};
 use kudelma_modules::osc;
 use kudelma_test::TempDir;
 use kudelma_ui_core::{Key, Modifiers};
@@ -47,6 +47,7 @@ fn fill_what_goes_with_the_patch(app: &mut App, added: kudelma_core::ModuleId) {
     app.session.seen.canvas.full_traces = false;
     app.session.seen.canvas.displays.push(added.0);
     app.session.selection.insert(added.0);
+    app.session.dock.shown = Some(added.0);
     app.session.engine.holding = true;
     app.session.patch_info.tag_draft = "draft".to_string();
     app.drops.push("dropped.ron".into());
@@ -201,6 +202,9 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         waiting: _,
         // Taken by the first turn, before anything can replace the patch.
         recovery_offer: _,
+        // The canvas closes a suggestion whose cables the new patch does not
+        // offer, and says so (`join/tests.rs`).
+        join: _,
     } = &app;
     let PatchSession {
         // A new number for the new patch (`dialogs/tests.rs`).
@@ -232,8 +236,8 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         run_driven,
         one_module,
         scene,
-        // Worked out again from the new patch's scene, when it is wanted.
-        icons: _,
+        // Read again from the new patch's tiles (`canvas/far/tests.rs`).
+        far: _,
         patch_map,
         outline,
         mode_key,
@@ -241,6 +245,8 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         pane,
         // Goes with the old patch's tile (`larger/tests.rs`).
         larger,
+        // Shows a module of the old patch (`dock/tests.rs`).
+        dock,
         holds,
         // Rebuilt from the new patch, as the scene is.
         values: _,
@@ -253,8 +259,10 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         chord_lists: _,
         lights,
         face_ranges,
+        scene_lists,
         voice_cells,
         part_cells,
+        copies,
         band_rings,
         held_curves,
         // Positions of one engine, forgotten with it.
@@ -274,10 +282,11 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         ring_steps: _,
         // The same for the Arpeggiator's steps.
         note_steps: _,
-        // What the slice and the stems faces hold between steps, read again
+        // What the slice, stems, phrase, and lane faces hold between steps, read again
         // from the new patch's modules.
-        slice_steps: _,
-        stems_steps: _,
+        // The same for what the stores hold.
+        stored_values: _,
+        read_out_steps: _,
         // The runners' starts, noted again from the new patch's lamps.
         runner_fires: _,
         traces,
@@ -311,6 +320,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     assert!(!outline.active && !outline.has_jump());
     assert!(pane.scene.modules().is_empty(), "the pane is closed");
     assert!(larger.shown.is_none(), "the larger view is closed");
+    assert!(dock.shown.is_none(), "the dock is closed");
     assert!(holds.is_empty());
     assert!(retry_commit.is_none());
     assert!(grid.unsent.is_none() && !grid.waiting());
@@ -325,8 +335,11 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     assert!(value_draft.is_none());
     assert!(lights.is_empty());
     assert!(face_ranges.is_empty() && band_rings.is_empty());
+    // A copied scene is of modules that are gone.
+    assert!(scene_lists.is_empty());
     assert!(voice_cells.is_empty(), "the old patch's voices are gone");
     assert!(part_cells.is_empty(), "the old patch's parts are gone");
+    assert!(copies.is_empty(), "the old patch's copies are gone");
     assert!(held_curves.is_empty(), "no live curve is held over");
     assert!(!run_driven && !one_module, "neither driven nor one module");
     assert!(meter_levels.is_empty());
@@ -610,4 +623,87 @@ fn a_repaired_panel_is_noted_and_saved_only_by_the_player() {
     assert!(app.replace(Source::File(&path)));
     assert!(!app.unsaved());
     assert!(!app.alerts.status().contains("put right"));
+}
+
+/// A patch that an upgrade changed as it was read opens with words that say
+/// so, and counts as changed until it is saved.
+#[test]
+fn an_updated_patch_is_unsaved_and_says_why() {
+    let mut patch = kudelma_patch::Patch::from_ron("Patch(version: 1)").unwrap();
+    patch.upgraded = Some(Vec::new());
+    let mut app = app();
+    assert!(app.replace(Source::Recovered(Box::new(patch))));
+    let status = app.alerts.status();
+    let said = "This patch is from an older version and was updated. Save to keep the update.";
+    assert!(status.contains(said), "{status}");
+    assert!(app.unsaved());
+}
+
+/// A load says an update that lost nothing as info on every way in: at the
+/// start of the app and when another patch opens. With any other note, or a
+/// loss, it is a warning.
+#[test]
+fn a_load_says_an_update_that_lost_nothing_as_info() {
+    use alerts::LoadStatus;
+    use kudelma_patch::LoadWarning;
+    let said = "This patch is from an older version and was updated. Save to keep the update.";
+    let load = |notes: Vec<LoadWarning>, file: Option<&str>| {
+        let mut loaded = crate::Loaded::load(EngineConfig::default(), false, crate::opening::Start::Empty).unwrap();
+        loaded.notes = notes;
+        loaded.file = file.map(Into::into);
+        loaded.status()
+    };
+    let update = || LoadWarning::Upgraded { notes: Vec::new() };
+    let named = load(vec![update()], Some("/music/Song.ron"));
+    assert_eq!(named, LoadStatus::Info(format!("Opened \"Song.ron\". {said}")));
+    assert_eq!(load(vec![update()], None), LoadStatus::Info(said.to_string()));
+    let both = load(vec![update(), LoadWarning::TooLargeToSave], None);
+    assert!(matches!(both, LoadStatus::Warning(_)), "{both:?}");
+    assert_eq!(load(Vec::new(), None), LoadStatus::Warning(String::new()));
+
+    let started = alerts::Alerts::with_status(named.clone());
+    let mut replaced = alerts::Alerts::default();
+    replaced.begin_patch(named);
+    for alerts in [started, replaced] {
+        assert_eq!(alerts.severity(), alerts::Severity::Normal);
+        assert!(alerts.status().starts_with("Opened \"Song.ron\"."));
+        assert!(alerts.spoken().is_some(), "a screen reader speaks it");
+    }
+}
+
+/// Opening a file says an update that lost nothing as plain, spoken info. One
+/// that could not keep something is a warning, as any other load note is.
+#[test]
+fn only_an_update_that_lost_something_is_a_warning() {
+    let path = std::path::Path::new("/music/Song.ron");
+    let opened = |notes: Vec<kudelma_patch::UpgradeNote>| {
+        let mut patch =
+            kudelma_patch::Patch::from_ron("Patch(version: 1, modules: [(id: 1, kind: \"core.clock.transport@1\")])")
+                .unwrap();
+        patch.upgraded = Some(notes);
+        let mut app = app();
+        assert!(app.replace(Source::Recovered(Box::new(patch))));
+        app.say_opened(path);
+        app
+    };
+    let app = opened(Vec::new());
+    assert_eq!(
+        app.alerts.status(),
+        "Opened \"Song.ron\". This patch is from an older version and was updated. Save to keep the update."
+    );
+    assert_eq!(app.alerts.severity(), alerts::Severity::Normal);
+    assert!(app.alerts.spoken().is_some(), "a screen reader speaks it");
+
+    let app = opened(vec![kudelma_patch::UpgradeNote {
+        title: "Phase Warp",
+        label: None,
+        inside: None,
+        what: "may sound a little different.".to_string(),
+    }]);
+    assert_eq!(app.alerts.severity(), alerts::Severity::Warning);
+    assert_eq!(
+        app.alerts.status(),
+        "opened /music/Song.ron: This patch is from an older version and was updated. \
+         Phase Warp may sound a little different. Save to keep the update."
+    );
 }

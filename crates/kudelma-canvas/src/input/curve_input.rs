@@ -99,7 +99,7 @@ impl CanvasModel<'_> {
     /// press.
     pub(super) fn curve_hit(&self, state: &CanvasInput, module: u32, world: Point) -> Option<Hit> {
         let step = self.steps(state).of(module);
-        if step == Detail::HeaderAndJacks {
+        if !step.has_parts() {
             return None;
         }
         let (widget, part) = self.curve_at(module, world)?;

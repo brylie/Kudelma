@@ -22,6 +22,8 @@ mod boot;
 mod breadcrumb;
 mod browser;
 mod builtin;
+#[cfg(test)]
+mod cable_order_tests;
 mod cable_picker;
 mod canvas;
 mod canvas_events;
@@ -39,6 +41,7 @@ mod curve_edits;
 mod data_widgets;
 mod devices;
 mod dialogs;
+mod dock;
 mod document;
 mod documents;
 mod drafts;
@@ -70,6 +73,7 @@ mod input_owner;
 mod input_session;
 mod input_watch;
 mod inspector;
+mod join;
 #[cfg(test)]
 mod key_order_tests;
 mod key_track;
@@ -118,6 +122,7 @@ mod qa_tests;
 mod question;
 mod recent;
 mod recovery;
+mod row_types;
 mod runtime_app;
 mod runtime_fields;
 #[cfg(test)]
@@ -126,6 +131,7 @@ mod saving;
 #[cfg(test)]
 mod scale_tests;
 mod scene;
+mod scene_lists;
 mod screenshot;
 mod script_vars;
 mod seeds;
@@ -160,6 +166,7 @@ mod time_traces;
 mod timers;
 mod toolbar;
 mod tuning_import;
+mod two_way;
 #[cfg(test)]
 mod two_way_tests;
 mod ui_ids;
@@ -437,7 +444,10 @@ enum Message {
         widget: usize,
     },
     /// Tab from the larger view's Close: back to its widget.
-    LargerWidget,
+    LargerWidget {
+        /// True to its last stop, false to its first.
+        back: bool,
+    },
     /// Show another of the sets a grid in the larger view can show, from 0,
     /// as its list picks.
     LargerLane(usize),
@@ -520,6 +530,13 @@ enum Message {
         cell: usize,
         item: crossings::MenuPick,
     },
+    /// An item of the menu of a scene's letter: the tile, the scene, and the
+    /// item (panel-widgets.md, Scene list).
+    SceneMenu {
+        tile: u32,
+        scene: usize,
+        item: scene_lists::MenuPick,
+    },
     /// Reset a Divide's two counts, from the inspector's Reset counts or a
     /// double-click on its face (module-faces.md, Divide near zero).
     ResetCounts(u32),
@@ -536,6 +553,8 @@ enum Message {
     OpenLevel(kudelma_patch::ModulePath),
     /// Open the sub-patch tile with this id.
     OpenTile(u32),
+    /// "Join…" of a tile's menu: what J does, for this tile (join.md).
+    OpenJoin(u32),
     /// Make a sub-patch of the selection and this tile (the tile menu).
     MakeSubPatch(u32),
     /// Dissolve this sub-patch tile (the tile menu).
@@ -662,7 +681,7 @@ enum Message {
     Autosave,
     /// Time to check whether a ghost mark has run out.
     MidiGhosts,
-    /// Time to say the live choices of icons view's icons.
+    /// Time to say the live choices of the far tiles' icons.
     ChoiceWords,
     /// A MIDI control change arrived.
     Midi,
@@ -774,12 +793,6 @@ enum Message {
     Licence(licence_chooser::Message),
     /// A message for the open patches browser.
     Patches(patches::Message),
-    /// Icons view's map, built as background work for request `request`
-    /// (`canvas/icons.rs`).
-    IconMap {
-        request: u64,
-        map: Box<kudelma_canvas::IconMap>,
-    },
     /// An answer or a key for the open question (`docs/design/files.md`).
     Question(question::Message),
     /// File › Open recent.
@@ -811,6 +824,8 @@ enum Message {
     AudioData(audio_data::Message),
     /// A tuning slot: import a Scala file, or clear it (`tuning_import.rs`).
     Tuning(tuning_import::Message),
+    /// The dock along the bottom, and the editor in it (`dock.rs`).
+    Dock(dock::Message),
     /// Ask the crash recovery question, once the window is open.
     AskRecovery,
     /// This check of whole audio files ended (`whole_audio.rs`).
@@ -913,7 +928,8 @@ impl Message {
                     | M::Expose { .. }
                     | M::ExposeDisplay { .. }
                     | M::Unexpose { .. }
-                    | M::WidgetExposure { .. } => false,
+                    | M::WidgetExposure { .. }
+                    | M::SceneControls { .. } => false,
                 };
                 from(field, InputOwner::Canvas)
             }
@@ -992,6 +1008,7 @@ impl Message {
                 };
                 from(field, InputOwner::Chooser)
             }
+            Self::Dock(message) => from(message.is_typing(), InputOwner::Canvas),
             // No other message comes from a view's text field.
             _ => None,
         }
@@ -1024,8 +1041,6 @@ impl Message {
             | Self::WindowRescaled
             | Self::SystemMotion
             | Self::SystemContrast
-            // Icons view's map: what the screen shows.
-            | Self::IconMap { .. }
             | Self::ToolbarMeasured(_)
             // It only says a refused paste in the status line.
             | Self::FieldPasteRefused
@@ -1085,6 +1100,7 @@ impl Message {
                     | CanvasEvent::AssignCancel
                     | CanvasEvent::ExposeCancel { .. }
             ),
+            Self::Dock(message) => message.ends_a_gesture(),
             // A close asks over the browser, and Cancel returns to it: rows
             // read meanwhile must not go missing.
             Self::Patches(message) => matches!(message, patches::Message::Found { .. }),
@@ -1104,17 +1120,19 @@ impl Message {
             | Self::GridRemoveStep { .. }
             | Self::GridSetValue { .. }
             | Self::CrossingMenu { .. }
+            | Self::SceneMenu { .. }
             | Self::ResetCounts(_)
             | Self::CloseHelp
             | Self::CloseLarger
             | Self::OpenLarger { .. }
-            | Self::LargerWidget
+            | Self::LargerWidget { .. }
             | Self::LargerLane(_)
             | Self::HelpExample
             | Self::HelpLink(_)
             | Self::CloseTileMenu
             | Self::OpenLevel(_)
             | Self::OpenTile(_)
+            | Self::OpenJoin(_)
             | Self::MakeSubPatch(_)
             | Self::DissolveSubPatch(_)
             | Self::SaveToLibrary(_)
@@ -1318,6 +1336,9 @@ struct App {
     /// The accessibility tree's node IDs and whether a screen reader
     /// listens. It belongs to the window, so it stays when the patch changes.
     a11y: a11y::Access,
+    /// The suggestion to join two modules. The canvas keeps the count of
+    /// requests it has seen, so it stays when the patch changes.
+    join: join::Join,
     /// The effects this update returns, from code deep in a call chain
     /// (`App::effect`). Empty between updates.
     effects: kudelma_ui::Effects<Message>,
@@ -1555,7 +1576,7 @@ impl App {
             self.rig.midi.following_clock.as_deref(),
         );
         self.session.mode_key = scene::mode_key(&self.session.controller);
-        self.refresh_icons();
+        self.refresh_far();
         self.refresh_pane();
         self.release_lost_holds();
         self.refresh_values();
@@ -1631,6 +1652,8 @@ impl App {
         readings.fired_runners = self.note_runner_fires(&readings.reads, reduced, self.clock.now());
         readings.slices = self.step_slices(self.clock.now());
         readings.stems = self.step_stems(self.clock.now());
+        readings.lanes = self.step_lanes(self.clock.now());
+        readings.phrases = self.step_phrases(self.clock.now());
         // The taps faces take an edit of the tempo at once and a ramp at
         // most every 100 ms, or 250 ms with motion reduced.
         let every = if reduced {
@@ -1685,6 +1708,7 @@ impl App {
         self.fill_slot_meters();
         self.fill_crossing_meters();
         self.fill_keys();
+        self.fill_scene_lists();
         self.session.data_widgets.refresh(
             &self.session.controller,
             &self.session.hierarchy,
@@ -2338,8 +2362,7 @@ impl App {
             _ => None,
         };
         self.apply_at(message, now);
-        self.follow_selection();
-        self.mark_the_panel();
+        self.views_follow();
         if let Some(row) = drag_row {
             let allowed = !self.session.learn.is_on();
             self.session.gestures.hover_row(row, allowed);
@@ -2430,7 +2453,6 @@ impl App {
         match message {
             Message::Browser(message) => self.browser_message(message),
             Message::Patches(message) => self.patches_message(message),
-            Message::IconMap { request, map } => self.icon_map_built(request, *map),
             Message::Question(message) => {
                 self.question_message(message);
             }
@@ -2556,15 +2578,12 @@ impl App {
                     let control = self.a11y.focus_in(canvas::View::Canvas);
                     self.session.outline.leave_canvas(control);
                 }
-                // The line says what the command of a menu did, as the menu
-                // gives the keys back.
-                let menu = pane::menu::menu_id();
-                let from_a_menu = self.focus.as_ref().is_some_and(|old| old.is_under(&menu));
+                let line_stays = self.line_stays(focus.as_ref());
                 self.focus_moved(focus);
                 if !self.view_has_focus(pane) {
                     self.end_held_arrow();
                 }
-                if !from_a_menu {
+                if !line_stays {
                     self.hint_at_the_pane();
                 }
             }
@@ -2880,6 +2899,7 @@ impl App {
     /// which has done the shared work first.
     fn handle(&mut self, message: Message) {
         match message {
+            Message::Dock(message) => self.dock_message(message),
             // `apply` gives these to their own handlers.
             Message::Dialog(_)
             | Message::AudioData(_)
@@ -2979,8 +2999,10 @@ impl App {
                 cell,
                 item,
             } => self.crossing_menu(tile, widget, cell, item),
+            Message::SceneMenu { tile, scene, item } => self.scene_menu(tile, scene, item),
             Message::ResetCounts(id) => self.reset_counts(id),
             Message::OpenLevel(level) => self.show_level(&level),
+            Message::OpenJoin(id) => self.open_join_on(id),
             Message::OpenTile(id) => {
                 self.overlays.close_tile_menu();
                 self.open_tile(id);
@@ -3063,7 +3085,7 @@ impl App {
             Message::DismissJump => self.session.outline.close_jump(),
             Message::PatchInfo(message) => self.patch_info_message(message),
             Message::Licence(message) => self.licence_message(message),
-            Message::Patches(_) | Message::Question(_) | Message::IconMap { .. } => {}
+            Message::Patches(_) | Message::Question(_) => {}
             // From the runtime this comes as `recent::Message::Open`, which
             // knows the key from the pointer (`runtime_app.rs`); from a
             // script or a test it opens as the pointer would.
@@ -3090,7 +3112,7 @@ impl App {
                 self.overlays.close_tile_menu();
                 self.open_larger(self.view_of_tile(tile), tile, widget);
             }
-            Message::LargerWidget => self.focus_larger_widget(),
+            Message::LargerWidget { back } => self.focus_larger_widget(back),
             Message::LargerLane(lane) => self.pick_larger_lane(lane),
             Message::RowDrag(row, phase, at) => self.row_drag(row, phase, at),
             Message::TogglePane => self.toggle_pane(),
@@ -3200,11 +3222,7 @@ impl App {
                 self.refresh_values();
             }
             Message::Telemetry(update) => self.take_telemetry(update),
-            Message::Lights(readings) => {
-                self.take_lights(readings);
-                self.sync_audio_input();
-                self.refresh_values();
-            }
+            Message::Lights(readings) => self.lights_arrived(readings),
             Message::Learn(message) => self.learn_message(message),
             Message::Modulation(message) => self.modulation_message(message),
             Message::ChoiceWords => self.say_live_choices(),
@@ -3368,7 +3386,7 @@ With a control focused, Tab moves between controls and arrow keys change values.
 On a curve, Enter goes in to its points. Left and Right choose a point or a line, and Enter grabs it. On a point, C turns it smooth or into a corner, and Delete removes it.\n\
 Escape clears control focus, then the selection. With a module selected and no control focused, arrow keys move it, past any tile in the way.\n\
 While a patch or a library item is being checked, Escape cancels the check. An open menu, a field, or a selection takes Escape first.\n\
-Right-drag or two-finger scroll to pan. Wheel or Cmd/Ctrl-scroll to zoom.\n\
+Right-drag or two-finger scroll to pan. Wheel or Cmd/Ctrl-scroll to zoom. In the note editor, Cmd/Ctrl+= and Cmd/Ctrl+- zoom the notes in time.\n\
 F1, or Cmd/Ctrl+/, opens help for the selected module, or this page.\n\
 Shift+F10, the menu key, or Alt+Enter (Option+Return) opens the selected module's menu.\n\
 Ctrl+Tab and Ctrl+Shift+Tab, or F6 and Shift+F6, move between the canvas, the Panel pane (while it is open), the sidebar (while it is open), and the toolbar.\n\

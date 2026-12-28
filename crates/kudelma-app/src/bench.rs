@@ -24,8 +24,9 @@ pub struct Options {
     #[arg(long, conflicts_with_all = ["measuring", "inspect", "image"])]
     pub bench_autosave_copy: bool,
     /// Measure the frame rate with the camera moving (performance gate),
-    /// and print the numbers to stdout once a second.
-    #[arg(long, group = "measuring")]
+    /// and print the numbers to stdout once a second. With --zoom the
+    /// camera pans at that zoom. Without it the zoom swings too.
+    #[arg(long, groups = ["measuring", "camera"])]
     pub bench: bool,
     /// Like --bench, but the camera stays still: measures the cost of
     /// drawing the patch as it is. The run opens at the default zoom, the
@@ -286,6 +287,8 @@ fn since(a: RenderCounts, b: RenderCounts) -> RenderCounts {
         control_builds: b.control_builds - a.control_builds,
         scene_uploads: b.scene_uploads - a.scene_uploads,
         control_uploads: b.control_uploads - a.control_uploads,
+        mesh_builds: b.mesh_builds - a.mesh_builds,
+        mesh_uploads: b.mesh_uploads - a.mesh_uploads,
         overlay_uploads: b.overlay_uploads - a.overlay_uploads,
         trace_builds: b.trace_builds - a.trace_builds,
         trace_uploads: b.trace_uploads - a.trace_uploads,
@@ -314,7 +317,7 @@ fn line(w: &Window) -> String {
     let t = &w.totals;
     format!(
         "fps={fps:.1} avg_ms={average_ms:.2} worst_ms={:.2} frames={} panel_builds={} scene_builds={} control_builds={} \
-         scene_uploads={} control_uploads={} overlay_uploads={} trace_uploads={} \
+         scene_uploads={} control_uploads={} mesh_builds={} mesh_uploads={} overlay_uploads={} trace_uploads={} \
          text_uploads={} glyph_rasters={} glyph_skips={} face_draws={} face_skips={} face_unit_ns={} faces_simplified={} \
          causes=tick:{},live:{},meters:{},lights:{},control:{},input:{},redraw:{},forced:{},audio:{},lifecycle:{},other:{} cpu={:.1}",
         w.worst.as_secs_f64() * 1000.0,
@@ -324,6 +327,8 @@ fn line(w: &Window) -> String {
         t.control_builds,
         t.scene_uploads,
         t.control_uploads,
+        t.mesh_builds,
+        t.mesh_uploads,
         t.overlay_uploads,
         t.trace_uploads,
         t.text_uploads,

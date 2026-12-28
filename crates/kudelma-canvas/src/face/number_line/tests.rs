@@ -10,7 +10,6 @@ fn face() -> FaceView {
         handles: Vec::new(),
         readout_rows: 0,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         bars_below: 0,
         name: "Add number line".to_string(),
@@ -677,7 +676,6 @@ fn a_zones_ends_show_what_happens_past_them() {
         handles: Vec::new(),
         readout_rows: 0,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         name: "Phase Wrap and Fold number line".to_string(),
     };
@@ -829,7 +827,6 @@ fn band_layout() -> FaceLayout {
         handles: Vec::new(),
         readout_rows: 0,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         name: "Remap number line".to_string(),
     };
@@ -1029,4 +1026,58 @@ fn the_names_of_a_note_range_never_touch() {
     assert_eq!(count([0.5, 0.5 + 2.0 / 127.0]), 1, "three notes have one name");
     let picture = note_range([0.0, 1.0], ["C", "G"]);
     assert!(label_row(&picture, left) - size * 0.5 >= left.y + LINE.output_dot * 0.5);
+}
+
+/// A followed value's track fills from its zero to the output, under a mark
+/// at the arriving value that stands out over and under it, and its labels
+/// keep clear of the mark and of the words under them.
+#[test]
+fn a_track_fills_to_the_output_under_the_arriving_mark() {
+    let mut face = face();
+    (face.height, face.readout_rows) = (4, 1);
+    let layout = FaceLayout::new(Rect::new(Point::ORIGIN, Size::new(220.0, 80.0)), &face);
+    let mark = |kind, at| LineMark { kind, ..dot(at, false) };
+    for (zero, out, arriving) in [(None, 0.6, 0.8), (Some(0.5), 0.25, 0.1)] {
+        let mut picture = LinePicture {
+            track: true,
+            levels: Levels::Track,
+            zone: None,
+            zero,
+            ..picture()
+        };
+        for (tick, label) in picture.rulers[0].ticks.iter_mut().zip(["-1", "0", "1"]) {
+            tick.label = label.into();
+        }
+        let from = zero.unwrap_or(0.0);
+        let live = [mark(MarkKind::Fill { from }, out), mark(MarkKind::Arriving, arriving)];
+        let shapes = marks(&layout, &picture, &live, true, &kudelma_style::DARK);
+        let [fill, upright] = [0, 1].map(|shape: usize| {
+            let [x, y, width, height] = shapes[shape].rect();
+            Rect::new(Point::new(x, y), Size::new(width, height))
+        });
+        let at = |at| point(&layout, &picture, 0, at).x;
+        assert!((fill.x - at(from.min(out))).abs() < 0.01, "{fill:?}");
+        assert!((fill.width - (at(from.max(out)) - at(from.min(out)))).abs() < 0.01);
+        assert!((upright.center().x - at(arriving)).abs() < 0.01);
+        assert!(upright.y < fill.y && upright.y + upright.height > fill.y + fill.height);
+        assert!(upright.y >= layout.area.y + 2.0, "inside the well");
+        let row = label_row(&picture, point(&layout, &picture, 0, 0.0));
+        let half = crate::tile_text::LABEL_SIZE * 0.5;
+        assert!(row - half >= upright.y + upright.height, "labels under the mark");
+        let words = layout.readouts.expect("a row for the words").center_y();
+        assert!(words - row >= 2.0 * half + 2.0, "{} px from row to row", words - row);
+        // The words start at the track's left end, and so do its labels, to
+        // its right end.
+        let (left, width) = words_span(&layout, &picture, layout.readouts.unwrap());
+        assert!((left - at(0.0)).abs() < 0.01 && (left + width - at(1.0)).abs() < 0.01);
+        let ends: Vec<_> = tick_labels(&layout, &picture)
+            .map(|(text, anchor)| {
+                let half = crate::scene::text_width(text, crate::tile_text::LABEL_SIZE) * 0.5;
+                [anchor.x - half, anchor.x + half]
+            })
+            .collect();
+        let (first, last) = (ends[0], ends[ends.len() - 1]);
+        assert!((first[0] - at(0.0)).abs() < 0.01, "{ends:?}");
+        assert!((last[1] - at(1.0)).abs() < 0.01, "{ends:?}");
+    }
 }

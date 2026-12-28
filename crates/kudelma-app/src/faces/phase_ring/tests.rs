@@ -64,11 +64,6 @@ fn each_phase_ring_says_its_line() {
         from_bar: bar,
         ..RingInputs::default()
     };
-    let clock = add(&mut c, &clock::CLOCK, &[]);
-    assert_eq!(
-        line(&c, clock, &out(0.5)),
-        "Clock phase ring, 1/4 note length. Cycle phase 0.50, from the transport."
-    );
     let phase = add(&mut c, &phase::PHASE, &[]);
     assert_eq!(line(&c, phase, &out(0.37)), "Phase Generator phase ring. Phase 0.37.");
     let follows = RingInputs {
@@ -164,21 +159,6 @@ fn each_phase_ring_says_its_line() {
         "{}",
         line(&c, euclid, &rest)
     );
-    let from_clock = add(&mut c, &phase::FROM_CLOCK, &[]);
-    let with = |running: bool| RingInputs {
-        running: Some(running),
-        ..out(0.37)
-    };
-    assert_eq!(
-        line(&c, from_clock, &with(true)),
-        "Clock to Phase phase ring. Cycle phase 0.37."
-    );
-    assert_eq!(
-        line(&c, from_clock, &with(false)),
-        "Clock to Phase phase ring. Stopped. Cycle phase 0.37."
-    );
-    let words = line(&c, clock, &out(0.5));
-    assert!(!words.contains("own phase"), "{words}");
 }
 
 /// An unpatched phase input reads the bar phase from its probe, and the
@@ -210,42 +190,6 @@ fn an_unpatched_phase_input_shows_the_bar_phase() {
     };
     let now = inputs_now(&c, scale, 0, &form_of(&c, scale), &readings);
     assert_eq!(now.input, Some((0.5, false)), "from Clock's phase");
-}
-
-/// Clock to Phase's ring reads its own phase and its `running` gate from the
-/// probes on those outputs, so it says "Stopped." with no display value of its
-/// own. No other ring says it.
-#[test]
-fn clock_to_phase_reads_whether_it_runs() {
-    let mut c = controller();
-    let id = add(&mut c, &phase::FROM_CLOCK, &[]);
-    let phase = c.output(id, output!(phase::FROM_CLOCK, "phase")).unwrap();
-    let running = c.output(id, output!(phase::FROM_CLOCK, "running")).unwrap();
-    assert_eq!(crate::scene::line_outputs(&c, &[id.0]), [phase, running]);
-    for (gate, expected) in [(0.0, false), (1.0, true)] {
-        let readings = crate::faces::FaceReadings {
-            lasts: [(phase, 0.25), (running, gate)].into_iter().collect(),
-            ..Default::default()
-        };
-        let now = inputs_now(&c, id, 0, &form_of(&c, id), &readings);
-        assert_eq!((now.output, now.running), (Some(0.25), Some(expected)));
-    }
-    for kind in [&phase::PHASE, &clock::CLOCK] {
-        let other = add(&mut c, kind, &[]);
-        let now = inputs_now(&c, other, 0, &form_of(&c, other), &Default::default());
-        assert_eq!(now.running, None, "{kind}");
-    }
-    // A stop is said at once under reduced motion, while the hand waits.
-    let mut rings = RingSteps::default();
-    let at = |output: f32, running: bool| RingInputs {
-        output: Some(output),
-        running: Some(running),
-        ..RingInputs::default()
-    };
-    let now = Instant::now();
-    rings.step((1, 0), at(0.2, true), false, (false, false), true, now);
-    let held = rings.step((1, 0), at(0.9, false), false, (false, false), false, now);
-    assert_eq!((held.output, held.running), (Some(0.2), Some(false)));
 }
 
 /// A phase cable into Euclidean Rhythm in Clock mode makes its ring read
@@ -371,7 +315,6 @@ fn which_rings_the_transport_drives() {
     c.connect_ports(shift, output!(phase::SHIFT, "trigger"), on_a_trigger, to_shift)
         .unwrap();
     let driven = |c: &Controller, id| is_driven(c, id, &form_of(c, id));
-    assert!(driven(&c, clock), "Clock");
     assert!(driven(&c, unpatched), "an unpatched input reads the bar phase");
     assert!(driven(&c, shift) && driven(&c, scale), "Clock, through Shift");
     assert!(!driven(&c, after_warp), "a ring after Phase Warp");
@@ -795,13 +738,14 @@ fn with_reduced_motion_a_driven_ring_steps_per_beat_from_the_engine() {
 }
 
 /// With motion reduced in 6/8, the app's beat is an eighth note: at 60 BPM
-/// a Clock at 1/4, one quarter note long, is two beats, so its ring steps
+/// a cycle of the Clock at 1/4, one quarter note long, is two beats, so the
+/// ring of a Phase Generator that follows it steps
 /// once a beat, 500 ms apart. A beat taken as a quarter note would call
 /// that ring one beat long and step it every 250 ms (module-faces.md,
 /// Reduced motion; module audit A-09).
 #[test]
 fn with_reduced_motion_the_apps_beat_follows_the_bottom_number() {
-    let mut ui = reduced_rings(vec![3]);
+    let mut ui = reduced_rings(vec![8]);
     // Set on the Transport's tile, as a player does. The `beat_unit`'s
     // choices are 1, 2, 4, 8, and 16.
     let c = &mut ui.app_mut().session.controller;
@@ -810,7 +754,7 @@ fn with_reduced_motion_the_apps_beat_follows_the_bottom_number() {
     c.set(transport, param!(transport::TRANSPORT, "beats"), 6.0).unwrap();
     c.set(transport, param!(transport::TRANSPORT, "beat_unit"), 3.0)
         .unwrap();
-    assert_steps_apart(&mut ui, 3, 0, 460..=540);
+    assert_steps_apart(&mut ui, 8, 0, 460..=540);
 }
 
 /// Opens the ring patch with motion reduced and only `rings` on screen.

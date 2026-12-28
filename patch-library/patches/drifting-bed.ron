@@ -50,12 +50,12 @@ Patch(
         }, position: Some((0.0, 360.0))),
         // Heartbeat
         PatchModule(id: 3, kind: "core.mod.function-generator@1", label: Some("Heartbeat"), params: {"rise": 1.5, "fall": 3.0, "loop": "On"}, position: Some((480.0, 0.0))),
-        PatchModule(id: 4, kind: "core.mod.random@1", params: {"low": -1.0, "high": 1.0, "seed": 11.0}, position: Some((900.0, 0.0))),
+        PatchModule(id: 4, kind: "core.mod.random@1", params: {"low": -1.0, "high": 1.0, "seed": 11.0}, position: Some((1000.0, 0.0))),
         // Chord changes
-        PatchModule(id: 6, kind: "core.clock.counter@1", params: {"steps": 4.0}, position: Some((1220.0, 0.0))),
-        PatchModule(id: 7, kind: "core.gate.chance@1", label: Some("Change chord?"), params: {"chance": 0.7, "seed": 7.0}, position: Some((1540.0, 0.0))),
-        PatchModule(id: 8, kind: "core.mod.random@1", params: {"low": 0.0, "high": 0.99, "seed": 3.0}, position: Some((1800.0, 0.0))),
-        PatchModule(id: 9, kind: "core.seq.chords@1", label: Some("Chord lane"), params: {"voice_leading": "Off", "read": "Select", "steps": 6.0, "voices": 4.0, "octave": -1.0}, data: {
+        PatchModule(id: 6, kind: "core.clock.counter@1", params: {"steps": 4.0}, position: Some((1320.0, 0.0))),
+        PatchModule(id: 7, kind: "core.gate.chance@1", label: Some("Change chord?"), params: {"chance": 0.7, "seed": 7.0}, position: Some((1640.0, 0.0))),
+        PatchModule(id: 8, kind: "core.mod.random@1", params: {"low": 0.0, "high": 0.99, "seed": 3.0}, position: Some((1900.0, 0.0))),
+        PatchModule(id: 9, kind: "core.seq.chords@1", label: Some("Chord lane"), params: {"hold_shared": "On", "voice_leading": "Off", "read": "Select", "steps": 6.0, "voices": 4.0, "octave": -1.0}, data: {
             "chords": Pattern(lanes: [Chords(chords: {
                 0: Chord(root: Degree(1), shape: "scale7"),
                 1: Chord(root: Degree(4), shape: "scale7"),
@@ -64,7 +64,7 @@ Patch(
                 4: Chord(root: Degree(5), shape: "scale3"),
                 5: Chord(root: Degree(3), shape: "scale7"),
             })]),
-        }, position: Some((2120.0, 0.0))),
+        }, position: Some((2220.0, 0.0))),
         // Pad
         PatchModule(id: 10, kind: "core.osc.oscillator@1", label: Some("Pad"), params: {"shape": "Triangle"}, position: Some((800.0, 660.0))),
         PatchModule(id: 11, kind: "core.filter.multimode@2", params: {"cutoff": 900.0, "resonance": 0.1}, position: Some((1080.0, 660.0))),

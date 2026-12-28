@@ -135,6 +135,7 @@ static FACE: FaceSpec = FaceSpec {
     mode: Some("slope"),
     draws: FaceDraw::ResponseCurve {
         responses: &["out"],
+        shapes: &[],
         magnitude,
         axis: ResponseAxis::Level(FILTER_RANGE_DB),
         every_response: false,
@@ -142,6 +143,8 @@ static FACE: FaceSpec = FaceSpec {
         turns: None,
         whole: None,
         follows_scale: false,
+        motion: None,
+        ring: None,
         stand: None,
         line: Some(spoken_line),
     },

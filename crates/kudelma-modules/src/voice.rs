@@ -7,7 +7,7 @@ mod tests;
 
 pub use parts::PARTS;
 
-use self::rows::VoiceRows;
+use self::rows::{NoteRows, VoiceRows};
 use crate::note::stream::{NotePorts, NoteReader, NoteValues, NoteWriter};
 use crate::rand::{Streams, seed_from, seed_param};
 use kudelma_core::signal::{GateReader, hold_finite};
@@ -21,8 +21,8 @@ use kudelma_rt::Smoothed;
 
 /// The `voices` parameter that the note sources share: how many output voices
 /// the module has, starting at `default`. It shapes the graph, so it is not
-/// modulated. Every source starts at 1 voice except Chord and the note effects
-/// that play several notes at once, at 8 (polyphony, rule 12).
+/// modulated. Every source starts at 1 voice except Chord, the note effects that
+/// play several notes at once, and Note Cycle, at 8 (polyphony, rule 12).
 pub(crate) const fn voices_param(default: f32) -> ParamSpec {
     ParamSpec {
         name: "voices",
@@ -57,12 +57,39 @@ pub(crate) const fn mode_param(default: f32) -> ParamSpec {
     .choices_by_count("voices", 2)
 }
 
+/// [`mode_param`] for a source with no `level` input, so no Quietest
+/// (polyphony spec, rule 20). Oldest is the only choice above one voice, so
+/// the list hides there. It starts at `default`, one of [`OLDEST`] and
+/// [`LEGATO_OF_THREE`].
+pub(crate) const fn mode_param_of_three(default: f32) -> ParamSpec {
+    ParamSpec {
+        description: "How a single voice articulates notes. With more voices, the oldest note gives way.",
+        max: 2.0,
+        ..mode_param(default)
+    }
+    .choices(&["Oldest", "Legato", "Retrigger"])
+    .choices_by_count("voices", 1)
+}
+
 /// The `mode` value of Oldest: Chord's default.
 pub(crate) const OLDEST: f32 = 0.0;
 
 /// The `mode` value of Legato: the default of the sources that start at one
 /// voice.
 pub(crate) const LEGATO: f32 = 2.0;
+
+/// The value of Legato on [`mode_param_of_three`].
+pub(crate) const LEGATO_OF_THREE: f32 = 1.0;
+
+/// [`allocator_mode`] for [`mode_param_of_three`].
+pub(crate) fn allocator_mode_of_three(value: usize) -> kudelma_dsp::voice::Mode {
+    use kudelma_dsp::voice::Mode;
+    match value {
+        0 => Mode::Oldest,
+        2 => Mode::Retrigger,
+        _ => Mode::Legato,
+    }
+}
 
 /// Maps a stored `mode` choice to the allocator's mode. Stored values stay
 /// stable; the allocator falls back when a mode does not fit the voice count.
@@ -90,12 +117,21 @@ pub(crate) fn stereo_mean(io: &PortIo<'_>, port: usize, voice: usize, frame: usi
 
 /// Voice Merge's face: which voices are held, and which of them Out
 /// carries (module-faces.md, The voice cells).
-static MERGE_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
+const MERGE_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
     kind: kudelma_core::FaceKind::Voices,
     handles: &[],
     reads: &[],
     mode: Some("mode"),
     draws: kudelma_core::FaceDraw::Voices(rows::VOICES),
+};
+
+/// The face of a module that gives notes to voices, Voice Assigner's and
+/// MIDI Note's: which voices are held, and the note of each (module-faces.md,
+/// Note names in the voice cells).
+pub(crate) static NOTES_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
+    mode: None,
+    draws: kudelma_core::FaceDraw::Voices(rows::NOTES),
+    ..MERGE_FACE
 };
 
 /// `core.voice.merge`: sums, averages, or selects a voice from a bundle.
@@ -1196,11 +1232,12 @@ pub static ASSIGN: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(Assign::default())),
     panel: Panel::new(
         12,
-        3,
+        8,
         &[
-            Widget::select(0, 0, "mode"),
-            Widget::number(6, 0, "voices").wide(3),
-            Widget::number(9, 0, "unison").wide(3),
+            Widget::face(0, 0, 12, 5, &NOTES_FACE),
+            Widget::select(0, 5, "mode"),
+            Widget::number(6, 5, "voices").wide(3),
+            Widget::number(9, 5, "unison").wide(3),
             Widget::light(0, 0, "gate").beside("gate"),
         ],
     ),
@@ -1226,6 +1263,8 @@ struct Assign {
     writer: NoteWriter,
     mode: usize,
     unison: usize,
+    /// What the tile's picture reads: each voice and its note.
+    rows: NoteRows,
 }
 
 impl Default for Assign {
@@ -1235,6 +1274,7 @@ impl Default for Assign {
             writer: NoteWriter::default(),
             mode: ASSIGN.params[Self::MODE].default as usize,
             unison: ASSIGN.params[Self::UNISON].default as usize,
+            rows: NoteRows::default(),
         }
     }
 }
@@ -1259,16 +1299,16 @@ impl Assign {
         pitch: Self::PITCH_IN,
         gate: Self::GATE_IN,
         velocity: Self::VELOCITY_IN,
-        pressure: Self::PRESSURE_IN,
-        timbre: Self::TIMBRE_IN,
+        pressure: Some(Self::PRESSURE_IN),
+        timbre: Some(Self::TIMBRE_IN),
     };
     /// The note outputs.
     const NOTE_OUTPUTS: NotePorts = NotePorts {
         pitch: Self::PITCH_OUT,
         gate: Self::GATE_OUT,
         velocity: Self::VELOCITY_OUT,
-        pressure: Self::PRESSURE_OUT,
-        timbre: Self::TIMBRE_OUT,
+        pressure: Some(Self::PRESSURE_OUT),
+        timbre: Some(Self::TIMBRE_OUT),
     };
     /// The note inputs' declared defaults (ADR-0043), never literals.
     const DEFAULTS: NoteValues = NoteValues {
@@ -1311,7 +1351,7 @@ impl Assign {
 }
 
 impl Module for Assign {
-    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+    fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         use kudelma_dsp::voice::{MAX_VOICES, NoteId};
         // Capped so a broken width rule loses a voice instead of panicking.
         let capacity = io.output_width(Self::PITCH_OUT).voices.clamp(1, MAX_VOICES);
@@ -1323,7 +1363,7 @@ impl Module for Assign {
             let mode = mode.map_or(frame, self.mode, Self::mode_from);
             let unison = unison.map_or(frame, self.unison, Self::unison_from);
             self.writer
-                .begin_frame(io, Self::LEVEL_IN, capacity, allocator_mode(mode), unison, frame);
+                .begin_frame(io, Some(Self::LEVEL_IN), capacity, allocator_mode(mode), unison, frame);
             let edges = self.reader.read(io, Self::NOTE_INPUTS, frame);
             let allocator = self.writer.allocator();
             // Note-offs first, so an ending note frees its voice for a new one.
@@ -1339,6 +1379,8 @@ impl Module for Assign {
             }
             self.writer.write(io, Self::NOTE_OUTPUTS, frame);
         }
+        self.rows
+            .follow(self.writer.allocator().voices(), io.frames(), ctx.sample_rate);
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -1352,6 +1394,7 @@ impl Module for Assign {
     fn reset(&mut self) {
         self.writer.reset();
         self.reader.reset();
+        self.rows.clear();
     }
 
     fn copy_state_from(&mut self, other: &dyn Module) -> bool {
@@ -1360,6 +1403,14 @@ impl Module for Assign {
 
     fn displays(&self, values: &mut [f32]) {
         values[0] = self.writer.take_lit();
+    }
+
+    fn readout_version(&self) -> u32 {
+        self.rows.version()
+    }
+
+    fn readout(&self, words: &mut [u32]) {
+        self.rows.write(words);
     }
 }
 

@@ -127,6 +127,7 @@ fn now(params: &[f32], points: &[[f32; 2]]) -> StateNow {
             runs: Vec::new(),
             path: Vec::new(),
             named: None,
+            across: None,
         };
     };
     let mut runs = Vec::new();
@@ -153,6 +154,7 @@ fn now(params: &[f32], points: &[[f32; 2]]) -> StateNow {
         runs,
         path: newest.into_iter().filter(shows).collect(),
         named: Some(point),
+        across: None,
     }
 }
 
@@ -188,6 +190,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
             draw: now,
         }),
         image: Some(StateImage { view, at: bright }),
+        time: None,
         rate: "rate",
         place: side,
         handle: Some(|params, _| set(params)),

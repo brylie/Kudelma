@@ -135,6 +135,7 @@ fn tile_item_id(menu: &UiId, message: &Message) -> UiId {
     let id = menu.clone();
     match message {
         Message::OpenTile(_) => id.with("open"),
+        Message::OpenJoin(_) => id.with("join"),
         Message::DissolveSubPatch(_) => id.with("dissolve"),
         Message::SaveToLibrary(_) => id.with("save-to-library"),
         Message::SaveSelectionToLibrary(_) => id.with("save-selection-to-library"),
@@ -233,6 +234,9 @@ impl App {
     /// (panel-widgets.md, Step grid, Context menu, The bars layout).
     fn cell_menu_items(&self, module: u32, widget: usize, (lane, step): (usize, usize)) -> Vec<MenuItem> {
         if let Some(items) = self.crossing_menu_items(module, widget, (lane, step)) {
+            return items;
+        }
+        if let Some(items) = self.scene_menu_items(module, widget, (lane, step)) {
             return items;
         }
         if let Some(item) = self.remove_step_item(module, widget, step) {
@@ -347,6 +351,10 @@ impl App {
                     }
                 })
                 .collect();
+            // Then the Scenes on the level (scene.md, Choosing the controls).
+            if let Some(widget) = widget {
+                items.extend(self.scene_control_items(module, widget));
+            }
             // On a cell of a step grid or a crossing grid, the cell's own
             // items come first.
             if let Some((cell, widget)) = self.overlays.tile_menu_cell().zip(widget) {

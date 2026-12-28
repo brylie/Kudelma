@@ -10,6 +10,7 @@ fn port(label: &str) -> PortView {
         badge: 0,
         follows_transport: None,
         unused: false,
+        response: None,
     }
 }
 
@@ -39,7 +40,7 @@ fn module() -> ModuleView {
         id: 1,
         title: "Filter".into(),
         hover: crate::scene::HoverText::default(),
-        choice_icon: None,
+        family: None,
         icon: None,
         position: Point::new(24.0, 36.0),
         inputs: vec![port("In"), port("Cutoff")],
@@ -54,6 +55,7 @@ fn module() -> ModuleView {
                 widget(WidgetViewKind::TOGGLE, 0, 3, "Drive"),
                 widget(
                     WidgetViewKind::Select {
+                        words: Default::default(),
                         icons: Vec::new(),
                         held: &[],
                         options: vec!["12".into(), "24".into()],
@@ -294,7 +296,7 @@ fn a_clock_mark_moves_the_input_label_clear_of_it() {
     // jack's activity ring and the label.
     let half = kudelma_style::DARK.canvas.clock_mark.disc * 0.5;
     let mark = marked.clock_mark_centre(1).unwrap();
-    let ring = kudelma_style::DARK.activity_ring(marked.inputs[1].shape) * 0.5;
+    let ring = kudelma_style::DARK.activity_ring(marked.inputs[1].shape).0 * 0.5;
     assert!(mark.x + half < after.bounds().x);
     assert!(mark.x - half > marked.input_position(1).x + ring);
     // The other input has no mark and keeps its place.
@@ -339,7 +341,7 @@ fn the_header_drops_poly_before_it_cuts_the_name() {
             .collect()
     };
     let mut mono = module();
-    mono.icon = Some("filters");
+    mono.icon = Some(kudelma_style::DARK.icons.filters_and_effects);
     assert_eq!(kinds(&mono), [(TextKind::Title, "Filter".to_string())]);
     let mut poly = mono.clone();
     poly.voices = 4;

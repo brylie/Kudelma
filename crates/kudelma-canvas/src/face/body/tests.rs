@@ -12,7 +12,6 @@ fn layout() -> FaceLayout {
         handles: Vec::new(),
         readout_rows: 1,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         bars_below: 0,
         name: String::new(),
@@ -50,8 +49,14 @@ const SHAPES: [BodyShape; 6] = [
     BodyShape::Tube,
     BodyShape::Bowl,
     BodyShape::Tine,
-    BodyShape::Skin { wires: false },
-    BodyShape::Skin { wires: true },
+    BodyShape::Skin {
+        wires: false,
+        hand: false,
+    },
+    BodyShape::Skin {
+        wires: true,
+        hand: false,
+    },
 ];
 
 /// A free bar stands still at its cords, and both modes are 1 at a free end.
@@ -300,6 +305,7 @@ fn a_string_opens_from_its_bridge() {
     assert!(top < layout().plot.height * 0.4);
 }
 
+mod bar;
 mod plates;
 mod plucked;
 mod section;

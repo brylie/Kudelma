@@ -71,7 +71,7 @@ pub enum MeterZone {
 
 /// `a` mixed toward `b` by `t`, every channel and the alpha, `t` from 0
 /// (`a`) to 1 (`b`).
-pub(crate) fn mix(a: Color, b: Color, t: f32) -> Color {
+pub fn mix(a: Color, b: Color, t: f32) -> Color {
     Color::rgba(
         a.r + (b.r - a.r) * t,
         a.g + (b.g - a.g) * t,
@@ -149,6 +149,16 @@ impl Style {
         with_alpha(self.faces.body.glow, share.clamp(0.0, 1.0))
     }
 
+    /// The fill of a mallet's head for its `hardness`, from 0, the softest, to
+    /// 1, the hardest: dim and thin to bright and full, laid over the well, so
+    /// nothing under it shows through (module-faces.md, The body form).
+    pub fn mallet_head(&self, hardness: f32) -> Color {
+        let hard = hardness.clamp(0.0, 1.0);
+        let soft = self.faces.body.head_soft;
+        let shade = mix(self.surfaces.text_dim, self.surfaces.text, hard);
+        mix(self.surfaces.face_well, shade, soft + (1.0 - soft) * hard)
+    }
+
     /// The fill of a dragged control's ghost: the control's body at
     /// `canvas.panel_edit.ghost` (visual-system.md, Selection and focus).
     pub const fn ghost_fill(&self) -> Color {
@@ -216,6 +226,13 @@ impl Style {
         with_alpha(self.roles.audio, self.faces.curve.fill_alpha)
     }
 
+    /// The area under a level curve: the well with the Audio colour mixed in
+    /// by `faces.level_curve.fill`. It is opaque, so its slices can overlap
+    /// and show no seams (module-faces.md, The level curve in a port row).
+    pub fn level_curve_fill(&self) -> Color {
+        mix(self.surfaces.face_well, self.roles.audio, self.faces.level_curve.fill)
+    }
+
     /// A face's band: the modulation assignment colour at
     /// `faces.band_alpha` (module-faces.md, The band; G11).
     pub const fn face_band(&self) -> Color {
@@ -268,6 +285,13 @@ impl Style {
     /// (panel-widgets.md, Meter on a display value).
     pub const fn meter_neutral(&self) -> Color {
         self.surfaces.text_dim
+    }
+
+    /// The edge of a decay face's glow, or `None` where it has none: it shows
+    /// when the system asks for more contrast ([`crate::more_contrast`]).
+    pub fn decay_edge(&self) -> Option<Color> {
+        let alpha = self.faces.decay.outline_alpha;
+        (alpha > 0.0).then(|| with_alpha(self.surfaces.text_dim, alpha))
     }
 
     /// A turned-off assignment's colour: the assignment colour at
@@ -329,12 +353,15 @@ impl Style {
         mix(self.surfaces.face_well, self.signal(role), share)
     }
 
-    /// The colour of a table's wave that does not play, at `place` in the
-    /// table, from 0 for the first, in front, to 1 for the last
-    /// (module-faces.md, A table's waves).
-    pub fn stack_wave(&self, place: f32) -> Color {
-        let [near, far] = self.faces.stack.shades;
-        mix(near, far, place.clamp(0.0, 1.0))
+    /// The hue at `place` on the scale of hues, from 0 for low, first, or the
+    /// start, to 1 for high, last, or the end (visual-system.md, A scale of
+    /// hues).
+    pub fn scale(&self, place: f32) -> Color {
+        let stops = &self.faces.scale.stops;
+        let last = stops.len() - 1;
+        let at = place.clamp(0.0, 1.0) * last as f32;
+        let from = (at as usize).min(last - 1);
+        mix(stops[from], stops[from + 1], at - from as f32)
     }
 
     /// An older dot of an orbit over an image, from grey (0) to the newest

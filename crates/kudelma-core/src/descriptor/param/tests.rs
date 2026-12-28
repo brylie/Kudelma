@@ -860,6 +860,7 @@ fn a_whole_value_is_checked() {
     };
     refused(ParamSpec { unit: "", ..depth() }, "needs a unit and a word for one");
     refused(depth().reads_whole(" "), "needs a unit and a word for one");
+    refused(depth().counts_part_way(), "a count that can stand part way");
     let words = &crate::Centred {
         below: "Low",
         centre: "Mid",
@@ -1346,4 +1347,47 @@ fn a_typed_long_time_past_any_number_is_refused() {
     assert_eq!(time.parse_value_text("3 h 20 min"), Ok(12_000.0));
     let huge = format!("1{} min", "0".repeat(40));
     assert!(time.parse_value_text(&huge).is_err());
+}
+
+/// A count that can stand part way is a plain linear number whose arrow keys go
+/// by 1, and the registry refuses anything beside it that its text would not
+/// show (control-ranges.md, Showing the value).
+#[test]
+fn a_count_part_way_is_checked() {
+    let count = || {
+        let options = ParamOptions::DEFAULT;
+        ParamSpec {
+            name: "copies",
+            label: "Copies",
+            description: "How many.",
+            min: 0.0,
+            max: 8.0,
+            default: 1.0,
+            unit: "",
+            options,
+        }
+        .counts_part_way()
+    };
+    let stepped = || count().key_step(1.0);
+    assert_eq!(stepped().check_choices(), Ok(()));
+    let bars = ParamSpec {
+        unit: "bars",
+        ..stepped()
+    };
+    for spec in [
+        bars,
+        stepped().integer(),
+        stepped().reads_zero_as("Off"),
+        stepped().typed(4),
+    ] {
+        let said = spec.check_choices().unwrap_err();
+        assert!(said.contains("a plain linear number with no unit"), "{said}");
+    }
+    for spec in [count(), count().key_step(0.5)] {
+        let said = spec.check_choices().unwrap_err();
+        assert!(said.contains("a key step of 1"), "{said}");
+    }
+    let below = ParamSpec { min: -1.0, ..stepped() };
+    let said = below.check_choices().unwrap_err();
+    assert!(said.contains("never below 0"), "{said}");
 }

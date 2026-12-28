@@ -137,6 +137,7 @@ static FACE: FaceSpec = FaceSpec {
     mode: Some("order"),
     draws: FaceDraw::ResponseCurve {
         responses: &["out"],
+        shapes: &[],
         magnitude: phase_cycles,
         axis: ResponseAxis::Phase,
         every_response: false,
@@ -144,6 +145,8 @@ static FACE: FaceSpec = FaceSpec {
         turns: None,
         whole: None,
         follows_scale: false,
+        motion: None,
+        ring: None,
         stand: None,
         line: Some(spoken_line),
     },

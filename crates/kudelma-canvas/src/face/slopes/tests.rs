@@ -14,7 +14,6 @@ fn layout(width: u8) -> FaceLayout {
         handles: Vec::new(),
         readout_rows: 0,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         name: String::new(),
     };
@@ -39,6 +38,7 @@ fn the_chosen_line_is_solid_over_dashes() {
     let layout = layout(11);
     let value = FaceValue {
         curves: vec![FaceCurve {
+            hue: None,
             name: String::new(),
             output: 0,
             points: vec![[0.0, 1.0], [1.0, 0.5]],
@@ -72,6 +72,7 @@ fn the_playing_line_is_solid_over_the_rest() {
     let layout = layout(11);
     let value = FaceValue {
         curves: vec![FaceCurve {
+            hue: None,
             name: String::new(),
             output: 0,
             points: vec![[0.0, 1.0], [1.0, 0.5]],

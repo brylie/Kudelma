@@ -1,12 +1,16 @@
 //! Repeater (MT-GATE-03): repeats a gate while it is high, or fires a burst
 //! of triggers from one edge (docs/design/logic-and-gate-tools.md, Repeater).
 
+mod face;
+
 use super::interval::GateInterval;
+use super::watch::{GateWatch, MOVING_DISPLAY};
 use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
+use face::REPEATER_FACE;
 use kudelma_core::signal::{EdgeDetector, GateReader, trigger};
 use kudelma_core::{
-    BlockFlag, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortIo, ProcessContext, Widget, param_index,
+    BlockFlag, DisplayKind, DisplayRange, DisplaySpec, LaneState, Module, ModuleConfig, ModuleDescriptor, ModuleRole,
+    Panel, ParamOptions, ParamSpec, PortIo, ProcessContext, Widget, param_index,
 };
 
 /// The index of the default note length, 1/16, in [`NOTE_LENGTHS`].
@@ -136,16 +140,17 @@ pub static REPEATER: ModuleDescriptor = ModuleDescriptor {
         .percent(),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Repeater::new(config))),
-    panel: Panel::new(14, 6, &[
-            Widget::two_way(0, 0, "mode").wide(7),
-            Widget::select(7, 0, "time_mode").wide(7),
+    panel: Panel::new(14, 11, &[
+            Widget::face(0, 0, 14, 5, &REPEATER_FACE),
+            Widget::two_way(0, 5, "mode").wide(7),
+            Widget::select(7, 5, "time_mode").wide(7),
 
             // At most one of the pair shows, by its mode (ADR-0030), so both
             // carry the same short caption.
-            Widget::knob(1, 3, "time"),
-            Widget::knob(1, 3, "note").captioned("Time"),
-            Widget::number(5, 3, "count").wide(3),
-            Widget::knob(9, 3, "width"),
+            Widget::knob(1, 8, "time"),
+            Widget::knob(1, 8, "note").captioned("Time"),
+            Widget::number(5, 8, "count").wide(3),
+            Widget::knob(9, 8, "width"),
             Widget::light(0, 0, "fired").beside("trigger"),
         ]),
     displays: &[DisplaySpec {
@@ -155,7 +160,7 @@ pub static REPEATER: ModuleDescriptor = ModuleDescriptor {
         kind: DisplayKind::Trigger,
         range: DisplayRange::UNIT,
         text: None,
-    }],
+    }, MOVING_DISPLAY],
     data: &[],
     roles: &[],
 };
@@ -238,6 +243,35 @@ struct Repeater {
     gate_end: u64,
     /// Whether a repeat fired since the light last read it.
     lit: BlockFlag,
+    /// What the face shows. It never reaches the sound.
+    watch: GateWatch,
+    /// The repeat that fired last, for the face.
+    shown: Shown,
+}
+
+/// The repeat that fired last: its number from 1, the frame it fired on, and
+/// the frames to the next.
+#[derive(Clone, Copy, Debug)]
+struct Shown {
+    number: u32,
+    at: u64,
+    spacing: f64,
+}
+
+impl Shown {
+    /// No repeat yet.
+    const NONE: Self = Self {
+        number: 0,
+        at: 0,
+        spacing: 1.0,
+    };
+
+    /// Its number, and how far it has come on frame `now` as the fraction,
+    /// which stays short of the next one.
+    fn place(self, now: u64) -> f32 {
+        let come = now.saturating_sub(self.at) as f64 / self.spacing;
+        self.number as f32 + come.clamp(0.0, 0.99) as f32
+    }
 }
 
 /// The parameter values on one frame.
@@ -276,6 +310,8 @@ impl Repeater {
             run: None,
             gate_end: 0,
             lit: BlockFlag::default(),
+            watch: GateWatch::new(config.sample_rate),
+            shown: Shown::NONE,
         }
     }
 
@@ -310,6 +346,12 @@ impl Repeater {
     /// of the spacing, ending at least one frame before the next repeat.
     fn fire(&mut self, run: &mut Run, spacing: f64, width: f32) {
         run.fired = run.fired.saturating_add(1);
+        self.shown = Shown {
+            number: run.fired,
+            at: self.now,
+            spacing,
+        };
+        self.watch.start();
         run.due += spacing;
         let next_frame = (run.due - run.tolerance()).ceil() as u64;
         // Frames until the next repeat: at least 2, as the spacing is.
@@ -328,6 +370,9 @@ impl Repeater {
         let was_high = self.gate.is_high();
         let high = self.gate.read(input);
         let mut end = false;
+        if !high && was_high {
+            self.watch.fall(self.now);
+        }
         if !high
             && was_high
             && let Some(run) = self.run.filter(|run| !run.burst)
@@ -337,6 +382,7 @@ impl Repeater {
             self.gate_end = self.now;
         }
         if high && !was_high {
+            self.watch.rise(self.now);
             self.run = Some(Run {
                 burst: settings.burst,
                 edge: self.now as f64,
@@ -395,12 +441,30 @@ impl Module for Repeater {
             trigger_out[i] = trigger(fired);
             gate_out[i] = trigger(self.now < self.gate_end);
             end_out[i] = trigger(end);
+            self.watch.tick(self.run.is_some() || self.now < self.gate_end);
             self.now += 1;
         }
     }
 
     fn displays(&self, values: &mut [f32]) {
         values[0] = self.lit.take();
+        values[1] = f32::from(u8::from(self.watch.moving()));
+    }
+
+    fn readout_version(&self) -> u32 {
+        self.watch.version()
+    }
+
+    /// The gate that came in and the repeat that sounds (module-faces.md,
+    /// Repeater's repeats).
+    fn readout(&self, words: &mut [u32]) {
+        // The last frame played, as `now` is the next one.
+        let now = self.now.saturating_sub(1);
+        let sounds = (now < self.gate_end, self.shown.place(now));
+        let state: LaneState = self
+            .watch
+            .state(now, sounds, self.interval.measured(), self.sample_rate);
+        state.write(words);
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -423,6 +487,8 @@ impl Module for Repeater {
         self.run = None;
         self.gate_end = 0;
         self.lit.clear();
+        self.watch.clear();
+        self.shown = Shown::NONE;
     }
 }
 

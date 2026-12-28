@@ -36,8 +36,9 @@ Closes a low-pass filter and an amplifier together with one control, so a sound 
 
 ## Panel
 
-11 by 6 grid units.
+13 by 12 grid units.
 
+- Response curve face
 - Select: **Mode** (`mode`)
 - Knob: **Open** (`open`)
 - Knob: **Decay** (`decay`)
@@ -54,6 +55,10 @@ Use the Low-Pass Gate to close a sound the way a struck object fades: darker as 
 Strike it with a trigger for a pluck: the gate opens at once, then fades out almost completely over Decay. The close always has a soft, slow tail, so even a short Decay sounds natural rather than clipped. Below a Decay of about 0.3 s a strike lasts longer than Decay, and at the shortest decays that 30 ms tail sets the length. A strike that short opens the gate only part way, so it also sounds darker. An envelope in the open input does the same with any shape you like.
 
 Filter only keeps the level and moves only the brightness. Amplifier only keeps the brightness and moves only the level. Resonance gives the filter a ring as it closes.
+
+## The picture
+
+The white curve shows how far the gate is open now, after a strike or an envelope. The thick coloured curve behind it is the gate at the Open you set. The three thin curves show the gate at 30, 60, and 100% open, from cyan to plum: louder and brighter together.
 
 ## Example patch
 

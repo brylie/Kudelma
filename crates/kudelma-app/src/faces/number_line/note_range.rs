@@ -113,23 +113,20 @@ fn reason(route: NoteRoute) -> Option<&'static str> {
     }
 }
 
-/// The words under the line: "E4 to Gate", or "E4 to Rest: too soft".
-pub(super) fn words(now: &LineInputs) -> String {
-    match last(now) {
-        None => "No note yet".to_string(),
-        Some((pitch, route)) => {
-            let note = kudelma_core::near_note_text(pitch);
-            match reason(route) {
-                None => format!("{note} to Gate"),
-                Some(why) => format!("{note} to Rest: {why}"),
-            }
-        }
-    }
+/// The words under the line: "E4 to Gate", or "E4 to Rest: too soft". Before
+/// the first note there is nothing to say.
+pub(super) fn words(now: &LineInputs) -> Option<String> {
+    let (pitch, route) = last(now)?;
+    let note = kudelma_core::near_note_text(pitch);
+    Some(match reason(route) {
+        None => format!("{note} to Gate"),
+        Some(why) => format!("{note} to Rest: {why}"),
+    })
 }
 
 /// The same words as a sentence for a screen reader.
-pub(super) fn said(now: &LineInputs) -> String {
-    format!("{}.", words(now).replace(": ", ", "))
+pub(super) fn said(now: &LineInputs) -> Option<String> {
+    words(now).map(|words| format!("{}.", words.replace(": ", ", ")))
 }
 
 /// The range as a sentence: "Notes C3 to C5." Ends the wrong way round are

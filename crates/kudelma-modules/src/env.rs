@@ -314,9 +314,12 @@ static ENVELOPE_FACE: FaceSpec = FaceSpec {
             ContourPart::Sustain,
             ContourPart::Release,
         ],
+        says: &[],
+        height: None,
         place: "place",
         band: 2,
         level: Some("level"),
+        target: None,
     }),
 };
 

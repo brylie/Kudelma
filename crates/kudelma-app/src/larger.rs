@@ -161,12 +161,13 @@ impl App {
         let Some(tile) = self.view_tile(from, module) else {
             return;
         };
-        let Some(view) = tile
-            .panel
-            .widgets
-            .get(widget)
-            .filter(|view| larger_word(view).is_some())
-        else {
+        // A phrase picture's notes open in the dock (note-editor.md).
+        let view = tile.panel.widgets.get(widget);
+        if view.is_some_and(|view| view.face().is_some()) {
+            self.open_dock(module);
+            return;
+        }
+        let Some(view) = view.filter(|view| larger_word(view).is_some()) else {
             return;
         };
         // A grid of several lanes draws no caption, so the title takes the
@@ -194,7 +195,8 @@ impl App {
         });
         self.session.seen.larger = Some(crate::seen::Seen::default());
         self.refresh_larger();
-        self.focus_larger_widget();
+        // Opening gives the keys to the widget itself, its last stop.
+        self.focus_larger_widget(true);
         self.alerts.say(title);
     }
 
@@ -392,7 +394,7 @@ impl App {
         }
         self.refresh_larger();
         if in_use == 0 && self.part_focus() == Some(&list_id()) {
-            self.focus_larger_widget();
+            self.focus_larger_widget(true);
         }
     }
 
@@ -542,7 +544,7 @@ impl App {
         let to = if back { at.checked_sub(1) } else { Some(at + 1) };
         Some(match to.and_then(|to| stops.get(to)) {
             Some(stop) => TabStep::To(stop.clone()),
-            None => TabStep::Send(Message::LargerWidget),
+            None => TabStep::Send(Message::LargerWidget { back }),
         })
     }
 
@@ -556,11 +558,19 @@ impl App {
         }
     }
 
-    /// Gives the larger view's widget the keys, inside a step grid on its
-    /// current cell.
-    pub(crate) fn focus_larger_widget(&mut self) {
+    /// Gives the keys to the first of the larger view's own stops, or
+    /// `back` to its last: the widget, inside a step grid on its current
+    /// cell. The lists that say what a grid's rows are for come before it.
+    pub(crate) fn focus_larger_widget(&mut self, back: bool) {
         if let Some(shown) = &self.session.larger.shown {
             let control = (shown.module, shown.widget);
+            let tile = self.session.larger.scene.module(shown.module);
+            let first = tile.and_then(|tile| tile.panel.widgets.iter().position(|view| !view.hidden));
+            if let Some(list) = first.filter(|&first| !back && first != shown.widget) {
+                self.request_widget(View::Larger, (shown.module, list), None);
+                self.effect(Effects::focus(body_id()));
+                return;
+            }
             let cell = self.current_cell_in(View::Larger, control);
             self.request_widget(View::Larger, control, cell);
             self.effect(Effects::focus(body_id()));
@@ -609,11 +619,16 @@ impl App {
             | CanvasEvent::CurveFocused(_)
             | CanvasEvent::GridScrolled { .. }
             | CanvasEvent::GridLetGo
+            | CanvasEvent::Scenes { .. }
             | CanvasEvent::AddStep { .. }
             | CanvasEvent::AddStepFocused(_)
             | CanvasEvent::GridCurrent { .. }
             | CanvasEvent::GridHint(_)
             | CanvasEvent::GridEdit { .. }
+            // The lists that say what a grid's rows are for.
+            | CanvasEvent::SetControl { .. }
+            | CanvasEvent::ResetControl { .. }
+            | CanvasEvent::Learn { .. }
             | CanvasEvent::CurveEdit { .. }
             | CanvasEvent::TabOut { .. }
             | CanvasEvent::TileMenu { .. }
@@ -699,6 +714,8 @@ fn larger_scene(tile: &ModuleView, widget: usize, units: (u8, u8), room: Size) -
     larger_word(tile.panel.widgets.get(widget)?)?;
     let mut tile = tile.clone();
     let mut drawn = units;
+    // A grid whose rows say what they are for keeps their lists.
+    let lists = matches!(&tile.panel.widgets[widget].kind, WidgetViewKind::Grid(grid) if grid.says_kinds());
     for (index, view) in tile.panel.widgets.iter_mut().enumerate() {
         if index == widget {
             view.x = 1;
@@ -726,6 +743,12 @@ fn larger_scene(tile: &ModuleView, widget: usize, units: (u8, u8), room: Size) -
                 }
                 view.label.clear();
             }
+        } else if let Some(lane) = view.kind.list_lane().filter(|_| lists) {
+            // In the first block's column of names, level with its row: the
+            // grid stands at (1, 1), and has two rows over its cells.
+            view.x = 1;
+            view.y = 3 + kudelma_canvas::CELL_UNITS * lane;
+            view.exposed = false;
         } else {
             view.hidden = true;
         }

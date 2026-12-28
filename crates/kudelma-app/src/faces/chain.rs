@@ -91,9 +91,10 @@ pub(crate) fn words(state: &ChainState, voices: u32) -> ChainWords {
     let readout = match state.now.filter(|&n| n < notes) {
         _ if state.empty => "No scale notes in this range".to_string(),
         Some(now) => next_words(state, notes, now),
-        None => "Waiting for the first step".to_string(),
+        // Nothing has played, so there is nothing to say.
+        None => String::new(),
     };
-    let readout = if voices > 1 {
+    let readout = if voices > 1 && !readout.is_empty() {
         format!("{readout} · voice 1 of {voices}")
     } else {
         readout
@@ -105,9 +106,6 @@ pub(crate) fn words(state: &ChainState, voices: u32) -> ChainWords {
             chip: state.learning.then(|| "Learning".to_string()),
             corner: None,
             strip: None,
-            empty: state
-                .empty
-                .then(|| ["No scale notes".to_string(), "in this range".to_string()]),
         },
         readout,
         unsaved: false,
@@ -187,7 +185,10 @@ pub(crate) fn value(name: String, words: ChainWords) -> FaceValue {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     words.readout.hash(&mut hasher);
     format!("{:?}", words.picture).hash(&mut hasher);
-    let mut parts = vec![name, format!("{}.", words.readout)];
+    let mut parts = vec![name];
+    if !words.readout.is_empty() {
+        parts.push(format!("{}.", words.readout));
+    }
     if words.unsaved {
         parts.push("Not saved.".to_string());
     }

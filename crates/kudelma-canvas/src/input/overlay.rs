@@ -2,10 +2,11 @@
 
 use super::*;
 
+mod edges;
 pub(super) mod marks;
 pub(super) mod playing;
 mod pointed;
-mod position;
+pub(super) mod position;
 mod selected;
 mod sounding;
 
@@ -31,7 +32,7 @@ impl CanvasModel<'_> {
             let Some(module) = self.scene.module(port.module) else {
                 continue;
             };
-            if self.steps(state).of(module.id) == Detail::HeaderAndJacks {
+            if !self.steps(state).of(module.id).has_parts() {
                 continue;
             }
             for (widget, view) in module.panel.widgets.iter().enumerate() {
@@ -104,7 +105,8 @@ impl CanvasModel<'_> {
         shapes
     }
 
-    /// The live fills of voice cells or part cells: what the frame budget
+    /// The live fills of voice cells or part cells, or the marks of a copies
+    /// strip: what the frame budget
     /// let them draw, or the newest.
     fn cell_marks(
         &self,
@@ -120,6 +122,11 @@ impl CanvasModel<'_> {
                 .voices(key)
                 .or_else(|| values.voices_live(key.0, key.1))
                 .map(|live| crate::face::voices::marks(layout, picture, live, self.style)),
+            crate::face::FacePicture::Copies => state
+                .faces
+                .copies(key)
+                .or_else(|| values.copies_live(key.0, key.1))
+                .map(|live| crate::face::copies::marks(layout, live, self.style)),
             crate::face::FacePicture::Parts(_) => state
                 .faces
                 .parts(key)
@@ -128,6 +135,23 @@ impl CanvasModel<'_> {
             _ => None,
         }
         .unwrap_or_default()
+    }
+
+    /// The light over a decay face's glow, while it shows: what the frame
+    /// budget let it draw, or the newest (module-faces.md, The decay face).
+    fn decay_light(
+        &self,
+        state: &CanvasInput,
+        key: (u32, usize),
+        layout: &crate::face::FaceLayout,
+        value: &crate::face::FaceValue,
+    ) -> Option<crate::face::mesh::MeshLight> {
+        if !matches!(value.picture, crate::face::FacePicture::Decay(_)) {
+            return None;
+        }
+        let newest = self.values?.decay_live(key.0, key.1).filter(|live| live.shows())?;
+        let live = state.faces.decay(key).unwrap_or(newest);
+        crate::face::decay::light(layout, key, live, self.style)
     }
 
     /// A face's live marks for this frame: what the frame budget let it
@@ -192,7 +216,24 @@ impl CanvasModel<'_> {
                     shapes.extend(crate::face::fork::lit_marks(layout, &value.picture, live, self.style));
                 }
             }
-            (crate::face::FacePicture::Voices(_) | crate::face::FacePicture::Parts(_), Some(values)) => {
+            (crate::face::FacePicture::LevelCurve(picture), Some(values)) => {
+                let live = state.faces.levels((module, widget));
+                if let Some(live) = live.or_else(|| values.levels_live(module, widget)) {
+                    shapes.extend(crate::face::level_curve::marks(
+                        layout,
+                        value,
+                        picture,
+                        live,
+                        self.style,
+                    ));
+                }
+            }
+            (
+                crate::face::FacePicture::Voices(_)
+                | crate::face::FacePicture::Parts(_)
+                | crate::face::FacePicture::Copies,
+                Some(values),
+            ) => {
                 shapes.extend(self.cell_marks(state, (module, widget), layout, &value.picture, values));
             }
             // A waveform's dot, and a sweep's, is a contour's one dot, drawn the same way.
@@ -220,22 +261,45 @@ impl CanvasModel<'_> {
                     shapes.extend(crate::face::taps::marks(layout, picture, live, self.style));
                 }
             }
+            (
+                crate::face::FacePicture::Circle(_)
+                | crate::face::FacePicture::Field(_)
+                | crate::face::FacePicture::ValueBars(_)
+                | crate::face::FacePicture::Function(_),
+                Some(values),
+            ) => {
+                shapes.extend(self.measured_marks(state, (module, widget), (layout, value), values, full));
+            }
             (crate::face::FacePicture::Transfer(_), Some(values)) => {
                 shapes.extend(self.transfer_marks(state, (module, widget), (layout, value), values, full));
             }
-            (crate::face::FacePicture::Slice | crate::face::FacePicture::Stems(_), Some(values)) => {
+            (crate::face::FacePicture::Phrase(picture), Some(values)) => {
+                let live = state.faces.phrase((module, widget));
+                if let Some(live) = live.or_else(|| values.phrase_live(module, widget)) {
+                    shapes.extend(crate::face::phrase::marks(layout, picture, live, self.style));
+                }
+            }
+            (
+                crate::face::FacePicture::Slice
+                | crate::face::FacePicture::Stems(_)
+                | crate::face::FacePicture::Lane(_),
+                Some(values),
+            ) => {
                 shapes.extend(self.read_out_marks(state, (module, widget), (layout, value), values, full));
             }
             (
                 crate::face::FacePicture::Response
+                | crate::face::FacePicture::Moving(_)
                 | crate::face::FacePicture::Phase
-                | crate::face::FacePicture::TimeTrace
-                | crate::face::FacePicture::GateLanes(_)
+                | crate::face::FacePicture::TimeTrace(_)
                 | crate::face::FacePicture::Split(_)
                 | crate::face::FacePicture::Slopes(_)
+                | crate::face::FacePicture::Blend(_)
                 | crate::face::FacePicture::Notes(_)
                 | crate::face::FacePicture::Fan(_)
                 | crate::face::FacePicture::Splits(_)
+                // Its light is drawn with its mesh.
+                | crate::face::FacePicture::Decay(_)
                 | crate::face::FacePicture::Chain(_)
                 | crate::face::FacePicture::ChordKeys(_),
                 _,
@@ -249,14 +313,22 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Rows(_)
                 | crate::face::FacePicture::Lamps(_)
                 | crate::face::FacePicture::Fork(_)
+                | crate::face::FacePicture::LevelCurve(_)
                 | crate::face::FacePicture::Voices(_)
                 | crate::face::FacePicture::Parts(_)
+                | crate::face::FacePicture::Copies
                 | crate::face::FacePicture::Taps(_)
                 | crate::face::FacePicture::Transfer(_)
+                | crate::face::FacePicture::Function(_)
+                | crate::face::FacePicture::ValueBars(_)
                 | crate::face::FacePicture::Wave(_)
                 | crate::face::FacePicture::Slice
                 | crate::face::FacePicture::Stems(_)
-                | crate::face::FacePicture::Sweep(_),
+                | crate::face::FacePicture::Lane(_)
+                | crate::face::FacePicture::Phrase(_)
+                | crate::face::FacePicture::Sweep(_)
+                | crate::face::FacePicture::Circle(_)
+                | crate::face::FacePicture::Field(_),
                 None,
             ) => {}
         }
@@ -294,9 +366,9 @@ impl CanvasModel<'_> {
         shapes
     }
 
-    /// The moving part of a slice or a stems face, from its module's
-    /// read-out (module-faces.md, The slice form, The response curve's stems
-    /// form).
+    /// The moving part of a slice, a stems, or a lane face, from its
+    /// module's read-out (module-faces.md, The slice form, The response
+    /// curve's stems form, The lane form).
     fn read_out_marks(
         &self,
         state: &CanvasInput,
@@ -312,7 +384,51 @@ impl CanvasModel<'_> {
         if let Some(live) = state.faces.stems(face).or_else(|| values.stems_live(face.0, face.1)) {
             shapes.extend(crate::face::stems::marks(layout, live, self.style));
         }
+        let lane = state.faces.lane(face).or_else(|| values.lane_live(face.0, face.1));
+        if let (Some(live), crate::face::FacePicture::Lane(picture)) = (lane, &value.picture) {
+            shapes.extend(crate::face::lane::marks(layout, picture, live, self.style));
+        }
         shapes
+    }
+
+    /// What a face that draws what its module measures or reads out shows: a
+    /// circle face's circle and dot, a stereo field face's meters, mark, and
+    /// band, a store's bars, or a function's curve and dot (module-faces.md,
+    /// The circle face, The stereo field face, The value bars, The function
+    /// curve).
+    fn measured_marks(
+        &self,
+        state: &CanvasInput,
+        face: (u32, usize),
+        (layout, value): (&crate::face::FaceLayout, &crate::face::FaceValue),
+        values: &PanelValues,
+        full: bool,
+    ) -> Vec<Shape> {
+        use crate::face::{FacePicture, circle, field, function, value_bars};
+        let (id, widget) = face;
+        let marks = match &value.picture {
+            FacePicture::Circle(_) => {
+                let live = state.faces.circle(face).or_else(|| values.circle_live(id, widget));
+                live.map(|live| Vec::from_iter(circle::marks(layout, live, self.style)))
+            }
+            FacePicture::Field(picture) => {
+                let live = state.faces.field(face).or_else(|| values.field_live(id, widget));
+                live.map(|live| Vec::from_iter(field::marks(layout, picture, live, full, self.style)))
+            }
+            FacePicture::ValueBars(picture) => {
+                let live = state
+                    .faces
+                    .value_bars(face)
+                    .or_else(|| values.value_bars_live(id, widget));
+                live.map(|live| Vec::from_iter(value_bars::marks(layout, picture, live, self.style)))
+            }
+            FacePicture::Function(picture) => {
+                let live = state.faces.function(face).or_else(|| values.function_live(id, widget));
+                live.map(|live| Vec::from_iter(function::marks(layout, picture, live, full, self.style)))
+            }
+            _ => None,
+        };
+        marks.unwrap_or_default()
     }
 
     /// A face's marks over the scene (module-faces.md): the thicker curve
@@ -329,24 +445,32 @@ impl CanvasModel<'_> {
         let ports = [Self::hovered_port(state), self.focused_port];
         for module in self.scene.modules() {
             let step = self.steps(state).of(module.id);
-            if step == Detail::HeaderAndJacks {
+            if !step.has_parts() {
                 continue;
             }
             let full = step == Detail::Full;
             for widget in 0..module.panel.widgets.len() {
-                let Some((_, layout, value)) = self.face_parts(module.id, widget).filter(|(_, layout, _)| layout.fits)
+                let Some((face, layout, value)) =
+                    self.face_parts(module.id, widget).filter(|(_, layout, _)| layout.fits)
                 else {
                     continue;
                 };
                 if !layout.fits {
                     continue;
                 }
-                let live = self.live_marks(state, (module.id, widget), &layout, value, full);
+                overlay
+                    .lights
+                    .extend(self.decay_light(state, (module.id, widget), &layout, value));
+                let mut live = self.live_marks(state, (module.id, widget), &layout, value, full);
+                live.extend(self.singing_mark(state, (module.id, widget), (face, &layout, value), full));
                 if !full {
                     overlay.shapes.extend(live);
                     continue;
                 }
                 let has_focus = focused == Some((module.id, widget));
+                let moved = self
+                    .values
+                    .is_some_and(|values| !values.live_curves(module.id, widget).is_empty());
                 // As in the picture, the first output's curve on top.
                 for (index, curve) in value.curves.iter().enumerate().rev() {
                     let on_row = ports
@@ -354,15 +478,22 @@ impl CanvasModel<'_> {
                         .flatten()
                         .any(|port| port.module == module.id && port.output && port.index == curve.output);
                     let handles_sit_here = index == 0 && !value.handles.is_empty();
-                    if on_row || (has_focus && handles_sit_here) {
+                    // A sweep's curve is not where its settings are.
+                    if !value.picture.is_swept() && (on_row || (has_focus && handles_sit_here)) {
                         overlay
                             .shapes
-                            .extend(crate::face::emphasis(&layout, value, curve, self.style));
+                            .extend(crate::face::emphasis(&layout, value, curve, moved, self.style));
                     }
                 }
                 // What happens now goes over the thicker curve too, as it
                 // does over the picture at rest.
                 overlay.shapes.extend(live);
+                // The height a filter sings from, while a player looks for it.
+                if self.shows_points(state, (module.id, widget)) {
+                    overlay
+                        .shapes
+                        .extend(crate::face::sings::tick(&layout, value, self.style));
+                }
                 // The handles, on top of every curve (H3), while a player is
                 // in the picture (module-faces.md, The look of a handle).
                 overlay
@@ -567,6 +698,7 @@ impl CanvasModel<'_> {
         overlay
             .shapes
             .extend(self.pressed_fill(state, px).into_iter().flatten().chain(crossing));
+        self.root_mark(state, &mut overlay);
         // Each step grid's playing step.
         self.playing_marks(state, px, &mut overlay);
         // The level each bar of a bars grid sounds at.
@@ -595,7 +727,7 @@ impl CanvasModel<'_> {
         // activity ring is the first mark a jack drops: not drawn at the
         // header-and-jacks step, but on the focused tile (visual-system.md,
         // Jacks).
-        let steps = Steps::new(state.camera.zoom, state.full_tile(self));
+        let steps = self.steps(state);
         {
             let mut drawn = std::collections::HashSet::new();
             for cable in self.scene.cables() {
@@ -614,25 +746,30 @@ impl CanvasModel<'_> {
                         index: cable.to.1,
                     },
                 ] {
-                    if steps.of(port.module) == Detail::HeaderAndJacks || !drawn.insert(port) {
+                    if !steps.of(port.module).has_parts() || !drawn.insert(port) {
                         continue;
                     }
-                    // The activity ring: a circle in light on, its gap from
+                    // The activity ring: its shape in light on, its gap from
                     // the jack where smallest (visual-system.md, How a jack
                     // is drawn). It grows with the jack, in world units.
                     if let (Some(centre), Some(view)) = (self.scene.port_position(port), self.scene.port(port)) {
                         // Its size follows the jack's, which is layout.
-                        let r = kudelma_style::DARK.activity_ring(view.shape) * 0.5;
-                        let rect = Rect::new(Point::new(centre.x - r, centre.y - r), Size::new(2.0 * r, 2.0 * r));
-                        overlay
-                            .shapes
-                            .push(marks::ring(rect, r, p.canvas.ring.width, p.roles.light_on));
+                        let layout = &kudelma_style::DARK;
+                        let ring = marks::jack_ring(
+                            centre,
+                            view.shape,
+                            layout.activity_ring(view.shape),
+                            p.canvas.ring.width,
+                            p.roles.light_on,
+                        );
+                        overlay.shapes.push(ring);
                     }
                 }
             }
         }
 
-        // Cables in focus come to the front at full opacity: the cable under
+        // Cables in focus come to full opacity, over the quiet cables and
+        // still behind the tiles (visual-system.md, rule 11): the cable under
         // the cursor, the cables on the port under the cursor, and the cables
         // of the module under the cursor and of selected modules. Everything
         // else stays at the same dim level, so the patch never flickers.
@@ -669,7 +806,7 @@ impl CanvasModel<'_> {
                     index: cable.to.1,
                 };
                 if let (Some(a), Some(b)) = (self.scene.port_position(from), self.scene.port_position(to)) {
-                    overlay.cables.push(Cable::installed(a, b, cable, p));
+                    overlay.lit.push(Cable::installed(a, b, cable, p));
                 }
             }
         }
@@ -701,49 +838,26 @@ impl CanvasModel<'_> {
                 let edge = p.canvas.selection.edge;
                 let gap = p.chrome.focus.gap;
                 let strip = |extra: f32, colour: Color| line.widened(extra, zoom, scale).solid(colour);
-                overlay.cables.push(strip(2.0 * (edge + gap), p.surfaces.canvas));
-                overlay.cables.push(strip(2.0 * edge, p.roles.selection));
-                overlay.cables.push(line);
+                overlay.lit.push(strip(2.0 * (edge + gap), p.surfaces.canvas));
+                overlay.lit.push(strip(2.0 * edge, p.roles.selection));
+                overlay.lit.push(line);
             }
         }
 
         self.modulation_lines(state, lines, &mut overlay);
 
-        // A selected tile's edge turns white, its token's width on screen,
-        // over the tile's own edge; the tile is not rebuilt. Close up, the
-        // tile's edge is wider on screen than the token, so the white takes
-        // its width and no grey shows inside it.
-        let selected_edge = (p.canvas.selection.edge * px).max(p.canvas.tile.edge);
-        for id in self.selection.iter().filter(|_| !self.is_panel()) {
-            if let Some(module) = self.scene.module(*id) {
-                overlay.shapes.push(marks::ring(
-                    module.bounds(),
-                    p.canvas.tile.radius,
-                    selected_edge,
-                    p.roles.selection,
-                ));
-            }
-        }
-        // The tile the keyboard reached: the focus ring outside its white
-        // edge, with the gap between, unless a part of it has the focus
-        // (one ring at a time).
-        if let Some(id) = self.focused_tile
-            && self.selection.contains(&id)
-            && state.focus.control().is_none_or(|(module, _)| module != id)
-            && let Some(module) = self.scene.module(id)
-        {
-            let reach = (p.chrome.focus.gap + p.chrome.focus.width) * px;
-            overlay.shapes.push(marks::ring(
-                module.bounds().expand(reach),
-                p.canvas.tile.radius + reach,
-                p.chrome.focus.width * px,
-                p.roles.focus,
-            ));
-        }
+        self.tile_edges(state, &mut overlay);
         self.row_marks(state, &mut overlay);
         self.face_marks(state, &mut overlay);
         self.corner_marks(state, &mut overlay);
         if let Some((module, widget)) = self.ringed_control(state)
+            && self.is_scene_list(module, widget)
+        {
+            // One ring, on the part that has the keys.
+            overlay
+                .shapes
+                .extend(self.scene_list_focus(state, (module, widget), px));
+        } else if let Some((module, widget)) = self.ringed_control(state)
             && let Some(m) = self.scene.module(module)
             && let (Some(rect), Some(view)) = (m.widget_bounds(widget), m.panel.widgets.get(widget))
         {
@@ -767,26 +881,7 @@ impl CanvasModel<'_> {
             overlay
                 .shapes
                 .push(marks::ring(ring, radius, p.chrome.focus.width * px, p.roles.focus));
-            // Inside a range, the picked part is filled in the focus blue
-            // and ringed in the text colour, the ring twice as wide while it
-            // is grabbed (visual-system.md, Marks on controls, the picked
-            // part's row).
-            if let (WidgetViewKind::Range { .. }, Some(inside)) = (&view.kind, state.focus.range_part()) {
-                let at = |part| self.part_position(m.id, widget, part);
-                let ends = [at(ControlPart::Main), at(ControlPart::Second)];
-                let part = range_part(&view.kind, rect, inside.part, ends, self.style);
-                let width = p.canvas.part_focus_ring_width * px * if inside.grab.is_some() { 2.0 } else { 1.0 };
-                let radius = part.width.min(part.height) * 0.5;
-                overlay
-                    .shapes
-                    .push(Shape::new(part, radius, p.canvas.part_focus, Color::TRANSPARENT, 0.0));
-                overlay.shapes.push(marks::ring(
-                    part.expand(width),
-                    radius + width,
-                    width,
-                    p.canvas.part_focus_ring,
-                ));
-            }
+            self.range_part_marks(state, (module, widget), rect, px, &mut overlay);
             overlay.shapes.extend(self.case_ring(state, (module, widget), rect, px));
             // The focused key: a ring inset inside it, against its fill,
             // and a bar in the focus colour on the tile under it. At the
@@ -969,7 +1064,8 @@ impl CanvasModel<'_> {
             *cache = Some((key, lines));
         }
         if let Some((_, lines)) = cache.as_ref() {
-            overlay.cables.extend_from_slice(&lines.cables);
+            overlay.lit.extend_from_slice(&lines.lit);
+            overlay.line_ends.extend_from_slice(&lines.line_ends);
             overlay.shapes.extend_from_slice(&lines.shapes);
         }
     }
@@ -1037,7 +1133,13 @@ impl CanvasModel<'_> {
             if !m.enabled {
                 line = line.half_width();
             }
-            overlay.cables.push(line);
+            // The line lies behind the tiles it passes, as a cable does. Its
+            // end is on the target tile, so that part is drawn again over
+            // the tile, under its controls (modulation.md, Lines).
+            overlay.lit.push(line);
+            if let Some(target) = self.scene.module(m.to) {
+                overlay.line_ends.push(line.inside(target.bounds()));
+            }
             if by_source || by_control {
                 if !targets.contains(&m.to) {
                     targets.push(m.to);
@@ -1086,7 +1188,7 @@ impl CanvasModel<'_> {
     fn row_marks(&self, state: &CanvasInput, overlay: &mut Overlay) {
         let p = &self.style;
         let px = 1.0 / state.camera.zoom;
-        let steps = Steps::new(state.camera.zoom, state.full_tile(self));
+        let steps = self.steps(state);
         let row_box = |port: PortRef| {
             let module = self.scene.module(port.module)?;
             let view = self.scene.port(port)?;
@@ -1119,17 +1221,14 @@ impl CanvasModel<'_> {
             return;
         };
         let width = p.canvas.row_hover.width * px;
-        if steps.of(port.module) == Detail::HeaderAndJacks {
+        if !steps.of(port.module).has_parts() {
             // Its gap and width are screen pixels, so the gap stays 2 px
             // when zoomed out.
-            let r = kudelma_style::DARK.hover_ring(shape, px) * 0.5;
-            let ring = Rect::new(Point::new(jack.x - r, jack.y - r), Size::new(2.0 * r, 2.0 * r));
-            overlay.shapes.push(marks::ring(
-                ring,
-                r,
-                p.canvas.hover_ring.width * px,
-                p.surfaces.control_edge,
-            ));
+            let size = kudelma_style::DARK.hover_ring(shape, px);
+            let width = p.canvas.hover_ring.width * px;
+            overlay
+                .shapes
+                .push(marks::jack_ring(jack, shape, size, width, p.surfaces.control_edge));
             return;
         }
         // With focus too, the outline sits inside the ring, by the ring's
@@ -1145,6 +1244,44 @@ impl CanvasModel<'_> {
             p.canvas.row_hover.radius,
             width.min(outline.height * 0.5),
             p.surfaces.control_edge,
+        ));
+    }
+}
+
+impl CanvasModel<'_> {
+    /// Inside a range, the picked part is filled in the focus blue and ringed
+    /// in the text colour, the ring twice as wide while it is grabbed
+    /// (visual-system.md, Marks on controls, the picked part's row).
+    fn range_part_marks(
+        &self,
+        state: &CanvasInput,
+        (module, widget): (u32, usize),
+        rect: Rect,
+        px: f32,
+        overlay: &mut Overlay,
+    ) {
+        let kind = self
+            .scene
+            .module(module)
+            .and_then(|m| m.panel.widgets.get(widget))
+            .map(|w| &w.kind);
+        let (Some(kind @ WidgetViewKind::Range { .. }), Some(inside)) = (kind, state.focus.range_part()) else {
+            return;
+        };
+        let canvas = &self.style.canvas;
+        let at = |part| self.part_position(module, widget, part);
+        let ends = [at(ControlPart::Main), at(ControlPart::Second)];
+        let part = range_part(kind, rect, inside.part, ends, self.style);
+        let width = canvas.part_focus_ring_width * px * if inside.grab.is_some() { 2.0 } else { 1.0 };
+        let radius = part.width.min(part.height) * 0.5;
+        overlay
+            .shapes
+            .push(Shape::new(part, radius, canvas.part_focus, Color::TRANSPARENT, 0.0));
+        overlay.shapes.push(marks::ring(
+            part.expand(width),
+            radius + width,
+            width,
+            canvas.part_focus_ring,
         ));
     }
 }

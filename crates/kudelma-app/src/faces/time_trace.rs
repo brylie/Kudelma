@@ -4,8 +4,82 @@
 //! name and what its lines mean.
 
 use super::number_line::said;
-use kudelma_canvas::{FacePicture, FaceValue, LineNow};
-use kudelma_core::{FaceSpec, ModuleDescriptor, Node, SignalType, TRACE_SECONDS, TraceFrom, TraceLine, TraceLook};
+use kudelma_canvas::{FacePicture, FaceValue, LineNow, TimeTracePicture};
+use kudelma_core::{
+    FaceSpec, ModuleDescriptor, Node, SignalType, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceScale,
+};
+
+/// The room a time trace takes, and its rows of words: one where it says a
+/// clock's gap, and else none, as the knobs under it show every value
+/// (module-faces.md, The time trace).
+pub(super) fn archetype(draw: &TraceDraw) -> (kudelma_canvas::Archetype, u8) {
+    let archetype = kudelma_canvas::Archetype::TimeTrace {
+        lanes: draw.lanes() as u8,
+        above: draw.has_above(),
+        alone: draw.is_lanes(),
+        scaled: !draw.levels.is_empty(),
+    };
+    (archetype, u8::from(draw.gap.is_some()))
+}
+
+/// The share of the control range kept clear past each end of a plot with
+/// levels, so a level at an end draws whole.
+const END_ROOM: f32 = 0.04;
+
+/// The lowest and the highest value a face's levels can take: the whole
+/// control range of their parameters. `None` without levels.
+fn reach(draw: &TraceDraw, node: &Node) -> Option<[f32; 2]> {
+    let ends = draw.levels.iter().filter_map(|name| {
+        let spec = node.control_spec(node.descriptor.param_index(name)?)?;
+        Some([spec.min, spec.max])
+    });
+    ends.reduce(|a, b| [a[0].min(b[0]), a[1].max(b[1])])
+}
+
+/// The values the plot of a face with levels spans, bottom first: all its
+/// levels can be, with a little room past each end, so the scale stays while
+/// a level moves. A line with ends of its own fixes the span, and `None` fits
+/// the plot to its lines (module-faces.md, The time trace).
+pub(crate) fn range(draw: &TraceDraw, node: &Node) -> Option<[f32; 2]> {
+    if let Some(range) = draw.range {
+        return Some(range(&node.params));
+    }
+    let [low, high] = draw.scale.reach(reach(draw, node)?);
+    let room = END_ROOM * (high - low);
+    Some([low - room, high + room])
+}
+
+/// Where `value` stands up a plot that spans `range`, from 0 to 1.
+fn height(value: f32, [low, high]: [f32; 2]) -> f32 {
+    ((value - low) / (high - low).max(f32::EPSILON)).clamp(0.0, 1.0)
+}
+
+/// The levels at the `live` parameter values, each `[level, height]`, where
+/// it differs from the set one: what the face draws dashed in the assignment
+/// colour beside the set level while one is modulated. On a plot that runs
+/// both ways a moved level has two, as its set one has (module-faces.md, The
+/// time trace).
+pub(crate) fn live_levels(draw: &TraceDraw, node: &Node, live: &[f32]) -> Vec<[f32; 2]> {
+    let Some(range) = range(draw, node) else {
+        return Vec::new();
+    };
+    let mut moved = Vec::new();
+    for (number, name) in draw.levels.iter().enumerate() {
+        let Some(index) = node.descriptor.param_index(name) else {
+            continue;
+        };
+        let (Some(&set), Some(&now)) = (node.params.get(index), live.get(index)) else {
+            continue;
+        };
+        let places = draw.scale.places_of_level(set).zip(draw.scale.places_of_level(now));
+        for (set, now) in places.map(|(set, now)| (height(set, range), height(now, range))) {
+            if (set - now).abs() >= 1e-3 {
+                moved.push([number as f32, now]);
+            }
+        }
+    }
+    moved
+}
 
 /// The face's words, as parts of its spoken line: its name and mode, what
 /// its plot shows over the time it spans, as "In and Out over the last 2
@@ -13,27 +87,44 @@ use kudelma_core::{FaceSpec, ModuleDescriptor, Node, SignalType, TRACE_SECONDS, 
 pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceValue {
     use std::hash::{Hash, Hasher};
     let mut parts = vec![format!("{}.", super::name(d, face, &node.params))];
-    let mut picture = FacePicture::TimeTrace;
     if let Some(draw) = face.time_trace() {
         parts.extend(lines_words(d, draw.lines, &node.params));
-        if draw.is_lanes() {
-            picture = FacePicture::GateLanes(draw.lines.iter().map(|l| label(d, l.from, &node.params)).collect());
-        }
+    }
+    let mut picture = TimeTracePicture::default();
+    if let Some(draw) = face.time_trace().filter(kudelma_core::TraceDraw::names_rows) {
+        let named = |look: TraceLook| draw.lines.iter().filter(move |line| line.look == look);
+        picture.above = named(TraceLook::Above)
+            .map(|line| port_label(d, line.from, &node.params).to_string())
+            .next();
+        picture.lanes = named(TraceLook::Lane)
+            .map(|line| port_label(d, line.from, &node.params).to_string())
+            .collect();
+    }
+    if let Some(draw) = face.time_trace()
+        && let (Some(range), Some(ends)) = (range(&draw, node), reach(&draw, node))
+    {
+        let named = draw.scale.named(ends).into_iter();
+        picture.scale = named
+            .map(|value| (number(value), height(draw.scale.of_level(value), range)))
+            .collect();
     }
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     parts.hash(&mut hasher);
+    for (text, height) in &picture.scale {
+        (text, height.to_bits()).hash(&mut hasher);
+    }
     FaceValue {
         line: parts.join(" "),
         key: hasher.finish(),
         parts,
-        picture,
+        picture: FacePicture::TimeTrace(picture),
         ..FaceValue::default()
     }
 }
 
-/// The label of a line's port, as the tile shows it: an input's can depend
-/// on a choice in `params`, as Memory's do on its mode.
-fn label(d: &ModuleDescriptor, from: TraceFrom, params: &[f32]) -> &'static str {
+/// The label of the port a line comes from, as the tile shows it: an input's
+/// can depend on a choice in `params`, as Memory's do on its mode.
+fn port_label(d: &ModuleDescriptor, from: TraceFrom, params: &[f32]) -> &'static str {
     let label = match from {
         TraceFrom::Input(name) => (d.inputs.iter().position(|p| p.name == name)).map(|i| d.input_label(i, params)),
         TraceFrom::Output(name) => d.outputs.iter().find(|p| p.name == name).map(|p| p.label),
@@ -41,27 +132,63 @@ fn label(d: &ModuleDescriptor, from: TraceFrom, params: &[f32]) -> &'static str 
     label.unwrap_or(from.port())
 }
 
+/// A line's value as its scale reads it: "minus 13.0 dB" for an amplitude on a
+/// dB scale, or "silent" where it has none, and else the number.
+fn reading(value: f32, scale: TraceScale) -> String {
+    match scale {
+        TraceScale::Decibels if value.abs() < SILENT => "silent".to_string(),
+        TraceScale::Decibels => format!("{} dB", said(scale.of_line(value), 1)),
+        TraceScale::Even => said(value, 2),
+        TraceScale::BothWays { least } => said(value, decimals(value, least)),
+    }
+}
+
+/// The decimals that say `value` on a scale over many decades: two, or as
+/// many as its first two digits need where it is small. A size under `least`
+/// stands on the middle line, so it reads as 0.
+fn decimals(value: f32, least: f32) -> usize {
+    let size = value.abs();
+    if size < least || !size.is_finite() {
+        return 2;
+    }
+    (1.0 - size.log10().floor()).max(2.0) as usize
+}
+
+/// The amplitude under which a dB reading says "silent": 100 dB down.
+const SILENT: f32 = 1e-5;
+
+/// A number on the scale, as short as it reads: "1", "−0.1".
+fn number(value: f32) -> String {
+    format!("{value}").replace('-', "\u{2212}")
+}
+
 /// What the lines show, by their ports' labels: the plot's lines over the
 /// time the trace spans, then the lane's under them, each a sentence.
 pub(crate) fn lines_words(d: &ModuleDescriptor, lines: &[TraceLine], params: &[f32]) -> Vec<String> {
-    let label = |from: TraceFrom| label(d, from, params);
+    let label = |from: TraceFrom| port_label(d, from, params);
     let join = |names: Vec<&str>| match names.as_slice() {
         [] => String::new(),
         [one] => (*one).to_string(),
         [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
     };
-    let (lane, plot): (Vec<&TraceLine>, Vec<&TraceLine>) = lines.iter().partition(|line| line.look == TraceLook::Lane);
+    let (lane, rest): (Vec<&TraceLine>, Vec<&TraceLine>) = lines.iter().partition(|line| line.look == TraceLook::Lane);
+    let (above, plot): (Vec<&TraceLine>, Vec<&TraceLine>) =
+        rest.into_iter().partition(|line| line.look == TraceLook::Above);
     let mut words = Vec::new();
+    let plural = if plot.len() == 1 { "it" } else { "them" };
     if !plot.is_empty() {
         let names = join(plot.iter().map(|line| line_label(line, label(line.from))).collect());
         words.push(format!("{names} over the last {TRACE_SECONDS} seconds."));
+    }
+    for line in above {
+        words.push(format!("{} above {plural}.", label(line.from)));
     }
     if !lane.is_empty() {
         let names = join(lane.iter().map(|line| label(line.from)).collect());
         words.push(if plot.is_empty() {
             format!("{names} over the last {TRACE_SECONDS} seconds.")
         } else {
-            format!("{names} under them.")
+            format!("{names} under {plural}.")
         });
     }
     words
@@ -79,7 +206,7 @@ pub(crate) fn lines_words(d: &ModuleDescriptor, lines: &[TraceLine], params: &[f
 /// 0.50" (module-faces.md, The time trace).
 pub(crate) fn live_words(
     d: &ModuleDescriptor,
-    lines: &[TraceLine],
+    (lines, scale): (&[TraceLine], TraceScale),
     now: &[LineNow],
     adds: &[Option<f32>],
     params: &[f32],
@@ -110,14 +237,20 @@ pub(crate) fn live_words(
             };
             lanes.push(format!(
                 "{} {state}, {rose} in the last {TRACE_SECONDS} seconds.",
-                label(d, line.from, params)
+                port_label(d, line.from, params)
             ));
         } else if port.signal == SignalType::Audio {
             if let Some(peak) = now.peak {
-                values.push(format!("{} peak {}", port.label, said(peak, 2)));
+                values.push(format!("{} peak {}", port.label, reading(peak, scale)));
             }
         } else if let Some(value) = now.value {
-            values.push(format!("{} {}", line_label(line, port.label), said(value, 2)));
+            // The row above has its own even scale.
+            let scale = if line.look == TraceLook::Above {
+                TraceScale::Even
+            } else {
+                scale
+            };
+            values.push(format!("{} {}", line_label(line, port.label), reading(value, scale)));
             let added = line.plus.zip(adds.get(i).copied().flatten());
             if let Some((name, offset)) = added {
                 let label = d.params.iter().find(|p| p.name == name).map_or(name, |p| p.label);
@@ -162,6 +295,19 @@ pub(crate) fn added_by_cable(
 /// shows the level the module uses, not the port.
 fn line_label<'a>(line: &TraceLine, port: &'a str) -> &'a str {
     if line.plus.is_some() { "Level" } else { port }
+}
+
+/// The gap a module publishes: seconds, 0 while no clock runs, and below 0
+/// while it measures (module-faces.md, A clock's gap).
+pub(crate) fn gap(seconds: f32) -> kudelma_canvas::time_trace::Gap {
+    use kudelma_canvas::time_trace::Gap;
+    if seconds > 0.0 {
+        Gap::Every(kudelma_core::seconds_text(f64::from(seconds), None))
+    } else if seconds < 0.0 {
+        Gap::Measuring
+    } else {
+        Gap::Stopped
+    }
 }
 
 #[cfg(test)]

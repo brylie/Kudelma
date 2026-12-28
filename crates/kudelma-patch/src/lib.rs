@@ -60,6 +60,8 @@ pub use panel::{
 pub mod modes;
 pub use modes::{MOST_MEMBERS, Mode};
 pub mod placement;
+mod scene;
+pub use scene::{PatchScene, PatchSceneControl};
 pub mod slot;
 pub use slot::{Held, PartKey, SLOT_KIND, Slot};
 pub mod flatten;
@@ -74,6 +76,8 @@ pub use hierarchy::{
 pub mod library;
 pub use kudelma_core::SCALE_MODULE;
 pub use library::{HasRoom, IsWholeAudio, LeftOut, Library, LibraryError, NoLibrary, reachable_keys};
+mod upgrade;
+pub use upgrade::UpgradeNote;
 pub mod warning;
 pub use warning::{LoadLevel, LoadWarning, MovedValue, RangeReason};
 
@@ -86,6 +90,15 @@ pub const CURRENT_VERSION: u32 = 1;
 pub struct Patch {
     /// Format version. See [`CURRENT_VERSION`].
     pub version: u32,
+    /// How many upgrade steps the file has had. A file without it
+    /// had none. [`Patch::from_ron`] and [`Patch::to_ron`] set it, so no
+    /// other code needs it.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub upgrades: u32,
+    /// What the upgrade of an older file could not keep, or `None` when it
+    /// changed nothing. Not in the file.
+    #[serde(skip)]
+    pub upgraded: Option<Vec<UpgradeNote>>,
     /// Name, description, authors, tags, and licence
     /// (`docs/design/patch-metadata.md`). Always written, so a file names
     /// its patch.
@@ -108,6 +121,9 @@ pub struct Patch {
     /// MIDI mappings (MIDI learn). Omitted when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub midi: Vec<PatchMidiMapping>,
+    /// What each Scene stores (`docs/design/scene.md`). Omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scenes: Vec<PatchScene>,
     /// The parameters this patch exposes when it is inserted as a sub-patch
     /// (`docs/design/sub-patches.md`, Library): a library item is an
     /// ordinary patch file, and its surface travels here. Opened on its own,
@@ -285,6 +301,11 @@ fn whole_travel() -> (f32, f32) {
 /// True when a flag has its default, off.
 fn is_false(flag: &bool) -> bool {
     !*flag
+}
+
+/// True for a patch that needed no upgrade step.
+fn is_zero(count: &u32) -> bool {
+    *count == 0
 }
 
 /// True for [`whole_travel`].
@@ -597,6 +618,8 @@ impl Patch {
     pub fn new(name: impl Into<String>) -> Self {
         Self {
             version: CURRENT_VERSION,
+            upgrades: upgrade::count(),
+            upgraded: None,
             metadata: Metadata {
                 name: name.into(),
                 ..Metadata::default()
@@ -606,6 +629,7 @@ impl Patch {
             cables: Vec::new(),
             modulation: Vec::new(),
             midi: Vec::new(),
+            scenes: Vec::new(),
             exposed: Vec::new(),
             panel: None,
             roles: Vec::new(),
@@ -629,6 +653,7 @@ impl Patch {
     pub fn to_ron(&self) -> Result<String, PatchError> {
         let marked = |mark| -> Result<_, PatchError> {
             let mut canonical = self.clone();
+            canonical.upgrades = upgrade::count();
             canonical.canonicalise();
             let taken = canonical.take_raw_data(mark);
             Ok((canonical.into_text()?, taken))
@@ -683,16 +708,14 @@ impl Patch {
     /// and the engine adds them in id order, so a reloaded patch sums its
     /// assignments the same way as the patch that was saved.
     pub fn canonicalise(&mut self) {
-        canonicalise_lists(&mut self.modules, &mut self.cables, &mut self.midi);
+        canonicalise_lists(&mut self.modules, &mut self.cables, &mut self.midi, &mut self.scenes);
         for definition in self.subpatches.values_mut() {
             definition.canonicalise();
         }
     }
 
-    /// Upgrades an older patch to [`CURRENT_VERSION`].
-    ///
-    /// Each format change adds one step here, plus a test that loads a
-    /// fixture saved in the old format (FR-FILE-02).
+    /// Checks the format version, and brings the modules of an older patch to
+    /// their present form (`docs/design/patch-upgrades.md`, FR-FILE-02).
     pub fn migrate(mut self) -> Result<Self, PatchError> {
         if self.version > CURRENT_VERSION {
             return Err(PatchError::TooNew {
@@ -704,6 +727,7 @@ impl Patch {
         if self.version == 0 {
             self.version = 1;
         }
+        upgrade::run(&mut self);
         Ok(self)
     }
 
@@ -761,6 +785,10 @@ impl Patch {
             let target = (mapping.target.0, param_name(graph, mapping.target, mapping.param));
             patch.midi.push(midi_entry(mapping, target));
         }
+        let flat = Hierarchy::flat();
+        patch
+            .scenes
+            .extend(flat.shown_scenes(graph, &Default::default()).map(|(_, scene)| scene));
         patch.canonicalise();
         patch
     }
@@ -783,15 +811,18 @@ fn pretty<T: Serialize>(value: &T) -> Result<String, PatchError> {
 }
 
 /// Sorts one level's lists into canonical order: modules by ID, cables by
-/// input, MIDI mappings by target. Modulation is left in file order.
+/// input, MIDI mappings by target, Scenes by module. Modulation is left in
+/// file order.
 pub(crate) fn canonicalise_lists(
     modules: &mut [PatchModule],
     cables: &mut [PatchCable],
     midi: &mut [PatchMidiMapping],
+    scenes: &mut [PatchScene],
 ) {
     modules.sort_by_key(|m| m.id);
     cables.sort_by(|a, b| (a.to.0, &a.to.1).cmp(&(b.to.0, &b.to.1)));
     midi.sort_by(|a, b| (a.target.0, &a.target.1).cmp(&(b.target.0, &b.target.1)));
+    scenes.sort_by_key(|scene| scene.module);
 }
 
 /// The id of a role or module kind string: `"core.role.filter@1"` gives

@@ -51,17 +51,22 @@ fn widget_key(
     let control =
         crate::surface::is_control(graph, hierarchy, tile, index) || crate::surface::is_inert(hierarchy, tile, index);
     let described = node.and_then(|node| node.descriptor.panel.widgets.get(index));
-    let face = described.is_some_and(|w| w.face_spec().is_some());
+    let face = described.and_then(|w| w.face_spec());
     let grid = described.is_some_and(|w| matches!(w.kind, kudelma_core::WidgetKind::Grid { .. }));
     let curve = described.is_some_and(|w| matches!(w.kind, kudelma_core::WidgetKind::Curve { .. }));
     let keys = described.is_some_and(|w| matches!(w.kind, kudelma_core::WidgetKind::Keys { .. }));
     let cases = described.is_some_and(|w| w.kind == kudelma_core::WidgetKind::Cases);
+    let scenes = described.is_some_and(|w| w.kind == kudelma_core::WidgetKind::Scenes);
     let show = described.is_some_and(|w| w.shows_grid().is_some());
     let chord = described.and_then(|w| w.picks_chord());
     if let Some((_, field)) = chord {
         tree::WidgetKey::Chord(field.word())
-    } else if face {
-        tree::WidgetKey::Face
+    } else if let Some(face) = face {
+        if face.draws.takes_focus() {
+            tree::WidgetKey::Face
+        } else {
+            tree::WidgetKey::Picture(crate::surface::face_word(face))
+        }
     } else if grid {
         tree::WidgetKey::Grid
     } else if curve {
@@ -70,6 +75,8 @@ fn widget_key(
         tree::WidgetKey::Keys
     } else if cases {
         tree::WidgetKey::Cases
+    } else if scenes {
+        tree::WidgetKey::Scenes
     } else if show {
         tree::WidgetKey::Show
     } else if !control {
@@ -342,12 +349,11 @@ impl crate::App {
         let snapshot = self.ui_snapshot();
         let ids = self.a11y_canvas_ids(&snapshot, Some(view));
         // An open list's rows are not located: a script picks by `set`.
-        let icons = self.session.icons.map.as_ref();
         crate::canvas::canvas_nodes(
             shown,
             &snapshot,
             &view,
-            icons,
+            &self.session.far.tiles,
             places.typed.as_ref(),
             None,
             &ids,
@@ -430,6 +436,13 @@ impl crate::App {
                             );
                         }
                         let owner = ModuleId(tile.id);
+                        // What the hover text's first line says too.
+                        if output
+                            && let Some(node) = graph.node(owner)
+                            && let Some(sends) = node.descriptor.lane_sends(index, &node.params)
+                        {
+                            description.push_str(&format!(". Sends {sends}"));
+                        }
                         if let Some(port_use) = crate::faces::lamps::port_use(graph, owner, output, index) {
                             description.push_str(&format!(". {}", port_use.words));
                         }
@@ -566,6 +579,7 @@ impl crate::App {
                 kudelma_canvas::WidgetViewKind::Grid(_)
                     | kudelma_canvas::WidgetViewKind::Ring { .. }
                     | kudelma_canvas::WidgetViewKind::PortMeter { .. }
+                    | kudelma_canvas::WidgetViewKind::PartsMeter { .. }
             ) {
                 // A step grid draws no caption: its slot's label names it,
                 // as its hover text's title does, never the slot's ID. So
@@ -607,6 +621,9 @@ impl crate::App {
                     view.hover.title.clone()
                 }
                 _ if matches!(view.kind, kudelma_canvas::WidgetViewKind::Crossings(_)) => CROSSINGS.to_string(),
+                _ if matches!(view.kind, kudelma_canvas::WidgetViewKind::Scenes) => {
+                    node.map_or("Scene", |node| node.descriptor.name).to_string()
+                }
                 Some((spec, _)) if node.is_some() && uncaptioned => spec.label.to_string(),
                 Some((spec, _)) if node.is_some() => whole_name(name, spec.label),
                 // A scope of the module's state is bound to nothing that
@@ -648,6 +665,7 @@ impl crate::App {
                         let level = of(kudelma_canvas::ControlPart::Level(0)).map(|(spec, _)| spec);
                         tree::CrossingsDetail { cells, level }
                     }),
+                    scenes: value.and_then(|value| value.scenes.clone()),
                 },
             );
         }
@@ -726,8 +744,8 @@ impl crate::App {
     }
 
     /// A screen reader's SetValue on a slider of the inspector or the
-    /// matrix: the messages its item says it sends. `None` for any other
-    /// node or action: the runtime carries out the panels' other actions
+    /// matrix, or its Click on a control of the dock: the messages it sends.
+    /// `None` for any other node or action: the runtime carries out the panels' other actions
     /// itself, and every overlay is the runtime's.
     ///
     /// SetValue joins the screen reader's undo group, as on the canvas
@@ -740,7 +758,16 @@ impl crate::App {
     ) -> Option<Vec<crate::Message>> {
         // Nothing below a panel that owns the input acts (section 7, rules
         // 24 and 27).
-        if request.action != accesskit::Action::SetValue || !self.pointer_reaches_window() {
+        if !self.pointer_reaches_window() {
+            return None;
+        }
+        // A button or a switch of the dock.
+        if request.action == accesskit::Action::Click {
+            let message = self.dock_click(target)?;
+            self.reader_event(crate::edits::ReaderEvent::Close);
+            return Some(vec![message]);
+        }
+        if request.action != accesskit::Action::SetValue {
             return None;
         }
         // A depth box of the runtime's matrix, in percent, as the box
@@ -953,7 +980,7 @@ impl crate::App {
         // section 7, rule 6). Only a stop that shows now.
         if request.action == accesskit::Action::Focus
             && let Some(id) = Some(target)
-            && self.our_stops().contains(id)
+            && (self.our_stops().contains(id) || (self.dock_open() && id.is_under(&crate::dock::editor_id())))
         {
             let id = id.clone();
             // A focus move ends the screen reader's undo group, as it does
@@ -1197,6 +1224,15 @@ impl crate::App {
             };
             self.reader_event(ReaderEvent::Close);
             return vec![crate::Message::Canvas(event)];
+        }
+        // A Click on Join makes the cables its name says, as a press does.
+        if action == accesskit::Action::Click
+            && *id == crate::join::join_id()
+            && let Some(offer) = self.join.shown.clone()
+        {
+            self.reader_event(ReaderEvent::Close);
+            let make = kudelma_canvas::JoinEvent::Make(offer);
+            return vec![crate::Message::Canvas(kudelma_canvas::CanvasEvent::Join(make))];
         }
         // A Click on a meter of the pane resets its clip light and its peak,
         // as a double-click does, and says so.

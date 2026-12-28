@@ -5,13 +5,12 @@ use kudelma_style::DARK;
 /// A contour face's layout in a 400 by 120 px area.
 fn layout() -> FaceLayout {
     let view = FaceView {
-        archetype: Archetype::Contour { band: 0 },
+        archetype: Archetype::Contour { band: 0, named: false },
         width: 20,
         height: 6,
         handles: Vec::new(),
         readout_rows: 0,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         bars_below: 0,
         name: String::new(),
@@ -87,13 +86,12 @@ fn the_corner_says_plus_n_or_voice_1() {
 fn the_corner_words_stand_between_the_band_controls() {
     let grid = kudelma_style::tile::GRID;
     let view = FaceView {
-        archetype: Archetype::Contour { band: 2 },
+        archetype: Archetype::Contour { band: 2, named: false },
         width: 21,
         height: 9,
         handles: Vec::new(),
         readout_rows: 0,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         bars_below: 0,
         name: String::new(),
@@ -126,13 +124,12 @@ fn a_shape_past_the_edge_is_cut_at_it() {
 fn a_full_level_handle_clears_the_band_controls() {
     let grid = kudelma_style::tile::GRID;
     let view = FaceView {
-        archetype: Archetype::Contour { band: 2 },
+        archetype: Archetype::Contour { band: 2, named: false },
         width: 21,
         height: 9,
         handles: Vec::new(),
         readout_rows: 0,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         bars_below: 0,
         name: String::new(),
@@ -152,4 +149,27 @@ fn a_full_level_handle_clears_the_band_controls() {
         top - controls_bottom >= DARK.faces.band_clear - 0.01,
         "{top} under {controls_bottom}"
     );
+}
+
+/// A face with a title band shows its line as text when its plot would be
+/// shorter than `faces.min.band_plot`, even above its kind's minimum size: the
+/// band takes the room a plot needs (module-faces.md, The title band).
+#[test]
+fn a_banded_face_too_short_for_its_plot_shows_text() {
+    let view = FaceView {
+        archetype: Archetype::Contour { band: 2, named: false },
+        width: 21,
+        height: 9,
+        handles: Vec::new(),
+        readout_rows: 0,
+        readout_widths: Vec::new(),
+        measured: false,
+        bars_below: 0,
+        name: String::new(),
+    };
+    let at = |height: f32| FaceLayout::new(Rect::new(Point::new(0.0, 0.0), Size::new(160.0, height)), &view);
+    let kind = DARK.faces.min.contour[1];
+    assert!(!at(kind).fits, "its kind's minimum leaves too short a plot");
+    let least = (0..400).map(|h| h as f32).find(|h| at(*h).fits).unwrap();
+    assert!(least > kind && at(least).plot.height >= DARK.faces.min.band_plot);
 }

@@ -153,6 +153,14 @@ pub(crate) enum CanvasHint {
     Panel,
     /// The Panel pane itself has the keys in Edit, with items selected.
     Selected,
+    /// The note editor in the dock has the keys.
+    Notes,
+    /// The keys are on the velocity bars of the note editor.
+    Velocities,
+    /// The same bars, while they show the chances.
+    Chances,
+    /// The keys hold a note in the note editor.
+    HeldNote,
 }
 
 impl CanvasHint {
@@ -163,6 +171,11 @@ impl CanvasHint {
             Self::Control => "Arrows change, Enter types a value, Escape leaves",
             Self::Panel => "Arrows scroll the panel, Escape leaves",
             Self::Selected => "Arrows move the selection. Escape clears it",
+            // [`Alerts::held_note`] has its words, with the note's name.
+            Self::HeldNote => "",
+            Self::Velocities => "Up and Down set the velocity, Left and Right change the note",
+            Self::Chances => "Up and Down set the chance, Left and Right change the note",
+            Self::Notes => "+ adds a note, Enter takes hold of one, Escape goes to the patch",
         }
     }
 }
@@ -176,6 +189,8 @@ pub struct Alerts {
     status: String,
     /// Temporary keyboard help. A warning or a later message takes precedence.
     pub(crate) canvas_hint: Option<CanvasHint>,
+    /// The words of [`CanvasHint::HeldNote`].
+    held_note: String,
     /// What a drag with the held shortcut key would do, such as "Drag to
     /// the panel to expose Cutoff". It shows over the line while it is
     /// set, never over a warning, and is not spoken (panels.md, Expose by
@@ -233,14 +248,32 @@ pub struct Alerts {
     announced_words: Option<String>,
 }
 
+/// What the status line says of a patch that loaded. An empty text says
+/// nothing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LoadStatus {
+    /// Something loaded differently from the file.
+    Warning(String),
+    /// It was updated, and nothing was lost (patch-upgrades.md, What the
+    /// player is told).
+    Info(String),
+}
+
 impl Alerts {
-    /// Starts with `notes` as a warning, or with nothing if it is empty.
-    pub fn with_notes(notes: String) -> Self {
+    /// Starts with what a load says.
+    pub fn with_status(status: LoadStatus) -> Self {
         let mut alerts = Self::default();
-        if !notes.is_empty() {
-            alerts.warn(notes);
-        }
+        alerts.say_load(status);
         alerts
+    }
+
+    /// Says `status`: a warning, or info that is spoken.
+    fn say_load(&mut self, status: LoadStatus) {
+        match status {
+            LoadStatus::Warning(text) if !text.is_empty() => self.warn(text),
+            LoadStatus::Info(text) if !text.is_empty() => self.announce(text),
+            _ => {}
+        }
     }
 
     /// Sets the expose hint's words, once at the end of every update. New
@@ -267,6 +300,7 @@ impl Alerts {
             self.canvas_hint,
         ) {
             (Some(hint), _) => hint,
+            (None, Some(CanvasHint::HeldNote)) => &self.held_note,
             (None, Some(hint)) => hint.text(),
             (None, None) => &self.status,
         }
@@ -320,6 +354,26 @@ impl Alerts {
             self.status.clear();
             self.severity = Severity::Normal;
         }
+    }
+
+    /// The words of the hint that the keys hold a note.
+    pub(crate) fn held_note(&self) -> &str {
+        &self.held_note
+    }
+
+    /// Sets those words, or none. Old ones leave the line.
+    pub(crate) fn set_held_note(&mut self, words: String) {
+        if self.held_note != words {
+            if self.status == self.held_note {
+                self.status.clear();
+            }
+            self.held_note = words;
+        }
+    }
+
+    /// True while the line says that the keys hold a note.
+    pub(crate) fn says_held_note(&self) -> bool {
+        self.status() == self.held_note
     }
 
     /// Replaces the status line with info.
@@ -563,10 +617,10 @@ impl Alerts {
             .join("\n")
     }
 
-    /// Starts again for a new patch, with its load notes as a warning, or with
-    /// nothing if it has none. Only the kept problems stay: they are about the
+    /// Starts again for a new patch, with what its load says, if
+    /// anything. Only the kept problems stay: they are about the
     /// run, and each goes when its cause is gone.
-    pub fn begin_patch(&mut self, notes: String) {
+    pub fn begin_patch(&mut self, status: LoadStatus) {
         let next = Self {
             kept: std::mem::take(&mut self.kept),
             messages: self.messages,
@@ -574,9 +628,7 @@ impl Alerts {
             ..Self::default()
         };
         *self = next;
-        if !notes.is_empty() {
-            self.warn(notes);
-        }
+        self.say_load(status);
     }
 
     /// Adds `more` to the end of the status line. If the line is a kept

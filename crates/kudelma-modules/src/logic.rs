@@ -400,6 +400,10 @@ static COMPARE_FACE: FaceSpec = FaceSpec {
         ],
         range: None,
         marks: compare_marks,
+        levels: &[],
+        scale: kudelma_core::TraceScale::Even,
+        step: None,
+        gap: None,
     }),
 };
 
@@ -769,6 +773,10 @@ static MEMORY_FACE: FaceSpec = FaceSpec {
         ],
         range: Some(|_| [0.0, 1.0]),
         marks: kudelma_core::no_marks,
+        levels: &[],
+        scale: kudelma_core::TraceScale::Even,
+        step: None,
+        gap: None,
     }),
 };
 

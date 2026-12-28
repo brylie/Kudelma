@@ -8,8 +8,7 @@
 //! and gives its notes to its own voices through the shared allocator. Each
 //! frame runs in this order:
 //!
-//! 1. The `level` of each voice, then the allocator's frame begins, so
-//!    Quietest steals by this frame's levels.
+//! 1. The allocator's frame begins.
 //! 2. The step entry, from the shared step reader (`crate::steps`). An entered
 //!    step picks its entry, the last chord or Rest at or before it, and
 //!    resolves it with the scale of this frame (`kudelma_theory::chord`). With
@@ -18,19 +17,18 @@
 //!    on the lane, never on what played before.
 //! 3. The events. A `gate` rise strikes the whole entry, and a fall releases
 //!    every held pitch. With no edge, while `gate` is high, an entered step
-//!    sends the difference against the held pitches: note-offs first, then
-//!    note-ons, each from the highest pitch.
-//! 4. The five outputs of each voice.
+//!    strikes the whole entry again. With `hold_shared` on it sends the
+//!    difference against the held pitches: note-offs first, then note-ons,
+//!    each from the highest pitch.
+//! 4. The pitch and the gate of each voice.
 //!
 //! A held pitch is its own note: its `NoteId` is the pitch's bits, so the
-//! same pitch on the next chord is kept, and a stolen pitch stays silent until
-//! the next rise.
+//! same pitch on the next chord keeps its voice. With `hold_shared` on it also
+//! sounds on, and a stolen pitch stays silent until the next rise.
 
 use crate::pitch::{own_bits, own_scale_slot, scale_param};
 use crate::steps::{Enter, Input, LaneEntry, Source, StepReader};
-use crate::voice::{
-    OLDEST, UNUSED_PITCH, VOICE_OUTPUTS, allocator_mode, assign_port, mode_param, stereo_mean, voices_param,
-};
+use crate::voice::{OLDEST, UNUSED_PITCH, VOICE_OUTPUTS, allocator_mode_of_three, mode_param_of_three, voices_param};
 use kudelma_core::scale::{Scale, Tuning};
 use kudelma_core::signal::GateReader;
 use kudelma_core::{
@@ -89,31 +87,6 @@ const fn whole(
     .integer()
 }
 
-/// The Chord Sequencer's outputs: Voice assigner's pitch, gate, and velocity, and its
-/// pressure and timbre with words of their own, because Chord always sends 0
-/// on both.
-const CHORD_OUTPUTS: [PortSpec; 5] = [
-    VOICE_OUTPUTS[0],
-    VOICE_OUTPUTS[1],
-    VOICE_OUTPUTS[2],
-    assign_port(
-        "pressure",
-        "Pressure",
-        "Always 0. Chord Sequencer does not send pressure.",
-        SignalType::Modulation,
-        0.0,
-        PortRange::Span(0.0, 1.0),
-    ),
-    assign_port(
-        "timbre",
-        "Timbre",
-        "Always 0. Chord Sequencer does not send timbre.",
-        SignalType::Modulation,
-        0.0,
-        PortRange::Span(0.0, 1.0),
-    ),
-];
-
 /// `core.seq.chords` (MT-SEQ-07): plays a row of chords from its own lane,
 /// as notes on several voices, with voice leading.
 pub static CHORD_SEQUENCER: ModuleDescriptor = ModuleDescriptor {
@@ -164,24 +137,8 @@ pub static CHORD_SEQUENCER: ModuleDescriptor = ModuleDescriptor {
             PortDefault::Playing,
             PortRange::Signal,
         ),
-        input(
-            "velocity",
-            "Velocity",
-            "The velocity of each new note, read when it starts.",
-            SignalType::Modulation,
-            PortDefault::Value(1.0),
-            PortRange::Span(0.0, 1.0),
-        ),
-        assign_port(
-            "level",
-            "Level",
-            "How loud each voice is, which Quietest mode uses to steal the quietest voice first.",
-            SignalType::Modulation,
-            0.0,
-            PortRange::Signal,
-        ),
     ],
-    outputs: &CHORD_OUTPUTS,
+    outputs: &[VOICE_OUTPUTS[0], VOICE_OUTPUTS[1]],
     params: &[
         whole(
             "read",
@@ -238,11 +195,20 @@ pub static CHORD_SEQUENCER: ModuleDescriptor = ModuleDescriptor {
             1.0,
         )
         .choices(&["Off", "On"]),
+        whole(
+            "hold_shared",
+            "Hold shared notes",
+            "Off: every note of a new chord is struck. On: a note that two chords share sounds on and is not struck again.",
+            0.0,
+            1.0,
+            0.0,
+        )
+        .choices(&["Off", "On"]),
         ParamSpec {
             description: "With fewer voices than notes, the oldest note is stolen first, often the 7th.",
             ..voices_param(8.0)
         },
-        mode_param(OLDEST),
+        mode_param_of_three(OLDEST),
         scale_param("Patch: scale steps and scale chords follow the patch's scale; Own: this module's own scale."),
         whole(
             "root",
@@ -257,7 +223,7 @@ pub static CHORD_SEQUENCER: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(ChordPlayer::new())),
     // Counts are Numbers (module audit A-30), in the three columns of the
     // row above; Octave, an amount, is a knob. The chords grid is below.
-    panel: Panel::new(18, 18, &[
+    panel: Panel::new(18, 21, &[
 
             // A unit of room above it keeps the grid's focus ring off the
             // knob row (panel-widgets.md, Step grid, Size).
@@ -276,8 +242,10 @@ pub static CHORD_SEQUENCER: ModuleDescriptor = ModuleDescriptor {
             Widget::number(0, 15, "octave").wide(4),
             Widget::number(4, 15, "inversion").wide(4),
             // Spread is in the inspector (p2-modules.md, Chord Sequencer).
-            Widget::toggle(8, 15, "voice_leading").wide(4),
+            // Mode shows at one voice only.
             Widget::select(12, 15, "mode"),
+            Widget::toggle(0, 18, "voice_leading").wide(8),
+            Widget::toggle(8, 18, "hold_shared").wide(10),
         ]),
     displays: &[
         DisplaySpec {
@@ -371,6 +339,10 @@ struct ChordPlayer {
     spread: u8,
     /// `voice_leading`: true to voice each chord from the one before it.
     voice_leading: bool,
+    /// `hold_shared`: true to let a note that two chords share sound on.
+    hold_shared: bool,
+    /// The step whose chord or Rest plays.
+    playing: Option<usize>,
     /// `mode`: how notes steal voices (polyphony, rule 20).
     mode: usize,
     /// `scale`: true for the module's own scale, false for the patch's.
@@ -389,13 +361,8 @@ impl ChordPlayer {
     const RESET_IN: usize = input_index!(CHORD_SEQUENCER, "reset");
     const SELECT_IN: usize = input_index!(CHORD_SEQUENCER, "select");
     const GATE_IN: usize = input_index!(CHORD_SEQUENCER, "gate");
-    const VELOCITY_IN: usize = input_index!(CHORD_SEQUENCER, "velocity");
-    const LEVEL_IN: usize = input_index!(CHORD_SEQUENCER, "level");
     const PITCH_OUT: usize = output_index!(CHORD_SEQUENCER, "pitch");
     const GATE_OUT: usize = output_index!(CHORD_SEQUENCER, "gate");
-    const VELOCITY_OUT: usize = output_index!(CHORD_SEQUENCER, "velocity");
-    const PRESSURE_OUT: usize = output_index!(CHORD_SEQUENCER, "pressure");
-    const TIMBRE_OUT: usize = output_index!(CHORD_SEQUENCER, "timbre");
     const READ: usize = param_index!(CHORD_SEQUENCER, "read");
     const DIVISION: usize = param_index!(CHORD_SEQUENCER, "division");
     const STEPS: usize = param_index!(CHORD_SEQUENCER, "steps");
@@ -403,15 +370,15 @@ impl ChordPlayer {
     const INVERSION: usize = param_index!(CHORD_SEQUENCER, "inversion");
     const SPREAD: usize = param_index!(CHORD_SEQUENCER, "spread");
     const VOICE_LEADING: usize = param_index!(CHORD_SEQUENCER, "voice_leading");
+    const HOLD_SHARED: usize = param_index!(CHORD_SEQUENCER, "hold_shared");
     const MODE: usize = param_index!(CHORD_SEQUENCER, "mode");
     const SCALE: usize = param_index!(CHORD_SEQUENCER, "scale");
     const ROOT: usize = param_index!(CHORD_SEQUENCER, "root");
     const CHORDS_DATA: usize = data_index!(CHORD_SEQUENCER, "chords");
     const SCALE_DATA: usize = data_index!(CHORD_SEQUENCER, "scale");
-    /// What a non-finite `select` or `velocity` reads: the port default
-    /// (ADR-0043), never a literal.
+    /// What a non-finite `select` reads: the port default (ADR-0043), never a
+    /// literal.
     const SELECT_DEFAULT: f32 = Self::port_default(Self::SELECT_IN);
-    const VELOCITY_DEFAULT: f32 = Self::port_default(Self::VELOCITY_IN);
 
     /// A Chord before its first frame, with every parameter at its default.
     fn new() -> Self {
@@ -431,6 +398,8 @@ impl ChordPlayer {
             inversion: at(Self::INVERSION) as u8,
             spread: at(Self::SPREAD) as u8,
             voice_leading: at(Self::VOICE_LEADING) == 1,
+            hold_shared: at(Self::HOLD_SHARED) == 1,
+            playing: None,
             mode: at(Self::MODE) as usize,
             own: at(Self::SCALE) == 1,
             root: at(Self::ROOT) as u8,
@@ -599,9 +568,54 @@ impl ChordPlayer {
         }
     }
 
+    /// Strikes every note of the entry over the chord before it. Each note
+    /// that sounds goes low for this frame, and the whole chord rises on the
+    /// next. A pitch that both chords have keeps its voice.
+    fn strike_all(&mut self, capacity: usize) {
+        let entry = self.entry;
+        let before = std::mem::replace(&mut self.held, [None; MAX_NOTES]);
+        for (slot, &pitch) in self.held.iter_mut().zip(entry.as_slice()) {
+            *slot = Some(pitch);
+        }
+        let note = |pitch: f32| Note {
+            id: Self::id(pitch),
+            pitch,
+            velocity: 0.0,
+            pressure: 0.0,
+            timbre: 0.0,
+        };
+        if capacity == 1 {
+            // The new notes first, so Legato ties and Retrigger strikes.
+            for &pitch in entry.as_slice() {
+                self.allocator.note_on(note(pitch));
+            }
+            for &pitch in before.iter().flatten() {
+                if !entry.contains(pitch) {
+                    self.allocator.note_off(Self::id(pitch));
+                }
+            }
+            return;
+        }
+        // With more notes than voices the lowest sound, as after a rise.
+        let sounding = &entry.as_slice()[entry.as_slice().len().saturating_sub(capacity)..];
+        for &pitch in before.iter().flatten() {
+            if !sounding.iter().any(|s| s.to_bits() == pitch.to_bits()) {
+                self.allocator.note_off(Self::id(pitch));
+            }
+        }
+        let one_was_held = before.iter().any(Option::is_some);
+        for &pitch in sounding {
+            if one_was_held {
+                self.allocator.note_on_next(note(pitch));
+            } else {
+                self.allocator.note_on(note(pitch));
+            }
+        }
+    }
+
     /// Sends a note-on for every pitch of the entry that is not held, from
-    /// the highest, at `velocity`.
-    fn strike(&mut self, velocity: f32) {
+    /// the highest.
+    fn strike(&mut self) {
         let entry = self.entry;
         for &pitch in entry.as_slice() {
             if self.held.iter().flatten().any(|held| held.to_bits() == pitch.to_bits()) {
@@ -610,7 +624,7 @@ impl ChordPlayer {
             self.allocator.note_on(Note {
                 id: Self::id(pitch),
                 pitch,
-                velocity,
+                velocity: 0.0,
                 pressure: 0.0,
                 timbre: 0.0,
             });
@@ -630,7 +644,6 @@ impl Module for ChordPlayer {
         let transport = *ctx.transport();
         let pattern = io.pattern(Self::CHORDS_DATA);
         let own_bits = self.own.then(|| own_bits(io, Self::SCALE_DATA));
-        let level_patched = !io.uses_default(Self::LEVEL_IN);
         let cabled = !io.uses_default(Self::PHASE_IN);
         let [
             read,
@@ -640,6 +653,7 @@ impl Module for ChordPlayer {
             inversion,
             spread,
             voice_leading,
+            hold_shared,
             mode,
             root,
         ] = [
@@ -650,6 +664,7 @@ impl Module for ChordPlayer {
             Self::INVERSION,
             Self::SPREAD,
             Self::VOICE_LEADING,
+            Self::HOLD_SHARED,
             Self::MODE,
             Self::ROOT,
         ]
@@ -660,12 +675,8 @@ impl Module for ChordPlayer {
                 param.map_or(i, base, |value| Self::whole(index, value))
             };
             let mode = at(mode, Self::MODE, self.mode as i32) as usize;
-            self.allocator.configure(capacity, allocator_mode(mode), 1);
-            let mut levels = [0.0; MAX_VOICES];
-            for (voice, level) in levels[..capacity].iter_mut().enumerate() {
-                *level = stereo_mean(io, Self::LEVEL_IN, voice, i);
-            }
-            self.allocator.begin_frame(level_patched.then_some(&levels[..capacity]));
+            self.allocator.configure(capacity, allocator_mode_of_three(mode), 1);
+            self.allocator.begin_frame(None);
 
             // The step entry.
             steps_now = at(steps, Self::STEPS, self.steps as i32) as u32;
@@ -686,6 +697,7 @@ impl Module for ChordPlayer {
             });
             let division = at(division, Self::DIVISION, self.division as i32) as u32;
             let mut changed = false;
+            let mut struck = false;
             if let Some(step) = self.lane.frame(&frame, steps_now, division) {
                 let scale = match own_bits {
                     Some(bits) => Scale::new(at(root, Self::ROOT, i32::from(self.root)) as u8, bits).fit(count),
@@ -717,6 +729,13 @@ impl Module for ChordPlayer {
                     )
                 };
                 changed = true;
+                // A step with an entry of its own strikes it. An empty one
+                // goes on with the chord before it, and strikes only when
+                // that is not the chord that plays, as after a jump.
+                let own = Self::own_step(pattern, step as usize, steps_now as usize);
+                let written = own == Some((step as usize).min(steps_now as usize - 1));
+                struck = written || own != self.playing;
+                self.playing = own;
             } else if self.lane.step().is_none() && !self.entry.as_slice().is_empty() {
                 // A reset in Clock mode: the lane waits for its next clock,
                 // with no chord.
@@ -727,22 +746,18 @@ impl Module for ChordPlayer {
             // The events.
             let was_high = self.gate.is_high();
             let high = self.gate.read(io.input(Self::GATE_IN)[i]);
-            let velocity = io.input(Self::VELOCITY_IN)[i];
-            let velocity = if velocity.is_finite() {
-                velocity.clamp(0.0, 1.0)
-            } else {
-                Self::VELOCITY_DEFAULT
-            };
             if high && !was_high {
                 // A rise strikes the whole entry, stolen pitches included.
                 self.release(&Pitches::default());
-                self.strike(velocity);
+                self.strike();
             } else if !high && was_high {
                 self.release(&Pitches::default());
+            } else if high && struck && at(hold_shared, Self::HOLD_SHARED, i32::from(self.hold_shared)) == 0 {
+                self.strike_all(capacity);
             } else if high && changed {
                 let entry = self.entry;
                 self.release(&entry);
-                self.strike(velocity);
+                self.strike();
             }
 
             // The outputs.
@@ -750,9 +765,6 @@ impl Module for ChordPlayer {
                 let note = state.note;
                 io.voice_output(Self::PITCH_OUT, voice, 0)[i] = note.map_or(UNUSED_PITCH, |note| note.pitch);
                 io.voice_output(Self::GATE_OUT, voice, 0)[i] = if state.gate { 1.0 } else { 0.0 };
-                io.voice_output(Self::VELOCITY_OUT, voice, 0)[i] = note.map_or(0.0, |note| note.velocity);
-                io.voice_output(Self::PRESSURE_OUT, voice, 0)[i] = 0.0;
-                io.voice_output(Self::TIMBRE_OUT, voice, 0)[i] = 0.0;
             }
         }
         // The light: the lane being empty wins, then waiting for play.
@@ -777,6 +789,7 @@ impl Module for ChordPlayer {
             Self::INVERSION => self.inversion = whole as u8,
             Self::SPREAD => self.spread = whole as u8,
             Self::VOICE_LEADING => self.voice_leading = whole == 1,
+            Self::HOLD_SHARED => self.hold_shared = whole == 1,
             Self::MODE => self.mode = whole as usize,
             Self::SCALE => self.own = whole == 1,
             Self::ROOT => self.root = whole as u8,
@@ -790,6 +803,7 @@ impl Module for ChordPlayer {
         self.lane.reset();
         self.gate.reset();
         self.entry = Pitches::default();
+        self.playing = None;
         self.held = [None; MAX_NOTES];
         self.light = 0.0;
         self.rows = Rows::new();

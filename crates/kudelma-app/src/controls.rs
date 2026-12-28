@@ -102,7 +102,7 @@ impl App {
         self.refresh_learn();
     }
 
-    /// True when a MIDI mapping targets a parameter inside a linked
+    /// True when a MIDI mapping or a Scene targets a parameter inside a linked
     /// sub-patch that no surface at or above that sub-patch exposes: a
     /// control change on it changes the stored copy, which unlinks the
     /// tile (Notes from building). A mapping at the top level, or on a
@@ -114,8 +114,13 @@ impl App {
             return false;
         }
         let graph = self.session.controller.graph();
-        graph.midi_mappings().any(|(_, mapping)| {
-            let path = hierarchy.path_of(mapping.target);
+        let mapped = graph
+            .midi_mappings()
+            .map(|(_, mapping)| (mapping.target, mapping.param));
+        let in_scenes = graph.scene_lists().flat_map(|(_, list)| &list.controls);
+        let in_scenes = in_scenes.map(|control| (control.target, control.param));
+        mapped.chain(in_scenes).any(|(target, param)| {
+            let path = hierarchy.path_of(target);
             // The outermost linked sub-patch the parameter's module is in.
             let Some(linked) = (1..path.0.len())
                 .map(|n| path.prefix(n))
@@ -123,15 +128,12 @@ impl App {
             else {
                 return false;
             };
-            let Some(name) = graph
-                .node(mapping.target)
-                .and_then(|node| node.parameter_name(mapping.param))
-            else {
+            let Some(name) = graph.node(target).and_then(|node| node.parameter_name(param)) else {
                 return false;
             };
             // Exposed on that sub-patch's surface or above: the value is
             // an instance's, outside the definition.
-            match hierarchy.outermost_surface(mapping.target, name) {
+            match hierarchy.outermost_surface(target, name) {
                 Some((instance, _)) => hierarchy
                     .surface_path(instance)
                     .is_none_or(|surface| !linked.starts_with(surface)),
@@ -486,6 +488,7 @@ impl App {
         self.part_authors_focus_moved(focus.as_ref());
         self.authors_focus_moved(focus.as_ref());
         self.credit_focus_moved(focus.as_ref());
+        self.fields_focus_moved(focus.as_ref());
         // Leaving a value field commits its draft, as Enter does: by Tab,
         // a press elsewhere, another field, or a selection change (Brylie's
         // decision, 2026-11-25). Escape drops the draft before the focus
@@ -561,6 +564,7 @@ impl App {
             self.session.outline.active = false;
         }
         self.matrix_focus_moved(focus.as_ref());
+        self.dock_focus_moved(focus.as_ref());
         self.focus = focus;
         if let Some(part) = gained {
             self.effect(kudelma_ui::Effects::focus_and_select_all(part));
@@ -923,6 +927,15 @@ impl App {
                     self.refresh_values();
                     return;
                 }
+            }
+        }
+        // A row that nobody has edited takes its new type's steps, first, so
+        // a refusal leaves both as they were (p2-modules.md, The row's type).
+        if let Some((slot, steps)) = self.starting_steps(ModuleId(module), index, value) {
+            let changes = self.data_changes(ModuleId(module), slot, &steps);
+            if let Err(e) = self.session.controller.set_data_all(changes) {
+                self.alerts.warn(e.to_string());
+                return;
             }
         }
         if let Err(e) = self.fan_out_param(module, index, value) {

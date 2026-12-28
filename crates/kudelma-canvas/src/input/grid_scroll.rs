@@ -286,8 +286,12 @@ impl CanvasModel<'_> {
         if !state.modifiers.shift {
             return false;
         }
-        let Hit::Grid { module, widget, .. } = self.hit(state, world) else {
-            return false;
+        let (module, widget) = match self.hit(state, world) {
+            Hit::Grid { module, widget, .. } => (module, widget),
+            Hit::Widget { module, widget } if self.over_scene_lines(module, widget, world) => {
+                return self.wheel_scene_list(state, (module, widget), delta, out);
+            }
+            _ => return false,
         };
         let Some((view, _, data)) = self.grid_parts(module, widget) else {
             return false;
@@ -428,6 +432,7 @@ impl CanvasModel<'_> {
             module,
             widget,
             drag,
+            moved,
             due,
             ..
         } = &state.interaction
@@ -435,7 +440,12 @@ impl CanvasModel<'_> {
             return;
         };
         let (module, widget) = (*module, *widget);
-        let painting = matches!(drag, GridDrag::Paint { .. } | GridDrag::Draw { .. });
+        // A press on the root's bar may still be a click, which moves nothing.
+        let painting = match drag {
+            GridDrag::Paint { .. } | GridDrag::Draw { .. } => true,
+            GridDrag::Root { .. } => *moved,
+            _ => false,
+        };
         let side = match (self.grid_now(state, module, widget), world) {
             (Some((view, place, data)), Some(world)) if painting && view.can_scroll(data) => {
                 let side = view.beside(place, world.x);
@@ -502,6 +512,10 @@ impl CanvasModel<'_> {
                 };
                 *last = edge;
                 edit
+            }
+            GridDrag::Root { last } if *last != edge => {
+                *last = edge;
+                GridEdit::Root { lane, step: edge }
             }
             GridDrag::Draw { last } if *last != (edge, value) => {
                 let edit = GridEdit::Draw {

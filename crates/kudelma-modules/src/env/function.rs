@@ -11,6 +11,8 @@ use kudelma_core::{
 use kudelma_dsp::envelope::{fall, power};
 use kudelma_dsp::slew::Slew;
 
+mod face;
+
 /// The `time_mode` choices, as `shown_when` lists them.
 const SECONDS: u32 = 0;
 const NOTES: u32 = 1;
@@ -180,34 +182,41 @@ pub static FUNCTION_GENERATOR: ModuleDescriptor = ModuleDescriptor {
         .choices(&["Off", "On"]),
     ],
     role: ModuleRole::Dsp(|config| Box::new(FunctionGenerator::new(config))),
-    panel: Panel::new(17, 12, &[
-            Widget::shape(0, 0, 17, "out", "Shape", |params, x, _| preview(params, x)),
-            Widget::two_way(0, 6, "time_mode").wide(7),
-            Widget::toggle(9, 6, "hold"),
-            Widget::toggle(14, 6, "loop"),
+    panel: Panel::new(23, 12, &[
+            // What the shape does at its top and at its end stands in the
+            // face's title band (module-faces.md, The title band).
+            Widget::toggle(0, 0, "hold").wide(5).high(2),
+            Widget::face(0, 0, 23, 9, &face::FACE),
+            Widget::toggle(17, 0, "loop").wide(6).high(2),
 
             // In Notes the two note lists take the place of the two knobs
             // (ADR-0030: a control a mode does not use is hidden).
-            Widget::symbol(0, 9, "rise", crate::symbols::SYMBOL_RISE).wide(7),
-            Widget::symbol(7, 9, "fall", crate::symbols::SYMBOL_FALL).wide(7),
-            Widget::select(0, 9, "rise_note").wide(7),
-            Widget::select(7, 9, "fall_note").wide(7),
-            Widget::symbol(14, 9, "curve", crate::symbols::SYMBOL_CURVE),
+            Widget::two_way(0, 9, "time_mode").wide(6),
+            Widget::symbol(6, 9, "rise", crate::symbols::SYMBOL_RISE).wide(7),
+            Widget::symbol(13, 9, "fall", crate::symbols::SYMBOL_FALL).wide(7),
+            Widget::select(6, 9, "rise_note").wide(7),
+            Widget::select(13, 9, "fall_note").wide(7),
+            Widget::symbol(20, 9, "curve", crate::symbols::SYMBOL_CURVE),
         ])
     .spoken(spoken_line),
-    displays: &[DisplaySpec {
-        name: "stage",
-        label: "Stage",
-        description: "What the level is doing: at rest, rising or at the top, or falling.",
-        kind: DisplayKind::Level,
-        range: DisplayRange {
-            min: 0.0,
-            max: 2.0,
-            unit: "",
-            format: kudelma_core::DisplayFormat::Choices(&STAGES),
+    displays: &[
+        DisplaySpec {
+            name: "stage",
+            label: "Stage",
+            description: "What the level is doing: at rest, rising or at the top, or falling.",
+            kind: DisplayKind::Level,
+            range: DisplayRange {
+                min: 0.0,
+                max: 2.0,
+                unit: "",
+                format: kudelma_core::DisplayFormat::Choices(&STAGES),
+            },
+            text: None,
         },
-        text: None,
-    }],
+        face::PLACE,
+        face::TARGET,
+        face::LEVEL,
+    ],
     data: &[],
     roles: &[],
 };
@@ -253,37 +262,6 @@ fn spoken_line(read: &PanelRead<'_>) -> String {
     format!("Function generator. Rise {rise}, fall {fall}, {after}{looping}. {stage}.")
 }
 
-/// The shape for the panel's preview: the rise, a short top, and the fall,
-/// or the rise and a flat top in Hold. Each stage takes at least a fifth of
-/// the width, so a short rise stays visible.
-fn preview(params: &[f32], x: f32) -> f32 {
-    if params.len() != FUNCTION_GENERATOR.params.len() || !(0.0..=1.0).contains(&x) {
-        return 0.0;
-    }
-    let k = power(params[FunctionGenerator::CURVE]);
-    let notes = params[FunctionGenerator::TIME_MODE] >= 0.5;
-    let (rise, fall_time) = if notes {
-        let at = |index: usize| rate_seconds(rate_index(params[index]), 120.0, 4.0) as f32;
-        (at(FunctionGenerator::RISE_NOTE), at(FunctionGenerator::FALL_NOTE))
-    } else {
-        (params[FunctionGenerator::RISE], params[FunctionGenerator::FALL])
-    };
-    let rises = |x: f32| 1.0 - fall(x, k);
-    if params[FunctionGenerator::HOLD] >= 0.5 {
-        let rise_width = (rise / (rise + fall_time)).clamp(0.2, 0.8);
-        return if x < rise_width { rises(x / rise_width) } else { 1.0 };
-    }
-    let top = 0.1;
-    let rise_width = ((1.0 - top) * rise / (rise + fall_time)).clamp(0.2, 0.7);
-    if x < rise_width {
-        rises(x / rise_width)
-    } else if x < rise_width + top {
-        1.0
-    } else {
-        fall((x - rise_width - top) / (1.0 - rise_width - top), k)
-    }
-}
-
 /// What the generator is doing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Stage {
@@ -309,6 +287,8 @@ struct FunctionGenerator {
     /// How far the running stage has gone, 0 to 1.
     progress: f64,
     slew: Slew,
+    /// The input at the last frame, for the face.
+    target: f32,
     rise: f32,
     fall: f32,
     rise_note: f32,
@@ -341,6 +321,7 @@ impl FunctionGenerator {
             start: 0.0,
             progress: 0.0,
             slew: Self::slew_at_zero(config.sample_rate),
+            target: 0.0,
             rise: params[Self::RISE].default,
             fall: params[Self::FALL].default,
             rise_note: params[Self::RISE_NOTE].default,
@@ -508,6 +489,7 @@ impl Module for FunctionGenerator {
             out[i] = level;
             rising_out[i] = f32::from(u8::from(rising));
             end_out[i] = f32::from(u8::from(ended));
+            self.target = target;
         }
     }
 
@@ -533,6 +515,7 @@ impl Module for FunctionGenerator {
         self.start = 0.0;
         self.progress = 0.0;
         self.slew.set(0.0);
+        self.target = 0.0;
     }
 
     fn displays(&self, values: &mut [f32]) {
@@ -541,6 +524,9 @@ impl Module for FunctionGenerator {
             Stage::Rise | Stage::Top => 1.0,
             Stage::Fall => 2.0,
         };
+        values[1] = self.place();
+        values[2] = self.target;
+        values[3] = self.level;
     }
 }
 

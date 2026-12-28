@@ -43,13 +43,17 @@ fn words_of(spec: &kudelma_core::ParamSpec, value: f32) -> String {
     if spec.options.mix_words.is_some() {
         return crate::param::format(spec, value);
     }
+    // A value with a centre reads its knob's words, "R 20%".
+    if spec.options.centred.is_some() {
+        return crate::param::format(spec, value);
+    }
     // A percent with words for its ends says them, "Off" and "Full", as
     // its knob does.
     if spec.options.percent {
         return spec.value_text(value);
     }
     match spec.unit {
-        "" if spec.options.integer => crate::param::format(spec, value),
+        "" if spec.options.integer || spec.options.part_way => crate::param::format(spec, value),
         "Hz" => hz_words(value),
         "dB" | "s" => crate::param::format(spec, value),
         "" => format!("{value:.2}"),

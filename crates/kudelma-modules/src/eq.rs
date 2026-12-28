@@ -214,6 +214,7 @@ static EQ_FACE: FaceSpec = FaceSpec {
     mode: None,
     draws: FaceDraw::ResponseCurve {
         responses: &["out"],
+        shapes: &[],
         magnitude: response_db,
         axis: ResponseAxis::Level([-24.0, 24.0]),
         every_response: false,
@@ -221,6 +222,8 @@ static EQ_FACE: FaceSpec = FaceSpec {
         turns: None,
         whole: None,
         follows_scale: false,
+        motion: None,
+        ring: None,
         stand: None,
         line: None,
     },

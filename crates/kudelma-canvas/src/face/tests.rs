@@ -140,7 +140,6 @@ fn a_faces_layout_does_not_follow_a_restyle() {
         handles: vec![HandleView::default()],
         readout_rows: 1,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         bars_below: 0,
         name: "SVF response curve".into(),
@@ -191,7 +190,6 @@ fn a_faces_widths_do_not_follow_a_restyle(mut restyled: Style) {
         handles: Vec::new(),
         readout_rows: 0,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         bars_below: 0,
         name: "Phase ring".into(),
@@ -217,7 +215,6 @@ fn a_faces_widths_do_not_follow_a_restyle(mut restyled: Style) {
         handles: Vec::new(),
         readout_rows: 0,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         bars_below: 0,
         name: "Number line".into(),
@@ -275,18 +272,6 @@ fn a_small_face_drops_its_line_from_the_end() {
     assert!(tiny.join(" ").contains("SVF"), "the name is never cut: {tiny:?}");
 }
 
-/// A legend of `names`, one slot for each output from 0.
-fn legend(names: &[&str]) -> Vec<LegendSlot> {
-    names
-        .iter()
-        .enumerate()
-        .map(|(output, name)| LegendSlot {
-            output,
-            name: (*name).into(),
-        })
-        .collect()
-}
-
 /// SVF's face at its built-in size: four outputs, two readout rows.
 fn svf() -> (Rect, FaceView) {
     let face = FaceView {
@@ -296,7 +281,6 @@ fn svf() -> (Rect, FaceView) {
         handles: vec![HandleView::default()],
         readout_rows: 2,
         readout_widths: Vec::new(),
-        legend: legend(&["Lowpass", "Bandpass", "Highpass", "Notch"]),
         measured: false,
         bars_below: 0,
         name: "SVF response curve".into(),
@@ -307,123 +291,11 @@ fn svf() -> (Rect, FaceView) {
 /// The flat response of output `output`, at `height` up the axis.
 fn flat(output: usize, height: f32) -> FaceCurve {
     FaceCurve {
+        hue: None,
         name: format!("Output {output}"),
         output,
         points: FaceCurve::even(&[height; 97]),
         columns: Vec::new(),
-    }
-}
-
-/// The legend lies under the graph and over the readouts, two fixed slots
-/// to a row in output order, with its rows kept whatever is patched, so
-/// SVF's graph keeps the height it had with no legend (module-faces.md,
-/// H3).
-#[test]
-fn the_legend_has_a_fixed_slot_for_each_output_under_the_graph() {
-    let (rect, face) = svf();
-    let layout = FaceLayout::new(rect, &face);
-    assert_eq!(face.legend_rows(), 2);
-    assert_eq!(layout.plot.height, 74.75, "SVF's graph");
-    let (area, readouts) = (layout.legend.unwrap(), layout.readouts.unwrap());
-    assert!(layout.plot.y + layout.plot.height <= area.y, "under the graph");
-    assert_eq!(area.y + area.height, readouts.y, "over the readouts");
-    let at: Vec<Rect> = (0..4).map(|i| layout.legend_slot(i).unwrap()).collect();
-    assert_eq!((at[0].y, at[2].y), (at[1].y, at[3].y), "two to a row");
-    assert!(at[0].x < at[1].x && at[0].y < at[2].y, "by rows, in output order");
-    assert!(at.iter().all(|slot| slot.height == DARK.faces.legend.row));
-    // Three outputs take two rows, two take one, and a face with one
-    // response has no legend.
-    for (names, rows) in [(3, 2), (2, 1), (0, 0)] {
-        let face = FaceView {
-            legend: legend(&["a", "b", "c"][..names]),
-            ..face.clone()
-        };
-        assert_eq!(face.legend_rows(), rows, "{names} names");
-        assert_eq!(FaceLayout::new(rect, &face).legend.is_some(), rows > 0);
-    }
-}
-
-/// A slot shows only while its output's curve is drawn, and keeps its place
-/// (module-faces.md, H3).
-#[test]
-fn a_legend_slot_shows_only_while_its_curve_is_drawn() {
-    let (rect, face) = svf();
-    let layout = FaceLayout::new(rect, &face);
-    let value = FaceValue {
-        curves: vec![flat(1, 0.5), flat(3, 0.3)],
-        ..FaceValue::default()
-    };
-    let shown: Vec<(usize, &str)> = shown_slots(&face, &value)
-        .map(|(index, slot)| (index, slot.name.as_str()))
-        .collect();
-    assert_eq!(shown, [(1, "Bandpass"), (3, "Notch")]);
-    // Its sample lies inside its own slot, 16 px long, and no sample is in
-    // another's.
-    let (_, lines, _) = picture(rect, &face, &value, &[], true, &DARK);
-    for index in 0..4 {
-        let slot = layout.legend_slot(index).unwrap();
-        let reach = DARK.faces.curve.width * 0.5;
-        let inside: Vec<f32> = lines
-            .iter()
-            .map(Segment::ends)
-            .filter(|(from, _)| slot.contains(*from))
-            .flat_map(|(from, to)| [from.x - reach, to.x + reach])
-            .collect();
-        assert_eq!(!inside.is_empty(), [1, 3].contains(&index), "slot {index}");
-        let end = slot.x + DARK.faces.legend.sample;
-        assert!(inside.iter().all(|x| (slot.x..=end + 1e-3).contains(x)), "{inside:?}");
-    }
-}
-
-/// A line's marks along a straight 200 px line, each from where it starts
-/// to show to where it stops: a capsule reaches half its width past its
-/// ends.
-fn marks(output: usize, width: f32) -> Vec<(f32, f32)> {
-    let pieces: Vec<(Point, Point, bool)> = (0..100)
-        .map(|i| {
-            let x = i as f32 * 2.0;
-            (Point::new(x, 0.0), Point::new(x + 2.0, 0.0), true)
-        })
-        .collect();
-    let mut marks: Vec<(f32, f32)> = Vec::new();
-    for (from, to) in cut(&pieces, line_style(output, &DARK), width) {
-        match marks.last_mut() {
-            // The next piece of the same mark.
-            Some(mark) if (mark.1 - from.x).abs() < 1e-3 && from.x != to.x => mark.1 = to.x,
-            _ => marks.push((from.x, to.x)),
-        }
-    }
-    marks
-        .into_iter()
-        .map(|(from, to)| (from - width * 0.5, to + width * 0.5))
-        .collect()
-}
-
-/// Each output has its own line style, by its place in the module's output
-/// list: solid, dashes of 8 with spaces of 4, dots with spaces of 3, and
-/// dash-dot (module-faces.md, H2). The pattern starts at the line's start,
-/// and the thicker line keeps the marks' lengths.
-#[test]
-fn each_output_has_its_own_line_style() {
-    let close = |marks: &[(f32, f32)], expected: &[(f32, f32)]| {
-        for (mark, want) in marks.iter().zip(expected) {
-            assert!(
-                (mark.0 - want.0).abs() < 1e-3 && (mark.1 - want.1).abs() < 1e-3,
-                "{marks:?} starts {expected:?}"
-            );
-        }
-        assert!(marks.len() >= expected.len(), "{marks:?}");
-    };
-    assert_eq!(marks(0, 2.0), [(-1.0, 201.0)], "solid");
-    close(&marks(1, 2.0), &[(0.0, 8.0), (12.0, 20.0), (24.0, 32.0)]);
-    close(&marks(2, 2.0), &[(-1.0, 1.0), (4.0, 6.0), (9.0, 11.0)]);
-    close(&marks(3, 2.0), &[(0.0, 8.0), (11.0, 13.0), (16.0, 24.0), (27.0, 29.0)]);
-    close(&marks(1, 3.0), &[(0.0, 8.0), (12.0, 20.0)]);
-    assert_eq!(marks(2, 2.0).len(), marks(2, 3.0).len(), "the same dots, thicker");
-    // Every style is another, in the light of no colour at all.
-    let styles: Vec<&[f32]> = (0..4).map(|output| line_style(output, &DARK)).collect();
-    for (i, a) in styles.iter().enumerate() {
-        assert!(styles[i + 1..].iter().all(|b| a != b), "{styles:?}");
     }
 }
 
@@ -611,32 +483,29 @@ fn a_pattern_runs_on_through_gaps_and_turns() {
     }
 }
 
-/// A response keeps its output's line style when it is drawn alone, and the
-/// thicker line keeps its pattern (module-faces.md, H2).
+/// Sibling responses are solid lines, each in the hue of its place, alone or
+/// not; the thicker line keeps the hue (visual-system.md, A scale of hues).
 #[test]
-fn a_lone_response_and_the_thicker_line_keep_the_line_style() {
+fn a_response_keeps_its_hue_alone_and_drawn_thicker() {
     let (rect, face) = svf();
     let layout = FaceLayout::new(rect, &face);
-    let lines_of = |output| {
+    let packed = kudelma_ui::paint::packed;
+    for hue in [0.0, 1.0 / 3.0, 1.0] {
+        let curve = FaceCurve {
+            hue: Some(hue),
+            ..flat(2, 0.5)
+        };
         let value = FaceValue {
-            curves: vec![flat(output, 0.5)],
+            curves: vec![curve.clone()],
             ..FaceValue::default()
         };
         let (_, lines, _) = picture(rect, &face, &value, &[], true, &DARK);
-        lines
-            .iter()
-            .map(Segment::ends)
-            .filter(|(from, _)| layout.plot.contains(*from))
-            .collect::<Vec<_>>()
-    };
-    let solid = lines_of(0);
-    assert!(solid.windows(2).all(|pair| pair[0].1 == pair[1].0), "one joined line");
-    let dots = lines_of(2);
-    assert!(!dots.is_empty() && dots.iter().all(|(from, to)| from == to), "{dots:?}");
-    assert_eq!(dots[0].0.x, layout.plot.x, "from the graph's left edge");
-    let thick = emphasis(&layout, &FaceValue::default(), &flat(2, 0.5), &DARK);
-    assert_eq!(thick.len(), dots.len(), "a thicker dot over each dot");
-    assert!(thick.iter().all(|dot| dot.rect()[2] == DARK.faces.curve.focus_width));
+        assert!(lines.iter().all(|line| line.colour() == packed(DARK.scale(hue))));
+        let ends: Vec<_> = lines.iter().map(Segment::ends).collect();
+        assert!(ends.windows(2).all(|pair| pair[0].1 == pair[1].0), "one joined line");
+        let thick = emphasis(&layout, &value, &curve, true, &DARK);
+        assert!(!thick.is_empty() && thick.iter().all(|s| s.fill() == packed(DARK.scale(hue))));
+    }
 }
 
 /// A face's parts, bottom to top: the grid, the bands, the curves with the
@@ -691,7 +560,7 @@ fn the_grid_is_under_the_bands_and_the_handle_over_the_curves() {
 }
 
 /// At the Reduced step a face draws only its main mark: its well and its
-/// curves, with no grid, band, cutoff line, handle, or legend (panel-widgets.md,
+/// curves, with no grid, band, cutoff line, or handle (panel-widgets.md,
 /// rule 9).
 #[test]
 fn a_face_at_reduced_draws_its_main_mark_only() {
@@ -703,13 +572,13 @@ fn a_face_at_reduced_draws_its_main_mark_only() {
         handles: vec![HandleView::default()],
         readout_rows: 2,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         bars_below: 0,
         name: "SVF response curve".into(),
     };
     let value = FaceValue {
         curves: vec![FaceCurve {
+            hue: None,
             name: "Lowpass".into(),
             output: 0,
             points: FaceCurve::even(&[0.8, 0.8, 0.5, 0.2]),
@@ -738,14 +607,14 @@ fn a_face_at_reduced_draws_its_main_mark_only() {
 }
 
 /// At the Reduced step a response curve's graph takes the rows of the
-/// legend and the readouts it does not draw, so it fills the box the face
-/// keeps; a face of another kind keeps its layout (module-faces.md, SVF's
-/// responses).
+/// readouts it does not draw, so it fills the box the face
+/// keeps; a face of another kind keeps its layout (module-faces.md,
+/// Multimode Filter's responses).
 #[test]
 fn a_reduced_response_curve_fills_its_box() {
     let (rect, mut face) = svf();
     let layout = FaceLayout::reduced(rect, &face);
-    assert!(layout.legend.is_none() && layout.readouts.is_none());
+    assert!(layout.readouts.is_none());
     assert_eq!(layout.plot, rect.expand(-HANDLE_MARGIN));
     assert!(layout.plot.height > FaceLayout::new(rect, &face).plot.height);
     let lowest = |full| {
@@ -802,13 +671,13 @@ fn no_part_of_a_face_is_white() {
         handles: vec![HandleView::default()],
         readout_rows: 2,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         bars_below: 0,
         name: "SVF response curve".into(),
     };
     let value = FaceValue {
         curves: vec![FaceCurve {
+            hue: None,
             name: "Lowpass".into(),
             output: 0,
             points: FaceCurve::even(&[0.8, 0.8, 0.5, 0.2]),
@@ -847,13 +716,12 @@ fn no_part_of_a_taps_face_is_white() {
     let rect = Rect::new(Point::ORIGIN, Size::new(360.0, 90.0));
     for signed in [false, true] {
         let face = FaceView {
-            archetype: crate::face::Archetype::Taps { signed, band: 0 },
+            archetype: crate::face::Archetype::Taps { signed },
             width: 24,
             height: 6,
             handles: vec![HandleView::default(); 3],
             readout_rows: 1,
             readout_widths: Vec::new(),
-            legend: Vec::new(),
             measured: false,
             bars_below: 0,
             name: "Delay taps".into(),
@@ -885,9 +753,6 @@ fn no_part_of_a_taps_face_is_white() {
             hollow: Some(1),
             past: vec![None, None, Some(End::High)],
             first_echo: 0,
-            tail: None,
-            floor: None,
-            live: Vec::new(),
             ..EchoPicture::default()
         };
         let place = |x: f32, y: f32| HandlePlace {
@@ -934,6 +799,8 @@ fn a_whole_tick_hangs_under_the_plot_for_each_peak() {
             shown: true,
             lifted: None,
         }],
+        resting: Vec::new(),
+        sings: None,
         ticks: vec![0.25, 0.5, 0.75],
         ..FaceValue::default()
     };
@@ -953,7 +820,9 @@ fn a_whole_tick_hangs_under_the_plot_for_each_peak() {
         assert!((x + width * 0.5 - layout.at(place, 0.0).x).abs() < 1e-3, "{x}");
         assert!((y - foot - DARK.faces.line.tick_gap).abs() < 1e-3, "{y} under {foot}");
         assert_eq!(height, DARK.faces.line.tick);
-        assert!(y + height <= layout.readouts.unwrap().y, "{y} over the readouts");
+        // A row's letters stand in its middle, clear of its top.
+        let letters = layout.readouts.unwrap().y + (READOUT_ROW - DARK.canvas.text.label) * 0.5;
+        assert!(y + height <= letters, "{y} over the readouts");
     }
     // Nothing the handle draws reaches the middle tick.
     let (_, _, over) = picture(rect, &face, &value, &[], true, &DARK);
@@ -987,28 +856,6 @@ fn close_ticks_merge_into_one_bar() {
     assert!((bars[1][2] - width).abs() < 1e-3, "a tick alone");
 }
 
-/// A column is filled from its lowest to its highest level, cut to the plot,
-/// in the dim audio colour, and one the line covers by itself has no fill
-/// (module-faces.md, A curve with many teeth).
-#[test]
-fn a_crowded_column_is_filled_between_its_levels() {
-    let layout = FaceLayout::curve(Rect::new(Point::ORIGIN, Size::new(260.0, 120.0)), 1);
-    let curve = FaceCurve {
-        columns: vec![[0.0, 0.1, 0.25, 0.75], [0.1, 0.2, 0.5, 0.5], [0.2, 0.3, -0.5, 1.5]],
-        ..flat(0, 0.75)
-    };
-    let shapes = column_shapes(&layout, &curve, &DARK);
-    assert_eq!(shapes.len(), 2, "the flat column has none");
-    let plot = layout.plot;
-    for (shape, [x, top, tall]) in shapes.iter().zip([[0.0, 0.25, 0.5], [0.2, 0.0, 1.0]]) {
-        let [left, up, _, height] = shape.rect();
-        assert!((left - (plot.x + x * plot.width)).abs() < 1e-3, "{shape:?}");
-        assert!((up - (plot.y + top * plot.height)).abs() < 1e-3, "{shape:?}");
-        assert!((height - tall * plot.height).abs() < 1e-3, "{shape:?}");
-        assert_eq!(shape.fill(), kudelma_ui::paint::packed(DARK.face_teeth()));
-    }
-}
-
 /// A live curve is dashed in the assignment colour, inside the graph's
 /// height: a part past the axis is not drawn. With no curves there is
 /// nothing (module-faces.md, The live curve).
@@ -1016,8 +863,12 @@ fn a_crowded_column_is_filled_between_its_levels() {
 fn a_live_curve_is_dashed_and_cut_at_the_edge() {
     let style = &kudelma_style::DARK;
     let layout = FaceLayout::curve(Rect::new(Point::ORIGIN, Size::new(200.0, 150.0)), 0);
-    let curve = vec![[0.0, 0.5], [0.5, 0.5], [1.0, -1.0]];
-    let lines = live_curve_lines(&layout, std::slice::from_ref(&curve), style);
+    let curve = crate::LiveLine {
+        points: vec![[0.0, 0.5], [0.5, 0.5], [1.0, -1.0]],
+        columns: Vec::new(),
+    };
+    let look = LiveLook::of(None, style);
+    let lines = live_curve_lines(&layout, std::slice::from_ref(&curve), look, style);
     assert!(lines.len() > 5, "dashes, not one line: {}", lines.len());
     let width = style.canvas.controls.live_shape_line;
     let as_drawn = Segment::with_width(
@@ -1038,7 +889,7 @@ fn a_live_curve_is_dashed_and_cut_at_the_edge() {
             "{to:?} against {right:?}"
         );
     }
-    assert!(live_curve_lines(&layout, &[], style).is_empty());
+    assert!(live_curve_lines(&layout, &[], look, style).is_empty());
 }
 
 /// A live mark is one solid line over the graph's height, in the assignment
@@ -1069,7 +920,6 @@ fn a_measured_face_names_its_frequencies_under_the_plot() {
         handles: Vec::new(),
         readout_rows: 0,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: true,
         name: "Spectrum response curve".into(),
     };

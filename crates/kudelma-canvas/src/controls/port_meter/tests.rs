@@ -14,6 +14,7 @@ fn port() -> PortView {
         badge: 0,
         follows_transport: None,
         unused: false,
+        response: None,
     }
 }
 
@@ -27,8 +28,8 @@ fn tile(output: bool, width: u8) -> ModuleView {
         id: 1,
         title: "Audio".into(),
         hover: HoverText::default(),
+        family: None,
         icon: None,
-        choice_icon: None,
         position: Point::new(100.0, 60.0),
         inputs: ports(!output),
         outputs: ports(output),

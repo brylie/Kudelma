@@ -16,7 +16,6 @@ fn layout(height: f32) -> FaceLayout {
         handles: Vec::new(),
         readout_rows: 1,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         name: String::new(),
     };

@@ -56,6 +56,18 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
         return Vec::new();
     };
     match piece {
+        Piece::Cell { lane, step } if let Some(list) = &detail.scenes => {
+            let pressed = list.part((lane, step)).filter(|&part| list.enabled(part));
+            return pressed
+                .filter(|_| request.action == Action::Click)
+                .map(|part| CanvasEvent::Scenes {
+                    module,
+                    widget: index,
+                    action: kudelma_canvas::SceneAction::Press(part),
+                })
+                .into_iter()
+                .collect();
+        }
         Piece::Cell { lane, step } => return cell_events(module, index, detail, lane, step, request),
         Piece::Lane(_) => return Vec::new(), // A lane's group only holds its cells.
         Piece::Bar => return bar_events(module, index, detail, request),
@@ -82,16 +94,13 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
     let main = widget.position;
     let second = widget.second.as_ref().map_or(0.0, |second| second.position);
     // An app list's choice is the app's to apply, as the canvas reports a
-    // pick on it, and an inert one takes none (panel-widgets.md, App list).
+    // pick on it (panel-widgets.md, App list).
     let app_list = match detail.kind {
         WidgetViewKind::Select { app, .. } => app,
         _ => None,
     };
     let set = |part: ControlPart, position: f32| {
         vec![if let Some(list) = app_list {
-            if list.inert.is_some() {
-                return Vec::new();
-            }
             CanvasEvent::AppListPicked {
                 module,
                 widget: index,

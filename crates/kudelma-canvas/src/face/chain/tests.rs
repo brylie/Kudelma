@@ -15,7 +15,6 @@ fn view() -> FaceView {
         handles: Vec::new(),
         readout_rows: 1,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         bars_below: 0,
         name: "Markov chain".to_string(),
@@ -100,8 +99,8 @@ fn bright_arcs_are_on_top() {
     assert!(shapes[..first_bright].iter().all(|s| s.fill() == web));
 }
 
-/// The labels put the chip and the corner at the top, and an empty face's
-/// two lines in the middle. The note now has no name here: the lit key and
+/// The labels put the chip and the corner at the top, and an empty
+/// face has no words. The note now has no name here: the lit key and
 /// the readout say it.
 #[test]
 fn the_labels_sit_where_the_boards_put_them() {
@@ -114,14 +113,7 @@ fn the_labels_sit_where_the_boards_put_them() {
     assert_eq!(placed.len(), 2);
     assert_eq!(find("Learning").2, Side::Start);
     assert_eq!(find("Take 2").2, Side::End);
-    let empty = ChainPicture {
-        empty: Some([
-            "Turn on Learn, then play".to_string(),
-            "into Pitch and Played".to_string(),
-        ]),
-        ..ChainPicture::default()
-    };
-    assert_eq!(labels(&layout, &DARK, &empty).len(), 2);
+    assert!(labels(&layout, &DARK, &ChainPicture::default()).is_empty());
 }
 
 /// An arc rises with its distance, a step clear of the line and the widest

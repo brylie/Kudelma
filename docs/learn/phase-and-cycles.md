@@ -132,11 +132,13 @@ A phase moves at one speed from 0 to 1. Bend it, and the same cycle has a fast p
 | Skew | The first half is longer than the second, or the other way | Swing two steps |
 | Mirror | Up, then back. Its Turn says where in the cycle it turns, so at one end it only runs backward | Play a pattern or a clip forward, then backward, or only backward |
 
-Three rules keep a bent phase a phase:
+[Phase Warp](../modules/core.phase.warp.md) lets you draw the line, so the first three are places to start. A bend is one bent line, an S-curve is two that meet in the middle, and a skew is a corner at half height, moved to one side.
+
+Three rules keep a bent phase a phase. The three shapes above keep them all, and a line you draw may break the first two:
 
 - **It starts at 0 and ends at 1, and only rises.** Then the cycles still line up, and a trigger from its wrap fires at the same moment. A curve that went down for a moment would play a piece backward. Mirror does that on purpose, so it does not wrap at all.
-- **It never gets too steep.** The wrap rule asks for a jump of more than half a cycle. Where a curve runs 100 times as fast as its input, two samples in the middle of the cycle can be that far apart, and the jump at the end can be shorter than that. So our curves stop at 8 times.
-- **It never reaches 1.** The place 1 is the place 0. A value just below 1 can round up to 1, so a reader would be at the wrong end of the cycle for a sample. Our curves hold the last number below 1 instead.
+- **It never gets too steep.** The wrap rule asks for a jump of more than half a cycle. Where a curve runs 100 times as fast as its input, two samples in the middle of the cycle can be that far apart, and the jump at the end can be shorter than that. So a bend stops at 8 times.
+- **It never reaches 1.** The place 1 is the place 0. A value just below 1 can round up to 1, so a reader would be at the wrong end of the cycle for a sample. Our modules hold the last number below 1 instead.
 
 On an oscillator's phase, the same curves change the tone, because the wave is read unevenly. This is the idea behind phase distortion.
 
