@@ -641,6 +641,13 @@ impl CanvasModel<'_> {
                 crate::face::FacePicture::Copies => {
                     self.paint_copies_words(module.voices > 1, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
+                // Each row's number, and how long the last voice needs
+                // (module-faces.md, The slide rows).
+                crate::face::FacePicture::Slides(picture) => {
+                    let live = state.faces.slides((module.id, widget));
+                    let live = live.or_else(|| values.slides_live(module.id, widget));
+                    self.paint_slides_words((picture, live), &layout, (label_px, zoom, clip), to_screen, painter);
+                }
                 // Each held note's name, inside its part's cell
                 // (module-faces.md, The part cells).
                 crate::face::FacePicture::Parts(_) => {

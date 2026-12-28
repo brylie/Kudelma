@@ -115,6 +115,7 @@ pub use face::phase_ring::{RingLive, RingPicture, RingRoom};
 pub use face::phrase::{PhraseLive, PhraseNote, PhrasePicture};
 pub use face::rows::RowsPicture;
 pub use face::slice::{SliceLive, SliceStage, place as slice_place};
+pub use face::slides::{MAX_SLIDE_ROWS, SlidesLive, SlidesPicture};
 pub use face::slopes::SlopesPicture;
 pub use face::split::SplitPicture;
 pub use face::splits::SplitsPicture;

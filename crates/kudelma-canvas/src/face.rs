@@ -46,6 +46,7 @@ mod response;
 pub mod rows;
 pub(crate) mod sings;
 pub mod slice;
+pub mod slides;
 pub mod slopes;
 pub mod split;
 pub mod splits;
@@ -153,6 +154,9 @@ pub enum Archetype {
     /// The copies strip: a mark for each copy of a wave, at its pitch
     /// (module-faces.md, The copies strip).
     Copies,
+    /// A row for each voice on its way to a new note (module-faces.md, The
+    /// slide rows).
+    Slides,
     /// The beats of one bar as cells that fill as they play
     /// (module-faces.md, The bar form).
     Bar,
@@ -307,6 +311,7 @@ impl Archetype {
             Self::Voices | Self::ValueBars => DARK.faces.min.voices,
             Self::Fan => DARK.faces.min.fan,
             Self::Copies => DARK.faces.min.copies,
+            Self::Slides => DARK.faces.min.slides,
             Self::Lamps { keys: false, .. } => [DARK.faces.lamp.cell; 2],
             Self::Lamps { keys: true, .. } => [DARK.faces.keys.width, DARK.faces.lamp.cell],
             Self::Fork { .. } => [DARK.faces.lamp.cell; 2],
@@ -349,6 +354,7 @@ impl Archetype {
             | Self::ValueBars
             | Self::Fan
             | Self::Copies
+            | Self::Slides
             | Self::Waveform
             | Self::Function
             | Self::TimeTrace { .. }
@@ -624,6 +630,8 @@ pub enum FacePicture {
     Fan(fan::FanPicture),
     /// The copies strip's axis; its marks are live.
     Copies,
+    /// The slide rows, whose dots are live, or their example.
+    Slides(slides::SlidesPicture),
     /// A transfer face's modulated curve; its curve is the face's one
     /// curve.
     Transfer(transfer::TransferPicture),
@@ -1085,6 +1093,7 @@ fn build_moved(
         }
         FacePicture::Parts(_) => parts::build(layout, style, shapes),
         FacePicture::Copies => copies::build(layout, style, shapes),
+        FacePicture::Slides(drawn) => slides::build(layout, drawn, style, picture),
         FacePicture::Fan(drawn) => {
             fan::build(layout, drawn, style, picture);
         }

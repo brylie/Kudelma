@@ -1,6 +1,6 @@
 # kudelma-dsp
 
-Pure DSP algorithms from [Kudelma](https://github.com/brylie/Kudelma): filters, oscillator shapes, a phase generator, noise, a seeded random stream, Euclidean rhythms, an envelope, a slew limiter, a delay line, an all-pass, a sample reader with its loop seam, a limiter, a sample rate converter, the discrete Fourier transform, and a wavetable reader with its levels. There are no ports, no graph, and no real-time host, and the crate has no dependencies. Not published yet, and the API can change until it is.
+Pure DSP algorithms from [Kudelma](https://github.com/brylie/Kudelma): filters, oscillator shapes, a phase generator, noise, a seeded random stream, Euclidean rhythms, an envelope, a slew limiter, a pitch glide, a delay line, an all-pass, a sample reader with its loop seam, a limiter, a sample rate converter, the discrete Fourier transform, and a wavetable reader with its levels. There are no ports, no graph, and no real-time host, and the crate has no dependencies. Not published yet, and the API can change until it is.
 
 `voice::Allocator` gives notes to up to 16 voices. It uses caller-defined
 identities, so MIDI, chord sources, and signal-driven sources share the same

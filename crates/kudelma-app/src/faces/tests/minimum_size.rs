@@ -36,7 +36,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     const { assert!(kudelma_style::DARK.faces.keys.width >= kudelma_style::DARK.faces.lamp.cell) };
     // A part cell fits its part's two rows, as a pair of rows stands.
     const { assert!(kudelma_style::DARK.faces.parts.height <= 2.0 * kudelma_canvas::ROW) };
-    let mut faces = [0; 33];
+    let mut faces = [0; 34];
     for d in kudelma_modules::registry().iter() {
         let Some((index, face)) = d.face() else { continue };
         let widget = &d.panel.widgets[index];
@@ -97,6 +97,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
             kudelma_core::FaceKind::Blend => (kudelma_style::DARK.faces.min.waveform, 28),
             kudelma_core::FaceKind::Circle => (kudelma_style::DARK.faces.min.circle, 25),
             kudelma_core::FaceKind::Field => (kudelma_style::DARK.faces.min.field, 26),
+            kudelma_core::FaceKind::Slides => (kudelma_style::DARK.faces.min.slides, 33),
             kudelma_core::FaceKind::Decay => (kudelma_style::DARK.faces.min.decay, 30),
             other => panic!("{}: no minimum for {other:?}", d.id),
         };
@@ -160,6 +161,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     assert_eq!(faces[14], 3, "Voice Merge, Voice Assigner, and MIDI Note");
     assert_eq!(faces[31], 1, "Function");
     assert_eq!(faces[32], 1, "Value Queue");
+    assert_eq!(faces[33], 1, "Glide");
     assert_eq!(faces[15], 1, "Voice Spread");
     assert_eq!(faces[16], 1, "the Chaotic Source");
     assert_eq!(faces[17], 1, "Growing Pattern");

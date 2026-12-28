@@ -1266,6 +1266,10 @@ fn fill_undashed(
             let name = crate::faces::name(node.descriptor, face, &node.params);
             crate::faces::copies::fill(values, controller, hierarchy, (id, index), (name, readings));
         }
+        kudelma_core::FaceDraw::Slides(draw) => {
+            let from = (id, node, index, face);
+            crate::faces::slides::fill(values, controller, hierarchy, from, (&draw, readings));
+        }
         kudelma_core::FaceDraw::ChordKeys { .. } => {
             fill_chord_keys(values, controller, hierarchy, (id, node, index, face));
         }
@@ -1422,6 +1426,7 @@ pub(super) fn fill_any_face(
         | kudelma_core::FaceDraw::Voices(_)
         | kudelma_core::FaceDraw::Parts(_)
         | kudelma_core::FaceDraw::Copies
+        | kudelma_core::FaceDraw::Slides(_)
         | kudelma_core::FaceDraw::ChordKeys { .. }
         | kudelma_core::FaceDraw::Rows(_)
         | kudelma_core::FaceDraw::Slice(_)

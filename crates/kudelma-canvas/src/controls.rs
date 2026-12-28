@@ -426,6 +426,8 @@ pub struct PanelValues {
     voices_live: HashMap<(u32, usize), crate::VoicesLive>,
     /// What each copies strip shows now, by module and widget.
     copies_live: HashMap<(u32, usize), crate::CopiesLive>,
+    /// What each face of slide rows shows now, by module and widget.
+    slides_live: HashMap<(u32, usize), crate::SlidesLive>,
     /// What each face of part cells shows now, by module and widget.
     parts_live: HashMap<(u32, usize), crate::PartsLive>,
     /// What each slice face shows now (module-faces.md, The slice form).
@@ -511,6 +513,7 @@ impl PanelValues {
             levels_live: HashMap::new(),
             voices_live: HashMap::new(),
             copies_live: HashMap::new(),
+            slides_live: HashMap::new(),
             parts_live: HashMap::new(),
             slice_live: HashMap::new(),
             stems_live: HashMap::new(),

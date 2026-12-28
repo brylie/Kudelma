@@ -43,6 +43,7 @@ mod fm_operator;
 mod follows_the_bar;
 mod gate_lamps;
 mod gate_thresholds;
+mod glide;
 mod hot_patch;
 mod join;
 mod keyboard;

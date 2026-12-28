@@ -257,6 +257,7 @@ pub use descriptor::{CopiesNow, CopyNow, MOST_COPIES_SHOWN};
 pub use descriptor::{Crossing, CrossingSpec, Turns};
 pub use descriptor::{CurveMarker, CurveSpec, MarkerFlag};
 pub use descriptor::{DrawnCycle, WaveCapture, WaveCycle, WaveStack, WaveformDraw};
+pub use descriptor::{EXAMPLE_SLIDES, SlideExample, SlidesDraw};
 pub use descriptor::{FACE_ROWS, ROW_STEPS, RowsDraw, RowsState};
 pub use descriptor::{FanDraw, VoiceFan};
 pub use descriptor::{Followed, MAX_PARTS, PartCells, PartsDraw, VoiceCell, VoiceCells, VoicesDraw};

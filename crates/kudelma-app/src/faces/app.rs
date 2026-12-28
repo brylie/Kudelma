@@ -359,6 +359,7 @@ impl crate::App {
                 | FaceDraw::Slice(_)
                 | FaceDraw::Stems(_)
                 | FaceDraw::Lane(_)
+                | FaceDraw::Slides(_)
                 | FaceDraw::Waveform(_) => true,
                 FaceDraw::NumberLine { form } => matches!(
                     form,
@@ -640,6 +641,10 @@ impl crate::App {
             }
             // The copies strip is no stop, so it has no line of its own.
             FaceDraw::Copies => return None,
+            FaceDraw::Slides(draw) => {
+                let from = (id, node, widget, face);
+                return Some(slides::line_now(controller, from, &draw, &self.face_readings()));
+            }
             FaceDraw::Splits(_) => return Some(line.join(" ")),
             // With a cable its words name no Frequency.
             FaceDraw::Split(_) => {

@@ -134,6 +134,7 @@
   "core.phys.pendulum": "Bring [Lift] down to 20% and follow the gentle rocking melody. Raise it toward 90% to hear the pattern become less predictable.",
   "core.pitch.chord": "Listen to the four notes of A minor 7 on every beat. Raise [Inversion] to lift the lowest note above the others, then turn [Spread] to zero and hear the chord close up.",
   "core.pitch.constant": "Move [Semitones] from seven down to zero. Listen for the repeating tone to drop a fifth while the rhythm stays the same.",
+  "core.pitch.glide": "Listen to the voices slide to each new chord and land on it together. Shorten [Time] until the chords change almost at once.",
   "core.pitch.math": "Listen for a higher pair of notes above the melody. Reduce [Spread] to zero to hear their shimmer settle into a single pitch.",
   "core.pitch.quantise": "Follow the wandering melody for several bars. Listen for the notes to step between C major and C minor as the scale changes.",
   "core.pitch.scale": "Listen for the root to alternate between C and G. Set [Scales] to one and hear the repeated notes stay on C.",

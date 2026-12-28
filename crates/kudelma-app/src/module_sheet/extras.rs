@@ -73,6 +73,37 @@ pub(super) fn chord(patch: &mut Patch, module: &ModuleDescriptor, shape: &str) {
     patch.cables.extend(extra.cables.into_iter().filter(takes));
 }
 
+/// Voices that each get a new note after 1 second, into the pictured module's
+/// pitch: Glide's chord. The voices stand evenly from 4 semitones under middle C
+/// to 8 over it, and a square wave turns them over. A voice with no note yet
+/// stands 5 octaves down, which the offset takes back.
+const NEW_NOTES: &str = r#"Patch(version: 1, metadata: Metadata(name: "New notes"), modules: [
+    PatchModule(id: 220, kind: "core.io.midi-note@1"),
+    PatchModule(id: 221, kind: "core.voice.spread@1", params: {"mode": "Even", "amount": 0.05}, ranges: {"amount": (-0.1, 0.1)}),
+    PatchModule(id: 222, kind: "core.mod.lfo@1", params: {"shape": "Square", "rate": 0.5}),
+    PatchModule(id: 223, kind: "core.math.multiply@1"),
+    PatchModule(id: 224, kind: "core.level.depth-offset@1", params: {"offset": 0.52}),
+], cables: [
+    PatchCable(from: (220, "pitch"), to: (224, "in")),
+    PatchCable(from: (224, "out"), to: (221, "in")),
+    PatchCable(from: (221, "out"), to: (223, "a")),
+    PatchCable(from: (222, "out"), to: (223, "b")),
+    PatchCable(from: (223, "out"), to: (1, "pitch")),
+])"#;
+
+/// Adds the sources of `count` voices that get a new note to `patch`.
+pub(super) fn new_notes(patch: &mut Patch, count: f32) {
+    let extra = Patch::from_ron(NEW_NOTES).expect("the new notes' sources read");
+    for (at, mut source) in extra.modules.into_iter().enumerate() {
+        if at == 0 {
+            source.params.insert("voices".to_owned(), count.into());
+        }
+        source.position = Some((sources::FAR, at as f32 * sources::APART));
+        patch.modules.push(source);
+    }
+    patch.cables.extend(extra.cables);
+}
+
 /// Adds a Scale in C major to `patch`, with an id no other module takes.
 pub(super) fn c_major(patch: &mut Patch) {
     let mut scale = Patch::from_ron(C_MAJOR).expect("the C major scale reads");
