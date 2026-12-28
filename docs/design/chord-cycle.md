@@ -3,7 +3,7 @@
 A module that loops a short row of roots against a short row of chord qualities, so a player hears many chords from a few choices.
 
 - **Kind:** living specification.
-- **Status:** Draft
+- **Status:** Agreed, 2026-12-28. Not built.
 - **Decision behind it:** None of its own. Builds on [ADR-0043](../adr/0043-unpatched-means-normalled.md) (unpatched means normalled) and [ADR-0082](../adr/0082-chord-makes-one-chord.md) (voice leading belongs to the module that holds the row).
 - **Use case and requirements:** UC10; FR-LIB-13, FR-LIB-14. Catalogue entry MT-SEQ-18.
 - **Background:** [Chords and voicings](../learn/chords-and-voicings.md), [Polymeter](../learn/polymeter.md).
@@ -185,7 +185,8 @@ The keys that open from a root also hold **Guide**: None, or a scale and its roo
 | Roots as notes or as steps of a scale? | Notes, with a scale as a guide (Brylie, 2026-12-28). |
 | Does it do drop voicings itself? | Yes (Brylie, 2026-12-28). |
 | One trigger for both rows, or one each? | One. Voice leading needs to know which chord comes next, and two triggers could meet in any order. |
-| The look | The drawing with two rows and the whole loop (Brylie, 2026-12-28). |
+| The name | Chord Cycle, beside [Note Cycle](note-cycle.md) (Brylie, 2026-12-28, with the specification). |
+| The look | The drawing with two rows and the whole loop, which folds away (Brylie, 2026-12-28). |
 
 ## Acceptance criteria
 
@@ -211,12 +212,11 @@ The keys that open from a root also hold **Guide**: None, or a scale and its roo
 - **A trigger for each row.** A row that should move more slowly repeats its cells: C, C, F, F holds each root for two chords, and voice leading still knows the whole loop.
 - **A third row,** such as inversions or lengths.
 - **Small blocks for the same technique:** a List module, and a Quality input on Chord.
+- **A phase input,** which would let a loop run backward or at a bent speed. Trigger and Every are the only two ways to step, so the module stays easy to start with.
 - **A signal when every pair has played.** The rows just loop.
 - **Chords that hold their shared notes.** Every chord strikes.
 - **Copying the loop into a Chord Sequencer** to change single chords.
 
-## Open points
+## Background to write
 
-- **The name.** "Chord Cycle" is a working name, beside [Note Cycle](note-cycle.md).
-- **A phase input.** The Chord Sequencer has one, which lets a loop run backward or at a bent speed. The leaning is to leave it out, so that Trigger and Every are the only two ways to step.
-- **The explainer.** A page in `docs/learn/` explains harmony where the roots and the qualities follow separate patterns, with sources that were read. It is written with the module.
+A page in `docs/learn/` explains harmony where the roots and the qualities follow separate patterns, with sources that were read. It is written with the module.
