@@ -125,13 +125,30 @@ impl Band {
         }
     }
 
-    /// The edge of a loud brass note carries more of the sound
-    /// above the main resonance of the bell.
+    /// Keep a share of the sound above the resonance for the
+    /// edge of a brass note or the hiss at the rim of a pipe.
     #[inline]
     pub fn with_edge(&mut self, input: f32, amount: f32) -> f32 {
         let signal = self.filter.tick(input, self.coefficients);
         self.filter.flush();
         signal.band + amount * signal.high
+    }
+
+    /// Blend the main resonance with the lower frequencies.
+    #[inline]
+    pub fn with_base(&mut self, input: f32, amount: f32) -> f32 {
+        let signal = self.filter.tick(input, self.coefficients);
+        self.filter.flush();
+        signal.band + amount * signal.low
+    }
+
+    /// Keep a peak and the air below it. The low pass response
+    /// steepens the fall beyond the peak.
+    #[inline]
+    pub fn below(&mut self, input: f32) -> f32 {
+        let signal = self.filter.tick(input, self.coefficients);
+        self.filter.flush();
+        signal.low
     }
 
     /// Let the filter come to rest when the reed has stopped moving.

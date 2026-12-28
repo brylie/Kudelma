@@ -46,6 +46,8 @@ On a recorder the windway aims the jet for you. The thumb can leave a small leak
 
 Each pipe of a pan flute has a closed foot. Air moves freely at the rim, but it must stop at the foot. The lowest wave that fits is a quarter of a wave long. The next one that fits takes three quarters. The pipe can jump to three times the frequency. From C that gives the G above the next C. Tip the rim away and the note bends down.
 
+The player can keep the rim still and pulse the breath. As more of the air enters the pipe, the note grows louder and the pitch moves a little. Try the last two Gs in the [pan flute scene](../../crates/kudelma-lab/scenes/pan-flute.scene). The first has a little unsteady air. On the second the player adds a regular pulse. This is breath vibrato.
+
 ### An air pocket
 
 Imagine air in the holes moving like a light piston. Air inside the ocarina gives a little and pushes back like a spring. The two together have one strong rate of vibration. This is a **Helmholtz resonance**. It also makes an empty bottle sing when you blow across its mouth.

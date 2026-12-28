@@ -72,11 +72,11 @@ Use the same measurements as on the bassoon. These are medians, with the recordi
 | Soprano | 8 | 2.14 / 2.04 | −35 / −35 | A4, 870 / 761 |
 | Alto | 9 | 2.13 / 2.04 | −33 / −33 | C5, 1034 / 1029 |
 | Tenor | 8 | 1.61 / 1.72 | −32 / −32 | C4 medium, 525 / 524 |
-| Baritone | 5 | 1.94 / 1.88 | −14 / −14 | F2, 936 / 712 |
+| [Baritone](#a-closer-look-at-the-baritone) | 5 | 1.94 / 1.87 | −14 / −13 | F2, 936 / 932 |
 
 - Michael Giles, Iowa, medium notes without vibrato. Use velocity 0.68. From `SopSax.NoVib.mf`, A flat 3, C, E and A in octaves 4 and 5, and C6. From `AltoSax.NoVib.mf`, D flat, E and A in octave 3, C, E, G and A in octave 4, C and A flat in octave 5. On soprano A4 the pictures have a strong second harmonic. The first sits 8 dB below it in the recording and 3 dB below in the model. On alto C5 the three lowest harmonics are close together in both. The fifth and sixth are too weak in the sketch. In both sizes the upper lines change together more in the model.
 - VCSL tenor saxophone, Non-Vibrato. Use `BrettTenor_NV_Main`, first take, layer 2 at velocity 0.68 on sounding A flat 2, C3, E3, C4, E4 and C5. Layer 3 at full velocity on C4 and E5. Read the sounding pitch, an octave above the file label. On C4 the first is 15 dB below the second at medium strength and 3 dB below on the strong note. In the model the differences are 12 and 4 dB. The upper harmonics hold steady for longer in the sketch.
-- Music Technology Group (MTG), Universitat Pompeu Fabra, Good-sounds on Freesound. [C](https://freesound.org/people/MTG/sounds/360240/), [D](https://freesound.org/people/MTG/sounds/360242/), [F](https://freesound.org/people/MTG/sounds/360245/), [G](https://freesound.org/people/MTG/sounds/360247/) and [A](https://freesound.org/people/MTG/sounds/360249/) on baritone, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Use short cuts of the high quality previews, mixed to mono and resampled at 48 kHz. Match levels for listening. The pitches measure in octave 2. Use velocity 0.85. The eighth harmonic of F2 is about as strong as the third in the take. The sketch misses much of this bright sound. The compressed previews also limit the comparison of high frequencies.
+- Music Technology Group (MTG), Universitat Pompeu Fabra, Good-sounds on Freesound. [C](https://freesound.org/people/MTG/sounds/360240/), [D](https://freesound.org/people/MTG/sounds/360242/), [F](https://freesound.org/people/MTG/sounds/360245/), [G](https://freesound.org/people/MTG/sounds/360247/) and [A](https://freesound.org/people/MTG/sounds/360249/) on baritone, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). Use short cuts of the high quality previews, mixed to mono and resampled at 48 kHz. Match levels for listening. The pitches measure in octave 2. Use velocity 0.85. The eighth harmonic of F2 is about as strong as the third in the take. The first sketch missed much of this bright sound. The compressed previews also limit the comparison of high frequencies.
 
 ## Duduk in A
 
@@ -110,16 +110,46 @@ Repeat the [pipe checks](2026-12-28-air-jets.md#checks). Play every semitone at 
 | [Soprano saxophone](../../crates/kudelma-lab/scenes/soprano-sax.scene) | A flat 3 to E6 | 2.09 | 50 | 0.228 | 3.10 | 0.17 |
 | [Alto saxophone](../../crates/kudelma-lab/scenes/alto-sax.scene) | D flat 3 to A5 | 2.03 | 60 | 0.351 | 2.47 | 0.15 |
 | [Tenor saxophone](../../crates/kudelma-lab/scenes/tenor-sax.scene) | A flat 2 to E5 | 2.04 | 65 | 0.284 | 4.17 | 0.16 |
-| [Baritone saxophone](../../crates/kudelma-lab/scenes/baritone-sax.scene) | C2 to A4 | 2.06 | 90 | 0.415 | 2.81 | 0.24 |
+| [Baritone saxophone](../../crates/kudelma-lab/scenes/baritone-sax.scene) | C2 to A4 | 2.62 | 75 | 0.463 | 4.63 | 0.54 |
 | [Duduk](../../crates/kudelma-lab/scenes/duduk.scene) | F sharp 3 to A4, tested through B4 | 1.69 | 80 | 0.467 | 1.92 | 0.17 |
 
 Sweep each control in eleven positions. Move each continuous control for a minute at half a cycle per second, using Follow for phase and Endless for the rest. The return to normal settings brought each pitch back within 2.13 cents. Twenty seconds of random controls on each instrument gave only finite samples and none at the limit.
 
-On release, keep the gap shut if the player already closed the reed under pressure. Let the remaining vibration die away on a normal note. Using the [same two levels as on the clarinet](2026-12-28-clarinets.md#when-the-key-comes-up), the oboe took 80 to 90 ms, bassoon 120 to 130 ms and the saxophones 110 to 150 ms.
+On release, keep the gap shut if the player already closed the reed under pressure. Let the remaining vibration die away on a normal note. Using the [same two levels as on the clarinet](2026-12-28-clarinets.md#when-the-key-comes-up), the oboe took 80 to 90 ms, bassoon 120 to 130 ms and the first saxophones 110 to 150 ms. The revised baritone takes about 180 ms.
 
 In the release build at 48 kHz on the M1 Pro, one player took 0.22 to 0.25% of real time. At 64 players the oboe took 13.14%, bassoon 13.48%, soprano 14.44%, alto 15.25%, tenor 14.81%, baritone 15.40% and duduk 13.15%. One player took 192 to 280 bytes. There are no tables of recorded data.
 
 Compare with `kudelma-lab report --against` on the same machine. The 45 earlier instruments kept the same tuning, levels, onset, rate differences, random results and memory as at `b218576`. The only timing change the report flagged was the tambourine. On two more runs at low priority, 64 copies took 8.73 and 6.97% in the earlier build and 8.58 and 6.52% in this one. The increase did not repeat.
+
+## A closer look at the baritone
+
+After playing the [orchestra](2026-12-28-lips-and-bells.md#playing-together), return to the five MTG notes. The third and eighth harmonics on F2 are about equal on the recording. The sketch lost 8 dB on the eighth. It also kept nearly the same balance through the whole note. The other sizes of saxophone have different peaks, so change only the baritone.
+
+### The low F
+
+Give the bell a narrower peak at 700 Hz. A shorter closing pulse on the low middle keys puts more energy there. The eighth harmonic of F2 is near 698 Hz. The seventh of G2 falls in the same band. A short pulse also made a second bright strip between 8 and 10 kHz in the picture. Over the five notes its median share of the total power was −37 dB, against −53 dB in the recordings. Let the sound from the reed and the noise through the gap fall away together above 2.56 kHz. The share fell to −51 dB. Use 250 ms Hann windows at half overlap, from 0.60 to 2.85 seconds in the aligned clips. The recordings are compressed, so the exact level at the top is uncertain.
+
+Compare power centroids from 0.25 to 0.75 seconds into each note. Take the peak near each of the first 14 harmonics relative to the strongest peak. The mean absolute difference over the 70 pairs fell from 4.24 to 3.74 dB. On F2 the eighth came within 1 dB of the third. The second harmonic of bottom C is still about 10 dB too weak. There is also too much of the second on G2.
+
+| Note | Take, Hz | First sketch, Hz | Revised, Hz |
+|---|---:|---:|---:|
+| C2 | 493 | 593 | 501 |
+| D2 | 600 | 647 | 640 |
+| F2 | 936 | 712 | 932 |
+| G2 | 911 | 734 | 915 |
+| A2 | 728 | 662 | 674 |
+
+### Moving the balance
+
+The pressure changes the pitch, how much the low end carries, and the level of the whole note. Let the lower lip follow the pressure with a time constant of 60 ms. The difference between the two movements changes the contribution of the bell. Slow targets and a straight line between them, as on the [pan flute](2026-12-28-air-jets.md#a-closer-look-at-the-pan-flute), leave the filters and the pressure pulse running at the audio rate.
+
+Start 0.41 seconds into the sound, stop 0.19 seconds before its end or 2.84 seconds from its start, whichever comes first. Measure the whole sound as the root mean square in 160 ms Hann windows every 5 ms. The median span between the fifth and 95th percentiles grew from 1.82 to 2.74 dB, against 2.87 dB on the takes. Using 80 ms Hann windows, the first harmonic alone went from 1.88 to 1.87 dB, against 1.94 dB. This missed most of the change. To see the balance on F2, follow pitch by the change of phase of the strong third harmonic in 128 ms Hann windows 10 ms apart. From 0.65 to 2.90 seconds in the aligned clips, the correlation of the third and eighth levels went from 1.00 to 0.65, against 0.16 on the recording. They still move too closely together.
+
+Compare the attacks on the last two Fs in the [scene](../../crates/kudelma-lab/scenes/baritone-sax.scene). The tongue releases a strong note quickly. The soft attack takes longer to open up at the same velocity. At velocity 0.85 the median rise of the five tongued notes from −30 to −6 dB took 10 ms, against 40 ms on the first attempt and 10 ms in the recordings. Use 10 ms windows. The fall through the same levels took 180 ms, against 390 ms over the five full takes. Room sound and the way the player ends the note are hard to separate. Keep enough space for the next tongue stroke.
+
+Across the normal keys at both strengths and three rates, the largest pitch error was 2.62 cents, the latest onset 75 ms and the peak 0.463. The loud span was 4.63 dB and the largest band difference 0.54 dB. The minute of modulation on each continuous control ended within 1.5 cents of the held note. Random controls gave no sample at the limit or outside the finite range.
+
+The release build used 352 bytes and 0.24% of real time for one baritone at 48 kHz on the M1 Pro. Sixty-four took 13.92%. Only the baritone carries the extra filter and lip movement. The other three sizes gave the same samples in their scenes.
 
 ## Sources
 

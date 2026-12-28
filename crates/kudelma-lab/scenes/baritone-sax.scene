@@ -1,6 +1,6 @@
 # Low A on a baritone sounds as C2. Let it rise from a soft stroke.
 instrument = baritone-sax
-seconds = 14
+seconds = 18.5
 note = 0.1 1.4 65.41 0.35
 note = 1.8 1.4 65.41 1
 note = 3.5 1 98 0.86
@@ -16,3 +16,12 @@ note = 6.5 0.35 130.81 0.9
 note = 7.1 0.35 130.81 0.9
 note = 7.7 1.1 130.81 0.9
 note = 9.2 4.4 130.81 0.9
+
+# Back to a steady key. Follow the bright band on low F.
+instrument = baritone-sax
+note = 14.1 1.45 87.307 0.85
+
+# The same F and key velocity. Ease the tongue off the reed.
+instrument = baritone-sax
+technique = Soft
+note = 16.25 1.45 87.307 0.85

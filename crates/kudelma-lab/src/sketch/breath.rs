@@ -9,6 +9,48 @@ use kudelma_dsp::{noise::next_white, phase::Phasor};
 #[cfg(test)]
 mod tests;
 
+/// Number of audio samples between updates of a slow gesture.
+const STRIDE: u8 = 32;
+
+/// Rate of the player's movements in updates per second.
+pub(super) fn gesture_rate(sample_rate: f32) -> f32 {
+    sample_rate / f32::from(STRIDE)
+}
+
+/// Straight lines between slow movements. Keep the count on each
+/// player so that the buffer size never changes the timing.
+pub(super) struct Ramp<const N: usize> {
+    left: u8,
+    now: [f32; N],
+    slope: [f32; N],
+}
+
+impl<const N: usize> Ramp<N> {
+    /// Start at rest and ask for the first target on the first sample.
+    pub fn new(rest: [f32; N]) -> Self {
+        Self {
+            left: 0,
+            now: rest,
+            slope: [0.0; N],
+        }
+    }
+
+    /// Advance one sample. Ask for the next target only when it is due.
+    #[inline]
+    pub fn tick(&mut self, target: impl FnOnce() -> [f32; N]) -> [f32; N] {
+        if self.left == 0 {
+            let next = target();
+            self.slope = std::array::from_fn(|i| (next[i] - self.now[i]) / f32::from(STRIDE));
+            self.left = STRIDE;
+        }
+        self.left -= 1;
+        for (now, change) in self.now.iter_mut().zip(self.slope) {
+            *now += change;
+        }
+        self.now
+    }
+}
+
 /// What the tongue does on a new attack. A slide keeps the first attack.
 pub(super) const TECHNIQUE: Control = Control::choice(
     "technique",

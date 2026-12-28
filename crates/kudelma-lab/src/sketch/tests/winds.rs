@@ -473,3 +473,79 @@ fn the_long_fifth_valve_reaches_low_f_in_tune() {
         }
     }
 }
+
+/// Take about ten readings per vibrato cycle for ten cycles.
+/// The level can wander on a steady key without a regular pulse.
+#[test]
+fn the_pan_flute_can_add_a_regular_pulse_to_one_breath() {
+    let index = find("pan-flute").unwrap();
+    let control = catalogue()[index]
+        .controls
+        .iter()
+        .position(|c| c.id == "vibrato")
+        .unwrap();
+    let levels = |depth| {
+        let mut scene = Scene::of_one_note(index, 784.0, 2.6, 2.6);
+        scene.notes[0].velocity = 0.68;
+        scene.controls[control] = depth;
+        let sound = Player::of_scene(scene, RATE).play(2.6);
+        let (windows, _) = sound[19_200..].as_chunks::<1021>();
+        let mut levels: [f64; 100] = std::array::from_fn(|i| tone::level(f64::from(rms(&windows[i]))));
+        let mut along = 0.0;
+        let mut across = 0.0;
+        for (i, db) in levels.iter().enumerate() {
+            let (s, c) = (std::f64::consts::TAU * i as f64 / 10.0).sin_cos();
+            along += db * s;
+            across += db * c;
+        }
+        let pulse = along.hypot(across) / 50.0;
+        levels.sort_by(f64::total_cmp);
+        (levels[95] - levels[5], pulse)
+    };
+    let (wander, straight) = levels(0.0);
+    let (swing, vibrato) = levels(68.0);
+    assert!((2.0..5.0).contains(&wander), "steady range {wander} dB");
+    assert!(
+        swing > wander && straight < 0.5 && vibrato > 1.0,
+        "{swing} {straight} {vibrato}"
+    );
+}
+
+/// Near 700 Hz the bell gives the low F a strong eighth harmonic.
+/// The pressure moves it by a different amount from the third.
+#[test]
+fn the_baritone_bell_colours_a_held_low_f() {
+    check_note("baritone-sax", 87.307);
+    let mut scene = Scene::of_one_note(find("baritone-sax").unwrap(), 87.307, 2.8, 2.8);
+    scene.notes[0].velocity = 0.85;
+    let sound = Player::of_scene(scene, RATE).play(2.8);
+    let levels = tone::envelopes(&sound[24_000..], 48_000.0, 87.307, 8, 0.02);
+    let mut balance: Vec<f64> = levels.harmonics[7]
+        .iter()
+        .zip(&levels.harmonics[2])
+        .map(|(eighth, third)| eighth - third)
+        .collect();
+    balance.sort_by(f64::total_cmp);
+    let middle = balance[balance.len() / 2];
+    let span = balance[balance.len() * 9 / 10] - balance[balance.len() / 10];
+    assert!(middle.abs() < 3.0, "eighth relative to third {middle} dB");
+    assert!(span > 1.0, "change in the balance {span} dB");
+}
+
+/// A soft attack takes longer to speak than a tongue stroke at the
+/// same key velocity. The held notes reach the same level.
+#[test]
+fn the_baritone_can_ease_into_the_same_note() {
+    let levels = |technique| {
+        let scene = Scene::parse(&format!(
+            "instrument = baritone-sax\nseconds = 1\ntechnique = {technique}\nnote = 0 1 87.307 0.85"
+        ))
+        .unwrap();
+        let sound = Player::of_scene(scene, RATE).play(1.0);
+        (rms(&sound[1440..3360]), rms(&sound[14400..33600]))
+    };
+    let (stroke, held) = levels("Tongued");
+    let (soft, later) = levels("Soft");
+    assert!(stroke > 1.5 * soft);
+    assert!((held / later - 1.0).abs() < 0.01);
+}

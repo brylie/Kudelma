@@ -196,3 +196,22 @@ fn playing_gently_saves_air() {
     };
     assert!(spent(0.25) < 0.75 * spent(1.0));
 }
+
+/// Two movements travel at different speeds. Both reach the target
+/// together and take a new value only at the next update.
+#[test]
+fn the_slow_gesture_reaches_each_target_on_time() {
+    let mut ramp = Ramp::new([0.0, 1.0]);
+    let mut updates = 0;
+    for frame in 1..=64 {
+        let [a, b] = ramp.tick(|| {
+            updates += 1;
+            if updates == 1 { [1.0, -1.0] } else { [0.0, 1.0] }
+        });
+        let distance = frame.min(64 - frame) as f32 / 32.0;
+        assert_eq!(a, distance);
+        assert_eq!(b, 1.0 - 2.0 * distance);
+    }
+    assert_eq!(updates, 2);
+    assert_eq!(gesture_rate(48_000.0), 1500.0);
+}

@@ -1,6 +1,6 @@
 # A low pipe and a middle one, with steady air.
 instrument = pan-flute
-seconds = 14
+seconds = 20
 note = 0.1 1.15 349.23 1
 note = 1.5 1.15 784 1
 
@@ -25,3 +25,10 @@ breath = 75
 lfo = breath 0.54 0.21
 random = puff 2.2 0.1
 note = 9.6 4 523.25 1
+
+# The same pipe, first with steady breath, then with breath vibrato.
+instrument = pan-flute
+note = 14.3 2.3 783.99 0.68
+instrument = pan-flute
+vibrato = 68
+note = 17 2.5 783.99 0.68

@@ -1,7 +1,7 @@
 //! A single reed on a widening bore. The mouth can release the
 //! reed, draw it in towards the lip, or add a hummed note.
 
-use super::breath::{Breath, PHASE, SUPPLY, TECHNIQUE};
+use super::breath::{Breath, PHASE, Ramp, SUPPLY, TECHNIQUE, gesture_rate};
 use super::{air::Band, cone::Cone, per_sample, share};
 use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
 use kudelma_dsp::{filter::flushed, noise::next_white, oscillator::sine, phase::Phasor};
@@ -53,7 +53,12 @@ pub const BARITONE: Entry = Entry {
     id: "baritone-sax",
     name: "Baritone saxophone",
     pitches: &[65.41, 82.41, 110.0, 146.83, 196.0, 261.63, 329.63, 392.0, 440.0],
-    make: |rate| Box::new(Sax::new(rate, Size::Baritone)),
+    make: |rate| {
+        Box::new(Baritone {
+            sax: Sax::new(rate, Size::Baritone),
+            response: LowRegister::new(rate),
+        })
+    },
     ..ENTRY
 };
 
@@ -145,17 +150,21 @@ impl Colour {
                     ..Self::default()
                 }
             }
-            Size::Baritone => Self {
-                tip: 0.00057,
-                edge: 0.00032,
-                gain: 1.16 + 0.31 * upper + 0.14 * short,
-                body: 1.10,
-                bell: 0.85 + (0.61 * (1.0 - (key - 1.42).abs() * 2.2).max(0.0) + 0.12 * upper),
-                direct: 0.18,
-                air: 0.141,
-                leak: 0.019,
-                ..Self::default()
-            },
+            Size::Baritone => {
+                let low_middle = (1.0 - (key - 1.41).abs() * 2.3).max(0.0);
+                let tip = 0.000395 - 0.000282 * low_middle + 0.00017 * upper;
+                Self {
+                    tip,
+                    edge: 0.000207,
+                    gain: 1.40 + 0.31 * short + 0.067 * low_middle,
+                    body: 1.10,
+                    bell: 0.055 + 0.345 * low_middle + 0.077 * upper,
+                    direct: 0.486 + 0.412 * low_middle,
+                    air: 0.14 + 0.36 * (key - 1.0).clamp(0.0, 0.44),
+                    leak: 0.005,
+                    ..Self::default()
+                }
+            }
         };
         colour.hz = hz;
         colour.gain = colour.gain * 0.43 / (0.6 + key * 0.38);
@@ -163,6 +172,66 @@ impl Colour {
         colour.direct += 0.12 * upper;
         colour.bend = 0.031 + 0.060 * upper + 0.05 * short;
         colour
+    }
+}
+
+/// The vibrato of the jaw builds up after the attack.
+struct Jaw {
+    phase: Phasor,
+    step: f64,
+}
+
+impl Jaw {
+    /// The baritone takes slower updates and interpolates between them.
+    fn new(rate: f32) -> Self {
+        Self {
+            phase: Phasor::new(),
+            step: Phasor::step_for(5.2, rate),
+        }
+    }
+
+    /// Depth in cents. A short note ends before the jaw starts to move.
+    #[inline]
+    fn tick(&mut self, depth: f32, age: f32) -> f32 {
+        sine(self.phase.tick(self.step)) * depth * (age * 3.5 - 0.43).clamp(0.0, 1.0)
+    }
+}
+
+/// On the baritone the low notes have a strong band near 700 Hz.
+/// Its level can change independently of the fundamental.
+struct LowRegister {
+    radiation: Band,
+    cushion: f32,
+    lag: f32,
+    motion: Ramp<4>,
+}
+
+impl LowRegister {
+    /// Let the player's lower lip follow a change of pressure in 60 ms.
+    fn new(rate: f32) -> Self {
+        Self {
+            radiation: Band::new(rate, 2560.0, 0.88),
+            cushion: 0.0,
+            lag: per_sample(0.060, gesture_rate(rate)),
+            motion: Ramp::new([0.0, 1.0, 1.0, -0.09]),
+        }
+    }
+
+    /// Return pitch change, bell strength, overall level and the share
+    /// of the low end. A stronger breath raises the lowest notes.
+    /// Further up, the player relaxes the jaw and pitch falls a little.
+    #[inline]
+    fn tick(&mut self, jaw: &mut Jaw, age: f32, depth: f32, drift: f32, colour: &Colour) -> [f32; 4] {
+        self.motion.tick(|| {
+            self.cushion = flushed(self.cushion + self.lag * (drift - self.cushion));
+            let relaxation = ((colour.hz - 73.0) * 0.082).clamp(0.0, 1.0);
+            [
+                (0.0012 - 0.00305 * relaxation) * drift - 0.0005776 * jaw.tick(depth, age),
+                (1.0 + 0.84 * (self.cushion - drift) + 0.185 * drift).max(0.0),
+                1.0 + colour.air * drift,
+                -0.09 - 0.115 * colour.direct * drift,
+            ]
+        })
     }
 }
 
@@ -175,8 +244,7 @@ struct Sax {
     colour: Colour,
     body: Band,
     bell: Band,
-    jaw: Phasor,
-    jaw_step: f64,
+    jaw: Jaw,
     voice: Phasor,
     voice_step: f64,
     seed: u32,
@@ -189,11 +257,16 @@ struct Sax {
 impl Sax {
     /// The baritone spends a breath fastest. The player hums near D3.
     fn new(rate: f32, size: Size) -> Self {
-        let (resonance, quality, peak, flow) = match size {
-            Size::Soprano => (813.0, 2.4, 2280.0, 0.8),
-            Size::Alto => (425.0, 1.2, 1470.0, 1.0),
-            Size::Tenor => (457.0, 2.6, 1510.0, 1.17),
-            Size::Baritone => (266.0, 1.62, 1190.0, 1.31),
+        let (resonance, quality, peak, bell_q, flow) = match size {
+            Size::Soprano => (813.0, 2.4, 2280.0, 1.7, 0.8),
+            Size::Alto => (425.0, 1.2, 1470.0, 1.7, 1.0),
+            Size::Tenor => (457.0, 2.6, 1510.0, 1.7, 1.17),
+            Size::Baritone => (285.0, 2.3, 700.0, 5.45, 1.31),
+        };
+        let jaw_rate = if matches!(size, Size::Baritone) {
+            gesture_rate(rate)
+        } else {
+            rate
         };
         Self {
             size,
@@ -203,15 +276,14 @@ impl Sax {
                     Size::Soprano => 0.080,
                     Size::Alto => 0.095,
                     Size::Tenor => 0.072,
-                    Size::Baritone => 0.096,
+                    Size::Baritone => 0.165,
                 },
             ),
             cone: Cone::new(rate),
             colour: Colour::default(),
             body: Band::new(rate, resonance, quality),
-            bell: Band::new(rate, peak, 1.7),
-            jaw: Phasor::new(),
-            jaw_step: Phasor::step_for(5.2, rate),
+            bell: Band::new(rate, peak, bell_q),
+            jaw: Jaw::new(jaw_rate),
             voice: Phasor::new(),
             voice_step: Phasor::step_for(143.0, rate),
             seed: 77_145,
@@ -221,11 +293,11 @@ impl Sax {
             level: 0.0,
         }
     }
-}
 
-impl Instrument for Sax {
-    #[inline]
-    fn tick(&mut self, play: &Play<'_>) -> f32 {
+    /// The baritone adds a slow response to pressure and rounds the
+    /// upper end of the pulse. Only its players carry those filters.
+    #[inline(always)]
+    fn play(&mut self, play: &Play<'_>, mut response: Option<&mut LowRegister>) -> f32 {
         let [
             breath,
             opening,
@@ -262,8 +334,14 @@ impl Instrument for Sax {
         let loud = ((pressure - 0.41) * 7.0).clamp(0.0, 1.0);
         // A shorter air column allows a deeper fall. Small vibrato
         // excursions use the slope of 2^(cents/1200) at zero.
-        let jaw = sine(self.jaw.tick(self.jaw_step)) * vibrato * (self.breath.age() * 3.5 - 0.43).clamp(0.0, 1.0);
-        let pitch = hz * (1.0 - share(lip) * c.bend - 0.0005776 * jaw + 0.0014 * drift);
+        let (pitch, flare, level, focus) = if let Some(low) = &mut response {
+            let [bend, flare, level, focus] = low.tick(&mut self.jaw, self.breath.age(), vibrato, drift, &c);
+            (hz * (1.0 - share(lip) * c.bend + bend), flare, level, focus)
+        } else {
+            let jaw = self.jaw.tick(vibrato, self.breath.age());
+            let pitch = hz * (1.0 - share(lip) * c.bend - 0.0005776 * jaw + 0.0014 * drift);
+            (pitch, 1.0, 1.0 + c.air * drift, 0.0)
+        };
         let tip = c.tip * (1.0 + 0.12 * opening + 0.18 * sub - 0.21 * c.dip * (loud - 0.03));
         let edge = c.edge * (1.0 - 0.58 * loud + 0.61 * sub - 0.25 * opening);
         let wave = self.cone.speak(
@@ -287,14 +365,49 @@ impl Instrument for Sax {
         // Mixing the same noise straight through made it brighter.
         let wind = hiss * (c.leak + 0.045 * sub);
         let sound = reed + 1.23 * wind;
-        let body = self.body.tick(sound);
-        let bell = self.bell.tick(reed + 1.82 * wind);
+        let body = self.body.with_base(sound, focus);
+        let bell = self.bell.tick(reed + 1.82 * wind) * flare;
+        // A firm tongue stroke can start even a long tube quickly.
+        // Leave the slow rise for the soft technique and at low velocity.
+        let rise = if response.is_some() && play.gate && !self.breath.easing_in() {
+            (self.rise * (1.0 + 2.0 * play.velocity.powi(2))).min(1.0)
+        } else {
+            self.rise
+        };
+        let direct = if let Some(low) = response {
+            low.radiation.below(reed + hiss * 0.045)
+        } else {
+            reed
+        };
         let mix = c.body * body
             + (c.bell + c.dip * 0.16 * loud) * bell * (0.6 + 0.73 * loud) * (1.0 - 0.84 * sub)
-            + c.direct * reed;
-        self.level = flushed(self.level + self.rise * ((pressure * 3.0).min(1.0) - self.level));
-        mix * c.gain * self.level * (1.0 + c.air * drift) * (1.0 - 0.62 * sub)
+            + c.direct * direct;
+        self.level = flushed(self.level + rise * ((pressure * 3.0).min(1.0) - self.level));
+        mix * c.gain * self.level * level * (1.0 - 0.62 * sub)
     }
+}
+
+impl Instrument for Sax {
+    fn tick(&mut self, play: &Play<'_>) -> f32 {
+        self.play(play, None)
+    }
+
+    fn bytes(&self) -> usize {
+        size_of::<Self>()
+    }
+}
+
+/// The long instrument needs a response of its own on the lowest notes.
+struct Baritone {
+    sax: Sax,
+    response: LowRegister,
+}
+
+impl Instrument for Baritone {
+    fn tick(&mut self, play: &Play<'_>) -> f32 {
+        self.sax.play(play, Some(&mut self.response))
+    }
+
     fn bytes(&self) -> usize {
         size_of::<Self>()
     }

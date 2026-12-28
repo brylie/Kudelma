@@ -141,14 +141,16 @@ The first score had many small gaps. They made the player reserve a second voice
 
 | Scene | Peak | Median time, % | 95th percentile of short intervals, % |
 |---|---:|---:|---:|
-| Wind quintet | 0.390 | 3.68 | 5.48 |
-| Brass quintet | 0.464 | 4.09 | 6.48 |
-| Orchestra | 0.445 | 10.40 | 15.20 |
-| Orchestra in turns | 0.369 | 11.75 | 16.00 |
+| Wind quintet | 0.390 | 3.48 | 5.18 |
+| Brass quintet | 0.464 | 4.06 | 5.91 |
+| Orchestra | 0.436 | 9.61 | 12.82 |
+| Orchestra in turns | 0.361 | 11.60 | 17.46 |
 
-Time five complete plays of each scene on the M1 Pro. Count only the calls to the lab player, in buffers of 128 samples at 48 kHz. Express wall time as a percentage of the time the sound takes to play. For the last column group the buffers into 200 ms intervals. Other work can interrupt the player. The longest interval took 27% in the first orchestra. During a full test run the median cost of that scene rose to 27%. The [engine budget](../product/non-functional-requirements.md) applies to a compiled patch. These are measurements of the lab player. The module versions still need that separate check.
+Time five complete plays of each scene on the M1 Pro. Count only the calls to the lab player, in buffers of 128 samples at 48 kHz. Express wall time as a percentage of the time the sound takes to play. For the last column group the buffers into 200 ms intervals. Other work can interrupt the player. The longest intervals took 20% in the first orchestra and 41% in the second. During a full test run the median cost of that scene rose to 27%. The [engine budget](../product/non-functional-requirements.md) applies to a compiled patch. These are measurements of the lab player. The module versions still need that separate check.
 
-Play each scene in buffers of 128 samples, then one sample at a time. Both runs gave exactly the same samples as the sum of the parts in file order. No sample reached the limit. The pictures and solo parts point to one player in particular. There is too little movement in the level of the pan flute. Compare the first two pipe entries with the ocarina and the recorder.
+Play each scene in buffers of 128 samples, then one sample at a time. Both runs gave exactly the same samples as the sum of the parts in file order. No sample reached the limit. The first run pointed to two changes. Beside the recorder and the ocarina, the [pan flute](2026-12-28-air-jets.md#a-closer-look-at-the-pan-flute) held its level too evenly. The [baritone saxophone](2026-12-28-cones-and-reeds.md#a-closer-look-at-the-baritone) lacked a bright band on low F. The table gives the repeat run with the new sounds. All 25 parts still sound together in the chord. The softest, piccolo, is at −36.9 dB in that interval.
+
+Run `kudelma-lab report --against` on the same machine after both changes. The other 53 instruments kept their tuning, levels, onset, rate differences, random results and memory from `814add1`. The 37 unchanged instruments from `main` did too. Two timing increases did not repeat. Over five more runs for 64 tambourines the median went from 8.73% to 7.20%. Two more runs for 64 copies of the erhu took 13.94 and 13.95%, against 13.94 and 13.97% on `main`.
 
 ## Sources
 
