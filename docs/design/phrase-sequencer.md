@@ -237,7 +237,7 @@ Two Phrase Sequencers can play the same voices through a [Note Join](note-join.m
 - [x] The Length on the tile is that of the edited phrase, in the same place for all eight (test).
 - [x] A request by hand is said once. One by a cable, and a change, are silent (test).
 - [x] The letters are a toolbar with a button for each part, and each letter says its length, and whether it plays, is next, or is edited (test).
-- [ ] By hand: press letters and "+" while a phrase plays, on the tile and in the editor.
+- [ ] By hand: press letters while a phrase plays, on the tile and in the editor, and "+" on the tile.
 
 ## Out of scope
 

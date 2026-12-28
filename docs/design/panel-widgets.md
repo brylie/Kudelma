@@ -367,7 +367,7 @@ Eight squares for the eight cases of an elementary rule. Each case is three cell
 
 ### Letters
 
-**Status:** Agreed for the [Phrase Sequencer](phrase-sequencer.md#the-tile), where the actions of each button are written. The module designer agreed the look on 2026-12-27.
+**Status:** Agreed for the [Phrase Sequencer](phrase-sequencer.md#the-tile), where the actions of each button are written.
 
 A row of buttons for up to eight phrases that take turns: previous, next, a letter for each phrase from A, and "+". Words at the right say what comes next.
 
