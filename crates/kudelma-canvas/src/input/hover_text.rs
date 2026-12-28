@@ -148,6 +148,9 @@ impl CanvasModel<'_> {
             if state.focus.on_add_step() {
                 return Some(HoverTarget::AddStep(module, widget));
             }
+            if self.is_scene_list(module, widget) {
+                return None;
+            }
             // On rule squares, the focused square's text shows.
             if self.is_cases(module, widget) {
                 let place = usize::from(self.roving_key(state, module, widget));
@@ -204,6 +207,10 @@ impl CanvasModel<'_> {
                 let cell = self.crossing_under(module, widget, state.cursor?)?;
                 let (row, column) = view.place(cell);
                 Some(HoverTarget::Cell(module, widget, row, column))
+            }
+            Some(Hit::Widget { module, widget }) if self.is_scene_list(module, widget) => {
+                let (lane, step) = self.scene_hover_cell(module, widget, state.cursor?)?;
+                Some(HoverTarget::Cell(module, widget, lane, step))
             }
             Some(Hit::Widget { module, widget }) if self.is_cases(module, widget) => {
                 let place = self.case_under(module, widget, state.cursor?)?;
@@ -656,6 +663,9 @@ impl CanvasModel<'_> {
                 let (title, hover, value, place) = self.crossing_hover(id, widget, row, column)?;
                 Some((title.into(), hover, value, place))
             }
+            HoverTarget::Cell(id, widget, lane, step) if self.is_scene_list(id, widget) => {
+                self.scene_hover(id, widget, (lane, step))
+            }
             HoverTarget::Cell(id, widget, _, place) if self.is_cases(id, widget) => self.case_hover(id, widget, place),
             HoverTarget::Cell(id, widget, _, number) if self.letters_of(id, widget).is_some() => {
                 self.letter_hover((id, widget), number)
@@ -690,6 +700,15 @@ impl CanvasModel<'_> {
             HoverTarget::AddStep(id, widget) => Some((crate::hover::ADD_STEP, self.add_step_at(id, widget)?)),
             _ => None,
         }
+    }
+
+    /// The transport signal that a port with a clock mark follows, for its
+    /// hover text (panels.md, Clock mark on transport inputs).
+    pub(super) fn followed_signal(&self, target: HoverTarget) -> Option<crate::scene::TransportSignal> {
+        let HoverTarget::Port(port) = target else {
+            return None;
+        };
+        self.scene.port(port)?.follows_transport
     }
 
     /// What the patch map says of module `id`: its name alone, so the grip's

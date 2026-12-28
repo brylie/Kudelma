@@ -57,6 +57,7 @@ fn widget_key(
     let keys = described.is_some_and(|w| matches!(w.kind, kudelma_core::WidgetKind::Keys { .. }));
     let cases = described.is_some_and(|w| w.kind == kudelma_core::WidgetKind::Cases);
     let letters = described.is_some_and(|w| w.kind == kudelma_core::WidgetKind::Letters);
+    let scenes = described.is_some_and(|w| w.kind == kudelma_core::WidgetKind::Scenes);
     let show = described.is_some_and(|w| w.shows_grid().is_some());
     let chord = described.and_then(|w| w.picks_chord());
     if let Some((_, field)) = chord {
@@ -77,6 +78,8 @@ fn widget_key(
         tree::WidgetKey::Cases
     } else if letters {
         tree::WidgetKey::Letters
+    } else if scenes {
+        tree::WidgetKey::Scenes
     } else if show {
         tree::WidgetKey::Show
     } else if !control {
@@ -621,6 +624,9 @@ impl crate::App {
                     view.hover.title.clone()
                 }
                 _ if matches!(view.kind, kudelma_canvas::WidgetViewKind::Crossings(_)) => CROSSINGS.to_string(),
+                _ if matches!(view.kind, kudelma_canvas::WidgetViewKind::Scenes) => {
+                    node.map_or("Scene", |node| node.descriptor.name).to_string()
+                }
                 Some((spec, _)) if node.is_some() && uncaptioned => spec.label.to_string(),
                 Some((spec, _)) if node.is_some() => whole_name(name, spec.label),
                 // A scope of the module's state is bound to nothing that
@@ -663,6 +669,7 @@ impl crate::App {
                         let level = of(kudelma_canvas::ControlPart::Level(0)).map(|(spec, _)| spec);
                         tree::CrossingsDetail { cells, level }
                     }),
+                    scenes: value.and_then(|value| value.scenes.clone()),
                 },
             );
         }

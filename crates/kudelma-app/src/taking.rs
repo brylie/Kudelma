@@ -160,7 +160,15 @@ impl App {
             if let Some(draw) = crate::faces::state_space_at(node.descriptor, widget)
                 && let Some((_, trace)) = traces.iter_mut().find(|(probe, _)| Some(*probe) == *showing)
             {
-                crate::faces::state_space::place_live(&draw, &node.params, trace);
+                let marks = crate::faces::state_space::place_live(&draw, &node.params, trace);
+                // A slot's tile draws its part's panel under its own ID.
+                let drawn = surface::drawn_tile(&self.session.hierarchy, module);
+                for tile in BTreeSet::from([module, drawn])
+                    .into_iter()
+                    .filter(|_| draw.time.is_some())
+                {
+                    self.session.values.set_time_marks(tile, widget, &marks);
+                }
             }
         }
         // The faces whose own path moved, for their words.

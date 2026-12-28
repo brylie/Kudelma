@@ -799,6 +799,13 @@ impl CanvasModel<'_> {
         self.face_marks(state, &mut overlay);
         self.corner_marks(state, &mut overlay);
         if let Some((module, widget)) = self.ringed_control(state)
+            && self.is_scene_list(module, widget)
+        {
+            // One ring, on the part that has the keys.
+            overlay
+                .shapes
+                .extend(self.scene_list_focus(state, (module, widget), px));
+        } else if let Some((module, widget)) = self.ringed_control(state)
             && let Some(m) = self.scene.module(module)
             && let (Some(rect), Some(view)) = (m.widget_bounds(widget), m.panel.widgets.get(widget))
         {
@@ -822,26 +829,7 @@ impl CanvasModel<'_> {
             overlay
                 .shapes
                 .push(marks::ring(ring, radius, p.chrome.focus.width * px, p.roles.focus));
-            // Inside a range, the picked part is filled in the focus blue
-            // and ringed in the text colour, the ring twice as wide while it
-            // is grabbed (visual-system.md, Marks on controls, the picked
-            // part's row).
-            if let (WidgetViewKind::Range { .. }, Some(inside)) = (&view.kind, state.focus.range_part()) {
-                let at = |part| self.part_position(m.id, widget, part);
-                let ends = [at(ControlPart::Main), at(ControlPart::Second)];
-                let part = range_part(&view.kind, rect, inside.part, ends, self.style);
-                let width = p.canvas.part_focus_ring_width * px * if inside.grab.is_some() { 2.0 } else { 1.0 };
-                let radius = part.width.min(part.height) * 0.5;
-                overlay
-                    .shapes
-                    .push(Shape::new(part, radius, p.canvas.part_focus, Color::TRANSPARENT, 0.0));
-                overlay.shapes.push(marks::ring(
-                    part.expand(width),
-                    radius + width,
-                    width,
-                    p.canvas.part_focus_ring,
-                ));
-            }
+            self.range_part_marks(state, (module, widget), rect, px, &mut overlay);
             overlay.shapes.extend(self.case_ring(state, (module, widget), rect, px));
             overlay.shapes.extend(self.letter_ring(state, (module, widget), px));
             // The focused key: a ring inset inside it, against its fill,
@@ -1205,6 +1193,44 @@ impl CanvasModel<'_> {
             p.canvas.row_hover.radius,
             width.min(outline.height * 0.5),
             p.surfaces.control_edge,
+        ));
+    }
+}
+
+impl CanvasModel<'_> {
+    /// Inside a range, the picked part is filled in the focus blue and ringed
+    /// in the text colour, the ring twice as wide while it is grabbed
+    /// (visual-system.md, Marks on controls, the picked part's row).
+    fn range_part_marks(
+        &self,
+        state: &CanvasInput,
+        (module, widget): (u32, usize),
+        rect: Rect,
+        px: f32,
+        overlay: &mut Overlay,
+    ) {
+        let kind = self
+            .scene
+            .module(module)
+            .and_then(|m| m.panel.widgets.get(widget))
+            .map(|w| &w.kind);
+        let (Some(kind @ WidgetViewKind::Range { .. }), Some(inside)) = (kind, state.focus.range_part()) else {
+            return;
+        };
+        let canvas = &self.style.canvas;
+        let at = |part| self.part_position(module, widget, part);
+        let ends = [at(ControlPart::Main), at(ControlPart::Second)];
+        let part = range_part(kind, rect, inside.part, ends, self.style);
+        let width = canvas.part_focus_ring_width * px * if inside.grab.is_some() { 2.0 } else { 1.0 };
+        let radius = part.width.min(part.height) * 0.5;
+        overlay
+            .shapes
+            .push(Shape::new(part, radius, canvas.part_focus, Color::TRANSPARENT, 0.0));
+        overlay.shapes.push(marks::ring(
+            part.expand(width),
+            radius + width,
+            width,
+            canvas.part_focus_ring,
         ));
     }
 }

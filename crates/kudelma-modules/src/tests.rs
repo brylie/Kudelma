@@ -285,6 +285,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "fall",
     "fire",
     "form",
+    "from",
     "full",
     "g",
     "gain",

@@ -1101,6 +1101,10 @@ pub struct ContourDraw {
     pub contour: fn(&[f32]) -> Contour,
     /// The stage each handle stands on, one per handle, in handle order.
     pub parts: &'static [ContourPart],
+    /// The parameters the spoken line says that no handle stands for, in
+    /// order, each while the panel shows it: a shape with no handles still
+    /// says its times (module-faces.md, A rise and a fall).
+    pub says: &'static [&'static str],
     /// The display value of where voice 1 is: the stage's number plus how
     /// far through it, 0 at idle ([`ContourPart`]).
     pub place: &'static str,
@@ -1114,6 +1118,12 @@ pub struct ContourDraw {
     /// still expose it, where it draws as a light (module-faces.md, The
     /// contour form, The level).
     pub level: Option<&'static str>,
+    /// The voice value of the level each voice plays, for a module whose dot
+    /// can stand off the shape: a rise can start at another level than the
+    /// shape does, and each voice can fall to a level of its own. Without
+    /// one, a dot stands where `place` is on the shape (module-faces.md, A
+    /// rise and a fall).
+    pub height: Option<&'static str>,
     /// The level display of where the shape starts and ends, for a module
     /// that falls to an input and not to 0: the face lays the shape between
     /// that level and 1 (module-faces.md, A rise and a fall).

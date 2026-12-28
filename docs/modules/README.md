@@ -192,6 +192,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Macro](core.control.macro.md) | `core.control.macro` | One knob whose value is a signal. Assign it to many parameters, so one knob shapes a whole sound. |
 | [Note Monitor](core.display.note-monitor.md) | `core.display.note-monitor` | Shows the last note and the last controller the MIDI input sent, to check a setup. |
 | [Number Display](core.display.number.md) | `core.display.number` | A readout that shows its input as a number: a value, a pitch as a note or in Hz, or a level in dB. Passes the input through unchanged. |
+| [Scene](core.control.scene.md) | `core.control.scene` | Stores the values of chosen controls, and goes from one set of values to another, at once or over some bars. |
 | [Scope](core.display.scope.md) | `core.display.scope` | Shows its input over time. Passes the input through unchanged. |
 | [Spectrum](core.display.spectrum.md) | `core.display.spectrum` | Shows the frequency content of its input. Passes the input through unchanged. |
 | [Sub-patch Input](core.struct.input.md) | `core.struct.input` | An input port of a sub-patch. Inside a sub-patch, cables into the port continue from here; at the top level it outputs silence. |

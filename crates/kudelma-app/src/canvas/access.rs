@@ -301,6 +301,14 @@ fn panel_nodes(
             );
             continue;
         }
+        if scenes::add(
+            nodes,
+            (widget_id, detail, widget.bounds),
+            (control, menu, typed),
+            window,
+        ) {
+            continue;
+        }
         if crossings::add(
             nodes,
             (widget_id, detail, widget.bounds),
@@ -663,7 +671,10 @@ pub(crate) fn control_role(kind: &WidgetViewKind) -> Role {
         // change (panel-widgets.md, Two-way box).
         WidgetViewKind::TwoWay { .. } => Role::Button,
         // A crossing grid groups its rows (panel-widgets.md, Crossing grid).
-        WidgetViewKind::XyPad { .. } | WidgetViewKind::Range { .. } | WidgetViewKind::Crossings(_) => Role::Group,
+        WidgetViewKind::XyPad { .. }
+        | WidgetViewKind::Range { .. }
+        | WidgetViewKind::Crossings(_)
+        | WidgetViewKind::Scenes => Role::Group,
         WidgetViewKind::Keys | WidgetViewKind::Cases | WidgetViewKind::Letters(_) => Role::Toolbar,
         _ => Role::Image,
     }
@@ -741,6 +752,7 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
         }
         WidgetViewKind::Cases => return cases::toolbar(widget, detail),
         WidgetViewKind::Letters(_) => return letters::toolbar(detail),
+        WidgetViewKind::Scenes => return scenes::group(detail),
         // A toolbar of toggle buttons, one per key, inside; it says how
         // many keys are held (panel-widgets.md, Keys).
         WidgetViewKind::Keys => {
@@ -1516,6 +1528,7 @@ mod letters;
 mod level;
 mod meter;
 mod readout;
+mod scenes;
 mod select;
 
 #[cfg(test)]

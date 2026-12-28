@@ -103,6 +103,8 @@ crate::group! {
         controls: (Controls),
         /// The clock mark on an input that follows the transport.
         clock_mark: (ClockMark),
+        /// The parts of a Scene list.
+        scene_list: (SceneListStyle),
         /// The zoom edges of what a tile draws, as sizes on screen.
         detail: (Detail),
         /// How a tile is drawn far out.
@@ -822,6 +824,54 @@ crate::group! {
         /// How far an input's label moves along its row to make room for
         /// the mark.
         space: Spacing,
+    }
+}
+
+crate::group! {
+    /// A Scene list (panel-widgets.md, Scene list): the lines of the controls,
+    /// the letters of the scenes under them, and the words under those.
+    pub struct SceneListStyle {
+        /// How high the letters, the words, and the room over them are.
+        rows_height: Size,
+        /// How high the row of words is.
+        words_height: Size,
+        /// How high the line of one control is.
+        line_height: Size,
+        /// How far a line's name and value stand in from the well's sides, and
+        /// its value from its track.
+        pad: Spacing,
+        /// The room of a control's name.
+        name_width: Size,
+        /// The room of a control's value.
+        value_width: Size,
+        /// A letter's width and height.
+        letter: [Size; 2],
+        /// The room between two letters.
+        letter_gap: Spacing,
+        /// The width of Store.
+        store_width: Size,
+        /// How thick a control's track is.
+        track: Stroke,
+        /// The mark of a scene on a track: its width and its height.
+        mark: [Size; 2],
+        /// The room between a mark and its letter.
+        mark_gap: Spacing,
+        /// How far a mark's letter stands over the mark's top, so it does not
+        /// touch the track.
+        mark_rise: Spacing,
+        /// The width of the bar that says how much of the list shows.
+        thumb: Size,
+        /// Across the dot that says where a control is.
+        dot: Size,
+        /// The length of the strokes of "+".
+        plus: Size,
+        /// The width of the dashed ring round the scene that comes, and of
+        /// the strokes of "+".
+        ring: Stroke,
+        /// The room between a letter and that ring.
+        ring_gap: Spacing,
+        /// Across the dot on a letter that says "changed".
+        changed_dot: Size,
     }
 }
 

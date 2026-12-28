@@ -239,6 +239,9 @@ impl App {
         if let Some(items) = self.crossing_menu_items(module, widget, (lane, step)) {
             return items;
         }
+        if let Some(items) = self.scene_menu_items(module, widget, (lane, step)) {
+            return items;
+        }
         if let Some(item) = self.remove_step_item(module, widget, step) {
             return vec![item];
         }
@@ -351,6 +354,10 @@ impl App {
                     }
                 })
                 .collect();
+            // Then the Scenes on the level (scene.md, Choosing the controls).
+            if let Some(widget) = widget {
+                items.extend(self.scene_control_items(module, widget));
+            }
             // On a cell of a step grid or a crossing grid, the cell's own
             // items come first.
             if let Some((cell, widget)) = self.overlays.tile_menu_cell().zip(widget) {

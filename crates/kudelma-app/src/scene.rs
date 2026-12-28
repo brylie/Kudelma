@@ -340,6 +340,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 WidgetKind::ChordField { field } => crate::chord_lists::list_view(field),
                 WidgetKind::Keys { .. } => WidgetViewKind::Keys,
                 WidgetKind::Letters => letters::view(d, values),
+                WidgetKind::Scenes => WidgetViewKind::Scenes,
                 kind if w.is_control() => {
                     let spec = d.param_index(w.bind()).and_then(|index| d.control_spec(index, values));
                     crate::surface::view_kind(kind, d.id, spec.as_ref())
@@ -373,14 +374,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
             } else {
                 kind
             };
-            let (label, hover) = if matches!(w.kind, WidgetKind::Keys { .. } | WidgetKind::Crossings { .. }) {
-                // No caption and no hover text of the whole: the name on the
-                // C key says where the keys are, and a crossing grid's
-                // headings and cells name its parts (panel-widgets.md).
-                ("", HoverText::default())
-            } else if matches!(w.kind, WidgetKind::Cases | WidgetKind::Letters) {
-                // No caption: the number for the same parameter has it. Each
-                // square says its own case, and each letter its own phrase.
+            let (label, hover) = if w.kind.names_its_parts() {
                 ("", HoverText::default())
             } else if w.is_control() {
                 let param = d.params.iter().find(|p| p.name == w.bind());

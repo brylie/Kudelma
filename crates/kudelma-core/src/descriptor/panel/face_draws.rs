@@ -434,6 +434,18 @@ impl ModuleDescriptor {
                 "a contour face stands for `{level}`, which must be a level display"
             ));
         }
+        let each_voice = |name: &str| {
+            let index = self.display_index(name);
+            index.is_some_and(|i| self.displays[i].kind == DisplayKind::Voices)
+        };
+        if let Some(height) = draw.height
+            && !(draw.target.is_some() && face.reads.contains(&height) && each_voice(draw.place) && each_voice(height))
+        {
+            return Err(format!(
+                "a contour face that falls to an input takes each dot's height from `{height}`, \
+                 which must be a voice value it reads beside its place"
+            ));
+        }
         if let Some(target) = draw.target
             && (!face.reads.contains(&target)
                 || self
@@ -443,6 +455,9 @@ impl ModuleDescriptor {
             return Err(format!(
                 "a contour face falls to `{target}`, which must be a level display it reads"
             ));
+        }
+        if let Some(name) = draw.says.iter().find(|name| self.param_index(name).is_none()) {
+            return Err(format!("a contour face says `{name}`: no such parameter"));
         }
         if draw.parts.len() != face.handles.len() {
             return Err("a contour face names one stage for each handle".to_string());

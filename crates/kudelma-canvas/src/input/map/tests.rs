@@ -566,14 +566,87 @@ fn a_drag_along_one_axis_keeps_the_other() {
         (on.world(on.point(from)).x - from.x).abs() > 100.0,
         "the column holds many places"
     );
-    let down = on.moved(from, Vector::new(0.0, 5.0));
-    assert_eq!(down.x, from.x);
-    assert!(down.y > from.y);
-    let aside = Vector::new(30.0, 0.0);
-    let across = on.moved(from, aside);
-    assert_eq!(across.y, from.y);
-    let went = on.point(across) - on.point(from);
-    assert!((went - aside).x.abs() < 0.1, "it follows the pointer");
+    let on_map = on.point(from);
+    let down = on.travel(on_map, Vector::new(0.0, 5.0));
+    assert_eq!(down.x, 0.0);
+    assert!(down.y > 0.0);
+    let across = on.travel(on_map, Vector::new(30.0, 0.0));
+    assert_eq!(across.y, 0.0);
+    assert!(across.x > 0.0);
+}
+
+/// The view rectangle stays under a pointer that took it away from its
+/// middle, also where the map's scale changes on the way (rule 43).
+#[test]
+fn a_view_taken_off_its_middle_stays_under_the_pointer() {
+    // Close together, then far apart, so the slope changes on the way.
+    let places: Vec<(f32, f32)> = [0.0, 200.0, 400.0, 600.0, 3000.0, 6000.0, 9000.0]
+        .iter()
+        .map(|&at| (at, at * 0.6))
+        .collect();
+    let shown = Shown::new(tiles(&places));
+    for share in [0.1, 0.5, 0.9] {
+        let mut state = CanvasInput::default();
+        let on = shown.on(&state);
+        let view = |state: &CanvasInput| on.rect(state.camera.visible(BOUNDS.size()));
+        let first = view(&state);
+        let from = first.position() + Vector::new(first.width * share, first.height * share);
+        assert!(on.area.contains(from), "a press on the map");
+        shown.send(&mut state, PointerEvent::Pressed(PointerButton::Left), from);
+        let mut widths = Vec::new();
+        for step in 1..=10 {
+            let at = from + Vector::new(step as f32 * 10.0, step as f32 * 7.0);
+            shown.send(&mut state, PointerEvent::Moved, at);
+            let now = view(&state);
+            assert!(now.expand(0.05).contains(at), "{share}: {now:?} and {at:?}");
+            widths.push(now.width);
+        }
+        assert!(
+            widths.iter().any(|width| (width - first.width).abs() > 5.0),
+            "{share}: the slope changes: {widths:?}"
+        );
+    }
+}
+
+/// At the map's edge the large tile is whole, covers the module's own small
+/// tile, and stands in from it by no more than the spec says (rule 46).
+#[test]
+fn a_large_tile_at_the_edge_is_whole() {
+    for count in [2, 9, 14] {
+        let shown = Shown::new(row(count));
+        let on = shown.on(&CanvasInput::default());
+        for module in shown.scene.modules() {
+            let small = on.mark(module);
+            let large = on.pointed(small.center());
+            assert_eq!(on.area.union(large), on.area, "{count}: on the map");
+            assert_eq!(large.union(small), large, "{count}: over its own tile");
+            let shift = large.center() - small.center();
+            assert!(shift.x.abs().max(shift.y.abs()) <= 2.75, "{count}: {shift:?}");
+        }
+    }
+}
+
+/// An empty slot has no icon, and still stands large under the pointer, where
+/// a press is on it (rule 46).
+#[test]
+fn an_empty_slot_stands_large_too() {
+    use kudelma_ui::paint::testing::Painted;
+    let mut shown = joined();
+    shown.graph.icons.remove(&2);
+    let mut state = CanvasInput::default();
+    let on = shown.on(&state);
+    let large = on.pointed(on.mark(&shown.scene.modules()[1]).center());
+    let ground = kudelma_style::DARK.canvas.map.point_ground;
+    let count = |state: &CanvasInput| {
+        let painted = shown.paint(state);
+        let tile = |piece: &&Painted| matches!(piece, Painted::Quad(quad) if quad.rect == large && quad.fill == ground);
+        let icon = |piece: &&Painted| matches!(piece, Painted::Icon(_));
+        (painted.iter().filter(tile).count(), painted.iter().filter(icon).count())
+    };
+    assert_eq!(count(&state), (0, 4));
+    shown.send(&mut state, PointerEvent::Moved, large.center());
+    assert_eq!(state.map_hover, Some(2));
+    assert_eq!(count(&state), (1, 4), "a tile, and no icon on it");
 }
 
 /// A selected module keeps its white edge while the pointer makes its tile

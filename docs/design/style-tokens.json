@@ -3761,6 +3761,227 @@
         }
       }
     },
+    "scene_list": {
+      "$description": "The parts of a Scene list.",
+      "rows_height": {
+        "$type": "dimension",
+        "$value": { "value": 76, "unit": "px" },
+        "$description": "How high the letters, the words, and the room over them are.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "words_height": {
+        "$type": "dimension",
+        "$value": { "value": 36, "unit": "px" },
+        "$description": "How high the row of words is.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "line_height": {
+        "$type": "dimension",
+        "$value": { "value": 28, "unit": "px" },
+        "$description": "How high the line of one control is.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "pad": {
+        "$type": "dimension",
+        "$value": { "value": 10, "unit": "px" },
+        "$description": "How far a line's name and value stand in from the well's sides, and its value from its track.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "name_width": {
+        "$type": "dimension",
+        "$value": { "value": 164, "unit": "px" },
+        "$description": "The room of a control's name.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "value_width": {
+        "$type": "dimension",
+        "$value": { "value": 72, "unit": "px" },
+        "$description": "The room of a control's value.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "letter": {
+        "$description": "A letter's width and height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 32, "unit": "px" },
+          "$description": "A letter's width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 28, "unit": "px" },
+          "$description": "A letter's width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "letter_gap": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The room between two letters.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "store_width": {
+        "$type": "dimension",
+        "$value": { "value": 60, "unit": "px" },
+        "$description": "The width of Store.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "track": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "How thick a control's track is.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "mark": {
+        "$description": "The mark of a scene on a track: its width and its height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 2, "unit": "px" },
+          "$description": "The mark of a scene on a track: its width and its height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 12, "unit": "px" },
+          "$description": "The mark of a scene on a track: its width and its height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "mark_gap": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The room between a mark and its letter.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "mark_rise": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "How far a mark's letter stands over the mark's top, so it does not touch the track.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "thumb": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The width of the bar that says how much of the list shows.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "dot": {
+        "$type": "dimension",
+        "$value": { "value": 10, "unit": "px" },
+        "$description": "Across the dot that says where a control is.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "plus": {
+        "$type": "dimension",
+        "$value": { "value": 10, "unit": "px" },
+        "$description": "The length of the strokes of \"+\".",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "ring": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The width of the dashed ring round the scene that comes, and of the strokes of \"+\".",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "ring_gap": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The room between a letter and that ring.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "changed_dot": {
+        "$type": "dimension",
+        "$value": { "value": 10, "unit": "px" },
+        "$description": "Across the dot on a letter that says \"changed\".",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      }
+    },
     "detail": {
       "$description": "The zoom edges of what a tile draws, as sizes on screen.",
       "opening": {

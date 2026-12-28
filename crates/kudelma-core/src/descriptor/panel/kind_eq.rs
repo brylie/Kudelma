@@ -100,7 +100,7 @@ impl PartialEq for WidgetKind {
             (Self::Grid { spec: a }, Self::Grid { spec: b }) => a == b,
             (Self::Crossings { spec: a }, Self::Crossings { spec: b }) => a == b,
             (Self::Curve { spec: a }, Self::Curve { spec: b }) => a == b,
-            (Self::GridShow, Self::GridShow) => true,
+            (Self::GridShow, Self::GridShow) | (Self::Scenes, Self::Scenes) => true,
             (Self::Keys { octave: a }, Self::Keys { octave: b }) => a == b,
             (Self::ChordField { field: a }, Self::ChordField { field: b }) => a == b,
             // Every kind is named here, not matched by `_`, so a new kind
@@ -131,6 +131,7 @@ impl PartialEq for WidgetKind {
                 | Self::Letters
                 | Self::Grid { .. }
                 | Self::Crossings { .. }
+                | Self::Scenes
                 | Self::Curve { .. }
                 | Self::GridShow
                 | Self::ChordField { .. },

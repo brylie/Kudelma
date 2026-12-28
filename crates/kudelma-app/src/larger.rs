@@ -619,6 +619,7 @@ impl App {
             | CanvasEvent::CurveFocused(_)
             | CanvasEvent::GridScrolled { .. }
             | CanvasEvent::GridLetGo
+            | CanvasEvent::Scenes { .. }
             | CanvasEvent::AddStep { .. }
             | CanvasEvent::AddStepFocused(_)
             | CanvasEvent::GridCurrent { .. }

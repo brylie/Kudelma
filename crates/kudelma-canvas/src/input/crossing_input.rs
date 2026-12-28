@@ -238,6 +238,9 @@ impl CanvasModel<'_> {
         if self.letters_of(module, widget).is_some() {
             return self.letter_cell((module, widget), self.roving_key(state, module, widget));
         }
+        if self.is_scene_list(module, widget) {
+            return self.scene_key_menu(state, (module, widget));
+        }
         let cell = state.focus.grid_cell()?;
         if let Some((view, _)) = self.crossings_of(module, widget) {
             let at = self.crossing_rect(module, widget, view.cell(cell.lane, cell.step))?;

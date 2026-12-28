@@ -353,6 +353,16 @@ pub enum CanvasEvent {
         /// Up or right. Down or left is false.
         high: bool,
     },
+    /// A part of a Scene list was pressed, or its lines scrolled
+    /// (panel-widgets.md, Scene list).
+    Scenes {
+        /// Module ID.
+        module: u32,
+        /// Index in the module's panel widgets.
+        widget: usize,
+        /// What is asked for.
+        action: super::SceneAction,
+    },
     /// Ctrl+Enter (Cmd+Return on a Mac) on a focused curve or step grid,
     /// or a press on its corner mark: the app opens the widget's larger
     /// view (panel-widgets.md, Larger view), and for a phrase picture's mark

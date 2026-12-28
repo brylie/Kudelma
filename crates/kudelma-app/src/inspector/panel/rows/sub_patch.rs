@@ -62,6 +62,7 @@ pub(in crate::inspector::panel) fn sub_patch(
         if let Some(add) = &s.add {
             parts.push(super::super::chooser::view(add, looks));
         }
+        parts.extend(super::super::scenes::view(&s.scenes, looks));
     }
     parts.extend(displays(&s.displays, looks));
     parts.push(Element::text("Authors, one per line", style::BODY_TEXT).colour(looks.quiet));

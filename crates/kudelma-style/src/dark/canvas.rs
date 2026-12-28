@@ -3,8 +3,8 @@
 use super::{hex, hexa};
 use crate::{
     Badge, Bands, Cable, Canvas, CanvasText, ClockMark, Controls, Detail, Far, FocusGlow, FocusShape, Hover, Jack,
-    JoinButton, Knob, Map, ModulationLines, PanelEdit, Ring, RowHover, SelectPopup, Selection, Shadow, Tile,
-    TraceLines, TypedField,
+    JoinButton, Knob, Map, ModulationLines, PanelEdit, Ring, RowHover, SceneListStyle, SelectPopup, Selection, Shadow,
+    Tile, TraceLines, TypedField,
 };
 use kudelma_ui_core::{Color, Weight};
 
@@ -102,6 +102,27 @@ pub(crate) const CANVAS: Canvas = Canvas {
         short: 2.5,
         hand: 1.5,
         space: 14.0,
+    },
+    scene_list: SceneListStyle {
+        rows_height: 76.0,
+        words_height: 36.0,
+        line_height: 28.0,
+        pad: 10.0,
+        name_width: 164.0,
+        value_width: 72.0,
+        letter: [32.0, 28.0],
+        letter_gap: 8.0,
+        store_width: 60.0,
+        track: 2.0,
+        mark: [2.0, 12.0],
+        mark_gap: 6.0,
+        mark_rise: 3.0,
+        thumb: 4.0,
+        dot: 10.0,
+        plus: 10.0,
+        ring: 2.0,
+        ring_gap: 3.0,
+        changed_dot: 10.0,
     },
     detail: Detail {
         opening: 11.5,

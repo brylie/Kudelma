@@ -360,6 +360,9 @@ pub enum WidgetViewKind {
     /// A grid of crossings, each a level and a mute (panel-widgets.md,
     /// Crossing grid): a control of many parameters, one focus stop.
     Crossings(Box<crate::CrossingsView>),
+    /// What a Scene stores (panel-widgets.md, Scene list): one focus stop,
+    /// with its letters and its lines inside. It binds no parameter.
+    Scenes,
     /// A curve on a curve slot (panel-widgets.md, Curve): not a control,
     /// but a focus stop. Its picture is drawn from [`crate::DataViews`], in
     /// the step grids' buffer.
@@ -530,6 +533,7 @@ impl WidgetView {
             WidgetViewKind::Face(face) => (face.width, face.height),
             WidgetViewKind::Grid(grid) => grid.size(),
             WidgetViewKind::Crossings(view) => view.size,
+            WidgetViewKind::Scenes => crate::scene_list::SCENE_LIST_SIZE,
             WidgetViewKind::Curve(curve) => curve.size,
         }
     }
@@ -551,11 +555,15 @@ impl WidgetView {
         !self.hidden && !self.inert && self.kind.is_one_number()
     }
 
-    /// True for a control MIDI learn arms: every control but an app list,
-    /// which binds no parameter. A press or a key in learn mode acts on an
+    /// True for a control MIDI learn arms: every control but an app list and
+    /// a Scene list, which bind no parameter. A press or a key in learn mode acts on an
     /// app list as usual.
     pub fn learns(&self) -> bool {
-        self.is_control() && !matches!(self.kind, WidgetViewKind::Select { app: Some(_), .. })
+        self.is_control()
+            && !matches!(
+                self.kind,
+                WidgetViewKind::Select { app: Some(_), .. } | WidgetViewKind::Scenes
+            )
     }
 
     /// The app list this widget is, or `None` for any other widget.
@@ -593,10 +601,11 @@ impl WidgetView {
     }
 
     /// True for a widget that draws live readings, so its tile is reported
-    /// while on screen: every display, and a crossing grid, whose bars and
-    /// turn move with the sound (panel-widgets.md, Crossing grid).
+    /// while on screen: every display, a crossing grid, whose bars and turn
+    /// move with the sound (panel-widgets.md, Crossing grid), and a Scene
+    /// list, whose dots move in a morph.
     pub fn reads_live(&self) -> bool {
-        !self.is_control() || matches!(self.kind, WidgetViewKind::Crossings(_))
+        !self.is_control() || matches!(self.kind, WidgetViewKind::Crossings(_) | WidgetViewKind::Scenes)
     }
 
     /// True for a display that shows a still snapshot while motion is

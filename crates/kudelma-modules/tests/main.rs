@@ -85,6 +85,7 @@ mod reset_follows_the_song;
 mod reverb;
 mod scale;
 mod scale_phase;
+mod scene;
 mod selector_stereo;
 mod seq_lanes;
 mod shaken_groove;

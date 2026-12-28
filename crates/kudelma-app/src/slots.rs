@@ -17,7 +17,7 @@ use serde::Serialize;
 /// slot's part (sub-patches.md, Empty slots).
 pub const NO_PART_CHOICE: &str = "No part";
 
-/// The graph's assignments and MIDI mappings at one moment, so a failed
+/// The graph's assignments, MIDI mappings, and Scenes at one moment, so a failed
 /// swap can put back what it moved.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Links {
@@ -25,6 +25,8 @@ pub(crate) struct Links {
     pub assignments: Vec<(kudelma_core::AssignmentId, kudelma_core::Assignment)>,
     /// Every mapping.
     pub midi: Vec<kudelma_core::MidiMapping>,
+    /// What each Scene stores.
+    pub scenes: Vec<(ModuleId, kudelma_core::SceneList)>,
 }
 
 impl Links {
@@ -33,6 +35,7 @@ impl Links {
         Self {
             assignments: graph.assignments().map(|(id, a)| (id, *a)).collect(),
             midi: graph.midi_mappings().map(|(_, m)| *m).collect(),
+            scenes: graph.scene_lists().map(|(id, list)| (id, list.clone())).collect(),
         }
     }
 }
@@ -624,6 +627,9 @@ impl App {
                     mapping.options,
                 );
             }
+        }
+        for (scene, list) in &links.scenes {
+            let _ = self.session.controller.set_scenes(*scene, list.clone());
         }
     }
 

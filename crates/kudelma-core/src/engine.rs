@@ -761,9 +761,9 @@ impl Engine {
         }
     }
 
-    /// Stores one display value from each voice of each watched module,
+    /// Stores one or two display values from each voice of each watched module,
     /// after `publish_displays` (telemetry.md, Voice values). The first
-    /// voice's value is the one just published, so its triggers are taken
+    /// voice's values are the ones just published, so its triggers are taken
     /// once; each other voice's copy is asked for its displays. The count
     /// is every voice, past the cells too.
     fn publish_voices(&self) {
@@ -774,7 +774,10 @@ impl Engine {
             if display >= count {
                 continue;
             }
-            self.displays.write_voice(slot, 0, self.displays.latest(slot, display));
+            let second = watch.second.map(usize::from).filter(|&second| second < count);
+            let latest = |index| self.displays.latest(slot, index);
+            let pair = [latest(display), second.map_or(0.0, latest)];
+            self.displays.write_voice(slot, 0, pair);
             let (start, end) = (watch.others.0 as usize, watch.others.1 as usize);
             for (n, &copy) in self.schedule.voice_slots[start..end].iter().enumerate() {
                 let voice = n + 1;
@@ -786,7 +789,8 @@ impl Engine {
                 if let Some(module) = self.slots[copy as usize].as_ref() {
                     module.displays(&mut values[..count]);
                 }
-                self.displays.write_voice(slot, voice, values[display]);
+                let pair = [values[display], second.map_or(0.0, |second| values[second])];
+                self.displays.write_voice(slot, voice, pair);
             }
             self.displays.set_voice_count(slot, 1 + end - start);
         }
