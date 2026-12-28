@@ -62,7 +62,7 @@ fn short_bars(c: &mut Controller) {
 
 /// The number of 1-Sample Delays on the shortest way from the End of `cycle` to
 /// its Play, in the patch as it was compiled.
-fn delays_to_play(c: &Controller, cycle: ModuleId) -> usize {
+pub(crate) fn delays_to_play(c: &Controller, cycle: ModuleId) -> usize {
     let graph = c.graph();
     let is_delay = |module| {
         graph

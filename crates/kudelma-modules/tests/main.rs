@@ -12,6 +12,7 @@ mod common;
 
 mod acoustic_knobs;
 mod arpeggiator;
+mod arrangement;
 mod audio_input;
 mod buffer_reader;
 mod cable_fade;
