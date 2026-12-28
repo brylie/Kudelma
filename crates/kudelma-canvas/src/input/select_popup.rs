@@ -143,6 +143,9 @@ impl CanvasModel<'_> {
 
     /// Opens a select list at its current value.
     pub(super) fn open_select(&self, state: &mut CanvasInput, module: u32, widget: usize) {
+        if self.values.is_some_and(|values| values.is_driven(module, widget)) {
+            return;
+        }
         let list = self.app_list(module, widget);
         let kept = self.position(module, widget).round().max(0.0) as usize;
         let rows = self.list_rows(module, widget, kept);
@@ -269,7 +272,10 @@ impl CanvasModel<'_> {
     pub(crate) fn list_rows(&self, module: u32, widget: usize, kept: usize) -> Vec<usize> {
         match self.widget_kind(module, widget) {
             Some(WidgetViewKind::Select { options, held, .. }) => {
-                crate::controls::listed_options(options.len(), held, kept)
+                let out = (self.values.and_then(|values| values.get(module, widget))).map_or(0, |value| value.left_out);
+                let mut rows = crate::controls::listed_options(options.len(), held, kept);
+                rows.retain(|&row| row == kept || out.checked_shr(row as u32).unwrap_or(0) & 1 == 0);
+                rows
             }
             Some(WidgetViewKind::Scenes) => self
                 .scene_list_of(module, widget)

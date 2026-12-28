@@ -232,6 +232,7 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
     ),
     (
         &[
+            param!(crate::ui::SCENE, "position"),
             param!(mix::STEREO_MIXER, "pan1"),
             param!(mix::STEREO_MIXER, "pan2"),
             param!(mix::STEREO_MIXER, "pan3"),

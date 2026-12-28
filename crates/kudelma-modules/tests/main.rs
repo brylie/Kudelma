@@ -86,6 +86,7 @@ mod reverb;
 mod scale;
 mod scale_phase;
 mod scene;
+mod scene_bar;
 mod selector_stereo;
 mod seq_lanes;
 mod shaken_groove;

@@ -1,13 +1,19 @@
 //! The engine's part of a Scene: it sets the controls of other modules
 //! (ADR-0113, scene.md).
 //!
-//! The Scene module says when a change starts and how much of it is done. The
-//! engine then writes the base values, to every place the compiler listed. It
-//! splits a block only where a Scene has work ([`Engine::until_scene`]).
+//! The Scene module says where the bar is and what is at its ends. The engine
+//! works out the value of each control at that place, and writes the base
+//! values to every place the compiler listed. It splits a block only where a
+//! Scene has work ([`Engine::until_scene`]).
 
 use super::*;
-use crate::compile::{NO_FILL, NO_SCENE, SceneParam};
-use crate::scene::{SceneDriver, SceneState, later};
+use crate::compile::{NO_FILL, NO_SCENE, SceneOp, SceneParam, SceneTarget};
+use crate::midi_map::MidiMapOp;
+use crate::scene::{SceneDriver, SceneState, end_of, later};
+
+/// Two values this near on the knob's travel count as the same. A value goes to
+/// the knob's travel and back with a rounding error.
+const NEAR: f32 = 1e-4;
 
 /// The Scene module in `slot`, if there is one.
 fn scene_driver(slots: &mut [Option<Box<dyn Module>>], slot: u32) -> Option<&mut dyn SceneDriver> {
@@ -36,6 +42,139 @@ fn show_followers(slots: &mut [Option<Box<dyn Module>>], followers: &[u32], stat
     }
 }
 
+/// True when a control has another value than the bar at `place` gives it. A
+/// choice has the value of the end `at`, and between the ends it has either.
+fn differs(target: &SceneTarget, param: &SceneParam, place: f32, at: Option<usize>) -> bool {
+    if param.stepped {
+        return at.is_some_and(|side| param.now.to_bits() != target.ends[side].to_bits());
+    }
+    if place <= 0.0 || place >= 1.0 {
+        return param.now.to_bits() != target.ends[usize::from(place >= 1.0)].to_bits();
+    }
+    (param.mapper.spec().normalize(param.now) - target.mix(place)).abs() > NEAR
+}
+
+/// The value of a control with the bar at `place`. `left` is the part of its
+/// offset that is still there.
+fn value_at(target: &SceneTarget, param: &SceneParam, place: f32, left: f32) -> f32 {
+    let offset = target.offset * left;
+    if offset == 0.0 {
+        let [from, to] = target.ends;
+        if place <= 0.0 || from.to_bits() == to.to_bits() {
+            return from;
+        }
+        if place >= 1.0 {
+            return to;
+        }
+    }
+    param.mapper.denormalize((target.mix(place) + offset).clamp(0.0, 1.0))
+}
+
+/// Tells the mapping `map` that something else set its parameter, so a Pickup
+/// waits, as after an edit on screen.
+fn tell_map(maps: &[MidiMapOp], states: &mut [ControlState], map: Option<u32>, value: f32) {
+    if let Some(map) = map.map(|map| &maps[map as usize]) {
+        let midi = &mut states[map.control.index()];
+        if midi.id == map.id && midi.value.to_bits() != value.to_bits() {
+            midi.changed_elsewhere(&map.options, &map.spec, value);
+        }
+    }
+}
+
+/// Releases the controls that the Scene `owner` has and that no longer have the
+/// value of the place of the bar: an edit came between. They join again when
+/// the bar passes their value.
+fn let_go(op: &mut SceneOp, params: &mut [SceneParam], owner: u32) {
+    for target in &mut op.targets {
+        let param = &mut params[target.param as usize];
+        target.offset = 0.0;
+        if param.owner == owner && differs(target, param, op.place, None) {
+            param.owner = NO_SCENE;
+        }
+    }
+}
+
+/// The value that a step gives a control, or `None` when it leaves it alone.
+/// `from` is where the bar was before. A control that was turned joins again
+/// when the bar passes its value, but not in a timed change (scene.md, Changing
+/// scene, rule 10).
+fn moved_to(
+    target: &SceneTarget,
+    param: &mut SceneParam,
+    owner: u32,
+    from: f32,
+    step: &crate::SceneStep,
+) -> Option<f32> {
+    let free = param.owner == NO_SCENE && step.travel.is_none();
+    if param.stepped {
+        let side = step.arrived?;
+        if free {
+            param.owner = owner;
+        }
+        return (param.owner == owner).then_some(target.ends[side]);
+    }
+    if free && from.to_bits() != step.place.to_bits() {
+        let now = param.mapper.spec().normalize(param.now);
+        let (a, b) = (target.mix(from), target.mix(step.place));
+        if now >= a.min(b) - NEAR && now <= a.max(b) + NEAR {
+            param.owner = owner;
+        }
+    }
+    let left = step.travel.map_or(0.0, |travel| 1.0 - target.curve.at(travel));
+    (param.owner == owner).then(|| value_at(target, param, step.place, left))
+}
+
+/// Takes the bar of a Scene over from the schedule before: `(scene, parameters,
+/// index)` now, and `(scene, parameters)` before. Values of "Now" that the
+/// graph has not heard of are written again, because the list can have another
+/// order.
+fn go_on(
+    (op, params, owner): (&mut SceneOp, &mut [SceneParam], u32),
+    (before, old): (&SceneOp, &[SceneParam]),
+    (table, sequence): (&crate::scene::SceneTable, u32),
+) {
+    (op.own, op.ends, op.place) = (before.own, before.ends, before.place);
+    (op.travel, op.ready, op.held_sequence) = (before.travel, before.ready, before.held_sequence);
+    let newer = before.held_sequence != 0 && (op.held_synced).is_none_or(|synced| later(before.held_sequence, synced));
+    if newer {
+        op.held_sequence = sequence;
+    }
+    for target in op.targets.iter_mut().rev() {
+        let param = &mut params[target.param as usize];
+        let was = (before.targets.iter()).find(|was| old[was.param as usize].key == param.key);
+        if let Some(was) = was {
+            (target.offset, target.curve) = (was.offset, was.curve);
+            if newer {
+                target.held = was.held;
+            }
+        } else {
+            target.curve = target.own.unwrap_or_default();
+            // Picked during a change: it takes no part in it.
+            if param.owner == owner {
+                param.owner = NO_SCENE;
+            }
+        }
+        if newer {
+            table.write(target.held_cell, sequence, target.held);
+        }
+        target.aim(op.ends, op.count, param.mapper.spec());
+        // The list has other values now, so the mix would jump.
+        let stored = was.is_none_or(|was| was.ends.map(f32::to_bits) != target.ends.map(f32::to_bits));
+        if stored && param.owner == owner && !param.stepped {
+            let far = param.mapper.spec().normalize(param.now) - target.mix(op.place);
+            let left = op.travel.map_or(0.0, |travel| 1.0 - target.curve.at(travel));
+            if far.abs() <= NEAR {
+                target.offset = 0.0;
+            } else if left > NEAR {
+                // A timed change takes it there from where it is.
+                target.offset = far / left;
+            } else {
+                param.owner = NO_SCENE;
+            }
+        }
+    }
+}
+
 impl Engine {
     /// Runs every Scene that has work at this frame.
     pub(super) fn run_scenes(&mut self) {
@@ -51,7 +190,11 @@ impl Engine {
             if driver.wake(self.frame, &transport, op.cabled) != Some(self.frame) {
                 continue;
             }
-            let step = driver.step(self.frame, &transport);
+            let at = driver.state().at;
+            let params = &self.schedule.scene_params;
+            let changed = at.is_some()
+                && (op.targets.iter()).any(|target| differs(target, &params[target.param as usize], op.place, at));
+            let step = driver.step(self.frame, &transport, changed);
             let state = driver.state();
             show_followers(&mut self.slots, &op.followers, &state);
             self.apply_scene(index, step, &state);
@@ -79,69 +222,84 @@ impl Engine {
     fn apply_scene(&mut self, index: usize, step: crate::SceneStep, state: &SceneState) {
         let schedule = &mut *self.schedule;
         let op = &mut schedule.scenes[index];
+        let params = &mut schedule.scene_params;
         let owner = index as u32;
-        if let Some(scene) = step.start {
-            op.to = scene.min(op.count.saturating_sub(1));
+        let sequence = self.scene_sequence.wrapping_add(1).max(1);
+        self.scene_sequence = sequence;
+        if step.hold.is_some() {
+            op.held_sequence = sequence;
+            // The first one is written last, so a reader that has it has all.
+            for target in op.targets.iter_mut().rev() {
+                target.held = params[target.param as usize].now;
+                self.scene_table.write(target.held_cell, sequence, target.held);
+            }
+        }
+        if step.hold.is_some() || op.ends != step.ends {
+            op.ends = step.ends;
             for target in &mut op.targets {
-                let param = &mut schedule.scene_params[target.param as usize];
-                let spec = param.mapper.spec();
-                target.from = spec.normalize(param.now);
-                target.to = spec.normalize(target.values[op.to]);
+                target.aim(op.ends, op.count, params[target.param as usize].mapper.spec());
+            }
+        }
+        let leaves = step.start.is_some() || step.left;
+        if leaves || !op.ready {
+            op.ready = true;
+            for target in &mut op.targets {
                 target.curve = target.own.unwrap_or(step.curve);
+            }
+        }
+        if leaves {
+            for target in &mut op.targets {
+                let param = &mut params[target.param as usize];
                 // The Scene that started last has the control.
                 param.owner = owner;
+                let far = step.start.map_or(0.0, |place| {
+                    param.mapper.spec().normalize(param.now) - target.mix(place)
+                });
+                target.offset = if far.abs() > NEAR { far } else { 0.0 };
+            }
+        } else if op.travel.is_some() && step.travel.is_none() {
+            // A hand took the bar. A control that was on its way to the mix
+            // stays, and joins when the bar passes it.
+            for target in &mut op.targets {
+                let param = &mut params[target.param as usize];
+                if std::mem::take(&mut target.offset) != 0.0 && param.owner == owner {
+                    param.owner = NO_SCENE;
+                }
             }
         }
-        if !step.arrived && step.travel.is_none() {
-            return;
-        }
-        let travel = step.travel.unwrap_or(1.0);
-        self.scene_sequence = self.scene_sequence.wrapping_add(1).max(1);
-        let sequence = self.scene_sequence;
+        let from = std::mem::replace(&mut op.place, step.place);
+        op.travel = step.travel.filter(|&travel| travel < 1.0);
         let mut wrote = false;
-        for target in &op.targets {
-            let param = &mut schedule.scene_params[target.param as usize];
-            if param.owner != owner {
-                continue;
-            }
-            let value = if step.arrived {
-                param.owner = NO_SCENE;
-                target.values[op.to]
-            } else if param.stepped || target.from == target.to {
-                continue;
-            } else {
-                param
-                    .mapper
-                    .denormalize(target.from + (target.to - target.from) * target.curve.at(travel))
-            };
-            if value.to_bits() == param.now.to_bits() {
-                continue;
-            }
-            write_places(&mut self.slots, &mut schedule.fills, param, value);
-            param.by_scene = true;
-            param.sequence = sequence;
-            self.scene_table.write(param.cell, sequence, value);
-            wrote = true;
-            // A Pickup waits after a scene, as after an edit on screen.
-            if let Some(map) = param.map {
-                let map = &schedule.midi_maps[map as usize];
-                let midi = &mut self.midi_states[map.control.index()];
-                if midi.id == map.id {
-                    midi.changed_elsewhere(&map.options, &map.spec, value);
+        if step.placed {
+            let_go(op, params, owner);
+        } else {
+            for target in &op.targets {
+                let param = &mut params[target.param as usize];
+                let Some(value) = moved_to(target, param, owner, from, &step) else {
+                    continue;
+                };
+                if value.to_bits() == param.now.to_bits() {
+                    continue;
                 }
+                write_places(&mut self.slots, &mut schedule.fills, param, value);
+                param.by_scene = true;
+                param.sequence = sequence;
+                self.scene_table.write(param.cell, sequence, value);
+                wrote = true;
+                tell_map(&schedule.midi_maps, &mut self.midi_states, param.map, value);
             }
         }
-        if step.arrived {
-            let there = state.there as f32;
-            self.scene_table.write(op.cell, sequence, there);
-            wrote = true;
-            if let Some(map) = op.map {
-                let map = &schedule.midi_maps[map as usize];
-                let midi = &mut self.midi_states[map.control.index()];
-                if midi.id == map.id && midi.value.to_bits() != there.to_bits() {
-                    midi.changed_elsewhere(&map.options, &map.spec, there);
-                }
+        for (own, value) in state.own().into_iter().enumerate() {
+            if op.own[own].to_bits() == value.to_bits() {
+                continue;
             }
+            op.own[own] = value;
+            self.scene_table.write(op.cells[own], sequence, value);
+            wrote = true;
+            tell_map(&schedule.midi_maps, &mut self.midi_states, op.maps[own], value);
+        }
+        if op.fill != NO_FILL && schedule.fills[op.fill as usize].base.to_bits() != state.base.to_bits() {
+            schedule.fills[op.fill as usize].set_base(state.base);
         }
         if wrote {
             self.feedback_sequence = self.feedback_sequence.wrapping_add(1);
@@ -164,23 +322,20 @@ impl Engine {
     /// A screen edit with `token` set the parameter in `cell`: it leaves the
     /// morph (scene.md, Changing scene).
     pub(super) fn scene_param_edited(&mut self, cell: u32, token: u32, value: f32) {
-        if let Some(param) = self.schedule.scene_params.iter_mut().find(|param| param.cell == cell) {
+        let schedule = &mut *self.schedule;
+        if let Some(param) = schedule.scene_params.iter_mut().find(|param| param.cell == cell) {
             param.now = value;
             param.owner = NO_SCENE;
             param.by_scene = false;
         }
-        // An edit on the letter itself, as undo makes, ends the morph. The
-        // module has ended it, so the controls are free too.
-        let schedule = &mut *self.schedule;
-        if let Some(index) = schedule.scenes.iter().position(|op| op.cell == cell) {
-            for param in &mut schedule.scene_params {
-                if param.owner == index as u32 {
-                    param.owner = NO_SCENE;
+        // The letter, the ends, or the bar. The module has it already.
+        for op in &mut schedule.scenes {
+            if let Some(own) = op.cells.iter().position(|&own| own == cell) {
+                op.own[own] = value;
+                if let Some(state) = scene_driver(&mut self.slots, op.slot).map(|driver| driver.state()) {
+                    show_followers(&mut self.slots, &op.followers, &state);
                 }
-            }
-            let op = &schedule.scenes[index];
-            if let Some(state) = scene_driver(&mut self.slots, op.slot).map(|driver| driver.state()) {
-                show_followers(&mut self.slots, &op.followers, &state);
+                break;
             }
         }
         self.scene_sequence = self.scene_sequence.wrapping_add(1).max(1);
@@ -194,20 +349,46 @@ impl Engine {
         }
     }
 
-    /// A MIDI control on Scene `index` gave the letter `scene`. The letter in
-    /// the graph is the scene that is there, so its cell says that again: the
-    /// MIDI mapping reported the letter it asked for.
-    pub(super) fn midi_scene(&mut self, index: u32, scene: usize, moved: bool) {
+    /// A hand moves the bar of the Scene in `slot`, whose Position parameter is
+    /// `index`.
+    pub(super) fn hold_scene(&mut self, slot: usize, index: usize, place: f32) {
+        if let Some(driver) = scene_driver(&mut self.slots, slot as u32) {
+            driver.hold(place);
+            let base = driver.state().base;
+            let schedule = &mut *self.schedule;
+            for fill in &mut schedule.fills {
+                if fill.slot as usize == slot && usize::from(fill.param) == index {
+                    fill.set_base(base);
+                }
+            }
+        }
+    }
+
+    /// A MIDI control on parameter `own` of Scene `index`, in the order of
+    /// [`crate::SceneParams::all`], gave `value`. The graph has the scene that
+    /// is there and the place of the bar, so the cell says that again: the
+    /// mapping reported what it asked for.
+    pub(super) fn midi_scene(&mut self, index: u32, own: u8, value: f32, moved: bool) {
         let op = &self.schedule.scenes[index as usize];
-        let Some(driver) = scene_driver(&mut self.slots, op.slot) else {
+        let (slot, own) = (op.slot, usize::from(own));
+        let position = usize::from(op.params[2]);
+        if moved {
+            if own == 2 {
+                self.hold_scene(slot as usize, position, value);
+            } else if let Some(driver) = scene_driver(&mut self.slots, slot) {
+                match own {
+                    0 => driver.ask(value as usize),
+                    _ => driver.choose(own / 2, end_of(value)),
+                }
+            }
+        }
+        let Some(state) = scene_driver(&mut self.slots, slot).map(|driver| driver.state()) else {
             return;
         };
-        if moved {
-            driver.ask(scene);
-        }
-        let there = driver.state().there as f32;
+        let op = &mut self.schedule.scenes[index as usize];
+        op.own[own] = state.own()[own];
         self.scene_sequence = self.scene_sequence.wrapping_add(1).max(1);
-        self.scene_table.write(op.cell, self.scene_sequence, there);
+        self.scene_table.write(op.cells[own], self.scene_sequence, op.own[own]);
     }
 
     /// After a swap, goes on with the changes that were running in `old`, and
@@ -241,24 +422,21 @@ impl Engine {
             }
         }
         for (index, op) in schedule.scenes.iter_mut().enumerate() {
-            self.scene_table
-                .claim(op.cell, crate::scene::scene_key(op.id, usize::from(op.param)));
+            for (cell, param) in op.cells.into_iter().zip(op.params) {
+                self.scene_table
+                    .claim(cell, crate::scene::scene_key(op.id, usize::from(param)));
+            }
+            for target in &op.targets {
+                self.scene_table
+                    .claim(target.held_cell, crate::scene::now_key(op.id, target.index));
+            }
             if let Some(before) = old.scenes.iter().find(|before| before.id == op.id) {
-                op.to = before.to.min(op.count.saturating_sub(1));
-                for target in &mut op.targets {
-                    let param = &mut schedule.scene_params[target.param as usize];
-                    let key = param.key;
-                    let was = before
-                        .targets
-                        .iter()
-                        .find(|target| old.scene_params[target.param as usize].key == key);
-                    match was {
-                        Some(was) => (target.from, target.to, target.curve) = (was.from, was.to, was.curve),
-                        // Picked during the change: it takes no part in it.
-                        None if param.owner == index as u32 => param.owner = NO_SCENE,
-                        None => {}
-                    }
-                }
+                self.scene_sequence = self.scene_sequence.wrapping_add(1).max(1);
+                go_on(
+                    (op, &mut schedule.scene_params, index as u32),
+                    (before, &old.scene_params),
+                    (&self.scene_table, self.scene_sequence),
+                );
             }
             if let Some(driver) = scene_driver(&mut self.slots, op.slot) {
                 driver.set_count(op.count);

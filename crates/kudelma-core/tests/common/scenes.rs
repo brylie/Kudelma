@@ -4,8 +4,8 @@
 
 use super::*;
 use kudelma_core::{
-    ModuleConfig, ParamOptions, ParamSpec, SceneControl, SceneDriver, SceneList, SceneState, SceneStep, TRANSPORT_GRID,
-    TransportInfo,
+    ModuleConfig, ParamOptions, ParamSpec, SCENE_ENDS, SceneBar, SceneControl, SceneCurve, SceneDriver, SceneList,
+    SceneParams, SceneState, SceneStep, TRANSPORT_GRID, TransportInfo,
 };
 
 /// Frames that a change of the stand-in takes.
@@ -13,6 +13,19 @@ pub const CHANGE: usize = 150 * TRANSPORT_GRID;
 /// The parameters of [`TARGET`].
 pub const LEVEL: usize = 0;
 pub const CHOICE: usize = 1;
+
+/// The parameters of the bar of [`SCENE`].
+pub const FROM: usize = 1;
+pub const POSITION: usize = 2;
+pub const TO: usize = 3;
+
+/// An end of the bar, at the scene `default` counted from 1.
+const fn end(name: &'static str, default: f32) -> ParamSpec {
+    ParamSpec {
+        default,
+        ..control(name, 8.0).integer().choices(SCENE_ENDS)
+    }
+}
 
 /// A parameter from 0 to `max`.
 const fn control(name: &'static str, max: f32) -> ParamSpec {
@@ -81,10 +94,20 @@ pub static SCENE: ModuleDescriptor = ModuleDescriptor {
     description: "Sets the controls of other modules.",
     inputs: &[port("next", SignalType::Gate)],
     outputs: &[port("scene", SignalType::Modulation)],
-    params: &[control("scene", 7.0).integer()],
+    params: &[
+        control("scene", 7.0).integer(),
+        end("from", 1.0),
+        control("position", 1.0),
+        end("to", 2.0),
+    ],
     role: ModuleRole::Scene {
         create: stand_in,
-        param: 0,
+        params: SceneParams {
+            scene: 0,
+            from: FROM,
+            position: POSITION,
+            to: TO,
+        },
     },
     panel: kudelma_core::Panel::EMPTY,
     displays: &[],
@@ -95,77 +118,62 @@ pub static SCENE: ModuleDescriptor = ModuleDescriptor {
 /// Creates the stand-in, with one scene.
 fn stand_in(_: &ModuleConfig) -> Box<dyn Module> {
     Box::new(StandIn {
-        state: SceneState {
-            count: 1,
-            ..SceneState::default()
-        },
-        from: None,
-        following: false,
+        bar: SceneBar::default(),
+        from: 0,
         high: false,
     })
 }
 
 #[derive(Clone)]
 struct StandIn {
-    state: SceneState,
-    /// The frame where the change started, once it has.
-    from: Option<u64>,
-    following: bool,
+    bar: SceneBar,
+    /// The frame where the change started.
+    from: u64,
     high: bool,
 }
 
 impl SceneDriver for StandIn {
     fn set_count(&mut self, count: usize) {
-        self.following = false;
-        self.state.count = count;
+        self.bar.set_count(count);
     }
 
     fn ask(&mut self, scene: usize) {
-        if self.state.coming != Some(scene) {
-            self.state.coming = Some(scene);
-            self.from = None;
-        }
+        self.bar.ask(scene);
     }
 
     fn wake(&self, frame: u64, _: &TransportInfo, cabled: bool) -> Option<u64> {
-        let works = !self.following && (cabled || self.state.coming.is_some());
-        works.then(|| frame.next_multiple_of(TRANSPORT_GRID as u64))
+        let works = cabled || self.bar.has_work() || self.bar.waiting().is_some();
+        (works && !self.bar.follows()).then(|| frame.next_multiple_of(TRANSPORT_GRID as u64))
     }
 
-    fn step(&mut self, frame: u64, _: &TransportInfo) -> SceneStep {
-        let Some(to) = self.state.coming else {
-            return SceneStep::default();
-        };
-        let start = self.from.is_none().then_some(to);
-        let done = frame - *self.from.get_or_insert(frame);
-        let arrived = done >= CHANGE as u64;
-        self.state.travel = done as f32 / CHANGE as f32;
-        let travel = (!arrived).then_some(self.state.travel);
-        if arrived {
-            self.state = SceneState {
-                count: self.state.count,
-                there: to,
-                before: Some(self.state.there),
-                arrivals: self.state.arrivals + 1,
-                ..SceneState::default()
-            };
-            self.from = None;
+    fn step(&mut self, frame: u64, _: &TransportInfo, changed: bool) -> SceneStep {
+        let mut step = self.bar.begin_step(SceneCurve::Even);
+        if !step.placed {
+            if self.bar.waiting().is_some() {
+                self.bar.start(changed, &mut step);
+                self.from = frame;
+            }
+            let done = (frame - self.from) as f32 / CHANGE as f32;
+            self.bar.travel(done, done >= 1.0, &mut step);
         }
-        SceneStep {
-            start,
-            travel,
-            arrived,
-            ..SceneStep::default()
-        }
+        self.bar.end_step(changed, &mut step);
+        step
+    }
+
+    fn hold(&mut self, place: f32) {
+        self.bar.hold(place);
+    }
+
+    fn choose(&mut self, side: usize, end: Option<usize>) {
+        self.bar.choose(side, end);
     }
 
     fn state(&self) -> SceneState {
-        self.state
+        self.bar.state()
     }
 
     fn follow(&mut self, state: &SceneState) {
-        self.following = true;
-        self.state = *state;
+        self.bar.follow(state);
     }
 }
 
@@ -174,19 +182,16 @@ impl Module for StandIn {
         let ([next], [scene]) = io.split::<1, 1>();
         for (next, scene) in next.iter().zip(scene) {
             let high = *next > 0.5;
-            if high && !self.high && !self.following {
-                self.ask((self.state.there + 1) % self.state.count);
+            if high && !self.high && !self.bar.follows() {
+                self.bar.ask((self.bar.there() + 1) % self.bar.count());
             }
             self.high = high;
-            *scene = self.state.there as f32;
+            *scene = self.bar.there() as f32;
         }
     }
 
-    /// The letter is set without a change, so it ends one that runs.
-    fn set_param(&mut self, _: usize, value: f32) {
-        self.state.there = value as usize;
-        self.state.coming = None;
-        self.from = None;
+    fn set_param(&mut self, index: usize, value: f32) {
+        self.bar.put(index, value);
     }
 
     fn copy_state_from(&mut self, other: &dyn Module) -> bool {
@@ -205,6 +210,7 @@ pub fn two_scenes(target: ModuleId) -> SceneList {
         param,
         values,
         curve: None,
+        now: None,
     };
     SceneList {
         names: vec![String::new(); 2],

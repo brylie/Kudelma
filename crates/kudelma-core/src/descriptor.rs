@@ -115,8 +115,8 @@ pub enum ModuleRole {
     Scene {
         /// Creates the module.
         create: ModuleFactory,
-        /// The parameter that holds the scene that is there.
-        param: usize,
+        /// The parameters that it moves by itself.
+        params: crate::SceneParams,
     },
     /// A one-sample delay, handled by the engine itself. It can break
     /// feedback loops without adding extra delay (ADR-0002).
@@ -177,7 +177,15 @@ impl ModuleRole {
     /// The parameter that holds the scene that is there, for a Scene.
     pub const fn scene_param(self) -> Option<usize> {
         match self {
-            Self::Scene { param, .. } => Some(param),
+            Self::Scene { params, .. } => Some(params.scene),
+            _ => None,
+        }
+    }
+
+    /// The parameters that a Scene moves by itself.
+    pub const fn scene_params(self) -> Option<crate::SceneParams> {
+        match self {
+            Self::Scene { params, .. } => Some(params),
             _ => None,
         }
     }

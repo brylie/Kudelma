@@ -102,6 +102,9 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
         }
         _ => {}
     }
+    if widget.driven.is_some() {
+        return Vec::new();
+    }
     let main = widget.position;
     let second = widget.second.as_ref().map_or(0.0, |second| second.position);
     // An app list's choice is the app's to apply, as the canvas reports a
@@ -187,9 +190,7 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
         ),
         // One a cable decides over takes no press (panel-widgets.md, A
         // toggle a cable drives).
-        (Action::Click, Piece::Whole)
-            if matches!(detail.kind, WidgetViewKind::Toggle { .. }) && widget.driven.is_none() =>
-        {
+        (Action::Click, Piece::Whole) if matches!(detail.kind, WidgetViewKind::Toggle { .. }) => {
             set(ControlPart::Main, if main >= 0.5 { 0.0 } else { 1.0 })
         }
         (Action::Click, Piece::Key(key)) if matches!(detail.kind, WidgetViewKind::Keys) => {

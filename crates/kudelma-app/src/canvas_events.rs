@@ -5,6 +5,7 @@ use crate::alerts::CanvasHint;
 use crate::canvas::View;
 use crate::edits::ArrowEvent;
 use crate::overlays::{ContextMenu, Overlay};
+use crate::scene_lists::bar::OwnEdit;
 use crate::{App, browser, gestures, probe_menu, scene, undo};
 use kudelma_canvas::{CanvasEvent, ControlPart};
 use kudelma_core::{InputRef, ModuleId, OutputRef};
@@ -24,6 +25,11 @@ impl App {
         };
         for part in parts {
             if let Some(target) = self.control_target(module, crate::surface::WidgetIndex(widget), part) {
+                // A cut to another scene is no reset (scene.md, The bar on the
+                // tile).
+                if self.own_edit(target.module, target.index, target.spec.default) != OwnEdit::Other {
+                    continue;
+                }
                 self.set_param(target.module.0, target.index, target.spec.default);
             }
         }

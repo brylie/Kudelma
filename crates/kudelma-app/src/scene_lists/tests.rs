@@ -13,7 +13,7 @@ use kudelma_modules::{filter::SVF, math::CONSTANT, osc::OSCILLATOR, ui::SCENE};
 use kudelma_ui_core::{Key, Modifiers, Point};
 
 /// The list's widget on a Scene.
-const LIST: usize = 0;
+pub(super) const LIST: usize = 0;
 
 /// A window on `sine.ron` with a Constant at 0.2, and a Scene with its value in
 /// A, of 0.2, and in B, "Loud", of 0.8.
@@ -44,7 +44,7 @@ pub(crate) fn with_scene() -> (Ui, u32, u32) {
 }
 
 /// Sends what a gesture on the list asks for.
-fn act(ui: &mut Ui, scene: u32, action: SceneAction) {
+pub(super) fn act(ui: &mut Ui, scene: u32, action: SceneAction) {
     ui.send(Message::Canvas(CanvasEvent::Scenes {
         module: scene,
         widget: LIST,
@@ -53,12 +53,12 @@ fn act(ui: &mut Ui, scene: u32, action: SceneAction) {
 }
 
 /// A press on a part.
-fn press(ui: &mut Ui, scene: u32, part: ScenePart) {
+pub(super) fn press(ui: &mut Ui, scene: u32, part: ScenePart) {
     act(ui, scene, SceneAction::Press(part));
 }
 
 /// Turns the Constant's knob, as one step.
-fn turn(ui: &mut Ui, target: u32, value: f32) {
+pub(super) fn turn(ui: &mut Ui, target: u32, value: f32) {
     ui.app_mut()
         .turn_param(target, param!(CONSTANT, "value").index(), value);
     ui.app_mut().close_slider_gesture();
@@ -66,20 +66,20 @@ fn turn(ui: &mut Ui, target: u32, value: f32) {
 }
 
 /// Lets the engine play `blocks` blocks, and the app hear of it.
-fn play(ui: &mut Ui, blocks: usize) {
+pub(super) fn play(ui: &mut Ui, blocks: usize) {
     ui.app_mut().process(blocks * 128);
     ui.app_mut().sync_midi_values();
     ui.app_mut().refresh_values();
 }
 
 /// The stored value of a parameter.
-fn value(ui: &Ui, module: u32, key: ParamKey) -> f32 {
+pub(super) fn value(ui: &Ui, module: u32, key: ParamKey) -> f32 {
     let graph = ui.app().session.controller.graph();
     graph.node(ModuleId(module)).unwrap().params[key.index()]
 }
 
 /// The value of the Constant, and the letter that is there.
-fn state(ui: &Ui, scene: u32, target: u32) -> (f32, f32) {
+pub(super) fn state(ui: &Ui, scene: u32, target: u32) -> (f32, f32) {
     (
         value(ui, target, param!(CONSTANT, "value")),
         value(ui, scene, param!(SCENE, "scene")),
@@ -87,7 +87,7 @@ fn state(ui: &Ui, scene: u32, target: u32) -> (f32, f32) {
 }
 
 /// What the list shows.
-fn shown(ui: &Ui, scene: u32) -> SceneListValue {
+pub(super) fn shown(ui: &Ui, scene: u32) -> SceneListValue {
     let value = ui.app().session.values.get(scene, LIST).expect("the list's value");
     value.scenes.clone().expect("a Scene list")
 }
@@ -350,7 +350,7 @@ fn a_scene_swaps_the_icon_of_a_choice() {
 
 /// Goes to the control `widget` of `module` with the keys: Escape out of the
 /// tile that has them, Tab to the other tile, Enter into it, and Tab along it.
-fn keys_to(ui: &mut Ui, module: u32, widget: usize) {
+pub(super) fn keys_to(ui: &mut Ui, module: u32, widget: usize) {
     let none = Modifiers::NONE;
     while ui.canvas_focused_control().is_some() {
         ui.tap(Key::Escape, none);

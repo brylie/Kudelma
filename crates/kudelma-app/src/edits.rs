@@ -343,6 +343,9 @@ pub(crate) struct Edits {
     /// Parameters this app set during the edit in progress. A change on a
     /// mapped parameter is part of the step only if it is listed here.
     touched: BTreeSet<(u32, usize)>,
+    /// The Scene that the edit in progress moves: a hand on its bar, or a press
+    /// on a letter.
+    moved_scene: Option<kudelma_core::ModuleId>,
     /// The exposed items that the edit in progress renamed, in order.
     renamed: Vec<undo::Renamed>,
     /// The undo group of arrow-key edits.
@@ -437,7 +440,18 @@ impl Edits {
             self.pending = Some(now());
             self.touched.clear();
             self.renamed.clear();
+            self.moved_scene = None;
         }
+    }
+
+    /// Notes that a hand moves the bar of a Scene in the edit in progress.
+    pub(crate) fn move_scene(&mut self, scene: kudelma_core::ModuleId) {
+        self.moved_scene = Some(scene);
+    }
+
+    /// The Scene that a hand moves in the edit in progress.
+    pub(crate) fn moved_scene(&self) -> Option<kudelma_core::ModuleId> {
+        self.moved_scene.filter(|_| self.pending.is_some())
     }
 
     /// Notes that the app set this parameter during the edit in progress.
@@ -459,39 +473,34 @@ impl Edits {
     /// patch changed since [`Edits::begin`]. A gesture stays open: what it
     /// changes from here on becomes a step of its own.
     pub(crate) fn record(&mut self, name: Option<String>, now: impl FnOnce() -> Snapshot) {
-        self.record_step(name, now, |_, _| {});
-    }
-
-    /// [`Edits::record`] for a press on the letter of `to` in the Scene
-    /// `scene`, whose values come later: `now` is the patch as it will be.
-    pub(crate) fn record_scene_press(
-        &mut self,
-        name: String,
-        (scene, to): (kudelma_core::ModuleId, usize),
-        now: impl FnOnce() -> Snapshot,
-    ) {
-        self.record_step(Some(name), now, |step, before| step.mark_press(before, scene, to));
-    }
-
-    /// Ends the recording, and lets `mark` change the step before it is kept.
-    fn record_step(
-        &mut self,
-        name: Option<String>,
-        now: impl FnOnce() -> Snapshot,
-        mark: impl FnOnce(&mut undo::Step, &Snapshot),
-    ) {
         let Some(before) = self.pending.take() else {
             return;
         };
-        if let Some(mut step) = undo::diff(&before, &now(), &self.touched) {
+        let after = now();
+        if let Some(mut step) = undo::diff(&before, &after, &self.touched) {
             if let Some(name) = name {
                 step.rename(name);
             }
             step.note_renamed(std::mem::take(&mut self.renamed));
-            mark(&mut step, &before);
+            if let Some(scene) = self.moved_scene {
+                step.mark_scene(&before, &after, scene);
+            }
             self.history.push(step);
         }
         self.touched.clear();
+        self.moved_scene = None;
+    }
+
+    /// [`Edits::record`] for a press on a letter of the Scene `scene`, whose
+    /// values come later: `now` is the patch as it will be.
+    pub(crate) fn record_scene_press(
+        &mut self,
+        name: String,
+        scene: kudelma_core::ModuleId,
+        now: impl FnOnce() -> Snapshot,
+    ) {
+        self.moved_scene = Some(scene);
+        self.record(Some(name), now);
     }
 
     /// Closes the open gesture, of either kind, and records it.

@@ -71,7 +71,7 @@ pub fn surface_values(
             let live = (target.kind.shows_reach() && all.iter().any(|r| r.enabled))
                 .then(|| source.position(controller, target.module, target.index))
                 .flatten();
-            let widget_value = WidgetValue {
+            let mut widget_value = WidgetValue {
                 position: crate::scene::control_position(target.kind, &target.spec, value),
                 text: crate::param::format(&target.spec, value),
                 modulation: crate::modulation::mark(target.kind, &target.spec, value, assigned),
@@ -81,6 +81,10 @@ pub fn surface_values(
                 origin: crate::scene::arc_origin(&target.spec),
                 ..WidgetValue::default()
             };
+            crate::scene_lists::bar::dress(graph, target.module, target.index, &mut widget_value);
+            // The surface's list begins at its own lowest choice.
+            let lowest = target.spec.min.max(0.0) as u32;
+            widget_value.left_out = widget_value.left_out.checked_shr(lowest).unwrap_or(0);
             // A sub-patch part's surface is drawn on its slot's tile too.
             if let Some(slot) = slot {
                 values.refresh(slot.0, index, widget_value.clone());

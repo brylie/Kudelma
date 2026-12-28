@@ -245,6 +245,7 @@ impl App {
 
     /// Ends the recording and adds a step if the patch changed.
     pub(crate) fn record(&mut self) {
+        self.settle_moved_scene();
         // A command's name is for this step only, also when no step is made.
         let step_name = self.session.step_name.take();
         self.make_room();
@@ -265,16 +266,7 @@ impl App {
     /// called `name`, with the values that the engine will reach.
     pub(crate) fn record_scene_press(&mut self, id: ModuleId, scene: usize, name: String) {
         self.session.step_name = None;
-        let graph = self.session.controller.graph();
-        let held = graph.scenes(id).into_iter().flat_map(|list| &list.controls);
-        let own = graph.node(id).and_then(|node| node.descriptor.role.scene_param());
-        let moved: Vec<(u32, usize)> = held
-            .map(|control| (control.target.0, control.param))
-            .chain(own.map(|letter| (id.0, letter)))
-            .collect();
-        for (module, param) in moved {
-            self.session.edits.touch(module, param);
-        }
+        self.touch_scene(id);
         self.make_room();
         self.unlink_edited();
         let (controller, hierarchy, level, positions, sizes) = (
@@ -284,7 +276,7 @@ impl App {
             &self.session.positions,
             &self.session.sizes,
         );
-        self.session.edits.record_scene_press(name, (id, scene), || {
+        self.session.edits.record_scene_press(name, id, || {
             undo::Snapshot::take_full(controller, hierarchy, level, positions, sizes).with_scene(
                 controller.graph(),
                 id,
@@ -307,6 +299,7 @@ impl App {
     pub(crate) fn end_gesture(&mut self) {
         self.settle_grid_value();
         self.session.patch_map.reorder(&self.session.scene);
+        self.settle_moved_scene();
         let step_name = if self.session.patch_info.end_part_authors_edit() {
             Some(crate::patch_info::EDIT_PART_AUTHORS.to_string())
         } else {

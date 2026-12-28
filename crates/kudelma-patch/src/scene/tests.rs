@@ -3,10 +3,24 @@
 use crate::{FlatIds, Hierarchy, ModulePath, Patch};
 use kudelma_core::{
     Controller, EngineConfig, EngineParts, Family, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortIo, ProcessContext, Registry, SavedValue, create_engine, param,
+    ParamSpec, PortIo, ProcessContext, Registry, SavedValue, SceneParams, create_engine, param,
 };
 use kudelma_modules::{filter, test_modules};
 use std::sync::Arc;
+
+/// One parameter that a Scene moves by itself.
+const fn own(name: &'static str, max: f32, default: f32) -> ParamSpec {
+    ParamSpec {
+        name,
+        label: name,
+        description: "A test parameter.",
+        min: 0.0,
+        max,
+        default,
+        unit: "",
+        options: ParamOptions::DEFAULT,
+    }
+}
 
 /// A stand-in for a Scene module. A file needs only its role.
 static SCENE: ModuleDescriptor = ModuleDescriptor {
@@ -18,19 +32,20 @@ static SCENE: ModuleDescriptor = ModuleDescriptor {
     description: "Has the role of a Scene.",
     inputs: &[],
     outputs: &[],
-    params: &[ParamSpec {
-        name: "scene",
-        label: "Scene",
-        description: "The scene that is there.",
-        min: 0.0,
-        max: 7.0,
-        default: 0.0,
-        unit: "",
-        options: ParamOptions::DEFAULT,
-    }],
+    params: &[
+        own("scene", 7.0, 0.0),
+        own("from", 8.0, 1.0),
+        own("position", 1.0, 0.0),
+        own("to", 8.0, 2.0),
+    ],
     role: ModuleRole::Scene {
         create: |_| Box::new(Quiet),
-        param: 0,
+        params: SceneParams {
+            scene: 0,
+            from: 1,
+            position: 2,
+            to: 3,
+        },
     },
     panel: Panel::EMPTY,
     displays: &[],

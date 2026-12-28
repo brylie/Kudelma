@@ -369,7 +369,7 @@ pub(crate) struct MidiMapOp {
     /// control thread with the schedule.
     pub followers: Vec<(u32, u16)>,
     /// The Scene whose letter it moves, as an index into the schedule's.
-    pub scene: Option<u32>,
+    pub scene: Option<(u32, u8)>,
     /// The parameter as a Scene knows it, when one can set it.
     pub picked: Option<u32>,
 }

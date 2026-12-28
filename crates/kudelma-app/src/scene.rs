@@ -1654,6 +1654,11 @@ pub fn update_panel_values_dragging(
             if !w.is_control() && !w.reads_display() {
                 continue;
             }
+            // A Scene list writes its own, and compares it with the one before
+            // (`App::fill_scene_lists`).
+            if matches!(w.kind, WidgetKind::Scenes) {
+                continue;
+            }
             // A display's reading is a live value; a control's value and
             // a shape are not.
             let mut display = false;
@@ -1726,7 +1731,7 @@ pub fn update_panel_values_dragging(
                         // shows (panel-widgets.md, A toggle a cable drives).
                         let driven = driven_toggle(controller, id, w);
                         let value = driven.as_ref().map_or(value, |(state, _)| *state);
-                        WidgetValue {
+                        let mut shown = WidgetValue {
                             position: control_position(w.kind, spec, value),
                             peak: 0.0,
                             right: None,
@@ -1741,7 +1746,12 @@ pub fn update_panel_values_dragging(
                             driven: driven.map(|(_, why)| why),
                             origin: arc_origin(spec),
                             ..WidgetValue::default()
+                        };
+                        crate::scene_lists::bar::dress(controller.graph(), id, p, &mut shown);
+                        if reduced.is_some() && crate::scene_lists::bar::moves_by_itself(controller, id, p) {
+                            crate::scene_lists::bar::keep(values.get(id.0, index), &mut shown);
                         }
+                        shown
                     }
                     _ => {
                         display = true;

@@ -31,6 +31,7 @@ fn list(target: ModuleId) -> SceneList {
             param: param!(math::CONSTANT, "value").index(),
             values: vec![0.2.into(), 0.8.into()],
             curve: None,
+            now: None,
         }],
     }
 }
@@ -78,7 +79,7 @@ fn a_press_is_one_step() {
         (scene.0, param!(ui::SCENE, "scene").index()),
     ]);
     let mut step = diff(&before, &after, &touched).unwrap();
-    step.mark_press(&before, scene, 1);
+    step.mark_scene(&before, &after, scene);
     parts.controller.ask_scene(scene, 1).unwrap();
     play(&mut parts, 0.5);
     let (half, letter) = values(&parts.controller, scene, target);
@@ -176,7 +177,7 @@ fn undo_ends_a_morph_to_the_scene_that_is_there() {
     let after = snap(&parts.controller).with_scene(parts.controller.graph(), scene, 0);
     let touched = BTreeSet::from([(target.0, param!(math::CONSTANT, "value").index())]);
     let mut step = diff(&before, &after, &touched).unwrap();
-    step.mark_press(&before, scene, 0);
+    step.mark_scene(&before, &after, scene);
     parts.controller.ask_scene(scene, 0).unwrap();
     play(&mut parts, 0.5);
     let coming = |parts: &EngineParts| {

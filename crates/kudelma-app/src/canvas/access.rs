@@ -255,7 +255,9 @@ fn panel_nodes(
         // 15 and 32).
         let open = list.filter(|list| !ids.is_covered() && list.control == (tile.id, index));
         let access = match detail.map(|detail| &detail.kind) {
-            Some(kind @ WidgetViewKind::Select { .. }) => select_access(access, widget_id, kind, open),
+            Some(kind @ WidgetViewKind::Select { .. }) if widget.driven.is_none() => {
+                select_access(access, widget_id, kind, open)
+            }
             _ => access,
         };
         let built = add(nodes, widget_id, access, bounds);
@@ -669,6 +671,9 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
         return Access::label(text);
     };
     let mut description = (!widget.text.is_empty()).then(|| widget.text.clone());
+    if let Some(words) = &widget.words {
+        description = Some(words.clone());
+    }
     if let (Some(text), Some(beyond)) = (&mut description, widget.beyond) {
         text.push_str(", ");
         text.push_str(beyond);
@@ -788,6 +793,26 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
         // A light, and the other drawings: named, with what the screen
         // says of them in words.
         _ => Access::new(Role::Image, detail.name.clone()),
+    };
+    // A slider or a list that takes no edit now keeps its value, says why, and
+    // offers nothing to do (scene.md, The bar on the tile).
+    let access = match &widget.driven {
+        Some(why) if !matches!(detail.kind, WidgetViewKind::Toggle { .. }) => {
+            description = Some(match description.filter(|_| role == Role::Slider) {
+                Some(text) => format!("{text}. {why}"),
+                None => why.clone(),
+            });
+            let value = match role {
+                Role::Slider => slider_value(&detail.kind, detail.main.as_ref(), widget.position),
+                _ => Value::Text(widget.text.clone()),
+            };
+            Access::new(role, detail.name.clone()).value(value).states(States {
+                disabled: widget.veiled,
+                read_only: !widget.veiled,
+                ..States::default()
+            })
+        }
+        _ => access,
     };
     // The control's own ends are wider than where its value can go, so the
     // range is said too (panels.md, Values on the front panel).

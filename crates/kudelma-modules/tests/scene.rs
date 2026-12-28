@@ -57,7 +57,7 @@ const fn control(name: &'static str) -> ParamSpec {
     }
 }
 
-static PROBE: ModuleDescriptor = ModuleDescriptor {
+pub(super) static PROBE: ModuleDescriptor = ModuleDescriptor {
     id: "test.scene_probe",
     version: 1,
     name: "test.scene_probe",
@@ -74,23 +74,23 @@ static PROBE: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-const LEVEL: usize = 0;
-const CHOICE: usize = 1;
+pub(super) const LEVEL: usize = 0;
+pub(super) const CHOICE: usize = 1;
 /// Frames in a bar at 120 BPM in 4/4, at 48 kHz.
-const BAR: usize = 96_000;
+pub(super) const BAR: usize = 96_000;
 
 /// An engine with a Scene and a probe, whose outputs are recorded.
-struct Rig {
-    parts: EngineParts,
-    scene: ModuleId,
-    probe: ModuleId,
+pub(super) struct Rig {
+    pub(super) parts: EngineParts,
+    pub(super) scene: ModuleId,
+    pub(super) probe: ModuleId,
     /// The last value of a fourth probe, if a test adds one.
-    last_extra: f32,
+    pub(super) last_extra: f32,
 }
 
 impl Rig {
     /// Two scenes: level 0.2 and Off, then level 0.8 and On. The transport runs.
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let mut registry = kudelma_core::Registry::new();
         register_all(&mut registry).expect("built-ins");
         registry.register(&PROBE).expect("probe");
@@ -113,12 +113,14 @@ impl Rig {
                         param: LEVEL,
                         values: vec![0.2.into(), 0.8.into()],
                         curve: None,
+                        now: None,
                     },
                     SceneControl {
                         target: probe,
                         param: CHOICE,
                         values: vec!["Off".into(), "On".into()],
                         curve: None,
+                        now: None,
                     },
                 ],
             },
@@ -136,7 +138,7 @@ impl Rig {
 
     /// Plays `frames` in calls of `block`, and returns each frame of the
     /// level, of the choice, and of the block length.
-    fn play(&mut self, frames: usize, block: usize) -> [Vec<f32>; 3] {
+    pub(super) fn play(&mut self, frames: usize, block: usize) -> [Vec<f32>; 3] {
         let mut out = [Vec::new(), Vec::new(), Vec::new()];
         let mut left = vec![0.0; block];
         let mut right = vec![0.0; block];
@@ -157,24 +159,24 @@ impl Rig {
     }
 
     /// Sets a parameter of the Scene, by key.
-    fn set(&mut self, key: kudelma_core::ParamKey, value: f32) {
+    pub(super) fn set(&mut self, key: kudelma_core::ParamKey, value: f32) {
         self.parts.controller.set(self.scene, key, value).unwrap();
     }
 
     /// Presses the letter of `scene`.
-    fn press(&mut self, scene: usize) {
+    pub(super) fn press(&mut self, scene: usize) {
         self.parts.controller.ask_scene(self.scene, scene).unwrap();
     }
 
     /// The value in the graph after what the engine set is copied to it.
-    fn shown(&mut self, module: ModuleId, param: usize) -> f32 {
+    pub(super) fn shown(&mut self, module: ModuleId, param: usize) -> f32 {
         self.parts.controller.sync_midi();
         self.parts.controller.graph().node(module).unwrap().params[param]
     }
 
     /// Cables a Constant that sends `sent` into an input of the Scene, and
     /// returns it.
-    fn cable(&mut self, input: kudelma_core::InputKey, sent: f32) -> ModuleId {
+    pub(super) fn cable(&mut self, input: kudelma_core::InputKey, sent: f32) -> ModuleId {
         let c = &mut self.parts.controller;
         let value = c.add_module(&math::CONSTANT).unwrap();
         c.set(value, param!(math::CONSTANT, "value"), sent).unwrap();

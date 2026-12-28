@@ -6,15 +6,17 @@ use kudelma_core::{Controller, KudelmaError, ModuleId, SceneControl, SceneList};
 
 /// The parameters of one copy of a stack that the same ones of the other
 /// copies follow: those with a MIDI mapping, those that a Scene sets, and the
-/// letter of each Scene (scene.md, In the engine).
+/// parameters that each Scene moves by itself (scene.md, In the engine).
 pub(super) fn led_parameters(inner: &Inner) -> Vec<(ModuleId, String)> {
-    let letter = |id: ModuleId| {
-        let module = inner.modules.iter().find(|module| module.id == id)?;
-        let descriptor = module.module.descriptor;
-        Some(descriptor.params.get(descriptor.role.scene_param()?)?.name.to_string())
+    let own = |id: ModuleId| {
+        let descriptor = (inner.modules.iter().find(|module| module.id == id)).map(|module| module.module.descriptor);
+        let params = descriptor.and_then(|d| Some((d, d.role.scene_params()?.all())));
+        params.map_or_else(Vec::new, |(d, own)| {
+            own.map(|param| d.params[param].name.to_string()).to_vec()
+        })
     };
     let mapped = inner.midi.iter().map(|m| (ModuleId(m.target.0), m.target.1.clone()));
-    mapped.chain(crate::scene::parameters(&inner.scenes, letter)).collect()
+    mapped.chain(crate::scene::parameters(&inner.scenes, own)).collect()
 }
 
 /// Makes the same parameters of every copy of a stack follow one with a MIDI
@@ -23,7 +25,7 @@ pub(super) fn follow_copies(inner: &mut Inner, midi: &[PatchMidiMapping], scenes
     let mapped = midi
         .iter()
         .map(|mapping| (ModuleId(mapping.target.0), mapping.target.1.clone()));
-    for target in mapped.chain(crate::scene::parameters(scenes, |_| None)) {
+    for target in mapped.chain(crate::scene::parameters(scenes, |_| Vec::new())) {
         if let Some(copies) = inner.copies.get(&target.0) {
             let list: Vec<(ModuleId, String)> = copies.iter().map(|(copy, _)| (*copy, target.1.clone())).collect();
             crate::scene::follow(&mut inner.followers, target, list);
@@ -47,6 +49,7 @@ impl Flat {
                     param: controller.param_index(target, &control.target.1)?,
                     values: control.values.clone(),
                     curve: control.own_curve()?,
+                    now: control.now.clone(),
                 });
             }
             let names = scene.names.clone();
@@ -71,6 +74,7 @@ impl Lookup<'_> {
                         target: (target.0, param),
                         values: control.values.clone(),
                         curve: control.curve.clone(),
+                        now: control.now.clone(),
                     });
                 }
             }
