@@ -259,6 +259,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         chord_lists: _,
         lights,
         face_ranges,
+        scene_lists,
         voice_cells,
         part_cells,
         copies,
@@ -332,6 +333,8 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     assert!(value_draft.is_none());
     assert!(lights.is_empty());
     assert!(face_ranges.is_empty() && band_rings.is_empty());
+    // A copied scene is of modules that are gone.
+    assert!(scene_lists.is_empty());
     assert!(voice_cells.is_empty(), "the old patch's voices are gone");
     assert!(part_cells.is_empty(), "the old patch's parts are gone");
     assert!(copies.is_empty(), "the old patch's copies are gone");

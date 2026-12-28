@@ -425,6 +425,7 @@ impl CanvasModel<'_> {
         if let FocusMode::Typing(field) = &focused.mode
             && let Some((lane, step)) = field.cell
             && self.crossings_of(focused.module, focused.widget).is_none()
+            && !self.is_scene_list(focused.module, focused.widget)
             && step >= self.grid_drawn(focused.module, focused.widget, lane)
         {
             focused.mode = FocusMode::Grid(GridFocus {
@@ -463,7 +464,10 @@ impl CanvasModel<'_> {
             FocusMode::Typing(field) if field.cell.is_some() => {
                 selected
                     && widget.is_some_and(|widget| {
-                        matches!(widget.kind, WidgetViewKind::Grid(_) | WidgetViewKind::Crossings(_))
+                        matches!(
+                            widget.kind,
+                            WidgetViewKind::Grid(_) | WidgetViewKind::Crossings(_) | WidgetViewKind::Scenes
+                        )
                     })
             }
             FocusMode::Typing(_) => {
@@ -482,6 +486,7 @@ impl CanvasModel<'_> {
                         WidgetViewKind::Crossings(view) => {
                             cell.lane < view.rows.len() && cell.step < view.columns.len()
                         }
+                        WidgetViewKind::Scenes => self.has_scene_cell(focused.module, focused.widget, *cell),
                         _ => false,
                     })
             }
@@ -506,6 +511,7 @@ impl CanvasModel<'_> {
         // never shorten.
         if let FocusMode::Grid(cell) = &mut focused.mode
             && self.crossings_of(focused.module, focused.widget).is_none()
+            && !self.is_scene_list(focused.module, focused.widget)
         {
             let drawn = self.grid_drawn(focused.module, focused.widget, cell.lane);
             if cell.step >= drawn {

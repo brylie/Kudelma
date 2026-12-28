@@ -9,6 +9,9 @@ pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[
     // (note-effects.md, Keyboard).
     param!(ui::KEYBOARD, "voices"),
     param!(ui::KEYBOARD, "mode"),
+    // The letters stand for it: a press asks, and the scene comes at its line
+    // (scene.md, Changing scene).
+    param!(ui::SCENE, "scene"),
 ];
 
 /// The ui set's part of [`super::SWITCHES`].
@@ -16,4 +19,8 @@ pub(super) const SWITCHES: &[ParamKey] = &[param!(ui::BUTTON, "on")];
 
 /// The ui set's part of [`super::NON_KNOB`]: Macro's Range is a list
 /// beside its knob (ADR-0095).
-pub(super) const NON_KNOB: &[ParamKey] = &[param!(ui::MACRO, "range")];
+pub(super) const NON_KNOB: &[ParamKey] = &[
+    param!(ui::MACRO, "range"),
+    param!(ui::SCENE, "unit"),
+    param!(ui::SCENE, "start_at"),
+];

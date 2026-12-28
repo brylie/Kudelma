@@ -131,6 +131,7 @@ mod saving;
 #[cfg(test)]
 mod scale_tests;
 mod scene;
+mod scene_lists;
 mod screenshot;
 mod script_vars;
 mod seeds;
@@ -529,6 +530,13 @@ enum Message {
         cell: usize,
         item: crossings::MenuPick,
     },
+    /// An item of the menu of a scene's letter: the tile, the scene, and the
+    /// item (panel-widgets.md, Scene list).
+    SceneMenu {
+        tile: u32,
+        scene: usize,
+        item: scene_lists::MenuPick,
+    },
     /// Reset a Divide's two counts, from the inspector's Reset counts or a
     /// double-click on its face (module-faces.md, Divide near zero).
     ResetCounts(u32),
@@ -920,7 +928,8 @@ impl Message {
                     | M::Expose { .. }
                     | M::ExposeDisplay { .. }
                     | M::Unexpose { .. }
-                    | M::WidgetExposure { .. } => false,
+                    | M::WidgetExposure { .. }
+                    | M::SceneControls { .. } => false,
                 };
                 from(field, InputOwner::Canvas)
             }
@@ -1111,6 +1120,7 @@ impl Message {
             | Self::GridRemoveStep { .. }
             | Self::GridSetValue { .. }
             | Self::CrossingMenu { .. }
+            | Self::SceneMenu { .. }
             | Self::ResetCounts(_)
             | Self::CloseHelp
             | Self::CloseLarger
@@ -1698,6 +1708,7 @@ impl App {
         self.fill_slot_meters();
         self.fill_crossing_meters();
         self.fill_keys();
+        self.fill_scene_lists();
         self.session.data_widgets.refresh(
             &self.session.controller,
             &self.session.hierarchy,
@@ -2988,6 +2999,7 @@ impl App {
                 cell,
                 item,
             } => self.crossing_menu(tile, widget, cell, item),
+            Message::SceneMenu { tile, scene, item } => self.scene_menu(tile, scene, item),
             Message::ResetCounts(id) => self.reset_counts(id),
             Message::OpenLevel(level) => self.show_level(&level),
             Message::OpenJoin(id) => self.open_join_on(id),
@@ -3210,11 +3222,7 @@ impl App {
                 self.refresh_values();
             }
             Message::Telemetry(update) => self.take_telemetry(update),
-            Message::Lights(readings) => {
-                self.take_lights(readings);
-                self.sync_audio_input();
-                self.refresh_values();
-            }
+            Message::Lights(readings) => self.lights_arrived(readings),
             Message::Learn(message) => self.learn_message(message),
             Message::Modulation(message) => self.modulation_message(message),
             Message::ChoiceWords => self.say_live_choices(),

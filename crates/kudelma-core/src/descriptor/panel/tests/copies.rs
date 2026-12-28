@@ -2,6 +2,7 @@
 //! condition on an amount, and the copies strip (panels.md, An amount as a
 //! condition; module-faces.md, The copies strip).
 
+use super::contour_faces::BANDED;
 use super::*;
 
 /// A control and a display that wait for an amount show while it is above its

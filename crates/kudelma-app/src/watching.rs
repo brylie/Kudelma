@@ -346,7 +346,9 @@ impl App {
     /// The control change watch, while there is something to update: mapped
     /// parameters to follow, or learn mode waiting for MIDI.
     fn learn_watch(&self) -> Option<learn::Watch> {
-        let mapped = self.session.controller.graph().midi_mappings().next().is_some();
+        let graph = self.session.controller.graph();
+        // A Scene sets values in the engine too.
+        let mapped = graph.midi_mappings().next().is_some() || graph.scene_lists().next().is_some();
         (mapped || self.session.learn.is_on() || self.rig.midi.panic_learn.is_some()).then(|| learn::Watch {
             reader: self.session.controller.midi_reader(),
             generation: self.generation,

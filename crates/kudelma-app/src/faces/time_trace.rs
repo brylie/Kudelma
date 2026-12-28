@@ -136,8 +136,20 @@ fn reading(value: f32, scale: TraceScale) -> String {
     match scale {
         TraceScale::Decibels if value.abs() < SILENT => "silent".to_string(),
         TraceScale::Decibels => format!("{} dB", said(scale.of_line(value), 1)),
-        TraceScale::Even | TraceScale::BothWays { .. } => said(value, 2),
+        TraceScale::Even => said(value, 2),
+        TraceScale::BothWays { least } => said(value, decimals(value, least)),
     }
+}
+
+/// The decimals that say `value` on a scale over many decades: two, or as
+/// many as its first two digits need where it is small. A size under `least`
+/// stands on the middle line, so it reads as 0.
+fn decimals(value: f32, least: f32) -> usize {
+    let size = value.abs();
+    if size < least || !size.is_finite() {
+        return 2;
+    }
+    (1.0 - size.log10().floor()).max(2.0) as usize
 }
 
 /// The amplitude under which a dB reading says "silent": 100 dB down.

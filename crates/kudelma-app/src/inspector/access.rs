@@ -109,6 +109,7 @@ pub(crate) fn items(model: &Inspector) -> Vec<Item> {
             if let Some(add) = &s.add {
                 parts.extend(super::chooser::items(add));
             }
+            parts.extend(super::scenes::items(s.id, &s.scenes));
             if s.part.is_some() {
                 parts.push(Item::button(
                     ids::part(&panel, "dissolve"),
@@ -265,6 +266,7 @@ fn module(m: &ModuleRows) -> Item {
     if let Some(add) = &m.add {
         parts.extend(super::chooser::items(add));
     }
+    parts.extend(super::scenes::items(m.id, &m.scenes));
     if !m.drives.is_empty() {
         parts.push(drives(&panel, &m.drives));
     }
@@ -400,6 +402,7 @@ fn sub_patch(s: &SubPatchRows) -> Item {
     if let Some(add) = &s.add {
         parts.extend(super::chooser::items(add));
     }
+    parts.extend(super::scenes::items(s.id, &s.scenes));
     Item::group(panel, parts)
 }
 

@@ -51,14 +51,16 @@ pub(super) fn contour(params: &[f32]) -> Contour {
 pub(super) static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Contour,
     handles: &[],
-    reads: &["place", "in"],
+    reads: &["place", "in", "level"],
     mode: None,
     draws: FaceDraw::Contour(ContourDraw {
         contour,
         parts: &[],
+        says: &["rise", "rise_note", "fall", "fall_note"],
         place: "place",
         band: 2,
         level: None,
+        height: Some("level"),
         target: Some("in"),
     }),
 };
@@ -91,6 +93,16 @@ pub(super) const TARGET: DisplaySpec = DisplaySpec {
         format: DisplayFormat::Number { decimals: 2 },
     },
     text: None,
+};
+
+/// The `level` display: the output of each voice, which is the height of its
+/// dot.
+pub(super) const LEVEL: DisplaySpec = DisplaySpec {
+    name: "level",
+    label: "Level",
+    description: "The level that comes out now.",
+    kind: DisplayKind::Voices,
+    ..TARGET
 };
 
 impl FunctionGenerator {

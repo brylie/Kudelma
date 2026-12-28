@@ -1100,6 +1100,8 @@ fn caption_y(kind: &WidgetViewKind, rect: Rect, style: &Style) -> f32 {
         // A crossing grid has no caption: its headings name its rows and
         // columns (panel-widgets.md, Crossing grid).
         WidgetViewKind::Crossings(_) => rect.center_y(),
+        // Nor has a Scene list: its lines and its words say what it is.
+        WidgetViewKind::Scenes => rect.center_y(),
         // A note's text is its caption, in its one row. A face has no
         // caption: its words are its own (module-faces.md).
         // A meter in a port row has no caption either.
