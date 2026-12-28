@@ -236,3 +236,46 @@ fn a_clocks_gap_is_read_as_a_number() {
         assert!(steps(&last, to).is_some(), "{from} to {to}");
     }
 }
+
+/// A fader an LFO moves shows it, as a knob does: its live value swings both
+/// ways around the place the player set, and the canvas draws each place.
+#[test]
+fn a_faders_live_value_swings_with_an_lfo() {
+    use kudelma_core::{ModuleId, OutputRef};
+    let (mut ui, _, _) = modulated_knob();
+    let app = ui.app_mut();
+    let mixer = app.session.controller.add_module(&kudelma_modules::mix::MIXER).unwrap();
+    let level = param!(kudelma_modules::mix::MIXER, "level1").index();
+    app.commit();
+    let lfo = OutputRef {
+        module: ModuleId(5),
+        port: 0,
+    };
+    app.assign(lfo, mixer, level);
+    ui.centre_on(mixer.0);
+    let _ = ui.redraw();
+    let descriptor = &kudelma_modules::mix::MIXER;
+    let fader = descriptor.panel.widgets.iter().position(|w| w.binds("level1")).unwrap();
+    assert!(
+        matches!(
+            descriptor.panel.widgets[fader].kind,
+            kudelma_core::WidgetKind::Fader { .. }
+        ),
+        "the level is a fader"
+    );
+    let set = ui.app().session.values.get(mixer.0, fader).unwrap().position;
+    let (mut lows, mut highs, mut pictures) = (0, 0, Vec::new());
+    // Two seconds, four turns of the LFO.
+    for _ in 0..20 {
+        play_a_frame(&mut ui);
+        let value = ui.app().session.values.get(mixer.0, fader).unwrap();
+        assert_eq!(value.position, set, "the fader itself stays");
+        let live = value.live.expect("a live value");
+        lows += usize::from(live < set);
+        highs += usize::from(live > set);
+        pictures.push(format!("{:?}", ui.view_frame(crate::canvas::View::Canvas, &[])));
+    }
+    assert!(lows > 2 && highs > 2, "{lows} below and {highs} above {set}");
+    pictures.dedup();
+    assert!(pictures.len() > 10, "{} pictures in 20 frames", pictures.len());
+}

@@ -14,6 +14,7 @@ mod acoustic_knobs;
 mod arpeggiator;
 mod audio_input;
 mod buffer_reader;
+mod by_ear;
 mod cable_fade;
 mod chord;
 mod chord_leading;
