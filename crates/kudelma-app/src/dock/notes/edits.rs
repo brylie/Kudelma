@@ -163,8 +163,8 @@ pub(super) fn copied_after(copies: &[Note], end: Option<f32>, step: Option<f32>)
 }
 
 /// Where the notes at the places `of` in `was` are in `now`: those that are still
-/// there, of which others may have come or gone. Of notes that are alike, the
-/// first stays the first.
+/// there, of which others may have come or gone. Notes that are alike keep their
+/// order.
 pub(super) fn still_there(was: &[Note], now: &[Note], of: &BTreeSet<usize>) -> BTreeSet<usize> {
     if was == now {
         return of.clone();
@@ -173,7 +173,8 @@ pub(super) fn still_there(was: &[Note], now: &[Note], of: &BTreeSet<usize>) -> B
         let note = was.get(*at)?;
         let before = was[..*at].iter().filter(|other| *other == note).count();
         let alike = now.iter().enumerate().filter(|(_, other)| *other == note);
-        alike.map(|(to, _)| to).nth(before)
+        // Where one before it went, it is the last of those that are left.
+        alike.map(|(to, _)| to).take(before + 1).last()
     };
     of.iter().filter_map(place).collect()
 }

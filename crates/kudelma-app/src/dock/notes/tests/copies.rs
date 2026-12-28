@@ -274,3 +274,33 @@ fn a_late_cut_leaves_a_drag_on_its_notes() {
     assert_eq!(phrase(&ui)[1..], [(7.0, 2.0, 1.0), (9.0, 6.0, 1.0)]);
     assert_eq!(phrase(&ui)[0], (4.0, 5.0, 1.0), "E4 moved");
 }
+
+/// Of two notes that are alike, the one that is left when a late cut takes the other
+/// out stays selected, whether the box goes on or is given up.
+#[test]
+fn a_late_cut_of_one_of_two_alike_leaves_the_other_selected() {
+    for on in [true, false] {
+        let mut ui = opened(vec![note(0.0, 0.0, 1.0), note(0.0, 0.0, 1.0), note(9.0, 6.0, 1.0)]);
+        let _ = ui.tap(Key::Right, Modifiers::NONE);
+        assert_eq!(selected(&ui), [1]);
+        let (from, small, large) = (at(&mut ui, 4.2, 2.0), at(&mut ui, 5.0, 3.0), at(&mut ui, 5.5, 4.0));
+        let _ = ui.hold(Modifiers::SHIFT);
+        let _ = ui.move_to(from);
+        let _ = ui.press();
+        let _ = ui.move_to(small);
+        let app = ui.app_mut();
+        app.session.dock.notes.selected = [0].into();
+        app.notes_message(Message::Copy(true));
+        app.session.dock.notes.selected = [1].into();
+        app.answer_write(ClipboardWritten::Accepted);
+        let _ = ui.redraw();
+        assert_eq!(phrase(&ui).len(), 2);
+        if on {
+            let _ = ui.move_to(large);
+        } else {
+            let _ = ui.tap(Key::Escape, Modifiers::SHIFT);
+        }
+        assert_eq!(selected(&ui), [0], "goes on: {on}");
+        let _ = ui.release();
+    }
+}
