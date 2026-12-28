@@ -99,6 +99,12 @@ impl Breath {
         }
     }
 
+    /// Whether this note began with a soft attack. An instrument can
+    /// take longer to focus the sound even when the air is moving.
+    pub fn easing_in(&self) -> bool {
+        self.technique == Tongue::Soft
+    }
+
     /// Time since this attack in seconds, up to one second.
     pub fn age(&self) -> f32 {
         self.elapsed as f32
@@ -140,6 +146,29 @@ impl Breath {
         !self.turn
     }
 
+    /// Fraction of the pressure used at this key velocity. The player
+    /// allows for this when tuning a pressure-sensitive instrument.
+    #[inline]
+    pub fn strength(velocity: f32) -> f32 {
+        0.76 + 0.24 * velocity
+    }
+
+    /// How far the player's pressure has wandered, from -1 to 1.
+    #[inline]
+    fn sway(&self) -> f32 {
+        self.from + (self.to - self.from) * self.drift.phase() as f32
+    }
+
+    /// Let the mouth respond to the same movement as the pressure.
+    /// The player of each pipe in a chord moves independently of the rest.
+    #[inline]
+    pub fn aim(&mut self, play: &Play<'_>) -> f32 {
+        if play.strike {
+            self.seed = (self.seed ^ (play.hz * 10.0).round() as u32).max(1);
+        }
+        self.sway()
+    }
+
     /// The player holds a loud note more steadily. Pick a new pressure a
     /// few times a second and glide to it, independently of sample rate.
     #[inline]
@@ -150,13 +179,15 @@ impl Breath {
             self.from = self.to;
             self.to = next_white(&mut self.seed);
         }
-        let change = self.from + (self.to - self.from) * self.drift.phase() as f32;
+        let change = self.sway();
         1.0 + change * (0.034 - 0.022 * velocity)
     }
 
     /// Shape pressure and pitch once per audio sample. A key played softly
     /// must still cross the threshold of the valve.
-    #[inline]
+    // Let each pipe combine the breath with its own drive. This saves
+    // about one percentage point of real time for 64 pan flutes.
+    #[inline(always)]
     pub fn tick(&mut self, play: &Play<'_>, pressure: f32, opening: f32, [technique, supply, phase]: [f32; 3]) {
         let blowing = self.supply(play.gate, opening, supply, phase);
         let hz = play.hz.max(LOWEST_HZ);
@@ -185,7 +216,7 @@ impl Breath {
         };
         self.elapsed = (self.elapsed + self.step).min(1.0);
         let target = if blowing {
-            pressure * tongue * (0.76 + 0.24 * play.velocity) * self.movement(play.velocity)
+            pressure * tongue * Self::strength(play.velocity) * self.movement(play.velocity)
         } else {
             0.0
         };

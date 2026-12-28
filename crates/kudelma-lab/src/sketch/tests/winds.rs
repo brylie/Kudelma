@@ -44,3 +44,96 @@ fn the_two_clarinets_hold_their_pitch_and_colour() {
     check_note("reed", 1046.5);
     check_note("bass-clarinet", 440.0 * 2.0_f32.powf(-28.0 / 12.0));
 }
+
+/// Hold a single key. Move a control, then put it back without striking
+/// again. The search covers the original note and both overblows.
+fn bend_and_return(id: &str, hz: f32, control: &str, value: f32, ratio: f64) {
+    let index = find(id).unwrap();
+    let controls = catalogue()[index].controls;
+    let at = controls.iter().position(|c| c.id == control).unwrap();
+    let mut player = Player::new(index, RATE);
+    player.press(1, hz, 1.0);
+    for (setting, multiple) in [(controls[at].default, 1.0), (value, ratio), (controls[at].default, 1.0)] {
+        player.set(at, setting);
+        let samples = player.play(0.55);
+        let pitch = tone::pitch(&samples[14_400..], 48_000.0, f64::from(hz) / 2.5, f64::from(hz) * 3.5).unwrap();
+        let wanted = f64::from(hz) * multiple;
+        assert!(
+            tone::cents(pitch.hz, wanted).abs() < 5.0,
+            "{id} {control} {setting} gave {} Hz, expected {wanted}",
+            pitch.hz
+        );
+        assert!(samples.iter().all(|v| v.is_finite() && v.abs() < 1.0));
+    }
+}
+
+/// Open pipes can jump to an octave. A thumb vent on a recorder
+/// can do that even with no change in blowing pressure.
+#[test]
+fn the_octave_releases_without_a_new_attack() {
+    bend_and_return("flute", 440.0, "breath", 100.0, 2.0);
+    bend_and_return("piccolo", 783.99, "breath", 100.0, 2.0);
+    bend_and_return("recorder", 659.26, "thumb", 100.0, 2.0);
+}
+
+/// A pan pipe tilts flat and overblows to a twelfth, not an octave.
+#[test]
+fn the_pan_flute_bends_and_jumps_to_the_third() {
+    bend_and_return("pan-flute", 440.0, "tilt", 100.0, 2_f64.powf(-1.0 / 12.0));
+    bend_and_return("pan-flute", 523.25, "breath", 100.0, 3.0);
+}
+
+/// With fixed volume and neck length the ocarina follows the square
+/// root of the uncovered area. Hard blowing pulls it a little sharp.
+#[test]
+fn the_ocarina_bends_without_overblowing() {
+    bend_and_return("ocarina", 587.33, "cover", 25.0, 0.75_f64.sqrt());
+    bend_and_return("ocarina", 587.33, "breath", 100.0, 1.045);
+}
+
+/// Check low and high notes, including an almost half-sample lag.
+#[test]
+fn jets_and_the_cavity_hold_tuning_and_colour() {
+    check_note("flute", 261.63);
+    check_note("piccolo", 4186.01);
+    check_note("recorder", 587.33);
+    check_note("pan-flute", 2093.0);
+    check_note("ocarina", 440.0);
+}
+
+/// The upper partials of a straight piccolo carry a different balance
+/// from the tapered bore. The straight bore favours the third on G5.
+#[test]
+fn the_piccolo_bore_changes_the_odd_and_even_balance() {
+    let played = |bore: &str| {
+        let scene = Scene::parse(&format!(
+            "instrument = piccolo\nseconds = 1\nbore = {bore}\nnote = 0 1 784 1"
+        ))
+        .unwrap();
+        let samples = Player::of_scene(scene, RATE).play(1.0);
+        let levels = tone::harmonics(&samples[24_000..], 48_000.0, 784.0, 3);
+        (levels[1] - levels[0], levels[2] - levels[0])
+    };
+    let (second, third) = played("Tapered");
+    let (straight_second, straight_third) = played("Straight");
+    assert!(straight_second < second - 5.0);
+    assert!(straight_third > third + 5.0);
+}
+
+/// A sparse reflection once let a short whistle near 11 kHz take
+/// over as the player returned from the octave. Check each short
+/// window rather than averaging the whistle into the whole note.
+#[test]
+fn the_flute_does_not_whistle_on_the_way_down() {
+    let scene =
+        Scene::parse("instrument = flute\nseconds = 4\nsupply = Endless\nlfo = breath 0.5 0.5\nnote = 0 4 440 1")
+            .unwrap();
+    let samples = Player::of_scene(scene, RATE).play(4.0);
+    let mut spectrum = tone::Spectrum::new(1024);
+    let mut levels = vec![0.0; spectrum.bins()];
+    let high = (8000.0 * spectrum.samples() as f32 / RATE).ceil() as usize;
+    for part in samples.windows(spectrum.samples()).step_by(512) {
+        spectrum.read(part, &mut levels);
+        assert!(levels[high..].iter().all(|&x| x < -35.0));
+    }
+}

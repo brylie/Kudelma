@@ -199,7 +199,7 @@ pub struct Entry {
 /// Every instrument, in the order of the page's list.
 #[must_use]
 pub fn catalogue() -> &'static [Entry] {
-    const ALL: [Entry; 41] = [
+    const ALL: [Entry; 45] = [
         bowed::VIOLIN_ENTRY,
         bowed::VIOLA_ENTRY,
         bowed::CELLO_ENTRY,
@@ -219,6 +219,10 @@ pub fn catalogue() -> &'static [Entry] {
         sketch::reed::ENTRY,
         sketch::reed::BASS,
         sketch::flute::ENTRY,
+        sketch::piccolo::ENTRY,
+        sketch::pan_flute::ENTRY,
+        sketch::recorder::ENTRY,
+        sketch::ocarina::ENTRY,
         sketch::brass::ENTRY,
         solids::MARIMBA_ENTRY,
         solids::XYLOPHONE_ENTRY,

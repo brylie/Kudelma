@@ -29,3 +29,25 @@ The tube sets the pitch. The tongue shapes the start of each note. The lungs set
 In the [instrument lab](../dev/commands.md#the-instrument-lab), choose Clarinet and hold a key. Try Breath at 25%, 50% and 110%, then go back to 50%. The reed can start and stop even though the key stays down. Now try the [tongue scene](../../crates/kudelma-lab/scenes/clarinet-tongue.scene). Compare the short dips between the first four notes with the longer gap in the last note.
 
 The [clarinet study](../research/2026-12-28-clarinets.md) gives the sources and compares the model with recordings.
+
+## What the air can do
+
+Try one key in the [instrument lab](../dev/commands.md#the-instrument-lab). Hold a C and raise the breath. The shape of the air that rings explains three different answers.
+
+### An open pipe
+
+The lips send a thin jet of air across a hole. When the jet moves, a little more air goes inside the flute or outside it. A wave returns up the pipe and moves the jet again. The jet takes time to cross the hole. Send it across faster and it can keep up with a wave that repeats twice as fast. C jumps to the next C. This is called **overblowing**.
+
+On a recorder the windway aims the jet for you. The thumb can leave a small leak in the pipe. This makes the lower note harder to keep going. Try it without changing the breath.
+
+### A closed foot
+
+Each pipe of a pan flute has a closed foot. Air moves freely at the rim, but it must stop at the foot. The lowest wave that fits is a quarter of a wave long. The next one that fits takes three quarters. The pipe can jump to three times the frequency. From C that gives the G above the next C. Tip the rim away and the note bends down.
+
+### An air pocket
+
+Imagine air in the holes moving like a light piston. Air inside the ocarina gives a little and pushes back like a spring. The two together have one strong rate of vibration. This is a **Helmholtz resonance**. It also makes an empty bottle sing when you blow across its mouth.
+
+More open area lets that air move faster. Partly closing a hole lowers the pitch. Moving a finger in and out gives a gentle dip on each turn. Pushing more air through the windway can raise the pitch, without the jump the flute makes.
+
+Listen through the middle of a note too. A steady finger can leave a little movement in the volume as the stream of air catches more or less of the edge. That is different from the hiss of air escaping at the mouth. The [air jet study](../research/2026-12-28-air-jets.md) measures both.

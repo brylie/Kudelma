@@ -8,7 +8,8 @@ use kudelma_dsp::{interpolate::catmull_rom, phase::Phasor};
 #[cfg(test)]
 mod tests;
 
-/// One period. Sound returns in half a period on the closed cylinder.
+/// Steps in one period of the closed cylinder, the largest grid.
+/// Sound returns in half a period on that bore.
 pub(super) const PERIOD: usize = 64;
 
 /// Pressure travelling away from the mouth, in order of age.
@@ -57,7 +58,7 @@ impl Wave {
 }
 
 /// The tube and the last four samples sent to the listener.
-pub(super) struct Tube {
+pub(super) struct Tube<const CELLS: usize = PERIOD> {
     rate: f32,
     phase: Phasor,
     hz: f32,
@@ -67,9 +68,10 @@ pub(super) struct Tube {
     sound: [f32; 4],
 }
 
-impl Tube {
+impl<const CELLS: usize> Tube<CELLS> {
     /// An empty tube, heard at `rate` samples per second.
     pub fn new(rate: f32) -> Self {
+        const { assert!(CELLS > 0 && CELLS <= PERIOD) }
         Self {
             rate,
             phase: Phasor::new(),
@@ -92,9 +94,9 @@ impl Tube {
             self.step = Phasor::step_for(hz, self.rate);
         }
         self.phase.advance(self.step);
-        let now = self.phase.phase() * PERIOD as f64;
+        let now = self.phase.phase() * CELLS as f64;
         let cell = now as u32;
-        let count = (cell + PERIOD as u32 - self.cell) % PERIOD as u32;
+        let count = (cell + CELLS as u32 - self.cell) % CELLS as u32;
         self.cell = cell;
         for _ in 0..count {
             let (out, sound) = mouth(&self.wave);

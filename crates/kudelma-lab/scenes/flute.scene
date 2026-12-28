@@ -1,0 +1,19 @@
+# A key alone. Try two levels on low C, then A above the staff.
+instrument = flute
+seconds = 14
+note = 0.1 1.1 261.63 0.25
+note = 1.5 1.2 261.63 1
+note = 3 0.8 880 0.8
+
+# Let the lips find the edge gradually on the same low C.
+instrument = flute
+technique = Soft
+note = 4.1 1.6 261.63 0.25
+
+# Keep one key down while the jet jumps up an octave and comes back.
+instrument = flute
+supply = Endless
+breath = 66
+lfo = breath 0.28 0.27
+random = angle 2.4 0.08
+note = 6.1 7.5 440 1

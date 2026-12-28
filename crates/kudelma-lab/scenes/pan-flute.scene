@@ -1,0 +1,27 @@
+# A low pipe and a middle one, with steady air.
+instrument = pan-flute
+seconds = 14
+note = 0.1 1.15 349.23 1
+note = 1.5 1.15 784 1
+
+# Give each pipe a short puff.
+instrument = pan-flute
+puff = 100
+note = 3 0.21 349.23 1
+note = 3.4 0.21 349.23 0.85
+note = 3.8 0.21 784 1
+note = 4.2 0.21 784 0.8
+
+# Tip the pipe away from the player, then back.
+instrument = pan-flute
+tilt = 50
+lfo = tilt 0.5 0.5
+random = lips 2.4 0.14
+note = 4.9 4.15 440 0.95
+
+# With strong air the stopped pipe jumps a twelfth.
+instrument = pan-flute
+breath = 75
+lfo = breath 0.54 0.21
+random = puff 2.2 0.1
+note = 9.6 4 523.25 1

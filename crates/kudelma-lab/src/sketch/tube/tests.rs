@@ -31,7 +31,7 @@ fn a_reflection_has_no_extra_delay() {
 #[test]
 fn the_tube_moves_with_pitch() {
     for rate in [44_100, 48_000, 96_000] {
-        let mut tube = Tube::new(rate as f32);
+        let mut tube = Tube::<PERIOD>::new(rate as f32);
         let mut steps = 0_usize;
         for hz in [69, 220, 1_047, 4_999] {
             let before = steps;

@@ -10,9 +10,15 @@
 //! shares are round numbers of our own. They were chosen at 48 kHz, and
 //! `at_rate` turns them into the same filter at another rate.
 
+mod air;
 pub mod brass;
 mod breath;
 pub mod flute;
+mod jet;
+pub mod ocarina;
+pub mod pan_flute;
+pub mod piccolo;
+pub mod recorder;
 pub mod reed;
 mod tube;
 

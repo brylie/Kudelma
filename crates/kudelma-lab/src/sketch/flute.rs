@@ -1,66 +1,95 @@
-//! A flute: a jet of air crosses the mouth hole, sways with the sound in the
-//! pipe, and blows by turns into and out of it.
-//!
-//! The jet takes time to cross, which is the delay. How much of it enters the
-//! pipe follows `tanh`, as a jet with a bell-shaped profile meets an edge
-//! (Fletcher, eq. 8.4). The right crossing time gives the note, and others
-//! give its overtones, as on the real instrument.
+//! An air jet and a pipe open at both ends. See Fletcher (1999),
+//! section 8, for the edge and the importance of the jet's travel time.
+//! We choose the returning part that can drive the edge in phase at
+//! either speed. This is a reduced model of the two registers.
 
-use super::{Gesture, Kept, Steady, at_rate, bytes_with, lag, line, share};
+use super::breath::{Breath, PHASE, SUPPLY, TECHNIQUE};
+use super::jet::{Radiation, split};
+use super::tube::{Tube, Wave};
+use super::{per_sample, share};
 use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
-use kudelma_dsp::delay::DelayLine;
 use kudelma_dsp::noise::next_white;
+use std::f32::consts::SQRT_2;
 
-/// The instrument's line in the catalogue.
+/// Thirty-two steps cover the first sixteen partials before sampling
+/// at the output rate. The reflection falls to zero at the last one.
+const PERIOD: usize = 32;
+
+/// Concert flute, with the lips free to move across the mouth hole.
 pub const ENTRY: Entry = Entry {
     id: "flute",
     name: "Flute",
     sketch: true,
-    source: "Delayed jet with a tanh flow on a digital waveguide: N. H. Fletcher, Rep. Prog. Phys. 62, 1999, section 8; waveguide from J. O. Smith, ICMC 1986",
+    source: "Air jet and edge, N. H. Fletcher (1999), section 8. Travelling waves, M. E. McIntyre, R. T. Schumacher and J. Woodhouse (1983), section I",
     struck: false,
-    pitches: &[220.0, 440.0, 880.0],
+    pitches: &[
+        246.94,
+        261.63,
+        329.63,
+        440.0,
+        523.25,
+        659.26,
+        880.0,
+        1046.5,
+        1318.51,
+        1760.0,
+        2093.0,
+    ],
     tuned: Tuned::Repeats,
     controls: &[
         Control::new("breath", "Breath", "%", [0.0, 100.0], 60.0),
-        Control::new("jet", "Jet crossing time", "% of a period", [15.0, 85.0], 50.0),
+        Control::new("angle", "Jet angle", "%", [0.0, 100.0], 50.0),
+        Control::new("aperture", "Lip opening", "%", [0.0, 100.0], 50.0),
         Control::new("noise", "Breath noise", "%", [0.0, 100.0], 20.0),
-        Control::new("brightness", "Brightness", "%", [0.0, 100.0], 50.0),
+        TECHNIQUE,
+        SUPPLY,
+        PHASE,
     ],
     make: |rate| Box::new(Flute::new(rate)),
 };
 
-/// How far the edge sits from the middle of the jet. Off the middle, the sound
-/// has even harmonics too.
-const OFFSET: f32 = 0.1;
+/// A returning pulse with less energy in the upper harmonics.
+#[inline]
+fn returning(wave: &Wave, age: usize) -> f32 {
+    let pair = |i| wave.at(age - i) + wave.at(age + i);
+    let near = 0.5 * wave.at(age) + 0.25 * pair(1);
+    0.66 * near + 0.085 * (pair(3) + pair(4))
+}
 
-/// One flute.
+/// At this spacing the sum of the two pressures is sqrt(2) times
+/// the fundamental. Subtract it to colour the upper partials alone.
+#[inline]
+fn edge(wave: &Wave) -> f32 {
+    SQRT_2 * wave.at(PERIOD) - wave.at(PERIOD - PERIOD / 8) - wave.at(PERIOD + PERIOD / 8)
+}
+
+/// A quarter-turn sum passes the fourth harmonic and its multiples.
+/// The first three cancel. This is most distinct on a loud low C.
+#[inline]
+fn fourth(wave: &Wave) -> f32 {
+    (wave.at(PERIOD) + wave.at(PERIOD / 2) + wave.at(PERIOD / 4) + wave.at(3 * PERIOD / 4)) * 0.25
+}
+
+/// The lips move across the mouth hole even during the note.
 struct Flute {
-    rate: f32,
-    breath: Gesture,
-    pipe: DelayLine,
-    jet: DelayLine,
-    dulled: f32,
-    bright: Kept,
-    /// Noise has more of its sound out of hearing at a high rate, so it is
-    /// louder there.
-    noisy: f32,
+    breath: Breath,
+    bore: Tube<PERIOD>,
     seed: u32,
-    steady: Steady,
+    mouth: Radiation,
+    focus: f32,
+    approach: f32,
 }
 
 impl Flute {
-    /// A pipe with still air.
+    /// An empty concert flute.
     fn new(rate: f32) -> Self {
         Self {
-            rate,
-            breath: Gesture::new(rate),
-            pipe: line(rate),
-            jet: line(rate),
-            dulled: 0.0,
-            bright: Kept::new(),
-            noisy: (rate / 48_000.0).sqrt(),
-            seed: 88_172_645,
-            steady: Steady::new(0.01, rate),
+            breath: Breath::new(rate),
+            bore: Tube::new(rate),
+            seed: 6_478_334,
+            focus: 0.0,
+            approach: per_sample(0.008, rate),
+            mouth: Radiation::new(rate, 0.000085, 0.00007),
         }
     }
 }
@@ -68,24 +97,71 @@ impl Flute {
 impl Instrument for Flute {
     #[inline]
     fn tick(&mut self, play: &Play<'_>) -> f32 {
-        self.breath.tick(play);
-        let [breath, crossing, noise, brightness] = play.settings();
-        let breath = share(breath) * self.breath.level;
-        let rate = self.rate;
-        let bright = self.bright.of(brightness, |set| at_rate(0.25 + 0.6 * share(set), rate));
-        let period = self.rate / self.breath.hz;
-        let back = self.pipe.read(f64::from(period - lag(bright)));
-        self.dulled += bright * (back - self.dulled);
-        let wave = self.steady.tick(0.96 * self.dulled);
-        self.jet.write(wave);
-        let sway = self.jet.read(f64::from(period * share(crossing) + 1.0));
-        let rough = next_white(&mut self.seed) * self.noisy * share(noise) * breath * 0.25;
-        let into = (2.6 * sway / (0.15 + breath) + 2.0 * rough + OFFSET).tanh() - OFFSET;
-        self.pipe.write(0.72 * wave - 0.45 * breath * into);
-        (wave + 0.4 * rough) * 0.6
+        let [breath, angle, aperture, noise, technique, supply, phase] = play.settings();
+        let lips = 0.6 + 0.8 * share(aperture);
+        self.breath.tick(play, share(breath), lips, [technique, supply, phase]);
+        let hz = self.breath.hz;
+        let pressure = self.breath.pressure;
+        let strong = ((pressure - 0.49) * 8.0).clamp(0.0, 1.0);
+        let over = ((pressure - 0.73) * 5.5).clamp(0.0, 1.0);
+        let sway = self.breath.aim(play);
+        let offset = 0.08 + 0.54 * strong + 0.60 * (share(angle) - 0.5) + 0.025 * sway;
+        let flow = 0.65 * pressure * lips;
+        let rest = split(offset);
+        let noise = (0.005 + share(noise) * 0.18) * pressure;
+
+        // Broad changes of colour suggested by the low C and the two
+        // As in the Iowa takes. A strong low note has a second as loud
+        // as the fundamental. A high A carries little besides those two.
+        let upper = ((hz - 355.0) / 580.0).clamp(0.0, 1.0);
+        let middle = (1.0 - ((hz - 460.0) / 180.0).abs()).max(0.0);
+        let foot = ((415.0 - hz) / 155.0).clamp(0.0, 1.0);
+        let even = strong * 1.60 * (1.0 - upper) + (1.0 - strong) * middle * 0.49 + upper * 0.185;
+        let rim = (0.58 * strong * (1.0 - upper) - 0.278 * upper) * (1.0 - over);
+        let sounding = hz * (1.0 + 0.0016 * sway);
+        let sound = self.bore.tick(sounding, |wave| {
+            // Two open ends reflect twice in one period. The odd part
+            // changes sign at half a period. The octave changes sign
+            // in a quarter. The faster jet favours the octave.
+            let back = returning(wave, PERIOD);
+            let half = returning(wave, PERIOD / 2);
+            let odd = (back - half) * 0.5;
+            let octave = (back + half - wave.at(PERIOD / 4) - wave.at(PERIOD * 3 / 4)) * 0.25;
+            let sway = odd + (octave - odd) * over;
+            let wind = next_white(&mut self.seed) * noise;
+            let emitted = flow * (split(3.2 * sway + offset + wind) - rest);
+            let mouth = 0.5 * back + emitted + wind;
+
+            // Difference of squares a quarter turn apart. A pure
+            // fundamental gives its second harmonic with no DC.
+            let side = (wave.at(PERIOD / 4) - wave.at(PERIOD * 3 / 4)) * 0.5;
+            let out = mouth
+                + fourth(wave) * 8.0 * strong * foot * (1.0 - over)
+                + edge(wave) * rim
+                + (odd * odd - side * side) * even;
+            (0.62 * back + emitted, out)
+        });
+
+        let lift = (0.78 + 7.0 * strong) * (1.0 - upper);
+        let level = 1.0
+            + pressure
+            + 0.6 * foot * strong
+            + strong * 1.75 * (1.0 - upper)
+            + 14.0 * (pressure - 0.60).max(0.0)
+            + 4.0 * (lips - 1.0).max(0.0);
+        // In Soft the player finds the edge gradually. The oscillation
+        // can begin well before all of it radiates through the hole.
+        let aim = if self.breath.easing_in() {
+            (self.breath.age() / (1.0 - 0.48 * play.velocity)).min(1.0)
+        } else {
+            1.0
+        };
+        self.focus += self.approach * (aim - self.focus);
+        let caught = 1.0 + 0.165 * sway;
+        caught * self.focus * self.mouth.tick(sound, lift) * 0.18 * (1.0 + 0.56 * upper) * (1.0 + 1.25 * over) / level
     }
 
     fn bytes(&self) -> usize {
-        bytes_with::<Self>(&[&self.pipe, &self.jet])
+        size_of::<Self>()
     }
 }
