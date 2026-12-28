@@ -61,10 +61,13 @@ With roots C, F, A, G and qualities minor, minor, major:
 
 ### Stepping
 
-1. **With no cable in Trigger, the module follows the song.** The chord is `n = floor(position / every)`, from the transport's position in each frame. *Why:* the place is worked out and never added up, so it does not drift, and it is the same at every block size ([clock](clock.md#position)). Bar 1 is always the first chord, and stopping the transport holds the place.
+1. **With no cable in Trigger, the module follows the song.** The chord is `n = floor(position / every) − floor(anchor / every)`, from the transport's position in each frame. `anchor` is the song position of the last reset, and 0 until there is one. Every row wraps `n` by its own length, to 0 or more. *Why:* the place is worked out and never added up, so it does not drift, and it is the same at every block size ([clock](clock.md#position)). So bar 1 is the first chord until a cable in Reset says otherwise, each chord starts on a line of the song, and stopping the transport holds the place.
 2. **With a cable in Trigger, each rising edge moves one chord.** The first after the start or a reset plays the first chord, as on every module that a clock moves. Every is then not used, and it is hidden. Its place on the tile stays empty. *Why the space stays:* the tile must not jump when a cable goes in.
-3. **Reset goes back to the first chord.** With no cable in Trigger, the chord length that the reset falls in counts as chord 1, and the next chord comes on the next line of the song. With a cable, the next trigger plays the first chord. Reset wins a tie with a trigger.
-4. **A change to a row's length keeps `n`.** The two rows then point at `n mod R` and `n mod Q` with the new lengths, so a cell can jump. *Why:* the place depends only on the song and the rows, never on when the player made the change.
+3. **Reset goes back to the first chord.**
+   - **With no cable in Trigger,** a reset moves the anchor to the song position of its frame. The first chord strikes at once, and the next chord comes on the next line of the song. The transport's own reset is at position 0, so it puts the anchor back to 0.
+   - **Any other jump of the song leaves the anchor.** A new song position gives the chord that belongs there, counted from the same reset.
+   - **With a cable in Trigger,** the next trigger plays the first chord. Reset wins a tie with a trigger.
+4. **A change to a row's length keeps `n`.** The two rows then point at `n mod R` and `n mod Q` with the new lengths, so a cell can jump. *Why:* the place depends only on the song, the last reset, and the rows, never on when the player made the change.
 
 ### Making a chord
 
@@ -210,6 +213,7 @@ The keys that open from a root also hold **Guide**: None, or a scale and its roo
 - [ ] Every pair of lengths from 1 to 8 gives a loop of the least common multiple, and chord `n` is root `n mod R` with quality `n mod Q` (test).
 - [ ] The example plays the twelve chords of the table, with the notes of "Round the loop", over three rounds (test).
 - [ ] With no cable in Trigger, each chord starts on the exact frame of its line for 1,000 chords, also across a tempo change (test).
+- [ ] With no cable in Trigger, a cable in Reset partway through a chord length strikes the first chord on that frame, and the second chord starts on the next line. A new song position keeps the count from that reset, and the transport's reset clears it (tests).
 - [ ] With a cable, the first trigger after the start and after a reset plays the first chord (test).
 - [ ] For 1,000 pairs of rows from a seed, no other set of inversions with the same first chord moves less round the loop. Short loops are checked against every set (test).
 - [ ] The same chord of the loop has the same notes after a jump, a reset, and a schedule swap (test).
