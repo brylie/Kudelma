@@ -105,6 +105,8 @@ crate::group! {
         stored: (FaceStored),
         /// The voice fan (module-faces.md, The voice fan).
         fan: (FaceFan),
+        /// The copies strip (module-faces.md, The copies strip).
+        copies: (FaceCopies),
         /// A key column's keys (module-faces.md, The lamp column, Keys).
         keys: (FaceKeys),
         /// A time trace's lines, lane, and dashed marks (module-faces.md,
@@ -799,7 +801,8 @@ crate::group! {
     /// output's signal colour, and an empty place and the triangle
     /// `surfaces.text_dim`.
     pub struct FaceStored {
-        /// The room between the size's handle and the plot under it.
+        /// The room between the plot and the arrow over it, which says that
+        /// the size that plays is past the row.
         raise: Size,
         /// The room taken from the plot's foot for the triangle.
         foot: Size,
@@ -813,13 +816,33 @@ crate::group! {
         least: Size,
         /// The height of an empty place's mark.
         empty: Size,
-        /// The width of the line down from the size's handle.
+        /// The width of the line at the size.
         line: Size,
         /// The triangle under the value that leaves next: its width, and its
         /// height.
         triangle: [Size; 2],
         /// The room between a bar's foot and the triangle.
         triangle_gap: Size,
+    }
+}
+
+crate::group! {
+    /// The copies strip (module-faces.md, The copies strip): a mark for each
+    /// copy of a wave, on an axis of cents.
+    pub struct FaceCopies {
+        /// The room between the strip's edge and each end of the axis.
+        pad: Spacing,
+        /// The room over the line at the pitch.
+        top: Spacing,
+        /// The height of the line at the pitch.
+        pitch: Size,
+        /// The height of a full copy's mark, and of the least one.
+        mark: Size,
+        least: Size,
+        /// A mark's width.
+        line: Size,
+        /// The height of a tick on the axis.
+        tick: Size,
     }
 }
 
@@ -1210,6 +1233,8 @@ crate::group! {
         voices: [Size; 2],
         /// The voice fan: width and height.
         fan: [Size; 2],
+        /// The copies strip: width and height.
+        copies: [Size; 2],
         /// A time trace: width and height. The age row must fit, so it is a
         /// little larger than a response curve.
         time_trace: [Size; 2],

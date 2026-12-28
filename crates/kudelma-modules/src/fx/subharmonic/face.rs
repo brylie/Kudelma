@@ -31,6 +31,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
         note: None,
         place: None,
         said: &["mix"],
+        copies: None,
         capture: None,
         stack: None,
     }),

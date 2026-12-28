@@ -171,6 +171,7 @@ pub(crate) fn band_terms(
         | FaceDraw::ValueBars(_)
         | FaceDraw::Parts(_)
         | FaceDraw::Fan(_)
+        | FaceDraw::Copies
         | FaceDraw::Transfer(_)
         | FaceDraw::Function(_)
         | FaceDraw::Waveform(_)

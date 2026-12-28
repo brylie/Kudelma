@@ -153,6 +153,9 @@ pub(crate) struct PatchSession {
     /// What each face of value bars shows, by module (module-faces.md, The
     /// value bars).
     pub(crate) stored_values: BTreeMap<u32, crate::faces::value_bars::Shown>,
+    /// The copies each copies strip shows, by module, as the light thread
+    /// last woke it (module-faces.md, The copies strip).
+    pub(crate) copies: BTreeMap<u32, kudelma_core::CopiesNow>,
     /// While motion is reduced, the last second of the faces whose band
     /// follows a modulated parameter, which no light reading brings: EQ's
     /// and Crossover's. A face that reads a display value keeps its ring on
@@ -449,6 +452,7 @@ impl PatchSession {
             voice_cells: BTreeMap::new(),
             part_cells: BTreeMap::new(),
             stored_values: BTreeMap::new(),
+            copies: BTreeMap::new(),
             band_rings: std::collections::HashMap::new(),
             held_curves: Default::default(),
             held_positions: scene::HeldPositions::default(),

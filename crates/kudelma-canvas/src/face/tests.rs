@@ -1019,7 +1019,7 @@ fn a_live_curve_is_dashed_and_cut_at_the_edge() {
     let style = &kudelma_style::DARK;
     let layout = FaceLayout::curve(Rect::new(Point::ORIGIN, Size::new(200.0, 150.0)), 0);
     let curve = vec![[0.0, 0.5], [0.5, 0.5], [1.0, -1.0]];
-    let lines = live_curve_lines(&layout, std::slice::from_ref(&curve), style);
+    let lines = live_lines::live_curve_lines(&layout, std::slice::from_ref(&curve), style);
     assert!(lines.len() > 5, "dashes, not one line: {}", lines.len());
     let width = style.canvas.controls.live_shape_line;
     let as_drawn = Segment::with_width(
@@ -1040,7 +1040,7 @@ fn a_live_curve_is_dashed_and_cut_at_the_edge() {
             "{to:?} against {right:?}"
         );
     }
-    assert!(live_curve_lines(&layout, &[], style).is_empty());
+    assert!(live_lines::live_curve_lines(&layout, &[], style).is_empty());
 }
 
 /// A live mark is one solid line over the graph's height, in the assignment
@@ -1049,12 +1049,12 @@ fn a_live_curve_is_dashed_and_cut_at_the_edge() {
 fn a_live_mark_is_one_solid_line() {
     let style = &kudelma_style::DARK;
     let layout = FaceLayout::curve(Rect::new(Point::ORIGIN, Size::new(200.0, 150.0)), 0);
-    let lines = live_mark_lines(&layout, &[0.25, 0.5], style);
+    let lines = live_lines::live_mark_lines(&layout, &[0.25, 0.5], style);
     assert_eq!(lines.len(), 2, "one piece each, no dashes");
     for (line, x) in lines.iter().zip([0.25, 0.5]) {
         assert_eq!(line.ends(), (layout.at(x, 0.0), layout.at(x, 1.0)));
     }
-    assert!(live_mark_lines(&layout, &[], style).is_empty());
+    assert!(live_lines::live_mark_lines(&layout, &[], style).is_empty());
 }
 
 /// A measured face writes 100, 1k, and 10k under its plot, each at its own

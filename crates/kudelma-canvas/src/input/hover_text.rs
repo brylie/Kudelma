@@ -101,7 +101,23 @@ impl CanvasModel<'_> {
     /// box by. `None` when the target is gone.
     pub(super) fn hover_anchor(&self, state: &CanvasInput, target: HoverTarget, view: Rect) -> Option<Rect> {
         let (_, _, _, world) = self.hover_content(state, target)?;
-        Some(anchor_on_screen(state, world, view))
+        self.hover_place(state, target, world, view)
+    }
+
+    /// Where `target` is in the host's logical pixels: at `world` on the
+    /// canvas, or on the patch map, which the camera does not move. `None`
+    /// for a tile of the map while the map does not show.
+    pub(super) fn hover_place(
+        &self,
+        state: &CanvasInput,
+        target: HoverTarget,
+        world: Rect,
+        view: Rect,
+    ) -> Option<Rect> {
+        match target {
+            HoverTarget::OnMap(module) => self.map_tile(state, module, view),
+            _ => Some(anchor_on_screen(state, world, view)),
+        }
     }
 
     /// What hover text would be about now: the port or control under the
@@ -155,6 +171,9 @@ impl CanvasModel<'_> {
         // port's text (join.md, In the gap).
         if state.join.hides_hover_text() {
             return None;
+        }
+        if let Some(module) = state.map_hover {
+            return Some(HoverTarget::OnMap(module));
         }
         // The resize grip, where a press would take it: the same test as
         // the press and the cursor, so a control in the grip's corner keeps
@@ -284,6 +303,26 @@ impl CanvasModel<'_> {
                     || state.is_simplified(module, widget)
                     || self.held_voices(module, widget).is_some()
             })
+    }
+
+    /// What a picture's hover text says about its state now, as its value
+    /// line: that its signal is not a number, why it is still, that the frame
+    /// budget stepped it down, or which voices it holds.
+    fn picture_state(&self, state: &CanvasInput, (id, widget): (u32, usize), view: &WidgetView) -> Option<&str> {
+        let trace = self.traces.and_then(|traces| traces.get(id, widget));
+        if trace.is_some_and(|trace| trace.invalid) {
+            return Some(crate::Trace::INVALID_LABEL);
+        }
+        // A still snapshot says why it is still (module-faces.md, Reduced
+        // motion, The age label says why).
+        if self.reduced_motion && view.is_snapshot() {
+            return Some(crate::Trace::REDUCED_MOTION);
+        }
+        // A face the frame budget stepped down says so (rule 5).
+        if state.is_simplified(id, widget) {
+            return Some(crate::SIMPLIFIED_WHY);
+        }
+        self.held_voices(id, widget)
     }
 
     /// The held voices with their notes, on a face of voice cells too small
@@ -510,42 +549,11 @@ impl CanvasModel<'_> {
                         module.widget_bounds(widget)?,
                     ));
                 }
-                if self
-                    .traces
-                    .and_then(|traces| traces.get(id, widget))
-                    .is_some_and(|trace| trace.invalid)
-                {
+                if let Some(words) = self.picture_state(state, (id, widget), view) {
                     return Some((
                         view.hover_title().into(),
                         &view.hover,
-                        Some(crate::Trace::INVALID_LABEL.into()),
-                        module.widget_bounds(widget)?,
-                    ));
-                }
-                // A still snapshot says why it is still (module-faces.md,
-                // Reduced motion, The age label says why).
-                if self.reduced_motion && view.is_snapshot() {
-                    return Some((
-                        view.hover_title().into(),
-                        &view.hover,
-                        Some(crate::Trace::REDUCED_MOTION.into()),
-                        module.widget_bounds(widget)?,
-                    ));
-                }
-                // A face the frame budget stepped down says so (rule 5).
-                if state.is_simplified(id, widget) {
-                    return Some((
-                        view.hover_title().into(),
-                        &view.hover,
-                        Some(crate::SIMPLIFIED_WHY.into()),
-                        module.widget_bounds(widget)?,
-                    ));
-                }
-                if let Some(held) = self.held_voices(id, widget) {
-                    return Some((
-                        view.hover_title().into(),
-                        &view.hover,
-                        Some(held.into()),
+                        Some(words.into()),
                         module.widget_bounds(widget)?,
                     ));
                 }
@@ -666,7 +674,16 @@ impl CanvasModel<'_> {
                 let place = self.add_step_at(id, widget)?;
                 Some((crate::hover::ADD_STEP.into(), &crate::hover::GRIP_HOVER, None, place))
             }
+            HoverTarget::OnMap(id) => self.map_hover_content(id),
         }
+    }
+
+    /// What the patch map says of module `id`: its name alone, so the grip's
+    /// empty lines serve it too.
+    fn map_hover_content(&self, id: u32) -> Option<HoverContent<'_>> {
+        let module = self.scene.module(id)?;
+        let name = module.title.as_str().into();
+        Some((name, &crate::hover::GRIP_HOVER, None, module.bounds()))
     }
 
     /// True for a bar that stands under the wave it makes. Its hover text

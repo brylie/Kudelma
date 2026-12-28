@@ -1,6 +1,6 @@
 //! The cases of the modules whose faces draw what the module publishes
 //! (telemetry.md, Module read-outs): the Resonant Body, Stutter, Repeater,
-//! Gate Shaper, the Clock, and Clock Quantise.
+//! Gate Shaper, the Clock, Clock Quantise, and the Oscillator's copies.
 
 use super::Case;
 use super::Set::{Choice, Number};
@@ -50,6 +50,59 @@ pub(super) const STUTTER: &[Case] = &[
     .holding("repeat", 0.0),
     Case::of("10 ms, the handle hovered", &[("length", Number(0.01))]).hovered("length"),
     Case::of("2 s, the handle focused", &[("length", Number(2.0))]).focused("length"),
+];
+
+/// The Oscillator's cases: Pulse with Width moved, and at its end; and the
+/// icons of its shapes (ADR-0110), in the open list, beside its longest word
+/// at the default zoom, and with an LFO on Shape, where they stay at the set
+/// one. The sheet draws each shape by itself. Width hides on all but
+/// Pulse. Then its copies: a few, one part way in, all, and the ends of Detune
+/// and Drift (module-faces.md, The copies strip).
+pub(super) const OSCILLATOR: &[Case] = &[
+    Case::of(
+        "Pulse, Width 25%",
+        &[("shape", Choice("Pulse")), ("width", Number(0.25))],
+    ),
+    Case::of(
+        "Pulse, Width focused",
+        &[("shape", Choice("Pulse")), ("width", Number(0.99))],
+    )
+    .control("width"),
+    Case::of("Shape list open, on Saw", &[("shape", Choice("Saw"))]).opened("shape"),
+    Case::of("Triangle at the default zoom, 82%", &[("shape", Choice("Triangle"))])
+        .zoomed(kudelma_canvas::DEFAULT_ZOOM),
+    Case::of("Saw, with an LFO on Shape", &[("shape", Choice("Saw"))]).assigned("shape"),
+    Case::of("Unison 2, on Saw", &[("shape", Choice("Saw")), ("unison", Number(2.0))]).played(),
+    Case::of(
+        "Unison 3.4: the fourth copy part way in",
+        &[("shape", Choice("Saw")), ("unison", Number(3.4))],
+    )
+    .played(),
+    Case::of("Unison 8", &[("shape", Choice("Saw")), ("unison", Number(8.0))]).played(),
+    Case::of(
+        "Unison 7, Detune 0, Drift 0",
+        &[("unison", Number(7.0)), ("detune", Number(0.0)), ("drift", Number(0.0))],
+    )
+    .played(),
+    Case::of(
+        "Unison 7, Detune 100, Drift 1",
+        &[
+            ("unison", Number(7.0)),
+            ("detune", Number(100.0)),
+            ("drift", Number(1.0)),
+        ],
+    )
+    .played(),
+    Case::of(
+        "Unison 7, a chord: the copies of voice 1",
+        &[("shape", Choice("Saw")), ("unison", Number(7.0))],
+    )
+    .chorded("Major 7")
+    .played(),
+    Case::of("Unison set to 1, raised by an LFO", &[]).assigned("unison"),
+    Case::of("Unison 7 at the readable zoom", &[("unison", Number(7.0))])
+        .played()
+        .zoomed(kudelma_canvas::READABLE_ZOOM),
 ];
 
 /// Repeater's repeats: a burst with more than the face draws, one repeat

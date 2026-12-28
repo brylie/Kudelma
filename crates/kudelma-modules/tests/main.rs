@@ -104,6 +104,7 @@ mod tours;
 mod transport;
 mod transport_readers;
 mod tremolo;
+mod unison;
 mod vibrato;
 mod voice_assign;
 mod voice_merge;

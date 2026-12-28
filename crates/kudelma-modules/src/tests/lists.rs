@@ -150,6 +150,7 @@ const MULTIPLES_PARTS: &[&[ParamKey]] = &[
     dynamics::MULTIPLES,
     env::MULTIPLES,
     eq::MULTIPLES,
+    osc::MULTIPLES,
     pattern::MULTIPLES,
     phys::MULTIPLES,
     // keep-sorted end

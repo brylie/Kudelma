@@ -590,6 +590,43 @@ impl CanvasModel<'_> {
         }
     }
 
+    /// The numbers under a copies strip, and "voice 1" at the left where the
+    /// module has more than one (module-faces.md, The copies strip).
+    pub(super) fn paint_copies_words(
+        &self,
+        many: bool,
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let (numbers, left) = crate::face::copies::numbers(layout);
+        let room = layout.plot.width * zoom;
+        let dim = self.style.surfaces.text_dim;
+        for (number, at) in numbers {
+            painter.text(&one_line(
+                &number,
+                label_px,
+                room,
+                Align::Center,
+                to_screen(at),
+                dim,
+                clip,
+            ));
+        }
+        if many {
+            painter.text(&one_line(
+                "voice 1",
+                label_px,
+                room,
+                Align::Left,
+                to_screen(left),
+                dim,
+                clip,
+            ));
+        }
+    }
+
     /// One line of words at the left of the row under a picture, dim: what a
     /// function curve reads and gives now. Any other face writes none
     /// (module-faces.md, The function curve).

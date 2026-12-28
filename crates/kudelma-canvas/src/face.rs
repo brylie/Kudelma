@@ -21,6 +21,7 @@ pub mod chain;
 pub mod chord_keys;
 pub(crate) mod circle;
 pub mod contour;
+pub mod copies;
 pub mod fan;
 pub(crate) mod field;
 pub mod fork;
@@ -31,6 +32,7 @@ pub mod lamps;
 pub mod lane;
 mod layout;
 pub mod level_curve;
+mod live_lines;
 pub(crate) mod mallet;
 pub(crate) mod moving;
 pub mod notes;
@@ -157,6 +159,9 @@ pub enum Archetype {
     ValueBars,
     /// A dot for each voice at its offset (module-faces.md, The voice fan).
     Fan,
+    /// The copies strip: a mark for each copy of a wave, at its pitch
+    /// (module-faces.md, The copies strip).
+    Copies,
     /// The beats of one bar as cells that fill as they play
     /// (module-faces.md, The bar form).
     Bar,
@@ -280,11 +285,11 @@ pub enum Archetype {
 }
 
 impl Archetype {
-    /// True for a face the keys can land on: all but a level curve, which
-    /// has nothing for them to do that the knob under it does not
-    /// (module-faces.md, A face as a focus stop).
+    /// True for a face the keys can land on: all but a level curve and the
+    /// strip of an oscillator's copies, which have nothing for them to do that
+    /// the knobs under them do not (module-faces.md, A face as a focus stop).
     pub const fn takes_focus(self) -> bool {
-        !matches!(self, Self::LevelCurve { .. })
+        !matches!(self, Self::LevelCurve { .. } | Self::Copies)
     }
 
     /// Its smallest size at 100% zoom, under which it shows its spoken line
@@ -304,6 +309,7 @@ impl Archetype {
             Self::Bar => DARK.faces.min.bar,
             Self::Voices | Self::ValueBars => DARK.faces.min.voices,
             Self::Fan => DARK.faces.min.fan,
+            Self::Copies => DARK.faces.min.copies,
             Self::Lamps { keys: false, .. } => [DARK.faces.lamp.cell; 2],
             Self::Lamps { keys: true, .. } => [DARK.faces.keys.width, DARK.faces.lamp.cell],
             Self::Fork { .. } => [DARK.faces.lamp.cell; 2],
@@ -346,6 +352,7 @@ impl Archetype {
             | Self::Voices
             | Self::ValueBars
             | Self::Fan
+            | Self::Copies
             | Self::Waveform
             | Self::Function
             | Self::TimeTrace { .. }
@@ -634,6 +641,8 @@ pub enum FacePicture {
     Parts(parts::PartsPicture),
     /// A voice fan's axis, dots, and words.
     Fan(fan::FanPicture),
+    /// The copies strip's axis; its marks are live.
+    Copies,
     /// A transfer face's modulated curve; its curve is the face's one
     /// curve.
     Transfer(transfer::TransferPicture),
@@ -1088,6 +1097,7 @@ pub(crate) fn build(
             value_bars::build(layout, picture, full, style, &mut Picture { shapes, lines, over });
         }
         FacePicture::Parts(_) => parts::build(layout, style, shapes),
+        FacePicture::Copies => copies::build(layout, style, shapes),
         FacePicture::Fan(picture) => {
             fan::build(layout, picture, style, &mut Picture { shapes, lines, over });
         }
@@ -1343,6 +1353,8 @@ pub(crate) fn axis_labels<'a>(layout: &FaceLayout, value: &'a FaceValue) -> Vec<
     }
 }
 
+pub(crate) use live_lines::live_lines;
+
 mod strokes;
 use strokes::{capsule, crossings};
 pub(crate) use strokes::{cut, emphasis, line_style};
@@ -1357,81 +1369,6 @@ fn curve_pieces(layout: &FaceLayout, curve: &FaceCurve, width: f32, style: &Styl
         line_style(curve.output, style),
         width,
     )
-}
-
-/// The live curves of a response curve, the values in use now, dashed over
-/// its solid ones in the assignment colour, as every live shape is
-/// (module-faces.md, The live curve). Each is cut where it leaves the graph,
-/// as a solid curve is.
-pub(crate) fn live_curve_lines(layout: &FaceLayout, curves: &[Vec<[f32; 2]>], style: &Style) -> Vec<Segment> {
-    if !layout.fits {
-        return Vec::new();
-    }
-    let (colour, width) = (style.roles.assignment, style.canvas.controls.live_shape_line);
-    let touches = width * 0.5 / layout.plot.height;
-    let mut lines = Vec::new();
-    for curve in curves {
-        let pieces: Vec<_> = curve_points(layout, curve, touches).collect();
-        for run in pieces.chunk_by(|a, b| a.2 == b.2).filter(|run| run[0].2) {
-            let points: Vec<Point> = [run[0].0].into_iter().chain(run.iter().map(|piece| piece.1)).collect();
-            lines.extend(
-                crate::controls::live_dashes(&points, style)
-                    .into_iter()
-                    .map(|(from, to)| {
-                        Segment::with_width(from, to, colour, layout.area, width, style.canvas.trace.min_px)
-                    }),
-            );
-        }
-    }
-    lines
-}
-
-/// What the response curve `(module, widget)` draws at the values in use now:
-/// its live curves, and its live marks (module-faces.md, The live curve).
-/// Nothing on a face of another kind.
-pub(crate) fn live_lines(
-    layout: &FaceLayout,
-    values: &crate::controls::PanelValues,
-    (module, widget): (u32, usize),
-    style: &Style,
-) -> Vec<Segment> {
-    let picture = values.get(module, widget).and_then(|value| value.face.as_ref());
-    if picture.is_none_or(|value| !value.picture.is_response()) {
-        return Vec::new();
-    }
-    let mut lines = Vec::new();
-    // A sweep is drawn where it is now, and where it starts before the
-    // module has run.
-    if let Some(FacePicture::Moving(moving)) = picture.map(|value| &value.picture)
-        && let Some(rest) = &moving.rest
-    {
-        let now = values.moving_lines(module, widget).unwrap_or(rest);
-        lines.extend(moving::lines(layout, now, style));
-    }
-    lines.extend(live_curve_lines(layout, values.live_curves(module, widget), style));
-    lines.extend(live_mark_lines(layout, values.live_marks(module, widget), style));
-    if values.is_singing(module, widget) {
-        let live = values.live_curves(module, widget).first();
-        lines.extend(picture.and_then(|value| sings::dot(layout, value, live.map(Vec::as_slice), style)));
-    }
-    lines
-}
-
-/// The live marks of a response curve: a solid line over the graph's height
-/// at each frequency in use now, in the assignment colour (module-faces.md,
-/// The live curve). A mark is solid, for the knob's cutoff line is dotted.
-pub(crate) fn live_mark_lines(layout: &FaceLayout, marks: &[f32], style: &Style) -> Vec<Segment> {
-    if !layout.fits {
-        return Vec::new();
-    }
-    let (colour, width) = (style.roles.assignment, style.canvas.controls.live_shape_line);
-    marks
-        .iter()
-        .map(|&x| {
-            let (from, to) = (layout.at(x, 0.0), layout.at(x, 1.0));
-            Segment::with_width(from, to, colour, layout.area, width, style.canvas.trace.min_px)
-        })
-        .collect()
 }
 
 /// Each piece of a curve's line, as world points, and whether it is drawn.

@@ -105,7 +105,8 @@ impl CanvasModel<'_> {
         shapes
     }
 
-    /// The live fills of voice cells or part cells: what the frame budget
+    /// The live fills of voice cells or part cells, or the marks of a copies
+    /// strip: what the frame budget
     /// let them draw, or the newest.
     fn cell_marks(
         &self,
@@ -121,6 +122,11 @@ impl CanvasModel<'_> {
                 .voices(key)
                 .or_else(|| values.voices_live(key.0, key.1))
                 .map(|live| crate::face::voices::marks(layout, picture, live, self.style)),
+            crate::face::FacePicture::Copies => state
+                .faces
+                .copies(key)
+                .or_else(|| values.copies_live(key.0, key.1))
+                .map(|live| crate::face::copies::marks(layout, live, self.style)),
             crate::face::FacePicture::Parts(_) => state
                 .faces
                 .parts(key)
@@ -205,7 +211,12 @@ impl CanvasModel<'_> {
                     ));
                 }
             }
-            (crate::face::FacePicture::Voices(_) | crate::face::FacePicture::Parts(_), Some(values)) => {
+            (
+                crate::face::FacePicture::Voices(_)
+                | crate::face::FacePicture::Parts(_)
+                | crate::face::FacePicture::Copies,
+                Some(values),
+            ) => {
                 shapes.extend(self.cell_marks(state, (module, widget), layout, &value.picture, values));
             }
             // A waveform's dot, and a sweep's, is a contour's one dot, drawn the same way.
@@ -233,19 +244,13 @@ impl CanvasModel<'_> {
                     shapes.extend(crate::face::taps::marks(layout, picture, live, self.style));
                 }
             }
-            (crate::face::FacePicture::ValueBars(picture), Some(values)) => {
-                let live = state.faces.value_bars((module, widget));
-                if let Some(live) = live.or_else(|| values.value_bars_live(module, widget)) {
-                    shapes.extend(crate::face::value_bars::marks(layout, picture, live, self.style));
-                }
-            }
-            (crate::face::FacePicture::Function(picture), Some(values)) => {
-                let live = state.faces.function((module, widget));
-                if let Some(live) = live.or_else(|| values.function_live(module, widget)) {
-                    shapes.extend(crate::face::function::marks(layout, picture, live, full, self.style));
-                }
-            }
-            (crate::face::FacePicture::Circle(_) | crate::face::FacePicture::Field(_), Some(values)) => {
+            (
+                crate::face::FacePicture::Circle(_)
+                | crate::face::FacePicture::Field(_)
+                | crate::face::FacePicture::ValueBars(_)
+                | crate::face::FacePicture::Function(_),
+                Some(values),
+            ) => {
                 shapes.extend(self.measured_marks(state, (module, widget), (layout, value), values, full));
             }
             (crate::face::FacePicture::Transfer(_), Some(values)) => {
@@ -292,6 +297,7 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::LevelCurve(_)
                 | crate::face::FacePicture::Voices(_)
                 | crate::face::FacePicture::Parts(_)
+                | crate::face::FacePicture::Copies
                 | crate::face::FacePicture::Taps(_)
                 | crate::face::FacePicture::Transfer(_)
                 | crate::face::FacePicture::Function(_)
@@ -366,9 +372,11 @@ impl CanvasModel<'_> {
         shapes
     }
 
-    /// What a face that measures the module's outputs shows: a circle face's
-    /// circle and dot, or a stereo field face's meters, mark, and band
-    /// (module-faces.md, The circle face, The stereo field face).
+    /// What a face that draws what its module measures or reads out shows: a
+    /// circle face's circle and dot, a stereo field face's meters, mark, and
+    /// band, a store's bars, or a function's curve and dot (module-faces.md,
+    /// The circle face, The stereo field face, The value bars, The function
+    /// curve).
     fn measured_marks(
         &self,
         state: &CanvasInput,
@@ -377,16 +385,31 @@ impl CanvasModel<'_> {
         values: &PanelValues,
         full: bool,
     ) -> Vec<Shape> {
-        let mut shapes = Vec::new();
-        if let Some(live) = state.faces.circle(face).or_else(|| values.circle_live(face.0, face.1)) {
-            shapes.extend(crate::face::circle::marks(layout, live, self.style));
-        }
-        if let crate::face::FacePicture::Field(picture) = &value.picture
-            && let Some(live) = state.faces.field(face).or_else(|| values.field_live(face.0, face.1))
-        {
-            shapes.extend(crate::face::field::marks(layout, picture, live, full, self.style));
-        }
-        shapes
+        use crate::face::{FacePicture, circle, field, function, value_bars};
+        let (id, widget) = face;
+        let marks = match &value.picture {
+            FacePicture::Circle(_) => {
+                let live = state.faces.circle(face).or_else(|| values.circle_live(id, widget));
+                live.map(|live| Vec::from_iter(circle::marks(layout, live, self.style)))
+            }
+            FacePicture::Field(picture) => {
+                let live = state.faces.field(face).or_else(|| values.field_live(id, widget));
+                live.map(|live| Vec::from_iter(field::marks(layout, picture, live, full, self.style)))
+            }
+            FacePicture::ValueBars(picture) => {
+                let live = state
+                    .faces
+                    .value_bars(face)
+                    .or_else(|| values.value_bars_live(id, widget));
+                live.map(|live| Vec::from_iter(value_bars::marks(layout, picture, live, self.style)))
+            }
+            FacePicture::Function(picture) => {
+                let live = state.faces.function(face).or_else(|| values.function_live(id, widget));
+                live.map(|live| Vec::from_iter(function::marks(layout, picture, live, full, self.style)))
+            }
+            _ => None,
+        };
+        marks.unwrap_or_default()
     }
 
     /// A face's marks over the scene (module-faces.md): the thicker curve

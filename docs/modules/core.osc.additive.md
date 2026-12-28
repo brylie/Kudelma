@@ -37,7 +37,7 @@ A tone made of up to 64 sine partials. Draw how loud each one is, and shape them
 | **Slope** (`slope`) | -2 to 2 | 0 | Tilts the drawing. Up is brighter, down is darker: 1 is 6 dB for each octave. An envelope here opens and closes the tone, as on a filter. |
 | **Balance** (`balance`) | -1 to 1 | 0 | Down to -1 turns the even partials off, for a hollow, square-like tone. Up to 1 turns the odd ones off, the fundamental too, for a tone an octave up. |
 | **Stretch** (`stretch`) | 0 to 1 | 0 | Spreads the partials above the harmonics, as in a stiff string. A little sounds like a piano; a lot sounds like a bell. |
-| **Drift** (`drift`) | 0 to 1 | 0.3 | Lets each partial wander slowly on its own, as a real instrument's do. At 0 the wave repeats exactly, and every note has the same one. |
+| **Drift** (`drift`) | 0 to 1 (shown as 0% to 100%) | 30% | Lets each partial wander slowly on its own, as a real instrument's do. At 0 the wave repeats exactly, and every note has the same one. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks how the partials drift. The same seed drifts the same way. |
 
 ## Panel

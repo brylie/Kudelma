@@ -5241,7 +5241,6 @@ fn the_map_rebuilds_its_marks_when_only_its_graph_changes() {
             from: 1,
             to: 2,
             kind: MapLineKind::Signal(kudelma_style::SignalRole::Audio),
-            stereo: false,
         }],
         ..MapGraph::default()
     };
@@ -5267,9 +5266,9 @@ fn the_map_rebuilds_its_marks_when_only_its_graph_changes() {
 /// The map's miniature tiles take the tile colour, the same for every
 /// family: no family has a colour (visual-system.md, What stays of the
 /// family colours). The map is a sunk well, and neither it nor its tiles
-/// have an outline, until the system asks for more contrast: then both
-/// take their edge, as a tile does (canvas-accessibility.md, The map). The
-/// view rectangle keeps its 2 px frame in `chrome.text` in both.
+/// have an outline but the tiles' thin rim, until the system asks for more
+/// contrast: then both take their edge, as a tile does (canvas-accessibility.md, The map). The
+/// view rectangle has its edge in both, in the quiet text colour.
 #[test]
 fn the_maps_tiles_take_the_tile_colour_and_its_edge_only_with_more_contrast() {
     use kudelma_ui::paint::testing::{Painted, Recorder};
@@ -5302,13 +5301,18 @@ fn the_maps_tiles_take_the_tile_colour_and_its_edge_only_with_more_contrast() {
         assert_eq!(well.border_width, edge(style.canvas.map.border), "the well's edge");
         let tiles: Vec<_> = quads.iter().filter(|quad| quad.fill == style.surfaces.tile).collect();
         assert_eq!(tiles.len(), 2, "one per tile");
+        let map = &style.canvas.map;
+        let rim = if edged {
+            (style.surfaces.tile_edge, map.tile_edge)
+        } else {
+            (map.tile_rim_colour, map.tile_rim)
+        };
         for tile in tiles {
-            assert_eq!(tile.border, style.surfaces.tile_edge);
-            assert_eq!(tile.border_width, edge(style.canvas.map.tile_edge));
+            assert_eq!((tile.border, tile.border_width), rim);
         }
         let view = quads.last().expect("the view rectangle");
-        assert_eq!(view.border, style.chrome.text);
-        assert_eq!(view.border_width, 2.0);
+        assert_eq!(view.border, style.surfaces.text_dim);
+        assert_eq!(view.border_width, style.canvas.map.view_edge);
     }
 }
 

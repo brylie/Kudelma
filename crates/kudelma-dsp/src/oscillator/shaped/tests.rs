@@ -4,6 +4,7 @@ use super::*;
 use crate::blend::{Law, MemberFade};
 use crate::oscillator;
 use crate::phase::Phasor;
+use crate::unison::{Settings, Unison};
 
 /// One shape alone at `width`, as with no fade running.
 fn alone(shape: Basic, width: f32) -> Blended {
@@ -131,4 +132,50 @@ fn a_number_past_the_list_is_the_last_shape() {
         assert_eq!(shape as usize, n);
     }
     assert_eq!(Basic::from_index(9), Basic::Pulse);
+}
+
+/// The level of the tone at `hz` in `samples`, from a Hann window and a sum
+/// against that one tone.
+fn tone(samples: &[f32], hz: f64) -> f64 {
+    let n = samples.len() as f64;
+    let turn = core::f64::consts::TAU;
+    let (x, y) = samples.iter().enumerate().fold((0.0, 0.0), |(x, y), (i, &sample)| {
+        let i = i as f64;
+        let (sin, cos) = (turn * hz * i / 48_000.0).sin_cos();
+        let windowed = f64::from(sample) * (1.0 - (turn * i / n).cos());
+        (x + windowed * cos, y + windowed * sin)
+    });
+    2.0 * f64::hypot(x, y) / n
+}
+
+/// Each copy takes its band limit from its own speed. The eighth harmonic of
+/// this pitch fits below half the sample rate, but that of a copy a semitone
+/// higher does not, and would fold back to just under it.
+#[test]
+fn each_copy_has_the_band_limit_of_its_own_pitch() {
+    const HZ: f64 = 24_000.0 / 8.4;
+    let settings = Settings {
+        copies: 2.0,
+        detune: 100.0,
+        drift: 0.0,
+        ..Settings::DEFAULT
+    };
+    let table = SawTable::new();
+    let higher = HZ * 2.0_f64.powf(1.0 / 12.0);
+    let folded = 48_000.0 - 8.0 * higher;
+    assert!(8.0 * HZ < 24_000.0 && folded < 24_000.0);
+    for shape in [Basic::Saw, Basic::Pulse] {
+        let (mut unison, mut reader) = (Unison::new(48_000.0, 1), Shaped::new());
+        let (mut phase, step) = (0.0_f64, HZ / 48_000.0);
+        let out: Vec<f32> = (0..48_000)
+            .map(|_| {
+                let copies = unison.tick(settings, step);
+                let out = reader.tick_copies(&table, &alone(shape, 0.3), phase as f32, &copies);
+                phase = (phase + step).fract();
+                out
+            })
+            .collect();
+        let share = tone(&out, folded) / tone(&out, higher);
+        assert!(share < 1e-3, "{shape:?}: {share:e} of the copy's own tone");
+    }
 }

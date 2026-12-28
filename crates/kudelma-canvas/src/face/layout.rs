@@ -56,7 +56,7 @@ impl FaceLayout {
         if let Archetype::NumberLine { named: true } = face.archetype {
             layout.plot = number_line::band_plot(layout.plot, layout.well());
         }
-        // The size's handle stands in a row of its own over the bars.
+        // The arrow of a size past the row stands over the bars.
         if matches!(face.archetype, Archetype::ValueBars) {
             layout.plot.y += value_bars::TOP_BAND;
             layout.plot.height = (layout.plot.height - value_bars::TOP_BAND).max(0.0);
@@ -93,6 +93,9 @@ impl FaceLayout {
         }
         if matches!(face.archetype, Archetype::Stems) {
             layout.plot = stems::plot(&layout);
+        }
+        if matches!(face.archetype, Archetype::Copies) {
+            layout.plot = copies::plot(rect);
         }
         if matches!(face.archetype, Archetype::Lane) {
             layout.plot = lane::plot(&layout);
@@ -191,6 +194,7 @@ impl FaceLayout {
             | Archetype::Voices
             | Archetype::ValueBars
             | Archetype::Fan
+            | Archetype::Copies
             | Archetype::TimeTrace { .. }
             | Archetype::StateSpace { .. }
             | Archetype::Splits
@@ -321,6 +325,7 @@ impl FaceLayout {
             | Archetype::LevelCurve { .. }
             | Archetype::Voices
             | Archetype::Fan
+            | Archetype::Copies
             | Archetype::TimeTrace { .. }
             | Archetype::StateSpace { .. }
             | Archetype::Splits

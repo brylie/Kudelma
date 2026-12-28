@@ -32,22 +32,22 @@ pub use data::{
 pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DISPLAYS, MAX_VOICE_VALUES};
 pub use face::{
     BarDraw, BlendDraw, BodyShape, BodyTone, BodyTones, BodyWords, CHAIN_NOTES, ChainState, ChoicePlace,
-    ChordKeysState, CircleDraw, Contour, ContourAxis, ContourDraw, ContourPart, ContourStage, DrawnCycle, FACE_ROWS,
-    FaceDraw, FaceKind, FaceSpec, FanDraw, FieldDraw, Followed, ForkDraw, FunctionDraw, FunctionShape, Handle,
-    HandleStand, ImageView, LampCells, LampLit, LampWords, LampsDraw, LaneAsk, LaneBox, LaneDraw, LaneGate, LaneLine,
-    LaneRows, LaneScene, LaneState, LevelCurveDraw, LevelForm, LineForm, LineValue, MAX_PARTS, MAX_STORED, MAX_TONES,
-    MAX_TRACE_LINES, Magnitude, MarkLook, MotionForm, NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps,
-    NoteWords, NotesDraw, NotesInput, PartCells, PartOf, PartsDraw, PhraseDraw, PhraseState, PitchJoin, PitchLine,
-    PitchLineDraw, PitchLineInput, ROW_STEPS, RUNNERS, ResponseAxis, ResponseContext, ResponseLevels, ResponseMotion,
-    ResponsePeaks, ResponseRing, ResponseTurns, RingForm, RowsDraw, RowsState, Ruler, RulerUnit, SLICE_AFTER,
-    SLICE_BEFORE, SLICE_COLUMNS, SLICE_SCALES, STATE_PATH_POINTS, STATE_PATH_STEP, SignalForm, SliceDraw, SliceMode,
-    SliceState, Slope, SlopesDraw, SplitDots, SplitDraw, SplitsDraw, StandAt, StateArms, StateDraw, StateHandle,
-    StateImage, StateLive, StateLook, StateNow, StatePath, StatePlace, StateRule, StateRun, StateShape, StateTime,
-    StateView, Stem, StemKind, StemTones, StemsDraw, StemsState, StepDraw, StepPattern, StoredValues, StruckBar,
-    SweepDraw, TRACE_SECONDS, Tail, TapsPicture, TapsStems, TapsSweep, TapsTime, Tempo, Tone, TraceDraw, TraceFrom,
-    TraceLine, TraceLook, TraceMark, TraceMarks, TraceRange, TraceScale, TransferDraw, TransferForm, UnderBar,
-    ValueBarsDraw, VoiceCell, VoiceCells, VoiceFan, VoicesDraw, WaveCapture, WaveCycle, WaveStack, WaveformDraw,
-    lane_window, no_marks, slice_scale,
+    ChordKeysState, CircleDraw, Contour, ContourAxis, ContourDraw, ContourPart, ContourStage, CopiesNow, CopyNow,
+    DrawnCycle, FACE_ROWS, FaceDraw, FaceKind, FaceSpec, FanDraw, FieldDraw, Followed, ForkDraw, FunctionDraw,
+    FunctionShape, Handle, HandleStand, ImageView, LampCells, LampLit, LampWords, LampsDraw, LaneAsk, LaneBox,
+    LaneDraw, LaneGate, LaneLine, LaneRows, LaneScene, LaneState, LevelCurveDraw, LevelForm, LineForm, LineValue,
+    MAX_PARTS, MAX_STORED, MAX_TONES, MAX_TRACE_LINES, MOST_COPIES_SHOWN, Magnitude, MarkLook, MotionForm, NOTE_SPANS,
+    NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput, PartCells, PartOf,
+    PartsDraw, PhraseDraw, PhraseState, PitchJoin, PitchLine, PitchLineDraw, PitchLineInput, ROW_STEPS, RUNNERS,
+    ResponseAxis, ResponseContext, ResponseLevels, ResponseMotion, ResponsePeaks, ResponseRing, ResponseTurns,
+    RingForm, RowsDraw, RowsState, Ruler, RulerUnit, SLICE_AFTER, SLICE_BEFORE, SLICE_COLUMNS, SLICE_SCALES,
+    STATE_PATH_POINTS, STATE_PATH_STEP, SignalForm, SliceDraw, SliceMode, SliceState, Slope, SlopesDraw, SplitDots,
+    SplitDraw, SplitsDraw, StandAt, StateArms, StateDraw, StateHandle, StateImage, StateLive, StateLook, StateNow,
+    StatePath, StatePlace, StateRule, StateRun, StateShape, StateTime, StateView, Stem, StemKind, StemTones, StemsDraw,
+    StemsState, StepDraw, StepPattern, StoredValues, StruckBar, SweepDraw, TRACE_SECONDS, Tail, TapsPicture, TapsStems,
+    TapsSweep, TapsTime, Tempo, Tone, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks, TraceRange,
+    TraceScale, TransferDraw, TransferForm, UnderBar, ValueBarsDraw, VoiceCell, VoiceCells, VoiceFan, VoicesDraw,
+    WaveCapture, WaveCycle, WaveStack, WaveformDraw, lane_window, no_marks, slice_scale,
 };
 pub use format::{
     CHORD_NAMES, SHARP_NAMES, decibel_text, minus_signs, near_note_text, note_text, note_text_in, number_text,
@@ -357,6 +357,7 @@ impl ModuleDescriptor {
                 FaceDraw::Notes(draw) => Some(draw.readout),
                 FaceDraw::Rows(draw) => Some(draw.words),
                 FaceDraw::ValueBars(_) => Some(crate::StoredValues::WORDS),
+                FaceDraw::Copies => Some(CopiesNow::WORDS),
                 _ => None,
             })
             .unwrap_or(0)
@@ -538,10 +539,27 @@ impl ModuleDescriptor {
         self.holds(self.data.get(index).and_then(|slot| slot.shown_when), values)
     }
 
+    /// The amounts that a control or a display waits for
+    /// ([`ParamSpec::shown_above_min`]), by index. One comes once for each
+    /// that waits.
+    pub(crate) fn amounts_waited_for(&self) -> impl Iterator<Item = usize> {
+        let of_controls = self.params.iter().filter_map(|spec| spec.options.shown_when);
+        let of_displays = self.panel.widgets.iter().filter_map(|widget| widget.shown_when);
+        of_controls
+            .chain(of_displays)
+            .filter(|when| when.above_min)
+            .filter_map(|when| self.param_index(when.param))
+    }
+
     /// True when one of the conditions of `when` holds for these values, or
     /// there is no `when`.
     fn holds(&self, when: Option<ShownWhen>, values: &[f32]) -> bool {
         when.is_none_or(|when| {
+            if when.above_min {
+                return self
+                    .param_index(when.param)
+                    .is_none_or(|amount| self.effective_value(amount, values) > self.params[amount].min);
+            }
             when.conditions().any(|(param, choices)| {
                 let Some(mode) = self.param_index(param) else {
                     return true;
