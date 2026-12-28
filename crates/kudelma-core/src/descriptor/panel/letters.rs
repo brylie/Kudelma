@@ -53,6 +53,21 @@ impl ModuleDescriptor {
         counted.unwrap_or(0)
     }
 
+    /// False for the length of a phrase after the first. The lengths share one
+    /// place, where the app shows the one of the phrase that is edited. Until then
+    /// it is the first.
+    pub(super) fn is_first_length(&self, widget: &Widget) -> bool {
+        self.phrase_of_length(widget.bind).is_none_or(|phrase| phrase == 0)
+    }
+
+    /// True for the lengths of two phrases, which show one at a time.
+    pub(super) fn are_lengths_of_two_phrases(&self, a: &Widget, b: &Widget) -> bool {
+        match (self.phrase_of_length(a.bind), self.phrase_of_length(b.bind)) {
+            (Some(a), Some(b)) => a != b,
+            _ => false,
+        }
+    }
+
     /// Checks the letters: the face on the same panel has phrases that take turns,
     /// and `count` is what counts them.
     pub(super) fn check_letters(&self, count: &str) -> Result<(), &'static str> {

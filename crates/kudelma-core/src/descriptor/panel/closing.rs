@@ -42,6 +42,16 @@ pub fn closed_lines(count: u8, spans: &[PanelSpan]) -> Vec<u8> {
 }
 
 impl ModuleDescriptor {
+    /// True for a widget that takes its rows with it when it hides, and
+    /// leaves the panel's width: a control, a step grid, a curve, or a copies
+    /// strip. A hidden display of any other kind takes its columns.
+    pub fn keeps_width(&self, widget: &Widget) -> bool {
+        let strip = widget
+            .face_spec()
+            .is_some_and(|face| matches!(face.draws, FaceDraw::Copies));
+        widget.is_control() || widget.data_slot().is_some() || strip
+    }
+
     /// Whether the module's tile can be resized at these parameter values:
     /// its panel shows a display that can grow. A meter in a port row keeps
     /// its size. Values that are missing count as the defaults.

@@ -1811,22 +1811,10 @@ impl ModuleDescriptor {
     /// values that are missing count as the defaults.
     pub fn is_widget_shown(&self, widget: &Widget, values: &[f32]) -> bool {
         if widget.is_control() {
-            // The lengths of phrases share one place, where the app shows the
-            // one of the phrase that is edited. Until then it is the first.
-            return self.phrase_of_length(widget.bind).is_none_or(|phrase| phrase == 0)
+            return self.is_first_length(widget)
                 && self.param_index(widget.bind).is_none_or(|i| self.is_shown(i, values));
         }
         self.holds(widget.shown_when, values)
-    }
-
-    /// True for a widget that takes its rows with it when it hides, and
-    /// leaves the panel's width: a control, a step grid, a curve, or a copies
-    /// strip. A hidden display of any other kind takes its columns.
-    pub fn keeps_width(&self, widget: &Widget) -> bool {
-        let strip = widget
-            .face_spec()
-            .is_some_and(|face| matches!(face.draws, FaceDraw::Copies));
-        widget.is_control() || widget.data_slot().is_some() || strip
     }
 
     /// The condition under which `widget` shows: its parameter's
@@ -1847,8 +1835,8 @@ impl ModuleDescriptor {
     /// second condition ([`ParamSpec::or_when`]) shares no place.
     /// The lengths of phrases that take turns show one at a time too.
     pub fn never_shown_together(&self, a: &Widget, b: &Widget) -> bool {
-        if let (Some(a), Some(b)) = (self.phrase_of_length(a.bind), self.phrase_of_length(b.bind)) {
-            return a != b;
+        if self.are_lengths_of_two_phrases(a, b) {
+            return true;
         }
         match (self.widget_condition(a), self.widget_condition(b)) {
             (Some(a), Some(b)) => {
