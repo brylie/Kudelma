@@ -86,6 +86,23 @@ fn a_copy_is_a_band_of_nested_bars() {
     }
 }
 
+/// A copy half way in gives half the light: its band's, and its ripples'.
+#[test]
+fn a_copy_part_way_in_is_fainter() {
+    let light = |level: f32| {
+        let bars = marks(&layout(), &cloud(), &playing(&[(-20.0, level)], 1.0), &DARK);
+        assert_eq!(bars.len(), 14, "eight of ripples, six of the band");
+        let light = |bars: &[Shape]| bars.iter().map(|bar| bar.fill()[3]).sum::<f32>();
+        [light(&bars[..8]), light(&bars[8..])]
+    };
+    let ([ripples, band], [half_ripples, half_band]) = (light(1.0), light(0.5));
+    assert!((half_band / band - 0.5).abs() < 1e-3, "{half_band} of {band}");
+    assert!(
+        (half_ripples / ripples - 0.5).abs() < 1e-3,
+        "{half_ripples} of {ripples}"
+    );
+}
+
 /// Ripples stand on the cloud alone: a copy on it has all four, one at its end
 /// those on the cloud's side, and one off it none. The frame budget counts at
 /// least what is drawn.
