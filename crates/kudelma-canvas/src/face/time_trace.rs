@@ -192,7 +192,7 @@ pub fn split(area: Rect, lanes: usize, above: bool, style: &Style) -> Rows {
 /// Reduced step is the app's choice: the app sends only the output there
 /// (visual-system.md, Level of detail). The rows are those of `archetype`,
 /// not of the lines that came, so the plot stands in the same place at every
-/// step, under the levels that [`build`] draws on it.
+/// step, under the levels that `build` draws on it.
 pub fn geometry(
     (area, archetype): (Rect, super::Archetype),
     trace: &Trace,
