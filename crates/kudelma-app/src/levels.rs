@@ -94,6 +94,9 @@ impl App {
     pub(crate) fn open_selected(&mut self) {
         let mut selected = self.session.selection.iter();
         if let (Some(&id), None) = (selected.next(), selected.next()) {
+            if self.note_slot(id).is_some() {
+                return self.open_dock(id);
+            }
             self.open_tile(id);
         }
     }

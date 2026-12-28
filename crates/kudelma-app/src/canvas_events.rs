@@ -631,12 +631,8 @@ impl App {
             // A tile's meter has no menu of its own: the tile has one.
             CanvasEvent::MeterMenu { .. } => {}
             // Only a face whose archetype gives a double-click acts on it:
-            // Divide's resets its counts.
-            CanvasEvent::FaceDoubleClicked { module, widget } => {
-                if self.counts_face(module, widget).is_some() {
-                    self.reset_counts(module);
-                }
-            }
+            // Divide's resets its counts, and a phrase's opens its notes.
+            CanvasEvent::FaceDoubleClicked { module, widget } => self.face_double_clicked(module, widget),
             CanvasEvent::VisibleDisplays(ids) => {
                 self.set_visible_displays(view, ids);
                 self.sync_probes();

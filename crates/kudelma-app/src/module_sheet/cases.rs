@@ -96,6 +96,8 @@ pub(super) struct Case {
     pub(super) midi: Option<midi::Played>,
     /// True to open the face's hover text.
     pub(super) face_hover: bool,
+    /// Drawn as with the system's increased-contrast setting on.
+    pub(super) more_contrast: bool,
     /// What a Scene stores, and what was done with it.
     pub(super) scenes: Option<scene::Stored>,
     /// What a data slot holds: its name, and the data as a patch file writes it.
@@ -131,9 +133,16 @@ impl Case {
             chord: None,
             midi: None,
             face_hover: false,
+            more_contrast: false,
             scenes: None,
             data: None,
         }
+    }
+
+    /// The case with the system's increased-contrast setting on.
+    const fn more_contrast(mut self) -> Self {
+        self.more_contrast = true;
+        self
     }
 
     /// The case with these scenes and their controls in its patch.
@@ -295,6 +304,7 @@ impl Case {
 mod blend;
 mod circle;
 mod clocks;
+mod decays;
 mod delays;
 mod field;
 mod filters;
@@ -462,6 +472,12 @@ const BANK: &[Case] = &[
 /// same with damping, and the peaks an octave down that a negative Feedback
 /// gives (module-faces.md, A curve with many teeth; filters.md, rule 20).
 const COMB: &[Case] = &[
+    Case::of("A cable moves Frequency", &[])
+        .holding("frequency", 0.05)
+        .played(),
+    Case::of("Crowded, and a cable moves it", &[("frequency", Number(60.0))])
+        .holding("frequency", 0.05)
+        .played(),
     Case::of("Crowded: 20 Hz", &[("frequency", Number(20.0))]),
     Case::of(
         "Crowded and damped: 60 Hz, Damping 50%",
@@ -867,6 +883,7 @@ const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&logic::VALUE_STACK, VALUE_QUEUE),
     (&eq::EQ, EQ),
     (&fx::delay::DELAY, DELAY),
+    (&fx::reverb::REVERB, decays::REVERB),
     (&fx::ring::RING, RING_MODULATOR),
     (&osc::NOISE, NOISE),
     (&mix::CROSSFADE, blend::CROSSFADE),
@@ -912,6 +929,7 @@ const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&filter::biquad::BIQUAD, filters::BIQUAD),
     (&filter::slope::SLOPE, KEY_TRACK),
     (&filter::comb::COMB, COMB),
+    (&filter::formant::FORMANT, filters::FORMANT),
     (&logic::LOGIC, LOGIC),
     (&kudelma_modules::midi::NOTE_IN, midi::MIDI_NOTE),
     (&kudelma_modules::midi::CONTROLLER_IN, midi::MIDI_CONTROLLER),

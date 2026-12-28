@@ -21,15 +21,15 @@ pub use canvas::{
     TraceLines, TypedField,
 };
 pub use chrome::{
-    Bars, Button, Check, Chrome, Dialog, Field, Focus, Hint, Menu, Panels, Radii, Scroll, Select, Shadow, Sidebar,
-    Slider, Space, Stats, Toolbar, Window,
+    Bars, Button, Check, Chrome, Dialog, Dock, Field, Focus, Hint, Menu, Panels, Radii, Scroll, Select, Shadow,
+    Sidebar, Slider, Space, Stats, Toolbar, Window,
 };
 pub use faces::{
-    CutoffLine, FaceBar, FaceBlend, FaceBody, FaceChain, FaceCircle, FaceContour, FaceCopies, FaceCurve, FaceFan,
-    FaceField, FaceFork, FaceHandle, FaceKeys, FaceLamp, FaceLane, FaceLevelCurve, FaceLevels, FaceLine, FaceMinimums,
-    FaceMotion, FaceNotes, FaceParts, FacePartsMeter, FacePhrase, FacePortMeter, FaceRing, FaceRows, FaceScale,
-    FaceSings, FaceSlice, FaceSmallShape, FaceSplits, FaceStack, FaceState, FaceStems, FaceStored, FaceTaps, FaceTrace,
-    FaceVoices, FaceWell, Faces,
+    CutoffLine, FaceBar, FaceBlend, FaceBody, FaceChain, FaceCircle, FaceContour, FaceCopies, FaceCurve, FaceDecay,
+    FaceFan, FaceField, FaceFork, FaceHandle, FaceKeys, FaceLamp, FaceLane, FaceLevelCurve, FaceLevels, FaceLine,
+    FaceMinimums, FaceMotion, FaceNotes, FaceParts, FacePartsMeter, FacePhrase, FacePortMeter, FaceRing, FaceRows,
+    FaceScale, FaceSings, FaceSlice, FaceSmallShape, FaceSplits, FaceStack, FaceState, FaceStems, FaceStored, FaceTaps,
+    FaceTrace, FaceVoices, FaceWell, Faces,
 };
 pub use icons::Icons;
 pub use picture::Picture;

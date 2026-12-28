@@ -1079,6 +1079,7 @@ impl Sheet {
                 hover_handle: hover,
                 hover: self.face().filter(|_| case.face_hover),
                 open: case.open,
+                more_contrast: case.more_contrast,
                 ..Pose::default()
             });
             // A case played in a scale is drawn close, as a player meets it.

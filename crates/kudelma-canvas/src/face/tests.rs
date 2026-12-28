@@ -716,7 +716,7 @@ fn no_part_of_a_taps_face_is_white() {
     let rect = Rect::new(Point::ORIGIN, Size::new(360.0, 90.0));
     for signed in [false, true] {
         let face = FaceView {
-            archetype: crate::face::Archetype::Taps { signed, band: 0 },
+            archetype: crate::face::Archetype::Taps { signed },
             width: 24,
             height: 6,
             handles: vec![HandleView::default(); 3],
@@ -753,9 +753,6 @@ fn no_part_of_a_taps_face_is_white() {
             hollow: Some(1),
             past: vec![None, None, Some(End::High)],
             first_echo: 0,
-            tail: None,
-            floor: None,
-            live: Vec::new(),
             ..EchoPicture::default()
         };
         let place = |x: f32, y: f32| HandlePlace {
@@ -859,28 +856,6 @@ fn close_ticks_merge_into_one_bar() {
     assert!((bars[1][2] - width).abs() < 1e-3, "a tick alone");
 }
 
-/// A column is filled from its lowest to its highest level, cut to the plot,
-/// in the dim audio colour, and one the line covers by itself has no fill
-/// (module-faces.md, A curve with many teeth).
-#[test]
-fn a_crowded_column_is_filled_between_its_levels() {
-    let layout = FaceLayout::curve(Rect::new(Point::ORIGIN, Size::new(260.0, 120.0)), 1);
-    let curve = FaceCurve {
-        columns: vec![[0.0, 0.1, 0.25, 0.75], [0.1, 0.2, 0.5, 0.5], [0.2, 0.3, -0.5, 1.5]],
-        ..flat(0, 0.75)
-    };
-    let shapes = column_shapes(&layout, &curve, &DARK);
-    assert_eq!(shapes.len(), 2, "the flat column has none");
-    let plot = layout.plot;
-    for (shape, [x, top, tall]) in shapes.iter().zip([[0.0, 0.25, 0.5], [0.2, 0.0, 1.0]]) {
-        let [left, up, _, height] = shape.rect();
-        assert!((left - (plot.x + x * plot.width)).abs() < 1e-3, "{shape:?}");
-        assert!((up - (plot.y + top * plot.height)).abs() < 1e-3, "{shape:?}");
-        assert!((height - tall * plot.height).abs() < 1e-3, "{shape:?}");
-        assert_eq!(shape.fill(), kudelma_ui::paint::packed(DARK.face_teeth()));
-    }
-}
-
 /// A live curve is dashed in the assignment colour, inside the graph's
 /// height: a part past the axis is not drawn. With no curves there is
 /// nothing (module-faces.md, The live curve).
@@ -888,7 +863,10 @@ fn a_crowded_column_is_filled_between_its_levels() {
 fn a_live_curve_is_dashed_and_cut_at_the_edge() {
     let style = &kudelma_style::DARK;
     let layout = FaceLayout::curve(Rect::new(Point::ORIGIN, Size::new(200.0, 150.0)), 0);
-    let curve = vec![[0.0, 0.5], [0.5, 0.5], [1.0, -1.0]];
+    let curve = crate::LiveLine {
+        points: vec![[0.0, 0.5], [0.5, 0.5], [1.0, -1.0]],
+        columns: Vec::new(),
+    };
     let look = LiveLook::of(None, style);
     let lines = live_curve_lines(&layout, std::slice::from_ref(&curve), look, style);
     assert!(lines.len() > 5, "dashes, not one line: {}", lines.len());

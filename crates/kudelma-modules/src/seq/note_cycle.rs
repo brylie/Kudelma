@@ -7,10 +7,11 @@
 
 use crate::rand::{Streams, seed_from, seed_param};
 use crate::voice::{OLDEST, UNUSED_PITCH, VOICE_OUTPUTS, allocator_mode_of_three, mode_param_of_three, voices_param};
+use heard::Heard;
 use kudelma_core::signal::{EdgeDetector, trigger};
 use kudelma_core::{
     BlockFlag, Channels, DataDefault, DataKind, DataSlotSpec, DisplayKind, DisplayRange, DisplaySpec, FaceDraw,
-    FaceKind, FaceSpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, NoteEvent, NotePlayer, Notes, Panel,
+    FaceKind, FaceSpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Note, NoteEvent, NotePlayer, Notes, Panel,
     ParamOptions, ParamSpec, PhraseDraw, PhraseState, PortDefault, PortIo, PortRange, PortSpec, ProcessContext,
     SignalType, Widget, data_index, input_index, output_index, param_index,
 };
@@ -18,6 +19,7 @@ use kudelma_dsp::random::Rng;
 use kudelma_dsp::voice::{Allocator, MAX_VOICES, Note as Voiced, NoteId};
 use place::{Gate, Move, Own, Settings, Swept};
 
+mod heard;
 mod phrase;
 mod place;
 
@@ -63,7 +65,7 @@ pub static NOTE_CYCLE: ModuleDescriptor = ModuleDescriptor {
             name: "play",
             label: "Play",
             signal: SignalType::Gate,
-            description: "A trigger plays the phrase once. A gate plays it while it is high, round and round if Loop is on. With a phase cable, it lets the notes sound.",
+            description: "A trigger plays the phrase once. With Loop on, a gate plays it round and round while it is high. With Loop off, a gate plays it once, to its end, also when the gate falls. With a phase cable, the notes sound while it is high.",
             default: PortDefault::Value(1.0),
             range: PortRange::Signal,
             channels: Channels::Downmix,
@@ -72,7 +74,7 @@ pub static NOTE_CYCLE: ModuleDescriptor = ModuleDescriptor {
             name: "reset",
             label: "Reset",
             signal: SignalType::Gate,
-            description: "A rising edge starts the phrase from its beginning while Play is high, and ends it otherwise. It also starts the chances again. With no cable, the transport's return to bar 1 resets it.",
+            description: "A rising edge starts the phrase from its beginning while Play is high, and ends it otherwise. It also starts the chances again. With no cable, the transport's return to bar 1 resets it. With a phase cable, a cable here does nothing.",
             default: PortDefault::TransportReset,
             range: PortRange::Signal,
             channels: Channels::Downmix,
@@ -228,9 +230,9 @@ impl Voices {
 }
 
 /// A note is known by its pitch: two notes of one pitch are one voice
-/// (`docs/design/module-data.md`, Notes).
+/// (`docs/design/module-data.md`, Notes). Adding 0 makes -0 the same pitch as 0.
 fn id_of(pitch: f32) -> NoteId {
-    NoteId(u64::from(pitch.to_bits()))
+    NoteId(u64::from((pitch + 0.0).to_bits()))
 }
 
 /// State for `core.seq.note-cycle`.
@@ -249,6 +251,8 @@ struct NoteCycle {
     /// Whether Phase had a cable in the last call.
     cabled: bool,
     voices: Voices,
+    /// The note that the player hears as they draw it.
+    heard: Heard,
     lit: BlockFlag,
     ended: BlockFlag,
     /// The place in the phrase, in quarter notes.
@@ -293,6 +297,7 @@ impl NoteCycle {
                 allocator: Allocator::new(1),
                 chances: NOTE_CYCLE_STREAMS.rng(1, 0, 0),
             },
+            heard: Heard::default(),
             lit: BlockFlag::default(),
             ended: BlockFlag::default(),
             place: 0.0,
@@ -386,6 +391,7 @@ impl Module for NoteCycle {
             let voices = &mut self.voices;
             voices.allocator.configure(capacity, mode, 1);
             voices.allocator.begin_frame(None);
+            self.heard.frame(&mut voices.allocator, self.rate);
             voices.play(clip, settings.length, step.play);
             self.place = (f64::from(step.phase) * settings.length) as f32;
             self.ended.record(step.ended);
@@ -415,6 +421,10 @@ impl Module for NoteCycle {
         }
     }
 
+    fn hear(&mut self, note: Note) {
+        self.heard.ask(note);
+    }
+
     fn reset(&mut self) {
         // In place, as a panic resets on the audio thread and a new player
         // allocates. Every field is named, so a new one does not build until it
@@ -432,6 +442,7 @@ impl Module for NoteCycle {
             swept,
             cabled,
             voices,
+            heard,
             lit,
             ended,
             place,
@@ -446,6 +457,7 @@ impl Module for NoteCycle {
         *cabled = false;
         voices.player.reset();
         voices.allocator = Allocator::new(1);
+        *heard = Heard::default();
         *lit = BlockFlag::default();
         *ended = BlockFlag::default();
         *place = 0.0;
@@ -475,6 +487,7 @@ impl Module for NoteCycle {
             swept,
             cabled,
             voices,
+            heard,
             lit,
             ended,
             place,
@@ -501,6 +514,7 @@ impl Module for NoteCycle {
         self.own.clone_from(own);
         self.swept.clone_from(swept);
         self.cabled.clone_from(cabled);
+        self.heard.clone_from(heard);
         self.lit.clone_from(lit);
         self.ended.clone_from(ended);
         self.place.clone_from(place);

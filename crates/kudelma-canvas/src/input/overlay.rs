@@ -137,6 +137,23 @@ impl CanvasModel<'_> {
         .unwrap_or_default()
     }
 
+    /// The light over a decay face's glow, while it shows: what the frame
+    /// budget let it draw, or the newest (module-faces.md, The decay face).
+    fn decay_light(
+        &self,
+        state: &CanvasInput,
+        key: (u32, usize),
+        layout: &crate::face::FaceLayout,
+        value: &crate::face::FaceValue,
+    ) -> Option<crate::face::mesh::MeshLight> {
+        if !matches!(value.picture, crate::face::FacePicture::Decay(_)) {
+            return None;
+        }
+        let newest = self.values?.decay_live(key.0, key.1).filter(|live| live.shows())?;
+        let live = state.faces.decay(key).unwrap_or(newest);
+        crate::face::decay::light(layout, key, live, self.style)
+    }
+
     /// A face's live marks for this frame: what the frame budget let it
     /// draw, or with nothing held, as at the Reduced step or with reduced
     /// motion, the newest. None for a face that draws none (module-faces.md,
@@ -281,6 +298,8 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Notes(_)
                 | crate::face::FacePicture::Fan(_)
                 | crate::face::FacePicture::Splits(_)
+                // Its light is drawn with its mesh.
+                | crate::face::FacePicture::Decay(_)
                 | crate::face::FacePicture::Chain(_)
                 | crate::face::FacePicture::ChordKeys(_),
                 _,
@@ -439,6 +458,9 @@ impl CanvasModel<'_> {
                 if !layout.fits {
                     continue;
                 }
+                overlay
+                    .lights
+                    .extend(self.decay_light(state, (module.id, widget), &layout, value));
                 let mut live = self.live_marks(state, (module.id, widget), &layout, value, full);
                 live.extend(self.singing_mark(state, (module.id, widget), (face, &layout, value), full));
                 if !full {

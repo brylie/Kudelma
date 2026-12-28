@@ -118,6 +118,8 @@ pub(crate) struct PatchSession {
     /// The larger view of a curve or a step grid, and its scene
     /// (panel-widgets.md, Larger view).
     pub(crate) larger: crate::larger::Larger,
+    /// The dock, and the editor in it (note-editor.md).
+    pub(crate) dock: crate::dock::Dock,
     /// The buttons held down now.
     pub(crate) holds: Vec<crate::holds::Hold>,
     pub(crate) patch_map: crate::patch_map::PatchMap,
@@ -363,13 +365,14 @@ impl FirstViews {
         positions: &BTreeMap<u32, (f32, f32)>,
         sizes: &BTreeMap<u32, (u8, u8)>,
     ) -> Self {
-        let scene = scene::build(controller, hierarchy, &ModulePath::root(), positions, sizes);
+        let mut scene = scene::build(controller, hierarchy, &ModulePath::root(), positions, sizes);
         let patch_map = crate::patch_map::PatchMap::new(controller, hierarchy, &ModulePath::root(), &scene);
         let mode_key = scene::mode_key(controller);
         let mut values = PanelValues::new();
         scene::update_panel_values(&mut values, controller, hierarchy, &BTreeMap::new());
         let data_widgets = crate::data_widgets::DataWidgets::new(controller, hierarchy);
         data_widgets.fill_pickers(&mut values, controller, hierarchy);
+        crate::chord_lists::fill_first(&mut scene, &mut values, controller, hierarchy);
         crate::scene_lists::fill_still(&mut values, controller, hierarchy);
         Self {
             scene,
@@ -457,6 +460,7 @@ impl PatchSession {
             scene: views.scene,
             pane: crate::pane::Pane::default(),
             larger: crate::larger::Larger::default(),
+            dock: crate::dock::Dock::as_left(&rig.store.saved().note_editor),
             holds: Vec::new(),
             patch_map: views.patch_map,
             outline: crate::outline::State::default(),

@@ -88,13 +88,9 @@ impl CanvasModel<'_> {
         list.lead + list.mark_column + names.fold(0.0, f32::max) + list.note_gap
     }
 
-    /// Opens a select list at its current value. An inert app list opens
-    /// for nobody (panel-widgets.md, App list).
+    /// Opens a select list at its current value.
     pub(super) fn open_select(&self, state: &mut CanvasInput, module: u32, widget: usize) {
         let list = self.app_list(module, widget);
-        if list.is_some_and(|list| list.inert.is_some()) {
-            return;
-        }
         let kept = self.position(module, widget).round().max(0.0) as usize;
         let rows = self.list_rows(module, widget, kept);
         let mut popup = SelectPopup {
@@ -108,9 +104,8 @@ impl CanvasModel<'_> {
         state.focus.open_popup(module, widget, popup);
     }
 
-    /// Closes an open app list whose generation or use moved since it
-    /// opened, as when a chord list's cell moves, an undo turns the cell
-    /// into a Rest, or the scale changes: its rows are no longer the ones
+    /// Closes an open app list whose generation moved since it opened, as
+    /// when a chord list's cell moves or the scale changes: its rows are no longer the ones
     /// the player opened, and a pick in them would be dropped. It closes
     /// silently, and the focus stays on the list, so the next Enter opens
     /// the new rows (panel-widgets.md, App list).
@@ -121,7 +116,7 @@ impl CanvasModel<'_> {
         let Some(list) = self.app_list(module, widget) else {
             return;
         };
-        if list.generation == popup.generation && list.inert.is_none() {
+        if list.generation == popup.generation {
             return;
         }
         state.focus.close_popup();
@@ -162,13 +157,12 @@ impl CanvasModel<'_> {
             return;
         };
         match self.app_list(module, widget) {
-            Some(list) if list.inert.is_none() => out.emit(CanvasEvent::AppListPicked {
+            Some(_) => out.emit(CanvasEvent::AppListPicked {
                 module,
                 widget,
                 choice,
                 generation: popup.generation,
             }),
-            Some(_) => {}
             None => self.set_control(out, module, widget, choice as f32),
         }
     }

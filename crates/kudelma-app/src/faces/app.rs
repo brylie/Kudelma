@@ -334,8 +334,8 @@ impl crate::App {
     }
 
     /// True for a phase ring, a body, a contour, a bar, a transfer face, a
-    /// waveform, a followed value, or a taps face with a running edge or a
-    /// sweep at `widget` of module `id`: the faces whose moving parts come from display values.
+    /// waveform, a followed value, or a taps face with a sweep at `widget` of
+    /// module `id`: the faces whose moving parts come from display values.
     fn reads_displays(&self, id: u32, widget: usize) -> bool {
         self.session
             .controller
@@ -355,12 +355,13 @@ impl crate::App {
                 | FaceDraw::Transfer(_)
                 | FaceDraw::Circle(_)
                 | FaceDraw::Field(_)
+                | FaceDraw::Decay(_)
                 | FaceDraw::Slice(_)
                 | FaceDraw::Stems(_)
                 | FaceDraw::Lane(_)
                 | FaceDraw::Waveform(_) => true,
                 FaceDraw::NumberLine { form } => matches!(form, kudelma_core::LineForm::Follow { .. }),
-                FaceDraw::Taps { edge, sweep, .. } => edge.is_some() || sweep.is_some(),
+                FaceDraw::Taps { sweep, .. } => sweep.is_some(),
                 FaceDraw::TimeTrace(draw) => draw.gap.is_some(),
                 FaceDraw::Function(_)
                 | FaceDraw::ResponseCurve { .. }
@@ -668,7 +669,7 @@ impl crate::App {
             FaceDraw::Slopes(draw) => {
                 return Some(slopes::whole_line(controller, (id, node), face, draw));
             }
-            FaceDraw::ResponseCurve { .. } | FaceDraw::Taps { .. } => {}
+            FaceDraw::ResponseCurve { .. } | FaceDraw::Taps { .. } | FaceDraw::Decay(_) => {}
         }
         line.extend(self.handle_sentences((id, node), widget, face, tempo));
         Some(line.join(" "))

@@ -55,6 +55,7 @@ fn note_chord() {
         .seconds(0.1)
         .data(data!(note::CHORD_SEQUENCER, "chords"), lane)
         .param(param!(note::CHORD_SEQUENCER, "voice_leading"), 0.0)
+        .param(param!(note::CHORD_SEQUENCER, "hold_shared"), 1.0)
         .param(param!(note::CHORD_SEQUENCER, "read"), 1.0)
         .input(
             input!(note::CHORD_SEQUENCER, "clock"),
@@ -71,7 +72,8 @@ fn note_chord() {
 /// default: the worked example's four chords, C, A minor, F, and G 7, all in
 /// root position, one every 1,200 frames in Clock mode. It holds the voicings
 /// C4 E4 G4, C4 E4 A4, C4 F4 A4, and B3 D4 F4 G4 (p2-modules.md, Voice
-/// leading) in the output, at every block size.
+/// leading) in the output, at every block size, with the notes that two chords
+/// share held (`note_chord_led`) and struck again (`note_chord_struck`).
 #[test]
 fn note_chord_led() {
     use kudelma_core::{Chord, ChordEntry, ChordRoot, ChordShape, Lane, NoteName, Pattern, SlotData};
@@ -89,22 +91,29 @@ fn note_chord_led() {
         chord("F", "major"),
         chord("G", "7"),
     ];
-    let lane = SlotData::Pattern(std::sync::Arc::new(
-        Pattern::new(vec![Lane::Chords(steps)], Vec::new()).0,
-    ));
-    Harness::new(&note::CHORD_SEQUENCER)
-        .reference_outputs(&[
-            output!(note::CHORD_SEQUENCER, "pitch"),
-            output!(note::CHORD_SEQUENCER, "gate"),
-        ])
-        .seconds(0.1)
-        .data(data!(note::CHORD_SEQUENCER, "chords"), lane)
-        .param(param!(note::CHORD_SEQUENCER, "read"), 1.0)
-        .input(
-            input!(note::CHORD_SEQUENCER, "clock"),
-            Signal::from_fn(|frame| trigger(frame % 1_200 == 0)),
-        )
-        .check(reference!("note_chord_led"));
+    for (hold_shared, reference) in [
+        (1.0, reference!("note_chord_led")),
+        (0.0, reference!("note_chord_struck")),
+    ] {
+        let steps = steps.clone();
+        let lane = SlotData::Pattern(std::sync::Arc::new(
+            Pattern::new(vec![Lane::Chords(steps)], Vec::new()).0,
+        ));
+        Harness::new(&note::CHORD_SEQUENCER)
+            .reference_outputs(&[
+                output!(note::CHORD_SEQUENCER, "pitch"),
+                output!(note::CHORD_SEQUENCER, "gate"),
+            ])
+            .seconds(0.1)
+            .data(data!(note::CHORD_SEQUENCER, "chords"), lane)
+            .param(param!(note::CHORD_SEQUENCER, "hold_shared"), hold_shared)
+            .param(param!(note::CHORD_SEQUENCER, "read"), 1.0)
+            .input(
+                input!(note::CHORD_SEQUENCER, "clock"),
+                Signal::from_fn(|frame| trigger(frame % 1_200 == 0)),
+            )
+            .check(reference);
+    }
 }
 
 /// Note Variation: twelve notes over a slow pitch wave in C major, each

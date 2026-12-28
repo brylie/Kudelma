@@ -488,6 +488,7 @@ impl App {
         self.part_authors_focus_moved(focus.as_ref());
         self.authors_focus_moved(focus.as_ref());
         self.credit_focus_moved(focus.as_ref());
+        self.fields_focus_moved(focus.as_ref());
         // Leaving a value field commits its draft, as Enter does: by Tab,
         // a press elsewhere, another field, or a selection change (Brylie's
         // decision, 2026-11-25). Escape drops the draft before the focus
@@ -563,6 +564,7 @@ impl App {
             self.session.outline.active = false;
         }
         self.matrix_focus_moved(focus.as_ref());
+        self.dock_focus_moved(focus.as_ref());
         self.focus = focus;
         if let Some(part) = gained {
             self.effect(kudelma_ui::Effects::focus_and_select_all(part));

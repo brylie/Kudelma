@@ -48,23 +48,28 @@ pub(super) fn build(
     // An output with no cable is thin and grey, behind the ones that are
     // heard.
     let (thin, grey) = (style.canvas.controls.live_shape_line, style.faces.curve.unheard);
-    let mut draw = |curve: &FaceCurve, colour: Color, width: f32| {
-        lines.extend(
-            curve_pieces(layout, curve, width, style)
-                .into_iter()
-                .map(|(from, to)| Segment::with_width(from, to, colour, layout.area, width, min_px)),
-        );
+    let mut stroke = |pieces: Vec<(Point, Point)>, colour: Color, width: f32| {
+        let pieces = pieces.into_iter();
+        lines.extend(pieces.map(|(from, to)| Segment::with_width(from, to, colour, layout.area, width, min_px)));
     };
     for curve in value.resting.iter().rev().filter(|_| full) {
-        draw(curve, grey, thin);
+        stroke(curve_pieces(layout, curve, thin, style), grey, thin);
     }
     let swept = value.picture.is_swept();
-    for curve in &value.curves {
-        shapes.extend(column_shapes(layout, curve, style));
+    // Behind a live curve the band of crowded teeth is its two lines alone,
+    // so its area is not the strongest thing in the picture.
+    let behind = moved && value.falls_back();
+    for curve in value.curves.iter().filter(|_| !behind) {
+        shapes.extend(teeth::fill(layout, &curve.columns, style.face_teeth(), style));
     }
     // The last output's first, so the first output's curve is on top (H3).
     for curve in value.curves.iter().rev().filter(|_| !swept) {
         let (colour, width) = value.set_look(curve, moved, style);
-        draw(curve, colour, width);
+        stroke(curve_pieces(layout, curve, width, style), colour, width);
+        if behind {
+            let foot = teeth::foot(layout, &curve.columns, width, style);
+            let drawn = foot.into_iter().filter(|piece| piece.2);
+            stroke(drawn.map(|(from, to, _)| (from, to)).collect(), colour, width);
+        }
     }
 }

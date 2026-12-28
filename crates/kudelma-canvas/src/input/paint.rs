@@ -548,6 +548,7 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Slopes(_)
                 | crate::face::FacePicture::Circle(_)
                 | crate::face::FacePicture::Field(_)
+                | crate::face::FacePicture::Decay(_)
                 | crate::face::FacePicture::Sweep(_)
                 | crate::face::FacePicture::TimeTrace(_)
                 | crate::face::FacePicture::Blend(_) => {

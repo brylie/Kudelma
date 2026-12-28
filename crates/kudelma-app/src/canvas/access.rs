@@ -241,25 +241,6 @@ fn panel_nodes(
             designed.hold(index, built);
             continue;
         }
-        // An app list with nothing to choose keeps its place in Tab order,
-        // so it is read-only, not turned off: a reader reaches it and hears
-        // why as its value (panel-widgets.md, App list).
-        if let Some(Detail {
-            kind:
-                WidgetViewKind::Select {
-                    app: Some(kudelma_canvas::AppList { inert: Some(why), .. }),
-                    ..
-                },
-            ..
-        }) = detail
-        {
-            let built = add(nodes, widget_id, read_only_list(widget, detail, why), bounds);
-            if !ids.is_live(widget_id) {
-                built.focusable();
-            }
-            designed.hold(index, built);
-            continue;
-        }
         // A control can take keyboard focus, and so can each of its
         // pieces, which focus the control.
         let control = !ids.is_live(widget_id);
@@ -595,23 +576,6 @@ fn slider(name: impl Into<String>, kind: &WidgetViewKind, spec: Option<&ParamSpe
         .action(Action::Increment)
         .action(Action::Decrement)
         .action(Action::SetValue)
-}
-
-/// The node of an app list with nothing to choose: a combo box that is
-/// read-only, named as it is while in use, whose value is its box's text
-/// ("Not used") and whose description is why ("A rest has no shape"). It
-/// offers nothing to open or step, so it reports no expanded state, and
-/// stays a focus stop, as a turned-off node would not.
-fn read_only_list(widget: &Widget, detail: Option<&Detail>, why: &str) -> Access {
-    let name = detail.map_or(widget.label.as_str(), |detail| detail.name.as_str());
-    let states = States {
-        read_only: true,
-        ..States::default()
-    };
-    Access::new(Role::ComboBox, name)
-        .states(states)
-        .value(Value::Text(widget.text.clone()))
-        .description(why)
 }
 
 /// The node of a control with nothing behind it: the role its kind gives a
@@ -1435,8 +1399,9 @@ fn piece_access(widget: &Widget, detail: &Detail, piece: Piece) -> Access {
         | Piece::Bar
         | Piece::CurvePoint { .. }
         | Piece::CurveSegment(_)
-        | Piece::AddStep
-        | Piece::Expand => Access::label(detail.name.clone()),
+        | Piece::AddStep => Access::label(detail.name.clone()),
+        // A phrase picture's mark. A curve's and a grid's add their own.
+        Piece::Expand => Access::new(Role::Button, kudelma_canvas::EDIT_NOTES.to_owned()).action(Action::Click),
         Piece::Key(place) if matches!(detail.kind, WidgetViewKind::Cases) => cases::square(widget, place),
         // A key is a toggle button with a pressed state. A click latches
         // it, as Enter does, because a click cannot hold
@@ -1476,8 +1441,11 @@ fn piece_bounds(widget: &Widget, detail: &Detail, piece: Piece, rect: WorldRect)
         | Piece::CurvePoint { .. }
         | Piece::CurveSegment(_)
         | Piece::Crossing { .. }
-        | Piece::AddStep
-        | Piece::Expand => None,
+        | Piece::AddStep => None,
+        Piece::Expand => match &detail.kind {
+            WidgetViewKind::Face(face) => face.notes_mark_target(core, crate::canvas::canvas_style()),
+            _ => None,
+        },
         Piece::Key(place) if matches!(detail.kind, WidgetViewKind::Cases) => {
             Some(kudelma_canvas::case_square(core, place, crate::canvas::canvas_style()))
         }

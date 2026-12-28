@@ -10,6 +10,7 @@ mod chain;
 mod circle;
 mod contour;
 mod copies;
+mod decay;
 mod draw_eq;
 mod fan;
 mod field;
@@ -43,6 +44,7 @@ pub use chain::{CHAIN_NOTES, ChainState};
 pub use circle::CircleDraw;
 pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
 pub use copies::{CopiesNow, CopyNow, MOST_COPIES_SHOWN};
+pub use decay::{DecayDraw, DecayPicture};
 pub use fan::{FanDraw, VoiceFan};
 pub use field::FieldDraw;
 pub use fork::ForkDraw;
@@ -73,7 +75,7 @@ pub use state::{
 pub use stems::{MAX_TONES, StemTones, StemsDraw, StemsState, Tone};
 pub use struck_bar::{StruckBar, UnderBar};
 pub use sweep::SweepDraw;
-pub use taps::{ChoicePlace, Stem, StemKind, Tail, TapsPicture, TapsStems, TapsSweep};
+pub use taps::{ChoicePlace, Stem, StemKind, TapsPicture, TapsStems, TapsSweep};
 pub use trace::{
     MAX_TRACE_LINES, MarkLook, StepDraw, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark,
     TraceMarks, TraceRange, TraceScale, no_marks,
@@ -191,6 +193,8 @@ pub enum FaceKind {
     /// settles on, at every setting of one control (module-faces.md, The
     /// split picture).
     Splits,
+    /// How each pitch of a sound fades (module-faces.md, The decay face).
+    Decay,
     /// The Time trace archetype in its slice form: the last of the sound, a
     /// bracket round the part a module caught, and where it plays it
     /// (module-faces.md, The slice form).
@@ -233,6 +237,7 @@ impl FaceKind {
             Self::Blend => "blend",
             Self::Circle => "circle",
             Self::Field => "stereo field",
+            Self::Decay => "decay",
             Self::Notes => "note picture",
             Self::StateSpace => "state space",
             Self::Splits => "split picture",
@@ -730,20 +735,11 @@ pub enum FaceDraw {
         /// Where each choice of a choice handle sits, for a face whose
         /// handle twins a choice, as the Delay's Note does.
         choice_place: Option<ChoicePlace>,
-        /// The face's title band, in grid units from its top, where its
-        /// mode stands, as on the Reverb; 0 for none (module-faces.md, The
-        /// title band).
-        band: u8,
         /// The name of the sound at time 0, drawn small beside its stem;
         /// `None` for a face that draws none.
         direct: Option<&'static str>,
         /// The sweep of a delay that keeps moving; `None` for a still one.
         sweep: Option<TapsSweep>,
-        /// The display value of where a bright edge runs down the tail,
-        /// from 0 at its start to 1 at its end, and 0 at rest, as the
-        /// Reverb's runs while sound comes in (reverb.md, The running
-        /// edge); `None` for a face with no edge.
-        edge: Option<&'static str>,
     },
     /// A chain of learned notes and the moves between them, read from the
     /// module's read-out (module-faces.md, The chain form; telemetry.md,
@@ -888,6 +884,8 @@ pub enum FaceDraw {
     /// Where a sound sits between left and right, or how wide it is
     /// (module-faces.md, The stereo field face).
     Field(FieldDraw),
+    /// How each pitch of a sound fades (module-faces.md, The decay face).
+    Decay(DecayDraw),
     /// The notes that go in and the notes that come out, for an example
     /// (module-faces.md, The note picture).
     Notes(NotesDraw),
@@ -1178,7 +1176,7 @@ impl FaceDraw {
     pub const fn band(&self) -> u8 {
         match self {
             Self::Contour(draw) => draw.band,
-            Self::Taps { band, .. } => *band,
+            Self::Taps { .. } => 0,
             Self::Transfer(draw) => draw.band,
             Self::Rows(draw) => draw.band,
             Self::ResponseCurve { .. }
@@ -1209,6 +1207,7 @@ impl FaceDraw {
             | Self::Blend(_)
             | Self::Circle(_)
             | Self::Field(_)
+            | Self::Decay(_)
             | Self::Notes(_)
             | Self::Phrase(_)
             | Self::StateSpace(_)
@@ -1253,6 +1252,7 @@ impl FaceSpec {
             | FaceDraw::Blend(_)
             | FaceDraw::Circle(_)
             | FaceDraw::Field(_)
+            | FaceDraw::Decay(_)
             | FaceDraw::Notes(_)
             | FaceDraw::Phrase(_)
             | FaceDraw::StateSpace(_)
@@ -1321,6 +1321,7 @@ impl FaceSpec {
             | FaceDraw::Blend(_)
             | FaceDraw::Circle(_)
             | FaceDraw::Field(_)
+            | FaceDraw::Decay(_)
             | FaceDraw::Phrase(_)
             | FaceDraw::Notes(_) => &[],
         }

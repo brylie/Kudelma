@@ -276,8 +276,10 @@ pub(crate) enum Newest<'a> {
     Copies(&'a crate::CopiesLive),
     /// What each part holds, drawn in the overlay.
     Parts(&'a crate::PartsLive),
-    /// Where a taps face's running edge is, drawn in the overlay.
+    /// Where a taps face's copies are, drawn in the overlay.
     Taps(&'a crate::TapsLive),
+    /// The light of a decay face, drawn with its mesh.
+    Decay(&'a crate::DecayLive),
     /// Where a transfer face's input lands, drawn in the overlay.
     Transfer(&'a crate::TransferLive),
     /// A function's curve and its input, drawn in the overlay.
@@ -324,8 +326,10 @@ pub(crate) enum Picture {
     Copies(crate::CopiesLive),
     /// What each part holds.
     Parts(crate::PartsLive),
-    /// Where a taps face's running edge is.
+    /// Where a taps face's copies are.
     Taps(crate::TapsLive),
+    /// The light of a decay face.
+    Decay(crate::DecayLive),
     /// Where a transfer face's input lands.
     Transfer(crate::TransferLive),
     /// A function's curve and its input.
@@ -372,6 +376,7 @@ impl Newest<'_> {
             Self::Copies(copies) => Picture::Copies(*copies),
             Self::Parts(parts) => Picture::Parts(parts.clone()),
             Self::Taps(taps) => Picture::Taps(*taps),
+            Self::Decay(decay) => Picture::Decay(*decay),
             Self::Transfer(transfer) => Picture::Transfer(*transfer),
             Self::Function(function) => Picture::Function(function.clone()),
             Self::Circle(circle) => Picture::Circle(*circle),
@@ -399,6 +404,7 @@ impl Newest<'_> {
             (Self::Copies(a), Picture::Copies(b)) => a == b,
             (Self::Parts(a), Picture::Parts(b)) => a == b,
             (Self::Taps(a), Picture::Taps(b)) => a == b,
+            (Self::Decay(a), Picture::Decay(b)) => a == b,
             (Self::Transfer(a), Picture::Transfer(b)) => a == b,
             (Self::Function(a), Picture::Function(b)) => a == b,
             (Self::Circle(a), Picture::Circle(b)) => a == b,
@@ -419,8 +425,8 @@ impl Newest<'_> {
             Self::Line(line) => u32::try_from(line.marks.len() * 3 + 1).unwrap_or(u32::MAX),
             Self::Ring(_) => RING_UNITS,
             Self::Body(_) => BODY_UNITS,
-            // One dot.
-            Self::Contour(_) | Self::Taps(_) | Self::Transfer(_) => 1,
+            // One dot, or one light.
+            Self::Contour(_) | Self::Taps(_) | Self::Decay(_) | Self::Transfer(_) => 1,
             Self::Function(function) => function.units(),
             Self::ValueBars(bars) => bars.units(),
             // The circle, its dot, and the dashes to the axes.
@@ -569,11 +575,19 @@ impl MovingFaces {
         }
     }
 
-    /// Where `face`'s taps face draws its running edge, when the budget
-    /// holds it.
+    /// Where `face`'s taps face draws its copies, when the budget holds
+    /// them.
     pub fn taps(&self, face: (u32, usize)) -> Option<&crate::TapsLive> {
         match self.drawn.get(&face) {
             Some((Picture::Taps(taps), _)) => Some(taps),
+            _ => None,
+        }
+    }
+
+    /// The light of `face`'s decay face, when the budget holds it.
+    pub fn decay(&self, face: (u32, usize)) -> Option<&crate::DecayLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::Decay(decay), _)) => Some(decay),
             _ => None,
         }
     }

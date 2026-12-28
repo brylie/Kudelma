@@ -5,7 +5,8 @@
 use crate::motion::{Gate, STEP};
 use kudelma_canvas::{FacePicture, FaceValue, PhraseLive, PhraseNote, PhrasePicture};
 use kudelma_core::{
-    Controller, FaceDraw, FaceSpec, ModuleDescriptor, ModuleId, Node, Notes, PhraseDraw, PhraseState, SlotData, Tempo,
+    Controller, FaceDraw, FaceSpec, ModuleDescriptor, ModuleId, Node, Note, Notes, PhraseDraw, PhraseState, SlotData,
+    Tempo,
 };
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -37,7 +38,7 @@ pub(crate) fn state_now(controller: &Controller, id: ModuleId) -> PhraseState {
 
 /// The clip that `node` plays: the slot's own first phrase while nothing was
 /// stored in it.
-fn clip(draw: &PhraseDraw, node: &Node) -> Option<Arc<Notes>> {
+pub(crate) fn clip(draw: &PhraseDraw, node: &Node) -> Option<Arc<Notes>> {
     let slot = node.descriptor.data.iter().position(|slot| slot.name == draw.clip)?;
     let played = match node.data(slot)? {
         SlotData::Empty => SlotData::played_default(&node.descriptor.data[slot]),
@@ -47,6 +48,45 @@ fn clip(draw: &PhraseDraw, node: &Node) -> Option<Arc<Notes>> {
         SlotData::Notes(notes) => Some(notes),
         _ => None,
     }
+}
+
+/// The parameter that is the length of the phrase, by its place.
+pub(crate) fn length_index(draw: &PhraseDraw, node: &Node) -> Option<usize> {
+    let mut params = node.descriptor.params.iter();
+    params.position(|param| param.name == draw.length)
+}
+
+/// The length of the phrase that `node` plays, in bars.
+pub(crate) fn bars(draw: &PhraseDraw, node: &Node) -> Option<u32> {
+    let length = length_index(draw, node)?;
+    let spec = &node.descriptor.params[length];
+    Some(spec.clamp(node.params[length]).max(1.0) as u32)
+}
+
+/// For each note, where the next one at its pitch starts, in quarter notes.
+fn next_starts(notes: &[Note]) -> Vec<Option<f32>> {
+    // Adding 0 makes -0 the same pitch as 0.
+    let place = |at: &usize| (notes[*at].pitch + 0.0, notes[*at].start);
+    let mut order: Vec<usize> = (0..notes.len()).collect();
+    // The last of each pitch first, so the one before in the list is the next.
+    order.sort_by(|a, b| {
+        let (a, b) = (place(a), place(b));
+        a.0.total_cmp(&b.0).then(b.1.total_cmp(&a.1))
+    });
+    let mut starts = vec![None; notes.len()];
+    let mut before: Option<(&Note, Option<f32>)> = None;
+    for at in order {
+        let note = &notes[at];
+        let next = match before {
+            Some((other, _)) if other.pitch != note.pitch => None,
+            Some((other, _)) if other.start > note.start => Some(other.start),
+            Some((_, next)) => next,
+            None => None,
+        };
+        starts[at] = next;
+        before = Some((note, next));
+    }
+    starts
 }
 
 /// The notes of `node` that can sound, over `bars` bars at `tempo`, fitted to
@@ -69,6 +109,7 @@ fn picture(draw: &PhraseDraw, node: &Node, bars: u32, tempo: Tempo) -> PhrasePic
         };
     };
     let span = high - low;
+    let next = next_starts(notes);
     let name = |pitch: f32| kudelma_core::note_text(pitch);
     PhrasePicture {
         notes: heard()
@@ -76,6 +117,7 @@ fn picture(draw: &PhraseDraw, node: &Node, bars: u32, tempo: Tempo) -> PhrasePic
                 index,
                 from: note.start / beats,
                 to: ((note.start + note.length) / beats).min(1.0),
+                next: next[index].map(|start| start / beats),
                 // One pitch stands in the middle.
                 y: if span > 0.0 { (note.pitch - low) / span } else { 0.5 },
             })

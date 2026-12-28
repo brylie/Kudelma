@@ -3,10 +3,36 @@
 //! (module-faces.md, The phrase picture). The notes that sound and the "now"
 //! line move, so the overlay draws them.
 
-use super::{FaceLayout, WELL_PADDING};
+use super::{Archetype, FaceLayout, FaceView, WELL_PADDING};
 use kudelma_style::{DARK, Style};
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
+
+impl FaceView {
+    /// Where the mark that opens the notes of a phrase picture at `rect` is
+    /// drawn: under the well, level with the captions of the row there, its
+    /// right edge in line with the well's, so it covers no note
+    /// (note-editor.md, Where it opens). None on any other face.
+    pub fn notes_mark(&self, rect: Rect, style: &Style) -> Option<Rect> {
+        if self.archetype != Archetype::Phrase {
+            return None;
+        }
+        let side = style.canvas.controls.curve_expand;
+        let right = rect.x + rect.width - style.faces.well.inset;
+        let middle = rect.y + rect.height + style.canvas.tile.grid * 0.5;
+        Some(Rect::new(
+            Point::new(right - side, middle - side * 0.5),
+            Size::new(side, side),
+        ))
+    }
+
+    /// The square that takes a press of the mark, centred on it.
+    pub fn notes_mark_target(&self, rect: Rect, style: &Style) -> Option<Rect> {
+        let controls = &style.canvas.controls;
+        let beyond = (controls.curve_expand_target - controls.curve_expand) * 0.5;
+        Some(self.notes_mark(rect, style)?.expand(beyond))
+    }
+}
 
 /// What a phrase picture draws while nothing plays.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -36,6 +62,8 @@ pub struct PhraseNote {
     pub from: f32,
     /// Where it ends, at most 1.
     pub to: f32,
+    /// Where the next note at its pitch starts, if one does.
+    pub next: Option<f32>,
     /// Its height, from 0 for the lowest to 1 for the highest.
     pub y: f32,
 }
@@ -73,7 +101,8 @@ fn height(layout: &FaceLayout, picture: &PhrasePicture, style: &Style) -> f32 {
 }
 
 /// The bar of `note`, or the taller one it has while it sounds. One that follows
-/// it at the same pitch stays apart from it.
+/// it at the same pitch stays apart from it, also where the two stand closer than
+/// the least width: the bar then takes half of the way.
 fn bar(layout: &FaceLayout, picture: &PhrasePicture, note: &PhraseNote, sounds: bool, style: &Style) -> Shape {
     let notes = &style.faces.notes;
     let (colour, more) = if sounds {
@@ -84,6 +113,10 @@ fn bar(layout: &FaceLayout, picture: &PhrasePicture, note: &PhraseNote, sounds: 
     let height = height(layout, picture, style) + more;
     let (from, to) = (layout.at(note.from, note.y), layout.at(note.to, note.y));
     let width = (to.x - from.x - notes.clear).max(notes.thin);
+    let width = note.next.map_or(width, |next| {
+        let room = layout.at(next, note.y).x - from.x;
+        width.min((room - notes.clear).max(room * 0.5))
+    });
     let rect = Rect::new(Point::new(from.x, from.y - height * 0.5), Size::new(width, height));
     Shape::new(rect, notes.radius, colour, Color::TRANSPARENT, 0.0)
 }

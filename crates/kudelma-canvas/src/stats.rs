@@ -27,6 +27,11 @@ pub struct RenderCounts {
     pub scene_uploads: u64,
     /// Panel control data uploaded to the GPU.
     pub control_uploads: u64,
+    /// Faces' meshes built from their points (ADR-0119).
+    pub mesh_builds: u64,
+    /// Faces' meshes uploaded to the GPU: once for each new picture, never
+    /// for a light that moves over one (ADR-0119).
+    pub mesh_uploads: u64,
     /// Overlay data (hover, selection, cable drags) uploaded to the GPU.
     pub overlay_uploads: u64,
     /// Scope traces built from their points.
@@ -148,6 +153,8 @@ impl RenderCounts {
             control_builds: read(Counter::ControlBuilds),
             scene_uploads: read(Counter::SceneUploads),
             control_uploads: read(Counter::ControlUploads),
+            mesh_builds: read(Counter::MeshBuilds),
+            mesh_uploads: read(Counter::MeshUploads),
             overlay_uploads: read(Counter::OverlayUploads),
             trace_builds: read(Counter::TraceBuilds),
             trace_uploads: read(Counter::TraceUploads),
@@ -180,9 +187,11 @@ pub(crate) enum Counter {
     DataBuilds,
     DataUploads,
     ImageUploads,
+    MeshBuilds,
+    MeshUploads,
 }
 
-const COUNTERS: usize = 16;
+const COUNTERS: usize = 18;
 
 static GLOBAL: [AtomicU64; COUNTERS] = [const { AtomicU64::new(0) }; COUNTERS];
 

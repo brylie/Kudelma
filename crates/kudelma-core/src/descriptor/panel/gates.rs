@@ -42,20 +42,16 @@ impl ModuleDescriptor {
     }
 
     /// Checks that no band of `face` reads a trigger or gate: a response
-    /// curve's reads, and a taps face's other than its edge, are bands, read
+    /// curve's reads, and a taps face's, are bands, read
     /// as the latest value, and reading a latched value would take its latch
     /// from the light watcher (telemetry.md, Gate values, rule 5).
     pub(super) fn check_band_reads(&self, face: &FaceSpec) -> Result<(), String> {
-        let edge = match face.draws {
-            FaceDraw::ResponseCurve { .. } => None,
-            FaceDraw::Taps { edge, .. } => edge,
-            _ => return Ok(()),
-        };
+        if !matches!(face.draws, FaceDraw::ResponseCurve { .. } | FaceDraw::Taps { .. }) {
+            return Ok(());
+        }
         let latches = |read: &&&str| {
-            Some(**read) != edge
-                && self
-                    .display_index(read)
-                    .is_some_and(|i| self.displays[i].kind.latches())
+            self.display_index(read)
+                .is_some_and(|i| self.displays[i].kind.latches())
         };
         match face.reads.iter().find(latches) {
             Some(read) => Err(format!(

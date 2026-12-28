@@ -22,7 +22,7 @@ A **step** changes the modules of one kind from their old form to the present on
 ```ron
 Patch(
     version: 1,
-    upgrades: 6,
+    upgrades: 7,
     ...
 )
 ```
@@ -60,6 +60,7 @@ A sub-patch can be used more than once, and its copies share the data of the mod
 | 5, Note Hold | It loses the input Level. Quietest becomes Oldest. | The same |
 | 6, Strum | The same as Note Hold. | The same |
 | 7, Note Repeat | The same as Note Hold. | The same |
+| 8, Chord Sequencer | It gets Hold shared notes, On, unless the file has a value for it. A new module has it Off. | Nothing: it plays as before |
 
 - **A Velocity was in use** when it came from a cable and went somewhere, or when its steady 1 went to an input that is no `velocity`, or to an assignment.
 - **Pressure and Timbre sent 0,** so they are named only where an input does not read 0 on its own, or an assignment read them as Bipolar.

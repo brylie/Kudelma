@@ -218,6 +218,7 @@ impl Timer {
             | Message::ToolbarFocus(_)
             | Message::ToolbarMeasured(_)
             | Message::Tuning(_)
+            | Message::Dock(_)
             | Message::Undo
             | Message::Unlink(_)
             | Message::WindowRescaled

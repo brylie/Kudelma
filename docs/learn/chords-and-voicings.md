@@ -1,6 +1,6 @@
 # Chords and voicings
 
-What inversion and spread do to a chord, why a chord change keeps the notes it shares with the chord before, why a stolen note stays silent, and how a Rest differs from an empty step. For musicians who write a progression in the Chord Sequencer, and developers who work on it.
+What inversion and spread do to a chord, when a chord change should hold the notes it shares with the chord before, why a stolen note stays silent, and how a Rest differs from an empty step. For musicians who write a progression in the Chord Sequencer, and developers who work on it.
 
 - **Kind:** explainer.
 - **Decision:** [ADR-0067](../adr/0067-music-theory-lives-in-loom-theory.md) (music theory lives in `kudelma-theory`).
@@ -34,7 +34,11 @@ Written in root position, the two chords sit in different places: C4 E4 G4, then
 
 Invert C major to G4 C5 E5, and the change to A4 C5 E5 moves one note: G4 to A4. C5 and E5 stay. This is a basic rule of part writing: keep the common tones, and move the other voices by the smallest step. Each part then sounds like a line, not a series of jumps.
 
-The Chord Sequencer keeps the common tones in the sound too. On a change it sends note-offs only for the pitches that left and note-ons only for the pitches that arrived. A pitch that stays keeps its voice, and its envelope does not start again. So the inversion is how a progression moves smoothly, and the module is what makes it sound smooth.
+There are two ways to play the common tones. A pianist often strikes the whole new chord. A string section lets them sound, and only the other players move.
+
+The Chord Sequencer does the first unless you ask for the second. With **Hold shared notes** Off, it strikes every note of each chord. With it On, a pitch that stays keeps sounding, and its envelope does not start again.
+
+The choice follows the sound. A sound that fades, such as a pluck or a bell, needs Off: a held note has long faded when the next chord comes, so you hear only the notes that are new. After C major, A minor would sound as one note, A. A sound that lasts, such as a pad, can have On, and the chord then changes with no new attack.
 
 ## Voice leading: the inversion chosen for you
 
@@ -48,9 +52,9 @@ Two choices keep this steady. Every chord stays within half an octave of the fir
 
 A synth has a fixed number of voices. A seventh chord into three voices has one note too many, so one voice is taken from a note that is already sounding: the note is stolen. In Oldest mode, the note that started first goes. Chord sends its note-ons from the highest pitch to the lowest, so with fewer voices than notes the top note is often the one stolen, often the 7th.
 
-A stolen note sounds again at the next gate, or when it leaves the chord and comes back. It does not come back on its own when a voice is free. If it did, a note the player never struck again would start in the middle of a step, and it would sound like a mistake.
+With Hold shared notes On, a stolen note sounds again at the next gate, or when it leaves the chord and comes back. It does not come back on its own when a voice is free. If it did, a note the player never struck again would start in the middle of a step, and it would sound like a mistake.
 
-With one voice in Legato, the voice goes back to a held note when the sounding one leaves, as a mono keyboard does.
+With one voice, the Chord Sequencer plays the lowest note of each chord. With Hold shared notes On it plays the note that came last, and in Legato the voice goes back to a held note when the sounding one leaves, as a mono keyboard does.
 
 ## Rest and an empty step
 

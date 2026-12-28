@@ -64,7 +64,7 @@ pub(crate) fn live_points(d: &ModuleDescriptor, draw: FieldDraw, set: &[f32], li
 }
 
 /// Display value `name` as the face read it, if it read it.
-fn read(id: ModuleId, widget: usize, face: &FaceSpec, name: &str, readings: &FaceReadings) -> Option<f32> {
+pub(super) fn read(id: ModuleId, widget: usize, face: &FaceSpec, name: &str, readings: &FaceReadings) -> Option<f32> {
     let index = face.reads.iter().position(|read| *read == name)?;
     let value = readings.reads.get(&(id.0, widget, index)).copied()?;
     value.is_finite().then_some(value)

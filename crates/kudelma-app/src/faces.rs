@@ -24,6 +24,7 @@ pub(crate) mod chord_keys;
 pub(crate) mod circle;
 pub(crate) mod contour;
 pub(crate) mod copies;
+pub(crate) mod decay;
 pub(crate) mod fan;
 pub(crate) mod field;
 pub(crate) mod fork;
@@ -98,8 +99,8 @@ pub(crate) fn hover_how(d: &ModuleDescriptor, face: &FaceSpec) -> String {
         } => RESET_COUNTS_HOW.to_string(),
         FaceDraw::Slopes(draw) => slopes::hover_how(d, draw),
         FaceDraw::Waveform(draw) => draw.note.unwrap_or("").to_string(),
-        FaceDraw::Taps { .. } => taps::hover(face).unwrap_or("").to_string(),
         FaceDraw::Copies => copies::HOVER.to_string(),
+        FaceDraw::Decay(_) => decay::HOVER.to_string(),
         FaceDraw::LevelCurve(_) => level_curve::HOVER.to_string(),
         _ => String::new(),
     }
@@ -166,10 +167,7 @@ fn archetype(d: &ModuleDescriptor, face: &FaceSpec, width: u8, values: &[f32]) -
             )),
         ),
         FaceDraw::PhaseRing { form } => ring_view(&form),
-        FaceDraw::Taps { signed, band, .. } => (
-            kudelma_canvas::Archetype::Taps { signed, band },
-            readout_rows(d, face, width),
-        ),
+        FaceDraw::Taps { signed, .. } => (kudelma_canvas::Archetype::Taps { signed }, readout_rows(d, face, width)),
         // One row: the readout sentence (module-faces.md, The chain form).
         FaceDraw::Chain { .. } => (kudelma_canvas::Archetype::Chain, 1),
         // One row: what goes to the output (module-faces.md, The voice cells).
@@ -263,6 +261,8 @@ fn archetype(d: &ModuleDescriptor, face: &FaceSpec, width: u8, values: &[f32]) -
         FaceDraw::Circle(_) => (kudelma_canvas::Archetype::Circle, 0),
         // No readouts: the knob under it shows the value.
         FaceDraw::Field(_) => (kudelma_canvas::Archetype::Field, 0),
+        // No readouts: its two numbers stand in the picture.
+        FaceDraw::Decay(_) => (kudelma_canvas::Archetype::Decay, 0),
         FaceDraw::Sweep(_) => (kudelma_canvas::Archetype::Sweep, readout_rows(d, face, width)),
         // Neither has readouts: the controls under it show every value
         // (module-faces.md, The shape form, The split picture).
@@ -631,13 +631,18 @@ pub(crate) fn value_key(
     use std::hash::{Hash, Hasher};
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     for (index, param) in node.params.iter().enumerate() {
+        if decay::leaves_out(d, index) {
+            continue;
+        }
         param.to_bits().hash(&mut hasher);
         // A chosen range sets a number line's axis (G23).
         node.range(index)
             .map(|r| (r.min.to_bits(), r.max.to_bits()))
             .hash(&mut hasher);
     }
-    for output in d.outputs {
+    // A decay face's picture is not built again for a cable (ADR-0119).
+    let outputs = if decay::ignores_cables(d) { &[] } else { d.outputs };
+    for output in outputs {
         patched(Port::Out(output.name)).hash(&mut hasher);
     }
     // A lamp column has no slot for an input with no cable, so a cable
@@ -750,6 +755,10 @@ pub(crate) fn value<'c>(
         FaceDraw::Blend(_) => return blend::value(d, face, node),
         FaceDraw::Circle(_) => return circle::value(d, face, node),
         FaceDraw::Field(_) => return field::value(d, face, node),
+        FaceDraw::Decay(draw) => {
+            let key = value_key(d, node, sample_rate, patched);
+            return decay::value(d, &draw, node, (sample_rate, tempo), key);
+        }
         FaceDraw::Sweep(_) => return sweep::value(d, face, node, false),
         // With no controller here, it follows a patch with no Scale module;
         // the panel's live fill reads the patch (`scene::fill_notes`).
@@ -870,7 +879,7 @@ fn curve_lines(
     let line = |index: usize| {
         let level = |x: f32| height(magnitude(params, index, place_hz(x), context.sample_rate), range);
         let (points, columns) = match &turns {
-            Some(turns) if live => (teeth::tops(turns, level), Vec::new()),
+            Some(turns) if live => teeth::live_teeth(turns, level),
             Some(turns) => teeth::teeth(turns, level),
             None => {
                 let points = match whole {

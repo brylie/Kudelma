@@ -140,7 +140,7 @@ These rules hold for both kinds of lane, except where one says otherwise.
 
 ## The dock
 
-**Status:** Agreed. Not built.
+**Status:** Agreed. The dock itself is built, with the [note editor](note-editor.md) in it. What lanes add is not built.
 
 The dock is the bottom placement of the editor host ([panel widgets](panel-widgets.md), section "The editor host"; [ADR-0079](../adr/0079-data-editors-live-in-an-editor-host-with-two-placements.md)). The first editor that needs the dock builds it: the lanes, or the [note editor](note-editor.md). The dock shows one of the two at a time, chosen by the list at the left end of its title bar ([where the note editor opens](note-editor.md#where-it-opens)). What lanes add:
 
@@ -251,7 +251,7 @@ A lane's height is flexible, with steps for quick changes (Brylie: "flexible hei
 - **No end points are fixed:** any point can move in time, including the first and the last. *Why:* a lane starts and ends where the player draws.
 - **The number boxes** under the lanes are **Bar**, **Value**, and **Bend** for the selected point, and **From** and **To** for marked bars. *Why:* every drag needs another way (WCAG 2.2, SC 2.5.7).
 - **The scale** at the side of a large lane has the control's units, or the names of its choices. A module's lane has 0 to 1. A small lane has no scale: its value shows while it is pointed at or dragged.
-- **Snap** holds Off, Bar, Beat, and the note lengths 1/2 to 1/16 of the shared note-length list. In a new patch it is Bar. It snaps time. Values do not snap. The grid is drawn faintly while snapping applies.
+- **Snap** holds Off, Bar, Beat, and the note lengths 1/2 to 1/16 of the shared note-length list. At first it is Bar, and the app keeps the last choice in its [preferences](preferences.md#format). It snaps time. Values do not snap. The grid is drawn faintly while snapping applies.
 - **Past the limit:** a 4,097th point is refused, and the status line says "Filter sweep holds 4,096 points, the most a lane holds".
 - **Undo:** one step per gesture or key press, named after the lane: "change lane of Level 1".
 
@@ -319,17 +319,16 @@ A lane's height is flexible, with steps for quick changes (Brylie: "flexible hei
 3. **The hand wins,** and the lane never takes a control back by itself. *Why:* on stage nothing may take a knob out of your hand.
 4. **Making a lane, or deleting one, never changes the sound at that moment.** *Why:* a player tries it while the song plays.
 5. **Lane `n` of a module always drives output `lane{n}`.** Adding or deleting a lane never moves another one. *Why:* a cable or an assignment never silently changes what it reads.
-6. **Heights, group collapse, Snap, Show, and the dock's height and open state are saved view state.** Follow and waiting are live, and are not saved. *Why:* the first ones describe how the player set up the workspace.
+6. **Lane heights, group collapse, and Show are saved with the patch's view. The dock's height and Snap are kept in the app's [preferences](preferences.md#format).** Follow and waiting are live, and are not saved. *Why:* the first ones belong to the lanes of the piece, and the next two are how the player likes to work ([ADR-0118](../adr/0118-the-note-editors-height-and-snap-are-app-settings.md)). A patch opens with the dock closed.
 7. **The dock arranges nothing.** It holds no sections, clips, or tracks. *Why:* ADR-0011: what plays when is patched.
 
 ## In the patch file
 
-A list `lanes` stands beside the MIDI mappings on each level, so a lane inside a sub-patch is a part of its definition. A module's lanes are module data, written as [module data](module-data.md#in-the-patch-file) says. The dock's view is saved beside the module positions. This is a sketch: the editor host's field names decide, and the build matches them.
+A list `lanes` stands beside the MIDI mappings on each level, so a lane inside a sub-patch is a part of its definition. A module's lanes are module data, written as [module data](module-data.md#in-the-patch-file) says. The dock's Show is saved beside the module positions. This is a sketch: the editor host's field names decide, and the build matches them.
 
 ```ron
 Patch(
     version: 1,
-    dock: Some(Dock(open: true, height: 240.0, snap: Beat)),
     lanes: [
         (target: (3, "level3"), label: "Pad", height: 160.0,
             points: [(0.0, 0.1), (96.0, 1.0), (192.0, 0.32, -0.4), (224.0, 0.0)]),
@@ -346,7 +345,7 @@ Patch(
 - **Between two points** the curve is drawn in the control's travel, not in the file's numbers: each value goes to its place from 0 to 1 over the parameter's whole range, by the parameter's own mapping ([modulation](modulation.md#rules), rule 3), bends there, and goes back.
 - **The order of the list** is the order in the dock. An empty list is left out, and a file without one loads as before.
 - `label` is cleaned as [a name in a message](module-data.md#names) is, and left out when empty.
-- `snap` is left out at its default, Bar. `height` and `lane_heights` are left out for a Small lane. `lane_heights` is keyed by the lane's place in its module, 0 to 7. `lanes_collapsed` is left out when the group is open.
+- `height` and `lane_heights` are left out for a Small lane. `lane_heights` is keyed by the lane's place in its module, 0 to 7. `lanes_collapsed` is left out when the group is open.
 - **A lane whose control is gone** is left out, with a message. A second lane of one control is left out too.
 
 ## Acceptance criteria
@@ -381,7 +380,7 @@ The dock:
 - [ ] A module's lane header lists its targets; dragging from it onto a control makes the same assignment as a drag from the port, and onto a control at another level makes none (headless `Ui` tests).
 - [ ] Snap: a drag and a ruler click snap to the chosen value; Ctrl or Cmd turns snapping the other way (headless `Ui` test).
 - [ ] Focus lane, by the menu, makes the lane Large and every lane taller than Small become Small, and leaves collapsed lanes collapsed (headless `Ui` test).
-- [ ] Heights, group collapse, Snap, Show, and the dock's height and open state survive a save and reopen; changing them makes no undo step and marks the patch unsaved. Follow is on after every open, and turning it off marks nothing unsaved (test with a temporary file).
+- [ ] Heights, group collapse, and Show survive a save and reopen; changing them makes no undo step and marks the patch unsaved. Follow is on after every open, and turning it off marks nothing unsaved (test with a temporary file).
 - [ ] With 64 lanes of 4,096 points playing and the dock open, `kudelma-app --measure --bench-seconds 10` reports a frame rate within 10% of the same patch with no lanes ([commands](../dev/commands.md)) (manual check, numbers in the pull request).
 
 Both kinds, and the Automation module:

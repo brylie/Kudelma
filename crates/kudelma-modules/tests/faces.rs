@@ -298,7 +298,8 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 /// Convert, Macro, and Phase Wrap and Fold (G22); and the phase ring on
 /// Phase Generator, Phase Mirror, Reset, Reverse, Ratio, Shift, and Trigger, Clock,
 /// Clock to Phase, Phase Split, Phase Span, Transport, and Euclidean Rhythm; and the taps face on the
-/// Simple Delay, the Diffuser, the Delay, and the Reverb (The taps face); the
+/// Simple Delay, the Diffuser, the Delay, and the Modulated Delay (The taps
+/// face); the decay face on the Reverb (The decay face); the
 /// level form on Dynamics (The level form); the body form on Bars and
 /// Bells, Drum, Plucked String, and Shaker; and the time trace
 /// on Compare, Slew, Random, and Sample and Hold; and the note picture on
@@ -311,9 +312,9 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 #[test]
 fn the_built_faces_match_their_archetype() {
     use kudelma_core::FaceKind::{
-        Bar, Blend, Body, Chain, ChordKeys, Circle, Contour, Fan, Field, Fork, Function, Lamps, Lane, LevelCurve,
-        Notes, NumberLine, Parts, PhaseRing, ResponseCurve, Rows, Slice, Slopes, Split, Splits, StateSpace, Sweep,
-        Taps, TimeTrace, Transfer, ValueBars, Voices, Waveform,
+        Bar, Blend, Body, Chain, ChordKeys, Circle, Contour, Decay, Fan, Field, Fork, Function, Lamps, Lane,
+        LevelCurve, Notes, NumberLine, Parts, PhaseRing, ResponseCurve, Rows, Slice, Slopes, Split, Splits, StateSpace,
+        Sweep, Taps, TimeTrace, Transfer, ValueBars, Voices, Waveform,
     };
     let built = [
         (env::ENVELOPE.id, Contour),
@@ -394,7 +395,7 @@ fn the_built_faces_match_their_archetype() {
         (time::ALLPASS.id, Taps),
         (fx::delay::DELAY.id, Taps),
         (fx::modulated_delay::MODULATED_DELAY.id, Taps),
-        (fx::reverb::REVERB.id, Taps),
+        (fx::reverb::REVERB.id, Decay),
         (kudelma_modules::dynamics::DYNAMICS.id, Transfer),
         (kudelma_modules::distort::drive::DRIVE.id, Transfer),
         (kudelma_modules::distort::shaper::SHAPER.id, Transfer),

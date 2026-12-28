@@ -25,6 +25,14 @@ pub(super) const CHORD_SEQUENCER: Step = Step {
     },
 };
 
+/// The Chord Sequencer holds the notes that two chords share, as it always
+/// did. A new one strikes them. A value that the file has stays.
+pub(super) const CHORD_SEQUENCER_HOLDS: Step = Step {
+    kind: "core.seq.chords@1",
+    title: "Chord Sequencer",
+    change: |module| module.fill("hold_shared", "On"),
+};
+
 /// The Arpeggiator without Level, Pressure, Timbre, and Quietest.
 pub(super) const ARPEGGIATOR: Step = Step {
     kind: "core.note.arpeggiator@1",

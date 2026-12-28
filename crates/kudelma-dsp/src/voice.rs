@@ -263,6 +263,22 @@ impl Allocator {
         }
     }
 
+    /// Starts a note as [`Allocator::note_on`] does, with its gate low on this
+    /// sample and high from the next, also on a voice that was free. A source
+    /// that strikes a chord again uses it for every note, so that a note that
+    /// must fall first and one that need not start together.
+    #[inline]
+    pub fn note_on_next(&mut self, note: Note) {
+        self.note_on(note);
+        let serial = self.serial;
+        for voice in &mut self.voices[..self.capacity] {
+            if voice.held && voice.started == serial {
+                voice.gate = false;
+                voice.rise_next = true;
+            }
+        }
+    }
+
     /// Releases all voices of a note. A fresh note-on followed by its note-off
     /// on this sample keeps a one-sample gate. A retrigger/off on one frame
     /// keeps its low sample, then emits the pulse on the next frame.

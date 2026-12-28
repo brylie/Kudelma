@@ -16,8 +16,8 @@ Plays one phrase of stored notes, round and round or once.
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
 | **Phase** (`phase`) | phase | own phase | One turn plays the whole phrase, forward or backward, also while the transport is stopped. |
-| **Play** (`play`) | gate | 1 | A trigger plays the phrase once. A gate plays it while it is high, round and round if Loop is on. With a phase cable, it lets the notes sound. |
-| **Reset** (`reset`) | gate | transport reset | A rising edge starts the phrase from its beginning while Play is high, and ends it otherwise. It also starts the chances again. With no cable, the transport's return to bar 1 resets it. |
+| **Play** (`play`) | gate | 1 | A trigger plays the phrase once. With Loop on, a gate plays it round and round while it is high. With Loop off, a gate plays it once, to its end, also when the gate falls. With a phase cable, the notes sound while it is high. |
+| **Reset** (`reset`) | gate | transport reset | A rising edge starts the phrase from its beginning while Play is high, and ends it otherwise. It also starts the chances again. With no cable, the transport's return to bar 1 resets it. With a phase cable, a cable here does nothing. |
 
 ## Outputs
 
@@ -56,10 +56,12 @@ Plays one phrase of stored notes, round and round or once.
 Use it to play a melody, a bass line, or chords while your hands do something else. It holds one phrase of notes and plays it on up to 16 voices. A new one holds a two-bar tune, so you hear it as soon as it reaches a synth.
 
 - **With no cables,** it follows the song: the phrase starts at bar 1 and goes round.
-- **With a trigger in Play,** it plays the phrase once. With a gate, it goes round while the gate is high.
-- **With a cable in Phase,** the phase is the place in the phrase. A slower phase plays the same notes slower, and a falling one plays them backward.
+- **With a trigger in Play,** it plays the phrase once. With a gate and Loop on, it goes round while the gate is high. With Loop off, it plays to its end, also when the gate falls.
+- **With a cable in Phase,** the phase is the place in the phrase. A slower phase plays the same notes slower, and a falling one plays them backward. Play then only opens and closes the notes.
 
 **Try this:** patch a [Phase Span](core.phase.span.md) of 4 bars into **Phase**. The two-bar phrase now takes four bars, and every note keeps its pitch.
+
+**Write your own phrase:** double-click the picture, or select the tile and press Ctrl+Enter (Cmd+Return on a Mac). The notes open under the patch. Click to draw a note, drag it to move it, and double-click it to remove it. With the keys, `+` adds a note, and the arrows move it at once. On a note that is there already, press Enter first to take hold of it. Ctrl+`=` and Ctrl+`-` (Cmd on a Mac) zoom in time.
 
 ## Example patch
 

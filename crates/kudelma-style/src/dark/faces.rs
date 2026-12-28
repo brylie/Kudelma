@@ -1,11 +1,11 @@
 //! The faces' tokens (module-faces.md; the designer's round G answers).
 
 use crate::{
-    CutoffLine, FaceBar, FaceBlend, FaceBody, FaceChain, FaceCircle, FaceContour, FaceCopies, FaceCurve, FaceFan,
-    FaceField, FaceFork, FaceHandle, FaceKeys, FaceLamp, FaceLane, FaceLevelCurve, FaceLevels, FaceLine, FaceMinimums,
-    FaceMotion, FaceNotes, FaceParts, FacePartsMeter, FacePhrase, FacePortMeter, FaceRing, FaceRows, FaceScale,
-    FaceSings, FaceSlice, FaceSmallShape, FaceSplits, FaceStack, FaceState, FaceStems, FaceStored, FaceTaps, FaceTrace,
-    FaceVoices, FaceWell, Faces,
+    CutoffLine, FaceBar, FaceBlend, FaceBody, FaceChain, FaceCircle, FaceContour, FaceCopies, FaceCurve, FaceDecay,
+    FaceFan, FaceField, FaceFork, FaceHandle, FaceKeys, FaceLamp, FaceLane, FaceLevelCurve, FaceLevels, FaceLine,
+    FaceMinimums, FaceMotion, FaceNotes, FaceParts, FacePartsMeter, FacePhrase, FacePortMeter, FaceRing, FaceRows,
+    FaceScale, FaceSings, FaceSlice, FaceSmallShape, FaceSplits, FaceStack, FaceState, FaceStems, FaceStored, FaceTaps,
+    FaceTrace, FaceVoices, FaceWell, Faces,
 };
 
 use super::hex;
@@ -123,7 +123,6 @@ pub(crate) const FACES: Faces = Faces {
         hollow_edge: 1.5,
         fall_width: 1.5,
         direct: [24.0, 56.0],
-        name_lift: 4.0,
         cap: 8.0,
         ring: 2.0,
     },
@@ -381,6 +380,20 @@ pub(crate) const FACES: Faces = Faces {
         height: 0.125,
         rail: 5.0,
     },
+    decay: FaceDecay {
+        whiten: 0.32,
+        light: 0.55,
+        light_still: 0.35,
+        ahead: 32.0,
+        behind: 64.0,
+        lean: 0.22,
+        outline: 1.5,
+        outline_alpha: 0.0,
+        margin: 14.0,
+        back: 16.0,
+        foot: 12.0,
+        apart: 12.0,
+    },
     splits: FaceSplits {
         dot: 1.2,
         shade: 0.6,
@@ -436,6 +449,7 @@ pub(crate) const FACES: Faces = Faces {
         band_plot: 40.0,
         circle: [120.0, 56.0],
         field: [120.0, 56.0],
+        decay: [160.0, 64.0],
         waveform: [165.0, 60.0],
         notes: [165.0, 60.0],
         bar: [120.0, 64.0],

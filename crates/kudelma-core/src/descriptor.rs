@@ -33,25 +33,26 @@ pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DIS
 pub use face::{
     BarDraw, BlendDraw, BodyShape, BodyTone, BodyTones, BodyWords, CHAIN_NOTES, ChainState, ChoicePlace,
     ChordKeysState, CircleDraw, Contour, ContourAxis, ContourDraw, ContourPart, ContourStage, CopiesNow, CopyNow,
-    DrawnCycle, FACE_ROWS, FaceDraw, FaceKind, FaceSpec, FanDraw, FieldDraw, Followed, ForkDraw, FunctionDraw,
-    FunctionShape, Handle, HandleStand, ImageView, LampCells, LampLit, LampWords, LampsDraw, LaneAsk, LaneBox,
-    LaneDraw, LaneGate, LaneLine, LaneRows, LaneScene, LaneState, LevelCurveDraw, LevelForm, LineForm, LineValue,
-    MAX_PARTS, MAX_STORED, MAX_TONES, MAX_TRACE_LINES, MOST_COPIES_SHOWN, Magnitude, MarkLook, MotionForm, NOTE_SPANS,
-    NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput, PartCells, PartOf,
-    PartsDraw, PhraseDraw, PhraseState, PitchJoin, PitchLine, PitchLineDraw, PitchLineInput, ROW_STEPS, RUNNERS,
-    ResponseAxis, ResponseContext, ResponseLevels, ResponseMotion, ResponsePeaks, ResponseRing, ResponseShape,
-    ResponseTurns, RingForm, RowsDraw, RowsState, Ruler, RulerUnit, SLICE_AFTER, SLICE_BEFORE, SLICE_COLUMNS,
-    SLICE_SCALES, STATE_PATH_POINTS, STATE_PATH_STEP, SignalForm, SliceDraw, SliceMode, SliceState, Slope, SlopesDraw,
-    SplitDots, SplitDraw, SplitsDraw, StandAt, StateArms, StateDraw, StateHandle, StateImage, StateLive, StateLook,
-    StateNow, StatePath, StatePlace, StateRule, StateRun, StateShape, StateTime, StateView, Stem, StemKind, StemTones,
-    StemsDraw, StemsState, StepDraw, StepPattern, StoredValues, StruckBar, SweepDraw, TRACE_SECONDS, Tail, TapsPicture,
-    TapsStems, TapsSweep, TapsTime, Tempo, Tone, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks,
-    TraceRange, TraceScale, TransferDraw, TransferForm, UnderBar, ValueBarsDraw, VoiceCell, VoiceCells, VoiceFan,
-    VoicesDraw, WaveCapture, WaveCycle, WaveStack, WaveformDraw, lane_window, no_marks, slice_scale,
+    DecayDraw, DecayPicture, DrawnCycle, FACE_ROWS, FaceDraw, FaceKind, FaceSpec, FanDraw, FieldDraw, Followed,
+    ForkDraw, FunctionDraw, FunctionShape, Handle, HandleStand, ImageView, LampCells, LampLit, LampWords, LampsDraw,
+    LaneAsk, LaneBox, LaneDraw, LaneGate, LaneLine, LaneRows, LaneScene, LaneState, LevelCurveDraw, LevelForm,
+    LineForm, LineValue, MAX_PARTS, MAX_STORED, MAX_TONES, MAX_TRACE_LINES, MOST_COPIES_SHOWN, Magnitude, MarkLook,
+    MotionForm, NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput,
+    PartCells, PartOf, PartsDraw, PhraseDraw, PhraseState, PitchJoin, PitchLine, PitchLineDraw, PitchLineInput,
+    ROW_STEPS, RUNNERS, ResponseAxis, ResponseContext, ResponseLevels, ResponseMotion, ResponsePeaks, ResponseRing,
+    ResponseShape, ResponseTurns, RingForm, RowsDraw, RowsState, Ruler, RulerUnit, SLICE_AFTER, SLICE_BEFORE,
+    SLICE_COLUMNS, SLICE_SCALES, STATE_PATH_POINTS, STATE_PATH_STEP, SignalForm, SliceDraw, SliceMode, SliceState,
+    Slope, SlopesDraw, SplitDots, SplitDraw, SplitsDraw, StandAt, StateArms, StateDraw, StateHandle, StateImage,
+    StateLive, StateLook, StateNow, StatePath, StatePlace, StateRule, StateRun, StateShape, StateTime, StateView, Stem,
+    StemKind, StemTones, StemsDraw, StemsState, StepDraw, StepPattern, StoredValues, StruckBar, SweepDraw,
+    TRACE_SECONDS, TapsPicture, TapsStems, TapsSweep, TapsTime, Tempo, Tone, TraceDraw, TraceFrom, TraceLine,
+    TraceLook, TraceMark, TraceMarks, TraceRange, TraceScale, TransferDraw, TransferForm, UnderBar, ValueBarsDraw,
+    VoiceCell, VoiceCells, VoiceFan, VoicesDraw, WaveCapture, WaveCycle, WaveStack, WaveformDraw, lane_window,
+    no_marks, slice_scale,
 };
 pub use format::{
     CHORD_NAMES, SHARP_NAMES, decibel_text, minus_signs, near_note_text, note_text, note_text_in, number_text,
-    percent_points, percent_text, shown_number,
+    percent_points, percent_text, read_note_name, shown_number,
 };
 pub use key::{DataKey, DisplayKey, InputKey, OutputKey, ParamKey};
 pub use lint::{MissingText, SpecKind, Undocumented, assert_documented};
@@ -640,14 +641,19 @@ impl ModuleDescriptor {
         }
     }
 
-    /// `words` with each parameter name in braces as that parameter's value
+    /// `words` with each parameter name in braces as that parameter's value, or as
+    /// the name of its choice
     /// ([`crate::Unplugged::plays`]).
     fn with_values(&self, words: &str, values: &[f32]) -> String {
         let mut text = words.to_string();
         for (index, param) in self.params.iter().enumerate() {
             let name = format!("{{{}}}", param.name);
             if text.contains(&name) {
-                text = text.replace(&name, &param.value_text(self.effective_value(index, values)));
+                let value = self.effective_value(index, values);
+                let said = param
+                    .choice_name(value)
+                    .map_or_else(|| param.value_text(value), str::to_string);
+                text = text.replace(&name, &said);
             }
         }
         text

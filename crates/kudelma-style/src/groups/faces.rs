@@ -121,6 +121,8 @@ crate::group! {
         /// A table's waves, one behind another (module-faces.md, A table's
         /// waves).
         stack: (FaceStack),
+        /// A decay face's light, its edge, and its two numbers.
+        decay: (FaceDecay),
         /// A split picture's dots and its upright line (module-faces.md, The
         /// split picture).
         splits: (FaceSplits),
@@ -436,8 +438,6 @@ crate::group! {
         /// middle, from the well's edge: its centre, then where the time
         /// axis starts.
         direct: [Size; 2],
-        /// How far the word "Damping" is lifted off the line it stands on.
-        name_lift: Size,
         /// The falling line's cap: a short upright mark at its end, this
         /// tall.
         cap: Size,
@@ -1089,6 +1089,38 @@ crate::group! {
 }
 
 crate::group! {
+    /// A decay face (module-faces.md, The decay face): a soft glow in the
+    /// scale's hues, the light that runs through it, and its two numbers.
+    pub struct FaceDecay {
+        /// How far the brightest part turns to white.
+        whiten: Ratio,
+        /// How far the light turns the glow to `faces.now` at its middle.
+        light: Ratio,
+        /// How far it does so over the whole glow while motion is reduced.
+        light_still: Ratio,
+        /// How far the light reaches ahead of its middle.
+        ahead: Size,
+        /// How far it reaches behind.
+        behind: Size,
+        /// How far the light leans, across for each step up.
+        lean: Ratio,
+        /// The width of the glow's edge.
+        outline: Stroke,
+        /// How much of the edge shows: none, and all of it when the system
+        /// asks for more contrast ([`crate::more_contrast`]).
+        outline_alpha: Ratio,
+        /// The room between the well's sides and the numbers.
+        margin: Spacing,
+        /// How far before the start its number begins.
+        back: Spacing,
+        /// How far over the well's foot the numbers' middle is.
+        foot: Spacing,
+        /// The least room between the two numbers.
+        apart: Spacing,
+    }
+}
+
+crate::group! {
     /// A split picture (module-faces.md, The split picture).
     pub struct FaceSplits {
         /// A dot's width.
@@ -1223,6 +1255,8 @@ crate::group! {
         circle: [Size; 2],
         /// A stereo field face: width and height.
         field: [Size; 2],
+        /// A decay face: width and height.
+        decay: [Size; 2],
         /// A waveform face: width and height. As small as an oscillator's
         /// picture, 11 grid units across its tile and 4 high: a plot and
         /// a row for its voices' notes.
