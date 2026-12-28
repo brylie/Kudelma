@@ -287,8 +287,8 @@ impl CanvasModel<'_> {
         }
     }
 
-    /// Paints a tile's faces' words (module-faces.md): the legend's
-    /// names under the curve (H3); the readouts under that (G8); and, for a face
+    /// Paints a tile's faces' words (module-faces.md): the readouts
+    /// under the curve (G8); and, for a face
     /// under its minimum size, its spoken line as text, cut from the end.
     #[expect(
         clippy::too_many_arguments,
@@ -684,7 +684,6 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Fork(_)
                 | crate::face::FacePicture::LevelCurve(_) => {}
             }
-            self.paint_legend((face, value, &layout), (label_px, zoom, clip), to_screen, painter);
             self.paint_face_readouts(
                 (state, module, widget),
                 (face, value, &layout),

@@ -14,6 +14,7 @@ fn the_handle_stays_over_a_thicker_curve() {
         WidgetValue {
             face: Some(FaceValue {
                 curves: vec![crate::face::FaceCurve {
+                    hue: None,
                     name: String::new(),
                     output: 0,
                     points: crate::face::FaceCurve::even(&[0.5; 9]),
@@ -56,6 +57,7 @@ fn the_dot_stays_over_a_thicker_curve() {
             face: Some(FaceValue {
                 picture: crate::face::FacePicture::Wave(crate::face::wave::WavePicture::default()),
                 curves: vec![crate::face::FaceCurve {
+                    hue: None,
                     name: String::new(),
                     output: 0,
                     points: crate::face::FaceCurve::even(&[0.5; 9]),

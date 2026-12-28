@@ -111,17 +111,17 @@ fn a_damped_line_follows_its_peaks() {
     assert!(spans.iter().all(|span| span[3] <= along(&points, span[0]) + 1e-6));
 }
 
-/// The line without its fill is the same line: through every turn with
-/// room, and where the teeth crowd, on the line of their peaks, with few
-/// points and few heights worked out.
+/// A live curve is the same line over the same fill: through every turn with
+/// room, and where the teeth crowd, on the line of their peaks and down to
+/// the line of their floors, with few points and few heights worked out.
 #[test]
-fn the_line_alone_follows_the_same_peaks() {
+fn a_live_curve_has_the_same_line_and_fill() {
     for width in [0.4, 1.0, 2.7, 3.9, 7.3] {
         let (turns, height) = even(width);
         let falling = |x: f32| height(x) * (1.0 - 0.5 * x);
-        let (points, _) = teeth(&turns, falling);
+        let (points, columns) = teeth(&turns, falling);
         let asked = std::cell::Cell::new(0);
-        let alone = tops(&turns, |x| {
+        let (alone, filled) = live_teeth(&turns, |x| {
             asked.set(asked.get() + 1);
             falling(x)
         });
@@ -133,6 +133,12 @@ fn the_line_alone_follows_the_same_peaks() {
         for &[x, y] in alone.iter().filter(|point| point[0] >= turns[0]) {
             assert!((along(&points, x) - y).abs() < 0.01, "{width}: at {x}");
         }
-        assert!(asked.get() < 400, "{width}: {} heights", asked.get());
+        assert_eq!(filled.len(), columns.len(), "{width}: a box in each column");
+        for (live, still) in filled.iter().zip(&columns) {
+            assert_eq!(live[..2], still[..2], "{width}: the same places");
+            assert!((live[2] - still[2]).abs() < 0.02, "{width}: {live:?}, {still:?}");
+            assert!((live[3] - still[3]).abs() < 0.02, "{width}: {live:?}, {still:?}");
+        }
+        assert!(asked.get() < 460, "{width}: {} heights", asked.get());
     }
 }

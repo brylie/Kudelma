@@ -274,7 +274,7 @@ pub use descriptor::{NoteWords, NotesDraw, NotesInput, PhraseDraw, PhraseState};
 pub use descriptor::{OutputBands, PortSymbol};
 pub use descriptor::{PanelStatus, PanelText, StatusLine};
 pub use descriptor::{PitchJoin, PitchLine, PitchLineDraw, PitchLineInput};
-pub use descriptor::{ResponsePeaks, ResponseRing, ResponseTurns};
+pub use descriptor::{ResponsePeaks, ResponseRing, ResponseShape, ResponseTurns};
 pub use descriptor::{SLICE_AFTER, SLICE_BEFORE, SLICE_COLUMNS, SLICE_SCALES, SliceDraw, SliceMode, SliceState};
 pub use descriptor::{SplitDots, SplitsDraw};
 pub use descriptor::{StateLive, StateLook, StateNow, StatePath, StatePlace, StateTime};

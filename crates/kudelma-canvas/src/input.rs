@@ -2643,4 +2643,4 @@ fn visible_controls(scene: &Scene, camera: &Camera, size: Size, steps: Steps) ->
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

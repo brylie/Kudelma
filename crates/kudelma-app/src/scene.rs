@@ -2946,10 +2946,6 @@ pub fn build_with_clock(
                 });
                 let note = kudelma_patch::hierarchy::no_part_text(state.role);
                 let role_port = |port: &kudelma_core::RolePort, into: bool| PortView {
-                    label: port.label.to_string(),
-                    hover: HoverText::new(port.label, port.description, port.name),
-                    signal: signal_role(port.signal),
-                    shape: signal_shape(port.signal),
                     badge: if into {
                         0
                     } else {
@@ -2961,8 +2957,12 @@ pub fn build_with_clock(
                             })
                             .unwrap_or(0)
                     },
-                    follows_transport: None,
-                    unused: false,
+                    ..PortView::new(
+                        port.label.to_string(),
+                        HoverText::new(port.label, port.description, port.name),
+                        signal_role(port.signal),
+                        signal_shape(port.signal),
+                    )
                 };
                 let panel = match (part, part_node) {
                     (Some(part), Some(node)) => {

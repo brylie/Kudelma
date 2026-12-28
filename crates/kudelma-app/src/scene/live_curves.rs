@@ -119,7 +119,7 @@ pub(crate) fn update_live_curves(
                     crate::faces::live_curves(d, face, &solid.curves, &params, context, &patched)
                         .into_iter()
                         .filter(|curve| held.keeps(key, Held::Curve(curve.output), curve.moved, now))
-                        .map(|curve| curve.points)
+                        .map(|curve| curve.line)
                         .collect()
                 }
                 _ => {
@@ -175,7 +175,7 @@ fn move_curve(
                 curves = crate::faces::live_curves(d, face, &solid.curves, &params, context, &patched)
                     .into_iter()
                     .filter(|curve| held.keeps(key, Held::Curve(curve.output), curve.moved, now))
-                    .map(|curve| curve.points)
+                    .map(|curve| curve.line)
                     .collect();
             } else {
                 held.forget(key);

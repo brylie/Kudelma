@@ -273,6 +273,7 @@ pub(crate) fn value(
         handles,
         yields,
         curves: vec![FaceCurve {
+            hue: None,
             name: String::new(),
             output: 0,
             points,

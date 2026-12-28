@@ -198,7 +198,6 @@ fn face(lanes: u8, above: bool, scaled: bool) -> crate::FaceView {
         handles: Vec::new(),
         readout_rows: 0,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: true,
         bars_below: 0,
         name: String::new(),

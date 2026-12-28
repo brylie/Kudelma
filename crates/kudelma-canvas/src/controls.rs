@@ -28,6 +28,7 @@ mod readout;
 mod sounding;
 mod value_drag;
 mod xy;
+pub use live_curves::LiveLine;
 
 pub use beyond::Beyond;
 pub(crate) use meter::{meter_fill, meter_hold_centre};
@@ -370,7 +371,7 @@ pub struct PanelValues {
     bands: HashMap<(u32, usize), Vec<Band>>,
     /// Each response curve's live curves, the values in use now, as places on
     /// its graph (module-faces.md, The live curve).
-    live_curves: HashMap<(u32, usize), Vec<Vec<[f32; 2]>>>,
+    live_curves: HashMap<(u32, usize), Vec<LiveLine>>,
     /// Each response curve's live marks: the frequencies in use now, as places
     /// across its graph, on a face that draws several outputs.
     live_marks: HashMap<(u32, usize), Vec<f32>>,
@@ -1449,8 +1450,8 @@ impl ControlGeometry {
                         };
                         let aged = aged && !value.is_some_and(crate::face::FaceValue::stands_for_a_trace);
                         let layout = crate::face::FaceLayout::drawn(rect, face, full, aged);
-                        crate::face::build(&layout, face, value, &bands, full, style, &mut picture);
-                        lines.extend(crate::face::live_lines(&layout, values, (module.id, index), style));
+                        let at = (module, index, &**face);
+                        crate::face::draw(&layout, at, (values, &bands), full, style, &mut picture);
                         let key = (module.id, index);
                         images.extend(crate::face::face_image(&layout, key, value, values, style));
                     }

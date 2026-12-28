@@ -19,6 +19,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
     mode: None,
     draws: FaceDraw::ResponseCurve {
         responses: &["out"],
+        shapes: &[],
         magnitude,
         axis: ResponseAxis::Level([-48.0, 24.0]),
         every_response: false,

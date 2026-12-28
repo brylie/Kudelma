@@ -23,6 +23,7 @@ fn check(
         reads,
         draws: FaceDraw::ResponseCurve {
             responses: &["low"],
+            shapes: &[],
             magnitude: flat,
             axis: crate::ResponseAxis::Level([-48.0, 24.0]),
             every_response: false,

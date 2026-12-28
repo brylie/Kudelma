@@ -23,6 +23,7 @@ fn port(shape: PortShape, role: SignalRole) -> PortView {
         badge: 0,
         follows_transport: None,
         unused: false,
+        response: None,
     }
 }
 
