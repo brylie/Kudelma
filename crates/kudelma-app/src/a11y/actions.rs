@@ -56,6 +56,17 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
         return Vec::new();
     };
     match piece {
+        // Its list is closed by the caller, as a select's is.
+        Piece::CurveOption { line, choice } => {
+            return match request.action {
+                Action::Click => vec![CanvasEvent::Scenes {
+                    module,
+                    widget: index,
+                    action: kudelma_canvas::SceneAction::Curve { line, choice },
+                }],
+                _ => Vec::new(),
+            };
+        }
         Piece::Cell { lane, step } if let Some(list) = &detail.scenes => {
             let pressed = list.part((lane, step)).filter(|&part| list.enabled(part));
             return pressed
@@ -597,15 +608,28 @@ pub(crate) fn is_select(ids: &WidgetIds, module: u32, widget: usize) -> bool {
         .is_some_and(|detail| matches!(detail.kind, WidgetViewKind::Select { .. }))
 }
 
+/// A choice list: its control, as the module and the panel index, and the line
+/// whose curve it sets in a Scene list.
+pub(crate) type OpenList = ((u32, usize), Option<usize>);
+
 /// The select a screen reader's Expand or Collapse names: its module and
-/// panel index. `None` for any other node, and for an inert one.
-pub(crate) fn select_target(snapshot: &UiSnapshot, ids: &WidgetIds, id: &UiId) -> Option<(u32, usize)> {
+/// panel index, and the line whose curve it is in a Scene list. `None` for any
+/// other node, and for an inert one.
+pub(crate) fn select_target(snapshot: &UiSnapshot, ids: &WidgetIds, id: &UiId) -> Option<OpenList> {
     let (module, widget, piece) = ids.find_piece(id)?;
     let shown = snapshot
         .tile(module)
         .and_then(|tile| tile.widgets.get(widget))
         .is_some_and(|shown| !shown.hidden && shown.inert.is_none());
-    (shown && piece == Piece::Whole && is_select(ids, module, widget)).then_some((module, widget))
+    let line = match piece {
+        Piece::Whole if is_select(ids, module, widget) => None,
+        Piece::Cell { lane, step } => match ids.detail(module, widget)?.scenes.as_ref()?.part((lane, step))? {
+            kudelma_canvas::ScenePart::Curve(line) => Some(line),
+            _ => return None,
+        },
+        _ => return None,
+    };
+    shown.then_some(((module, widget), line))
 }
 
 /// The cell of a step grid a screen reader's Focus on `id` puts the keys

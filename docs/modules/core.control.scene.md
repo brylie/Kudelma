@@ -34,15 +34,17 @@ Stores the values of chosen controls, and goes from one set of values to another
 | **Start at** (`start_at`) | Now, Next beat, or Next bar | Next bar | When the morph begins: now, at the next beat, or at the next bar. |
 | **Morph** (`morph`) | 0 to 64 | 4 | How long the controls take to reach the next scene. At 0 they change at once. |
 | **Unit** (`unit`) | Beats, Bars, or Seconds | Bars | What Morph counts: beats or bars of the transport, or seconds. |
+| **Curve** (`curve`) | Even, Slow start, Slow end, or Slow both ends | Even | How the controls go to the next scene. A control can have a curve of its own. |
 
 ## Panel
 
-20 by 15 grid units.
+25 by 15 grid units.
 
 - Scene list: a line for each chosen control, a letter for each scene, + to add one, and Store
 - Select: **Start at** (`start_at`)
 - Number: **Morph** (`morph`)
 - Select: **Unit** (`unit`)
+- Select: **Curve** (`curve`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
@@ -55,7 +57,7 @@ Use Scene to go between two sounds of the same patch, such as a quiet verse and 
 - Press **+**. Scene B starts as a copy of what you hear.
 - Set the sound of the chorus, and press **Store**.
 
-**Try this:** press **A** and **B** to go between them, then turn **Morph** up, and hear the chorus open over four bars.
+**Try this:** press **A** and **B** to go between them, then turn **Morph** up, and hear the chorus open over four bars. Then set **Curve** to Slow start: the chorus holds back, and comes in at the end.
 
 ## Example patch
 
@@ -98,7 +100,8 @@ Patch(
 - **To get the first note right,** set **Morph** to 0, leave **Start at** on Next bar, and ask for the scene before the bar line. The new values are there when the first note starts. With a longer Morph the controls only begin to move at that bar. On Now the values come just after the trigger, up to 32 samples late.
 - **A cable into Select that has a value when the patch opens changes nothing.** The patch sounds as you saved it. The scene changes when the value next moves to another step.
 - **While the transport is stopped,** a morph in beats or bars is a cut. A morph in seconds always runs.
-- **Each control moves along the travel of its knob,** so a cutoff climbs evenly in pitch, and a level evenly in decibels, as we hear them.
+- **Each control moves along the travel of its knob,** so with **Curve** on Even a cutoff climbs evenly in pitch, and a level evenly in decibels, as we hear them.
+- **One control can move in its own way.** Press the small curve on its line. A filter with a Slow start stays closed for longer, while the level already climbs. All of them still arrive together.
 
 ## See also
 

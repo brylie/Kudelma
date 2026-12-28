@@ -14,16 +14,23 @@ use kudelma_ui_core::UiId;
 /// rules 15 and 32; the WAI-ARIA select-only combobox pattern,
 /// <https://www.w3.org/WAI/ARIA/apg/patterns/combobox/>).
 pub(super) fn select_access(access: Access, id: &UiId, kind: &WidgetViewKind, open: Option<&CanvasList>) -> Access {
+    let ids = open.map(|list| (list_id(id), piece_id(id, kind, Piece::Option(list.option()))));
+    list_access(access, ids)
+}
+
+/// A combo box's node. `open` has the ID of its open list, and of the option
+/// that is highlighted.
+pub(super) fn list_access(access: Access, open: Option<(UiId, UiId)>) -> Access {
     let states = States {
         expanded: Some(open.is_some()),
         ..States::default()
     };
     let access = access.states(states);
     match open {
-        Some(list) => access
+        Some((list, option)) => access
             .action(Action::Collapse)
-            .active_descendant(piece_id(id, kind, Piece::Option(list.option())))
-            .controlling(list_id(id)),
+            .active_descendant(option)
+            .controlling(list),
         None => access.action(Action::Expand),
     }
 }

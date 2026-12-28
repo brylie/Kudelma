@@ -5,7 +5,7 @@
 
 use crate::hierarchy::Hierarchy;
 use crate::{ModulePath, PatchError};
-use kudelma_core::{Controller, Graph, KudelmaError, ModuleId, SavedValue, SceneControl, SceneList};
+use kudelma_core::{Controller, Graph, KudelmaError, ModuleId, SavedValue, SceneControl, SceneCurve, SceneList};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -29,6 +29,20 @@ pub struct PatchSceneControl {
     /// Its value in each scene. A choice is saved by its name (ADR-0092).
     #[serde(with = "crate::saved_values::list")]
     pub values: Vec<SavedValue>,
+    /// The name of its own curve, one of [`SceneCurve::NAMES`]. Left out when it
+    /// follows the module's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub curve: Option<String>,
+}
+
+impl PatchSceneControl {
+    /// Its own curve, or an error for a name that is none.
+    pub fn own_curve(&self) -> Result<Option<SceneCurve>, PatchError> {
+        let Some(name) = &self.curve else { return Ok(None) };
+        SceneCurve::from_name(name)
+            .map(Some)
+            .ok_or_else(|| PatchError::UnknownCurve(name.clone()))
+    }
 }
 
 /// Which parameters follow which, as [`Flat::followers`] holds them.
@@ -150,6 +164,7 @@ impl Hierarchy {
                         Some(PatchSceneControl {
                             target: self.shown_control(graph, &level, control.target, control.param, skip)?,
                             values: control.values.clone(),
+                            curve: control.curve.map(|curve| curve.name().to_string()),
                         })
                     })
                     .collect();

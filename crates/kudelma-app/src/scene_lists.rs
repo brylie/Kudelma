@@ -7,11 +7,11 @@
 use crate::App;
 use crate::menus::MenuItem;
 use kudelma_canvas::{
-    SceneAction, SceneLine, SceneListStill, SceneListValue, SceneLive, SceneMark, ScenePart, SceneTrack, WidgetValue,
-    scene_letter, unnamed_scene,
+    SceneAction, SceneCurves, SceneLine, SceneListStill, SceneListValue, SceneLive, SceneMark, ScenePart, SceneTrack,
+    WidgetValue, scene_letter, unnamed_scene,
 };
 use kudelma_core::{
-    Controller, ModuleId, Node, ParamSpec, SavedValue, SceneControl, SceneList, WidgetKind, display, param,
+    Controller, ModuleId, Node, ParamSpec, SavedValue, SceneControl, SceneCurve, SceneList, WidgetKind, display, param,
 };
 use kudelma_modules::ui::SCENE;
 use kudelma_patch::Hierarchy;
@@ -60,15 +60,51 @@ const WAIT: &str = "Wait until the scene has arrived.";
 /// Why Paste is off.
 const NO_COPY: &str = "Copy a scene first.";
 
-/// The parts of a list that a screen reader finds, the lines first, as they
-/// are drawn.
+/// The parts of a list that a screen reader finds: each line with its curve
+/// after it, and then the row, as they are drawn.
 pub(crate) fn pieces(list: &SceneListValue) -> Vec<crate::a11y::tree::Piece> {
-    let lines = (0..list.still.lines.len()).map(|step| (1, step));
+    let lines = (0..list.still.lines.len()).flat_map(|line| {
+        [ScenePart::Line(line), ScenePart::Curve(line)]
+            .into_iter()
+            .filter_map(|part| list.cell(part).filter(|&cell| list.part(cell).is_some()))
+    });
     let row = (0..list.row().len()).map(|step| (0, step));
     lines
         .chain(row)
         .map(|(lane, step)| crate::a11y::tree::Piece::Cell { lane, step })
         .collect()
+}
+
+/// The choices of the lists on the lines, as pieces. Only an open list has
+/// their nodes.
+pub(crate) fn curve_options(list: &SceneListValue) -> impl Iterator<Item = crate::a11y::tree::Piece> {
+    let choices = list.still.curves.names.len();
+    (0..list.still.lines.len())
+        .filter(|&line| list.curve(line).is_some())
+        .flat_map(move |line| (0..choices).map(move |choice| crate::a11y::tree::Piece::CurveOption { line, choice }))
+}
+
+/// What the list on a line's icon offers, in a Scene at `curve`.
+fn curves(curve: SceneCurve) -> SceneCurves {
+    let follow = ["As the Scene".to_string()];
+    let names = SceneCurve::ALL.map(|curve| curve.name().to_string());
+    let icons = SceneCurve::ALL.map(crate::param::curve_icon);
+    SceneCurves {
+        names: follow.into_iter().chain(names).collect(),
+        icons: [crate::param::curve_icon(curve)].into_iter().chain(icons).collect(),
+        notes: vec![curve.name()],
+    }
+}
+
+/// The curve that the Scene `node` is at.
+fn scene_curve(node: &Node) -> SceneCurve {
+    let at = node.params[param!(SCENE, "curve").index()].round().max(0.0) as usize;
+    SceneCurve::ALL.get(at).copied().unwrap_or_default()
+}
+
+/// The choice of [`curves`] that `control` is at: 0 follows the Scene.
+fn curve_choice(control: &SceneControl) -> usize {
+    control.curve.map_or(0, |curve| curve as usize + 1)
 }
 
 /// What wakes the list `at`: which scene is there, which comes, and how far
@@ -244,6 +280,10 @@ fn value(
             control: spec.as_ref().map_or_else(String::new, |spec| spec.label.to_owned()),
             tile: Some(shown_on(hierarchy, control.target)),
             track: track(control, spec.as_ref(), (from, to), comes),
+            curve: spec
+                .as_ref()
+                .filter(|spec| travels(spec))
+                .map(|_| curve_choice(control)),
         });
         let value = target.and_then(|target| target.params.get(control.param).copied());
         live.push(match (spec.as_ref(), value) {
@@ -261,6 +301,7 @@ fn value(
         still: Arc::new(SceneListStill {
             lines,
             names: (0..list.count()).map(|scene| scene_name(list, scene)).collect(),
+            curves: curves(scene_curve(node)),
             there: now.there,
             coming: now.coming,
         }),
@@ -355,6 +396,7 @@ impl App {
                 self.session.scene_lists.first.insert((tile, widget), first);
                 self.fill_scene_lists();
             }
+            SceneAction::Curve { line, choice } => self.set_line_curve(tile, line, choice),
             SceneAction::Rename { scene, name } => self.rename_scene(tile, scene, name),
             // In learn mode nothing on screen changes a value (midi-learn.md).
             SceneAction::Press(ScenePart::Letter(_)) if self.session.learn.is_on() => {}
@@ -369,7 +411,29 @@ impl App {
                     self.centre_tile(shown_on(&self.session.hierarchy, target));
                 }
             }
+            // The canvas opens the list of a curve itself.
+            SceneAction::Press(ScenePart::Curve(_)) => {}
         }
+    }
+
+    /// Gives the control of a line the curve `choice` of [`curves`], as one
+    /// step. The same choice again is none.
+    fn set_line_curve(&mut self, tile: u32, line: usize, choice: usize) {
+        let Some((_, list)) = self.stored_scenes(tile) else {
+            return;
+        };
+        let Some(control) = list.controls.get(line) else {
+            return;
+        };
+        if choice > SceneCurve::ALL.len() || curve_choice(control) == choice {
+            return;
+        }
+        let curve = choice.checked_sub(1).map(|curve| SceneCurve::ALL[curve]);
+        let at = (control.target.0, control.param);
+        let name = crate::learn::param_name(&self.session.controller, &self.session.hierarchy, at);
+        self.edit_scenes(tile, format!("set the curve of {name}"), None, |_, list| {
+            list.controls[line].curve = curve;
+        });
     }
 
     /// A press on a letter: asks the engine for the scene, and records the

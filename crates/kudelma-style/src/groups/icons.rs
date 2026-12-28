@@ -60,6 +60,16 @@ crate::group! {
         /// The same push-pin with its head filled: the toggle while the
         /// item is on the panel.
         pinned: Icon,
+        /// A way with the same speed all along it: a straight line. This and
+        /// the next three are the curves of a Scene's controls (scene.md,
+        /// Curves), with the time going right and the way that is done up.
+        curve_even: Icon,
+        /// A way that starts slowly.
+        curve_slow_start: Icon,
+        /// A way that ends slowly.
+        curve_slow_end: Icon,
+        /// A way that is slow at both ends.
+        curve_slow_both: Icon,
         /// The family icons' one colour.
         colour: Colour,
         /// The width of every icon's stroke, in logical pixels at any size.

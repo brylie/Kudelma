@@ -294,6 +294,13 @@ impl Case {
         self
     }
 
+    /// This case with the list open on the icon of a line, where a Scene's
+    /// keys are.
+    const fn with_its_list(mut self) -> Self {
+        self.open = true;
+        self
+    }
+
     /// The case with learn mode on and `param` armed.
     const fn armed(mut self, param: &'static str) -> Self {
         self.armed = Some(param);

@@ -3,7 +3,7 @@
 use kudelma_core::{
     Channels, EngineConfig, EngineParts, MidiControl, MidiEvent, MidiMappingOptions, MidiMode, Module, ModuleConfig,
     ModuleDescriptor, ModuleId, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProbeKind,
-    ProcessContext, SceneControl, SceneList, SignalType, create_engine, input, output, param,
+    ProcessContext, SceneControl, SceneCurve, SceneList, SignalType, create_engine, input, output, param,
 };
 use kudelma_modules::{clock, math, register_all, transport, ui};
 use std::sync::Arc;
@@ -112,11 +112,13 @@ impl Rig {
                         target: probe,
                         param: LEVEL,
                         values: vec![0.2.into(), 0.8.into()],
+                        curve: None,
                     },
                     SceneControl {
                         target: probe,
                         param: CHOICE,
                         values: vec!["Off".into(), "On".into()],
+                        curve: None,
                     },
                 ],
             },
@@ -202,6 +204,65 @@ fn a_morph_of_four_bars_is_half_way_after_two() {
     assert_eq!(rig.shown(probe, LEVEL), 0.8);
     assert_eq!(rig.shown(probe, CHOICE), 1.0);
     assert_eq!(rig.shown(scene, param!(ui::SCENE, "scene").index()), 1.0);
+}
+
+/// The level at each quarter of a morph of 4 bars that starts at the first bar
+/// line, and its last value. `own` is the control's curve. `during` runs half
+/// way.
+fn curved(curve: SceneCurve, own: Option<SceneCurve>, during: impl FnOnce(&mut Rig)) -> [f32; 4] {
+    let mut rig = Rig::new();
+    rig.set(param!(ui::SCENE, "curve"), curve as usize as f32);
+    let c = &mut rig.parts.controller;
+    let mut list = c.graph().scenes(rig.scene).unwrap().clone();
+    list.controls[0].curve = own;
+    c.set_scenes(rig.scene, list).unwrap();
+    c.commit().unwrap();
+    rig.play(1000, 128);
+    rig.press(1);
+    let mut level = rig.play(BAR * 3 - 1000 + 256, 128)[0].clone();
+    during(&mut rig);
+    level.extend(rig.play(BAR * 2, 128)[0].iter());
+    [2, 3, 4, 5].map(|bar| level[BAR * bar - 1000])
+}
+
+/// The Scene's curve bends the way of a control, and a curve of its own comes
+/// first. Every curve ends on the stored value to the bit.
+#[test]
+fn a_curve_bends_the_way() {
+    let part = |part: f32| 0.2 + 0.6 * part;
+    let near = |found: [f32; 4], parts: [f32; 3]| {
+        for (found, part) in found.into_iter().zip(parts.map(part)) {
+            assert!((found - part).abs() < 0.001, "{found} is not {part}");
+        }
+        assert_eq!(found[3], 0.8);
+    };
+    let still = |_: &mut Rig| {};
+    use SceneCurve::{Even, SlowBoth, SlowEnd, SlowStart};
+    near(curved(Even, None, still), [0.25, 0.5, 0.75]);
+    near(curved(SlowStart, None, still), [0.0625, 0.25, 0.5625]);
+    near(curved(SlowEnd, None, still), [0.4375, 0.75, 0.9375]);
+    near(curved(SlowBoth, None, still), [0.15625, 0.5, 0.84375]);
+    near(curved(SlowStart, Some(SlowEnd), still), [0.4375, 0.75, 0.9375]);
+    near(curved(SlowStart, Some(Even), still), [0.25, 0.5, 0.75]);
+}
+
+/// A new curve during a morph, of the Scene or of the control, counts from the
+/// next change. The morph goes on to the bit, so nothing jumps.
+#[test]
+fn a_new_curve_waits_for_the_next_change() {
+    let before = curved(SceneCurve::SlowStart, None, |_| {});
+    let of_the_scene = curved(SceneCurve::SlowStart, None, |rig| {
+        rig.set(param!(ui::SCENE, "curve"), 2.0);
+    });
+    assert_eq!(of_the_scene, before);
+    let of_the_control = curved(SceneCurve::SlowStart, None, |rig| {
+        let c = &mut rig.parts.controller;
+        let mut list = c.graph().scenes(rig.scene).unwrap().clone();
+        list.controls[0].curve = Some(SceneCurve::SlowEnd);
+        c.set_scenes(rig.scene, list).unwrap();
+        c.commit().unwrap();
+    });
+    assert_eq!(of_the_control, before);
 }
 
 /// The output is the same to the bit at any block size, with a request from a

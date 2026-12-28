@@ -23,4 +23,5 @@ pub(super) const NON_KNOB: &[ParamKey] = &[
     param!(ui::MACRO, "range"),
     param!(ui::SCENE, "unit"),
     param!(ui::SCENE, "start_at"),
+    param!(ui::SCENE, "curve"),
 ];

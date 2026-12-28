@@ -30,6 +30,7 @@ fn list(target: ModuleId) -> SceneList {
             target,
             param: param!(math::CONSTANT, "value").index(),
             values: vec![0.2.into(), 0.8.into()],
+            curve: None,
         }],
     }
 }

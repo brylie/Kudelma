@@ -165,8 +165,8 @@ pub use scene::{
     WidgetViewKind, at_least_target, beside_columns, fit_label, grip_target, snap, text_width, tile_size, tile_size_of,
 };
 pub use scene_list::{
-    MOST_SCENES, SCENE_LINES, SCENE_LIST_SIZE, SceneLine, SceneListStill, SceneListValue, SceneLive, SceneMark,
-    ScenePart, SceneTrack, part_rect as scene_part_rect, scene_letter, unnamed_scene,
+    MOST_SCENES, SCENE_LINES, SCENE_LIST_SIZE, SceneCurves, SceneLine, SceneListStill, SceneListValue, SceneLive,
+    SceneMark, ScenePart, SceneTrack, part_rect as scene_part_rect, scene_letter, unnamed_scene,
 };
 pub use slot::CanvasDrawing;
 pub mod shortcuts;
