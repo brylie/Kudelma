@@ -9,35 +9,16 @@
 use super::stream::{NoteEdges, NotePorts, NoteReader, NoteValues, NoteWriter};
 use crate::voice::{OLDEST, VOICE_OUTPUTS, allocator_mode_of_three, assign_port, mode_param_of_three, voices_param};
 use kudelma_core::{
-    Module, ModuleDescriptor, ModuleRole, Panel, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType,
-    Widget, input_index, output_index, param_index,
+    Module, ModuleDescriptor, ModuleRole, Panel, PortDefault, PortIo, PortRange, ProcessContext, SignalType, Widget,
+    input_index, output_index, param_index,
 };
 use kudelma_dsp::voice::{MAX_VOICES, Note, NoteId};
 
+#[cfg(test)]
+mod tests;
+
 /// How many sources the module joins. A second Note Join adds a third.
 const SIDES: usize = 2;
-
-/// A side's pitch input.
-const fn pitch_in(name: &'static str, label: &'static str, description: &'static str) -> PortSpec {
-    assign_port(name, label, description, SignalType::Pitch, 0.0, PortRange::Signal)
-}
-
-/// A side's gate input.
-const fn gate_in(name: &'static str, label: &'static str, description: &'static str) -> PortSpec {
-    assign_port(name, label, description, SignalType::Gate, 0.0, PortRange::Signal)
-}
-
-/// A side's velocity input. Without a cable its notes play at full velocity.
-const fn velocity_in(name: &'static str, label: &'static str, description: &'static str) -> PortSpec {
-    assign_port(
-        name,
-        label,
-        description,
-        SignalType::Modulation,
-        1.0,
-        PortRange::Span(0.0, 1.0),
-    )
-}
 
 /// `core.note.join` (MT-NOTE-09): the notes of two sources on one set of
 /// voices.
@@ -48,32 +29,55 @@ pub static JOIN: ModuleDescriptor = ModuleDescriptor {
     category: "Note",
     family: kudelma_core::Family::NotesAndPitch,
     description: "Puts the notes of two sources on one set of voices.",
+    // With no Velocity cable, a side's notes play at full velocity.
     inputs: &[
-        pitch_in(
+        assign_port(
             "pitch1",
             "Pitch 1",
             "The pitch of each note of the first source. 0 is middle C.",
+            SignalType::Pitch,
+            0.0,
+            PortRange::Signal,
         ),
-        gate_in("gate1", "Gate 1", "Each rising edge starts a note of the first source."),
-        velocity_in(
+        assign_port(
+            "gate1",
+            "Gate 1",
+            "Each rising edge starts a note of the first source.",
+            SignalType::Gate,
+            0.0,
+            PortRange::Signal,
+        ),
+        assign_port(
             "velocity1",
             "Velocity 1",
             "The velocity of each note of the first source, from 0 to 1.",
+            SignalType::Modulation,
+            1.0,
+            PortRange::Span(0.0, 1.0),
         ),
-        pitch_in(
+        assign_port(
             "pitch2",
             "Pitch 2",
             "The pitch of each note of the second source. 0 is middle C.",
+            SignalType::Pitch,
+            0.0,
+            PortRange::Signal,
         ),
-        gate_in(
+        assign_port(
             "gate2",
             "Gate 2",
             "Each rising edge starts a note of the second source.",
+            SignalType::Gate,
+            0.0,
+            PortRange::Signal,
         ),
-        velocity_in(
+        assign_port(
             "velocity2",
             "Velocity 2",
             "The velocity of each note of the second source, from 0 to 1.",
+            SignalType::Modulation,
+            1.0,
+            PortRange::Span(0.0, 1.0),
         ),
     ],
     outputs: &[VOICE_OUTPUTS[0], VOICE_OUTPUTS[1], VOICE_OUTPUTS[2]],
