@@ -1088,10 +1088,11 @@ pub fn live_dots_in(controller: &Controller, hierarchy: &Hierarchy, scope: LiveS
     let graph = controller.graph();
     graph.assignments().filter(|(_, a)| a.enabled).any(|(_, a)| {
         scope.takes(a.target, hierarchy)
-            || graph.node(a.target).is_some_and(|node| {
-                let name = node.descriptor.params[a.param].name;
-                crate::surface::surface_in_scope(hierarchy, (a.target, name), &scope)
-            })
+            // A module that this build does not have has no controls.
+            || graph
+                .node(a.target)
+                .and_then(|node| node.descriptor.params.get(a.param))
+                .is_some_and(|spec| crate::surface::surface_in_scope(hierarchy, (a.target, spec.name), &scope))
     })
 }
 
@@ -1120,7 +1121,10 @@ pub fn update_live_values(
         let Some(d) = graph.node(a.target).map(|n| n.descriptor) else {
             continue;
         };
-        let name = d.params[a.param].name;
+        // A module that this build does not have has no controls.
+        let Some(name) = d.params.get(a.param).map(|spec| spec.name) else {
+            continue;
+        };
         let own = scope.takes(a.target, hierarchy);
         if !own && !crate::surface::surface_in_scope(hierarchy, (a.target, name), &scope) {
             continue;

@@ -449,3 +449,36 @@ fn a_button_is_captioned_with_its_mode() {
     assert_eq!(caption(&controller), "Momentary");
     assert_ne!(mode_key(&controller), before);
 }
+
+/// A patch that modulates a module this build does not have opens and plays,
+/// and the live dots of the other modules still move. The missing module has no
+/// controls to show, so it has no dot.
+#[test]
+fn modulation_of_a_missing_module_shows_no_dot() {
+    let mut app = crate::surface::app_tests::app_of(
+        r#"Patch(version: 1, metadata: Metadata(name: "Missing"), modules: [
+            PatchModule(id: 1, kind: "core.mod.lfo@1"),
+            PatchModule(id: 2, kind: "future.effect@1", params: {"amount": 0.5}),
+            PatchModule(id: 3, kind: "core.filter.multimode@2"),
+            PatchModule(id: 4, kind: "core.clock.transport@1"),
+        ], modulation: [
+            PatchModulation(source: (1, "out"), target: (2, "amount"), depth: 0.5),
+            PatchModulation(source: (1, "out"), target: (3, "cutoff"), depth: 0.3),
+        ])"#,
+    );
+    app.process(4096);
+    let session = &app.session;
+    let only = |module: u32| std::collections::BTreeSet::from([module]);
+    let dots = |module: u32| live_dots_in(&session.controller, &session.hierarchy, LiveScope::Shown(&only(module)));
+    assert!(dots(3));
+    assert!(!dots(4), "no tile that shows has a moving dot");
+    app.update_live_values(std::time::Instant::now());
+    let mut widgets = filter::SVF.panel.widgets.iter();
+    let index = widgets.position(|w| w.binds("cutoff")).expect("the knob");
+    assert!(
+        app.session
+            .values
+            .get(3, index)
+            .is_some_and(|value| value.live.is_some())
+    );
+}
