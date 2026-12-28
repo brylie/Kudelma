@@ -435,6 +435,12 @@ const BANK: &[Case] = &[
 /// same with damping, and the peaks an octave down that a negative Feedback
 /// gives (module-faces.md, A curve with many teeth; filters.md, rule 20).
 const COMB: &[Case] = &[
+    Case::of("A cable moves Frequency", &[])
+        .holding("frequency", 0.05)
+        .played(),
+    Case::of("Crowded, and a cable moves it", &[("frequency", Number(60.0))])
+        .holding("frequency", 0.05)
+        .played(),
     Case::of("Crowded: 20 Hz", &[("frequency", Number(20.0))]),
     Case::of(
         "Crowded and damped: 60 Hz, Damping 50%",
@@ -884,6 +890,7 @@ const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&filter::biquad::BIQUAD, filters::BIQUAD),
     (&filter::slope::SLOPE, KEY_TRACK),
     (&filter::comb::COMB, COMB),
+    (&filter::formant::FORMANT, filters::FORMANT),
     (&logic::LOGIC, LOGIC),
     (&voice::MERGE, VOICE_MERGE),
     (&voice::SPLIT, VOICE_SPLIT),

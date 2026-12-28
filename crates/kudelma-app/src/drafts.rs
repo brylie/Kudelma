@@ -59,6 +59,7 @@ impl App {
     /// in the Tags field is not a draft, since it would add nothing.
     pub(crate) fn has_draft(&self) -> bool {
         self.session.value_draft.is_some()
+            || self.field_draft().is_some()
             || self.session.learn.range_draft_param().is_some()
             || !self.session.patch_info.tag_draft.trim().is_empty()
             || self.has_credit_draft()
@@ -75,6 +76,7 @@ impl App {
     /// drops its draft, so at most one draft is open in practice.
     pub(crate) fn commit_drafts(&mut self) -> Result<(), Refused> {
         self.commit_value_draft()?;
+        self.commit_field_draft()?;
         self.commit_range_draft()?;
         self.commit_tag_draft()?;
         self.commit_credit_draft()?;

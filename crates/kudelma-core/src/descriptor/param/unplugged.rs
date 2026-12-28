@@ -19,8 +19,8 @@ pub struct Unplugged {
     /// For each choice, from the first: what the module plays with no
     /// cable, in words that follow "Not connected, ", such as "runs at the
     /// rate". Empty where the input reads its default. A name in braces is a
-    /// parameter of the module, and reads as its value: "one turn in
-    /// {length}" says "one turn in 2 bars". One entry on a
+    /// parameter of the module, and reads as its value, or as the name of its
+    /// choice: "one turn in {length}" says "one turn in 2 bars". One entry on a
     /// parameter with no choice names ([`ParamSpec::sets_unplugged`]).
     pub plays: &'static [&'static str],
     /// What a cable in `input` does, in words that follow "Connected, ":

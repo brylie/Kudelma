@@ -3,9 +3,9 @@
 //! set.
 
 use super::{
-    FaceLayout, FacePicture, FaceValue, FaceView, Picture, build_moved, curve_points, cut, moving, small_shapes,
+    FaceLayout, FacePicture, FaceValue, FaceView, Picture, build_moved, curve_points, cut, moving, small_shapes, teeth,
 };
-use crate::controls::PanelValues;
+use crate::controls::{LiveLine, PanelValues};
 use crate::scene::ModuleView;
 use crate::trace::Segment;
 use kudelma_style::Style;
@@ -26,6 +26,13 @@ pub(crate) fn draw(
     let value = values.get(module.id, widget).and_then(|value| value.face.as_ref());
     let moved = !values.live_curves(module.id, widget).is_empty();
     build_moved(layout, face, value, (bands, moved), full, style, picture);
+    if layout.fits {
+        for curve in values.live_curves(module.id, widget) {
+            picture
+                .shapes
+                .extend(teeth::fill(layout, &curve.columns, style.face_band(), style));
+        }
+    }
     picture.lines.extend(live_lines(layout, values, at, style));
     if full {
         picture.shapes.extend(small_shapes(module, value, style));
@@ -87,7 +94,7 @@ impl LiveLook {
 /// graph, as a solid curve is.
 pub(crate) fn live_curve_lines(
     layout: &FaceLayout,
-    curves: &[Vec<[f32; 2]>],
+    curves: &[LiveLine],
     look: LiveLook,
     style: &Style,
 ) -> Vec<Segment> {
@@ -102,8 +109,13 @@ pub(crate) fn live_curve_lines(
     let touches = width * 0.5 / layout.plot.height;
     let mut lines = Vec::new();
     for curve in curves {
-        let pieces: Vec<_> = curve_points(layout, curve, touches).collect();
-        for run in pieces.chunk_by(|a, b| a.2 == b.2).filter(|run| run[0].2) {
+        // The line, and the foot of the band where its teeth crowd.
+        let line: Vec<_> = curve_points(layout, &curve.points, touches).collect();
+        let foot = teeth::foot(layout, &curve.columns, width, style);
+        let runs = [&line, &foot]
+            .into_iter()
+            .flat_map(|pieces| pieces.chunk_by(|a, b| a.2 == b.2));
+        for run in runs.filter(|run| run[0].2) {
             let points: Vec<Point> = [run[0].0].into_iter().chain(run.iter().map(|piece| piece.1)).collect();
             let drawn = match look {
                 Run::Solid => points.windows(2).map(|ends| (ends[0], ends[1])).collect(),

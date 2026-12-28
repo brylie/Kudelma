@@ -60,7 +60,7 @@ mod trace;
 pub use budget::{Candidate, FrameBudget, Pace, SIMPLIFIED, SIMPLIFIED_WHY, SLICE, TICK};
 pub use camera::{Camera, MAX_ZOOM, MIN_ZOOM};
 pub use controls::{
-    ArmedInFocus, Beyond, GridPlaying, KeysValue, ModulationMark, PanelValues, PartValue, Reading, SlotMeter,
+    ArmedInFocus, Beyond, GridPlaying, KeysValue, LiveLine, ModulationMark, PanelValues, PartValue, Reading, SlotMeter,
     WidgetValue, armed_in_focus, fader_bar_point, focus_ring, knob_range_ring, modulation_dot_centre, preview_distance,
     xy_area, xy_edge_point,
 };
@@ -131,7 +131,7 @@ pub use face::{
 pub use free_place::{free_growth, free_move, free_size, group_bounds, is_free, nearest_free, next_free};
 pub use gpu::{Cable, CanvasFrame, CanvasRenderer, jack_parts, scene_shapes};
 pub use grid_attribute::{GridAttribute, MOST_REPEAT, REPEAT_STOP, repeat_of, repeat_value};
-pub use hover::{ADD_STEP, HOVER_DELAY, HoverTarget, in_patch_file};
+pub use hover::{ADD_STEP, EDIT_NOTES, HOVER_DELAY, HoverTarget, in_patch_file};
 pub use input::SceneAction;
 pub use input::case_input::CASE_HINT;
 pub use input::{
@@ -153,6 +153,7 @@ pub use input::{
 pub use input::{CROSSING_GRAB_HINT, CROSSING_HINT, CROSSING_KEYS_HINT, CROSSING_LEARN_HINT};
 pub use input::{FarPlace, FarTile, FarTiles};
 pub use input::{JOIN_ZOOM, JoinChoice, JoinEvent, JoinOffer, JoinPair};
+pub use input::{ZoomKey, zoom_key};
 pub use reaction::Reaction;
 pub use record::{FrameRecord, RecordList};
 pub use scene::{

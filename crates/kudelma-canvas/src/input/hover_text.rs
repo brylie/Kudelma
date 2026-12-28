@@ -191,6 +191,7 @@ impl CanvasModel<'_> {
             // too.
             Some(Hit::Port(port)) => Some(HoverTarget::Port(port)),
             Some(Hit::Handle { module, widget, handle }) => Some(HoverTarget::Handle(module, widget, handle)),
+            Some(Hit::NotesMark { module, widget }) => Some(HoverTarget::NotesMark(module, widget)),
             // A crossing grid's cell has its crossing's text; between cells
             // there is none.
             Some(Hit::Widget { module, widget }) if self.crossings_of(module, widget).is_some() => {
@@ -346,7 +347,7 @@ impl CanvasModel<'_> {
             return drag_cursor(&self.value_drag(module, widget, state.camera.zoom));
         }
         match state.hover {
-            Some(Hit::Port(_) | Hit::Badge(_)) => Cursor::Pointer,
+            Some(Hit::Port(_) | Hit::Badge(_) | Hit::NotesMark { .. }) => Cursor::Pointer,
             Some(Hit::Handle { module, widget, handle }) => self.handle_cursor(module, widget, handle),
             // A curve's point moves every way, a segment bends up and down,
             // a marker's flag moves across, and empty space in it moves the
@@ -663,27 +664,34 @@ impl CanvasModel<'_> {
             }
             HoverTarget::Cell(id, widget, _, place) if self.is_cases(id, widget) => self.case_hover(id, widget, place),
             HoverTarget::Cell(id, widget, lane, step) => self.cell_hover(id, widget, lane, step),
+            HoverTarget::Grip(_) | HoverTarget::Thumb(..) | HoverTarget::NotesMark(..) | HoverTarget::AddStep(..) => {
+                let (text, place) = self.one_line_hover(target)?;
+                // The grip's empty lines serve them all.
+                Some((text.into(), &crate::hover::GRIP_HOVER, None, place))
+            }
+            HoverTarget::OnMap(id) => self.map_hover_content(id),
+        }
+    }
+
+    /// The hover text of a part that has one line and no more, and where the
+    /// part is.
+    fn one_line_hover(&self, target: HoverTarget) -> Option<(&'static str, Rect)> {
+        match target {
             HoverTarget::Grip(id) => {
                 let grip = crate::scene::grip_target(self.scene.module(id)?)?;
-                Some((crate::hover::GRIP_TEXT.into(), &crate::hover::GRIP_HOVER, None, grip))
+                Some((crate::hover::GRIP_TEXT, grip))
             }
             HoverTarget::Thumb(id, widget) => {
                 let (view, place, data) = self.grid_parts(id, widget)?;
                 let scroll = &self.style.chrome.scroll;
                 let parts = view.bar_parts(place, data, scroll.width, scroll.min_thumb)?;
-                // Its one line; the grip's empty lines serve it too.
-                Some((
-                    data.unit.thumb_hover().into(),
-                    &crate::hover::GRIP_HOVER,
-                    None,
-                    parts.thumb,
-                ))
+                Some((data.unit.thumb_hover(), parts.thumb))
             }
-            HoverTarget::AddStep(id, widget) => {
-                let place = self.add_step_at(id, widget)?;
-                Some((crate::hover::ADD_STEP.into(), &crate::hover::GRIP_HOVER, None, place))
+            HoverTarget::NotesMark(id, widget) => {
+                Some((crate::hover::EDIT_NOTES_TEXT, self.notes_mark_target(id, widget)?))
             }
-            HoverTarget::OnMap(id) => self.map_hover_content(id),
+            HoverTarget::AddStep(id, widget) => Some((crate::hover::ADD_STEP, self.add_step_at(id, widget)?)),
+            _ => None,
         }
     }
 

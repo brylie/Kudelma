@@ -51,7 +51,7 @@ pub use face::{
 };
 pub use format::{
     CHORD_NAMES, SHARP_NAMES, decibel_text, minus_signs, near_note_text, note_text, note_text_in, number_text,
-    percent_points, percent_text, shown_number,
+    percent_points, percent_text, read_note_name, shown_number,
 };
 pub use key::{DataKey, DisplayKey, InputKey, OutputKey, ParamKey};
 pub use lint::{MissingText, SpecKind, Undocumented, assert_documented};
@@ -639,14 +639,19 @@ impl ModuleDescriptor {
         }
     }
 
-    /// `words` with each parameter name in braces as that parameter's value
+    /// `words` with each parameter name in braces as that parameter's value, or as
+    /// the name of its choice
     /// ([`crate::Unplugged::plays`]).
     fn with_values(&self, words: &str, values: &[f32]) -> String {
         let mut text = words.to_string();
         for (index, param) in self.params.iter().enumerate() {
             let name = format!("{{{}}}", param.name);
             if text.contains(&name) {
-                text = text.replace(&name, &param.value_text(self.effective_value(index, values)));
+                let value = self.effective_value(index, values);
+                let said = param
+                    .choice_name(value)
+                    .map_or_else(|| param.value_text(value), str::to_string);
+                text = text.replace(&name, &said);
             }
         }
         text

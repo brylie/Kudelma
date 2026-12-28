@@ -26,9 +26,19 @@ fn layout() -> FaceLayout {
 
 /// `bars` bars with three notes, one octave apart from lowest to highest.
 fn picture(bars: u32) -> PhrasePicture {
-    let note = |index, from, to, y| PhraseNote { index, from, to, y };
+    let note = |index, from, to, next, y| PhraseNote {
+        index,
+        from,
+        to,
+        next,
+        y,
+    };
     PhrasePicture {
-        notes: vec![note(0, 0.0, 0.25, 0.0), note(2, 0.25, 0.5, 0.0), note(3, 0.5, 1.0, 1.0)],
+        notes: vec![
+            note(0, 0.0, 0.25, Some(0.25), 0.0),
+            note(2, 0.25, 0.5, None, 0.0),
+            note(3, 0.5, 1.0, None, 1.0),
+        ],
         bars,
         beats: bars as f32 * 4.0,
         names: ["C5".into(), "C4".into()],
@@ -63,6 +73,30 @@ fn the_notes_stand_inside_the_well() {
     }
     assert!(bars[0][0] + bars[0][2] < bars[1][0], "two notes of one pitch touch");
     assert!(bars[2][1] < bars[0][1], "the higher note is lower");
+}
+
+/// In a phrase of 64 bars, two notes of one pitch two beats apart stand closer
+/// than the least width of a bar. A gap still keeps them apart, still and lit.
+#[test]
+fn notes_closer_than_the_least_width_stay_apart() {
+    let mut picture = picture(64);
+    let at = |beat: f32| beat / picture.beats;
+    let (first, second, end) = (at(1.0), at(3.0), at(4.0));
+    (picture.notes[0].from, picture.notes[0].to) = (first, second);
+    picture.notes[0].next = Some(second);
+    (picture.notes[1].from, picture.notes[1].to) = (second, end);
+    let layout = layout();
+    let way = layout.at(second, 0.0).x - layout.at(first, 0.0).x;
+    assert!(way < DARK.faces.notes.thin, "the two stand {way} px apart");
+    for sounds in [false, true] {
+        let [first, second] = [0, 1].map(|index| bar(&layout, &picture, &picture.notes[index], sounds, &DARK).rect());
+        let gap = second[0] - (first[0] + first[2]);
+        assert!(
+            gap >= 1.0 && first[2] >= 1.0,
+            "sounds {sounds}: {gap} px between, {} px wide",
+            first[2]
+        );
+    }
 }
 
 /// A line stands at each bar inside the phrase, and at every second, fourth, or

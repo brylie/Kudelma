@@ -37,10 +37,12 @@ impl App {
             tab: crate::tabs::label(self.right_tab),
             pane: self.pane_open.then(|| self.pane_width()),
             sidebar: self.sidebar_open,
+            dock: self.dock_height(),
         };
         view.panel_with(window_id(), Layer::Panels, shape, root);
         self.canvas_panel(view);
         self.pane_panel(view);
+        self.dock_panel(view);
         self.toolbar_panel(view);
         self.breadcrumb_panel(view);
         self.bar_panel(view);
@@ -166,6 +168,7 @@ impl App {
         stops.extend(self.toolbar_stops());
         stops.extend(self.breadcrumb_stops());
         stops.extend(self.header_stops());
+        stops.extend(self.dock_stops());
         stops.extend(self.tabs_stops());
         stops.extend(self.inspector_stops());
         stops.extend(self.inspector_tags());
@@ -239,7 +242,7 @@ impl App {
         if self.menu_stops().contains(from) {
             return TabStep::Send(Message::MenuTab { back });
         }
-        if let Some(step) = self.tab_from_header(from, back) {
+        if let Some(step) = self.dock_tab(from, back).or_else(|| self.tab_from_header(from, back)) {
             return step;
         }
         let (top, bar) = (self.top_stops(), self.bar_stops());
@@ -435,6 +438,8 @@ struct Shape {
     pane: Option<f32>,
     /// True while the sidebar is open: the column is laid out only then.
     sidebar: bool,
+    /// The dock's height, while it is open.
+    dock: Option<f32>,
 }
 
 /// The root: the toolbar's slot, the breadcrumb's inside a sub-patch, the
@@ -518,6 +523,10 @@ fn root(shape: &Shape) -> Element {
         row.push(column);
     }
     parts.push(Element::row(row).width(Length::FILL).height(Length::FILL));
+    // The dock, over the whole width (`dock.rs`).
+    if let Some(height) = shape.dock {
+        parts.push(slot(crate::dock::dock_id(), height));
+    }
     // No line above the status bar: its tone sets it apart (visual-system.md,
     // Status bar).
     parts.push(slot(crate::stats_bar::stats_id(), style::STATS_BAR_HEIGHT));

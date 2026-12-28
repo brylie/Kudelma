@@ -52,6 +52,7 @@ pub mod state_space;
 pub mod stems;
 pub mod sweep;
 pub mod taps;
+mod teeth;
 mod ticks;
 pub mod time_trace;
 pub mod transfer;
@@ -1027,6 +1028,9 @@ fn build_moved(
 ) {
     let Picture { shapes, lines, over } = picture;
     shapes.extend(well(layout, face, style));
+    if let Some(mark) = face.notes_mark(layout.area, style) {
+        lines.extend(crate::curve_view::expand_mark(mark, style));
+    }
     let Some(value) = value.filter(|_| layout.fits) else {
         return;
     };
@@ -1192,33 +1196,6 @@ pub(crate) fn face_image(
         .face_image(key.0, key.1)
         .filter(|_| picture.image && layout.fits)?;
     Some(image::drawn(layout, key, image, picture.signal, style))
-}
-
-/// The fill where a curve's teeth crowd, a box per column, cut to the plot. A
-/// column the line covers by itself has none (module-faces.md, A curve with
-/// many teeth).
-fn column_shapes(layout: &FaceLayout, curve: &FaceCurve, style: &Style) -> Vec<Shape> {
-    let line = style.faces.curve.width;
-    curve
-        .columns
-        .iter()
-        .filter_map(|&[from, to, low, high]| {
-            let (foot, top) = (
-                layout.at(from, low.clamp(0.0, 1.0)),
-                layout.at(to, high.clamp(0.0, 1.0)),
-            );
-            let (width, height) = (top.x - foot.x, foot.y - top.y);
-            (height > line).then(|| {
-                Shape::new(
-                    Rect::new(Point::new(foot.x, top.y), Size::new(width, height)),
-                    0.0,
-                    style.face_teeth(),
-                    Color::TRANSPARENT,
-                    0.0,
-                )
-            })
-        })
-        .collect()
 }
 
 /// Where the well of a face lies. A split picture stands beside a scope, so

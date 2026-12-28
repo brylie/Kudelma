@@ -118,6 +118,8 @@ pub(crate) struct PatchSession {
     /// The larger view of a curve or a step grid, and its scene
     /// (panel-widgets.md, Larger view).
     pub(crate) larger: crate::larger::Larger,
+    /// The dock, and the editor in it (note-editor.md).
+    pub(crate) dock: crate::dock::Dock,
     /// The buttons held down now.
     pub(crate) holds: Vec<crate::holds::Hold>,
     pub(crate) patch_map: crate::patch_map::PatchMap,
@@ -454,6 +456,7 @@ impl PatchSession {
             scene: views.scene,
             pane: crate::pane::Pane::default(),
             larger: crate::larger::Larger::default(),
+            dock: crate::dock::Dock::as_left(&rig.store.saved().note_editor),
             holds: Vec::new(),
             patch_map: views.patch_map,
             outline: crate::outline::State::default(),

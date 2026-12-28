@@ -62,6 +62,7 @@ impl kudelma_ui::App for App {
             .or_else(|| self.preferences_click(id))
             .or_else(|| self.menu_click(id))
             .or_else(|| self.header_click(id, false))
+            .or_else(|| self.dock_click(id))
             .or_else(|| self.browser_click(id))
             .or_else(|| self.patches_click(id))
             .or_else(|| self.inspector_click(id))
@@ -94,6 +95,7 @@ impl kudelma_ui::App for App {
     fn slid(&self, id: &UiId, position: f32, phase: kudelma_ui::SlidePhase) -> Option<Message> {
         self.inspector_slid(id, position, phase)
             .or_else(|| self.matrix_slid(id, position, phase))
+            .or_else(|| self.dock_slid(id, position, phase))
     }
 
     /// A value box asking to be typed in: an inspector row's, or a Matrix
@@ -101,6 +103,7 @@ impl kudelma_ui::App for App {
     fn typing(&self, id: &UiId, start: Option<&str>) -> Option<Message> {
         self.inspector_typing(id, start)
             .or_else(|| self.matrix_typing(id, start))
+            .or_else(|| self.dock_typing(id, start))
     }
 
     /// A drag from a drag source: an inspector row's label, which exposes
@@ -133,6 +136,7 @@ impl kudelma_ui::App for App {
             .or_else(|| self.patches_panel_key(id, key))
             .or_else(|| self.menu_panel_key(id, key))
             .or_else(|| self.header_key(id, key))
+            .or_else(|| self.dock_panel_key(id, key))
             .or_else(|| self.inspector_panel_key(id, key))
             .or_else(|| self.tabs_key(id, key))
             .or_else(|| self.outline_panel_key(id, key))
@@ -142,6 +146,7 @@ impl kudelma_ui::App for App {
     /// What a choice in one of the runtime's selects means.
     fn chose(&self, id: &UiId, index: usize) -> Option<Message> {
         self.larger_chose(id, index)
+            .or_else(|| self.dock_chose(id, index))
             .or_else(|| self.preferences_chose(id, index))
             .or_else(|| self.inspector_chose(id, index))
             .or_else(|| self.matrix_chose(id, index))
@@ -232,6 +237,9 @@ impl kudelma_ui::App for App {
     fn unclaimed_key(&self, key: &KeyEvent) -> Vec<Message> {
         if self.overlays.question.is_some() {
             return Vec::new();
+        }
+        if self.dock_keeps(key) {
+            return self.dock_escape(key);
         }
         let event = Event::Key(key.clone());
         let mut messages = vec![Message::Key(key.clone())];
@@ -341,6 +349,9 @@ impl kudelma_ui::App for App {
 
     /// The state of a view of the patch, the first time a layout finds it.
     fn make_custom(&self, id: &UiId, kind: CustomKind) -> Option<Box<dyn kudelma_ui::Custom<Self>>> {
+        if let Some(made) = Self::make_dock(id, kind) {
+            return Some(made);
+        }
         let view = View::of(id).filter(|_| kind == CANVAS)?;
         Some(Box::new(CanvasElement::new(self, view)) as Box<dyn kudelma_ui::Custom<Self>>)
     }

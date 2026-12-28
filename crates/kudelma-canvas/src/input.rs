@@ -62,6 +62,7 @@ mod hover_text;
 mod join;
 mod keys_input;
 mod map;
+mod notes_mark;
 mod overlay;
 mod paint;
 mod panel_bars;
@@ -74,6 +75,7 @@ mod select_popup;
 mod spin_keys;
 mod tile_move;
 mod typed_field;
+pub use handle::{ZoomKey, zoom_key};
 pub use map::{MapGraph, MapLine, MapLineKind, MapPlaces, MapView};
 
 pub use crossing_keys::{
@@ -793,6 +795,13 @@ impl<'a> CanvasModel<'a> {
             self.steps(state),
             &self.style.canvas.cable,
         );
+        // The mark that opens a phrase's notes, where a tile draws its controls.
+        if let Hit::Module(module) | Hit::Widget { module, .. } = hit
+            && self.steps(state).of(module) != Detail::HeaderAndJacks
+            && let Some(mark) = self.notes_mark_at(module, world)
+        {
+            return mark;
+        }
         if let Hit::Module(module) = hit
             // A handle is drawn, and so hit, only at Full.
             && self.steps(state).of(module) == Detail::Full

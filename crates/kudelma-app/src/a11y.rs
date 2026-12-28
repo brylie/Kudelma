@@ -744,8 +744,8 @@ impl crate::App {
     }
 
     /// A screen reader's SetValue on a slider of the inspector or the
-    /// matrix: the messages its item says it sends. `None` for any other
-    /// node or action: the runtime carries out the panels' other actions
+    /// matrix, or its Click on a control of the dock: the messages it sends.
+    /// `None` for any other node or action: the runtime carries out the panels' other actions
     /// itself, and every overlay is the runtime's.
     ///
     /// SetValue joins the screen reader's undo group, as on the canvas
@@ -758,7 +758,16 @@ impl crate::App {
     ) -> Option<Vec<crate::Message>> {
         // Nothing below a panel that owns the input acts (section 7, rules
         // 24 and 27).
-        if request.action != accesskit::Action::SetValue || !self.pointer_reaches_window() {
+        if !self.pointer_reaches_window() {
+            return None;
+        }
+        // A button or a switch of the dock.
+        if request.action == accesskit::Action::Click {
+            let message = self.dock_click(target)?;
+            self.reader_event(crate::edits::ReaderEvent::Close);
+            return Some(vec![message]);
+        }
+        if request.action != accesskit::Action::SetValue {
             return None;
         }
         // A depth box of the runtime's matrix, in percent, as the box
@@ -971,7 +980,7 @@ impl crate::App {
         // section 7, rule 6). Only a stop that shows now.
         if request.action == accesskit::Action::Focus
             && let Some(id) = Some(target)
-            && self.our_stops().contains(id)
+            && (self.our_stops().contains(id) || (self.dock_open() && id.is_under(&crate::dock::editor_id())))
         {
             let id = id.clone();
             // A focus move ends the screen reader's undo group, as it does

@@ -129,9 +129,9 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0074](0074-quality-standard-is-todays-sound.md) | Quality has two levels, Standard is today's sound, and no level adds latency | Accepted |
 | [0075](0075-one-set-of-rules-for-module-ids-categories-and-names.md) | One set of rules for module IDs, categories, and names (the ID prefix superseded by ADR-0100, the clock and trigger rule by ADR-0104) | Accepted |
 | [0076](0076-level-names-saved-values-and-parameter-jacks.md) | Level names, saved values, and parameter jacks | Accepted |
-| [0077](0077-a-modules-lanes-over-song-time-edited-in-a-bottom-dock.md) | A module's lanes over song time, edited in a dock along the bottom (that lanes reach the patch only through outputs, and what Add lane makes, superseded by ADR-0116) | Accepted |
+| [0077](0077-a-modules-lanes-over-song-time-edited-in-a-bottom-dock.md) | A module's lanes over song time, edited in a dock along the bottom (that lanes reach the patch only through outputs, and what Add lane makes, superseded by ADR-0116, and where the dock's height and Snap are kept by ADR-0118) | Accepted |
 | [0078](0078-a-parameter-with-no-choices-can-say-what-an-input-plays-unplugged.md) | A parameter with no choices can say what an input plays unplugged | Accepted |
-| [0079](0079-data-editors-live-in-an-editor-host-with-two-placements.md) | Data editors live in an editor host with two placements (that Automation builds the dock superseded by ADR-0111) | Accepted |
+| [0079](0079-data-editors-live-in-an-editor-host-with-two-placements.md) | Data editors live in an editor host with two placements (that Automation builds the dock superseded by ADR-0111, and where the dock's height is kept by ADR-0118) | Accepted |
 | [0080](0080-code-names-modules-ports-and-parameters-through-their-descriptors.md) | Code names modules, ports, and parameters through their descriptors | Accepted |
 | [0081](0081-a-module-does-its-job-once.md) | A module does its job once; more come from copies or a sub-patch | Accepted |
 | [0082](0082-chord-makes-one-chord.md) | Chord makes one chord, and Chord Sequencer plays a row of them | Accepted |
@@ -166,5 +166,6 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0115](0115-a-number-may-hide-a-control.md) | A number may hide a control that it leaves with no effect | Accepted |
 | [0116](0116-a-lane-may-belong-to-a-control.md) | A lane may belong to a control | Accepted |
 | [0117](0117-a-module-shows-its-own-icon-wherever-it-stands-by-itself.md) | A module shows its own icon wherever it stands by itself | Accepted |
+| [0118](0118-the-note-editors-height-and-snap-are-app-settings.md) | The note editor's height and Snap are kept in the app's settings | Accepted |
 | [0119](0119-the-canvas-draws-a-soft-picture-as-a-mesh.md) | The canvas draws a soft picture as a mesh | Accepted |
 <!-- adr-index end -->

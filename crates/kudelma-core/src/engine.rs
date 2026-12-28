@@ -203,6 +203,11 @@ pub(crate) enum Command {
     ResetModule {
         slot: usize,
     },
+    /// Plays one note of an editor ([`Module::hear`]).
+    Hear {
+        slot: usize,
+        note: crate::Note,
+    },
     /// Already clamped by the controller.
     SetTempo(f64),
     SelectMidiClock(Option<crate::MidiInputId>, bool),
@@ -978,14 +983,8 @@ impl Engine {
                         self.schedule.assignments_changed = true;
                     }
                 }
-                Command::ResetModule { slot } => {
-                    // Reset every voice and side of the module.
-                    for slot in std::iter::once(slot).chain(partners(&self.schedule.copies, slot)) {
-                        if let Some(module) = self.slots[slot].as_mut() {
-                            module.reset();
-                        }
-                    }
-                }
+                Command::ResetModule { slot } => self.on_every_copy(slot, |module| module.reset()),
+                Command::Hear { slot, note } => self.on_every_copy(slot, |module| module.hear(note)),
                 Command::SelectMidiClock(input, reconnect) => self.select_midi_clock(input, reconnect),
                 Command::SetTempo(tempo) => self.apply_local_transport(TransportRequest {
                     tempo: Some(tempo),
@@ -1035,6 +1034,16 @@ impl Engine {
         }
         // After the whole batch, so several changes act as one (rule 9).
         crate::cable_fade::start_setting_ramps(&mut self.schedule, self.frame > 0);
+    }
+
+    /// Runs `act` on the module in `slot` and on its copies: every voice and
+    /// side of it.
+    fn on_every_copy(&mut self, slot: usize, act: impl Fn(&mut dyn Module)) {
+        for slot in std::iter::once(slot).chain(partners(&self.schedule.copies, slot)) {
+            if let Some(module) = self.slots[slot].as_mut() {
+                act(module.as_mut());
+            }
+        }
     }
 
     /// Puts new data in module instances and hands the old values back.
