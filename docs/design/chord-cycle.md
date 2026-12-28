@@ -115,7 +115,7 @@ The example, in a 12-note tuning. "One by one" is the Chord Sequencer's way, whe
 - **Qualities stand above Roots.** *Why:* the roots are then the column heads of the loop under them.
 - **A cell** shows its note name or the short name of its quality, such as "m", "maj7", or "sus4".
 - **"+"** follows the last cell of each row. It opens the same choices, and the pick is added at the end. With eight cells it goes away.
-- **The loop** is a box under the rows with every chord the two rows make. A line is one pass of the roots, so each chord stands under its root. No loop needs more than seven lines, and the box keeps its size.
+- **The loop** is a box under the rows with every chord the two rows make. A line is one pass of the roots, so each chord stands under its root. No loop needs more than eight lines, and the box keeps its size.
 - **Now:** a green ring goes round the root, the quality, and their chord in the loop. The ring is a shape, so it does not depend on hue. No ring shows before the first chord.
 - **Under the loop** are the full name of the chord that plays, such as "F minor", and "Repeats after 12 chords". With one chord, it is "Repeats after 1 chord".
 - **Below the box:** Every, Octave, Voices, and the Gate light, then Voice leading, Drop, and Spread.
