@@ -190,6 +190,7 @@ static FACE: FaceSpec = FaceSpec {
     mode: Some("form"),
     draws: FaceDraw::ResponseCurve {
         responses: &["out"],
+        shapes: &[],
         magnitude,
         axis: ResponseAxis::Level(FILTER_RANGE_DB),
         every_response: false,

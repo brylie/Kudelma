@@ -1,10 +1,10 @@
 //! The faces' tokens (module-faces.md; the designer's round G answers).
 
 use crate::{
-    CurveLines, CutoffLine, FaceBar, FaceBlend, FaceBody, FaceChain, FaceCircle, FaceContour, FaceCopies, FaceCurve,
-    FaceFan, FaceField, FaceFork, FaceHandle, FaceKeys, FaceLamp, FaceLane, FaceLegend, FaceLevelCurve, FaceLevels,
-    FaceLine, FaceMinimums, FaceMotion, FaceNotes, FaceParts, FacePartsMeter, FacePhrase, FacePortMeter, FaceRing,
-    FaceRows, FaceSings, FaceSlice, FaceSplits, FaceStack, FaceState, FaceStems, FaceTaps, FaceTrace, FaceVoices,
+    CutoffLine, FaceBar, FaceBlend, FaceBody, FaceChain, FaceCircle, FaceContour, FaceCopies, FaceCurve, FaceFan,
+    FaceField, FaceFork, FaceHandle, FaceKeys, FaceLamp, FaceLane, FaceLevelCurve, FaceLevels, FaceLine, FaceMinimums,
+    FaceMotion, FaceNotes, FaceParts, FacePartsMeter, FacePhrase, FacePortMeter, FaceRing, FaceRows, FaceScale,
+    FaceSings, FaceSlice, FaceSmallShape, FaceSplits, FaceStack, FaceState, FaceStems, FaceTaps, FaceTrace, FaceVoices,
     FaceWell, Faces,
 };
 
@@ -36,11 +36,7 @@ pub(crate) const FACES: Faces = Faces {
         width: 2.75,
         focus_width: 4.0,
         unheard: hex(0x777D88),
-        lines: CurveLines {
-            dash: [8.0, 4.0],
-            dot: [0.0, 5.0],
-            dash_dot: [8.0, 3.0, 2.0, 3.0],
-        },
+        dash: [8.0, 4.0],
         fill_alpha: 0.43,
         fade: 24.0,
         turn_gap: 3.0,
@@ -48,10 +44,15 @@ pub(crate) const FACES: Faces = Faces {
         words_gap: 18.0,
         words_line: 22.0,
     },
-    legend: FaceLegend {
-        row: 20.0,
-        sample: 21.25,
-        gap: 5.25,
+    scale: FaceScale {
+        stops: [hex(0x1DDEE7), hex(0x3CB5FE), hex(0x7F80FF), hex(0xB04BC7)],
+        line: 1.5,
+        now: 2.0,
+    },
+    small_shape: FaceSmallShape {
+        size: [20.0, 10.0],
+        gap: 8.0,
+        line: 2.0,
     },
     cutoff_line: CutoffLine {
         width: 2.0,
@@ -230,7 +231,11 @@ pub(crate) const FACES: Faces = Faces {
         words: 18.0,
         dot: 7.0,
     },
-    sings: FaceSings { tick: 10.0, dot: 8.0 },
+    sings: FaceSings {
+        tick: 10.0,
+        mark: [10.0, 6.0],
+        gap: 4.0,
+    },
     circle: FaceCircle {
         room: 20.0,
         line: 2.0,
@@ -352,7 +357,6 @@ pub(crate) const FACES: Faces = Faces {
         image_near: 0.95,
     },
     stack: FaceStack {
-        shades: [hex(0x2FDBEE), hex(0x696CD3)],
         widths: [2.0, 1.5],
         left: 0.16,
         wave: 0.67,

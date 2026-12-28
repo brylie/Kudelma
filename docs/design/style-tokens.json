@@ -9271,99 +9271,30 @@
           "org.kudelma": {
             "kind": "colour",
             "use": "mark",
-            "checked_on": [{ "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 3.94 }],
+            "checked_on": [{ "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 3.94 }, { "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 3.28 }],
             "nearest_role": { "role": "roles.light_off", "delta_e": 0.0, "vision": "normal" }
           }
         }
       },
-      "lines": {
-        "$description": "The line styles that tell a face's responses apart (H2).",
-        "dash": {
-          "$description": "The second output's dashes.",
-          "0": {
-            "$type": "dimension",
-            "$value": { "value": 8, "unit": "px" },
-            "$description": "The second output's dashes.",
-            "$extensions": {
-              "org.kudelma": {
-                "kind": "size"
-              }
-            }
-          },
-          "1": {
-            "$type": "dimension",
-            "$value": { "value": 4, "unit": "px" },
-            "$description": "The second output's dashes.",
-            "$extensions": {
-              "org.kudelma": {
-                "kind": "size"
-              }
+      "dash": {
+        "$description": "The dashes of a line that is another line's second side, as a sweep's right one is: a mark and the space after it.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 8, "unit": "px" },
+          "$description": "The dashes of a line that is another line's second side, as a sweep's right one is: a mark and the space after it.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
             }
           }
         },
-        "dot": {
-          "$description": "The third output's dots: no length of their own, so each is as wide as the line.",
-          "0": {
-            "$type": "dimension",
-            "$value": { "value": 0, "unit": "px" },
-            "$description": "The third output's dots: no length of their own, so each is as wide as the line.",
-            "$extensions": {
-              "org.kudelma": {
-                "kind": "size"
-              }
-            }
-          },
-          "1": {
-            "$type": "dimension",
-            "$value": { "value": 5, "unit": "px" },
-            "$description": "The third output's dots: no length of their own, so each is as wide as the line.",
-            "$extensions": {
-              "org.kudelma": {
-                "kind": "size"
-              }
-            }
-          }
-        },
-        "dash_dot": {
-          "$description": "The fourth output's dash and dot.",
-          "0": {
-            "$type": "dimension",
-            "$value": { "value": 8, "unit": "px" },
-            "$description": "The fourth output's dash and dot.",
-            "$extensions": {
-              "org.kudelma": {
-                "kind": "size"
-              }
-            }
-          },
-          "1": {
-            "$type": "dimension",
-            "$value": { "value": 3, "unit": "px" },
-            "$description": "The fourth output's dash and dot.",
-            "$extensions": {
-              "org.kudelma": {
-                "kind": "size"
-              }
-            }
-          },
-          "2": {
-            "$type": "dimension",
-            "$value": { "value": 2, "unit": "px" },
-            "$description": "The fourth output's dash and dot.",
-            "$extensions": {
-              "org.kudelma": {
-                "kind": "size"
-              }
-            }
-          },
-          "3": {
-            "$type": "dimension",
-            "$value": { "value": 3, "unit": "px" },
-            "$description": "The fourth output's dash and dot.",
-            "$extensions": {
-              "org.kudelma": {
-                "kind": "size"
-              }
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 4, "unit": "px" },
+          "$description": "The dashes of a line that is another line's second side, as a sweep's right one is: a mark and the space after it.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
             }
           }
         }
@@ -9429,35 +9360,129 @@
         }
       }
     },
-    "legend": {
-      "$description": "The legend under a face with more than one response (H3).",
-      "row": {
-        "$type": "dimension",
-        "$value": { "value": 20, "unit": "px" },
-        "$description": "A row's height.",
-        "$extensions": {
-          "org.kudelma": {
-            "kind": "size"
+    "scale": {
+      "$description": "The hues that say the order of a picture's lines, or which of a module's outputs each one is (visual-system.md, A scale of hues).",
+      "stops": {
+        "$description": "Its stops, from the first to the last: a place between two is their mix.",
+        "0": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.1137, 0.8706, 0.9059], "alpha": 1.0000, "hex": "#1ddee7" },
+          "$description": "Its stops, from the first to the last: a place between two is their mix.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "colour",
+              "use": "mark",
+              "checked_on": [{ "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 9.82 }, { "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 8.19 }],
+              "nearest_role": { "role": "roles.audio", "delta_e": 3.2, "vision": "tritanopia" }
+            }
+          }
+        },
+        "1": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.2353, 0.7098, 0.9961], "alpha": 1.0000, "hex": "#3cb5fe" },
+          "$description": "Its stops, from the first to the last: a place between two is their mix.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "colour",
+              "use": "mark",
+              "checked_on": [{ "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 7.17 }, { "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 5.98 }],
+              "nearest_role": { "role": "roles.focus", "delta_e": 1.9, "vision": "tritanopia" }
+            }
+          }
+        },
+        "2": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.4980, 0.5020, 1.0000], "alpha": 1.0000, "hex": "#7f80ff" },
+          "$description": "Its stops, from the first to the last: a place between two is their mix.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "colour",
+              "use": "mark",
+              "checked_on": [{ "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 4.99 }, { "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 4.16 }],
+              "nearest_role": { "role": "roles.modulation", "delta_e": 8.4, "vision": "tritanopia" }
+            }
+          }
+        },
+        "3": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.6902, 0.2941, 0.7804], "alpha": 1.0000, "hex": "#b04bc7" },
+          "$description": "Its stops, from the first to the last: a place between two is their mix.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "colour",
+              "use": "mark",
+              "checked_on": [{ "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 3.63 }, { "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 3.03 }],
+              "nearest_role": { "role": "roles.modulation", "delta_e": 17.5, "vision": "deuteranopia" }
+            }
           }
         }
       },
-      "sample": {
+      "line": {
         "$type": "dimension",
-        "$value": { "value": 21.25, "unit": "px" },
-        "$description": "The length of a slot's sample of its output's line.",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The width of a line that says an order.",
         "$extensions": {
           "org.kudelma": {
-            "kind": "size"
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "now": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The width of the white line that is now, over them.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      }
+    },
+    "small_shape": {
+      "$description": "The small shape of a response beside its output's name.",
+      "size": {
+        "$description": "Its width and its height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 20, "unit": "px" },
+          "$description": "Its width and its height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 10, "unit": "px" },
+          "$description": "Its width and its height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
           }
         }
       },
       "gap": {
         "$type": "dimension",
-        "$value": { "value": 5.25, "unit": "px" },
-        "$description": "The room between the sample and the name.",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The room between it and the name.",
         "$extensions": {
           "org.kudelma": {
             "kind": "spacing"
+          }
+        }
+      },
+      "line": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The width of its line while its output is heard.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
           }
         }
       }
@@ -11160,13 +11185,36 @@
           }
         }
       },
-      "dot": {
+      "mark": {
+        "$description": "The white mark that points down at the peak: its width, and how deep it is.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 10, "unit": "px" },
+          "$description": "The white mark that points down at the peak: its width, and how deep it is.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 6, "unit": "px" },
+          "$description": "The white mark that points down at the peak: its width, and how deep it is.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "gap": {
         "$type": "dimension",
-        "$value": { "value": 8, "unit": "px" },
-        "$description": "The white dot, across.",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The room between its tip and the peak.",
         "$extensions": {
           "org.kudelma": {
-            "kind": "size"
+            "kind": "spacing"
           }
         }
       }
@@ -12290,35 +12338,6 @@
     },
     "stack": {
       "$description": "A table's waves, one behind another (module-faces.md, A table's waves).",
-      "shades": {
-        "$description": "The colours of the waves that do not play, the first wave's and the last's: each between is a mix, and each is a mark on the well.",
-        "0": {
-          "$type": "color",
-          "$value": { "colorSpace": "srgb", "components": [0.1843, 0.8588, 0.9333], "alpha": 1.0000, "hex": "#2fdbee" },
-          "$description": "The colours of the waves that do not play, the first wave's and the last's: each between is a mix, and each is a mark on the well.",
-          "$extensions": {
-            "org.kudelma": {
-              "kind": "colour",
-              "use": "mark",
-              "checked_on": [{ "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 9.69 }],
-              "nearest_role": { "role": "roles.audio", "delta_e": 3.8, "vision": "deuteranopia" }
-            }
-          }
-        },
-        "1": {
-          "$type": "color",
-          "$value": { "colorSpace": "srgb", "components": [0.4118, 0.4235, 0.8275], "alpha": 1.0000, "hex": "#696cd3" },
-          "$description": "The colours of the waves that do not play, the first wave's and the last's: each between is a mix, and each is a mark on the well.",
-          "$extensions": {
-            "org.kudelma": {
-              "kind": "colour",
-              "use": "mark",
-              "checked_on": [{ "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 3.64 }],
-              "nearest_role": { "role": "roles.modulation", "delta_e": 15.3, "vision": "deuteranopia" }
-            }
-          }
-        }
-      },
       "widths": {
         "$description": "The line widths of the first wave and the last, which stands at the back.",
         "0": {

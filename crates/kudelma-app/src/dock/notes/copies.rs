@@ -18,6 +18,10 @@ use std::sync::Arc;
 /// What a paste says when the clipboard holds no notes.
 pub(super) const NO_NOTES: &str = "There are no notes on the clipboard";
 
+/// What a paste or a repeat says when the copies would start past the latest
+/// place a note can have.
+pub(super) const NO_ROOM: &str = "There is no room after the selected notes";
+
 /// `notes` as a patch writes them, each on its own line.
 fn text_of(notes: Vec<Note>) -> Option<String> {
     let clip = SlotData::Notes(Arc::new(Notes::new(notes).0));
@@ -63,8 +67,9 @@ impl App {
         let then = if cut {
             Then::CutNotes {
                 module: phrase.module,
+                phrase: phrase.at,
                 notes: self.session.dock.notes.selected.clone(),
-                revision: self.session.controller.revision(),
+                of: phrase.notes.clone(),
             }
         } else {
             Then::Say(Done {
@@ -78,11 +83,12 @@ impl App {
         self.effect(Effects::clipboard_write(text, reply));
     }
 
-    /// The clipboard took the notes `cut` of `module`: they go, as one undo
-    /// step. False when the phrase is not as it was at `revision`.
-    pub(crate) fn cut_notes(&mut self, module: ModuleId, cut: &BTreeSet<usize>, revision: u64) -> bool {
-        let same = revision == self.session.controller.revision() && !self.session.edits.gesture_open();
-        let Some(phrase) = self.phrase().filter(|phrase| same && phrase.module == module) else {
+    /// The clipboard took the notes `cut` of a module's phrase, `from`: they go, as one undo
+    /// step. False when its notes are not `of` any more, which `cut` counts in.
+    pub(crate) fn cut_notes(&mut self, from: (ModuleId, usize), cut: &BTreeSet<usize>, of: &Notes) -> bool {
+        let free = !self.session.edits.gesture_open();
+        let same = |phrase: &Phrase| (phrase.module, phrase.at) == from && phrase.notes() == of.notes();
+        let Some(phrase) = self.phrase().filter(|phrase| free && same(phrase)) else {
             return false;
         };
         self.take_notes_out(&phrase, cut, "cut");
@@ -137,7 +143,10 @@ impl App {
         let ends = chosen.iter().map(|note| note.start + note.length);
         let end = ends.max_by(f32::total_cmp);
         let step = self.session.dock.notes.snap.step(phrase.bar(), phrase.beat());
-        let copies = edits::copied_after(copies, end, step);
+        let Some(copies) = edits::copied_after(copies, end, step) else {
+            self.alerts.announce(NO_ROOM);
+            return;
+        };
         let mut notes = phrase.notes().to_vec();
         let first = notes.len();
         notes.extend(copies);

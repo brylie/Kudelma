@@ -51,7 +51,6 @@ fn face_module(handles: Vec<HandleView>) -> ModuleView {
         handles,
         readout_rows: 1,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         bars_below: 0,
         name: "SVF response curve".into(),
@@ -637,82 +636,6 @@ fn a_handle_at_reduced_takes_no_press() {
     state.camera.zoom = (zooms.full + zooms.reduced) * 0.5;
     assert_eq!(canvas.steps(&state).of(1), Detail::Reduced);
     assert_eq!(canvas.hit(&state, centre), Hit::Module(1), "at Reduced");
-}
-
-/// The legend names each drawn response after its line sample, in its own
-/// slot under the graph, in the text colour and with no backing, and leaves
-/// the slot of a response that is not drawn empty (module-faces.md, H3).
-#[test]
-fn the_legend_names_each_drawn_response_in_its_slot() {
-    use kudelma_ui::paint::testing::{Painted, Recorder};
-    let mut module = face_module(vec![handle(1, Some(2))]);
-    if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
-        face.width = 11;
-        face.height = 8;
-        face.legend = ["Lowpass", "Bandpass", "Highpass"]
-            .iter()
-            .enumerate()
-            .map(|(output, name)| crate::face::LegendSlot {
-                output,
-                name: (*name).into(),
-            })
-            .collect();
-    }
-    let scene = Scene::new(vec![module], Vec::new());
-    let module = scene.module(1).unwrap();
-    let face = module.panel.widgets[0].face().unwrap();
-    let layout = crate::face::FaceLayout::new(module.widget_bounds(0).unwrap(), face);
-    let selected = BTreeSet::from([1]);
-    let mut values = values(&[MIDDLE]);
-    let curve = |output: usize| crate::face::FaceCurve {
-        name: String::new(),
-        output,
-        points: crate::face::FaceCurve::even(&[0.5; 9]),
-        columns: Vec::new(),
-    };
-    values.set(
-        1,
-        0,
-        WidgetValue {
-            face: Some(FaceValue {
-                curves: vec![curve(0), curve(2)],
-                handles: vec![MIDDLE],
-                ..FaceValue::default()
-            }),
-            ..WidgetValue::default()
-        },
-    );
-    let canvas = CanvasModel::new(&scene, &selected).values(&values);
-    let state = CanvasInput::default();
-    let mut recorder = Recorder::default();
-    canvas.paint_tile_text_for_tests(
-        &state,
-        &values,
-        Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
-        &mut recorder,
-    );
-    let named = |name: &str| {
-        recorder.painted.iter().find_map(|p| match p {
-            Painted::Text { text, run } if text == name => Some((run.anchor, run.colour)),
-            _ => None,
-        })
-    };
-    for (slot, name) in [(0, "Lowpass"), (2, "Highpass")] {
-        let (position, colour) = named(name).expect(name);
-        let slot = layout.legend_slot(slot).unwrap();
-        assert!(slot.contains(position), "{name} at {position:?} in {slot:?}");
-        assert!(position.x >= slot.x + DARK.faces.legend.sample + DARK.faces.legend.gap);
-        assert_eq!(colour, DARK.surfaces.text);
-    }
-    assert_eq!(named("Bandpass"), None, "its slot is empty");
-    let well = DARK.surfaces.face_well;
-    assert!(
-        recorder
-            .painted
-            .iter()
-            .all(|p| !matches!(p, Painted::Quad(quad) if quad.fill == well)),
-        "no backing hides a curve"
-    );
 }
 
 /// A press on a handle gives the face the focus with no ring, as a press on
@@ -2087,6 +2010,16 @@ fn a_handles_hover_text_says_its_readout() {
     }
     held.set(1, 0, face);
     assert_eq!(said(&held).as_deref(), Some("10 ms, held at 65 ms"));
+    // While a filter sings, both say so.
+    let mut sings = held.clone();
+    let mut face = sings.get(1, 0).cloned().unwrap();
+    if let Some(value) = face.face.as_mut() {
+        value.singing = Some((0, "0.98, singing".into()));
+    }
+    sings.set(1, 0, face);
+    assert_eq!(said(&sings).as_deref(), Some("10 ms, held at 65 ms"), "not yet");
+    sings.set_singing(1, 0, true);
+    assert_eq!(said(&sings).as_deref(), Some("0.98, singing"));
     // Two readouts with its twin's label: neither is the handle's.
     let mut twice = held.clone();
     let mut face = twice.get(1, 0).cloned().unwrap();

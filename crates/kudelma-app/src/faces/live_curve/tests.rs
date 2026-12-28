@@ -45,6 +45,10 @@ fn top_hz(points: &[[f32; 2]]) -> f32 {
 fn a_cable_draws_the_curve_in_use_and_no_band() {
     let (mut app, [svf, constant, _]) = app_with(&filter::SVF);
     let c = &mut app.session.controller;
+    // One output is heard, so there is one curve to follow.
+    let next = c.add_module(&filter::SVF).unwrap();
+    let (out, into) = (output!(filter::SVF, "low_pass"), input!(filter::SVF, "in"));
+    c.connect_ports(svf, out, next, into).unwrap();
     c.set(svf, param!(filter::SVF, "resonance"), 0.8).unwrap();
     c.set(constant, param!(math::CONSTANT, "value"), 0.1).unwrap();
     app.commit();
@@ -65,7 +69,7 @@ fn a_cable_draws_the_curve_in_use_and_no_band() {
     play_and_read(&mut app);
     let curves = app.session.values.live_curves(svf.0, 0);
     assert_eq!(curves.len(), 1, "one line for the one curve drawn");
-    let hz = top_hz(&curves[0]);
+    let hz = top_hz(&curves[0].points);
     assert!((hz / 2_000.0 - 1.0).abs() < 0.05, "it peaks at 2 kHz, not {hz} Hz");
     assert_eq!(app.session.values.band(svf.0, 0, "cutoff"), None, "no band");
     let words = app.session.values.face_text(svf.0, 0).unwrap();
@@ -103,7 +107,7 @@ fn a_cable_into_the_combs_feedback_moves_its_live_curve() {
     let solid = &app.session.values.get(comb.0, 0).unwrap().face.as_ref().unwrap().curves[0];
     let at = axis_position(500.0);
     // At 90% there is a floor at 500 Hz; at -10% there is a low peak.
-    assert!(height_at(&curves[0], at) > height_at(&solid.points, at) + 0.05);
+    assert!(height_at(&curves[0].points, at) > height_at(&solid.points, at) + 0.05);
 }
 
 /// A response is moved only where the values in use changed it: Crossover's
@@ -127,7 +131,8 @@ fn only_the_outputs_a_value_reaches_are_moved() {
 }
 
 /// With two outputs in use, Multimode Filter marks the cutoff in use with one line and
-/// draws no live curve; back to one output, it draws the curve again.
+/// draws no live curve; back to one output, it draws the curve again;
+/// and with none in use every response is lit, so the line is back.
 #[test]
 fn several_outputs_share_one_live_mark() {
     let (mut app, [svf, constant, _]) = app_with(&filter::SVF);
@@ -160,6 +165,13 @@ fn several_outputs_share_one_live_mark() {
     play_and_read(&mut app);
     assert!(app.session.values.live_marks(svf.0, 0).is_empty());
     assert_eq!(app.session.values.live_curves(svf.0, 0).len(), 1);
+
+    app.session.controller.remove_module(outs[0]).unwrap();
+    app.commit();
+    play_and_read(&mut app);
+    let marks = app.session.values.live_marks(svf.0, 0);
+    assert_eq!(marks.len(), 1, "with no output patched all are lit: one mark again");
+    assert!(app.session.values.live_curves(svf.0, 0).is_empty());
 }
 
 /// Crossover marks each split on its own, from 2 px away, and a knob over
@@ -201,7 +213,7 @@ fn an_assignment_moves_the_live_curve_on_each_live_frame() {
         app.process(2_400);
         let _ = app.send(Message::LiveFrame);
         if let Some(curve) = app.session.values.live_curves(eq.0, 0).first() {
-            tops.push(top_hz(curve));
+            tops.push(top_hz(&curve.points));
         }
     }
     assert!(tops.len() >= 6, "a curve on nearly every frame: {tops:?}");

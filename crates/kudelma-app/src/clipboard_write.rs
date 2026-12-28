@@ -9,10 +9,11 @@
 
 use crate::clipboard::{CopiedAudio, Done};
 use crate::{App, Message};
-use kudelma_core::ModuleId;
+use kudelma_core::{ModuleId, Notes};
 use kudelma_patch::ModulePath;
 use kudelma_ui::ClipboardWritten;
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 /// The warning when a copy or cut could not write the clipboard.
 pub const COULD_NOT_WRITE: &str = "Couldn't copy to the clipboard";
@@ -67,14 +68,17 @@ pub(crate) enum Then {
         said: Done,
     },
     /// Takes the notes that were cut out of the phrase in the dock, as one undo
-    /// step, if the patch is as it was (note-editor.md).
+    /// step, if its notes are as they were (note-editor.md).
     CutNotes {
         /// The module that has them.
         module: ModuleId,
+        /// Which of its phrases they are in. Two of them can be alike.
+        phrase: usize,
         /// The notes, by their place in the phrase.
         notes: BTreeSet<usize>,
-        /// The controller's revision when the cut was asked for.
-        revision: u64,
+        /// The phrase's notes when the cut was asked for. No revision tells that
+        /// they changed, since an edit of notes moves none on.
+        of: Arc<Notes>,
     },
 }
 
@@ -131,10 +135,11 @@ impl App {
             Then::Say(said) => said.say(&mut self.alerts),
             Then::CutNotes {
                 module,
+                phrase,
                 notes,
-                revision,
+                of,
             } => {
-                if !self.cut_notes(module, &notes, revision) {
+                if !self.cut_notes((module, phrase), &notes, &of) {
                     self.alerts.warn(CUT_OVERTAKEN.to_string());
                 }
             }

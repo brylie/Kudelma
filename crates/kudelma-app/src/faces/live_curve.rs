@@ -27,8 +27,9 @@ const HOLD: Duration = Duration::from_millis(250);
 pub(crate) struct LiveCurve {
     /// The output's index in the module's output list.
     pub(crate) output: usize,
-    /// Its line, left to right, as the solid curve's.
-    pub(crate) points: Vec<[f32; 2]>,
+    /// Its line, left to right, and the fill where its teeth crowd, as the
+    /// solid curve's.
+    pub(crate) line: kudelma_canvas::LiveLine,
     /// True when it is at least [`MOVED_DB`], or [`MOVED_CYCLES`], from the
     /// solid curve somewhere.
     pub(crate) moved: bool,
@@ -100,7 +101,7 @@ pub(crate) fn live_curves<'c>(
     let apart = moved / (high - low);
     curve_lines(d, face, params, &context.into(), patched, true)
         .into_iter()
-        .map(|Line { index, points, .. }| {
+        .map(|Line { index, points, columns }| {
             let output = d.outputs.iter().position(|p| p.name == responses[index]).unwrap_or(0);
             let moved = solid.iter().find(|curve| curve.output == output).is_none_or(|curve| {
                 points
@@ -108,7 +109,11 @@ pub(crate) fn live_curves<'c>(
                     .filter(|point| point[0] <= 1.0)
                     .any(|&[x, y]| (y.clamp(0.0, 1.0) - height_at(&curve.points, x)).abs() >= apart)
             });
-            LiveCurve { output, points, moved }
+            LiveCurve {
+                output,
+                line: kudelma_canvas::LiveLine { points, columns },
+                moved,
+            }
         })
         .collect()
 }

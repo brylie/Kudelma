@@ -71,6 +71,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, draw: &LevelCurveDraw
         key: hasher.finish(),
         parts,
         curves: vec![FaceCurve {
+            hue: None,
             name: String::new(),
             output: 0,
             points,

@@ -10,7 +10,6 @@ fn face() -> FaceView {
         handles: Vec::new(),
         readout_rows: 0,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         bars_below: 0,
         name: "Add number line".to_string(),
@@ -677,7 +676,6 @@ fn a_zones_ends_show_what_happens_past_them() {
         handles: Vec::new(),
         readout_rows: 0,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         name: "Phase Wrap and Fold number line".to_string(),
     };
@@ -829,7 +827,6 @@ fn band_layout() -> FaceLayout {
         handles: Vec::new(),
         readout_rows: 0,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         name: "Remap number line".to_string(),
     };

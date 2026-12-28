@@ -28,7 +28,7 @@ pub(super) fn go_to(ui: &mut Ui, field: Field) {
 }
 
 /// Types `text` in `field`, over what it holds, and presses Enter.
-fn type_in(ui: &mut Ui, field: Field, text: &str) {
+pub(super) fn type_in(ui: &mut Ui, field: Field, text: &str) {
     go_to(ui, field);
     tap(ui, Key::Enter, Modifiers::NONE);
     let _ = ui.typewrite(text);

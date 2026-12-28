@@ -153,6 +153,7 @@ impl ModuleDescriptor {
     fn check_response_draw(&self, face: &FaceSpec) -> Result<(), String> {
         let FaceDraw::ResponseCurve {
             responses,
+            shapes,
             motion,
             ring,
             ..
@@ -176,6 +177,11 @@ impl ModuleDescriptor {
         }
         if let Some(missing) = responses.iter().find(|r| !self.outputs.iter().any(|p| p.name == **r)) {
             return Err(format!("response `{missing}`: no such output"));
+        }
+        // Siblings never differ by hue alone (visual-system.md, A scale of
+        // hues).
+        if responses.len() > 1 && shapes.len() != responses.len() {
+            return Err("a small shape for each response, where there is more than one".to_string());
         }
         Ok(())
     }

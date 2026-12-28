@@ -236,7 +236,12 @@ pub(crate) enum Message {
     },
     /// The box that Shift and a drag draws has these notes selected now. The
     /// view stays where it is under it.
-    Boxed(BTreeSet<usize>),
+    Boxed {
+        /// The selected notes.
+        notes: BTreeSet<usize>,
+        /// The phrase that they count in. A cut may have changed it since.
+        of: Vec<Note>,
+    },
     /// A drag makes the phrase these notes. The first of a drag opens its undo
     /// step.
     Put {
@@ -516,8 +521,12 @@ impl App {
         if !view.only_scale {
             return rows;
         }
-        let pitches = notes.iter().map(|note| note.pitch * SEMITONES);
-        rows.only(scale, pitches.chain(view.kept.iter().copied()))
+        if !view.kept.is_empty() {
+            // The rows stay as they are until the move ends, also for a note that
+            // comes near another row, or it would not go back to its pitch.
+            return rows.only(scale, view.kept.iter().copied());
+        }
+        rows.only(scale, notes.iter().map(|note| note.pitch * SEMITONES))
     }
 
     /// Where the phrase shown is, and which of its notes sound. While another one
@@ -639,6 +648,7 @@ impl App {
         let (at, count) = std::mem::replace(&mut view.of, (phrase.at, phrase.count));
         let same = view.known.as_ref().is_none_or(|known| *known == phrase.notes);
         if at != phrase.at || count != phrase.count && !same {
+            view.kept.clear();
             self.leave_note_fields();
             self.fit_notes();
             if hinted && self.notes_have_focus() {
@@ -648,6 +658,9 @@ impl App {
         }
         let view = &mut self.session.dock.notes;
         let was = view.known.replace(phrase.notes.clone());
+        if was.as_ref().is_some_and(|was| was.notes() != phrase.notes()) {
+            view.kept.clear();
+        }
         let all = was.is_none_or(|was| Arc::ptr_eq(&was, &phrase.notes) || view.follow(was.notes(), phrase.notes()));
         if !all {
             self.leave_note_fields();
@@ -729,7 +742,8 @@ impl App {
                 let pressed = at.filter(|_| hear).and_then(|at| phrase.notes().get(at));
                 self.hear(&phrase, pressed.copied());
             }
-            Message::Boxed(notes) => {
+            Message::Boxed { notes, of } => {
+                let notes = edits::still_there(&of, phrase.notes(), &notes);
                 self.arrow_event(ArrowEvent::End);
                 let view = &mut self.session.dock.notes;
                 view.held = false;
@@ -885,6 +899,7 @@ impl App {
 
     /// An edit that is an undo step of its own.
     fn edit_notes(&mut self, phrase: &Phrase, notes: Vec<Note>) {
+        self.session.dock.notes.kept.clear();
         self.press_slot(Self::note_cell(phrase), false, Some((phrase.module, phrase.slot)));
         self.send_notes(phrase, notes, false);
         self.grid_release(true, Duration::ZERO);
@@ -962,7 +977,6 @@ impl App {
         self.arrow_event(ArrowEvent::End);
         self.edit_notes(phrase, notes);
         let view = &mut self.session.dock.notes;
-        view.kept.clear();
         view.held = false;
         view.at = at;
         view.selected = at.into_iter().collect();

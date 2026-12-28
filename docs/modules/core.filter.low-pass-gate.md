@@ -58,7 +58,7 @@ Filter only keeps the level and moves only the brightness. Amplifier only keeps 
 
 ## The picture
 
-The solid curve is the gate at the Open you set. The grey line is the way the filter's cutoff goes as the gate opens: up and to the right, louder and brighter. The faint curves show the gate at 30, 60, and 100% open: brighter and louder together. The dashed curve shows how far the gate is open now, after a strike or an envelope.
+The white curve shows how far the gate is open now, after a strike or an envelope. The thick coloured curve behind it is the gate at the Open you set. The three thin curves show the gate at 30, 60, and 100% open, from cyan to plum: louder and brighter together.
 
 ## Example patch
 

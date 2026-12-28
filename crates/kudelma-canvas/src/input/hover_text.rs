@@ -453,9 +453,13 @@ impl CanvasModel<'_> {
         // neither, so the twin's text it is.
         let value = |twin: usize| {
             let label = &module.panel.widgets.get(twin)?.label;
-            let mut named = face_value.readouts.iter().filter(|(name, _)| name == label);
+            let named = |(_, (name, _)): &(usize, &(String, String))| name == label;
+            let mut named = face_value.readouts.iter().enumerate().filter(named);
             let readout = match (named.next(), named.next()) {
-                (Some((_, words)), None) => Some(words.clone()),
+                (Some((index, _)), None) => self
+                    .values
+                    .and_then(|values| values.readout_now((id, widget), face_value, index))
+                    .map(str::to_string),
                 _ => None,
             };
             readout

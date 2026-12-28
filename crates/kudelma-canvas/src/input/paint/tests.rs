@@ -64,6 +64,7 @@ fn scene_with_ports_at(widgets: Vec<WidgetView>, hover: HoverText, position: Poi
         badge: 0,
         follows_transport: None,
         unused: false,
+        response: None,
     };
     Scene::new(
         vec![ModuleView {
@@ -1421,6 +1422,7 @@ fn an_unused_ports_label_is_dim() {
         badge: 0,
         follows_transport: None,
         unused,
+        response: None,
     };
     let mut tile = scene(Vec::new()).module(1).unwrap().clone();
     tile.inputs = vec![port("In 1", false), port("In 2", true)];

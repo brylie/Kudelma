@@ -1533,7 +1533,6 @@ fn a_cut_does_not_move_with_the_zoom() {
         handles: Vec::new(),
         readout_rows: 0,
         readout_widths: Vec::new(),
-        legend: Vec::new(),
         measured: false,
         bars_below: 0,
         name: "Response curve".into(),

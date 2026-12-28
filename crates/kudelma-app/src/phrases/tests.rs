@@ -629,3 +629,30 @@ fn a_removed_phrase_leaves_nothing_selected_in_the_next() {
     tap(&mut ui, Key::Delete);
     assert_eq!(phrases(&ui, 1), [(Some(0), 1), (Some(1), 2), (Some(2), 3)]);
 }
+
+/// A cut that the clipboard answers after another phrase came into the editor takes
+/// nothing out of it, also when its notes are the same.
+#[test]
+fn a_late_cut_takes_nothing_from_another_phrase() {
+    let mut ui = with_phrases(2);
+    ask(&mut ui, Message::Copy(1, 0));
+    ask(&mut ui, Message::Paste(1, 1));
+    ask(&mut ui, Message::Edit(1, 0));
+    assert_eq!(phrases(&ui, 1), [(Some(0), 1), (Some(0), 1)], "they are alike");
+    let app = ui.app_mut();
+    let note = |message| crate::Message::Dock(crate::dock::Message::Notes(message));
+    for message in [
+        crate::dock::notes::Message::Select {
+            notes: [0].into(),
+            at: Some(0),
+            hear: false,
+        },
+        crate::dock::notes::Message::Copy(true),
+    ] {
+        let _ = app.send(note(message));
+    }
+    let _ = app.send(crate::Message::Dock(crate::dock::Message::Phrase(Message::Edit(1, 1))));
+    app.answer_write(kudelma_ui::ClipboardWritten::Accepted);
+    assert_eq!(phrases(&ui, 1), [(Some(0), 1), (Some(0), 1)]);
+    assert_eq!(ui.app().alerts.status(), crate::clipboard_write::CUT_OVERTAKEN);
+}
