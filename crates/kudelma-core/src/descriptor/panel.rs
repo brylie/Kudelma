@@ -10,6 +10,7 @@ use super::{
     ParamMapping, ParamSpec, ShownWhen,
 };
 
+mod button_mode;
 mod cases;
 mod closing;
 mod crossings;
@@ -23,6 +24,7 @@ mod input_labels;
 mod kind_eq;
 mod text;
 mod twins;
+pub use button_mode::ButtonMode;
 use cases::check_cases;
 pub use closing::{PanelSpan, closed_lines};
 pub use crossings::{Crossing, CrossingSpec, Turns};
@@ -400,6 +402,13 @@ impl Widget {
     /// `shown_when`.
     pub const fn shown_when(mut self, param: &'static str, choices: &'static [u32]) -> Self {
         self.shown_when = Some(ShownWhen::new(param, choices));
+        self
+    }
+
+    /// The same display widget, shown only while the amount `param` is above
+    /// its lowest value, as [`ParamSpec::shown_above_min`] shows a control.
+    pub const fn shown_above_min(mut self, param: &'static str) -> Self {
+        self.shown_when = Some(ShownWhen::above_min(param));
         self
     }
 
@@ -1626,73 +1635,6 @@ impl WidgetKind {
     }
 }
 
-/// How a [`WidgetKind::Button`] answers a gesture.
-///
-/// The canvas reports a press, a release, or an arrow. The editor uses this
-/// to choose the parameter value, so the canvas stays a reporter of input
-/// (ADR-0010). Spec: `docs/design/clock.md`, Button details.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ButtonMode {
-    /// A press flips the gate. A release leaves it.
-    Toggle,
-    /// The gate is high only while the button is held.
-    Momentary,
-}
-
-impl ButtonMode {
-    /// `1` is momentary. Any lower value is toggle.
-    ///
-    /// A mode parameter is a whole number from 0 to 1, so these are the only
-    /// values the editor stores.
-    #[must_use]
-    pub fn from_value(value: f32) -> Self {
-        if value >= 1.0 { Self::Momentary } else { Self::Toggle }
-    }
-
-    /// The value to write when the button is pressed.
-    ///
-    /// Toggle flips `current`. Momentary goes high.
-    #[must_use]
-    pub fn press(self, current: f32) -> Option<f32> {
-        Some(match self {
-            Self::Toggle => {
-                if current >= 0.5 {
-                    0.0
-                } else {
-                    1.0
-                }
-            }
-            Self::Momentary => 1.0,
-        })
-    }
-
-    /// The value to write when the hold ends.
-    ///
-    /// Toggle keeps its gate, so this is `None`. Momentary goes low.
-    #[must_use]
-    pub fn release(self) -> Option<f32> {
-        match self {
-            Self::Toggle => None,
-            Self::Momentary => Some(0.0),
-        }
-    }
-
-    /// The value to write for an arrow key, if the key changes anything.
-    ///
-    /// `high` is up or right. Toggle sets 0 or 1. Momentary ignores arrows.
-    /// A toggle that is already there returns `None`.
-    #[must_use]
-    pub fn arrow(self, current: f32, high: bool) -> Option<f32> {
-        match self {
-            Self::Momentary => None,
-            Self::Toggle => {
-                let next = if high { 1.0 } else { 0.0 };
-                ((current >= 0.5) != high).then_some(next)
-            }
-        }
-    }
-}
-
 /// The one rule for a modulation drop: true when a control of `kind` bound to
 /// `spec` takes a dropped output as an assignment. The kind must take one
 /// ([`WidgetKind::takes_modulation`]) and the parameter must be one modulation
@@ -1827,6 +1769,16 @@ impl ModuleDescriptor {
         self.holds(widget.shown_when, values)
     }
 
+    /// True for a widget that takes its rows with it when it hides, and
+    /// leaves the panel's width: a control, a step grid, a curve, or a copies
+    /// strip. A hidden display of any other kind takes its columns.
+    pub fn keeps_width(&self, widget: &Widget) -> bool {
+        let strip = widget
+            .face_spec()
+            .is_some_and(|face| matches!(face.draws, FaceDraw::Copies));
+        widget.is_control() || widget.data_slot().is_some() || strip
+    }
+
     /// The condition under which `widget` shows: its parameter's
     /// `shown_when` for a control, and its own for a display. `None` shows
     /// always.
@@ -1848,6 +1800,8 @@ impl ModuleDescriptor {
             (Some(a), Some(b)) => {
                 a.or.is_none()
                     && b.or.is_none()
+                    && !a.above_min
+                    && !b.above_min
                     && a.param == b.param
                     && !a.choices.iter().any(|c| b.choices.contains(c))
             }
@@ -1997,6 +1951,15 @@ impl ModuleDescriptor {
                 let Some(mode) = self.param_index(when).map(|i| &self.params[i]) else {
                     return problem("no such parameter");
                 };
+                if param.options.shown_when.is_some_and(|when| when.above_min) {
+                    if param.options.shown_when.is_some_and(|when| when.or.is_some()) {
+                        return problem("a condition on an amount has no second one");
+                    }
+                    if !mode.options.choices.is_empty() {
+                        return problem("only an amount has a lowest value, not a choice");
+                    }
+                    continue;
+                }
                 // Choice names, or an on and off switch (0 or 1).
                 let count = if mode.options.choices.is_empty() {
                     if mode.options.integer && mode.min == 0.0 && mode.max == 1.0 {
@@ -2164,6 +2127,12 @@ impl ModuleDescriptor {
                         return Err(name("shown when a parameter this module does not have"));
                     };
                     let count = mode.options.choices.len();
+                    if when.above_min {
+                        if count > 0 {
+                            return Err(name("only an amount has a lowest value, not a choice"));
+                        }
+                        continue;
+                    }
                     if count == 0 || choices.is_empty() || choices.iter().any(|&c| c as usize >= count) {
                         return Err(name("shown when a choice the parameter does not have"));
                     }
@@ -2506,14 +2475,19 @@ impl ModuleDescriptor {
     }
 
     /// Checks the face at widget `index` (module-faces.md, A face as a panel
-    /// widget, The registry checks it): one face per panel, handles on the
+    /// widget, The registry checks it): one face per panel and one
+    /// copies strip after it, handles on the
     /// module's own mapped one-number parameters, each with a twin, reads
     /// among the module's display values, the archetype's own rules, and no
     /// control above it.
     fn check_face(&self, index: usize, face: &FaceSpec) -> Result<(), String> {
         let widgets = self.panel.widgets;
-        if widgets[..index].iter().any(|w| w.face_spec().is_some()) {
-            return Err("a panel holds at most one face".to_string());
+        // The module's own face comes first, so `ModuleDescriptor::face`
+        // finds it.
+        let strip = |face: &FaceSpec| matches!(face.draws, FaceDraw::Copies);
+        let mut before = widgets[..index].iter().filter_map(Widget::face_spec);
+        if before.any(|earlier| !strip(face) || strip(earlier)) {
+            return Err("a panel holds at most one face, and one copies strip after it".to_string());
         }
         // A face that places each choice may have a handle on a choice
         // (module-faces.md, A choice as a handle's twin). A slice face and a
@@ -2656,9 +2630,11 @@ impl ModuleDescriptor {
         // The contour form); the overlap check keeps them inside it.
         let band = u16::from(face_widget.y) + u16::from(face.draws.band());
         let in_band = |w: &Widget| u16::from(w.y) >= u16::from(face_widget.y) && u16::from(w.y) < band;
+        // A copies strip stands among the controls it pictures.
         if let Some(above) = widgets
             .iter()
             .find(|w| w.is_control() && w.beside.is_none() && u16::from(w.y) < bottom && !in_band(w))
+            .filter(|_| !strip(face))
         {
             return Err(format!(
                 "control `{}` sits above or beside the face; a tile reads header, ports, face, controls",

@@ -40,6 +40,7 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(distort::shaper::SHAPER, "harmonic"),
             param!(voice::ASSIGN, "voices"),
             param!(voice::ASSIGN, "unison"),
+            param!(osc::OSCILLATOR, "unison"),
             param!(transport::TRANSPORT, "tempo"),
             param!(gate::EUCLID, "steps"),
             param!(gate::EUCLID, "hits"),

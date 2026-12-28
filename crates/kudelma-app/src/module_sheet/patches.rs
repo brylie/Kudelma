@@ -113,7 +113,7 @@ pub(super) fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -
         extras::c_major(&mut patch);
     }
     if let Some(shape) = case.chord {
-        extras::chord(&mut patch, shape);
+        extras::chord(&mut patch, module, shape);
     }
     if let Some(scenes) = case.scenes {
         scenes.write(&mut patch);

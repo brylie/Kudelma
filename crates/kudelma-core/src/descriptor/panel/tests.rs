@@ -541,6 +541,7 @@ fn a_level_history_needs_an_output_and_a_real_condition() {
                 param: "view",
                 choices: &[1],
                 or: Some((param, choices)),
+                above_min: false,
             }),
             ..Widget::level_history(0, 0, "out")
         }
@@ -1663,6 +1664,7 @@ mod band_reads;
 mod blend_faces;
 mod cases;
 mod circle_faces;
+mod copies;
 mod field_faces;
 mod line_faces;
 mod motion;

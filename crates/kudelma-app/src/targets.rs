@@ -44,7 +44,7 @@ pub fn display_word(kind: &WidgetKind) -> &'static str {
         WidgetKind::Spectrum => "spectrum",
         WidgetKind::XyScope { .. } => "xy_scope",
         WidgetKind::Shape { .. } => "shape",
-        WidgetKind::Face { .. } => crate::surface::FACE,
+        WidgetKind::Face { face, .. } => crate::surface::face_word(face),
         // A control is never a display: it has no display word.
         _ => "control",
     }
@@ -163,9 +163,10 @@ pub fn find(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -> Re
     let descriptor = node.descriptor;
     let widgets = descriptor.panel.widgets;
     let display = |name: &str| {
-        let face = (name == crate::surface::FACE)
-            .then(|| widgets.iter().position(|w| w.face_spec().is_some()))
-            .flatten();
+        let face = widgets.iter().position(|w| {
+            w.face_spec()
+                .is_some_and(|face| crate::surface::face_word(face) == name)
+        });
         // A Keys widget is found by its first key's name, as it is named;
         // it binds no one name (`Widget::binds`). A Scene list neither.
         let keys = |w: &kudelma_core::Widget| {

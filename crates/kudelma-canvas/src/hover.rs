@@ -54,6 +54,9 @@ pub enum HoverTarget {
     /// A step grid's "+" cell: module ID and the grid's widget index
     /// (panel-widgets.md, Step grid, The + cell).
     AddStep(u32, usize),
+    /// A module's tile on the patch map, by module ID. Its text is the
+    /// module's name (canvas-accessibility.md, The map).
+    OnMap(u32),
 }
 
 /// The resize grip's hover text (visual-system.md, Module anatomy, the

@@ -2121,11 +2121,15 @@ pub(crate) fn unused_text(graph: &kudelma_core::Graph, id: ModuleId, index: usiz
             let how = if is_many { "1" } else { "above 1" };
             return Some(format!("Used only while {} is {how}", count.label));
         }
-        (!d.is_shown(index, &node.params)).then(|| {
+        (!d.is_shown(index, &graph.shown_params(id))).then(|| {
             let mode = spec.options.shown_when.and_then(|w| d.param_index(w.param));
             match mode.map(|m| (&d.params[m], d.effective_value(m, &node.params))) {
                 Some((mode, value)) => match mode.choice_name(value) {
                     Some(choice) => format!("Not used in {choice}"),
+                    // An amount at its lowest, such as a unison of 1.
+                    None if spec.options.shown_when.is_some_and(|when| when.above_min) => {
+                        format!("Not used while {} is {}", mode.label, mode.min)
+                    }
                     // An on and off switch, such as Scope's Auto.
                     None => format!(
                         "Not used while {} is {}",

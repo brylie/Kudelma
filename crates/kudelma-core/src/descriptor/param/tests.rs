@@ -1387,4 +1387,7 @@ fn a_count_part_way_is_checked() {
         let said = spec.check_choices().unwrap_err();
         assert!(said.contains("a key step of 1"), "{said}");
     }
+    let below = ParamSpec { min: -1.0, ..stepped() };
+    let said = below.check_choices().unwrap_err();
+    assert!(said.contains("never below 0"), "{said}");
 }
