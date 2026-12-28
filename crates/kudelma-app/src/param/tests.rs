@@ -685,3 +685,39 @@ fn a_list_leaves_out_the_dot() {
         assert!(!header.1.is_empty(), "{choice} keeps its dot in the header");
     }
 }
+
+/// The icon of a Scene's curve is the curve that the controls really follow:
+/// time to the right, the way that is done upwards. So the picture never
+/// promises a jump where the sound glides. A hundredth of the height is far
+/// less than a pixel at the size the lines show it.
+#[test]
+fn a_curves_icon_draws_the_way_the_controls_move() {
+    for curve in SceneCurve::ALL {
+        let (path, fill) = curve_icon(curve);
+        assert_eq!(fill, "", "{curve:?} is a line only");
+        let numbers: Vec<f32> = path
+            .split(|c: char| c.is_ascii_alphabetic() || c == ' ')
+            .filter(|part| !part.is_empty())
+            .map(|part| part.parse().unwrap())
+            .collect();
+        // The box is 13 units wide and high, from its bottom left corner.
+        let points: Vec<[f32; 2]> = numbers
+            .chunks(2)
+            .map(|p| [(p[0] - 1.5) / 13.0, (14.5 - p[1]) / 13.0])
+            .collect();
+        let along = |axis: usize, t: f32| match points[..] {
+            [a, b] => a[axis] + (b[axis] - a[axis]) * t,
+            [a, b, c, d] => {
+                let u = 1.0 - t;
+                u * u * u * a[axis] + 3.0 * u * u * t * b[axis] + 3.0 * u * t * t * c[axis] + t * t * t * d[axis]
+            }
+            _ => panic!("{curve:?} is one line or one cubic curve: {path}"),
+        };
+        for step in 0..=20u8 {
+            let t = f32::from(step) / 20.0;
+            let (time, done) = (along(0, t), along(1, t));
+            let off = (done - curve.at(time)).abs();
+            assert!(off < 0.01, "{curve:?} is {off} off at {time}");
+        }
+    }
+}

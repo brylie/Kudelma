@@ -809,14 +809,14 @@ The other icon tokens: `icons.colour` (`#C5CBD3`), `icons.stroke` (1.5, kind Str
 | `icons.drop_arrow`, the filled corner on the outline of a drop's place, pointing in | | `M16 0V16H0Z` |
 
 
-**The curves of a Scene** ([Curves on the tile](scene.md#curves-on-the-tile)). Four more tokens of kind Icon, on the same grid and by the same rules. Time goes right, and the way that is done goes up. They stand before the names in the Scene's Curve list, and alone on the lines of its [Scene list](panel-widgets.md#scene-list). They are not the module's icon: the Scene does the same with each curve, so its header does not change.
+**The curves of a Scene** ([Curves on the tile](scene.md#curves-on-the-tile)). Four more tokens of kind Icon, on the same grid and by the same rules. Time goes right, and the way that is done goes up. Each path is exactly the curve that the controls follow, because a steeper drawing looks like a jump where the sound glides; a test compares the two. They stand before the names in the Scene's Curve list, and alone on the lines of its [Scene list](panel-widgets.md#scene-list). They are not the module's icon: the Scene does the same with each curve, so its header does not change.
 
 | Token | Stroke |
 |---|---|
 | `icons.curve_even` | `M1.5 14.5L14.5 1.5` |
-| `icons.curve_slow_start` | `M1.5 14.5C11 14.5 14.5 10.5 14.5 1.5` |
-| `icons.curve_slow_end` | `M1.5 14.5C1.5 5.5 5 1.5 14.5 1.5` |
-| `icons.curve_slow_both` | `M1.5 14.5C12.5 14.5 3.5 1.5 14.5 1.5` |
+| `icons.curve_slow_start` | `M1.5 14.5C5.833 14.5 10.167 10.167 14.5 1.5` |
+| `icons.curve_slow_end` | `M1.5 14.5C5.833 5.833 10.167 1.5 14.5 1.5` |
+| `icons.curve_slow_both` | `M1.5 14.5C5.833 14.5 10.167 1.5 14.5 1.5` |
 
 On the warning, the error, and the drop arrow:
 
