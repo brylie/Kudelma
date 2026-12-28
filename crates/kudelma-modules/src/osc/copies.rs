@@ -47,7 +47,7 @@ const STEREO_GLIDE: f32 = 0.005;
 pub(super) const STEREO_PARAM: ParamSpec = ParamSpec {
     name: "stereo",
     label: "Stereo",
-    description: "Spreads the copies between left and right: the lowest at the left, the highest at the right. At 0 the sound is mono. Above 0 the modules after it play both sides, and take about twice the work.",
+    description: "Spreads the copies between left and right, in the order of their pitches. Every second voice goes the other way round, so the sound stays in the middle. At 0 the sound is mono. Above 0 the modules after it play both sides, and take about twice the work.",
     min: 0.0,
     max: 1.0,
     default: Settings::DEFAULT.stereo,
@@ -252,12 +252,26 @@ impl Copied {
                 .drift_speed
                 .map_or(i, self.drift_speed, |v| finite_or(v, self.drift_speed)),
             stereo: if self.wide {
-                input.stereo.at_or(i, self.stereo.tick())
+                self.facing() * input.stereo.at_or(i, self.stereo.tick())
             } else {
                 0.0
             },
         };
         self.unison.tick(settings, step)
+    }
+
+    /// Which way the copies stand: 1 with the lowest at the left, on voices 1,
+    /// 3, and so on, and -1 with it at the right, on the others. The first copy
+    /// of every voice starts at the same place in the wave, so on one note they
+    /// add up, and all on one side they would pull the sound there.
+    #[inline]
+    fn facing(&self) -> f32 {
+        // Two streams for each voice.
+        if (self.channel / 2).is_multiple_of(2) {
+            1.0
+        } else {
+            -1.0
+        }
     }
 
     /// Sets a knob, if `index` is one of the unison's. Returns false for any

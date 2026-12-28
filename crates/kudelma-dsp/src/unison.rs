@@ -33,7 +33,9 @@
 //!
 //! **The sides.** Each copy also has a gain for the right side. `stereo` says how
 //! far each copy stands from the centre, in the order of the pitches: the lowest
-//! at the left, the highest at the right. A copy at place `x`, from -1 to 1, has
+//! at the left, the highest at the right, and the other way round below 0. So a
+//! caller with several voices can mirror every other one, and voices on one
+//! note do not lean to a side. A copy at place `x`, from -1 to 1, has
 //! `1 - x` of its mono power on the left and `1 + x` on the right, so its gains
 //! are the square roots of those. At 0 both sides are the mono sum, bit for bit.
 //! The places, weighted by power, add up to 0 at every number of copies, as the
@@ -132,7 +134,8 @@ pub struct Settings {
     /// How fast each copy wanders, in cents a second, within [`DRIFT_SPEEDS`].
     pub drift_speed: f64,
     /// How far the copies stand apart between left and right, from 0, all in
-    /// the middle, to 1, the outer two hard left and hard right.
+    /// the middle, to 1, the lowest hard left and the highest hard right.
+    /// Below 0 the sides change places, down to -1. Not a number is 0.
     pub stereo: f32,
 }
 
@@ -154,7 +157,7 @@ impl Settings {
     };
 
     /// The settings with each value held in its range. A value that is not a
-    /// number becomes its lowest.
+    /// number becomes its lowest, and the stereo 0.
     #[inline]
     fn held(self) -> Self {
         Self {
@@ -162,7 +165,11 @@ impl Settings {
             detune: at_least(self.detune, 0.0).min(MOST_DETUNE),
             drift: at_least(self.drift, 0.0).min(1.0),
             drift_speed: at_least(self.drift_speed, DRIFT_SPEEDS[0]).min(DRIFT_SPEEDS[1]),
-            stereo: at_least(self.stereo, 0.0).min(1.0),
+            stereo: if self.stereo.is_nan() {
+                0.0
+            } else {
+                self.stereo.clamp(-1.0, 1.0)
+            },
         }
     }
 }

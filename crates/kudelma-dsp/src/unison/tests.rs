@@ -485,3 +485,54 @@ fn the_sides_keep_the_power_and_the_middle() {
         }
     }
 }
+
+/// Over half a minute, with the copies at rest in their places, each side of a
+/// sine measures as loud as the mono sum of it, not only by its gains.
+#[test]
+fn each_side_sounds_as_loud_as_mono() {
+    let settings = Settings {
+        stereo: 1.0,
+        ..still(7.0, 14.0)
+    };
+    let mut unison = Unison::new(RATE, 1);
+    let (mut power, mut phase) = ([0.0f64; 2], 0.0f64);
+    let frames = (30.0 * RATE) as usize;
+    let step = 440.0 / f64::from(RATE);
+    for _ in 0..frames {
+        let mut sides = [0.0; 2];
+        for copy in unison.tick(settings, step).iter() {
+            let value = (core::f64::consts::TAU * (phase + copy.now)).sin();
+            sides[0] += f64::from(copy.gain) * value;
+            sides[1] += f64::from(copy.right) * value;
+        }
+        for (power, side) in power.iter_mut().zip(sides) {
+            *power += side * side;
+        }
+        phase = wrap(phase + step);
+    }
+    for power in power {
+        // A sine's own power is a half.
+        let level = 10.0 * (2.0 * power / frames as f64).log10();
+        assert!(level.abs() < 0.2, "{level} dB");
+    }
+}
+
+/// A stereo below 0 is the same spread with the sides changed over, to the
+/// bit.
+#[test]
+fn a_negative_stereo_mirrors_the_sides() {
+    let play = |stereo| {
+        let mut unison = Unison::new(RATE, 3);
+        let settings = Settings {
+            stereo,
+            ..still(3.4, 14.0)
+        };
+        let frames: Vec<Vec<CopyAt>> = (0..2_000)
+            .map(|_| unison.tick(settings, 0.004).iter().copied().collect())
+            .collect();
+        frames.concat()
+    };
+    for (one, other) in play(0.7).iter().zip(play(-0.7)) {
+        assert_eq!((one.gain, one.right, one.now), (other.right, other.gain, other.now));
+    }
+}
