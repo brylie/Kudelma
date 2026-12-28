@@ -237,45 +237,60 @@ fn a_clocks_gap_is_read_as_a_number() {
     }
 }
 
-/// A fader an LFO moves shows it, as a knob does: its live value swings both
-/// ways around the place the player set, and the canvas draws each place.
-#[test]
-fn a_faders_live_value_swings_with_an_lfo() {
+/// Twenty frames over two seconds, four turns of the modulation example's
+/// LFO, of a Mixer that stands alone in view: the live value of its first
+/// fader in each, how many different pictures the canvas draws, and where
+/// the fader stands. The LFO moves the fader if `assigned`.
+fn mixer_frames(assigned: bool) -> (Vec<Option<f32>>, usize, f32) {
     use kudelma_core::{ModuleId, OutputRef};
+    use kudelma_modules::mix;
     let (mut ui, _, _) = modulated_knob();
     let app = ui.app_mut();
-    let mixer = app.session.controller.add_module(&kudelma_modules::mix::MIXER).unwrap();
-    let level = param!(kudelma_modules::mix::MIXER, "level1").index();
+    let mixer = app.session.controller.add_module(&mix::MIXER).unwrap();
+    // Far from the example's tiles, some of which the LFO moves too.
+    app.session.positions.insert(mixer.0, (0.0, 20_000.0));
     app.commit();
-    let lfo = OutputRef {
-        module: ModuleId(5),
-        port: 0,
-    };
-    app.assign(lfo, mixer, level);
+    if assigned {
+        let lfo = OutputRef {
+            module: ModuleId(5),
+            port: 0,
+        };
+        app.assign(lfo, mixer, param!(mix::MIXER, "level1").index());
+    }
     ui.centre_on(mixer.0);
     let _ = ui.redraw();
-    let descriptor = &kudelma_modules::mix::MIXER;
-    let fader = descriptor.panel.widgets.iter().position(|w| w.binds("level1")).unwrap();
+    let widgets = mix::MIXER.panel.widgets;
+    let fader = widgets.iter().position(|w| w.binds("level1")).unwrap();
     assert!(
-        matches!(
-            descriptor.panel.widgets[fader].kind,
-            kudelma_core::WidgetKind::Fader { .. }
-        ),
+        matches!(widgets[fader].kind, kudelma_core::WidgetKind::Fader { .. }),
         "the level is a fader"
     );
-    let set = ui.app().session.values.get(mixer.0, fader).unwrap().position;
-    let (mut lows, mut highs, mut pictures) = (0, 0, Vec::new());
-    // Two seconds, four turns of the LFO.
+    let stands = |ui: &crate::ui_test::Ui| ui.app().session.values.get(mixer.0, fader).unwrap().position;
+    let set = stands(&ui);
+    let (mut live, mut pictures) = (Vec::new(), std::collections::BTreeSet::new());
     for _ in 0..20 {
         play_a_frame(&mut ui);
-        let value = ui.app().session.values.get(mixer.0, fader).unwrap();
-        assert_eq!(value.position, set, "the fader itself stays");
-        let live = value.live.expect("a live value");
-        lows += usize::from(live < set);
-        highs += usize::from(live > set);
-        pictures.push(format!("{:?}", ui.view_frame(crate::canvas::View::Canvas, &[])));
+        assert_eq!(stands(&ui), set, "the fader itself stays");
+        live.push(ui.app().session.values.get(mixer.0, fader).unwrap().live);
+        pictures.insert(format!("{:?}", ui.view_frame(crate::canvas::View::Canvas, &[])));
     }
+    (live, pictures.len(), set)
+}
+
+/// A fader an LFO moves shows it, as a knob does: its live value swings both
+/// ways around the place the player set, and the canvas draws it at each
+/// place. With no assignment the same frames are one still picture, so what
+/// moves is the fader's.
+#[test]
+fn a_faders_live_value_swings_with_an_lfo() {
+    let (live, pictures, set) = mixer_frames(true);
+    let live: Vec<f32> = live.into_iter().map(|value| value.expect("a live value")).collect();
+    let lows = live.iter().filter(|&&value| value < set).count();
+    let highs = live.iter().filter(|&&value| value > set).count();
     assert!(lows > 2 && highs > 2, "{lows} below and {highs} above {set}");
-    pictures.dedup();
-    assert!(pictures.len() > 10, "{} pictures in 20 frames", pictures.len());
+
+    let (none, still, _) = mixer_frames(false);
+    assert!(none.iter().all(Option::is_none), "nothing moves it");
+    assert_eq!(still, 1, "a still picture without the LFO");
+    assert!(pictures > 3, "{pictures} pictures of the moving fader");
 }
