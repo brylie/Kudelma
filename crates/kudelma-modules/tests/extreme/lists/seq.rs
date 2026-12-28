@@ -27,7 +27,7 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     },
     AllInputException {
         module: seq::PHRASE_SEQUENCER.id,
-        inputs: Inputs::Any,
+        inputs: Inputs::Playing,
         settings: &[],
         reason: PHRASE_MOVES,
     },

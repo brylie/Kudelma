@@ -7399,7 +7399,7 @@
       },
       "keys": {
         "$type": "dimension",
-        "$value": { "value": 52, "unit": "px" },
+        "$value": { "value": 58, "unit": "px" },
         "$description": "The column of keys, with the names beside them.",
         "$extensions": {
           "org.kudelma": {
@@ -7409,7 +7409,7 @@
       },
       "key_names": {
         "$type": "dimension",
-        "$value": { "value": 28, "unit": "px" },
+        "$value": { "value": 34, "unit": "px" },
         "$description": "The names' share of that column.",
         "$extensions": {
           "org.kudelma": {
