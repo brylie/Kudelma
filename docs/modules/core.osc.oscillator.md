@@ -25,7 +25,7 @@ A sine, triangle, saw, or pulse wave at the pitch, clean on high notes too. Unis
 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
-| **Out** (`out`) | audio | bipolar | The wave, about -1 to 1. A saw and a pulse ripple beside their jumps, up to about 1.2, or 1.4 for a narrow pulse, more under Sync or fast Phase mod. |
+| **Out** (`out`) | audio, stereo | bipolar | The wave, about -1 to 1. A saw and a pulse ripple beside their jumps, up to about 1.2, or 1.4 for a narrow pulse, more under Sync or fast Phase mod. |
 
 ## Parameters
 
@@ -37,13 +37,14 @@ A sine, triangle, saw, or pulse wave at the pitch, clean on high notes too. Unis
 | **Octave** (`octave`) | -10 to 10 oct, whole numbers | 0 oct | Shifts the pitch in octaves. Ignored while a phase cable is connected. |
 | **Unison** (`unison`) | 1 to 8 | 1 | How many copies of the wave play, each a little out of tune. 1 is the plain wave. Between two whole numbers, one copy is part way in, so a slow move opens the sound smoothly. |
 | **Detune** (`detune`) | 0 to 100 cents | 14 cents | How far the outer copies are from the pitch, above and below. The others stand evenly between. |
+| **Stereo** (`stereo`) | 0 to 1 (shown as 0% to 100%) | 0% | Spreads the copies between left and right, in the order of their pitches. Every second voice goes the other way round, so the sound stays in the middle. At 0 the sound is mono. Above 0 the modules after it play both sides, and take about twice the work. |
 | **Drift** (`drift`) | 0 to 1 (shown as 0% to 100%) | 30% | How far each copy's pitch wanders on its own, so the copies never settle into one beat. Drift speed sets how fast. |
 | **Drift speed** (`drift_speed`) | 0.5 to 50 cents/s, logarithmic | 6 cents/s | How fast each copy wanders. Slow is a calm sway, and fast is a flutter. A copy with far to go takes longer, not faster. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks where the copies start and how they drift. The same seed plays the same way. A new one takes effect on the drift at once, and on where the copies start the next time the patch does. |
 
 ## Panel
 
-11 by 15 grid units.
+11 by 18 grid units.
 
 - Waveform face, with handles on **Width** (`width`)
 - Select: **Shape** (`shape`)
@@ -53,6 +54,7 @@ A sine, triangle, saw, or pulse wave at the pitch, clean on high notes too. Unis
 - Number: **Octave** (`octave`)
 - Copies face
 - Knob: **Detune** (`detune`)
+- Knob: **Stereo** (`stereo`)
 - Knob: **Drift** (`drift`)
 - Knob: **Drift speed** (`drift_speed`)
 

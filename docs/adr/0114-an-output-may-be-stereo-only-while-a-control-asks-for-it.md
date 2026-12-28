@@ -46,7 +46,6 @@ Option 5, with six rules.
 - **A module after it with random values of its own,** such as noise, gives each side its own values (stereo rule 15). So a patch where Stereo was opened and closed can differ a little from the same patch opened fresh. An export always starts from the patch file, so it is the same every time.
 - **The registry checks the name,** and that the module has no input that makes it run once for each side, as for any stereo output.
 - **Stereo on its own decides, not Unison.** With Unison at 1 and Stereo up, the output is stereo with two equal sides, and costs as much. *Why:* a second condition would add a second moment to compile.
-
 - **A module that tells a mono cable from a stereo one** must ask which kind of stereo it is, when its level depends on it. A test runs every module on both and fails on any difference.
 
 The proofs of these rules are the acceptance criteria of the specification. They ran on a stand-in source before the Oscillator had the knob. The first run found the jump in level that rule 5 now prevents.
