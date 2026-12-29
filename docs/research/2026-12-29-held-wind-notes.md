@@ -12,6 +12,42 @@ Above half travel, let a passing jet miss more of the edge. Keep the upper bound
 
 Try Standard, C6, velocity 1 and Wind noise 18%. At 50% movement the level still spans 2.33 dB. At 100% it spans 9.23 dB. Use seed 1 and start the three-second note at 0.1 s. Seeds 17, 47 and 343 give 6.8, 5.9 and 7.7 dB. The immediate A4 now gives 6.05 dB in the separate check. On Small, C6, try turning movement down. Keep the hiss the same while comparing the two vessels.
 
+### When pitch drift looks like a change in volume
+
+The first test above measures one frequency near the fundamental. It gets that frequency from half a second near the start and keeps it for the rest of the note. On the small vessel's high B, some of the recorded sound moves away from that frequency. The reading falls even while the sound holds its level.
+
+Check the result two ways. Use the same 30 ms Hann windows, 5 ms apart, from 0.25 to 2.85 s into the note. Find the strongest peak within 13% of that first frequency on each window. Use a 4096 point transform and fit a parabola to the peak bin and its neighbours in dB. Also take the root mean square level of the whole sound with the same window weights. Compare the 95th and fifth percentiles as before.
+
+| What the meter follows | First sketch, dB | Current sketch, dB | Takes, dB | Small B6 take alone, dB |
+|---|---:|---:|---:|---:|
+| One frequency | 0.13 | 2.33 | 2.43 | 4.28 |
+| Moving fundamental | 0.13 | 2.32 | 2.29 | 1.76 |
+| Whole sound | 0.13 | 2.38 | 2.28 | 1.75 |
+
+The first three columns are medians over seven notes. They tell the same story about the first sketch. On high B the two later tests change which way to turn the movement control.
+
+### Playing the same pitch with different amounts of air
+
+Use the whole sound for level and the earlier [energy between harmonics](2026-12-28-air-jets.md#what-changed-after-listening) for air. For each of the seven notes try Breath movement and Wind noise in steps of 1% at 48 kHz. Use the key in the table with A4 at 440 Hz, velocity 1 and seed 1. Start a three-second note at 0.1 s. At each movement setting mix the dry and fully noisy renders in different proportions. Wind noise changes only that mix. Keep the pair with the smallest sum of the two squared differences in dB. Then render that setting in the lab and measure again.
+
+| Vessel and note | Movement, % | Noise, % | Level span, take / lab, dB | Air, take / lab, dB |
+|---|---:|---:|---:|---:|
+| Standard A4 | 43 | 26 | 2.14 / 2.14 | −33.41 / −33.40 |
+| Standard D5 | 47 | 23 | 2.28 / 2.32 | −33.31 / −33.35 |
+| Standard A5 | 52 | 14 | 2.35 / 2.32 | −32.75 / −32.80 |
+| Standard C6 | 97 | 88 | 8.48 / 8.47 | −20.57 / −20.59 |
+| Small B flat 5 | 75 | 45 | 4.25 / 4.24 | −25.44 / −25.44 |
+| Small C6 | 15 | 13 | 0.90 / 0.84 | −38.49 / −38.45 |
+| Small B6 | 20 | 2 | 1.75 / 0.88 | −39.06 / −39.09 |
+
+Small B6 still moved too little. Turning up Breath movement spread more sound around the main tone. Keep the two settings and vary the pressure too. In a scene add `random = breath 2.1 0.05`. The level span reached 1.86 dB and the air measured −38.84 dB. Pitch moved over 15.2 cents, against 26.9 cents in the take.
+
+These settings describe individual performances. The lab has no table of settings per key. To check a different breath, repeat each note with seeds 17, 47 and 343. Keep the pressure variation on the last B. On these 21 repeats the mean absolute difference in level span fell from 1.55 dB at the usual settings to 0.50 dB. The difference in air fell from 4.98 to 0.25 dB. The largest remaining difference in span was 3.18 dB on Standard C6.
+
+Matching those two numbers leaves other differences. Count only the energy between harmonics above 2 kHz, still relative to the fundamental. The mean absolute gap on the repeats was 4.16 dB. On Small B flat the pitch moved much less than in the recording. The clock of the jet, room noise and the player's timing all affect the comparison.
+
+Try the two long Cs at 22.1 and 26.1 s in the [ocarina scene](../../crates/kudelma-lab/scenes/ocarina.scene). The jet has run longer before each attack so it makes different small movements. At 48 kHz the two average levels agree within 0.05 dB. The spans are 5.36 and 0.67 dB. In the runs at 44.1 and 96 kHz the first spans 5.27 and 7.33 dB and the second 0.71 and 0.89 dB.
+
 ## The same test for all the winds
 
 Use the isolated notes from the studies of [clarinets](2026-12-28-clarinets.md), [air jets](2026-12-28-air-jets.md), [other reeds](2026-12-28-cones-and-reeds.md) and [brass](2026-12-28-lips-and-bells.md). Those studies give the recording credits and terms. Pair each take with a lab note of the same length and sounding pitch. Keep the stated dynamics and playing technique. The 127 pairs include one retuned duduk note. The sample sizes differ greatly. They give points of comparison for the sketches, with little evidence about how much two players of the same instrument might differ.

@@ -62,6 +62,8 @@ More open area lets that air move faster. Partly closing a hole lowers the pitch
 
 Listen through the middle of a note too. A steady finger can leave a little movement in the volume as the stream of air catches more or less of the edge. That is different from the hiss of air escaping at the mouth. The [air jet study](../research/2026-12-28-air-jets.md) measures both.
 
+Try the [last two Cs on the ocarina](../../crates/kudelma-lab/scenes/ocarina.scene), at 22 and 26 seconds. Both have the same key strength and almost the same average level. On the first, the stream wanders and more air escapes. On the second the player holds it steady. Try lowering Wind noise on the first C. Can you still hear the changes in volume?
+
 ## A cone and a pair of reeds
 
 Imagine a cone so long and narrow that you can play it like a pipe. Its first standing wave fits half a wavelength between the point and the wide end. Cut off the point to put in the reed. The piece you cut away matters. The smaller its share of the whole length, the shorter the pressure pulse can be. A short pulse carries many high harmonics. The widest end and the open finger holes decide how much of each reaches the room.
