@@ -1,0 +1,28 @@
+# One held chord for the five players of brass-quintet.scene.
+# All start and release together, with no control changes.
+instrument = trumpet
+seconds = 11.2
+level = -6
+seed = 47
+note = 0.17 10.0 261.6256 0.68
+
+instrument = trumpet
+level = 2
+seed = 149
+mute = Cup
+note = 0.17 10.0 220.0 0.68
+
+instrument = horn
+level = -5.5
+seed = 179
+note = 0.17 10.0 174.6141 0.68
+
+instrument = trombone
+level = -2.0
+seed = 509
+note = 0.17 10.0 130.8128 0.68
+
+instrument = tuba
+level = 0
+seed = 619
+note = 0.17 10.0 87.3071 0.68

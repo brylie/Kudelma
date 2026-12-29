@@ -45,7 +45,7 @@ The numbers come from what the prototypes already reach, with room for what is m
 | Cost of 64 voices | Under 16% of real time | Single instruments 3% to 15.8%. 64 players in sections: 16.7% when 128 play, and about 18% when 512 play, which is over ([why](bowed-string.md#acceptance-criteria)). |
 | Memory of one voice | Under 64 KB | Up to 17 KB for a wind player, including the reflection from a brass bell. Other instruments 1 to 20 KB. |
 | Data one family adds to the program | Under 100 KB | None |
-| Pitch, over the instrument's normal range, at its normal settings | Within 5 cents | Struck, plucked, and bowed: 0 to 4 cents. Blown: within 4.3 cents. |
+| Pitch, over the instrument's normal range, at its normal settings | Within 5 cents | Struck, plucked, and bowed: 0 to 4 cents. The 18 winds stay within 4.3 cents on the soft and loud notes in the default report. With other seeds and longer holds the wind study measures up to 4.63 cents. |
 | Time a normal attack needs to speak | Under 100 ms from middle C up. Lower notes may take longer, as real ones do. | From middle C up, struck, plucked, and bowed: 0 to 25 ms, and each player of a section 65 ms. Blown: up to 95 ms. Lower bowed notes: up to 215 ms. |
 | Random controls for 20 s | No value that is not finite, and no sample at the lab's limit | Finite. The modal resonator reaches the limit. No wind instrument does. |
 | Sample rates | The same pitch and nearly the same sound at 44.1, 48, and 96 kHz | Struck, plucked, and shaken: within 4 cents, and 2.3 dB in each octave. Bowed: within 4.2 cents and 3.3 dB. Blown: within 4.2 cents and 1.4 dB. |

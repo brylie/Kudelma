@@ -313,6 +313,14 @@ A particular player might happen to hold one note very still. Repeat the 106 not
 
 These are repeated players on notes used during tuning. The counts tell us how well the revisions carry across seeds. Other notes and players may behave differently. Nine of the notes have too few strong harmonics to measure slope. The last row leaves them out. Among the brass, the median ratio of model to recording for movement of the centre went from 0.20 to 0.96. For the trumpet alone it went from 0.20 to 1.10. On the tuba, movement of the individual harmonics is still small beside the recording. On tenor saxophone this ratio for the movement of individual harmonics went from 0.16 to 0.86. Listen for both too much and too little change.
 
+### Does the movement last?
+
+Hold [one chord](../../crates/kudelma-lab/scenes/brass-hold.scene) for ten seconds. All five players press and release their keys together. They use the normal breath mode. No wheel, LFO or random control moves. Listen from the attack to the first intake of air on the tuba, near five seconds. The trombone follows around seven seconds, then the horn, then the trumpets.
+
+Measure each part alone to exclude beats between players. Read the quick changes in the centre of energy every 10 ms in two stretches of 1.25 s. Start 0.35 and 2.45 s after the press. On the open C4 the revision gives 7.55 and 7.61 Hz. The merged version gives 1.33 and 1.49 Hz. On the muted A3 the revision gives 7.41 and 3.43 Hz. The merged version gives 1.26 and 1.06 Hz. The [test](../../crates/kudelma-lab/src/sketch/tests/motion.rs) also checks the movement between harmonics during the second stretch on both trumpets.
+
+Repeat the longer hold on the same 106 notes with seeds 1 and 47. In the second stretch the median quick movement of the centre goes from 1.45 to 6.75 Hz. With the supply set to Endless, start the later reading at 6.25 s. The median then goes from 1.40 to 7.35 Hz. These are comparisons between sketches. Many recordings end before these readings.
+
 ## Sources
 
 - The [air jet study](2026-12-28-air-jets.md#sources) gives the papers by Fletcher, Douglas and Rindel, the recordings and their terms. The two spacings and the mix of the returning pressures are experiments here.

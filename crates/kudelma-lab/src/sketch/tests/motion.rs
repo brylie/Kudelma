@@ -2,7 +2,8 @@
 //! Listen beside the recordings. These checks catch a loss or reversal
 //! of movement. See docs/research/2026-12-29-moving-wind-harmonics.md.
 
-use super::{Player, RATE, Scene, find};
+use super::{Player, RATE, Scene, catalogue, find};
+use crate::instrument::Scale;
 use kudelma_analysis::tone::{self, Spectrum};
 
 /// Two independent readings from three strong harmonics. All levels
@@ -22,9 +23,31 @@ struct Movement {
 /// whether the same swell brightens or darkens a note.
 struct Frame<'a, const N: usize> {
     samples: &'a [f32],
-    bands: [f64; N],
-    level: f64,
+    band_power: [f64; N],
+    total_power: f64,
     centre: f64,
+}
+
+impl<const N: usize> Frame<'_, N> {
+    /// Level of the whole window in dB.
+    fn level_db(&self) -> f64 {
+        10.0 * self.total_power.log10()
+    }
+
+    /// The fraction of this window's power in each harmonic.
+    /// Use the raw powers when the levels between windows matter.
+    fn shares(&self) -> [f64; N] {
+        self.band_power.map(|p| p / self.total_power)
+    }
+}
+
+/// One reading every 20 ms at the test rate.
+const HOP: usize = 960;
+
+/// Use at least 40 ms and eight periods to resolve nearby partials.
+/// The reader rounds up to the next power of two.
+fn window(hz: f64) -> Spectrum {
+    Spectrum::new((f64::from(RATE) * (8.0 / hz).max(0.04)).ceil() as usize)
 }
 
 /// Sum power around each harmonic. A small pitch change moves its
@@ -32,7 +55,7 @@ struct Frame<'a, const N: usize> {
 /// this as a change of strength, especially at high frequencies.
 fn frames<const N: usize>(samples: &[f32], hz: f64, harmonics: [u32; N]) -> impl Iterator<Item = Frame<'_, N>> + '_ {
     let rate = f64::from(RATE);
-    let mut spectrum = Spectrum::new((rate * (8.0 / hz).max(0.04)).ceil() as usize);
+    let mut spectrum = window(hz);
     let size = spectrum.samples();
     let mut levels = vec![0.0; spectrum.bins()];
     let mut powers = vec![0.0; spectrum.bins()];
@@ -48,7 +71,7 @@ fn frames<const N: usize>(samples: &[f32], hz: f64, harmonics: [u32; N]) -> impl
         .take_while(|&f| f < 16_000.0)
         .map(|f| (f / hz).round())
         .collect::<Vec<_>>();
-    samples.windows(size).step_by(960).map(move |window| {
+    samples.windows(size).step_by(HOP).map(move |window| {
         spectrum.read(window, &mut levels);
         for (power, &db) in powers.iter_mut().zip(&levels) {
             *power = 10.0_f64.powf(f64::from(db) / 10.0);
@@ -57,10 +80,8 @@ fn frames<const N: usize>(samples: &[f32], hz: f64, harmonics: [u32; N]) -> impl
         let weight = powers.iter().zip(&groups).map(|(p, h)| p * h).sum::<f64>();
         Frame {
             samples: window,
-            bands: ranges
-                .each_ref()
-                .map(|bins| powers[bins.clone()].iter().sum::<f64>() / total),
-            level: 10.0 * total.log10(),
+            band_power: ranges.each_ref().map(|bins| powers[bins.clone()].iter().sum::<f64>()),
+            total_power: total,
             centre: weight / powers[..groups.len()].iter().sum::<f64>(),
         }
     })
@@ -94,11 +115,9 @@ fn movement(samples: &[f32], hz: f64, harmonics: [u32; 3]) -> Movement {
     let mut detail = Vec::new();
     let mut shares = [0.0; 3];
     let mut trace = Vec::new();
-    for Frame {
-        bands, level, centre, ..
-    } in frames(samples, hz, harmonics)
-    {
-        trace.push([level, centre]);
+    for frame in frames(samples, hz, harmonics) {
+        let bands = frame.shares();
+        trace.push([frame.level_db(), frame.centre]);
         for (sum, p) in shares.iter_mut().zip(bands) {
             *sum += p;
         }
@@ -172,7 +191,7 @@ fn the_reader_can_tell_which_way_a_note_moves() {
             })
             .collect::<Vec<_>>();
         let trace = frames(&signal, 220.0, [])
-            .map(|f| [f.level, f.centre])
+            .map(|f| [f.level_db(), f.centre])
             .collect::<Vec<_>>();
         direction(&trace)
     };
@@ -214,6 +233,46 @@ fn the_brass_move_between_harmonics_as_the_key_stays_down() {
     check_player("horn", 261.63, 0.68, [1, 2, 4], 1.3, 0.15);
     check_player("trombone", 196.0, 0.68, [2, 4, 8], 1.7, 0.20);
     check_player("tuba", 98.0, 0.68, [2, 4, 7], 2.7, 0.23);
+}
+
+/// The two trumpets keep moving long after the tongue releases.
+/// Isolate each part. Beats between players could otherwise make
+/// a perfectly still lip sound as if it were moving.
+#[test]
+fn the_two_trumpets_still_move_well_into_the_chord() {
+    let mut lead = Scene::parse(include_str!("../../../scenes/brass-hold.scene")).unwrap();
+    let parts = std::mem::take(&mut lead.others);
+    let cup = parts.into_iter().next().unwrap();
+    let trumpet = find("trumpet").unwrap();
+    let controls = catalogue()[trumpet].controls;
+    let mute = controls.iter().position(|c| c.id == "mute").unwrap();
+    let Scale::Choice(mutes) = controls[mute].scale else {
+        panic!("trumpet mute needs named positions")
+    };
+    for (part, bell, harmonics) in [(lead, "Open", [3, 5, 9]), (cup, "Cup", [2, 5, 9])] {
+        assert_eq!(part.instrument, trumpet);
+        assert_eq!(mutes[part.controls[mute] as usize], bell);
+        assert!(part.lfo.is_none() && part.random.is_none());
+        assert_eq!(part.notes.len(), 1);
+        let note = part.notes[0];
+        assert!(note.length >= 3.70);
+        let at = |s: f64| ((note.start + s) * f64::from(RATE)).round() as usize;
+        let sound = Player::of_scene(part, RATE).play(note.start + 3.70);
+        let late = movement(&sound[at(2.45)..at(3.70)], f64::from(note.hz), harmonics);
+        assert!(late.weakest > -35.0, "missing harmonic at {} Hz", note.hz);
+        assert!(
+            late.span > 0.75,
+            "late balance span {:.2} dB at {} Hz",
+            late.span,
+            note.hz
+        );
+        assert!(
+            late.local > 0.10,
+            "late local movement {:.2} dB at {} Hz",
+            late.local,
+            note.hz
+        );
+    }
 }
 
 /// On low C sharp a narrow pulse can sit against the limit in
@@ -284,7 +343,7 @@ fn the_high_trombone_swells_before_the_air_runs_low() {
             let mut db = 0.0;
             let mut centre = 0.0;
             for frame in frames(part, f64::from(hz), []) {
-                db += frame.level;
+                db += frame.level_db();
                 centre += frame.centre * f64::from(hz);
                 count += 1;
             }
@@ -337,6 +396,43 @@ fn the_flute_can_move_with_and_without_a_strong_edge() {
     check_player("flute", 440.0, 0.25, [1, 2, 3], 5.0, 0.66);
 }
 
+/// Add each band's power over equally spaced windows. The time
+/// step is the same for every band and cancels in energy ratios.
+fn band_energy<const N: usize>(samples: &[f32], hz: f64, harmonics: [u32; N]) -> [f64; N] {
+    let mut total = [0.0; N];
+    for frame in frames(samples, hz, harmonics) {
+        for (sum, band) in total.iter_mut().zip(frame.band_power) {
+            *sum += band;
+        }
+    }
+    total
+}
+
+/// Equal time on two harmonics, with twice the amplitude on the
+/// second one. Its energy must be four times the first one's.
+/// Adding the share of each window would give equal weights.
+#[test]
+fn the_energy_reading_keeps_the_weight_of_louder_windows() {
+    let hz = 375.0;
+    // Centre a complete window on the change. A partial hop at
+    // the end would give the second harmonic fewer readings.
+    let length = 100 * HOP + window(hz).samples();
+    let sound = (0..length)
+        .map(|i| {
+            let phase = std::f64::consts::TAU * hz * i as f64 / f64::from(RATE);
+            if i < length / 2 {
+                0.25 * phase.sin() as f32
+            } else {
+                0.5 * (2.0 * phase).sin() as f32
+            }
+        })
+        .collect::<Vec<_>>();
+    let [first, second] = band_energy(&sound, hz, [1, 2]);
+    let ratio = second / first;
+    println!("Measured power ratio for twice the amplitude {ratio:.4}");
+    assert!((ratio - 4.0).abs() < 0.05, "second to first energy ratio {ratio}");
+}
+
 /// On a strong low C the fourth and sixth both carry the note.
 /// A narrow edge also drove the twelfth almost as hard as the
 /// sixth. Compare their total energy across the hold.
@@ -344,13 +440,7 @@ fn the_flute_can_move_with_and_without_a_strong_edge() {
 fn the_low_flute_keeps_its_body_as_the_edge_spreads() {
     let scene = Scene::of_one_note(find("flute").unwrap(), 261.63, 1.8, 1.8);
     let sound = Player::of_scene(scene, RATE).play(1.8);
-    let mut total = [0.0; 3];
-    for frame in frames(&sound[19_200..], 261.63, [4, 6, 12]) {
-        for (sum, band) in total.iter_mut().zip(frame.bands) {
-            *sum += band;
-        }
-    }
-    let [fourth, sixth, twelfth] = total;
+    let [fourth, sixth, twelfth] = band_energy(&sound[19_200..], 261.63, [4, 6, 12]);
     let balance = 10.0 * (sixth / fourth).log10();
     let top = 10.0 * (twelfth / sixth).log10();
     assert!((-18.0..-7.0).contains(&balance), "sixth against fourth {balance:.1} dB");
@@ -394,7 +484,10 @@ fn the_brass_do_not_start_with_the_whole_spectrum_at_once() {
         scene.notes[0].velocity = velocity;
         let sound = Player::of_scene(scene, RATE).play(0.7);
         let ring = |start: usize| {
-            let [body, edge] = frames(&sound[start..], f64::from(hz), [2, upper]).next().unwrap().bands;
+            let [body, edge] = frames(&sound[start..], f64::from(hz), [2, upper])
+                .next()
+                .unwrap()
+                .shares();
             assert!(body > 0.001 && edge > 0.0001, "{id} missing body or edge");
             10.0 * (edge / body).log10()
         };
@@ -405,7 +498,7 @@ fn the_brass_do_not_start_with_the_whole_spectrum_at_once() {
     }
 }
 
-/// Average the power share in dB over the hold. A single
+/// Average the power shares before converting to dB. A single
 /// flutter cannot stand in for a change of register.
 fn harmonic_share(id: &str, hz: f32, velocity: f32, harmonic: u32) -> f64 {
     let mut scene = Scene::of_one_note(find(id).unwrap(), hz, 1.6, 1.6);
@@ -414,7 +507,7 @@ fn harmonic_share(id: &str, hz: f32, velocity: f32, harmonic: u32) -> f64 {
     let mut count = 0;
     let mut sum = 0.0;
     for frame in frames(&sound[19_200..], f64::from(hz), [harmonic]) {
-        sum += frame.bands[0];
+        sum += frame.shares()[0];
         count += 1;
     }
     10.0 * (sum / f64::from(count)).log10()
