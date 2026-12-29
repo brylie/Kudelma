@@ -7,6 +7,7 @@ use crate::scene::{CableView, ModuleView, PanelView, PortShape, PortView, Widget
 
 mod driven;
 mod range_below;
+mod select_rows;
 mod two_way;
 
 /// The open list of a select that was, and is, at `row`.
@@ -15,9 +16,7 @@ fn list_at(row: usize) -> SelectPopup {
         line: None,
         highlight: row,
         kept: row,
-        generation: 0,
-        scroll: 0,
-        wheel: 0.0,
+        ..SelectPopup::default()
     }
 }
 

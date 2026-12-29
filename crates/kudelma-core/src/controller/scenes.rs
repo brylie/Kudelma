@@ -3,7 +3,7 @@
 use super::*;
 use crate::compile::Schedule;
 use crate::live::LiveCells;
-use crate::scene::{NO_SCENE_CELL, SCENE_CELLS, SceneTable, later, scene_key};
+use crate::scene::{NO_SCENE_CELL, SCENE_CELLS, SceneTable, end_of, later, now_key, scene_key};
 use crate::{SceneControl, SceneList};
 
 /// # Scenes
@@ -19,7 +19,11 @@ impl Controller {
     /// (scene.md, Choosing the controls), and a value that its
     /// control cannot have. A module that this build does not have keeps the
     /// list it is given, for the file.
-    pub fn set_scenes(&mut self, module: ModuleId, list: SceneList) -> Result<(), KudelmaError> {
+    ///
+    /// While an end of the bar is "Now", a control with no value for it gets
+    /// the one that it has at present: it was just picked, and that must not
+    /// change the sound.
+    pub fn set_scenes(&mut self, module: ModuleId, mut list: SceneList) -> Result<(), KudelmaError> {
         let node = self.node(module)?;
         if node.descriptor.role.scene_param().is_none() && node.unknown.is_none() {
             return Err(KudelmaError::NotAScene(module));
@@ -29,12 +33,25 @@ impl Controller {
             self.check_scene_control(control.target, control.param)?;
             let node = self.node(control.target)?;
             if let Some(spec) = node.spec(control.param)
-                && control.values.iter().any(|value| spec.read_saved(value).is_err())
+                && (control.values.iter().chain(&control.now)).any(|value| spec.read_saved(value).is_err())
             {
                 return Err(KudelmaError::InvalidScenes(
                     "a Scene stores a value that its control cannot have",
                 ));
             }
+        }
+        let node = self.node(module)?;
+        let holds_now = (node.descriptor.role.scene_params())
+            .is_some_and(|own| [own.from, own.to].iter().any(|&end| end_of(node.params[end]).is_none()));
+        for control in list
+            .controls
+            .iter_mut()
+            .filter(|control| holds_now && control.now.is_none())
+        {
+            let target = self.node(control.target)?;
+            control.now = target
+                .spec(control.param)
+                .map(|spec| spec.saved(target.params[control.param]));
         }
         if self.graph.scenes.get(&module) != Some(&list) {
             self.graph.scenes.insert(module, list);
@@ -73,6 +90,43 @@ impl Controller {
             // Not in the engine yet, so nothing plays that could change.
             _ => Ok(()),
         }
+    }
+}
+
+impl Controller {
+    /// Moves the bar of a Scene to `place`, as a hand on it does: the controls
+    /// follow. To put the bar there and move no control, set the module's
+    /// Position parameter. With a cable in Position, or with one scene, the bar
+    /// stays, and [`Controller::sync_midi`] says so.
+    pub fn move_scene(&mut self, module: ModuleId, place: f32) -> Result<(), KudelmaError> {
+        let node = self.node(module)?;
+        let Some(params) = node.descriptor.role.scene_params() else {
+            return Err(KudelmaError::NotAScene(module));
+        };
+        let place = place.clamp(0.0, 1.0);
+        match node.slot {
+            Some(slot) if !self.slots.is_fresh(slot) => {
+                if !self.send_edit(module, slot, params.position, place, true) {
+                    return Err(KudelmaError::QueueFull);
+                }
+                let node = self.graph.nodes.get_mut(&module).expect("the module was found above");
+                node.params[params.position] = place;
+                Ok(())
+            }
+            // Nothing plays yet that could follow.
+            _ => self.set_param(module, params.position, place).map(|_| ()),
+        }
+    }
+
+    /// True while the last move of the bar of the Scene `module` is on its way
+    /// to the engine, so the controls do not follow it yet. Call
+    /// [`Controller::sync_midi`] first.
+    pub fn scene_move_waits(&self, module: ModuleId) -> bool {
+        let params = self
+            .graph
+            .node(module)
+            .and_then(|node| node.descriptor.role.scene_params());
+        params.is_some_and(|own| self.scenes.edits.contains_key(&scene_key(module, own.position)))
     }
 }
 
@@ -126,12 +180,13 @@ impl SceneSync {
 
     /// Gives each picked parameter of a new schedule its cell.
     pub(super) fn assign(&mut self, schedule: &mut Schedule) {
-        let own = |op: &crate::compile::SceneOp| scene_key(op.id, usize::from(op.param));
+        let own = |op: &crate::compile::SceneOp| op.params.map(|param| scene_key(op.id, usize::from(param)));
         let keys: Vec<u64> = schedule
             .scene_params
             .iter()
             .map(|param| param.key)
-            .chain(schedule.scenes.iter().map(own))
+            .chain(schedule.scenes.iter().flat_map(own))
+            .chain((schedule.scenes.iter()).flat_map(|op| op.targets.iter().map(|target| now_key(op.id, target.index))))
             .collect();
         let (released, _) = self.cells.assign(&keys);
         for param in &mut schedule.scene_params {
@@ -145,7 +200,15 @@ impl SceneSync {
             };
         }
         for op in &mut schedule.scenes {
-            op.cell = self.cells.cell(own(op)).unwrap_or(NO_SCENE_CELL);
+            op.cells = own(op).map(|key| self.cells.cell(key).unwrap_or(NO_SCENE_CELL));
+            for target in &mut op.targets {
+                let key = now_key(op.id, target.index);
+                target.held_cell = self.cells.cell(key).unwrap_or(NO_SCENE_CELL);
+            }
+            // They are written together, and the first one last.
+            op.held_synced = (op.targets.first())
+                .and_then(|target| self.seen.get(&now_key(op.id, target.index)))
+                .copied();
         }
         schedule.scene_release = released;
         self.seen.retain(|key, _| self.cells.cell(*key).is_some());
@@ -166,7 +229,8 @@ impl SceneSync {
         let own = graph
             .nodes
             .iter()
-            .filter_map(|(&id, node)| Some((id, node.descriptor.role.scene_param()?)));
+            .filter_map(|(&id, node)| Some((id, node.descriptor.role.scene_params()?)))
+            .flat_map(|(id, params)| params.all().map(|param| (id, param)));
         let params: BTreeSet<(ModuleId, usize)> = picked.chain(own).collect();
         for (module, param) in params {
             let key = scene_key(module, param);
@@ -208,7 +272,27 @@ impl SceneSync {
             }
             changed.push((module, param));
         }
+        self.sync_now(graph);
         changed
+    }
+
+    /// Copies the values of the ends that are "Now" into the lists of `graph`.
+    fn sync_now(&mut self, graph: &mut Graph) {
+        let nodes = &graph.nodes;
+        for (&scene, list) in &mut graph.scenes {
+            for (index, control) in list.controls.iter_mut().enumerate() {
+                let key = now_key(scene, index);
+                let Some(write) = self.cells.cell(key).and_then(|cell| self.table.read(cell, key)) else {
+                    continue;
+                };
+                if self.seen.insert(key, write.sequence) == Some(write.sequence) {
+                    continue;
+                }
+                if let Some(spec) = nodes.get(&control.target).and_then(|node| node.spec(control.param)) {
+                    control.now = Some(spec.saved(write.value));
+                }
+            }
+        }
     }
 
     /// Forgets an edit that the engine confirmed on a cell with no write.

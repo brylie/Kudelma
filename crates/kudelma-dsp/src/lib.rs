@@ -29,6 +29,7 @@ pub mod euclid;
 pub mod exact;
 pub mod fft;
 pub mod filter;
+pub mod glide;
 pub mod gradient_noise;
 pub mod hard_sync;
 pub mod interpolate;

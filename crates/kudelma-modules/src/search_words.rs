@@ -152,6 +152,7 @@ pub(crate) static WORDS: &[Row] = &[
     (&crate::phys::BROWNIAN, &[]),
     (&crate::phys::PENDULUM, &[]),
     (&crate::pitch::CHORD, &["triad", "harmony", "drop 2", "voicing", "seventh chord", "chord memory"]),
+    (&crate::pitch::GLIDE, &["portamento", "slide"]),
     (&crate::pitch::MATH, &["transpose", "transposition", "interval", "octave shift", "harmony", "harmoniser", "harmonizer"]),
     (&crate::pitch::QUANTISE, &["quantize", "quantizer", "in key", "scale correction"]),
     (&crate::pitch::SCALE, &["key", "mode", "major", "minor", "microtonal", "temperament", "scales"]),

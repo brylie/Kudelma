@@ -687,6 +687,9 @@ impl Module for ChordPlayer {
                 phase: io.input(Self::PHASE_IN)[i],
                 bars: transport.position_at(i) / transport.quarters_per_bar(),
                 jumped: i == 0 && transport.jumped(),
+                // The gate decides when chords sound: with no cable it falls
+                // at a stop, and with one it can be a held key.
+                playing: true,
                 clock: io.input(Self::CLOCK_IN)[i],
                 reset: io.input(Self::RESET_IN)[i],
                 select: if select.is_finite() {

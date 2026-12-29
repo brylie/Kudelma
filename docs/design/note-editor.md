@@ -42,7 +42,7 @@ The piano roll: where a player draws and changes the notes of a Note Cycle or a 
   - **With every note in,** as in a patch without a Scale and Tuning module, All and Scale show the same rows.
   - **Notes move by rows.** A drag and the arrows move each selected note by as many rows, so a chord stays in the scale: C, E, and G go to D, F, and A. No row comes or goes until the move ends, so the rest does not jump, and a note goes back to the pitch it had. The Note field goes by semitones, and reaches every pitch. **Open:** this rule is a proposal.
   - **A change of Rows** makes the rows as high as lets the phrase fit, and puts it in the middle where all of it does.
-- **Below the notes:** a bar for each velocity, or for each chance. Below, a two-way box, chooses which. A note is also filled up to its chance. The bars of notes that start together stand side by side, the lowest note first. They stand closer where the next note starts soon, so none passes its start. In a low dock the notes take the bars' room. A note that does not always play is an outline, filled from below up to its chance, and has no name on it. *Why:* the name would stand half on the fill and half beside it, and the key at the left has it.
+- **Below the notes:** a bar for each velocity, or for each chance. Below, a two-way box, chooses which. A note is also filled up to its chance. The bars of notes that start together stand side by side, the lowest note first. They stand closer where the next note starts soon, or the loop ends, so none passes its start or the end line. In a low dock the notes take the bars' room. A note that does not always play is an outline, filled from below up to its chance, and has no name on it. *Why:* the name would stand half on the fill and half beside it, and the key at the left has it.
 - **Number fields** for the selected notes: note, start, length, velocity, and chance. *Why:* every drag needs another way (WCAG 2.2, SC 2.5.7). They stand in a row under the bars, where the dock is high enough for it, and show the note that the keys are on. A change moves all the selected notes by the same amount, as a drag does. No note is drawn or moved past 10,000 quarter notes, by any way, and none is made longer than that. A start is a bar, a beat, and a sixteenth, "2.2.3", with hundredths of a sixteenth after that where there are some. A length is in beats, "1.5 beats", and under a beat a share of a whole note, "1/8". The box takes both, at any length. With several notes selected, "2 notes selected" stands after the last field. *Why:* the fields show one note and change them all.
 - **After the end of the loop,** notes stay, dim and silent, on the plain ground of the dock. Drag the end line, or its grip in the ruler, to change the length in whole bars. The drag is one undo step, and Escape puts the length back.
 
@@ -114,7 +114,7 @@ The focus goes from note to note, not from cell to cell, because a long loop has
 
 ## Acceptance criteria
 
-- [ ] Each row of the two gesture tables has a headless test, and each drag is one undo step.
+- [x] Each row of the two gesture tables has a headless test, and each drag is one undo step.
 - [x] Every value a drag can set can also be set with the keyboard and with a number field (test).
 - [x] With Rows on Scale, every note of the phrase has a row (test).
 - [x] A change of Snap or of the scale changes no stored note (test).
@@ -122,6 +122,7 @@ The focus goes from note to note, not from cell to cell, because a long loop has
 - [x] With reduced motion, the "now" line moves once a beat, as in the lanes (test).
 - [x] While the dock has the focus, none of its keys reaches the canvas: Delete never deletes the tile (test).
 - [ ] The list changes between a Note Cycle, a Phrase Sequencer, and Automation, and the focus stays in the dock (test). It is tested between the first two (`the_list_changes_between_the_two_kinds`).
+- [x] With 1,024 notes, the picture stays right while the phrase plays and the view scrolls, zooms and turns its pages (test). It keeps the frame rate ([measurements](../benchmarks/2026-12-28-note-editor-full-phrase.md)).
 - [ ] By hand: draw a phrase of 1,024 notes, and scroll and zoom while it plays.
 
 ## Out of scope

@@ -16,6 +16,7 @@ pub(super) fn archetype(draw: &TraceDraw) -> (kudelma_canvas::Archetype, u8) {
     let archetype = kudelma_canvas::Archetype::TimeTrace {
         lanes: draw.lanes() as u8,
         above: draw.has_above(),
+        alone: draw.is_lanes(),
         scaled: !draw.levels.is_empty(),
     };
     (archetype, u8::from(draw.gap.is_some()))
@@ -87,16 +88,16 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
     use std::hash::{Hash, Hasher};
     let mut parts = vec![format!("{}.", super::name(d, face, &node.params))];
     if let Some(draw) = face.time_trace() {
-        parts.extend(lines_words(d, draw.lines));
+        parts.extend(lines_words(d, draw.lines, &node.params));
     }
     let mut picture = TimeTracePicture::default();
     if let Some(draw) = face.time_trace().filter(kudelma_core::TraceDraw::names_rows) {
         let named = |look: TraceLook| draw.lines.iter().filter(move |line| line.look == look);
         picture.above = named(TraceLook::Above)
-            .map(|line| port_label(d, line.from).to_string())
+            .map(|line| port_label(d, line.from, &node.params).to_string())
             .next();
         picture.lanes = named(TraceLook::Lane)
-            .map(|line| port_label(d, line.from).to_string())
+            .map(|line| port_label(d, line.from, &node.params).to_string())
             .collect();
     }
     if let Some(draw) = face.time_trace()
@@ -121,10 +122,11 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
     }
 }
 
-/// The label of the port a line comes from.
-fn port_label(d: &ModuleDescriptor, from: TraceFrom) -> &'static str {
+/// The label of the port a line comes from, as the tile shows it: an input's
+/// can depend on a choice in `params`, as Memory's do on its mode.
+fn port_label(d: &ModuleDescriptor, from: TraceFrom, params: &[f32]) -> &'static str {
     let label = match from {
-        TraceFrom::Input(name) => d.inputs.iter().find(|p| p.name == name).map(|p| p.label),
+        TraceFrom::Input(name) => (d.inputs.iter().position(|p| p.name == name)).map(|i| d.input_label(i, params)),
         TraceFrom::Output(name) => d.outputs.iter().find(|p| p.name == name).map(|p| p.label),
     };
     label.unwrap_or(from.port())
@@ -162,8 +164,8 @@ fn number(value: f32) -> String {
 
 /// What the lines show, by their ports' labels: the plot's lines over the
 /// time the trace spans, then the lane's under them, each a sentence.
-pub(crate) fn lines_words(d: &ModuleDescriptor, lines: &[TraceLine]) -> Vec<String> {
-    let label = |from: TraceFrom| port_label(d, from);
+pub(crate) fn lines_words(d: &ModuleDescriptor, lines: &[TraceLine], params: &[f32]) -> Vec<String> {
+    let label = |from: TraceFrom| port_label(d, from, params);
     let join = |names: Vec<&str>| match names.as_slice() {
         [] => String::new(),
         [one] => (*one).to_string(),
@@ -183,7 +185,11 @@ pub(crate) fn lines_words(d: &ModuleDescriptor, lines: &[TraceLine]) -> Vec<Stri
     }
     if !lane.is_empty() {
         let names = join(lane.iter().map(|line| label(line.from)).collect());
-        words.push(format!("{names} under {plural}."));
+        words.push(if plot.is_empty() {
+            format!("{names} over the last {TRACE_SECONDS} seconds.")
+        } else {
+            format!("{names} under {plural}.")
+        });
     }
     words
 }
@@ -203,6 +209,7 @@ pub(crate) fn live_words(
     (lines, scale): (&[TraceLine], TraceScale),
     now: &[LineNow],
     adds: &[Option<f32>],
+    params: &[f32],
 ) -> Vec<String> {
     let port = |from: TraceFrom| match from {
         TraceFrom::Input(name) => d.inputs.iter().find(|p| p.name == name),
@@ -230,7 +237,7 @@ pub(crate) fn live_words(
             };
             lanes.push(format!(
                 "{} {state}, {rose} in the last {TRACE_SECONDS} seconds.",
-                port.label
+                port_label(d, line.from, params)
             ));
         } else if port.signal == SignalType::Audio {
             if let Some(peak) = now.peak {

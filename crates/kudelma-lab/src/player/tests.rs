@@ -285,3 +285,48 @@ fn the_random_source_steps() {
         "{low} {high}"
     );
 }
+
+/// A control can approach a nonzero target until its next change is
+/// too small for a float. It must still arrive, also on the way to zero.
+#[test]
+fn a_control_reaches_its_stop_after_a_glide() {
+    for rate in [44100.0, RATE, 96000.0] {
+        let mut player = Player::new(find("reed").unwrap(), rate);
+        let pressure = player.entry().controls.iter().position(|c| c.id == "breath").unwrap();
+        for stop in [100.0, 0.0, 54.0] {
+            let from = player.controls[pressure];
+            player.set(pressure, stop);
+            player.tick();
+            let part = (player.controls[pressure] - from) / (stop - from);
+            assert!(part > 0.0 && part < 0.01);
+            for _ in 0..(0.5 * rate) as usize {
+                player.tick();
+            }
+            assert_eq!(player.controls, player.targets);
+        }
+    }
+}
+
+/// Removing the modulation lets the held pressure return to the
+/// underlying knob value without jumping straight to it.
+#[test]
+fn an_unpatched_lfo_leaves_a_last_glide() {
+    let mut player = Player::new(find("reed").unwrap(), RATE);
+    let at = player.entry().controls.iter().position(|c| c.id == "breath").unwrap();
+    player.set_lfo(Some(Lfo {
+        control: at,
+        hz: 1.0,
+        depth: 0.2,
+    }));
+    for _ in 0..12000 {
+        player.tick();
+    }
+    player.set_lfo(None);
+    player.tick();
+    assert!(player.controls[at] > player.targets[at] + 1.0);
+    for _ in 0..12000 {
+        player.tick();
+    }
+    assert_eq!(player.controls, player.targets);
+    assert_eq!(player.gliding, 0);
+}

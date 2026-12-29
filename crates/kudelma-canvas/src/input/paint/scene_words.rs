@@ -4,7 +4,7 @@
 
 use super::{CanvasModel, one_line};
 use crate::controls::PanelValues;
-use crate::scene::{ModuleView, WidgetViewKind, fit_label, text_width};
+use crate::scene::{ModuleView, WidgetViewKind, fit_label};
 use crate::scene_list::{
     SceneListValue, ScenePart, SceneTrack, line_name, line_rooms, mark_letters, part_rect, scene_letter, well,
     word_room, words_rect,
@@ -96,8 +96,12 @@ impl CanvasModel<'_> {
                 SceneTrack::Travel { from, to } => {
                     let dot = value.live.get(line).filter(|_| value.still.coming.is_none());
                     for (mark, room, left) in mark_letters(track, *from, *to, dot.map(|live| live.at), style) {
+                        // The mark of "Now" has no letter.
+                        let Some(scene) = mark.scene else {
+                            continue;
+                        };
                         let align = if left { Align::Right } else { Align::Left };
-                        write(&scene_letter(mark.scene).to_string(), small, room, align, dim);
+                        write(&scene_letter(scene).to_string(), small, room, align, dim);
                     }
                 }
                 // The value that is there is bright, and the one that comes
@@ -178,12 +182,8 @@ impl CanvasModel<'_> {
                 ScenePart::Line(_) | ScenePart::Curve(_) | ScenePart::Add => {}
             }
         }
-        // The name is cut and the time never is, so the time takes its room
-        // first (scene.md, The tile).
         let room = words_rect(rect, style);
-        let end = value.end();
-        let left = room.width - text_width(&end, body);
-        let words = format!("{}{end}", fit_label(&value.name, left, body));
+        let words = value.words(room.width, body);
         write(&words, body, room, Align::Left, style.surfaces.text);
     }
 }

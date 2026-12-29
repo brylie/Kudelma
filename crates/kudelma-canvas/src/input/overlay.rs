@@ -106,8 +106,8 @@ impl CanvasModel<'_> {
     }
 
     /// The live fills of voice cells or part cells, or the marks of a copies
-    /// strip: what the frame budget
-    /// let them draw, or the newest.
+    /// strip or slide rows: what the frame budget let them draw, or the
+    /// newest.
     fn cell_marks(
         &self,
         state: &CanvasInput,
@@ -127,6 +127,11 @@ impl CanvasModel<'_> {
                 .copies(key)
                 .or_else(|| values.copies_live(key.0, key.1))
                 .map(|live| crate::face::copies::marks(layout, live, self.style)),
+            crate::face::FacePicture::Slides(picture) => state
+                .faces
+                .slides(key)
+                .or_else(|| values.slides_live(key.0, key.1))
+                .map(|live| crate::face::slides::marks(layout, picture, live, self.style)),
             crate::face::FacePicture::Parts(_) => state
                 .faces
                 .parts(key)
@@ -231,7 +236,8 @@ impl CanvasModel<'_> {
             (
                 crate::face::FacePicture::Voices(_)
                 | crate::face::FacePicture::Parts(_)
-                | crate::face::FacePicture::Copies,
+                | crate::face::FacePicture::Copies
+                | crate::face::FacePicture::Slides(_),
                 Some(values),
             ) => {
                 shapes.extend(self.cell_marks(state, (module, widget), layout, &value.picture, values));
@@ -317,6 +323,7 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Voices(_)
                 | crate::face::FacePicture::Parts(_)
                 | crate::face::FacePicture::Copies
+                | crate::face::FacePicture::Slides(_)
                 | crate::face::FacePicture::Taps(_)
                 | crate::face::FacePicture::Transfer(_)
                 | crate::face::FacePicture::Function(_)

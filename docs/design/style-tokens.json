@@ -10415,6 +10415,26 @@
             "kind": "size"
           }
         }
+      },
+      "strip_band": {
+        "$type": "dimension",
+        "$value": { "value": 22, "unit": "px" },
+        "$description": "The keyboard under the chain: the height of the row its range band stands in, and of its keys. Layout.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "strip_keys": {
+        "$type": "dimension",
+        "$value": { "value": 24, "unit": "px" },
+        "$description": "A chain face's notes, moves, and marks (module-faces.md, The chain form).",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
       }
     },
     "rows": {
@@ -11046,6 +11066,26 @@
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
+          }
+        }
+      },
+      "arrow": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "How far an arrow from cell to cell stands out from the column.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "past": {
+        "$type": "number",
+        "$value": 0.45,
+        "$description": "How strongly a stage past the end of its loop is lit: less than one in the loop, as it only copies the loop.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
           }
         }
       }
@@ -12057,6 +12097,101 @@
         }
       }
     },
+    "slides": {
+      "$description": "The slide rows (module-faces.md, The slide rows).",
+      "pad": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The room at the well's edges.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "row": {
+        "$type": "dimension",
+        "$value": { "value": 22, "unit": "px" },
+        "$description": "The most height of a row.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "named": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "The least height of a row that has its voice's number.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "names": {
+        "$type": "dimension",
+        "$value": { "value": 14, "unit": "px" },
+        "$description": "The width of the column of the numbers.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "dot": {
+        "$type": "dimension",
+        "$value": { "value": 9, "unit": "px" },
+        "$description": "The width of a dot.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "edge": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The width of the well's edge round a dot.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "bar": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The height of the bar from a dot to its note.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "goal": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The width of the line of the new notes.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "arrival": {
+        "$type": "dimension",
+        "$value": { "value": 7, "unit": "px" },
+        "$description": "The width of the dot where a line of the example arrives.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      }
+    },
     "keys": {
       "$description": "A key column's keys (module-faces.md, The lamp column, Keys).",
       "natural": {
@@ -12245,7 +12380,7 @@
       "names": {
         "$type": "dimension",
         "$value": { "value": 48, "unit": "px" },
-        "$description": "The column left of a plot whose rows are named.",
+        "$description": "The column left of a plot whose rows are named, and left of the lanes of a face whose lines are all gates.",
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
@@ -13220,7 +13355,7 @@
         },
         "1": {
           "$type": "dimension",
-          "$value": { "value": 85.25, "unit": "px" },
+          "$value": { "value": 151.25, "unit": "px" },
           "$description": "A chain face with its row of readouts: width and height.",
           "$extensions": {
             "org.kudelma": {
@@ -13533,6 +13668,29 @@
           "$type": "dimension",
           "$value": { "value": 38, "unit": "px" },
           "$description": "The copies strip: width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "slides": {
+        "$description": "The slide rows: width and height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 200, "unit": "px" },
+          "$description": "The slide rows: width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 98, "unit": "px" },
+          "$description": "The slide rows: width and height.",
           "$extensions": {
             "org.kudelma": {
               "kind": "size"

@@ -56,7 +56,7 @@ pub static NOTE_CYCLE: ModuleDescriptor = ModuleDescriptor {
             name: "phase",
             label: "Phase",
             signal: SignalType::Phase,
-            description: "One turn plays the whole phrase, forward or backward, also while the transport is stopped.",
+            description: "One turn plays the whole phrase, forward or backward. Nothing plays while the transport is stopped.",
             default: PortDefault::OwnPhase,
             range: PortRange::Signal,
             channels: Channels::Downmix,

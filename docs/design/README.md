@@ -100,6 +100,7 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | [Frame meter](frame-meter.md) | None (extends the [M1 canvas benchmarks](../benchmarks/p1-canvas.md)) | Implemented, developer tooling, with the `lights` cause (M2, [#730](https://github.com/brylie/LoomDSP/issues/730)) |
 | [Free places](free-places.md) | None (builds on [ADR-0010](../adr/0010-own-patch-canvas.md)) | Agreed and Implemented |
 | [Generators](generators.md) | None (builds on [ADR-0081](../adr/0081-a-module-does-its-job-once.md)) | Growing Pattern, Melody Chain (a prototype that learns), Scale melody, and Changing melody Implemented, M3; Fugue waits for the Note cycle, M4 |
+| [Glide](glide.md) | None (builds on [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md) and [ADR-0043](../adr/0043-unpatched-means-normalled.md)) | Agreed, M3 |
 | [Instrument lab](instrument-lab.md) | None | Implemented, developer tooling |
 | [Join](join.md) | None (builds on [ADR-0013](../adr/0013-modules-carry-their-own-panel.md)) | Agreed and Implemented |
 | [Living systems](living-systems.md) | None (builds on [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md), [ADR-0037](../adr/0037-finite-inputs-hold-at-the-largest-finite-value.md), and [ADR-0043](../adr/0043-unpatched-means-normalled.md)) | Agreed, M3 |
@@ -143,7 +144,7 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | [Shaker](shaker.md) | None (builds on [Physical instruments](physical-instruments.md)) | Implemented |
 | [Shapers and Drive](shapers.md) | None (builds on [ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md), [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md), and [ADR-0043](../adr/0043-unpatched-means-normalled.md)) | Agreed, M3 |
 | [Sound source built-ins](sound-source-built-ins.md) | None (built-ins are sub-patches, [built-in abstractions](sub-patches.md#built-in-abstractions-agreed-2026-11-14)) | Implemented, M3 |
-| [Stereo cables](stereo.md) | [ADR-0020](../adr/0020-inferred-channel-count.md), [ADR-0022](../adr/0022-copies-take-state-from-the-running-instance.md), [ADR-0070](../adr/0070-a-module-can-widen-by-its-audio.md) | Agreed, M1 |
+| [Stereo cables](stereo.md) | [ADR-0020](../adr/0020-inferred-channel-count.md), [ADR-0022](../adr/0022-copies-take-state-from-the-running-instance.md), [ADR-0070](../adr/0070-a-module-can-widen-by-its-audio.md), [ADR-0114](../adr/0114-an-output-may-be-stereo-only-while-a-control-asks-for-it.md) | Agreed, M1 |
 | [Stutter](buffer-repeat.md) | None (builds on [ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md) and [ADR-0022](../adr/0022-copies-take-state-from-the-running-instance.md)) | Implemented, M3 |
 | [Sub-patches](sub-patches.md) | [ADR-0031](../adr/0031-sub-patches-stored-as-definitions-and-flattened.md), [ADR-0039](../adr/0039-editor-keeps-the-hierarchy-as-an-overlay.md), [ADR-0017](../adr/0017-primitives-traits-and-abstractions.md) | Agreed, M2; the file, flattening, the editor, exposing, the library, and linking Implemented; roles, slots, and modes Implemented; empty-slot swaps inside a stack Implemented ([#768](https://github.com/brylie/LoomDSP/issues/768)) |
 | [Subharmonic](subharmonic.md) | None | Agreed, M3 |

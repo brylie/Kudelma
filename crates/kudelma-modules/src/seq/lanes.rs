@@ -698,6 +698,7 @@ impl Module for Lanes {
                 phase: io.input(Self::PHASE_IN)[i],
                 bars: transport.position_at(i) / transport.quarters_per_bar(),
                 jumped: i == 0 && transport.jumped(),
+                playing: transport.playing(),
                 clock: io.input(Self::CLOCK_IN)[i],
                 reset: io.input(Self::RESET_IN)[i],
                 select: if select.is_finite() { select } else { 0.0 },
@@ -720,6 +721,9 @@ impl Module for Lanes {
                 let rate = rates[n].map_or(i, self.rates[n], Rate::from_value);
                 lane_steps[n] = steps;
                 lane_rates[n] = rate;
+                // A stop ends the step that plays. Its value stays, for the
+                // note that rings out.
+                lane.plays &= frame.playing;
                 if let Some(step) = lane.entry.frame_at(&frame, steps, division, rate) {
                     let cell: Step = pattern.step(n, step as usize);
                     // Every step entered draws, so one step's chance never

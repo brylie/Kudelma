@@ -69,6 +69,30 @@ fn pitch_math() {
         .check(reference!("pitch_math"));
 }
 
+/// Reference render for `core.pitch.glide`: four notes, the third of which
+/// comes during a slide, with a vibrato that passes through.
+#[test]
+fn pitch_glide() {
+    let harness = Harness::new(&pitch::GLIDE)
+        .frames(4_800)
+        .param(param!(pitch::GLIDE, "time"), 0.02)
+        .input(
+            input!(pitch::GLIDE, "pitch"),
+            Signal::from_fn(|frame| {
+                let note = match frame {
+                    0..600 => 0.0,
+                    600..2_000 => 7.0,
+                    2_000..2_500 => -5.0,
+                    _ => 12.0,
+                };
+                (note + 0.3 * (std::f32::consts::TAU * frame as f32 / 800.0).sin()) / 120.0
+            }),
+        );
+    harness.check(reference!("pitch_glide"));
+    // A live edit in the middle of a slide goes on with the same sound.
+    assert!(harness.check_copy_state(1_000));
+}
+
 /// Reference render for `core.pitch.quantise` in On trigger mode: the same
 /// wave, sampled and held every 300 frames.
 #[test]

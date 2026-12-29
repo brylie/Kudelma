@@ -72,7 +72,7 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0017](0017-primitives-traits-and-abstractions.md) | A module library of primitives, traits, and open abstractions | Accepted |
 | [0018](0018-clean-room-module-development.md) | Clean-room module development | Accepted |
 | [0019](0019-output-safety-stage.md) | A safety stage on the final output | Accepted |
-| [0020](0020-inferred-channel-count.md) | Channel count inferred per cable, with per-channel copies | Accepted |
+| [0020](0020-inferred-channel-count.md) | Channel count inferred per cable, with per-channel copies (the two kinds of output superseded in part by ADR-0114) | Accepted |
 | [0021](0021-plain-data-view-models-and-keyed-identity.md) | Plain-data view models and keyed widget identity | Accepted |
 | [0022](0022-copies-take-state-from-the-running-instance.md) | A new channel copy takes its state from the running instance | Accepted |
 | [0023](0023-patch-licences-spdx-and-creative-commons.md) | Patch licences as SPDX expressions, chosen through Creative Commons questions | Accepted |
@@ -163,6 +163,7 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0111](0111-a-note-cycle-plays-one-phrase.md) | A Note Cycle plays one phrase, and a Phrase Sequencer plays several | Accepted |
 | [0112](0112-a-patch-counts-its-upgrades.md) | A patch counts the upgrades it has had | Accepted |
 | [0113](0113-a-module-may-set-the-controls-of-other-modules.md) | A module may set the controls of other modules | Accepted |
+| [0114](0114-an-output-may-be-stereo-only-while-a-control-asks-for-it.md) | An output may be stereo only while a control asks for it | Accepted |
 | [0115](0115-a-number-may-hide-a-control.md) | A number may hide a control that it leaves with no effect | Accepted |
 | [0116](0116-a-lane-may-belong-to-a-control.md) | A lane may belong to a control | Accepted |
 | [0117](0117-a-module-shows-its-own-icon-wherever-it-stands-by-itself.md) | A module shows its own icon wherever it stands by itself | Accepted |

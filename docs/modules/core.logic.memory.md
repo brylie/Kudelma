@@ -32,8 +32,9 @@ Remembers a gate, in set and reset, toggle, or data mode, where it takes Data on
 
 ## Panel
 
-6 by 3 grid units.
+12 by 8 grid units.
 
+- Time trace face
 - Select: **Mode** (`mode`)
 - Light: **State** (`state`): Lit while the remembered gate is high.
 
@@ -41,7 +42,7 @@ Remembers a gate, in set and reset, toggle, or data mode, where it takes Data on
 
 ## When to use it
 
-Use Memory to remember a gate until something changes it.
+Use Memory to remember a gate until something changes it. The picture shows the last 2 seconds of both inputs over Out, so you see which one turned Out on or off.
 
 The labels of the two inputs follow the Mode you set:
 

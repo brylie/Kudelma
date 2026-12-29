@@ -104,7 +104,7 @@ pub(super) fn additive(c: &mut Criterion) {
 
 /// Eight notes of one Oscillator, each with `copies` copies of `shape`, to the
 /// audio output.
-fn unison_alone(shape: f32, copies: f32) -> EngineParts {
+fn unison_alone(shape: f32, copies: f32) -> (EngineParts, ModuleId) {
     let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::default());
     let c = &mut parts.controller;
     let note = c.add_module(&midi::NOTE_IN).unwrap();
@@ -118,11 +118,31 @@ fn unison_alone(shape: f32, copies: f32) -> EngineParts {
     let (from, to) = (output!(osc::OSCILLATOR, "out"), input!(io::AUDIO_OUT, "in"));
     c.connect_ports(oscillator, from, out, to).unwrap();
     c.commit().unwrap();
+    (parts, oscillator)
+}
+
+/// Eight notes of 7 copies on Saw, with the output mono, opened by a MIDI
+/// mapping with Stereo at 0, or with Stereo at 1.
+fn unison_stereo(opened: bool, stereo: f32) -> EngineParts {
+    let (mut parts, oscillator) = unison_alone(2.0, 7.0);
+    let c = &mut parts.controller;
+    let knob = param!(osc::OSCILLATOR, "stereo");
+    if opened {
+        let control = MidiControl {
+            channel: 0,
+            controller: 20,
+        };
+        c.map_midi(control, oscillator, knob.index()).unwrap();
+    }
+    c.set(oscillator, knob, stereo).unwrap();
+    c.commit().unwrap();
+    assert_eq!(c.last_report().stereo_outputs.is_empty(), !opened);
     parts
 }
 
 /// Benchmarks eight notes of the Oscillator with 1 copy, with 3.4, and with
-/// 8, on Sine and on Saw: what Unison costs (oscillators.md, Unison).
+/// 8, on Sine and on Saw, and with 7 copies in stereo: what Unison and Stereo
+/// cost (oscillators.md, Unison).
 pub(super) fn unison(c: &mut Criterion) {
     let mut left = vec![0.0f32; BLOCK];
     let mut right = vec![0.0f32; BLOCK];
@@ -130,7 +150,7 @@ pub(super) fn unison(c: &mut Criterion) {
     group.throughput(Throughput::Elements(BLOCK as u64));
     for (name, shape) in [("sine", 0.0), ("saw", 2.0)] {
         for copies in [1.0, 3.4, 8.0] {
-            let mut parts = unison_alone(shape, copies);
+            let (mut parts, _) = unison_alone(shape, copies);
             group.bench_function(BenchmarkId::new(name, copies), |b| {
                 b.iter(|| {
                     parts.engine.process(&mut left, &mut right);
@@ -138,6 +158,15 @@ pub(super) fn unison(c: &mut Criterion) {
                 })
             });
         }
+    }
+    for (name, opened, stereo) in [("mono", false, 0.0), ("opened", true, 0.0), ("stereo", true, 1.0)] {
+        let mut parts = unison_stereo(opened, stereo);
+        group.bench_function(BenchmarkId::new(name, 7), |b| {
+            b.iter(|| {
+                parts.engine.process(&mut left, &mut right);
+                black_box(&left);
+            })
+        });
     }
     group.finish();
 }

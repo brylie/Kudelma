@@ -39,10 +39,26 @@ pub struct TimeTracePicture {
 /// and its names all stand in.
 fn rows(area: Rect, archetype: super::Archetype, style: &Style) -> Rows {
     let (lanes, above) = match archetype {
+        super::Archetype::TimeTrace { lanes, alone: true, .. } => return shared(area, usize::from(lanes), style),
         super::Archetype::TimeTrace { lanes, above, .. } => (usize::from(lanes), above),
         _ => (0, false),
     };
     split(area, lanes, above, style)
+}
+
+/// The rows of a trace whose lines are all gates: its `count` lanes share the
+/// height of `area` evenly, and there is no plot (module-faces.md, Gates
+/// alone).
+fn shared(area: Rect, count: usize, style: &Style) -> Rows {
+    let (share, height) = (area.height / count.max(1) as f32, style.faces.trace.lane);
+    let top = |i: usize| area.y + (i as f32 + 0.5) * share - height * 0.5;
+    Rows {
+        above: None,
+        plot: area,
+        lanes: (0..count)
+            .map(|i| Rect::new(Point::new(area.x, top(i)), Size::new(area.width, height)))
+            .collect(),
+    }
 }
 
 /// The plot of a trace of `archetype` in `area`: over its lanes and under
@@ -51,7 +67,8 @@ pub(crate) fn plot(area: Rect, archetype: super::Archetype) -> Rect {
     rows(area, archetype, &DARK).plot
 }
 
-/// The width of the column left of a trace of `archetype` that has a scale:
+/// The width of the column left of a trace of `archetype` that names its
+/// scale or its lanes:
 /// wider where it holds the names of rows too.
 pub(crate) fn column(archetype: super::Archetype) -> f32 {
     match archetype {
@@ -188,6 +205,24 @@ pub fn split(area: Rect, lanes: usize, above: bool, style: &Style) -> Rows {
     }
 }
 
+/// How far up a line of look `look` is drawn: fills and the zero line first,
+/// then inputs and edges, so the output reads over them, and a threshold
+/// last, so its dashes show over an output's band, as Multiply's B over the
+/// product.
+fn layer(look: PathLook) -> u8 {
+    match look {
+        PathLook::Span | PathLook::Middle => 0,
+        PathLook::Zone | PathLook::Sound(_) => 1,
+        PathLook::Zero => 2,
+        PathLook::Lane(_) => 3,
+        PathLook::Faint(_) | PathLook::Above(_) => 4,
+        PathLook::Edge => 5,
+        PathLook::Bright(_) => 6,
+        PathLook::Threshold | PathLook::SetLevel => 7,
+        PathLook::Now => 8,
+    }
+}
+
 /// The pieces of `trace` in `area`: its lines, edges and thresholds as
 /// segments, and its lane, zones and spans as fills. What it draws at the
 /// Reduced step is the app's choice: the app sends only the output there
@@ -202,7 +237,14 @@ pub fn geometry(
     fills: &mut Vec<Shape>,
 ) {
     let Rows { above, plot, lanes } = rows(area, archetype, style);
-    let mut lanes = lanes.into_iter();
+    // Of gates alone the outputs still come at the Reduced step. They are the
+    // last lanes, so each keeps its own place.
+    let gates = trace.paths.iter().filter(|path| matches!(path.look, PathLook::Lane(_)));
+    let missing = match archetype {
+        super::Archetype::TimeTrace { alone: true, .. } => lanes.len().saturating_sub(gates.count()),
+        _ => 0,
+    };
+    let mut lanes = lanes.into_iter().skip(missing);
     let within = |row: Rect| {
         move |[x, y]: [f32; 2]| {
             Point::new(
@@ -215,23 +257,8 @@ pub fn geometry(
     let t = &style.faces.trace;
     let min_px = style.canvas.trace.min_px;
     let tint = style.roles.modulation_text;
-    // Fills and the zero line first, then inputs and edges, so the output
-    // reads over them, and a threshold last, so its dashes show over an
-    // output's band, as Multiply's B over the product.
-    let order = |look: &PathLook| match look {
-        PathLook::Span | PathLook::Middle => 0,
-        PathLook::Zone => 1,
-        PathLook::Zero => 2,
-        PathLook::Sound(_) => 1,
-        PathLook::Lane(_) => 3,
-        PathLook::Faint(_) | PathLook::Above(_) => 4,
-        PathLook::Edge => 5,
-        PathLook::Bright(_) => 6,
-        PathLook::Threshold | PathLook::SetLevel => 7,
-        PathLook::Now => 8,
-    };
     let mut paths: Vec<_> = trace.paths.iter().collect();
-    paths.sort_by_key(|path| order(&path.look));
+    paths.sort_by_key(|path| layer(path.look));
     for path in paths {
         match path.look {
             PathLook::Lane(signal) => {

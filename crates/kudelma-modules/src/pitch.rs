@@ -7,11 +7,13 @@ use kudelma_core::scale::{Scale, Tuning};
 use kudelma_core::{DataDefault, DataKind, DataSlotSpec, LaneKind, ParamOptions, ParamSpec, PatternSpec, PortIo};
 
 mod chord;
+mod glide;
 mod math;
 pub mod picture;
 mod quantise;
 mod scale;
 pub use chord::CHORD;
+pub use glide::GLIDE;
 pub use math::MATH;
 pub use quantise::QUANTISE;
 pub use scale::{IMPORTED, SCALE};
@@ -109,4 +111,5 @@ pub(crate) static MODULES: &[&kudelma_core::ModuleDescriptor] = &[
     &QUANTISE,
     &MATH,
     &CHORD,
+    &GLIDE,
 ];

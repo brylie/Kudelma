@@ -33,20 +33,21 @@ pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DIS
 pub use face::{
     BarDraw, BlendDraw, BodyShape, BodyTone, BodyTones, BodyWords, CHAIN_NOTES, ChainState, ChoicePlace,
     ChordKeysState, CircleDraw, Contour, ContourAxis, ContourDraw, ContourPart, ContourStage, CopiesNow, CopyNow,
-    DecayDraw, DecayPicture, DrawnCycle, FACE_ROWS, FaceDraw, FaceKind, FaceSpec, FanDraw, FieldDraw, Followed,
-    ForkDraw, FunctionDraw, FunctionShape, Handle, HandleStand, ImageView, LampCells, LampLit, LampWords, LampsDraw,
-    LaneAsk, LaneBox, LaneDraw, LaneGate, LaneLine, LaneRows, LaneScene, LaneState, LevelCurveDraw, LevelForm,
-    LineForm, LineValue, MAX_PARTS, MAX_STORED, MAX_TONES, MAX_TRACE_LINES, MOST_COPIES_SHOWN, Magnitude, MarkLook,
-    MotionForm, NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput,
-    PartCells, PartOf, PartsDraw, PhraseDraw, PhraseNext, PhraseOrder, PhrasePress, PhraseSlot, PhraseState,
-    PhraseWait, PitchJoin, PitchLine, PitchLineDraw, PitchLineInput, ROW_STEPS, RUNNERS, ResponseAxis, ResponseContext,
-    ResponseLevels, ResponseMotion, ResponsePeaks, ResponseRing, ResponseShape, ResponseTurns, RingForm, RowsDraw,
-    RowsState, Ruler, RulerUnit, SLICE_AFTER, SLICE_BEFORE, SLICE_COLUMNS, SLICE_SCALES, STATE_PATH_POINTS,
-    STATE_PATH_STEP, SignalForm, SliceDraw, SliceMode, SliceState, Slope, SlopesDraw, SplitDots, SplitDraw, SplitsDraw,
-    StandAt, StateArms, StateDraw, StateHandle, StateImage, StateLive, StateLook, StateNow, StatePath, StatePlace,
-    StateRule, StateRun, StateShape, StateTime, StateView, Stem, StemKind, StemTones, StemsDraw, StemsState, StepDraw,
-    StepPattern, StoredValues, StruckBar, SweepDraw, TRACE_SECONDS, TapsPicture, TapsStems, TapsSweep, TapsTime, Tempo,
-    Tone, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks, TraceRange, TraceScale, TransferDraw,
+    DecayDraw, DecayPicture, DrawnCycle, EXAMPLE_SLIDES, FACE_ROWS, FaceDraw, FaceKind, FaceSpec, FanDraw, FieldDraw,
+    Followed, ForkDraw, FunctionDraw, FunctionShape, Handle, HandleStand, ImageView, LampCells, LampLit, LampWords,
+    LampsArrow, LampsDraw, LaneAsk, LaneBox, LaneDraw, LaneGate, LaneLine, LaneRows, LaneScene, LaneState,
+    LevelCurveDraw, LevelForm, LineForm, LineValue, MAX_PARTS, MAX_STORED, MAX_TONES, MAX_TRACE_LINES,
+    MOST_COPIES_SHOWN, Magnitude, MarkLook, MotionForm, NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRangeDraw,
+    NoteRoute, NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput, PartCells, PartOf, PartsDraw, PhraseDraw,
+    PhraseNext, PhraseOrder, PhrasePress, PhraseSlot, PhraseState, PhraseWait, PitchJoin, PitchLine, PitchLineDraw,
+    PitchLineInput, ROW_STEPS, RUNNERS, ResponseAxis, ResponseContext, ResponseLevels, ResponseMotion, ResponsePeaks,
+    ResponseRing, ResponseShape, ResponseTurns, RingForm, RowsDraw, RowsState, Ruler, RulerUnit, SLICE_AFTER,
+    SLICE_BEFORE, SLICE_COLUMNS, SLICE_SCALES, STATE_PATH_POINTS, STATE_PATH_STEP, SignalForm, SliceDraw, SliceMode,
+    SliceState, SlideExample, SlidesDraw, Slope, SlopesDraw, SplitDots, SplitDraw, SplitsDraw, StandAt, StateArms,
+    StateDraw, StateHandle, StateImage, StateLive, StateLook, StateNow, StatePath, StatePlace, StateRule, StateRun,
+    StateShape, StateTime, StateView, Stem, StemKind, StemTones, StemsDraw, StemsState, StepDraw, StepPattern,
+    StoredValues, StruckBar, SweepDraw, TRACE_SECONDS, TapsPicture, TapsStems, TapsSweep, TapsTime, Tempo, Tone,
+    TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks, TraceRange, TraceScale, TransferDraw,
     TransferForm, UnderBar, ValueBarsDraw, VoiceCell, VoiceCells, VoiceFan, VoicesDraw, WaveCapture, WaveCycle,
     WaveStack, WaveformDraw, lane_window, no_marks, slice_scale,
 };
@@ -115,8 +116,8 @@ pub enum ModuleRole {
     Scene {
         /// Creates the module.
         create: ModuleFactory,
-        /// The parameter that holds the scene that is there.
-        param: usize,
+        /// The parameters that it moves by itself.
+        params: crate::SceneParams,
     },
     /// A one-sample delay, handled by the engine itself. It can break
     /// feedback loops without adding extra delay (ADR-0002).
@@ -177,7 +178,15 @@ impl ModuleRole {
     /// The parameter that holds the scene that is there, for a Scene.
     pub const fn scene_param(self) -> Option<usize> {
         match self {
-            Self::Scene { param, .. } => Some(param),
+            Self::Scene { params, .. } => Some(params.scene),
+            _ => None,
+        }
+    }
+
+    /// The parameters that a Scene moves by itself.
+    pub const fn scene_params(self) -> Option<crate::SceneParams> {
+        match self {
+            Self::Scene { params, .. } => Some(params),
             _ => None,
         }
     }

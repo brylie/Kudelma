@@ -353,7 +353,8 @@ impl<'l, 'a> Builder<'l, 'a> {
         let fade_end = self.schedule.cable_fades.len() as u32;
         let out_start = self.schedule.output_ptrs.len() as u32;
         self.add_outputs(v, channel);
-        // Only a module that runs as one has downmixes (rules 11 and 17).
+        // A module's copies share its downmixes (rules 11, 17, and 32). The
+        // first copy runs first, so it fills them.
         let downmix_start = self.schedule.downmixes.len() as u32;
         if ch == 0 {
             for spec in &self.inputs.downmixes[v] {
@@ -464,19 +465,15 @@ impl<'l, 'a> Builder<'l, 'a> {
                 .get(port)
                 .is_some_and(|spec| spec.channels == Channels::Stereo);
             let right = ch / 2 * 2 + 1;
-            if stereo_input
-                && layout
-                    .graph
-                    .cables
-                    .get(&input)
-                    .is_some_and(|&from| layout.is_stereo(from))
-            {
+            let from = layout.graph.cables.get(&input).copied();
+            if stereo_input && let Some(from) = from.filter(|&from| layout.is_stereo(from)) {
                 let (ptr, _) = self.read_input(input, right, true);
                 self.schedule.right_ptrs.push(RightPtr {
                     port: port as u16,
                     output: false,
                     ptr: ptr as *mut f32,
                     stereo: true,
+                    opened: layout.is_opened(from),
                 });
             } else if stereo_input && self.right_still_fades(input, right) {
                 // The right side read a stereo cable before: it fades to
@@ -489,6 +486,7 @@ impl<'l, 'a> Builder<'l, 'a> {
                     output: false,
                     ptr: ptr as *mut f32,
                     stereo: false,
+                    opened: false,
                 });
             }
         }
@@ -543,7 +541,7 @@ impl<'l, 'a> Builder<'l, 'a> {
                 .descriptor
                 .outputs
                 .get(port)
-                .is_some_and(|spec| spec.channels == Channels::Stereo)
+                .is_some_and(|spec| spec.channels.is_stereo() && layout.is_stereo(from))
             {
                 let ptr = self.ptr(layout.channel_buffer(from, ch / 2 * 2 + 1));
                 self.schedule.right_ptrs.push(RightPtr {
@@ -551,6 +549,7 @@ impl<'l, 'a> Builder<'l, 'a> {
                     output: true,
                     ptr,
                     stereo: true,
+                    opened: false,
                 });
             }
         }
@@ -798,7 +797,8 @@ impl<'l, 'a> Builder<'l, 'a> {
     }
 
     /// The paired probes on outputs that exist. The flag says `y` has no cable
-    /// in it, so a stereo `x` is read as its two sides.
+    /// in it, so a stereo `x` is read as its two sides. One that only a control
+    /// makes stereo is not: it draws what it drew before it opened (ADR-0114).
     fn pairs(&self, pairs: &BTreeMap<ProbeId, (PairProbe, bool)>) -> Vec<PairOp> {
         let layout = self.layout;
         let side = |from: OutputRef| {
@@ -816,10 +816,11 @@ impl<'l, 'a> Builder<'l, 'a> {
                 let PairProbe::Ports { x, y, .. } = pair else {
                     return None;
                 };
+                let two_sides = y_empty && !layout.is_opened(x);
                 let (x, x_right) = side(x)?;
                 let (y, y_right) = side(y)?;
                 Some(match x_right {
-                    Some(right) if y_empty => PairOp {
+                    Some(right) if two_sides => PairOp {
                         id,
                         x,
                         x_right: None,

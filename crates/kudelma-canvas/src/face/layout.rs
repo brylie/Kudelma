@@ -80,6 +80,7 @@ impl FaceLayout {
                 | Archetype::Function
                 | Archetype::Contour { named: true, .. }
                 | Archetype::TimeTrace { scaled: true, .. }
+                | Archetype::TimeTrace { alone: true, .. }
         ) {
             let column = time_trace::column(face.archetype).min(layout.plot.width);
             layout.plot.x += column;
@@ -96,6 +97,9 @@ impl FaceLayout {
         }
         if matches!(face.archetype, Archetype::Copies) {
             layout.plot = copies::plot(rect);
+        }
+        if matches!(face.archetype, Archetype::Slides) {
+            layout.plot = slides::plot(&layout);
         }
         if matches!(face.archetype, Archetype::Lane) {
             layout.plot = lane::plot(&layout);
@@ -195,6 +199,7 @@ impl FaceLayout {
             | Archetype::ValueBars
             | Archetype::Fan
             | Archetype::Copies
+            | Archetype::Slides
             | Archetype::TimeTrace { .. }
             | Archetype::StateSpace { .. }
             | Archetype::Splits
@@ -316,6 +321,7 @@ impl FaceLayout {
             | Archetype::Voices
             | Archetype::Fan
             | Archetype::Copies
+            | Archetype::Slides
             | Archetype::TimeTrace { .. }
             | Archetype::StateSpace { .. }
             | Archetype::Splits

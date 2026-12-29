@@ -1,0 +1,23 @@
+# A pair of low notes, then two above the break.
+instrument = recorder
+seconds = 14
+note = 0.1 1 523.25 1
+note = 1.4 1 587.33 1
+note = 2.7 1 1046.5 0.8
+note = 4 1 1318.51 1
+
+# Four short notes show how the tongue starts the sound.
+instrument = recorder
+chiff = 80
+technique = Staccato
+note = 5.4 0.3 659.26 0.9
+note = 5.7 0.3 659.26 0.9
+note = 6 0.3 659.26 0.9
+note = 6.3 0.3 659.26 0.9
+
+# At constant breath, ease the thumb away. Return without another attack.
+instrument = recorder
+thumb = 50
+lfo = thumb 0.32 0.5
+random = windway 1.6 0.10
+note = 7 6.6 659.26 1

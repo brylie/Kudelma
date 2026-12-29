@@ -521,6 +521,14 @@ pub struct Widget {
     /// drives). Left out otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub driven: Option<String>,
+    /// True for a control drawn under the veil while it takes no edit. Left
+    /// out otherwise.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub veiled: bool,
+    /// The value in the words of its hover text, when they say more than
+    /// `text`. Left out otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub words: Option<String>,
     /// What a Key track switch follows while it is on, as "follows MIDI
     /// Note: Pitch" (filters.md, Key track). Left out otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1060,6 +1068,8 @@ impl App {
             clip: value.clip,
             slot: value.slot_meter.map(slot_words),
             driven: value.driven,
+            veiled: value.veiled,
+            words: value.words,
             follows: self.follows_words(m.id, index, &w.kind),
             quiet: value.quiet,
             hold: value.hold,

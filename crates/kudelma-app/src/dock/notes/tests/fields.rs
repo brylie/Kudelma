@@ -177,7 +177,7 @@ fn the_keys_change_a_velocity_on_its_bar() {
 }
 
 /// The chances in hundredths.
-fn chances(ui: &Ui) -> Vec<i32> {
+pub(super) fn chances(ui: &Ui) -> Vec<i32> {
     let notes = crate::dock::tests::notes_of(ui, 1);
     notes.iter().map(|note| (note.chance * 100.0).round() as i32).collect()
 }

@@ -10,15 +10,28 @@
 //! shares are round numbers of our own. They were chosen at 48 kHz, and
 //! `at_rate` turns them into the same filter at another rate.
 
-pub mod brass;
+mod air;
+pub mod bassoon;
+mod breath;
+mod cone;
+pub mod duduk;
 pub mod flute;
+pub mod horn;
+mod jet;
+mod lips;
+pub mod oboe;
+pub mod ocarina;
+pub mod pan_flute;
+pub mod piccolo;
+pub mod recorder;
 pub mod reed;
+pub mod saxophone;
+pub mod trombone;
+pub mod trumpet;
+pub mod tuba;
+mod tube;
 
-use crate::instrument::Play;
-use kudelma_dsp::delay::DelayLine;
-
-/// The lowest pitch a sketch plays, in hertz. It sets the length of the delay
-/// lines.
+/// The lowest pitch a sketch plays, in hertz.
 pub const LOWEST_HZ: f32 = 30.0;
 
 /// The share of the way to its target a one-pole filter moves at each sample,
@@ -34,11 +47,6 @@ fn at_rate(share: f32, rate: f32) -> f32 {
         return share;
     }
     1.0 - (1.0 - share).powf(48_000.0 / rate)
-}
-
-/// How far a one-pole filter of `share` delays a slow wave, in samples.
-fn lag(share: f32) -> f32 {
-    (1.0 - share) / share
 }
 
 /// A value worked out from a setting, kept until the setting changes.
@@ -70,48 +78,6 @@ impl Kept {
     }
 }
 
-/// A line that holds one period of the lowest pitch, with room to spare.
-fn line(rate: f32) -> DelayLine {
-    DelayLine::new(1.25 / LOWEST_HZ, rate)
-}
-
-/// The player's breath or arm: a note that swells in and out, and a pitch that
-/// glides to the next note.
-struct Gesture {
-    /// How much the player blows or bows now, from 0 to 1.
-    level: f32,
-    /// The pitch now, in hertz.
-    hz: f32,
-    rise: f32,
-    fall: f32,
-    glide: f32,
-}
-
-impl Gesture {
-    /// A player at rest.
-    fn new(rate: f32) -> Self {
-        Self {
-            level: 0.0,
-            hz: 0.0,
-            rise: per_sample(0.026, rate),
-            fall: per_sample(0.042, rate),
-            glide: per_sample(0.005, rate),
-        }
-    }
-
-    /// Moves one sample on.
-    #[inline]
-    fn tick(&mut self, play: &Play<'_>) {
-        let (target, share) = if play.gate { (1.0, self.rise) } else { (0.0, self.fall) };
-        self.level += share * (target - self.level);
-        let hz = play.hz.max(LOWEST_HZ);
-        if self.hz == 0.0 {
-            self.hz = hz;
-        }
-        self.hz += self.glide * (hz - self.hz);
-    }
-}
-
 /// Takes a constant offset out of a signal.
 struct Steady {
     mean: f32,
@@ -140,11 +106,6 @@ impl Steady {
 #[inline]
 fn share(percent: f32) -> f32 {
     percent / 100.0
-}
-
-/// The bytes of `T` and of the delay lines it owns.
-fn bytes_with<T>(lines: &[&DelayLine]) -> usize {
-    size_of::<T>() + lines.iter().map(|line| line.heap_bytes()).sum::<usize>()
 }
 
 #[cfg(test)]

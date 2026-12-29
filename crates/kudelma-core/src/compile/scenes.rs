@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::ParamRange;
-use crate::scene::{MAX_SCENES, NO_SCENE_CELL, SceneCurve, scene_key};
+use crate::scene::{MAX_SCENES, NO_SCENE_CELL, SCENE_PARAMS, SceneCurve, end_of, scene_key};
 
 /// "No fill", for a place whose parameter is not modulated.
 pub(crate) const NO_FILL: u32 = u32::MAX;
@@ -58,37 +58,79 @@ pub(crate) struct SceneParam {
 pub(crate) struct SceneTarget {
     /// Index into [`Schedule::scene_params`].
     pub param: u32,
+    /// Its place in the Scene's list.
+    pub index: usize,
     /// The stored value of each scene, clamped to the selected range.
     pub values: [f32; MAX_SCENES],
-    /// Where the change started, on the knob's travel.
-    pub from: f32,
-    /// Where it ends, on the knob's travel.
-    pub to: f32,
+    /// Its value at an end that is "Now".
+    pub held: f32,
+    /// The cell of [`Self::held`].
+    pub held_cell: u32,
+    /// Its value at each end of the bar.
+    pub ends: [f32; 2],
+    /// The same on the knob's travel.
+    pub norms: [f32; 2],
+    /// How far it was from the mix when a timed change started, on the knob's
+    /// travel. It fades out over the change, so nothing jumps.
+    pub offset: f32,
     /// Its own curve, or `None` to follow the module's.
     pub own: Option<SceneCurve>,
-    /// The curve of the change that runs. It is set when the change starts, so
-    /// a new choice does not make the control jump.
+    /// The curve in use. It is set when the bar leaves an end, where all curves
+    /// agree, so a new choice does not make the control jump.
     pub curve: SceneCurve,
+}
+
+impl SceneTarget {
+    /// Looks up its value at each end of the bar.
+    pub fn aim(&mut self, ends: [Option<usize>; 2], count: usize, spec: &ParamSpec) {
+        self.ends = ends.map(|end| end.map_or(self.held, |scene| self.values[scene.min(count.saturating_sub(1))]));
+        self.norms = self.ends.map(|value| spec.normalize(value));
+    }
+
+    /// Where the mix has it with the bar at `place`, on the knob's travel.
+    ///
+    /// Its offset is not in it.
+    pub fn mix(&self, place: f32) -> f32 {
+        let [from, to] = self.norms;
+        from + (to - from) * self.curve.at(place)
+    }
 }
 
 /// One Scene module, as the engine runs it.
 pub(crate) struct SceneOp {
     pub id: ModuleId,
     pub slot: u32,
-    /// The index of its Scene parameter.
-    pub param: u16,
+    /// The indices of the parameters it moves by itself, in the order of
+    /// [`crate::SceneParams::all`].
+    pub params: [u16; SCENE_PARAMS],
+    /// Their values as the graph hears of them.
+    pub own: [f32; SCENE_PARAMS],
     pub count: usize,
-    /// True when an input has a cable, so it is read on every grid point.
+    /// True when an input has a cable or Position is modulated, so it is read
+    /// on every grid point.
     pub cabled: bool,
+    /// The fill of Position, or [`NO_FILL`].
+    pub fill: u32,
     /// The Scenes in the other copies of a stacked sub-patch, by slot.
     pub followers: Vec<u32>,
     pub targets: Vec<SceneTarget>,
-    /// The cell of its Scene parameter.
-    pub cell: u32,
-    /// The MIDI mapping on it, as an index into [`Schedule::midi_maps`].
-    pub map: Option<u32>,
-    /// The scene it goes to, or went to last.
-    pub to: usize,
+    /// The cells of its own parameters.
+    pub cells: [u32; SCENE_PARAMS],
+    /// The MIDI mappings on them, as indices into [`Schedule::midi_maps`].
+    pub maps: [Option<u32>; SCENE_PARAMS],
+    /// The scene at each end of the bar, or `None` for "Now".
+    pub ends: [Option<usize>; 2],
+    /// Where the bar was at the last step.
+    pub place: f32,
+    /// How much of a timed change's time is gone, or `None` while none runs.
+    pub travel: Option<f32>,
+    /// True once the curves of the targets are set.
+    pub ready: bool,
+    /// The sequence number of the last values of "Now" that it wrote, or 0.
+    pub held_sequence: u32,
+    /// The write of them that the graph held when this schedule was compiled.
+    /// Set by the controller after compiling.
+    pub held_synced: Option<u32>,
 }
 
 /// The index of a Scene module's Scene parameter, if `node` is one.
@@ -113,11 +155,11 @@ pub(super) fn compile_scenes(graph: &Graph, schedule: &mut Schedule) {
         .flatten()
         .map(|&(module, _)| module)
         .collect();
-    let scenes: Vec<(ModuleId, usize, u32)> = graph
+    let scenes: Vec<(ModuleId, crate::SceneParams, u32)> = graph
         .nodes
         .iter()
         .filter(|(id, _)| !followed.contains(id))
-        .filter_map(|(&id, node)| Some((id, scene_param(node)?, node.slot? as u32)))
+        .filter_map(|(&id, node)| Some((id, node.descriptor.role.scene_params()?, node.slot? as u32)))
         .collect();
     if scenes.is_empty() {
         return;
@@ -141,57 +183,78 @@ pub(super) fn compile_scenes(graph: &Graph, schedule: &mut Schedule) {
     }
     let index: BTreeMap<u64, u32> = params.keys().enumerate().map(|(i, &key)| (key, i as u32)).collect();
     schedule.scene_params = params.into_values().collect();
-    for (id, param, slot) in scenes {
+    for (id, own, slot) in scenes {
         let list = graph.scenes.get(&id);
+        let count = list.map_or(1, crate::SceneList::count);
+        let values = own.all().map(|param| graph.nodes[&id].params[param]);
+        let ends = [end_of(values[1]), end_of(values[3])];
         let targets = list
             .into_iter()
-            .flat_map(|list| &list.controls)
-            .filter_map(|control| {
+            .flat_map(|list| list.controls.iter().enumerate())
+            .filter_map(|(at, control)| {
                 let param = *index.get(&scene_key(control.target, control.param))?;
-                let spec = schedule.scene_params[param as usize].mapper.spec();
+                let picked = &schedule.scene_params[param as usize];
+                let spec = picked.mapper.spec();
                 let mut values = [0.0; MAX_SCENES];
                 for (value, stored) in values.iter_mut().zip(&control.values) {
                     // `set_scenes` refused a value that cannot be read.
                     *value = spec.clamp(spec.read_saved(stored).unwrap_or(spec.default));
                 }
-                Some(SceneTarget {
+                let held = control.now.as_ref().and_then(|now| spec.read_saved(now).ok());
+                let mut target = SceneTarget {
                     param,
+                    index: at,
                     values,
-                    from: 0.0,
-                    to: 0.0,
+                    held: held.map_or(picked.now, |held| spec.clamp(held)),
+                    held_cell: NO_SCENE_CELL,
+                    ends: [0.0; 2],
+                    norms: [0.0; 2],
+                    offset: 0.0,
                     own: control.curve,
                     curve: SceneCurve::Even,
-                })
+                };
+                target.aim(ends, count, spec);
+                Some(target)
             })
             .collect();
         schedule.scenes.push(SceneOp {
             id,
             slot,
-            param: param as u16,
-            count: list.map_or(1, crate::SceneList::count),
-            cabled: graph.cables.keys().any(|to| to.module == id),
+            params: own.all().map(|param| param as u16),
+            own: values,
+            count,
+            cabled: graph.cables.keys().any(|to| to.module == id) || fills.contains_key(&(slot, own.position as u16)),
+            fill: fills.get(&(slot, own.position as u16)).copied().unwrap_or(NO_FILL),
             followers: graph
-                .midi_followers(id, param)
+                .midi_followers(id, own.scene)
                 .iter()
                 .filter_map(|(module, _)| Some(graph.nodes.get(module)?.slot? as u32))
                 .collect(),
             targets,
-            cell: NO_SCENE_CELL,
-            map: None,
-            to: 0,
+            cells: [NO_SCENE_CELL; SCENE_PARAMS],
+            maps: [None; SCENE_PARAMS],
+            ends,
+            place: values[2],
+            travel: None,
+            ready: false,
+            held_sequence: 0,
+            held_synced: None,
         });
     }
     for (i, map) in schedule.midi_maps.iter_mut().enumerate() {
         let on_it = |slot: u32, param: u16| slot == map.slot && param == map.param;
-        let scene = schedule.scenes.iter().position(|op| on_it(op.slot, op.param));
+        let scene = schedule.scenes.iter().enumerate().find_map(|(scene, op)| {
+            let own = op.params.iter().position(|&param| on_it(op.slot, param))?;
+            Some((scene, own))
+        });
         let picked = schedule.scene_params.iter().position(|p| on_it(p.slot, p.param));
-        if let Some(scene) = scene {
-            schedule.scenes[scene].map = Some(i as u32);
+        if let Some((scene, own)) = scene {
+            schedule.scenes[scene].maps[own] = Some(i as u32);
         }
         if let Some(picked) = picked {
             schedule.scene_params[picked].map = Some(i as u32);
         }
-        map.scene = scene.map(|op| op as u32);
+        map.scene = scene.map(|(op, own)| (op as u32, own as u8));
         map.picked = picked.map(|param| param as u32);
     }
 }

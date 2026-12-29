@@ -3,7 +3,7 @@
 use crate::descriptor::{ModuleDescriptor, ModuleRole, ParamRange, ParamSpec, Polarity};
 use crate::midi_map::{MidiControl, MidiMapping, MidiMappingId};
 use std::borrow::Cow;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 /// Patch data for a module this build cannot identify.
@@ -341,6 +341,10 @@ pub struct Graph {
     /// What each Scene module stores. A Scene with no entry is a new one: one
     /// scene and no controls (`docs/design/scene.md`).
     pub(crate) scenes: BTreeMap<ModuleId, crate::SceneList>,
+    /// The `StereoWhen` outputs that a schedule has made stereo. They stay
+    /// stereo while the patch is open (ADR-0114). Not part of the patch: a
+    /// file never holds it, so a patch that opens starts with none.
+    pub(crate) opened: BTreeSet<OutputRef>,
 }
 
 impl Graph {

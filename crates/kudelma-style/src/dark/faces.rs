@@ -4,8 +4,8 @@ use crate::{
     CutoffLine, FaceBar, FaceBlend, FaceBody, FaceChain, FaceCircle, FaceContour, FaceCopies, FaceCurve, FaceDecay,
     FaceFan, FaceField, FaceFork, FaceHandle, FaceKeys, FaceLamp, FaceLane, FaceLevelCurve, FaceLevels, FaceLine,
     FaceMinimums, FaceMotion, FaceNotes, FaceParts, FacePartsMeter, FacePhrase, FacePortMeter, FaceRing, FaceRows,
-    FaceScale, FaceSings, FaceSlice, FaceSmallShape, FaceSplits, FaceStack, FaceState, FaceStems, FaceStored, FaceTaps,
-    FaceTrace, FaceVoices, FaceWell, Faces,
+    FaceScale, FaceSings, FaceSlice, FaceSlides, FaceSmallShape, FaceSplits, FaceStack, FaceState, FaceStems,
+    FaceStored, FaceTaps, FaceTrace, FaceVoices, FaceWell, Faces,
 };
 
 use super::hex;
@@ -137,6 +137,8 @@ pub(crate) const FACES: Faces = Faces {
         heard_dash: [2.0, 2.0],
         tick: 5.25,
         repeat: 10.75,
+        strip_band: 22.0,
+        strip_keys: 24.0,
     },
     rows: FaceRows {
         gap: 3.0,
@@ -200,7 +202,11 @@ pub(crate) const FACES: Faces = Faces {
         mark: 1.75,
         ring_clear: 2.0,
     },
-    lamp: FaceLamp { cell: 20.0 },
+    lamp: FaceLamp {
+        cell: 20.0,
+        arrow: 12.0,
+        past: 0.45,
+    },
     // The idle path is a knob's track grey, `surfaces.tile_edge`: 3.3:1 on
     // the tile, so the two ways read before any event (WCAG 2.2, SC 1.4.11).
     fork: FaceFork {
@@ -319,6 +325,17 @@ pub(crate) const FACES: Faces = Faces {
         least: 3.0,
         line: 2.0,
         tick: 6.0,
+    },
+    slides: FaceSlides {
+        pad: 8.0,
+        row: 22.0,
+        named: 12.0,
+        names: 14.0,
+        dot: 9.0,
+        edge: 1.5,
+        bar: 3.0,
+        goal: 1.5,
+        arrival: 7.0,
     },
     // The natural is the tile mixed 30% toward text: lit against it is
     // 3.4:1, it against the sharp 3.2:1, and light text on it 4.8:1.
@@ -441,7 +458,7 @@ pub(crate) const FACES: Faces = Faces {
         phase_ring_two: 96.0,
         taps: [160.0, 74.75],
         taps_readouts: [160.0, 85.25],
-        chain: [160.0, 85.25],
+        chain: [160.0, 151.25],
         chord_keys: [160.0, 64.0],
         body: [160.0, 85.25],
         rows: [160.0, 96.0],
@@ -456,6 +473,7 @@ pub(crate) const FACES: Faces = Faces {
         voices: [200.0, 98.0],
         fan: [200.0, 98.0],
         copies: [160.0, 38.0],
+        slides: [200.0, 98.0],
         time_trace: [165.0, 75.0],
         time_trace_lane: [165.0, 90.0],
         state_space: 96.0,

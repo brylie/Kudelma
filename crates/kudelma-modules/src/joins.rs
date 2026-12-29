@@ -56,6 +56,7 @@ pub static JOINS: &[JoinMarks] = &[
     marks!(osc::OSCILLATOR, in: ["pitch" => NotePitch], out: []),
     marks!(osc::WAVETABLE, in: ["pitch" => NotePitch], out: []),
     marks!(pitch::CHORD, in: ["root" => NotePitch, "gate" => NoteGate], out: ["pitch" => NotePitch, "gate" => NoteGate]),
+    marks!(pitch::GLIDE, in: ["pitch" => NotePitch], out: ["pitch" => NotePitch]),
     marks!(pitch::MATH, in: ["pitch" => NotePitch], out: ["pitch" => NotePitch]),
     marks!(pitch::QUANTISE, in: ["in" => NotePitch], out: ["out" => NotePitch]),
     marks!(route::MATRIX, in: ["in1" => MainSound, "in2" => MainSound, "in3" => MainSound, "in4" => MainSound], out: []),

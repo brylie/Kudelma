@@ -13,7 +13,7 @@ use kudelma_modules::{filter::SVF, math::CONSTANT, osc::OSCILLATOR, ui::SCENE};
 use kudelma_ui_core::{Key, Modifiers, Point};
 
 /// The list's widget on a Scene.
-const LIST: usize = 0;
+pub(super) const LIST: usize = 0;
 
 /// A window on `sine.ron` with a Constant at 0.2, and a Scene with its value in
 /// A, of 0.2, and in B, "Loud", of 0.8.
@@ -44,7 +44,7 @@ pub(crate) fn with_scene() -> (Ui, u32, u32) {
 }
 
 /// Sends what a gesture on the list asks for.
-fn act(ui: &mut Ui, scene: u32, action: SceneAction) {
+pub(super) fn act(ui: &mut Ui, scene: u32, action: SceneAction) {
     ui.send(Message::Canvas(CanvasEvent::Scenes {
         module: scene,
         widget: LIST,
@@ -53,12 +53,12 @@ fn act(ui: &mut Ui, scene: u32, action: SceneAction) {
 }
 
 /// A press on a part.
-fn press(ui: &mut Ui, scene: u32, part: ScenePart) {
+pub(super) fn press(ui: &mut Ui, scene: u32, part: ScenePart) {
     act(ui, scene, SceneAction::Press(part));
 }
 
 /// Turns the Constant's knob, as one step.
-fn turn(ui: &mut Ui, target: u32, value: f32) {
+pub(super) fn turn(ui: &mut Ui, target: u32, value: f32) {
     ui.app_mut()
         .turn_param(target, param!(CONSTANT, "value").index(), value);
     ui.app_mut().close_slider_gesture();
@@ -66,20 +66,20 @@ fn turn(ui: &mut Ui, target: u32, value: f32) {
 }
 
 /// Lets the engine play `blocks` blocks, and the app hear of it.
-fn play(ui: &mut Ui, blocks: usize) {
+pub(super) fn play(ui: &mut Ui, blocks: usize) {
     ui.app_mut().process(blocks * 128);
     ui.app_mut().sync_midi_values();
     ui.app_mut().refresh_values();
 }
 
 /// The stored value of a parameter.
-fn value(ui: &Ui, module: u32, key: ParamKey) -> f32 {
+pub(super) fn value(ui: &Ui, module: u32, key: ParamKey) -> f32 {
     let graph = ui.app().session.controller.graph();
     graph.node(ModuleId(module)).unwrap().params[key.index()]
 }
 
 /// The value of the Constant, and the letter that is there.
-fn state(ui: &Ui, scene: u32, target: u32) -> (f32, f32) {
+pub(super) fn state(ui: &Ui, scene: u32, target: u32) -> (f32, f32) {
     (
         value(ui, target, param!(CONSTANT, "value")),
         value(ui, scene, param!(SCENE, "scene")),
@@ -87,7 +87,7 @@ fn state(ui: &Ui, scene: u32, target: u32) -> (f32, f32) {
 }
 
 /// What the list shows.
-fn shown(ui: &Ui, scene: u32) -> SceneListValue {
+pub(super) fn shown(ui: &Ui, scene: u32) -> SceneListValue {
     let value = ui.app().session.values.get(scene, LIST).expect("the list's value");
     value.scenes.clone().expect("a Scene list")
 }
@@ -350,7 +350,7 @@ fn a_scene_swaps_the_icon_of_a_choice() {
 
 /// Goes to the control `widget` of `module` with the keys: Escape out of the
 /// tile that has them, Tab to the other tile, Enter into it, and Tab along it.
-fn keys_to(ui: &mut Ui, module: u32, widget: usize) {
+pub(super) fn keys_to(ui: &mut Ui, module: u32, widget: usize) {
     let none = Modifiers::NONE;
     while ui.canvas_focused_control().is_some() {
         ui.tap(Key::Escape, none);
@@ -624,4 +624,65 @@ fn a_screen_reader_chooses_a_curve() {
     let combo = tree.node_by_id(&icon);
     assert_eq!((combo.value(), combo.expanded()), (Some("Slow end"), Some(false)));
     assert!(combo.is_focused(), "the pick keeps the keys on the icon");
+}
+
+/// The first of a choice's two names is the one that is there, also on the way
+/// back from To to From.
+#[test]
+fn the_way_back_names_what_is_there_first() {
+    let (mut ui, scene, _) = with_scene();
+    let c = &mut ui.app_mut().session.controller;
+    let voice = c.add_module(&OSCILLATOR).expect("a built-in module");
+    c.set(ModuleId(scene), param!(SCENE, "unit"), 2.0).unwrap();
+    c.set(ModuleId(scene), param!(SCENE, "morph"), 0.1).unwrap();
+    ui.app_mut().commit();
+    let _ = ui.redraw();
+    let shape = param!(OSCILLATOR, "shape").index();
+    ui.app_mut().set_scene_controls(scene, vec![(voice.0, shape)], true);
+    let other = (value(&ui, voice.0, param!(OSCILLATOR, "shape")) + 1.0) % 2.0;
+    ui.app_mut().turn_param(voice.0, shape, other);
+    ui.app_mut().close_slider_gesture();
+    play(&mut ui, 4);
+    press(&mut ui, scene, ScenePart::Store);
+    for letter in [0, 1] {
+        press(&mut ui, scene, ScenePart::Letter(letter));
+        play(&mut ui, 2);
+        let list = shown(&ui, scene);
+        let SceneTrack::Words { from, to } = &list.still.lines[1].track else {
+            panic!("{:?}", list.still.lines[1].track);
+        };
+        assert_ne!(from, to);
+        assert_eq!(*from, list.live[1].text, "to {letter}");
+        play(&mut ui, 200);
+    }
+}
+
+/// When the engine has room for only a part of an edit, it gets none of it, so
+/// the list and the bar stay a pair.
+#[test]
+fn an_edit_with_too_little_room_changes_nothing() {
+    let (mut ui, scene, _) = with_scene();
+    press(&mut ui, scene, ScenePart::Add);
+    play(&mut ui, 4);
+    let own = |ui: &Ui| {
+        let keys = [param!(SCENE, "scene"), param!(SCENE, "from"), param!(SCENE, "to")];
+        keys.map(|key| value(ui, scene, key))
+    };
+    let was = own(&ui);
+    let mut room = 0;
+    while ui.app_mut().session.controller.set_running(false).is_ok() {
+        room += 1;
+    }
+    play(&mut ui, 4);
+    for _ in 0..room - 2 {
+        ui.app_mut().session.controller.set_running(false).unwrap();
+    }
+    ui.send(Message::SceneMenu {
+        tile: scene,
+        scene: 0,
+        item: MenuPick::Remove,
+    });
+    let graph = ui.app().session.controller.graph();
+    assert_eq!(graph.scenes(ModuleId(scene)).unwrap().count(), 3);
+    assert_eq!(own(&ui), was);
 }

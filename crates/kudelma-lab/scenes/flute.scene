@@ -1,0 +1,43 @@
+# A key alone. Try two levels on low C, then A above the staff.
+instrument = flute
+seconds = 31
+note = 0.1 1.1 261.63 0.25
+note = 1.5 1.2 261.63 1
+note = 3 0.8 880 0.8
+
+# Let the lips find the edge gradually on the same low C.
+instrument = flute
+technique = Soft
+note = 4.1 1.6 261.63 0.25
+
+# Keep one key down while the jet jumps up an octave and comes back.
+instrument = flute
+supply = Endless
+breath = 66
+lfo = breath 0.28 0.27
+random = angle 2.4 0.08
+note = 6.1 7.5 440 1
+
+# Add breath vibrato on the repeat. Listen for the upper harmonics
+# opening and closing on low C, then for the pitch of high A.
+instrument = flute
+technique = Soft
+note = 14.2 2.2 261.63 0.68
+
+instrument = flute
+technique = Soft
+vibrato = 100
+note = 16.9 2.2 261.63 0.68
+
+instrument = flute
+note = 19.6 2.2 880 0.68
+
+instrument = flute
+vibrato = 100
+note = 22.3 2.2 880 0.68
+
+# Hold low C. Move the jet to one side and back through the
+# middle of the edge. Leave pressure and vibrato alone.
+instrument = flute
+lfo = angle 0.2 0.5
+note = 25 5.4 261.63 0.68

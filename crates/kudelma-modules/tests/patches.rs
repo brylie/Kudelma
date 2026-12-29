@@ -279,6 +279,9 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         Some("mandelbrot-kit") => (48_000, &[]),
         // 2 s holds the first bar of the phrase: four notes over a long bass.
         Some("nine-notes-round") => (96_000, &[]),
+        // 2 s holds most of the first loop, at 108 BPM. Which loop plays in each
+        // bar is checked in `tests/arrangement.rs`.
+        Some("marimba-relay") => (96_000, &[]),
         _ => (DEFAULT_FRAMES, &[NOTE]),
     }
 }

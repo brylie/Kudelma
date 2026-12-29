@@ -175,8 +175,9 @@ impl Controller {
     /// paired with a sample of `y_output` from another block
     /// (`docs/design/telemetry.md`, Paired probes). `y_input` is the input that
     /// feeds `y_output`, if there is one: with no cable in it and a stereo
-    /// `x_output`, the pair reads the two sides of `x_output`. It must be an
-    /// input of the module `y_output` belongs to, so it cannot outlive the pair.
+    /// `x_output`, the pair reads the two sides of `x_output`, unless only a
+    /// control makes it stereo (stereo.md, rule 32). It must be an input of the
+    /// module `y_output` belongs to, so it cannot outlive the pair.
     ///
     /// Remove it with [`Controller::remove_probe`].
     pub fn add_probe_pair(

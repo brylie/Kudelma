@@ -475,7 +475,8 @@ impl TimeTraces {
         // A face that has heard nothing sends no path at all, so it reads
         // as silent, not as a gate held low.
         let heard_any = heard.iter().any(|&h| h);
-        if full && heard_any && low < 0.0 && high > 0.0 {
+        let plot = want.lines.iter().any(|line| !matches!(line.look, PathLook::Lane(_)));
+        if plot && full && heard_any && low < 0.0 && high > 0.0 {
             paths.push(TracePath {
                 points: vec![[0.0, y(0.0)], [1.0, y(0.0)]],
                 look: PathLook::Zero,

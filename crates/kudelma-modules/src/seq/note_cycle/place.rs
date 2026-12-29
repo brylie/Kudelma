@@ -345,8 +345,8 @@ fn line_at(transport: &TransportInfo, i: usize) -> f64 {
     if late <= 1.0 { line } else { position }
 }
 
-/// A cable in Phase: the place follows it, forward and backward, also while
-/// the transport is stopped (rule 3).
+/// A cable in Phase: the place follows it, forward and backward. While the
+/// transport is stopped it still follows, and nothing plays (rule 3).
 #[derive(Clone, Debug, Default)]
 pub(super) struct Swept {
     /// The phase of the last frame.
@@ -379,21 +379,22 @@ impl Swept {
             // After a reset no loop came before, as at the start.
             self.first = if transport.was_reset() { 0 } else { -1 };
         }
+        let plays = transport.playing();
         let step = self.last.map_or(0.0, |last| phase - last);
         self.last = Some(phase);
         let turn = i64::from(step < -0.5) - i64::from(step > 0.5);
         self.turns += turn;
         self.first = self.first.min(self.turns);
         self.wait = self.wait.saturating_sub(1);
-        let ended = turn != 0;
+        let ended = plays && turn != 0;
         if ended && gate.cabled {
             self.wait = set.wait();
         }
         let to = (self.turns as f64 + f64::from(phase)) * set.length;
         let goes_on = self.open && !jumped && set.length == self.length;
-        self.open = gate.high;
+        self.open = gate.high && plays;
         self.length = set.length;
-        let play = if !gate.high {
+        let play = if !self.open {
             Move::Silent
         } else if !goes_on {
             self.wait = 0;
