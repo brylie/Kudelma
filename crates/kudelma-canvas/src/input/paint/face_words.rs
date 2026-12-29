@@ -591,6 +591,38 @@ impl CanvasModel<'_> {
         }
     }
 
+    /// The numbers of slide rows and the words under them (module-faces.md,
+    /// The slide rows).
+    pub(super) fn paint_slides_words(
+        &self,
+        (picture, live): (
+            &crate::face::slides::SlidesPicture,
+            Option<&crate::face::slides::SlidesLive>,
+        ),
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        for word in crate::face::slides::labels(layout, picture, live) {
+            let align = match word.side {
+                crate::face::taps::Side::Start => Align::Left,
+                crate::face::taps::Side::Centre => Align::Center,
+                crate::face::taps::Side::End => Align::Right,
+            };
+            let surfaces = &self.style.surfaces;
+            painter.text(&one_line(
+                &word.text,
+                label_px,
+                layout.area.width * zoom,
+                align,
+                to_screen(word.at),
+                if word.value { surfaces.text } else { surfaces.text_dim },
+                clip,
+            ));
+        }
+    }
+
     /// The numbers under a copies strip, and "voice 1" at the left where the
     /// module has more than one (module-faces.md, The copies strip).
     pub(super) fn paint_copies_words(

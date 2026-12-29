@@ -46,6 +46,7 @@ mod ring;
 pub(crate) mod rows;
 mod scale;
 pub(crate) mod slice;
+pub(crate) mod slides;
 pub(crate) mod slopes;
 pub(crate) mod split;
 pub(crate) mod splits;
@@ -182,6 +183,9 @@ fn archetype(d: &ModuleDescriptor, face: &FaceSpec, width: u8, values: &[f32]) -
         FaceDraw::Fan(_) => (kudelma_canvas::Archetype::Fan, 1),
         // Its row of numbers is part of its picture.
         FaceDraw::Copies(_) => (kudelma_canvas::Archetype::Copies, 0),
+        // One row: how long the last voice still needs (module-faces.md, The
+        // slide rows).
+        FaceDraw::Slides(_) => (kudelma_canvas::Archetype::Slides, 1),
         // No readout row: the keys draw their own rows for R and the C
         // names, and the chord's notes are the screen reader's line
         // (module-faces.md, The chord keyboard).
@@ -720,6 +724,12 @@ pub(crate) fn value<'c>(
         FaceDraw::Fan(_) => return fan::value(d, face, node, 1, None),
         FaceDraw::ValueBars(draw) => return value_bars::value(d, face, &draw, &node.params, 1),
         FaceDraw::Copies(draw) => return copies::value(name(d, face, &node.params), &draw, node),
+        // With no controller here, one voice, which the panel's live fill
+        // replaces.
+        FaceDraw::Slides(draw) => {
+            let voices = patched(Port::In(draw.input)).then_some(1);
+            return slides::value(d, face, &draw, node, voices);
+        }
         // With no controller here, the set values' chord, which the
         // panel's live fill replaces (`scene::fill_chord_keys`).
         FaceDraw::ChordKeys { .. } => return chord_keys::set_value(face, node),

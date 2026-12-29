@@ -186,6 +186,8 @@ pub(crate) enum Command {
         /// For a parameter a Scene can set: its cell and the edit's token
         /// (scene.md, In the engine).
         scene: Option<(u32, u32)>,
+        /// A hand moves the bar of a Scene, and the controls follow.
+        by_hand: bool,
     },
     /// Asks the Scene module in `slot` for one of its scenes.
     AskScene {
@@ -959,7 +961,22 @@ impl Engine {
                     value,
                     edit,
                     scene,
-                } => self.apply_edit(slot, index, value, edit, scene),
+                    by_hand,
+                } => {
+                    if by_hand {
+                        self.hold_scene(slot, index, value);
+                    } else {
+                        set_base(
+                            &mut self.slots,
+                            &mut self.schedule.fills,
+                            &self.schedule.copies,
+                            slot,
+                            index,
+                            value,
+                        );
+                    }
+                    self.edit_applied(slot, index, value, edit, scene);
+                }
                 Command::AskScene { slot, scene } => self.ask_scene(slot, scene),
                 Command::UpdateAssignment {
                     id,

@@ -141,11 +141,18 @@ pub struct WidgetValue {
     /// Set while the value is past an end of the control's travel: an arrow
     /// at that end points past it (panels.md, Values on the front panel).
     pub beyond: Option<Beyond>,
-    /// A toggle that a cable decides over now: why it takes no press, as
-    /// "Set by the cable in Mute gate". Its position is then the state the
-    /// cable sets. `None` while the player sets it (panel-widgets.md, A
-    /// toggle a cable drives).
+    /// A control that takes no edit now, and why. A toggle that a cable
+    /// decides over says "Set by the cable in Mute gate", and its position is
+    /// then the state the cable sets (panel-widgets.md, A toggle a cable
+    /// drives). The controls of a Scene's bar say more (scene.md, The bar on
+    /// the tile). `None` while the player sets it.
     pub driven: Option<String>,
+    /// True for a control drawn under the veil while it takes no edit. It
+    /// still shows its value.
+    pub veiled: bool,
+    /// Select: the options that its list leaves out now, one bit each. The one
+    /// that is chosen always has a row.
+    pub left_out: u16,
     /// The second value of an XY pad or a range. The fields above then hold
     /// the first value, and `text` holds both, as the widget says them.
     pub second: Option<PartValue>,
@@ -426,6 +433,8 @@ pub struct PanelValues {
     voices_live: HashMap<(u32, usize), crate::VoicesLive>,
     /// What each copies strip shows now, by module and widget.
     copies_live: HashMap<(u32, usize), crate::CopiesLive>,
+    /// What each face of slide rows shows now, by module and widget.
+    slides_live: HashMap<(u32, usize), crate::SlidesLive>,
     /// What each face of part cells shows now, by module and widget.
     parts_live: HashMap<(u32, usize), crate::PartsLive>,
     /// What each slice face shows now (module-faces.md, The slice form).
@@ -511,6 +520,7 @@ impl PanelValues {
             levels_live: HashMap::new(),
             voices_live: HashMap::new(),
             copies_live: HashMap::new(),
+            slides_live: HashMap::new(),
             parts_live: HashMap::new(),
             slice_live: HashMap::new(),
             stems_live: HashMap::new(),
@@ -570,7 +580,7 @@ impl PanelValues {
         }
     }
 
-    /// True for a toggle a cable decides over now ([`WidgetValue::driven`]).
+    /// True for a control that takes no edit now ([`WidgetValue::driven`]).
     pub fn is_driven(&self, module: u32, widget: usize) -> bool {
         self.get(module, widget).is_some_and(|value| value.driven.is_some())
     }
@@ -1476,7 +1486,11 @@ impl ControlGeometry {
                 let Some(rect) = module.widget_bounds(index) else {
                     continue;
                 };
-                if widget.unused.is_some() || values.get(module.id, index).is_some_and(|v| v.dimmed || v.quiet) {
+                if widget.unused.is_some()
+                    || values
+                        .get(module.id, index)
+                        .is_some_and(|v| v.dimmed || v.quiet || v.veiled)
+                {
                     let veil = style.veil();
                     shapes.push(Shape::new(
                         rect,

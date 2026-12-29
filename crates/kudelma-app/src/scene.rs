@@ -1087,11 +1087,14 @@ impl LiveScope<'_> {
 pub fn live_dots_in(controller: &Controller, hierarchy: &Hierarchy, scope: LiveScope<'_>) -> bool {
     let graph = controller.graph();
     graph.assignments().filter(|(_, a)| a.enabled).any(|(_, a)| {
-        scope.takes(a.target, hierarchy)
-            || graph.node(a.target).is_some_and(|node| {
-                let name = node.descriptor.params[a.param].name;
-                crate::surface::surface_in_scope(hierarchy, (a.target, name), &scope)
-            })
+        // A module that this build does not have has no controls.
+        let spec = graph
+            .node(a.target)
+            .and_then(|node| node.descriptor.params.get(a.param));
+        spec.is_some_and(|spec| {
+            scope.takes(a.target, hierarchy)
+                || crate::surface::surface_in_scope(hierarchy, (a.target, spec.name), &scope)
+        })
     })
 }
 
@@ -1120,7 +1123,10 @@ pub fn update_live_values(
         let Some(d) = graph.node(a.target).map(|n| n.descriptor) else {
             continue;
         };
-        let name = d.params[a.param].name;
+        // A module that this build does not have has no controls.
+        let Some(name) = d.params.get(a.param).map(|spec| spec.name) else {
+            continue;
+        };
         let own = scope.takes(a.target, hierarchy);
         if !own && !crate::surface::surface_in_scope(hierarchy, (a.target, name), &scope) {
             continue;
@@ -1401,6 +1407,7 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | kudelma_core::FaceDraw::Parts(_)
                     | kudelma_core::FaceDraw::Fan(_)
                     | kudelma_core::FaceDraw::Copies(_)
+                    | kudelma_core::FaceDraw::Slides(_)
                     | kudelma_core::FaceDraw::Transfer(_)
                     | kudelma_core::FaceDraw::Circle(_)
                     | kudelma_core::FaceDraw::Field(_)
@@ -1654,6 +1661,11 @@ pub fn update_panel_values_dragging(
             if !w.is_control() && !w.reads_display() {
                 continue;
             }
+            // A Scene list writes its own, and compares it with the one before
+            // (`App::fill_scene_lists`).
+            if matches!(w.kind, WidgetKind::Scenes) {
+                continue;
+            }
             // A display's reading is a live value; a control's value and
             // a shape are not.
             let mut display = false;
@@ -1726,7 +1738,7 @@ pub fn update_panel_values_dragging(
                         // shows (panel-widgets.md, A toggle a cable drives).
                         let driven = driven_toggle(controller, id, w);
                         let value = driven.as_ref().map_or(value, |(state, _)| *state);
-                        WidgetValue {
+                        let mut shown = WidgetValue {
                             position: control_position(w.kind, spec, value),
                             peak: 0.0,
                             right: None,
@@ -1741,7 +1753,12 @@ pub fn update_panel_values_dragging(
                             driven: driven.map(|(_, why)| why),
                             origin: arc_origin(spec),
                             ..WidgetValue::default()
+                        };
+                        crate::scene_lists::bar::dress(controller.graph(), id, p, &mut shown);
+                        if reduced.is_some() && crate::scene_lists::bar::moves_by_itself(controller, id, p) {
+                            crate::scene_lists::bar::keep(values.get(id.0, index), &mut shown);
                         }
+                        shown
                     }
                     _ => {
                         display = true;

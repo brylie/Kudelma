@@ -22,6 +22,7 @@ pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[
 
 /// The pitch set's part of [`super::NON_KNOB`].
 pub(super) const NON_KNOB: &[ParamKey] = &[
+    param!(pitch::GLIDE, "each_slide"),
     param!(pitch::SCALE, "tuning"),
     param!(pitch::SCALE, "mode"),
     param!(pitch::QUANTISE, "mode"),

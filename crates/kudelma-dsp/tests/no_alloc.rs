@@ -18,6 +18,7 @@ use kudelma_dsp::fft::{Complex, Dft, Fft};
 use kudelma_dsp::filter::dc_blocker::DcBlocker;
 use kudelma_dsp::filter::tone::{self, Tone};
 use kudelma_dsp::filter::{biquad, butterworth, comb, crossover, eq, hilbert, ladder, one_pole, phaser, svf};
+use kudelma_dsp::glide::{Glide, Pace};
 use kudelma_dsp::gradient_noise::Fbm;
 use kudelma_dsp::hard_sync::{Shape, Synced, edge_fraction};
 use kudelma_dsp::limiter::{self, Limiter, Mode};
@@ -397,6 +398,23 @@ fn envelope_and_slew_never_allocate() {
         }
         envelope.reset();
         slew.reset();
+    });
+}
+
+/// The glide, both ways, with a new note many times.
+#[test]
+fn glide_never_allocates() {
+    let mut glide = Glide::new(RATE);
+    assert_no_alloc(|| {
+        for i in 0..FRAMES {
+            let pace = if i % 64 < 32 {
+                Pace::Time(0.01)
+            } else {
+                Pace::Speed(0.5)
+            };
+            glide.tick(falling_peaks(i), pace);
+        }
+        glide.reset();
     });
 }
 

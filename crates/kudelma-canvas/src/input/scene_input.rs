@@ -466,7 +466,7 @@ impl CanvasModel<'_> {
         let (value, rect) = self.scene_list_of(module, widget)?;
         let none = &crate::hover::GRIP_HOVER;
         if cell.0 == WORDS {
-            let words = format!("{}{}", value.name, value.end());
+            let words = value.words(f32::INFINITY, self.style.type_scale.body);
             return Some((words.into(), none, None, words_rect(rect, self.style)));
         }
         let part = part_of(value, cell)?;

@@ -171,6 +171,7 @@ fn face_lights(
         | kudelma_core::FaceDraw::Parts(_)
         | kudelma_core::FaceDraw::Fan(_)
         | kudelma_core::FaceDraw::Copies(_)
+        | kudelma_core::FaceDraw::Slides(_)
         | kudelma_core::FaceDraw::Transfer(_)
         | kudelma_core::FaceDraw::Function(_)
         | kudelma_core::FaceDraw::Waveform(_)
@@ -211,7 +212,7 @@ fn face_lights(
             // How far a gate is open keeps its last second too.
             let band = (band && !swings && on_axis) || face.opens().is_some();
             let readout = (!spec.kind.latches() && !swings).then_some(spec.range);
-            let range = in_own_range(face.draws).then_some(spec.range);
+            let range = in_own_range(face.draws).then(|| crate::faces::slides::read_range(face, spec));
             Some(((id, index, read), (module, display), range, readout, band))
         })
         // From `VOICE_READS` on, each voice's place and the count
@@ -220,7 +221,7 @@ fn face_lights(
             crate::faces::contour::voice_reads(face, d)
                 .into_iter()
                 .flat_map(|display| {
-                    let range = Some(d.displays[display].range);
+                    let range = Some(crate::faces::slides::read_range(face, &d.displays[display]));
                     (0..=kudelma_core::MAX_VOICE_VALUES).map(move |voice| {
                         let read = crate::faces::contour::VOICE_READS + voice;
                         ((id, index, read), (module, display), range, None, false)
@@ -233,7 +234,7 @@ fn face_lights(
             crate::faces::contour::second_reads(face, d)
                 .into_iter()
                 .flat_map(|display| {
-                    let range = Some(d.displays[display].range);
+                    let range = Some(crate::faces::slides::read_range(face, &d.displays[display]));
                     (0..kudelma_core::MAX_VOICE_VALUES).map(move |voice| {
                         let read = crate::faces::contour::SECOND_READS + voice;
                         ((id, index, read), (module, display), range, None, false)
@@ -287,6 +288,7 @@ fn steps(
                 | kudelma_core::FaceDraw::Fork(_)
                 | kudelma_core::FaceDraw::LevelCurve(_)
                 | kudelma_core::FaceDraw::Rows(_)
+                | kudelma_core::FaceDraw::Slides(_)
         )
     });
     contour
@@ -782,7 +784,7 @@ pub(crate) fn window_message(event: &kudelma_ui::WindowEvent) -> Option<Message>
 
 /// True for a face's read that moves all the time, so it is read as a
 /// light's brightness is, by steps, which reduced motion holds for 250 ms:
-/// a level curve's level;
+/// a level curve's level; how far each voice slides;
 /// a body's swing, its wires, and the hand; a contour's voice; the bar's
 /// place, as the transport moves through it; a rows face's step; the
 /// light of a decay face; the copies of a taps face's sweep;
@@ -797,6 +799,7 @@ fn swings(draws: kudelma_core::FaceDraw, name: &str) -> bool {
         } => swing == name || rattle == Some(name) || moves == Some(name),
         kudelma_core::FaceDraw::Contour(draw) => draw.place == name,
         kudelma_core::FaceDraw::LevelCurve(draw) => draw.level == name,
+        kudelma_core::FaceDraw::Slides(draw) => draw.reads(name),
         kudelma_core::FaceDraw::Bar(draw) => draw.place() == Some(name),
         kudelma_core::FaceDraw::Rows(draw) => draw.step == name,
         kudelma_core::FaceDraw::Taps { sweep, .. } => sweep.is_some_and(|sweep| sweep.copies.contains(&name)),
@@ -828,6 +831,7 @@ fn in_own_range(draws: kudelma_core::FaceDraw) -> bool {
             | kudelma_core::FaceDraw::Transfer(_)
             | kudelma_core::FaceDraw::Field(_)
             | kudelma_core::FaceDraw::LevelCurve(_)
+            | kudelma_core::FaceDraw::Slides(_)
     )
 }
 

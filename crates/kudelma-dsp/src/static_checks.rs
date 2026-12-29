@@ -4,8 +4,8 @@
 //! the build here.
 
 use crate::{
-    additive, blend, bowed, decimate, delay, dynamics, echo, envelope, euclid, fft, filter, gradient_noise, hard_sync,
-    limiter, loudness, modal, noise, oscillator, phase, pitch_shift, plucks, random, resample, reverb, ring,
+    additive, blend, bowed, decimate, delay, dynamics, echo, envelope, euclid, fft, filter, glide, gradient_noise,
+    hard_sync, limiter, loudness, modal, noise, oscillator, phase, pitch_shift, plucks, random, resample, reverb, ring,
     sample_read, saw_table, shaken, shaper, skins, slew, solids, string, sweep, systems, tape, unison, voice,
     wavetable,
 };
@@ -61,6 +61,7 @@ const _: () = {
     is_send::<sample_read::SampleRead>();
     is_send::<shaper::Waveshaper>();
     is_send::<saw_table::SawTable>();
+    is_send::<glide::Glide>();
     is_send::<slew::Slew>();
     is_send::<sweep::Sweep>();
     is_send::<modal::Bank>();

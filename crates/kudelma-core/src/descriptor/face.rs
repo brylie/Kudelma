@@ -27,6 +27,7 @@ mod pitch_line;
 mod response;
 mod rows;
 mod slice;
+mod slides;
 mod slopes;
 mod split;
 mod splits;
@@ -67,6 +68,7 @@ pub use rows::{FACE_ROWS, ROW_STEPS, RowsDraw, RowsState};
 pub use slice::{
     SLICE_AFTER, SLICE_BEFORE, SLICE_COLUMNS, SLICE_SCALES, SliceDraw, SliceMode, SliceState, slice_scale,
 };
+pub use slides::{EXAMPLE_SLIDES, SlideExample, SlidesDraw};
 pub use slopes::{Slope, SlopesDraw};
 pub use split::SplitDraw;
 pub use splits::{SplitDots, SplitsDraw};
@@ -151,6 +153,9 @@ pub enum FaceKind {
     /// The Voice lanes archetype in its strip form: a mark for each copy of a
     /// wave, at its pitch (module-faces.md, The copies strip).
     Copies,
+    /// The Voice lanes archetype for voices that move to a new note: a row for
+    /// each, with how far it still is (module-faces.md, The slide rows).
+    Slides,
     /// The Transfer curve archetype in its level form: the input level
     /// across, the output level up, and a dot where the input lands
     /// (module-faces.md, The level form).
@@ -229,6 +234,7 @@ impl FaceKind {
             Self::Parts => "part cells",
             Self::Fan => "voice fan",
             Self::Copies => "copies",
+            Self::Slides => "slides",
             Self::Transfer => "transfer curve",
             Self::Function => "curve",
             Self::Waveform => "waveform",
@@ -855,6 +861,9 @@ pub enum FaceDraw {
     /// from a read-out of a [`CopiesNow`] (module-faces.md, The copies strip).
     /// The one drawing that may stand beside another face on a panel.
     Copies(CopiesDraw),
+    /// A row for each voice on its way to a new note (module-faces.md, The
+    /// slide rows).
+    Slides(SlidesDraw),
     /// The input level across and the output level up, with a dot where
     /// the input lands (module-faces.md, The level form).
     Transfer(TransferDraw),
@@ -1207,6 +1216,7 @@ impl FaceDraw {
             | Self::Fan(_)
             | Self::Function(_)
             | Self::Copies(_)
+            | Self::Slides(_)
             | Self::Waveform(_)
             | Self::TimeTrace(_)
             | Self::Slice(_)
@@ -1250,6 +1260,7 @@ impl FaceSpec {
             | FaceDraw::Parts(_)
             | FaceDraw::Fan(_)
             | FaceDraw::Copies(_)
+            | FaceDraw::Slides(_)
             | FaceDraw::Transfer(_)
             | FaceDraw::Function(_)
             | FaceDraw::Waveform(_)
@@ -1317,6 +1328,7 @@ impl FaceSpec {
             | FaceDraw::Parts(_)
             | FaceDraw::Fan(_)
             | FaceDraw::Copies(_)
+            | FaceDraw::Slides(_)
             | FaceDraw::Transfer(_)
             | FaceDraw::Function(_)
             | FaceDraw::Waveform(_)

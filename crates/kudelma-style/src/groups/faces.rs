@@ -110,6 +110,8 @@ crate::group! {
         fan: (FaceFan),
         /// The copies strip (module-faces.md, The copies strip).
         copies: (FaceCopies),
+        /// The slide rows (module-faces.md, The slide rows).
+        slides: (FaceSlides),
         /// A key column's keys (module-faces.md, The lamp column, Keys).
         keys: (FaceKeys),
         /// A time trace's lines, lane, and dashed marks (module-faces.md,
@@ -901,6 +903,31 @@ crate::group! {
 }
 
 crate::group! {
+    /// The slide rows (module-faces.md, The slide rows). A voice's dot is
+    /// `faces.now`, its way `roles.pitch`, and its note `surfaces.text_dim`.
+    pub struct FaceSlides {
+        /// The room at the well's edges.
+        pad: Spacing,
+        /// The most height of a row.
+        row: Size,
+        /// The least height of a row that has its voice's number.
+        named: Size,
+        /// The width of the column of the numbers.
+        names: Size,
+        /// The width of a dot.
+        dot: Size,
+        /// The width of the well's edge round a dot.
+        edge: Stroke,
+        /// The height of the bar from a dot to its note.
+        bar: Size,
+        /// The width of the line of the new notes.
+        goal: Stroke,
+        /// The width of the dot where a line of the example arrives.
+        arrival: Size,
+    }
+}
+
+crate::group! {
     /// The voice cells (module-faces.md, The voice cells). A held voice is
     /// `roles.gate`, one let go its outline, and one not used yet
     /// `surfaces.slot`; the ring on a new note is `faces.now`.
@@ -1321,6 +1348,8 @@ crate::group! {
         fan: [Size; 2],
         /// The copies strip: width and height.
         copies: [Size; 2],
+        /// The slide rows: width and height.
+        slides: [Size; 2],
         /// A time trace: width and height. The age row must fit, so it is a
         /// little larger than a response curve.
         time_trace: [Size; 2],

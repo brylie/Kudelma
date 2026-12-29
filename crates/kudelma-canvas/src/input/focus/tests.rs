@@ -6,9 +6,7 @@ fn popup() -> SelectPopup {
         line: None,
         highlight: 0,
         kept: 0,
-        generation: 0,
-        scroll: 0,
-        wheel: 0.0,
+        ..SelectPopup::default()
     }
 }
 

@@ -24,4 +24,7 @@ pub(super) const NON_KNOB: &[ParamKey] = &[
     param!(ui::SCENE, "unit"),
     param!(ui::SCENE, "start_at"),
     param!(ui::SCENE, "curve"),
+    // The two ends of its bar.
+    param!(ui::SCENE, "from"),
+    param!(ui::SCENE, "to"),
 ];

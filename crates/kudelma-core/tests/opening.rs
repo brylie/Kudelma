@@ -50,6 +50,7 @@ fn a_scene_opens_the_output() {
             param: OPEN,
             values: vec![0.0.into()],
             curve: None,
+            now: None,
         }],
         ..SceneList::default()
     };
@@ -89,6 +90,7 @@ fn a_follower_opens_the_output_when_its_source_can_move() {
                 param: OPEN,
                 values: vec![0.0.into()],
                 curve: None,
+                now: None,
             }],
             ..SceneList::default()
         };

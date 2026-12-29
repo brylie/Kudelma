@@ -115,6 +115,7 @@ pub use face::phase_ring::{RingLive, RingPicture, RingRoom};
 pub use face::phrase::{PhraseLive, PhraseNote, PhrasePicture};
 pub use face::rows::RowsPicture;
 pub use face::slice::{SliceLive, SliceStage, place as slice_place};
+pub use face::slides::{MAX_SLIDE_ROWS, SlidesLive, SlidesPicture};
 pub use face::slopes::SlopesPicture;
 pub use face::split::SplitPicture;
 pub use face::splits::SplitsPicture;
@@ -167,8 +168,8 @@ pub use scene::{
     WidgetViewKind, at_least_target, beside_columns, fit_label, grip_target, snap, text_width, tile_size, tile_size_of,
 };
 pub use scene_list::{
-    MOST_SCENES, SCENE_LINES, SCENE_LIST_SIZE, SceneCurves, SceneLine, SceneListStill, SceneListValue, SceneLive,
-    SceneMark, ScenePart, SceneTrack, part_rect as scene_part_rect, scene_letter, unnamed_scene,
+    MOST_SCENES, SCENE_LINES, SCENE_LIST_SIZE, SceneBetween, SceneCurves, SceneLine, SceneListStill, SceneListValue,
+    SceneLive, SceneMark, ScenePart, SceneTrack, part_rect as scene_part_rect, scene_letter, unnamed_scene,
 };
 pub use slot::CanvasDrawing;
 pub mod shortcuts;

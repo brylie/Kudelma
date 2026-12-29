@@ -29,7 +29,10 @@ fn value(lines: usize) -> SceneListValue {
         tile: Some(7),
         track: SceneTrack::Travel {
             from: None,
-            to: SceneMark { scene: 0, at: 0.5 },
+            to: SceneMark {
+                scene: Some(0),
+                at: 0.5,
+            },
         },
         curve: Some(0),
     };
@@ -44,6 +47,7 @@ fn value(lines: usize) -> SceneListValue {
             },
             there: 0,
             coming: None,
+            adds: true,
         }),
         live: vec![SceneLive::default(); lines],
         name: "Quiet verse".into(),
@@ -141,7 +145,8 @@ fn a_press_asks_for_the_part_under_it() {
 #[test]
 fn add_and_store_do_nothing_during_a_change() {
     let mut list = value(1);
-    Arc::make_mut(&mut list.still).coming = Some(1);
+    let still = Arc::make_mut(&mut list.still);
+    (still.coming, still.adds) = (Some(1), false);
     let (scene, values, selected) = (scene(), values(list), BTreeSet::from([AT.0]));
     let canvas = CanvasModel::new(&scene, &selected).values(&values);
     let mut state = state();

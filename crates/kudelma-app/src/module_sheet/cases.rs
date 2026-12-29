@@ -92,6 +92,9 @@ pub(super) struct Case {
     /// A Chord of this shape, its gate held high, cabled into the module's
     /// pitch and gate.
     pub(super) chord: Option<&'static str>,
+    /// This many voices cabled into the module's pitch, each of which gets a
+    /// new note after 1 second, each its own way up or down.
+    pub(super) new_notes: Option<f32>,
     /// The MIDI messages the case plays.
     pub(super) midi: Option<midi::Played>,
     /// True to open the face's hover text.
@@ -131,6 +134,7 @@ impl Case {
             in_major: false,
             level_db: None,
             chord: None,
+            new_notes: None,
             midi: None,
             face_hover: false,
             more_contrast: false,
@@ -161,6 +165,14 @@ impl Case {
     const fn chorded(mut self, shape: &'static str) -> Self {
         self.chord = Some(shape);
         self
+    }
+
+    /// The case with this many voices that each get a new note after 1 second,
+    /// played for `seconds`.
+    const fn given_new_notes(mut self, voices: f32, seconds: f32) -> Self {
+        self.new_notes = Some(voices);
+        self.played = true;
+        self.lasting(seconds)
     }
 
     /// The case played with these MIDI messages.
@@ -902,6 +914,7 @@ const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&osc::NOISE, NOISE),
     (&mix::CROSSFADE, blend::CROSSFADE),
     (&level::SLEW, blend::SLEW),
+    (&pitch::GLIDE, blend::GLIDE),
     (&osc::SWEEP, SWEPT_SINE),
     (&time::DELAY, DELAY_LINE),
     (&time::ALLPASS, ALL_PASS),

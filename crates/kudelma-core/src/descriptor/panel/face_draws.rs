@@ -35,6 +35,7 @@ impl ModuleDescriptor {
             FaceDraw::LevelCurve(draw) => draw.check(self, face)?,
             FaceDraw::TimeTrace(draw) => draw.check(self, face)?,
             FaceDraw::Split(draw) => draw.check(self, face)?,
+            FaceDraw::Slides(draw) => draw.check(self, face)?,
             FaceDraw::Slopes(draw) => draw.check(self, face)?,
             FaceDraw::Sweep(draw) => draw.check(self, face)?,
             FaceDraw::Blend(draw) => draw.check(self, face)?,

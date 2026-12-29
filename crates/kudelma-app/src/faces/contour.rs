@@ -16,12 +16,15 @@ pub(crate) const VOICE_READS: usize = 1000;
 pub(crate) const SECOND_READS: usize = VOICE_READS + MAX_VOICE_VALUES + 1;
 
 /// The second display a face reads from each voice, for a module that
-/// publishes two: the height of a contour's dot.
+/// publishes two: the height of a contour's dot, or the time a slide needs.
 pub(crate) fn second_reads(face: &FaceSpec, d: &ModuleDescriptor) -> Option<usize> {
-    let FaceDraw::Contour(draw) = face.draws else {
-        return None;
+    let name = match face.draws {
+        FaceDraw::Contour(draw) => draw.height?,
+        // How long each voice still slides.
+        FaceDraw::Slides(draw) => draw.left,
+        _ => return None,
     };
-    d.display_index(draw.height?)
+    d.display_index(name)
 }
 
 /// The display a face reads from each voice, when the module publishes it
@@ -34,6 +37,8 @@ pub(crate) fn voice_reads(face: &FaceSpec, d: &ModuleDescriptor) -> Option<usize
         FaceDraw::Waveform(draw) => draw.notes?,
         // A level curve has a dot for each voice, at its level.
         FaceDraw::LevelCurve(draw) => draw.level,
+        // Slide rows have a dot for each, where it is on its way.
+        FaceDraw::Slides(draw) => draw.gap,
         _ => return None,
     };
     let index = d.display_index(name)?;

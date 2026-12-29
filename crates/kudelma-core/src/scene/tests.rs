@@ -11,6 +11,7 @@ fn list() -> SceneList {
             param: 0,
             values: vec![0.0.into(), 1.0.into()],
             curve: None,
+            now: None,
         }],
     }
 }

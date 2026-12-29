@@ -150,6 +150,8 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(level::SLEW, "fall"),
             param!(note::CHORD_SEQUENCER, "octave"),
             param!(pitch::CHORD, "octave"),
+            param!(pitch::GLIDE, "time"),
+            param!(pitch::GLIDE, "one_octave"),
             param!(osc::OSCILLATOR, "octave"),
             param!(osc::WAVETABLE, "octave"),
             param!(osc::SWEEP, "start"),
@@ -232,6 +234,7 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
     ),
     (
         &[
+            param!(crate::ui::SCENE, "position"),
             param!(mix::STEREO_MIXER, "pan1"),
             param!(mix::STEREO_MIXER, "pan2"),
             param!(mix::STEREO_MIXER, "pan3"),

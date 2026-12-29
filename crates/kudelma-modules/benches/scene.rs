@@ -105,6 +105,7 @@ fn add_scene(parts: &mut EngineParts, added: Added) -> ModuleId {
                     param,
                     values: vec![spec.saved(node.params[param]), spec.saved(spec.denormalize(near))],
                     curve: None,
+                    now: None,
                 }
             })
             .collect(),

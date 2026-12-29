@@ -60,7 +60,7 @@ impl Controller {
                 return Err(KudelmaError::QueueFull);
             }
             for &(index, value) in &clamped {
-                let pushed = self.send_edit(module, slot, index, value);
+                let pushed = self.send_edit(module, slot, index, value, false);
                 debug_assert!(pushed, "capacity was checked above");
             }
         }
@@ -112,7 +112,7 @@ impl Controller {
             return Ok(value);
         }
         if let Some(slot) = node.slot
-            && !self.send_edit(module, slot, index, value)
+            && !self.send_edit(module, slot, index, value, false)
         {
             return Err(KudelmaError::QueueFull);
         }
@@ -131,7 +131,10 @@ impl Controller {
     /// a token, so `sync_midi` can tell whether their change came before or
     /// after it in the engine (MIDI learn, rule 2, and scene.md, In the
     /// engine, rule 3).
-    fn send_edit(&mut self, module: ModuleId, slot: usize, index: usize, value: f32) -> bool {
+    ///
+    /// `by_hand` is true for a hand on the bar of a Scene, which moves the
+    /// controls. Any other edit of the bar only puts it there.
+    pub(super) fn send_edit(&mut self, module: ModuleId, slot: usize, index: usize, value: f32, by_hand: bool) -> bool {
         let mapping = self
             .graph
             .midi_mapping_of(module, index)
@@ -142,6 +145,7 @@ impl Controller {
             value,
             edit: mapping.map(|(_, control)| (control, self.midi.next_token())),
             scene: self.scenes.next_token(module, index),
+            by_hand,
         };
         if self.commands.push(command).is_err() {
             return false;
