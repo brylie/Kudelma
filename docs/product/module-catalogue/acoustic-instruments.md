@@ -2,7 +2,7 @@
 
 Part of the [module catalogue](../module-catalogue.md), which says how to read an entry and how to change one.
 
-Instruments calculated as they are played, with no recordings. Each row groups a family. Give each instrument its own module, even when several share code. A selector suits variations of the same instrument that use the same controls. The [instrument catalogue](../instrument-catalogue.md) lists the instruments, the techniques, and the order to build them. The [specification](../../design/physical-instruments.md) gives the goal and the limits.
+Instruments calculated as they are played, with no recordings. Each row groups a family, to keep the list short. As a strong guideline, each instrument has a module of its own, even when several share code, and the controls work alike within a family where they can ([the guideline and its reasons](../../design/physical-instruments.md#recommended-architecture), point 2). A selector suits variations of the same instrument that use the same controls. The Status column says which modules exist. Some of them hold several instruments. The [instrument catalogue](../instrument-catalogue.md) lists the instruments, the techniques, and the order to build them. The [specification](../../design/physical-instruments.md) gives the goal and the limits.
 
 | ID | Type | What it does | Traits | Phase | Req. | Status |
 |---|---|---|---|---|---|---|
