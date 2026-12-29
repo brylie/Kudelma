@@ -1,0 +1,164 @@
+//! A tube in equal steps of travel, after McIntyre, Schumacher and Woodhouse
+//! (1983), sections I and II A. They sample a symmetric reflection at a
+//! fraction of the round trip. We move that clock with the pitch. The round
+//! trip always takes a whole number of steps. For upper notes, linear
+//! interpolation fills in the shorter distances between taps.
+
+use kudelma_dsp::{interpolate::catmull_rom, phase::Phasor};
+
+#[cfg(test)]
+mod tests;
+
+/// Steps in one period of the closed cylinder, the largest grid.
+/// Sound returns in half a period on that bore.
+pub(super) const PERIOD: usize = 64;
+
+/// Pressure travelling away from the mouth, in order of age.
+pub(super) struct Wave {
+    samples: [f32; 2 * PERIOD],
+    next: usize,
+}
+
+impl Wave {
+    /// Still air.
+    pub fn new() -> Self {
+        Self {
+            samples: [0.0; 2 * PERIOD],
+            next: 0,
+        }
+    }
+
+    /// The sample sent `age` steps ago.
+    #[inline]
+    pub fn at(&self, age: usize) -> f32 {
+        self.samples[self.next.wrapping_sub(age) & (self.samples.len() - 1)]
+    }
+
+    /// One more step of the outgoing wave.
+    #[inline]
+    pub fn push(&mut self, value: f32) {
+        self.samples[self.next] = value;
+        self.next = (self.next + 1) & (self.samples.len() - 1);
+    }
+
+    /// The open end spreads a pulse about its return time. The weights on
+    /// the two sides are equal, so even a change in loss keeps the tuning.
+    #[inline]
+    pub fn reflected(&self, age: usize) -> f32 {
+        let pair = |i| self.at(age - i) + self.at(age + i);
+        (self.at(age) * 70.0 + pair(1) * 56.0 + pair(2) * 28.0 + pair(3) * 8.0 + pair(4)) / 256.0
+    }
+
+    /// A narrower reflection passes more of the higher harmonics. Both
+    /// shapes use rows of Pascal's triangle, divided by the row sum.
+    #[inline]
+    pub fn narrow(&self, age: usize) -> f32 {
+        let pair = |i| self.at(age - i) + self.at(age + i);
+        (self.at(age) * 6.0 + pair(1) * 4.0 + pair(2)) / 16.0
+    }
+}
+
+/// The tube and a short history of the sound at the outlet.
+pub(super) struct Tube<const CELLS: usize = PERIOD> {
+    rate: f32,
+    phase: Phasor,
+    hz: f32,
+    step: f64,
+    cell: u32,
+    wave: Wave,
+    // The outlet keeps the four samples the interpolator needs and
+    // up to three more from finishing a group of four.
+    sound: [f32; 8],
+    ahead: u32,
+    stride: usize,
+}
+
+impl<const CELLS: usize> Tube<CELLS> {
+    /// An empty tube, heard at `rate` samples per second.
+    pub fn new(rate: f32) -> Self {
+        const { assert!(CELLS.is_multiple_of(8) && CELLS > 0 && CELLS <= PERIOD) }
+        Self {
+            rate,
+            phase: Phasor::new(),
+            hz: 0.0,
+            step: 0.0,
+            cell: 0,
+            wave: Wave::new(),
+            sound: [0.0; 8],
+            ahead: 0,
+            stride: 1,
+        }
+    }
+
+    /// Keep a full grid on the lowest notes. At higher pitches
+    /// adjacent cells span less than a sample at 22 kHz. A pair
+    /// or group of four can share the expensive mouth calculation.
+    /// Hysteresis keeps a small pitch drift from changing the grid.
+    #[inline(always)]
+    pub fn sing(&mut self, hz: f32, mouth: impl FnMut(&Wave) -> (f32, f32)) -> f32 {
+        if hz != self.hz {
+            let steps = hz * CELLS as f32;
+            self.stride = if steps >= 41_000.0 || (self.stride == 4 && steps > 39_000.0) {
+                4
+            } else if steps >= 22_800.0 || (self.stride >= 2 && steps > 21_400.0) {
+                2
+            } else {
+                1
+            };
+        }
+        match self.stride {
+            4 => self.sample::<4>(hz, mouth),
+            2 => self.sample::<2>(hz, mouth),
+            _ => self.tick(hz, mouth),
+        }
+    }
+
+    /// Keep a position at every step for the lower notes.
+    #[inline]
+    pub fn tick(&mut self, hz: f32, mouth: impl FnMut(&Wave) -> (f32, f32)) -> f32 {
+        self.sample::<1>(hz, mouth)
+    }
+
+    /// The mouth returns the outgoing wave and the sound radiated in one
+    /// step. The phasor caps the rate below half a cycle per audio sample.
+    #[inline(always)]
+    fn sample<const STRIDE: usize>(&mut self, hz: f32, mut mouth: impl FnMut(&Wave) -> (f32, f32)) -> f32 {
+        // A held note can keep the same step for many thousands of samples.
+        // Remember the previous cell so we only split the new phase once.
+        if hz != self.hz {
+            self.hz = hz;
+            self.step = Phasor::step_for(hz, self.rate);
+        }
+        self.phase.advance(self.step);
+        let now = self.phase.phase() * CELLS as f64;
+        let cell = now as u32;
+        let count = (cell + CELLS as u32 - self.cell) % CELLS as u32;
+        let mut write = self.cell + self.ahead;
+        let end = self.cell + count;
+        self.cell = cell;
+        while write < end {
+            // The nearest tap is further back than the skipped cells.
+            // Read the wave as of the end of the group, then fill it in.
+            let start = self.wave.next;
+            self.wave.next = (start + STRIDE - 1) & (self.wave.samples.len() - 1);
+            let (out, sound) = mouth(&self.wave);
+            let out = kudelma_dsp::filter::flushed(out);
+            self.wave.next = start;
+            let previous = self.wave.at(1);
+            let heard = self.sound[write as usize & 7];
+            for i in 1..STRIDE {
+                let part = i as f32 / STRIDE as f32;
+                self.wave
+                    .push(kudelma_dsp::filter::flushed(previous + (out - previous) * part));
+                self.sound[(write as usize + i) & 7] = heard + (sound - heard) * part;
+            }
+            write += STRIDE as u32;
+            self.wave.push(out);
+            self.sound[write as usize & 7] = sound;
+        }
+        self.ahead = write - end;
+        // Keep the delay to the ear the same through a change in stride.
+        let at = |age: usize| self.sound[(cell as usize).wrapping_sub(age) & 7];
+        catmull_rom(at(3), at(2), at(1), at(0), (now - f64::from(cell)) as f32)
+    }
+}

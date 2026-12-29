@@ -66,6 +66,7 @@ mod note_hold;
 mod note_pictures;
 mod note_repeat;
 mod note_variation;
+mod opening_stereo;
 mod output_safety;
 mod own_phase;
 mod pairs;

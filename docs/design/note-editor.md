@@ -114,7 +114,7 @@ The focus goes from note to note, not from cell to cell, because a long loop has
 
 ## Acceptance criteria
 
-- [ ] Each row of the two gesture tables has a headless test, and each drag is one undo step.
+- [x] Each row of the two gesture tables has a headless test, and each drag is one undo step.
 - [x] Every value a drag can set can also be set with the keyboard and with a number field (test).
 - [x] With Rows on Scale, every note of the phrase has a row (test).
 - [x] A change of Snap or of the scale changes no stored note (test).
@@ -122,6 +122,7 @@ The focus goes from note to note, not from cell to cell, because a long loop has
 - [x] With reduced motion, the "now" line moves once a beat, as in the lanes (test).
 - [x] While the dock has the focus, none of its keys reaches the canvas: Delete never deletes the tile (test).
 - [ ] The list changes between a Note Cycle, a Phrase Sequencer, and Automation, and the focus stays in the dock (test).
+- [x] With 1,024 notes, the picture stays right while the phrase plays and the view scrolls, zooms and turns its pages (test). It keeps the frame rate ([measurements](../benchmarks/2026-12-28-note-editor-full-phrase.md)).
 - [ ] By hand: draw a phrase of 1,024 notes, and scroll and zoom while it plays.
 
 ## Out of scope

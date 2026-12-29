@@ -1,0 +1,20 @@
+# Three Gs on the tapered bore. Allow space between notes.
+instrument = piccolo
+seconds = 14
+note = 0.1 1 783.99 1
+note = 1.4 1 1567.98 1
+note = 2.7 1 3135.96 1
+
+# Give the straight bore the same three keys and breaths.
+instrument = piccolo
+bore = Straight
+note = 4.1 1 783.99 1
+note = 5.4 1 1567.98 1
+note = 6.7 1 3135.96 1
+
+# Narrowing the lips brings the octave in at a lower pressure.
+instrument = piccolo
+breath = 76
+lfo = focus 0.4 0.42
+random = breath 1.5 0.025
+note = 8.3 5.25 783.99 1

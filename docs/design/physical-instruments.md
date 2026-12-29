@@ -41,14 +41,16 @@ The numbers come from what the prototypes already reach, with room for what is m
 
 | Limit | Value | Today's sketches |
 |---|---|---|
-| Cost of one voice with its body | Under 0.3% of real time | 0.07% to 0.25% |
-| Cost of 64 voices | Under 16% of real time | 3% to 12%. 64 players in sections: 16.7% when 128 play, and about 18% when 512 play, which is over ([why](bowed-string.md#acceptance-criteria)). |
-| Memory of one voice | Under 64 KB | 1 to 20 KB |
+| Cost of one voice with its body | Under 0.3% of real time | 0.07% to 0.26% |
+| Cost of 64 voices | Under 16% of real time | Single instruments 3% to 15.8%. 64 players in sections: 16.7% when 128 play, and about 18% when 512 play, which is over ([why](bowed-string.md#acceptance-criteria)). |
+| Memory of one voice | Under 64 KB | Under 1 KB for a wind player. Other instruments 1 to 20 KB. |
 | Data one family adds to the program | Under 100 KB | None |
-| Pitch, over the instrument's normal range, at its normal settings | Within 5 cents | Struck, plucked, and bowed: 0 to 4 cents. Blown: up to 12. |
-| Time a normal attack needs to speak | Under 100 ms from middle C up. Lower notes may take longer, as real ones do. | From middle C up, struck, plucked, and bowed: 0 to 25 ms, and each player of a section 65 ms. Blown: up to 260 ms. Lower bowed notes: up to 215 ms. |
-| Random controls for 20 s | No value that is not finite, and no sample at the lab's limit | Finite. Of the instruments, only the brass sketch reaches the limit. |
-| Sample rates | The same pitch and nearly the same sound at 44.1, 48, and 96 kHz | Struck, plucked, and shaken: within 4 cents, and 2.3 dB in each octave. Bowed: within 4.2 cents and 3.3 dB. Blown: within 12 cents, and up to 14 dB. |
+| Pitch, over the instrument's normal range, at its normal settings | Within 5 cents | Struck, plucked, and bowed: 0 to 4 cents. Blown: within 3.4 cents. |
+| Time a normal attack needs to speak | Under 100 ms from middle C up. Lower notes may take longer, as real ones do. | From middle C up, struck, plucked, and bowed: 0 to 25 ms, and each player of a section 65 ms. Blown: up to 95 ms. Lower bowed notes: up to 215 ms. |
+| Random controls for 20 s | No value that is not finite, and no sample at the lab's limit | Finite. The modal resonator reaches the limit. No wind instrument does. |
+| Sample rates | The same pitch and nearly the same sound at 44.1, 48, and 96 kHz | Struck, plucked, and shaken: within 4 cents, and 2.3 dB in each octave. Bowed: within 4.2 cents and 3.3 dB. Blown: within 3.4 cents and 1.3 dB. |
+
+The wind measurements cover the normal keys at soft and loud settings. See [clarinets](../research/2026-12-28-clarinets.md), [air jets](../research/2026-12-28-air-jets.md), [other reeds](../research/2026-12-28-cones-and-reeds.md) and [brass](../research/2026-12-28-lips-and-bells.md). The [held notes study](../research/2026-12-29-held-wind-notes.md) compares all 18 players.
 
 **A section counts its limits by the player.** Each player is one voice, for cost and for memory. *Why:* each one is a whole instrument, so eight players do the work of eight voices.
 
@@ -82,6 +84,8 @@ Physics earns its cost where the player touches the instrument, because that is 
 
 ## Breath and bow are cycles
 
+See [How a breath becomes a note](../learn/how-a-breath-becomes-a-note.md) for the roles of the air, the tongue and the tube.
+
 A player breathes in and out. A bow goes down and up. Bellows open and close. Each is a cycle with a limited length, and it shapes music: phrases are as long as a breath. Kudelma is built on phase, and a phase is such a cycle. So an instrument that is blown, bowed, or pumped has one:
 
 1. **The cycle is a phase,** from 0 to 1: how much of the breath, the bow, or the bellows is used. The player can see it, and the patch can read it.
@@ -95,7 +99,7 @@ A player breathes in and out. A bow goes down and up. Bellows open and close. Ea
 
 An instrument that is struck or plucked has no such cycle.
 
-The way this reaches the player, as ports and controls, is for each family's specification. The bow tries it first (step B1), then the breath (step C1).
+Each instrument's specification says how the player uses this cycle. The bow tries it first (step B1), then the breath (step C1).
 
 *Why:* Kudelma makes living systems, and nothing is closer to life than breath.
 
@@ -119,7 +123,7 @@ flowchart LR
    - A new crate, `kudelma-physical`, holds whole instruments: exciter and resonator together, bodies, gestures, and the numbers of each instrument. It follows the same rules as `kudelma-dsp` and depends on it.
    - `kudelma-modules` wraps them, as it wraps every algorithm.
    - *Why a new crate:* an instrument joins many algorithms and carries data, while `kudelma-dsp` holds one algorithm at a time. A separate crate also lets other projects use the instruments alone. No `kudelma-math` crate is needed until two crates need the same mathematics.
-2. **One module for each family, not for each instrument.** The player picks the instrument from a select list: violin, viola, cello, double bass. Instruments of one family share code and differ in numbers. *Why:* a new instrument is then a new set of numbers, and the module browser stays short.
+2. **Give each instrument its own module.** The catalogue groups related instruments so they can share research and code. Choose the controls and techniques for each instrument. A trombone needs a slide. A trumpet player uses valves. A flute can jump an octave where an ocarina bends in pitch. A selector can change a feature of that instrument, such as the mute on a trumpet or the bore of a piccolo. *Why:* a player should find the parts they can move on their instrument, and hear those parts respond as they play.
 3. **The exciter and the resonator are one module.** A bow and its string push on each other within one sample, and a cable between two modules adds a delay of one sample. That is the exception [ADR-0081](../adr/0081-a-module-does-its-job-once.md) allows for parts that work together by design.
 4. **The body of a string is not a bank of modes that the string drives.** A plucked string has its body in the pluck. A bowed string has a tone filter after it. That filter may be a module of its own, so that other sounds can use a violin's body too. *Why:* a string and a body both answer in proportion to a pluck, so the body may come first. A bow that slips does not, so a bowed string's body comes after it ([plucked strings](../research/2026-12-15-plucked-strings.md#sources)).
 5. **The gesture is a layer of its own.** A note says "play this pitch, this hard". A violin needs bow speed, force, and position that move together through the note. The gesture layer turns the first into the second. A technique is a set of numbers in that layer, and a cable into a control takes over from it. *Why:* the lab shows that a plain note makes a poor attack, and that most techniques are movements, not new models.

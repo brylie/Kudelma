@@ -105,13 +105,25 @@ The [drum specification](../design/drum.md#strikes-against-recordings) names the
 
 Brylie has not heard the shaken instruments since #1273.
 
+## Blown instruments in the lab
+
+These are sketches for [#1474](https://github.com/brylie/Kudelma/issues/1474) in [#1482](https://github.com/brylie/Kudelma/pull/1482). They have no modules yet. The review tour plays modules, so the linked lab studies give the measurements. On 2026-12-28 Brylie heard the first ocarina beside a recording. "So ours is just very flat in the other one, it wavers and quivers a little bit. There's a little bit of breath hiss". The revision and the other instruments await a listening decision.
+
+The [held notes study](../research/2026-12-29-held-wind-notes.md) compares level and tone through 127 pairs of notes. On the ocarina, try the same C6 on both vessels. On the recorder, the top C and E6 still move much less than in the recordings.
+
+| Instrument | Compared with | Study |
+|---|---|---|
+| Clarinet and bass clarinet (MT-ACOUS-04) | Iowa, soft and loud C4, loud A4, low D flat, E and F on the bass, and C4 on both | [Clarinets](../research/2026-12-28-clarinets.md) |
+| Flute, piccolo, recorder, pan flute and ocarina (MT-ACOUS-05) | Iowa flute [with and without vibrato](../research/2026-12-29-held-wind-notes.md#a-flute-with-and-without-vibrato). VCSL recorders and ocarinas. MTG piccolo. Eleven CC0 pan flute notes. Published measurements for piccolo and pan flute. | [Air jets](../research/2026-12-28-air-jets.md) |
+| Oboe, bassoon, four saxophones and duduk (MT-ACOUS-04) | Iowa oboe, bassoon, soprano and alto. VCSL tenor. MTG baritone. A retuned CC0 note and published measurements on duduk. | [Cones and reeds](../research/2026-12-28-cones-and-reeds.md) |
+| Horn, trumpet, trombone and tuba (MT-ACOUS-06) | Iowa. Published measurements for the hand on the horn and the mutes on the trumpet. | [Lips and bells](../research/2026-12-28-lips-and-bells.md) |
+
 ## Not built
 
 | Family | State | Recordings at hand |
 |---|---|---|
-| Reeds (MT-ACOUS-04) | Planned | Iowa. VCSL has a tenor saxophone. |
-| Flutes (MT-ACOUS-05) | Planned | Iowa. VCSL has recorders and ocarinas. |
-| Brass (MT-ACOUS-06) | Planned | Iowa |
+| Other reeds (MT-ACOUS-04) | Planned | |
+| Shakuhachi (MT-ACOUS-05) | [Awaiting consultation](../research/2026-12-28-air-jets.md) | |
 | Struck strings (MT-ACOUS-09) | Idea | Pianos in Iowa and VCSL |
 | Free reeds and organ pipes (MT-ACOUS-10) | Idea | VCSL has harmonicas and two organs |
 | Buzzing and sympathetic strings (MT-ACOUS-11) | Idea | None found yet |

@@ -13,6 +13,7 @@ mod stereo_modules;
 
 mod midi_clock;
 mod modulation_non_finite;
+mod opening;
 mod output_warnings;
 mod probes;
 mod reach;

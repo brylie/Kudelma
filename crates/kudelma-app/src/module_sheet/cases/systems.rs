@@ -22,11 +22,15 @@ pub(super) const BOUNCE: &[Case] = &[
 pub(super) const WANDERING_PARTICLE: &[Case] = &[
     Case::of("20 seconds", &[]).driven_for(24.0),
     Case::of(
-        "Fast, with a long glide",
-        &[("speed", Number(2.0)), ("glide", Number(2.0))],
+        "Fast, with a long momentum",
+        &[("speed", Number(2.0)), ("momentum", Number(2.0))],
     )
     .driven_for(24.0),
-    Case::of("Fast and jittery", &[("speed", Number(8.0)), ("glide", Number(0.02))]).driven_for(24.0),
+    Case::of(
+        "Fast and jittery",
+        &[("speed", Number(8.0)), ("momentum", Number(0.02))],
+    )
+    .driven_for(24.0),
     Case::of("4 seconds after a reset", &[]).driven_for(4.0),
 ];
 

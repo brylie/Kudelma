@@ -1007,9 +1007,11 @@ fn unison_never_allocates() {
                 detune: 100.0 * along,
                 drift: 1.0 - along,
                 drift_speed: 0.5 + 49.5 * along,
+                stereo: along as f32,
             };
             let copies = unison.tick(settings, 0.001);
             let _ = reader.tick_copies(&table, &wave, along as f32, &copies);
+            let _ = reader.tick_copies_wide(&table, &wave, along as f32, &copies.on_the_right());
         }
         let mut copy = unison;
         copy.restart(2);

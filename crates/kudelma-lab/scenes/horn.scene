@@ -1,0 +1,21 @@
+# Start with the keys alone. Compare the weight of the low C
+# with the higher one, first gentle and then strong.
+instrument = horn
+seconds = 22
+note = 0.1 1.8 65.41 0.68
+note = 2.2 1.6 261.63 0.25
+note = 4.1 1.6 261.63 1
+note = 6.0 1.3 440 0.85
+
+# Slur above and below the same C without another attack.
+instrument = horn
+lfo = lip 0.4 0.5
+random = edge 1.6 0.15
+note = 7.8 5.1 261.63 0.84
+
+# Cup the hand and then stop the bell. Keep to the same partial.
+instrument = horn
+hand = 50
+lfo = hand 0.25 0.5
+random = edge 0.91 0.12
+note = 13.4 7.8 261.63 0.94

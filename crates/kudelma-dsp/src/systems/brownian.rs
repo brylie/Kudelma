@@ -7,7 +7,7 @@
 //! numerical simulation of the Ornstein-Uhlenbeck process and its integral",
 //! Physical Review E 54(2), 1996, equations 3.3 to 3.5a:
 //!
-//! `v <- a v + s sqrt(1 - a^2) n`, with `a = exp(-dt / glide)`,
+//! `v <- a v + s sqrt(1 - a^2) n`, with `a = exp(-dt / momentum)`,
 //!
 //! where `s` is the velocity's standard deviation once settled and `n` a
 //! random number with mean 0 and variance 1. So the velocity settles to the
@@ -42,7 +42,7 @@ const UNIT_VARIANCE: f64 = 1.732_050_807_568_877_2;
 /// The step's numbers, computed when a setting changes.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Settings {
-    /// How much of the velocity is left after one step, `exp(-dt / glide)`.
+    /// How much of the velocity is left after one step, `exp(-dt / momentum)`.
     keep: f64,
     /// How large one step's push is.
     push: f64,
@@ -54,18 +54,18 @@ pub struct Settings {
 
 impl Settings {
     /// Settings for a settled velocity spread of `speed` (units of position
-    /// per second, above 0) and a drag time of `glide_seconds` (above 0), at
+    /// per second, above 0) and a drag time of `momentum_seconds` (above 0), at
     /// `sample_rate`.
     #[inline]
-    pub fn new(speed: f64, glide_seconds: f64, sample_rate: f32) -> Self {
+    pub fn new(speed: f64, momentum_seconds: f64, sample_rate: f32) -> Self {
         let dt = 1.0 / f64::from(sample_rate.max(1.0));
         let speed = if speed.is_finite() { speed.max(0.0) } else { 0.0 };
-        let glide = if glide_seconds.is_finite() {
-            glide_seconds.max(1e-6)
+        let momentum = if momentum_seconds.is_finite() {
+            momentum_seconds.max(1e-6)
         } else {
             1.0
         };
-        let keep = (-dt / glide).exp();
+        let keep = (-dt / momentum).exp();
         Self {
             keep,
             push: speed * (1.0 - keep * keep).sqrt(),

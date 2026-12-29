@@ -56,8 +56,9 @@ pub(super) const STUTTER: &[Case] = &[
 /// icons of its shapes (ADR-0110), in the open list, beside its longest word
 /// at the default zoom, and with an LFO on Shape, where they stay at the set
 /// one. The sheet draws each shape by itself. Width hides on all but
-/// Pulse. Then its copies: a few, one part way in, all, and the ends of Detune
-/// and Drift (module-faces.md, The copies strip).
+/// Pulse. Then its copies: a few, one part way in, all, the ends of Detune
+/// and Drift, and Pulse, which has the most controls (module-faces.md, The
+/// copies strip).
 pub(super) const OSCILLATOR: &[Case] = &[
     Case::of(
         "Pulse, Width 25%",
@@ -90,6 +91,15 @@ pub(super) const OSCILLATOR: &[Case] = &[
             ("unison", Number(7.0)),
             ("detune", Number(100.0)),
             ("drift", Number(1.0)),
+        ],
+    )
+    .played(),
+    Case::of(
+        "Unison 7, Stereo 1, on Pulse",
+        &[
+            ("shape", Choice("Pulse")),
+            ("unison", Number(7.0)),
+            ("stereo", Number(1.0)),
         ],
     )
     .played(),

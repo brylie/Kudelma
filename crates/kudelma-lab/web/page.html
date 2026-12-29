@@ -226,7 +226,7 @@ const entry = () => catalogue[chosen];
 const choicesOf = control => control.scale.choice;
 const toPlace = (c, v) => c.scale === 'ratio' ? Math.log(v / c.min) / Math.log(c.max / c.min) : (v - c.min) / (c.max - c.min);
 const fromPlace = (c, p) => c.scale === 'ratio' ? c.min * (c.max / c.min) ** p : c.min + (c.max - c.min) * p;
-const show = (c, v) => `${Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2)} ${c.unit}`.trim();
+const show = (c, v) => c.scale === 'integer' ? String(Math.round(v)) : `${Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2)} ${c.unit}`.trim();
 const lfoHz = () => 0.05 * 400 ** +$('lfo-rate').value;
 function sendLfo() {
   const depth = +$('lfo-depth').value / 100, rate = lfoHz();
@@ -247,10 +247,13 @@ function build() {
       input.onchange = () => { values[i] = +input.value; send('set', i, values[i]); };
     } else {
       const out = document.createElement('output'); label.append(out);
-      input = Object.assign(document.createElement('input'), { type: 'range', min: 0, max: 1, step: 0.002 }); input.value = toPlace(control, values[i]);
+      const whole = control.scale === 'integer';
+      const range = whole ? { min: control.min, max: control.max, step: 1 } : { min: 0, max: 1, step: 0.002 };
+      input = Object.assign(document.createElement('input'), { type: 'range', ...range });
+      input.value = whole ? values[i] : toPlace(control, values[i]);
       const tell = () => { out.textContent = show(control, values[i]); input.setAttribute('aria-valuetext', out.textContent); };
-      input.oninput = () => { values[i] = fromPlace(control, +input.value); tell(); send('set', i, values[i]); }; tell();
-      setters[i] = place => { input.value = place; input.oninput(); };
+      input.oninput = () => { values[i] = whole ? +input.value : fromPlace(control, +input.value); tell(); send('set', i, values[i]); }; tell();
+      setters[i] = place => { input.value = whole ? Math.round(fromPlace(control, place)) : place; input.oninput(); };
       lfo.add(new Option(control.name, i)); wheel.add(new Option(control.name, i));
     }
     input.id = `control-${i}`; field.append(label, input); box.append(field);
