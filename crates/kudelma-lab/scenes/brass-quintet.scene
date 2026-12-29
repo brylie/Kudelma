@@ -52,7 +52,7 @@ note = 18.53 1.768 349.228 0.82
 
 # The horn takes over at the fifth bar.
 instrument = horn
-level = -1.5
+level = -0.05
 seed = 179
 lfo = edge 0.21 0.12
 note = 0.17 1.598 293.665 0.63
@@ -76,7 +76,7 @@ note = 18.53 1.632 293.665 0.65
 
 # The slide player answers the horn in the low register.
 instrument = trombone
-level = -0.5
+level = 2.1
 seed = 509
 random = lip 1.12 0.016
 note = 0.17 0.612 174.614 0.68
@@ -103,7 +103,7 @@ note = 18.53 1.632 174.614 0.75
 
 # Open space between the low notes lets the attacks above them through.
 instrument = tuba
-level = -1
+level = 3.2
 seed = 619
 note = 0.17 0.782 116.541 0.73
 note = 1.19 0.612 87.307 0.6

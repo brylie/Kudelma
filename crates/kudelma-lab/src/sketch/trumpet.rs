@@ -9,7 +9,7 @@ mod player;
 #[cfg(test)]
 mod tests;
 
-use super::air::Band;
+use super::air::{Band, MovingBand};
 use super::breath::{Breath, PHASE, SUPPLY, TECHNIQUE};
 use super::embouchure::{Embouchure, centred, settling};
 use super::{
@@ -17,10 +17,6 @@ use super::{
     per_sample, share,
 };
 use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
-use kudelma_dsp::filter::{
-    prewarp,
-    svf::{Coefficients, Svf},
-};
 use player::{Response, Touch};
 
 /// Reference pressure in percent for a player at a given velocity.
@@ -173,8 +169,7 @@ struct Trumpet {
     lips: Lips,
     valves: Valves,
     wave: lips::Wavefront,
-    rate: f32,
-    bore: Svf,
+    bore: MovingBand,
     flare: Band,
     throat: Band,
     straight: Mute,
@@ -186,7 +181,8 @@ impl Trumpet {
     /// The open bell has a broad peak with a narrower centre
     /// near 1.3 kHz. The upper resonance lies near 3.75 kHz.
     fn new(rate: f32) -> Self {
-        let warp = prewarp(PEAK.min(0.44 * rate), rate);
+        let bore = MovingBand::new(rate, PEAK);
+        let warp = bore.warp(0.0);
         // Keep the open tube at its full length. Start with no
         // pressure, even at rates where the filter gain is large.
         let rest = [1.0, 300.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, warp, 0.0];
@@ -201,8 +197,7 @@ impl Trumpet {
             valves: Valves::open(),
             lips: Lips::new(rate, 1620.0).with_fall(0.20),
             wave: lips::Wavefront::new(rate, 29e-6),
-            rate,
-            bore: Svf::new(),
+            bore,
             flare: Band::new(rate, 3750.0, 1.65),
             throat: Band::new(rate, 1305.0, 3.8),
             straight: Mute::new(rate, 2000.0),
@@ -288,7 +283,7 @@ impl Trumpet {
                 + 0.35 * quick
                 - (0.45 - 0.62 * quiet) * height * push
                 + gentle * (1.0 - height) * (0.033 + 1.1 * push + 0.009 * tension);
-            let warp = prewarp((PEAK * (1.0 + projection)).min(0.44 * self.rate), self.rate);
+            let warp = self.bore.warp(projection);
             let edge = (0.024
                 + 0.064 * loud * loud
                 + 0.008 * grain
@@ -329,7 +324,7 @@ impl Trumpet {
                 gentle * 0.133 + throat,
                 closing,
                 warp,
-                player::drive(pressure),
+                lips::drive(pressure),
             ]
         })
     }
@@ -396,12 +391,10 @@ impl Instrument for Trumpet {
         let breath = self.air.tick();
         let direct = 0.026 * hiss - (0.00215 + 0.0026 * loud * loud) * pressure;
         let rush = self.jet.below(breath) * hiss + direct * breath;
-        let response = self.bore.tick(
-            (1.0 - 0.72 * covered) * pulse + rush,
-            Coefficients::from_gain(warp, DAMPING),
-        );
-        self.bore.flush();
-        let open = (response.band + rim * response.high) * DAMPING;
+        let open = self
+            .bore
+            .tick((1.0 - 0.72 * covered) * pulse + rush, warp, DAMPING, rim)
+            * DAMPING;
         // Mutes take out more of a strong note. Following the pulse
         // width here as well can undo a swell high in the register.
         let attenuation = (play.velocity - 0.25).max(0.0) + 0.17 * pressure;

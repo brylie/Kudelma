@@ -23,10 +23,10 @@ fn the_lip_returns_without_a_pitch_step() {
 #[test]
 fn the_same_player_moves_at_the_same_speed_at_two_rates() {
     let read = |rate, stream| {
-        let mut player = Embouchure::new(rate, 937, [0.0; 4]);
+        let mut player = Embouchure::new(rate, 937, [0.0; 5]);
         player.strike(260.0, Some(stream));
         (0..rate as usize * 3)
-            .map(|_| player.tick(|a, b, c, d| [a, b, c, d]))
+            .map(|_| player.tick_with_speed(|a, b, c, d, speed| [a, b, c, d, speed]))
             .step_by(rate as usize / 100)
             .collect::<Vec<_>>()
     };
@@ -34,8 +34,8 @@ fn the_same_player_moves_at_the_same_speed_at_two_rates() {
     let b = read(96_000.0, 1);
     let c = read(48_000.0, 2);
     assert_eq!(a, read(48_000.0, 1));
-    for path in 0..4 {
-        let gap = |other: &[[f32; 4]]| {
+    for path in 0..5 {
+        let gap = |other: &[[f32; 5]]| {
             a.iter().zip(other).map(|(x, y)| (x[path] - y[path]).abs()).sum::<f32>() / a.len() as f32
         };
         assert!(gap(&b) < 0.04, "path {path}, different rates {}", gap(&b));

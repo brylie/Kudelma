@@ -35,13 +35,20 @@ impl<const N: usize> Ramp<N> {
         }
     }
 
+    /// Keep the calculation for the next gesture off the path
+    /// taken by the other 31 samples.
+    #[inline(never)]
+    fn turn(&mut self, target: impl FnOnce() -> [f32; N]) {
+        let next = target();
+        self.slope = std::array::from_fn(|i| (next[i] - self.now[i]) / f32::from(STRIDE));
+        self.left = STRIDE;
+    }
+
     /// Advance one sample. Ask for the next target only when it is due.
     #[inline]
     pub fn tick(&mut self, target: impl FnOnce() -> [f32; N]) -> [f32; N] {
         if self.left == 0 {
-            let next = target();
-            self.slope = std::array::from_fn(|i| (next[i] - self.now[i]) / f32::from(STRIDE));
-            self.left = STRIDE;
+            self.turn(target);
         }
         self.left -= 1;
         for (now, change) in self.now.iter_mut().zip(self.slope) {

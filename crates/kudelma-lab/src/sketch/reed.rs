@@ -1,8 +1,8 @@
 //! A single reed on a cylinder, as on a clarinet. The pressure across the reed
 //! both drives air through it and presses it shut. For the changes in
-//! pressure and flow see docs/research/2026-12-29-moving-wind-harmonics.md.
+//! pressure and flow see docs/research/2026-12-29-breath-and-harmonics.md.
 
-use super::air::Band;
+use super::air::{Band, MovingBand};
 use super::breath::{Breath, PHASE, SUPPLY, TECHNIQUE, gesture_rate};
 use super::embouchure::Embouchure;
 use super::tube::{PERIOD, Tube};
@@ -106,21 +106,26 @@ impl Radiation {
 /// One reed and its tube.
 struct Reed<const BASS: bool> {
     rise: f32,
+    // Magnitude of the latest pressure in the bore and its two
+    // averages. Read the fast one even between changes of the jaw.
+    pressure_wave: f32,
+    sense: f32,
+    swing: f32,
+    relax: f32,
+    settled: f32,
     fill: f32,
     bell: Steady,
     breath: Breath,
     bend: f32,
-    mouth: Embouchure<12>,
+    mouth: Embouchure<16>,
     tube: Tube,
     seed: u32,
     hiss: u32,
-    wind: Band,
+    wind: MovingBand,
     output: Radiation,
-    load: f32,
     vent: f32,
     burst: f32,
     reach: f32,
-
     upper_bell: f32,
     pulse: Band,
     level: f32,
@@ -128,6 +133,8 @@ struct Reed<const BASS: bool> {
     high: Steady,
     low: f32,
     loss: f32,
+    round: [f32; 2],
+    start_loss: f32,
 }
 
 impl<const BASS: bool> Reed<BASS> {
@@ -142,8 +149,14 @@ impl<const BASS: bool> Reed<BASS> {
             Size::Standard => (0.005, 0.00015, 0.00007),
             Size::Bass => (0.001075, 0.00019, 0.000065),
         };
+        let wind = MovingBand::new(inner, if BASS { 2050.0 } else { 3160.0 });
         Self {
-            rise: per_sample(0.211, gesture_rate(inner)),
+            pressure_wave: 0.0,
+            sense: per_sample(if BASS { 0.016 } else { 0.010 }, inner),
+            swing: 0.0,
+            relax: per_sample(if BASS { 0.078 } else { 0.038 }, gesture_rate(inner)),
+            settled: 0.0,
+            rise: per_sample(0.157, gesture_rate(inner)),
             fill: 0.0,
             bell: Steady::new(0.00152, inner),
             breath: if BASS {
@@ -155,36 +168,49 @@ impl<const BASS: bool> Reed<BASS> {
             mouth: Embouchure::new(
                 inner,
                 if BASS { 22_287 } else { 29_179 },
-                [0.0, 0.8, 0.0, 0.0, 0.0, 8.0, 0.0, 1.0, 0.45, 0.0, 0.0, 0.0],
+                [
+                    0.0,
+                    0.8,
+                    0.0,
+                    0.0,
+                    0.0,
+                    8.0,
+                    0.0,
+                    1.0,
+                    0.45,
+                    0.0,
+                    0.0,
+                    0.0,
+                    wind.warp(0.0),
+                    0.0,
+                    0.0,
+                    0.0,
+                ],
             ),
             tube: Tube::new(inner),
             seed: 88_172_645,
             hiss: 6_575_177,
             output,
-            load: 0.0,
             vent: 0.0,
             burst: 0.0,
             reach: 0.0,
-
             upper_bell: 0.0,
             pulse: Band::new(inner, 5560.0, 4.52),
-            wind: if BASS {
-                Band::new(inner, 2050.0, 1.43)
-            } else {
-                Band::new(inner, 3160.0, 1.39)
-            },
+            wind,
             level: (rate / 48000.0).sqrt(),
             steady: Steady::new(cut, inner),
             high: Steady::new(bell, inner),
             low: 0.0,
             loss: per_sample(loss, inner),
+            round: [0.0; 2],
+            start_loss: 1.0 - per_sample(0.00056, inner),
         }
     }
 
     /// One reading of the pressure wave. Only the outgoing
     /// pressure goes round again. The taps colour what leaves.
     #[inline(always)]
-    fn return_wave(&mut self, noise: f32, [width, dull, direct, back, pair]: [f32; 5]) -> f32 {
+    fn return_wave(&mut self, noise: f32, [width, dull, direct, back, pair, rim, even, load]: [f32; 8]) -> f32 {
         let pressure = self.breath.pressure;
         let hz = self.breath.hz;
         let sounding = hz * self.bend;
@@ -198,17 +224,23 @@ impl<const BASS: bool> Reed<BASS> {
             };
             let broad = (wave.at(age - 5) + wave.at(age + 5)) * 0.5;
             let arriving = -0.974 * (smooth + (broad - smooth) * dull * 0.4);
-            let mouth = pressure - self.load;
+            let mouth = (pressure - load).max(0.0);
             let mouth = mouth * (1.0 + share(noise) * 0.024 * next_white(&mut self.seed));
             let drop = drop_across(mouth - 2.0 * arriving, width);
             // Bore pressure is the sum of the two travelling waves.
             let pressure = mouth - drop;
+            self.pressure_wave = pressure.abs();
             let mut radiation = direct * pressure - back * arriving;
             // A symmetric pair reinforces some harmonics and
             // opposes others without adding a shift in pitch.
             // At a sixth of a period it opposes the third. At
             // an eighth it can lift both the third and fifth.
             let pair_at = |center, d| wave.at(center - d) + wave.at(center + d);
+            // The difference from the two neighbours gives a
+            // factor 1 - cos(2π h d / PERIOD) at harmonic h.
+            // Shorter spacing puts the peak higher on the bass.
+            let mid = wave.at(PERIOD);
+            radiation += rim * (mid - 0.5 * pair_at(PERIOD, if BASS { 3 } else { 5 }));
             if BASS {
                 // Deep in the bass the even harmonics are weak.
                 // Subtract a second pair half a period earlier.
@@ -221,10 +253,30 @@ impl<const BASS: bool> Reed<BASS> {
                 radiation += pair * (far - open * 0.5 * (far + pair_at(age, 11))) + 0.102 * open * near
                     - 0.375 * self.upper_bell * pair_at(PERIOD, 8);
             } else {
+                // Half a period apart, the odd harmonics cancel.
+                radiation -= even * (mid + wave.at(age));
                 radiation += pair * pair_at(PERIOD, 8);
             }
             (pressure - arriving, radiation)
         })
+    }
+
+    /// On the lowest bass notes the third harmonic arrives well
+    /// before the ninth. Let a little of the sound out directly.
+    /// The rest passes through two low passes that open as the
+    /// bore fills. Keep their history warm for the next attack.
+    #[inline]
+    fn opening(&mut self, input: f32, loss: f32) -> f32 {
+        if loss == 0.0 {
+            self.round = [input; 2];
+            return input;
+        }
+        let mut tone = input;
+        for previous in &mut self.round {
+            tone = flushed(tone + loss * (*previous - tone));
+            *previous = tone;
+        }
+        tone + 0.089 * (input - tone)
     }
 
     /// Radiate the tone and return the gain of the air at the gap.
@@ -244,9 +296,19 @@ impl<const BASS: bool> Reed<BASS> {
             pair,
             fill,
             speaking,
+            warp,
+            rim,
+            shape,
+            load,
         ] = self.adjust(play.velocity, gap, noise, share(brightness), drift);
         let turbulence = air * wind;
-        let signal = self.return_wave(noise, [width, dull, direct, back, pair]);
+        // Each size uses one more control of its own. The B flat
+        // changes its even harmonics. The bass opens the bell.
+        let (even, delay) = if BASS { (0.0, shape) } else { (shape, 0.0) };
+        let signal = self.return_wave(noise, [width, dull, direct, back, pair, rim, even, load]);
+        // The bore clock can tick several times or not at all.
+        // Follow the latest reading on the regular output clock.
+        self.swing = flushed(self.swing + self.sense * (self.pressure_wave - self.swing));
         // The bell favours higher frequencies up to a cut. Roll the gain
         // back with pitch so the upper register stays at a playing level.
         let body = self.steady.tick(signal) * speaking;
@@ -278,17 +340,28 @@ impl<const BASS: bool> Reed<BASS> {
                 // As the third harmonic comes forward it drives
                 // the sixth. A clipped pulse here made the seventh
                 // and eighth louder than the sixth.
-                let lower = (body * drive * 0.41).clamp(-1.0, 1.0) * fill;
-                (
-                    pulse * (1.0 - 0.77 * self.upper_bell) + lower * lower * 1.07 * bite * self.upper_bell,
-                    jet,
-                )
+                let mixed = if self.upper_bell > 0.0 {
+                    let lower = (body * drive * 0.41).clamp(-1.0, 1.0) * fill;
+                    pulse * (1.0 - 0.77 * self.upper_bell) + lower * lower * 1.07 * bite * self.upper_bell
+                } else {
+                    pulse
+                };
+                (mixed, jet)
             }
         };
         // A slow bore clock misses the hiss escaping at the reed.
         // Let it travel straight from the gap to the listener.
-        let next = (self.low + jet + self.wind.tick(turbulence * self.output.scale + edge)) * level;
-        (next, self.vent * air * level)
+        let damping = if BASS { 1.0 / 1.43 } else { 1.0 / 1.39 };
+        let gap = self
+            .wind
+            .tick(turbulence * self.output.scale + edge, warp, damping, 0.0);
+        let tone = self.low + jet + gap;
+        let free = self.vent * air * level;
+        if BASS {
+            (self.opening(tone, delay) * level, free * (1.0 + 1.3 * delay))
+        } else {
+            (tone * level, free)
+        }
     }
 }
 
@@ -300,11 +373,11 @@ impl<const BASS: bool> Reed<BASS> {
 /// pressure for forward flow and halfway there for reverse flow.
 #[inline]
 fn drop_across(open: f32, zeta: f32) -> f32 {
-    let (way, size) = (open.signum(), open.abs());
+    let (way, size) = (1.0_f32.copysign(open), open.abs());
     if open >= 1.0 {
         return open;
     }
-    let guess = open - 0.5 * open.min(0.0);
+    let guess = if open < 0.0 { 0.5 * open } else { open };
     let half = zeta * (1.0 - guess) * 0.5;
     let mut y = (size + half * half).sqrt() - half;
     for _ in 0..2 {

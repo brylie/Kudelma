@@ -2,21 +2,11 @@
 //! gestures. The oscillator, returning wave and filters run at audio rate.
 //! See docs/research/2026-12-29-trumpet-pressure.md for the measurements.
 
-use super::{Breath, DEFAULT_PRESSURE, Lips, per_sample, share};
+use super::lips::energy_at;
+use super::{Breath, DEFAULT_PRESSURE, per_sample, share};
+use crate::sketch::air::{Vibration, ease};
 use crate::sketch::breath::gesture_rate;
 use kudelma_dsp::filter::flushed;
-
-/// Ease into a limit without losing the response to a further push.
-/// The slope is one at the knee. The limit is `knee + room`.
-fn ease(x: f32, knee: f32, room: f32) -> f32 {
-    let extra = (x - knee).max(0.0);
-    x - extra * extra / (room + extra)
-}
-
-/// Keep some headroom in the vibrating lip even on a strong note.
-pub(super) fn drive(pressure: f32) -> f32 {
-    ease(pressure, 0.56, 0.13)
-}
 
 /// A player can blow harder or ease off at any key velocity.
 /// The two shoulders leave room to change colour in either direction.
@@ -93,11 +83,8 @@ impl Touch {
 /// through slurs, changes of pressure and attacks on a held key.
 pub(super) struct Response {
     step: f32,
-    fast: f32,
-    slow: f32,
+    vibration: Vibration,
     rise: f32,
-    front: f32,
-    back: f32,
     settled: f32,
     level: f32,
 }
@@ -115,14 +102,12 @@ impl Response {
     /// Start with the lips at rest. The two shorter time constants
     /// set how long the first bright pulse stands out.
     pub fn new(rate: f32) -> Self {
+        let vibration = Vibration::new(rate, 0.007, 0.022);
         let rate = gesture_rate(rate);
         Self {
             step: rate.recip(),
-            fast: per_sample(0.007, rate),
-            slow: per_sample(0.022, rate),
+            vibration,
             rise: per_sample(0.025, rate),
-            front: 0.0,
-            back: 0.0,
             settled: 0.0,
             level: 0.0,
         }
@@ -139,18 +124,17 @@ impl Response {
             quiet,
         } = *touch;
         let nominal = share(DEFAULT_PRESSURE) * Breath::strength(velocity);
-        let power = ease(energy / (drive(nominal) - Lips::THRESHOLD), 1.0, 0.36);
-        self.front = flushed(self.front + self.fast * (power - self.front));
-        self.back = flushed(self.back + self.slow * (power - self.back));
-        let surge = (self.front - self.back).max(-0.15) * self.front * self.front;
-        let shortfall = 1.0 - self.front;
+        let power = ease(energy / energy_at(nominal), 1.0, 0.36);
+        let (front, back) = self.vibration.tick(power);
+        let surge = (front - back).max(-0.15) * front * front;
+        let shortfall = 1.0 - front;
         let soft_start = quiet * (1.0 - 0.68 * height) * shortfall.max(0.0);
 
         // High, forceful notes fill in sooner. When the lips stop,
         // let the memory die away in time for the next articulation.
         let fill = 0.124 - 0.112 * touch.firmness();
         let time = 0.016 + (fill - 0.016) * (power * 4.0).min(1.0);
-        self.settled = flushed(self.settled + (self.step / time).min(1.0) * (self.back - self.settled));
+        self.settled = flushed(self.settled + (self.step / time).min(1.0) * (back - self.settled));
         let start = (1.0 - self.settled) * (1.0 + 0.38 * self.settled.min(1.0));
 
         // A straight mute needs some of the edge sooner or a soft

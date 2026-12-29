@@ -10,8 +10,21 @@
 #[cfg(test)]
 mod tests;
 
-use super::{air::Mode, at_rate};
+use super::{
+    air::{Mode, ease},
+    at_rate,
+};
 use kudelma_dsp::{oscillator::sine, phase::Phasor};
+
+/// Keep some headroom in the vibrating lip even on a strong note.
+pub(super) fn drive(pressure: f32) -> f32 {
+    ease(pressure, 0.56, 0.13)
+}
+
+/// Steady energy above the loss, at an ordinary playing pressure.
+pub(super) fn energy_at(normal: f32) -> f32 {
+    drive(normal) - Lips::THRESHOLD
+}
 
 /// A resonance that the player's lips can leave for a neighbouring one.
 pub(super) struct Lips {
@@ -104,7 +117,7 @@ impl Lips {
     #[inline(always)]
     pub fn buzz(&mut self, hz: f32, pressure: f32, width: f32, first: f32) -> f32 {
         let position = self.position();
-        let (strength, missing) = self.pulse(position, hz, pressure, width);
+        let (strength, missing) = self.pulse(position, hz, drive(pressure), width);
         strength * (missing + first * position)
     }
 

@@ -1,7 +1,7 @@
 //! Test the reed law and what a player can do with it.
 
 use super::*;
-use crate::{Player, Scene, find};
+use crate::{Player, Scene, find, sound};
 use kudelma_analysis::tone;
 
 /// Put the answer back into the pressure and flow equation, including
@@ -17,6 +17,26 @@ fn the_pressure_accounts_for_the_flow() {
             if open >= 1.0 {
                 assert_eq!(drop, open);
             }
+        }
+    }
+}
+
+/// Opening the reed lets the moving air take some of the
+/// pressure. More supply still reaches a reed of fixed width.
+/// At closure, the mouth sees the full supply again.
+#[test]
+fn the_pressure_at_a_fixed_opening_keeps_rising() {
+    for width in [0.0, 0.212, 0.3752, 0.572] {
+        let mut previous = 0.0;
+        for step in 1..=1_100 {
+            let supply = step as f32 * 0.001;
+            let (load, loss) = player::resistance(supply, width);
+            let pressure = supply - load;
+            assert!(pressure > previous && load >= loss && loss >= 0.0);
+            if width == 0.0 {
+                assert_eq!(pressure, supply);
+            }
+            previous = pressure;
         }
     }
 }
@@ -77,6 +97,28 @@ fn the_low_bass_keeps_air_above_the_harmonics() {
         bands[high]
     };
     assert!(with(10) > with(0) + 12.0);
+}
+
+/// The tongue can drive the pressure above closure. The first
+/// full pulses as the reed reopens still need room for other notes.
+#[test]
+fn an_accent_near_closure_leaves_headroom() {
+    // Keep the full tuning of the low D flat. Rounding the
+    // frequency changes the seeded motion of the reed.
+    let low = 440.0_f32 * 2.0_f32.powf((37.0 - 69.0) / 12.0);
+    for (id, hz, seed, pressure) in [
+        ("reed", 349.23, 1433, 92),
+        ("reed", 349.23, 1433, 93),
+        ("bass-clarinet", low, 359, 88),
+    ] {
+        let scene = Scene::parse(&format!(
+            "instrument = {id}\nseconds = 0.87\nbreath = {pressure}\ntechnique = Accent\nsupply = Endless\nseed = {seed}\nnote = 0 0.87 {hz} 1"
+        ))
+        .unwrap();
+        let samples = Player::of_scene(scene, 48_000.0).play(0.87);
+        let peak = sound::peak(&samples);
+        assert!((0.2..=0.5).contains(&peak), "{id} {pressure}% gave {peak}");
+    }
 }
 
 /// A reed can alternate between two cycles under a firm breath.

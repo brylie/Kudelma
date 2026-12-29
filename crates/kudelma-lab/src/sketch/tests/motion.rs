@@ -2,6 +2,7 @@
 //! Listen beside the recordings. These checks catch a loss or reversal
 //! of movement. See docs/research/2026-12-29-moving-wind-harmonics.md.
 
+mod pressure;
 mod trumpet;
 
 use super::{Player, RATE, Scene, catalogue, find};
@@ -15,6 +16,10 @@ struct Movement {
     span: f64,
     /// Quick movement of the middle harmonic relative to both others.
     local: f64,
+    /// Movement of the upper against the lower that a straight
+    /// response to level does not explain, on two time scales.
+    fast_db: f64,
+    slow_db: f64,
     /// Do brief swells also brighten the sound?
     direction: f64,
     /// Mean share of power in the weakest of the three bands, in dB.
@@ -89,22 +94,66 @@ fn frames<const N: usize>(samples: &[f32], hz: f64, harmonics: [u32; N]) -> impl
     })
 }
 
-/// Correlation between quick changes in level and brightness.
-/// Subtract the line through the points 100 ms before and after.
-/// A slow fade in both could otherwise make the result positive.
-fn direction(trace: &[[f64; 2]]) -> f64 {
-    let quick = trace
-        .windows(11)
-        .map(|w| [0, 1].map(|i| w[5][i] - 0.5 * (w[0][i] + w[10][i])))
-        .collect::<Vec<_>>();
-    let mean = [0, 1].map(|i| quick.iter().map(|v| v[i]).sum::<f64>() / quick.len() as f64);
+/// How two quantities change together. The residual is the RMS
+/// distance along the second axis from a fitted straight line.
+struct Relation {
+    correlation: f64,
+    residual: f64,
+}
+
+/// Fit changes in colour against changes in level. An instrument
+/// whose brightness only follows its volume can give a large span
+/// in dB and still leave a residual close to zero.
+fn relation(changes: &[[f64; 2]]) -> Relation {
+    let count = changes.len() as f64;
+    let mean = [0, 1].map(|i| changes.iter().map(|v| v[i]).sum::<f64>() / count);
     let (mut level, mut colour, mut together) = (0.0, 0.0, 0.0);
-    for [g, b] in quick {
+    for &[g, b] in changes {
         level += (g - mean[0]).powi(2);
         colour += (b - mean[1]).powi(2);
         together += (g - mean[0]) * (b - mean[1]);
     }
-    together / (level * colour).sqrt().max(f64::EPSILON)
+    let slope = together / level.max(f64::EPSILON);
+    Relation {
+        correlation: together / (level * colour).sqrt().max(f64::EPSILON),
+        residual: ((colour - slope * together).max(0.0) / count).sqrt(),
+    }
+}
+
+/// Subtract the line through the points 100 ms before and after.
+/// A slow fade in both could otherwise make the result positive.
+fn quick(trace: &[[f64; 2]]) -> Relation {
+    let changes = trace
+        .windows(11)
+        .map(|w| [0, 1].map(|i| w[5][i] - 0.5 * (w[0][i] + w[10][i])))
+        .collect::<Vec<_>>();
+    relation(&changes)
+}
+
+/// Correlation between quick changes in level and brightness.
+fn direction(trace: &[[f64; 2]]) -> f64 {
+    quick(trace).correlation
+}
+
+/// Compare readings half a second apart. Divide by the square
+/// root of two so two independent readings with the same variance
+/// give a difference with that variance.
+fn slow(trace: &[[f64; 2]]) -> Relation {
+    let changes = trace
+        .windows(26)
+        .map(|w| [0, 1].map(|i| (w[25][i] - w[0][i]) * std::f64::consts::FRAC_1_SQRT_2))
+        .collect::<Vec<_>>();
+    relation(&changes)
+}
+
+/// The same change in level can move the balance different amounts.
+/// A perfectly linked response has nothing left after fitting the line.
+#[test]
+fn the_reader_separates_balance_from_a_response_to_level() {
+    let tied = relation(&[[-1.0, 3.0], [0.0, 1.0], [1.0, -1.0]]);
+    assert!(tied.residual < 1e-8 && tied.correlation < -0.99);
+    let split = relation(&[[-1.0, 2.0], [-1.0, 4.0], [1.0, -2.0], [1.0, 0.0]]);
+    assert!((split.residual - 1.0).abs() < 1e-8);
 }
 
 /// Follow the balance and the middle harmonic every 20 ms.
@@ -133,10 +182,17 @@ fn movement(samples: &[f32], hz: f64, harmonics: [u32; 3]) -> Movement {
     let changes = detail.windows(11);
     let count = changes.len();
     let power = changes.map(|w| (w[5] - 0.5 * (w[0] + w[10])).powi(2)).sum::<f64>();
+    let paired = trace
+        .iter()
+        .zip(&balance)
+        .map(|(frame, &b)| [frame[0], b])
+        .collect::<Vec<_>>();
     balance.sort_by(f64::total_cmp);
     let span = balance[balance.len() * 95 / 100] - balance[balance.len() * 5 / 100];
     Movement {
         span,
+        fast_db: quick(&paired).residual,
+        slow_db: slow(&paired).residual,
         direction: direction(&trace),
         local: (power / count as f64).sqrt(),
         weakest: 10.0 * weakest.log10(),
@@ -211,8 +267,8 @@ fn check_player(id: &str, hz: f32, velocity: f32, harmonics: [u32; 3], span: f64
     // Print the readings with --nocapture, also on a pass. Keep the
     // same test notes when comparing two versions of an instrument.
     println!(
-        "{id} {hz} Hz, velocity {velocity}, harmonics {harmonics:?}, weakest {:.1} dB, balance span {:.2} dB, local movement {:.2} dB, correlation {:+.2}",
-        m.weakest, m.span, m.local, m.direction
+        "{id} {hz} Hz, velocity {velocity}, harmonics {harmonics:?}, weakest {:.1} dB, balance span {:.2} dB, local movement {:.2} dB, correlation {:+.2}, residuals {:.2} and {:.2} dB",
+        m.weakest, m.span, m.local, m.direction, m.fast_db, m.slow_db
     );
     assert!(m.weakest > -35.0, "{id} has a missing or faint harmonic");
     assert!(
@@ -223,7 +279,20 @@ fn check_player(id: &str, hz: f32, velocity: f32, harmonics: [u32; 3], span: f64
         m.local > local,
         "{id} lost the independent movement of the middle harmonic"
     );
+    assert!(
+        m.fast_db > 0.05 && m.slow_db > 0.10,
+        "{id} balance follows level too closely"
+    );
     m.direction
+}
+
+/// On quiet horn notes the octave still moves against its neighbours.
+/// At the top, both upper peaks must stay clear of the breath noise.
+#[test]
+fn the_quiet_horn_keeps_three_moving_harmonics() {
+    check_player("horn", 261.63, 0.25, [1, 2, 3], 1.4, 0.18);
+    check_player("horn", 440.0, 0.25, [1, 2, 3], 1.0, 0.10);
+    check_player("horn", 698.46, 0.25, [1, 2, 3], 4.0, 0.85);
 }
 
 /// The bore colours the lip differently in each register. A common

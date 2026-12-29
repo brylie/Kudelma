@@ -110,6 +110,14 @@ On middle C, the fourth harmonic lies near 1,047 Hz and the sixth near 1,570 Hz.
 
 Try a much smaller change in the [pressure scene](../../crates/kudelma-lab/scenes/trumpet-pressure.scene). On that strong note the sixteenth harmonic moves about four times as far in decibels as the second in step with the pressure. The [trumpet study](../research/2026-12-29-trumpet-pressure.md) shows how to measure it.
 
+### The same breath on different instruments
+
+Try [nine swells](../../crates/kudelma-lab/scenes/wind-swells.scene). Each player holds one key for just over four seconds. The pressure rises, falls and rises again. Listen for which part of the sound comes back first.
+
+The horn starts on G3. As the player brings the sound back up, the lowest harmonic falls about 3 dB and the sixth gains about 10 dB. At five seconds the trombone starts on F3. On the same rise the second harmonic stays nearly level. The thirteenth, near 2,270 Hz, gains about 8 dB. Listen for the bright edge returning without a second tongue stroke.
+
+At twenty seconds try the bass clarinet. The third harmonic gives the note much of its weight. The ninth can take another tenth of a second to catch up. On the tenor saxophone at 35 seconds, listen for the third harmonic to come closer to the second, then fall back. The [breath study](../research/2026-12-29-breath-and-harmonics.md) follows these changes on the same keys.
+
 ### Why put a slide on a trumpet?
 
 A valve sends air through an extra loop. The first valve on a [trumpet](../../crates/kudelma-lab/scenes/trumpet.scene) adds enough pipe to lower a note by a whole tone. Try it when the third valve is already down. The extra pipe is now a smaller share of the total. The note comes out sharp. The player pulls out a slide on the third valve to make up the difference. Compare the notes at 16.7 and 18.6 seconds.

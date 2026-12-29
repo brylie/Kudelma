@@ -30,6 +30,12 @@ impl Cone {
         }
     }
 
+    /// Energy in the bore at the last sample, independent of phase.
+    #[inline]
+    pub fn energy(&self) -> f32 {
+        self.amplitude.energy()
+    }
+
     /// The two corners round off as it takes longer to open and close.
     /// Use a cubic with a flat slope at each end. Subtract the mean.
     #[inline]

@@ -2,7 +2,7 @@
 
 29 December 2026. A second look at [Stage C](../product/instrument-catalogue.md#stage-c-breath) in the instrument lab. [#1482](https://github.com/brylie/Kudelma/pull/1482) is the baseline. Its [held notes study](2026-12-29-held-wind-notes.md) checked how much the *level* changed. Brylie heard a thin body in the quintet and a dark, static trumpet. Two notes can have the same curve of level while only one changes colour.
 
-The [trumpet pressure study](2026-12-29-trumpet-pressure.md) starts from the trumpet measured here. It follows what happens at the upper end of the pressure control and when a player swells again without a fresh attack.
+The [trumpet pressure study](2026-12-29-trumpet-pressure.md) starts from the trumpet measured here. It follows what happens at the upper end of the pressure control and when a player swells again without a fresh attack. The [next study](2026-12-29-breath-and-harmonics.md) gives the same changes of breath to the other brass, the clarinets and the saxophones.
 
 ## Read the shape of the spectrum through time
 

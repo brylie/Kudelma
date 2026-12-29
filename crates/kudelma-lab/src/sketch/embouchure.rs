@@ -111,17 +111,26 @@ impl<const N: usize> Embouchure<N> {
     /// turns these gestures into changes of pitch, drive and colour.
     #[inline(always)]
     pub fn tick(&mut self, shape: impl FnOnce(f32, f32, f32, f32) -> [f32; N]) -> [f32; N] {
+        self.tick_with_speed(|focus, tension, jaw, grain, _| shape(focus, tension, jaw, grain))
+    }
+
+    /// Also give the signed speed of the change in focus. Measure
+    /// it per nominal movement, like the tension path. A peak
+    /// can then lead or follow the opening of a reed without
+    /// a second source of random motion.
+    #[inline(always)]
+    pub fn tick_with_speed(&mut self, shape: impl FnOnce(f32, f32, f32, f32, f32) -> [f32; N]) -> [f32; N] {
         self.ramp.tick(|| {
             // Idle copies do not yet know the seed or voice of their
             // first key. Keep their movement at rest until they do.
             if !self.started {
-                return shape(0.0, 0.0, 0.0, 0.0);
+                return shape(0.0, 0.0, 0.0, 0.0, 0.0);
             }
-            let (focus, _) = self.focus.step();
+            let (focus, speed) = self.focus.step();
             let (_, tension) = self.flex.step();
             let (opening, _) = self.opening.step();
             let (grain, _) = self.edge.step();
-            shape(focus, tension, opening, grain)
+            shape(focus, tension, opening, grain, speed)
         })
     }
 }

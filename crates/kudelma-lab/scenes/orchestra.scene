@@ -45,7 +45,7 @@ note = 22.85 1.08 554.365 0.62
 note = 23.93 1.778 587.33 0.75
 
 instrument = reed
-level = -14.25
+level = -13.4
 seed = 195
 note = 0.17 0.72 293.665 0.76
 note = 0.89 0.36 349.228 0.71
@@ -82,7 +82,7 @@ note = 22.85 1.08 138.591 0.67
 note = 23.93 1.8 146.832 0.77
 
 instrument = horn
-level = -7.75
+level = -6.2
 seed = 269
 note = 4.49 2.16 220 0.73
 note = 6.65 2.16 246.942 0.73
@@ -96,7 +96,7 @@ note = 23.952 1.714 184.997 0.76
 
 # The lower clarinet and the smaller pipes join the woodwind.
 instrument = bass-clarinet
-level = -5.75
+level = -1.1
 seed = 306
 note = 0.17 2.16 110 0.73
 note = 2.33 1.08 146.832 0.72
@@ -177,7 +177,7 @@ note = 23.944 1.786 246.942 0.72
 
 # Four saxophones take over. Follow the answer in the low register.
 instrument = soprano-sax
-level = -9.75
+level = -9
 seed = 528
 note = 6.65 1.116 391.995 0.73
 note = 8.81 0.72 329.628 0.8
@@ -191,7 +191,7 @@ note = 21.77 2.16 391.995 0.69
 note = 23.93 1.735 369.994 0.74
 
 instrument = alto-sax
-level = -8.75
+level = -5.65
 seed = 565
 note = 8.81 0.72 293.665 0.77
 note = 9.53 0.36 329.628 0.72
@@ -205,7 +205,7 @@ note = 20.69 1.08 293.665 0.62
 note = 23.955 1.796 329.628 0.76
 
 instrument = tenor-sax
-level = -7.75
+level = -5.15
 seed = 602
 note = 8.81 2.16 195.998 0.67
 note = 10.97 1.08 233.082 0.67
@@ -218,7 +218,7 @@ note = 22.85 1.08 277.183 0.67
 note = 23.93 1.757 293.665 0.77
 
 instrument = baritone-sax
-level = -4.75
+level = -1.65
 seed = 639
 note = 8.81 2.16 123.471 0.71
 note = 10.97 1.08 97.999 0.72
@@ -247,7 +247,7 @@ note = 22.85 1.08 554.365 0.64
 note = 23.93 1.778 493.883 0.75
 
 instrument = trombone
-level = -1.75
+level = 0.85
 seed = 713
 note = 10.97 1.08 116.541 0.68
 note = 12.05 1.08 146.832 0.63
@@ -259,7 +259,7 @@ note = 22.85 1.08 195.998 0.63
 note = 23.93 1.714 184.997 0.72
 
 instrument = tuba
-level = -1.75
+level = 2.65
 seed = 750
 note = 10.97 1.116 58.27 0.68
 note = 13.13 2.16 73.416 0.69

@@ -1,0 +1,77 @@
+# On every note the breath goes from 64% up to 86%, down to 42%
+# and up again. No second attack. Each player takes five seconds.
+# Remove the lfo lines for a steady control. Keep the same levels.
+# The pressure control ends at 100 on brass and 110 on reeds.
+
+# G3 at 0 s
+instrument = horn
+seconds = 45
+level = -5.5
+breath = 64
+supply = Endless
+lfo = breath 0.4 0.22
+note = 0.04 4.25 196 1
+
+# F3 at 5 s
+instrument = trombone
+level = -2.25
+breath = 64
+supply = Endless
+lfo = breath 0.4 0.22
+note = 5.04 4.25 174.61 1
+
+# C2 at 10 s
+instrument = tuba
+level = 0.5
+breath = 64
+supply = Endless
+lfo = breath 0.4 0.22
+note = 10.04 4.25 65.41 1
+
+# C4 at 15 s
+instrument = reed
+level = -11
+breath = 64
+supply = Endless
+lfo = breath 0.4 0.2
+note = 15.04 4.25 261.63 1
+
+# E2 at 20 s
+instrument = bass-clarinet
+level = -6
+breath = 64
+supply = Endless
+lfo = breath 0.4 0.2
+note = 20.04 4.25 82.41 1
+
+# A4 at 25 s
+instrument = soprano-sax
+level = -9
+breath = 64
+supply = Endless
+lfo = breath 0.4 0.2
+note = 25.04 4.25 440 1
+
+# A3 at 30 s
+instrument = alto-sax
+level = -3.75
+breath = 64
+supply = Endless
+lfo = breath 0.4 0.2
+note = 30.04 4.25 220 1
+
+# E3 at 35 s
+instrument = tenor-sax
+level = -6.5
+breath = 64
+supply = Endless
+lfo = breath 0.4 0.2
+note = 35.04 4.25 164.81 1
+
+# G2 at 40 s
+instrument = baritone-sax
+level = -0.75
+breath = 64
+supply = Endless
+lfo = breath 0.4 0.2
+note = 40.04 4.25 98 1

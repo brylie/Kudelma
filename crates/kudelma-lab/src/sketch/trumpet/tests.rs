@@ -67,11 +67,11 @@ fn the_mute_falls_silent_when_it_leaves_the_bell() {
 #[test]
 fn the_pressure_curve_leaves_room_at_both_ends() {
     for velocity in [0.0, 0.25, 0.68, 1.0] {
-        let mut drive = player::drive(0.0);
+        let mut drive = lips::drive(0.0);
         let mut colour = player::intensity(0.0, velocity);
         for percent in 1..=125 {
             let pressure = percent as f32 * 0.01;
-            let next = player::drive(pressure);
+            let next = lips::drive(pressure);
             let brighter = player::intensity(pressure, velocity);
             assert!(next > drive && next < Lips::THRESHOLD + 0.39);
             assert!(brighter > colour && brighter < 1.0);
@@ -92,7 +92,7 @@ fn the_lip_can_start_late_and_brighten_again() {
         let touch = Touch::new(261.63, 1.0);
         let mut response = Response::new(rate);
         let pressure = share(DEFAULT_PRESSURE);
-        let normal = player::drive(pressure) - Lips::THRESHOLD;
+        let normal = lips::drive(pressure) - Lips::THRESHOLD;
         let mut hold = |energy, seconds| {
             let steps = (seconds * crate::sketch::breath::gesture_rate(rate)) as usize;
             (0..steps)

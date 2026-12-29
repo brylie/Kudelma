@@ -13,16 +13,16 @@ mute = Cup
 note = 0.17 10.0 220.0 0.68
 
 instrument = horn
-level = -5.5
+level = -3.5
 seed = 179
 note = 0.17 10.0 174.6141 0.68
 
 instrument = trombone
-level = -2.0
+level = 0.8
 seed = 509
 note = 0.17 10.0 130.8128 0.68
 
 instrument = tuba
-level = 0
+level = 4.4
 seed = 619
 note = 0.17 10.0 87.3071 0.68

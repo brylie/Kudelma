@@ -5,9 +5,10 @@
 #[cfg(test)]
 mod tests;
 
+use super::{breath::gesture_rate, per_sample};
 use kudelma_dsp::{
     filter::{
-        flushed,
+        flushed, prewarp,
         svf::{Coefficients, Svf},
     },
     oscillator::sine,
@@ -36,6 +37,51 @@ impl Mode {
         let change = (drive - self.energy()) * self.0 + 0.0007 * drive.max(0.0);
         self.0 = flushed(self.0 + speed * change);
         self.0
+    }
+}
+
+/// Ease into a limit without losing the response to a further push.
+/// The slope is one at the knee. The limit is `knee + room`.
+pub(super) fn ease(x: f32, knee: f32, room: f32) -> f32 {
+    let extra = (x - knee).max(0.0);
+    x - extra * extra / (room + extra)
+}
+
+/// Two memories of the energy in the vibrating mode. The difference
+/// picks up a push or retreat, including a second push on the same
+/// key. A change of note does not empty the instrument.
+pub(super) struct Vibration {
+    fast: f32,
+    slow: f32,
+    front: f32,
+    body: f32,
+}
+
+impl Vibration {
+    /// Time constants in seconds. Read at the player's gesture rate.
+    pub fn new(rate: f32, fast: f32, slow: f32) -> Self {
+        let rate = gesture_rate(rate);
+        Self {
+            fast: per_sample(fast, rate),
+            slow: per_sample(slow, rate),
+            front: 0.0,
+            body: 0.0,
+        }
+    }
+
+    /// Fast and slow readings in the input's units.
+    pub fn tick(&mut self, energy: f32) -> (f32, f32) {
+        self.front = flushed(self.front + self.fast * (energy - self.front));
+        self.body = flushed(self.body + self.slow * (energy - self.body));
+        (self.front, self.body)
+    }
+
+    /// Normalise the slow reading and the change since then by
+    /// the energy on a normally blown note above threshold.
+    pub fn relative(&mut self, energy: f32, reference: f32) -> (f32, f32) {
+        let (front, body) = self.tick(energy);
+        let scale = reference.recip();
+        (body * scale, (front - body) * scale)
     }
 }
 
@@ -161,5 +207,38 @@ impl Band {
         let signal = self.filter.tick(input, self.coefficients).band;
         self.filter.flush();
         signal
+    }
+}
+
+/// A broad resonance whose centre follows the player. Keep the two
+/// filter states while the embouchure interpolates the integrator gain.
+pub(super) struct MovingBand {
+    filter: Svf,
+    rate: f32,
+    centre: f32,
+}
+
+impl MovingBand {
+    /// Set the resting frequency in Hz.
+    pub fn new(rate: f32, centre: f32) -> Self {
+        Self {
+            filter: Svf::new(),
+            rate,
+            centre,
+        }
+    }
+
+    /// Convert a fractional change of centre frequency at gesture rate.
+    pub fn warp(&self, shift: f32) -> f32 {
+        let hz = self.centre * (1.0 + shift);
+        prewarp(hz.clamp(1.0, 0.44 * self.rate), self.rate)
+    }
+
+    /// Read the peak and a share of the sound above it at audio rate.
+    #[inline]
+    pub fn tick(&mut self, input: f32, warp: f32, damping: f32, edge: f32) -> f32 {
+        let signal = self.filter.tick(input, Coefficients::from_gain(warp, damping));
+        self.filter.flush();
+        signal.band + edge * signal.high
     }
 }

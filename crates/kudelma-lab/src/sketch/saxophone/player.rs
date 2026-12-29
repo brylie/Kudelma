@@ -3,6 +3,8 @@
 //! The curves for the four registers are fits to the individual notes
 //! in docs/research/2026-12-29-moving-wind-harmonics.md.
 
+mod pressure;
+
 use super::super::{
     breath::Breath,
     embouchure::{centred, settling},
@@ -19,10 +21,20 @@ pub(super) struct Note<'a> {
     pub centre: f32,
     pub breath: &'a Breath,
     pub loud: f32,
+    // Pressure and slow energy relative to a normal breath,
+    // then the fraction of the working energy reached and
+    // the difference between the two energy readings.
+    pub push: f32,
+    pub load: f32,
+    pub filling: f32,
+    pub surge: f32,
     pub opening: f32,
     pub lip: f32,
     pub sub: f32,
     pub drift: f32,
+    // Speed along the same path that sets the opening. The
+    // peak in the mouth can lead or follow that movement.
+    pub focus_speed: f32,
     pub velocity: f32,
 }
 
@@ -93,12 +105,14 @@ impl Note<'_> {
             spent,
             fresh,
         };
-        match self.size {
+        let mut v = match self.size {
             Size::Soprano => self.soprano(c, r),
             Size::Alto => self.alto(c, r),
             Size::Tenor => self.tenor(c, r, push, g),
             Size::Baritone => self.baritone(c, r),
-        }
+        };
+        self.respond(c, &mut v, g, [low, short]);
+        v
     }
 
     /// On the lowest fingerings a pulse nearly a third of
@@ -144,7 +158,7 @@ impl Note<'_> {
             strength: (0.063 + 0.055 * short) * reach,
             centre: self.centre,
             motion: 0.67 + 0.30 * short,
-            attack: 0.83,
+            attack: 0.46,
         }
     }
 
@@ -192,7 +206,7 @@ impl Note<'_> {
             strength: (0.062 + 0.142 * wide + 0.085 * throat) * reach,
             centre: self.centre,
             motion: 0.92 + 0.19 * bridge - 0.25 * upper,
-            attack: 0.88,
+            attack: 0.77,
         }
     }
 
@@ -275,7 +289,7 @@ impl Note<'_> {
             strength: (0.076 + 0.08 * push + 0.198 * throat + 0.126 * short) * reach,
             centre: self.centre * (centre + 0.406 * firm + 0.217 * cushion + 0.053 * easy),
             motion: motion + 3.85 * firm - 0.27 * cushion + 0.36 * easy,
-            attack: 0.796,
+            attack: 0.81 - 0.15 * push,
         }
     }
 
@@ -328,9 +342,9 @@ impl Note<'_> {
         match self.size {
             Size::Soprano => {
                 let long = (0.024 + 0.02 * low) * jaw + 0.007 * tension + 0.015 * (1.0 - low) * grain;
-                let top = -0.247 * focus - 0.031 * tension - 0.006 * jaw + 0.09 * self.drift
+                let top = -0.247 * focus - 0.031 * tension - 0.006 * jaw + 0.126 * self.drift
                     - 0.32 * (0.58 - self.breath.support(1.0));
-                (1.0 - short) * (long - 0.018 * low * focus + 0.03 * self.drift) + short * top
+                (1.0 - short) * (long - 0.018 * low * focus + (0.087 - 0.087 * low) * self.drift) + short * top
             }
             Size::Alto => {
                 -0.165 * focus - 0.026 * tension + (0.06 - 0.017 * short) * jaw - 0.013 * short * grain
@@ -342,7 +356,7 @@ impl Note<'_> {
                 (1.0 - short) * long + short * top + 0.02 * self.drift
             }
             Size::Baritone => {
-                let air = 0.05 + 0.34 * (key - 1.0).clamp(0.0, 0.44);
+                let air = 0.05 + 0.20 * (key - 1.0).clamp(0.0, 0.44);
                 -0.073 * focus + 0.020 * tension - 0.037 * jaw - 0.025 * grain + air * self.drift
             }
         }
@@ -388,9 +402,11 @@ impl Note<'_> {
         let fresh = settling(age, 0.015, 0.145);
         let push = ((self.velocity - 0.66) * 2.94).clamp(0.0, 1.0);
         let mut c = Colour::at(self.size, self.breath.hz);
-        let v = self.voicing(&mut c, fresh, push, g);
+        let playing = self.travel(g);
+        let v = self.voicing(&mut c, fresh, push, playing);
         let drift = self.drift;
         let (pitch, flare, base) = if let Some(low) = response {
+            low.target = prewarp(LowRegister::PEAK * (1.0 + self.bell_shift()), self.rate);
             low.tick(drift, self.breath.support(0.30), &mut c)
         } else {
             (0.0, 1.0, 0.0)
@@ -400,7 +416,7 @@ impl Note<'_> {
             tension,
             jaw,
             grain,
-        } = g;
+        } = playing;
         let sub = self.sub;
         let opening = self.opening;
         let bend = self.pitch(&c, &v, g, pitch, vibrato);
@@ -424,7 +440,7 @@ impl Note<'_> {
         // A brighter bell and a stronger direct sound need not
         // coincide. The tongue moves its own peak above both.
         let body = c.body * (1.0 + v.shade * (0.018 * jaw + 0.04 * focus - 0.012 * tension));
-        let ring = self.ring(&c, &v, g);
+        let ring = self.ring(&c, &v, playing);
         let flare = flare
             * (1.0 + v.shade * (0.143 * jaw - 0.185 * focus - 0.088 * tension + 0.061 * grain - 0.33 * v.ease) + ring);
         let bell = c.bell * flare * (0.6 + 0.73 * self.loud) * (1.0 - 0.84 * sub);
@@ -436,8 +452,8 @@ impl Note<'_> {
         let warp = |hz: f32| prewarp(hz.min(0.44 * self.rate), self.rate);
         let resonance =
             v.strength * (1.0 - 0.74 * sub) * (1.0 - 0.33 * focus + 0.15 * jaw + 0.07 * tension + 0.09 * grain);
-        let amplitude = 1.0 + self.force(g).clamp(-0.3, 0.36);
-        let attack = 1.0 - v.attack * settling(age, 0.0, 0.098);
+        let amplitude = 1.0 + self.force(playing).clamp(-0.3, 0.36);
+        let attack = 1.0 - v.attack * settling(age, 0.0, 0.064);
         let level = amplitude * c.gain * (1.0 - 0.62 * sub) * (1.0 - 0.85 * width) * attack;
         let wind = 1.0 + 0.15 * grain + 0.59 * fresh;
         [

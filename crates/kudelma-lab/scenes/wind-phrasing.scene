@@ -40,11 +40,11 @@ note = 18.1 3 1318.5102 1
 
 # Tuba C2. The player eases off on both notes. Add a shorter push.
 instrument = tuba
-level = 3.75
+level = 8.25
 note = 22.35 1.56 65.4064 0.68
 
 instrument = tuba
-level = 4.75
+level = 9.25
 breath = 54
 lfo = breath 0.49 0.105
 note = 24.59 1.56 65.4064 0.68

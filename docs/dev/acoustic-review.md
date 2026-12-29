@@ -232,6 +232,31 @@ use the direction and size of the response on middle C. The
 also compares notes at other pitches. Choose the gesture, bands
 and sign from each player's own behaviour.
 
+Try the [same long swell on nine players](../../crates/kudelma-lab/scenes/wind-swells.scene).
+Start a new comparison with the peaks that carry that particular
+note. On the bass clarinet at E2 the third harmonic carries much of the
+sound. On a low tenor saxophone try the second against the third.
+Follow the weaker peak only while it stands clear of the noise.
+
+Keep two questions apart.
+
+1. **Does a change in the control reach the sound?** Repeat the small
+   wave near the top of the usable range. Read the part in step with
+   the wave and the part a quarter cycle away. Together they give the
+   size and delay of the response at this speed. Near closure a reed
+   can get quieter. Check that it comes back as the pressure falls.
+2. **Does the shape still change at a steady setting?** Compare each
+   harmonic with the whole note in dB. Fit a straight line to their
+   quick changes. Check its slope, then measure how much the harmonic
+   still moves after subtracting the fitted line. Repeat with changes
+   half a second apart. A fixed filter after a gain change would give
+   slopes near one and almost nothing left over.
+
+The [tests](../../crates/kudelma-lab/src/sketch/tests/motion/pressure.rs)
+check the direction on a few keys. The [nine players](../research/2026-12-29-breath-and-harmonics.md)
+show how to compare many notes and seeds. A recording alone does
+not tell us the pressure at the player's lips.
+
 ### Compare with several real instruments
 
 Put the voice, the recording it aims at and up to four other real
