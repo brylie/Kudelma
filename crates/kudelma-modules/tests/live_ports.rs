@@ -100,9 +100,10 @@ fn number(key: ParamKey, numbers: Numbers) -> Option<f32> {
         Numbers::Moved if key.name() == "voices" => Some(3.0),
         // At the same number as Divide, a count of cycles would not show.
         Numbers::Moved if key == param!(phase::SCALE, "multiply") => None,
-        // A store that fills, and a span that ends, within a case.
+        // A store that fills, and a span and a tile that end, within a case.
         Numbers::Moved if key == param!(logic::VALUE_STACK, "size") => Some(1.0),
         Numbers::Moved if key == param!(phase::SPAN, "bars") => Some(2.0),
+        Numbers::Moved if key == param!(seq::PHRASE_SEQUENCER, "stop_count") => Some(1.0),
         Numbers::Moved => Some(walk_value(key.descriptor(), key.spec())),
         Numbers::Most => Some(key.spec().max),
     }

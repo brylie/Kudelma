@@ -266,6 +266,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "body",
     "bow",
     "bump",
+    "by",
     "c",
     "cell",
     "clip",
@@ -291,6 +292,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "gain",
     "gap",
     "gate",
+    "h",
     "hair",
     "hand",
     "held",
@@ -446,10 +448,19 @@ fn keys_follow_the_name_rule() {
 fn labels_are_in_sentence_case() {
     const CAPITALS: &[&str] = &[
         // keep-sorted start
+        // A to H are the names of the phrases of the Phrase Sequencer.
+        "A",
         "AD",
         "ADSR",
         "AR",
+        "B",
         "BPM",
+        "C",
+        "D",
+        "E",
+        "F",
+        "G",
+        "H",
         "Hz",
         "LFO",
         "MIDI",

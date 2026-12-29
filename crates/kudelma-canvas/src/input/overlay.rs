@@ -665,7 +665,7 @@ impl CanvasModel<'_> {
         let takes_ring = view.is_control()
             || matches!(
                 view.kind,
-                WidgetViewKind::Grid(_) | WidgetViewKind::Keys | WidgetViewKind::Curve(_)
+                WidgetViewKind::Grid(_) | WidgetViewKind::Keys | WidgetViewKind::Letters(_) | WidgetViewKind::Curve(_)
             );
         (self.selection.contains(&module) && takes_ring).then_some((module, widget))
     }
@@ -890,6 +890,7 @@ impl CanvasModel<'_> {
                 .push(marks::ring(ring, radius, p.chrome.focus.width * px, p.roles.focus));
             self.range_part_marks(state, (module, widget), rect, px, &mut overlay);
             overlay.shapes.extend(self.case_ring(state, (module, widget), rect, px));
+            overlay.shapes.extend(self.letter_ring(state, (module, widget), px));
             // The focused key: a ring inset inside it, against its fill,
             // and a bar in the focus colour on the tile under it. At the
             // middle zoom step only the widget's ring shows

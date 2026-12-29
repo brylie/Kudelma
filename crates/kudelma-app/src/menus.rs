@@ -233,6 +233,9 @@ impl App {
     /// to default after them
     /// (panel-widgets.md, Step grid, Context menu, The bars layout).
     fn cell_menu_items(&self, module: u32, widget: usize, (lane, step): (usize, usize)) -> Vec<MenuItem> {
+        if !self.phrase_menu_items(module, widget, Some((lane, step))).is_empty() {
+            return Vec::new();
+        }
         if let Some(items) = self.crossing_menu_items(module, widget, (lane, step)) {
             return items;
         }
@@ -359,6 +362,10 @@ impl App {
             // items come first.
             if let Some((cell, widget)) = self.overlays.tile_menu_cell().zip(widget) {
                 items.extend(self.cell_menu_items(module, widget, cell));
+            }
+            // On a phrase's letter or its picture, the phrase's items.
+            if let Some(widget) = widget {
+                items.extend(self.phrase_menu_items(module, widget, self.overlays.tile_menu_cell()));
             }
             // On a curve's point, a Move item for each marker elsewhere
             // (panel-widgets.md, Curve, Context menu).

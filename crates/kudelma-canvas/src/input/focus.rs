@@ -502,9 +502,12 @@ impl CanvasModel<'_> {
                     })
             }
             FocusMode::AddStep => selected && self.add_step_at(focused.module, focused.widget).is_some(),
-            FocusMode::Keys(_) => {
-                widget.is_some_and(|widget| matches!(widget.kind, WidgetViewKind::Keys | WidgetViewKind::Cases))
-            }
+            FocusMode::Keys(_) => widget.is_some_and(|widget| {
+                matches!(
+                    widget.kind,
+                    WidgetViewKind::Keys | WidgetViewKind::Cases | WidgetViewKind::Letters(_)
+                )
+            }),
             // A part stays selected while its curve shows on the selected
             // tile with data: one moved past the end moves below.
             FocusMode::Curve(_) => {

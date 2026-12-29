@@ -254,17 +254,42 @@ impl ModuleDescriptor {
         Ok(())
     }
 
-    /// Checks a phrase picture: its clip holds notes, its length and its loop
-    /// are parameters, it reads what moves it, and it has no handle.
+    /// Checks a phrase picture: each clip holds notes, each length, its loop or its
+    /// count, and what takes a press are parameters, it reads what moves it, and it
+    /// has no handle.
     fn check_phrase_draw(&self, face: &FaceSpec, draw: &crate::PhraseDraw) -> Result<(), String> {
-        let holds = |slot: &crate::DataSlotSpec| slot.name == draw.clip && slot.kind == DataKind::Notes;
-        if !self.data.iter().any(holds) {
-            return Err(format!("a phrase picture draws `{}`: no such slot of notes", draw.clip));
+        for phrase in draw.phrases {
+            let holds = |slot: &crate::DataSlotSpec| slot.name == phrase.clip && slot.kind == DataKind::Notes;
+            if !self.data.iter().any(holds) {
+                return Err(format!(
+                    "a phrase picture draws `{}`: no such slot of notes",
+                    phrase.clip
+                ));
+            }
         }
-        for name in [draw.length, draw.round] {
+        let most = draw.phrases.len();
+        let order = match draw.order {
+            crate::PhraseOrder::Round(round) => [round; 2],
+            crate::PhraseOrder::Turns { count, by_hand } => [count, by_hand],
+        };
+        for name in draw.phrases.iter().map(|phrase| phrase.length).chain(order) {
             if self.param_index(name).is_none() {
                 return Err(format!("a phrase picture draws `{name}`: no such parameter"));
             }
+        }
+        match draw.order {
+            crate::PhraseOrder::Round(_) if most != 1 => {
+                return Err("a phrase picture that goes round has one phrase".to_string());
+            }
+            crate::PhraseOrder::Turns { count, by_hand } => {
+                let max = |name| self.param_index(name).map(|index| self.params[index].max);
+                if max(count) != Some(most as f32) || max(by_hand) != Some(crate::PhrasePress::last(most)) {
+                    return Err(format!(
+                        "`{count}` and `{by_hand}` must go up to what {most} phrases need"
+                    ));
+                }
+            }
+            crate::PhraseOrder::Round(_) => {}
         }
         if !face.reads.contains(&draw.moving) {
             return Err(format!(

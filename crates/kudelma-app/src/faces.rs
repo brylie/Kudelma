@@ -282,7 +282,10 @@ fn archetype(d: &ModuleDescriptor, face: &FaceSpec, width: u8, values: &[f32]) -
         FaceDraw::Stems(_) => (kudelma_canvas::Archetype::Stems, 1),
         // One row: the settings in words (module-faces.md, The lane form).
         FaceDraw::Lane(_) => (kudelma_canvas::Archetype::Lane, 1),
-        FaceDraw::Phrase(_) => (kudelma_canvas::Archetype::Phrase, 0),
+        FaceDraw::Phrase(_) => {
+            let turns = d.phrases().is_some();
+            (kudelma_canvas::Archetype::Phrase { turns }, 0)
+        }
     }
 }
 
@@ -752,7 +755,7 @@ pub(crate) fn value<'c>(
         FaceDraw::Stems(_) => return stems::value(d, face, node),
         // Nothing is measured here; the live fill reads the module.
         FaceDraw::Lane(_) => return lane::value(d, face, node, &lane::Asked::at_rest(tempo)),
-        FaceDraw::Phrase(_) => return phrase::value(d, face, node, tempo),
+        FaceDraw::Phrase(_) => return phrase::value(d, face, node, tempo, &kudelma_core::PhraseState::default()),
         FaceDraw::Waveform(_) => return wave::value(d, face, node, ("", ""), None, None),
         FaceDraw::TimeTrace(draw) => {
             return match draw.step {

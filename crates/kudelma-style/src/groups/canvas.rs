@@ -601,6 +601,21 @@ crate::group! {
         /// The room at each side of the rule squares, which lines their
         /// cases up with the rows under them.
         case_side: Spacing,
+        /// The side of a button of the Letters widget (panel-widgets.md,
+        /// Letters).
+        letter: Size,
+        /// Between two of its buttons.
+        letter_gap: Spacing,
+        /// Between previous and next and the letters, and round the words.
+        letter_apart: Spacing,
+        /// The line under the letter that is edited, the dashed ring of the one
+        /// that comes next, and the strokes of "+".
+        letter_line: Stroke,
+        /// Between a letter and the line under it.
+        letter_line_gap: Spacing,
+        /// The base and the depth of the triangle on previous and next. "+" is as
+        /// wide as the base.
+        letter_wedge: [Size; 2],
         /// A black key's width and height: a 24 px target.
         key_black: [Size; 2],
         /// The corner radius of a key.

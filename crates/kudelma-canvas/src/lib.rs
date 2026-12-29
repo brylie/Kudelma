@@ -49,6 +49,8 @@ mod input;
 mod keys;
 mod scene_list;
 pub use keys::{KEYS, key_rect};
+mod letters;
+pub use letters::{LetterPart, LettersValue, LettersView, phrase_letter};
 mod reaction;
 mod record;
 mod scene;
@@ -139,6 +141,7 @@ pub use grid_attribute::{GridAttribute, MOST_REPEAT, REPEAT_STOP, repeat_of, rep
 pub use hover::{ADD_STEP, EDIT_NOTES, HOVER_DELAY, HoverTarget, in_patch_file};
 pub use input::SceneAction;
 pub use input::case_input::CASE_HINT;
+pub use input::letter_input::{ADD_PHRASE, NEXT_PHRASE, PREVIOUS_PHRASE};
 pub use input::{
     ARROW_WAIT, BARS_GRAB_HINT, BARS_HINT, BOTH_SCROLL_HINT, CHORD_SCROLL_HINT, GATE_SCROLL_HINT, REDUCED_SCROLL_STEP,
     SCROLL_STEP, SCROLLS_TAIL, VALUE_SCROLL_HINT, bar_step,

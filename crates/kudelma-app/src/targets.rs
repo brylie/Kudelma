@@ -168,9 +168,13 @@ pub fn find(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -> Re
                 .is_some_and(|face| crate::surface::face_word(face) == name)
         });
         // A Keys widget is found by its first key's name, as it is named;
-        // it binds no one name (`Widget::binds`). A Scene list neither.
+        // it binds no one name (`Widget::binds`). Nor does a Scene list,
+        // or the letters of phrases, which go by their count.
         let keys = |w: &kudelma_core::Widget| {
-            matches!(w.kind, WidgetKind::Keys { .. } | WidgetKind::Scenes) && w.bind() == name
+            matches!(
+                w.kind,
+                WidgetKind::Keys { .. } | WidgetKind::Scenes | WidgetKind::Letters
+            ) && w.bind() == name
         };
         face.or_else(|| {
             widgets

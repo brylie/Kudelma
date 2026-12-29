@@ -335,6 +335,7 @@ mod midi;
 mod modulation;
 mod moving;
 mod notes;
+mod phrases;
 mod read_outs;
 mod scene;
 mod stereo;
@@ -356,6 +357,7 @@ use levels::AMPLIFIER;
 use logic_cells::COMPARE;
 use logic_tools::{MEMORY, SHIFT_REGISTER, STATE_MACHINE};
 use modulation::{ENVELOPE, ENVELOPE_FOLLOWER, FUNCTION_GENERATOR, RANDOM, SLOPE};
+use phrases::{NOTE_CYCLE, PHRASE_SEQUENCER};
 use read_outs::{CLOCK, GATE_SHAPER, OSCILLATOR, QUANTISE, REPEATER, RESONANT_BODY, STUTTER};
 use struck::{BARS, DRUM};
 use systems::{BOUNCE, FRACTAL_NOISE, WANDERING_PARTICLE};
@@ -383,17 +385,6 @@ const NOTE_REPEAT: &[Case] = &[
             ("scale_steps", Number(-1.0)),
         ],
     ),
-];
-
-/// Note Cycle's cases: the two phrases that cannot sound.
-const NOTE_CYCLE: &[Case] = &[
-    Case::of("No notes", &[]).storing("clip", "Notes(notes: [])").played(),
-    Case::of("All notes past the end", &[])
-        .storing(
-            "clip",
-            "Notes(notes: [Note(pitch: 0.0, start: 32.0, length: 1.0, velocity: 0.8)])",
-        )
-        .played(),
 ];
 
 /// Note Variation's cases: every control in use, and an LFO on Delay.
@@ -937,6 +928,7 @@ const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&route::RECEIVE, RECEIVE),
     (&seq::LANES, LANES),
     (&seq::NOTE_CYCLE, NOTE_CYCLE),
+    (&seq::PHRASE_SEQUENCER, PHRASE_SEQUENCER),
     (&osc::MODAL, RESONANT_BODY),
     (&fx::buffer_repeat::BUFFER_REPEAT, STUTTER),
     (&gate::REPEATER, REPEATER),

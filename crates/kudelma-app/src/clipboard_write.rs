@@ -72,6 +72,8 @@ pub(crate) enum Then {
     CutNotes {
         /// The module that has them.
         module: ModuleId,
+        /// Which of its phrases they are in. Two of them can be alike.
+        phrase: usize,
         /// The notes, by their place in the phrase.
         notes: BTreeSet<usize>,
         /// The phrase's notes when the cut was asked for. No revision tells that
@@ -131,8 +133,13 @@ impl App {
         self.copied.audio = pending.audio;
         match pending.then {
             Then::Say(said) => said.say(&mut self.alerts),
-            Then::CutNotes { module, notes, of } => {
-                if !self.cut_notes(module, &notes, &of) {
+            Then::CutNotes {
+                module,
+                phrase,
+                notes,
+                of,
+            } => {
+                if !self.cut_notes((module, phrase), &notes, &of) {
                     self.alerts.warn(CUT_OVERTAKEN.to_string());
                 }
             }
