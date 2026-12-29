@@ -336,6 +336,8 @@ pub(crate) const FACES: Faces = Faces {
         ripple_height: [16.0, 13.0],
         ripple_bar: 0.5,
         ripple_lighter: 0.294,
+        ripple_carried: 1.6,
+        ripple_least: 0.02,
         crisp: 0.0,
         line: 2.0,
         mark: 14.0,

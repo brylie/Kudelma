@@ -879,6 +879,11 @@ crate::group! {
         ripple_bar: Ratio,
         /// How much lighter than the hue of its place a ripple is.
         ripple_lighter: Ratio,
+        /// How much of a ripple the cloud carries for its own brightness, up
+        /// to all of it.
+        ripple_carried: Ratio,
+        /// The share under which a ripple is too faint to draw.
+        ripple_least: Ratio,
         /// 1 when each copy is a crisp mark and the cloud has an outline, as
         /// when the system asks for more contrast ([`crate::more_contrast`]),
         /// and else 0.

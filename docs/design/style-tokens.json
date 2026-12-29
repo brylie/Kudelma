@@ -12326,6 +12326,26 @@
           }
         }
       },
+      "ripple_carried": {
+        "$type": "number",
+        "$value": 1.6,
+        "$description": "How much of a ripple the cloud carries for its own brightness, up to all of it.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "ripple_least": {
+        "$type": "number",
+        "$value": 0.02,
+        "$description": "The share under which a ripple is too faint to draw.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
       "crisp": {
         "$type": "number",
         "$value": 0,

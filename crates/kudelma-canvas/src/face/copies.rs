@@ -29,13 +29,6 @@ const BEND: f32 = 10.0;
 /// together.
 const END: f32 = 120.0;
 
-/// How much of a ripple the cloud carries for its brightness: all of it from
-/// five eighths up.
-const CLOUD_CARRIES: f32 = 1.6;
-
-/// Under this share a ripple is too faint to draw.
-const LEAST_CLOUD: f32 = 0.02;
-
 /// The most bars of light in the ripples of one copy: two waves on each side,
 /// of two bars each.
 const RIPPLE_BARS: usize = 8;
@@ -143,7 +136,7 @@ fn upright(layout: &FaceLayout, x: f32, size: [f32; 2], colour: Color) -> Shape 
 
 /// An upright bar of light on the axis at `x`, with round ends.
 fn glow(layout: &FaceLayout, x: f32, size: [f32; 2], colour: Color, light: f32) -> Shape {
-    bar(layout, x, size, size[0] * 0.5, Color { a: light, ..colour })
+    bar(layout, x, size, size[0] * 0.5, colour.faded(light))
 }
 
 /// An upright bar on the axis at `x`, `width` by `height`, its corners
@@ -274,8 +267,8 @@ fn ripples(
     for (at, strength) in look.ripple_at.iter().zip(&look.ripple_light) {
         for away in [-at, *at] {
             let x = x + away / layout.plot.width;
-            let on_cloud = (picture.light_at(x) * CLOUD_CARRIES).min(1.0);
-            if on_cloud <= LEAST_CLOUD {
+            let on_cloud = (picture.light_at(x) * look.ripple_carried).min(1.0);
+            if on_cloud <= look.ripple_least {
                 continue;
             }
             let colour = style.copy_ripple(x);
