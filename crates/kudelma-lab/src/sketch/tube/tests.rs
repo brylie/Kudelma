@@ -92,3 +92,30 @@ fn the_highest_keys_cost_less_than_one_mouth_step_per_sample() {
         assert!((steps as f32 - expected * hz).abs() < 2.0);
     }
 }
+
+/// Spread an impulse across the wrap of the history ring. One cell
+/// every four audio samples makes the four weights directly audible.
+#[test]
+fn the_jet_can_spread_without_putting_a_tail_in_the_reflection() {
+    for outer in [0.0, 0.125, 0.2] {
+        let mut tube = Tube::<32, 16>::new(48000.0);
+        let mut cell = 0;
+        for frame in 1..=4 * 42 {
+            let heard = tube.sing_spread(375.0, outer, |wave| {
+                cell += 1;
+                let impulse = if cell == 31 { 1.0 } else { 0.0 };
+                assert_eq!(wave.at(1), if cell == 32 { 1.0 } else { 0.0 });
+                (impulse, impulse)
+            });
+            if frame % 4 == 0 {
+                let expected = match cell {
+                    33 | 36 => outer,
+                    34 | 35 => 0.5 - outer,
+                    _ => 0.0,
+                };
+                assert_eq!(heard, expected);
+            }
+        }
+        assert_eq!(cell, 42);
+    }
+}

@@ -59,24 +59,25 @@ impl Wave {
 }
 
 /// The tube and a short history of the sound at the outlet.
-pub(super) struct Tube<const CELLS: usize = PERIOD> {
+pub(super) struct Tube<const CELLS: usize = PERIOD, const HISTORY: usize = 8> {
     rate: f32,
     phase: Phasor,
     hz: f32,
     step: f64,
     cell: u32,
     wave: Wave,
-    // The outlet keeps the four samples the interpolator needs and
-    // up to three more from finishing a group of four.
-    sound: [f32; 8],
+    // Four samples for interpolation and up to three more from
+    // finishing a group of four. A spread jet needs another three.
+    // Round up to a power of two for the ring index.
+    sound: [f32; HISTORY],
     ahead: u32,
     stride: usize,
 }
 
-impl<const CELLS: usize> Tube<CELLS> {
+impl<const CELLS: usize, const HISTORY: usize> Tube<CELLS, HISTORY> {
     /// An empty tube, heard at `rate` samples per second.
     pub fn new(rate: f32) -> Self {
-        const { assert!(CELLS.is_multiple_of(8) && CELLS > 0 && CELLS <= PERIOD) }
+        const { assert!((HISTORY == 8 || HISTORY == 16) && CELLS.is_multiple_of(HISTORY) && CELLS > 0 && CELLS <= PERIOD) }
         Self {
             rate,
             phase: Phasor::new(),
@@ -84,7 +85,7 @@ impl<const CELLS: usize> Tube<CELLS> {
             step: 0.0,
             cell: 0,
             wave: Wave::new(),
-            sound: [0.0; 8],
+            sound: [0.0; HISTORY],
             ahead: 0,
             stride: 1,
         }
@@ -96,6 +97,13 @@ impl<const CELLS: usize> Tube<CELLS> {
     /// Hysteresis keeps a small pitch drift from changing the grid.
     #[inline(always)]
     pub fn sing(&mut self, hz: f32, mouth: impl FnMut(&Wave) -> (f32, f32)) -> f32 {
+        self.through(hz, None, mouth)
+    }
+
+    /// Change the spacing between mouth calculations. Keep all
+    /// the cells of the outgoing wave, also when the jet spreads.
+    #[inline(always)]
+    fn through(&mut self, hz: f32, radius: Option<f32>, mouth: impl FnMut(&Wave) -> (f32, f32)) -> f32 {
         if hz != self.hz {
             let steps = hz * CELLS as f32;
             self.stride = if steps >= 41_000.0 || (self.stride == 4 && steps > 39_000.0) {
@@ -107,22 +115,28 @@ impl<const CELLS: usize> Tube<CELLS> {
             };
         }
         match self.stride {
-            4 => self.sample::<4>(hz, mouth),
-            2 => self.sample::<2>(hz, mouth),
-            _ => self.tick(hz, mouth),
+            4 => self.sample::<4>(hz, mouth, radius),
+            2 => self.sample::<2>(hz, mouth, radius),
+            _ if radius.is_none() => self.tick(hz, mouth),
+            _ => self.sample::<1>(hz, mouth, radius),
         }
     }
 
     /// Keep a position at every step for the lower notes.
     #[inline]
     pub fn tick(&mut self, hz: f32, mouth: impl FnMut(&Wave) -> (f32, f32)) -> f32 {
-        self.sample::<1>(hz, mouth)
+        self.sample::<1>(hz, mouth, None)
     }
 
     /// The mouth returns the outgoing wave and the sound radiated in one
     /// step. The phasor caps the rate below half a cycle per audio sample.
     #[inline(always)]
-    fn sample<const STRIDE: usize>(&mut self, hz: f32, mut mouth: impl FnMut(&Wave) -> (f32, f32)) -> f32 {
+    fn sample<const STRIDE: usize>(
+        &mut self,
+        hz: f32,
+        mut mouth: impl FnMut(&Wave) -> (f32, f32),
+        radius: Option<f32>,
+    ) -> f32 {
         // A held note can keep the same step for many thousands of samples.
         // Remember the previous cell so we only split the new phase once.
         if hz != self.hz {
@@ -145,20 +159,38 @@ impl<const CELLS: usize> Tube<CELLS> {
             let out = kudelma_dsp::filter::flushed(out);
             self.wave.next = start;
             let previous = self.wave.at(1);
-            let heard = self.sound[write as usize & 7];
+            let heard = self.sound[write as usize & (HISTORY - 1)];
             for i in 1..STRIDE {
                 let part = i as f32 / STRIDE as f32;
                 self.wave
                     .push(kudelma_dsp::filter::flushed(previous + (out - previous) * part));
-                self.sound[(write as usize + i) & 7] = heard + (sound - heard) * part;
+                self.sound[(write as usize + i) & (HISTORY - 1)] = heard + (sound - heard) * part;
             }
             write += STRIDE as u32;
             self.wave.push(out);
-            self.sound[write as usize & 7] = sound;
+            self.sound[write as usize & (HISTORY - 1)] = sound;
         }
         self.ahead = write - end;
         // Keep the delay to the ear the same through a change in stride.
-        let at = |age: usize| self.sound[(cell as usize).wrapping_sub(age) & 7];
-        catmull_rom(at(3), at(2), at(1), at(0), (now - f64::from(cell)) as f32)
+        let at = |age: usize| self.sound[(cell as usize).wrapping_sub(age) & (HISTORY - 1)];
+        let read = |i| {
+            if let Some(r) = radius {
+                (at(i + 1) + at(i + 2)) * (0.5 - r) + (at(i) + at(i + 3)) * r
+            } else {
+                at(i)
+            }
+        };
+        catmull_rom(read(3), read(2), read(1), read(0), (now - f64::from(cell)) as f32)
+    }
+}
+
+impl<const CELLS: usize> Tube<CELLS, 16> {
+    /// Spread the sound across four successive arrivals at the edge.
+    /// Each outer cell carries `outer` of the total. The weights sum
+    /// to one and stay symmetric. Changing the width moves the upper
+    /// harmonics without moving the centre in time or the reflection.
+    #[inline(always)]
+    pub fn sing_spread(&mut self, hz: f32, outer: f32, mouth: impl FnMut(&Wave) -> (f32, f32)) -> f32 {
+        self.through(hz, Some(outer), mouth)
     }
 }

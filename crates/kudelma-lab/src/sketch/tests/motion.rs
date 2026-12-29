@@ -295,6 +295,26 @@ fn the_flute_can_move_with_and_without_a_strong_edge() {
     check_player("flute", 440.0, 0.25, [1, 2, 3], 5.0, 0.66);
 }
 
+/// On a strong low C the fourth and sixth both carry the note.
+/// A narrow edge also drove the twelfth almost as hard as the
+/// sixth. Compare their total energy across the hold.
+#[test]
+fn the_low_flute_keeps_its_body_as_the_edge_spreads() {
+    let scene = Scene::of_one_note(find("flute").unwrap(), 261.63, 1.8, 1.8);
+    let sound = Player::of_scene(scene, RATE).play(1.8);
+    let mut total = [0.0; 3];
+    for frame in frames(&sound[19_200..], 261.63, [4, 6, 12]) {
+        for (sum, band) in total.iter_mut().zip(frame.bands) {
+            *sum += band;
+        }
+    }
+    let [fourth, sixth, twelfth] = total;
+    let balance = 10.0 * (sixth / fourth).log10();
+    let top = 10.0 * (twelfth / sixth).log10();
+    assert!((-18.0..-7.0).contains(&balance), "sixth against fourth {balance:.1} dB");
+    assert!(top < -10.0, "twelfth against sixth {top:.1} dB");
+}
+
 /// A high piccolo has few partials left to vary. Follow the first
 /// three on A flat and on G near the top of the pipe.
 #[test]
@@ -304,14 +324,16 @@ fn the_short_piccolo_still_changes_balance() {
         high < -0.35,
         "on A flat the fundamental gains ground as the note swells"
     );
-    check_player("piccolo", 3135.96, 0.85, [1, 2, 3], 1.6, 0.65);
+    let top = check_player("piccolo", 3135.96, 0.85, [1, 2, 3], 1.6, 0.65);
+    assert!(top > 0.23, "on G the short pipe brightens as the level rises");
 }
 
 /// The windway leaves a clear second on D5. On the stopped pipe
 /// the motion lies mainly among the odd harmonics.
 #[test]
 fn a_fixed_windway_and_a_stopped_pipe_each_keep_their_own_motion() {
-    check_player("recorder", 587.33, 1.0, [1, 2, 3], 6.0, 1.3);
+    let direction = check_player("recorder", 587.33, 1.0, [1, 2, 3], 6.0, 1.3);
+    assert!(direction < -0.22, "the D softens in colour as the level rises");
     check_player("pan-flute", 491.1, 0.68, [1, 3, 5], 2.4, 1.0);
 }
 

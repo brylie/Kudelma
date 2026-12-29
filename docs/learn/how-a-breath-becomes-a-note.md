@@ -58,6 +58,8 @@ At 25 seconds the player holds low C and changes the aim of the jet. When the ed
 
 Try a strong low C with Vibrato at zero. Listen for the G that rings an octave and a fifth above the C. That is the third harmonic. A small change in where the jet meets the edge can let the G grow while the C an octave above the note fades. Even a player trying to hold still can change the mix in this way.
 
+Think of air crossing the edge in a narrow stream or a wider one. In the wider stream, some air arrives a little earlier and some a little later. Over that time the low C has barely changed. A high harmonic can already have turned back. Part of it cancels out. Listen for the upper ring changing while the body holds steady. Some air misses the edge and you hear it as a faint hiss.
+
 On a recorder the windway aims the jet for you. The thumb can leave a small leak in the pipe. This makes the lower note harder to keep going. Try it without changing the breath.
 
 ### A closed foot

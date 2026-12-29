@@ -103,39 +103,51 @@ impl Jet<'_> {
         // The distance from the centre of the edge matters most
         // in the middle register. A narrower stream gives a
         // steeper response to that same excursion.
+        // At the top the edge catches more of a rising jet.
+        // On the longer pipe the fundamental gains ground
+        // instead. The effect on pitch also grows smaller.
+        let short = ((hz - 2200.0) / 850.0).clamp(0.0, 1.0);
         let drift = settled
-            * (0.11 * breathe - 0.017 * grain - 0.25 * jaw + 0.086 * tension - 0.154 * sway + 0.062 * (spent - 0.41));
+            * (0.11 * breathe - 0.017 * grain - 0.25 * jaw + 0.086 * tension - 0.154 * sway
+                + 0.062 * (spent - 0.41)
+                + short * (0.361 * jaw - 0.054 * tension + 0.206 * sway - 0.045 * breathe + 0.143 * grain));
         let stream = middle + 0.265 * low + 0.327 * high;
         let flow = settled * (0.156 * jaw - 0.042 * tension + 0.081 * breathe + 0.054 * grain);
-        let bend = (0.0022 * sway + 0.0021 * breathe + 0.00116 * jaw + 0.00112 * tension + 0.00049 * grain)
+        // The player corrects part of the bend without
+        // holding the colour still.
+        let bend = (0.00165 * sway + 0.00153 * breathe + (0.0027 + 0.00069 * low) * jaw
+            - (0.00084 - 0.00062 * low) * tension
+            - (0.0017 - 0.0022 * low) * grain
+            - short * (0.00155 * sway + 0.0024 * jaw - 0.00108 * tension - 0.00107 * grain))
             * (1.0 - 0.80 * high);
         let pitch = 1.0 + 0.92 * centred(bend / 0.92) - 0.002 * start * low;
         let drive = pressure * (1.0 + (0.52 + 0.25 * middle - 0.26 * high) * flow * 0.51);
-        let bias = (0.138 + middle * 0.358 + 0.248 * high + 0.84 * stream * drift)
+        let bias = (0.138 + middle * 0.358 + 0.248 * high + (0.83 + 0.154 * middle - 0.23 * low) * stream * drift)
             * (1.0 - 0.76 * self.straight)
             * (1.0 - 0.51 * high);
         // The slope is also the small-signal gain. Keep it
         // positive through a rapid change of focus.
         let width = ((1.58 + 1.85 * focus + 0.88 * self.straight + sway * middle * 0.065 * settled)
             * (1.0 - 0.62 * high)
-            * (1.0 + stream * 0.68 * drift + 0.090 * breathe - 0.048 * tension))
+            * (1.0 + stream * 0.75 * drift + 0.090 * breathe - 0.048 * tension))
             .max(0.25);
         let air = share(self.noise)
             * pressure
             * self.wind
             * (0.78 + 1.52 * middle)
             * (1.0 + 0.114 * grain - 0.067 * jaw + 0.82 * start);
-        let reach = 1.0
-            + settled * sway * (0.15 - 0.031 * focus + 0.344 * middle)
-            + (0.40 + 0.58 * middle - 0.284 * high) * flow
-            - 0.267 * middle * drift;
+        let reach =
+            1.0 + settled * sway * (0.15 - 0.031 * focus + 0.30 * middle) + (0.41 + 0.38 * middle - 0.23 * high) * flow
+                - 0.267 * middle * drift;
 
         // Keep the third prominent on the straight bore. Let
         // the returning wave change between the two colours
         // even when the air supply is steady.
-        let third = low * (0.054 + 0.028 * drift - 0.017 * jaw + 0.010 * tension) * (1.0 - self.straight)
-            + middle * (0.018 + 0.17 * drift - 0.036 * breathe + 0.015 * grain)
-            + self.straight * (0.125 - 0.105 * high);
+        let third =
+            low * (0.054 + 0.009 * drift - 0.018 * jaw + 0.002 * tension + 0.009 * grain) * (1.0 - self.straight)
+                + middle * (0.008 + 0.179 * drift - 0.038 * breathe + 0.019 * grain + 0.006 * tension)
+                + short * (-0.00050 * jaw + 0.0013 * tension + 0.0030 * sway - 0.0045 * grain)
+                + self.straight * (0.125 - 0.105 * high);
         let fourth =
             0.068 * (1.0 - (hz - 585.0).abs() * 0.0032).max(0.0) * (1.0 + 0.09 * jaw + 0.08 * tension - 0.12 * breathe);
 

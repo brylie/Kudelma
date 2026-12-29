@@ -48,7 +48,7 @@ The numbers come from what the prototypes already reach, with room for what is m
 | Pitch, over the instrument's normal range, at its normal settings | Within 5 cents | Struck, plucked, and bowed: 0 to 4 cents. Blown: within 4.3 cents. |
 | Time a normal attack needs to speak | Under 100 ms from middle C up. Lower notes may take longer, as real ones do. | From middle C up, struck, plucked, and bowed: 0 to 25 ms, and each player of a section 65 ms. Blown: up to 95 ms. Lower bowed notes: up to 215 ms. |
 | Random controls for 20 s | No value that is not finite, and no sample at the lab's limit | Finite. The modal resonator reaches the limit. No wind instrument does. |
-| Sample rates | The same pitch and nearly the same sound at 44.1, 48, and 96 kHz | Struck, plucked, and shaken: within 4 cents, and 2.3 dB in each octave. Bowed: within 4.2 cents and 3.3 dB. Blown: within 4.1 cents and 1.4 dB. |
+| Sample rates | The same pitch and nearly the same sound at 44.1, 48, and 96 kHz | Struck, plucked, and shaken: within 4 cents, and 2.3 dB in each octave. Bowed: within 4.2 cents and 3.3 dB. Blown: within 4.2 cents and 1.4 dB. |
 
 The wind measurements cover the normal keys at soft and loud settings. See [clarinets](../research/2026-12-28-clarinets.md), [air jets](../research/2026-12-28-air-jets.md), [other reeds](../research/2026-12-28-cones-and-reeds.md) and [brass](../research/2026-12-28-lips-and-bells.md). The [held notes study](../research/2026-12-29-held-wind-notes.md) compares all 18 players. The [study of moving harmonics](../research/2026-12-29-moving-wind-harmonics.md) gives the current wind measurements.
 

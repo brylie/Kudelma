@@ -3,6 +3,7 @@
 //! We choose the returning part that can drive the edge in phase at
 //! either speed. This is a reduced model of the two registers.
 
+use super::air::Band;
 use super::breath::{Breath, PHASE, SUPPLY, TECHNIQUE, gesture_rate};
 use super::embouchure::{Embouchure, centred, settling};
 use super::jet::{Radiation, split};
@@ -180,7 +181,7 @@ impl Colour {
     /// The second follows the displacement of the stream. At a
     /// strong attack the third can move in the opposite direction.
     #[inline]
-    fn response(&self, jet: &Jet, pulse: f32) -> [f32; 5] {
+    fn edge_gains(&self, jet: &Jet, pulse: f32) -> [f32; 3] {
         let Jet {
             motion: [focus, tension, jaw, grain],
             quiet,
@@ -190,53 +191,108 @@ impl Colour {
             progress,
             deflection,
             opening,
+            ..
+        } = *jet;
+        let Self {
+            upper, middle, foot, ..
+        } = *self;
+        let even = (1.0 - 0.32 * upper - 0.26 * jet.throat * quiet + 0.09 * firm * middle)
+            * (strong * 1.60 * (1.0 - upper)
+                + (1.0 - strong)
+                    * (middle * (0.49 + 0.127 * quiet)
+                        + 0.099 * foot * quiet
+                        + 0.31 * quiet * (1.0 - middle) * (1.0 - foot))
+                + upper * (0.185 + 0.064 * upper))
+            * self.second;
+        let even = even
+            * (1.0 - 0.022 * firm * foot
+                + deflection * (1.31 - 0.51 * firm - 0.12 * upper)
+                + 0.32 * opening
+                + quiet * (0.37 * jaw - 0.091 * tension + 0.151 * grain + foot * (0.24 * tension - 0.302 * grain)));
+
+        // Let the two edges mix differently as the lips open.
+        let rim = (0.58 * strong * (1.0 - upper) * (1.0 + (1.0 - firm) * (0.25 * middle - 0.47 * foot))
+            - (0.27 - 0.090 * upper) * upper
+            - 0.141 * quiet * (foot + 0.64 * middle))
+            * (1.0 - over)
+            * (1.0 + 0.36 * pulse)
+            * self.third;
+        let rim = rim
+            * (1.0 + firm * (0.86 + 0.48 * middle) + 0.80 * firm * progress
+                - (2.47 - 1.84 * upper * upper) * deflection
+                + opening);
+        let rim = rim
+            + (1.0 - over)
+                * self.third
+                * (quiet
+                    * (0.070 * jaw - 0.091 * focus + (0.024 - 0.054 * foot) * tension + 0.045 * grain)
+                    * (1.0 - upper)
+                    + 0.016 * upper * (jaw + focus + 0.21 * tension));
+        // Between soft and full pressure the stream can catch the
+        // edge as a whole. Then both harmonics gain at once.
+        let caught = (1.0 - foot * (1.0 - strong))
+            * (1.0 - quiet)
+            * (1.0 - firm)
+            * (1.0 - upper)
+            * (0.18 * grain + 0.27 * focus + 0.064 * tension);
+        let even = even * (1.0 + caught);
+        let rim = rim + (1.0 - over) * (0.51 + 0.29 * middle) * self.third * caught;
+        let narrow = rim
+            * (0.135
+                + 0.56 * foot
+                + 0.19 * middle * strong
+                + 0.047 * tension
+                + 0.067 * jaw
+                + 0.084 * grain
+                + quiet * (0.467 - 0.175 * tension - 0.29 * jaw + 0.26 * grain));
+
+        [even, rim, narrow]
+    }
+
+    /// The returning wave and its square colour different parts
+    /// of the spectrum. A soft note keeps a trace of the fourth.
+    #[inline]
+    fn upper_modes(&self, jet: &Jet) -> [f32; 2] {
+        let Jet {
+            motion: [focus, tension, jaw, grain],
+            quiet,
+            firm,
+            strong,
+            over,
+            progress,
             throat,
             ..
         } = *jet;
         let Self {
             upper, middle, foot, ..
         } = *self;
-        let even = (1.0 - 0.32 * upper - 0.26 * throat * quiet + 0.09 * firm * middle)
-            * (strong * 1.60 * (1.0 - upper)
-                + (1.0 - strong)
-                    * (middle * 0.49 + 0.05 * foot * quiet + 0.093 * quiet * (1.0 - middle) * (1.0 - foot))
-                + upper * 0.185)
-            * self.second;
-        let even = even * (1.0 - 0.068 * firm * foot + deflection * (1.33 - 0.48 * firm) + 0.32 * opening);
-
-        // Let the two edges mix differently as the lips open.
-        let rim = (0.58 * strong * (1.0 - upper) * (0.61 + 0.39 * firm)
-            - 0.278 * upper
-            - 0.166 * quiet * (foot + 0.64 * middle))
-            * (1.0 - over)
-            * (1.0 + 0.36 * pulse)
-            * self.third;
-        let rim = rim * (1.0 + firm * (0.86 + 0.48 * middle) + 0.80 * firm * progress - 2.47 * deflection + opening);
-        let rim = rim
-            + (1.0 - over)
-                * self.third
-                * (quiet * (0.079 * jaw - 0.064 * focus + 0.061 * tension + 0.030 * grain) * (1.0 - upper)
-                    + 0.031 * upper * (jaw + focus + tension));
-        let narrow = rim * (0.13 + 0.419 * foot + 0.091 * tension + 0.091 * jaw + 0.076 * grain);
-
-        // A strong low note excites both of these higher modes.
-        // Leave the short pipe room to lose them.
         let sixth_gain = (1.0 - 0.69 * throat)
             * self.second
-            * (0.88 + 0.24 * middle)
+            * (1.16 + 0.47 * middle + (1.0 - firm) * (1.41 * foot - 0.95 * middle))
             * strong
             * (1.0 - over)
             * (1.0 - upper)
-            * (1.0 - 0.31 * jaw + 0.175 * focus + 0.109 * grain + 0.51 * progress + 0.135 * tension);
+            * (1.0 - 0.42 * jaw
+                + 0.34 * focus
+                + (0.39 + 0.16 * middle) * grain
+                + 0.72 * progress
+                + (0.24 - 0.365 * firm) * tension
+                + 0.39 * middle * jaw);
         let fourth_gain = 8.0
-            * (0.77 + 0.23 * firm)
+            * (0.46 + 0.50 * firm)
             * strong
             * foot
             * (1.0 - over)
             * self.fourth
-            * (1.0 + 0.48 * firm - 0.19 * jaw + 0.16 * focus + 0.32 * progress + 0.10 * grain - 0.115 * tension);
+            * (1.0 + 0.48 * firm - 0.14 * jaw + 0.30 * focus + 0.51 * progress + 0.086 * grain - 0.146 * tension);
 
-        [even, rim, narrow, fourth_gain, sixth_gain]
+        let fourth_gain = fourth_gain
+            + quiet
+                * self.fourth
+                * (2.86 - 1.10 * foot)
+                * (1.0 - over)
+                * (1.0 + 0.38 * grain + 0.48 * focus + 0.25 * jaw);
+        [fourth_gain, sixth_gain]
     }
 }
 
@@ -252,10 +308,53 @@ struct Blow<'a> {
 }
 
 impl Colour {
+    /// A pulse deliberately bends the note. On a straight note the
+    /// same changes in the air as at the edge move it a little.
+    #[inline]
+    fn pitch(&self, jet: &Jet, sway: f32, pulse: f32) -> f32 {
+        let Jet {
+            motion: [focus, tension, jaw, grain],
+            quiet,
+            firm,
+            progress,
+            ..
+        } = *jet;
+        let upper = self.upper;
+        1.0 + centred(
+            0.00136 * sway
+                + 0.00103 * focus
+                + (0.00064 + 0.0001 * quiet - (0.0014 * self.foot + 0.00084 * upper) * (1.0 - quiet)) * tension
+                + (0.0014 + 0.0006 * self.middle - 0.00295 * quiet) * jaw
+                + (0.00055 + 0.0017 * quiet + 0.00061 * self.foot) * grain
+                + 0.00108 * firm * progress,
+        ) + 0.0068 * pulse
+    }
+
+    /// The jet can cover a little more or less of the edge as
+    /// the lips move. Keep all four weights positive. Below a
+    /// quarter on each outer cell, the eighth harmonic stays
+    /// on the same side of its first cancellation.
+    #[inline]
+    fn spread(&self, jet: &Jet) -> f32 {
+        let Jet {
+            motion: [focus, tension, jaw, grain],
+            quiet,
+            firm,
+            ..
+        } = *jet;
+        let upper = self.upper;
+        let spread = 0.122 + 0.045 * self.middle - 0.012 * self.foot * firm - 0.064 * quiet - 0.059 * upper
+            + (0.024 - 0.019 * self.foot) * tension
+            + 0.027 * grain
+            + (0.033 * self.foot - 0.041 * self.middle) * jaw
+            - 0.06 * focus;
+        spread.clamp(0.005, 0.225)
+    }
+
     /// Set how the wave meets the jet and how it leaves the mouth.
     /// These readings move slowly enough to interpolate between them.
     #[inline]
-    fn drive(&self, blow: Blow<'_>, motion: [f32; 4]) -> [f32; 13] {
+    fn drive(&self, blow: Blow<'_>, motion: [f32; 4]) -> [f32; 14] {
         let [focus, tension, jaw, grain] = motion;
         let Blow {
             breath, sway, pulse, ..
@@ -272,13 +371,13 @@ impl Colour {
         let firm = ((self.velocity - 0.72) * 3.58).clamp(0.0, 1.0);
         let moment = 1.0 - settling(age, 0.07, 0.49);
         let progress = moment * 0.52 + spent * 0.93 - 0.59;
-        let shift = (0.192 * focus - 0.165 * jaw + 0.081 * tension + 0.054 * grain + 0.069 * sway)
+        let shift = (0.192 * focus - 0.165 * jaw + 0.097 * tension + 0.056 * grain + 0.069 * sway)
             * (1.0 - 0.45 * share(blow.vibrato));
         let opening = (0.052 * focus + 0.041 * jaw - 0.014 * tension + 0.012 * grain) * reach;
         let pressure = breath.pressure * (1.0 + self.pulse_depth * pulse);
         let strong = ((pressure - 0.49) * 8.0).clamp(0.0, 1.0);
         let over = ((breath.held_pressure - 0.73) * 5.5).clamp(0.0, 1.0);
-        let deflection = (0.565 + 0.75 * firm + 0.90 * quiet) * shift - 0.184 * firm * progress;
+        let deflection = (0.465 + 0.24 * firm + 0.92 * quiet) * shift - 0.184 * firm * progress;
         let deflection = deflection.clamp(-0.49, 0.49);
         let offset = 0.08
             + 0.54 * strong
@@ -287,7 +386,7 @@ impl Colour {
             + reach * (0.30 * deflection - 0.117 * firm);
         let flow = 0.65 * pressure * blow.lips * (1.0 + 0.62 * opening);
         let rest = split(offset);
-        let noise = (0.005 + share(blow.noise) * 0.18)
+        let noise = (0.005 + share(blow.noise) * 0.191)
             * pressure
             * (1.0 + 0.14 * grain - 0.097 * focus + 0.53 * settling(age, 0.0, 0.10) + 0.4 * self.foot * quiet);
         let throat = ((self.hz - 433.0) * 0.012).clamp(0.0, 1.0);
@@ -305,17 +404,12 @@ impl Colour {
             deflection,
             opening,
         };
-        let [even, rim, narrow, fourth_gain, sixth_gain] = self.response(&jet, pulse);
+        let [even, rim, narrow] = self.edge_gains(&jet, pulse);
+        let [fourth_gain, sixth_gain] = self.upper_modes(&jet);
 
-        let pitch =
-            1.0 + centred(
-                0.00136 * sway
-                    + 0.00103 * focus
-                    + (0.0004 * jaw + 0.00083 * tension + 0.00036 * grain) * (0.58 + 1.11 * quiet + 0.89 * firm)
-                    + 0.00108 * firm * progress,
-            ) + 0.0068 * pulse;
+        let pitch = self.pitch(&jet, sway, pulse);
+        let spread = self.spread(&jet);
         let lift = (0.78 + 7.0 * strong) * (1.0 - upper) * (1.0 - 0.39 * opening + 0.10 * focus);
-
         let gain = self.strength(&jet, &blow);
         [
             pitch,
@@ -331,6 +425,7 @@ impl Colour {
             gain,
             sixth_gain,
             narrow,
+            spread,
         ]
     }
 
@@ -367,23 +462,39 @@ impl Colour {
         // towards the end of the supply even at zero vibrato.
         let level = 1.0
             + pressure
-            + 0.6 * foot * strong
+            + 0.33 * foot * strong
             + strong * 1.75 * (1.0 - upper)
-            + 14.0 * (breath.held_pressure - 0.60).max(0.0)
+            + 14.0 * (breath.held_pressure - 0.61).max(0.0)
             + 4.0 * (lips - 1.0).max(0.0);
         let caught = 1.0 + (0.126 - 0.021 * quiet) * sway + pulse * (0.14 * (1.0 - strong) + 0.12 * upper);
         let support = 1.0
-            + quiet * reach * (0.094 * jaw + 0.031 * tension - 0.75 * spent + 0.077 * focus + 0.04 * grain)
+            + quiet
+                * reach
+                * ((0.17 - 0.05 * middle) * jaw + (-0.008 + 0.085 * middle) * tension - 0.75 * spent
+                    + 0.077 * focus
+                    + (0.101 - 0.061 * middle) * grain)
             + 0.023 * focus
             - 0.018 * jaw
-            + firm * middle * (0.14 * progress - 0.064 * sway);
+            + firm * middle * (0.14 * progress - 0.064 * sway)
+            + (1.0 - quiet)
+                * (-(0.008 + 0.017 * foot - 0.033 * foot * firm + 0.012 * upper) * tension
+                    + (0.051 + 0.006 * middle + 0.035 * foot + 0.014 * upper) * jaw
+                    - (0.008 + 0.006 * middle - 0.037 * foot
+                        + 0.103 * (1.0 - firm) * (1.0 - upper) * (1.0 - foot * (1.0 - strong)))
+                        * grain);
         let reserve = 1.0 - (0.12 + 0.051 * foot) * share(vibrato) * firm * (1.0 - upper);
-        reserve * self.gain * caught * 0.166 * (1.0 + 0.56 * upper) * (1.0 + 1.25 * over) / level
+        reserve
+            * self.gain
+            * caught
+            * 0.166
+            * (1.0 + 0.113 * foot + upper * (0.56 - 0.14 * quiet))
+            * (1.0 + 1.25 * over)
+            / level
             * support
             * (1.0
                 - 0.265 * firm * (1.0 - 0.77 * upper)
                 - 0.141 * hard
-                - 0.134 * middle
+                - 0.15 * middle
                 - 0.055 * throat * (1.0 - upper))
     }
 }
@@ -391,15 +502,19 @@ impl Colour {
 /// The lips move across the mouth hole even during the note.
 struct Flute {
     breath: Breath,
-    bore: Tube<PERIOD>,
+    // The wider outlet needs the longer history in Tube.
+    bore: Tube<PERIOD, 16>,
     seed: u32,
+    leak_seed: u32,
+    air: Band,
+    scale: f32,
     mouth: Radiation,
     colour: Colour,
     focus: f32,
     approach: f32,
     beat: Phasor,
     step: f64,
-    lips: Embouchure<13>,
+    lips: Embouchure<14>,
 }
 
 impl Flute {
@@ -409,6 +524,9 @@ impl Flute {
             breath: Breath::with_release(rate, 0.10).with_motion(3.25, 0.75),
             bore: Tube::new(rate),
             seed: 6_478_334,
+            leak_seed: 455_812,
+            air: Band::new(rate, 6880.0, 1.17),
+            scale: (rate / 48_000.0).sqrt(),
             colour: Colour::default(),
             focus: 0.0,
             beat: Phasor::new(),
@@ -416,7 +534,7 @@ impl Flute {
             lips: Embouchure::new(
                 rate,
                 618_161,
-                [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+                [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.10],
             ),
             approach: per_sample(0.008, rate),
             mouth: Radiation::new(rate, 0.000085, 0.00007),
@@ -426,7 +544,7 @@ impl Flute {
     /// The travelling wave drives the edge at each step of the pipe.
     /// Return the radiated sound at the audio sample rate.
     #[inline]
-    fn sing(&mut self, hz: f32, drive: [f32; 13]) -> (f32, f32) {
+    fn sing(&mut self, hz: f32, drive: [f32; 14]) -> (f32, f32) {
         let [
             pitch,
             over,
@@ -441,9 +559,10 @@ impl Flute {
             gain,
             sixth_gain,
             narrow,
+            spread,
         ] = drive;
         let sounding = hz * pitch;
-        let sound = self.bore.sing(sounding, |wave| {
+        let sound = self.bore.sing_spread(sounding, spread, |wave| {
             // Two open ends reflect twice in one period. The odd part
             // changes sign at half a period. The octave changes sign
             // in a quarter. The faster jet favours the octave.
@@ -468,10 +587,10 @@ impl Flute {
             (0.62 * back + emitted, out)
         });
 
-        // In Soft the player finds the edge gradually. The oscillation
-        // can begin well before all of it radiates through the hole.
-
-        (self.mouth.tick(sound, lift), gain)
+        // Turbulence that misses the edge does not pass through
+        // the bore. Give it a separate stream at the output rate.
+        let spill = self.air.tick(next_white(&mut self.leak_seed)) * self.scale * noise;
+        (self.mouth.tick(sound, lift) + spill * (0.78 + 0.13 * lift), gain)
     }
 }
 
@@ -485,6 +604,7 @@ impl Instrument for Flute {
         }
         if let Some(mix) = mix {
             self.seed = (6_478_334 ^ mix).max(1);
+            self.leak_seed = (455_812 ^ mix).max(1);
         }
         let lips = 0.6 + 0.8 * share(aperture);
         self.breath.tick(play, share(breath), lips, [technique, supply, phase]);
@@ -510,6 +630,8 @@ impl Instrument for Flute {
             colour.drive(blow, [focus, tension, jaw, grain])
         });
         let (sound, gain) = self.sing(hz, drive);
+        // In Soft the player finds the edge gradually. The oscillation
+        // can begin well before all of it radiates through the hole.
         let shape = if self.breath.easing_in() {
             (self.breath.age() / (0.78 - 0.34 * play.velocity)).min(1.0)
         } else {

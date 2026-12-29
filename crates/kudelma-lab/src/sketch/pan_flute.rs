@@ -67,7 +67,7 @@ impl Rim {
             self.lips = lips;
             self.width = 2.85 - lips;
             self.scale = 1.0 / self.width;
-            self.motion = 0.19 + 0.04 * lips;
+            self.motion = 0.12 + 0.046 * lips;
             self.pipe = pipe;
             self.tilt = tilt;
             self.high = ((pipe - 385.0) / 650.0).clamp(0.0, 1.0);
@@ -106,29 +106,35 @@ impl Breathing {
     fn tick(&mut self, aim: f32, high: f32, age: f32, vibrato: f32, pressure: f32) -> [f32; 7] {
         self.lips.tick(|focus, tension, jaw, grain| {
             self.wander = flushed(self.wander + self.lag * (aim - self.wander));
-            let rock = sine(self.beat.tick(self.step)) * share(vibrato) * (age * 4.0).min(1.0);
+            let pulse = share(vibrato);
+            let rock = sine(self.beat.tick(self.step)) * pulse * (age * 4.0).min(1.0);
 
             // Pressure brings up the fifth and seventh well before
             // the jump to the next register. Air missing the rim
             // and air caught by the edge change on different paths.
             let firm = ((pressure - 0.547) * 4.0).clamp(0.0, 1.0);
             let low = (1.0 - high * 2.9).clamp(0.0, 1.0);
-            let spill = 0.093 * jaw + 0.12 * focus + 0.084 * grain - 0.06 * tension;
-            let drift = (0.012 * focus - 0.014 * jaw - 0.006 * grain + 0.006 * tension) * (1.0 - 0.48 * share(vibrato));
-            let feed = 0.108 + 0.055 * high - 0.095 * aim - 0.044 * self.wander + 0.107 * rock;
+            // On straight notes the air spilling past the rim
+            // changes the fifth independently of the third.
+            // A breath pulse can carry both along together.
+            let spill = 0.018 * jaw + 0.12 * focus + 0.142 * grain + 0.017 * tension;
+            let drift =
+                (0.026 * focus - (0.034 + 0.020 * high) * jaw - 0.001 * grain + 0.007 * tension) * (1.0 - 0.60 * pulse);
+            let feed = 0.104 + 0.056 * high + 0.014 * aim - 0.036 * self.wander + (0.050 + 0.144 * high) * rock;
             let short = ((high - 0.58) * 2.8).clamp(0.0, 1.0);
-            let fifth =
-                (0.027 + 0.020 * high + (0.265 * low + 0.103 * short) * firm) * (1.0 + 1.28 * spill + 0.30 * rock);
+            let fifth = (0.029 + 0.022 * high + (0.354 * low + 0.103 * short) * firm)
+                * (1.0 + (4.25 - 2.7 * pulse) * spill + (0.47 + 0.70 * high) * rock);
             let seventh = (0.019 + 0.215 * low * firm + 0.026 * firm)
-                * (1.0 + 0.154 * jaw - 0.147 * focus + 0.083 * tension + 0.35 * rock)
+                * (1.0 + 0.254 * jaw - 0.247 * focus + 0.111 * tension + 0.66 * rock)
                 * (1.0 - 0.73 * high);
             [
-                0.0021 * aim - 0.0038 * self.wander + (0.008 + 0.009 * high * high) * rock,
-                1.0 + 0.158 * aim + 0.278 * rock,
+                0.0015 * aim - 0.0038 * self.wander + 0.00065 * tension - 0.0004 * grain
+                    + (0.0077 + 0.0065 * high * high) * rock,
+                1.0 + (0.048 + 0.08 * high + 0.08 * firm) * aim + (0.22 + 0.07 * high) * rock,
                 feed + drift,
                 fifth,
                 1.0 + spill + 0.76 * (1.0 - age * 10.0).max(0.0),
-                1.0 + (0.045 * focus + 0.05 * jaw + 0.018 * tension - 0.017 * grain) * (0.74 + 0.55 * firm),
+                1.0 + (0.041 * focus + 0.028 * jaw + 0.009 * tension - 0.014 * grain) * (0.74 + 0.55 * firm),
                 seventh,
             ]
         })
