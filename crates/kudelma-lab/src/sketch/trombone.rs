@@ -133,7 +133,7 @@ impl Instrument for Trombone {
         let drift = self.breath.aim(play);
         let pressure = self.breath.pressure;
         let normal = self.breath.hz;
-        let jump = self.lips.slur(share(lip), (normal / 58.27).max(2.0));
+        let jump = self.lips.slur(share(lip), (normal / 58.27).max(2.0), play.strike);
         let hz = normal * jump * (1.0 + 0.0012 * drift - 0.022 * cover * cover) / length(slide, valve);
         // The mouth keeps its shape through a release. If the lips
         // close too quickly, the lowest harmonic surges as the

@@ -125,7 +125,7 @@ impl Instrument for Horn {
         let partial = bore.harmonic;
         let stop = hand * hand;
         let bend = 1.0 - stop * (0.32 / partial);
-        let hz = normal * self.lips.slur(share(lip), partial) * bend * (1.0 + 0.0013 * drift);
+        let hz = normal * self.lips.slur(share(lip), partial, play.strike) * bend * (1.0 + 0.0013 * drift);
         let loud = ((pressure + 0.24 * play.velocity - 0.525) * 3.25).clamp(0.0, 1.0);
         let force = (loud * loud * loud * (0.78 + share(edge)) + 0.33 * stop).min(1.75);
         let width = (365.0 + 382.0 * high + 260.0 * loud + (1470.0 - 405.0 * high) * force) * bore.width;

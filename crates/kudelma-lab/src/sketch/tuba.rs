@@ -111,17 +111,17 @@ impl Fingering {
     /// Move the lip first. For an upward slur the player can
     /// start at the pedal. A downward slur can land on it.
     #[inline]
-    fn set(&mut self, lips: &mut Lips, hz: f32, lip: f32, valves: [f32; 3]) {
+    fn set(&mut self, lips: &mut Lips, hz: f32, lip: f32, valves: [f32; 3], strike: bool) {
         let [first, fourth, fifth] = valves;
         let setting = [hz, lip, first, fourth, fifth];
-        if self.setting == setting {
+        if !strike && self.setting == setting {
             return;
         }
         // A slur may reverse before it settles. A zero frequency
         // cannot match the next note, so the glide keeps moving.
         self.setting = [0.0; 5];
         let partial = (hz / 32.703).max(if lip > 0.0 { 1.0 } else { 2.0 });
-        let jump = lips.slur(share(lip), partial);
+        let jump = lips.slur(share(lip), partial, strike);
         let (a, b, c) = (share(first), share(fourth), share(fifth));
         let cover = (a * (1.0 - a)).max(b * (1.0 - b)).max(c * (1.0 - c));
         self.shaded = 4.0 * cover;
@@ -179,7 +179,7 @@ impl Instrument for Tuba {
         let drift = self.breath.aim(play);
         let pressure = self.breath.pressure;
         self.valves
-            .set(&mut self.lips, self.breath.hz, lip, [first, fourth, fifth]);
+            .set(&mut self.lips, self.breath.hz, lip, [first, fourth, fifth], play.strike);
         let key = self.valves.key;
         let shaded = self.valves.shaded;
         let hz = key * (1.0 + 0.00195 * drift);

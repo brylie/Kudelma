@@ -9,7 +9,7 @@ The acoustic instruments Kudelma aims to play, in families, with their playing t
 
 ## How to read it
 
-Each family has an [entry in the module catalogue](module-catalogue/acoustic-instruments.md). It can have several modules, each with its own ID. Separate instruments when their controls or techniques differ. Variations that play the same way can share a module. [The order](#the-order) says which instrument comes first. A family can take several steps. The other instruments are examples of its reach.
+Each family has an [entry in the module catalogue](module-catalogue/acoustic-instruments.md). Give each instrument its own module and ID. Variations of the same instrument can share a module when the controls and techniques suit them all. [The order](#the-order) says which instrument comes first. A family can take several steps. The other instruments are examples of its reach.
 
 A name in this list is a working name. Before an instrument from a living tradition is built, its name, tuning, and techniques are checked with sources from that tradition ([limits](../design/physical-instruments.md#limits), rule 6).
 

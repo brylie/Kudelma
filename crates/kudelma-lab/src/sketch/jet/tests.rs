@@ -15,6 +15,9 @@ fn the_split_is_odd_monotone_and_bounded() {
     }
     assert_eq!(last, 1.0);
     assert!((split(0.001) / 0.001 - 1.0).abs() < 0.00001);
+    // At one and two jet widths the flow still reaches both sides.
+    assert_eq!(split(1.0), 7.0 / 9.0);
+    assert_eq!(split(2.0), 62.0 / 63.0);
 }
 
 /// Constant air pressure makes a transient but no sustained sound.

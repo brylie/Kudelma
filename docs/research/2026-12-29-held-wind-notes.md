@@ -115,6 +115,16 @@ On the recorder, C7 fades and E6 grows. As E6 grows, the second harmonic loses g
 
 Render the scene again at 44.1 and 96 kHz. The span of each second note stayed within 0.17 dB of the 48 kHz result. The peak stayed below 0.31. At 48 kHz the sum of the eight parts and the renders in buffers of 1 and 128 samples agree exactly.
 
+### When a brass player finds the next note
+
+The [four brass players](2026-12-28-lips-and-bells.md) can slur to a neighbouring resonance. A wheel that wavers near the point of the jump kept taking them back and forth. With one threshold, each half cycle changed the note.
+
+Try a horn on C4, trumpet on F4, trombone on B flat 3 and tuba on C3. Set Air supply to Endless. At 48 kHz, move Lip slur twice a second about +72% and then about −72%. Let it wander 1.5 percentage points either way. Check the pitch near each of the 16 extremes in four seconds. Use a 144 ms Hann window and find the pitch with the largest sum of square roots of spectral amplitudes at its first six harmonics. Count a switch when the pitch crosses half the distance to the next resonance.
+
+Separate the two thresholds, as in O. H. Schmitt, [A thermionic trigger](https://doi.org/10.1088/0950-7671/15/1/305), 1938. Jump beyond 72% on either side. Stay on that note until the lip comes back to 68% or closer to the centre. The gap is a playing choice. A fresh attack checks the lip again. Keep the short glide and the phase of the wave through a slur.
+
+All four instruments now stay on the new note after the first crossing in each direction. With a wider swing from 65% to 75% they still change on every half cycle. Repeat on the negative side with the same result. Check both boundaries, a new attack and a reversal at 44.1, 48 and 96 kHz in the lip tests.
+
 ## Checks after changing the players
 
 Use the [same range checks](2026-12-28-air-jets.md#checks) on every changed instrument. Include both piccolo bores, all three trumpet bell settings and both vessels of the ocarina. Pool rates for the span at full velocity. Give the largest span of any one bore or bell setting and the combined span of the two vessels. Read onset from middle C up.

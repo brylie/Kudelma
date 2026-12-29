@@ -198,7 +198,7 @@ impl Instrument for Trumpet {
         let drift = self.breath.aim(play);
         let pressure = self.breath.pressure;
         let normal = self.breath.hz;
-        let lip = self.lips.slur(share(lip), (normal / 116.54).max(2.0));
+        let lip = self.lips.slur(share(lip), (normal / 116.54).max(2.0), play.strike);
         let hz = normal * lip * (1.0 + (0.0012 + 0.021 * covered) * drift) * self.valves.ratio;
         let loud = ((pressure + 0.24 * play.velocity - 0.54) * 3.30).clamp(0.0, 1.0);
         let key = normal.clamp(155.0, 1200.0);

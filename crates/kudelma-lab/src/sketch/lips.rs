@@ -17,6 +17,7 @@ pub(super) struct Lips {
     fall: f32,
     shift: f32,
     settled: bool,
+    neighbour: i8,
     glide: f32,
 }
 
@@ -31,6 +32,7 @@ impl Lips {
             speed: (speed / rate).min(0.08),
             shift: 0.0,
             settled: true,
+            neighbour: 0,
             glide: at_rate(0.006, rate),
         }
     }
@@ -44,13 +46,25 @@ impl Lips {
 
     /// The tube keeps the lips near the note until the player reaches
     /// the next partial. A slur carries the phase over the break.
+    /// Two thresholds (Schmitt, 1938) keep a wavering wheel from
+    /// switching back and forth. A fresh attack picks its own note.
     #[inline]
-    pub fn slur(&mut self, lip: f32, partial: f32) -> f32 {
+    pub fn slur(&mut self, lip: f32, partial: f32, strike: bool) -> f32 {
         if lip == 0.0 && self.shift == 0.0 {
+            self.neighbour = 0;
             self.settled = true;
             return 1.0;
         }
-        let step = if lip.abs() > 0.72 { lip.signum() } else { 0.18 * lip };
+        if lip.abs() > 0.72 {
+            self.neighbour = if lip > 0.0 { 1 } else { -1 };
+        } else if strike || lip * f32::from(self.neighbour) <= 0.68 {
+            self.neighbour = 0;
+        }
+        let step = if self.neighbour == 0 {
+            0.18 * lip
+        } else {
+            f32::from(self.neighbour)
+        };
         let next = step / partial;
         let before = self.shift;
         self.shift = kudelma_dsp::filter::flushed(self.shift + self.glide * (next - self.shift));
