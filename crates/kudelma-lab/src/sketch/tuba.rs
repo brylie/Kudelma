@@ -59,6 +59,9 @@ fn length(first: f32, fourth: f32, fifth: f32) -> f32 {
     1.0 + WHOLE * first + (FOURTH - 1.0) * fourth + (FOURTH * WHOLE) * fifth
 }
 
+/// Inverse pulse duration at the quiet end, in Hz.
+const SOFT_WIDTH: f32 = 310.0;
+
 /// Colour and strength of the selected resonance. A long pipe
 /// projects less than a short one at the same air pressure.
 #[derive(Clone, Copy, Default)]
@@ -67,6 +70,8 @@ struct Bore {
     rise: f32,
     slope: f32,
     width: f32,
+    reserve: f32,
+    deep: f32,
     rim: f32,
     missing: f32,
     surge: f32,
@@ -84,11 +89,21 @@ impl Bore {
             let high = ((key - 120.0) / 80.0).clamp(0.0, 1.0);
             let low = ((100.0 - key) / 70.0).clamp(0.0, 1.0);
             let pedal = (1.0 - (key - 32.7).max(0.0) / 10.0).max(0.0);
+            // The lip model limits inverse duration to 45 times the pitch.
+            // Leave room for the opening to move on the pedal.
+            // Otherwise a strong player can spend the whole note
+            // against that limit. A wider pulse carries more power.
+            let slope = 169.0 + 240.0 * high;
+            let full = 1610.0_f32 - 1150.0 * high;
+            let width = full.min(39.5 * key - SOFT_WIDTH - slope);
+            let deep = ((65.0 - key) / 17.0).clamp(0.0, 1.0);
             *self = Self {
                 hz,
                 rise: 1.0 - 0.58 * low + 0.44 * high,
-                slope: 130.0 + 240.0 * high,
-                width: 1690.0 - 1150.0 * high,
+                slope,
+                width,
+                reserve: 0.058 * deep + 0.325 * (1.0 - width / full),
+                deep,
                 rim: 0.217 + 0.157 * low,
                 // The first mode scarcely radiates on pedal C. The
                 // first harmonic of a narrow pulse is roughly
@@ -98,7 +113,7 @@ impl Bore {
                 surge: 0.17 + 0.12 * (1.0 - high) - 0.14 * low,
                 motion: 0.201 - 0.071 * low,
                 // Leave headroom for the returning wave on the pedal.
-                gain: (150.0 / key).sqrt() * (1.0 - 0.275 * pedal),
+                gain: (150.0 / key).sqrt() * (1.0 - 0.075 * deep - 0.20 * pedal),
             };
         }
         self
@@ -200,7 +215,15 @@ impl Tuba {
             let loud = ((shape + 0.24 * velocity - 0.54) * 3.30).clamp(0.0, 1.0);
             let cube = loud * loud * loud;
             let edge = cube * cube;
-            let width = 310.0 + (bore.slope + 39.0) * loud + (bore.width - 80.0) * edge;
+            let width = SOFT_WIDTH + bore.slope * loud + bore.width * edge;
+
+            // At moderate pressure, changes in the gap colour the
+            // returning wave. At full pressure the bright rim of
+            // the pulse moves most. Keep part of the level steady.
+            let loose = 4.0 * bore.deep * bore.deep * loud * loud * (1.0 - loud);
+            let firm = bore.deep * edge;
+            let lift = loose * (0.15 * opening + 0.045 * grain + 0.033 * tension);
+            let flare = firm * (0.091 * tension + 0.162 * opening + 0.033 * grain + 0.085 * focus);
 
             // A forceful attack starts with a wider opening.
             // Keep the weak fundamental on a pedal note.
@@ -212,6 +235,7 @@ impl Tuba {
             // low notes a little more support in that last fifth.
             let volume = volume * (1.0 + bore.support * (velocity.max(0.8) - 0.92));
             let gain = volume * bore.gain * (1.0 + bore.motion * drift) * (1.0 - 0.78 * released);
+            let level = 1.0 - bore.reserve * edge - 0.245 * flare + 0.40 * lift;
             let attack = (1.0 - (0.42 - 0.228 * loud - 0.32 * ((key - 160.0) / 100.0).clamp(0.0, 1.0)) * start)
                 * (1.0
                     + (0.066 + 0.019 * edge + 0.019 * lower) * opening
@@ -222,19 +246,23 @@ impl Tuba {
                 1.0 + centred(
                     -0.0009 * drift - 0.00088 * tension - 0.00152 * opening - 0.00039 * grain + 0.00065 * focus,
                 ) - 0.025 * lock * lock,
-                width * (1.0 + change - 0.07 * start - 0.31 * edge * fill) * (1.0 - 0.37 * shaded),
-                gain * attack * (1.0 - (0.168 + 0.167 * edge) * fill),
-                0.126 - 0.046 * edge
-                    + (1.0 + 0.62 * lower) * (0.054 * opening + 0.043 * grain + 0.079 * focus + 0.055 * drift),
+                width * (1.0 + change + 0.82 * lift - 0.07 * start - 0.31 * edge * fill) * (1.0 - 0.37 * shaded),
+                gain * attack * level * (1.0 - (0.168 + 0.167 * edge) * fill),
+                0.126 - 0.046 * edge + 0.028 * loose - 0.063 * firm
+                    + (1.0 + 0.62 * lower - 0.71 * firm)
+                        * (0.054 * opening + 0.043 * grain + 0.079 * focus + 0.055 * drift),
                 (0.092 - 0.042 * loud + 0.03 * shaded + 0.15 * contact) * pressure,
                 bore.rim * (0.18 * cube + 0.63 * edge) + 0.102 + 0.073 * grain + 0.156 * focus - 0.113 * drift
                     + 0.246 * (0.42 - spent)
-                    - 0.12 * fill * edge,
+                    - 0.12 * fill * edge
+                    + 0.125 * firm
+                    + flare,
                 first,
                 self.rise * bore.rise,
                 // A wider gap lets the effective reflection point
                 // move farther. The long tube magnifies the change.
-                1.0 + (1.0 - 0.56 * edge) * (0.0102 * focus - 0.006 * opening + 0.0040 * drift + 0.0027 * tension),
+                1.0 + (1.0 - 0.56 * edge + 0.48 * loose)
+                    * (0.0102 * focus - 0.006 * opening + 0.0040 * drift + 0.0027 * tension),
             ]
         })
     }

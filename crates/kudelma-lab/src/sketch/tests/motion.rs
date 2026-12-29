@@ -216,6 +216,15 @@ fn the_brass_move_between_harmonics_as_the_key_stays_down() {
     check_player("tuba", 98.0, 0.68, [2, 4, 7], 2.7, 0.23);
 }
 
+/// On low C sharp a narrow pulse can sit against the limit in
+/// the lip model for a whole note. Listen above the weak first
+/// harmonic. The high part of a strong note swells with the level.
+#[test]
+fn the_low_tuba_still_changes_colour_under_pressure() {
+    let bright = check_player("tuba", 34.65, 1.0, [6, 12, 24], 2.6, 0.20);
+    assert!(bright > 0.55, "low tuba lost its bright swell");
+}
+
 /// In the Iowa trumpet notes the short bright swells often ease
 /// down in pitch. Both motions were present but rose together in an
 /// early sketch. Use the same time and window for the two readings.
