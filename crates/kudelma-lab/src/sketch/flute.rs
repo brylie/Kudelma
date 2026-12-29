@@ -20,7 +20,11 @@ pub const ENTRY: Entry = Entry {
     id: "flute",
     name: "Flute",
     sketch: true,
-    source: "Air jet and edge, N. H. Fletcher (1999), section 8. Vibrato, Fletcher (1975), section V. Travelling waves, M. E. McIntyre, R. T. Schumacher and J. Woodhouse (1983), section I",
+    source: concat!(
+        "Air jet and edge, N. H. Fletcher (1999), section 8. Vibrato, Fletcher (1975), section V. ",
+        "Jet offset, Fletcher and L. M. Douglas (1980), equations 2 and 4. ",
+        "Travelling waves, M. E. McIntyre, R. T. Schumacher and J. Woodhouse (1983), section I",
+    ),
     struck: false,
     pitches: &[
         246.94,
@@ -78,6 +82,11 @@ fn fourth(wave: &Wave) -> f32 {
 struct Colour {
     hz: f32,
     velocity: f32,
+    angle: f32,
+    second: f32,
+    third: f32,
+    fourth: f32,
+    gain: f32,
     pulse_depth: f32,
     upper: f32,
     middle: f32,
@@ -88,13 +97,32 @@ impl Colour {
     /// A strong low note has a second as loud as the fundamental.
     /// On high A little remains besides those two.
     #[inline]
-    fn at(&mut self, hz: f32, velocity: f32) -> &Self {
-        if self.hz != hz || self.velocity != velocity {
+    fn at(&mut self, hz: f32, velocity: f32, angle: f32) -> &Self {
+        if self.hz != hz || self.velocity != velocity || self.angle != angle {
             self.hz = hz;
             self.velocity = velocity;
             self.upper = ((hz - 355.0) / 580.0).clamp(0.0, 1.0);
             self.middle = (1.0 - ((hz - 460.0) / 180.0).abs()).max(0.0);
             self.foot = ((415.0 - hz) / 155.0).clamp(0.0, 1.0);
+            self.angle = angle;
+
+            // Fletcher and Douglas (1980), equations 2 and 4. Write
+            // t for tanh(offset / jet width). Relative to the first
+            // derivative, the next three vary as t, 1 - 3t² and
+            // t(2 - 3t²). Fit t = 0.4 at the usual angle. Divide
+            // each response by its value there to keep that tone.
+            let side = 2.0 * share(angle);
+            let square = side * side;
+            self.second = side;
+            self.third = (25.0 - 12.0 * square) / 13.0;
+            self.fourth = side * (50.0 - 12.0 * square) / 38.0;
+
+            // On a strong low note the upper harmonics can add to a
+            // tall peak at either end of the turn. Leave room for it.
+            let turn = side - 1.0;
+            let loss = 0.32 * turn.abs() + 0.21 * turn.max(0.0);
+            self.gain = 1.0 - velocity * velocity * (1.0 - self.upper * self.upper) * loss;
+
             // At medium strength a little pressure already moves
             // the jet a long way. The higher pipe needs less too.
             let drive = velocity - 0.60;
@@ -155,7 +183,7 @@ impl Instrument for Flute {
             let depth = ((self.breath.age() - 0.08) * 3.2).clamp(0.0, 1.0);
             [sine(beat) * share(vibrato) * depth * (1.0 + 0.48 * sway)]
         });
-        let colour = self.colour.at(hz, play.velocity);
+        let colour = self.colour.at(hz, play.velocity, angle);
         // The pulses reach the jet. The sustained pressure still
         // governs the jump to the octave and the supply of air.
         let pressure = self.breath.pressure * (1.0 + colour.pulse_depth * pulse);
@@ -169,11 +197,11 @@ impl Instrument for Flute {
         let Colour {
             upper, middle, foot, ..
         } = *colour;
-        let even = strong * 1.60 * (1.0 - upper) + (1.0 - strong) * middle * 0.49 + upper * 0.185;
+        let even = (strong * 1.60 * (1.0 - upper) + (1.0 - strong) * middle * 0.49 + upper * 0.185) * colour.second;
         // The upper harmonics move more than the fundamental
         // (Fletcher, 1975, table I). The edge cancels the first.
-        let rim = (0.58 * strong * (1.0 - upper) - 0.278 * upper) * (1.0 - over) * (1.0 + 0.36 * pulse);
-        let fourth_gain = 8.0 * strong * foot * (1.0 - over);
+        let rim = (0.58 * strong * (1.0 - upper) - 0.278 * upper) * (1.0 - over) * (1.0 + 0.36 * pulse) * colour.third;
+        let fourth_gain = 8.0 * strong * foot * (1.0 - over) * colour.fourth;
         let sounding = hz * (1.0 + 0.0016 * sway + 0.0068 * pulse);
         let sound = self.bore.sing(sounding, |wave| {
             // Two open ends reflect twice in one period. The odd part
@@ -211,7 +239,14 @@ impl Instrument for Flute {
         };
         self.focus += self.approach * (aim - self.focus);
         let caught = 1.0 + 0.165 * sway + pulse * (0.14 * (1.0 - strong) + 0.12 * upper);
-        caught * self.focus * self.mouth.tick(sound, lift) * 0.18 * (1.0 + 0.56 * upper) * (1.0 + 1.25 * over) / level
+        colour.gain
+            * caught
+            * self.focus
+            * self.mouth.tick(sound, lift)
+            * 0.18
+            * (1.0 + 0.56 * upper)
+            * (1.0 + 1.25 * over)
+            / level
     }
 
     fn bytes(&self) -> usize {

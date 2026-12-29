@@ -44,6 +44,8 @@ The lips send a thin jet of air across a hole. When the jet moves, a little more
 
 Listen to the two low Cs from 14 seconds in the [flute scene](../../crates/kudelma-lab/scenes/flute.scene). On the second C the player pulses the air about five times a second. The pitch moves a little. Each pulse brings out more of the higher harmonics too. This change of colour is part of flute **vibrato**. Try the two high As that follow. How much does their colour change?
 
+At 25 seconds the player holds low C and changes the aim of the jet. When the edge cuts the jet down the middle, each half of a cycle is much like the other with the flow reversed. This leaves little of the even harmonics. Aim to one side and the two halves differ. Listen for the sound one octave above the low C as it comes forward and fades again.
+
 On a recorder the windway aims the jet for you. The thumb can leave a small leak in the pipe. This makes the lower note harder to keep going. Try it without changing the breath.
 
 ### A closed foot

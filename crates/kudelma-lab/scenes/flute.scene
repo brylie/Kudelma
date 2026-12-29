@@ -1,6 +1,6 @@
 # A key alone. Try two levels on low C, then A above the staff.
 instrument = flute
-seconds = 25
+seconds = 31
 note = 0.1 1.1 261.63 0.25
 note = 1.5 1.2 261.63 1
 note = 3 0.8 880 0.8
@@ -35,3 +35,9 @@ note = 19.6 2.2 880 0.68
 instrument = flute
 vibrato = 100
 note = 22.3 2.2 880 0.68
+
+# Hold low C. Move the jet to one side and back through the
+# middle of the edge. Leave pressure and vibrato alone.
+instrument = flute
+lfo = angle 0.2 0.5
+note = 25 5.4 261.63 0.68

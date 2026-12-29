@@ -142,6 +142,33 @@ On C4 at mf the pictures show the second harmonic changing strength over a stead
 
 Try [the flute scene](../../crates/kudelma-lab/scenes/flute.scene) from 14.2 s. The second C adds vibrato at 16.9 s. The two high As start at 19.6 and 22.3 s. At 44.1, 48 and 96 kHz the peak stayed under 0.42. On the two notes with vibrato the fitted level amplitudes stayed within 0.06 dB and the pitch amplitudes within 0.12 cents of the 48 kHz readings.
 
+### Aiming the flute jet
+
+The angle of the jet already changed the air returning to the pipe. On the low C above, the third harmonic stayed strong even when the second came close to the recording. Can the player change that balance while holding one key?
+
+N. H. Fletcher and Lorna M. Douglas, [Harmonic generation in organ pipes, recorders, and flutes](https://www.phys.unsw.edu.au/music/people/publications/Fletcheretal1980.pdf), 1980, equations 2 and 4, give a way to estimate what changes as the lip of a pipe cuts the jet at different points. Write `t = tanh(offset / jet width)`. Divide the next three derivatives of the flow by the first. Apart from constant factors they vary as `t`, `1 − 3t²` and `t(2 − 3t²)`.
+
+Use those shapes for the gains of the second harmonic, the sound from the edge and the fourth harmonic. The edge also carries higher harmonics, so this is an approximation. Let Jet angle take `t` from 0 to 0.8. Divide each gain by its value at 0.4 to keep the usual tone at 50%. That range is a choice for the sketch.
+
+Try each angle from 0 to 100% in steps of ten. Use the same 51 keys and strengths as above, once straight and once at full vibrato. Compare up to the first 1.8 s of each take. Leave 380 ms at the start and 220 ms at the end of that interval. Take a 64 ms Hann window every 40 ms. Find the strongest bin of an 8192 point transform within 4.3% of each harmonic. Take the median level of each in dB. Subtract the first from each of the next three and bound each difference to −35 to +25 dB.
+
+For each note choose the angle with the smallest mean absolute difference from the three recorded values. Require a peak under 0.5 and a root mean square level within 4 dB of the usual angle. The table gives the mean over the 51 notes. It measures the range available to the player. The sketch never picks an angle for a key.
+
+| How the player aims | Straight, dB | Vibrato, dB |
+|---|---:|---:|
+| Usual 50% | 4.25 | 5.61 |
+| Change the returning air alone | 3.06 | 4.27 |
+| Also vary the second and the edge, with `t` up to 2/3 | 2.51 | 3.94 |
+| Vary all three, with `t` up to 0.8 | 2.40 | 3.67 |
+
+On C4 at mf with vibrato, moving from 50% to 90% takes the third harmonic from 4.4 to 20.6 dB below the first. The recording gives 24.3 dB below. The fourth remains strong at 7.7 dB below, against 14.7 dB below in the take. An angle that works on this note can make the second too strong on A4.
+
+The first trial with all three gains reached a peak of 0.90. Reducing the level at both ends of a turn also cost the top notes over 7 dB. Keep that reduction for strong low notes and ease it out as the pitch rises. On a loud straight C7 at 48 kHz, moving from 50% to 100% then lost 0.59 dB instead of 7.15 dB. Measure root mean square level from 0.4 to 1.8 s.
+
+Try all 38 keys at full strength for 1.9 s, the eleven angles, both ends of Vibrato, all four seeds and the three sample rates. The largest of 10032 peaks was 0.479 at 415.30 Hz, with Jet angle at 30% and full vibrato at 44.1 kHz.
+
+From 25 s in the flute scene the jet moves from the usual aim to one side, back through the middle of the jet and out again. At 48 kHz the second harmonic stands 5.8 dB above the first at 26.25 s and 28.8 dB below it at 28.75 s. Both readings stay within 0.3 dB of these at 44.1 and 96 kHz.
+
 ### When a brass player finds the next note
 
 The [four brass players](2026-12-28-lips-and-bells.md) can slur to a neighbouring resonance. A wheel that wavers near the point of the jump kept taking them back and forth. With one threshold, each half cycle changed the note.
@@ -181,15 +208,17 @@ A wind player used 184 to 824 bytes. In the first release report a single player
 
 After adding flute vibrato, compare again with `3ecbfbd`. The 54 other instruments kept their sound and memory measurements. The flute uses 800 bytes, up from 752. At full depth, 64 flutes took 13.53% of real time. At zero vibrato the two reports gave 12.74 and 12.99%. The 408 renders of the 51 notes at five depths and three extra seeds at full depth stayed below 0.46 peak.
 
+After changing the jet, compare with `1f07773` and with `6a130c0`. The 54 other instruments kept their results from the first and the 37 untouched instruments from the second, apart from timing. All 408 flute notes above still match sample for sample at the usual angle. One flute now uses 824 bytes. In the two runs 64 flutes took 13.25 and 12.88% of real time. The most costly wind group was 64 bass clarinets at 15.53%.
+
 ## Back to the group
 
 Longer low notes lost level as the players eased off. In the [orchestra](../../crates/kudelma-lab/scenes/orchestra.scene), raise the bass clarinet and tenor saxophone by 1 dB, baritone by 2 dB and trombone and tuba by 3 dB. Between 24.03 and 24.30 s all 25 parts sound. The root mean square levels range from −36.88 dB for piccolo to −32.11 dB for ocarina, relative to a full scale sample of one.
 
-Repeat the [five plays and buffer checks](2026-12-28-lips-and-bells.md#playing-together) with the final parts. The sum of the separate parts and both buffer sizes still agree sample for sample. The longest 200 ms interval in the last scene took 28% of the time available.
+Repeat the [five plays and buffer checks](2026-12-28-lips-and-bells.md#playing-together) with the final parts. The wind quintet and the orchestra in turns move the flute jet while playing. The sum of the separate parts and both buffer sizes still agree sample for sample. The longest 200 ms interval in the first orchestra took 51% of the time available, and in the second 48%. These wall times include interruptions by other work.
 
 | Scene | Peak | Median time, % | 95th percentile of short intervals, % |
 |---|---:|---:|---:|
-| Wind quintet | 0.402 | 3.11 | 3.26 |
-| Brass quintet | 0.473 | 3.51 | 3.63 |
-| Orchestra | 0.388 | 8.85 | 9.33 |
-| Orchestra in turns | 0.419 | 10.45 | 10.87 |
+| Wind quintet | 0.401 | 3.22 | 3.39 |
+| Brass quintet | 0.473 | 3.58 | 3.69 |
+| Orchestra | 0.388 | 9.46 | 9.91 |
+| Orchestra in turns | 0.417 | 10.89 | 11.40 |

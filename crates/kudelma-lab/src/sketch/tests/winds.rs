@@ -642,3 +642,48 @@ fn flute_vibrato_moves_the_pitch_and_the_balance_of_harmonics() {
         assert!((8..=12).contains(&cycles), "{rate} Hz, {cycles} cycles in two seconds");
     }
 }
+
+/// Moving the edge away from the middle of the jet brings the
+/// second harmonic forward. The same key can return to its old colour.
+#[test]
+fn the_flute_player_can_steer_the_jet_on_a_held_note() {
+    let index = find("flute").unwrap();
+    let angle = catalogue()[index]
+        .controls
+        .iter()
+        .position(|c| c.id == "angle")
+        .unwrap();
+    let mut player = Player::new(index, RATE);
+    player.press(1, 261.63, 0.68);
+    let mut aim = |value| {
+        player.set(angle, value);
+        let audio = player.play(0.55);
+        let h = tone::harmonics(&audio[21_600..], f64::from(RATE), 261.63, 4);
+        (h[1] - h[0], h[2] - h[0], h[3] - h[0])
+    };
+    let usual = aim(50.0);
+    let middle = aim(0.0);
+    let side = aim(90.0);
+    let back = aim(50.0);
+    assert!(middle.0 < -20.0 && middle.2 < -20.0 && middle.1 > -6.0, "{middle:?}");
+    assert!(side.0 > 0.0 && side.1 < -14.0, "{side:?}");
+    assert!(
+        (back.0 - usual.0).abs() < 3.0 && (back.1 - usual.1).abs() < 3.0,
+        "{usual:?} {back:?}"
+    );
+}
+
+/// At high pressure the even and odd harmonics can add to tall
+/// peaks at opposite ends of a turn. Check the loudest key in the sweep.
+#[test]
+fn the_flute_leaves_headroom_as_the_lips_turn() {
+    for angle in [0, 30, 50, 80, 100] {
+        let scene = Scene::parse(&format!(
+            "instrument = flute\nseconds = 1.9\nangle = {angle}\nvibrato = 100\nnote = 0 1.9 415.30 1"
+        ))
+        .unwrap();
+        let audio = Player::of_scene(scene, 44_100.0).play(1.9);
+        let peak = sound::peak(&audio);
+        assert!(peak > 0.1 && peak < 0.5, "angle {angle} peak {peak}");
+    }
+}
