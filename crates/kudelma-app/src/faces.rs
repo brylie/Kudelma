@@ -163,13 +163,16 @@ fn archetype(d: &ModuleDescriptor, face: &FaceSpec, width: u8, values: &[f32]) -
             },
             u8::from(matches!(
                 form,
-                kudelma_core::LineForm::Quotient { .. } | kudelma_core::LineForm::Follow { .. }
+                kudelma_core::LineForm::Quotient { .. }
+                    | kudelma_core::LineForm::NoteRange(_)
+                    | kudelma_core::LineForm::Follow { .. }
             )),
         ),
         FaceDraw::PhaseRing { form } => ring_view(&form),
         FaceDraw::Taps { signed, .. } => (kudelma_canvas::Archetype::Taps { signed }, readout_rows(d, face, width)),
-        // One row: the readout sentence (module-faces.md, The chain form).
-        FaceDraw::Chain { .. } => (kudelma_canvas::Archetype::Chain, 1),
+        // No row: the text under the face says the note now, and the face's
+        // own sentence is only spoken (module-faces.md, The chain form).
+        FaceDraw::Chain { .. } => (kudelma_canvas::Archetype::Chain, 0),
         // One row: what goes to the output (module-faces.md, The voice cells).
         FaceDraw::Voices(_) => (kudelma_canvas::Archetype::Voices, 1),
         FaceDraw::ValueBars(_) => (kudelma_canvas::Archetype::ValueBars, 1),
@@ -707,10 +710,7 @@ pub(crate) fn value<'c>(
         // reads (`scene::fill_chain`); with no controller here it is the
         // empty chain.
         FaceDraw::Chain { .. } => {
-            return chain::value(
-                name(d, face, &node.params),
-                chain::words(&kudelma_core::ChainState::default(), 1),
-            );
+            return chain::node_value(face, node, &kudelma_core::ChainState::default(), 1);
         }
         // Its voices live in the read-out, as a chain's notes do.
         FaceDraw::Voices(_) => return voice_cells::value(name(d, face, &node.params), 0),

@@ -19,6 +19,7 @@ mod function;
 mod lamps;
 mod lane;
 mod level_curve;
+mod note_range;
 mod notes;
 mod parts;
 mod phrase;
@@ -49,9 +50,10 @@ pub use fan::{FanDraw, VoiceFan};
 pub use field::FieldDraw;
 pub use fork::ForkDraw;
 pub use function::{FunctionDraw, FunctionShape};
-pub use lamps::{LampCells, LampLit, LampWords, LampsDraw};
+pub use lamps::{LampCells, LampLit, LampWords, LampsArrow, LampsDraw};
 pub use lane::{LaneAsk, LaneBox, LaneDraw, LaneGate, LaneLine, LaneRows, LaneScene, LaneState, lane_window};
 pub use level_curve::LevelCurveDraw;
+pub use note_range::{NoteRangeDraw, NoteRoute};
 pub use notes::{NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput};
 pub use parts::{MAX_PARTS, PartCells, PartsDraw};
 pub use phrase::{PhraseDraw, PhraseState};
@@ -463,6 +465,9 @@ pub enum LineForm {
     /// the scale the module follows (Pitch Quantiser, Pitch Math;
     /// module-faces.md, The pitch line).
     Pitch(PitchLineDraw),
+    /// A band of notes on the whole MIDI range, and the last note (Note
+    /// Split; module-faces.md, The note range).
+    NoteRange(NoteRangeDraw),
 }
 
 impl LineForm {
@@ -475,6 +480,7 @@ impl LineForm {
             | Self::Convert { input, .. }
             | Self::Wrap { input, .. } => vec![input],
             Self::Pitch(draw) => vec![draw.input],
+            Self::NoteRange(draw) => vec![draw.input],
             Self::Constant { .. } | Self::Follow { .. } => Vec::new(),
         }
     }
@@ -491,6 +497,7 @@ impl LineForm {
             | Self::Follow { output, .. }
             | Self::Wrap { output, .. } => output,
             Self::Pitch(draw) => draw.output,
+            Self::NoteRange(draw) => draw.output,
         }
     }
 }
@@ -750,6 +757,10 @@ pub enum FaceDraw {
         /// Turns the read-out's words into the chain the face draws. The
         /// module owns the layout of its words; the face reads only this.
         chain: fn(&[u32]) -> ChainState,
+        /// The range the notes come from, drawn on a keyboard under the
+        /// chain: the parameter of its lowest note,
+        /// in semitones from middle C, and the one of its width above that.
+        range: Option<[&'static str; 2]>,
     },
     /// Rows of steps stacked as they grow, read from the module's read-out
     /// (module-faces.md, The rows form; telemetry.md, Module read-outs).

@@ -647,6 +647,16 @@ fn on_port_rows(d: &kudelma_core::ModuleDescriptor) -> bool {
     })
 }
 
+/// True when `d`'s lamps have an arrow, which stands in the panel to the
+/// right of its widgets, so the panel is wider than they are
+/// (module-faces.md, The arrow in a lamp column).
+fn has_arrow(d: &kudelma_core::ModuleDescriptor) -> bool {
+    d.panel.widgets.iter().any(|w| {
+        w.face_spec()
+            .is_some_and(|face| matches!(face.draws, kudelma_core::FaceDraw::Lamps(draw) if draw.arrow.is_some()))
+    })
+}
+
 /// No built-in panel is more than one grid unit wider than its widest
 /// row of widgets needs (principle 7: no empty quarters).
 #[test]
@@ -660,7 +670,7 @@ fn panels_are_no_wider_than_their_rows() {
             .max()
             .unwrap_or(0);
         assert!(
-            d.panel.width <= widest + 1 || d.panel.widgets.is_empty() || on_port_rows(d),
+            d.panel.width <= widest + 1 || d.panel.widgets.is_empty() || on_port_rows(d) || has_arrow(d),
             "{}: the panel is {} wide, its widest row {widest}",
             d.id,
             d.panel.width

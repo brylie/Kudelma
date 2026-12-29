@@ -110,6 +110,21 @@ impl CanvasModel<'_> {
         }
     }
 
+    /// A number line's labels, each centred at its place (module-faces.md, The
+    /// number line).
+    pub(super) fn paint_line_labels<'a>(
+        &self,
+        labels: impl Iterator<Item = (&'a str, Point)>,
+        (label_px, room, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        for (text, anchor) in labels {
+            let (at, dim) = (to_screen(anchor), self.style.surfaces.text_dim);
+            painter.text(&one_line(text, label_px, room, Align::Center, at, dim, clip));
+        }
+    }
+
     /// The words of a table's waves, in the row under them: which wave plays
     /// at the left, and the table's name at the right (module-faces.md, A
     /// table's waves).
@@ -453,6 +468,24 @@ impl CanvasModel<'_> {
                 colour,
                 clip,
             ));
+        }
+    }
+
+    /// The word beside a lamp column's arrow (module-faces.md, The arrow in
+    /// a lamp column).
+    pub(super) fn paint_lamp_arrow(
+        &self,
+        picture: &crate::face::lamps::LampPicture,
+        live: Option<&crate::face::lamps::LampsLive>,
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        if let Some((word, at)) = crate::face::lamps::arrow_word(layout, picture, live, self.style) {
+            let room = crate::text_width(word, self.style.canvas.text.label) * 2.0 * zoom;
+            let dim = self.style.surfaces.text_dim;
+            painter.text(&one_line(word, label_px, room, Align::Right, to_screen(at), dim, clip));
         }
     }
 

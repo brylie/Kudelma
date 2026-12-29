@@ -332,6 +332,12 @@ impl TraceDraw {
         self.lanes() > 1 || self.has_above()
     }
 
+    /// True when every line is a gate, so there is no plot: each has a lane
+    /// of its own with its name beside it, as on Memory.
+    pub fn is_lanes(&self) -> bool {
+        self.lines.iter().all(|line| line.look == TraceLook::Lane)
+    }
+
     /// The registry's rules for a time trace on `d`'s panel: 1 to
     /// [`MAX_TRACE_LINES`] lines, each naming a port of `d`; something that
     /// comes out, bright or in its lane; a threshold only from an input;

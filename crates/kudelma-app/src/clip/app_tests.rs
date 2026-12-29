@@ -517,3 +517,24 @@ fn new_and_open_clear_the_clip() {
         );
     }
 }
+
+/// Tab reaches **Reset clip** in the inspector, and Space presses it, with no
+/// pointer after the tile is selected.
+#[test]
+fn tab_and_space_reset_it_from_the_inspector() {
+    use kudelma_ui_core::{Key, Modifiers};
+    let (mut ui, meter) = with_meter();
+    send_peak(&mut ui, meter, 2.0);
+    let (_, bar) = targets(&mut ui, meter);
+    click(&mut ui, bar);
+    ui.redraw();
+    assert!(drawn(&ui, meter).0, "lit before");
+    let reached = (0..200).any(|_| {
+        ui.tap(Key::Tab, Modifiers::NONE);
+        ui.redraw();
+        ui.a11y_tree().focused().name() == Some("Reset clip")
+    });
+    assert!(reached, "Tab comes to the button");
+    ui.tap(Key::Space, Modifiers::NONE);
+    assert_eq!(drawn(&ui, meter), (false, "--".to_string()));
+}

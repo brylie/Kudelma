@@ -8,6 +8,7 @@ use kudelma_test::lists::{count, join};
 mod env;
 mod filter;
 mod gate;
+mod logic;
 mod mix;
 mod pattern;
 mod seq;
@@ -23,6 +24,7 @@ const ROWS_OFF_CENTRE_PARTS: &[&[(&str, u8)]] = &[
     env::ROWS_OFF_CENTRE,
     filter::ROWS_OFF_CENTRE,
     gate::ROWS_OFF_CENTRE,
+    logic::ROWS_OFF_CENTRE,
     mix::ROWS_OFF_CENTRE,
     pattern::ROWS_OFF_CENTRE,
     seq::ROWS_OFF_CENTRE,

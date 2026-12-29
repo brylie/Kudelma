@@ -1,5 +1,5 @@
 use super::*;
-use kudelma_core::testing::{run, run_with_context, run_with_transport};
+use kudelma_core::testing::{run_with_context, run_with_transport};
 use kudelma_core::{ModuleConfig, TimeSignature, TransportInfo, TransportSettings};
 
 const RATE: f32 = 48_000.0;
@@ -27,16 +27,18 @@ fn high(samples: &[f32]) -> Vec<usize> {
     (0..samples.len()).filter(|&i| samples[i] > 0.5).collect()
 }
 
-/// The trigger and gate outputs over the inputs, every input cabled.
+/// The trigger and gate outputs over the inputs, every input cabled, on a
+/// running transport.
 fn process(m: &mut dyn Module, input: &[f32], phase: &[f32], clock: &[f32], reset: &[f32]) -> (Vec<f32>, Vec<f32>) {
     let (mut trigger, mut gate) = (vec![0.0; input.len()], vec![0.0; input.len()]);
-    run(
+    let running = TransportInfo::new(RATE, TransportSettings::default(), 0.0);
+    let ctx = ProcessContext::new(RATE, input.len(), &[]).with_transport(running);
+    run_with_context(
         m,
-        RATE,
+        &ctx,
         &[input, phase, clock, reset],
         &[true, true, true, true],
         &mut [&mut trigger, &mut gate],
-        &[],
     );
     (trigger, gate)
 }
@@ -103,9 +105,10 @@ fn clock_mode_uses_the_clock() {
     let clock = pulses(300, &[0, 100, 200]);
     let zeros = vec![0.0; 300];
     let (mut trigger, mut gate) = (vec![0.0; 300], vec![0.0; 300]);
-    run(
+    run_with_transport(
         m.as_mut(),
         RATE,
+        TransportInfo::new(RATE, TransportSettings::default(), 0.0),
         &[&input, &zeros, &clock, &zeros],
         &[true, false, true, true],
         &mut [&mut trigger, &mut gate],

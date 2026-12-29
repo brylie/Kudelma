@@ -504,17 +504,8 @@ impl CanvasModel<'_> {
                             clip,
                         ));
                     }
-                    for (text, anchor) in crate::face::number_line::shown_tick_labels(&layout, picture, voice, marks) {
-                        painter.text(&one_line(
-                            text,
-                            label_px,
-                            inner.width * zoom,
-                            Align::Center,
-                            to_screen(anchor),
-                            self.style.surfaces.text_dim,
-                            clip,
-                        ));
-                    }
+                    let labels = crate::face::number_line::shown_tick_labels(&layout, picture, voice, marks);
+                    self.paint_line_labels(labels, (label_px, inner.width * zoom, clip), to_screen, painter);
                     let notes = values.line_live(module.id, widget).map_or(&[][..], |live| &live.notes);
                     if let Some(row) = layout.readouts {
                         let height = crate::face::READOUT_ROW;
@@ -556,7 +547,7 @@ impl CanvasModel<'_> {
                     // and goes with it.
                     let quiet = matches!(value.picture, crate::face::FacePicture::Response)
                         && !self.shows_points(state, (module.id, widget));
-                    let labels = crate::face::axis_labels(&layout, value);
+                    let labels = crate::face::axis_labels(&crate::face::FaceLayout { plot, ..layout }, value);
                     for (text, anchor, side) in labels.into_iter().filter(|_| !quiet) {
                         let align = match side {
                             crate::face::taps::Side::Start => Align::Left,
@@ -634,6 +625,7 @@ impl CanvasModel<'_> {
                         .or_else(|| values.lamps_live(module.id, widget));
                     self.paint_key_names(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
                     self.paint_lamp_voices(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
+                    self.paint_lamp_arrow(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
                 // Each voice's number and what goes to the output
                 // (module-faces.md, The voice cells).

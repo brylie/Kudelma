@@ -624,7 +624,8 @@ fn hear_follows_the_keys_and_its_switch() {
 fn head(ui: &mut Ui, at: usize) -> Point {
     let notes = notes_of(ui, 1);
     let layout = layout(ui);
-    Point::new(layout.bars(&notes)[at], layout.share_y(notes[at].velocity))
+    let end = ui.app().phrase().expect("a phrase").end();
+    Point::new(layout.bars(&notes, end)[at], layout.share_y(notes[at].velocity))
 }
 
 /// The velocities of the phrase, in hundredths.
@@ -752,7 +753,7 @@ fn bars_side_by_side_stop_at_the_next_note() {
     let notes = [chord(0.0).to_vec(), vec![note(0.0, 0.02, 1.0)], chord(4.0).to_vec()].concat();
     let mut ui = opened(notes.clone());
     let layout = layout(&mut ui);
-    let xs = layout.bars(&notes);
+    let xs = layout.bars(&notes, 8.0);
     let next = layout.x(0.02);
     assert!(next - xs[0] < crate::style::DOCK.head[0], "there is little room");
     assert!(
@@ -760,4 +761,34 @@ fn bars_side_by_side_stop_at_the_next_note() {
         "{xs:?}"
     );
     assert_eq!(xs[5] - xs[4], crate::style::DOCK.head[0]);
+}
+
+/// The bars of a last chord stop at the end of the loop, as at a next note, and
+/// each can still be taken. Those of a chord after the end have their full room.
+#[test]
+fn the_bars_of_the_last_chord_stay_in_the_loop() {
+    let chord = |start: f32| [0.0, 4.0, 7.0].map(|pitch| note(pitch, start, 0.05));
+    let mut ui = opened([chord(7.9), chord(8.0)].concat());
+    let (end, wide) = (8.0, crate::style::DOCK.head[0]);
+    assert_eq!(ui.app().phrase().unwrap().end(), end);
+    let line = layout(&mut ui).x(end);
+    let xs = [0, 1, 2, 3, 4].map(|at| head(&mut ui, at).x);
+    assert!(line - xs[0] < wide * 2.0, "there is no room for three");
+    assert!(xs[0] < xs[1] && xs[1] < xs[2] && xs[2] < line, "{xs:?} {line}");
+    assert_eq!(xs[4] - xs[3], wide);
+    let mut ui = opened(chord(7.9).to_vec());
+    let last = head(&mut ui, 2);
+    let stems = ui.painted_quads(Layer::Panels);
+    let stem = crate::style::DOCK.stem;
+    let drawn = |x: f32| {
+        let left = x.round() - stem * 0.5;
+        stems.iter().any(|quad| quad.rect.x == left && quad.rect.width == stem)
+    };
+    assert!(drawn(last.x), "the last bar is drawn where it is taken");
+    click(&mut ui, last);
+    let view = &ui.app().session.dock.notes;
+    assert_eq!((view.at, view.selected.clone()), (Some(2), [2].into()));
+    let to = Point::new(last.x, layout(&mut ui).share_y(0.2));
+    drag(&mut ui, last, to);
+    assert_eq!(velocities(&ui), [70, 70, 20]);
 }

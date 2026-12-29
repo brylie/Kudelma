@@ -10,13 +10,19 @@
 //!
 //! - **Phase, with no cable:** the source is the transport's position, in
 //!   bars. A transport Reset goes to step 1, a jump lands on the step for its
-//!   position, and a stopped transport holds the step.
+//!   position.
 //! - **A phase cable** drives the lane in every mode (ADR-0066). Its phase is
 //!   wrapped into 0 to 1, and its cycles are counted both ways: a fall of more
 //!   than 0.5 is one more, a rise of more than 0.5 one less
 //!   (`docs/learn/phase-and-cycles.md`).
 //! - **Clock** waits for its first clock; each clock then moves one step.
 //! - **Select** plays step `floor(select × steps)`.
+//!
+//! **While the transport is stopped, no lane enters a step**
+//! (`docs/design/clock.md`, rule 12). In Phase mode the lane still follows the
+//! place, so it shows where it is, and from the start it plays the next step
+//! that begins. A start at the very beginning of a step plays that step. In
+//! Clock and Select modes the lane stays where it is.
 //!
 //! In Phase and Select modes, `reset` makes the frame step 0. A reset stores
 //! the source's place, so later counts are measured from it with the
@@ -74,6 +80,8 @@ pub(crate) struct Input {
     /// True when the transport jumped on this frame: a reset or a time
     /// signature change.
     pub(crate) jumped: bool,
+    /// False while the transport is stopped, and no lane may enter a step.
+    pub(crate) playing: bool,
     /// The `clock` input.
     pub(crate) clock: f32,
     /// The `reset` input.
@@ -107,6 +115,8 @@ pub(crate) struct Frame {
     pub(crate) position: Position,
     /// True on a frame where `reset` rose.
     pub(crate) reset: bool,
+    /// False while the transport is stopped, and no lane may enter a step.
+    pub(crate) playing: bool,
 }
 
 /// Reads the source of a lane of steps. It holds what the rules need across
@@ -188,7 +198,11 @@ impl StepReader {
             Mode::Clock => Position::Clock(clock),
             Mode::Select => Position::Select(input.select.clamp(0.0, 1.0)),
         };
-        Frame { position, reset }
+        Frame {
+            position,
+            reset,
+            playing: input.playing,
+        }
     }
 
     /// The cable's phase wrapped into 0 to 1, counting its cycles. A phase
@@ -352,6 +366,10 @@ pub(crate) struct LaneEntry {
     sub: u32,
     /// Clock mode: frames since the lane last moved.
     moved: u64,
+    /// The transport was stopped on the last frame.
+    halted: bool,
+    /// A reset came while the transport was stopped, and counts at the start.
+    reset_waits: bool,
 }
 
 impl LaneEntry {
@@ -369,6 +387,8 @@ impl LaneEntry {
             interval: None,
             sub: 0,
             moved: 0,
+            halted: false,
+            reset_waits: false,
         }
     }
 
@@ -396,10 +416,19 @@ impl LaneEntry {
     pub(crate) fn frame_at(&mut self, frame: &Frame, steps: u32, division: u32, rate: Rate) -> Option<u32> {
         let steps = steps.max(1);
         let division = division.max(1);
+        if !frame.playing {
+            self.halt(frame, steps, division, rate);
+            return None;
+        }
+        let started = std::mem::take(&mut self.halted);
+        let reset = std::mem::take(&mut self.reset_waits) || frame.reset;
         match frame.position {
             Position::Cycles { at, origin } => {
                 self.leave_clock();
-                let moved = frame.reset
+                // A start in the middle of a step leaves it silent.
+                let begins = started && rate.within(at, division) == 0.0;
+                let moved = reset
+                    || begins
                     || self
                         .count
                         .is_none_or(|count| self.rate.count(at, origin, self.division) != count);
@@ -410,14 +439,14 @@ impl LaneEntry {
                 self.rate = rate;
                 let count = rate.count(at, origin, division);
                 self.held_select = None;
-                self.move_to(count, Self::step_of(count, steps), frame.reset)
+                self.move_to(count, Self::step_of(count, steps), reset || begins)
             }
-            Position::Clock(tick) => self.clock(tick, frame.reset, steps, rate),
+            Position::Clock(tick) => self.clock(tick, reset, steps, rate),
             Position::Select(value) => {
                 self.leave_clock();
                 let pointed = ((value * steps as f32) as u32).min(steps - 1);
                 self.count = None;
-                if frame.reset {
+                if reset {
                     self.held_select = Some(pointed);
                     return self.enter_step(0, true);
                 }
@@ -429,6 +458,29 @@ impl LaneEntry {
                     }
                 }
             }
+        }
+    }
+
+    /// A frame while the transport is stopped: no step is entered. A phase
+    /// still moves the lane, so its step shows where the start is. Clocks and
+    /// `select` do not, so the step after the start is the next one.
+    fn halt(&mut self, frame: &Frame, steps: u32, division: u32, rate: Rate) {
+        self.halted = true;
+        self.reset_waits |= frame.reset;
+        match frame.position {
+            Position::Cycles { at, origin } => {
+                self.leave_clock();
+                self.division = division;
+                self.rate = rate;
+                let count = rate.count(at, origin, division);
+                self.count = Some(count);
+                self.step = Some(Self::step_of(count, steps));
+            }
+            // The wait for the first clock starts at once.
+            Position::Clock(_) if frame.reset => {
+                self.clock(false, true, steps, rate);
+            }
+            Position::Clock(_) | Position::Select(_) => {}
         }
     }
 

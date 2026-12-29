@@ -80,6 +80,7 @@ impl FaceLayout {
                 | Archetype::Function
                 | Archetype::Contour { named: true, .. }
                 | Archetype::TimeTrace { scaled: true, .. }
+                | Archetype::TimeTrace { alone: true, .. }
         ) {
             let column = time_trace::column(face.archetype).min(layout.plot.width);
             layout.plot.x += column;

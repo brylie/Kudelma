@@ -56,6 +56,7 @@ fn draw(area: Rect, trace: &Trace, segments: &mut Vec<Segment>, fills: &mut Vec<
         lanes: has(|look| matches!(look, PathLook::Lane(_))) as u8,
         above: has(|look| matches!(look, PathLook::Above(_))) > 0,
         scaled: false,
+        alone: false,
     };
     geometry((area, archetype), trace, &DARK, segments, fills);
 }
@@ -174,6 +175,55 @@ fn a_short_pulse_at_the_end_stays_in_the_lane() {
     assert!(x + w <= area().x + area().width + 1e-3, "{x} + {w}");
 }
 
+/// Three gates alone, as Memory's.
+const GATES: crate::face::Archetype = crate::face::Archetype::TimeTrace {
+    lanes: 3,
+    above: false,
+    scaled: false,
+    alone: true,
+};
+
+/// Gates alone share the height, each in a lane as wide as the area, and
+/// light where they are high. The names have a column of their own. At the
+/// Reduced step the output keeps its own place (module-faces.md, Gates alone).
+#[test]
+fn gates_alone_share_the_height() {
+    let gate = |points: Vec<[f32; 2]>| TracePath {
+        points,
+        look: PathLook::Lane(SignalRole::Gate),
+    };
+    let mut t = Trace {
+        paths: vec![
+            gate(vec![[0.0, 0.0], [0.5, 1.0], [0.75, 0.0]]),
+            gate(vec![[0.0, 0.0]]),
+            gate(vec![[0.0, 1.0]]),
+        ],
+        now: vec![crate::trace::LineNow::default(); 3],
+        ..Default::default()
+    };
+    let lanes = |t: &Trace| {
+        let (mut segments, mut fills) = (Vec::new(), Vec::new());
+        geometry((area(), GATES), t, &DARK, &mut segments, &mut fills);
+        (segments.len(), fills)
+    };
+    let (bases, fills) = lanes(&t);
+    assert_eq!((bases, fills.len()), (3, 2), "the second lane is empty");
+    let lane = |i: usize| rows(area(), GATES, &DARK).lanes[i];
+    assert_eq!([lane(0).x, lane(0).width], [0.0, 160.0]);
+    assert_eq!(
+        column(GATES),
+        DARK.faces.trace.names,
+        "the names' column is left of the area"
+    );
+    assert!((lane(2).center_y() - 80.0 * 5.0 / 6.0).abs() < 1e-3);
+    let out = Shape::new(lane(2), 0.0, DARK.signal(SignalRole::Gate), Color::TRANSPARENT, 0.0);
+    let quad = |shape: &Shape| (shape.rect(), shape.fill());
+    assert_eq!(quad(&fills[1]), quad(&out));
+    t.paths.drain(..2);
+    let alone: Vec<_> = lanes(&t).1.iter().map(quad).collect();
+    assert_eq!(alone, [quad(&out)], "Out alone, in its own place");
+}
+
 /// The layout of a trace with a scale and a lane, 12 by 6 grid units.
 fn scaled() -> FaceLayout {
     with_rows(1, false, 120.0)
@@ -192,7 +242,12 @@ fn well(height: f32) -> Rect {
 /// A trace with these rows, and with a scale beside it or not.
 fn face(lanes: u8, above: bool, scaled: bool) -> crate::FaceView {
     crate::FaceView {
-        archetype: crate::face::Archetype::TimeTrace { lanes, above, scaled },
+        archetype: crate::face::Archetype::TimeTrace {
+            lanes,
+            above,
+            scaled,
+            alone: false,
+        },
         width: 12,
         height: 6,
         handles: Vec::new(),
@@ -405,6 +460,7 @@ fn the_plot_keeps_its_place_without_the_other_lines() {
         lanes: 3,
         above: true,
         scaled: true,
+        alone: false,
     };
     let trace = Trace {
         paths: vec![TracePath {

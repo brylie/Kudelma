@@ -1,6 +1,6 @@
 use super::*;
 use kudelma_core::{output, param};
-use kudelma_modules::logic::{FROM_BITS, LOGIC, STATE_MACHINE, STEP_SELECT, TO_BITS};
+use kudelma_modules::logic::{FROM_BITS, LOGIC, SHIFT_REGISTER, STATE_MACHINE, STEP_SELECT, TO_BITS};
 use kudelma_modules::note::NOTE_VALUES;
 use kudelma_modules::route::{DISTRIBUTOR, SELECTOR};
 
@@ -260,6 +260,72 @@ fn state_machine_lights_its_state() {
     assert_eq!(words, "State 2.");
 }
 
+/// State Machine's last move is an arrow from the state it left, with the
+/// event's name, and the words say both. An arrow to a state it is not in
+/// now is not drawn (module-faces.md, The arrow in a lamp column).
+#[test]
+fn state_machine_shows_its_last_move() {
+    let (app, id, widget) = with_face(&STATE_MACHINE);
+    let (live, words) = live_and_words(&app, id, widget, &[6.0, 236.0]);
+    let arrow = LampArrow {
+        from: Some(2),
+        to: 5,
+        word: "Event 2",
+    };
+    assert_eq!(live.arrow, Some(arrow));
+    assert_eq!(words, "State 6. Event 2 moved it from state 3.");
+    for old in [[6.0, 0.0], [1.0, 236.0]] {
+        assert_eq!(live_and_words(&app, id, widget, &old).0.arrow, None);
+    }
+}
+
+/// Each state's port says where the events go from it, as they are set.
+#[test]
+fn a_state_says_where_its_events_go() {
+    let (mut app, id, _) = with_face(&STATE_MACHINE);
+    let c = &mut app.session.controller;
+    c.set(id, param!(STATE_MACHINE, "state2_event3"), 1.0).unwrap();
+    c.set(id, param!(STATE_MACHINE, "state3_event1"), 0.0).unwrap();
+    let graph = app.session.controller.graph();
+    let said = |port| port_use(graph, id, true, port).unwrap().words;
+    assert_eq!(said(0), "From here, Event 1 goes to State 2");
+    assert_eq!(said(1), "From here, Event 1 goes to State 3, Event 3 goes to State 1");
+    assert_eq!(said(2), "No event leaves this state");
+}
+
+/// Shift Register's lamps are filled by its stages' values, its arrow closes
+/// the loop, and past the last lamp the arrow has the stage's number. With
+/// the input as its source there is no loop, and every lamp is whole
+/// (module-faces.md, Levels in the lamps).
+#[test]
+fn shift_register_shows_its_stages_and_its_loop() {
+    let (mut app, id, widget) = with_face(&SHIFT_REGISTER);
+    let (live, words) = live_and_words(&app, id, widget, &[1.0, 0.0, 0.35, -3.0, 0.0, 0.0, 1.0, 0.0]);
+    assert_eq!(live.fills[..4], [1.0, 0.0, 0.35, -1.0]);
+    assert_eq!(words, "Stages 1 to 8: 1, 0, 0.35, minus 1, 0, 0, 1, 0.");
+    let mut picture = |length: f32, source: f32| {
+        let c = &mut app.session.controller;
+        c.set(id, param!(SHIFT_REGISTER, "length"), length).unwrap();
+        c.set(id, param!(SHIFT_REGISTER, "source"), source).unwrap();
+        let node = app.session.controller.graph().node(id).unwrap();
+        let value = value(&SHIFT_REGISTER, SHIFT_REGISTER.face().unwrap().1, node, &|_| true);
+        let FacePicture::Lamps(picture) = value.picture else {
+            panic!("a lamp picture");
+        };
+        (picture.levels, picture.arrow, value.line)
+    };
+    let arrow = |from, word| Some(LampArrow { from, to: 0, word });
+    let (whole, five, line) = picture(5.0, 0.0);
+    assert_eq!((whole, five), (Some(5), arrow(Some(4), "")));
+    assert_eq!(
+        line,
+        "Shift Register lamp column. 8 stages shown. Stage 5 feeds stage 1."
+    );
+    assert_eq!(picture(16.0, 0.0).1, arrow(None, "16"));
+    let (whole, open, _) = picture(5.0, 1.0);
+    assert_eq!((whole, open), (Some(MAX_LAMPS), None));
+}
+
 /// Plays Step Select on the bar at 240 BPM in 4/4 with 8 steps, a step
 /// every 125 ms, for 3 s, as the window does: a frame every 33 ms, with its
 /// lights. Gives the time in ms of each frame where the lit cell changed.
@@ -482,6 +548,8 @@ fn a_port_past_the_count_says_that_it_is_not_in_use() {
             for (index, port) in ports.iter().enumerate() {
                 let unused = output == outputs && (3..8).contains(&index);
                 let said = port_use(graph, id, output, index).map(|port_use| port_use.words);
+                // A state in use says where the events go from it.
+                let said = said.filter(|said| !said.starts_with("From here, Event 1 goes to State "));
                 assert_eq!(said.as_deref(), unused.then_some(words), "{descriptor} {}", port.label);
                 assert_eq!(port.unused, unused, "{descriptor} {}", port.label);
                 let hover = port.hover.connection.as_deref().unwrap();

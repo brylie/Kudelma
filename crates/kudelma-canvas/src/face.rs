@@ -225,6 +225,9 @@ pub enum Archetype {
         /// True when its plot has a fixed scale, whose ends are named in a
         /// column at its left.
         scaled: bool,
+        /// True when every line is a gate, so there is no plot: the lanes
+        /// share the height, each with its name at the left.
+        alone: bool,
     },
     /// An example tone and the difference and the sum it splits into
     /// (module-faces.md, The split face).
@@ -1326,8 +1329,8 @@ fn curve_points<'a>(
 }
 
 /// The words a chain face or a chord keyboard puts on its picture, each
-/// with its anchor, how it sits there, and whether it is dim: an empty
-/// chain's words and a keyboard's C names are. Other faces' words are drawn where they are made.
+/// with its anchor, how it sits there, and whether it is dim: a chord
+/// keyboard's C names are. Other faces' words are drawn where they are made.
 pub fn labels<'a>(
     layout: &FaceLayout,
     style: &Style,
@@ -1335,11 +1338,10 @@ pub fn labels<'a>(
 ) -> Vec<(&'a str, Point, chain::Side, bool)> {
     match picture {
         FacePicture::Chain(chain) => {
-            let dim = chain.empty.is_some();
             let words = chain::labels(layout, style, chain);
             words
                 .into_iter()
-                .map(|(text, at, side)| (text, at, side, dim))
+                .map(|(text, at, side)| (text, at, side, false))
                 .collect()
         }
         FacePicture::ChordKeys(keys) => {

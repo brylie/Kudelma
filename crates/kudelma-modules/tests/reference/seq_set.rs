@@ -41,6 +41,7 @@ fn lanes_pattern() -> SlotData {
 #[test]
 fn seq_lanes_phase() {
     let harness = Harness::new(&seq::LANES)
+        .transport(kudelma_core::TransportSettings::default())
         .seconds(0.08)
         .data(data!(seq::LANES, "pattern"), lanes_pattern())
         .param(param!(seq::LANES, "division"), 8.0)
@@ -68,6 +69,7 @@ fn seq_lanes_phase() {
 #[test]
 fn seq_lanes_clock() {
     let harness = Harness::new(&seq::LANES)
+        .transport(kudelma_core::TransportSettings::default())
         .seconds(0.1)
         .data(data!(seq::LANES, "pattern"), lanes_pattern())
         .param(param!(seq::LANES, "read"), 1.0)

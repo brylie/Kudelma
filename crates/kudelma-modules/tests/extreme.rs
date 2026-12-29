@@ -9,7 +9,7 @@ use crate::common;
 use common::transport_readers::follows_transport;
 use common::{assert_parts_hold_each_case_once, dsp_modules, failure, in_part, in_parts, settings};
 use kudelma_core::{InputKey, ModuleDescriptor, ParamKey, TransportSettings, input, output, param, param_index};
-use kudelma_modules::{ALL, acoustic, distort, fx, level, math, mix, note, osc, phase, time};
+use kudelma_modules::{ALL, acoustic, distort, fx, gate, level, math, mix, note, osc, phase, seq, time};
 use kudelma_test::{EXTREME_FLIP, EXTREME_FRAMES, EXTREME_RENDER, EXTREME_START, Harness, Signal};
 
 mod lists;
@@ -56,6 +56,11 @@ const NOTE_HOLDS: &str = "A huge gate is a real rising edge, so a note really pl
 /// check's window. [`every_note_source_recovers_after_clean_notes`] sees them
 /// recover.
 const NOTE_SOURCES_BOUNDED_ON_BUSY: &[&str] = &[note::ARPEGGIATOR.id];
+
+/// Modules in the lists that start no note while the transport is stopped,
+/// whatever leads them (`docs/design/clock.md`, rule 12), so their entries
+/// count only on a playing one.
+const PLAYS_WITH_THE_SONG: [&str; 3] = [note::ARPEGGIATOR.id, gate::MARKOV.id, seq::NOTE_CYCLE.id];
 
 /// Why Note Repeat keeps a huge value read at a rise.
 const REPEAT_COPIES: &str = "Each copy takes the value its note had at its rise, and at the defaults the copies go on for a second, past the next edge.";
@@ -174,10 +179,18 @@ impl Run {
     /// True when this run only has to stay finite ([`NOTE_SOURCES_HOLD`],
     /// [`HOLDS_UNTIL_NEXT_TRIGGER`]).
     fn holds(&self) -> bool {
-        NOTE_SOURCES_HOLD
-            .iter()
-            .any(|(id, busy)| *id == self.descriptor.id && busy.is_none_or(|busy| busy == self.busy))
+        !self.is_silent()
+            && NOTE_SOURCES_HOLD
+                .iter()
+                .any(|(id, busy)| *id == self.descriptor.id && busy.is_none_or(|busy| busy == self.busy))
             || !self.busy && HOLDS_UNTIL_NEXT_TRIGGER.iter().any(|entry| self.held_by(entry))
+    }
+
+    /// True on a stopped transport for a module that plays only with the song
+    /// ([`PLAYS_WITH_THE_SONG`]). It has no note then, so a huge value leaves
+    /// nothing behind, and no list excuses it.
+    fn is_silent(&self) -> bool {
+        !self.running && PLAYS_WITH_THE_SONG.contains(&self.descriptor.id)
     }
 
     /// True when `entry` of [`HOLDS_UNTIL_NEXT_TRIGGER`] names this run's
@@ -216,6 +229,7 @@ impl AllInputException {
     /// True if this entry excuses `run`.
     fn excuses(&self, run: &Run) -> bool {
         self.module == run.descriptor.id
+            && !run.is_silent()
             && match self.inputs {
                 Inputs::Any => true,
                 Inputs::Default => !run.busy,
@@ -701,6 +715,7 @@ fn held_runs() -> impl Iterator<Item = Run> {
         RUNS.into_iter()
             .filter(move |(_, run_busy)| busy.is_none_or(|busy| busy == *run_busy))
             .flat_map(move |(running, run_busy)| Run::each(descriptor, running, run_busy))
+            .filter(|run| !run.is_silent())
     })
 }
 
@@ -746,7 +761,10 @@ fn every_bounded_note_source_is_needed() {
             .find(|descriptor| descriptor.id == *id)
             .unwrap_or_else(|| panic!("{id} is not a module"));
         for running in [false, true] {
-            for run in Run::each(descriptor, running, true) {
+            for run in Run::each(descriptor, running, true)
+                .into_iter()
+                .filter(|run| !run.is_silent())
+            {
                 if failure(id, || run.harness().check_extreme_recovery_all()).is_none() {
                     unneeded.push(format!("{id}, {}, running {running}", run.what()));
                 }
@@ -898,6 +916,7 @@ fn recovery_cases() -> impl Iterator<Item = (Run, Vec<InputKey>)> {
         [false, true]
             .into_iter()
             .flat_map(move |running| Run::each(descriptor, running, true))
+            .filter(|run| !run.is_silent())
             .flat_map(move |run| {
                 std::iter::once(descriptor.input_keys().collect())
                     .chain(listed_inputs(descriptor).map(|input| vec![input]))
@@ -939,12 +958,13 @@ fn the_parts_hold_every_note_source_case() {
         let descriptor = held_note_sources().find(|(d, _)| d.id == *id).unwrap().0;
         let choices = settings(descriptor, |spec| spec.default).count();
         // Stopped and playing, on the inputs the entry names.
-        let kinds = if busy.is_some() { 2 } else { 4 };
+        let transports = if PLAYS_WITH_THE_SONG.contains(id) { 1 } else { 2 };
+        let kinds = if busy.is_some() { transports } else { 2 * transports };
         assert_eq!(held_runs().filter(of).count(), kinds * choices, "{id}");
         // Stopped and playing, with every input huge and each listed one.
         let huge = 1 + listed_inputs(descriptor).count();
         let cases = recovery_cases().filter(|(run, _)| of(run)).count();
-        assert_eq!(cases, 2 * choices * huge, "{id}");
+        assert_eq!(cases, transports * choices * huge, "{id}");
     }
     for (input, _) in FINITE_INPUTS {
         assert!(

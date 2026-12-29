@@ -3,6 +3,10 @@
 //! form). Markov draws it. The app turns the module's read-out into a
 //! [`ChainPicture`]; this file only places and draws it.
 
+mod strip;
+
+pub use strip::{ChainStrip, STRIP_KEYS};
+
 use super::FaceLayout;
 use kudelma_style::{SignalRole, Style};
 use kudelma_ui::paint::Shape;
@@ -26,14 +30,13 @@ pub struct ChainPicture {
     pub dots: Vec<ChainDot>,
     /// The moves between notes, by the notes' places in `dots`.
     pub arcs: Vec<ChainArc>,
-    /// The note now's name, written under the line below its dot.
-    pub now_name: Option<String>,
     /// The chip at the top left while Learn is on: "Learning".
     pub chip: Option<String>,
     /// The words at the top right: "Take 2", or "16 of 16".
     pub corner: Option<String>,
-    /// The two lines of text an empty face shows instead of notes.
-    pub empty: Option<[String; 2]>,
+    /// The keyboard under the chain with the range its notes come from, on a
+    /// face that has one.
+    pub strip: Option<ChainStrip>,
 }
 
 /// One learned note on the line.
@@ -54,6 +57,15 @@ pub struct ChainArc {
     pub share: f32,
     /// True for a move out of the note now: drawn bright.
     pub bright: bool,
+}
+
+/// The layout of the chain itself: over the keyboard, on a face with one.
+fn over_strip(layout: &FaceLayout, picture: &ChainPicture) -> FaceLayout {
+    let mut over = *layout;
+    if picture.strip.is_some() {
+        over.plot.height = (over.plot.height - strip::height()).max(0.0);
+    }
+    over
 }
 
 /// Where the line runs: across the plot's middle, inside its ends by a
@@ -145,6 +157,10 @@ fn arc_width(style: &Style, share: f32) -> f32 {
 /// form, Reduced zoom).
 pub(crate) fn build(layout: &FaceLayout, picture: &ChainPicture, full: bool, style: &Style, shapes: &mut Vec<Shape>) {
     let chain = &style.faces.chain;
+    if let Some(strip) = &picture.strip {
+        strip::build(layout, strip, style, shapes);
+    }
+    let layout = &over_strip(layout, picture);
     if picture.dots.is_empty() {
         for slot in 0..EMPTY_SLOTS {
             let at = dot_centre(layout, style, slot, EMPTY_SLOTS);
@@ -228,31 +244,20 @@ pub(crate) fn build(layout: &FaceLayout, picture: &ChainPicture, full: bool, sty
     }
 }
 
-/// Where each of a chain face's words goes: the note now's name under its
-/// dot, the chip at the top left, the corner words at the top right, and
-/// an empty face's two lines in the middle.
+/// Where each of a chain face's words goes: the chip at the top left, the
+/// corner words at the top right, and the names under its keyboard.
 pub fn labels<'a>(layout: &FaceLayout, style: &Style, picture: &'a ChainPicture) -> Vec<(&'a str, Point, Side)> {
-    let plot = layout.plot;
     let mut out = Vec::new();
+    if picture.strip.is_some() {
+        strip::labels(layout, style, &mut out);
+    }
+    let layout = &over_strip(layout, picture);
+    let plot = layout.plot;
     if let Some(chip) = &picture.chip {
         out.push((chip.as_str(), Point::new(plot.x, plot.y), Side::Start));
     }
     if let Some(corner) = &picture.corner {
         out.push((corner.as_str(), Point::new(plot.x + plot.width, plot.y), Side::End));
-    }
-    if let Some([first, second]) = &picture.empty {
-        let middle = plot.x + plot.width * 0.5;
-        let row = style.faces.readout_row;
-        let y = plot.y + plot.height * 0.5;
-        out.push((first.as_str(), Point::new(middle, y - row), Side::Centre));
-        out.push((second.as_str(), Point::new(middle, y + row * 0.5), Side::Centre));
-    }
-    if let Some(name) = &picture.now_name
-        && let Some(index) = picture.dots.iter().position(|d| d.now)
-    {
-        let at = dot_centre(layout, style, index, picture.dots.len());
-        let below = at.y + style.faces.chain.dot_now + style.faces.chain.heard_gap;
-        out.push((name.as_str(), Point::new(at.x, below), Side::Centre));
     }
     out
 }

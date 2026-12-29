@@ -264,7 +264,7 @@ pub use descriptor::{DrawnCycle, WaveCapture, WaveCycle, WaveStack, WaveformDraw
 pub use descriptor::{FACE_ROWS, ROW_STEPS, RowsDraw, RowsState};
 pub use descriptor::{FanDraw, VoiceFan};
 pub use descriptor::{Followed, MAX_PARTS, PartCells, PartsDraw, VoiceCell, VoiceCells, VoicesDraw};
-pub use descriptor::{ForkDraw, LampCells, LampLit, LampWords, LampsDraw, LevelCurveDraw};
+pub use descriptor::{ForkDraw, LampCells, LampLit, LampWords, LampsArrow, LampsDraw, LevelCurveDraw};
 pub use descriptor::{FunctionDraw, FunctionShape};
 pub use descriptor::{HandleStand, StandAt};
 pub use descriptor::{ImageView, STATE_PATH_POINTS, STATE_PATH_STEP, StateArms, StateDraw, StateHandle, StateImage};
@@ -278,6 +278,7 @@ pub use descriptor::{MAX_TRACE_LINES, MarkLook, TRACE_SECONDS, TraceDraw, TraceF
 pub use descriptor::{Magnitude, ResponseAxis, ResponseContext, ResponseLevels};
 pub use descriptor::{MotionForm, ResponseMotion};
 pub use descriptor::{NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps};
+pub use descriptor::{NoteRangeDraw, NoteRoute};
 pub use descriptor::{NoteWords, NotesDraw, NotesInput, PhraseDraw, PhraseState};
 pub use descriptor::{OutputBands, PortSymbol};
 pub use descriptor::{PanelStatus, PanelText, StatusLine};

@@ -27,6 +27,7 @@ fn gate_shaper() {
 #[test]
 fn euclid_phase() {
     Harness::new(&gate::EUCLID)
+        .transport(kudelma_core::TransportSettings::default())
         .seconds(0.1)
         .param(param!(gate::EUCLID, "steps"), 8.0)
         .param(param!(gate::EUCLID, "hits"), 3.0)
@@ -105,6 +106,7 @@ fn repeater_fit() {
 #[test]
 fn automaton_phase() {
     let harness = Harness::new(&gate::AUTOMATON)
+        .transport(kudelma_core::TransportSettings::default())
         .seconds(0.3)
         .param(param!(gate::AUTOMATON, "steps"), 8.0)
         .param(param!(gate::AUTOMATON, "rule"), 30.0)
@@ -121,6 +123,7 @@ fn automaton_phase() {
 #[test]
 fn automaton_clock_random() {
     let harness = Harness::new(&gate::AUTOMATON)
+        .transport(kudelma_core::TransportSettings::default())
         .seconds(0.3)
         .param(param!(gate::AUTOMATON, "source"), 1.0)
         .param(param!(gate::AUTOMATON, "steps"), 12.0)
@@ -150,6 +153,7 @@ const MARKOV_LINE: [i32; 8] = [0, 2, 4, 7, 4, 2, 0, 5];
 #[test]
 fn markov_learning() {
     let harness = Harness::new(&gate::MARKOV)
+        .transport(kudelma_core::TransportSettings::default())
         .seconds(0.4)
         .param(param!(gate::MARKOV, "learn"), 1.0)
         .param(param!(gate::MARKOV, "seed"), 7.0)

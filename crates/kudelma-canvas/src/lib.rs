@@ -88,7 +88,7 @@ pub use face::bar::{self, BarLive, BarPicture};
 pub use face::bells::{BellTone, BellsPicture, handle_place as bells_handle_place, rate_at as bells_rate_at};
 pub use face::blend::BlendPicture;
 pub use face::body::{BodyLive, BodyPicture, BodyShape, StruckBar, UnderBar, handle_place as body_handle_place};
-pub use face::chain::{ChainArc, ChainDot, ChainPicture};
+pub use face::chain::{ChainArc, ChainDot, ChainPicture, ChainStrip, STRIP_KEYS};
 pub use face::chord_keys::{
     ChordKeysPicture, RootMark as ChordRootMark, c_names as chord_keys_c_names, key_count as chord_keys_count,
 };
@@ -101,7 +101,9 @@ pub use face::field::{FieldLive, FieldPicture};
 pub use face::fork::{FORK_AT, ForkPicture};
 pub use face::function::{FunctionLive, FunctionPicture};
 pub use face::image::FaceImage;
-pub use face::lamps::{KEY_NAMES, LampPicture, LampsLive, MAX_LAMPS, cell_width as lamp_cell_width, is_sharp};
+pub use face::lamps::{
+    KEY_NAMES, LampArrow, LampPicture, LampsLive, MAX_LAMPS, cell_width as lamp_cell_width, is_sharp,
+};
 pub use face::lane::{LaneLayout, LaneLive, LaneLook, LaneMark, LanePicture};
 pub use face::level_curve::{LevelCurvePicture, LevelsLive, MAX_LEVELS};
 pub use face::mesh::FaceMesh;

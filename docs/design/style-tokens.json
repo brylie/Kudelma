@@ -10341,6 +10341,26 @@
             "kind": "size"
           }
         }
+      },
+      "strip_band": {
+        "$type": "dimension",
+        "$value": { "value": 22, "unit": "px" },
+        "$description": "The keyboard under the chain: the height of the row its range band stands in, and of its keys. Layout.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "strip_keys": {
+        "$type": "dimension",
+        "$value": { "value": 24, "unit": "px" },
+        "$description": "A chain face's notes, moves, and marks (module-faces.md, The chain form).",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
       }
     },
     "rows": {
@@ -10972,6 +10992,26 @@
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
+          }
+        }
+      },
+      "arrow": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "How far an arrow from cell to cell stands out from the column.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "past": {
+        "$type": "number",
+        "$value": 0.45,
+        "$description": "How strongly a stage past the end of its loop is lit: less than one in the loop, as it only copies the loop.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
           }
         }
       }
@@ -12171,7 +12211,7 @@
       "names": {
         "$type": "dimension",
         "$value": { "value": 48, "unit": "px" },
-        "$description": "The column left of a plot whose rows are named.",
+        "$description": "The column left of a plot whose rows are named, and left of the lanes of a face whose lines are all gates.",
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
@@ -13146,7 +13186,7 @@
         },
         "1": {
           "$type": "dimension",
-          "$value": { "value": 85.25, "unit": "px" },
+          "$value": { "value": 151.25, "unit": "px" },
           "$description": "A chain face with its row of readouts: width and height.",
           "$extensions": {
             "org.kudelma": {

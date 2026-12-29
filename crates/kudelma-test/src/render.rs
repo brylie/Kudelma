@@ -39,29 +39,36 @@ impl Render {
     /// type.
     #[track_caller]
     pub fn display_seen(&self, key: kudelma_core::DisplayKey) -> f32 {
+        let index = self.own_display(key);
+        assert!(
+            self.descriptor.displays[index].kind.latches(),
+            "{}: `{}` is not a trigger or a gate, so its highest value depends on the block size",
+            self.descriptor.id,
+            key.name()
+        );
+        self.displays[0][index]
+    }
+
+    /// The value display `key` published after the render's last block:
+    /// for a trigger, 1.0 if it fired; for a gate mask, the gates high at
+    /// any frame of that block; for a level, what it is at the end.
+    /// Panics if the key is of another module type.
+    #[track_caller]
+    pub fn display_last(&self, key: kudelma_core::DisplayKey) -> f32 {
+        self.displays[1][self.own_display(key)]
+    }
+
+    /// The index of display `key`. Panics if the key is of another module
+    /// type.
+    #[track_caller]
+    fn own_display(&self, key: kudelma_core::DisplayKey) -> usize {
         assert!(
             key.is_of(self.descriptor),
             "{}: the display key belongs to `{}`, not to the module rendered",
             self.descriptor.id,
             key.descriptor().id
         );
-        assert!(
-            self.descriptor.displays[key.index()].kind.latches(),
-            "{}: `{}` is not a trigger or a gate, so its highest value depends on the block size",
-            self.descriptor.id,
-            key.name()
-        );
-        self.displays[0][key.index()]
-    }
-
-    /// The value display `key` published after the render's last block:
-    /// for a trigger, 1.0 if it fired; for a gate mask, the gates high at
-    /// any frame of that block.
-    /// Panics as [`Render::display_seen`] does.
-    #[track_caller]
-    pub fn display_last(&self, key: kudelma_core::DisplayKey) -> f32 {
-        self.display_seen(key);
-        self.displays[1][key.index()]
+        key.index()
     }
 
     /// Output `key`. Panics if the key is of another module type.

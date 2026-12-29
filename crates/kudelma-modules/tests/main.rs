@@ -12,8 +12,10 @@ mod common;
 
 mod acoustic_knobs;
 mod arpeggiator;
+mod arrangement;
 mod audio_input;
 mod buffer_reader;
+mod by_ear;
 mod cable_fade;
 mod chord;
 mod chord_leading;
@@ -98,6 +100,7 @@ mod spike_recovery;
 mod stereo_field;
 mod stereo_mixer;
 mod stereo_tools;
+mod stop_is_a_note_off;
 mod string_model;
 mod strum;
 mod subpatches;

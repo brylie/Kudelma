@@ -113,8 +113,8 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         "Multimode Filter, Gentle Filter, Ladder, Biquad, Slope, Comb, Filter Bank, All-Pass Stage, EQ, Crossover, Spectrum, Formant, Resonant Body, Phaser, and Low-Pass Gate"
     );
     assert_eq!(
-        faces[1], 11,
-        "the number lines of module-faces.md's table, with Phase Wrap and Fold, Pitch Math, Pitch Quantiser, and MIDI Controller; Clamp has its range"
+        faces[1], 12,
+        "the number lines of module-faces.md's table, with Phase Wrap and Fold, Pitch Math, Pitch Quantiser, MIDI Controller, and Note Split; Clamp has its range"
     );
     assert_eq!(
         faces[3], 4,
@@ -132,8 +132,8 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         "the LFO, Phase Mirror, the Oscillator, the Additive, Wavetable, Subharmonic, and Bit Reducer"
     );
     assert_eq!(
-        faces[9], 8,
-        "Compare, Slew, Sample and Hold, Random, Multiply, Clock to Phase, the Envelope Follower, and the Slope Detector"
+        faces[9], 9,
+        "Compare, Slew, Sample and Hold, Random, Multiply, Clock to Phase, the Envelope Follower, the Slope Detector, and Memory"
     );
     assert_eq!(faces[10], 3, "the Dynamics, the Drive, and the Wave Shaper");
     assert_eq!(faces[18], 1, "the Ring Modulator");
@@ -142,8 +142,8 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     assert_eq!(faces[30], 1, "the Reverb");
     assert_eq!(faces[28], 1, "Crossfade");
     assert_eq!(
-        faces[11], 9,
-        "Step Select, the Selector, the Distributor, State Machine, Number to Bits, Bits to Number, Notes to Gates, Logic, and Voice Split"
+        faces[11], 10,
+        "Step Select, the Selector, the Distributor, Shift Register, State Machine, Number to Bits, Bits to Number, Notes to Gates, Logic, and Voice Split"
     );
     assert_eq!(faces[24], 1, "Stutter");
     assert_eq!(faces[25], 1, "Quarter-Cycle Pair");

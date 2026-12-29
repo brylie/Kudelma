@@ -360,7 +360,10 @@ impl crate::App {
                 | FaceDraw::Stems(_)
                 | FaceDraw::Lane(_)
                 | FaceDraw::Waveform(_) => true,
-                FaceDraw::NumberLine { form } => matches!(form, kudelma_core::LineForm::Follow { .. }),
+                FaceDraw::NumberLine { form } => matches!(
+                    form,
+                    kudelma_core::LineForm::Follow { .. } | kudelma_core::LineForm::NoteRange(_)
+                ),
                 FaceDraw::Taps { sweep, .. } => sweep.is_some(),
                 FaceDraw::TimeTrace(draw) => draw.gap.is_some(),
                 FaceDraw::Function(_)
@@ -412,7 +415,7 @@ impl crate::App {
             return words;
         }
         if let Some(draw) = d.panel.widgets.get(widget).and_then(|w| w.face_spec()?.time_trace()) {
-            let mut words = time_trace::lines_words(d, draw.lines);
+            let mut words = time_trace::lines_words(d, draw.lines, &node.params);
             words.extend(self.trace_live_words(module, widget, node));
             return words;
         }
@@ -472,7 +475,7 @@ impl crate::App {
             };
             self.session.controller.graph().source_of(to).is_some()
         });
-        let mut words = time_trace::live_words(d, (draw.lines, draw.scale), now, &adds);
+        let mut words = time_trace::live_words(d, (draw.lines, draw.scale), now, &adds, &node.params);
         if draw.gap.is_some() {
             let gap = self.session.values.gap_live(module, widget).unwrap_or_default();
             words.insert(0, format!("{}.", gap.words()));
@@ -571,11 +574,7 @@ impl crate::App {
             }
             FaceDraw::Chain { .. } => {
                 let state = chain::state_now(controller, id, face);
-                let value = chain::value(
-                    name(d, face, &node.params),
-                    chain::words(&state, voices(controller, id)),
-                );
-                return Some(value.line);
+                return Some(chain::node_value(face, node, &state, voices(controller, id)).line);
             }
             FaceDraw::Fan(draw) => return fan::line_now(controller, id, face, &draw),
             FaceDraw::ValueBars(draw) => {

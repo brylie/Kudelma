@@ -475,6 +475,10 @@ crate::group! {
         tick: Size,
         /// A repeat's loop above its dot: its height.
         repeat: Size,
+        /// The keyboard under the chain: the height of the row its range
+        /// band stands in, and of its keys. Layout.
+        strip_band: Size,
+        strip_keys: Size,
     }
 }
 
@@ -623,6 +627,11 @@ crate::group! {
     pub struct FaceLamp {
         /// A cell's side: a square beside its jack.
         cell: Size,
+        /// How far an arrow from cell to cell stands out from the column.
+        arrow: Size,
+        /// How strongly a stage past the end of its loop is lit: less than
+        /// one in the loop, as it only copies the loop.
+        past: Ratio,
     }
 }
 
@@ -995,7 +1004,8 @@ crate::group! {
         above: Size,
         /// The room between that row and the plot.
         above_gap: Spacing,
-        /// The column left of a plot whose rows are named.
+        /// The column left of a plot whose rows are named, and left of the
+        /// lanes of a face whose lines are all gates.
         names: Size,
         /// How much of its signal's colour a filled sound keeps over the
         /// well: pale, so the level over it is the brightest thing there.

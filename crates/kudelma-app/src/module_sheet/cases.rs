@@ -318,9 +318,11 @@ mod filters;
 mod function;
 mod levels;
 mod logic_cells;
+mod logic_tools;
 mod midi;
 mod modulation;
 mod moving;
+mod notes;
 mod read_outs;
 mod scene;
 mod stereo;
@@ -340,6 +342,7 @@ use kudelma_modules::{
 };
 use levels::AMPLIFIER;
 use logic_cells::COMPARE;
+use logic_tools::{MEMORY, SHIFT_REGISTER, STATE_MACHINE};
 use modulation::{ENVELOPE, ENVELOPE_FOLLOWER, FUNCTION_GENERATOR, RANDOM, SLOPE};
 use read_outs::{CLOCK, GATE_SHAPER, OSCILLATOR, QUANTISE, REPEATER, RESONANT_BODY, STUTTER};
 use struck::{BARS, DRUM};
@@ -883,10 +886,14 @@ const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&acoustic::CYMBAL, CYMBAL),
     (&acoustic::SHAKER, SHAKER),
     (&acoustic::PLUCKED_STRING, PLUCKED_STRING),
-    (&gate::MARKOV, MARKOV),
+    (&gate::MARKOV, notes::MARKOV),
+    (&note::FILTER, notes::NOTE_FILTER),
     (&gate::AUTOMATON, GROWING_PATTERN),
     (&logic::COUNTER, COUNTER),
     (&logic::DIVIDE, DIVIDE),
+    (&logic::MEMORY, MEMORY),
+    (&logic::SHIFT_REGISTER, SHIFT_REGISTER),
+    (&logic::STATE_MACHINE, STATE_MACHINE),
     (&logic::VALUE_STACK, VALUE_QUEUE),
     (&eq::EQ, EQ),
     (&fx::delay::DELAY, DELAY),
@@ -1104,10 +1111,6 @@ const COUNTER: &[Case] = &[Case::of("17 steps: a second row", &[("steps", Number
 
 /// Clock Divide at its most cells, with the lifted handle at the last one.
 const DIVIDE: &[Case] = &[Case::of("Divide 64", &[("division", Number(64.0))]).driven()];
-
-/// Melody Chain as a player meets it: in a seven-note scale, not the module
-/// view's twelve notes, so its face shows the register a melody uses.
-const MARKOV: &[Case] = &[Case::of("Played in C major", &[]).in_major()];
 
 /// Growing Pattern on rules that grow in different ways, each after
 /// enough bars to fill its rows, and at its longest row, where the steps are narrowest
