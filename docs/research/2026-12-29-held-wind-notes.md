@@ -115,6 +115,33 @@ On the recorder, C7 fades and E6 grows. As E6 grows, the second harmonic loses g
 
 Render the scene again at 44.1 and 96 kHz. The span of each second note stayed within 0.17 dB of the 48 kHz result. The peak stayed below 0.31. At 48 kHz the sum of the eight parts and the renders in buffers of 1 and 128 samples agree exactly.
 
+### A flute with and without vibrato
+
+The five flute comparisons above use straight notes. What should move when a player adds vibrato? N. H. Fletcher, [Acoustical correlates of flute performance technique](https://www.phys.unsw.edu.au/music/people/publications/Fletcher1975.pdf), 1975, section V and table I, reports that the levels of the upper harmonics can move much more than the first.
+
+Compare [Sonja Feig's single flute notes](https://theremin.music.uiowa.edu/MISflute.html) with and without vibrato, University of Iowa Electronic Music Studios, April 2000, [unrestricted use](https://theremin.music.uiowa.edu/mis.html). Take all the notes in both sets of `Flute.vib` and `Flute.nonvib` files ending in `pp.B3B4.aiff`, `mf.B3B4.aiff`, `ff.B3B4.aiff` and `mf.C5B5.aiff`. That gives 51 notes each. The two sets are separate performances by one player. They can differ in more than the vibrato.
+
+1. Split each file at gaps of at least 120 ms below 25 dB down from the loudest 10 ms window. Play each key for the length of the take with vibrato. Use velocity 0.25, 0.68 and 1 for pp, mf and ff. Use Soft for pp and for B3 and C4, otherwise Tongued. Start each note with seed 1.
+2. Use shorter windows here to see each pulse. Take 64 ms Hann windows every 10 ms, with centres from 380 ms after the start to 220 ms before the end. Measure the whole level, the frequency of the first harmonic and the levels of the first six. Find each peak within 4.3% of its expected frequency. Fit a parabola to the three highest neighbouring readings in dB. Add the powers of harmonics two to six for the upper level.
+3. Remove a quadratic trend from each trace. Fit a sine and cosine to each at rates from 3.5 to 7.5 Hz, every 0.025 Hz. Choose the rate with the largest mean of squared amplitudes divided by trace variance across the whole level, pitch in cents and upper level. A straight note can still give a small reading. The search alone cannot show whether a pulse is present.
+
+Each column gives the median amplitude of the fitted wave, from the middle to a peak. These numbers measure the pulse alone. The earlier **span** includes the other changes in level and runs from low to high.
+
+| Player | Whole level, dB | Pitch, cents | First, dB | Upper, dB |
+|---|---:|---:|---:|---:|
+| Iowa straight | 0.18 | 0.77 | 0.13 | 0.26 |
+| Lab straight | 0.09 | 0.10 | 0.07 | 0.10 |
+| Iowa with vibrato | 1.53 | 10.22 | 0.87 | 3.10 |
+| First trial | 2.31 | 10.55 | 0.49 | 4.38 |
+| Lab at 50% | 0.84 | 5.12 | 0.40 | 1.63 |
+| Lab at 100% | 1.64 | 10.23 | 0.85 | 3.11 |
+
+The median rate on the Iowa notes with vibrato was 4.875 Hz. The first trial bent the pitch and pulsed the pressure by 6.8% on every key. The upper harmonics swung too far on medium notes. Vary the pressure less near medium strength and on the upper keys. Let the pulse change how much air reaches the edge and how much of the upper harmonics radiate. Keep the pressure for the octave jump steady. The movement grows after the first 80 ms. The speed and depth follow the small changes already in the air. At zero the old straight notes stay the same.
+
+On C4 at mf the pictures show the second harmonic changing strength over a steadier first in both cases. The lab has more sound between the upper harmonics. Its third is about 5 dB below the first, against 25 dB down in the recording. On A5 the first and upper levels move by nearly the same amount. The pulses stay more regular in the lab. For a check on different players, repeat at full depth with seeds 149, 521 and 4177. Across all four seeds the median pitch movement per set ranges from 9.85 to 10.53 cents and the upper movement from 2.86 to 3.11 dB.
+
+Try [the flute scene](../../crates/kudelma-lab/scenes/flute.scene) from 14.2 s. The second C adds vibrato at 16.9 s. The two high As start at 19.6 and 22.3 s. At 44.1, 48 and 96 kHz the peak stayed under 0.42. On the two notes with vibrato the fitted level amplitudes stayed within 0.06 dB and the pitch amplitudes within 0.12 cents of the 48 kHz readings.
+
 ### When a brass player finds the next note
 
 The [four brass players](2026-12-28-lips-and-bells.md) can slur to a neighbouring resonance. A wheel that wavers near the point of the jump kept taking them back and forth. With one threshold, each half cycle changed the note.
@@ -146,11 +173,13 @@ Use the [same range checks](2026-12-28-air-jets.md#checks) on every changed inst
 | Tuba | 222 | 2.939 | 55 | 0.322 | 3.29 | 0.374 |
 | Ocarina | 186 | 2.014 | 50 | 0.348 | 2.58 | 0.187 |
 
-Across the 3606 cases each peak was under 0.5. Sweep the 128 controls and check that each middle setting sounds. Run a 0.5 Hz LFO at half depth on each of the 97 controls without a choice list for a minute at 48 kHz. Use Endless except for the phase control, which needs Follow. Switch off the LFO and measure the last 375 ms of the next second. Pitch came back within 2.20 cents. No sample reached the limit or lost its finite value.
+Across the 3606 cases each peak was under 0.5. Sweep the 129 controls and check that each middle setting sounds. Run a 0.5 Hz LFO at half depth on each of the 98 controls without a choice list for a minute at 48 kHz. Use Endless except for the phase control, which needs Follow. Switch off the LFO and measure the last 375 ms of the next second. Pitch came back within 2.20 cents. No sample reached the limit or lost its finite value.
 
 Run `kudelma-lab report --against` on the same M1 Pro at 48 kHz, first against `bfb67fd`, then against `main` at `6a130c0`. The 37 unchanged instruments kept their tuning, onset, levels, bands, memory and random test results. The four winds with unchanged sounds kept those results too, apart from 16 extra bytes each. The 20 s random runs gave no invalid or limited samples on any wind.
 
 A wind player used 184 to 824 bytes. In the first release report a single player took 0.19 to 0.26% of real time and 64 took 11.65 to 15.77%. The most costly group in both reports was the bass clarinet. It took 15.01% in the second. Other work on the machine affects these times.
+
+After adding flute vibrato, compare again with `3ecbfbd`. The 54 other instruments kept their sound and memory measurements. The flute uses 800 bytes, up from 752. At full depth, 64 flutes took 13.53% of real time. At zero vibrato the two reports gave 12.74 and 12.99%. The 408 renders of the 51 notes at five depths and three extra seeds at full depth stayed below 0.46 peak.
 
 ## Back to the group
 

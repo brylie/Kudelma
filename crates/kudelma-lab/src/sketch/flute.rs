@@ -3,12 +3,12 @@
 //! We choose the returning part that can drive the edge in phase at
 //! either speed. This is a reduced model of the two registers.
 
-use super::breath::{Breath, PHASE, SUPPLY, TECHNIQUE};
+use super::breath::{Breath, PHASE, Ramp, SUPPLY, TECHNIQUE, gesture_rate};
 use super::jet::{Radiation, split};
 use super::tube::{Tube, Wave};
 use super::{per_sample, share};
 use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
-use kudelma_dsp::noise::next_white;
+use kudelma_dsp::{noise::next_white, oscillator::sine, phase::Phasor};
 use std::f32::consts::SQRT_2;
 
 /// Thirty-two steps cover the first sixteen partials before sampling
@@ -20,7 +20,7 @@ pub const ENTRY: Entry = Entry {
     id: "flute",
     name: "Flute",
     sketch: true,
-    source: "Air jet and edge, N. H. Fletcher (1999), section 8. Travelling waves, M. E. McIntyre, R. T. Schumacher and J. Woodhouse (1983), section I",
+    source: "Air jet and edge, N. H. Fletcher (1999), section 8. Vibrato, Fletcher (1975), section V. Travelling waves, M. E. McIntyre, R. T. Schumacher and J. Woodhouse (1983), section I",
     struck: false,
     pitches: &[
         246.94,
@@ -41,6 +41,7 @@ pub const ENTRY: Entry = Entry {
         Control::new("angle", "Jet angle", "%", [0.0, 100.0], 50.0),
         Control::new("aperture", "Lip opening", "%", [0.0, 100.0], 50.0),
         Control::new("noise", "Breath noise", "%", [0.0, 100.0], 20.0),
+        Control::new("vibrato", "Breath vibrato", "%", [0.0, 100.0], 0.0),
         TECHNIQUE,
         SUPPLY,
         PHASE,
@@ -71,14 +72,50 @@ fn fourth(wave: &Wave) -> f32 {
     (wave.at(PERIOD) + wave.at(PERIOD / 2) + wave.at(PERIOD / 4) + wave.at(3 * PERIOD / 4)) * 0.25
 }
 
+/// Balance of the harmonics at a given fingering. Vibrato bends
+/// the sounding pitch without moving the fingers.
+#[derive(Default)]
+struct Colour {
+    hz: f32,
+    velocity: f32,
+    pulse_depth: f32,
+    upper: f32,
+    middle: f32,
+    foot: f32,
+}
+
+impl Colour {
+    /// A strong low note has a second as loud as the fundamental.
+    /// On high A little remains besides those two.
+    #[inline]
+    fn at(&mut self, hz: f32, velocity: f32) -> &Self {
+        if self.hz != hz || self.velocity != velocity {
+            self.hz = hz;
+            self.velocity = velocity;
+            self.upper = ((hz - 355.0) / 580.0).clamp(0.0, 1.0);
+            self.middle = (1.0 - ((hz - 460.0) / 180.0).abs()).max(0.0);
+            self.foot = ((415.0 - hz) / 155.0).clamp(0.0, 1.0);
+            // At medium strength a little pressure already moves
+            // the jet a long way. The higher pipe needs less too.
+            let drive = velocity - 0.60;
+            self.pulse_depth = (0.030 + 0.18 * drive * drive) * (1.0 - 0.62 * self.upper);
+        }
+        self
+    }
+}
+
 /// The lips move across the mouth hole even during the note.
 struct Flute {
     breath: Breath,
     bore: Tube<PERIOD>,
     seed: u32,
     mouth: Radiation,
+    colour: Colour,
     focus: f32,
     approach: f32,
+    beat: Phasor,
+    step: f64,
+    pulse: Ramp<1>,
 }
 
 impl Flute {
@@ -88,7 +125,11 @@ impl Flute {
             breath: Breath::with_release(rate, 0.10).with_motion(3.25, 0.75),
             bore: Tube::new(rate),
             seed: 6_478_334,
+            colour: Colour::default(),
             focus: 0.0,
+            beat: Phasor::new(),
+            step: Phasor::step_for(4.9, gesture_rate(rate)),
+            pulse: Ramp::new([0.0]),
             approach: per_sample(0.008, rate),
             mouth: Radiation::new(rate, 0.000085, 0.00007),
         }
@@ -98,32 +139,42 @@ impl Flute {
 impl Instrument for Flute {
     #[inline]
     fn tick(&mut self, play: &Play<'_>) -> f32 {
-        let [breath, angle, aperture, noise, technique, supply, phase, seed] = play.settings();
+        let [breath, angle, aperture, noise, vibrato, technique, supply, phase, seed] = play.settings();
         if let Some(mix) = self.breath.stream(play, seed) {
             self.seed = (6_478_334 ^ mix).max(1);
         }
         let lips = 0.6 + 0.8 * share(aperture);
         self.breath.tick(play, share(breath), lips, [technique, supply, phase]);
         let hz = self.breath.hz;
-        let pressure = self.breath.pressure;
+        let sway = self.breath.aim(play);
+        // Let the attack speak first. The same small movements of
+        // air that remain on a straight note vary the speed and
+        // size of the vibrato. A slur carries the pulse across.
+        let [pulse] = self.pulse.tick(|| {
+            let beat = self.beat.tick(self.step * (1.0 + 0.29 * f64::from(sway)));
+            let depth = ((self.breath.age() - 0.08) * 3.2).clamp(0.0, 1.0);
+            [sine(beat) * share(vibrato) * depth * (1.0 + 0.48 * sway)]
+        });
+        let colour = self.colour.at(hz, play.velocity);
+        // The pulses reach the jet. The sustained pressure still
+        // governs the jump to the octave and the supply of air.
+        let pressure = self.breath.pressure * (1.0 + colour.pulse_depth * pulse);
         let strong = ((pressure - 0.49) * 8.0).clamp(0.0, 1.0);
         let over = ((self.breath.held_pressure - 0.73) * 5.5).clamp(0.0, 1.0);
-        let sway = self.breath.aim(play);
         let offset = 0.08 + 0.54 * strong + 0.60 * (share(angle) - 0.5) + 0.025 * sway;
         let flow = 0.65 * pressure * lips;
         let rest = split(offset);
         let noise = (0.005 + share(noise) * 0.18) * pressure;
 
-        // Broad changes of colour suggested by the low C and the two
-        // As in the Iowa takes. A strong low note has a second as loud
-        // as the fundamental. A high A carries little besides those two.
-        let upper = ((hz - 355.0) / 580.0).clamp(0.0, 1.0);
-        let middle = (1.0 - ((hz - 460.0) / 180.0).abs()).max(0.0);
-        let foot = ((415.0 - hz) / 155.0).clamp(0.0, 1.0);
+        let Colour {
+            upper, middle, foot, ..
+        } = *colour;
         let even = strong * 1.60 * (1.0 - upper) + (1.0 - strong) * middle * 0.49 + upper * 0.185;
-        let rim = (0.58 * strong * (1.0 - upper) - 0.278 * upper) * (1.0 - over);
+        // The upper harmonics move more than the fundamental
+        // (Fletcher, 1975, table I). The edge cancels the first.
+        let rim = (0.58 * strong * (1.0 - upper) - 0.278 * upper) * (1.0 - over) * (1.0 + 0.36 * pulse);
         let fourth_gain = 8.0 * strong * foot * (1.0 - over);
-        let sounding = hz * (1.0 + 0.0016 * sway);
+        let sounding = hz * (1.0 + 0.0016 * sway + 0.0068 * pulse);
         let sound = self.bore.sing(sounding, |wave| {
             // Two open ends reflect twice in one period. The odd part
             // changes sign at half a period. The octave changes sign
@@ -159,7 +210,7 @@ impl Instrument for Flute {
             1.0
         };
         self.focus += self.approach * (aim - self.focus);
-        let caught = 1.0 + 0.165 * sway;
+        let caught = 1.0 + 0.165 * sway + pulse * (0.14 * (1.0 - strong) + 0.12 * upper);
         caught * self.focus * self.mouth.tick(sound, lift) * 0.18 * (1.0 + 0.56 * upper) * (1.0 + 1.25 * over) / level
     }
 

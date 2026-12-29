@@ -591,3 +591,54 @@ fn a_long_note_eases_off_more_on_the_tuba() {
     assert!(tuba > 0.4 && tuba < 0.8 * trumpet);
     assert!((0.85..1.0).contains(&trumpet));
 }
+
+/// On a held low C the second harmonic swings further than the first.
+/// A common volume change would leave their balance flat.
+#[test]
+fn flute_vibrato_moves_the_pitch_and_the_balance_of_harmonics() {
+    for rate in [44_100.0_f32, 48_000.0, 96_000.0] {
+        let hold = |depth| {
+            let scene = Scene::parse(&format!(
+                "instrument = flute\nseconds = 2.5\nvibrato = {depth}\nnote = 0 2.5 261.63 0.68"
+            ))
+            .unwrap();
+            let audio = Player::of_scene(scene, rate).play(2.5);
+            let held = &audio[(rate * 0.5) as usize..];
+            let levels = tone::envelopes(held, f64::from(rate), 261.63, 2, 0.02);
+            let ratios: Vec<_> = levels.harmonics[1]
+                .iter()
+                .zip(&levels.harmonics[0])
+                .map(|(second, first)| second - first)
+                .collect();
+            // Subtract a local mean over one cycle to keep the slow
+            // changes of a straight note out of the vibrato measurement.
+            let mut balance: Vec<_> = ratios
+                .windows(11)
+                .map(|w| w[5] - w.iter().sum::<f64>() / 11.0)
+                .collect();
+            balance.sort_by(f64::total_cmp);
+            let span = balance[9 * balance.len() / 10] - balance[balance.len() / 10];
+            let mut bends: Vec<_> = held
+                .chunks_exact((rate * 0.04) as usize)
+                .map(|part| {
+                    let pitch = tone::pitch(part, f64::from(rate), 245.0, 280.0).unwrap();
+                    tone::cents(pitch.hz, 261.63)
+                })
+                .collect();
+            let cycles = bends.windows(2).filter(|pair| pair[0] < 0.0 && pair[1] >= 0.0).count();
+            bends.sort_by(f64::total_cmp);
+            (span, bends[9 * bends.len() / 10] - bends[bends.len() / 10], cycles)
+        };
+        let (steady, drift, _) = hold(0);
+        let (colour, bend, cycles) = hold(100);
+        assert!(
+            steady < 1.5 && colour > 3.0,
+            "{rate} Hz, balance {steady} and {colour} dB"
+        );
+        assert!(
+            drift < 5.0 && (12.0..32.0).contains(&bend),
+            "{rate} Hz, bends {drift} and {bend} cents"
+        );
+        assert!((8..=12).contains(&cycles), "{rate} Hz, {cycles} cycles in two seconds");
+    }
+}
