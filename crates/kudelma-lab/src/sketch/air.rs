@@ -125,6 +125,12 @@ impl Band {
         }
     }
 
+    /// Empty the resonance when another path takes over completely.
+    #[inline]
+    pub fn reset(&mut self) {
+        self.filter.reset();
+    }
+
     /// Keep a share of the sound above the resonance for the
     /// edge of a brass note or the hiss at the rim of a pipe.
     #[inline]

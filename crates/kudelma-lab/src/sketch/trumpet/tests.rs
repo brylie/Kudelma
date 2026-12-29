@@ -47,3 +47,17 @@ fn the_two_mutes_colour_different_bands() {
         assert!(power(straight, 1000.0, 0.0) > 2.0 * power(straight, 1000.0, 1.0));
     }
 }
+
+/// Putting the same mute back in must not bring back its previous note.
+#[test]
+fn the_mute_falls_silent_when_it_leaves_the_bell() {
+    for straight in [false, true] {
+        let mut mute = Mute::new(48000.0, 2000.0);
+        assert!(mute.change(true, 0.5));
+        assert!(mute.response(1.0, straight, 0.7).abs() > 0.01);
+        assert!(mute.change(false, 0.25));
+        assert!(!mute.change(false, 0.25));
+        assert!(mute.change(true, 0.5));
+        assert_eq!(mute.response(0.0, straight, 0.7), 0.0);
+    }
+}

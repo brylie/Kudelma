@@ -107,7 +107,7 @@ Brylie has not heard the shaken instruments since #1273.
 
 ## Blown instruments in the lab
 
-These are sketches for [#1474](https://github.com/brylie/Kudelma/issues/1474) in [#1482](https://github.com/brylie/Kudelma/pull/1482). They have no modules yet. The review tour plays modules, so the linked lab studies give the measurements. On 2026-12-28 Brylie heard the first ocarina beside a recording. "So ours is just very flat in the other one, it wavers and quivers a little bit. There's a little bit of breath hiss". The revision and the other instruments await a listening decision.
+These are sketches for [#1474](https://github.com/brylie/Kudelma/issues/1474) in [#1482](https://github.com/brylie/Kudelma/pull/1482). They have no modules yet. The review tour plays modules, so the linked lab studies give the measurements. On 2026-12-28 Brylie heard the first ocarina beside a recording. "So ours is just very flat in the other one, it wavers and quivers a little bit. There's a little bit of breath hiss". On 2026-12-29 he heard the brass as "thin and wispy" and the trumpet as "a little bit dark and flat". The [next comparison](../research/2026-12-29-moving-wind-harmonics.md) follows the harmonics separately. The revised sounds await his listening decision.
 
 The [held notes study](../research/2026-12-29-held-wind-notes.md) compares level and tone through 127 pairs of notes. On the ocarina, try the same C6 on both vessels. On the recorder, the top C and E6 still move much less than in the recordings.
 
@@ -116,7 +116,7 @@ The [held notes study](../research/2026-12-29-held-wind-notes.md) compares level
 | Clarinet and bass clarinet (MT-ACOUS-04) | Iowa, soft and loud C4, loud A4, low D flat, E and F on the bass, and C4 on both | [Clarinets](../research/2026-12-28-clarinets.md) |
 | Flute, piccolo, recorder, pan flute and ocarina (MT-ACOUS-05) | Iowa flute [with and without vibrato](../research/2026-12-29-held-wind-notes.md#a-flute-with-and-without-vibrato). VCSL recorders and ocarinas. MTG piccolo. Eleven CC0 pan flute notes. Published measurements for piccolo and pan flute. | [Air jets](../research/2026-12-28-air-jets.md) |
 | Oboe, bassoon, four saxophones and duduk (MT-ACOUS-04) | Iowa oboe, bassoon, soprano and alto. VCSL tenor. MTG baritone. A retuned CC0 note and published measurements on duduk. | [Cones and reeds](../research/2026-12-28-cones-and-reeds.md) |
-| Horn, trumpet, trombone and tuba (MT-ACOUS-06) | Iowa. Published measurements for the hand on the horn and the mutes on the trumpet. | [Lips and bells](../research/2026-12-28-lips-and-bells.md) |
+| French horn in F, trumpet, trombone and tuba (MT-ACOUS-06) | Iowa. Published measurements for the hand on the horn and the mutes on the trumpet. | [Lips and bells](../research/2026-12-28-lips-and-bells.md) and [moving harmonics](../research/2026-12-29-moving-wind-harmonics.md#brass) |
 
 ## Not built
 

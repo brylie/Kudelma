@@ -1,0 +1,138 @@
+//! What changes on a held key with the player's controls at rest.
+//! Listen beside the recordings. These checks only catch the loss
+//! of movement. See docs/research/2026-12-29-moving-wind-harmonics.md.
+
+use super::{Player, RATE, Scene, find};
+use kudelma_analysis::tone::Spectrum;
+
+/// Two independent readings from three strong harmonics. All levels
+/// are differences in dB. A common change in gain cancels out.
+struct Movement {
+    /// Range of the upper harmonic relative to the lower one.
+    span: f64,
+    /// Quick movement of the middle harmonic relative to both others.
+    local: f64,
+    /// Mean share of power in the weakest of the three bands, in dB.
+    weakest: f64,
+}
+
+/// Sum power around each harmonic. A small pitch change moves its
+/// peak from one bin to another. Following a single bin would count
+/// this as a change in strength, especially at high frequencies.
+fn movement(samples: &[f32], hz: f64, harmonics: [u32; 3]) -> Movement {
+    let rate = f64::from(RATE);
+    let mut spectrum = Spectrum::new((rate * (8.0 / hz).max(0.04)).ceil() as usize);
+    let size = spectrum.samples();
+    let mut levels = vec![0.0; spectrum.bins()];
+    let ranges = harmonics.map(|h| {
+        let centre = f64::from(h);
+        let bin = |part: f64| (part * hz * size as f64 / rate).ceil() as usize;
+        bin(centre - 0.34)..bin(centre + 0.34)
+    });
+    let [bottom, middle, top] = harmonics.map(f64::from);
+    // Interpolate on log frequency. A simple change of slope in
+    // dB per octave cannot change the middle reading either.
+    let fraction = (middle / bottom).ln() / (top / bottom).ln();
+    let mut balance = Vec::new();
+    let mut detail = Vec::new();
+    let mut shares = [0.0; 3];
+    for frame in samples.windows(size).step_by(960) {
+        spectrum.read(frame, &mut levels);
+        let power = |levels: &[f32]| {
+            levels
+                .iter()
+                .map(|&db| 10.0_f64.powf(f64::from(db) / 10.0))
+                .sum::<f64>()
+        };
+        let total = power(&levels);
+        let bands = ranges.each_ref().map(|bins| power(&levels[bins.clone()]));
+        for (sum, p) in shares.iter_mut().zip(bands) {
+            *sum += p / total;
+        }
+        let [a, b, c] = bands.map(|p| 10.0 * p.log10());
+        balance.push(c - a);
+        detail.push(b - a - fraction * (c - a));
+    }
+    // Read every 20 ms. Subtract the line through the points
+    // 100 ms before and after to remove a slow rise or fall.
+    let weakest = shares.into_iter().fold(f64::INFINITY, f64::min) / balance.len() as f64;
+    let changes = detail.windows(11);
+    let count = changes.len();
+    let power = changes.map(|w| (w[5] - 0.5 * (w[0] + w[10])).powi(2)).sum::<f64>();
+    balance.sort_by(f64::total_cmp);
+    let span = balance[balance.len() * 95 / 100] - balance[balance.len() * 5 / 100];
+    Movement {
+        span,
+        local: (power / count as f64).sqrt(),
+        weakest: 10.0 * weakest.log10(),
+    }
+}
+
+/// Challenge the measurement with a changing level, pitch and
+/// spectral slope. Only the extra movement on harmonic two counts
+/// as local. Both signals have the same three frequency tracks.
+#[test]
+fn the_reader_separates_a_moving_peak_from_a_moving_note() {
+    let read = |extra: f64| {
+        let mut phase = 0.0_f64;
+        let sound = (0..96_000)
+            .map(|i| {
+                let t = std::f64::consts::TAU * f64::from(i) / f64::from(RATE);
+                let level = 0.16 + 0.07 * (3.0 * t).sin();
+                let tilt = 0.8 + 0.1 * (4.0 * t).cos();
+                let middle = tilt * (1.0 + extra * (5.0 * t).sin());
+                phase += std::f64::consts::TAU * 261.63 * (1.0 + 0.004 * (6.0 * t).sin()) / f64::from(RATE);
+                (level * (phase.sin() + middle * (2.0 * phase).sin() + tilt * tilt * (4.0 * phase).sin())) as f32
+            })
+            .collect::<Vec<_>>();
+        movement(&sound, 261.63, [1, 2, 4])
+    };
+    let common = read(0.0);
+    let moving = read(0.05);
+    assert!(
+        common.span > 3.0 && common.local < 0.03,
+        "common motion {} dB",
+        common.local
+    );
+    assert!(moving.local > 0.4, "second harmonic {} dB", moving.local);
+    // An empty band can vary wildly when only the window's
+    // sidelobes reach it. It cannot stand in for a harmonic.
+    let pure = (0..96_000)
+        .map(|i| (std::f32::consts::TAU * 220.0 * i as f32 / RATE).sin())
+        .collect::<Vec<_>>();
+    assert!(movement(&pure, 220.0, [1, 2, 4]).weakest < -50.0);
+}
+
+/// Check the natural movement of the body and edge on a plain key
+/// press. No controller, performer vibrato or second voice helps it.
+fn check_player(id: &str, hz: f32, velocity: f32, harmonics: [u32; 3], span: f64, local: f64) {
+    let mut scene = Scene::of_one_note(find(id).unwrap(), hz, 2.2, 2.2);
+    scene.notes[0].velocity = velocity;
+    let sound = Player::of_scene(scene, RATE).play(2.2);
+    let m = movement(&sound[19_200..], f64::from(hz), harmonics);
+    // Print the readings with --nocapture, also on a pass. Keep the
+    // same test notes when comparing two versions of an instrument.
+    println!(
+        "{id} {hz} Hz, velocity {velocity}, harmonics {harmonics:?}, weakest {:.1} dB, balance span {:.2} dB, local movement {:.2} dB",
+        m.weakest, m.span, m.local
+    );
+    assert!(m.weakest > -35.0, "{id} has a missing or faint harmonic");
+    assert!(
+        m.span > span,
+        "{id} lost the movement between the low and high harmonics"
+    );
+    assert!(
+        m.local > local,
+        "{id} lost the independent movement of the middle harmonic"
+    );
+}
+
+/// The bore colours the lip differently in each register. A common
+/// wobble in volume would leave the harmonic balance still.
+#[test]
+fn the_brass_move_between_harmonics_as_the_key_stays_down() {
+    check_player("trumpet", 261.63, 0.68, [3, 5, 9], 0.9, 0.10);
+    check_player("horn", 261.63, 0.68, [1, 2, 4], 1.3, 0.15);
+    check_player("trombone", 196.0, 0.68, [2, 4, 8], 1.7, 0.20);
+    check_player("tuba", 98.0, 0.68, [2, 4, 7], 2.7, 0.23);
+}

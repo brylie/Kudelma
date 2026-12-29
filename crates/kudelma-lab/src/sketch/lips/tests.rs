@@ -82,3 +82,57 @@ fn a_wavering_lip_crosses_once_in_either_direction() {
         }
     }
 }
+
+/// The first echo travels one round trip. A fractional extension
+/// splits the impulse between two samples before the loss filter.
+#[test]
+fn extending_the_tube_delays_the_return() {
+    let rate = 48_000.0;
+    let cutoff = 2400.0;
+    let retained = (-std::f32::consts::TAU * cutoff / rate).exp();
+    for length in [1.0_f32, 1.25, 1.50125] {
+        let mut bore = Return::new(rate, 120.0, cutoff);
+        let at = 400.0 * length;
+        let first = at as usize;
+        let late = at.fract();
+        let response = (0..first + 2)
+            .map(|i| bore.ring(if i == 0 { 1.0 } else { 0.0 }, length, 0.2))
+            .collect::<Vec<_>>();
+        assert_eq!(response[0], 1.0);
+        assert!(response[1..first].iter().all(|&x| x == 0.0));
+        let out = 0.2 * (1.0 - retained);
+        assert!((response[first] - out * (1.0 - late)).abs() < 1e-6);
+        assert!((response[first + 1] - out * (late + retained * (1.0 - late))).abs() < 1e-6);
+    }
+}
+
+/// A valve must leave a stop before it can hit it again. A piston
+/// that stays on the seat makes one small thud and then falls quiet.
+#[test]
+fn a_valve_contacts_both_stops_once() {
+    let mut stops = Stops::new(48_000.0, 0.01);
+    assert_eq!(stops.contact([0.0, 0.0]), 0.0);
+    assert_eq!(stops.contact([0.0, 75.0]), 0.0);
+    assert_eq!(stops.contact([0.0, 100.0]), 1.0);
+    for _ in 0..14 {
+        stops.contact([0.0, 98.0]);
+    }
+    let down = stops.contact([0.0, 100.0]);
+    assert!((down - (-1.0_f32).exp()).abs() < 1e-5);
+    assert_eq!(stops.contact([0.0, 0.0]), 1.0);
+    assert!(stops.contact([10.0, 0.0]) < 1.0);
+    assert_eq!(stops.contact([0.0, 0.0]), 1.0);
+}
+
+/// Pressure and tension sometimes draw the lips in the same
+/// direction. Small changes pass through. The slot limits large ones.
+#[test]
+fn the_slot_holds_against_large_changes_on_either_side() {
+    assert_eq!(centred(0.001), 0.001);
+    for step in 1..100 {
+        let x = step as f32 * 0.0001;
+        assert_eq!(centred(-x), -centred(x));
+        assert!(centred(x) > centred(x - 0.0001));
+        assert!(centred(x) < 0.00305);
+    }
+}

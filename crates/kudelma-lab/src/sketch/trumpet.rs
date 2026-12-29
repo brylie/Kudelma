@@ -7,9 +7,13 @@ mod tests;
 
 use super::air::Band;
 use super::breath::{Breath, PHASE, SUPPLY, TECHNIQUE};
-use super::{Kept, lips::Lips, per_sample, share};
+use super::embouchure::{Embouchure, settling};
+use super::{
+    lips::{self, Lips},
+    per_sample, share,
+};
 use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
-use kudelma_dsp::{filter::flushed, noise::next_white};
+use kudelma_dsp::filter::flushed;
 
 /// A player can add any of the three valve loops to a sounding key.
 pub const ENTRY: Entry = Entry {
@@ -117,8 +121,12 @@ impl Mute {
     fn change(&mut self, in_use: bool, ease: f32) -> bool {
         if in_use {
             self.depth = (self.depth + ease).min(1.0);
-        } else {
+        } else if self.depth > 0.0 {
             self.depth = (self.depth - ease).max(0.0);
+            if self.depth == 0.0 {
+                self.peak.reset();
+                self.dip.reset();
+            }
         }
         self.depth > 0.0
     }
@@ -139,35 +147,39 @@ impl Mute {
 /// A trumpet player with three pistons, a bell and two mutes.
 struct Trumpet {
     breath: Breath,
+    mouth: Embouchure<9>,
+    reflections: lips::Return,
+    stops: lips::Stops<3>,
+    air: lips::Air,
     lips: Lips,
     valves: Valves,
     bore: Band,
-    gain: Kept,
+    flare: Band,
     straight: Mute,
     cup: Mute,
     ease: f32,
     level: f32,
     rise: f32,
-    wind: f32,
-    seed: u32,
 }
 
 impl Trumpet {
-    /// The open bell brings out the region around 1.3 kHz.
+    /// The open bell brings out two regions near 1.3 and 2.6 kHz.
     fn new(rate: f32) -> Self {
         Self {
+            stops: lips::Stops::new(rate, 0.009),
+            reflections: lips::Return::new(rate, 116.54, 1980.0),
+            air: lips::Air::new(rate, 0.000059, 56_093),
+            mouth: Embouchure::new(rate, 314_159, [1.0, 300.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]),
             breath: Breath::with_release(rate, 0.012).with_motion(2.0, 0.8),
             valves: Valves::open(),
             lips: Lips::new(rate, 1620.0).with_fall(0.20),
             bore: Band::new(rate, 1340.0, 1.85),
-            gain: Kept::new(),
+            flare: Band::new(rate, 2560.0, 2.45),
             straight: Mute::new(rate, 2000.0),
             cup: Mute::new(rate, 2500.0),
             ease: 1.0 / (0.020 * rate),
             level: 0.0,
             rise: per_sample(0.025, rate),
-            wind: (rate / 48000.0).sqrt(),
-            seed: 56_093,
         }
     }
 }
@@ -188,8 +200,12 @@ impl Instrument for Trumpet {
             phase,
             seed,
         ] = play.settings();
-        if let Some(mix) = self.breath.stream(play, seed) {
-            self.seed = (56_093 ^ mix).max(1);
+        let mix = self.breath.stream(play, seed);
+        if play.strike {
+            self.mouth.strike(play.hz, mix);
+        }
+        if let Some(mix) = mix {
+            self.air.choose(mix);
         }
         self.valves.set([first, second, third, slide]);
         let covered = self.valves.covered;
@@ -199,13 +215,53 @@ impl Instrument for Trumpet {
         let pressure = self.breath.pressure;
         let normal = self.breath.hz;
         let lip = self.lips.slur(share(lip), (normal / 116.54).max(2.0), play.strike);
-        let hz = normal * lip * (1.0 + (0.0012 + 0.021 * covered) * drift) * self.valves.ratio;
-        let loud = ((pressure + 0.24 * play.velocity - 0.54) * 3.30).clamp(0.0, 1.0);
-        let key = normal.clamp(155.0, 1200.0);
-        let width = 818.0 + 0.74 * key + (1012.0 + 0.82 * key) * loud * (1.75 - 0.75 * loud);
-        let pulse = self.lips.buzz(hz, pressure, width * (1.0 - 0.48 * covered), 0.0);
-        let hiss = next_white(&mut self.seed) * (0.017 + 0.009 * loud + 0.090 * covered) * self.wind * pressure;
-        let open = self.bore.tick((1.0 - 0.72 * covered) * pulse + hiss) / 1.85;
+        let age = self.breath.age();
+        // The pulse starts round. It narrows as the note speaks and
+        // changes a little again as the player settles into the note.
+        // Adjust the flow too. A narrower pulse passes less air.
+        let [pitch, width, gain, reflect, hiss, rim, loud, target, reach] =
+            self.mouth.tick(|focus, tension, opening, grain| {
+                let contact = self.stops.contact([first, second, third]);
+                let start = settling(age, 0.048, 0.262);
+                let lock = (1.0 - age / 0.14).max(0.0);
+                let spent = 1.0 - self.breath.support(1.0);
+                let lean = 0.051 * focus + 0.067 * (spent - 0.45);
+                let height = ((normal - 355.0) / 475.0).clamp(0.0, 1.0);
+                let change = lean + (1.0 - 0.20 * height) * (0.043 * opening + 0.021 * grain + 0.010 * tension);
+                let round = (0.019 + 0.371 * play.velocity) * start + 0.038 * settling(age, 0.11, 0.62);
+                let attack = 1.0 - 0.254 * start + 0.141 * lock - 0.048 * settling(age, 0.10, 0.58);
+                let loud = ((pressure + 0.24 * play.velocity - 0.54) * 3.30).clamp(0.0, 1.0);
+                let key = normal.clamp(155.0, 1200.0);
+                let width = 818.0 + 0.74 * key + (1012.0 + 0.82 * key) * loud * (1.75 - 0.75 * loud);
+                let width = width * (1.0 + 0.076 * loud * loud + 0.199 * height * loud);
+                let gain = (430.0 / key).sqrt() * (0.8 + 0.416 * loud + 0.228 * height) * (1.0 + 0.076 * drift);
+                let flow = 1.0 + 0.76 * lean + 0.040 * opening + 0.020 * grain + 0.011 * tension;
+                let edge = (0.037 + 0.086 * loud * loud + 0.042 * grain + 0.023 * focus + 0.083 * drift)
+                    * (1.0 - 0.78 * start);
+                [
+                    (1.0 + lips::centred(0.0025 * drift + 0.00071 * tension + 0.00085 * opening)
+                        + 0.021 * covered * drift
+                        - 0.022 * lock * lock)
+                        * self.valves.ratio,
+                    width * (1.0 + change - round) * (1.0 - 0.48 * covered),
+                    gain * attack * flow,
+                    0.092 + 0.028 * opening + 0.016 * grain + 0.044 * focus - 0.081 * drift,
+                    (0.015 + 0.010 * loud + 0.090 * covered + 0.016 * lock + 0.085 * contact) * pressure,
+                    edge,
+                    loud,
+                    (pressure * 2.3).min(1.0) * self.breath.support(0.08),
+                    // A small change at the lips moves the effective
+                    // end of the reflected wave against the locked note.
+                    (1.0 + 0.0024 * focus - 0.0021 * opening + 0.0009 * tension) / self.valves.ratio,
+                ]
+            });
+        let hz = normal * pitch * lip;
+        let pulse = self.lips.buzz(hz, pressure, width, 0.0);
+        let pulse = self.reflections.ring(pulse, reach, reflect);
+        let open = self
+            .bore
+            .with_edge((1.0 - 0.72 * covered) * pulse + self.air.tick() * hiss, rim)
+            / 1.85;
         let mut sound = open;
         if self.straight.change(mute == 1.0, self.ease) {
             sound += self.straight.depth * (self.straight.response(open, true, loud) - open);
@@ -213,13 +269,18 @@ impl Instrument for Trumpet {
         if self.cup.change(mute == 2.0, self.ease) {
             sound += self.cup.depth * (self.cup.response(open, false, loud) - open);
         }
-        let target = (pressure * 2.3).min(1.0) * self.breath.support(0.08);
+        // A mute replaces the open flare as it enters the bell.
+        let free = 1.0 - self.straight.depth - self.cup.depth;
+        if free > 0.0 {
+            sound += free * (0.009 + 0.054 * loud + 0.15 * rim) * self.flare.tick(open);
+        } else {
+            self.flare.reset();
+        }
         self.level = flushed(self.level + self.rise * (target - self.level));
-        let gain = self.gain.of(key, |h| (430.0 / h).sqrt()) * (0.85 + 0.36 * loud) * (1.0 + 0.068 * drift);
         sound * gain * self.level
     }
 
     fn bytes(&self) -> usize {
-        size_of::<Self>()
+        size_of::<Self>() + self.reflections.bytes()
     }
 }

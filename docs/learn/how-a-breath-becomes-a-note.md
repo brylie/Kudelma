@@ -34,6 +34,14 @@ Hold a low note on the tuba. Listen for two changes in its level. The player eas
 
 The [clarinet study](../research/2026-12-28-clarinets.md) gives the sources and compares the model with recordings.
 
+## What changes on a held note
+
+Play the [trumpet](../../crates/kudelma-lab/scenes/trumpet.scene) and stop at the two middle Cs. Listen first for the volume of each note, then for the moment when its edge comes through. The body and the edge can grow at different speeds.
+
+A note contains many vibrations. The fifth harmonic of middle C runs at about 1,308 Hz. The ninth is near 2,355 Hz. Each meets a wave coming back down the tube. When a crest meets another crest they add. When it meets a trough they partly cancel. The two harmonics can meet the returning wave at different points in their cycles. A small change at the lips can bring one forward while the other recedes.
+
+To see this, compare each harmonic with the whole sound at the same instant. If you turn the volume knob both levels move by the same amount in decibels. Their difference holds still. When that difference moves, the tone itself is changing. The [wind study](../research/2026-12-29-moving-wind-harmonics.md) gives a way to check it.
+
 ## What the air can do
 
 Try one key in the [instrument lab](../dev/commands.md#the-instrument-lab). Hold a C and raise the breath. The shape of the air that rings explains three different answers.
@@ -92,6 +100,6 @@ On the [trombone](../../crates/kudelma-lab/scenes/trombone.scene) the player can
 
 ### A hand in the bell
 
-The bell lets some of the wave out and sends the rest back towards the lips. Put a hand in the [horn](../../crates/kudelma-lab/scenes/horn.scene) and the wave comes back differently. Cupping the hand lowers the pitch of a given resonance. Near the end of the movement a narrow gap lets through a bright buzz. Listen from 13 seconds in. Try the hand and the lip slur separately, then together.
+The bell lets some of the wave out and sends the rest back towards the lips. Put a hand in the [French horn](../../crates/kudelma-lab/scenes/horn.scene) and the wave comes back differently. Cupping the hand lowers the pitch of a given resonance. Near the end of the movement a narrow gap lets through a bright buzz. Listen from 13 seconds in. Try the hand and the lip slur separately, then together.
 
 The [brass study](../research/2026-12-28-lips-and-bells.md) compares the four instruments with recordings and gives the sources.

@@ -7,9 +7,13 @@ mod tests;
 
 use super::air::Band;
 use super::breath::{Breath, PHASE, SUPPLY, TECHNIQUE};
-use super::{lips::Lips, per_sample, share};
+use super::embouchure::{Embouchure, settling};
+use super::{
+    lips::{self, Lips},
+    per_sample, share,
+};
 use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
-use kudelma_dsp::{filter::flushed, noise::next_white};
+use kudelma_dsp::filter::flushed;
 
 /// Low C, its pedal and the long combinations of a five-valve tuba.
 pub const ENTRY: Entry = Entry {
@@ -81,7 +85,7 @@ impl Bore {
             let pedal = (1.0 - (key - 32.7).max(0.0) / 10.0).max(0.0);
             *self = Self {
                 hz,
-                rise: 1.0 - 0.58 * low,
+                rise: 1.0 - 0.58 * low + 0.44 * high,
                 slope: 130.0 + 240.0 * high,
                 width: 1690.0 - 1150.0 * high,
                 rim: 0.217 + 0.157 * low,
@@ -91,7 +95,8 @@ impl Bore {
                 missing: -0.46 * pedal * key,
                 surge: 0.17 + 0.12 * (1.0 - high) - 0.14 * low,
                 motion: 0.284 - 0.099 * low,
-                gain: (150.0 / key).sqrt(),
+                // Leave headroom for the returning wave on the pedal.
+                gain: (150.0 / key).sqrt() * (1.0 - 0.12 * pedal),
             };
         }
         self
@@ -105,6 +110,7 @@ struct Fingering {
     setting: [f32; 5],
     key: f32,
     shaded: f32,
+    extension: f32,
 }
 
 impl Fingering {
@@ -125,7 +131,8 @@ impl Fingering {
         let (a, b, c) = (share(first), share(fourth), share(fifth));
         let cover = (a * (1.0 - a)).max(b * (1.0 - b)).max(c * (1.0 - c));
         self.shaded = 4.0 * cover;
-        let key = hz * jump / length(a, b, c);
+        self.extension = length(a, b, c);
+        let key = hz * jump / self.extension;
         if lips.slur_has_settled() {
             self.setting = setting;
         }
@@ -137,6 +144,10 @@ impl Fingering {
 /// the first harmonic out of a low pedal note.
 struct Tuba {
     breath: Breath,
+    mouth: Embouchure<9>,
+    reflections: lips::Return,
+    stops: lips::Stops<3>,
+    air: lips::Air,
     lips: Lips,
     valves: Fingering,
     shape: Bore,
@@ -144,14 +155,16 @@ struct Tuba {
     bell: Band,
     level: f32,
     rise: f32,
-    wind: f32,
-    seed: u32,
 }
 
 impl Tuba {
     /// Start with the bore at rest. The long tube fills slowly.
     fn new(rate: f32) -> Self {
         Self {
+            stops: lips::Stops::new(rate, 0.014),
+            reflections: lips::Return::new(rate, 32.703, 960.0),
+            air: lips::Air::new(rate, 0.000017, 997_817),
+            mouth: Embouchure::new(rate, 912_311, [1.0, 300.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0]),
             breath: Breath::with_release(rate, 0.166).with_motion(3.25, 0.9),
             lips: Lips::new(rate, 720.0).with_fall(0.10),
             valves: Fingering::default(),
@@ -159,9 +172,7 @@ impl Tuba {
             bore: Band::new(rate, 454.0, 0.60),
             bell: Band::new(rate, 454.0, 0.60),
             level: 0.0,
-            rise: per_sample(0.063, rate),
-            wind: (rate / 48000.0).sqrt(),
-            seed: 997_817,
+            rise: per_sample(0.050, rate),
         }
     }
 }
@@ -170,8 +181,12 @@ impl Instrument for Tuba {
     #[inline]
     fn tick(&mut self, play: &Play<'_>) -> f32 {
         let [breath, lip, first, fourth, fifth, technique, supply, phase, seed] = play.settings();
-        if let Some(mix) = self.breath.stream(play, seed) {
-            self.seed = (997_817 ^ mix).max(1);
+        let mix = self.breath.stream(play, seed);
+        if play.strike {
+            self.mouth.strike(play.hz, mix);
+        }
+        if let Some(mix) = mix {
+            self.air.choose(mix);
         }
         let b = share(fourth);
         self.breath
@@ -182,26 +197,54 @@ impl Instrument for Tuba {
             .set(&mut self.lips, self.breath.hz, lip, [first, fourth, fifth], play.strike);
         let key = self.valves.key;
         let shaded = self.valves.shaded;
-        let hz = key * (1.0 + 0.00195 * drift);
-        let bore = self.shape.at(key);
-        let released = self.breath.held_pressure - pressure;
-        let shape = pressure + 0.92 * released;
-        let loud = ((shape + 0.24 * play.velocity - 0.54) * 3.30).clamp(0.0, 1.0);
-        let cube = loud * loud * loud;
-        let edge = cube * cube;
-        let width = 300.0 + bore.slope * loud + bore.width * edge;
-        let first = if bore.missing == 0.0 { 0.0 } else { bore.missing / width };
-        let pulse = self.lips.buzz(hz, pressure, width * (1.0 - 0.37 * shaded), first);
-        let hiss = next_white(&mut self.seed) * (0.091 - 0.042 * loud + 0.03 * shaded) * self.wind * pressure;
-        let mode = self.bore.tick((1.0 - 0.73 * shaded) * pulse + hiss);
-        let bright = self.bell.with_edge(mode, bore.rim * (0.25 * cube + 0.75 * edge)) / 0.36;
+        let age = self.breath.age();
+        // The low notes need time to fill. The lip can move the rim
+        // of the pulse while its centre holds steady.
+        let [pitch, width, gain, reflect, hiss, rim, first, speed, reach] =
+            self.mouth.tick(|focus, tension, opening, grain| {
+                let contact = self.stops.contact([first, fourth, fifth]);
+                let start = settling(age, 0.065, 0.218);
+                let lock = (1.0 - age / 0.29).max(0.0);
+                let spent = 1.0 - self.breath.support(1.0);
+                let lean = 0.143 * focus - 0.204 * spent * spent;
+                let change = lean + 0.063 * opening + 0.030 * grain + 0.012 * tension;
+                let bore = self.shape.at(key);
+                let released = self.breath.held_pressure - pressure;
+                let shape = pressure + 0.92 * released;
+                let loud = ((shape + 0.24 * play.velocity - 0.54) * 3.30).clamp(0.0, 1.0);
+                let cube = loud * loud * loud;
+                let edge = cube * cube;
+                let width = 310.0 + (bore.slope + 39.0) * loud + (bore.width - 80.0) * edge;
+                let first = if bore.missing == 0.0 { 0.0 } else { bore.missing / width };
+                let volume = 0.459 + 0.104 * loud + bore.surge * edge;
+                let gain = volume * bore.gain * (1.0 + bore.motion * drift) * (1.0 - 0.78 * released);
+                let attack = (1.0 - (0.42 - 0.228 * loud - 0.32 * ((key - 160.0) / 100.0).clamp(0.0, 1.0)) * start)
+                    * (1.0 + 0.063 * opening + 0.039 * grain + 0.014 * tension + (0.46 + 0.28 * loud) * lean);
+                [
+                    1.0 + lips::centred(0.0024 * drift + 0.00114 * tension + 0.00093 * opening) - 0.025 * lock * lock,
+                    width * (1.0 + change - 0.07 * start) * (1.0 - 0.37 * shaded),
+                    gain * attack,
+                    0.126 - 0.046 * edge + 0.044 * opening + 0.03 * grain + 0.056 * focus + 0.029 * drift,
+                    (0.092 - 0.042 * loud + 0.03 * shaded + 0.15 * contact) * pressure,
+                    bore.rim * (0.18 * cube + 0.63 * edge) + 0.102 + 0.073 * grain + 0.12 * focus - 0.083 * drift
+                        + 0.192 * (0.50 - spent),
+                    first,
+                    self.rise * bore.rise,
+                    // A wider gap lets the effective reflection point
+                    // move farther. The long tube magnifies the change.
+                    1.0 + (1.0 - 0.56 * edge) * (0.0091 * focus - 0.006 * opening + 0.0027 * tension),
+                ]
+            });
+        let pulse = self.lips.buzz(key * pitch, pressure, width, first);
+        let pulse = self.reflections.ring(pulse, self.valves.extension * reach, reflect);
+        let mode = self.bore.tick((1.0 - 0.73 * shaded) * pulse + self.air.tick() * hiss);
+        let bright = self.bell.with_edge(mode, rim) / 0.36;
         let target = (pressure * 2.4).min(1.0) * self.breath.support(0.47);
-        self.level = flushed(self.level + self.rise * bore.rise * (target - self.level));
-        let volume = 0.48 + 0.125 * loud + bore.surge * edge;
-        bright * volume * bore.gain * self.level * (1.0 + bore.motion * drift) * (1.0 - 0.78 * released)
+        self.level = flushed(self.level + speed * (target - self.level));
+        bright * gain * self.level
     }
 
     fn bytes(&self) -> usize {
-        size_of::<Self>()
+        size_of::<Self>() + self.reflections.bytes()
     }
 }

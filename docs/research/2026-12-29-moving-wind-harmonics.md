@@ -1,0 +1,97 @@
+# What moves inside a wind note
+
+29 December 2026. A second look at [Stage C](../product/instrument-catalogue.md#stage-c-breath) in the instrument lab. [#1482](https://github.com/brylie/Kudelma/pull/1482) is the baseline. Its [held notes study](2026-12-29-held-wind-notes.md) checked how much the *level* changed. Brylie heard a thin body in the quintet and a dark, static trumpet. Two notes can have the same curve of level while only one changes colour.
+
+## Read the shape of the spectrum through time
+
+Start with the three middle Cs in the trumpet comparisons. Match the loudness of a pair once, over the hold. Leave all movement inside each note intact.
+
+1. Find the pitch every 10 ms in a Hann window of 60 ms or 5½ periods, whichever is longer. Find the strongest set of peaks near multiples of the note. Refine the fundamental using the strong peaks. Read each harmonic at its own peak. Looking at just one fixed frequency would mistake a little pitch movement for a change of strength.
+2. Keep the attack and release separate. For the hold, leave out the first 300 ms and last 200 ms. Subtract the whole sound's level in dB at each instant from each harmonic's level. If every harmonic doubles together, all these differences stay still.
+3. For each trace, subtract a centred triangular average reaching 250 ms each way. Reflect the ends of the trace. Take the root mean square of what remains. This gives the quick movement around the longer curve. Use the same rule for the centre of spectral energy, measured in Hz using power up to 16 kHz. A change of 10 Hz here means a change in **brightness**, even when the pitch stays the same.
+4. For each note, take the median movement of the harmonics that reach a median level within 29 dB of the whole sound in the recording. Compare the same harmonic numbers in the model. Also inspect the levels. A missing harmonic can show a great deal of movement if all that remains in its place is air.
+5. Check how the harmonics move together. For each time slice fit a straight line in dB against the logarithm of harmonic number, across those same quick movements. Subtract it before measuring again. A simple change of slope in dB per octave drops out. This last reading needs at least three harmonics.
+
+The two players need not move at the same instant. Compare the size and speed of their movements. For a longer view, take the difference between readings a given time apart. Use the root mean square of the differences divided by the square root of two. A slow swell can show up across a second and scarcely register across 30 ms.
+
+## Catch a return to a fixed tone
+
+Run `cargo test -p kudelma-lab --lib sketch::tests::motion -- --nocapture`. The [test](../../crates/kudelma-lab/src/sketch/tests/motion.rs) prints two readings in dB per instrument. It takes one held key, no moving controls and no second player. The test needs no recordings. Use it when trying a new wind voice.
+
+- Pick three strong harmonics in the part of the range where the note sounds too still. Sum the power within 0.34 times the fundamental frequency on each side of each peak. Check that the smallest mean share of the total power is above −35 dB. A nearly empty band can give a false reading.
+- **Balance span** is the distance from the fifth to the 95th percentile of the top level minus the bottom level. This catches a return to the same proportions under a moving volume control.
+- **Local movement** follows the middle level above or below the straight line through the other two on a log frequency scale. Compare it with the mean of its values 100 ms earlier and later, then take the root mean square. This catches a return to just one moving slope.
+- The test also reads a signal with simultaneous changes in pitch, gain and slope. The middle reading stays below 0.03 dB until one harmonic moves separately. The lower bounds on actual instruments guard against losing the change. More movement is not always better.
+
+## A player and an instrument
+
+In the [bowed strings](2026-12-21-bowed-strings-after-a-simulated-violin.md), movement at the hand takes the harmonics across resonances of the body. A wind player has several ways to move a resonance or change the energy going into it.
+
+The [embouchure](../../crates/kudelma-lab/src/sketch/embouchure.rs) gives each player repeatable changes of focus, tension, opening and the finer edge of the air stream. A cubic curve with zero slope at each end joins two draws. Use the slope of a curve for a quick pull that returns to rest. The four paths average about 2, 10, 9 and 29 changes per second, with different lengths for successive moves. The paths continue across keys. A fresh key changes the future draws. A seed and voice number separate players in unison.
+
+The experiments set these rates. They do not measure four muscles. The player supplies motion. Each instrument decides where it acts. The note needs no wheel movement, added vibrato or second voice. The lab calculates the slower changes every 32 samples and interpolates the controls between them. The sound and the phase still advance at audio rate.
+
+## Brass
+
+Use the [same 44 comparisons](2026-12-28-lips-and-bells.md#how-we-compared), 11 per instrument. The reference notes are from the University of Iowa Electronic Music Studios. The players and the [terms of use](2026-12-28-lips-and-bells.md#sources) are in the first study. The studio allows unrestricted use. The recordings stay outside the program and the repository.
+
+### What changes in the air column
+
+A simple change in the width of the lip pulse brought the trumpet's quick movement part of the way back. Many harmonics still rose and fell together. Let a weak wave come back from the flare. Its travel time depends on the tube. A little of the wave makes another trip, losing high frequencies each time. The lip can move the pitch through this pattern of peaks. A slur leaves the length of the pipe alone. A valve or a slide changes it.
+
+The [return](../../crates/kudelma-lab/src/sketch/lips.rs) is a damped comb. Read between the two nearest delay samples, filter the result with a single pole and feed 0.36 back. The filter cannot raise the gain above one. The loop stays below unity. Only a small share of this second path reaches the ear. The main lip model still sets the pitch. The wave travels inside the instrument. There is no room effect.
+
+- A B flat trumpet starts with a rounder pulse. The narrower pulses that follow reach a second region near 2.56 kHz above the main one near 1.34 kHz. A mute replaces this open path. The inactive filters empty so putting the mute back cannot recall part of the previous note.
+- The French horn in F keeps its low and middle resonances. The high edge comes in later under stronger pressure. The hand can bring out the upper resonance on its own. The lab name now gives the instrument and its key. The scene and ID still use `horn`.
+- On the tenor trombone the tongue holds back the high frequencies longest on a strong attack. The low end takes time to fill. The highest notes need a quicker response. The lip eases as the breath runs out. The slide and the F attachment act on the return as well as the pitch.
+- The CC tuba keeps its two broad resonances and the weak fundamental on pedal C. Leave more headroom at the bottom. On a low, soft note the player takes longer to fill the pipe.
+- In the sketches with a piston or rotor control, a valve reaching either end gives a short impulse to the air. Let the valve move clear before it can hit the same end again. Holding a valve still, moving a slide or just striking the next key cannot make it rattle. The impulse needs air and does not model a separate metal mechanism.
+
+### Listen for the entrance
+
+Use the [quintet](../../crates/kudelma-lab/scenes/brass-quintet.scene) with the same pitches, levels, seeds and timing as before. Start with the short notes into the long third note. The second player answers through a cup at 4.59 s. Listen for the horn from 8.33 s and the change in colour inside the last chord. Try the two open middle Cs in the [trumpet scene](../../crates/kudelma-lab/scenes/trumpet.scene) from 3.3 s, then the moving first valve from 10.6 s. The [horn](../../crates/kudelma-lab/scenes/horn.scene), [trombone](../../crates/kudelma-lab/scenes/trombone.scene) and [tuba](../../crates/kudelma-lab/scenes/tuba.scene) each have a separate phrase.
+
+Take the first moment within 30 dB of the peak as zero. In 12 ms Hann windows compare the share of power between 2.4 and 11 kHz at 12 to 36 ms with its share at 280 to 880 ms. For the additional loud horn notes the medians are −12 dB on the takes, near 0 dB before and −12 dB now. On the loud trombone the corresponding figures are −22, 0 and −23 dB. The whole sound on these trombone notes still rises too quickly. It reaches 6 dB below peak in 46 ms against 79 ms in the recordings. The same reading on the horn is 36 against 37 ms.
+
+### Compare the hold
+
+Median over the 11 notes in each row. Each cell gives **recording / merged / revision**. The first column describes the tone. The other three describe how it moves. The last measures the movement left after removing the slope.
+
+| Instrument | Centre, Hz | Quick change of centre, Hz | Quick change of a harmonic, dB | After removing slope, dB |
+|---|---:|---:|---:|---:|
+| Trumpet | 1400 / 1375 / 1439 | 6.94 / 1.49 / 7.79 | 0.12 / 0.04 / 0.14 | 0.07 / 0.05 / 0.09 |
+| French horn | 511 / 497 / 500 | 3.51 / 0.81 / 2.98 | 0.17 / 0.07 / 0.16 | 0.13 / 0.08 / 0.11 |
+| Trombone | 791 / 848 / 810 | 10.15 / 1.75 / 8.83 | 0.31 / 0.06 / 0.25 | 0.13 / 0.07 / 0.16 |
+| Tuba | 400 / 398 / 401 | 6.20 / 1.51 / 4.39 | 0.38 / 0.13 / 0.23 | 0.28 / 0.16 / 0.18 |
+
+The medium C4 on the trumpet shows how a still picture can mislead. The first model was within 8 Hz of the recording's centre. The quick movement was 1.37 Hz against 10.21 Hz. The revision gives 6.65 Hz. Over all eleven trumpet notes the movement across 1.2 s is now 22.8 Hz, against 21.0 Hz on the takes and 2.9 Hz before. In the pictures the high lines brighten and recede while the middle of the note holds.
+
+Check another 289 individual notes from the same Iowa scales outside the original comparisons and fits, using 0.25, 0.68 and 1 for the three dynamics. These also informed the revision. There are 75 trumpet, 67 horn, 69 trombone and 78 tuba notes. One low tuba take is more than 50 cents from the marked key. Keep it in the counts.
+
+- For the extra trumpet notes the quick movement of the centre is 7.21 / 1.36 / 7.62 Hz. Check that the brighter notes are the right ones. Take the absolute error of the share above 2 kHz in dB on each note before finding the median. On the trumpet this falls from 2.14 to 0.95 dB.
+- Can a single shared movement account for the changes? Keep harmonics within 29 dB of the whole in both the recording and the revision. On 68 trumpet notes at least four qualify. Centre each trace on its mean over the hold and give it unit variance. The largest eigenvalue of their correlation matrix divided by its trace is the share of variation explained by the first principal component. The median is 68% on the takes. An early revision reached 83%. Moving the effective end of the return with the opening and varying the mix of the returning wave separately brought this to 71%. Use this beside the sizes in dB. It gives a nearly still harmonic as much weight as a moving one.
+- The tuba still moves less on the original notes. On the 35 soft and 34 medium Iowa notes with room to measure before the attack, the bands from 3.5 to 6 and 6 to 12 kHz each grew by only about 1 dB from the gap to the sounding note. This makes the room or the recording chain part of the measured brightness. Raising the hiss to match that reading would give the instrument the noise of the room.
+
+### Checks on the brass
+
+Read each semitone at velocities 0.25 and 1 and at 44.1, 48 and 96 kHz. Repeat the trumpet with a straight mute and a cup. Measure pitch in 200 ms windows starting at 0.30, 0.65 and 1.20 s. The onset column starts at C4. The loudness spread uses full velocity. The last column gives the largest change against 48 kHz in an octave band within 30 dB of the strongest.
+
+| Instrument | Notes | Worst cents | Onset, ms | Peak | Spread, dB | Band change, dB |
+|---|---:|---:|---:|---:|---:|---:|
+| Trumpet | 210 | 3.56 | 50 | 0.404 | 3.09 | 0.41 |
+| Straight mute | 210 | 3.55 | 55 | 0.098 | 3.80 | 0.16 |
+| Cup mute | 210 | 3.57 | 40 | 0.106 | 3.90 | 0.18 |
+| French horn | 264 | 3.66 | 75 | 0.408 | 3.68 | 0.16 |
+| Trombone | 198 | 3.22 | 80 | 0.401 | 2.62 | 0.78 |
+| Tuba | 222 | 3.94 | 60 | 0.371 | 4.26 | 0.39 |
+
+Repeat the listed lab pitches at 48 kHz for velocities 0.25, 0.68 and 1. Use 36 seeds, starting at 1 with a step of 179. Use 48 on the tuba. This caught a pedal C over 0.5 peak, pitch excursions just over five cents and a late start high on the trombone and tuba. Leave more space on the pedal, round the largest pitch excursions and let the high notes fill faster. The 4,824 notes then stayed within 4.37 cents, 0.451 peak and 95 ms from C4 up.
+
+Sweep each control and run the continuous ones under separate 60 s cycles of a 0.5 Hz LFO at half range. All returned within 2.81 cents. There were no invalid or limited samples. The moving return uses a two-point read. A four-point read took over 16% of real time for 64 muted trumpets in one trial.
+
+## Sources
+
+- The [first brass study](2026-12-28-lips-and-bells.md#sources) gives the lip law, lengths, mutes and hand measurements.
+- N. H. Fletcher and A. Tarnopolsky, [Blowing pressure, power, and spectrum in trumpet playing](https://newt.phys.unsw.edu.au/music/people/publications/Fletcheretal1999.pdf), 1999. Pressure, the growth of the high harmonics and the role of the mouthpiece and bell.
+- J. A. Moorer, [About This Reverberation Business](https://dev.kaud.io/docs/assets/pdfs/projects/moorer-reverb/moorer-paper.pdf), 1979, figure 4c. A filter in a comb's feedback loop.
+- G. Marsaglia, [Xorshift RNGs](https://doi.org/10.18637/jss.v008.i14), 2003. The lab uses Kudelma's existing generator. The motion curves, combinations of paths and choices of frequency and depth are experiments here.

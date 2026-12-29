@@ -1,6 +1,11 @@
 //! A brass player's lip, after N. H. Fletcher (1999), sections 3 and
 //! 7. A locked resonance sets the period. Equation 7.3 gives the
 //! flow for lips whose opening follows a sine.
+//!
+//! The weak return uses the damped comb of J. A. Moorer (1979).
+//! Its delay is one trip down the bore and back. The shares, cutoff
+//! frequencies and valve contact times come from our own trials.
+//! See docs/research/2026-12-29-moving-wind-harmonics.md.
 
 #[cfg(test)]
 mod tests;
@@ -104,4 +109,146 @@ impl Lips {
 fn deficit(x: f32) -> f32 {
     let twice = (x * x + 4.0).sqrt() + x;
     4.0 / (twice * twice)
+}
+
+/// The wave returning from the flare loses high frequencies as it
+/// travels. It reinforces some partials more than their neighbours.
+pub(super) struct Return {
+    waves: Box<[f32]>,
+    head: usize,
+    trip: f32,
+    loss: f32,
+    low: f32,
+}
+
+impl Return {
+    /// Round trip from the mouthpiece to the flare of the open bore.
+    /// Even the trombone at full extension with its trigger down
+    /// uses less than twice the open length.
+    pub fn new(rate: f32, fundamental: f32, cutoff: f32) -> Self {
+        let trip = rate / fundamental;
+        let size = ((2.0 * trip) as usize + 2).next_power_of_two();
+        Self {
+            waves: vec![0.0; size].into_boxed_slice(),
+            head: 0,
+            trip,
+            loss: super::per_sample(1.0 / (std::f32::consts::TAU * cutoff), rate),
+            low: 0.0,
+        }
+    }
+
+    /// The note is already locked. Let a little of the return wave
+    /// colour it. A slide or valve changes the time of return. A lip
+    /// slur does not. The effective ends of the tube can shift a
+    /// little as the player blows. A two-point read is enough for
+    /// the damped wave.
+    #[inline]
+    pub fn ring(&mut self, signal: f32, length: f32, amount: f32) -> f32 {
+        let delay = self.trip * length;
+        let whole = delay as usize;
+        let mask = self.waves.len() - 1;
+        let at = self.head.wrapping_sub(whole) & mask;
+        let now = self.waves[at];
+        let before = self.waves[at.wrapping_sub(1) & mask];
+        let delayed = now + (before - now) * (delay - whole as f32);
+        self.low = kudelma_dsp::filter::flushed(self.low + self.loss * (delayed - self.low));
+        self.waves[self.head] = signal + 0.36 * self.low;
+        self.head = (self.head + 1) & mask;
+        signal + amount * self.low
+    }
+
+    /// Storage besides the player.
+    pub fn bytes(&self) -> usize {
+        size_of_val(self.waves.as_ref())
+    }
+}
+
+/// Turbulence at the lips. The air loses the top of its spectrum
+/// before it reaches the bell. Scale the noise for equal power in
+/// the same band at different rates.
+pub(super) struct Air {
+    seed: u32,
+    start: u32,
+    low: f32,
+    shade: f32,
+    wind: f32,
+}
+
+impl Air {
+    /// Choose the depth of the roll-off and the player's random stream.
+    pub fn new(rate: f32, seconds: f32, seed: u32) -> Self {
+        Self {
+            seed,
+            start: seed,
+            low: 0.0,
+            shade: super::per_sample(seconds, rate),
+            wind: (rate / 48_000.0).sqrt(),
+        }
+    }
+
+    /// A change of player gives a different stream.
+    pub fn choose(&mut self, mix: u32) {
+        self.seed = (self.start ^ mix).max(1);
+    }
+
+    /// Smooth before applying the breath envelope so silence stays silent.
+    #[inline]
+    pub fn tick(&mut self) -> f32 {
+        let white = kudelma_dsp::noise::next_white(&mut self.seed);
+        self.low += self.shade * (white - self.low);
+        self.low * self.wind
+    }
+}
+
+/// A piston or a rotary valve can touch either stop. The contact
+/// excites the air in the instrument for a few milliseconds.
+pub(super) struct Stops<const N: usize> {
+    last: [i8; N],
+    level: f32,
+    decay: f32,
+}
+
+impl<const N: usize> Stops<N> {
+    /// The valves start up. Listen for contact at the gesture rate.
+    pub fn new(rate: f32, seconds: f32) -> Self {
+        let decay = 1.0 - super::per_sample(seconds, super::breath::gesture_rate(rate));
+        Self {
+            last: [-1; N],
+            level: 0.0,
+            decay,
+        }
+    }
+
+    /// Let a valve move clear before it can hit the same stop again.
+    /// A slide has no stop in this range and does not go through here.
+    #[inline]
+    pub fn contact(&mut self, positions: [f32; N]) -> f32 {
+        self.level = kudelma_dsp::filter::flushed(self.level * self.decay);
+        for (seat, position) in self.last.iter_mut().zip(positions) {
+            let next = if position >= 99.0 {
+                1
+            } else if position <= 1.0 {
+                -1
+            } else if (5.0..95.0).contains(&position) {
+                0
+            } else {
+                *seat
+            };
+            if next != 0 && *seat != next {
+                self.level = 1.0;
+            }
+            *seat = next;
+        }
+        self.level
+    }
+}
+
+/// The resonance draws the lips back as they approach the edge
+/// of the slot. Leave small adjustments alone. Beyond that point
+/// the extra bend x falls to x / (1 + x / room). The limit applies
+/// only to the wandering pitch of a held note, never to a slur.
+#[inline]
+pub(super) fn centred(bend: f32) -> f32 {
+    let extra = (bend.abs() - 0.0017).max(0.0);
+    bend - (extra * extra / (0.00135 + extra)).copysign(bend)
 }

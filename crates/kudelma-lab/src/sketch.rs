@@ -15,6 +15,7 @@ pub mod bassoon;
 mod breath;
 mod cone;
 pub mod duduk;
+mod embouchure;
 pub mod flute;
 pub mod horn;
 mod jet;

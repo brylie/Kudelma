@@ -1,0 +1,44 @@
+//! The player's adjustments have their own clocks and move smoothly.
+
+use super::*;
+
+/// A cubic with zero end slopes reaches half its distance halfway
+/// through. Its derivative there is 1.5 times the mean slope.
+#[test]
+fn the_lip_returns_without_a_pitch_step() {
+    let mut path = Path::new(48_000.0, 10.0);
+    path.at = 0.0;
+    path.start = -0.75;
+    path.end = 0.25;
+    assert_eq!(path.step(), (-0.75, 0.0));
+    path.at = 0.5;
+    assert_eq!(path.step(), (-0.25, 1.5));
+    path.at = 1.0;
+    assert_eq!(path.step(), (0.25, 0.0));
+}
+
+/// Read at the same instants through many turns. The interpolators
+/// can differ by one gesture sample. A missed draw would move them
+/// much farther apart.
+#[test]
+fn the_same_player_moves_at_the_same_speed_at_two_rates() {
+    let read = |rate, stream| {
+        let mut player = Embouchure::new(rate, 937, [0.0; 4]);
+        player.strike(260.0, Some(stream));
+        (0..rate as usize * 3)
+            .map(|_| player.tick(|a, b, c, d| [a, b, c, d]))
+            .step_by(rate as usize / 100)
+            .collect::<Vec<_>>()
+    };
+    let a = read(48_000.0, 1);
+    let b = read(96_000.0, 1);
+    let c = read(48_000.0, 2);
+    assert_eq!(a, read(48_000.0, 1));
+    for path in 0..4 {
+        let gap = |other: &[[f32; 4]]| {
+            a.iter().zip(other).map(|(x, y)| (x[path] - y[path]).abs()).sum::<f32>() / a.len() as f32
+        };
+        assert!(gap(&b) < 0.04, "path {path}, different rates {}", gap(&b));
+        assert!(gap(&c) > 0.2, "path {path}, different voices {}", gap(&c));
+    }
+}

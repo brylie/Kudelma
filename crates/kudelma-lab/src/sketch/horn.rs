@@ -5,14 +5,18 @@
 
 use super::air::Band;
 use super::breath::{Breath, PHASE, SUPPLY, TECHNIQUE};
-use super::{lips::Lips, per_sample, share};
+use super::embouchure::{Embouchure, settling};
+use super::{
+    lips::{self, Lips},
+    per_sample, share,
+};
 use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
-use kudelma_dsp::{filter::flushed, noise::next_white};
+use kudelma_dsp::filter::flushed;
 
 /// A horn player can close the bell and slur to a higher partial.
 pub const ENTRY: Entry = Entry {
     id: "horn",
-    name: "Horn",
+    name: "French horn in F",
     sketch: true,
     source: "Lip flow, N. H. Fletcher (1999), section 7. Hand position compared with A. Watts (2009), figure 14",
     struck: false,
@@ -76,6 +80,9 @@ impl Bore {
 /// bell with the hand brings out a narrower, higher resonance.
 struct Horn {
     breath: Breath,
+    mouth: Embouchure<8>,
+    reflections: lips::Return,
+    air: lips::Air,
     lips: Lips,
     shape: Bore,
     bore: Band,
@@ -83,24 +90,23 @@ struct Horn {
     stopped: Band,
     rise: f32,
     level: f32,
-    wind: f32,
-    seed: u32,
 }
 
 impl Horn {
     /// The long bore needs time to fill.
     fn new(rate: f32) -> Self {
         Self {
+            reflections: lips::Return::new(rate, 43.66, 1040.0),
+            air: lips::Air::new(rate, 0.0001, 319_783),
+            mouth: Embouchure::new(rate, 625_928, [1.0, 300.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
             breath: Breath::with_release(rate, 0.035).with_motion(2.0, 0.8),
             shape: Bore::default(),
             lips: Lips::new(rate, 950.0),
             bore: Band::new(rate, 480.0, 1.0),
             bell: Band::new(rate, 480.0, 1.0),
-            stopped: Band::new(rate, 1510.0, 1.4),
+            stopped: Band::new(rate, 1860.0, 1.84),
             rise: per_sample(0.058, rate),
             level: 0.0,
-            wind: (rate / 48000.0).sqrt(),
-            seed: 319_783,
         }
     }
 }
@@ -109,8 +115,12 @@ impl Instrument for Horn {
     #[inline]
     fn tick(&mut self, play: &Play<'_>) -> f32 {
         let [breath, lip, hand, edge, technique, supply, phase, seed] = play.settings();
-        if let Some(mix) = self.breath.stream(play, seed) {
-            self.seed = (319_783 ^ mix).max(1);
+        let mix = self.breath.stream(play, seed);
+        if play.strike {
+            self.mouth.strike(play.hz, mix);
+        }
+        if let Some(mix) = mix {
+            self.air.choose(mix);
         }
         let hand = share(hand);
         self.breath
@@ -125,26 +135,57 @@ impl Instrument for Horn {
         let partial = bore.harmonic;
         let stop = hand * hand;
         let bend = 1.0 - stop * (0.32 / partial);
-        let hz = normal * self.lips.slur(share(lip), partial, play.strike) * bend * (1.0 + 0.0013 * drift);
-        let loud = ((pressure + 0.24 * play.velocity - 0.525) * 3.25).clamp(0.0, 1.0);
-        let force = (loud * loud * loud * (0.78 + share(edge)) + 0.33 * stop).min(1.75);
-        let width = (365.0 + 382.0 * high + 260.0 * loud + (1470.0 - 405.0 * high) * force) * bore.width;
-        let round = bore.soft * (1.0 - loud);
+        let age = self.breath.age();
+        // Let the lips settle before the high frequencies come through
+        // the bell. The hand can bring that second resonance forward
+        // even on a soft note.
+        let [pitch, width, gain, reflect, hiss, rim, force, round] =
+            self.mouth.tick(|focus, tension, opening, grain| {
+                let start = settling(age, 0.035, 0.190);
+                let lock = (1.0 - age / 0.153).max(0.0);
+                let change = 0.067 * opening + 0.023 * grain + 0.015 * tension + 0.093 * focus;
+                let loud = ((pressure + 0.24 * play.velocity - 0.525) * 3.25).clamp(0.0, 1.0);
+                let force = (loud * loud * loud * (0.78 + share(edge)) + 0.33 * stop).min(1.75);
+                let width = (365.0 + 382.0 * high + 260.0 * loud + (1470.0 - 405.0 * high) * force) * bore.width;
+                let width = width * (1.0 + 0.171 * (1.0 - loud) + (0.059 - 0.255 * low) * force);
+                let round = bore.soft * (1.0 - loud);
+                let gain = bore.level * (1.0 - 0.31 * middle * (1.0 - loud));
+                let gain = gain
+                    * (0.7 + (0.72 + 0.19 * (1.0 - low)) * force)
+                    * (1.0 + (0.049 + 0.161 * low + 0.064 * middle) * drift);
+                let rim = (0.067 + 0.094 * force + 0.088 * high * loud + 0.043 * loud * (1.0 - loud))
+                    * (1.0 - 0.57 * low)
+                    * (1.0 - 0.84 * start * loud);
+                let flow = (1.0 - 0.12 * start)
+                    * (1.0 + 0.044 * opening + 0.020 * grain + 0.012 * tension + (0.026 + 0.047 * loud) * focus);
+                [
+                    1.0 + lips::centred(0.00262 * drift + 0.00185 * tension + 0.00127 * opening) - 0.028 * lock * lock,
+                    width * (1.0 + (1.0 - 0.1 * loud) * change - (0.025 + 0.355 * loud * loud) * start),
+                    gain * flow
+                        * (1.0 - 0.176 * high + 0.095 * low)
+                        * (1.0 - (0.412 - 0.087 * high) * loud * loud * start),
+                    0.115 + 0.023 * opening + 0.022 * grain + 0.049 * focus,
+                    (0.028 + 0.009 * high + 0.013 * (1.0 - loud) + (0.018 + 0.047 * (1.0 - loud)) * lock) * pressure,
+                    rim + (0.023 * opening + 0.016 * grain + 0.032 * focus) * loud,
+                    force,
+                    round * (1.0 + 0.062 * tension),
+                ]
+            });
+        let hz = normal * pitch * self.lips.slur(share(lip), partial, play.strike) * bend;
         let pulse = self.lips.buzz(hz, pressure, width, round);
-        let air = next_white(&mut self.seed) * (0.029 + 0.010 * high + 0.013 * (1.0 - loud)) * self.wind * pressure;
-        let sound = self.bore.tick(pulse + air);
+        let pulse = self.reflections.ring(pulse, 1.0 / bend, reflect);
+        let air = self.air.tick() * hiss;
+        let sound = self.bore.with_edge(pulse + air, rim);
         let open = 0.6 * sound + 0.4 * self.bell.tick(sound);
         // The last small gap lets a short burst through. Its higher
         // harmonics stand out most when the player pushes harder.
         let closed = self.stopped.tick(pulse * (1.0 + force * pulse) + air);
-        let gain = bore.level * (1.0 - 0.31 * middle * (1.0 - loud));
         let target = (pressure * 2.4).min(1.0) * self.breath.support(0.12);
         self.level = flushed(self.level + self.rise * bore.rise * (target - self.level));
-        let level = gain * self.level * (0.72 + 0.79 * force) * (1.0 + (0.049 + 0.161 * low + 0.064 * middle) * drift);
-        level * ((1.0 - 0.83 * hand) * open + 0.155 * stop * hand * closed)
+        gain * self.level * ((1.0 - 0.83 * hand) * open + (0.026 - 0.022 * force + 0.151 * stop * hand) * closed)
     }
 
     fn bytes(&self) -> usize {
-        size_of::<Self>()
+        size_of::<Self>() + self.reflections.bytes()
     }
 }
