@@ -108,19 +108,23 @@ Pressure in the mouthpiece is the sum of the outgoing and returning waves. Flow 
 | Instrument | Centre, Hz | Quick change of centre, Hz | Quick change of a harmonic, dB | After removing slope, dB |
 |---|---:|---:|---:|---:|
 | B flat clarinet | 553 / 469 / 554 | 4.86 / 1.11 / 5.03 | 0.22 / 0.08 / 0.20 | 0.14 / 0.11 / 0.09 |
-| Bass clarinet | 517 / 510 / 543 | 8.76 / 3.02 / 15.35 | 0.48 / 0.26 / 0.44 | 0.43 / 0.26 / 0.46 |
+| Bass clarinet | 517 / 510 / 556 | 8.76 / 3.02 / 9.99 | 0.48 / 0.26 / 0.41 | 0.43 / 0.26 / 0.47 |
 
-The bass moves too far on some notes, particularly D flat 2. Check 18 more bass notes and 55 more on the B flat clarinet from the same scales. The quick movement of the centre on the extra bass notes is 7.35 / 1.75 / 9.11 Hz. On the B flat it is 3.70 / 3.28 / 4.59 Hz. Listen through the long change too. Divide each hold into eighths. Subtract the median centre in the second eighth from the median in the last. On ten more loud B flat clarinet notes the median change is +33 Hz in the recordings and +35 Hz here. On the 18 bass notes it is −23 and −32 Hz. One player opens the sound while the other lets the edge soften.
+On the bass, the centre moves by 6.8 / 2.8 / 7.9 Hz on D flat 2 and by 30 / 4 / 25 Hz on E2. Keep the difference between notes. Check 18 more bass notes and 55 more on the B flat clarinet from the same scales. The quick movement of the centre on the extra bass notes is 7.35 / 1.75 / 5.89 Hz. On the B flat it is 3.70 / 3.28 / 4.59 Hz. Listen through the long change too. Divide each hold into eighths. Subtract the median centre in the second eighth from the median in the last. On ten more loud B flat clarinet notes the median change is +33 Hz in the recordings and +35 Hz here. On the 18 bass notes it is −22 and −27 Hz. One player opens the sound while the other lets the edge soften.
 
-The low bass takes longer to fill. Using the same attack readings as on the brass, the high part of the opening puff comes down from 15 dB above the hold to 4 dB. The recordings give 5 dB. The level reaches 6 dB below peak in 202 / 142 / 162 ms. There is still too much hiss in the top octave. In windows of 107 ms or 13 periods, whichever is longer, use a four-term Blackman-Harris window. Leave out four bins at the window's resolution each side of the tracked harmonics. Scale up the remaining power to cover the band. Between 6 and 12 kHz this gives −46 / −38 / −37 dB relative to the whole on the four bass notes.
+The low bass takes longer to fill. Using the same attack readings as on the brass, the high part of the opening puff comes down from 15 dB above the hold to 4 dB. The recordings give 5 dB. The level reaches 6 dB below peak in 202 / 142 / 164 ms.
+
+Each opening releases a puff. Part of it follows the reed. Part of it is noise. Both excite a resonance near 5.5 kHz. To measure just the hiss, look between the harmonics. In windows of 107 ms or 13 periods, whichever is longer, use a four-term Blackman-Harris window. Leave out four bins at the window's resolution each side of the tracked harmonics. Scale up the remaining power to cover the band. Between 6 and 12 kHz this gives −46 / −38 / −46 dB relative to the whole on the four bass notes.
+
+Listen again high on the bass. The two halves of a cycle move different amounts of air. Let the third harmonic excite the sixth. On A4 the sixth, seventh and eighth are 15, 33 and 33 dB below the whole at Iowa. They were 20, 23 and 23 dB down here. Now they are 17, 28 and 29 dB down. Test all 34 keys at 13 strengths from 0.25 to 1. The spread in level across the keys is 4.4 dB at 0.25 and 1.4 dB at 1. Every key gets louder at every step.
 
 ### Check the spaces between harmonics
 
 A reed under high pressure can alternate between two cycles. A pitch reading can miss this. Listen for a rough undertone on a strong note. The revised model takes a little pressure off a wide opening under heavy blowing. The noise of the air still runs at the full sample rate. The model interpolates the output of the tube at 22.05 or 24 kHz.
 
-Play every semitone at nine velocities from 0.25 to 1 with the noise down. On the hold, sum power within 0.105 times the fundamental frequency of each half-integer multiple below the twelfth harmonic. At 48 kHz use Hann windows of 8,192 samples, twice as long below C3, at 50 ms steps from 350 ms. Take the 95th percentile of this fraction of the whole across windows. The worst reading falls from −31 to −44 dB on the B flat and from −25 to −45 dB on the bass.
+Play every semitone at nine velocities from 0.25 to 1 with the noise down. On the hold, sum power within 0.105 times the fundamental frequency of each half-integer multiple below the twelfth harmonic. At 48 kHz use Hann windows of 8,192 samples, twice as long below C3, at 50 ms steps from 350 ms. Take the 95th percentile of this fraction of the whole across windows. The worst reading falls from −31 to −44 dB on the B flat and from −25 to −49 dB on the bass.
 
-The three-rate check covered 210 notes on the B flat and 204 on the bass. The largest errors were 3.34 and 2.64 cents. The largest band changes were 0.41 and 0.99 dB. The same 36 seeds as on the trumpet gave another 1,836 notes, all within 4.01 cents, 0.40 peak and 85 ms from C4 up.
+The three-rate check covered 210 notes on the B flat and 204 on the bass. The largest errors were 3.34 and 2.71 cents. The largest band changes were 0.41 and 1.32 dB. The same 36 seeds as on the trumpet gave another 1,836 notes, all within 4.01 cents, 0.401 peak and 85 ms from C4 up.
 
 ## Saxophones
 

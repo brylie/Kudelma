@@ -118,8 +118,9 @@ struct Reed<const BASS: bool> {
     output: Radiation,
     load: f32,
     vent: f32,
+    burst: f32,
     reach: f32,
-    short: f32,
+
     upper_bell: f32,
     pulse: Band,
     level: f32,
@@ -146,7 +147,7 @@ impl<const BASS: bool> Reed<BASS> {
             fill: 0.0,
             bell: Steady::new(0.00152, inner),
             breath: if BASS {
-                Breath::with_release(rate, 0.165).with_motion(2.25, 0.8)
+                Breath::with_release(rate, 0.165).with_motion(2.25, 0.63)
             } else {
                 Breath::with_release(rate, 0.15)
             },
@@ -162,12 +163,13 @@ impl<const BASS: bool> Reed<BASS> {
             output,
             load: 0.0,
             vent: 0.0,
+            burst: 0.0,
             reach: 0.0,
-            short: 0.0,
+
             upper_bell: 0.0,
-            pulse: Band::new(inner, 4120.0, 1.05),
+            pulse: Band::new(inner, 5560.0, 4.52),
             wind: if BASS {
-                Band::new(inner, 1950.0, 1.35)
+                Band::new(inner, 2050.0, 1.43)
             } else {
                 Band::new(inner, 3160.0, 1.39)
             },
@@ -179,29 +181,14 @@ impl<const BASS: bool> Reed<BASS> {
         }
     }
 
-    /// Radiate the tone and return the gain of the air at the gap.
-    /// The pitch still drives the separate clock inside the tube.
+    /// One reading of the pressure wave. Only the outgoing
+    /// pressure goes round again. The taps colour what leaves.
     #[inline(always)]
-    fn radiate(&mut self, play: &Play<'_>, gap: f32, noise: f32, brightness: f32, drift: f32, wind: f32) -> (f32, f32) {
-        let [
-            width,
-            dull,
-            tint,
-            air,
-            bite,
-            drive,
-            level,
-            direct,
-            back,
-            pair,
-            fill,
-            speaking,
-        ] = self.adjust(play, gap, noise, share(brightness), drift);
-        let turbulence = air * wind;
+    fn return_wave(&mut self, noise: f32, [width, dull, direct, back, pair]: [f32; 5]) -> f32 {
         let pressure = self.breath.pressure;
         let hz = self.breath.hz;
         let sounding = hz * self.bend;
-        let signal = self.tube.sing(sounding, |wave| {
+        self.tube.sing(sounding, |wave| {
             // A cylinder closed at one end returns an inverted wave after
             // half a period. Mix in a wider reflection to take off the edge.
             let age = PERIOD / 2;
@@ -232,12 +219,34 @@ impl<const BASS: bool> Reed<BASS> {
                 // The shorter path brings the third harmonic
                 // back near the top of the range.
                 radiation += pair * (far - open * 0.5 * (far + pair_at(age, 11))) + 0.102 * open * near
-                    - 0.343 * self.upper_bell * pair_at(PERIOD, 8);
+                    - 0.375 * self.upper_bell * pair_at(PERIOD, 8);
             } else {
                 radiation += pair * pair_at(PERIOD, 8);
             }
             (pressure - arriving, radiation)
-        });
+        })
+    }
+
+    /// Radiate the tone and return the gain of the air at the gap.
+    /// The pitch still drives the separate clock inside the tube.
+    #[inline(always)]
+    fn radiate(&mut self, play: &Play<'_>, gap: f32, noise: f32, brightness: f32, drift: f32, wind: f32) -> (f32, f32) {
+        let [
+            width,
+            dull,
+            tint,
+            air,
+            bite,
+            drive,
+            level,
+            direct,
+            back,
+            pair,
+            fill,
+            speaking,
+        ] = self.adjust(play.velocity, gap, noise, share(brightness), drift);
+        let turbulence = air * wind;
+        let signal = self.return_wave(noise, [width, dull, direct, back, pair]);
         // The bell favours higher frequencies up to a cut. Roll the gain
         // back with pitch so the upper register stays at a playing level.
         let body = self.steady.tick(signal) * speaking;
@@ -248,28 +257,37 @@ impl<const BASS: bool> Reed<BASS> {
         let bright = self.high.tick(body);
         let blend = body + tint * bright;
         self.low = flushed(self.low + self.loss * (blend - self.low));
-        let edge = match Self::SIZE {
+        let (edge, jet) = match Self::SIZE {
             Size::Standard => {
                 // The two halves of the motion push different amounts
                 // of air. The square supplies even harmonics.
                 let reed = (bright * drive).clamp(-1.0, 1.0);
-                bite * reed * reed
+                (bite * reed * reed, 0.0)
             }
             Size::Bass => {
                 // Short pulses at the reed excite a second path in
                 // the bell. Round their ends to keep the slope smooth.
                 let reed = (signal * drive).clamp(-1.0, 1.0) * fill;
-                let edge = -reed * (1.5 - 0.5 * reed * reed) * bite;
-                // At the bottom the bell colours those pulses
-                // more strongly. Above the break let a share
-                // of their sharp edge reach the listener.
-                let low = self.pulse.below(edge);
-                low + 0.72 * self.short * (edge - low)
+                let curved = reed * (1.5 - 0.5 * reed * reed);
+                let pulse = -curved * bite;
+                // Each opening releases a puff with a pitched part
+                // and a little noise. Both excite the high resonance.
+                let jet = self
+                    .pulse
+                    .tick(pulse * self.burst + 0.038 * turbulence * self.output.scale);
+                // As the third harmonic comes forward it drives
+                // the sixth. A clipped pulse here made the seventh
+                // and eighth louder than the sixth.
+                let lower = (body * drive * 0.41).clamp(-1.0, 1.0) * fill;
+                (
+                    pulse * (1.0 - 0.77 * self.upper_bell) + lower * lower * 1.07 * bite * self.upper_bell,
+                    jet,
+                )
             }
         };
         // A slow bore clock misses the hiss escaping at the reed.
         // Let it travel straight from the gap to the listener.
-        let next = (self.low + self.wind.tick(turbulence * self.output.scale + edge)) * level;
+        let next = (self.low + jet + self.wind.tick(turbulence * self.output.scale + edge)) * level;
         (next, self.vent * air * level)
     }
 }

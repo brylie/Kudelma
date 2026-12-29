@@ -26,7 +26,7 @@ fn partials(id: &str, hz: f32, velocity: f32) -> Vec<f64> {
     let mut scene = Scene::of_one_note(find(id).unwrap(), hz, 1.0, 1.0);
     scene.notes[0].velocity = velocity;
     let sound = Player::of_scene(scene, 48_000.0).play(1.0);
-    tone::harmonics(&sound[24_000..], 48_000.0, f64::from(hz), 5)
+    tone::harmonics(&sound[24_000..], 48_000.0, f64::from(hz), 8)
 }
 
 /// The stopped cylinder favours odd harmonics. Playing more strongly
@@ -121,4 +121,37 @@ fn the_top_of_the_bass_has_its_own_colour() {
     };
     assert!(balance(261.63) < -10.0);
     assert!(balance(440.0) > 0.0);
+}
+
+/// The third drives the sixth here. The previous clipped pulse
+/// put most of that energy into the seventh and eighth instead.
+#[test]
+fn a_strong_high_a_on_the_bass_keeps_its_sixth_harmonic() {
+    let peaks = partials(BASS.id, 440.0, 0.9);
+    assert!(peaks[5] > peaks[6].max(peaks[7]) + 6.0, "{peaks:?}");
+}
+
+/// The same strong resonance used to bring out a loud A4
+/// and swallow a quiet one. Try both sides of that key too.
+#[test]
+fn the_highest_bass_keys_respond_evenly_to_velocity() {
+    let mut previous = [f64::NEG_INFINITY; 3];
+    for velocity in [0.25, 0.46, 0.68, 1.0] {
+        let levels = [415.3, 440.0, 466.16].map(|hz| {
+            let mut scene = Scene::of_one_note(find(BASS.id).unwrap(), hz, 1.5, 1.5);
+            scene.notes[0].velocity = velocity;
+            let sound = Player::of_scene(scene, 48_000.0).play(1.5);
+            tone::loudest(&sound, 48_000.0)
+        });
+        let (low, high) = levels
+            .into_iter()
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), db| {
+                (lo.min(db), hi.max(db))
+            });
+        assert!(high - low < 3.0, "velocity {velocity} gave {levels:?}");
+        for (now, before) in levels.into_iter().zip(previous) {
+            assert!(now > before, "velocity {velocity} gave {now} dB after {before} dB");
+        }
+        previous = levels;
+    }
 }
