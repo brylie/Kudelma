@@ -310,7 +310,9 @@ fn undo_and_run_still_work() {
     };
     let before = running(&ui);
     let widget = ui.app().session.scene.module(1).unwrap().panel.widgets.len();
-    let run = (0..widget).find(|&widget| ui.app().is_run(1, widget)).expect("Run");
+    let run = (0..widget)
+        .find(|&widget| ui.app().is_run_switch(1, widget))
+        .expect("Run");
     ui.send(Message::Canvas(CanvasEvent::SetControl {
         module: 1,
         widget: run,

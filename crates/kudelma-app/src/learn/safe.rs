@@ -50,7 +50,7 @@ impl App {
         match *event {
             // The edit after it says why.
             CanvasEvent::GridPress { .. } | CanvasEvent::CurvePress { .. } => return true,
-            CanvasEvent::SetControl { module, widget, .. } if self.is_run(module, widget) => return false,
+            CanvasEvent::SetControl { module, widget, .. } if self.is_run_switch(module, widget) => return false,
             _ if !changes_a_value(event) => return false,
             _ => {}
         }
@@ -59,7 +59,7 @@ impl App {
     }
 
     /// True for the Transport's Run switch, on its tile or on a panel.
-    fn is_run(&self, tile: u32, widget: usize) -> bool {
+    fn is_run_switch(&self, tile: u32, widget: usize) -> bool {
         let target = self.control_target(tile, WidgetIndex(widget), ControlPart::Main);
         let target = target.map(|target| (target.module, target.index));
         target.is_some() && target == crate::transport_run(&self.session.controller)
