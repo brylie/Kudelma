@@ -94,7 +94,7 @@ impl Bore {
                 // proportional to the fraction of a cycle it spans.
                 missing: -0.46 * pedal * key,
                 surge: 0.17 + 0.12 * (1.0 - high) - 0.14 * low,
-                motion: 0.284 - 0.099 * low,
+                motion: 0.201 - 0.071 * low,
                 // Leave headroom for the returning wave on the pedal.
                 gain: (150.0 / key).sqrt() * (1.0 - 0.12 * pedal),
             };
@@ -175,6 +175,55 @@ impl Tuba {
             rise: per_sample(0.050, rate),
         }
     }
+
+    /// Let the rim of the pulse move while the pitch stays steady.
+    /// The low notes need more time to fill.
+    #[inline]
+    fn blow(&mut self, velocity: f32, positions: [f32; 3], drift: f32) -> [f32; 9] {
+        let age = self.breath.age();
+        let pressure = self.breath.pressure;
+        let key = self.valves.key;
+        let shaded = self.valves.shaded;
+        self.mouth.tick(|focus, tension, opening, grain| {
+            let contact = self.stops.contact(positions);
+            let start = settling(age, 0.065, 0.218);
+            let lock = (1.0 - age / 0.29).max(0.0);
+            let spent = 1.0 - self.breath.support(1.0);
+            let lean = 0.158 * focus - 0.238 * spent * spent;
+            let change = lean + 0.063 * opening + 0.030 * grain + 0.012 * tension;
+            let bore = self.shape.at(key);
+            let released = self.breath.held_pressure - pressure;
+            let shape = pressure + 0.92 * released;
+            let loud = ((shape + 0.24 * velocity - 0.54) * 3.30).clamp(0.0, 1.0);
+            let cube = loud * loud * loud;
+            let edge = cube * cube;
+            let width = 310.0 + (bore.slope + 39.0) * loud + (bore.width - 80.0) * edge;
+
+            // A forceful attack starts with a wider opening.
+            // Keep the weak fundamental on a pedal note.
+            let fill = settling(age, 0.015, 0.138);
+            let first = if bore.missing == 0.0 { 0.0 } else { bore.missing / width };
+            let volume = 0.459 + 0.104 * loud + bore.surge * edge;
+            let gain = volume * bore.gain * (1.0 + bore.motion * drift) * (1.0 - 0.78 * released);
+            let attack = (1.0 - (0.42 - 0.228 * loud - 0.32 * ((key - 160.0) / 100.0).clamp(0.0, 1.0)) * start)
+                * (1.0 + 0.063 * opening + 0.039 * grain + 0.014 * tension + (0.50 + 0.21 * loud) * lean);
+            [
+                1.0 + centred(0.0024 * drift + 0.00114 * tension + 0.00093 * opening) - 0.025 * lock * lock,
+                width * (1.0 + change - 0.07 * start - 0.31 * edge * fill) * (1.0 - 0.37 * shaded),
+                gain * attack * (1.0 - (0.168 + 0.167 * edge) * fill),
+                0.126 - 0.046 * edge + 0.044 * opening + 0.03 * grain + 0.056 * focus + 0.029 * drift,
+                (0.092 - 0.042 * loud + 0.03 * shaded + 0.15 * contact) * pressure,
+                bore.rim * (0.18 * cube + 0.63 * edge) + 0.102 + 0.073 * grain + 0.156 * focus - 0.113 * drift
+                    + 0.246 * (0.42 - spent)
+                    - 0.12 * fill * edge,
+                first,
+                self.rise * bore.rise,
+                // A wider gap lets the effective reflection point
+                // move farther. The long tube magnifies the change.
+                1.0 + (1.0 - 0.56 * edge) * (0.0102 * focus - 0.006 * opening + 0.0040 * drift + 0.0027 * tension),
+            ]
+        })
+    }
 }
 
 impl Instrument for Tuba {
@@ -197,49 +246,13 @@ impl Instrument for Tuba {
             .set(&mut self.lips, self.breath.hz, lip, [first, fourth, fifth], play.strike);
         let key = self.valves.key;
         let shaded = self.valves.shaded;
-        let age = self.breath.age();
-        // The low notes need time to fill. The lip can move the rim
-        // of the pulse while its centre holds steady.
         let [pitch, width, gain, reflect, hiss, rim, first, speed, reach] =
-            self.mouth.tick(|focus, tension, opening, grain| {
-                let contact = self.stops.contact([first, fourth, fifth]);
-                let start = settling(age, 0.065, 0.218);
-                let lock = (1.0 - age / 0.29).max(0.0);
-                let spent = 1.0 - self.breath.support(1.0);
-                let lean = 0.143 * focus - 0.204 * spent * spent;
-                let change = lean + 0.063 * opening + 0.030 * grain + 0.012 * tension;
-                let bore = self.shape.at(key);
-                let released = self.breath.held_pressure - pressure;
-                let shape = pressure + 0.92 * released;
-                let loud = ((shape + 0.24 * play.velocity - 0.54) * 3.30).clamp(0.0, 1.0);
-                let cube = loud * loud * loud;
-                let edge = cube * cube;
-                let width = 310.0 + (bore.slope + 39.0) * loud + (bore.width - 80.0) * edge;
-                let first = if bore.missing == 0.0 { 0.0 } else { bore.missing / width };
-                let volume = 0.459 + 0.104 * loud + bore.surge * edge;
-                let gain = volume * bore.gain * (1.0 + bore.motion * drift) * (1.0 - 0.78 * released);
-                let attack = (1.0 - (0.42 - 0.228 * loud - 0.32 * ((key - 160.0) / 100.0).clamp(0.0, 1.0)) * start)
-                    * (1.0 + 0.063 * opening + 0.039 * grain + 0.014 * tension + (0.46 + 0.28 * loud) * lean);
-                [
-                    1.0 + centred(0.0024 * drift + 0.00114 * tension + 0.00093 * opening) - 0.025 * lock * lock,
-                    width * (1.0 + change - 0.07 * start) * (1.0 - 0.37 * shaded),
-                    gain * attack,
-                    0.126 - 0.046 * edge + 0.044 * opening + 0.03 * grain + 0.056 * focus + 0.029 * drift,
-                    (0.092 - 0.042 * loud + 0.03 * shaded + 0.15 * contact) * pressure,
-                    bore.rim * (0.18 * cube + 0.63 * edge) + 0.102 + 0.073 * grain + 0.12 * focus - 0.083 * drift
-                        + 0.192 * (0.50 - spent),
-                    first,
-                    self.rise * bore.rise,
-                    // A wider gap lets the effective reflection point
-                    // move farther. The long tube magnifies the change.
-                    1.0 + (1.0 - 0.56 * edge) * (0.0091 * focus - 0.006 * opening + 0.0027 * tension),
-                ]
-            });
+            self.blow(play.velocity, [first, fourth, fifth], drift);
         let pulse = self.lips.buzz(key * pitch, pressure, width, first);
         let pulse = self.reflections.ring(pulse, self.valves.extension * reach, reflect);
         let mode = self.bore.tick((1.0 - 0.73 * shaded) * pulse + self.air.tick() * hiss);
         let bright = self.bell.with_edge(mode, rim) / 0.36;
-        let target = (pressure * 2.4).min(1.0) * self.breath.support(0.47);
+        let target = (pressure * 2.4).min(1.0) * self.breath.support(0.392);
         self.level = flushed(self.level + speed * (target - self.level));
         bright * gain * self.level
     }

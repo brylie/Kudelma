@@ -78,10 +78,72 @@ impl Bore {
                 level: (218.0 / hz).sqrt(),
                 speed: 1.0 + 0.72 * high,
                 air: 0.023 + 0.010 * high,
-                motion: 0.193 + 0.040 * high,
+                motion: 0.164 + 0.028 * high,
             };
         }
         *self
+    }
+}
+
+/// What reaches the bell as the slide player releases the tongue.
+/// The width of the pulse and its strength settle at different rates.
+struct Attack {
+    lock: f32,
+    tongue: f32,
+    round: f32,
+    strength: f32,
+    body: f32,
+    spread: f32,
+    upper: f32,
+    speed: f32,
+}
+
+impl Bore {
+    /// Each register takes a different time to fill. The first
+    /// bend and the air around it leave together.
+    #[inline]
+    fn attack(self, age: f32, velocity: f32, loud: f32, edge: f32, medium: f32) -> Attack {
+        let key = self.hz;
+        let start = settling(age, 0.035, 0.267);
+        let lock = (1.0 - age / 0.16).max(0.0);
+        let high = ((key - 135.0) / 110.0).clamp(0.0, 1.0);
+        let soft = high * (1.0 - velocity);
+        // At the top the tube fills quickly. Let more through
+        // straight away, even on a light tongue.
+        let top = ((key - 370.0) / 140.0).clamp(0.0, 1.0);
+        let attack = 1.0 - (0.82 - 0.45 * high - 0.282 * soft + (0.127 * high - 0.063) * edge - 0.17 * top) * start
+            + 0.054 * lock;
+        let attack = attack * (1.0 - (0.42 + 0.37 * loud) * high * settling(age, 0.031, 0.081));
+        let tongue = settling(age, 0.032, 0.145);
+        let upper = ((key - 212.0) / 47.0).clamp(0.0, 1.0);
+        let gentle = (1.0 - edge) * (1.0 - 0.40 * high);
+        let centre = high * (1.0 - upper);
+
+        // The tongue releases first. The upper partials keep
+        // growing as the long air column fills.
+        let fill = 0.35 * tongue + 0.65 * settling(age, 0.148, 0.423);
+        let spread = 1.0
+            - (0.225 + 0.41 * gentle + 0.26 * centre - 0.23 * upper * (1.0 - loud))
+                * fill
+                * (1.0 - (0.5 - 0.4 * high) * edge);
+
+        // A soft high note needs a prompt start. Lower down,
+        // a strong note takes longer to build its full weight.
+        let body = 1.0 - (0.2 + 0.13 * medium * centre) * settling(age, 0.17, 0.362)
+            + ((0.21 + 0.39 * edge) * (1.0 - high) - 0.11 * high - 0.24 * centre + 0.25 * upper * (1.0 - loud)) * start;
+        let lift = 0.20 * upper * (1.0 - 0.8 * edge) + edge * (0.10 * (1.0 - high) - 0.36 * centre);
+        let body = body * (1.0 + lift * settling(age, 0.082, 0.18) * (1.0 - settling(age, 0.024, 0.061)));
+
+        Attack {
+            lock,
+            tongue,
+            round: 1.0 - (0.19 + 0.19 * velocity - 0.18 * soft - 0.085 * top) * start - 0.332 * edge * tongue,
+            strength: attack,
+            body,
+            spread,
+            upper,
+            speed: 1.0 + 0.21 * high + 0.085 * soft + 0.17 * top,
+        }
     }
 }
 
@@ -124,6 +186,66 @@ impl Trombone {
             cut: per_sample(0.000059, rate),
         }
     }
+
+    /// The last part of the breath takes the edge off the pulse.
+    /// A lighter tongue and a harder attack both change as the air runs low.
+    #[inline]
+    fn blow(&mut self, velocity: f32, trigger: f32, covered: f32, drift: f32) -> [f32; 8] {
+        let age = self.breath.age();
+        let pressure = self.breath.pressure;
+        let normal = self.breath.hz;
+        self.mouth.tick(|focus, tension, opening, grain| {
+            let contact = self.stops.contact([trigger]);
+
+            let spent = 1.0 - self.breath.support(1.0);
+            let intensity = ((velocity - 0.66) * 2.5).clamp(-1.0, 1.0);
+            let lean = 0.103 * focus - (0.249 + 0.106 * intensity * intensity) * spent * spent;
+            let change = lean + 0.044 * opening + 0.021 * grain + 0.010 * tension;
+            // Keep the aperture through release. Closing quickly
+            // brings up the lowest harmonic as the others fall.
+            let released = self.breath.held_pressure - pressure;
+            let shape = pressure + 0.86 * released;
+            let loud = ((shape + 0.24 * velocity - 0.54) * 3.30).clamp(0.0, 1.0);
+            let key = normal.clamp(80.0, 525.0);
+            let bore = self.bore.at(key);
+            let middle = bore.middle;
+            let edge = loud * loud * loud;
+            let width = 456.0 + 0.32 * key + (424.0 + 277.0 * middle) * loud + (786.0 + 2080.0 * middle) * edge;
+            let gain = bore.level * (0.525 + 0.16 * edge + 0.24 * middle * edge) * (1.0 + bore.motion * drift);
+            let gain = gain
+                * (1.0 - 0.91 * released)
+                * (1.0 + 0.074 * opening + 0.038 * grain + 0.016 * tension + (0.41 + 0.45 * loud) * lean);
+            let medium = 4.0 * loud * (1.0 - loud);
+            let entrance = bore.attack(age, velocity, loud, edge, medium);
+            let width = width
+                * entrance.spread
+                * (1.0 + medium * (0.073 * entrance.upper - 0.115 * middle) - 0.062 * entrance.upper * edge);
+            [
+                1.0 + centred(
+                    0.0027 * drift
+                        + 0.00108 * tension
+                        + 0.00112 * opening
+                        + 0.0024 * intensity * intensity * (spent - 0.28),
+                ) + 0.007 * entrance.lock * entrance.lock,
+                width * (1.0 + change * (0.88 + 0.35 * edge)) * entrance.round * (1.0 - 0.36 * covered),
+                gain * entrance.strength * entrance.body,
+                0.094 + 0.042 * opening + 0.041 * grain + 0.062 * focus,
+                (1.27 * bore.air
+                    + (0.003 - 0.011 * middle) * loud
+                    + 0.064 * entrance.lock * (1.0 - loud)
+                    + 0.080 * edge * settling(age, 0.050, 0.14)
+                    + 0.066 * covered
+                    + 0.09 * contact)
+                    * pressure,
+                (0.50 + 0.38 * middle)
+                    * (0.32 * loud + 0.78 * edge + 0.162 * medium)
+                    * (1.0 + 0.62 * lean)
+                    * (1.0 - 0.832 * edge * entrance.tongue),
+                self.rise * bore.speed * entrance.speed,
+                (pressure * 2.4).min(1.0) * (1.0 - 0.306 * spent * spent),
+            ]
+        })
+    }
 }
 
 impl Instrument for Trombone {
@@ -146,65 +268,8 @@ impl Instrument for Trombone {
         let pressure = self.breath.pressure;
         let normal = self.breath.hz;
         let jump = self.lips.slur(share(lip), (normal / 58.27).max(2.0), play.strike);
-        let age = self.breath.age();
-        // The last part of the breath takes the edge off the pulse.
-        // Higher notes need less time to fill.
         let [pitch, width, gain, reflect, hiss, bite, speed, target] =
-            self.mouth.tick(|focus, tension, opening, grain| {
-                let contact = self.stops.contact([trigger]);
-                let start = settling(age, 0.035, 0.267);
-                let lock = (1.0 - age / 0.16).max(0.0);
-                let spent = 1.0 - self.breath.support(1.0);
-                let lean = 0.103 * focus - 0.238 * spent * spent;
-                let change = lean + 0.054 * opening + 0.029 * grain + 0.010 * tension;
-                // Keep the aperture through release. Closing quickly
-                // brings up the lowest harmonic as the others fall.
-                let released = self.breath.held_pressure - pressure;
-                let shape = pressure + 0.86 * released;
-                let loud = ((shape + 0.24 * play.velocity - 0.54) * 3.30).clamp(0.0, 1.0);
-                let key = normal.clamp(80.0, 525.0);
-                let bore = self.bore.at(key);
-                let middle = bore.middle;
-                let edge = loud * loud * loud;
-                let width = 456.0 + 0.32 * key + (424.0 + 277.0 * middle) * loud + (786.0 + 2080.0 * middle) * edge;
-                let gain = bore.level * (0.525 + 0.16 * edge + 0.24 * middle * edge) * (1.0 + bore.motion * drift);
-                let gain = gain
-                    * (1.0 - 0.91 * released)
-                    * (1.0 + 0.082 * opening + 0.043 * grain + 0.016 * tension + (0.41 + 0.45 * loud) * lean);
-                let high = ((normal - 135.0) / 110.0).clamp(0.0, 1.0);
-                let soft = high * (1.0 - play.velocity);
-                // At the top the tube fills quickly. Let more through
-                // straight away, even on a light tongue.
-                let top = ((normal - 370.0) / 140.0).clamp(0.0, 1.0);
-                let attack = 1.0
-                    - (0.82 - 0.45 * high - 0.282 * soft + (0.127 * high - 0.063) * edge - 0.17 * top) * start
-                    + 0.054 * lock;
-                let attack = attack * (1.0 - (0.42 + 0.37 * loud) * high * settling(age, 0.031, 0.081));
-                let tongue = settling(age, 0.032, 0.145);
-                [
-                    1.0 + centred(0.00265 * drift + 0.00093 * tension + 0.00105 * opening) + 0.007 * lock * lock,
-                    width
-                        * (1.0 + change * (0.88 + 0.35 * edge))
-                        * (1.0
-                            - (0.19 + 0.19 * play.velocity - 0.18 * soft - 0.085 * top) * start
-                            - 0.342 * edge * tongue)
-                        * (1.0 - 0.36 * covered),
-                    gain * attack,
-                    0.094 + 0.042 * opening + 0.041 * grain + 0.062 * focus,
-                    (1.27 * bore.air
-                        + (0.003 - 0.011 * middle) * loud
-                        + 0.064 * lock * (1.0 - loud)
-                        + 0.066 * covered
-                        + 0.09 * contact)
-                        * pressure,
-                    (0.50 + 0.38 * middle)
-                        * (0.32 * loud + 0.78 * edge)
-                        * (1.0 + 0.62 * lean)
-                        * (1.0 - 0.89 * edge * tongue),
-                    self.rise * bore.speed * (1.0 + 0.21 * high + 0.085 * soft + 0.17 * top),
-                    (pressure * 2.4).min(1.0) * (1.0 - 0.385 * spent * spent),
-                ]
-            });
+            self.blow(play.velocity, trigger, covered, drift);
         let extension = length(slide, valve);
         let hz = normal * jump * (pitch - 0.022 * cover * cover) / extension;
         let pulse = self.lips.buzz(hz, pressure, width, 0.0);

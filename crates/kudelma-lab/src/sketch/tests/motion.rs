@@ -16,10 +16,10 @@ struct Movement {
     weakest: f64,
 }
 
-/// Sum power around each harmonic. A small pitch change moves its
+/// Find each harmonic's share of the total power. A small pitch change moves its
 /// peak from one bin to another. Following a single bin would count
 /// this as a change in strength, especially at high frequencies.
-fn movement(samples: &[f32], hz: f64, harmonics: [u32; 3]) -> Movement {
+fn fractions<const N: usize>(samples: &[f32], hz: f64, harmonics: [u32; N]) -> impl Iterator<Item = [f64; N]> + '_ {
     let rate = f64::from(RATE);
     let mut spectrum = Spectrum::new((rate * (8.0 / hz).max(0.04)).ceil() as usize);
     let size = spectrum.samples();
@@ -29,14 +29,7 @@ fn movement(samples: &[f32], hz: f64, harmonics: [u32; 3]) -> Movement {
         let bin = |part: f64| (part * hz * size as f64 / rate).ceil() as usize;
         bin(centre - 0.34)..bin(centre + 0.34)
     });
-    let [bottom, middle, top] = harmonics.map(f64::from);
-    // Interpolate on log frequency. A simple change of slope in
-    // dB per octave cannot change the middle reading either.
-    let fraction = (middle / bottom).ln() / (top / bottom).ln();
-    let mut balance = Vec::new();
-    let mut detail = Vec::new();
-    let mut shares = [0.0; 3];
-    for frame in samples.windows(size).step_by(960) {
+    samples.windows(size).step_by(960).map(move |frame| {
         spectrum.read(frame, &mut levels);
         let power = |levels: &[f32]| {
             levels
@@ -45,9 +38,22 @@ fn movement(samples: &[f32], hz: f64, harmonics: [u32; 3]) -> Movement {
                 .sum::<f64>()
         };
         let total = power(&levels);
-        let bands = ranges.each_ref().map(|bins| power(&levels[bins.clone()]));
+        ranges.each_ref().map(|bins| power(&levels[bins.clone()]) / total)
+    })
+}
+
+/// Follow the balance and the middle harmonic every 20 ms.
+fn movement(samples: &[f32], hz: f64, harmonics: [u32; 3]) -> Movement {
+    let [bottom, middle, top] = harmonics.map(f64::from);
+    // Interpolate on log frequency. A simple change of slope in
+    // dB per octave cannot change the middle reading either.
+    let fraction = (middle / bottom).ln() / (top / bottom).ln();
+    let mut balance = Vec::new();
+    let mut detail = Vec::new();
+    let mut shares = [0.0; 3];
+    for bands in fractions(samples, hz, harmonics) {
         for (sum, p) in shares.iter_mut().zip(bands) {
-            *sum += p / total;
+            *sum += p;
         }
         let [a, b, c] = bands.map(|p| 10.0 * p.log10());
         balance.push(c - a);
@@ -179,4 +185,30 @@ fn the_short_piccolo_still_changes_balance() {
 fn a_fixed_windway_and_a_stopped_pipe_each_keep_their_own_motion() {
     check_player("recorder", 587.33, 1.0, [1, 2, 3], 6.0, 1.3);
     check_player("pan-flute", 491.1, 0.68, [1, 3, 5], 2.4, 1.0);
+}
+
+/// The body arrives before the upper ring. Compare the balance
+/// against the second harmonic, which is already strong in all four
+/// notes. The tuba needs a forceful attack for the edge to grow.
+#[test]
+fn the_brass_do_not_start_with_the_whole_spectrum_at_once() {
+    for (id, hz, velocity, upper, minimum) in [
+        ("trumpet", 261.63, 0.68, 7, 1.5),
+        ("horn", 261.63, 0.68, 4, 3.0),
+        ("trombone", 174.61, 0.68, 4, 5.0),
+        ("tuba", 196.0, 1.0, 8, 1.25),
+    ] {
+        let mut scene = Scene::of_one_note(find(id).unwrap(), hz, 0.7, 0.7);
+        scene.notes[0].velocity = velocity;
+        let sound = Player::of_scene(scene, RATE).play(0.7);
+        let ring = |start: usize| {
+            let [body, edge] = fractions(&sound[start..], f64::from(hz), [2, upper]).next().unwrap();
+            assert!(body > 0.001 && edge > 0.0001, "{id} missing body or edge");
+            10.0 * (edge / body).log10()
+        };
+        // Compare frames starting 20 and 400 ms after the key.
+        let change = ring(19_200) - ring(960);
+        println!("{id} {hz} Hz, harmonic {upper} gains {change:.2} dB on the second");
+        assert!(change > minimum, "{id} at {hz} Hz changed only {change:.2} dB");
+    }
 }

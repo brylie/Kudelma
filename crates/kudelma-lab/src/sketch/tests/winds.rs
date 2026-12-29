@@ -705,3 +705,25 @@ fn the_pan_flute_can_brighten_without_overblowing() {
     let firm = relative_fifth(88);
     assert!(firm > -18.0 && firm > steady + 8.0, "{steady} dB to {firm} dB");
 }
+
+/// A round pulse can miss the main resonance of a straight mute.
+/// A strong attack on the trombone can hold the body back too long.
+/// Each case first showed up with one of these players.
+#[test]
+fn the_brass_speak_in_time_on_a_light_or_heavy_tongue() {
+    let muted = "trumpet\nmute = Straight";
+    for (instrument, hz, velocity, seed) in [
+        (muted, 261.63, 0.25, 3044),
+        (muted, 440.0, 0.25, 2328),
+        (muted, 783.99, 0.25, 1),
+        ("trombone", 261.63, 1.0, 1254),
+    ] {
+        let scene = Scene::parse(&format!(
+            "instrument = {instrument}\nseconds = 1.8\nseed = {seed}\nnote = 0 1.8 {hz} {velocity}"
+        ))
+        .unwrap();
+        let samples = Player::of_scene(scene, RATE).play(1.8);
+        let at = tone::onset_seconds(&samples, f64::from(RATE)).unwrap();
+        assert!(at < 0.1, "{instrument} {hz} Hz, seed {seed} first speaks after {at} s");
+    }
+}
