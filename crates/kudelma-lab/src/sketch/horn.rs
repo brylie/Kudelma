@@ -91,7 +91,7 @@ impl Horn {
     /// The long bore needs time to fill.
     fn new(rate: f32) -> Self {
         Self {
-            breath: Breath::with_release(rate, 0.035),
+            breath: Breath::with_release(rate, 0.035).with_motion(2.0, 0.8),
             shape: Bore::default(),
             lips: Lips::new(rate, 950.0),
             bore: Band::new(rate, 480.0, 1.0),
@@ -138,7 +138,8 @@ impl Instrument for Horn {
         // harmonics stand out most when the player pushes harder.
         let closed = self.stopped.tick(pulse * (1.0 + force * pulse) + air);
         let gain = bore.level * (1.0 - 0.31 * middle * (1.0 - loud));
-        self.level = flushed(self.level + self.rise * bore.rise * ((pressure * 2.4).min(1.0) - self.level));
+        let target = (pressure * 2.4).min(1.0) * self.breath.support(0.12);
+        self.level = flushed(self.level + self.rise * bore.rise * (target - self.level));
         let level = gain * self.level * (0.72 + 0.79 * force) * (1.0 + (0.049 + 0.161 * low + 0.064 * middle) * drift);
         level * ((1.0 - 0.83 * hand) * open + 0.155 * stop * hand * closed)
     }

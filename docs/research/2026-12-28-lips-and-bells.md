@@ -2,6 +2,8 @@
 
 28 December 2026. [Stage C, step C4](../product/instrument-catalogue.md#stage-c-breath) of [physical instruments](../design/physical-instruments.md). A horn, a trumpet, a trombone and a tuba have different ways to change the length of the air column. Each has a player and a bell of its own.
 
+The [held notes study](2026-12-29-held-wind-notes.md) covers the different ways the four players ease off and the new balance of the orchestra.
+
 ## Where the pulse comes from
 
 The earlier brass sketch moved a mass against a spring and returned a pressure wave along a delay line. At 880 Hz it missed the pitch by 12 cents. Some settings reached the lab limit. The problem gets harder as the periods get shorter. We tried following a resonance and calculating how much air passes the lips at each point in its cycle.

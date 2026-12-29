@@ -102,7 +102,7 @@ impl Trombone {
     /// Start with the slide in first position and the valve open.
     fn new(rate: f32) -> Self {
         Self {
-            breath: Breath::with_release(rate, 0.195),
+            breath: Breath::with_release(rate, 0.195).with_motion(2.0, 0.75),
             lips: Lips::new(rate, 1160.0).with_fall(0.06),
             bore: Bore::default(),
             bell: Band::new(rate, 756.0, 0.75),
@@ -156,7 +156,8 @@ impl Instrument for Trombone {
         let bite = (0.50 + 0.36 * middle) * edge;
         let open = open + bite * (open - self.body);
         self.closed = flushed(self.closed + self.roll * (self.body - self.closed));
-        self.level = flushed(self.level + self.rise * bore.speed * ((pressure * 2.4).min(1.0) - self.level));
+        let target = (pressure * 2.4).min(1.0) * self.breath.support(0.4);
+        self.level = flushed(self.level + self.rise * bore.speed * (target - self.level));
         let gain = bore.level * (0.54 + 0.16 * edge + 0.24 * middle * edge) * (1.0 + bore.motion * drift);
         gain * self.level * (1.0 - 0.91 * released) * ((1.0 - 0.95 * cover) * open + 0.58 * cover * self.closed)
     }

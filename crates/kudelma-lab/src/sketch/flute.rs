@@ -85,7 +85,7 @@ impl Flute {
     /// An empty concert flute.
     fn new(rate: f32) -> Self {
         Self {
-            breath: Breath::with_release(rate, 0.10),
+            breath: Breath::with_release(rate, 0.10).with_motion(3.25, 0.75),
             bore: Tube::new(rate),
             seed: 6_478_334,
             focus: 0.0,

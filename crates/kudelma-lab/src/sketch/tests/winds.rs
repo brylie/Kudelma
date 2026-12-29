@@ -549,3 +549,45 @@ fn the_baritone_can_ease_into_the_same_note() {
     assert!(stroke > 1.5 * soft);
     assert!((held / later - 1.0).abs() < 0.01);
 }
+
+/// The high harmonics in a low G lose ground to the body resonance.
+/// The same breath on an endless supply keeps its colour.
+#[test]
+fn the_baritone_softens_as_the_player_runs_low_on_air() {
+    let change = |supply| {
+        let scene = Scene::parse(&format!(
+            "instrument = baritone-sax\nseconds = 3\nsupply = {supply}\nnote = 0 3 98 0.85"
+        ))
+        .unwrap();
+        let sound = Player::of_scene(scene, RATE).play(3.0);
+        let balance = |start| {
+            let bands = tone::bands(&sound[start..start + 20_000], f64::from(RATE));
+            let at = |hz| bands[tone::BANDS.iter().position(|&b| b == hz).unwrap()];
+            at(4000.0) - at(250.0)
+        };
+        balance(106_000) - balance(18_000)
+    };
+    assert!(change("Breathe") < -1.5);
+    assert!(change("Endless").abs() < 1.0);
+}
+
+/// A tuba spends air faster than a trumpet. With the same player
+/// on an endless supply, only the small variations remain.
+#[test]
+fn a_long_note_eases_off_more_on_the_tuba() {
+    let relative_level = |id, hz| {
+        let note = |supply| {
+            let scene = Scene::parse(&format!(
+                "instrument = {id}\nseconds = 2\nsupply = {supply}\nnote = 0 2 {hz} 0.75"
+            ))
+            .unwrap();
+            let samples = Player::of_scene(scene, RATE).play(2.0);
+            rms(&samples[72_000..])
+        };
+        note("Breathe") / note("Endless")
+    };
+    let tuba = relative_level("tuba", 130.81);
+    let trumpet = relative_level("trumpet", 261.63);
+    assert!(tuba > 0.4 && tuba < 0.8 * trumpet);
+    assert!((0.85..1.0).contains(&trumpet));
+}

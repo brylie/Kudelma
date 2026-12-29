@@ -152,7 +152,7 @@ impl Tuba {
     /// Start with the bore at rest. The long tube fills slowly.
     fn new(rate: f32) -> Self {
         Self {
-            breath: Breath::with_release(rate, 0.166),
+            breath: Breath::with_release(rate, 0.166).with_motion(3.25, 0.9),
             lips: Lips::new(rate, 720.0).with_fall(0.10),
             valves: Fingering::default(),
             shape: Bore::default(),
@@ -195,7 +195,8 @@ impl Instrument for Tuba {
         let hiss = next_white(&mut self.seed) * (0.091 - 0.042 * loud + 0.03 * shaded) * self.wind * pressure;
         let mode = self.bore.tick((1.0 - 0.73 * shaded) * pulse + hiss);
         let bright = self.bell.with_edge(mode, bore.rim * (0.25 * cube + 0.75 * edge)) / 0.36;
-        self.level = flushed(self.level + self.rise * bore.rise * ((pressure * 2.4).min(1.0) - self.level));
+        let target = (pressure * 2.4).min(1.0) * self.breath.support(0.47);
+        self.level = flushed(self.level + self.rise * bore.rise * (target - self.level));
         let volume = 0.48 + 0.125 * loud + bore.surge * edge;
         bright * volume * bore.gain * self.level * (1.0 + bore.motion * drift) * (1.0 - 0.78 * released)
     }

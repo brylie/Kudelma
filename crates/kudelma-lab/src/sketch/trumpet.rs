@@ -156,7 +156,7 @@ impl Trumpet {
     /// The open bell brings out the region around 1.3 kHz.
     fn new(rate: f32) -> Self {
         Self {
-            breath: Breath::with_release(rate, 0.012),
+            breath: Breath::with_release(rate, 0.012).with_motion(2.0, 0.8),
             valves: Valves::open(),
             lips: Lips::new(rate, 1620.0).with_fall(0.20),
             bore: Band::new(rate, 1340.0, 1.85),
@@ -213,7 +213,8 @@ impl Instrument for Trumpet {
         if self.cup.change(mute == 2.0, self.ease) {
             sound += self.cup.depth * (self.cup.response(open, false, loud) - open);
         }
-        self.level = flushed(self.level + self.rise * ((pressure * 2.3).min(1.0) - self.level));
+        let target = (pressure * 2.3).min(1.0) * self.breath.support(0.08);
+        self.level = flushed(self.level + self.rise * (target - self.level));
         let gain = self.gain.of(key, |h| (430.0 / h).sqrt()) * (0.85 + 0.36 * loud) * (1.0 + 0.068 * drift);
         sound * gain * self.level
     }

@@ -47,6 +47,20 @@ fn the_held_note_breathes() {
     assert!(tone::cents(pitch.hz, 440.0).abs() < 5.0);
 }
 
+/// A broad quiver can reach the deeper dips in the recorded notes.
+/// Even at full travel the held key keeps sounding through the dips.
+#[test]
+fn a_player_can_let_the_air_fall_away_and_recover() {
+    let ordinary = span(&hold(50, 0));
+    let wide = hold(100, 0);
+    let depth = span(&wide);
+    assert!(depth > 2.0 * ordinary && depth > 6.0, "{depth} dB");
+    let (windows, _) = wide[19_200..].as_chunks::<2400>();
+    for window in windows {
+        assert!(window.iter().any(|x| x.abs() > 0.01));
+    }
+}
+
 /// Residual energy grows in the band above the tone with Wind noise.
 /// Even with the extra air the pitched component still stands out.
 #[test]

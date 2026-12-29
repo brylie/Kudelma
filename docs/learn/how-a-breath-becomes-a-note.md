@@ -30,6 +30,8 @@ In the [instrument lab](../dev/commands.md#the-instrument-lab), choose Clarinet 
 
 Try the [four players](../../crates/kudelma-lab/scenes/clarinet-players.scene). Two start together on one pitch. Each has a slightly different stream of air. Let the same scene play twice. You get the same two players back. Change the seed to hear a different pair. Near the end of the scene four players hold a chord. The louder one runs out of air first.
 
+Hold a low note on the tuba. Listen for two changes in its level. The player eases off after the first push. Within that slow fall, the air still quivers. Try the same key with Air supply set to Endless. The slow fall goes away. The [held notes study](../research/2026-12-29-held-wind-notes.md) shows how to measure the two changes separately.
+
 The [clarinet study](../research/2026-12-28-clarinets.md) gives the sources and compares the model with recordings.
 
 ## What the air can do

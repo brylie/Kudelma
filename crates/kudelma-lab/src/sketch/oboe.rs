@@ -98,7 +98,7 @@ impl Oboe {
     /// Two neighbouring resonances and a lighter one near 3 kHz.
     fn new(rate: f32) -> Self {
         Self {
-            breath: Breath::with_release(rate, 0.085),
+            breath: Breath::with_release(rate, 0.085).with_motion(2.0, 0.6),
             cone: Cone::new(rate),
             colour: Colour::at(0.0),
             body: Band::new(rate, 1325.0, 5.6),

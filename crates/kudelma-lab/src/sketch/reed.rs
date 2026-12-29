@@ -97,7 +97,7 @@ impl Register {
                     gain,
                     // The air heard at the gap depends less on the
                     // length of the bore than the note from the bell.
-                    air: 1.04 / (0.20 + 0.79 * gain + 0.027 * upper),
+                    air: (1.2 - 0.16 * upper) / (0.20 + 0.79 * gain + 0.027 * upper),
                     edge: 9.0,
                     spread: 0.32,
                     returning: 0.65 - 0.10 * middle + 0.59 * top,
@@ -142,7 +142,11 @@ impl<const BASS: bool> Reed<BASS> {
             rise: per_sample(0.211, rate),
             fill: 0.0,
             bell: Steady::new(0.0013, rate),
-            breath: Breath::with_release(rate, if BASS { 0.165 } else { 0.15 }),
+            breath: if BASS {
+                Breath::with_release(rate, 0.165).with_motion(2.25, 0.8)
+            } else {
+                Breath::with_release(rate, 0.15)
+            },
             tube: Tube::new(rate),
             seed: 88_172_645,
             hiss: 6_575_177,
@@ -243,7 +247,8 @@ impl<const BASS: bool> Instrument for Reed<BASS> {
             Size::Standard => body,
             Size::Bass => {
                 // The bottom of the bass takes longer to speak.
-                self.fill = flushed(self.fill + self.rise * ((pressure * 3.0).min(1.0) - self.fill));
+                let target = (pressure * 3.0).min(1.0) * self.breath.support(0.19);
+                self.fill = flushed(self.fill + self.rise * (target - self.fill));
                 // The quiet reed needs less time to reach its playing level.
                 let prompt = register.prompt * (0.98 - 0.67 * play.velocity);
                 self.bell.tick(body) * (self.fill + (1.0 - self.fill) * prompt)

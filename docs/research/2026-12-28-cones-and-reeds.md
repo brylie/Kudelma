@@ -2,6 +2,8 @@
 
 28 December 2026. [Stage C, step C3](../product/instrument-catalogue.md#stage-c-breath) of [physical instruments](../design/physical-instruments.md). The oboe and bassoon have double reeds and bores that open out. A saxophone has one reed on a mouthpiece and a bore that opens out too. A duduk has a large double reed on a cylinder. Each player shapes the note differently.
 
+The [held notes study](2026-12-29-held-wind-notes.md) covers how the baritone changes colour through a breath.
+
 ## What the cone gives us
 
 On an ideal cone the standing waves fit one half wavelength, then two, then three, counting from the open end to the imaginary point of the cone. So if the length is L, the first resonance is c / (2 L). Its octave is available. The [clarinet](2026-12-28-clarinets.md) has a cylinder closed at one end and a different series.

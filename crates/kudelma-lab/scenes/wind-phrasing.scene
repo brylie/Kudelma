@@ -1,0 +1,50 @@
+# Each pair keeps the same key, velocity and attack. On the repeat,
+# move the pressure through part of a slow sine wave. The clock runs
+# from the start of the scene. The held notes have similar RMS levels.
+
+# Soft flute A4. The lips find the edge, then the air dies away.
+instrument = flute
+seconds = 27
+level = 3.75
+technique = Soft
+note = 0.1 2.15 440 0.25
+
+instrument = flute
+level = 6
+technique = Soft
+breath = 43
+lfo = breath 0.34 0.19
+note = 3.04 2.15 440 0.25
+
+# Soprano recorder C7. Ease off until the note almost disappears.
+instrument = recorder
+level = -8.75
+note = 6.45 3 2093.0045 1
+
+instrument = recorder
+level = -3.5
+breath = 36.5
+lfo = breath 0.21 0.17
+note = 10.87 3 2093.0045 1
+
+# On E6 let the air grow stronger towards the end.
+instrument = recorder
+level = -7
+note = 14.45 3 1318.5102 1
+
+instrument = recorder
+level = -5
+breath = 43
+lfo = breath 0.3 0.2
+note = 18.1 3 1318.5102 1
+
+# Tuba C2. The player eases off on both notes. Add a shorter push.
+instrument = tuba
+level = 3.75
+note = 22.35 1.56 65.4064 0.68
+
+instrument = tuba
+level = 4.75
+breath = 54
+lfo = breath 0.49 0.105
+note = 24.59 1.56 65.4064 0.68

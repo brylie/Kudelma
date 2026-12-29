@@ -109,6 +109,8 @@ Brylie has not heard the shaken instruments since #1273.
 
 These are sketches for [#1474](https://github.com/brylie/Kudelma/issues/1474) in [#1482](https://github.com/brylie/Kudelma/pull/1482). They have no modules yet. The review tour plays modules, so the linked lab studies give the measurements. On 2026-12-28 Brylie heard the first ocarina beside a recording. "So ours is just very flat in the other one, it wavers and quivers a little bit. There's a little bit of breath hiss". The revision and the other instruments await a listening decision.
 
+The [held notes study](../research/2026-12-29-held-wind-notes.md) compares level and tone through 127 pairs of notes. On the ocarina, try the same C6 on both vessels. On the recorder, the top C and E6 still move much less than in the recordings.
+
 | Instrument | Compared with | Study |
 |---|---|---|
 | Clarinet and bass clarinet (MT-ACOUS-04) | Iowa, soft and loud C4, loud A4, low D flat, E and F on the bass, and C4 on both | [Clarinets](../research/2026-12-28-clarinets.md) |

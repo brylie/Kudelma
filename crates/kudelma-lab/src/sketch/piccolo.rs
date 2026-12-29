@@ -47,7 +47,7 @@ impl Piccolo {
     /// A tapered bore with still air.
     fn new(rate: f32) -> Self {
         Self {
-            breath: Breath::with_release(rate, 0.082),
+            breath: Breath::with_release(rate, 0.082).with_motion(5.0, 0.6),
             bore: Registers::new(rate),
             mouth: Radiation::new(rate, 0.000065, 0.000032),
             straight: 0.0,

@@ -2,6 +2,8 @@
 
 28 December 2026. [Stage C, step C1](../product/instrument-catalogue.md#stage-c-breath) of [physical instruments](../design/physical-instruments.md). Both instruments are sketches. The numbers below are measurements. Listening is open.
 
+The [held notes study](2026-12-29-held-wind-notes.md) covers the changes in the bass clarinet.
+
 ## What makes the note
 
 A [breath, a tongue and an air column](../learn/how-a-breath-becomes-a-note.md) keep different times. A note can start in a partly spent breath. A slur moves the pitch without a new tongue stroke. When a key stays down, the player can run out of air, stop for 180 ms and start again. A rest that long between notes also refills the lungs.

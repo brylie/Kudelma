@@ -192,12 +192,19 @@ impl Instrument for Ocarina {
         };
         self.covered += self.approach * (share(cover) + dip - self.covered);
         let hz = self.frequency(play.velocity);
-        let (flow, flutter) = self.stream.move_air(share(movement) * 2.0);
+        let amount = share(movement) * 2.0;
+        let (flow, flutter) = self.stream.move_air(amount);
         let moving = hz * (1.0 + 0.0025 * flow);
         let phase = self.phase.tick(Phasor::step_for(moving, self.rate));
         let base = sine(phase + (0.000162 * hz).min(0.204) * flutter);
         let pressure = self.breath.pressure;
-        let drive = pressure * (1.0 + 0.74 * flow.clamp(-0.55, 0.55));
+        // Above half travel the jet can miss more of the edge.
+        // Allow deeper dips without increasing the peak or the pitch
+        // swing. At full travel and normal pressure the lowest drive
+        // is 0.50 * (1 - 0.74 * 0.80), still above the loss of 0.17.
+        let extra = (amount - 1.0).max(0.0).powi(2);
+        let caught = (flow * (1.0 + extra)).clamp(-0.55 - 0.25 * extra, 0.55);
+        let drive = pressure * (1.0 + 0.74 * caught);
         let amplitude = self.cavity.tick(self.speed, drive - 0.17);
         let wave = amplitude * base;
 

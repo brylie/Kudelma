@@ -97,6 +97,10 @@ pub(super) struct Breath {
     used: Phasor,
     flutter: Phasor,
     drift: Phasor,
+    drift_step: f64,
+    depth: f32,
+    // Air spent on the last sounding sample of an automatic breath.
+    spent: f32,
     seed: u32,
     stream: u32,
     from: f32,
@@ -130,13 +134,17 @@ impl Breath {
     /// The player can take longer to ease off at the end of a phrase.
     /// Keep a tongue stroke or an inhale short enough to allow repeats.
     pub fn with_release(rate: f32, seconds: f32) -> Self {
+        let step = 1.0 / f64::from(rate);
         Self {
-            step: 1.0 / f64::from(rate),
+            step,
             elapsed: 0.0,
             pause: 0.0,
             used: Phasor::new(),
             flutter: Phasor::new(),
             drift: Phasor::new(),
+            drift_step: 6.5 * step,
+            depth: 1.0,
+            spent: 0.0,
             seed: 126_773,
             stream: 0,
             from: 0.0,
@@ -154,6 +162,24 @@ impl Breath {
             held_pressure: 0.0,
             turn: false,
         }
+    }
+
+    /// Choose how often this player adjusts the pressure and how far.
+    /// Let the first glide start 150 ms into the first breath.
+    /// The rate and depth come from the held notes study.
+    pub fn with_motion(mut self, changes_per_second: f64, depth: f32) -> Self {
+        self.drift_step = changes_per_second * self.step;
+        self.drift.set((1.0 - 0.15 * changes_per_second).max(0.0));
+        self.depth = depth;
+        self
+    }
+
+    /// Ease off over roughly the first third of a breath. Hold this
+    /// value through release so that an inhale cannot lift the tail.
+    /// Endless and Follow leave the level to the player.
+    #[inline]
+    pub fn support(&self, drop: f32) -> f32 {
+        1.0 - drop * (3.2 * self.spent).min(1.0)
     }
 
     /// Pick one stream per seed and voice, even for notes in unison.
@@ -249,10 +275,10 @@ impl Breath {
     #[inline]
     fn movement(&mut self, velocity: f32) -> f32 {
         let before = self.drift.phase();
-        self.drift.advance(6.5 * self.step);
+        self.drift.advance(self.drift_step);
         if self.drift.phase() < before {
             self.from = self.to;
-            self.to = next_white(&mut self.seed);
+            self.to = self.depth * next_white(&mut self.seed);
         }
         let change = self.sway();
         1.0 + change * (0.034 - 0.022 * velocity)
@@ -318,6 +344,7 @@ impl Breath {
         }
         if blowing && tongue > 0.0 {
             self.held_pressure = self.pressure;
+            self.spent = if supply == 0.0 { self.used.phase() as f32 } else { 0.0 };
         }
     }
 }

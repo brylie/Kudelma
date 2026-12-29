@@ -215,3 +215,58 @@ fn the_slow_gesture_reaches_each_target_on_time() {
     assert_eq!(updates, 2);
     assert_eq!(gesture_rate(48_000.0), 1500.0);
 }
+
+/// Two players see the same sequence of gestures at any sample rate.
+/// A smaller movement changes the depth without changing the timing.
+#[test]
+fn the_pressure_changes_at_the_players_own_pace() {
+    let curve = |rate: usize, depth| {
+        let mut air = Breath::new(rate as f32).with_motion(2.0, depth);
+        let play = held(0.7);
+        let mut points = [0.0; 20];
+        for point in &mut points {
+            for _ in 0..rate / 10 {
+                air.tick(&play, 0.6, 1.0, [0.0; 3]);
+            }
+            *point = air.aim(&play);
+        }
+        points
+    };
+    let full = curve(48_000, 1.0);
+    assert_eq!(full[0], 0.0);
+    // The first glide starts at 150 ms. In the 500 ms it takes
+    // to reach the next target, two steps cover twice the distance.
+    assert!(full[2].abs() > 0.001);
+    assert!((full[5] - 3.0 * full[2]).abs() < 0.001);
+    for rate in [44_100, 48_000, 96_000] {
+        for (small, big) in curve(rate, 0.5).into_iter().zip(full) {
+            assert!((small - big * 0.5).abs() < 0.0001);
+        }
+    }
+}
+
+/// A player eases off as the breath runs out. Refilling the lungs
+/// during a rest cannot make a fading note louder.
+#[test]
+fn the_last_note_keeps_its_level_during_an_inhale() {
+    let mut air = Breath::with_release(8_000.0, 0.195);
+    let mut play = held(1.0);
+    for _ in 0..8_000 {
+        air.tick(&play, 1.0, 1.0, [0.0; 3]);
+    }
+    let level = air.support(0.4);
+    assert!((0.7..0.9).contains(&level));
+    play.gate = false;
+    for _ in 0..1_600 {
+        air.tick(&play, 1.0, 1.0, [0.0; 3]);
+        assert_eq!(air.support(0.4), level);
+    }
+    assert!(air.pressure > 0.1);
+    play.gate = true;
+    air.tick(&play, 1.0, 1.0, [0.0; 3]);
+    assert!(air.support(0.4) > 0.99);
+    for mode in [1.0, 2.0] {
+        air.tick(&play, 1.0, 1.0, [0.0, mode, 80.0]);
+        assert_eq!(air.support(0.4), 1.0);
+    }
+}

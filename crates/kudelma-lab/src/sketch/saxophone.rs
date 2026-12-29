@@ -203,33 +203,40 @@ struct LowRegister {
     radiation: Band,
     cushion: f32,
     lag: f32,
-    motion: Ramp<4>,
+    motion: Ramp<5>,
 }
 
 impl LowRegister {
-    /// Let the player's lower lip follow a change of pressure in 60 ms.
+    /// Let the player's lower lip follow a change of pressure in 100 ms.
     fn new(rate: f32) -> Self {
         Self {
             radiation: Band::new(rate, 2560.0, 0.88),
             cushion: 0.0,
-            lag: per_sample(0.060, gesture_rate(rate)),
-            motion: Ramp::new([0.0, 1.0, 1.0, -0.09]),
+            lag: per_sample(0.1, gesture_rate(rate)),
+            motion: Ramp::new([0.0, 1.0, 1.0, -0.09, 0.0]),
         }
     }
 
     /// Return pitch change, bell strength, overall level and the share
-    /// of the low end. A stronger breath raises the lowest notes.
+    /// of the low end, then the amount the player has eased off.
+    /// A stronger breath raises the lowest notes.
     /// Further up, the player relaxes the jaw and pitch falls a little.
     #[inline]
-    fn tick(&mut self, jaw: &mut Jaw, age: f32, depth: f32, drift: f32, colour: &Colour) -> [f32; 4] {
+    fn tick(&mut self, jaw: &mut Jaw, age: f32, depth: f32, drift: f32, support: f32, colour: &Colour) -> [f32; 5] {
+        // The lip follows the quick steering of the reed with a lag.
+        // The player also relaxes the jaw as the long note dies away.
         self.motion.tick(|| {
             self.cushion = flushed(self.cushion + self.lag * (drift - self.cushion));
+            // As the initial push ends, the high harmonics in the
+            // direct sound fade sooner than the body resonance.
+            let ease = (0.94 - support).max(0.0);
             let relaxation = ((colour.hz - 73.0) * 0.082).clamp(0.0, 1.0);
             [
-                (0.0012 - 0.00305 * relaxation) * drift - 0.0005776 * jaw.tick(depth, age),
-                (1.0 + 0.84 * (self.cushion - drift) + 0.185 * drift).max(0.0),
+                (0.0012 - 0.00305 * relaxation) * (drift - 3.0 * (1.0 - support)) - 0.0005776 * jaw.tick(depth, age),
+                (1.0 + 1.5 * (self.cushion - drift) - 0.44 * drift + 0.34 * (1.0 - support) + 0.84 * ease).max(0.0),
                 1.0 + colour.air * drift,
-                -0.09 - 0.115 * colour.direct * drift,
+                -0.09 + colour.direct * (1.5 * ease - 0.115 * drift),
+                ease,
             ]
         })
     }
@@ -250,6 +257,7 @@ struct Sax {
     seed: u32,
     wind: f32,
     flow: f32,
+    settling: f32,
     rise: f32,
     level: f32,
 }
@@ -263,6 +271,12 @@ impl Sax {
             Size::Tenor => (457.0, 2.6, 1510.0, 1.7, 1.17),
             Size::Baritone => (285.0, 2.3, 700.0, 5.45, 1.31),
         };
+        let (breath, settling) = match size {
+            Size::Soprano => (Breath::with_release(rate, 0.080).with_motion(2.25, 0.70), 0.20),
+            Size::Alto => (Breath::with_release(rate, 0.095).with_motion(2.25, 0.75), 0.26),
+            Size::Tenor => (Breath::with_release(rate, 0.072).with_motion(2.25, 0.60), 0.19),
+            Size::Baritone => (Breath::with_release(rate, 0.165).with_motion(3.25, 0.36), 0.3),
+        };
         let jaw_rate = if matches!(size, Size::Baritone) {
             gesture_rate(rate)
         } else {
@@ -270,15 +284,8 @@ impl Sax {
         };
         Self {
             size,
-            breath: Breath::with_release(
-                rate,
-                match size {
-                    Size::Soprano => 0.080,
-                    Size::Alto => 0.095,
-                    Size::Tenor => 0.072,
-                    Size::Baritone => 0.165,
-                },
-            ),
+            breath,
+            settling,
             cone: Cone::new(rate),
             colour: Colour::default(),
             body: Band::new(rate, resonance, quality),
@@ -325,7 +332,7 @@ impl Sax {
         if self.colour.hz != hz {
             self.colour = Colour::at(self.size, hz);
         }
-        let c = self.colour;
+        let mut c = self.colour;
         let drift = self.breath.aim(play);
         let closing = 1.0 + 0.23 * opening;
         let pressure = self.breath.pressure / closing;
@@ -334,8 +341,12 @@ impl Sax {
         let loud = ((pressure - 0.41) * 7.0).clamp(0.0, 1.0);
         // A shorter air column allows a deeper fall. Small vibrato
         // excursions use the slope of 2^(cents/1200) at zero.
+        let support = self.breath.support(self.settling);
         let (pitch, flare, level, focus) = if let Some(low) = &mut response {
-            let [bend, flare, level, focus] = low.tick(&mut self.jaw, self.breath.age(), vibrato, drift, &c);
+            let [bend, flare, level, focus, ease] =
+                low.tick(&mut self.jaw, self.breath.age(), vibrato, drift, support, &c);
+            c.direct *= 1.0 - 1.7 * ease;
+            c.body *= 1.0 + 0.8 * ease;
             (hz * (1.0 - share(lip) * c.bend + bend), flare, level, focus)
         } else {
             let jaw = self.jaw.tick(vibrato, self.breath.age());
@@ -382,7 +393,7 @@ impl Sax {
         let mix = c.body * body
             + (c.bell + c.dip * 0.16 * loud) * bell * (0.6 + 0.73 * loud) * (1.0 - 0.84 * sub)
             + c.direct * direct;
-        self.level = flushed(self.level + rise * ((pressure * 3.0).min(1.0) - self.level));
+        self.level = flushed(self.level + rise * ((pressure * 3.0).min(1.0) * support - self.level));
         mix * c.gain * self.level * level * (1.0 - 0.62 * sub)
     }
 }

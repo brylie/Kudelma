@@ -99,7 +99,7 @@ impl Bassoon {
     /// Let the low resonances build gradually.
     fn new(rate: f32) -> Self {
         Self {
-            breath: Breath::with_release(rate, 0.073),
+            breath: Breath::with_release(rate, 0.073).with_motion(2.25, 0.55),
             cone: Cone::new(rate),
             radiation: Steady::new(0.00045, rate),
             bore: Bore::at(0.0),
@@ -161,7 +161,7 @@ impl Instrument for Bassoon {
         // The player eases off after the initial push. The low
         // notes in the Iowa takes settle further than the high ones.
         self.settle = flushed(self.settle + self.breath_time * (self.focus - self.settle));
-        let ease = 1.0 - self.settle * (0.14 + 0.50 * bore.air);
+        let ease = 1.0 - self.settle * (0.28 + 0.50 * bore.air);
         let body = self.body.tick(sound + wind);
         let bright = self.bell.tick(sound + wind);
         let out = body * (0.78 + 0.27 * loud)

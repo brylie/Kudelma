@@ -42,7 +42,7 @@ The numbers come from what the prototypes already reach, with room for what is m
 | Limit | Value | Today's sketches |
 |---|---|---|
 | Cost of one voice with its body | Under 0.3% of real time | 0.07% to 0.26% |
-| Cost of 64 voices | Under 16% of real time | Single instruments 3% to 15.6%. 64 players in sections: 16.7% when 128 play, and about 18% when 512 play, which is over ([why](bowed-string.md#acceptance-criteria)). |
+| Cost of 64 voices | Under 16% of real time | Single instruments 3% to 15.8%. 64 players in sections: 16.7% when 128 play, and about 18% when 512 play, which is over ([why](bowed-string.md#acceptance-criteria)). |
 | Memory of one voice | Under 64 KB | Under 1 KB for a wind player. Other instruments 1 to 20 KB. |
 | Data one family adds to the program | Under 100 KB | None |
 | Pitch, over the instrument's normal range, at its normal settings | Within 5 cents | Struck, plucked, and bowed: 0 to 4 cents. Blown: within 3.4 cents. |
@@ -50,7 +50,7 @@ The numbers come from what the prototypes already reach, with room for what is m
 | Random controls for 20 s | No value that is not finite, and no sample at the lab's limit | Finite. The modal resonator reaches the limit. No wind instrument does. |
 | Sample rates | The same pitch and nearly the same sound at 44.1, 48, and 96 kHz | Struck, plucked, and shaken: within 4 cents, and 2.3 dB in each octave. Bowed: within 4.2 cents and 3.3 dB. Blown: within 3.4 cents and 1.3 dB. |
 
-The wind measurements cover the normal keys at soft and loud settings. See [clarinets](../research/2026-12-28-clarinets.md), [air jets](../research/2026-12-28-air-jets.md), [other reeds](../research/2026-12-28-cones-and-reeds.md) and [brass](../research/2026-12-28-lips-and-bells.md).
+The wind measurements cover the normal keys at soft and loud settings. See [clarinets](../research/2026-12-28-clarinets.md), [air jets](../research/2026-12-28-air-jets.md), [other reeds](../research/2026-12-28-cones-and-reeds.md) and [brass](../research/2026-12-28-lips-and-bells.md). The [held notes study](../research/2026-12-29-held-wind-notes.md) compares all 18 players.
 
 **A section counts its limits by the player.** Each player is one voice, for cost and for memory. *Why:* each one is a whole instrument, so eight players do the work of eight voices.
 
