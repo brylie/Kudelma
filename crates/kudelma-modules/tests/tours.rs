@@ -185,8 +185,9 @@ fn a_reset_takes_the_once_a_bar_lanes_back_to_the_start() {
     }
 }
 
-/// The example of the Scene module goes to its chorus from bar 4, is there at bar 5, and
-/// is back in the verse at bar 9. The choice changes at the arrival.
+/// The example of the Scene module starts for its chorus at bar 5, is there at bar 9,
+/// and is back in the verse at bar 17. The change creeps in, and on the way back its
+/// curve runs backwards.
 #[test]
 fn the_verse_opens_into_the_chorus_and_back() {
     let patch = common::load_patch(&patch_path("verse-and-chorus.ron"));
@@ -194,7 +195,7 @@ fn the_verse_opens_into_the_chorus_and_back() {
         let controls = &patch.scenes[0].controls;
         controls.iter().find(|c| c.target.1 == name).expect("a held control")
     };
-    let (cutoff, shape) = (control("cutoff"), control("shape"));
+    let (cutoff, kick) = (control("cutoff"), control("level2"));
     let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
     patch.load_into(&mut parts.controller).expect("the patch loads");
     let bar = (4.0 * 60.0 / 104.0 * SAMPLE_RATE) as usize;
@@ -211,17 +212,43 @@ fn the_verse_opens_into_the_chorus_and_back() {
             let index = node.descriptor.params.iter().position(|p| p.name == control.target.1);
             node.params[index.expect("the parameter")]
         };
-        (read(cutoff), read(shape))
+        (read(cutoff), read(kick))
     };
-    let verse = reads(2.9);
-    assert_eq!(verse.0, 420.0, "the verse");
-    let half = reads(3.5);
-    // Half of the travel of a logarithmic knob is the geometric mean.
-    let middle = (420.0_f32 * 3800.0).sqrt();
-    assert!((half.0 / middle - 1.0).abs() < 0.02, "half way: {}", half.0);
-    assert_eq!(half.1, verse.1, "the wave waits");
-    let chorus = reads(4.1);
-    assert_eq!(chorus.0, 3800.0, "the chorus");
-    assert_ne!(chorus.1, verse.1, "the wave has changed");
-    assert_eq!(reads(8.1), verse, "back in the verse");
+    let verse = reads(3.9);
+    assert_eq!(verse, (240.0, 0.0), "the verse");
+    // Half of the time is a quarter of the way: Slow start. The knob of the cutoff
+    // is logarithmic.
+    let quarter = 240.0 * (4200.0_f32 / 240.0).powf(0.25);
+    let half = reads(6.0);
+    assert!((half.0 / quarter - 1.0).abs() < 0.02, "half of the time: {}", half.0);
+    assert!(half.1 > 0.0 && half.1 < 0.9, "the kick comes in: {}", half.1);
+    let chorus = reads(8.1);
+    assert_eq!(chorus, (4200.0, 0.9), "the chorus");
+    assert_eq!(reads(11.9), chorus, "the chorus stays");
+    let back = reads(14.0);
+    assert!((back.0 / quarter - 1.0).abs() < 0.02, "the way back: {}", back.0);
+    assert_eq!(reads(16.1), verse, "back in the verse");
+}
+
+/// A library patch with scenes opens in its first scene: each control's own value is
+/// the one the scene holds. With another value the way to the next scene starts from
+/// there, and the way back does not end where the patch began.
+#[test]
+fn a_patch_with_scenes_opens_in_its_first() {
+    let mut seen = 0;
+    for entry in std::fs::read_dir(patch_path("")).expect("the library's folder") {
+        let path = entry.expect("a folder entry").path();
+        if path.extension().is_none_or(|e| e != "ron") {
+            continue;
+        }
+        let patch = common::load_patch(&path);
+        for control in patch.scenes.iter().flat_map(|scene| &scene.controls) {
+            let (id, name) = &control.target;
+            let module = patch.modules.iter().find(|m| m.id == *id).expect("the module");
+            let own = module.params.get(name);
+            assert_eq!(own, control.values.first(), "{}: {name} of {id}", path.display());
+            seen += 1;
+        }
+    }
+    assert!(seen > 0, "a library patch has scenes");
 }

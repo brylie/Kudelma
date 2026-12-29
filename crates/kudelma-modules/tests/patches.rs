@@ -273,6 +273,12 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         // 1.2 s holds the first two beats of the verse at 104 BPM. The way to
         // the chorus is checked in `tests/tours.rs`.
         Some("verse-and-chorus") => (57_600, &[]),
+        // 2 s holds the first notes of the dark scene: the harp over the bass at
+        // 78 BPM, and the riff and the kick at 122. How a scene changes is checked
+        // in `tests/scene.rs`.
+        Some("slow-shutters" | "rolling-dunes") => (96_000, &[]),
+        // 2 s holds one bar in three-four time at 96 BPM, under the clouds.
+        Some("changing-weather") => (96_000, &[]),
         // 1 s holds the glissando and the drone as they start.
         Some("shepard-drift") => (48_000, &[]),
         // 1 s holds two beats of the two drums and the start of the riser.
@@ -523,6 +529,7 @@ const SCALE_RANGES: &[ScaleRow] = &[
     ("examples/held/pizzicato-and-bow.ron", &[11], HUNDREDTH, ONE),
     ("examples/held/six-bowed-strings-one-tune.ron", &[6], ONE, ONE),
     ("patch-library/patches/six-plucked-strings-one-tune.ron", &[6], ONE, ONE),
+    ("patch-library/patches/rolling-dunes.ron", &[34], ONE, ONE),
 ];
 
 /// Every Scale in the example patches, the dev patches, and the app's
