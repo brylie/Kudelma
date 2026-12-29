@@ -1087,12 +1087,14 @@ impl LiveScope<'_> {
 pub fn live_dots_in(controller: &Controller, hierarchy: &Hierarchy, scope: LiveScope<'_>) -> bool {
     let graph = controller.graph();
     graph.assignments().filter(|(_, a)| a.enabled).any(|(_, a)| {
-        scope.takes(a.target, hierarchy)
-            // A module that this build does not have has no controls.
-            || graph
-                .node(a.target)
-                .and_then(|node| node.descriptor.params.get(a.param))
-                .is_some_and(|spec| crate::surface::surface_in_scope(hierarchy, (a.target, spec.name), &scope))
+        // A module that this build does not have has no controls.
+        let spec = graph
+            .node(a.target)
+            .and_then(|node| node.descriptor.params.get(a.param));
+        spec.is_some_and(|spec| {
+            scope.takes(a.target, hierarchy)
+                || crate::surface::surface_in_scope(hierarchy, (a.target, spec.name), &scope)
+        })
     })
 }
 

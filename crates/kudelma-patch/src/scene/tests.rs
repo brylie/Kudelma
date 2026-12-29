@@ -292,3 +292,17 @@ fn a_swap_moves_the_controls_of_a_part() {
     assert_eq!(again.removed, ["Rate (in a Scene)"]);
     assert!(controls(&controller).is_empty());
 }
+
+/// A Scene module that this build does not have keeps the values of "Now" too.
+/// Nothing here knows whether an end of its bar is "Now".
+#[test]
+fn a_missing_scene_keeps_the_values_of_now() {
+    let known = format!("(id: 2, kind: \"{}\")", SCENE.kind());
+    let text = FLAT
+        .replace(&known, "(id: 2, kind: \"other.scene@9\")")
+        .replace(r#"Some("Slow start"))"#, r#"Some("Slow start"), now: Some(700.0))"#)
+        .replace(r#""24 dB"])"#, r#""24 dB"], now: Some("24 dB"))"#);
+    assert_eq!(text.matches("now:").count(), 2, "{text}");
+    let (patch, controller, hierarchy) = load(&text);
+    saves_the_same(&patch, &controller, &hierarchy);
+}

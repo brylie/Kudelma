@@ -151,11 +151,12 @@ pub(crate) fn move_controls(
     Ok(gone.into_iter().collect())
 }
 
-/// True when an end of the bar of the Scene `id` is "Now".
+/// True when an end of the bar of the Scene `id` is "Now", or when this build
+/// does not have the module and so cannot know.
 fn holds_now(graph: &Graph, id: ModuleId) -> bool {
     graph.node(id).is_some_and(|node| {
         let ends = node.descriptor.role.scene_params().map(|own| [own.from, own.to]);
-        ends.is_some_and(|ends| ends.iter().any(|&end| node.params.get(end) == Some(&0.0)))
+        ends.is_none_or(|ends| ends.iter().any(|&end| node.params.get(end) == Some(&0.0)))
     })
 }
 

@@ -625,3 +625,64 @@ fn a_screen_reader_chooses_a_curve() {
     assert_eq!((combo.value(), combo.expanded()), (Some("Slow end"), Some(false)));
     assert!(combo.is_focused(), "the pick keeps the keys on the icon");
 }
+
+/// The first of a choice's two names is the one that is there, also on the way
+/// back from To to From.
+#[test]
+fn the_way_back_names_what_is_there_first() {
+    let (mut ui, scene, _) = with_scene();
+    let c = &mut ui.app_mut().session.controller;
+    let voice = c.add_module(&OSCILLATOR).expect("a built-in module");
+    c.set(ModuleId(scene), param!(SCENE, "unit"), 2.0).unwrap();
+    c.set(ModuleId(scene), param!(SCENE, "morph"), 0.1).unwrap();
+    ui.app_mut().commit();
+    let _ = ui.redraw();
+    let shape = param!(OSCILLATOR, "shape").index();
+    ui.app_mut().set_scene_controls(scene, vec![(voice.0, shape)], true);
+    let other = (value(&ui, voice.0, param!(OSCILLATOR, "shape")) + 1.0) % 2.0;
+    ui.app_mut().turn_param(voice.0, shape, other);
+    ui.app_mut().close_slider_gesture();
+    play(&mut ui, 4);
+    press(&mut ui, scene, ScenePart::Store);
+    for letter in [0, 1] {
+        press(&mut ui, scene, ScenePart::Letter(letter));
+        play(&mut ui, 2);
+        let list = shown(&ui, scene);
+        let SceneTrack::Words { from, to } = &list.still.lines[1].track else {
+            panic!("{:?}", list.still.lines[1].track);
+        };
+        assert_ne!(from, to);
+        assert_eq!(*from, list.live[1].text, "to {letter}");
+        play(&mut ui, 200);
+    }
+}
+
+/// When the engine has room for only a part of an edit, it gets none of it, so
+/// the list and the bar stay a pair.
+#[test]
+fn an_edit_with_too_little_room_changes_nothing() {
+    let (mut ui, scene, _) = with_scene();
+    press(&mut ui, scene, ScenePart::Add);
+    play(&mut ui, 4);
+    let own = |ui: &Ui| {
+        let keys = [param!(SCENE, "scene"), param!(SCENE, "from"), param!(SCENE, "to")];
+        keys.map(|key| value(ui, scene, key))
+    };
+    let was = own(&ui);
+    let mut room = 0;
+    while ui.app_mut().session.controller.set_running(false).is_ok() {
+        room += 1;
+    }
+    play(&mut ui, 4);
+    for _ in 0..room - 2 {
+        ui.app_mut().session.controller.set_running(false).unwrap();
+    }
+    ui.send(Message::SceneMenu {
+        tile: scene,
+        scene: 0,
+        item: MenuPick::Remove,
+    });
+    let graph = ui.app().session.controller.graph();
+    assert_eq!(graph.scenes(ModuleId(scene)).unwrap().count(), 3);
+    assert_eq!(own(&ui), was);
+}

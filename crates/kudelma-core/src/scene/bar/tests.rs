@@ -143,3 +143,17 @@ fn a_hand_after_an_edit_has_its_own_step() {
     assert!(!hand.placed && hand.place == 0.4 && hand.left);
     assert_eq!(bar.state().ends, [Some(0), Some(2)]);
 }
+
+/// A bar put at an end that is "Now" stays there, though the scene that arrived
+/// last stands at the other end.
+#[test]
+fn an_edit_puts_the_bar_at_now() {
+    for (at, own) in [(0, [1.0, 0.0, 0.0, 2.0]), (1, [1.0, 2.0, 1.0, 0.0])] {
+        let mut bar = bar(2);
+        for (index, value) in own.into_iter().enumerate() {
+            bar.put(index, value);
+        }
+        assert!(step(&mut bar).placed);
+        assert_eq!((bar.state().own(), bar.state().at), (own, Some(at)));
+    }
+}

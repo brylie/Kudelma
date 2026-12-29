@@ -393,13 +393,25 @@ fn is_momentary_button(
     })
 }
 
+/// The step from [`compare`], or `None` when the edit changed nothing.
+pub fn diff(before: &Snapshot, after: &Snapshot, touched: &BTreeSet<(u32, usize)>) -> Option<Step> {
+    let step = compare(before, after, touched);
+    let nothing = step.modules.is_empty()
+        && step.cables.is_empty()
+        && step.assignments.is_empty()
+        && step.midi.is_empty()
+        && step.scenes.is_empty()
+        && step.hierarchy.is_none()
+        && step.layouts.is_empty();
+    (!nothing).then_some(step)
+}
+
 /// Compares the patch before and after an edit. `touched` lists the
 /// parameters the app set itself. A parameter with a MIDI mapping may also
 /// move by hardware, and one that a Scene holds by the Scene, and that is not
 /// an edit (undo.md, Mapped parameters), so a change on one of them counts
 /// only if it is in `touched`.
-/// Returns `None` when the edit changed nothing.
-pub fn diff(before: &Snapshot, after: &Snapshot, touched: &BTreeSet<(u32, usize)>) -> Option<Step> {
+pub fn compare(before: &Snapshot, after: &Snapshot, touched: &BTreeSet<(u32, usize)>) -> Step {
     let mapped = |module: u32, index: usize| {
         before.midi.contains_key(&(module, index))
             || after.midi.contains_key(&(module, index))
@@ -483,18 +495,8 @@ pub fn diff(before: &Snapshot, after: &Snapshot, touched: &BTreeSet<(u32, usize)
             step.midi.insert(*key, (old.copied(), new.copied()));
         }
     }
-    if step.modules.is_empty()
-        && step.cables.is_empty()
-        && step.assignments.is_empty()
-        && step.midi.is_empty()
-        && step.scenes.is_empty()
-        && step.hierarchy.is_none()
-        && step.layouts.is_empty()
-    {
-        return None;
-    }
     step.name = scenes::name(&step).unwrap_or_else(|| name(&step, &after.hierarchy));
-    Some(step)
+    step
 }
 
 /// Names a step in the words the user sees on screen.

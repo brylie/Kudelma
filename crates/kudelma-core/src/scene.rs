@@ -29,6 +29,10 @@ use crate::graph::ModuleId;
 use crate::transport::TransportInfo;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
+/// Two values this near on the knob's travel count as the same. A value goes to
+/// the knob's travel and back with a rounding error.
+pub const SCENE_NEAR: f32 = 1e-4;
+
 /// The most scenes one Scene module holds.
 pub const MAX_SCENES: usize = 8;
 /// The most controls one Scene module holds.

@@ -440,12 +440,13 @@ impl Scene {
 
     /// Reads the inputs of one frame.
     fn read(&mut self, next: f32, previous: f32, select: Option<f32>) {
-        let (count, asked) = (self.bar.count(), self.bar.asked());
+        let count = self.bar.count();
+        // Each counts from the last request, so also from one on this frame.
         if self.next.rising(next) {
-            self.ask((asked + 1) % count);
+            self.ask((self.bar.asked() + 1) % count);
         }
         if self.previous.rising(previous) {
-            self.ask((asked + count - 1) % count);
+            self.ask((self.bar.asked() + count - 1) % count);
         }
         // A value that is no number picks nothing.
         let Some(select) = select.filter(|select| select.is_finite()) else {
@@ -544,6 +545,11 @@ impl Module for Scene {
         let modulated = io.modulated(OWN.position);
         let ([next, previous, select, position], [scene, done]) = io.split::<4, 2>();
         let frames = scene.len();
+        // A request means another thing with a cable, so the bar knows of one
+        // from the first frame, and not from the end of its first block.
+        if !self.bar.follows() && self.bar.has_cable() != position_cabled {
+            self.bar.read_cable(position_cabled.then(|| position[0]));
+        }
         for i in 0..frames {
             if !self.bar.follows() {
                 self.read(next[i], previous[i], select_cabled.then_some(select[i]));

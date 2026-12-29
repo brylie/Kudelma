@@ -114,7 +114,7 @@ fn step(bar: &mut SceneBar) {
 }
 
 /// The value of `control` at `end` of the bar.
-pub(super) fn value_at(control: &SceneControl, spec: &kudelma_core::ParamSpec, end: Option<usize>) -> Option<f32> {
+pub(crate) fn value_at(control: &SceneControl, spec: &kudelma_core::ParamSpec, end: Option<usize>) -> Option<f32> {
     match end {
         Some(scene) => stored(control, spec, scene),
         None => Some(spec.clamp(spec.read_saved(control.now.as_ref()?).ok()?)),
@@ -158,6 +158,37 @@ pub(crate) fn pressed(graph: &Graph, id: ModuleId, scene: usize) -> Option<Press
         holds: step.hold.is_some(),
         arrives,
     })
+}
+
+/// True when a press on the letter of `scene` changes nothing in the patch yet:
+/// a cable holds the bar of the Scene `id` between its ends, and the scene
+/// waits until it comes to one.
+pub(crate) fn waits(graph: &Graph, id: ModuleId, scene: usize) -> bool {
+    cabled_press(graph, id, scene) == Some(Some(WAITS))
+}
+
+/// What a hand on the bar does, for a move that the engine has not heard of.
+/// `own` has the bar before the move, and it goes to `place`, in a Scene of
+/// `count` scenes. `changed` says whether a control differs from an end. Gives
+/// the own parameters after the move, and what the engine is asked for.
+pub(crate) fn moved(
+    own: [f32; 4],
+    count: usize,
+    place: f32,
+    changed: impl Fn(Option<usize>) -> bool,
+) -> ([f32; 4], kudelma_core::SceneStep) {
+    let mut bar = SceneBar::default();
+    bar.set_count(count);
+    for (own, value) in own.into_iter().enumerate() {
+        bar.put(own, value);
+    }
+    step(&mut bar);
+    let state = bar.state();
+    let changed = state.at.is_some_and(|side| changed(state.ends[side]));
+    bar.hold(place);
+    let mut step = bar.begin_step(SceneCurve::Even);
+    bar.end_step(changed, &mut step);
+    (bar.state().own(), step)
 }
 
 /// The own parameters of the Scene `id` once "+" has added a scene. With a
@@ -335,6 +366,8 @@ impl App {
         };
         self.sync_midi_values();
         self.touch_scene(id);
+        let waits = self.session.controller.scene_move_waits(id);
+        self.session.edits.note_move_waits(waits);
         if self.session.step_name.is_none() {
             self.session.step_name = Some("move Scene".to_owned());
         }

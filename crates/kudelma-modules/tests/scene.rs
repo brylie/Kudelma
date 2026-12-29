@@ -688,3 +688,26 @@ fn a_copy_shows_how_far_the_change_is() {
     rig.play(BAR * 3, 128);
     assert_eq!(travel(&rig, other), travel(&rig, scene));
 }
+
+/// Next and Previous on one sample count one after the other, so with a scene
+/// asked for and taken back nothing changes.
+#[test]
+fn next_and_previous_together_change_nothing() {
+    let mut rig = Rig::new();
+    rig.set(param!(ui::SCENE, "morph"), 0.0);
+    rig.set(param!(ui::SCENE, "start_at"), 0.0);
+    let gate = rig.cable(input!(ui::SCENE, "next"), 0.0);
+    let c = &mut rig.parts.controller;
+    let previous = input!(ui::SCENE, "previous");
+    c.connect_ports(gate, output!(math::CONSTANT, "out"), rig.scene, previous)
+        .unwrap();
+    c.commit().unwrap();
+    rig.play(1000, 100);
+    rig.parts
+        .controller
+        .set(gate, param!(math::CONSTANT, "value"), 1.0)
+        .unwrap();
+    rig.play(1000, 100);
+    let scene = rig.scene;
+    assert_eq!(rig.shown(scene, param!(ui::SCENE, "scene").index()), 0.0);
+}

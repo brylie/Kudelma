@@ -149,6 +149,11 @@ impl SceneBar {
         std::mem::take(&mut self.done)
     }
 
+    /// True when [`Self::read_cable`] gave a cable's value last.
+    pub fn has_cable(&self) -> bool {
+        self.cable.is_some()
+    }
+
     /// True while a cable holds the bar. With one scene there is nothing to
     /// hold.
     fn cabled(&self) -> bool {
@@ -320,11 +325,14 @@ impl SceneBar {
         let there = Some(self.there);
         let mut fixed = self.at;
         if let Some(side) = self.at {
-            if self.ends[side] != there && self.ends[1 - side] == there && !self.cabled() {
+            // At "Now" no scene is there, so the letter says nothing of the
+            // place: it is the one that arrived last.
+            let at_scene = self.ends[side].is_some();
+            if at_scene && self.ends[side] != there && self.ends[1 - side] == there && !self.cabled() {
                 self.base = place_of(1 - side);
                 self.at = Some(1 - side);
                 fixed = self.at;
-            } else if self.ends[side].is_some() {
+            } else if at_scene {
                 self.ends[side] = there;
             }
         } else if self.ends.iter().all(|end| end.is_some() && *end != there) {

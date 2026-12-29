@@ -208,6 +208,18 @@ fn a_cable_holds_the_bar() {
     assert_eq!(list.words(1000.0, 13.0), waits);
     assert!(!list.enabled(ScenePart::Store) && list.enabled(ScenePart::Add));
     assert_eq!(state(&ui, scene, target).0, held, "no control moves");
+    // The press is one step, though it has changed nothing in the patch yet.
+    assert_eq!(steps(&ui), before + 1);
+    let hint = ui.app().undo_hint().expect("a step to undo");
+    assert!(hint.contains("change scene to C"), "{hint}");
+    for (message, coming) in [(Message::Undo, None), (Message::Redo, Some(2))] {
+        ui.send(message);
+        play(&mut ui, 8);
+        // Between the ends, the other one is what comes.
+        let now = shown(&ui, scene).still.coming.filter(|&scene| scene == 2);
+        assert_eq!(now, coming);
+        assert_eq!(state(&ui, scene, target).0, held);
+    }
 }
 
 /// The bar, From, and To work with the keys alone.
@@ -296,4 +308,58 @@ fn with_reduced_motion_the_bar_steps_with_the_list() {
     ui.app_mut().clock.advance(std::time::Duration::from_secs(2));
     play(&mut ui, 750);
     assert!(place(&ui) < first - 0.2, "a step");
+}
+
+/// A move that the engine has not heard of when its step is recorded, as that
+/// of a typed number, still gives a step with the values. So undo puts them
+/// back, and redo sets them again, also those of a control that was turned.
+#[test]
+fn a_move_that_the_engine_has_not_heard_of_is_whole() {
+    let (mut ui, scene, target) = with_scene();
+    play(&mut ui, 8);
+    for turned in [None, Some(0.5)] {
+        if let Some(turned) = turned {
+            turn(&mut ui, target, turned);
+            play(&mut ui, 8);
+        }
+        for place in [0.5, 0.25, 0.0] {
+            let was = (bar(&ui, scene), state(&ui, scene, target));
+            // No audio between the move and the end of its step.
+            set(&mut ui, scene, BAR, place);
+            let moved = (bar(&ui, scene), state(&ui, scene, target));
+            assert!((moved.1.0 - was.1.0).abs() > 0.05, "{was:?} {moved:?}");
+            ui.send(Message::Undo);
+            play(&mut ui, 8);
+            assert_eq!((bar(&ui, scene), state(&ui, scene, target)), was, "undo of {place}");
+            ui.send(Message::Redo);
+            play(&mut ui, 8);
+            let again = (bar(&ui, scene), state(&ui, scene, target));
+            assert_eq!((again.0, again.1.1), (moved.0, moved.1.1), "redo of {place}");
+            assert!((again.1.0 - moved.1.0).abs() < 1e-4, "{again:?} {moved:?}");
+        }
+        set(&mut ui, scene, BAR, 1.0);
+    }
+}
+
+/// Undo of a move puts back what the end "Now" held then, also when a trigger
+/// has given "Now" other values since.
+#[test]
+fn undo_of_a_move_puts_back_what_now_held() {
+    let (mut ui, scene, target) = with_scene();
+    press(&mut ui, scene, ScenePart::Add);
+    play(&mut ui, 8);
+    turn(&mut ui, target, 0.5);
+    set(&mut ui, scene, BAR, 0.75);
+    assert_eq!(bar(&ui, scene)[2], 0.0, "To is Now, and holds 0.5");
+    set(&mut ui, scene, BAR, 0.25);
+    let c = &mut ui.app_mut().session.controller;
+    c.ask_scene(ModuleId(scene), 0).unwrap();
+    play(&mut ui, 8);
+    assert_eq!(bar(&ui, scene), [0.0, 1.0, 1.0], "From is Now, and holds another value");
+    ui.send(Message::Undo);
+    play(&mut ui, 8);
+    assert_eq!(bar(&ui, scene), [2.0, 0.75, 0.0]);
+    set(&mut ui, scene, BAR, 1.0);
+    let back = state(&ui, scene, target).0;
+    assert!((back - 0.5).abs() < 1e-6, "{back}");
 }

@@ -341,3 +341,55 @@ fn a_patch_opens_between_two_scenes() {
     again.play(256, 128);
     assert_eq!(again.last_extra, 0.5);
 }
+
+/// A cable in Position counts from its first block, so a trigger in that block
+/// brings the far scene, at any block size.
+#[test]
+fn a_trigger_with_a_new_cable_is_heard() {
+    for block in [1, 77, 512] {
+        let mut rig = Rig::with_three();
+        let c = &mut rig.parts.controller;
+        for (sent, to) in [
+            (0.0, input!(ui::SCENE, "position")),
+            (1.0, input!(ui::SCENE, "previous")),
+        ] {
+            let from = c.add_module(&math::CONSTANT).unwrap();
+            c.set(from, param!(math::CONSTANT, "value"), sent).unwrap();
+            c.connect_ports(from, output!(math::CONSTANT, "out"), rig.scene, to)
+                .unwrap();
+        }
+        c.commit().unwrap();
+        rig.play(1024, block);
+        assert_eq!([rig.own(FROM), rig.own(TO)], [1.0, 3.0], "{block}");
+    }
+}
+
+/// A Pickup on an end that takes no scene now, because the bar is at it, waits
+/// from there on. So it brings no scene in with a jump once the bar has left.
+#[test]
+fn a_pickup_on_an_end_that_stays_waits() {
+    let mut rig = Rig::with_three();
+    let scene = rig.scene;
+    let options = MidiMappingOptions {
+        mode: MidiMode::Pickup,
+        ..MidiMappingOptions::default()
+    };
+    let c = &mut rig.parts.controller;
+    c.map_midi_with(CC, scene, FROM.index(), options).unwrap();
+    c.commit().unwrap();
+    let turn = |rig: &mut Rig, value: u8| {
+        assert!(rig.parts.midi.send(MidiEvent::control_change(0, 0, 74, value)));
+        rig.after(256);
+        rig.own(FROM)
+    };
+    let hardware = |end: f32| (end / 8.0 * 127.0).round() as u8;
+    // It catches A, and goes on, which From does not follow.
+    assert_eq!(turn(&mut rig, hardware(1.0)), 1.0);
+    assert_eq!(turn(&mut rig, hardware(4.0)), 1.0);
+    rig.hold(1.0);
+    assert_eq!(turn(&mut rig, hardware(3.0)), 1.0, "it waits");
+    assert_eq!(turn(&mut rig, hardware(1.0)), 1.0, "it catches");
+    // A sweep goes past B, which stands at the other end.
+    assert_eq!(turn(&mut rig, hardware(2.0)), 1.0);
+    assert_eq!(turn(&mut rig, hardware(3.0)), 3.0);
+}

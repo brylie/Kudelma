@@ -2,7 +2,7 @@
 //! copies).
 
 use super::{Pair, Snapshot, Step, sides};
-use kudelma_core::{Controller, Graph, KudelmaError, ModuleId, SceneList};
+use kudelma_core::{Controller, Graph, KudelmaError, ModuleId, ParamSpec, SCENE_NEAR, SceneControl, SceneList};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The own parameters of a Scene before and after a press on a letter, or a
@@ -12,6 +12,8 @@ pub(super) struct Moved {
     scene: ModuleId,
     before: [(usize, f32); 4],
     after: [(usize, f32); 4],
+    /// The scene that waits after it for a cable to bring the bar to an end.
+    asks: Option<usize>,
 }
 
 /// What each Scene of `graph` stores, less those of `transient` modules. One
@@ -90,6 +92,9 @@ pub(super) fn apply(step: &Step, forward: bool, controller: &mut Controller) -> 
         for (param, value) in if forward { moved.after } else { moved.before } {
             controller.set_param(moved.scene, param, value)?;
         }
+        if let Some(scene) = moved.asks.filter(|_| forward) {
+            controller.ask_scene(moved.scene, scene)?;
+        }
     }
     Ok(())
 }
@@ -150,12 +155,101 @@ impl Snapshot {
         }
         self
     }
+
+    /// This patch, after a hand moved the bar of the Scene `scene`, with the
+    /// values that the engine will give its controls. For a move that the
+    /// engine has not heard of yet, such as a typed number: the step would
+    /// otherwise lack them, and undo could not put them back.
+    pub fn with_move(mut self, before: &Self, scene: ModuleId) -> Self {
+        let (Some(was), Some(is), Some(list)) = (
+            before.modules.get(&scene.0),
+            self.modules.get(&scene.0),
+            self.scenes.get(&scene.0),
+        ) else {
+            return self;
+        };
+        let Some(params) = was.descriptor.role.scene_params() else {
+            return self;
+        };
+        // The parts that the engine has said so far, and the place before.
+        let (from, place) = (was.params[params.position], is.params[params.position]);
+        let mut own = params.all().map(|index| is.params[index]);
+        own[2] = from;
+        let shared = crate::scene_lists::curve_in(&is.params);
+        let value = |patch: &Self, control: &SceneControl| {
+            let module = patch.modules.get(&control.target.0)?;
+            module.params.get(control.param).copied()
+        };
+        // Its value at an end, before the move holds other values as "Now".
+        let at = |control: &SceneControl, end| crate::scene_lists::bar::value_at(control, &self.spec(control)?, end);
+        let changed = |end| {
+            let differs = |control| at(control, end).is_some_and(|stored| Some(stored) != value(before, control));
+            list.controls.iter().any(differs)
+        };
+        let (own, step) = crate::scene_lists::bar::moved(own, list.count(), place, changed);
+        let mut set: Vec<(ModuleId, usize, f32)> =
+            params.all().into_iter().zip(own).map(|(p, v)| (scene, p, v)).collect();
+        let mut held = Vec::with_capacity(list.controls.len());
+        for control in &list.controls {
+            let (Some(spec), Some(old), Some(now)) =
+                (self.spec(control), value(before, control), value(&self, control))
+            else {
+                held.push(control.now.clone());
+                continue;
+            };
+            let end = |side: usize| match step.hold {
+                Some(hold) if hold == side => old,
+                _ => at(control, step.ends[side]).unwrap_or(old),
+            };
+            let ends = [end(0), end(1)];
+            held.push(step.hold.map_or_else(|| control.now.clone(), |_| Some(spec.saved(old))));
+            let goes = if spec.options.integer {
+                step.arrived.map(|side| ends[side])
+            } else {
+                let [a, b] = ends.map(|value| spec.normalize(value));
+                let curve = control.curve.unwrap_or(shared);
+                let mix = |place: f32| a + (b - a) * curve.at(place);
+                // A turned control joins when the bar passes its value.
+                let (low, high) = (mix(from).min(mix(place)), mix(from).max(mix(place)));
+                let passed = (low - SCENE_NEAR..=high + SCENE_NEAR).contains(&spec.normalize(old));
+                (step.left || now.to_bits() != old.to_bits() || passed).then(|| match place {
+                    0.0 => ends[0],
+                    1.0 => ends[1],
+                    _ => spec.denormalize(mix(place)),
+                })
+            };
+            set.extend(goes.map(|value| (control.target, control.param, value)));
+        }
+        for (module, index, value) in set {
+            let state = self.modules.get_mut(&module.0);
+            if let Some(param) = state.and_then(|state| state.params.get_mut(index)) {
+                *param = value;
+            }
+        }
+        if let Some(list) = self.scenes.get_mut(&scene.0) {
+            for (control, now) in list.controls.iter_mut().zip(held) {
+                control.now = now;
+            }
+        }
+        self
+    }
+
+    /// What the parameter of `control` can be, in its selected range.
+    fn spec(&self, control: &SceneControl) -> Option<ParamSpec> {
+        let state = self.modules.get(&control.target.0)?;
+        let spec = state.descriptor.spec_at(control.param, &state.params)?;
+        Some(match state.ranges.get(control.param).copied().flatten() {
+            Some(range) => spec.in_range(range),
+            None => spec,
+        })
+    }
 }
 
 impl Step {
     /// Makes this the step of a press on a letter of the Scene `scene`, or of a
-    /// hand on its bar, which was as in `before` and is as in `after`.
-    pub fn mark_scene(&mut self, before: &Snapshot, after: &Snapshot, scene: ModuleId) {
+    /// hand on its bar, which was as in `before` and is as in `after`. `asks` is
+    /// a scene that waits after it for a cable.
+    pub fn mark_scene(&mut self, before: &Snapshot, after: &Snapshot, scene: ModuleId, asks: Option<usize>) {
         let own = |snapshot: &Snapshot| {
             let module = snapshot.modules.get(&scene.0)?;
             let own = module.descriptor.role.scene_params()?.all();
@@ -166,11 +260,12 @@ impl Step {
                 scene,
                 before: was,
                 after: is,
+                asks,
             });
-            let lists = (before.scenes.get(&scene.0), after.scenes.get(&scene.0));
-            if lists.0 != lists.1 {
-                self.scenes.insert(scene.0, (lists.0.cloned(), lists.1.cloned()));
-            }
+            // Also when both are the same: a trigger can give "Now" other
+            // values before the step is undone.
+            let list = |snapshot: &Snapshot| snapshot.scenes.get(&scene.0).cloned();
+            self.scenes.insert(scene.0, (list(before), list(after)));
         }
     }
 }

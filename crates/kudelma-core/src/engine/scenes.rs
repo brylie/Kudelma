@@ -9,11 +9,7 @@
 use super::*;
 use crate::compile::{NO_FILL, NO_SCENE, SceneOp, SceneParam, SceneTarget};
 use crate::midi_map::MidiMapOp;
-use crate::scene::{SceneDriver, SceneState, end_of, later};
-
-/// Two values this near on the knob's travel count as the same. A value goes to
-/// the knob's travel and back with a rounding error.
-const NEAR: f32 = 1e-4;
+use crate::scene::{SCENE_NEAR as NEAR, SceneDoing, SceneDriver, SceneState, end_of, later};
 
 /// The Scene module in `slot`, if there is one.
 fn scene_driver(slots: &mut [Option<Box<dyn Module>>], slot: u32) -> Option<&mut dyn SceneDriver> {
@@ -385,8 +381,17 @@ impl Engine {
         let Some(state) = scene_driver(&mut self.slots, slot).map(|driver| driver.state()) else {
             return;
         };
-        let op = &mut self.schedule.scenes[index as usize];
+        let schedule = &mut *self.schedule;
+        let op = &mut schedule.scenes[index as usize];
         op.own[own] = state.own()[own];
+        // An end that is part of the mix takes no scene, so a Pickup waits for
+        // the one that is there. One that has only passed a scene that the end
+        // leaves out goes on: its next scene can be taken.
+        let far =
+            state.count > 1 && state.doing != SceneDoing::Morphs && state.at.is_some_and(|at| 2 * (1 - at) + 1 == own);
+        if own % 2 == 1 && !far {
+            tell_map(&schedule.midi_maps, &mut self.midi_states, op.maps[own], op.own[own]);
+        }
         self.scene_sequence = self.scene_sequence.wrapping_add(1).max(1);
         self.scene_table.write(op.cells[own], self.scene_sequence, op.own[own]);
     }

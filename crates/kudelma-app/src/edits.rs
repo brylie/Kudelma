@@ -346,6 +346,12 @@ pub(crate) struct Edits {
     /// The Scene that the edit in progress moves: a hand on its bar, or a press
     /// on a letter.
     moved_scene: Option<kudelma_core::ModuleId>,
+    /// True when the engine has not heard of the last move of that Scene's bar,
+    /// so its controls do not follow it yet.
+    move_waits: bool,
+    /// The scene that a press on a letter asked for, when it waits for a cable
+    /// and nothing in the patch says so.
+    asks: Option<usize>,
     /// The exposed items that the edit in progress renamed, in order.
     renamed: Vec<undo::Renamed>,
     /// The undo group of arrow-key edits.
@@ -441,7 +447,15 @@ impl Edits {
             self.touched.clear();
             self.renamed.clear();
             self.moved_scene = None;
+            self.move_waits = false;
+            self.asks = None;
         }
+    }
+
+    /// Notes whether the last move of the bar is still on its way to the
+    /// engine.
+    pub(crate) fn note_move_waits(&mut self, waits: bool) {
+        self.move_waits = waits;
     }
 
     /// Notes that a hand moves the bar of a Scene in the edit in progress.
@@ -476,30 +490,40 @@ impl Edits {
         let Some(before) = self.pending.take() else {
             return;
         };
-        let after = now();
-        if let Some(mut step) = undo::diff(&before, &after, &self.touched) {
+        let mut after = now();
+        if let Some(scene) = self.moved_scene.filter(|_| self.move_waits) {
+            after = after.with_move(&before, scene);
+        }
+        let asks = self.asks.take();
+        let step = undo::diff(&before, &after, &self.touched);
+        // A scene that waits for a cable is a step, though no value changed.
+        if let Some(mut step) = step.or_else(|| asks.map(|_| undo::compare(&before, &after, &self.touched))) {
             if let Some(name) = name {
                 step.rename(name);
             }
             step.note_renamed(std::mem::take(&mut self.renamed));
             if let Some(scene) = self.moved_scene {
-                step.mark_scene(&before, &after, scene);
+                step.mark_scene(&before, &after, scene, asks);
             }
             self.history.push(step);
         }
         self.touched.clear();
         self.moved_scene = None;
+        self.move_waits = false;
     }
 
     /// [`Edits::record`] for a press on a letter of the Scene `scene`, whose
-    /// values come later: `now` is the patch as it will be.
+    /// values come later: `now` is the patch as it will be. `asks` is the scene
+    /// when it waits for a cable, so the patch stays as it is.
     pub(crate) fn record_scene_press(
         &mut self,
         name: String,
         scene: kudelma_core::ModuleId,
+        asks: Option<usize>,
         now: impl FnOnce() -> Snapshot,
     ) {
         self.moved_scene = Some(scene);
+        self.asks = asks;
         self.record(Some(name), now);
     }
 

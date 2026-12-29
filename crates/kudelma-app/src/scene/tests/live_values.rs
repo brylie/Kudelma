@@ -472,6 +472,7 @@ fn modulation_of_a_missing_module_shows_no_dot() {
     let dots = |module: u32| live_dots_in(&session.controller, &session.hierarchy, LiveScope::Shown(&only(module)));
     assert!(dots(3));
     assert!(!dots(4), "no tile that shows has a moving dot");
+    assert!(!dots(2), "a missing module has no control to show one on");
     app.update_live_values(std::time::Instant::now());
     let mut widgets = filter::SVF.panel.widgets.iter();
     let index = widgets.position(|w| w.binds("cutoff")).expect("the knob");

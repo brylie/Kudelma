@@ -197,8 +197,8 @@ A control that its module does not smooth moves in steps of one grid point. A mo
 
 ## Undo, files, and copies
 
-- **A press on a letter, on the tile or a front panel, is one step,** "change scene to Loud chorus". Undo puts back the values, the letter, and the bar with its ends from before the press, and ends the morph. *Why:* a press can take away changes that were not stored. Redo sets the letter and its stored values at once. *Why not the morph again:* undo and redo give a known result, and not a performance.
-- **A drag of the bar is one step,** "move Scene". Undo puts back the place and the values. *Why the values too:* they are what the drag changed.
+- **A press on a letter, on the tile or a front panel, is one step,** "change scene to Loud chorus". Undo puts back the values, the letter, and the bar with its ends from before the press, and ends the morph. *Why:* a press can take away changes that were not stored. Redo sets the letter and its stored values at once. A letter that waits for a cable to bring the bar to an end is a step too: undo takes the wait away, and redo asks again. *Why not the morph again:* undo and redo give a known result, and not a performance.
+- **A drag of the bar is one step,** "move Scene". Undo puts back the place, the values, and what "Now" held. *Why the values too:* they are what the drag changed. A typed place is a step in the same way.
 - **Next, Previous, Select, MIDI, and a cable in Position make no step,** and drop no redo steps. *Why:* a sequencer that changes scenes every 8 bars would bury the player's edits.
 - **Values that a Scene sets are never part of another step.** An edit during a morph records only what the hand changed.
 - **Pick, let go, Store, "+", rename, and remove** are one step each.

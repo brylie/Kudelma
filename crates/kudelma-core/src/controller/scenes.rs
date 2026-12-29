@@ -117,6 +117,17 @@ impl Controller {
             _ => self.set_param(module, params.position, place).map(|_| ()),
         }
     }
+
+    /// True while the last move of the bar of the Scene `module` is on its way
+    /// to the engine, so the controls do not follow it yet. Call
+    /// [`Controller::sync_midi`] first.
+    pub fn scene_move_waits(&self, module: ModuleId) -> bool {
+        let params = self
+            .graph
+            .node(module)
+            .and_then(|node| node.descriptor.role.scene_params());
+        params.is_some_and(|own| self.scenes.edits.contains_key(&scene_key(module, own.position)))
+    }
 }
 
 /// What the controller knows about picked parameters beyond the graph: the

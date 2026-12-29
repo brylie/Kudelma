@@ -276,7 +276,8 @@ impl App {
             &self.session.positions,
             &self.session.sizes,
         );
-        self.session.edits.record_scene_press(name, id, || {
+        let waits = crate::scene_lists::bar::waits(controller.graph(), id, scene).then_some(scene);
+        self.session.edits.record_scene_press(name, id, waits, || {
             undo::Snapshot::take_full(controller, hierarchy, level, positions, sizes).with_scene(
                 controller.graph(),
                 id,

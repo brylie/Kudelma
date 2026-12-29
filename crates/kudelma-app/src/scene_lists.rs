@@ -101,7 +101,12 @@ fn curves(curve: SceneCurve) -> SceneCurves {
 
 /// The curve that the Scene `node` is at.
 fn scene_curve(node: &Node) -> SceneCurve {
-    let at = node.params[param!(SCENE, "curve").index()].round().max(0.0) as usize;
+    curve_in(&node.params)
+}
+
+/// The curve in the parameters `values` of a Scene.
+pub(crate) fn curve_in(values: &[f32]) -> SceneCurve {
+    let at = values[param!(SCENE, "curve").index()].round().max(0.0) as usize;
     SceneCurve::ALL.get(at).copied().unwrap_or_default()
 }
 
@@ -236,13 +241,14 @@ fn stored(control: &SceneControl, spec: &ParamSpec, scene: usize) -> Option<f32>
 }
 
 /// Marks or words for `control` at the two `ends` of the bar. One scene has one
-/// mark, its own. The two words are there only while the bar is on its way.
+/// mark, its own. The two words are there only while the bar is on its way: first
+/// that of the end where `there` stands, and then the one that comes.
 fn track(
     control: &SceneControl,
     spec: Option<&ParamSpec>,
     ends: [Option<usize>; 2],
+    there: Option<usize>,
     one: bool,
-    comes: bool,
 ) -> SceneTrack {
     let Some(spec) = spec else {
         return SceneTrack::Missing;
@@ -258,7 +264,8 @@ fn track(
             from: (!one).then(|| mark(from)),
             to: mark(if one { Some(0) } else { to }),
         }
-    } else if comes {
+    } else if let Some(there) = there {
+        let (from, to) = if to == Some(there) { (to, from) } else { (from, to) };
         let words = |scene| crate::param::format(spec, value(scene));
         SceneTrack::Words {
             from: words(from),
@@ -287,7 +294,7 @@ fn value(
     let list = graph.scenes(id).unwrap_or(&new);
     let now = now(controller, id, node, list.count());
     let one = list.count() < 2;
-    let comes = !one && now.coming.is_some();
+    let there = now.coming.filter(|_| !one).map(|_| now.there);
     let mut lines = Vec::with_capacity(list.controls.len());
     let mut live = Vec::with_capacity(list.controls.len());
     let mut changed = false;
@@ -298,7 +305,7 @@ fn value(
             name: crate::learn::param_name(controller, hierarchy, (control.target.0, control.param)),
             control: spec.as_ref().map_or_else(String::new, |spec| spec.label.to_owned()),
             tile: Some(shown_on(hierarchy, control.target)),
-            track: track(control, spec.as_ref(), now.ends, one, comes),
+            track: track(control, spec.as_ref(), now.ends, there, one),
             curve: spec
                 .as_ref()
                 .filter(|spec| travels(spec))
@@ -562,10 +569,12 @@ impl App {
             let mut set = app.session.controller.set_scenes(id, list);
             let params = SCENE.role.scene_params().map(kudelma_core::SceneParams::all);
             if let (Ok(()), Some(own), Some(params)) = (&set, own, params) {
-                for (param, value) in params.into_iter().zip(own) {
+                for param in params {
                     app.session.edits.touch(id.0, param);
-                    set = set.and_then(|()| app.session.controller.set_param(id, param, value).map(|_| ()));
                 }
+                // All of them or none, so the list and the bar stay a pair.
+                let changes: Vec<(usize, f32)> = params.into_iter().zip(own).collect();
+                set = app.session.controller.set_params(id, &changes);
                 // The engine never heard of the new list, so the patch must
                 // not keep it.
                 if set.is_err()
