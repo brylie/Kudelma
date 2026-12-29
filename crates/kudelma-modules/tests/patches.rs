@@ -282,6 +282,10 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         // 2 s holds most of the first loop, at 108 BPM. Which loop plays in each
         // bar is checked in `tests/arrangement.rs`.
         Some("marimba-relay") => (96_000, &[]),
+        // 2 s holds the first chord as it fades in, a third of the way up its
+        // 6 s attack. The slides, one every 19 s, are checked by Glide's own
+        // tests, not by this render.
+        Some("slow-glass-tide") => (96_000, &[]),
         _ => (DEFAULT_FRAMES, &[NOTE]),
     }
 }
@@ -517,6 +521,11 @@ const SCALE_RANGES: &[ScaleRow] = &[
     ("patch-library/patches/shepard-drift.ron", &[4, 14], ONE, ONE),
     ("patch-library/patches/shepard-drift.ron", &[4, 17], ONE, ONE),
     ("patch-library/patches/shepard-drift.ron", &[10], ONE, ONE),
+    ("patch-library/patches/slow-glass-tide.ron", &[11], ONE, ONE),
+    ("patch-library/patches/slow-glass-tide.ron", &[12], ONE, ONE),
+    ("patch-library/patches/slow-glass-tide.ron", &[13], ONE, ONE),
+    ("patch-library/patches/slow-glass-tide.ron", &[14], ONE, ONE),
+    ("patch-library/patches/slow-glass-tide.ron", &[15], ONE, ONE),
     ("examples/held/bowed-plates.ron", &[6], TENTH, ONE),
     ("examples/held/bowed-plates.ron", &[9], TEN, ONE),
     ("examples/held/pizzicato-and-bow.ron", &[7], ONE, ONE),
