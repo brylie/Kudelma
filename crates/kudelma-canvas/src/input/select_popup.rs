@@ -230,8 +230,9 @@ impl CanvasModel<'_> {
             if !has_choices || !self.scene.is_live_control(module, widget) {
                 return;
             }
-            if self.learn.is_some() && self.learns(module, widget) {
-                // Arms the control, as Space and a press do (midi-learn.md).
+            if self.learn.is_some() && self.learn_takes(module, widget) {
+                // Arms the control, or says why not, as Space and a press do
+                // (midi-learn.md).
                 self.emit(out, CanvasEvent::Learn { module, widget });
             } else {
                 self.open_select(state, module, widget);

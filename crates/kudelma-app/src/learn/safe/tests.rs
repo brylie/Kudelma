@@ -323,3 +323,73 @@ fn undo_and_run_still_work() {
     ui.send(Message::Canvas(CanvasEvent::ToggleRun));
     assert_eq!(running(&ui), before, "Space");
 }
+
+/// A chord's Root list edits the chord, so it opens nothing and picks nothing in
+/// learn mode, by a click, by the keys, or by a screen reader.
+#[test]
+fn a_chord_list_changes_nothing() {
+    use kudelma_modules::note::CHORD_SEQUENCER;
+    /// An act on the list with this ID, at this place.
+    type Act = fn(&mut Ui, &UiId, Point);
+    let acts: [(&str, Act); 3] = [
+        ("an arrow", |ui, list, _| {
+            ui.a11y_action(list, Action::Focus);
+            let _ = ui.redraw();
+            let _ = ui.tap(Key::Down, Modifiers::NONE);
+        }),
+        ("a pick", |ui, _, at| {
+            click(ui, at);
+            let _ = ui.redraw();
+            let _ = ui.tap(Key::Down, Modifiers::NONE);
+            let _ = ui.tap(Key::Enter, Modifiers::NONE);
+        }),
+        ("a screen reader", |ui, list, _| {
+            ui.a11y_action(list, Action::Increment);
+        }),
+    ];
+    for (what, act) in acts {
+        for learning in [false, true] {
+            let mut ui = window(&CHORD_SEQUENCER);
+            let app = ui.app();
+            let tile = app.session.scene.module(1).expect("the tile");
+            let mut widgets = tile.panel.widgets.iter();
+            let root = widgets.position(|widget| widget.app_list().is_some_and(|list| list.edits));
+            let root = root.expect("a list that edits");
+            let list = tile_id(1).with("chord").with("root").with("chords");
+            let at = tile.widget_bounds(root).expect("its place").center();
+            let at = ui.canvas().to_window(at);
+            if learning {
+                learn(&mut ui);
+            }
+            let steps = made(&mut ui, |ui| act(ui, &list, at));
+            assert_eq!(steps == 0, learning, "{what}, learning: {learning}");
+            assert_eq!(status(&ui) == SAFE_HINT, learning, "{what}: {}", status(&ui));
+            assert!(ui.app().session.learn.armed().is_none());
+        }
+    }
+}
+
+/// The letters of a Phrase Sequencer turn no phrase and add none in learn mode.
+#[test]
+fn a_phrase_s_letters_change_nothing() {
+    use kudelma_canvas::LetterPart;
+    for learning in [false, true] {
+        let mut ui = window(&seq::PHRASE_SEQUENCER);
+        let tile = ui.app().session.scene.module(1).expect("the tile");
+        let mut widgets = tile.panel.widgets.iter();
+        let letters = widgets.position(|widget| matches!(widget.kind, WidgetViewKind::Letters(_)));
+        let widget = letters.expect("letters");
+        if learning {
+            learn(&mut ui);
+        }
+        let steps = made(&mut ui, |ui| {
+            ui.send(Message::Canvas(CanvasEvent::LetterPressed {
+                module: 1,
+                widget,
+                part: LetterPart::Add,
+            }));
+        });
+        assert_eq!(steps == 0, learning, "learning: {learning}");
+        assert_eq!(status(&ui) == SAFE_HINT, learning, "{}", status(&ui));
+    }
+}

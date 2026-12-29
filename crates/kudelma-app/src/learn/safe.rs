@@ -35,7 +35,9 @@ impl App {
             // A warning, because a screen reader speaks it.
             match shown.map(|widget| &widget.kind) {
                 Some(WidgetViewKind::Face(_)) => self.alerts.warn(KNOBS_INSTEAD),
-                Some(WidgetViewKind::Grid(_) | WidgetViewKind::Curve(_)) => self.alerts.warn(SAFE_HINT),
+                Some(WidgetViewKind::Grid(_) | WidgetViewKind::Curve(_) | WidgetViewKind::Select { .. }) => {
+                    self.alerts.warn(SAFE_HINT);
+                }
                 _ => {}
             }
         }
@@ -51,11 +53,36 @@ impl App {
             // The edit after it says why.
             CanvasEvent::GridPress { .. } | CanvasEvent::CurvePress { .. } => return true,
             CanvasEvent::SetControl { module, widget, .. } if self.is_run_switch(module, widget) => return false,
+            // A list that only changes the view picks as always.
+            CanvasEvent::AppListPicked { module, widget, .. } if !self.list_edits(module, widget) => return false,
             _ if !changes_a_value(event) => return false,
             _ => {}
         }
         self.alerts.warn(SAFE_HINT);
         true
+    }
+
+    /// True for an app list whose pick edits the patch, such as a chord's Root.
+    fn list_edits(&self, tile: u32, widget: usize) -> bool {
+        let tile = self.shown_tile(tile);
+        let shown = tile.and_then(|tile| tile.panel.widgets.get(widget)?.app_list());
+        shown.is_some_and(|list| list.edits)
+    }
+
+    /// True in learn mode for what would change the notes or a phrase in the
+    /// dock, and says why it does not. It is open beside the patch, maybe since
+    /// before the mode began.
+    pub(crate) fn dock_kept_by_learn(&mut self, message: &dock::Message) -> bool {
+        let changes = match message {
+            dock::Message::Notes(message) => message.edits(),
+            dock::Message::Phrase(message) => phrase_changes(message),
+            _ => false,
+        };
+        let kept = changes && self.session.learn.is_on();
+        if kept {
+            self.alerts.warn(SAFE_HINT);
+        }
+        kept
     }
 
     /// True for the Transport's Run switch, on its tile or on a panel.
@@ -93,15 +120,19 @@ impl App {
                 let shown = tile.and_then(|tile| tile.panel.widgets.get(widget));
                 !shown.is_some_and(|widget| matches!(widget.kind, WidgetViewKind::Scenes))
             }
-            Message::Dock(dock::Message::Phrase(ref phrase)) => {
-                matches!(phrase, phrases::Message::Paste(..) | phrases::Message::Remove(..))
-            }
+            Message::Dock(dock::Message::Phrase(ref phrase)) => phrase_changes(phrase),
             _ => false,
         }
     }
 }
 
-/// True for an event that sets a value, or edits a pattern or a curve.
+/// True for an item of a phrase's menu that changes the phrase.
+fn phrase_changes(message: &phrases::Message) -> bool {
+    matches!(message, phrases::Message::Paste(..) | phrases::Message::Remove(..))
+}
+
+/// True for an event that sets a value, or edits a pattern, a curve, or a
+/// phrase.
 fn changes_a_value(event: &CanvasEvent) -> bool {
     matches!(
         event,
@@ -113,6 +144,8 @@ fn changes_a_value(event: &CanvasEvent) -> bool {
             | CanvasEvent::GridEdit { .. }
             | CanvasEvent::CurveEdit { .. }
             | CanvasEvent::AddStep { .. }
+            | CanvasEvent::AppListPicked { .. }
+            | CanvasEvent::LetterPressed { .. }
     )
 }
 

@@ -161,6 +161,8 @@ pub(crate) enum CanvasHint {
     Chances,
     /// The keys hold a note in the note editor.
     HeldNote,
+    /// The note editor has the keys in learn mode, where they change no note.
+    NotesKept,
 }
 
 impl CanvasHint {
@@ -173,6 +175,7 @@ impl CanvasHint {
             Self::Selected => "Arrows move the selection. Escape clears it",
             // [`Alerts::held_note`] has its words, with the note's name.
             Self::HeldNote => "",
+            Self::NotesKept => kudelma_canvas::SAFE_HINT,
             Self::Velocities => "Up and Down set the velocity, Left and Right change the note",
             Self::Chances => "Up and Down set the chance, Left and Right change the note",
             Self::Notes => "+ adds a note, Enter takes hold of one, Escape goes to the patch",

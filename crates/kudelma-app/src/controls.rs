@@ -24,6 +24,7 @@ impl App {
             learn::Message::Toggle if self.session.learn.is_on() => self.stop_learning(),
             learn::Message::Toggle => {
                 self.session.learn.start();
+                self.session.dock.notes.let_go_in_learn();
                 self.alerts.say("MIDI learn: click a control to map it".to_string());
                 self.refresh_learn();
             }

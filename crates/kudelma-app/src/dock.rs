@@ -492,6 +492,9 @@ impl App {
 
     /// Carries out a message of the dock's.
     pub(crate) fn dock_message(&mut self, message: Message) {
+        if self.dock_kept_by_learn(&message) {
+            return;
+        }
         match message {
             Message::Choose(at) => {
                 if let Some(&(module, _)) = self.note_tiles().get(at) {
@@ -502,6 +505,8 @@ impl App {
                 self.settle_draft();
                 self.close_dock(true);
             }
+            // Escape ends learn mode first, as from everywhere else.
+            Message::Leave if self.session.learn.is_on() => self.stop_learning(),
             Message::Leave => self.leave_dock(),
             Message::Height(height) => {
                 let (least, most) = self.dock_range();

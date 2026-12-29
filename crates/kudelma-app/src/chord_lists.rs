@@ -124,6 +124,7 @@ pub(crate) fn list_view(field: ChordField) -> kudelma_canvas::WidgetViewKind {
         app: Some(AppList {
             reset: None,
             generation: 0,
+            edits: true,
         }),
     }
 }
@@ -500,6 +501,7 @@ impl Published {
         AppList {
             reset: None,
             generation: self.generation,
+            edits: true,
         }
     }
 }

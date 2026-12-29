@@ -17,12 +17,15 @@ impl App {
         self.dock_has_focus() && !goes_on(key)
     }
 
-    /// Escape on a number field: what is typed in it goes, and its box is back.
+    /// Escape on a part of the dock that did not use it: what is typed in a
+    /// number field goes, and its box is back, or learn mode ends.
     pub(crate) fn dock_escape(&self, key: &KeyEvent) -> Vec<crate::Message> {
         let escape = matches!(key, KeyEvent::Pressed { key: Key::Escape, .. });
         let forget = super::Message::Notes(super::notes::Message::Forget);
         if escape && self.field_draft().is_some() {
             vec![crate::Message::Dock(forget)]
+        } else if escape && self.session.learn.is_on() {
+            vec![crate::Message::Dock(super::Message::Leave)]
         } else {
             Vec::new()
         }

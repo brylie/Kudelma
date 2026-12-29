@@ -70,6 +70,12 @@ impl CanvasModel<'_> {
             .is_some_and(WidgetView::learns)
     }
 
+    /// True for a control whose press is learn mode's: one it arms, or a list
+    /// whose pick would edit the patch, for which the app says why not.
+    pub(super) fn learn_takes(&self, module: u32, widget: usize) -> bool {
+        self.learns(module, widget) || self.app_list(module, widget).is_some_and(|list| list.edits)
+    }
+
     pub(crate) fn widget_kind(&self, module: u32, widget: usize) -> Option<&WidgetViewKind> {
         Some(&self.scene.module(module)?.panel.widgets.get(widget)?.kind)
     }
@@ -856,7 +862,7 @@ impl CanvasModel<'_> {
                     && state
                         .focus
                         .control()
-                        .is_some_and(|(module, widget)| self.learns(module, widget)) =>
+                        .is_some_and(|(module, widget)| self.learn_takes(module, widget)) =>
             {
                 if !repeat
                     && let Some((module, widget)) = state.focus.control()
@@ -871,8 +877,8 @@ impl CanvasModel<'_> {
             {
                 self.arrow_scrolls_panel(state, *key, modifiers, out)
             }
-            // An app list binds no parameter, so it steps as usual (panel-widgets.md,
-            // App list).
+            // An app list binds no parameter, so it steps as usual, and the app
+            // refuses a step that would edit the patch (panel-widgets.md, App list).
             Key::Up | Key::Right | Key::Down | Key::Left
                 if self.learn.is_some()
                     && !state.focus.control().is_some_and(|(module, widget)| {
