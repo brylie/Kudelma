@@ -62,6 +62,7 @@ pub static JOINS: &[JoinMarks] = &[
     marks!(route::MATRIX, in: ["in1" => MainSound, "in2" => MainSound, "in3" => MainSound, "in4" => MainSound], out: []),
     marks!(route::SELECTOR, in: ["in1" => MainSound, "in2" => MainSound, "in3" => MainSound, "in4" => MainSound, "in5" => MainSound, "in6" => MainSound, "in7" => MainSound, "in8" => MainSound], out: []),
     marks!(seq::NOTE_CYCLE, in: [], out: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity]),
+    marks!(seq::PHRASE_SEQUENCER, in: [], out: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity]),
     marks!(ui::KEYBOARD, in: [], out: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity]),
     marks!(voice::ASSIGN, in: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity, "pressure" => NotePressure, "timbre" => NoteTimbre], out: ["pitch" => NotePitch, "gate" => NoteGate, "velocity" => NoteVelocity, "pressure" => NotePressure, "timbre" => NoteTimbre]),
     marks!(voice::PARTS, in: ["pitch" => NotePitch, "gate" => NoteGate], out: []),

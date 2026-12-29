@@ -103,6 +103,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Phase Split](core.phase.split.md) | `core.phase.split` | Divides each cycle of a phase into equal parts, and gives each part a phase of its own that runs from 0 to 1 across it. With no cable it splits the bar. |
 | [Phase Warp](core.phase.warp.md) | `core.phase.warp` | Speeds a phase up and slows it down inside its cycle, along a curve you draw. The cycles still line up. |
 | [Phase Wrap and Fold](core.phase.wrap.md) | `core.phase.wrap` | Brings any signal into the phase range, 0 to 1. Wrap goes round the edge; fold turns back at the edges. |
+| [Phrase Sequencer](core.seq.phrases.md) | `core.seq.phrases` | Plays up to eight phrases of stored notes that take turns. |
 | [Repeater](core.gate.repeater.md) | `core.gate.repeater` | Repeats a gate while it is high, or splits one gate into a quick run, a ratchet. The first repeat fires on the gate itself. |
 | [Start and Reset Hub](core.clock.start-reset.md) | `core.clock.start-reset` | Turns a run gate and a reset into start, stop, and reset triggers for many modules, and resets them all once, a set time after the patch opens. With no cables it follows the transport. |
 | [Step Select](core.gate.step-select.md) | `core.gate.step-select` | Divides a phase into equal steps, with one gate for each. Exactly one gate is high at a time, or none while it is not enabled. |

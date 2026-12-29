@@ -732,7 +732,8 @@ impl CanvasModel<'_> {
             out.take();
             return true;
         }
-        if self.keys_keys(state, press, out) || self.case_keys(state, press, out) {
+        if self.keys_keys(state, press, out) || self.case_keys(state, press, out) || self.letter_keys(state, press, out)
+        {
             out.redraw();
             out.take();
             return true;

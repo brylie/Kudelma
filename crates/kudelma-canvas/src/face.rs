@@ -282,7 +282,10 @@ pub enum Archetype {
     Lane,
     /// A stored phrase over its whole length (module-faces.md, The phrase
     /// picture).
-    Phrase,
+    Phrase {
+        /// True where its phrases take turns, so their letters stand under it.
+        turns: bool,
+    },
 }
 
 impl Archetype {
@@ -321,7 +324,7 @@ impl Archetype {
             Self::Circle => DARK.faces.min.circle,
             Self::Field => DARK.faces.min.field,
             Self::Decay => DARK.faces.min.decay,
-            Self::Notes | Self::Phrase => DARK.faces.min.notes,
+            Self::Notes | Self::Phrase { .. } => DARK.faces.min.notes,
             Self::TimeTrace { lanes: 0, .. } => DARK.faces.min.time_trace,
             Self::TimeTrace { .. } => DARK.faces.min.time_trace_lane,
             Self::StateSpace { .. } => [DARK.faces.min.state_space; 2],
@@ -361,7 +364,7 @@ impl Archetype {
             | Self::Slice
             | Self::Stems
             | Self::Lane
-            | Self::Phrase
+            | Self::Phrase { .. }
             | Self::Split
             | Self::Slopes
             | Self::Sweep

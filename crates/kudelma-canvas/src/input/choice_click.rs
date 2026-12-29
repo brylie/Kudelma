@@ -1,5 +1,7 @@
 //! What a press on a button-like part of a tile does when it is let go.
 
+use super::*;
+
 /// What a stationary click on a choice control does.
 #[derive(Debug, Clone)]
 pub(super) enum ChoiceClick {
@@ -16,4 +18,30 @@ pub(super) enum ChoiceClick {
     /// A press on a step grid's "+" cell, which adds a step on release
     /// (panel-widgets.md, Step grid, The + cell).
     AddStep(u32, usize),
+    /// A press on a button of a Letters widget, which acts on release
+    /// (panel-widgets.md, Letters).
+    Letter(u32, usize, crate::LetterPart),
+}
+
+impl CanvasModel<'_> {
+    /// Does what `click` does, let go at `screen` and `now`.
+    pub(super) fn choice_click(
+        &self,
+        state: &mut CanvasInput,
+        click: ChoiceClick,
+        (screen, now): (Option<Point>, Instant),
+        out: &mut Reaction,
+    ) {
+        match click {
+            ChoiceClick::Set(module, widget, position) => self.set_control(out, module, widget, position),
+            ChoiceClick::Open(module, widget) => self.open_select(state, module, widget),
+            ChoiceClick::ClearClip(module, widget) => self.emit(out, CanvasEvent::ClearClip { module, widget }),
+            ChoiceClick::CurveAdd(module, widget, x) => {
+                self.click_curve_space(state, (module, widget, x), screen, now, out);
+            }
+            ChoiceClick::OpenLarger(module, widget) => self.emit(out, CanvasEvent::OpenLarger { module, widget }),
+            ChoiceClick::AddStep(module, widget) => self.emit(out, CanvasEvent::AddStep { module, widget }),
+            ChoiceClick::Letter(module, widget, part) => self.press_letter_part((module, widget), part, out),
+        }
+    }
 }

@@ -31,8 +31,8 @@ const KEEPS_GOING: &[(InputKey, &str)] = &[
 
 /// The modules whose `reset` input follows the song: 23 by ADR-0105, the
 /// Attractor, Chaos Steps, and the Start and Reset Hub, which did before it,
-/// and Note Cycle.
-const FOLLOWERS: usize = 27;
+/// Note Cycle, and Phrase Sequencer.
+const FOLLOWERS: usize = 28;
 
 /// The frame of the return to bar 1, in the middle of a bar and off every
 /// block boundary.

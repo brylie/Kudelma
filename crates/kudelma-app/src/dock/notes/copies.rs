@@ -67,6 +67,7 @@ impl App {
         let then = if cut {
             Then::CutNotes {
                 module: phrase.module,
+                phrase: phrase.at,
                 notes: self.session.dock.notes.selected.clone(),
                 of: phrase.notes.clone(),
             }
@@ -82,11 +83,11 @@ impl App {
         self.effect(Effects::clipboard_write(text, reply));
     }
 
-    /// The clipboard took the notes `cut` of `module`: they go, as one undo
+    /// The clipboard took the notes `cut` of a module's phrase, `from`: they go, as one undo
     /// step. False when its notes are not `of` any more, which `cut` counts in.
-    pub(crate) fn cut_notes(&mut self, module: ModuleId, cut: &BTreeSet<usize>, of: &Notes) -> bool {
+    pub(crate) fn cut_notes(&mut self, from: (ModuleId, usize), cut: &BTreeSet<usize>, of: &Notes) -> bool {
         let free = !self.session.edits.gesture_open();
-        let same = |phrase: &Phrase| phrase.module == module && phrase.notes() == of.notes();
+        let same = |phrase: &Phrase| (phrase.module, phrase.at) == from && phrase.notes() == of.notes();
         let Some(phrase) = self.phrase().filter(|phrase| free && same(phrase)) else {
             return false;
         };

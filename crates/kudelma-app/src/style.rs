@@ -674,6 +674,17 @@ impl Role {
     }
 }
 
+/// The looks of the letter of the phrase that plays: a secondary button filled in
+/// the green of a light that is on, with a dark letter (panel-widgets.md, Letters).
+pub fn playing_looks() -> kudelma_ui::Looks {
+    let mut looks = Role::Secondary.looks();
+    for state in [&mut looks.normal, &mut looks.hovered, &mut looks.pressed] {
+        state.background = Some(DARK.roles.light_on);
+        state.text = Some(DARK.surfaces.canvas);
+    }
+    looks
+}
+
 /// The focus ring of a part the app's own UI layer draws (ui-layer.md,
 /// section 6, rule 3): the canvas's focus colour, so focus looks the same
 /// on a tile and in a panel, 2 logical pixels wide and 2 outside the part.

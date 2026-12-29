@@ -12,7 +12,7 @@ mod phrase;
 mod step_answer;
 mod stereo_pair;
 pub(crate) use gate_lane::fill_lane;
-pub(crate) use phrase::move_phrase;
+pub(crate) use phrase::{fill_phrase, move_phrase};
 
 /// Each parameter's modulation reaches, by module and parameter, as
 /// `crate::modulation::reaches` gives them.
@@ -1209,7 +1209,7 @@ fn fill_read_out(
         let state = readings.phrases.get(&key).copied();
         let state = state.unwrap_or_else(|| crate::faces::phrase::state_now(controller, id));
         let tempo = readings.tempo.unwrap_or_else(|| tempo_now(controller));
-        phrase::fill(values, (hierarchy, tempo), from, &state);
+        fill_phrase(values, (hierarchy, tempo), from, &state);
     } else {
         let shown = readings.stems.get(&key).copied().unwrap_or_else(|| {
             let state = stems::state_now(controller, id);

@@ -45,6 +45,7 @@ impl PartialEq for WidgetKind {
             | (Self::Toggle, Self::Toggle)
             | (Self::Select, Self::Select)
             | (Self::Cases, Self::Cases)
+            | (Self::Letters, Self::Letters)
             | (Self::TwoWay, Self::TwoWay)
             | (Self::Light, Self::Light)
             | (Self::Meter, Self::Meter)
@@ -127,6 +128,7 @@ impl PartialEq for WidgetKind {
                 | Self::Button { .. }
                 | Self::Keys { .. }
                 | Self::Cases
+                | Self::Letters
                 | Self::Grid { .. }
                 | Self::Crossings { .. }
                 | Self::Scenes

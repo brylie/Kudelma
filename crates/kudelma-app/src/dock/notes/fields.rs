@@ -578,7 +578,7 @@ impl App {
 
     /// Sets what is typed in a field before another edit of the notes, or says
     /// why it cannot: the focus may be on its way out of the field still.
-    pub(in crate::dock) fn settle_draft(&mut self) {
+    pub(crate) fn settle_draft(&mut self) {
         self.fields_focus_moved(None);
     }
 

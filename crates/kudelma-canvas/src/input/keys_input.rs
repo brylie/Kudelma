@@ -12,11 +12,19 @@ use super::*;
 use crate::scene::WidgetViewKind;
 
 impl CanvasModel<'_> {
-    /// The Keys widget and its key under a world point on tile `module`.
+    /// The Keys widget and its key under a world point on tile `module`, or the
+    /// Letters widget and its button.
     pub(super) fn key_at(&self, module: u32, world: Point) -> Option<(usize, u8)> {
         let tile = self.scene.module(module)?;
         tile.panel.widgets.iter().enumerate().find_map(|(index, widget)| {
-            if !matches!(widget.kind, WidgetViewKind::Keys) || widget.hidden || widget.inert {
+            if widget.hidden || widget.inert {
+                return None;
+            }
+            if let Some((view, rect)) = self.letters_of(module, index) {
+                let part = view.part_at(rect, world, self.style)?;
+                return Some((index, view.number(part) as u8));
+            }
+            if !matches!(widget.kind, WidgetViewKind::Keys) {
                 return None;
             }
             let rect = tile.widget_bounds(index)?;
@@ -30,13 +38,17 @@ impl CanvasModel<'_> {
 
     /// A press on a key: it takes the focus there, and holds the key until
     /// the pointer is let go. Shift latches it instead. In learn mode a
-    /// press does nothing: the keys cannot be learned.
+    /// press does nothing: the keys cannot be learned. The buttons of a Letters
+    /// widget have the same hit, and take their own press.
     pub(super) fn press_key(
         &self,
         state: &mut CanvasInput,
         (module, widget, key): (u32, usize, u8),
         out: &mut Reaction,
     ) {
+        if self.letters_of(module, widget).is_some() {
+            return self.press_letter(state, (module, widget, key), out);
+        }
         self.select_for_edit(module, out);
         state.focus.set(module, widget, false);
         state.focus.set_piano_key(key);

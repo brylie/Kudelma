@@ -8,7 +8,7 @@ use crate::gpu::Arc as ArcShape;
 use crate::input::ControlPart;
 use crate::scene::{GRID, NameSide, Scene, SymbolLines, WidgetView, WidgetViewKind};
 use crate::trace::Segment;
-use crate::{cases, crossings};
+use crate::{cases, crossings, letters};
 use kudelma_style::Style;
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
@@ -162,6 +162,9 @@ pub struct WidgetValue {
     /// The Keys widget: which keys are held and latched, and its C's name.
     /// `None` for every other widget.
     pub keys: Option<KeysValue>,
+    /// The Letters widget: which phrase plays, comes next, and is edited.
+    /// `None` for every other widget.
+    pub letters: Option<crate::LettersValue>,
     /// A crossing grid: each crossing's level and mute. `None` for every
     /// other widget.
     pub crossings: Option<crate::CrossingsValue>,
@@ -1435,9 +1438,8 @@ impl ControlGeometry {
                         lines.extend(live_line(plot, live, style));
                     }
                     // A note is text only: its caption is the whole widget.
-                    // A step grid's cells are in a buffer of their own
-                    // (`data_view.rs`).
-                    // A curve's picture is in that buffer too.
+                    // The cells of a step grid and the picture of a curve are
+                    // in a buffer of their own (`data_view.rs`).
                     WidgetViewKind::Note { .. } | WidgetViewKind::Grid(_) | WidgetViewKind::Curve(_) => {}
                     WidgetViewKind::Crossings(view) => shapes.extend(crossings::shapes(rect, view, value, style)),
                     WidgetViewKind::Scenes => {
@@ -1445,9 +1447,11 @@ impl ControlGeometry {
                         shapes.extend(crate::scene_list::shapes(rect, list, style));
                     }
                     WidgetViewKind::Cases => shapes.extend(cases::shapes(rect, position, steps.of(module.id), style)),
+                    WidgetViewKind::Letters(view) => {
+                        letters::shapes(rect, *view, value, style, &mut shapes, &mut lines)
+                    }
                     WidgetViewKind::Keys => {
-                        let keys = values.get(module.id, index).and_then(|v| v.keys.as_ref());
-                        shapes.extend(keys_shapes(rect, keys, style));
+                        shapes.extend(keys_shapes(rect, value.and_then(|v| v.keys.as_ref()), style));
                     }
                     WidgetViewKind::Face(face) => {
                         let value = values.get(module.id, index).and_then(|v| v.face.as_ref());
@@ -2106,7 +2110,7 @@ pub fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (Rect, f3
         WidgetViewKind::Button => (button_body(rect, style).expand(round.gap), round.radius),
         // Round the whole keyboard; the focused key has its own ring and
         // bar inside (panel-widgets.md, Keys).
-        WidgetViewKind::Keys | WidgetViewKind::Cases => (rect.expand(plain.gap), plain.radius),
+        WidgetViewKind::Keys | WidgetViewKind::Cases | WidgetViewKind::Letters(_) => (rect.expand(plain.gap), plain.radius),
         // Displays and notes never take focus.
         WidgetViewKind::Light { .. }
         | WidgetViewKind::Ring { .. }

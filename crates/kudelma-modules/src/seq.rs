@@ -8,6 +8,12 @@ pub use lanes::LANES;
 pub(crate) mod note_cycle;
 pub use note_cycle::NOTE_CYCLE;
 
+pub(crate) mod phrases;
+pub use phrases::PHRASE_SEQUENCER;
+
+mod heard;
+mod voices;
+
 /// The modules of this set, in the order the registry lists them
 /// ([`crate::MODULE_SETS`]). A new module of the set goes here, and
 /// nowhere else in the crate's lists. One per line, so two new modules
@@ -16,4 +22,5 @@ pub use note_cycle::NOTE_CYCLE;
 pub(crate) static MODULES: &[&kudelma_core::ModuleDescriptor] = &[
     &LANES,
     &NOTE_CYCLE,
+    &PHRASE_SEQUENCER,
 ];

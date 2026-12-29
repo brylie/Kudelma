@@ -11,7 +11,8 @@ use kudelma_core::{
     SignalType, SlotData, Step, TimeSignature, TransportSettings, input, output, param,
 };
 use kudelma_modules::{
-    chaos, clock, env, field, gate, logic, midi, note, osc, pattern, phase, phys, pitch, rand, transport, ui, voice,
+    chaos, clock, env, field, gate, logic, midi, note, osc, pattern, phase, phys, pitch, rand, seq, transport, ui,
+    voice,
 };
 use kudelma_modules::{clock::QUANTISE, gate::EUCLID, note::ARPEGGIATOR, seq::LANES, seq::NOTE_CYCLE};
 use kudelma_test::{Harness, Render, Signal};
@@ -115,6 +116,7 @@ const NEVER_HIGH: &[(&ModuleDescriptor, &str)] = &[
     (&phys::BOUNCE, "ends after longer than the walk"),
     (&pitch::QUANTISE, "marks a new pitch, and the pitch stands still here"),
     (&pitch::SCALE, "marks a new scale"),
+    (&seq::PHRASE_SEQUENCER, "ends by itself only with Stop after, or after a trigger"),
     (&voice::PARTS, "has one part with one key"),
 ];
 

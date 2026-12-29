@@ -586,10 +586,7 @@ impl crate::App {
                 return Some(format!("{}. {words}", value.line).trim_end().to_string());
             }
             FaceDraw::Lane(_) => return Some(lane::line_now(controller, (id, node), face)),
-            FaceDraw::Phrase(_) => {
-                line.push(phrase::live_words(&value.picture, &phrase::state_now(controller, id)));
-                return Some(line.join(" "));
-            }
+            FaceDraw::Phrase(_) => return phrase::line_now(controller, id, face, tempo),
             FaceDraw::Slice(_) | FaceDraw::Stems(_) => {
                 line.push(read_out_words(controller, (id, node), face));
                 return Some(line.join(" "));

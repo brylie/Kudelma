@@ -54,6 +54,7 @@ fn a_widget_without_a_detail_or_a_parameter() {
             curve: None,
             about: None,
             keys: None,
+            letters: None,
             crossings: None,
             scenes: None,
         },

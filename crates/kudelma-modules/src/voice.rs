@@ -22,7 +22,8 @@ use kudelma_rt::Smoothed;
 /// The `voices` parameter that the note sources share: how many output voices
 /// the module has, starting at `default`. It shapes the graph, so it is not
 /// modulated. Every source starts at 1 voice except Chord, the note effects that
-/// play several notes at once, and Note Cycle, at 8 (polyphony, rule 12).
+/// play several notes at once, Note Cycle, and Phrase Sequencer, at 8 (polyphony,
+/// rule 12).
 pub(crate) const fn voices_param(default: f32) -> ParamSpec {
     ParamSpec {
         name: "voices",

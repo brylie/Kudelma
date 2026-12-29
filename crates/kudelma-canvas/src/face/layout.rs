@@ -104,7 +104,7 @@ impl FaceLayout {
         if matches!(face.archetype, Archetype::Lane) {
             layout.plot = lane::plot(&layout);
         }
-        if matches!(face.archetype, Archetype::Phrase) {
+        if matches!(face.archetype, Archetype::Phrase { .. }) {
             layout.plot = phrase::plot(&layout);
         }
         // A signed taps face keeps a column left of its plot for the direct
@@ -216,7 +216,7 @@ impl FaceLayout {
             | Archetype::Slice
             | Archetype::Stems
             | Archetype::Lane
-            | Archetype::Phrase
+            | Archetype::Phrase { .. }
             | Archetype::Split
             | Archetype::Slopes
             | Archetype::Sweep
@@ -332,7 +332,7 @@ impl FaceLayout {
             | Archetype::Slice
             | Archetype::Stems
             | Archetype::Lane
-            | Archetype::Phrase
+            | Archetype::Phrase { .. }
             | Archetype::Rows { .. }
             | Archetype::Contour { .. }
             | Archetype::Split

@@ -151,8 +151,8 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     assert_eq!(faces[26], 2, "Pan and Width");
     assert_eq!(faces[29], 4, "Repeater, Gate Shaper, the Clock, and Clock Quantise");
     assert_eq!(
-        faces[12], 6,
-        "Strum, Note Hold, Note Repeat, Note Variation, the Arpeggiator, and Note Cycle"
+        faces[12], 7,
+        "Strum, Note Hold, Note Repeat, Note Variation, the Arpeggiator, Note Cycle, and Phrase Sequencer"
     );
     assert_eq!(
         faces[13], 8,
