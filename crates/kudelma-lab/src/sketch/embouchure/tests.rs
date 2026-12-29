@@ -17,6 +17,30 @@ fn the_lip_returns_without_a_pitch_step() {
     assert_eq!(path.step(), (0.25, 0.0));
 }
 
+/// At the midpoint the focus is a quarter above rest in both
+/// directions. Its slope changes sign. Leave the tension still
+/// and check the interpolation halfway to the target and at it.
+#[test]
+fn the_speed_follows_focus_in_both_directions() {
+    let rate = 48_000.0;
+    let stride = (rate / gesture_rate(rate)) as usize;
+    for (from, to, target) in [(-0.25, 0.75, 1.5), (0.75, -0.25, -1.5)] {
+        let mut player = Embouchure::new(rate, 937, [0.0; 3]);
+        player.strike(260.0, Some(1));
+        player.focus.start = from;
+        player.focus.end = to;
+        player.focus.at = 0.5;
+        player.flex.at = 0.5;
+        for fraction in [0.5, 1.0] {
+            let mut out = [0.0; 3];
+            for _ in 0..stride / 2 {
+                out = player.tick_with_speed(|focus, tension, _, _, speed| [focus, tension, speed]);
+            }
+            assert_eq!(out, [0.25 * fraction, 0.0, target * fraction]);
+        }
+    }
+}
+
 /// Read at the same instants through many turns. The interpolators
 /// can differ by one gesture sample. A missed draw would move them
 /// much farther apart.

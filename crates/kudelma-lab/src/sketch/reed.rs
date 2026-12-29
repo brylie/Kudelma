@@ -117,7 +117,7 @@ struct Reed<const BASS: bool> {
     bell: Steady,
     breath: Breath,
     bend: f32,
-    mouth: Embouchure<16>,
+    mouth: Embouchure<17>,
     tube: Tube,
     seed: u32,
     hiss: u32,
@@ -135,6 +135,8 @@ struct Reed<const BASS: bool> {
     loss: f32,
     round: [f32; 2],
     start_loss: f32,
+    inner_rate: f32,
+    previous: [f32; 2],
 }
 
 impl<const BASS: bool> Reed<BASS> {
@@ -185,6 +187,7 @@ impl<const BASS: bool> Reed<BASS> {
                     0.0,
                     0.0,
                     0.0,
+                    0.0,
                 ],
             ),
             tube: Tube::new(inner),
@@ -204,6 +207,8 @@ impl<const BASS: bool> Reed<BASS> {
             loss: per_sample(loss, inner),
             round: [0.0; 2],
             start_loss: 1.0 - per_sample(0.00056, inner),
+            inner_rate: inner,
+            previous: [0.0; 2],
         }
     }
 
@@ -261,6 +266,21 @@ impl<const BASS: bool> Reed<BASS> {
         })
     }
 
+    /// A first-order all-pass after both paths meet. Keep the
+    /// input and output through a slur. At zero the section is a
+    /// single sample of delay, the usual case high in the range.
+    #[inline]
+    fn align(&mut self, input: f32, coefficient: f32) -> f32 {
+        let [last, back] = self.previous;
+        let output = if coefficient == 0.0 {
+            last
+        } else {
+            flushed(last + coefficient * (input - back))
+        };
+        self.previous = [input, output];
+        output
+    }
+
     /// On the lowest bass notes the third harmonic arrives well
     /// before the ninth. Let a little of the sound out directly.
     /// The rest passes through two low passes that open as the
@@ -300,6 +320,7 @@ impl<const BASS: bool> Reed<BASS> {
             rim,
             shape,
             load,
+            correction,
         ] = self.adjust(play.velocity, gap, noise, share(brightness), drift);
         let turbulence = air * wind;
         // Each size uses one more control of its own. The B flat
@@ -358,6 +379,7 @@ impl<const BASS: bool> Reed<BASS> {
         let tone = self.low + jet + gap;
         let free = self.vent * air * level;
         if BASS {
+            let tone = self.align(tone, correction);
             (self.opening(tone, delay) * level, free * (1.0 + 1.3 * delay))
         } else {
             (tone * level, free)

@@ -161,6 +161,34 @@ fn the_clarinets_respond_at_different_harmonics() {
     }
 }
 
+/// Changing the colour as the reed quiets can move the pitch
+/// even if the wave inside the tube keeps the same period.
+#[test]
+fn the_bass_clarinet_keeps_pitch_through_a_change_of_colour() {
+    for hz in [69.295_65, 82.41, 110.0, 261.625_55] {
+        for velocity in [0.68, 1.0] {
+            let mut scene = held("bass-clarinet", hz, 64.0);
+            scene.notes[0].velocity = velocity;
+            let wave = scene.lfo.as_mut().unwrap();
+            wave.hz = 0.4;
+            wave.depth = 0.2;
+            let samples = Player::of_scene(scene, RATE).play(2.4);
+            let hz = f64::from(hz);
+            // Follow the dip at 1.875 s, then the return.
+            let ms = RATE as usize / 1000;
+            for centre in (1640..=2240).step_by(40) {
+                let part = &samples[(centre - 100) * ms..(centre + 100) * ms];
+                let pitch = super::tone::pitch(part, f64::from(RATE), hz / 2.5, hz * 2.5).unwrap();
+                let cents = super::tone::cents(pitch.hz, hz);
+                assert!(
+                    cents.abs() < 5.0,
+                    "{hz} Hz at velocity {velocity}, {centre} ms gave {cents:.2} cents"
+                );
+            }
+        }
+    }
+}
+
 /// The same breath lifts a different pair of harmonics in
 /// each cone. In particular the third can pass the second
 /// in response on a low tenor note.

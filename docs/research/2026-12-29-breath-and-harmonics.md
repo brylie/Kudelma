@@ -10,7 +10,10 @@ Render [nine swells](../../crates/kudelma-lab/scenes/wind-swells.scene) and the 
 
 ```sh
 scratch=$(mktemp -d)
-cargo run --release -p kudelma-lab -- render crates/kudelma-lab/scenes/{wind-swells,brass-hold,brass-quintet}.scene -o "$scratch"
+scenes=crates/kudelma-lab/scenes
+cargo run --release -p kudelma-lab -- render \
+  "$scenes/wind-swells.scene" "$scenes/brass-hold.scene" \
+  "$scenes/brass-quintet.scene" -o "$scratch"
 cargo test -p kudelma-lab --lib sketch::tests::motion -- --nocapture
 ```
 
@@ -25,6 +28,28 @@ cargo test -p kudelma-lab --lib sketch::tests::motion -- --nocapture
 | 30 s | Alto saxophone, A3 | The first two stay close together as the upper edge changes. |
 | 35 s | Tenor saxophone, E3 | The third comes about 2 dB short of the second, then recedes. |
 | 40 s | Baritone saxophone, G2 | Follow the harmonics on either side of 700 Hz. |
+
+### Can a volume curve do this?
+
+Take each part alone, with seed 1. In one, leave the pressure at 64%. In the other, play the swell as written. Make the first take follow every change in level of the second.
+
+At 48 kHz, square each [K-weighted](../../crates/kudelma-dsp/src/loudness.rs) signal. Smooth the power four times with a centred average over 1,537 samples. Multiply the first take by the square root of the ratio of the two curves. Measure again and apply the remaining difference twice. Take 0.30 to 4.05 seconds of each note's slot with a 45 ms fade at each end. Match the overall K-weighted level. Checking every 10 ms with a 100 ms Hann window, the differences across all nine pairs stay under 0.050 dB. With a rectangular window they stay under 0.22 dB.
+
+Follow each pair of harmonics in 50 ms windows. Subtract the lower harmonic's level from the higher one's in dB. Compare that difference near the dip at 1.875 seconds and the crest at 3.125 seconds. The table gives the change from dip to crest, then the full distance between the highest and lowest readings along the way.
+
+| Player | Higher against lower | Volume curve, dB | Breath, dB | Full range with breath, dB |
+|---|---|---:|---:|---:|
+| Horn | 6 against 1 | +0.3 | +13.4 | 13.8 |
+| Trombone | 13 against 2 | −0.3 | +8.2 | 8.7 |
+| Tuba | 18 against 2 | +2.1 | +21.0 | 21.9 |
+| B flat clarinet | 3 against 1 | −0.4 | +19.2 | 19.7 |
+| Bass clarinet | 9 against 3 | −0.3 | +19.7 | 21.3 |
+| Soprano saxophone | 2 against 1 | +0.3 | +1.8 | 2.4 |
+| Alto saxophone | 11 against 1 | +1.9 | +10.5 | 11.6 |
+| Tenor saxophone | 3 against 2 | −0.7 | +0.2 | 3.1 |
+| Baritone saxophone | 7 against 3 | −1.4 | +4.7 | 5.3 |
+
+The player still makes small movements in the take with the steady pressure control. On the tenor, comparing just the two ends misses the third harmonic moving up and coming back. On the tuba the eighteenth rises from 33 dB below the tonal level to 18 dB below it. The second loses 6 dB against the same level.
 
 ## Put a small change into the air
 
@@ -82,6 +107,24 @@ The [clarinets](../../crates/kudelma-lab/src/sketch/reed.rs) already have a retu
 
 A sample of the returning wave minus the average of its two neighbours at distance *d* has gain `1 − cos(2πhd/N)` at harmonic *h* of a wave with period *N*. Choose five steps on the B flat and three on the bass. Vary that share as the reed moves. Adding samples half a period apart instead cancels odd harmonics. The B flat uses that path to change the even harmonics in the upper register. On the bass the upper part of the pulse comes through as the tube fills. A quick repeat can start with some of the previous vibration left.
 
+On the bass the broad peak at the gap can move with the focus of the lips as well as their speed. The reed pulse follows the same small variations in breath as the pressure does. It need not wait for another trip through the bore. On the B flat, giving the pulse that extra movement increased the error on slow swells. Leave the two responses separate.
+
+#### Keep the bottom of the swell in tune
+
+A change in brightness also changes timing. On a low bass clarinet it could pull the note down as the higher harmonics fell away, then sharp as they returned. Listen across the dip at 1.875 seconds. The wave inside the tube can keep its period through that dip.
+
+Here is the calculation for the [bell](../../crates/kudelma-lab/src/sketch/reed/player.rs). Write *s* for the share used to update the running mean and *t* for the gain of the bright part. With *z*⁻¹ for one sample of delay, the response is
+
+```text
+1 + t (1 − z⁻¹) / (1 − (1 − s) z⁻¹)
+```
+
+At the fundamental *f*, put `u = tan(π f / rate)` using the rate inside the bell. The response above becomes `(1 + i A u) / (1 + i B u)` with `A = 2(1 + t)/s − 1` and `B = 2/s − 1`. Only the numerator changes phase as the shelf rises. Its phase is `atan(A u)`.
+
+Pass the combined tone through `(a + z⁻¹) / (1 + a z⁻¹)`. At a fixed setting this leaves the amplitude of every harmonic alone. With `a = (1 − d)/(1 + d)` its phase is `−2 atan(d u)`. The half-angle formula gives `d = A / (1 + sqrt(1 + (A u)²))` to cancel the varying part at the fundamental. Choose *a* at the same time as the brightness and interpolate both. The bell still changes its balance and the player still bends the pitch.
+
+Use the full correction up to 380 Hz from velocity 0.50 up. Ease *d* back to one by 435 Hz where the third harmonic drives a second path. Do the same as velocity falls to 0.25. At one, the filter delays the whole tone by one sample. Close to the threshold, the reed can fall quiet and speak again. Applying the full correction through that new attack made pitch less steady.
+
 ### Saxophones
 
 [Li and colleagues](https://newt.phys.unsw.edu.au/jw/reprints/SMACtimbre.pdf) found shifts in the spectral peaks as players changed the shape of the mouth. The [four saxophones](../../crates/kudelma-lab/src/sketch/saxophone/player/pressure.rs) let the opening, the slope of the pulse, the first two modes and the peak in the mouth move separately. The speed of a movement comes from the derivative of the same smooth path as the position. A player can pass through the same position in two directions.
@@ -118,7 +161,7 @@ For individual harmonics use a 27 ms window, again with a minimum of four period
 - On five quiet horn notes from C4 to E4 the second gains on the first between 20 and 40 ms. The median gain per note is 6.8 dB in Iowa, 1.1 dB before and 5.7 dB now. Let the pulse widen as the lip reaches about a quarter of its usual energy. At 85 ms the octave is 4.6 dB down in Iowa and 4.7 dB down here. It falls back to 7.1 and 7.6 dB down respectively. A test that asked it to stay at its early balance missed this part of the attack.
 - On the ten quiet trombone notes the fourth is 12.8 dB below the second at 20 ms, 21.1 dB before and 13.3 dB now. It still ends about 2.5 dB too strong.
 - On fifteen B flat clarinet notes at mf from D3 to E4, the fifth is 17.8 dB below the first at 40 ms. The earlier reading was 13.8 dB, now 17.5 dB. The first few cycles remain weak.
-- On ten bass clarinet notes from D flat 2 to B flat 2, the ninth starts about 34 dB below the third, reaches 20 dB below at 60 ms and 13 dB below at 170 ms. The earlier sketch stayed about 12 dB below throughout. The revision gives 36, 21 and 12 dB.
+- On ten bass clarinet notes from D flat 2 to B flat 2, the ninth starts about 34 dB below the third, reaches 20 dB below at 60 ms and 13 dB below at 170 ms. The earlier sketch stayed about 12 dB below throughout. The revision gives 34, 21 and 12 dB.
 - On tenor E3 the third reaches the second on the stronger attack in the recording. At 40 ms it is 4.3 dB below the second in the earlier player and 0.5 dB below in the revision. In the hold it stays about 3 dB too strong.
 
 ### Air between harmonics
@@ -157,13 +200,13 @@ The first column of keys gives the sounding MIDI numbers used for the first comp
 | Trombone | 40, 43, 48, 53, 58, 60, 64, 69, 72 | 72 | 0.47 → 0.27 | 0.40 → 0.30 | 58.8 → 40.4 |
 | Tuba | 24, 28, 31, 36, 40, 43, 48, 55, 60 | 83 | 0.63 → 0.51 | 0.82 → 0.67 | 35.7 → 34.0 |
 | B flat clarinet | 50, 55, 60, 64, 67, 69, 72, 76, 81 | 41 | 1.10 → 0.95 | 1.24 → 1.13 | 25.2 → 27.6 |
-| Bass clarinet | 37, 40, 45, 59, 60, 64, 69 | 15 | 2.27 → 1.57 | 2.24 → 1.93 | 156.7 → 85.8 |
+| Bass clarinet | 37, 40, 45, 59, 60, 64, 69 | 15 | 2.27 → 1.51 | 2.24 → 1.84 | 156.7 → 84.7 |
 | Soprano saxophone | 56, 60, 64, 69, 72, 76, 81, 84, 87 | 23 | 2.26 → 1.73 | 2.67 → 2.51 | 21.7 → 27.9 |
 | Alto saxophone | 49, 52, 57, 60, 64, 67, 69, 72, 80 | 23 | 1.78 → 1.20 | 1.64 → 1.27 | 27.1 → 27.5 |
 | Tenor saxophone | 44, 48, 52, 56, 60, 64, 68, 72, 76 | 16 | 2.28 → 1.34 | 2.47 → 1.72 | 40.4 → 38.3 |
 | Baritone saxophone | 36, 45 | 3 | 1.58 → 1.44 | 1.47 → 1.48 | 54.3 → 55.2 |
 
-Taking the median over seeds **first** gives one vote to each recording. Over the 348 takes the median error in the quick slope falls from 0.76 to 0.61 dB per dB. The slower one goes from 0.84 to 0.69. The quick slope comes closer on 266 of the 348 takes. The slower one comes closer on 239. Both improve on 192. The error in the brightness of the attack falls on 206. The soprano gains on the held note but loses ground in its attack. On the trombone 67 of 72 improve on the quick reading. On the horn it is 47 of 72. At the other extreme there are only three comparison takes for the baritone. Its slow slope changes very little. Its level through the attack has a larger median error, up from 0.60 to 1.12 dB.
+Taking the median over seeds **first** gives one vote to each recording. Over the 348 takes the median error in the quick slope falls from 0.76 to 0.61 dB per dB. The slower one goes from 0.84 to 0.69. The quick slope comes closer on 266 of the 348 takes. The slower one comes closer on 239. Both improve on 191. The error in the brightness of the attack falls on 206. The soprano gains on the held note but loses ground in its attack. On the trombone 67 of 72 improve on the quick reading. On the horn it is 47 of 72. At the other extreme there are only three comparison takes for the baritone. Its slow slope changes very little. Its level through the attack has a larger median error, up from 0.60 to 1.12 dB.
 
 ### On either side of a peak
 
@@ -189,7 +232,7 @@ Keep the same 35 dB rule for picking harmonics. Take the median of the individua
 | Trombone | 0.14 / 0.16 / 0.14 | 0.22 / 0.41 / 0.25 |
 | Tuba | 0.34 / 0.38 / 0.34 | 0.40 / 0.49 / 0.45 |
 | B flat clarinet | 0.26 / 0.17 / 0.19 | 0.40 / 0.27 / 0.29 |
-| Bass clarinet | 0.41 / 0.31 / 0.35 | 0.70 / 0.53 / 0.56 |
+| Bass clarinet | 0.41 / 0.31 / 0.34 | 0.70 / 0.53 / 0.62 |
 | Soprano saxophone | 0.32 / 0.32 / 0.36 | 0.99 / 0.62 / 0.71 |
 | Alto saxophone | 0.47 / 0.46 / 0.51 | 0.96 / 0.70 / 1.00 |
 | Tenor saxophone | 0.34 / 0.34 / 0.33 | 0.65 / 0.64 / 0.64 |
@@ -203,20 +246,27 @@ Repeat the [earlier four-seed check](2026-12-29-moving-wind-harmonics.md#four-se
 
 ## Checks
 
-The [motion tests](../../crates/kudelma-lab/src/sketch/tests/motion.rs) run without any recordings. For a short test, take one reading every 20 ms. Compare the highest and lowest of three chosen harmonics in dB. For quick changes subtract the line through the readings 100 ms before and after. Keep the half-second comparison too. In the held notes checked by `check_player`, fitting the change in level must leave more than 0.05 dB of quick movement and 0.10 dB of slower movement. The middle harmonic must also move against the slope between the other two. Run all 36 motion tests with the earlier players and 13 fail. All 36 pass here, as do the other 98 sketch tests.
+The [motion tests](../../crates/kudelma-lab/src/sketch/tests/motion.rs) run without any recordings. For a short test, take one reading every 20 ms. Compare the highest and lowest of three chosen harmonics in dB. For quick changes subtract the line through the readings 100 ms before and after. Keep the half-second comparison too. In the held notes checked by `check_player`, fitting the change in level must leave more than 0.05 dB of quick movement and 0.10 dB of slower movement. The middle harmonic must also move against the slope between the other two. Run all 37 motion tests with the earlier players and 14 fail. All 37 pass here, as do the other 100 sketch tests.
 
 ### Range and control
 
 - Give the 316 keys the small push at both 70% and 85%. In all 632 cases the level responds in the same direction. The smallest reading is 0.014 dB. At 70% the median difference between the strongest and weakest response among harmonics within 35 dB of the whole sound is 0.110 dB. At 85% it is 0.086 dB. A few notes get a little darker as they grow louder.
+- Repeat the small 4 Hz push around the usual pressure with the five comparison seeds and velocities 0.25, 0.68 and 1. Of 4,740 plays, 17 have a negative reading in step with the push. They are all on the lowest four keys of the bass clarinet at 0.25. On D flat 2 with seed 1 the response measures 0.46 dB but lags by 98 degrees, about 68 ms. The part in step is −0.065 dB.
 - At the usual pressure raise velocity from 0.05 to 1 in steps of 0.05 on each key. The level over the second half of a note rises at each step. Then at velocities 0.25, 0.68 and 1 step the pressure by five points. On brass the level rises from 40% to 100%. On reeds it rises from 35% to 90%. At full velocity it falls on the last step from 90% to 95% as the reed starts to close. Very light breath or velocity can delay an attack past 100 ms.
-- At the normal settings play every key at velocities 0.25 and 1, at 44.1, 48 and 96 kHz. Take 200 ms pitch readings at 0.30, 0.65 and 1.20 seconds. Across 1,896 notes the largest error is 4.15 cents and the highest peak is 0.350. From middle C up the longest onset is 75 ms. Use the [lab measures](../design/instrument-lab.md) for loudness and octave bands. The widest range of levels across a register is 5.68 dB. The largest change in an octave band across rates is 1.35 dB.
+- At the normal settings play every key at velocities 0.25 and 1, at 44.1, 48 and 96 kHz. Take 200 ms pitch readings at 0.30, 0.65 and 1.20 seconds. Across 1,896 notes the largest error is 4.154 cents and the highest peak is 0.350. From middle C up the longest onset is 75 ms. Use the [lab measures](../design/instrument-lab.md) for loudness and octave bands. The widest range of levels across a register is 5.68 dB. The largest change in an octave band across rates is 1.353 dB.
 - At 48 kHz repeat the lab pitches with 36 seeds starting at 1 and adding 179 each time. Use velocities 0.25, 0.68 and 1. Across 9,072 notes the largest error is 4.581 cents. The longest onset from middle C up is 95 ms. On trombone repeat C4 to C5 with 48 seeds, at 0.25, 0.40, 0.55, 0.68, 0.85 and 1. Try both equal temperament and frequencies rounded to 0.01 Hz. The longest onset in 7,488 trials is 80 ms.
 - Hold the lab pitches for eight seconds at 0.25, 0.68 and 1 with the first twelve seeds and normal breaths. Measure pitch every 100 ms in 200 ms windows starting 300 ms in. Skip a window whose peak is below a quarter of the note's peak. After two seconds look for 75 ms with less than 1.8% of the energy of the strongest 25 ms. Leave out windows crossing that intake. Start again 300 ms after the first 25 ms with more than 2% of that energy. On 3,024 notes and 221,409 windows the largest error is 4.904 cents, on tuba. After 1,068 intakes the largest error is 4.39 cents, on trombone.
 
+### Tuning through a swell
+
+Use a sustained supply at 48 kHz. At full velocity give all 316 keys the 0.4 Hz swell from 42% to 86%, then the two small 4 Hz changes. Use seeds 1, 149 and 3011. Play for 3.8 seconds on the wide swell and 2.4 seconds on each small one. Start a 200 ms pitch reading every 100 ms from 300 ms onwards. Across 2,844 notes the largest error is 4.484 cents. No window falls below 1% of its note's peak.
+
+On bass clarinet move the window in 10 ms steps. Take the five comparison seeds and all 34 keys. Read until 1.5 seconds after the first dip. On the wide swell the largest errors are 4.28 cents at velocity 0.68 and 3.67 at full velocity. Speed the same swell up to 0.82 Hz. Two of the 170 plays at 0.68 go past five cents, reaching 5.49 cents. At 0.4 Hz and velocities 0.25 and 0.35 the reed can nearly stop. Even leaving out windows below a quarter of the peak, the error can reach 11.15 cents when the note speaks again.
+
 ### Cost and scenes
 
-Of the 55 players in the release report, only these nine change on measures other than time or memory. None of the nine reach the limit or give a non-finite value under random controls. The highest random peak is 0.644. One voice takes up to 16,960 bytes and 0.255% of real time on this machine. With 64 voices the highest time is 15.77% on baritone saxophone. Four more runs of horn, bass clarinet, trombone and baritone reach 15.64%, 15.53%, 15.60% and 15.77% respectively. The margin under 16% is small.
+Of the 55 players in the release report, only these nine change on measures other than time or memory. None of the nine reach the limit or give a non-finite value under random controls. The highest random peak is 0.644. One voice takes up to 16,960 bytes. On this machine the final run reaches 0.242% of real time for one voice and 14.99% for 64. Four repeats with 64 voices reach 14.40% on horn, 15.10% on bass clarinet, 15.12% on trombone and 15.15% on baritone saxophone. With other measurements running at the same time, the trombone reaches 0.257% and 16.52%, over the [limit for 64 voices](../design/physical-instruments.md#limits).
 
 Match the K-weighted level of each part to its earlier level in both quintets, the held brass, the wind phrases and the two orchestra scenes. The largest difference is 0.12 dB. In the [orchestra](../../crates/kudelma-lab/scenes/orchestra.scene) all 25 parts still exceed −38 dB RMS from 24.03 to 24.30 seconds. On the six scenes and the nine swells, rendering a sample at a time gives the same samples as blocks of 128 and as adding the separate parts.
 
-Compare native and WebAssembly renders of 29 scenes, 27,552,960 samples. The largest RMS difference relative to the native signal is 0.0154%, on `orchestra-turns`. For `wind-swells` it is 0.00026%. Eleven native files, including all three trumpet scenes, are byte for byte the same as before.
+Compare native and WebAssembly renders of 29 scenes, 27,552,960 samples. The largest RMS difference relative to the native signal is 0.01545%, on `orchestra-turns`. For `wind-swells` it is 0.00026%. Eleven native files, including all three trumpet scenes, are byte for byte the same as before.

@@ -3,7 +3,7 @@
 
 use super::{Reed, Size};
 use crate::sketch::{breath::Breath, embouchure::settling, share};
-use kudelma_dsp::filter::flushed;
+use kudelma_dsp::filter::{flushed, prewarp};
 
 /// The balance of the radiated sound at one fingering. The two
 /// sizes have different registers and cuts at the low end.
@@ -292,7 +292,9 @@ impl<const BASS: bool> Phrase<BASS> {
             drift,
         } = *touch;
         let shift = if BASS {
-            0.024 * jaw - 0.004 * tension + 0.009 * grain
+            // The broad peak at the bass reed follows the slow
+            // change in focus as well as the faster opening.
+            0.066 * focus + 0.024 * jaw - 0.004 * tension + 0.009 * grain
         } else {
             0.018 * jaw + 0.015 * tension + 0.008 * grain
         } + 0.085 * self.breath
@@ -387,7 +389,9 @@ impl<const BASS: bool> Phrase<BASS> {
         };
         let bite = colour * strength * opening * (1.0 - 0.44 * start);
         let bite = if BASS {
-            bite * (1.0 + 2.20 * self.breath + 0.05 * self.wave + 1.8 * self.rise)
+            // A small push can sharpen the reed pulse well before
+            // the returning wave has settled in the long tube.
+            bite * (1.0 + 2.20 * self.breath + 0.05 * self.wave + 1.8 * self.rise) * (1.0 + 0.13 * drift)
         } else {
             bite * (1.0 + 2.45 * self.breath + 0.11 * self.wave + self.rise)
         };
@@ -509,12 +513,34 @@ impl<const BASS: bool> Phrase<BASS> {
 }
 
 impl<const BASS: bool> Reed<BASS> {
+    /// Offset the change in phase of the bright part of a low
+    /// bass note. At the fundamental the moving zero of the shelf
+    /// gives atan(lead * pulse) and the all-pass gives
+    /// -2 atan(delay * pulse). Solve with the half-angle formula.
+    /// See the derivation in the breath and harmonics study.
+    pub(super) fn bell_coefficient(hz: f32, rate: f32, high: f32, tint: f32, velocity: f32, upper_bell: f32) -> f32 {
+        if !BASS || upper_bell >= 1.0 {
+            return 0.0;
+        }
+        let pulse = prewarp(hz, rate);
+        let lead = 2.0 * (1.0 + tint) / high - 1.0;
+        let delay = lead / (1.0 + (1.0 + (pulse * lead).powi(2)).sqrt());
+        // Near the threshold the note can fade to air and speak
+        // again. Leave that soft attack alone. Ease down to one
+        // sample there and where the third drives the bell.
+        let depth = (1.0 - settling(velocity, 0.25, 0.50)) * (1.0 - upper_bell);
+        let delay = 1.0 + depth * (delay - 1.0);
+        (1.0 - delay) / (1.0 + delay)
+    }
+
     /// Set the opening, the reflection and the air escaping the gap.
     /// The player moves much more slowly than a cycle of the reed.
     #[inline(always)]
-    pub(super) fn adjust(&mut self, velocity: f32, gap: f32, noise: f32, colour: f32, drift: f32) -> [f32; 16] {
+    pub(super) fn adjust(&mut self, velocity: f32, gap: f32, noise: f32, colour: f32, drift: f32) -> [f32; 17] {
         let hz = self.breath.hz;
         let pressure = self.breath.pressure;
+        let high = self.high.share;
+        let rate = self.inner_rate;
         self.mouth.tick_with_speed(|focus, tension, jaw, grain, focus_speed| {
             let register = Register::at(Self::SIZE, hz);
             if BASS {
@@ -549,6 +575,7 @@ impl<const BASS: bool> Reed<BASS> {
             let rim = rim + focus_speed * note.strength * if BASS { -0.017 } else { 0.028 };
             let warp = self.wind.warp(shift);
             let (tint, colour_change) = note.brightness(&register, &touch, colour);
+            let correction = Self::bell_coefficient(hz, rate, high, tint, velocity, self.upper_bell);
             let air = note.air(&register, velocity, share(noise), width * pressure, self.level, grain);
             let RadiationMix {
                 bite,
@@ -597,6 +624,7 @@ impl<const BASS: bool> Reed<BASS> {
                 rim,
                 shape,
                 load,
+                correction,
             ]
         })
     }

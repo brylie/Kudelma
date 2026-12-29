@@ -44,6 +44,14 @@ A note contains many vibrations. The fifth harmonic of middle C runs at about 1,
 
 To see this, compare each harmonic with the whole sound at the same instant. If you turn the volume knob both levels move by the same amount in decibels. Their difference holds still. When that difference moves, the tone itself is changing. The [wind study](../research/2026-12-29-moving-wind-harmonics.md) gives a way to check it.
 
+### When brightness pulls the pitch
+
+Compare the two clarinets in [nine swells](../../crates/kudelma-lab/scenes/wind-swells.scene). The B flat starts at 15 seconds and the bass at 20. Both players keep the key down. Listen as the note grows quieter and the edge fades. Then follow the edge as it comes back.
+
+A filter can change when a crest reaches your ear. A fixed delay leaves the time between crests alone. If the delay grows, each crest arrives a little later than the last one did. They are farther apart and the pitch falls. A shrinking delay can pull it sharp.
+
+On the bass clarinet the filter that brings up the high harmonics can do this as the player blows harder. An [all-pass filter](phasing-and-flanging.md#3-phasing-a-copy-turned-by-all-pass-stages) can move the crests without favouring one harmonic over another. In the [bass study](../research/2026-12-29-breath-and-harmonics.md#keep-the-bottom-of-the-swell-in-tune) the two filters work together to keep the first harmonic in time while the others gain and lose strength.
+
 ## What the air can do
 
 Try one key in the [instrument lab](../dev/commands.md#the-instrument-lab). Hold a C and raise the breath. The shape of the air that rings explains three different answers.
