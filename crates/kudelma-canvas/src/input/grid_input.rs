@@ -21,6 +21,10 @@ pub const GATE_HINT: &str = "Click to flip. Drag to paint a run.";
 /// The status line over the Keys widget in learn mode: a press there does
 /// nothing, as the keys hold transient parameters that cannot be learned.
 pub const KEYS_LEARN_HINT: &str = "The keys cannot be learned.";
+/// What the status line says in learn mode of a step or a point of a curve,
+/// and of each way to change something that no control change can learn
+/// (midi-learn.md, Making a mapping).
+pub const SAFE_HINT: &str = "MIDI learn is on, so nothing changes here. Escape ends it.";
 /// What the status line says over a value cell.
 pub const VALUE_HINT: &str = "Drag up or down to change. Alt-drag to draw. Double-click to reset.";
 /// What the status line says over a cell of both lanes.
@@ -286,6 +290,9 @@ impl CanvasModel<'_> {
                 widget,
                 cell: Some((lane, _)),
             }) if idle => {
+                if self.learn.is_some() {
+                    return self.say_hint(state, Some(SAFE_HINT), out);
+                }
                 let scrolls = self.grid_can_scroll(module, widget);
                 let picks = self.grid_picks(module, widget);
                 let bars = self.grid_bars(module, widget);
@@ -330,6 +337,10 @@ impl CanvasModel<'_> {
                 widget,
                 cell: None,
             }) if idle => state.cursor.and_then(|world| {
+                let changes = self.adds_at(module, widget, world) || self.root_bar_at(module, widget, world).is_some();
+                if changes && self.learn.is_some() {
+                    return Some(SAFE_HINT);
+                }
                 if self.adds_at(module, widget, world) {
                     return Some(super::add_step::ADD_STEP_HINT);
                 }
@@ -338,10 +349,26 @@ impl CanvasModel<'_> {
             }),
             _ => None,
         });
+        self.say_hint(state, hint, out);
+    }
+
+    /// Reports `hint` when it is not the one reported last.
+    fn say_hint(&self, state: &mut CanvasInput, hint: Option<&'static str>, out: &mut Reaction) {
         if state.grid_hint != hint {
             state.grid_hint = hint;
             out.emit(CanvasEvent::GridHint(hint));
         }
+    }
+
+    /// In MIDI learn mode, tells the app of a press or a key that would have
+    /// changed `widget`, so that it says why nothing does (midi-learn.md). True
+    /// when the mode is on, and then the caller changes nothing.
+    pub(super) fn kept_by_learn(&self, (module, widget): (u32, usize), out: &mut Reaction) -> bool {
+        if self.learn.is_none() {
+            return false;
+        }
+        self.emit(out, CanvasEvent::Learn { module, widget });
+        true
     }
 
     /// A press that is on no cell yet: the keys leave the control they are
@@ -401,6 +428,9 @@ impl CanvasModel<'_> {
         // Chords are set by the module: a press, a drag, and a double-click
         // do nothing.
         if form == LaneForm::Chords {
+            return;
+        }
+        if self.kept_by_learn((module, widget), out) {
             return;
         }
         let again = click.is_some_and(|click| {
@@ -506,6 +536,9 @@ impl CanvasModel<'_> {
     ) {
         let world = state.camera.to_world(screen);
         if let Some(root) = self.root_bar_at(module, widget, world) {
+            if self.kept_by_learn((module, widget), out) {
+                return;
+            }
             self.press_root(state, (module, widget, root), screen, out);
             return;
         }

@@ -255,7 +255,7 @@ impl App {
     /// The module and curve slot the curve `widget` drawn on `tile` edits,
     /// with the slot's options: a slot's part, for a curve on a slot's
     /// tile.
-    fn curve_slot(&self, tile: u32, widget: usize) -> Option<(ModuleId, usize, &'static CurveSpec)> {
+    pub(crate) fn curve_slot(&self, tile: u32, widget: usize) -> Option<(ModuleId, usize, &'static CurveSpec)> {
         let module = ModuleId(crate::surface::part_tile(&self.session.hierarchy, tile));
         let node = self.session.controller.graph().node(module)?;
         let d = node.descriptor;
@@ -274,7 +274,7 @@ impl App {
     /// The curve of `module`'s slot `slot` as its widget shows it: the
     /// newest one, or the slot's own, or the default it plays when it
     /// holds none.
-    fn shown_curve(&self, module: ModuleId, slot: usize) -> Option<Arc<Curve>> {
+    pub(crate) fn shown_curve(&self, module: ModuleId, slot: usize) -> Option<Arc<Curve>> {
         if let Some(newest) = self.session.grid.newest_curve(module, slot) {
             return Some(newest.clone());
         }

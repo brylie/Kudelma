@@ -445,6 +445,7 @@ impl App {
                 item.parted = true;
             }
             describe_the_saves(&mut items[first..]);
+            self.keep_items_safe(&mut items);
             return Some(MenuModel {
                 kind: MenuKind::Tile(module),
                 id,

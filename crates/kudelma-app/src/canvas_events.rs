@@ -45,23 +45,6 @@ impl App {
         }
     }
 
-    /// A press on a control in learn mode arms its parameter. One press
-    /// cannot say which of two values the player means, or which of a
-    /// crossing grid's, so those are armed in the inspector (midi-learn.md,
-    /// Making a mapping).
-    fn learn_press(&mut self, module: u32, widget: usize) {
-        let index = crate::surface::WidgetIndex(widget);
-        let target = self.control_target(module, index, ControlPart::Main);
-        if target.as_ref().is_some_and(|t| t.kind.is_two_numbers()) {
-            self.alerts
-                .say("This control has two values. Arm each one in the inspector.".to_string());
-        } else if self.control_target(module, index, ControlPart::Level(0)).is_some() {
-            self.alerts.say(kudelma_canvas::CROSSING_LEARN_HINT.to_string());
-        } else if let Some(target) = target {
-            self.arm((target.module.0, target.index));
-        }
-    }
-
     /// Carries out an event of the canvas.
     pub(crate) fn canvas_event(&mut self, event: CanvasEvent) {
         if event == CanvasEvent::PointerDown {
@@ -138,6 +121,9 @@ impl App {
 
     /// Does what `event` of `view` says.
     pub(crate) fn apply_canvas_event(&mut self, view: View, event: CanvasEvent) {
+        if self.kept_by_learn(&event) {
+            return;
+        }
         match event {
             // The pane's own (`pane.rs`).
             CanvasEvent::PointerDown | CanvasEvent::Edit(_) => {}

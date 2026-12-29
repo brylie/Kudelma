@@ -84,6 +84,8 @@ fn a_disabled_button_says_why() {
     let _ = app.send(Message::Learn(learn::Message::Toggle));
     assert_eq!(button(&app, "midi_learn").on, Some(true));
     assert_eq!(button(&app, "new").on, None);
+    // Nothing on screen changes a value in learn mode.
+    let _ = app.send(Message::Learn(learn::Message::Toggle));
 
     // One edit: a knob turned and let go.
     let module = app.session.controller.add_module(&filter::SVF).unwrap().0;

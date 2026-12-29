@@ -44,6 +44,11 @@ The user touches the control on screen, then moves the hardware control. Learn m
 
 - **Touch first, then the hardware.** *Why:* the user points at what they want to control and then shows which hardware control does it. This is direct manipulation, and it is the order the user thinks in. Learning from a list in the inspector alone is harder to follow.
 - **In learn mode, nothing on screen changes a value.** Not a click, a drag, or a key. Only the hardware control that makes or uses a mapping does. *Why:* the mode exists so that touching a control on screen is safe.
+  - It holds for each part that sets something, also one that no control change can learn: a step of a [step grid](panel-widgets.md#step-grid), a point or a line of a [curve](panel-widgets.md#curve), and a handle on a [face](module-faces.md). It holds for a typed value and for what a screen reader asks for too.
+  - **No such press or key is silent.** The status line says why nothing changes, and a screen reader speaks it. On a face's handle, which moves the knobs of its tile, it says **Arm the knobs on this tile instead.** For the rest it says **MIDI learn is on, so nothing changes here. Escape ends it.** *Why:* a part that does nothing and says nothing looks broken.
+  - **Moving still works.** The keys go into a grid or a curve, from part to part, and out. A part that was grabbed when the mode began is let go.
+  - **In a menu,** the items that would change a value or a pattern are off, with the same reason: **Set value…**, **Set level…**, **Mute**, **Reset to default**, **Remove step**, the items of a curve's point, and a phrase's Paste and Remove. *Why off and not hidden:* an item that cannot act keeps its place ([canvas context menu](panels.md#canvas-context-menu)).
+  - **Undo, Redo, and the transport work as always.** They are no touch of a control.
 - **Learn mode stays on after a mapping.** *Why:* the common task is to map several knobs in a row (the M1 goal maps four). Leaving the mode after each one would add a click per knob.
 - **Outside learn mode, touching a control only changes its value,** as today. *Why:* moving a hardware control after touching a screen knob is normal in play. It must never remap anything by accident.
 - **New and Open end learn mode.** *Why:* mappings are saved with the patch, so learning is work on one patch. An armed parameter cannot carry over anyway, because module IDs repeat between patches. A patch that opened in learn mode would also have screen controls that do nothing.
@@ -100,6 +105,7 @@ midi: [
 ## Acceptance criteria
 
 - [x] Pressing **MIDI learn** starts learn mode. Clicking a tile control or an inspector row in learn mode arms its parameter and does not change its value.
+- [x] In learn mode, a face's handle, a step, and a curve change nothing by a press, a drag, a key, a menu, or a screen reader, and each says why. The keys still move, and Undo, Redo, and the transport still work (`crates/kudelma-app/src/learn/safe/tests.rs`).
 - [x] Given an armed parameter, when a control change arrives, then one mapping is made, the parameter takes the control's value, nothing is armed, and learn mode stays on.
 - [x] Outside learn mode, clicking a control and then moving a hardware control makes no mapping.
 - [x] Given a mapping, when its control change arrives, then the parameter's base value is `denormalize(value / 127)`: the minimum at 0, the maximum at 127, and the middle of a logarithmic range at 64 (within one step).

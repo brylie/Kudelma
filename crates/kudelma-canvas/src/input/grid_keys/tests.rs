@@ -686,21 +686,31 @@ fn the_focused_cell_has_the_focus_s_hover_text() {
     );
 }
 
-/// In learn mode the keys act as usual and arm nothing.
+/// In learn mode Space changes nothing, and tells the app, which says why. A
+/// cell grabbed before the mode began is let go, so an arrow moves.
 #[test]
-fn in_learn_mode_the_keys_act_and_arm_nothing() {
+fn in_learn_mode_the_keys_change_nothing() {
     let (scene, views, selected) = (scene(), views(FULL), BTreeSet::from([TILE]));
     let learn = LearnView::default();
+    let still = CanvasModel::new(&scene, &selected).data(&views);
     let canvas = CanvasModel::new(&scene, &selected).data(&views).learn(Some(&learn));
     let mut state = focused();
     press(&canvas, &mut state, Key::Enter, Modifiers::NONE);
     let out = press(&canvas, &mut state, Key::Space, Modifiers::NONE);
-    assert!(
-        !out.events
-            .iter()
-            .any(|event| matches!(event, CanvasEvent::Learn { .. }))
-    );
-    assert_eq!(edits(&out).len(), 1);
+    let told = CanvasEvent::Learn {
+        module: TILE,
+        widget: GRID_WIDGET,
+    };
+    assert!(out.events.contains(&told), "{:?}", out.events);
+    assert!(edits(&out).is_empty());
+
+    press(&still, &mut state, Key::Down, Modifiers::NONE);
+    press(&still, &mut state, Key::Enter, Modifiers::NONE);
+    let (lane, step, grab) = on(&state).expect("a cell");
+    assert!(grab, "a value cell is grabbed");
+    let out = press(&canvas, &mut state, Key::Right, Modifiers::NONE);
+    assert!(edits(&out).is_empty());
+    assert_eq!(on(&state), Some((lane, step + 1, false)));
 }
 
 /// The focused cell's ring, at 100% and at the Reduced step's 68%,
@@ -1142,23 +1152,20 @@ fn made(canvas: CanvasModel<'_>) -> CanvasModel<'_> {
     canvas.focus_request(2, Some((TILE, GRID_WIDGET)))
 }
 
-/// A cell's field stays open in learn mode, as the grid's keys work there.
-/// A lane made shorter under it closes it onto the lane's last drawn cell,
+/// A cell's field closes in learn mode, where a cell takes no value. A lane made shorter under it closes it onto the lane's last drawn cell,
 /// and a tile no longer selected closes it and the inside. Each model keeps
 /// the request [`set_value`] made, so it asks for nothing new.
 #[test]
-fn a_cell_s_field_stays_in_learn_mode_and_closes_when_its_cell_goes() {
+fn a_cell_s_field_closes_in_learn_mode_and_when_its_cell_goes() {
     let (scene, views, selected) = (scene(), views(FULL), BTreeSet::from([TILE]));
     let learn = LearnView::default();
     let mut state = CanvasInput::default();
     set_value(&scene, &views, &mut state, (VALUE, 3));
     let canvas = made(CanvasModel::new(&scene, &selected).data(&views).learn(Some(&learn)));
     let _ = redraw(&canvas, &mut state);
-    assert_eq!(
-        field(&state).map(|field| field.3),
-        Some(Some((VALUE, 3))),
-        "open in learn mode"
-    );
+    assert_eq!(field(&state), None, "closed in learn mode");
+    let mut state = CanvasInput::default();
+    set_value(&scene, &views, &mut state, (VALUE, 3));
 
     let short = self::views([4, 2, 4, 4]);
     let canvas = made(CanvasModel::new(&scene, &selected).data(&short));

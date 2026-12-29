@@ -457,6 +457,11 @@ impl CanvasModel<'_> {
         state.focus.set(module, widget, false);
         state.focus.set_face_handle(Some(FaceFocus { handle, grab: false }));
         let twins = self.handle_twins(module, widget, handle);
+        // In learn mode a touch is safe: nothing on screen changes a value
+        // (midi-learn.md). The keys on a handle stop there too.
+        if self.kept_by_learn((module, widget), out) {
+            return;
+        }
         // A double-click is two presses on the same handle: two handles of
         // one face are two targets.
         let double = state
