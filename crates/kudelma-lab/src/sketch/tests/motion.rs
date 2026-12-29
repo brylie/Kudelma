@@ -264,6 +264,39 @@ fn a_loud_trombone_keeps_its_upper_edge() {
     assert!((-20.0..-14.0).contains(&edge), "trombone upper octave {edge:.2} dB");
 }
 
+/// Above middle C the Iowa player often swells before easing off.
+/// Average six notes so one player's brief fluctuation cannot
+/// masquerade as a swell. Check level and colour separately.
+#[test]
+fn the_high_trombone_swells_before_the_air_runs_low() {
+    let pitches = [293.66, 329.63, 369.99, 415.30, 466.16, 493.88];
+    let mut level = [0.0; 3];
+    let mut colour = [0.0; 3];
+    for hz in pitches {
+        let mut scene = Scene::of_one_note(find("trombone").unwrap(), hz, 2.2, 2.2);
+        scene.notes[0].velocity = 0.68;
+        let sound = Player::of_scene(scene, RATE).play(2.2);
+        // First, middle and last fifth of the hold from 350 to 1900 ms.
+        for (i, start) in [350, 970, 1590].into_iter().enumerate() {
+            let at = |ms| ms * RATE as usize / 1000;
+            let part = &sound[at(start)..at(start + 310)];
+            let mut count = 0;
+            let mut db = 0.0;
+            let mut centre = 0.0;
+            for frame in frames(part, f64::from(hz), []) {
+                db += frame.level;
+                centre += frame.centre * f64::from(hz);
+                count += 1;
+            }
+            let scale = 1.0 / (f64::from(count) * pitches.len() as f64);
+            level[i] += db * scale;
+            colour[i] += centre * scale;
+        }
+    }
+    assert!(level[1] > level[0].max(level[2]) + 0.35, "level in dB {level:?}");
+    assert!(colour[1] > colour[0].max(colour[2]) + 8.0, "centre in Hz {colour:?}");
+}
+
 /// The upper partials of a clarinet change even with a steady key.
 /// Listen to a low bass note as well as middle C on both sizes.
 #[test]

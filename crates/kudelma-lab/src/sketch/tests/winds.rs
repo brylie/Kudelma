@@ -707,7 +707,7 @@ fn the_pan_flute_can_brighten_without_overblowing() {
 }
 
 /// A round pulse can miss the main resonance of a straight mute.
-/// A strong attack on the trombone can hold the body back too long.
+/// On the trombone a swell or a strong attack can delay the body.
 /// Each case first showed up with one of these players.
 #[test]
 fn the_brass_speak_in_time_on_a_light_or_heavy_tongue() {
@@ -717,6 +717,7 @@ fn the_brass_speak_in_time_on_a_light_or_heavy_tongue() {
         (muted, 440.0, 0.25, 2328),
         (muted, 783.99, 0.25, 1),
         ("trombone", 261.63, 1.0, 1254),
+        ("trombone", 523.25, 0.68, 3223),
     ] {
         let scene = Scene::parse(&format!(
             "instrument = {instrument}\nseconds = 1.8\nseed = {seed}\nnote = 0 1.8 {hz} {velocity}"

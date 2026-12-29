@@ -12,7 +12,7 @@ Start with the three middle Cs in the trumpet comparisons. Match the loudness of
 4. For each note, take the median movement of the harmonics that reach a median level within 29 dB of the whole sound in the recording. Compare the same harmonic numbers in the model. Also inspect the levels. A missing harmonic can show a great deal of movement if all that remains in its place is air.
 5. Check how the harmonics move together. For each time slice fit a straight line in dB against the logarithm of harmonic number, across those same quick movements. Subtract it before measuring again. A simple change of slope in dB per octave drops out. This last reading needs at least three harmonics.
 
-The two players need not move at the same instant. Compare the size and speed of their movements. For a longer view, take the difference between readings a given time apart. Use the root mean square of the differences divided by the square root of two. A slow swell can show up across a second and scarcely register across 30 ms.
+The two players need not move at the same instant. Compare the size and speed of their movements. For a longer view, take the difference between readings a given time apart. Keep the interval fixed. Omit a note if fewer than 20 pairs of readings fit. Use the root mean square of the differences divided by the square root of two. A slow swell can show up across a second and scarcely register across 30 ms.
 
 ## Catch a return to a fixed tone
 
@@ -89,7 +89,7 @@ Median over the 11 notes in each row. Each cell gives **recording / merged / rev
 |---|---:|---:|---:|---:|
 | Trumpet | 1400 / 1375 / 1441 | 6.94 / 1.49 / 6.74 | 0.12 / 0.04 / 0.16 | 0.07 / 0.05 / 0.11 |
 | French horn | 511 / 497 / 503 | 3.51 / 0.81 / 3.06 | 0.17 / 0.07 / 0.14 | 0.13 / 0.08 / 0.08 |
-| Trombone | 791 / 848 / 835 | 10.15 / 1.75 / 8.50 | 0.31 / 0.06 / 0.23 | 0.13 / 0.07 / 0.14 |
+| Trombone | 791 / 848 / 848 | 10.15 / 1.75 / 9.02 | 0.31 / 0.06 / 0.24 | 0.13 / 0.07 / 0.16 |
 | Tuba | 400 / 398 / 396 | 6.20 / 1.51 / 5.50 | 0.38 / 0.13 / 0.25 | 0.28 / 0.16 / 0.20 |
 
 The medium C4 on the trumpet shows how a still picture can mislead. The first model was within 8 Hz of the recording's centre. The quick movement was 1.37 Hz against 10.21 Hz. The revision gives 6.65 Hz. Over all eleven trumpet notes the movement across 1.2 s is now 22.9 Hz, against 21.0 Hz on the takes and 2.9 Hz before. In the pictures the high lines brighten and recede while the middle of the note holds.
@@ -99,6 +99,21 @@ Check another 289 individual notes from the same Iowa scales outside the origina
 - For the extra trumpet notes the quick movement of the centre is 7.21 / 1.36 / 6.92 Hz. Check that the brighter notes are the right ones. Take the absolute error of the share above 2 kHz in dB on each note before finding the median. On the trumpet this falls from 2.14 to 0.87 dB.
 - Can a single shared movement account for the changes? Keep harmonics within 29 dB of the whole in both the recording and the revision. On 68 trumpet notes at least four qualify. Centre each trace on its mean over the hold and give it unit variance. The largest eigenvalue of their correlation matrix divided by its trace is the share of variation explained by the first principal component. The median is 68% on the takes. An early revision reached 83%. Moving the effective end of the return with the opening and varying the mix of the returning wave separately brought this to 63%. Use this beside the sizes in dB. It gives a nearly still harmonic as much weight as a moving one.
 - The tuba still moves less on the original notes. On the 35 soft and 34 medium Iowa notes with room to measure before the attack, the bands from 3.5 to 6 and 6 to 12 kHz each grew by only about 1 dB from the gap to the sounding note. This makes the room or the recording chain part of the measured brightness. Raising the hiss to match that reading would give the instrument the noise of the room.
+
+### When the trombone leans into the note
+
+On a high note the player can swell before the air runs low. Check the ten medium takes above 270 Hz. Split the part from 350 ms to 1.90 s into five equal parts. Stop 200 ms before release if that comes sooner. Take the median level and centre of each part. Compare the middle and last parts to the first, then take the median over notes.
+
+| Change from the first fifth | Recording | Merged | Revision |
+|---|---:|---:|---:|
+| Level in the middle, dB | +1.0 | −1.7 | +1.0 |
+| Centre in the middle, Hz | +39 | −7 | +35 |
+| Level at the end, dB | −0.4 | −3.1 | −0.1 |
+| Centre at the end, Hz | −10 | −8 | −25 |
+
+A steady fade missed the swell. Let the player take a firmer hold of the lip after the tongue releases. As the breath goes on, the opening changes at a different rate from the pressure. The effect on pulse width is strongest in the middle register. High notes get more support. Driving the breath from outside leaves the swell to the player. The test checks both changes over six high keys. A gain curve alone would leave the centre still.
+
+Over 1.2 s, movement of individual harmonics relative to the whole is 1.58 / 0.13 / 1.27 dB on the original eleven notes. On the other takes it is 1.12 / 0.13 / 1.04 dB. Two of those 69 takes are too short for this interval. The highest loud notes still brighten too early. The medium notes still lose a little too much brightness at the end.
 
 ### Where the low tuba lost its movement
 
@@ -124,7 +139,7 @@ Count a pitch bend separately from a change of colour. Divide the centre in Hz b
 |---|---:|---:|
 | Trumpet | 0.80 / 0.05 / 0.66 | −0.58 / 0.73 / −0.48 |
 | French horn | 0.55 / 0.17 / 0.82 | 0.52 / 0.48 / 0.33 |
-| Trombone | 0.89 / 0.42 / 0.92 | −0.12 / 0.68 / −0.11 |
+| Trombone | 0.89 / 0.42 / 0.87 | −0.12 / 0.68 / −0.11 |
 | Tuba | 0.72 / 0.51 / 0.73 | −0.60 / 0.71 / −0.45 |
 
 On the trumpet the centre and the pitch often go opposite ways. Their correlation is −0.71 / 0.07 / −0.80. Making every swell pull the pitch up gave the wrong impression even when the sizes were close. Let the lip opening and tension change separately. The [test](../../crates/kudelma-lab/src/sketch/tests/motion.rs) checks the direction on C4 and A4 with a second pitch reader. The horn still brightens too consistently with the level. These tendencies describe the particular players and notes.
@@ -138,7 +153,7 @@ Render each part alone, including its written gain, and check that the parts sum
 | Open trumpet | 9 | 0.94 | 6.24 |
 | Trumpet with cup | 14 | 0.96 | 2.97 |
 | French horn | 16 | 0.64 | 1.48 |
-| Trombone | 18 | 1.65 | 19.26 |
+| Trombone | 18 | 1.65 | 17.91 |
 | Tuba | 19 | 1.58 | 5.07 |
 
 The quintet has no valve movements. To isolate one, hold F4 on the trumpet at 0.68. Set the first valve to full after 800 ms and release it 1.1 s later. With the lab's glide it reaches each stop about 47 ms after the command. Subtract a render without the contact impulse. Across successive 8 ms windows the strongest part of that difference is about 26 and 23 dB below the held level. A valve left in place adds no further contacts.
@@ -153,7 +168,7 @@ Read each semitone at velocities 0.25 and 1 and at 44.1, 48 and 96 kHz. Repeat t
 | Straight mute | 210 | 3.69 | 40 | 0.096 | 4.16 | 0.16 |
 | Cup mute | 210 | 3.68 | 40 | 0.106 | 4.46 | 0.18 |
 | French horn | 264 | 4.09 | 60 | 0.410 | 3.55 | 0.20 |
-| Trombone | 198 | 3.35 | 80 | 0.423 | 2.23 | 1.00 |
+| Trombone | 198 | 3.35 | 75 | 0.417 | 3.08 | 1.00 |
 | Tuba | 222 | 3.82 | 60 | 0.366 | 5.42 | 0.59 |
 
 Repeat the listed lab pitches at 48 kHz for velocities 0.25, 0.68 and 1. Use 36 seeds, starting at 1 with a step of 179. Use 48 on the tuba. This caught a pedal C over 0.5 peak, pitch excursions just over five cents and a late start high on the trombone and tuba. Leave more space on the pedal, round the largest pitch excursions and let the high notes fill faster. The 4,824 notes then stayed within 4.59 cents, 0.458 peak and 95 ms from C4 up.
@@ -162,7 +177,7 @@ On the low tuba a narrowing pulse can cost more level than a harder attack adds.
 
 Try 512 further seeds on each of the lowest twelve tuba keys at velocities 0.85, 0.90 and 1. An earlier trial reached 0.554. With the extra headroom the highest of these 18,432 peaks is below 0.456. Try all 149 brass keys again with 50 seeds each. The 7,450 notes stayed below 0.453. The peak and pitch tests use different windows. Even the rounding of a frequency in a scene can give the player a different seed.
 
-Try those 36 players on each quiet trumpet key from C4 to D6. The latest onset is 45 ms open, 50 ms through the straight mute and 40 ms through the cup. On the loud trombone from C4 to C5 the latest is 80 ms. Keep the slow cases in the [tests](../../crates/kudelma-lab/src/sketch/tests/winds.rs).
+Try those 36 players on each quiet trumpet key from C4 to D6. The latest onset is 45 ms open, 50 ms through the straight mute and 40 ms through the cup. On the trombone from C4 to C5 the latest is 80 ms at all three velocities. A rounded C5 with seed 3223 took 105 ms to reach half its loudest level. Let a little more sound through as the tongue lifts at medium pressure. That key now also starts in time. Keep the slow cases in the [tests](../../crates/kudelma-lab/src/sketch/tests/winds.rs).
 
 Sweep each control and run the continuous ones under separate 60 s cycles of a 0.5 Hz LFO at half range. All returned within 2.84 cents. There were no invalid or limited samples. The moving return uses a two-point read. A four-point read took over 16% of real time for 64 muted trumpets in one trial.
 
@@ -221,9 +236,9 @@ Each cell gives **recording / merged / revision**. The last column uses the shar
 | Tenor | 472 / 452 / 485 | 2.72 / 0.35 / 1.61 | 0.23 / 0.06 / 0.22 | −35 / −51 / −36 |
 | Baritone | 585 / 616 / 594 | 11.44 / 3.60 / 11.01 | 0.50 / 0.13 / 0.39 | −32 / −32 / −32 |
 
-Check 24 more notes on the soprano and 23 on the alto from the same Iowa scales. On the tenor use 26 more notes from the same two layers. These notes also informed the fits. The quick movement of a harmonic is 0.27 / 0.06 / 0.35 dB on soprano, 0.38 / 0.07 / 0.38 on alto and 0.29 / 0.06 / 0.31 on tenor. Some notes still have too little movement. On the original eight tenor notes, harmonics change by 1.53 / 0.07 / 0.62 dB across 1.2 s. On the extra 26 the same reading gives 0.77 / 0.07 / 0.87 dB. Here use harmonics within 30 dB of the whole in the recording and 36 dB in the model.
+Check 24 more notes on the soprano and 23 on the alto from the same Iowa scales. On the tenor use 26 more notes from the same two layers. These notes also informed the fits. The quick movement of a harmonic is 0.27 / 0.06 / 0.35 dB on soprano, 0.38 / 0.07 / 0.38 on alto and 0.29 / 0.06 / 0.31 on tenor. Some notes still have too little movement. On the original eight tenor notes, harmonics change by 1.53 / 0.07 / 0.62 dB across 1.2 s. On the extra 26 the same reading gives 0.80 / 0.06 / 0.85 dB. Here use harmonics within 30 dB of the whole in the recording and 36 dB in the model.
 
-The time between readings matters. On the extra soprano notes pitch movement over 30 ms is 0.27 / 0.76 / 0.29 cents. Across 1.2 s it is 3.46 / 1.48 / 2.30 cents. Turning up jaw vibrato would move the short reading further from the recording.
+The time between readings matters. On the extra soprano notes pitch movement over 30 ms is 0.27 / 0.76 / 0.29 cents. Across 1.2 s it is 3.92 / 1.28 / 2.65 cents. Turning up jaw vibrato would move the short reading further from the recording.
 
 ### When a player swells
 
@@ -291,12 +306,12 @@ A particular player might happen to hold one note very still. Repeat the 106 not
 
 | What moves | Brass, merged | Brass, revision | All fourteen, merged | All fourteen, revision |
 |---|---:|---:|---:|---:|
-| Level | 46 of 176 | 148 of 176 | 161 of 424 | 354 of 424 |
+| Level | 46 of 176 | 150 of 176 | 161 of 424 | 356 of 424 |
 | Centre of energy | 17 of 176 | 165 of 176 | 46 of 424 | 346 of 424 |
-| Harmonics relative to the whole | 37 of 176 | 148 of 176 | 102 of 424 | 370 of 424 |
+| Harmonics relative to the whole | 37 of 176 | 152 of 176 | 102 of 424 | 374 of 424 |
 | Harmonics after removing slope | 116 of 176 | 154 of 176 | 194 of 388 | 334 of 388 |
 
-These are repeated players on notes used during tuning. The counts tell us how well the revisions carry across seeds. Other notes and players may behave differently. Nine of the notes have too few strong harmonics to measure slope. The last row leaves them out. Among the brass, the median ratio of model to recording for movement of the centre went from 0.20 to 0.93. For the trumpet alone it went from 0.20 to 1.10. On the tuba, movement of the individual harmonics is still small beside the recording. On tenor saxophone this ratio for the movement of individual harmonics went from 0.16 to 0.86. Listen for both too much and too little change.
+These are repeated players on notes used during tuning. The counts tell us how well the revisions carry across seeds. Other notes and players may behave differently. Nine of the notes have too few strong harmonics to measure slope. The last row leaves them out. Among the brass, the median ratio of model to recording for movement of the centre went from 0.20 to 0.96. For the trumpet alone it went from 0.20 to 1.10. On the tuba, movement of the individual harmonics is still small beside the recording. On tenor saxophone this ratio for the movement of individual harmonics went from 0.16 to 0.86. Listen for both too much and too little change.
 
 ## Sources
 

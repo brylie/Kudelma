@@ -132,7 +132,7 @@ impl Bore {
         // a strong note takes longer to build its full weight.
         let body = 1.0 - (0.2 + 0.13 * medium * centre) * settling(age, 0.17, 0.362)
             + ((0.21 + 0.39 * edge) * (1.0 - high) - 0.11 * high - 0.24 * centre + 0.25 * upper * (1.0 - loud)) * start;
-        let lift = 0.20 * upper * (1.0 - 0.8 * edge) + edge * (0.10 * (1.0 - high) - 0.36 * centre);
+        let lift = (0.20 + 0.106 * medium) * upper * (1.0 - 0.8 * edge) + edge * (0.10 * (1.0 - high) - 0.36 * centre);
         let body = body * (1.0 + lift * settling(age, 0.082, 0.18) * (1.0 - settling(age, 0.024, 0.061)));
 
         Attack {
@@ -145,6 +145,53 @@ impl Bore {
             upper,
             speed: 1.0 + 0.21 * high + 0.085 * soft + 0.17 * top,
         }
+    }
+}
+
+/// How the player supports a note once the tongue lets go.
+/// The coefficients fit the changes in the Iowa scales. See the
+/// held trombone comparison in the moving harmonics study.
+struct Support {
+    /// How far the lip leans into the pulse.
+    lean: f32,
+    /// Change in pulse width independent of pressure.
+    flex: f32,
+    /// Leave room for the high notes to swell.
+    room: f32,
+    /// Air still driving the pulse.
+    drive: f32,
+}
+
+/// Lower notes settle early. On higher notes the player can lean
+/// into a swell before the air runs low. Its timing follows the
+/// breath. A cable driving the breath can shape its own swell.
+#[inline]
+fn support(normal: f32, velocity: f32, age: f32, spent: f32, intensity: f32, focus: f32) -> Support {
+    let high = ((normal - 245.0) / 95.0).clamp(0.0, 1.0);
+    let centre = ((normal - 117.0) / 80.0).clamp(0.0, 1.0) * (1.0 - high);
+    let rise = 1.0 - settling(age, 0.165, 0.43);
+    // Give the tongue time to let go before the lips settle.
+    let set = high * rise * settling(age, 0.35, 1.0);
+    // Use up the support sooner on a soft, high note. The crest
+    // reaches one at two thirds of this part of the breath.
+    let phase = (spent * (1.0 + (0.25 + 0.57 * high) * (1.0 - velocity).powi(2))).min(1.0);
+    let crest = 6.75 * phase * phase * (1.0 - phase);
+    let soft = 1.0 - velocity;
+    let push = 1.0 - intensity * intensity;
+    let swell = crest * (0.34 * soft + (0.64 * centre + high) * (0.62 + 0.58 * push));
+    let effort = phase * phase * (1.0 - (0.33 + 0.272 * velocity * velocity) * high);
+    let lean = 0.103 * focus - (0.29 - 0.04 * push) * effort - 0.13 * set + 0.102 * swell;
+    // Lip opening can change while the player holds the level.
+    // The effect is strongest in the middle register.
+    let rest = rise * (0.062 * centre + (0.077 + 0.096 * soft * soft) * high);
+    let flex = centre * ((0.096 + 0.061 * push) * crest - (0.23 - 0.13 * velocity * velocity) * effort)
+        + high * ((0.030 + 0.038 * soft) * crest - 0.139 * effort)
+        - rest;
+    Support {
+        lean,
+        flex,
+        room: 1.0 - 0.175 * rise * high,
+        drive: 1.0 - (0.235 + 0.135 * centre * velocity) * effort - 0.11 * set + 0.139 * swell + 0.41 * flex,
     }
 }
 
@@ -219,8 +266,13 @@ impl Trombone {
 
             let spent = 1.0 - self.breath.support(1.0);
             let intensity = ((velocity - 0.66) * 2.5).clamp(-1.0, 1.0);
-            let lean = 0.103 * focus - (0.215 + 0.064 * intensity * intensity) * spent * spent;
-            let change = 0.79 * lean + 0.052 * opening + 0.023 * grain + 0.010 * tension;
+            let Support {
+                lean,
+                flex,
+                room,
+                drive,
+            } = support(normal, velocity, age, spent, intensity, focus);
+            let change = 0.79 * lean + flex + 0.052 * opening + 0.023 * grain + 0.010 * tension;
             // Keep the aperture through release. Closing quickly
             // brings up the lowest harmonic as the others fall.
             let released = self.breath.held_pressure - pressure;
@@ -265,7 +317,7 @@ impl Trombone {
                     * (1.0 + change * (0.90 + 0.49 * edge - 0.25 * (entrance.upper - throat)))
                     * entrance.round
                     * (1.0 - 0.36 * covered),
-                gain * entrance.strength * entrance.body,
+                gain * entrance.strength * entrance.body * (room - 0.034 * lower),
                 0.094
                     + 0.050 * opening
                     + (0.04 + 0.012 * entrance.upper) * grain
@@ -283,7 +335,7 @@ impl Trombone {
                     * (1.0 + 0.62 * lean)
                     * (1.0 - 0.832 * edge * entrance.tongue),
                 self.rise * bore.speed * entrance.speed,
-                (pressure * 2.4).min(1.0) * (1.0 - 0.306 * spent * spent),
+                (pressure * 2.4).min(1.0) * drive,
             ]
         })
     }
