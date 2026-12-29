@@ -3,7 +3,7 @@
 //! of movement. See docs/research/2026-12-29-moving-wind-harmonics.md.
 
 use super::{Player, RATE, Scene, find};
-use kudelma_analysis::tone::Spectrum;
+use kudelma_analysis::tone::{self, Spectrum};
 
 /// Two independent readings from three strong harmonics. All levels
 /// are differences in dB. A common change in gain cancels out.
@@ -20,7 +20,8 @@ struct Movement {
 
 /// Readings from one window. The level and centre let us ask
 /// whether the same swell brightens or darkens a note.
-struct Frame<const N: usize> {
+struct Frame<'a, const N: usize> {
+    samples: &'a [f32],
     bands: [f64; N],
     level: f64,
     centre: f64,
@@ -29,7 +30,7 @@ struct Frame<const N: usize> {
 /// Sum power around each harmonic. A small pitch change moves its
 /// peak from one bin to another. Following a single bin would count
 /// this as a change of strength, especially at high frequencies.
-fn frames<const N: usize>(samples: &[f32], hz: f64, harmonics: [u32; N]) -> impl Iterator<Item = Frame<N>> + '_ {
+fn frames<const N: usize>(samples: &[f32], hz: f64, harmonics: [u32; N]) -> impl Iterator<Item = Frame<'_, N>> + '_ {
     let rate = f64::from(RATE);
     let mut spectrum = Spectrum::new((rate * (8.0 / hz).max(0.04)).ceil() as usize);
     let size = spectrum.samples();
@@ -55,6 +56,7 @@ fn frames<const N: usize>(samples: &[f32], hz: f64, harmonics: [u32; N]) -> impl
         let total = powers.iter().sum::<f64>();
         let weight = powers.iter().zip(&groups).map(|(p, h)| p * h).sum::<f64>();
         Frame {
+            samples: window,
             bands: ranges
                 .each_ref()
                 .map(|bins| powers[bins.clone()].iter().sum::<f64>() / total),
@@ -92,7 +94,10 @@ fn movement(samples: &[f32], hz: f64, harmonics: [u32; 3]) -> Movement {
     let mut detail = Vec::new();
     let mut shares = [0.0; 3];
     let mut trace = Vec::new();
-    for Frame { bands, level, centre } in frames(samples, hz, harmonics) {
+    for Frame {
+        bands, level, centre, ..
+    } in frames(samples, hz, harmonics)
+    {
         trace.push([level, centre]);
         for (sum, p) in shares.iter_mut().zip(bands) {
             *sum += p;
@@ -209,6 +214,45 @@ fn the_brass_move_between_harmonics_as_the_key_stays_down() {
     check_player("horn", 261.63, 0.68, [1, 2, 4], 1.3, 0.15);
     check_player("trombone", 196.0, 0.68, [2, 4, 8], 1.7, 0.20);
     check_player("tuba", 98.0, 0.68, [2, 4, 7], 2.7, 0.23);
+}
+
+/// In the Iowa trumpet notes the short bright swells often ease
+/// down in pitch. Both motions were present but rose together in an
+/// early sketch. Use the same time and window for the two readings.
+#[test]
+fn the_trumpet_eases_down_as_the_bell_brightens() {
+    for hz in [261.63, 440.0] {
+        let mut scene = Scene::of_one_note(find("trumpet").unwrap(), hz, 2.2, 2.2);
+        scene.notes[0].velocity = 0.68;
+        let sound = Player::of_scene(scene, RATE).play(2.2);
+        let held = &sound[19_200..];
+        let hz = f64::from(hz);
+        let trace = frames(held, hz, [])
+            .map(|frame| {
+                let pitch =
+                    tone::pitch(frame.samples, f64::from(RATE), hz * 0.97, hz * 1.03).expect("lost the trumpet pitch");
+                [frame.centre, pitch.hz]
+            })
+            .collect::<Vec<_>>();
+        let link = direction(&trace);
+        assert!(
+            link < -0.35,
+            "trumpet at {hz} Hz, brightness and pitch correlation {link:.2}"
+        );
+    }
+}
+
+/// On a strong middle C, follow the last octave that still carries
+/// the trombone's edge. The reference puts it about 18 dB below
+/// the body. An early trial lost a further 6 dB.
+#[test]
+fn a_loud_trombone_keeps_its_upper_edge() {
+    let scene = Scene::of_one_note(find("trombone").unwrap(), 261.63, 1.6, 1.6);
+    let sound = Player::of_scene(scene, RATE).play(1.6);
+    let bands = tone::bands(&sound[23_040..71_040], f64::from(RATE));
+    let at = |hz| bands[tone::BANDS.iter().position(|&b| b == hz).unwrap()];
+    let edge = at(8000.0) - at(1000.0);
+    assert!((-20.0..-14.0).contains(&edge), "trombone upper octave {edge:.2} dB");
 }
 
 /// The upper partials of a clarinet change even with a steady key.

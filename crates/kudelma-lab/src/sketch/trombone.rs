@@ -1,6 +1,7 @@
 //! Tenor trombone. Slide travel adds twice its length of pipe.
 //! The F attachment and plunger each move while a note sounds.
-//! The lips follow Fletcher (1999), sections 3 and 7.
+//! The lips follow Fletcher (1999), sections 3 and 7. The change
+//! to the outgoing wave follows Hirschberg et al. (1996).
 
 use super::air::Band;
 use super::breath::{Breath, PHASE, SUPPLY, TECHNIQUE};
@@ -121,7 +122,7 @@ impl Bore {
 
         // The tongue releases first. The upper partials keep
         // growing as the long air column fills.
-        let fill = 0.35 * tongue + 0.65 * settling(age, 0.148, 0.423);
+        let fill = 0.46 * tongue + 0.54 * settling(age, 0.135, 0.389);
         let spread = 1.0
             - (0.225 + 0.41 * gentle + 0.26 * centre - 0.23 * upper * (1.0 - loud))
                 * fill
@@ -137,7 +138,7 @@ impl Bore {
         Attack {
             lock,
             tongue,
-            round: 1.0 - (0.19 + 0.19 * velocity - 0.18 * soft - 0.085 * top) * start - 0.332 * edge * tongue,
+            round: 1.0 - (0.161 + 0.219 * velocity - 0.18 * soft - 0.085 * top) * start - 0.332 * edge * tongue,
             strength: attack,
             body,
             spread,
@@ -164,6 +165,8 @@ struct Trombone {
     rise: f32,
     body: f32,
     cut: f32,
+    steep: f32,
+    history: [f32; 4],
 }
 
 impl Trombone {
@@ -172,7 +175,7 @@ impl Trombone {
         Self {
             stops: lips::Stops::new(rate, 0.012),
             reflections: lips::Return::new(rate, 58.27, 1290.0),
-            air: lips::Air::new(rate, 0.000102, 387_651),
+            air: lips::Air::new(rate, 0.000093, 387_651),
             mouth: Embouchure::new(rate, 871_244, [1.0, 300.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
             breath: Breath::with_release(rate, 0.195).with_motion(2.0, 0.75),
             lips: Lips::new(rate, 1160.0).with_fall(0.06),
@@ -184,7 +187,24 @@ impl Trombone {
             rise: per_sample(0.093, rate),
             body: 0.0,
             cut: per_sample(0.000059, rate),
+            // The change is proportional to the time derivative of
+            // the squared pulse. Scale a 42.5 microsecond coefficient
+            // by the sample rate and divide by 12 for the difference.
+            steep: 42.5e-6 * rate / 12.0,
+            history: [0.0; 4],
         }
+    }
+
+    /// The top of a compression wave catches the leading edge.
+    /// Our pulse is the loss of flow, so subtract the correction.
+    /// Take a centred difference over five samples. Using just the
+    /// nearest two neighbours dulled the edge at 44.1 kHz.
+    #[inline]
+    fn steepen(&mut self, pulse: f32, pressure: f32) -> f32 {
+        let [a, b, centre, d] = self.history;
+        self.history = [b, centre, d, pulse];
+        let slope = 8.0 * (d * d - b * b) - (pulse * pulse - a * a);
+        centre - self.steep * pressure * slope
     }
 
     /// The last part of the breath takes the edge off the pulse.
@@ -199,8 +219,8 @@ impl Trombone {
 
             let spent = 1.0 - self.breath.support(1.0);
             let intensity = ((velocity - 0.66) * 2.5).clamp(-1.0, 1.0);
-            let lean = 0.103 * focus - (0.249 + 0.106 * intensity * intensity) * spent * spent;
-            let change = lean + 0.044 * opening + 0.021 * grain + 0.010 * tension;
+            let lean = 0.103 * focus - (0.215 + 0.064 * intensity * intensity) * spent * spent;
+            let change = 0.79 * lean + 0.052 * opening + 0.023 * grain + 0.010 * tension;
             // Keep the aperture through release. Closing quickly
             // brings up the lowest harmonic as the others fall.
             let released = self.breath.held_pressure - pressure;
@@ -214,31 +234,52 @@ impl Trombone {
             let gain = bore.level * (0.525 + 0.16 * edge + 0.24 * middle * edge) * (1.0 + bore.motion * drift);
             let gain = gain
                 * (1.0 - 0.91 * released)
-                * (1.0 + 0.074 * opening + 0.038 * grain + 0.016 * tension + (0.41 + 0.45 * loud) * lean);
+                * (1.0
+                    + (0.073 + 0.019 * edge) * opening
+                    + 0.044 * grain
+                    + 0.013 * tension
+                    + (0.41 + 0.45 * loud) * lean);
             let medium = 4.0 * loud * (1.0 - loud);
             let entrance = bore.attack(age, velocity, loud, edge, medium);
+            let lower = ((139.0 - key) / 42.0).clamp(0.0, 1.0);
+            let top = ((key - 445.0) / 79.0).clamp(0.0, 1.0);
+            let throat = entrance.upper * ((391.0 - key) / 79.0).clamp(0.0, 1.0);
+            let clear = 1.0 - settling(age, 0.135, 0.348);
             let width = width
+                * (1.0
+                    + clear
+                        * (edge * (0.004 + 0.322 * lower + 0.143 * throat + 0.339 * top)
+                            + entrance.upper * (1.0 - loud) * (0.12 + 0.23 * throat - 0.11 * top)
+                            - 0.179 * medium * (0.98 * lower + entrance.upper - throat)))
                 * entrance.spread
-                * (1.0 + medium * (0.073 * entrance.upper - 0.115 * middle) - 0.062 * entrance.upper * edge);
+                * (1.0 + medium * (0.073 * entrance.upper - 0.115 * middle) - 0.038 * entrance.upper * edge);
             [
                 1.0 + centred(
-                    0.0027 * drift
-                        + 0.00108 * tension
-                        + 0.00112 * opening
+                    0.00115 * drift + (0.00087 - 0.00036 * entrance.upper + 0.00015 * edge) * tension
+                        - (0.00143 - 0.00049 * entrance.upper) * opening
+                        - (0.00051 - 0.00052 * edge - 0.00045 * entrance.upper) * grain
+                        - 0.00087 * focus
                         + 0.0024 * intensity * intensity * (spent - 0.28),
                 ) + 0.007 * entrance.lock * entrance.lock,
-                width * (1.0 + change * (0.88 + 0.35 * edge)) * entrance.round * (1.0 - 0.36 * covered),
+                width
+                    * (1.0 + change * (0.90 + 0.49 * edge - 0.25 * (entrance.upper - throat)))
+                    * entrance.round
+                    * (1.0 - 0.36 * covered),
                 gain * entrance.strength * entrance.body,
-                0.094 + 0.042 * opening + 0.041 * grain + 0.062 * focus,
-                (1.27 * bore.air
+                0.094
+                    + 0.050 * opening
+                    + (0.04 + 0.012 * entrance.upper) * grain
+                    + 0.064 * focus
+                    + 0.10 * throat * drift,
+                ((0.82 + 0.65 * edge) * bore.air
                     + (0.003 - 0.011 * middle) * loud
-                    + 0.064 * entrance.lock * (1.0 - loud)
+                    + 0.165 * entrance.lock * (1.0 - loud) * (1.0 - 0.86 * loud)
                     + 0.080 * edge * settling(age, 0.050, 0.14)
                     + 0.066 * covered
                     + 0.09 * contact)
                     * pressure,
                 (0.50 + 0.38 * middle)
-                    * (0.32 * loud + 0.78 * edge + 0.162 * medium)
+                    * (0.36 * loud + 0.93 * edge + 0.162 * medium)
                     * (1.0 + 0.62 * lean)
                     * (1.0 - 0.832 * edge * entrance.tongue),
                 self.rise * bore.speed * entrance.speed,
@@ -274,7 +315,10 @@ impl Instrument for Trombone {
         let hz = normal * jump * (pitch - 0.022 * cover * cover) / extension;
         let pulse = self.lips.buzz(hz, pressure, width, 0.0);
         let pulse = self.reflections.ring(pulse, extension, reflect);
-        let open = self.bell.tick((1.0 - 0.66 * covered) * pulse + self.air.tick() * hiss) / 0.75;
+        // Change just the outgoing wave. It does not feed back
+        // into the return that keeps the lips on their note.
+        let steep = self.steepen(pulse, pressure);
+        let open = self.bell.tick((1.0 - 0.66 * covered) * steep + self.air.tick() * hiss) / 0.75;
         self.body = flushed(self.body + self.cut * (open - self.body));
         let open = open + bite * (open - self.body);
         self.closed = flushed(self.closed + self.roll * (self.body - self.closed));

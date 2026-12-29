@@ -106,6 +106,8 @@ A tuba player has another way to do it. From C, the fourth valve gives G below. 
 
 On the [trombone](../../crates/kudelma-lab/scenes/trombone.scene) the player can reach every pitch along the slide. Pull out a centimetre and both sides of the U get a centimetre longer. Press the trigger for a longer tube. Each centimetre now changes the pitch by less.
 
+Try middle C once gently and once with a strong puff. Listen for how much stronger the high ring is beside the low sound on the second note. Part of that change happens as the wave travels. On the way down the long tube, a high pressure crest can catch up with the start of the wave. The steeper front carries more high harmonics. The [trombone study](../research/2026-12-29-moving-wind-harmonics.md#what-changes-in-the-long-slide) shows how the lab estimates the difference.
+
 ### A hand in the bell
 
 The bell lets some of the wave out and sends the rest back towards the lips. Put a hand in the [French horn](../../crates/kudelma-lab/scenes/horn.scene) and the wave comes back differently. Cupping the hand lowers the pitch of a given resonance. Near the end of the movement a narrow gap lets through a bright buzz. Listen from 13 seconds in. Try the hand and the lip slur separately, then together.

@@ -70,6 +70,7 @@ struct Bore {
     rim: f32,
     missing: f32,
     surge: f32,
+    support: f32,
     motion: f32,
     gain: f32,
 }
@@ -93,10 +94,11 @@ impl Bore {
                 // first harmonic of a narrow pulse is roughly
                 // proportional to the fraction of a cycle it spans.
                 missing: -0.46 * pedal * key,
+                support: 0.89 * (1.0 - high) + 0.48 * pedal,
                 surge: 0.17 + 0.12 * (1.0 - high) - 0.14 * low,
                 motion: 0.201 - 0.071 * low,
                 // Leave headroom for the returning wave on the pedal.
-                gain: (150.0 / key).sqrt() * (1.0 - 0.12 * pedal),
+                gain: (150.0 / key).sqrt() * (1.0 - 0.275 * pedal),
             };
         }
         self
@@ -190,7 +192,8 @@ impl Tuba {
             let lock = (1.0 - age / 0.29).max(0.0);
             let spent = 1.0 - self.breath.support(1.0);
             let lean = 0.158 * focus - 0.238 * spent * spent;
-            let change = lean + 0.063 * opening + 0.030 * grain + 0.012 * tension;
+            let lower = ((88.0 - key) / 46.0).clamp(0.0, 1.0);
+            let change = lean + (0.94 + 0.35 * lower) * (0.064 * opening + 0.033 * grain + 0.014 * tension);
             let bore = self.shape.at(key);
             let released = self.breath.held_pressure - pressure;
             let shape = pressure + 0.92 * released;
@@ -204,14 +207,25 @@ impl Tuba {
             let fill = settling(age, 0.015, 0.138);
             let first = if bore.missing == 0.0 { 0.0 } else { bore.missing / width };
             let volume = 0.459 + 0.104 * loud + bore.surge * edge;
+            // Near full pressure each pulse gets so short that a
+            // harder attack can lose level through the bell. Give
+            // low notes a little more support in that last fifth.
+            let volume = volume * (1.0 + bore.support * (velocity.max(0.8) - 0.92));
             let gain = volume * bore.gain * (1.0 + bore.motion * drift) * (1.0 - 0.78 * released);
             let attack = (1.0 - (0.42 - 0.228 * loud - 0.32 * ((key - 160.0) / 100.0).clamp(0.0, 1.0)) * start)
-                * (1.0 + 0.063 * opening + 0.039 * grain + 0.014 * tension + (0.50 + 0.21 * loud) * lean);
+                * (1.0
+                    + (0.066 + 0.019 * edge + 0.019 * lower) * opening
+                    + (0.039 + 0.012 * edge) * grain
+                    + 0.016 * tension
+                    + (0.50 + 0.21 * loud) * lean);
             [
-                1.0 + centred(0.0024 * drift + 0.00114 * tension + 0.00093 * opening) - 0.025 * lock * lock,
+                1.0 + centred(
+                    -0.0009 * drift - 0.00088 * tension - 0.00152 * opening - 0.00039 * grain + 0.00065 * focus,
+                ) - 0.025 * lock * lock,
                 width * (1.0 + change - 0.07 * start - 0.31 * edge * fill) * (1.0 - 0.37 * shaded),
                 gain * attack * (1.0 - (0.168 + 0.167 * edge) * fill),
-                0.126 - 0.046 * edge + 0.044 * opening + 0.03 * grain + 0.056 * focus + 0.029 * drift,
+                0.126 - 0.046 * edge
+                    + (1.0 + 0.62 * lower) * (0.054 * opening + 0.043 * grain + 0.079 * focus + 0.055 * drift),
                 (0.092 - 0.042 * loud + 0.03 * shaded + 0.15 * contact) * pressure,
                 bore.rim * (0.18 * cube + 0.63 * edge) + 0.102 + 0.073 * grain + 0.156 * focus - 0.113 * drift
                     + 0.246 * (0.42 - spent)

@@ -727,3 +727,38 @@ fn the_brass_speak_in_time_on_a_light_or_heavy_tongue() {
         assert!(at < 0.1, "{instrument} {hz} Hz, seed {seed} first speaks after {at} s");
     }
 }
+
+/// Check the lowest return with players whose swells coincide
+/// with it. These cases once reached up to 0.55 on pedal C.
+#[test]
+fn the_pedal_leaves_room_for_the_returning_wave() {
+    for seed in [9488, 14321, 26135] {
+        let scene = Scene::parse(&format!(
+            "instrument = tuba\nseconds = 1.8\nseed = {seed}\nnote = 0 1.8 32.703195 1"
+        ))
+        .unwrap();
+        let samples = Player::of_scene(scene, RATE).play(1.8);
+        let peak = sound::peak(&samples);
+        assert!(peak <= 0.5, "pedal C, seed {seed}, peak {peak:.3}");
+    }
+}
+
+/// A narrower pulse can let less sound through the bell. Check
+/// that the last few increases in strength still add to the level.
+#[test]
+fn the_low_tuba_grows_louder_through_the_last_fifth() {
+    for hz in [32.703_194, 65.406_39] {
+        let mut previous = f64::NEG_INFINITY;
+        for velocity in [0.77, 0.85, 0.9, 0.95, 1.0] {
+            let mut scene = Scene::of_one_note(find("tuba").unwrap(), hz, 1.5, 1.5);
+            scene.notes[0].velocity = velocity;
+            let sound = Player::of_scene(scene, RATE).play(1.5);
+            let level = tone::loudest(&sound, f64::from(RATE));
+            assert!(
+                level > previous,
+                "{hz} Hz, velocity {velocity}, {previous:.2} to {level:.2} dB"
+            );
+            previous = level;
+        }
+    }
+}
