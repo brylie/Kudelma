@@ -1,6 +1,6 @@
 //! Note Split acceptance checks (#997). Spec: `docs/design/note-effects.md`,
 //! Note filter. Every test runs at block sizes 1, 77, and 512.
-use kudelma_core::{input, output, param};
+use kudelma_core::{display, input, output, param};
 use kudelma_modules::note::FILTER;
 use kudelma_test::{Harness, Render, Signal};
 
@@ -123,5 +123,40 @@ fn every_note_passes_a_range_of_itself() {
             .input(input!(FILTER, "gate"), gate(10, 30))
             .check_block_sizes();
         assert!(high(&render, output!(FILTER, "gate"), 20), "semitone {semitone}");
+    }
+}
+
+/// What a Note Split publishes after a note at `pitch` semitones and
+/// `velocity` has come and gone.
+fn last_note(pitch: f32, velocity: f32) -> [f32; 2] {
+    let render = Harness::new(&FILTER)
+        .frames(400)
+        .param(param!(FILTER, "lowest_note"), -5.0)
+        .param(param!(FILTER, "highest_note"), 5.0)
+        .param(param!(FILTER, "lowest_velocity"), 0.3)
+        .param(param!(FILTER, "highest_velocity"), 0.7)
+        .input(input!(FILTER, "pitch"), Signal::constant(pitch / 120.0))
+        .input(input!(FILTER, "velocity"), Signal::constant(velocity))
+        .input(input!(FILTER, "gate"), gate(10, 100))
+        .check_block_sizes();
+    [
+        render.display_last(display!(FILTER, "note")),
+        render.display_last(display!(FILTER, "route")),
+    ]
+}
+
+/// The face's displays hold the last note's pitch and where it went after its
+/// gate has fallen. A note outside both ranges says its pitch.
+#[test]
+fn the_face_reads_the_last_note_and_why() {
+    use kudelma_core::NoteRoute;
+    for (pitch, velocity, route) in [
+        (4.0, 0.5, NoteRoute::Gate),
+        (-6.0, 0.5, NoteRoute::TooLow),
+        (6.0, 0.1, NoteRoute::TooHigh),
+        (4.0, 0.1, NoteRoute::TooSoft),
+        (4.0, 0.9, NoteRoute::TooLoud),
+    ] {
+        assert_eq!(last_note(pitch, velocity), [pitch / 120.0, route.display()]);
     }
 }

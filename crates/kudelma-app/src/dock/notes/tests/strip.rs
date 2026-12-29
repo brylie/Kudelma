@@ -32,17 +32,17 @@ fn strip(ui: &mut Ui) -> Strip {
 }
 
 /// The time at the left edge of the view.
-fn from(ui: &Ui) -> f32 {
+pub(super) fn from(ui: &Ui) -> f32 {
     ui.app().session.dock.notes.from
 }
 
 /// True while Follow is on.
-fn follows(ui: &Ui) -> bool {
+pub(super) fn follows(ui: &Ui) -> bool {
     ui.app().session.dock.notes.follow
 }
 
 /// Plays `seconds`, and shows the frames after it, as a window does.
-fn play(ui: &mut Ui, seconds: f32) {
+pub(super) fn play(ui: &mut Ui, seconds: f32) {
     let rate = ui.app().session.controller.config().sample_rate;
     ui.app_mut().run_engine((rate * seconds) as usize);
     let _ = ui.redraw();

@@ -34,6 +34,7 @@ pub(crate) mod parts_meter;
 mod port_view;
 mod second_value;
 mod sounding;
+mod tempo;
 use driven::{driven_run, driven_tiles};
 use face_fill::{fill_any_face, fill_face};
 pub(crate) use face_fill::{fill_lane, fill_phrase, fill_slice, fill_stems, move_phrase, update_drawn_waves};
@@ -46,6 +47,7 @@ pub(crate) use driven::{driven_ports, driven_toggle};
 pub(crate) use live_curves::update_live_curves;
 pub(crate) use live_positions::{HeldPositions, LiveSource};
 pub(crate) use sounding::update_sounding;
+pub(crate) use tempo::{edited_tempo, played_signature, played_tempo, tempo_now};
 
 /// Light and meter values by module and widget, including the right meter side.
 pub type ShownValues = BTreeMap<(u32, usize), (f32, f32, Option<(f32, f32)>)>;
@@ -1092,11 +1094,14 @@ impl LiveScope<'_> {
 pub fn live_dots_in(controller: &Controller, hierarchy: &Hierarchy, scope: LiveScope<'_>) -> bool {
     let graph = controller.graph();
     graph.assignments().filter(|(_, a)| a.enabled).any(|(_, a)| {
-        scope.takes(a.target, hierarchy)
-            || graph.node(a.target).is_some_and(|node| {
-                let name = node.descriptor.params[a.param].name;
-                crate::surface::surface_in_scope(hierarchy, (a.target, name), &scope)
-            })
+        // A module that this build does not have has no controls.
+        let spec = graph
+            .node(a.target)
+            .and_then(|node| node.descriptor.params.get(a.param));
+        spec.is_some_and(|spec| {
+            scope.takes(a.target, hierarchy)
+                || crate::surface::surface_in_scope(hierarchy, (a.target, spec.name), &scope)
+        })
     })
 }
 
@@ -1125,7 +1130,10 @@ pub fn update_live_values(
         let Some(d) = graph.node(a.target).map(|n| n.descriptor) else {
             continue;
         };
-        let name = d.params[a.param].name;
+        // A module that this build does not have has no controls.
+        let Some(name) = d.params.get(a.param).map(|spec| spec.name) else {
+            continue;
+        };
         let own = scope.takes(a.target, hierarchy);
         if !own && !crate::surface::surface_in_scope(hierarchy, (a.target, name), &scope) {
             continue;
@@ -1406,6 +1414,7 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | kudelma_core::FaceDraw::Parts(_)
                     | kudelma_core::FaceDraw::Fan(_)
                     | kudelma_core::FaceDraw::Copies
+                    | kudelma_core::FaceDraw::Slides(_)
                     | kudelma_core::FaceDraw::Transfer(_)
                     | kudelma_core::FaceDraw::Circle(_)
                     | kudelma_core::FaceDraw::Field(_)
@@ -1659,6 +1668,11 @@ pub fn update_panel_values_dragging(
             if !w.is_control() && !w.reads_display() {
                 continue;
             }
+            // A Scene list writes its own, and compares it with the one before
+            // (`App::fill_scene_lists`).
+            if matches!(w.kind, WidgetKind::Scenes) {
+                continue;
+            }
             // A display's reading is a live value; a control's value and
             // a shape are not.
             let mut display = false;
@@ -1731,7 +1745,7 @@ pub fn update_panel_values_dragging(
                         // shows (panel-widgets.md, A toggle a cable drives).
                         let driven = driven_toggle(controller, id, w);
                         let value = driven.as_ref().map_or(value, |(state, _)| *state);
-                        WidgetValue {
+                        let mut shown = WidgetValue {
                             position: control_position(w.kind, spec, value),
                             peak: 0.0,
                             right: None,
@@ -1746,7 +1760,12 @@ pub fn update_panel_values_dragging(
                             driven: driven.map(|(_, why)| why),
                             origin: arc_origin(spec),
                             ..WidgetValue::default()
+                        };
+                        crate::scene_lists::bar::dress(controller.graph(), id, p, &mut shown);
+                        if reduced.is_some() && crate::scene_lists::bar::moves_by_itself(controller, id, p) {
+                            crate::scene_lists::bar::keep(values.get(id.0, index), &mut shown);
                         }
+                        shown
                     }
                     _ => {
                         display = true;
@@ -1953,79 +1972,6 @@ pub(crate) fn panel_text<T>(
         inputs_cabled,
         link: graph.link_state(module),
     })
-}
-
-/// The tempo the transport plays, in quarter notes per minute: the MIDI
-/// clock's while the patch follows one and it has a tempo, else the
-/// patch's own.
-pub(crate) fn played_tempo(controller: &kudelma_core::Controller) -> f64 {
-    controller
-        .follows_midi_clock()
-        .then(|| controller.rendered_tempo())
-        .flatten()
-        .unwrap_or_else(|| asked_transport(controller).0)
-}
-
-/// The time signature the transport plays: the one the patch's Transport
-/// module sets.
-pub(crate) fn played_signature(controller: &kudelma_core::Controller) -> kudelma_core::TimeSignature {
-    asked_transport(controller).1
-}
-
-/// The tempo and time signature the patch's Transport module asks for, from
-/// its parameters, so an edit on its tile counts at once. Without a
-/// Transport, the controller's own settings.
-fn asked_transport(controller: &kudelma_core::Controller) -> (f64, kudelma_core::TimeSignature) {
-    controller
-        .transport_module()
-        .and_then(|id| controller.graph().node(id))
-        .map(|node| kudelma_modules::transport::settings_of(&node.params))
-        .unwrap_or_else(|| {
-            let transport = controller.transport();
-            (transport.tempo, transport.time_signature)
-        })
-}
-
-/// The tempo the patch plays at now: the MIDI clock's while the patch
-/// follows it and it has one, else the Transport module's tempo as an
-/// assignment moves it or as it is set, which the engine takes from it,
-/// else the transport's last sent settings; with the quarter notes in a bar
-/// of the time signature. A module's words and a taps face's time read it,
-/// so an edit on the Transport shows at once.
-pub(crate) fn tempo_now(controller: &Controller) -> kudelma_core::Tempo {
-    tempo_of(controller, true)
-}
-
-/// The tempo as the Transport's settings give it, with no assignment and no
-/// MIDI clock: what an edit changes. A taps face takes an edit at once and
-/// a live change at most every 100 ms ([`crate::faces::FaceTempo`]).
-pub(crate) fn edited_tempo(controller: &Controller) -> kudelma_core::Tempo {
-    tempo_of(controller, false)
-}
-
-/// The tempo now, `live` with what an assignment or the MIDI clock does to
-/// it, or as the settings give it ([`asked_transport`]).
-fn tempo_of(controller: &Controller, live: bool) -> kudelma_core::Tempo {
-    let (asked, signature) = asked_transport(controller);
-    // An assignment on the Transport's tempo moves the tempo the engine plays.
-    let modulated = controller.transport_module().filter(|_| live).and_then(|id| {
-        let node = controller.graph().node(id)?;
-        let index = controller.param(id, crate::TRANSPORT_TEMPO).ok()?;
-        Some(f64::from(
-            node.spec(index)?.denormalize(controller.modulated(id, index)?),
-        ))
-    });
-    let tempo = kudelma_core::clamp_tempo(modulated.unwrap_or(asked));
-    let bpm = controller
-        .follows_midi_clock()
-        .then(|| controller.rendered_tempo())
-        .flatten()
-        .filter(|_| live)
-        .unwrap_or(tempo);
-    kudelma_core::Tempo {
-        bpm,
-        quarters_per_bar: signature.quarters_per_bar(),
-    }
 }
 
 /// A meter's value as its text writes it, with one decimal: the number

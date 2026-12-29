@@ -5,7 +5,7 @@
 
 use crate::hierarchy::Hierarchy;
 use crate::{ModulePath, PatchError};
-use kudelma_core::{Controller, Graph, KudelmaError, ModuleId, SavedValue, SceneControl, SceneList};
+use kudelma_core::{Controller, Graph, KudelmaError, ModuleId, SavedValue, SceneControl, SceneCurve, SceneList};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -29,6 +29,27 @@ pub struct PatchSceneControl {
     /// Its value in each scene. A choice is saved by its name (ADR-0092).
     #[serde(with = "crate::saved_values::list")]
     pub values: Vec<SavedValue>,
+    /// The name of its own curve, one of [`SceneCurve::NAMES`]. Left out when it
+    /// follows the module's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub curve: Option<String>,
+    /// Its value at an end of the bar that is "Now". Left out when neither is.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::saved_values::optional"
+    )]
+    pub now: Option<SavedValue>,
+}
+
+impl PatchSceneControl {
+    /// Its own curve, or an error for a name that is none.
+    pub fn own_curve(&self) -> Result<Option<SceneCurve>, PatchError> {
+        let Some(name) = &self.curve else { return Ok(None) };
+        SceneCurve::from_name(name)
+            .map(Some)
+            .ok_or_else(|| PatchError::UnknownCurve(name.clone()))
+    }
 }
 
 /// Which parameters follow which, as [`Flat::followers`] holds them.
@@ -57,14 +78,15 @@ pub(crate) fn check(scenes: &[PatchScene]) -> Result<(), PatchError> {
 }
 
 /// Every parameter whose value the Scenes of a flat level set or show: the
-/// picked controls, and the Scene parameter `own` gives for each Scene.
-pub(crate) fn parameters(scenes: &[PatchScene], own: impl Fn(ModuleId) -> Option<String>) -> Vec<(ModuleId, String)> {
+/// picked controls, and the parameters that `own` gives for each Scene, which
+/// it moves by itself.
+pub(crate) fn parameters(scenes: &[PatchScene], own: impl Fn(ModuleId) -> Vec<String>) -> Vec<(ModuleId, String)> {
     let mut all = Vec::new();
     for scene in scenes {
         let id = ModuleId(scene.module);
-        // A placeholder has no Scene parameter, and its place in the list
+        // A placeholder has no parameters of a Scene, and its place in the list
         // stays the same in every copy because all copies lack it.
-        all.extend(own(id).map(|name| (id, name)));
+        all.extend(own(id).into_iter().map(|name| (id, name)));
         all.extend(
             scene
                 .controls
@@ -129,6 +151,15 @@ pub(crate) fn move_controls(
     Ok(gone.into_iter().collect())
 }
 
+/// True when an end of the bar of the Scene `id` is "Now", or when this build
+/// does not have the module and so cannot know.
+fn holds_now(graph: &Graph, id: ModuleId) -> bool {
+    graph.node(id).is_some_and(|node| {
+        let ends = node.descriptor.role.scene_params().map(|own| [own.from, own.to]);
+        ends.is_none_or(|ends| ends.iter().any(|&end| node.params.get(end) == Some(&0.0)))
+    })
+}
+
 impl Hierarchy {
     /// The lists of the graph's Scenes as a file writes them, each with its
     /// level. A Scene as it is when new is left out, so it writes nothing.
@@ -143,6 +174,7 @@ impl Hierarchy {
             .map(|(id, list)| {
                 let path = self.path_of(id);
                 let level = path.parent().unwrap_or_else(ModulePath::root);
+                let held = holds_now(graph, id);
                 let controls = list
                     .controls
                     .iter()
@@ -150,6 +182,8 @@ impl Hierarchy {
                         Some(PatchSceneControl {
                             target: self.shown_control(graph, &level, control.target, control.param, skip)?,
                             values: control.values.clone(),
+                            curve: control.curve.map(|curve| curve.name().to_string()),
+                            now: control.now.clone().filter(|_| held),
                         })
                     })
                     .collect();

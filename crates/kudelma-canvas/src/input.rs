@@ -499,6 +499,8 @@ pub struct TypedRequest {
 pub struct ListRequest {
     /// The list's control: the module and the widget's index in its panel.
     pub control: (u32, usize),
+    /// The line of a Scene list whose curve the list sets.
+    pub line: Option<usize>,
     /// True to open the list, false to close it with no choice.
     pub open: bool,
 }
@@ -508,6 +510,8 @@ pub struct ListRequest {
 pub struct CanvasList {
     /// The list's control: the module and the widget's index in its panel.
     pub control: (u32, usize),
+    /// The line of a Scene list whose curve the list sets.
+    pub line: Option<usize>,
     /// The option each row shows, from the top.
     pub rows: Vec<usize>,
     /// The highlighted row.
@@ -2389,6 +2393,7 @@ impl CanvasInput {
         let list = model.select_popup_bounds(self, Rect::new(Point::ORIGIN, view.size()))?;
         Some(CanvasList {
             control,
+            line: popup.line,
             rows: model.list_rows(control.0, control.1, popup.kept),
             highlight: popup.highlight,
             scroll: popup.scroll,

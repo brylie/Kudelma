@@ -282,6 +282,9 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         // 2 s holds nearly the first bar of part A. The way to part B is checked
         // in `tests/tours.rs`.
         Some("two-parts-that-take-turns") => (96_000, &[]),
+        // 2 s holds most of the first loop, at 108 BPM. Which loop plays in each
+        // bar is checked in `tests/arrangement.rs`.
+        Some("marimba-relay") => (96_000, &[]),
         _ => (DEFAULT_FRAMES, &[NOTE]),
     }
 }

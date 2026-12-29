@@ -98,7 +98,7 @@ The notes are in the clips. The lengths are parameters, one for each phrase. *Wh
 
    | What happens | The count and the anchor | The notes |
    |---|---|---|
-   | The transport stops | The count holds. With a cable in Bar phase it follows the cable (rule 8). | They end. |
+   | The transport stops | The count holds. With a cable in Bar phase it follows the cable (rule 8). | They end, and none starts until it runs again. |
    | The transport runs again | The count goes on from there. | A note under the place starts (rule 6). |
    | The tempo changes | The position stays, so the place stays. Only the speed changes. | They sound on. |
    | The Transport's reset, or a MIDI Start | The count is 0 and the anchor is bar 1. The module reads this from the transport itself, so it holds also with a cable in Reset, a Constant at 0 included. | They end. If Play is high, the marked phrase starts (rule 11), also in a tile that is done. |
@@ -128,7 +128,9 @@ The notes are in the clips. The lengths are parameters, one for each phrase. *Wh
    - Keep place works as in rules 1 to 3, also for phrases of different lengths.
    - When a cable is plugged in, the whole bars stay and the phase comes from the cable. When it is pulled, the count is the transport's again.
    - The Transport's reset, or the tile's, moves the anchor to that frame, so the phrase starts from its beginning.
-   - **Open:** when the transport stops, the notes that sound end once, and none starts on that frame. The cable still plays, so a phase that moves, such as an LFO's, goes on starting notes while the transport is stopped. When the transport runs again, a note under the place starts (rule 6), and one that sounds already is not struck again. *Why:* the Transport's own Bar phase in the cable stops as no cable does, with no note held, and a phase of any other source can still play the phrases. *The cost:* a phrase that another phase plays loses the notes it holds at the moment of the stop. And a new phrase, length, or reset while the phase stands still starts the note under its place (rule 6), which then sounds until the phase moves. This is a proposal.
+   - **While the transport is stopped, nothing plays,** whatever moves the cable. The notes that sound end at the stop, so their envelopes close and their tails ring out. None starts, also when a cable moves the place, or when a player edits meanwhile. *Why:* when the song stops, the music stops.
+   - **What comes meanwhile waits,** as with no cable: a request, a new length, a new number of phrases, or a reset.
+   - **When the transport runs again,** a note under the place starts (rule 6). But if the cable moved while the transport was stopped, only the notes that it comes to from then on start. *Why:* a note whose start was passed in silence would start late. A jump of the transport, by its Reset or by Locate, is no such movement.
 
    *Why a bar and not a loop:* the phrases have different lengths, so only the bar is the same for all of them. And the input reads the bar phase when it is not patched. A cable from the Transport's Bar phase must then change nothing. Phase Ratio counts turns in the same way ([clock](clock.md#phase-ratio-details)). *The cost:* one slow ramp does not sweep a loop of 4 bars. For that, patch the ramp through a Phase Ratio at Multiply 4. A cable that jumps by more than half a turn is read as a wrap, so the count can be wrong after it, until a reset.
 
@@ -235,7 +237,7 @@ Two Phrase Sequencers can play the same voices through a [Note Join](note-join.m
 - [x] The Length on the tile is that of the edited phrase, in the same place for all eight (test).
 - [x] A request by hand is said once. One by a cable, and a change, are silent (test).
 - [x] The letters are a toolbar with a button for each part, and each letter says its length, and whether it plays, is next, or is edited (test).
-- [ ] By hand: press letters and "+" while a phrase plays, on the tile and in the editor.
+- [ ] By hand: press letters while a phrase plays, on the tile and in the editor, and "+" on the tile.
 
 ## Out of scope
 

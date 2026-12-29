@@ -4,14 +4,17 @@
 //! The controller holds what each Scene stores. The list has a still part and a
 //! live part, so a morph changes only dots, values, and words.
 
+pub(crate) mod bar;
+
 use crate::App;
 use crate::menus::MenuItem;
 use kudelma_canvas::{
-    SceneAction, SceneLine, SceneListStill, SceneListValue, SceneLive, SceneMark, ScenePart, SceneTrack, WidgetValue,
-    scene_letter, unnamed_scene,
+    SceneAction, SceneBetween, SceneCurves, SceneLine, SceneListStill, SceneListValue, SceneLive, SceneMark, ScenePart,
+    SceneTrack, WidgetValue, scene_letter, unnamed_scene,
 };
 use kudelma_core::{
-    Controller, ModuleId, Node, ParamSpec, SavedValue, SceneControl, SceneList, WidgetKind, display, param,
+    Controller, ModuleId, Node, ParamSpec, SavedValue, SceneControl, SceneCurve, SceneDoing, SceneList, WidgetKind,
+    display, param,
 };
 use kudelma_modules::ui::SCENE;
 use kudelma_patch::Hierarchy;
@@ -60,15 +63,56 @@ const WAIT: &str = "Wait until the scene has arrived.";
 /// Why Paste is off.
 const NO_COPY: &str = "Copy a scene first.";
 
-/// The parts of a list that a screen reader finds, the lines first, as they
-/// are drawn.
+/// The parts of a list that a screen reader finds: each line with its curve
+/// after it, and then the row, as they are drawn.
 pub(crate) fn pieces(list: &SceneListValue) -> Vec<crate::a11y::tree::Piece> {
-    let lines = (0..list.still.lines.len()).map(|step| (1, step));
+    let lines = (0..list.still.lines.len()).flat_map(|line| {
+        [ScenePart::Line(line), ScenePart::Curve(line)]
+            .into_iter()
+            .filter_map(|part| list.cell(part).filter(|&cell| list.part(cell).is_some()))
+    });
     let row = (0..list.row().len()).map(|step| (0, step));
     lines
         .chain(row)
         .map(|(lane, step)| crate::a11y::tree::Piece::Cell { lane, step })
         .collect()
+}
+
+/// The choices of the lists on the lines, as pieces. Only an open list has
+/// their nodes.
+pub(crate) fn curve_options(list: &SceneListValue) -> impl Iterator<Item = crate::a11y::tree::Piece> {
+    let choices = list.still.curves.names.len();
+    (0..list.still.lines.len())
+        .filter(|&line| list.curve(line).is_some())
+        .flat_map(move |line| (0..choices).map(move |choice| crate::a11y::tree::Piece::CurveOption { line, choice }))
+}
+
+/// What the list on a line's icon offers, in a Scene at `curve`.
+fn curves(curve: SceneCurve) -> SceneCurves {
+    let follow = ["As the Scene".to_string()];
+    let names = SceneCurve::ALL.map(|curve| curve.name().to_string());
+    let icons = SceneCurve::ALL.map(crate::param::curve_icon);
+    SceneCurves {
+        names: follow.into_iter().chain(names).collect(),
+        icons: [crate::param::curve_icon(curve)].into_iter().chain(icons).collect(),
+        notes: vec![curve.name()],
+    }
+}
+
+/// The curve that the Scene `node` is at.
+fn scene_curve(node: &Node) -> SceneCurve {
+    curve_in(&node.params)
+}
+
+/// The curve in the parameters `values` of a Scene.
+pub(crate) fn curve_in(values: &[f32]) -> SceneCurve {
+    let at = values[param!(SCENE, "curve").index()].round().max(0.0) as usize;
+    SceneCurve::ALL.get(at).copied().unwrap_or_default()
+}
+
+/// The choice of [`curves`] that `control` is at: 0 follows the Scene.
+fn curve_choice(control: &SceneControl) -> usize {
+    control.curve.map_or(0, |curve| curve as usize + 1)
 }
 
 /// What wakes the list `at`: which scene is there, which comes, and how far
@@ -78,6 +122,7 @@ pub(crate) fn live_reads(at: (u32, usize), d: &kudelma_core::ModuleDescriptor) -
         display!(SCENE, "there"),
         display!(SCENE, "coming"),
         display!(SCENE, "travel"),
+        display!(SCENE, "doing"),
     ];
     let read = |key: kudelma_core::DisplayKey| {
         let index = key.index();
@@ -102,8 +147,12 @@ fn beats_done(controller: &Controller, node: &Node, now: Now) -> u64 {
 struct Now {
     /// The scene that is there.
     there: usize,
-    /// The scene that was there before it.
-    before: Option<usize>,
+    /// The scene at each end of the bar, or `None` for "Now".
+    ends: [Option<usize>; 2],
+    /// Where the bar is.
+    place: f32,
+    /// What the bar does.
+    doing: SceneDoing,
     /// The scene that comes.
     coming: Option<usize>,
     /// How much of the change is done, from 0 to 1.
@@ -115,10 +164,14 @@ fn now(controller: &Controller, id: ModuleId, node: &Node, count: usize) -> Now 
     let read = |key: kudelma_core::DisplayKey| controller.display(id, key.index()).unwrap_or(0.0);
     // The displays count from 1, and 0 is none.
     let scene = |value: f32| (value.round() as usize).checked_sub(1).filter(|&scene| scene < count);
-    let there = (node.params[param!(SCENE, "scene").index()].round().max(0.0) as usize).min(count - 1);
+    let value = |key: kudelma_core::ParamKey| node.params[key.index()];
+    let there = (value(param!(SCENE, "scene")).round().max(0.0) as usize).min(count - 1);
+    let doing = read(display!(SCENE, "doing")).round().max(0.0) as usize;
     Now {
         there,
-        before: scene(read(display!(SCENE, "from"))).filter(|&before| before != there),
+        ends: [param!(SCENE, "from"), param!(SCENE, "to")].map(|key| bar::end(value(key))),
+        place: value(param!(SCENE, "position")),
+        doing: SceneDoing::ALL.get(doing).copied().unwrap_or_default(),
         coming: scene(read(display!(SCENE, "coming"))),
         travel: read(display!(SCENE, "travel")).clamp(0.0, 1.0),
     }
@@ -141,11 +194,21 @@ fn step_name(list: &SceneList, scene: usize) -> String {
     own_name(list, scene).unwrap_or_else(|| scene_letter(scene).to_string())
 }
 
+/// Where a hand or a cable holds the bar, and between which two scenes.
+fn between(list: &SceneList, now: Now) -> SceneBetween {
+    SceneBetween {
+        place: format!("{:.2}", now.place),
+        ends: now.ends.map(|end| bar::end_name(list, end)),
+    }
+}
+
 /// What the words say after the scene's name: when it comes. A time is rounded
 /// up, so it never says 0.
 fn when(node: &Node, now: Now) -> String {
-    if now.coming.is_none() {
-        return String::new();
+    match now.doing {
+        SceneDoing::WaitsForEnd => return bar::WAITS.to_string(),
+        SceneDoing::WaitsForLine | SceneDoing::Morphs => {}
+        SceneDoing::Rests | SceneDoing::Held => return String::new(),
     }
     let value = |key: kudelma_core::ParamKey| node.params[key.index()];
     if now.travel <= 0.0 {
@@ -177,28 +240,32 @@ fn stored(control: &SceneControl, spec: &ParamSpec, scene: usize) -> Option<f32>
     Some(spec.clamp(value))
 }
 
-/// Marks or words for `control`, from the scene `from` to the scene `to`. The
-/// two words are there only while the scene `to` comes from another.
+/// Marks or words for `control` at the two `ends` of the bar. One scene has one
+/// mark, its own. The two words are there only while the bar is on its way: first
+/// that of the end where `there` stands, and then the one that comes.
 fn track(
     control: &SceneControl,
     spec: Option<&ParamSpec>,
-    (from, to): (Option<usize>, usize),
-    comes: bool,
+    ends: [Option<usize>; 2],
+    there: Option<usize>,
+    one: bool,
 ) -> SceneTrack {
     let Some(spec) = spec else {
         return SceneTrack::Missing;
     };
-    let value = |scene| stored(control, spec, scene).unwrap_or(spec.default);
+    let [from, to] = ends;
+    let value = |end| bar::value_at(control, spec, end).unwrap_or(spec.default);
     if travels(spec) {
         let mark = |scene| SceneMark {
             scene,
             at: crate::scene::control_position(WidgetKind::Knob, spec, value(scene)),
         };
         SceneTrack::Travel {
-            from: from.map(mark),
-            to: mark(to),
+            from: (!one).then(|| mark(from)),
+            to: mark(if one { Some(0) } else { to }),
         }
-    } else if let Some(from) = from.filter(|_| comes) {
+    } else if let Some(there) = there {
+        let (from, to) = if to == Some(there) { (to, from) } else { (from, to) };
         let words = |scene| crate::param::format(spec, value(scene));
         SceneTrack::Words {
             from: words(from),
@@ -226,13 +293,8 @@ fn value(
     let new = SceneList::default();
     let list = graph.scenes(id).unwrap_or(&new);
     let now = now(controller, id, node, list.count());
-    // While a scene comes, the marks are of the way it goes. At rest they are
-    // of the way it came.
-    let (from, to) = match now.coming {
-        Some(coming) if coming != now.there => (Some(now.there), coming),
-        _ => (now.before, now.there),
-    };
-    let comes = now.coming.is_some_and(|coming| coming != now.there);
+    let one = list.count() < 2;
+    let there = now.coming.filter(|_| !one).map(|_| now.there);
     let mut lines = Vec::with_capacity(list.controls.len());
     let mut live = Vec::with_capacity(list.controls.len());
     let mut changed = false;
@@ -243,7 +305,11 @@ fn value(
             name: crate::learn::param_name(controller, hierarchy, (control.target.0, control.param)),
             control: spec.as_ref().map_or_else(String::new, |spec| spec.label.to_owned()),
             tile: Some(shown_on(hierarchy, control.target)),
-            track: track(control, spec.as_ref(), (from, to), comes),
+            track: track(control, spec.as_ref(), now.ends, there, one),
+            curve: spec
+                .as_ref()
+                .filter(|spec| travels(spec))
+                .map(|_| curve_choice(control)),
         });
         let value = target.and_then(|target| target.params.get(control.param).copied());
         live.push(match (spec.as_ref(), value) {
@@ -261,11 +327,17 @@ fn value(
         still: Arc::new(SceneListStill {
             lines,
             names: (0..list.count()).map(|scene| scene_name(list, scene)).collect(),
+            curves: curves(scene_curve(node)),
             there: now.there,
             coming: now.coming,
+            adds: matches!(
+                now.doing,
+                SceneDoing::Rests | SceneDoing::Held | SceneDoing::WaitsForEnd
+            ),
         }),
         live,
         name: scene_name(list, now.coming.unwrap_or(now.there)),
+        between: (now.doing == SceneDoing::Held).then(|| between(list, now)),
         when: when(node, now),
         // During a change every control differs, which says nothing.
         changed: changed && now.coming.is_none(),
@@ -309,9 +381,10 @@ impl App {
             let first = self.session.scene_lists.first.get(&(tile, widget));
             let next = value(controller, hierarchy, (id, node), first.copied().unwrap_or(0));
             let beat = beats_done(controller, node, now(controller, id, node, kudelma_core::MAX_SCENES));
-            shown.push((tile, widget, next, beat));
+            let bar = (SCENE.panel.widgets.iter()).position(|w| w.binds(param!(SCENE, "position").name()));
+            shown.push(((tile, widget, bar, id), next, beat));
         }
-        for (tile, widget, mut next, beat) in shown {
+        for ((tile, widget, bar, id), mut next, beat) in shown {
             let old = self.session.values.get(tile, widget);
             if let Some(was) = old.and_then(|value| value.scenes.as_ref()) {
                 if *was == next {
@@ -337,6 +410,14 @@ impl App {
                 ..old.cloned().unwrap_or_default()
             };
             self.session.values.refresh(tile, widget, value);
+            // The bar takes its steps with the dots.
+            if reduced
+                && let Some(bar) = bar
+                && let Some(old) = self.session.values.get(tile, bar)
+                && let Some(value) = bar::step_to_now(&self.session.controller, id, old)
+            {
+                self.session.values.refresh(tile, bar, value);
+            }
         }
     }
 
@@ -355,6 +436,7 @@ impl App {
                 self.session.scene_lists.first.insert((tile, widget), first);
                 self.fill_scene_lists();
             }
+            SceneAction::Curve { line, choice } => self.set_line_curve(tile, line, choice),
             SceneAction::Rename { scene, name } => self.rename_scene(tile, scene, name),
             // In learn mode nothing on screen changes a value (midi-learn.md).
             SceneAction::Press(ScenePart::Letter(_)) if self.session.learn.is_on() => {}
@@ -369,7 +451,29 @@ impl App {
                     self.centre_tile(shown_on(&self.session.hierarchy, target));
                 }
             }
+            // The canvas opens the list of a curve itself.
+            SceneAction::Press(ScenePart::Curve(_)) => {}
         }
+    }
+
+    /// Gives the control of a line the curve `choice` of [`curves`], as one
+    /// step. The same choice again is none.
+    fn set_line_curve(&mut self, tile: u32, line: usize, choice: usize) {
+        let Some((_, list)) = self.stored_scenes(tile) else {
+            return;
+        };
+        let Some(control) = list.controls.get(line) else {
+            return;
+        };
+        if choice > SceneCurve::ALL.len() || curve_choice(control) == choice {
+            return;
+        }
+        let curve = choice.checked_sub(1).map(|curve| SceneCurve::ALL[curve]);
+        let at = (control.target.0, control.param);
+        let name = crate::learn::param_name(&self.session.controller, &self.session.hierarchy, at);
+        self.edit_scenes(tile, format!("set the curve of {name}"), None, |_, list| {
+            list.controls[line].curve = curve;
+        });
     }
 
     /// A press on a letter: asks the engine for the scene, and records the
@@ -392,21 +496,31 @@ impl App {
         let name = scene_name(&list, scene);
         self.record_scene_press(id, scene, format!("change scene to {}", step_name(&list, scene)));
         self.fill_scene_lists();
-        self.say_scene(tile, &name);
+        self.say_scene(tile, scene, &name);
     }
 
     /// Says once that a scene comes, and when. The arrival is silent, so that
     /// speech does not cover the music.
-    fn say_scene(&mut self, tile: u32, name: &str) {
+    fn say_scene(&mut self, tile: u32, scene: usize, name: &str) {
         let Some((id, _)) = self.stored_scenes(tile) else {
             return;
         };
         let Some(node) = self.session.controller.graph().node(id) else {
             return;
         };
+        // With a cable no time passes: the scene is at the far end now, or it
+        // waits for the cable to bring the bar to an end.
+        if let Some(goes) = bar::cabled_press(self.session.controller.graph(), id, scene) {
+            if let Some(words) = goes {
+                self.alerts.announce(format!("{name}{words}"));
+            }
+            return;
+        }
         let start = Now {
             there: 0,
-            before: None,
+            ends: [None; 2],
+            place: 0.0,
+            doing: SceneDoing::Morphs,
             coming: Some(0),
             travel: f32::MIN_POSITIVE,
         };
@@ -432,12 +546,13 @@ impl App {
     }
 
     /// Changes what the Scene of `tile` stores, as one undo step called `name`,
-    /// and puts the letter on `letter`, with no change of any control.
+    /// and gives the Scene's own parameters the values in `own`, in the order
+    /// of [`kudelma_core::SceneParams::all`], with no change of any control.
     pub(crate) fn edit_scenes(
         &mut self,
         tile: u32,
         name: String,
-        letter: Option<usize>,
+        own: Option<[f32; 4]>,
         change: impl FnOnce(&Controller, &mut SceneList),
     ) -> bool {
         self.close_slider_gesture();
@@ -452,10 +567,14 @@ impl App {
         self.edit(|app| {
             app.session.step_name = Some(name);
             let mut set = app.session.controller.set_scenes(id, list);
-            if let (Ok(()), Some(letter)) = (&set, letter) {
-                let own = param!(SCENE, "scene").index();
-                app.session.edits.touch(id.0, own);
-                set = app.session.controller.set_param(id, own, letter as f32).map(|_| ());
+            let params = SCENE.role.scene_params().map(kudelma_core::SceneParams::all);
+            if let (Ok(()), Some(own), Some(params)) = (&set, own, params) {
+                for param in params {
+                    app.session.edits.touch(id.0, param);
+                }
+                // All of them or none, so the list and the bar stay a pair.
+                let changes: Vec<(usize, f32)> = params.into_iter().zip(own).collect();
+                set = app.session.controller.set_params(id, &changes);
                 // The engine never heard of the new list, so the patch must
                 // not keep it.
                 if set.is_err()
@@ -501,15 +620,24 @@ impl App {
 
     /// "+": a scene more at the end, with the present values, and it is there.
     fn add_scene(&mut self, tile: u32) {
-        let Some((_, list)) = self.scene_at_rest(tile) else {
+        let Some((id, list)) = self.stored_scenes(tile) else {
             return;
         };
+        if self
+            .scene_now(id)
+            .is_none_or(|now| matches!(now.doing, SceneDoing::WaitsForLine | SceneDoing::Morphs))
+        {
+            return;
+        }
+        self.close_slider_gesture();
+        self.sync_midi_values();
         let scene = list.count();
         if scene >= kudelma_core::MAX_SCENES {
             return;
         }
         let letter = scene_letter(scene);
-        let added = self.edit_scenes(tile, format!("add scene {letter}"), Some(scene), |controller, list| {
+        let own = bar::added(self.session.controller.graph(), id);
+        let added = self.edit_scenes(tile, format!("add scene {letter}"), own, |controller, list| {
             list.names.push(String::new());
             for control in &mut list.controls {
                 let now = saved_now(controller, control).or_else(|| control.values.last().cloned());
@@ -620,15 +748,16 @@ impl App {
     /// Takes a scene away. The later ones move up a letter, and no control
     /// moves. If it was the one that is there, the one before it is there now.
     fn remove_scene(&mut self, tile: u32, scene: usize, name: &str) {
-        let Some((there, list)) = self.scene_at_rest(tile).filter(|(_, list)| list.count() > 1) else {
+        let Some((_, list)) = self.scene_at_rest(tile).filter(|(_, list)| list.count() > 1) else {
             return;
         };
         debug_assert!(scene < list.count(), "the caller checked it");
-        let letter = if scene <= there { there.saturating_sub(1) } else { there };
+        let own =
+            (self.stored_scenes(tile)).and_then(|(id, _)| bar::removed(self.session.controller.graph(), id, scene));
         let removed = self.edit_scenes(
             tile,
             format!("remove scene {}", step_name(&list, scene)),
-            Some(letter),
+            own,
             |_, list| {
                 list.names.remove(scene);
                 for control in &mut list.controls {
@@ -648,17 +777,20 @@ impl App {
     /// none comes, the patch already has the letter that arrived.
     fn scene_at_rest(&mut self, tile: u32) -> Option<(usize, SceneList)> {
         let (id, list) = self.stored_scenes(tile)?;
-        let read = |app: &Self| {
-            let node = app.session.controller.graph().node(id)?;
-            Some(now(&app.session.controller, id, node, list.count()))
-        };
-        if read(self)?.coming.is_some() {
+        if self.scene_now(id)?.coming.is_some() {
             return None;
         }
         self.close_slider_gesture();
         self.sync_midi_values();
-        let there = read(self)?.there;
+        let there = self.scene_now(id)?.there;
         Some((there, list))
+    }
+
+    /// What the Scene `id` does now.
+    fn scene_now(&self, id: ModuleId) -> Option<Now> {
+        let graph = self.session.controller.graph();
+        let count = graph.scenes(id).map_or(1, SceneList::count);
+        Some(now(&self.session.controller, id, graph.node(id)?, count))
     }
 }
 

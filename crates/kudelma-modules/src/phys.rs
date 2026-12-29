@@ -475,8 +475,8 @@ pub static BROWNIAN: ModuleDescriptor = ModuleDescriptor {
         }
         .logarithmic(),
         ParamSpec {
-            name: "glide",
-            label: "Glide",
+            name: "momentum",
+            label: "Momentum",
             description: "How long a direction lasts before drag and new pushes turn it. Short is jittery, long \
                           sweeps.",
             min: 0.01,
@@ -495,7 +495,7 @@ pub static BROWNIAN: ModuleDescriptor = ModuleDescriptor {
         &[
             Widget::face(0, 0, 12, 12, &particle_face::FACE),
             Widget::knob(1, 12, "speed"),
-            Widget::knob(8, 12, "glide"),
+            Widget::knob(8, 12, "momentum"),
         ],
     ),
     displays: &[],
@@ -513,8 +513,8 @@ struct Brownian {
     settings: Settings,
     reset: EdgeDetector,
     speed: f32,
-    glide: f32,
-    /// The speed and glide that `settings` holds.
+    momentum: f32,
+    /// The speed and momentum that `settings` holds.
     made_for: (f32, f32),
     sample_rate: f32,
     /// The knob's seed.
@@ -531,22 +531,22 @@ struct Brownian {
 
 impl Brownian {
     const SPEED: usize = param_index!(BROWNIAN, "speed");
-    const GLIDE: usize = param_index!(BROWNIAN, "glide");
+    const MOMENTUM: usize = param_index!(BROWNIAN, "momentum");
     const SEED: usize = param_index!(BROWNIAN, "seed");
 
     /// A particle at rest in the middle, with every parameter at its default.
     fn new(config: &ModuleConfig) -> Self {
-        let (speed, glide) = (
+        let (speed, momentum) = (
             BROWNIAN.params[Self::SPEED].default,
-            BROWNIAN.params[Self::GLIDE].default,
+            BROWNIAN.params[Self::MOMENTUM].default,
         );
         Self {
             particle: Particle::new(BROWNIAN_STREAMS.rng(1, 0, 0)),
-            settings: Settings::new(f64::from(speed), f64::from(glide), config.sample_rate),
+            settings: Settings::new(f64::from(speed), f64::from(momentum), config.sample_rate),
             reset: EdgeDetector::new(),
             speed,
-            glide,
-            made_for: (speed, glide),
+            momentum,
+            made_for: (speed, momentum),
             sample_rate: config.sample_rate,
             seed: 1,
             active: 1,
@@ -569,7 +569,7 @@ impl Module for Brownian {
             self.channel = channel;
             self.particle.reseed(BROWNIAN_STREAMS.rng(self.active, channel, 0));
         }
-        let (speed, glide, seed) = (io.param(Self::SPEED), io.param(Self::GLIDE), io.param(Self::SEED));
+        let (speed, momentum, seed) = (io.param(Self::SPEED), io.param(Self::MOMENTUM), io.param(Self::SEED));
         let ([reset], [position, velocity]) = io.split::<1, 2>();
         for i in 0..reset.len() {
             let next = seed.map_or(i, self.seed, seed_from);
@@ -584,7 +584,7 @@ impl Module for Brownian {
             }
             let now = (
                 speed.at_or(i, self.speed).clamp(0.01, 10.0),
-                glide.at_or(i, self.glide).clamp(0.01, 10.0),
+                momentum.at_or(i, self.momentum).clamp(0.01, 10.0),
             );
             if now != self.made_for {
                 self.made_for = now;
@@ -611,7 +611,7 @@ impl Module for Brownian {
     fn set_param(&mut self, index: usize, value: f32) {
         match index {
             Self::SPEED => self.speed = value,
-            Self::GLIDE => self.glide = value,
+            Self::MOMENTUM => self.momentum = value,
             Self::SEED => {
                 self.seed = seed_from(value);
                 self.active = self.seed;

@@ -10,6 +10,10 @@
 //! Places along a ruler run from 0 at its left end to 1 at its right. A
 //! value past an end sits at that end with an arrow pointing out (G23).
 
+mod band_names;
+
+pub use band_names::BandNames;
+
 use super::{FaceLayout, HANDLE_MARGIN, HANDLE_SIZE, HandlePlace, Lift};
 use kudelma_style::{DARK, FaceLine, SignalRole, Style};
 use kudelma_ui::paint::Shape;
@@ -86,6 +90,12 @@ pub struct LinePicture {
     /// with a dashed line from each end to the same end of the band below
     /// (Remap). A flipped band's lines cross.
     pub bands: Vec<[f32; 2]>,
+    /// True when the bands hold notes, so they take the pitch colour (Note
+    /// Split).
+    pub note_band: bool,
+    /// The names of the first band's two ends, written over the line (Note
+    /// Split).
+    pub band_names: Option<BandNames>,
     /// Each ruler's name, in the column at its left, or empty.
     pub names: Vec<&'static str>,
     /// True for a track in place of the first ruler's axis, which the output
@@ -176,7 +186,8 @@ pub struct LineMark {
     /// The signal it shows, for its colour.
     pub role: SignalRole,
     /// True for a second input of one role, drawn in its tint and dashed,
-    /// so A and B differ by line, never by hue (G24).
+    /// so A and B differ by line, never by hue (G24). A main dot with it set
+    /// is hollow: the last note of a note range, gone to Rest.
     pub second: bool,
     /// True for the output's dot: the face's main mark, the one it draws at
     /// the Reduced step (rule 7).
@@ -364,9 +375,14 @@ pub(crate) fn build(layout: &FaceLayout, picture: &LinePicture, full: bool, styl
     }
     // Each band over its ruler, and the lines that join their ends.
     let ends = |index: usize, band: [f32; 2]| band.map(|at| point(layout, picture, index, at));
+    let role = if picture.note_band {
+        SignalRole::Pitch
+    } else {
+        SignalRole::Modulation
+    };
     for (index, band) in picture.bands.iter().enumerate() {
         let [from, to] = ends(index, *band);
-        shapes.push(segment(from, to, line.dot, style.trace_faint(SignalRole::Modulation)));
+        shapes.push(segment(from, to, line.dot, style.trace_faint(role)));
     }
     if let [above, below] = picture.bands[..]
         && full
@@ -543,7 +559,7 @@ pub(crate) fn marks(
         };
         let at = point(layout, picture, ruler, mark.at);
         match mark.kind {
-            MarkKind::Dot if mark.main => {
+            MarkKind::Dot if mark.main && !mark.second => {
                 // The result: a ring in its colour round a filled dot.
                 let ring = line.output_dot;
                 shapes.push(round(at, ring, style.surfaces.face_well, colour, line.tick_width));
@@ -770,6 +786,9 @@ fn label_gap() -> f32 {
 ///   each label stands still;
 /// - any one a handle hangs over, in the same way: the offset's, or a
 ///   band's end. The handle's place stands for it.
+///
+/// Where the band's ends have names of their own, the row is below every
+/// dot and has no handle over it, so it always shows, as the ends' names do.
 pub fn shown_tick_labels<'a>(
     layout: &'a FaceLayout,
     picture: &'a LinePicture,
@@ -778,6 +797,7 @@ pub fn shown_tick_labels<'a>(
 ) -> impl Iterator<Item = (&'a str, Point)> + 'a {
     let size = crate::tile_text::LABEL_SIZE;
     let half = crate::scene::text_width(VOICE_ONE, size) * 0.5;
+    let handles = picture.band_names.is_none();
     labels(layout, picture)
         .filter(move |(text, anchor, end)| {
             *end || voice.is_none_or(|voice| {
@@ -787,9 +807,11 @@ pub fn shown_tick_labels<'a>(
         })
         .filter(move |(text, anchor, _)| {
             let width = crate::scene::text_width(text, size);
-            !covers(layout, picture, marks, *anchor, width) && !under_handle(layout, picture, *anchor, width)
+            !covers(layout, picture, marks, *anchor, width)
+                && !(handles && under_handle(layout, picture, *anchor, width))
         })
         .map(|(text, anchor, _)| (text, anchor))
+        .chain(band_names::band_names(layout, picture))
 }
 
 /// Whether a dot of `marks`, or a link's line, lies on the tick label
@@ -797,7 +819,7 @@ pub fn shown_tick_labels<'a>(
 /// label width of the label's, or the mark's round (the output's ring, an
 /// input's dot) closer than a label gap to the label's box.
 fn covers(layout: &FaceLayout, picture: &LinePicture, marks: &[LineMark], anchor: Point, width: f32) -> bool {
-    if picture.ends.is_some() {
+    if picture.ends.is_some() || picture.band_names.is_some() {
         return false;
     }
     let size = crate::tile_text::LABEL_SIZE;
@@ -838,10 +860,12 @@ fn floor(layout: &FaceLayout, picture: &LinePicture) -> f32 {
 }
 
 /// The y of the tick labels' row under an axis point `at`: under the ticks,
-/// or under the marks at a zone's low end.
+/// under the marks at a zone's low end, or under the last note's dot.
 fn label_row(picture: &LinePicture, at: Point) -> f32 {
     let marks = if picture.ends.is_some() {
         ENDS_LANE + ENDS_REACH
+    } else if picture.band_names.is_some() {
+        LINE.output_dot * 0.5
     } else if picture.track {
         LINE.arriving * 0.5
     } else {

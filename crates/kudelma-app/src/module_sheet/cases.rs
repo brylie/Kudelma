@@ -92,6 +92,9 @@ pub(super) struct Case {
     /// A Chord of this shape, its gate held high, cabled into the module's
     /// pitch and gate.
     pub(super) chord: Option<&'static str>,
+    /// This many voices cabled into the module's pitch, each of which gets a
+    /// new note after 1 second, each its own way up or down.
+    pub(super) new_notes: Option<f32>,
     /// The MIDI messages the case plays.
     pub(super) midi: Option<midi::Played>,
     /// True to open the face's hover text.
@@ -131,6 +134,7 @@ impl Case {
             in_major: false,
             level_db: None,
             chord: None,
+            new_notes: None,
             midi: None,
             face_hover: false,
             more_contrast: false,
@@ -161,6 +165,14 @@ impl Case {
     const fn chorded(mut self, shape: &'static str) -> Self {
         self.chord = Some(shape);
         self
+    }
+
+    /// The case with this many voices that each get a new note after 1 second,
+    /// played for `seconds`.
+    const fn given_new_notes(mut self, voices: f32, seconds: f32) -> Self {
+        self.new_notes = Some(voices);
+        self.played = true;
+        self.lasting(seconds)
     }
 
     /// The case played with these MIDI messages.
@@ -294,6 +306,13 @@ impl Case {
         self
     }
 
+    /// This case with the list open on the icon of a line, where a Scene's
+    /// keys are.
+    const fn with_its_list(mut self) -> Self {
+        self.open = true;
+        self
+    }
+
     /// The case with learn mode on and `param` armed.
     const fn armed(mut self, param: &'static str) -> Self {
         self.armed = Some(param);
@@ -311,9 +330,11 @@ mod filters;
 mod function;
 mod levels;
 mod logic_cells;
+mod logic_tools;
 mod midi;
 mod modulation;
 mod moving;
+mod notes;
 mod phrases;
 mod read_outs;
 mod scene;
@@ -334,6 +355,7 @@ use kudelma_modules::{
 };
 use levels::AMPLIFIER;
 use logic_cells::COMPARE;
+use logic_tools::{MEMORY, SHIFT_REGISTER, STATE_MACHINE};
 use modulation::{ENVELOPE, ENVELOPE_FOLLOWER, FUNCTION_GENERATOR, RANDOM, SLOPE};
 use phrases::{NOTE_CYCLE, PHRASE_SEQUENCER};
 use read_outs::{CLOCK, GATE_SHAPER, OSCILLATOR, QUANTISE, REPEATER, RESONANT_BODY, STUTTER};
@@ -867,10 +889,14 @@ const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&acoustic::CYMBAL, CYMBAL),
     (&acoustic::SHAKER, SHAKER),
     (&acoustic::PLUCKED_STRING, PLUCKED_STRING),
-    (&gate::MARKOV, MARKOV),
+    (&gate::MARKOV, notes::MARKOV),
+    (&note::FILTER, notes::NOTE_FILTER),
     (&gate::AUTOMATON, GROWING_PATTERN),
     (&logic::COUNTER, COUNTER),
     (&logic::DIVIDE, DIVIDE),
+    (&logic::MEMORY, MEMORY),
+    (&logic::SHIFT_REGISTER, SHIFT_REGISTER),
+    (&logic::STATE_MACHINE, STATE_MACHINE),
     (&logic::VALUE_STACK, VALUE_QUEUE),
     (&eq::EQ, EQ),
     (&fx::delay::DELAY, DELAY),
@@ -879,6 +905,7 @@ const OWN: &[(&ModuleDescriptor, &[Case])] = &[
     (&osc::NOISE, NOISE),
     (&mix::CROSSFADE, blend::CROSSFADE),
     (&level::SLEW, blend::SLEW),
+    (&pitch::GLIDE, blend::GLIDE),
     (&osc::SWEEP, SWEPT_SINE),
     (&time::DELAY, DELAY_LINE),
     (&time::ALLPASS, ALL_PASS),
@@ -1089,10 +1116,6 @@ const COUNTER: &[Case] = &[Case::of("17 steps: a second row", &[("steps", Number
 
 /// Clock Divide at its most cells, with the lifted handle at the last one.
 const DIVIDE: &[Case] = &[Case::of("Divide 64", &[("division", Number(64.0))]).driven()];
-
-/// Melody Chain as a player meets it: in a seven-note scale, not the module
-/// view's twelve notes, so its face shows the register a melody uses.
-const MARKOV: &[Case] = &[Case::of("Played in C major", &[]).in_major()];
 
 /// Growing Pattern on rules that grow in different ways, each after
 /// enough bars to fill its rows, and at its longest row, where the steps are narrowest

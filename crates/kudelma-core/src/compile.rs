@@ -70,7 +70,7 @@ use midi_maps::compile_midi_maps;
 pub(crate) use order::{partner, partners};
 use order::{reaches_a_root, tarjan};
 use scenes::compile_scenes;
-pub(crate) use scenes::{NO_FILL, NO_SCENE, SceneOp, SceneParam};
+pub(crate) use scenes::{NO_FILL, NO_SCENE, SceneOp, SceneParam, SceneTarget};
 pub(crate) use schedule::{
     AssignmentRuntime, AssignmentSettings, DownmixKind, DownmixOp, ModSource, ModuleOp, OutputOp, PairOp, ParamFill,
     PlayedOp, ProbeOp, Read, Schedule, Step, Tap, TransportBuffers, VoiceWatch,
@@ -296,6 +296,20 @@ impl<'a> Layout<'a> {
     /// True when `from` carries stereo.
     fn is_stereo(&self, from: OutputRef) -> bool {
         self.widths.stereo_outputs.contains(&from)
+    }
+
+    /// True when `from` is stereo by a control alone (ADR-0114).
+    fn is_opened(&self, from: OutputRef) -> bool {
+        self.widths.opened_outputs.contains(&from)
+    }
+
+    /// True when the module at `v` reads one downmix of the cable from `from`:
+    /// the cable is stereo, and the module runs as one. A module that runs
+    /// twice only because a control opened an output counts as one, but for
+    /// a cable that such a control made stereo too (stereo spec, rule 32).
+    fn reads_downmix(&self, v: usize, from: OutputRef) -> bool {
+        let opened_copy = self.widths.opened_copies.contains(&self.ids[v]);
+        self.is_stereo(from) && (!self.copied[v] || opened_copy && !self.is_opened(from))
     }
 
     /// How many copies of the module at `v` run.

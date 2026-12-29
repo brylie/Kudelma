@@ -2,7 +2,8 @@
 //! slider positions is `ParamSpec::normalize` and `denormalize` in
 //! `kudelma-core`, shared with the engine's modulation.
 
-use kudelma_core::{ParamMapping, ParamSpec};
+use kudelma_core::{ParamMapping, ParamSpec, SceneCurve, param};
+use kudelma_modules::ui::SCENE;
 
 /// The first of `known` that sits exactly at `position`. A value's place rounds,
 /// so going there and back can move its last bits, and 1000 Hz would come back as
@@ -319,7 +320,13 @@ fn exact_text(spec: &ParamSpec, value: f32) -> String {
 /// icon: the choices that pick the module's icon (ADR-0110). Only the lines
 /// are drawn: the dot that tells an LFO from an Oscillator in a header hides
 /// the middle of the wave at a list's size (visual-system.md, Module icons).
+///
+/// The curves of a Scene have icons that no header takes, since the module does
+/// the same with each (scene.md, Curves on the tile).
 pub(crate) fn choice_icons(module: &str, spec: &ParamSpec) -> Vec<kudelma_style::Icon> {
+    if module == SCENE.id && spec.name == param!(SCENE, "curve").name() {
+        return SceneCurve::ALL.map(curve_icon).to_vec();
+    }
     if kudelma_style::icon_param(module) != Some(spec.name) {
         return Vec::new();
     }
@@ -328,6 +335,17 @@ pub(crate) fn choice_icons(module: &str, spec: &ParamSpec) -> Vec<kudelma_style:
         .map(|name| kudelma_style::choice_icon(module, name).map(|(line, _)| (line, "")))
         .collect::<Option<_>>()
         .unwrap_or_default()
+}
+
+/// The icon of a curve of a Scene.
+pub(crate) fn curve_icon(curve: SceneCurve) -> kudelma_style::Icon {
+    let icons = &crate::canvas::canvas_style().icons;
+    match curve {
+        SceneCurve::Even => icons.curve_even,
+        SceneCurve::SlowStart => icons.curve_slow_start,
+        SceneCurve::SlowEnd => icons.curve_slow_end,
+        SceneCurve::SlowBoth => icons.curve_slow_both,
+    }
 }
 
 /// A choice's name as the screen shows it, with [`with_minus_signs`]: "-1

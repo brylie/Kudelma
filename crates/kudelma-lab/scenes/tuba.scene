@@ -1,0 +1,35 @@
+# A pedal, a low G and three strengths of C3.
+instrument = tuba
+seconds = 28
+note = 0.1 1.8 32.703 0.68
+note = 2.3 1.55 49 1
+note = 4.3 1.4 130.81 0.25
+note = 6.1 1.4 130.81 0.68
+note = 7.9 1.4 130.81 1
+
+# From C2 to G1 with the fourth. Add the first for a sharp F,
+# then use the longer fifth in its place.
+instrument = tuba
+fourth = 100
+note = 9.9 1.4 65.406 0.78
+instrument = tuba
+first = 100
+fourth = 100
+note = 11.8 1.4 65.406 0.78
+instrument = tuba
+fourth = 100
+fifth = 100
+note = 13.7 1.4 65.406 0.78
+
+# Drop from the second partial to the pedal on one breath.
+instrument = tuba
+lip = -50
+lfo = lip 0.27 0.25
+random = breath 1.8 0.03
+note = 15.7 3.8 65.406 0.83
+
+# An air-hungry low note. Let the supply run out and start again.
+instrument = tuba
+lfo = breath 0.18 0.09
+random = lip 1.2 0.024
+note = 19.9 7.5 98 0.93

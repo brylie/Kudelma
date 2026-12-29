@@ -5,8 +5,8 @@ use super::Case;
 use super::Set::{Choice, Number};
 use crate::App;
 use crate::module_view::{MODULE, sources::FAR};
-use kudelma_core::{ParamKey, SavedValue, param};
-use kudelma_modules::{filter, fx, level, osc};
+use kudelma_core::{ParamKey, SavedValue, SceneCurve, param};
+use kudelma_modules::{filter, fx, level, osc, ui};
 use kudelma_patch::{Patch, PatchModule, PatchScene, PatchSceneControl};
 
 /// What a case's Scene stores, and what was done with it.
@@ -16,19 +16,31 @@ pub(in crate::module_sheet) struct Stored {
     names: &'static [&'static str],
     /// True when a hand has turned a control since scene A arrived.
     turned: bool,
-    /// How long ago scene B was pressed, in seconds.
-    pressed: Option<f32>,
+    /// What a player did, in order.
+    done: &'static [Done],
     /// True with a second filter, whose two controls make seven.
     seven: bool,
-    /// The letter with the keys on it.
-    keys: Option<usize>,
+    /// The cell with the keys on it, as (lane, step): a letter is in lane 0,
+    /// and the icon of a line in lane 2.
+    keys: Option<(usize, usize)>,
+}
+
+/// One thing that a player did with a case's Scene.
+#[derive(Debug, Clone, Copy)]
+enum Done {
+    /// A press on the letter of this scene.
+    Press(usize),
+    /// A hand moved the bar to this place.
+    Move(f32),
+    /// The case played on for so many seconds.
+    Play(f32),
 }
 
 /// The two scenes of the specification's example.
 const VERSE: Stored = Stored {
     names: &["Quiet verse", "Loud chorus"],
     turned: false,
-    pressed: None,
+    done: &[],
     seven: false,
     keys: None,
 };
@@ -39,7 +51,7 @@ pub(super) const SCENE: &[Case] = &[
     Case::of("Two scenes, at rest", &[]).with_scenes(VERSE).zoomed(1.0),
     Case::of("B is pressed, and waits for the bar", &[])
         .with_scenes(Stored {
-            pressed: Some(0.5),
+            done: &[Done::Press(1), Done::Play(0.5)],
             ..VERSE
         })
         .zoomed(1.0),
@@ -52,10 +64,71 @@ pub(super) const SCENE: &[Case] = &[
         ],
     )
     .with_scenes(Stored {
-        pressed: Some(2.02),
+        done: &[Done::Press(1), Done::Play(2.02)],
         ..VERSE
     })
     .zoomed(1.0),
+    Case::of(
+        "Half way back from B to A",
+        &[
+            ("morph", Number(4.0)),
+            ("unit", Choice("Seconds")),
+            ("start_at", Choice("Now")),
+        ],
+    )
+    .with_scenes(Stored {
+        done: &[Done::Press(1), Done::Play(4.1), Done::Press(0), Done::Play(2.02)],
+        ..VERSE
+    })
+    .zoomed(1.0),
+    Case::of("A hand holds the bar between A and B", &[])
+        .with_scenes(Stored {
+            done: &[Done::Move(0.4), Done::Play(0.1)],
+            ..VERSE
+        })
+        .zoomed(1.0),
+    Case::of("A cable holds the bar, and C waits for an end", &[])
+        .with_scenes(Stored {
+            names: &["Quiet verse", "Loud chorus", "Bridge"],
+            done: &[Done::Play(0.1), Done::Press(2), Done::Play(0.1)],
+            ..VERSE
+        })
+        .holding("position", 0.4)
+        .zoomed(1.0),
+    Case::of(
+        "The cutoff was turned, then C: from Now to C",
+        &[
+            ("morph", Number(4.0)),
+            ("unit", Choice("Seconds")),
+            ("start_at", Choice("Now")),
+        ],
+    )
+    .with_scenes(Stored {
+        names: &["Quiet verse", "Loud chorus", "Bridge"],
+        turned: true,
+        done: &[Done::Press(2), Done::Play(2.02)],
+        ..VERSE
+    })
+    .zoomed(1.0),
+    Case::of("One scene", &[])
+        .with_scenes(Stored {
+            names: &["Quiet verse"],
+            ..VERSE
+        })
+        .zoomed(1.0),
+    Case::of("The keys on the curve of the resonance", &[])
+        .with_scenes(Stored {
+            keys: Some((2, 1)),
+            ..VERSE
+        })
+        .zoomed(1.0),
+    Case::of("Its list is open", &[])
+        .with_scenes(Stored {
+            keys: Some((2, 1)),
+            ..VERSE
+        })
+        .zoomed(1.0)
+        .with_its_list(),
     Case::of("The cutoff is turned, so A has changed", &[])
         .with_scenes(Stored { turned: true, ..VERSE })
         .zoomed(1.0),
@@ -78,8 +151,8 @@ pub(super) const SCENE: &[Case] = &[
         .with_scenes(Stored {
             names: &["", ""],
             seven: true,
-            pressed: Some(0.5),
-            keys: Some(1),
+            done: &[Done::Press(1), Done::Play(0.5)],
+            keys: Some((0, 1)),
             ..VERSE
         })
         .zoomed(1.0),
@@ -92,6 +165,19 @@ pub(super) const SCENE: &[Case] = &[
         })
         .zoomed(1.0),
 ];
+
+/// The curve of its own that a control of the example has: the resonance
+/// starts slowly, and the reverb ends slowly.
+fn own_curve(kind: &str, key: ParamKey) -> Option<String> {
+    let curve = if kind == filter::SVF.id && key == param!(filter::SVF, "resonance") {
+        SceneCurve::SlowStart
+    } else if kind == fx::reverb::REVERB.id {
+        SceneCurve::SlowEnd
+    } else {
+        return None;
+    };
+    Some(curve.name().to_owned())
+}
 
 impl Stored {
     /// Puts the controls of the example in `patch`, and what the Scene stores.
@@ -128,7 +214,7 @@ impl Stored {
         ];
         let kinds = [&filter::SVF, &osc::OSCILLATOR, &level::AMP, &fx::reverb::REVERB];
         let kinds = kinds.into_iter().chain(self.seven.then_some(&filter::SVF));
-        let first = 3;
+        let first = 20;
         let mut held = Vec::new();
         for (id, kind) in (first..).zip(kinds) {
             let mut module = PatchModule::new(id, kind.kind());
@@ -140,6 +226,8 @@ impl Stored {
                 held.push(PatchSceneControl {
                     target: (id, key.name().to_owned()),
                     values,
+                    curve: own_curve(kind.id, *key),
+                    now: None,
                 });
             }
             patch.modules.push(module);
@@ -160,14 +248,17 @@ impl Stored {
 
     /// The cell of the list with the keys on it, as (lane, step).
     pub(in crate::module_sheet) fn focused_cell(&self) -> Option<(usize, usize)> {
-        self.keys.map(|scene| (0, scene))
+        self.keys
     }
 
-    /// Presses B, if the case does, and plays on for as long as it says.
+    /// Does what the player of the case did.
     pub(in crate::module_sheet) fn play(&self, app: &mut App) {
-        if let Some(seconds) = self.pressed {
-            app.press_scene(MODULE, 1);
-            app.run_engine((seconds * crate::module_sheet::SAMPLE_RATE) as usize);
+        for done in self.done {
+            match *done {
+                Done::Press(scene) => app.press_scene(MODULE, scene),
+                Done::Move(place) => app.set_param(MODULE, param!(ui::SCENE, "position").index(), place),
+                Done::Play(seconds) => app.run_engine((seconds * crate::module_sheet::SAMPLE_RATE) as usize),
+            }
         }
     }
 }

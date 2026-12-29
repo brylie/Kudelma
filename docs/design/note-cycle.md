@@ -50,8 +50,9 @@ A module that plays one phrase of notes, by itself, from a trigger, or along a p
    - **A cable can give the same:** a Phase Span in Repeat, with Bars at the same Length. With nothing in Play, both are the same function of the song's position.
    - *Why not the bar phase as the default:* the input would say "bar phase" and play the phrase over 4 bars, while a cable from the Transport's Bar phase would play it in 1 bar. The name would be wrong. Own phase is on ADR-0043's list of switched inputs, for oscillators.
 
-3. **A cable in Phase drives it, forward and backward,** also while the transport is stopped.
+3. **A cable in Phase drives it, forward and backward.**
 
+   - While the transport is stopped, the place follows the cable and nothing plays, End included ([clock](clock.md#rules), rule 12). At the start, the note under the place sounds, as with no cable.
    - Notes sound while the place is inside them. Backward, a note starts at its end.
    - Play opens and closes the notes. Loop and Reset say "Not used while a phase cable is connected".
    - A step of more than half a turn is a wrap.

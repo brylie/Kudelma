@@ -6,7 +6,7 @@
 use kudelma_core::{
     Channels, EngineConfig, EngineParts, Module, ModuleDescriptor, ModuleId, ModuleRole, OutputKey, OutputSafety,
     Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProbeKind, ProcessContext, Registry, SignalType,
-    create_engine,
+    create_engine, output_index,
 };
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -292,6 +292,31 @@ impl Module for Width {
     }
 }
 
+/// `test.opens`: silent, and stereo while its control can be above 0.
+pub static OPENS: ModuleDescriptor = descriptor!(
+    "test.opens",
+    ModuleRole::Dsp(|_| Box::new(Opens)),
+    &[],
+    &[port("out", SignalType::Audio, Channels::StereoWhen("open"))],
+    &[param("open", 0.0, 1.0, 0.0)]
+);
+
+struct Opens;
+
+impl Opens {
+    const OUT: usize = output_index!(OPENS, "out");
+}
+
+impl Module for Opens {
+    fn process(&mut self, _: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+        let (left, right) = io.wide_output(Self::OUT);
+        left.fill(0.0);
+        if let Some(right) = right {
+            right.fill(0.0);
+        }
+    }
+}
+
 /// `test.split`: one `Stereo` input, one mono output per side.
 pub static SPLIT: ModuleDescriptor = descriptor!(
     "test.split",
@@ -343,6 +368,7 @@ pub fn registry() -> Arc<Registry> {
         &WIDTH,
         &DELAY,
         &OUT,
+        &OPENS,
     ] {
         registry.register(descriptor).unwrap();
     }

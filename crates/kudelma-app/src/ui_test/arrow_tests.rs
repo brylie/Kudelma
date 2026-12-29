@@ -409,3 +409,32 @@ fn a_press_and_release_in_one_frame_still_close_the_group() {
     assert!(!ui.app().session.edits.gesture_open(), "the deadline closed the group");
     assert_eq!(steps(&ui), before + 1);
 }
+
+/// Shift pressed and let go between two arrow taps leaves them one step: the
+/// key alone edits nothing, so it does not end the group.
+#[test]
+fn shift_between_two_arrows_keeps_one_step() {
+    let mut ui = open_on_cutoff();
+    let original = cutoff(&ui);
+    let before = steps(&ui);
+    ui.tap(right(), Modifiers::NONE);
+    let coarse = cutoff(&ui);
+    let shift = Modifiers {
+        shift: true,
+        ..Modifiers::NONE
+    };
+    ui.hold(shift);
+    ui.tap(right(), shift);
+    let fine = cutoff(&ui);
+    assert!(
+        fine > coarse && fine / coarse < coarse / original,
+        "Shift makes a finer step: {original}, {coarse}, {fine}"
+    );
+    ui.hold(Modifiers::NONE);
+    ui.tap(right(), Modifiers::NONE);
+    ui.redraw_at(ui.now() + PAST_GROUP);
+    assert_eq!(steps(&ui), before + 1, "one step for the three taps");
+
+    ui.click_at(&crate::toolbar::toolbar_id().with("undo"));
+    assert_eq!(cutoff(&ui), original, "one Undo takes them all");
+}

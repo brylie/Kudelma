@@ -17,10 +17,9 @@ pub(super) struct Now {
     pub count: f64,
     /// How far it moves in a frame: below 0 for a cable that runs backward.
     pub step: f64,
-    /// Whether it runs. A cable does also while the transport is stopped.
+    /// Whether the transport runs. While it is stopped nothing plays, also where a
+    /// cable moves the count (rule 8).
     pub moving: bool,
-    /// Whether the transport runs.
-    pub runs: bool,
     /// Whether the place jumped to here.
     pub jumped: bool,
     /// Where the bars are counted from.
@@ -78,7 +77,6 @@ impl Count {
             count: 0.0,
             step: transport.beats_per_sample(),
             moving: transport.playing(),
-            runs: transport.playing(),
             jumped: i == 0 && transport.jumped(),
             base: 0.0,
             bar,
@@ -110,8 +108,10 @@ impl Count {
                 }
             }
             now.count = at(now.base, turns, phase);
-            now.step = self.last.map_or(0.0, |last| now.count - last.count);
-            now.moving = true;
+            // A jump of the transport, which can move its phase too, is not the speed.
+            if !(now.jumped || i == 0 && transport.was_reset()) {
+                now.step = self.last.map_or(0.0, |last| now.count - last.count);
+            }
             self.cable = Some((turns, phase));
         } else {
             now.jumped |= self.cable.take().is_some();

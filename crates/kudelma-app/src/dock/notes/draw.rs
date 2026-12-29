@@ -286,7 +286,7 @@ fn below_bars(
         text(painter, words, at, Align::Right, style::TEXT_DIM, left);
     }
     let ([wide, high], stem) = (style::DOCK.head, style::DOCK.stem);
-    let xs = layout.bars(phrase.notes());
+    let xs = layout.bars(phrase.notes(), phrase.end());
     for chosen in [false, true] {
         for (at, (note, x)) in phrase.notes().iter().zip(&xs).enumerate() {
             if view.selected.contains(&at) != chosen {

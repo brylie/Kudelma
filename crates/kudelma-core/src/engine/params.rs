@@ -10,9 +10,9 @@ use crate::midi_map::{ControlOutcome, ControlState, MidiControl, MidiMapOp, Midi
 use crate::module::Module;
 
 impl Engine {
-    /// Applies one screen edit, and tells what else sets the parameter: its
+    /// Tells what else sets a parameter that a screen edit has reached it: its
     /// MIDI mapping, and the Scene that moves it.
-    pub(super) fn apply_edit(
+    pub(super) fn edit_applied(
         &mut self,
         slot: usize,
         index: usize,
@@ -20,14 +20,6 @@ impl Engine {
         edit: Option<(MidiControl, u32)>,
         scene: Option<(u32, u32)>,
     ) {
-        set_base(
-            &mut self.slots,
-            &mut self.schedule.fills,
-            &self.schedule.copies,
-            slot,
-            index,
-            value,
-        );
         if let Some((cell, token)) = scene {
             self.scene_param_edited(cell, token, value);
         }
@@ -85,9 +77,9 @@ impl Engine {
             }
         }
         match asked {
-            // A control on a Scene asks for a scene when the letter changes
-            // (scene.md, Changing scene).
-            Some((Some(op), _, value, moved)) => self.midi_scene(op, value as usize, moved),
+            // A control on a Scene asks for a scene when the letter changes, or
+            // moves the bar (scene.md, Changing scene and The bar).
+            Some((Some((op, own)), _, value, moved)) => self.midi_scene(op, own, value, moved),
             Some((None, Some(param), value, _)) => self.scene_param_set(param, value),
             _ => {}
         }

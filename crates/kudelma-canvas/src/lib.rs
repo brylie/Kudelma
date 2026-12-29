@@ -90,7 +90,7 @@ pub use face::bar::{self, BarLive, BarPicture};
 pub use face::bells::{BellTone, BellsPicture, handle_place as bells_handle_place, rate_at as bells_rate_at};
 pub use face::blend::BlendPicture;
 pub use face::body::{BodyLive, BodyPicture, BodyShape, StruckBar, UnderBar, handle_place as body_handle_place};
-pub use face::chain::{ChainArc, ChainDot, ChainPicture};
+pub use face::chain::{ChainArc, ChainDot, ChainPicture, ChainStrip, STRIP_KEYS};
 pub use face::chord_keys::{
     ChordKeysPicture, RootMark as ChordRootMark, c_names as chord_keys_c_names, key_count as chord_keys_count,
 };
@@ -103,7 +103,9 @@ pub use face::field::{FieldLive, FieldPicture};
 pub use face::fork::{FORK_AT, ForkPicture};
 pub use face::function::{FunctionLive, FunctionPicture};
 pub use face::image::FaceImage;
-pub use face::lamps::{KEY_NAMES, LampPicture, LampsLive, MAX_LAMPS, cell_width as lamp_cell_width, is_sharp};
+pub use face::lamps::{
+    KEY_NAMES, LampArrow, LampPicture, LampsLive, MAX_LAMPS, cell_width as lamp_cell_width, is_sharp,
+};
 pub use face::lane::{LaneLayout, LaneLive, LaneLook, LaneMark, LanePicture};
 pub use face::level_curve::{LevelCurvePicture, LevelsLive, MAX_LEVELS};
 pub use face::mesh::FaceMesh;
@@ -115,6 +117,7 @@ pub use face::phase_ring::{RingLive, RingPicture, RingRoom};
 pub use face::phrase::{PhraseLive, PhraseNote, PhrasePicture};
 pub use face::rows::RowsPicture;
 pub use face::slice::{SliceLive, SliceStage, place as slice_place};
+pub use face::slides::{MAX_SLIDE_ROWS, SlidesLive, SlidesPicture};
 pub use face::slopes::SlopesPicture;
 pub use face::split::SplitPicture;
 pub use face::splits::SplitsPicture;
@@ -168,8 +171,8 @@ pub use scene::{
     WidgetViewKind, at_least_target, beside_columns, fit_label, grip_target, snap, text_width, tile_size, tile_size_of,
 };
 pub use scene_list::{
-    MOST_SCENES, SCENE_LINES, SCENE_LIST_SIZE, SceneLine, SceneListStill, SceneListValue, SceneLive, SceneMark,
-    ScenePart, SceneTrack, part_rect as scene_part_rect, scene_letter, unnamed_scene,
+    MOST_SCENES, SCENE_LINES, SCENE_LIST_SIZE, SceneBetween, SceneCurves, SceneLine, SceneListStill, SceneListValue,
+    SceneLive, SceneMark, ScenePart, SceneTrack, part_rect as scene_part_rect, scene_letter, unnamed_scene,
 };
 pub use slot::CanvasDrawing;
 pub mod shortcuts;

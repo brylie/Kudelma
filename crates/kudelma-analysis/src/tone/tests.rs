@@ -219,3 +219,19 @@ fn the_loudest_part_counts() {
     assert!((loudest(&long, rate) - loudness(&long, rate)).abs() < 0.1);
     assert_eq!(loudest(&[], rate), SILENCE_DB);
 }
+
+/// A high note can be nearly half a sample from the nearest lag,
+/// while two periods land right on a sample. Both still match.
+#[test]
+fn short_periods_between_samples_keep_their_octave() {
+    for rate in [44_100.0, RATE, 96_000.0] {
+        for hz in [3520.0, 4186.01, rate / 11.5] {
+            let sound: Vec<_> = (0..(rate * 0.1) as usize)
+                .map(|n| (TAU * hz * n as f64 / rate).sin() as f32)
+                .collect();
+            let found = pitch(&sound, rate, hz / 2.5, hz * 2.5).unwrap();
+            assert!(cents(found.hz, hz).abs() < 1.0, "{hz} Hz at {rate} Hz, {found:?}");
+            assert!(found.clarity > 0.99);
+        }
+    }
+}

@@ -107,20 +107,28 @@ pub fn pitch(samples: &[f32], rate: f64, lowest: f64, highest: f64) -> Option<Pi
             if size > 0.0 { product / size } else { 0.0 }
         })
         .collect();
-    let peaks = || (1..matches.len() - 1).filter(|&i| matches[i] >= matches[i - 1] && matches[i] > matches[i + 1]);
-    let best = peaks().map(|i| matches[i]).fold(0.0, f64::max);
+    // Compare the tops of the parabolas, not the nearest samples.
+    // With 11.5 samples in one period the peak is half a sample away,
+    // but the one at twice the period lands exactly on a sample.
+    let peaks = || {
+        (1..matches.len() - 1)
+            .filter(|&i| matches[i] >= matches[i - 1] && matches[i] > matches[i + 1])
+            .map(|i| {
+                let (before, top, after) = (matches[i - 1], matches[i], matches[i + 1]);
+                let between = 0.5 * (before - after) / (before - 2.0 * top + after);
+                let height = top + 0.25 * between * (after - before);
+                let lag = (short + i) as f64 + between;
+                Pitch {
+                    hz: rate / lag,
+                    clarity: height.min(1.0),
+                }
+            })
+    };
+    let best = peaks().map(|peak| peak.clarity).fold(0.0, f64::max);
     if best < LEAST_CLARITY {
         return None;
     }
-    let at = peaks().find(|&i| matches[i] >= best - NEARLY_BEST)?;
-    // A parabola through the peak and its neighbours finds the lag between
-    // samples.
-    let (before, top, after) = (matches[at - 1], matches[at], matches[at + 1]);
-    let between = 0.5 * (before - after) / (before - 2.0 * top + after);
-    Some(Pitch {
-        hz: rate / ((short + at) as f64 + between),
-        clarity: top.min(1.0),
-    })
+    peaks().find(|peak| peak.clarity >= best - NEARLY_BEST)
 }
 
 /// Reads spectra of one length through the Hann window.

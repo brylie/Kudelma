@@ -547,6 +547,7 @@ impl Controller {
         // compile fades from follows that push alone (rule 9).
         if swapped {
             self.pending_copy_params.clear();
+            self.note_opened(&report);
             self.cable_fades = CableFades {
                 wiring: Some(wiring),
                 generation,
@@ -559,6 +560,18 @@ impl Controller {
         self.dirty = false;
         self.last_report = report;
         self.commit_report()
+    }
+
+    /// Remembers the outputs that this schedule made stereo by a parameter,
+    /// whatever asked for it, so they stay stereo (ADR-0114).
+    fn note_opened(&mut self, report: &CompileReport) {
+        let graph = &mut self.graph;
+        for &output in &report.stereo_outputs {
+            let node = graph.nodes.get(&output.module);
+            if node.is_some_and(|node| node.descriptor.opened_by(output.port).is_some()) {
+                graph.opened.insert(output);
+            }
+        }
     }
 
     /// Reports success once the schedule and all of its retirements are queued.

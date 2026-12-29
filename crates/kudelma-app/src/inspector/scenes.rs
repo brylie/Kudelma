@@ -262,6 +262,8 @@ impl App {
                     target: ModuleId(module),
                     param,
                     values: Vec::new(),
+                    curve: None,
+                    now: None,
                 };
                 if let Some(now) = crate::scene_lists::saved_now(controller, &control) {
                     control.values = vec![now; count];

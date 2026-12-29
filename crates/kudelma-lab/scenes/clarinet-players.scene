@@ -1,0 +1,12 @@
+# Two unison voices use different streams of air. The two
+# lower players enter a little apart and empty their lungs later.
+instrument = reed
+seconds = 14
+level = -12
+seed = 137
+note = 0.1 2.4 261.63 0.82
+note = 0.1 2.4 261.63 0.82
+note = 3.2 10.1 392 0.96
+note = 3.5 9.8 392 0.75
+note = 3.9 9.4 261.63 0.78
+note = 4.3 9 196 0.66

@@ -132,7 +132,7 @@ impl Module for Pan {
     }
 
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        self.strip.follow_width(io.is_stereo_input(Self::IN), self.started);
+        self.strip.follow_width(io.has_image(Self::IN), self.started);
         self.started = true;
         let pan_mod = io.param(Self::PAN);
         let [in_left, in_right] = io.stereo_input(Self::IN);

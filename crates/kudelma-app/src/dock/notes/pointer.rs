@@ -134,7 +134,10 @@ fn at_end(phrase: &Phrase, layout: &Layout, at: Point) -> bool {
 
 /// The note whose bar is under `at`: the nearest one.
 fn bar_under(phrase: &Phrase, layout: &Layout, at: Point) -> Option<usize> {
-    let far = layout.bars(phrase.notes()).into_iter().map(|x| (x - at.x).abs());
+    let far = layout
+        .bars(phrase.notes(), phrase.end())
+        .into_iter()
+        .map(|x| (x - at.x).abs());
     let near = far.enumerate().filter(|(_, far)| *far <= style::DOCK.head[0] * 0.5);
     near.filter(|_| layout.below.contains(at))
         .min_by(|a, b| a.1.total_cmp(&b.1))
@@ -488,7 +491,7 @@ impl Pointer {
             }
             (Doing::Ramp, _) => {
                 let place = |at: Point| (at.x, layout.share(at.y));
-                let xs = layout.bars(&found.notes);
+                let xs = layout.bars(&found.notes, phrase.end());
                 let shows = app.session.dock.notes.shows;
                 edits::ramped(&found.notes, &xs, shows, place(drag.start), place(at))
             }

@@ -44,6 +44,91 @@ pub struct LampPicture {
     /// they take the voice cells' colours (module-faces.md, Voice numbers in
     /// the lamps).
     pub voices: bool,
+    /// For a column whose cells are filled by their values: how many of them,
+    /// from the first, are lit whole, since the ones after the end of a loop
+    /// are dimmer (module-faces.md, Levels in the lamps).
+    pub levels: Option<usize>,
+    /// An arrow that a setting gives, as the end of a loop does.
+    pub arrow: Option<LampArrow>,
+    /// How far the ports' names reach past the cells, in whole pixels, so an
+    /// arrow stands clear of them.
+    pub clear: u16,
+}
+
+impl LampPicture {
+    /// No cells: what every other picture starts from.
+    pub const EMPTY: Self = Self {
+        rows: 0,
+        cells: 0,
+        keys: false,
+        bare: 0,
+        voices: false,
+        levels: None,
+        arrow: None,
+        clear: 0,
+    };
+}
+
+/// An arrow beside the column, from one row to another (module-faces.md, The
+/// arrow in a lamp column).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct LampArrow {
+    /// The row it leaves, or `None` for one past the column's last.
+    pub from: Option<usize>,
+    /// The row it points at.
+    pub to: usize,
+    /// The word beside it: what made the move, or the stage it leaves when
+    /// that one has no row. Empty for none.
+    pub word: &'static str,
+}
+
+impl LampArrow {
+    /// Its tail and its tip, and the line down its far side, as heights and
+    /// places in the column's area.
+    fn places(self, layout: &FaceLayout, picture: &LampPicture, style: &Style) -> (Point, Point, f32) {
+        let area = layout.area;
+        let row = area.height / picture.rows.max(1) as f32;
+        let right = area.x - f32::from(picture.clear) - style.chrome.space.gap;
+        let tip = area.y + row * (self.to as f32 + 0.5);
+        let tail = match self.from {
+            // A cell that points at itself: the arrow leaves its lower half.
+            Some(from) if from == self.to => tip + style.faces.lamp.cell * 0.5,
+            Some(from) => area.y + row * (from as f32 + 0.5),
+            None => area.y + area.height,
+        };
+        let far = right - style.faces.lamp.arrow;
+        (Point::new(right, tail), Point::new(right, tip), far)
+    }
+
+    /// Its line, out from its tail, along, and back in to its tip.
+    fn shapes(self, layout: &FaceLayout, picture: &LampPicture, style: &Style, shapes: &mut Vec<Shape>) {
+        let (tail, tip, far) = self.places(layout, picture, style);
+        let (colour, width) = (style.surfaces.text_dim, style.faces.line.arrow_width);
+        let half = width * 0.5;
+        let bar = |x: f32, y: f32, size: Size| {
+            Shape::new(Rect::new(Point::new(x, y), size), 0.0, colour, Color::TRANSPARENT, 0.0)
+        };
+        let (top, bottom) = (tail.y.min(tip.y), tail.y.max(tip.y));
+        shapes.push(bar(far - half, top - half, Size::new(width, bottom - top + width)));
+        for y in [tail.y, tip.y] {
+            shapes.push(bar(far, y - half, Size::new(tip.x - far, width)));
+        }
+        super::number_line::head(tip, 1.0, colour, shapes);
+    }
+}
+
+/// The arrow's word, where it ends, left of the arrow: beside its middle, or
+/// beside its tail where the word names the stage it leaves.
+pub fn arrow_word(
+    layout: &FaceLayout,
+    picture: &LampPicture,
+    live: Option<&LampsLive>,
+    style: &Style,
+) -> Option<(&'static str, Point)> {
+    let arrow = live.and_then(|live| live.arrow).or(picture.arrow)?;
+    let (tail, tip, far) = arrow.places(layout, picture, style);
+    let y = arrow.from.map_or(tail.y, |_| (tail.y + tip.y) * 0.5);
+    (!arrow.word.is_empty()).then(|| (arrow.word, Point::new(far - style.chrome.space.gap, y)))
 }
 
 /// How lit each cell is now, which the overlay draws. A copy, so the frame
@@ -51,7 +136,8 @@ pub struct LampPicture {
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct LampsLive {
     /// Each cell's fill, from 0, unlit, to 1, fully lit: the one in use is
-    /// 1, and a fade lights two in part.
+    /// 1, and a fade lights two in part. In a column of levels, each cell's
+    /// value, from -1 to 1.
     pub fills: [f32; MAX_LAMPS],
     /// The cell in use now, which a fade moves toward; `None` while none
     /// is.
@@ -61,6 +147,8 @@ pub struct LampsLive {
     pub numbers: [u8; MAX_LAMPS],
     /// How many voices come in, in a column of voices.
     pub voices: u8,
+    /// The arrow of the last move, in a column that shows it.
+    pub arrow: Option<LampArrow>,
 }
 
 impl LampsLive {
@@ -121,6 +209,9 @@ pub(crate) fn build(layout: &FaceLayout, picture: &LampPicture, style: &Style, s
             slot(cell, r, style)
         }
     }));
+    if let Some(arrow) = picture.arrow {
+        arrow.shapes(layout, picture, style, shapes);
+    }
 }
 
 /// A key column's names, each with its place and colour: the name centred
@@ -179,7 +270,14 @@ pub fn voice_numbers(
 /// voice takes a held voice's colour instead, since it says no gate is high.
 pub(crate) fn marks(layout: &FaceLayout, picture: &LampPicture, live: &LampsLive, style: &Style) -> Vec<Shape> {
     let r = radius(style);
-    places(layout, picture, picture.rows, style)
+    if let Some(whole) = picture.levels {
+        let cells = places(layout, picture, picture.rows, style).into_iter().zip(live.fills);
+        return cells
+            .enumerate()
+            .filter_map(|(i, (cell, value))| level(cell, value, i < whole, style))
+            .collect();
+    }
+    let mut shapes: Vec<Shape> = places(layout, picture, picture.rows, style)
         .into_iter()
         .zip(live.fills)
         .filter(|(_, fill)| *fill > 0.0)
@@ -191,7 +289,31 @@ pub(crate) fn marks(layout: &FaceLayout, picture: &LampPicture, live: &LampsLive
             };
             Shape::new(cell, r, colour, Color::TRANSPARENT, 0.0)
         })
-        .collect()
+        .collect();
+    if let Some(arrow) = live.arrow {
+        arrow.shapes(layout, picture, style, &mut shapes);
+    }
+    shapes
+}
+
+/// One cell of a column of levels, filled by `value`: from the bottom up
+/// above 0, from the top down under it, and the whole cell at 1 or -1. Dimmer
+/// when it is not `whole`: past the end of a loop. None for 0.
+fn level(cell: Rect, value: f32, whole: bool, style: &Style) -> Option<Shape> {
+    let high = cell.height * value.abs().min(1.0);
+    // Not above 0 catches a NaN too.
+    if high.is_nan() || high <= 0.0 {
+        return None;
+    }
+    let y = if value > 0.0 {
+        cell.y + cell.height - high
+    } else {
+        cell.y
+    };
+    let fill = Rect::new(Point::new(cell.x, y), Size::new(cell.width, high));
+    let colour = style.lamp_fill(if whole { 1.0 } else { style.faces.lamp.past });
+    let r = radius(style).min(high * 0.5);
+    Some(Shape::new(fill, r, colour, Color::TRANSPARENT, 0.0))
 }
 
 /// A lamp beside one jack: its sunk slot, and over it its fill by

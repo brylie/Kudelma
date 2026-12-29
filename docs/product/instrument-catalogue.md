@@ -9,7 +9,7 @@ The acoustic instruments Kudelma aims to play, in families, with their playing t
 
 ## How to read it
 
-Each family is one [module type](module-catalogue/acoustic-instruments.md), with a stable ID. The instruments are examples of its reach, not promises. [The order](#the-order) says which instrument comes first. A family can take several steps, and instruments that no step names follow once their family's first one is finished.
+Each family has an [entry in the module catalogue](module-catalogue/acoustic-instruments.md). Give each instrument its own module and ID. Variations of the same instrument can share a module when the controls and techniques suit them all. [The order](#the-order) says which instrument comes first. A family can take several steps. The other instruments are examples of its reach.
 
 A name in this list is a working name. Before an instrument from a living tradition is built, its name, tuning, and techniques are checked with sources from that tradition ([limits](../design/physical-instruments.md#limits), rule 6).
 
@@ -63,7 +63,7 @@ Hit or pluck them and let go. The player's movement is short, so these are the s
 | Step | Instruments, the first one first | New foundation | Builds on | Used again in |
 |---|---|---|---|---|
 | C1 | **Clarinet**, bass clarinet | Breath, with its [cycle](../design/physical-instruments.md#breath-and-bow-are-cycles), and tongue as gestures, a reed, a tube, and tuning that is corrected for each note | B2 | C2, C3, C4, E1 |
-| C2 | **Flute**, piccolo, recorder, shakuhachi, pan flute | An air jet, breath noise, overblowing with a wide safe middle | C1, A5 | E1, E2 |
+| C2 | **Flute**, piccolo, recorder, shakuhachi, pan flute, ocarina | An air jet, breath noise, overblowing with a wide safe middle on a pipe, pitch bends on a cavity | C1, A5 | E1, E2 |
 | C3 | **Oboe**, bassoon, saxophones, duduk | A cone, and a double reed | C1 | E1 |
 | C4 | **Horn**, trumpet, trombone, tuba | Lips that follow the note, a bell, mutes, the bright edge of loud notes | C1 | E5 (the mouth as a tube) |
 
@@ -125,7 +125,8 @@ Steps D3 and E4 are likely to need recent methods, so they need a check first ([
 ### Reeds (MT-ACOUS-04)
 
 - **Single reed, tube:** E-flat, B-flat, bass, and contrabass clarinet.
-- **Cone:** soprano, alto, tenor, and baritone saxophone; oboe, English horn, bassoon, contrabassoon; duduk, shawm, shehnai, suona, nagaswaram, bombarde, crumhorn, aulos; the chanters and drones of bagpipes.
+- **Double reed, cylinder:** duduk.
+- **Cone:** soprano, alto, tenor, and baritone saxophone; oboe, English horn, bassoon, contrabassoon; shawm, shehnai, suona, nagaswaram, bombarde, crumhorn, aulos; the chanters and drones of bagpipes.
 - **Techniques:** tongued, accented, and soft attacks; legato; staccato and fast repeats; vibrato; bends and falls; flutter tongue, growl, slap tongue; multiphonics; breath and key noise; steady drones.
 
 ### Flutes (MT-ACOUS-05)

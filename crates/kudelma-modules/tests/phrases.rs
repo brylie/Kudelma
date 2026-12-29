@@ -8,7 +8,9 @@ use kudelma_core::{
     Controller, DataKey, ModuleId, Note, Notes, ParamKey, SlotData, TimeSignature, TransportSettings, data, input,
     output, param,
 };
+use kudelma_modules::lfo::LFO;
 use kudelma_modules::logic::{DIVIDE, LOGIC};
+use kudelma_modules::math::CONSTANT;
 use kudelma_modules::seq::PHRASE_SEQUENCER as TILE;
 use kudelma_modules::{io, phase, transport};
 use kudelma_test::{Harness, Render, Signal};
@@ -324,35 +326,113 @@ fn a_stop_is_the_same_with_the_bar_phase_in_the_cable() {
     }
 }
 
-/// A phase that moves on goes on starting notes while the transport is stopped. The
-/// note that sounds at the stop ends once. At the start the note under the place
-/// starts, and one that sounds already is not struck again (rule 8).
+/// What a player does while the transport is stopped sounds only when it runs again
+/// (rule 8). With the Transport's Bar phase in the cable the samples are those of no
+/// cable, and with an LFO that goes on nothing sounds either. A new graph on
+/// the way, as a live edit makes, keeps the wait.
 #[test]
-fn another_phase_plays_through_a_stop() {
+fn an_edit_while_stopped_waits_for_the_music() {
+    const HELD: Clip = &[(0.0, 0.0, 1.9), (7.0, 2.0, 0.9)];
+    const OTHER: Clip = &[(4.0, 0.0, 2.9)];
+    const STOP: usize = 2 * BAR + 2_000;
+    const EDIT: usize = STOP + 1_000;
+    const GO: usize = STOP + 3_000;
+    type Edit = fn(&mut Controller, ModuleId, ModuleId);
+    let edits: [(&str, Edit); 7] = [
+        ("another phrase", |c, tile, _| {
+            c.set(tile, param!(TILE, "by_hand"), 2.0).unwrap();
+        }),
+        ("fewer phrases", |c, tile, _| {
+            c.set(tile, param!(TILE, "phrases"), 1.0).unwrap();
+        }),
+        ("a new length", |c, tile, _| {
+            c.set(tile, LENGTHS[0], 1.0).unwrap();
+        }),
+        ("the tile's reset", |c, tile, _| {
+            let button = add(c, &CONSTANT, &[(param!(CONSTANT, "value"), 1.0)]);
+            c.connect_ports(button, output!(CONSTANT, "out"), tile, input!(TILE, "reset"))
+                .unwrap();
+        }),
+        ("the transport's reset", |c, _, _| c.reset_transport().unwrap()),
+        ("a gate in Play", |c, tile, _| {
+            let gate = add(c, &CONSTANT, &[(param!(CONSTANT, "value"), 1.0)]);
+            c.connect_ports(gate, output!(CONSTANT, "out"), tile, input!(TILE, "play"))
+                .unwrap();
+        }),
+        ("a live edit", |c, _, _| {
+            add(c, &CONSTANT, &[]);
+        }),
+    ];
+    for change_at in [0.0, 3.0] {
+        for (name, edit) in edits {
+            for block in [1, 77, 512] {
+                let tiles = std::cell::RefCell::new(Vec::new());
+                let build = |c: &mut Controller, _: ModuleId| {
+                    let transport = short_bars(c, 240.0);
+                    let phrases = [(HELD, 3.0), (OTHER, 3.0)];
+                    let [own, cabled, led] = [(); 3].map(|()| tile(c, &phrases));
+                    let phase = output!(transport::TRANSPORT, "bar_phase");
+                    c.connect_ports(transport, phase, cabled, input!(TILE, "bar_phase"))
+                        .unwrap();
+                    // One that goes on by itself, a little slower than the bars.
+                    let lfo = add(c, &LFO, &[(param!(LFO, "rate"), 3.7)]);
+                    c.connect_ports(lfo, output!(LFO, "phase"), led, input!(TILE, "bar_phase"))
+                        .unwrap();
+                    for tile in [own, cabled, led] {
+                        c.set(tile, param!(TILE, "change_at"), change_at).unwrap();
+                    }
+                    *tiles.borrow_mut() = vec![own, cabled, led, transport];
+                    let outputs = |tile| {
+                        let more = [(tile, output!(TILE, "start")), (tile, output!(TILE, "done"))];
+                        notes_of(tile).into_iter().chain(more)
+                    };
+                    [own, cabled, led].into_iter().flat_map(outputs).collect()
+                };
+                let input = vec![0.0; GO + 7 * BAR];
+                let out = play_with(block, &input, build, &[STOP, EDIT, GO], |frame, c| match frame {
+                    EDIT => {
+                        let tiles = tiles.borrow();
+                        for &tile in &tiles[..3] {
+                            edit(c, tile, tiles[3]);
+                        }
+                        c.commit().unwrap();
+                    }
+                    _ => c.set_running(frame == GO).unwrap(),
+                });
+                let case = format!("{name}, change at {change_at}, block {block}");
+                for gate in [&out[4], &out[8]] {
+                    assert!(rises(&gate[..STOP]).len() > 1, "it plays before: {case}");
+                    assert!(gate[STOP..GO].iter().all(|&gate| !output_high(gate)), "{case}");
+                    assert!(!rises(&gate[GO - 1..]).is_empty(), "it plays on: {case}");
+                }
+                for port in 0..4 {
+                    assert!(out[port] == out[port + 4], "output {port}: {case}");
+                }
+            }
+        }
+    }
+}
+
+/// While the transport is stopped, a phase that moves on plays nothing (rule 8). The
+/// note that sounds at the stop ends. When the transport runs again, a note whose
+/// start was passed in silence does not start late, and the next one starts.
+#[test]
+fn another_phase_plays_nothing_while_stopped() {
     const TWO: Clip = &[(0.0, 0.0, 0.75), (7.0, 1.0, 0.75)];
     let settings = |running| TransportSettings {
         running,
         ..self::running()
     };
-    let mut tile = bench(&[(TWO, 2.0)], 2 * BAR).input(
+    let mut tile = bench(&[(TWO, 2.0)], 3 * BAR).input(
         input!(TILE, "bar_phase"),
         Signal::from_fn(|frame| (frame % BAR) as f32 / BAR as f32),
     );
-    for (frame, runs) in [(2_000, false), (5_000, true), (11_000, false), (15_000, true)] {
+    for (frame, runs) in [(2_000, false), (11_000, true), (BAR - 500, false), (15_000, true)] {
         tile = tile.transport_at(seconds(frame), settings(runs));
     }
     let render = tile.check_block_sizes();
-    assert_eq!(notes(&render), [(0, 0), (5_000, 0), (BAR, 7)]);
-    for (frame, held) in [
-        (1_999, vec![0]),
-        (2_000, vec![]),
-        (4_999, vec![]),
-        (5_000, vec![0]),
-        (BAR + 1, vec![7]),
-        (15_001, vec![7]),
-    ] {
-        assert_eq!(sounding(&render, frame), held, "at {frame}");
-    }
+    assert_eq!(notes(&render), [(0, 0), (2 * BAR, 0)]);
+    assert_eq!((sounding(&render, 1_999), sounding(&render, 2_000)), (vec![0], vec![]));
 }
 
 /// A press on the tile counts also when it is over before the buffer: two presses

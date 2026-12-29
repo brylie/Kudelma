@@ -42,7 +42,7 @@ pub static QUANTISE: ModuleDescriptor = ModuleDescriptor {
             name: "phase",
             label: "Phase",
             signal: SignalType::Phase,
-            description: "The grid: a grid point each time the phase enters one of its steps. A cable here sets the grid in every mode, with Steps grid points in each cycle. With no cable, Phase mode follows the bar and waits while the transport is stopped.",
+            description: "The grid: a grid point each time the phase enters one of its steps. A cable here sets the grid in every mode, with Steps grid points in each cycle. With no cable, Phase mode follows the bar. It waits while the transport is stopped.",
             default: PortDefault::BarPhase,
             range: kudelma_core::PortRange::Signal,
             channels: Channels::Downmix,
@@ -236,6 +236,9 @@ struct Quantise {
     waiting: bool,
     /// The output gate, held between grid points.
     gate: bool,
+    /// The gate was high when the transport stopped, and the input has stayed
+    /// high since: the gate comes back at the start.
+    held: bool,
     input: EdgeDetector,
     clock: EdgeDetector,
     reset: EdgeDetector,
@@ -260,6 +263,7 @@ impl Quantise {
             follower: StepFollower::new(),
             waiting: false,
             gate: false,
+            held: false,
             input: EdgeDetector::new(),
             clock: EdgeDetector::new(),
             reset: EdgeDetector::new(),
@@ -306,14 +310,23 @@ impl Module for Quantise {
                 },
             };
             // A stopped transport and a silent entry are no grid point.
+            let step = self.follower.frame(phase[i], steps, step_source, transport, i);
             let stepped = matches!(
-                self.follower.frame(phase[i], steps, step_source, transport, i),
+                step,
                 StepFrame::Running {
                     enter: Some(_),
                     silent: false,
                     ..
                 }
             );
+            // A stop ends what plays, and keeps what waits. An input that
+            // stays high through the stop gets its gate back at the start.
+            if step == StepFrame::Stopped {
+                self.held |= self.gate;
+                self.gate = false;
+            } else if std::mem::take(&mut self.held) && self.input.is_high() {
+                self.gate = true;
+            }
             let grid = if source == Source::Notes {
                 self.notes.is_point(transport, i, note)
             } else {
@@ -325,7 +338,9 @@ impl Module for Quantise {
             if reset_rose {
                 self.waiting = false;
                 self.gate = false;
+                self.held = false;
             }
+            self.held &= self.input.is_high();
             if input_rose {
                 self.waiting = true;
             }
@@ -390,6 +405,7 @@ impl Module for Quantise {
         self.notes.leave();
         self.waiting = false;
         self.gate = false;
+        self.held = false;
         self.input.reset();
         self.clock.reset();
         self.reset.reset();
