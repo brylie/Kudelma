@@ -160,7 +160,7 @@ A modulated `mode` rounds to the nearest choice and is held inside 0 to 2. An as
 - Each stage takes its true time. The plateau takes a fixed quarter of the width (Brylie, 2026-12-18). A stage of 0 has no width. *Why not a least width:* times are relative, and a picture that stretches a short attack says it is longer than it is.
 - A loop draws as one cycle. *Why:* a gate's length is not known, so how many cycles it plays is not known either.
 - A value that the mode hides does not change the drawing.
-- The module reports where it is as the `place` display value: its stage's number (delay 1, attack 2, hold 3, decay 4, sustain 5, release 6) plus how far through the stage it is, and 0 at idle. The face puts the dot there on the drawn shape.
+- The module reports where it is as the `place` display value: its stage's number (delay 1, attack 2, hold 3, decay 4, sustain 5, release 6) plus how far through the stage it is, and 0 at idle. A loop in ADSR plays its first round so, and each repeated round counts as the sustain: 5 plus how far through the round it is, a third each for the attack, the hold, and the decay (`a_repeated_round_takes_the_sustains_place`). The face puts the dot there on the drawn shape.
 
 ## Sources and departures
 

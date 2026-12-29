@@ -164,6 +164,9 @@ pub struct Envelope {
     /// The mode the current decay or sustain belongs to, so a mode change
     /// can move its end without a jump.
     held_mode: Mode,
+    /// Whether an ADSR loop has started this round again from the sustain
+    /// level, so it is a repeat and not the first round ([`Self::place`]).
+    repeats: bool,
     /// Whether the last frame was the envelope's end ([`Self::ended`]).
     ended: bool,
 }
@@ -182,6 +185,7 @@ impl Envelope {
             carry: Carry::Nothing,
             gate_was_high: false,
             held_mode: Mode::Adsr,
+            repeats: false,
             ended: false,
         }
     }
@@ -197,6 +201,7 @@ impl Envelope {
         self.carry = Carry::Nothing;
         self.gate_was_high = false;
         self.held_mode = Mode::Adsr;
+        self.repeats = false;
         self.ended = false;
     }
 
@@ -217,7 +222,10 @@ impl Envelope {
 
     /// Where the envelope is: 0 at idle, else its stage's number plus how
     /// far through the stage it is, from 0 to just under 1. Delay is 1,
-    /// attack 2, hold 3, decay 4, sustain 5, and release 6. `delay` and
+    /// attack 2, hold 3, decay 4, sustain 5, and release 6. A repeated round
+    /// of an ADSR loop stands where the sustain would, so it is 5 plus how far
+    /// through the round it is: a third each for its attack, its hold, and its
+    /// decay. `delay` and
     /// `hold` are the times the delay and the hold count their frames by.
     /// A face reads it to put a dot on the drawn shape (module-faces.md,
     /// The contour form).
@@ -239,6 +247,12 @@ impl Envelope {
             Stage::Decay => (4.0, self.progress as f32),
             Stage::Sustain => (5.0, 0.0),
             Stage::Release => (6.0, self.progress as f32),
+        };
+        let (number, progress) = match self.stage {
+            Stage::Attack | Stage::Hold | Stage::Decay if self.repeats => {
+                (5.0, (number - 2.0 + progress.clamp(0.0, 0.999)) / 3.0)
+            }
+            _ => (number, progress),
         };
         // Never the next stage's number, so the stage is always the floor:
         // 6 + 0.999 still rounds below 7 in f32, where 6 plus the largest
@@ -347,6 +361,9 @@ impl Envelope {
             "times {delay}, {attack}, {hold}, {decay}, {release}"
         );
         let delay_frames = self.whole_frames(delay);
+        // A new gate starts a first round, and with no ADSR loop there is no
+        // repeat to be in.
+        self.repeats &= looping && mode == Mode::Adsr && (!gate || self.gate_was_high);
         if gate && !self.gate_was_high {
             // Retrigger from the current level: no click. The attack
             // still takes the full attack time.
@@ -429,6 +446,7 @@ impl Envelope {
                             // Loop: the attack starts again from here. Hold
                             // repeats; the delay does not.
                             self.enter(Stage::Attack);
+                            self.repeats = mode == Mode::Adsr;
                         } else if mode == Mode::Ad {
                             self.stage = Stage::Idle;
                         } else if gate {

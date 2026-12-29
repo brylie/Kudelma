@@ -437,8 +437,7 @@ impl FaceView {
 /// A handle on a face: one axis, or two.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct HandleView {
-    /// Along the main axis first, then across, if it has one, then the one
-    /// that takes its place in the modes that hide it (`Handle::instead`).
+    /// Along the main axis first, then across, if it has one.
     pub axes: Vec<AxisView>,
     /// True for a level handle: its one axis follows the pointer's upward
     /// movement, and a sideways drag changes nothing (module-faces.md, The

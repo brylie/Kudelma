@@ -828,6 +828,56 @@ fn the_place_follows_the_stages() {
     assert_eq!(seen, [2.0, 4.0, 5.0, 6.0, 0.0]);
 }
 
+/// An ADSR loop runs its first round through its stages, and then goes round in
+/// the sustain's number: from 5 up to just under 6, and back to 5. A gate that
+/// falls goes to the release, and a new gate starts a first round again.
+#[test]
+fn a_repeated_round_takes_the_sustains_place() {
+    let settings = Settings {
+        looping: true,
+        ..with_frames(ADSR, 0, 40)
+    };
+    let mut env = Envelope::new(RATE);
+    let round = frames(ADSR.attack) + 40 + frames(ADSR.decay);
+    let places = |env: &mut Envelope, gate: bool, count: usize| -> Vec<f32> {
+        (0..count)
+            .map(|_| {
+                env.tick(gate, settings);
+                env.place(settings.delay, settings.hold)
+            })
+            .collect()
+    };
+    let first = places(&mut env, true, round - 2);
+    assert!(first.iter().all(|place| (2.0..5.0).contains(place)));
+    let later = places(&mut env, true, 2 * round + 8);
+    let later = &later[4..];
+    assert!(later.iter().all(|place| (5.0..6.0).contains(place)));
+    let falls = later.windows(2).filter(|pair| pair[1] < pair[0]).count();
+    assert_eq!(falls, 2, "it goes back once a round");
+    assert!(places(&mut env, false, 10).iter().all(|&place| place >= 6.0));
+    let again = places(&mut env, true, 10);
+    assert!(again.iter().all(|place| (2.0..3.0).contains(place)), "{again:?}");
+}
+
+/// AD starts each round of a loop from 0, as the first, so it keeps its stages'
+/// numbers. A loop switched off in a repeat gives them back too.
+#[test]
+fn only_an_adsr_loop_has_a_repeated_place() {
+    for mode in [Mode::Ad, Mode::Adsr] {
+        let on = Settings {
+            mode,
+            looping: true,
+            ..ADSR
+        };
+        let mut env = Envelope::new(RATE);
+        run(&mut env, true, on, frames(ADSR.attack) + frames(ADSR.decay) + 20);
+        let looped = if mode == Mode::Ad { 2.0 } else { 5.0 };
+        assert_eq!(env.place(0.0, 0.0).floor(), looped, "{mode:?}");
+        env.tick(true, Settings { looping: false, ..on });
+        assert_eq!(env.place(0.0, 0.0).floor(), 2.0, "{mode:?} with the loop off");
+    }
+}
+
 /// Halfway through the attack the place is 2.5, give or take a frame.
 #[test]
 fn the_place_counts_progress() {

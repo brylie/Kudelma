@@ -66,6 +66,38 @@ fn the_dot_sits_on_the_shape() {
     assert_eq!(y, 0.5);
 }
 
+/// A looped cycle has no plateau, so the dot of the sustain goes through the
+/// repeated stages: up from the sustain level to 1, and back.
+#[test]
+fn the_dot_of_a_repeated_round_stays_in_the_repeat() {
+    let mut c = Contour::new(1.0);
+    for stage in adsr().stages() {
+        if stage.part != ContourPart::Sustain {
+            c.push(*stage);
+            continue;
+        }
+        for (part, seconds, from, to) in [
+            (ContourPart::Attack, 0.1, 0.5, 1.0),
+            (ContourPart::Hold, 0.1, 1.0, 1.0),
+            (ContourPart::Decay, 0.2, 1.0, 0.5),
+        ] {
+            let mut repeat = ContourStage::new(part, seconds, from, to, part != ContourPart::Hold);
+            repeat.again = true;
+            c.push(repeat);
+        }
+    }
+    let axis = c.axis(c.seconds());
+    let start = axis.starts[4];
+    let dots = [5.0, 5.5, 5.999].map(|place| c.dot(&axis, place).expect("a dot"));
+    assert_eq!(dots[0], [start, 0.5], "at the start of the repeat");
+    assert_eq!(dots[1][1], 1.0, "in the middle of its hold");
+    assert!((dots[2][0] - axis.starts[7]).abs() < 0.01 && (dots[2][1] - 0.5).abs() < 0.01);
+    assert!(
+        c.dot(&axis, 4.5).expect("a dot")[0] < start,
+        "the first round is before it"
+    );
+}
+
 /// A bent stage follows the sound's own fall: at the start and end it
 /// meets its corners, and between them it lies off the straight line.
 #[test]

@@ -71,6 +71,16 @@ pub(super) const ENVELOPE: &[Case] = &[
     Case::of("Mode AR", &[("mode", Choice("AR"))]),
     Case::of("Looping ADSR", &[("loop", Choice("On"))]),
     Case::of("Looping ADSR, the sustain hovered", &[("loop", Choice("On"))]).hovered("sustain"),
+    // The gate is high for 125 ms, so a round of 60 ms is in its second time.
+    Case::of(
+        "Looping ADSR, playing, second round",
+        &[
+            ("loop", Choice("On")),
+            ("attack", Number(0.01)),
+            ("decay", Number(0.05)),
+        ],
+    )
+    .driven(),
     Case::of("Delay and hold", &[("delay", Number(0.1)), ("hold", Number(0.1))]),
     Case::of(
         "Every stage short, release 10 s",

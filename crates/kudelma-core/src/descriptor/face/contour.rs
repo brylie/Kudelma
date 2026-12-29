@@ -268,15 +268,32 @@ impl Contour {
     }
 
     /// Where the dot for `place` stands, `[x, y]` from 0 to 1: on the first
-    /// stage of its part, `progress` of the way through it. `None` at idle
-    /// or for a stage the contour does not draw.
+    /// stage of its part, `progress` of the way through it. A looped cycle has
+    /// no plateau, so there the sustain's progress goes through the repeated
+    /// stages, an equal share each. `None` at idle or for a stage the contour
+    /// does not draw.
     pub fn dot(&self, axis: &ContourAxis, place: f32) -> Option<[f32; 2]> {
         if !place.is_finite() || place < 1.0 {
             return None;
         }
         let part = ContourPart::from_number(place as u32)?;
-        let progress = place.fract();
-        let i = self.first(part)?;
+        let mut progress = place.fract();
+        let i = match self.first(part) {
+            Some(i) => i,
+            None if part == ContourPart::Sustain => {
+                let repeats = self.stages().iter().filter(|stage| stage.again).count();
+                progress *= repeats as f32;
+                let nth = progress as usize;
+                progress = progress.fract();
+                self.stages()
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, stage)| stage.again)
+                    .nth(nth)?
+                    .0
+            }
+            None => return None,
+        };
         let x = axis.starts[i] + (axis.starts[i + 1] - axis.starts[i]) * progress;
         Some([x, self.level_in(i, progress)])
     }
