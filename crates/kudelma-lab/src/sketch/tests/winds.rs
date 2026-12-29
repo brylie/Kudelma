@@ -687,3 +687,21 @@ fn the_flute_leaves_headroom_as_the_lips_turn() {
         assert!(peak > 0.1 && peak < 0.5, "angle {angle} peak {peak}");
     }
 }
+
+/// Firm breath brings out the fifth on the long B pipe. It can
+/// brighten well before it jumps up to the next register.
+#[test]
+fn the_pan_flute_can_brighten_without_overblowing() {
+    let relative_fifth = |pressure| {
+        let scene = Scene::parse(&format!(
+            "instrument = pan-flute\nseconds = 1.6\nbreath = {pressure}\nnote = 0 1.6 491.1 0.68"
+        ))
+        .unwrap();
+        let samples = Player::of_scene(scene, RATE).play(1.6);
+        let levels = tone::harmonics(&samples[19_200..], f64::from(RATE), 491.1, 5);
+        levels[4] - levels[0]
+    };
+    let steady = relative_fifth(54);
+    let firm = relative_fifth(88);
+    assert!(firm > -18.0 && firm > steady + 8.0, "{steady} dB to {firm} dB");
+}

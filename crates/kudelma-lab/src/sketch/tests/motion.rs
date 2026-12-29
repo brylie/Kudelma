@@ -155,3 +155,28 @@ fn the_saxophones_change_colour_on_a_straight_note() {
     check_player("tenor-sax", 196.0, 0.68, [1, 2, 4], 0.78, 0.18);
     check_player("baritone-sax", 98.0, 0.68, [2, 4, 8], 2.8, 0.36);
 }
+
+/// With no deliberate vibrato the flute still changes colour. On a
+/// strong low C the sixth joins the second and third. On a soft A
+/// the first three harmonics carry the motion.
+#[test]
+fn the_flute_can_move_with_and_without_a_strong_edge() {
+    check_player("flute", 261.63, 1.0, [2, 3, 6], 3.6, 1.1);
+    check_player("flute", 440.0, 0.25, [1, 2, 3], 5.0, 0.66);
+}
+
+/// A high piccolo has few partials left to vary. Follow the first
+/// three on A flat and on G near the top of the pipe.
+#[test]
+fn the_short_piccolo_still_changes_balance() {
+    check_player("piccolo", 1661.22, 0.85, [1, 2, 3], 3.4, 0.67);
+    check_player("piccolo", 3135.96, 0.85, [1, 2, 3], 1.6, 0.65);
+}
+
+/// The windway leaves a clear second on D5. On the stopped pipe
+/// the motion lies mainly among the odd harmonics.
+#[test]
+fn a_fixed_windway_and_a_stopped_pipe_each_keep_their_own_motion() {
+    check_player("recorder", 587.33, 1.0, [1, 2, 3], 6.0, 1.3);
+    check_player("pan-flute", 491.1, 0.68, [1, 3, 5], 2.4, 1.0);
+}

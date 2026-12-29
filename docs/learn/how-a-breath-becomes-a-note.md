@@ -56,11 +56,15 @@ Listen to the two low Cs from 14 seconds in the [flute scene](../../crates/kudel
 
 At 25 seconds the player holds low C and changes the aim of the jet. When the edge cuts the jet down the middle, each half of a cycle is much like the other with the flow reversed. This leaves little of the even harmonics. Aim to one side and the two halves differ. Listen for the sound one octave above the low C as it comes forward and fades again.
 
+Try a strong low C with Vibrato at zero. Listen for the G that rings an octave and a fifth above the C. That is the third harmonic. A small change in where the jet meets the edge can let the G grow while the C an octave above the note fades. Even a player trying to hold still can change the mix in this way.
+
 On a recorder the windway aims the jet for you. The thumb can leave a small leak in the pipe. This makes the lower note harder to keep going. Try it without changing the breath.
 
 ### A closed foot
 
 Each pipe of a pan flute has a closed foot. Air moves freely at the rim, but it must stop at the foot. The lowest wave that fits is a quarter of a wave long. The next one that fits takes three quarters. The pipe can jump to three times the frequency. From C that gives the G above the next C. Tip the rim away and the note bends down.
+
+Try a low B with a little more air. Before the pipe jumps you can hear a higher ring. As the jet catches the rim it feeds more energy into the fifth and seventh harmonics.
 
 The player can keep the rim still and pulse the breath. As more of the air enters the pipe, the note grows louder and the pitch moves a little. Try the last two Gs in the [pan flute scene](../../crates/kudelma-lab/scenes/pan-flute.scene). The first has a little unsteady air. On the second the player adds a regular pulse. This is breath vibrato.
 

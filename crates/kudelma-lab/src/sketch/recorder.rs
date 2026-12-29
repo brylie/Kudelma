@@ -3,6 +3,7 @@
 
 use super::air::Registers;
 use super::breath::{Breath, PHASE, SUPPLY, TECHNIQUE};
+use super::embouchure::{Embouchure, centred, settling};
 use super::jet::{Radiation, split};
 use super::{per_sample, share};
 use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
@@ -45,6 +46,7 @@ pub const ENTRY: Entry = Entry {
 /// A soprano recorder with a small wind supply.
 struct Recorder {
     breath: Breath,
+    lips: Embouchure<11>,
     bore: Registers,
     mouth: Radiation,
     seed: u32,
@@ -57,6 +59,7 @@ impl Recorder {
     fn new(rate: f32) -> Self {
         Self {
             breath: Breath::new(rate),
+            lips: Embouchure::new(rate, 208_057, [1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
             bore: Registers::new(rate),
             mouth: Radiation::new(rate, 0.000091, 0.000058),
             seed: 138_259,
@@ -64,44 +67,96 @@ impl Recorder {
             change: per_sample(0.0014, rate),
         }
     }
+
+    /// A short hiss at the tongue and a gust around the pitch of
+    /// the pipe. Both die with the pressure.
+    #[inline]
+    fn turbulence(&mut self, wave: f32, air: f32, chiff: f32) -> f32 {
+        let hiss = (1.0 - self.breath.age() * 25.0).max(0.0) * share(chiff);
+        let white = next_white(&mut self.seed);
+        self.gust += self.change * (white - self.gust);
+        self.breath.pressure * (white * (air + 0.33 * hiss) + 0.57 * self.gust * wave)
+    }
 }
 
 impl Instrument for Recorder {
     #[inline]
     fn tick(&mut self, play: &Play<'_>) -> f32 {
         let [breath, thumb, windway, chiff, technique, supply, phase, seed] = play.settings();
-        if let Some(mix) = self.breath.stream(play, seed) {
+        let mix = self.breath.stream(play, seed);
+        if play.strike {
+            self.lips.strike(play.hz, mix);
+        }
+        if let Some(mix) = mix {
             self.seed = (138_259 ^ mix).max(1);
         }
         let height = 0.55 + 0.6 * share(windway);
         self.breath
             .tick(play, share(breath), height, [technique, supply, phase]);
         let hz = self.breath.hz;
-        let pressure = self.breath.pressure;
-        let over = ((self.breath.held_pressure + 0.40 * share(thumb) - 0.71) * 7.0).clamp(0.0, 1.0);
         let aim = self.breath.aim(play);
-        let motion = self.bore.tick(hz * (1.0 + 0.0013 * aim), pressure, over);
-        // As the player eases off, less of the thin jet meets the edge.
-        let wave = motion.wave * (1.0 + 0.225 * aim);
+        let [
+            pitch,
+            over,
+            bias,
+            slope,
+            centre,
+            reach,
+            third,
+            fourth,
+            fifth,
+            air,
+            level,
+        ] = self.lips.tick(|focus, tension, jaw, grain| {
+            let over = ((self.breath.held_pressure + 0.40 * share(thumb) - 0.71) * 7.0).clamp(0.0, 1.0);
+            let low = ((1000.0 - hz) / 420.0).clamp(0.0, 1.0);
+            let high = ((hz - 1350.0) * 0.0014).clamp(0.0, 1.0);
+            // Two fingerings near D5 and E6 give a stronger
+            // second harmonic. Ease into them on a pitch slide.
+            let near = |centre: f32, width: f32| (1.0_f32 - ((hz - centre) / width).abs()).max(0.0);
+            let colour = near(600.0_f32, 90.0) + near(1320.0, 125.0);
 
-        // A fixed windway on its own gives a weak second throughout.
-        // On the VCSL soprano, the second is much stronger near D5 and
-        // E6. Give the open tone holes two broad areas of reinforcement.
-        let low = ((1000.0 - hz) / 420.0).clamp(0.0, 1.0);
-        let near = |centre: f32, width: f32| (1.0_f32 - ((hz - centre) / width).abs()).max(0.0);
-        let colour = near(600.0_f32, 90.0) + near(1320.0, 125.0);
-        let bias = 0.023 + 0.085 * colour + 0.90 * colour * colour;
-        let slope = (0.97 + 0.84 * low + (2.65 - 0.85 * low) * colour) / height;
-        let hiss = (1.0 - self.breath.age() * 25.0).max(0.0) * share(chiff);
-        let white = next_white(&mut self.seed);
-        self.gust += self.change * (white - self.gust);
-        let wind = pressure * (white * (0.017 + 0.33 * hiss) + 0.57 * self.gust * wave);
-        let jet = (split(bias + slope * wave) - split(bias)) / slope;
-        // The same notes also let the fifth through. The high
-        // resonance fades as the upper register takes over.
-        let fifth = (0.046 + 0.035 * low) * colour * motion.fifth();
-        let sound = jet - fifth + wind;
-        self.mouth.tick(sound, 0.61) * (0.31 + 0.14 * low + 0.22 * colour) / (1.0 + 0.6 * over)
+            // The windway fixes the direction of the jet. As its
+            // speed changes, the returning wave deflects it by a
+            // different amount at the edge.
+            let settled = 1.0 - settling(self.breath.age(), 0.05, 0.17);
+            let shift = (0.190 * jaw + 0.128 * tension - 0.234 * focus + 0.054 * grain) * settled;
+            let bent = 1.0 + centred(0.00135 * aim + 0.00087 * focus + 0.00056 * tension + 0.00042 * jaw);
+            let bias = (0.023 + 0.085 * colour + (0.79 + 0.05 * low) * colour * colour + 0.105 * high) * (1.0 + shift);
+            let slope = (0.97 + 0.84 * low + (2.65 - 0.85 * low) * colour) / height * (1.0 - 0.32 * shift);
+            let reach = 1.0 + 0.163 * aim + 0.027 * focus - 0.026 * jaw;
+
+            // The fixed edge leaves a little odd resonance even
+            // on a very soft note. On the brighter fingerings
+            // the reflected fourth opposes the one from the jet.
+            let third = (0.016 + 0.044 * colour - 0.026 * low + 0.029 * high) * (1.0 - 0.86 * shift + 0.14 * tension)
+                + (0.018 * jaw + 0.017 * focus + 0.009 * tension + 0.007 * grain) * settled;
+            let fourth = colour * (0.024 + 0.01 * low) * (1.0 + 0.56 * shift - 0.14 * focus + 0.13 * jaw);
+            let fifth = (0.015 + 0.016 * low + 0.031 * colour)
+                * (1.0 + 0.16 * focus - 0.24 * jaw - 0.103 * tension + 0.25 * aim);
+            let wind = 0.015 * (1.0 + 0.085 * grain + 0.08 * tension);
+            let level = (0.31 + 0.14 * low + 0.22 * colour) / (1.0 + 0.6 * over)
+                * (1.0 - (0.22 * low + 0.68 * high) * settling(self.breath.age(), 0.015, 0.11));
+            [
+                bent,
+                over,
+                bias,
+                slope,
+                split(bias),
+                reach,
+                third,
+                fourth,
+                fifth,
+                wind,
+                level,
+            ]
+        });
+        let motion = self.bore.tick(hz * pitch, self.breath.pressure, over);
+        let wave = motion.wave * reach;
+        let wind = self.turbulence(wave, air, chiff);
+        let jet = (split(bias + slope * wave) - centre) / slope;
+        let sound = jet + third * motion.third() - fourth * motion.fourth() - fifth * motion.fifth() + wind;
+        self.mouth.tick(sound, 0.61) * level
     }
 
     fn bytes(&self) -> usize {

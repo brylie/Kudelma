@@ -150,8 +150,42 @@ The three-rate check covered 198 notes per size and 204 on baritone. The largest
 
 Extend the hold to 5.5 seconds with the first eight seeds. Check at 1.6, 2.1, 2.6, 3.1, 3.7, 4.2, 4.7 and 5.2 seconds where the peak over 200 ms reaches 42% of the peak of the note. On middle C a soprano player went just over five cents flat. Apply the same pull towards the centre of the note as on brass with a little less room at the edge. Leave the player's bends and vibrato outside this pull. All 864 notes then stayed within 4.67 cents on these readings.
 
+## Air jets
+
+Use the same [held notes](2026-12-29-held-wind-notes.md) and leave deliberate vibrato off. Each cell gives **recording / merged / revision**. On a near sine there may be too few harmonics to measure the slope. Omit those notes in the last column. Leave the ocarina as it was.
+
+| Instrument | Notes | Centre, Hz | Quick change of centre, Hz | Quick change of a harmonic, dB | After removing slope, dB |
+|---|---:|---:|---:|---:|---:|
+| Concert flute | 5 | 902 / 779 / 900 | 21.64 / 1.28 / 13.53 | 1.23 / 0.10 / 0.91 | 0.93 / 0.19 / 0.87 |
+| Piccolo | 4 | 1890 / 1691 / 1666 | 48.35 / 1.06 / 20.38 | 0.96 / 0.14 / 0.86 | 0.78 / 0.53 / 1.19 |
+| Soprano recorder | 5 | 1052 / 1047 / 1049 | 17.20 / 1.95 / 3.75 | 1.31 / 0.44 / 0.50 | 1.46 / 0.65 / 0.70 |
+| Pan flute | 11 | 801 / 738 / 742 | 40.30 / 16.87 / 16.56 | 1.36 / 2.03 / 1.17 | 0.84 / 0.97 / 0.94 |
+
+### Where the flute catches the air
+
+Listen to soft and strong low C. On the strong note the sixth harmonic lies 18 dB below the whole in the Iowa take, 37 dB below before and 17 dB below now. A stronger pulse of air alone brings up the second too much.
+
+Read the returning wave a little before and after a full turn. With a spacing of an eighth of a turn either side, subtract the pair from √2 times the centre sample. This cancels the fundamental. With three sixteenths either side, use twice the cosine of 3π/8 instead. These two readings disagree in sign at the fifth harmonic. Moving between them changes the colour. Apply the first reading to the odd part of the wave and take it again a quarter turn away. Subtract the squares. A pure third gives a sixth with no constant pressure. All three readings colour the output. The wave that returns to the player is still the one from the pipe.
+
+Check how the second and third move together. Express both in dB relative to the whole sound. Take the correlation between the two curves from 27.5% to 73% of each note, inside the hold. Take the median by strength, including another 46 straight notes from the Iowa flute. The soft notes give +0.31 / +0.99 / +0.49. The strong ones give −0.90 / −0.59 / −0.94. At medium strength the change from +0.53 to −0.93 goes too far. The takes give −0.45. Across the extra notes the quick movement of the centre is 17.48 / 2.21 / 11.46 Hz.
+
+Keep the [deliberate pulse](2026-12-29-held-wind-notes.md#a-flute-with-and-without-vibrato) as a separate choice. At full depth the measured rate is 4.82 Hz, the level change 1.63 dB and the pitch change 10.36 cents. The first harmonic moves 0.81 dB and the next five together move 2.95 dB.
+
+### Three shorter pipes
+
+- **Piccolo.** On A flat 6 the second harmonic falls near 3.32 kHz. The take is very bright. Ease that register in both bores. Measure the 95th percentile of each harmonic's level through the hold. The second and third come down by 4.3 and 2.6 dB at the instrument output. Match the K-weighted level over the hold with one gain per note and they still come down by 2.2 and 0.5 dB. On G7 the take sits about 26 cents sharp. Keep the centre of the model on the key and follow the smaller motion around it.
+- **Recorder.** Let the returning air change how much the edge deflects the stream in the windway. On D5 and E6 it also reduces the fourth harmonic. On E6 the third comes up from −26 to −15 dB against −16 in the take. The large swells of this particular performance remain a job for the player.
+- **Pan flute.** With the [same changes of pressure](2026-12-29-held-wind-notes.md#pressure-on-the-pan-flute), compare the fifth harmonic against the first. On B4 at 88% it goes from −24 to −14 dB against −10 on the recording. On the shorter B pipe at 94% it goes from −27 to −18 dB against −18. At the usual pressure the power between harmonics is −24 / −21 / −23 dB across the eleven notes. The ordinary notes still have less energy above 2 kHz than the takes.
+
+### Checks on the jets
+
+Use the three-rate check on the whole range again. The flute gives 228 notes, the piccolo 210 in each bore, the recorder 162 and the pan flute 192. The largest pitch error was 3.68 cents. The largest band change between rates was 1.12 dB. The largest spread over the loud notes was 4.92 dB. The same 36 seeds as on the trumpet gave 4,320 more notes. The largest readings were 4.06 cents, 0.374 peak and 75 ms from middle C up.
+
+Repeat the [flute angle check](2026-12-29-held-wind-notes.md) at the eleven angles and both ends of Vibrato. The largest peak across 10,032 notes was 0.413 at 369.99 Hz, with the angle at 20%, full vibrato, seed 17 and a rate of 44.1 kHz.
+
 ## Sources
 
+- The [air jet study](2026-12-28-air-jets.md#sources) gives the papers by Fletcher, Douglas and Rindel, the recordings and their terms. The two spacings and the mix of the returning pressures are experiments here.
 - The [conical reed study](2026-12-28-cones-and-reeds.md#sources) gives the pressure pulse and bore. [The notes and their terms](2026-12-28-cones-and-reeds.md#thirty-single-notes) stay with that study.
 - W. Li, J.-M. Chen, J. Smith and J. Wolfe, [Vocal tract effects on the timbre of the saxophone](https://newt.phys.unsw.edu.au/jw/reprints/SMACtimbre.pdf), 2013, figure 2. The tongue and upper harmonics.
 - UNSW Music Acoustics, [Saxophone acoustics](https://newt.phys.unsw.edu.au/jw/saxacoustics.html). The changing relation between harmonic frequencies and the resonances of the bore.

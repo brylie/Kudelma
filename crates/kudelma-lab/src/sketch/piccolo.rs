@@ -3,6 +3,7 @@
 
 use super::air::Registers;
 use super::breath::{Breath, PHASE, SUPPLY, TECHNIQUE};
+use super::embouchure::{Embouchure, centred, settling};
 use super::jet::{Radiation, split};
 use super::{Steady, per_sample, share};
 use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
@@ -33,6 +34,7 @@ pub const ENTRY: Entry = Entry {
 /// A narrow jet across a short pipe.
 struct Piccolo {
     breath: Breath,
+    lips: Embouchure<12>,
     bore: Registers,
     mouth: Radiation,
     straight: f32,
@@ -48,6 +50,11 @@ impl Piccolo {
     fn new(rate: f32) -> Self {
         Self {
             breath: Breath::with_release(rate, 0.082).with_motion(5.0, 0.6),
+            lips: Embouchure::new(
+                rate,
+                562_133,
+                [1.0, 0.0, 0.0, 0.0, 2.6, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.53],
+            ),
             bore: Registers::new(rate),
             mouth: Radiation::new(rate, 0.000065, 0.000032),
             straight: 0.0,
@@ -60,45 +67,148 @@ impl Piccolo {
     }
 }
 
+/// State of the air at the mouth hole. A turn of the jet, a
+/// change of pressure and a change of bore each affect its width.
+struct Jet<'a> {
+    breath: &'a Breath,
+    sway: f32,
+    focus: f32,
+    straight: f32,
+    noise: f32,
+    wind: f32,
+}
+
+impl Jet<'_> {
+    /// Follow the two registers and the moving lip at gesture rate.
+    /// The bore and the turbulent air run at audio rate.
+    #[inline]
+    fn shape(self, breathe: f32, tension: f32, jaw: f32, grain: f32) -> [f32; 12] {
+        let Self {
+            breath, sway, focus, ..
+        } = self;
+        let hz = breath.hz;
+        let pressure = breath.pressure;
+        // The higher mode catches once the pressure is high
+        // enough. A small motion at the lip has less effect
+        // on its pitch in the shortest stretch of pipe.
+        let over = ((breath.held_pressure + 0.13 * focus - 0.75) * 5.5).clamp(0.0, 1.0);
+        let high = ((hz * (1.0 + over) - 1500.0) / 2200.0).clamp(0.0, 1.0);
+        let middle = (1.0 - (hz - 1770.0).abs() * 0.00090).max(0.0);
+        let low = ((1230.0 - hz) * 0.0019).clamp(0.0, 1.0);
+        let age = breath.age();
+        let start = settling(age, 0.008, 0.091);
+        let spent = 1.0 - breath.support(1.0);
+        let settled = 1.0 - settling(age, 0.038, 0.180);
+
+        // The distance from the centre of the edge matters most
+        // in the middle register. A narrower stream gives a
+        // steeper response to that same excursion.
+        let drift = settled
+            * (0.11 * breathe - 0.017 * grain - 0.25 * jaw + 0.086 * tension - 0.154 * sway + 0.062 * (spent - 0.41));
+        let stream = middle + 0.265 * low + 0.327 * high;
+        let flow = settled * (0.156 * jaw - 0.042 * tension + 0.081 * breathe + 0.054 * grain);
+        let bend = (0.0022 * sway + 0.0021 * breathe + 0.00116 * jaw + 0.00112 * tension + 0.00049 * grain)
+            * (1.0 - 0.80 * high);
+        let pitch = 1.0 + 0.92 * centred(bend / 0.92) - 0.002 * start * low;
+        let drive = pressure * (1.0 + (0.52 + 0.25 * middle - 0.26 * high) * flow * 0.51);
+        let bias = (0.138 + middle * 0.358 + 0.248 * high + 0.84 * stream * drift)
+            * (1.0 - 0.76 * self.straight)
+            * (1.0 - 0.51 * high);
+        // The slope is also the small-signal gain. Keep it
+        // positive through a rapid change of focus.
+        let width = ((1.58 + 1.85 * focus + 0.88 * self.straight + sway * middle * 0.065 * settled)
+            * (1.0 - 0.62 * high)
+            * (1.0 + stream * 0.68 * drift + 0.090 * breathe - 0.048 * tension))
+            .max(0.25);
+        let air = share(self.noise)
+            * pressure
+            * self.wind
+            * (0.78 + 1.52 * middle)
+            * (1.0 + 0.114 * grain - 0.067 * jaw + 0.82 * start);
+        let reach = 1.0
+            + settled * sway * (0.15 - 0.031 * focus + 0.344 * middle)
+            + (0.40 + 0.58 * middle - 0.284 * high) * flow
+            - 0.267 * middle * drift;
+
+        // Keep the third prominent on the straight bore. Let
+        // the returning wave change between the two colours
+        // even when the air supply is steady.
+        let third = low * (0.054 + 0.028 * drift - 0.017 * jaw + 0.010 * tension) * (1.0 - self.straight)
+            + middle * (0.018 + 0.17 * drift - 0.036 * breathe + 0.015 * grain)
+            + self.straight * (0.125 - 0.105 * high);
+        let fourth =
+            0.068 * (1.0 - (hz - 585.0).abs() * 0.0032).max(0.0) * (1.0 + 0.09 * jaw + 0.08 * tension - 0.12 * breathe);
+
+        // Ease the bright middle register and leave headroom
+        // for the peaks at the start of the note.
+        let top = ((hz - 700.0) / 2200.0).clamp(0.0, 1.0);
+        let level = (0.37 - 0.12 * top) * 1.22 / (1.0 + 0.7 * over)
+            * (1.0 - 0.285 * middle - 0.070 * high)
+            * (1.0 - (0.47 + 0.41 * low) * start);
+        [
+            pitch,
+            drive,
+            over,
+            bias,
+            width,
+            split(bias),
+            air,
+            reach,
+            third,
+            fourth,
+            level,
+            0.35 + focus * 0.32,
+        ]
+    }
+}
+
 impl Instrument for Piccolo {
     #[inline]
     fn tick(&mut self, play: &Play<'_>) -> f32 {
         let [breath, focus, straight, noise, technique, supply, phase, seed] = play.settings();
-        if let Some(mix) = self.breath.stream(play, seed) {
+        let mix = self.breath.stream(play, seed);
+        if play.strike {
+            self.lips.strike(play.hz, mix);
+        }
+        if let Some(mix) = mix {
             self.seed = (8_641_903 ^ mix).max(1);
         }
         let focus = share(focus);
         self.breath
             .tick(play, share(breath), 1.0 - 0.45 * focus, [technique, supply, phase]);
         let hz = self.breath.hz;
-        let pressure = self.breath.pressure;
-        let over = ((self.breath.held_pressure + 0.13 * focus - 0.75) * 5.5).clamp(0.0, 1.0);
         let sway = self.breath.aim(play);
-        let motion = self.bore.tick(hz * (1.0 + 0.0012 * sway), pressure, over);
-        let wave = motion.wave;
-
-        // A straight bore favours the third. Moving the resting jet
-        // towards the edge centre weakens even harmonics as well.
         self.straight += self.approach * (straight - self.straight);
-        let high = ((hz * (1.0 + over) - 1500.0) / 2200.0).clamp(0.0, 1.0);
-        // The middle notes in the MTG examples have the widest
-        // change in level and a stronger band of breath noise.
-        let middle = (1.0 - (hz - 1770.0).abs() * 0.00090).max(0.0);
-        let bias =
-            (0.15 + middle * (0.52 - 0.123 * sway) + 0.12 * high) * (1.0 - 0.76 * self.straight) * (1.0 - 0.6 * high);
-        let width = (1.58 + 1.85 * focus + 0.88 * self.straight + sway * middle * 0.145) * (1.0 - 0.62 * high);
-        // Most of the air around the jet sits above the low register.
-        // Cut the bottom and roll off the top before mixing it in.
+        let [
+            pitch,
+            drive,
+            over,
+            bias,
+            width,
+            rest,
+            air,
+            reach,
+            third,
+            fourth,
+            level,
+            lift,
+        ] = self.lips.tick(|breathe, tension, jaw, grain| {
+            let jet = Jet {
+                breath: &self.breath,
+                sway,
+                focus,
+                straight: self.straight,
+                noise,
+                wind: self.wind,
+            };
+            jet.shape(breathe, tension, jaw, grain)
+        });
+        let motion = self.bore.tick(hz * pitch, drive, over);
         let wind = self.leak.tick(next_white(&mut self.seed));
-        let hiss = (wind - self.roll.tick(wind)) * share(noise) * pressure * self.wind * (0.69 + 1.48 * middle);
-        let aim = 1.0 + sway * (0.165 - 0.035 * focus + 0.406 * middle);
-        let jet = (split(bias + width * wave + hiss) - split(bias)) / width;
-        let third = motion.third() * (0.03 * middle + self.straight * (0.077 - 0.054 * high));
-        // At the foot the fourth stands out beside the third.
-        let fourth = motion.fourth() * 0.068 * (1.0 - (hz - 585.0).abs() * 0.0032).max(0.0);
-        let sound = ((jet + third + fourth) * aim + 0.16 * hiss) * 1.22;
-        let top = ((hz - 700.0) / 2200.0).clamp(0.0, 1.0);
-        self.mouth.tick(sound, 0.35 + focus * 0.32) * (0.37 - 0.12 * top) / (1.0 + 0.7 * over)
+        let hiss = (wind - self.roll.tick(wind)) * air;
+        let jet = (split(bias + width * motion.wave + hiss) - rest) / width;
+        let sound = (jet + motion.third() * third + motion.fourth() * fourth) * reach + 0.16 * hiss;
+        self.mouth.tick(sound, lift) * level
     }
 
     fn bytes(&self) -> usize {
