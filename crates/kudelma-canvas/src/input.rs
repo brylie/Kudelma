@@ -74,6 +74,7 @@ mod scene_input;
 mod select_popup;
 mod spin_keys;
 mod tile_move;
+mod told_axis;
 mod typed_field;
 pub use handle::{ZoomKey, zoom_key};
 pub use map::{MapGraph, MapLine, MapLineKind, MapPlaces, MapView};
@@ -87,7 +88,9 @@ pub use curve_keys::{
     CURVE_BEND_STEP, CURVE_POINT_STEP, POINT_GRAB_HINT, POINT_KEYS_HINT, POINT_PINNED_HINT, SEGMENT_FLAT_HINT,
     SEGMENT_GRAB_HINT, SEGMENT_KEYS_HINT, SEGMENT_SMOOTH_HINT,
 };
-pub use event::{BrowserPlacement, CanvasEvent, ControlPart, CurveEdit, FocusedCell, FocusedCurve, GridEdit};
+pub use event::{
+    BrowserPlacement, CanvasEvent, ControlPart, CurveEdit, FocusedCell, FocusedCurve, FocusedHandle, GridEdit,
+};
 pub use expose_hint::HINT_DELAY;
 pub use far::{FarPlace, FarTile, FarTiles};
 pub use frame::FrameCache;
@@ -1665,6 +1668,8 @@ enum Interaction {
         last: Point,
         /// Each axis's twin, the piece of it the axis moves, and its position now.
         axes: HandleAxes,
+        /// The axis a screen reader hears now.
+        told: told_axis::ToldAxis,
         /// The cursor for as long as the drag lasts.
         cursor: Cursor,
     },
@@ -2077,7 +2082,7 @@ impl CanvasInput {
             self.fitted = None;
         }
         let before = self.focus.control();
-        let handle_before = self.focus.face_handle().map(|face| face.handle);
+        let handle_before = self.focus.face_handle().map(FocusedHandle::from);
         let cell_before = self.focus.grid_cell();
         let key_before = self.focus.piano_key();
         let curve_before = self.focus.curve_part();
@@ -2112,7 +2117,7 @@ impl CanvasInput {
         self.tick_faces(model, moment.now, &mut out);
         // Whatever moved the focus, the app hears of it once, here.
         let after = self.focus.control();
-        let handle_after = self.focus.face_handle().map(|face| face.handle);
+        let handle_after = self.focus.face_handle().map(FocusedHandle::from);
         let cell_after = self.focus.grid_cell();
         let key_after = self.focus.piano_key();
         let curve_after = self.focus.curve_part();

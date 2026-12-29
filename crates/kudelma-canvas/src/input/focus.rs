@@ -107,6 +107,21 @@ pub(super) struct FaceFocus {
     /// True while a grab lets the arrows move the handle, inside a face
     /// with several handles (panel-widgets.md, rule 4).
     pub(super) grab: bool,
+    /// The knob twin a pointer drag speaks through, until a key is used on
+    /// the face (module-faces.md, What a drag says).
+    pub(super) spoken: Option<usize>,
+}
+
+impl FaceFocus {
+    /// Handle `handle` picked, with no grab, and nothing spoken through its
+    /// knob.
+    pub(super) fn on(handle: usize) -> Self {
+        Self {
+            handle,
+            grab: false,
+            spoken: None,
+        }
+    }
 }
 
 /// The part of a range the keyboard has picked, inside it.

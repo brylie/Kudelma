@@ -20,6 +20,7 @@ mod bars_grid;
 mod cases;
 mod copies;
 mod curve;
+mod dragged;
 mod empty_canvas;
 mod grid;
 mod grid_attributes;

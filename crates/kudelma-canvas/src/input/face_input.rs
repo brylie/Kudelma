@@ -11,6 +11,7 @@
 
 use super::focus::FaceFocus;
 use super::panel_input::KeyPress;
+use super::told_axis::ToldAxis;
 use super::*;
 use crate::face::{FaceLayout, FaceValue, FaceView, Grip};
 
@@ -231,6 +232,12 @@ impl CanvasModel<'_> {
         if modifiers.shortcut() || modifiers.alt {
             return false;
         }
+        // A key acts on the handle, so a screen reader is back on it.
+        if !matches!(key, Key::Modifier)
+            && let Some(face) = state.focus.face_handle()
+        {
+            state.focus.set_face_handle(Some(FaceFocus { spoken: None, ..face }));
+        }
         // S reads the face's whole state, once per press: key repeat posts
         // nothing (module-faces.md, Reading a face's whole state).
         if text.is_some_and(|t| t.eq_ignore_ascii_case("s")) {
@@ -254,22 +261,24 @@ impl CanvasModel<'_> {
                     // One handle moves, picked by a press or not: a face
                     // with one handle has no inside. A grabbed one moves.
                     ([only], _) => self.step_handle((module, widget), *only, named, modifiers.shift, now, out),
-                    (_, Some(FaceFocus { handle, grab: true })) => {
+                    (_, Some(FaceFocus { handle, grab: true, .. })) => {
                         self.step_handle((module, widget), handle, named, modifiers.shift, now, out)
                     }
                     // Inside, the arrows move between handles and stop at
                     // the ends.
-                    (_, Some(FaceFocus { handle, grab: false })) => {
+                    (
+                        _,
+                        Some(FaceFocus {
+                            handle, grab: false, ..
+                        }),
+                    ) => {
                         let at = handles.iter().position(|&h| h == handle).unwrap_or(0);
                         let next = if matches!(named, Key::Right | Key::Down) {
                             (at + 1).min(handles.len() - 1)
                         } else {
                             at.saturating_sub(1)
                         };
-                        state.focus.set_face_handle(Some(FaceFocus {
-                            handle: handles[next],
-                            grab: false,
-                        }));
+                        state.focus.set_face_handle(Some(FaceFocus::on(handles[next])));
                     }
                     // Several handles, outside: nothing moves until Enter.
                     (_, None) => {}
@@ -279,10 +288,7 @@ impl CanvasModel<'_> {
             Key::Enter | Key::Space if handles.len() > 1 => {
                 if !repeat {
                     match inside {
-                        None if *key == Key::Enter => state.focus.set_face_handle(Some(FaceFocus {
-                            handle: handles[0],
-                            grab: false,
-                        })),
+                        None if *key == Key::Enter => state.focus.set_face_handle(Some(FaceFocus::on(handles[0]))),
                         Some(face) => state.focus.set_face_handle(Some(FaceFocus {
                             grab: !face.grab,
                             ..face
@@ -368,7 +374,12 @@ impl CanvasModel<'_> {
     ) {
         self.select_for_edit(module, out);
         state.focus.set(module, widget, false);
-        state.focus.set_face_handle(Some(FaceFocus { handle, grab: false }));
+        let axes = self.handle_axes(module, widget, handle);
+        let told = ToldAxis::of(&axes);
+        state.focus.set_face_handle(Some(FaceFocus {
+            spoken: told.twin(&axes),
+            ..FaceFocus::on(handle)
+        }));
         let twins = self.handle_twins(module, widget, handle);
         // A double-click is two presses on the same handle: two handles of
         // one face are two targets.
@@ -394,7 +405,6 @@ impl CanvasModel<'_> {
             Cursor::Grab => Cursor::Grabbing,
             other => other,
         };
-        let axes = self.handle_axes(module, widget, handle);
         let axes = axes.map(|twin| twin.map(|(twin, part)| (twin, part, self.part_position(module, twin, part))));
         self.begin(
             state,
@@ -404,6 +414,7 @@ impl CanvasModel<'_> {
                 handle,
                 last: screen,
                 axes,
+                told,
                 cursor,
             },
             out,
@@ -414,7 +425,14 @@ impl CanvasModel<'_> {
     /// far the pointer moved since the last move.
     pub(super) fn move_handle(&self, state: &mut CanvasInput, screen: Point, out: &mut Reaction) {
         let fine = state.modifiers.shift;
-        let Interaction::Handle { module, last, axes, .. } = &mut state.interaction else {
+        let Interaction::Handle {
+            module,
+            last,
+            axes,
+            told,
+            ..
+        } = &mut state.interaction
+        else {
             return;
         };
         let moved = screen - *last;
@@ -423,13 +441,30 @@ impl CanvasModel<'_> {
         // hand that shakes a little on a double-click drags nothing.
         let shaken = |(.., at): &(Instant, u32, usize, usize, Point)| at.distance(screen) <= CLICK_SLOP;
         state.last_handle_click = state.last_handle_click.filter(shaken);
-        self.drag_handle(*module, axes, moved, fine, out);
+        told.moved(self.drag_handle(*module, axes, moved, fine, out));
+        let spoken = told.twin(axes);
+        Self::speak_through(state, spoken);
+    }
+
+    /// The end of a drag of a handle: a value that changed while the other
+    /// was spoken is said now (module-faces.md, What a drag says).
+    pub(super) fn end_handle(state: &mut CanvasInput, axes: &super::HandleAxes, mut told: ToldAxis) {
+        told.ends();
+        Self::speak_through(state, told.twin(axes));
+    }
+
+    /// A screen reader hears the picked handle through its knob twin
+    /// `spoken`.
+    fn speak_through(state: &mut CanvasInput, spoken: Option<usize>) {
+        if let Some(face) = state.focus.face_handle() {
+            state.focus.set_face_handle(Some(FaceFocus { spoken, ..face }));
+        }
     }
 
     /// A handle dragged by `moved` screen pixels: across moves `along`,
     /// up moves `across`, or a level handle's one axis, each through its
     /// knob twin's throw, Shift 10 times finer (module-faces.md, How a
-    /// handle moves).
+    /// handle moves). Gives how far each axis that changed was dragged.
     pub(super) fn drag_handle(
         &self,
         module: u32,
@@ -437,7 +472,8 @@ impl CanvasModel<'_> {
         moved: Vector,
         fine: bool,
         out: &mut Reaction,
-    ) {
+    ) -> [f32; 2] {
+        let mut dragged = [0.0; 2];
         for (index, axis) in axes.iter_mut().enumerate() {
             let Some((twin, part, position)) = axis else {
                 continue;
@@ -451,6 +487,7 @@ impl CanvasModel<'_> {
             let next = ValueDrag::KNOB.moved(*position, delta, fine);
             if next != *position {
                 *position = next;
+                dragged[index] = delta.abs();
                 self.emit(
                     out,
                     CanvasEvent::SetControl {
@@ -462,6 +499,7 @@ impl CanvasModel<'_> {
                 );
             }
         }
+        dragged
     }
 }
 

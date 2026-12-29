@@ -493,11 +493,11 @@ pub enum CanvasEvent {
     /// key, a click, a request, or the control going away. It is not an
     /// edit.
     FocusChanged(Option<(u32, usize)>),
-    /// The handle picked inside the focused face changed, or none is
-    /// picked; sent after `FocusChanged` when both change. The tree
-    /// reports the handle's slider as the focused part (module-faces.md,
-    /// Its accessibility nodes).
-    HandleFocused(Option<usize>),
+    /// The handle picked inside the focused face changed, or what a drag
+    /// speaks through did, or none is picked; sent after `FocusChanged` when both change. The tree
+    /// reports the handle's slider as the focused part, or the knob twin a
+    /// drag speaks through (module-faces.md, What a drag says).
+    HandleFocused(Option<FocusedHandle>),
     /// The cell the keyboard is on inside the focused step grid changed,
     /// or a grab on it began or ended, or the keyboard left the grid's
     /// inside; sent after `FocusChanged` when both change. The tree reports
@@ -867,6 +867,25 @@ impl From<super::focus::CurveFocus> for FocusedCurve {
         Self {
             part: focus.part,
             grab: focus.grab,
+        }
+    }
+}
+
+/// The handle picked inside a face, as the app hears of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct FocusedHandle {
+    /// Its place in the face's handles.
+    pub handle: usize,
+    /// The knob twin a pointer drag speaks through, by its widget index,
+    /// until a key is used (module-faces.md, What a drag says).
+    pub spoken: Option<usize>,
+}
+
+impl From<super::focus::FaceFocus> for FocusedHandle {
+    fn from(focus: super::focus::FaceFocus) -> Self {
+        Self {
+            handle: focus.handle,
+            spoken: focus.spoken,
         }
     }
 }

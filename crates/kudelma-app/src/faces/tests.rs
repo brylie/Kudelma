@@ -557,7 +557,11 @@ fn the_picked_handle_is_the_focused_node() {
     let mid_gain = face.clone().with("mid_gain");
     ui.a11y_action(&mid_gain, accesskit::Action::Focus);
     let _ = ui.redraw();
-    assert_eq!(ui.app().a11y.handle, Some(2), "the mid section's handle");
+    assert_eq!(
+        ui.app().a11y.handle.map(|h| h.handle),
+        Some(2),
+        "the mid section's handle"
+    );
     assert_eq!(ui.a11y_tree().focused().ui_id(), Some(&face.with("mid_freq")));
 }
 

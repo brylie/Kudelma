@@ -202,7 +202,7 @@ impl CanvasModel<'_> {
     ) -> Option<FaceFocus> {
         let reticle = || {
             let grip = Grip::of(layout, value, 0).filter(|_| value.handles.len() == 1)?;
-            grip.is_always_shown().then_some(FaceFocus { handle: 0, grab: false })
+            grip.is_always_shown().then_some(FaceFocus::on(0))
         };
         state.focus.face_handle().or_else(reticle)
     }

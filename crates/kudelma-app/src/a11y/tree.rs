@@ -152,7 +152,7 @@ pub(crate) struct WidgetIds {
     focus: Option<(u32, usize)>,
     /// The handle picked inside the focused face, whose axis slider is the
     /// focused part (module-faces.md, Its accessibility nodes).
-    pub(crate) focus_handle: Option<usize>,
+    pub(crate) focus_handle: Option<kudelma_canvas::FocusedHandle>,
     /// The cell the keys are on inside the focused step grid, and whether
     /// it is grabbed: that cell's node is the focused part.
     pub(crate) focus_cell: Option<kudelma_canvas::FocusedCell>,
@@ -743,9 +743,19 @@ pub(crate) fn canvas_focus(
     {
         return Some(field);
     }
+    // A picture that is dragged: the knob the drag turns, so a screen reader
+    // hears what it hears as the knob is turned (module-faces.md, What a drag
+    // says).
+    if let Some((module, _)) = ids.focus
+        && let Some(twin) = ids.focus_handle.and_then(|handle| handle.spoken)
+        && widget_of(module, twin).is_some_and(|shown| shown.inert.is_none())
+        && let Some(id) = ids.get(module, twin)
+    {
+        return Some(id.clone());
+    }
     // A face with a handle picked: that handle's first axis's slider.
     if let Some((module, widget)) = ids.focus
-        && let Some(handle) = ids.focus_handle
+        && let Some(kudelma_canvas::FocusedHandle { handle, .. }) = ids.focus_handle
         && let Some(id) = ids.get(module, widget)
         && let Some(WidgetViewKind::Face(face)) = ids.detail(module, widget).map(|d| &d.kind)
         && handle < face.handles.len()

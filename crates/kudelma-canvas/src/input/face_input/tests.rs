@@ -471,9 +471,7 @@ fn rings_inside(archetype: crate::face::Archetype) {
             };
             state.camera.zoom = zoom;
             if picked {
-                state
-                    .focus
-                    .set_face_handle(Some(super::super::focus::FaceFocus { handle: 0, grab: false }));
+                state.focus.set_face_handle(Some(super::super::focus::FaceFocus::on(0)));
             }
             let overlay = canvas.overlay(&state, &LinesCache::default());
             let focus = kudelma_ui::paint::packed(DARK.roles.focus);
@@ -1614,7 +1612,10 @@ fn a_hidden_face_lets_go_of_its_handles_focus() {
         focus: FocusState::at(1, 0, true, FocusMode::Browse),
         ..CanvasInput::default()
     };
-    state.focus.set_face_handle(Some(FaceFocus { handle: 0, grab: true }));
+    state.focus.set_face_handle(Some(FaceFocus {
+        grab: true,
+        ..FaceFocus::on(0)
+    }));
     let press = key(Key::Character('q'), Modifiers::NONE, None, false);
     drive(&canvas, &mut state, &press, Point::ORIGIN, Instant::now());
     assert_eq!(state.focus.face_handle(), None);
