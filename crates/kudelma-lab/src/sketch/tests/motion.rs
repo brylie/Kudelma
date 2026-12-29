@@ -136,3 +136,12 @@ fn the_brass_move_between_harmonics_as_the_key_stays_down() {
     check_player("trombone", 196.0, 0.68, [2, 4, 8], 1.7, 0.20);
     check_player("tuba", 98.0, 0.68, [2, 4, 7], 2.7, 0.23);
 }
+
+/// The upper partials of a clarinet change even with a steady key.
+/// Listen to a low bass note as well as middle C on both sizes.
+#[test]
+fn the_reed_moves_inside_a_held_note() {
+    check_player("reed", 261.63, 1.0, [1, 4, 7], 0.92, 0.22);
+    check_player("bass-clarinet", 82.41, 0.9, [3, 8, 15], 1.65, 0.35);
+    check_player("bass-clarinet", 261.63, 0.9, [1, 5, 9], 1.0, 0.32);
+}

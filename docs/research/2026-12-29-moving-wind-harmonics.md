@@ -89,8 +89,32 @@ Repeat the listed lab pitches at 48 kHz for velocities 0.25, 0.68 and 1. Use 36 
 
 Sweep each control and run the continuous ones under separate 60 s cycles of a 0.5 Hz LFO at half range. All returned within 2.81 cents. There were no invalid or limited samples. The moving return uses a two-point read. A four-point read took over 16% of real time for 64 muted trumpets in one trial.
 
+## Clarinets
+
+Use the [seven Iowa notes](2026-12-28-clarinets.md#beside-the-recordings) again. Keep the three middle Cs together when listening. In one pair the pressure changes on the same clarinet. In the other pair the tube changes under the same pitch.
+
+Pressure in the mouthpiece is the sum of the outgoing and returning waves. Flow in the same units is their difference. Take a small share of the flow with the pressure. Let the [player](../../crates/kudelma-lab/src/sketch/reed/player.rs) change the opening, the reflection and this mix separately. Listen to the wave at pairs of points equally spaced either side of one period. The two readings reinforce some harmonics and oppose others. The [bass](../../crates/kudelma-lab/src/sketch/reed.rs) also takes a pair half a period away to bring out the odd harmonics down low. These paths to the ear leave the feedback alone.
+
+| Instrument | Centre, Hz | Quick change of centre, Hz | Quick change of a harmonic, dB | After removing slope, dB |
+|---|---:|---:|---:|---:|
+| B flat clarinet | 553 / 469 / 554 | 4.86 / 1.11 / 5.03 | 0.22 / 0.08 / 0.20 | 0.14 / 0.11 / 0.09 |
+| Bass clarinet | 517 / 510 / 543 | 8.76 / 3.02 / 15.35 | 0.48 / 0.26 / 0.44 | 0.43 / 0.26 / 0.46 |
+
+The bass moves too far on some notes, particularly D flat 2. Check 18 more bass notes and 55 more on the B flat clarinet from the same scales. The quick movement of the centre on the extra bass notes is 7.35 / 1.75 / 9.11 Hz. On the B flat it is 3.70 / 3.28 / 4.59 Hz. Listen through the long change too. Divide each hold into eighths. Subtract the median centre in the second eighth from the median in the last. On ten more loud B flat clarinet notes the median change is +33 Hz in the recordings and +35 Hz here. On the 18 bass notes it is −23 and −32 Hz. One player opens the sound while the other lets the edge soften.
+
+The low bass takes longer to fill. Using the same attack readings as on the brass, the high part of the opening puff comes down from 15 dB above the hold to 4 dB. The recordings give 5 dB. The level reaches 6 dB below peak in 202 / 142 / 162 ms. There is still too much hiss in the top octave. In windows of 107 ms or 13 periods, whichever is longer, use a four-term Blackman-Harris window. Leave out four bins at the window's resolution each side of the tracked harmonics. Scale up the remaining power to cover the band. Between 6 and 12 kHz this gives −46 / −38 / −37 dB relative to the whole on the four bass notes.
+
+### Check the spaces between harmonics
+
+A reed under high pressure can alternate between two cycles. A pitch reading can miss this. Listen for a rough undertone on a strong note. The revised model takes a little pressure off a wide opening under heavy blowing. The noise of the air still runs at the full sample rate. The model interpolates the output of the tube at 22.05 or 24 kHz.
+
+Play every semitone at nine velocities from 0.25 to 1 with the noise down. On the hold, sum power within 0.105 times the fundamental frequency of each half-integer multiple below the twelfth harmonic. At 48 kHz use Hann windows of 8,192 samples, twice as long below C3, at 50 ms steps from 350 ms. Take the 95th percentile of this fraction of the whole across windows. The worst reading falls from −31 to −44 dB on the B flat and from −25 to −45 dB on the bass.
+
+The three-rate check covered 210 notes on the B flat and 204 on the bass. The largest errors were 3.34 and 2.64 cents. The largest band changes were 0.41 and 0.99 dB. The same 36 seeds as on the trumpet gave another 1,836 notes, all within 4.01 cents, 0.40 peak and 85 ms from C4 up.
+
 ## Sources
 
+- The [clarinet study](2026-12-28-clarinets.md#sources) gives Fletcher's reed law, the travelling waves of McIntyre, Schumacher and Woodhouse, and Christine Bellomy's Iowa recordings.
 - The [first brass study](2026-12-28-lips-and-bells.md#sources) gives the lip law, lengths, mutes and hand measurements.
 - N. H. Fletcher and A. Tarnopolsky, [Blowing pressure, power, and spectrum in trumpet playing](https://newt.phys.unsw.edu.au/music/people/publications/Fletcheretal1999.pdf), 1999. Pressure, the growth of the high harmonics and the role of the mouthpiece and bell.
 - J. A. Moorer, [About This Reverberation Business](https://dev.kaud.io/docs/assets/pdfs/projects/moorer-reverb/moorer-paper.pdf), 1979, figure 4c. A filter in a comb's feedback loop.

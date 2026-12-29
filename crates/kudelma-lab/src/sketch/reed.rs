@@ -1,12 +1,16 @@
 //! A single reed on a cylinder, as on a clarinet. The pressure across the reed
-//! both drives air through it and presses it shut.
+//! both drives air through it and presses it shut. For the changes in
+//! pressure and flow see docs/research/2026-12-29-moving-wind-harmonics.md.
 
 use super::air::Band;
-use super::breath::{Breath, PHASE, SUPPLY, TECHNIQUE};
+use super::breath::{Breath, PHASE, SUPPLY, TECHNIQUE, gesture_rate};
+use super::embouchure::Embouchure;
 use super::tube::{PERIOD, Tube};
 use super::{Steady, per_sample, share};
 use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
 use kudelma_dsp::{filter::flushed, noise::next_white};
+
+mod player;
 
 #[cfg(test)]
 mod tests;
@@ -51,75 +55,73 @@ enum Size {
     Bass,
 }
 
-/// The balance of the radiated sound at one fingering. The two
-/// sizes have different registers and cuts at the low end.
-#[derive(Clone, Copy, Default)]
-struct Register {
-    hz: f32,
-    upper: f32,
-    gain: f32,
-    edge: f32,
-    spread: f32,
-    returning: f32,
-    pair: f32,
-    prompt: f32,
-    air: f32,
+/// Read the bore at about 24 kHz. A full bass clarinet section
+/// would otherwise exceed the lab's time limit. Interpolate the sound
+/// between readings. The air escaping at the gap runs at audio rate.
+struct Radiation {
+    stride: u8,
+    left: u8,
+    step: f32,
+    scale: f32,
+    last: f32,
+    slope: f32,
+    free: f32,
 }
 
-impl Register {
-    /// Smooth fits to the Iowa notes in the clarinet study, 2026-12-28.
-    /// These change with pitch, even during a slur.
-    fn at(size: Size, hz: f32) -> Self {
-        match size {
-            Size::Standard => {
-                let upper = ((hz - 365.0) / 80.0).clamp(0.0, 1.0);
-                Self {
-                    hz,
-                    upper,
-                    gain: 0.329 * (1.0 + 0.15 * upper),
-                    edge: 5.0,
-                    spread: 0.56,
-                    returning: 0.45 + 0.93 * upper,
-                    pair: 0.0,
-                    prompt: 1.0,
-                    air: 1.45,
-                }
-            }
-            Size::Bass => {
-                let upper = ((hz - 195.0) / 65.0).clamp(0.0, 1.0);
-                let top = ((hz - 390.0) / 65.0).clamp(0.0, 1.0);
-                let middle = upper * (1.0 - top);
-                let level = 0.145 + 0.181 * (108.0 / hz).min(1.7).powi(2);
-                let gain = level * (1.0 - 0.48 * upper + 0.38 * top);
-                Self {
-                    hz,
-                    upper,
-                    gain,
-                    // The air heard at the gap depends less on the
-                    // length of the bore than the note from the bell.
-                    air: (1.2 - 0.16 * upper) / (0.20 + 0.79 * gain + 0.027 * upper),
-                    edge: 9.0,
-                    spread: 0.32,
-                    returning: 0.65 - 0.10 * middle + 0.59 * top,
-                    pair: 0.41 * middle,
-                    prompt: ((hz - 120.0) / 130.0).clamp(0.0, 1.0),
-                }
-            }
+impl Radiation {
+    /// Keep a whole number of samples in a step and the inner rate
+    /// at or above 22.05 kHz when the audio rate allows. The noise
+    /// sent through the slower filter needs less gain per sample.
+    fn new(rate: f32) -> Self {
+        let stride = (rate / 22050.0).floor().clamp(1.0, 8.0) as u8;
+        let step = 1.0 / f32::from(stride);
+        Self {
+            stride,
+            step,
+            left: 0,
+            scale: step.sqrt(),
+            last: 0.0,
+            slope: 0.0,
+            free: 0.0,
         }
+    }
+
+    /// Take one new reading from the bell.
+    #[inline]
+    fn send(&mut self, sound: f32, free: f32) {
+        self.slope = (sound - self.last) * self.step;
+        self.free = free;
+        self.left = self.stride;
+    }
+
+    /// Add fresh air at every sample, also between readings.
+    #[inline]
+    fn tick(&mut self, wind: f32) -> f32 {
+        self.left -= 1;
+        self.last += self.slope;
+        self.last + self.free * wind
     }
 }
 
 /// One reed and its tube.
 struct Reed<const BASS: bool> {
-    register: Register,
     rise: f32,
     fill: f32,
     bell: Steady,
     breath: Breath,
+    bend: f32,
+    mouth: Embouchure<12>,
     tube: Tube,
     seed: u32,
     hiss: u32,
     wind: Band,
+    output: Radiation,
+    load: f32,
+    vent: f32,
+    reach: f32,
+    short: f32,
+    upper_bell: f32,
+    pulse: Band,
     level: f32,
     steady: Steady,
     high: Steady,
@@ -133,30 +135,142 @@ impl<const BASS: bool> Reed<BASS> {
     /// A tube with still air.
     fn new(rate: f32) -> Self {
         let size = Self::SIZE;
+        let output = Radiation::new(rate);
+        let inner = rate * output.step;
         let (cut, bell, loss) = match size {
             Size::Standard => (0.005, 0.00015, 0.00007),
-            Size::Bass => (0.00095, 0.00019, 0.000072),
+            Size::Bass => (0.001075, 0.00019, 0.000065),
         };
         Self {
-            register: Register::default(),
-            rise: per_sample(0.211, rate),
+            rise: per_sample(0.211, gesture_rate(inner)),
             fill: 0.0,
-            bell: Steady::new(0.0013, rate),
+            bell: Steady::new(0.00152, inner),
             breath: if BASS {
                 Breath::with_release(rate, 0.165).with_motion(2.25, 0.8)
             } else {
                 Breath::with_release(rate, 0.15)
             },
-            tube: Tube::new(rate),
+            bend: 1.0,
+            mouth: Embouchure::new(
+                inner,
+                if BASS { 22_287 } else { 29_179 },
+                [0.0, 0.8, 0.0, 0.0, 0.0, 8.0, 0.0, 1.0, 0.45, 0.0, 0.0, 0.0],
+            ),
+            tube: Tube::new(inner),
             seed: 88_172_645,
             hiss: 6_575_177,
-            wind: Band::new(rate, 2130.0, 1.25),
+            output,
+            load: 0.0,
+            vent: 0.0,
+            reach: 0.0,
+            short: 0.0,
+            upper_bell: 0.0,
+            pulse: Band::new(inner, 4120.0, 1.05),
+            wind: if BASS {
+                Band::new(inner, 1950.0, 1.35)
+            } else {
+                Band::new(inner, 3160.0, 1.39)
+            },
             level: (rate / 48000.0).sqrt(),
-            steady: Steady::new(cut, rate),
-            high: Steady::new(bell, rate),
+            steady: Steady::new(cut, inner),
+            high: Steady::new(bell, inner),
             low: 0.0,
-            loss: per_sample(loss, rate),
+            loss: per_sample(loss, inner),
         }
+    }
+
+    /// Radiate the tone and return the gain of the air at the gap.
+    /// The pitch still drives the separate clock inside the tube.
+    #[inline(always)]
+    fn radiate(&mut self, play: &Play<'_>, gap: f32, noise: f32, brightness: f32, drift: f32, wind: f32) -> (f32, f32) {
+        let [
+            width,
+            dull,
+            tint,
+            air,
+            bite,
+            drive,
+            level,
+            direct,
+            back,
+            pair,
+            fill,
+            speaking,
+        ] = self.adjust(play, gap, noise, share(brightness), drift);
+        let turbulence = air * wind;
+        let pressure = self.breath.pressure;
+        let hz = self.breath.hz;
+        let sounding = hz * self.bend;
+        let signal = self.tube.sing(sounding, |wave| {
+            // A cylinder closed at one end returns an inverted wave after
+            // half a period. Mix in a wider reflection to take off the edge.
+            let age = PERIOD / 2;
+            let smooth = match Self::SIZE {
+                Size::Standard => wave.reflected(age),
+                Size::Bass => wave.narrow(age),
+            };
+            let broad = (wave.at(age - 5) + wave.at(age + 5)) * 0.5;
+            let arriving = -0.974 * (smooth + (broad - smooth) * dull * 0.4);
+            let mouth = pressure - self.load;
+            let mouth = mouth * (1.0 + share(noise) * 0.024 * next_white(&mut self.seed));
+            let drop = drop_across(mouth - 2.0 * arriving, width);
+            // Bore pressure is the sum of the two travelling waves.
+            let pressure = mouth - drop;
+            let mut radiation = direct * pressure - back * arriving;
+            // A symmetric pair reinforces some harmonics and
+            // opposes others without adding a shift in pitch.
+            // At a sixth of a period it opposes the third. At
+            // an eighth it can lift both the third and fifth.
+            let pair_at = |center, d| wave.at(center - d) + wave.at(center + d);
+            if BASS {
+                // Deep in the bass the even harmonics are weak.
+                // Subtract a second pair half a period earlier.
+                // The odd harmonics survive that subtraction.
+                let open = self.reach;
+                let near = 0.62 * pair_at(PERIOD, 9) - 0.38 * pair_at(age, 9);
+                let far = pair_at(PERIOD, 11);
+                // The shorter path brings the third harmonic
+                // back near the top of the range.
+                radiation += pair * (far - open * 0.5 * (far + pair_at(age, 11))) + 0.102 * open * near
+                    - 0.343 * self.upper_bell * pair_at(PERIOD, 8);
+            } else {
+                radiation += pair * pair_at(PERIOD, 8);
+            }
+            (pressure - arriving, radiation)
+        });
+        // The bell favours higher frequencies up to a cut. Roll the gain
+        // back with pitch so the upper register stays at a playing level.
+        let body = self.steady.tick(signal) * speaking;
+        let body = match Self::SIZE {
+            Size::Standard => body,
+            Size::Bass => self.bell.tick(body),
+        };
+        let bright = self.high.tick(body);
+        let blend = body + tint * bright;
+        self.low = flushed(self.low + self.loss * (blend - self.low));
+        let edge = match Self::SIZE {
+            Size::Standard => {
+                // The two halves of the motion push different amounts
+                // of air. The square supplies even harmonics.
+                let reed = (bright * drive).clamp(-1.0, 1.0);
+                bite * reed * reed
+            }
+            Size::Bass => {
+                // Short pulses at the reed excite a second path in
+                // the bell. Round their ends to keep the slope smooth.
+                let reed = (signal * drive).clamp(-1.0, 1.0) * fill;
+                let edge = -reed * (1.5 - 0.5 * reed * reed) * bite;
+                // At the bottom the bell colours those pulses
+                // more strongly. Above the break let a share
+                // of their sharp edge reach the listener.
+                let low = self.pulse.below(edge);
+                low + 0.72 * self.short * (edge - low)
+            }
+        };
+        // A slow bore clock misses the hiss escaping at the reed.
+        // Let it travel straight from the gap to the listener.
+        let next = (self.low + self.wind.tick(turbulence * self.output.scale + edge)) * level;
+        (next, self.vent * air * level)
     }
 }
 
@@ -187,7 +301,11 @@ impl<const BASS: bool> Instrument for Reed<BASS> {
     #[inline]
     fn tick(&mut self, play: &Play<'_>) -> f32 {
         let [breath, opening, noise, brightness, technique, supply, phase, seed] = play.settings();
-        if let Some(mix) = self.breath.stream(play, seed) {
+        let mix = self.breath.stream(play, seed);
+        if play.strike {
+            self.mouth.strike(play.hz, mix);
+        }
+        if let Some(mix) = mix {
             self.seed = (88_172_645 ^ mix).max(1);
             self.hiss = (6_575_177 ^ mix).max(1);
         }
@@ -200,83 +318,13 @@ impl<const BASS: bool> Instrument for Reed<BASS> {
         };
         self.breath
             .tick(play, share(breath), gap / 0.3752 * flow, [technique, supply, phase]);
-        let hz = self.breath.hz;
-        let pressure = self.breath.pressure;
-        if hz != self.register.hz {
-            self.register = Register::at(Self::SIZE, hz);
+        let drift = self.breath.aim(play);
+        let wind = next_white(&mut self.hiss);
+        if self.output.left == 0 {
+            let (sound, free) = self.radiate(play, gap, noise, brightness, drift, wind);
+            self.output.send(sound, free);
         }
-        let register = self.register;
-        // A quiet note loses its upper partials. At the closing pressure
-        // the player's lip holds the reed shut.
-        let strength = ((pressure - 0.39) * 10.0).clamp(0.0, 1.0);
-        let width = gap * ((1.0 - self.breath.held_pressure) * 12.0).clamp(0.0, 1.0);
-        let dull = 0.89 * (1.0 - strength) + register.spread * register.upper * strength;
-        // Iowa's low bass clarinet notes start a little sharp and settle.
-        // This curve and the register and bell fits are our own (C1 study).
-        let sounding = match Self::SIZE {
-            Size::Standard => hz,
-            Size::Bass => hz * (1.0 + 0.011 * (1.0 - self.breath.age() * 3.0).max(0.0)),
-        };
-        let signal = self.tube.sing(sounding, |wave| {
-            // A cylinder closed at one end returns an inverted wave after
-            // half a period. Mix in a wider reflection to take off the edge.
-            let age = PERIOD / 2;
-            let smooth = match Self::SIZE {
-                Size::Standard => wave.reflected(age),
-                Size::Bass => wave.narrow(age),
-            };
-            let broad = (wave.at(age - 5) + wave.at(age + 5)) * 0.5;
-            let arriving = -0.974 * (smooth + (broad - smooth) * dull * 0.4);
-            let mouth = pressure * (1.0 + share(noise) * 0.024 * next_white(&mut self.seed));
-            let drop = drop_across(mouth - 2.0 * arriving, width);
-            // Bore pressure is the sum of the two travelling waves.
-            let pressure = mouth - drop;
-            let mut radiation = pressure - register.returning * arriving;
-            // Near C4 the bass has a weak third harmonic. A pair a sixth
-            // of a period either side of one period adds to the fundamental
-            // and opposes the third. Keep it outside the feedback.
-            if let Size::Bass = Self::SIZE {
-                radiation += register.pair * (wave.at(PERIOD - 11) + wave.at(PERIOD + 11));
-            }
-            (pressure - arriving, radiation)
-        });
-        // The bell favours higher frequencies up to a cut. Roll the gain
-        // back with pitch so the upper register stays at a playing level.
-        let body = self.steady.tick(signal) * (pressure * pressure * 6.25).min(1.0);
-        let body = match Self::SIZE {
-            Size::Standard => body,
-            Size::Bass => {
-                // The bottom of the bass takes longer to speak.
-                let target = (pressure * 3.0).min(1.0) * self.breath.support(0.19);
-                self.fill = flushed(self.fill + self.rise * (target - self.fill));
-                // The quiet reed needs less time to reach its playing level.
-                let prompt = register.prompt * (0.98 - 0.67 * play.velocity);
-                self.bell.tick(body) * (self.fill + (1.0 - self.fill) * prompt)
-            }
-        };
-        let bright = self.high.tick(body);
-        let blend = body + share(brightness) * (1.55 + register.edge * strength - 1.6 * register.upper) * bright;
-        self.low = flushed(self.low + self.loss * (blend - self.low));
-        // A slow bore clock misses the hiss escaping at the reed.
-        // Let that part travel straight from the gap to the listener.
-        let flow = if BASS {
-            0.25 + 0.75 * play.velocity
-        } else {
-            0.45 + 0.55 * play.velocity
-        };
-        let air = width * pressure * share(noise) * self.level * register.air * flow;
-        let edge = match Self::SIZE {
-            Size::Standard => 0.0,
-            Size::Bass => {
-                // Short pulses at the reed excite a second path in
-                // the bell. Round their ends to keep the slope smooth.
-                let reed = (signal * 8.0).clamp(-1.0, 1.0) * self.fill;
-                -1.34 * reed * (1.5 - 0.5 * reed * reed) * strength * share(brightness)
-            }
-        };
-        let hiss = self.wind.tick(air * next_white(&mut self.hiss) + edge);
-        (self.low + hiss) * (register.gain * (1.0 + 0.75 * register.upper))
-            / (0.87 + hz * 0.00058 + 1.8 * (pressure - 0.52).max(0.0) + 0.95 * (share(brightness) - 0.5).max(0.0))
+        self.output.tick(wind)
     }
 
     fn bytes(&self) -> usize {

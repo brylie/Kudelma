@@ -22,6 +22,8 @@ The returning wave has the opposite sign. It takes two round trips to get back t
 
 Three times that frequency also fits. In one trip the wave goes through one and a half cycles, so it still changes sign. Twice the frequency goes through one whole cycle and comes back the wrong way. This helps explain why low clarinet notes have such strong odd harmonics. The shape of the bore matters. A reed on a widening bore can give a very different balance.
 
+Put a second wave in the tube coming the other way. When two crests meet, the pressure rises. The two pushes on the air are in opposite directions. They can cancel even when the pressure is high. This is why a change in the balance of pressure and flow can change the [colour of the note](../research/2026-12-29-moving-wind-harmonics.md#clarinets).
+
 ## Three different times
 
 The tube sets the pitch. The tongue shapes the start of each note. The lungs set the length of the phrase. You can play several notes on one breath. You can also keep one key down long enough to need a second breath.

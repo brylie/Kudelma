@@ -78,3 +78,47 @@ fn the_low_bass_keeps_air_above_the_harmonics() {
     };
     assert!(with(10) > with(0) + 12.0);
 }
+
+/// A reed can alternate between two cycles under a firm breath.
+/// A tuner can miss this when the played pitch is still strong.
+/// Read peaks half way between its harmonics with the air turned off.
+#[test]
+fn the_reed_does_not_double_its_period_on_loud_notes() {
+    for (id, hz) in [
+        ("reed", 220.0),
+        ("reed", 261.63),
+        ("bass-clarinet", 82.41),
+        ("bass-clarinet", 440.0),
+        ("bass-clarinet", 466.16),
+    ] {
+        for velocity in [0.90, 0.95, 1.0] {
+            let scene = Scene::parse(&format!(
+                "instrument = {id}\nseconds = 1.4\nnoise = 0\nnote = 0 1.4 {hz} {velocity}"
+            ))
+            .unwrap();
+            let held = Player::of_scene(scene, 48000.0).play(1.4);
+            for part in held[19_200..].as_chunks::<9_600>().0 {
+                let peaks = tone::harmonics(part, 48000.0, hz * 0.5, 16);
+                let loudest = |start| peaks.iter().skip(start).step_by(2).copied().fold(f64::MIN, f64::max);
+                let main = loudest(1);
+                let between = loudest(0);
+                assert!(
+                    main > -40.0 && between < main - 36.0,
+                    "{id} {hz} Hz, velocity {velocity}, main {main} dB, between {between} dB"
+                );
+            }
+        }
+    }
+}
+
+/// On the bass the third harmonic comes back at the top of
+/// the range. On middle C it gives way to the fundamental.
+#[test]
+fn the_top_of_the_bass_has_its_own_colour() {
+    let balance = |hz| {
+        let peaks = partials("bass-clarinet", hz, 0.9);
+        peaks[2] - peaks[0]
+    };
+    assert!(balance(261.63) < -10.0);
+    assert!(balance(440.0) > 0.0);
+}
