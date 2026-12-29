@@ -16,11 +16,12 @@ The two players need not move at the same instant. Compare the size and speed of
 
 ## Catch a return to a fixed tone
 
-Run `cargo test -p kudelma-lab --lib sketch::tests::motion -- --nocapture`. The [test](../../crates/kudelma-lab/src/sketch/tests/motion.rs) prints two readings in dB per instrument. It takes one held key, no moving controls and no second player. The test needs no recordings. Use it when trying a new wind voice.
+Run `cargo test -p kudelma-lab --lib sketch::tests::motion -- --nocapture`. The [test](../../crates/kudelma-lab/src/sketch/tests/motion.rs) prints two readings in dB and a correlation per note. It takes one held key, no moving controls and no second player. The test needs no recordings. Use it when trying a new wind voice.
 
 - Pick three strong harmonics in the part of the range where the note sounds too still. Sum the power within 0.34 times the fundamental frequency on each side of each peak. Check that the smallest mean share of the total power is above −35 dB. A nearly empty band can give a false reading.
 - **Balance span** is the distance from the fifth to the 95th percentile of the top level minus the bottom level. This catches a return to the same proportions under a moving volume control.
 - **Local movement** follows the middle level above or below the straight line through the other two on a log frequency scale. Compare it with the mean of its values 100 ms earlier and later, then take the root mean square. This catches a return to just one moving slope.
+- **Direction** compares the same brief changes in level and in the centre of spectral energy. Round each bin to its nearest harmonic number before finding the centre, so a moving pitch has little effect. The [saxophone comparison](#when-a-player-swells) explains why the sign matters. Try both signs. The trumpet brightens as the level rises on middle C. On A flat 6 the piccolo's fundamental grows faster than its upper harmonics.
 - The test also reads a signal with simultaneous changes in pitch, gain and slope. The middle reading stays below 0.03 dB until one harmonic moves separately. The lower bounds on actual instruments guard against losing the change. More movement is not always better.
 
 ## A player and an instrument
@@ -141,7 +142,7 @@ The sound passes through the lower resonance of the bore. Part of the reed sound
 - On the soprano the lowest notes have a dip around the third harmonic. A pulse nearly a third of a cycle wide puts it there. The note eases down over a breath.
 - On the upper alto the pulse narrows. The second harmonic can recede while the higher ones brighten. Raising the whole top end at once made these notes too bright.
 - In the tenor takes the pitch moves much less. Pressure changes which harmonics come forward through the break and brings the edge back up high. Leave a quiet high key rounder.
-- On the baritone the existing slow lip response still brings out the bell near 700 Hz. Varying the closing edge as well lets some harmonics fall while others rise.
+- On the baritone the existing slow lip response still brings out the bell near 700 Hz. Varying the closing edge as well lets some harmonics fall while others rise. The low C and D have a strong octave. It was down 16 and 15 dB. It is now down 9 and 9 dB, against 6 and 8 dB in the recordings.
 
 ### Compare the hold on the four sizes
 
@@ -149,20 +150,35 @@ Each cell gives **recording / merged / revision**. The last column uses the shar
 
 | Instrument | Centre, Hz | Quick change of centre, Hz | Quick change of a harmonic, dB | Above 4 kHz, dB |
 |---|---:|---:|---:|---:|
-| Soprano | 762 / 730 / 779 | 4.39 / 0.72 / 4.08 | 0.38 / 0.05 / 0.25 | −31 / −40 / −34 |
-| Alto | 505 / 482 / 497 | 10.42 / 0.90 / 6.99 | 0.55 / 0.08 / 0.32 | −34 / −37 / −35 |
-| Tenor | 472 / 452 / 505 | 2.72 / 0.35 / 1.67 | 0.23 / 0.06 / 0.22 | −35 / −51 / −36 |
-| Baritone | 585 / 616 / 595 | 11.44 / 3.60 / 10.59 | 0.50 / 0.13 / 0.40 | −32 / −32 / −31 |
+| Soprano | 762 / 730 / 785 | 4.39 / 0.72 / 4.34 | 0.38 / 0.05 / 0.26 | −31 / −40 / −32 |
+| Alto | 505 / 482 / 469 | 10.42 / 0.90 / 6.96 | 0.55 / 0.08 / 0.40 | −34 / −37 / −34 |
+| Tenor | 472 / 452 / 504 | 2.72 / 0.35 / 1.71 | 0.23 / 0.06 / 0.20 | −35 / −51 / −36 |
+| Baritone | 585 / 616 / 594 | 11.44 / 3.60 / 11.01 | 0.50 / 0.13 / 0.39 | −32 / −32 / −32 |
 
-Check 24 more notes on the soprano and 23 on the alto from the same Iowa scales. On the tenor use 26 more notes from the same two layers. These notes also informed the fits. The quick movement of a harmonic is 0.27 / 0.06 / 0.35 dB on soprano, 0.38 / 0.07 / 0.40 on alto and 0.29 / 0.06 / 0.27 on tenor. Some notes still have too little movement. On the original eight tenor notes, harmonics change by 1.53 / 0.07 / 0.54 dB across 1.2 s. On the extra 26 the same reading gives 0.77 / 0.07 / 0.88 dB. Here use harmonics within 30 dB of the whole in the recording and 36 dB in the model.
+Check 24 more notes on the soprano and 23 on the alto from the same Iowa scales. On the tenor use 26 more notes from the same two layers. These notes also informed the fits. The quick movement of a harmonic is 0.27 / 0.06 / 0.35 dB on soprano, 0.38 / 0.07 / 0.38 on alto and 0.29 / 0.06 / 0.26 on tenor. Some notes still have too little movement. On the original eight tenor notes, harmonics change by 1.53 / 0.07 / 0.49 dB across 1.2 s. On the extra 26 the same reading gives 0.77 / 0.07 / 0.80 dB. Here use harmonics within 30 dB of the whole in the recording and 36 dB in the model.
 
-The time between readings matters. On the extra soprano notes pitch movement over 30 ms is 0.27 / 0.76 / 0.29 cents. Across 1.2 s it is 3.46 / 1.48 / 2.31 cents. Turning up jaw vibrato would move the short reading further from the recording.
+The time between readings matters. On the extra soprano notes pitch movement over 30 ms is 0.27 / 0.76 / 0.29 cents. Across 1.2 s it is 3.46 / 1.48 / 2.30 cents. Turning up jaw vibrato would move the short reading further from the recording.
+
+### When a player swells
+
+The first trial could get the size of the movements right and still reverse the effect of a breath. On a swell the fundamental grew and the edge receded on the alto. Listen through A3 to D4. Let the third harmonic fall back by making the open part of the pulse close to a third of a cycle. Vary how strongly the first two modes ring as the reed changes angle. Let the air through the gap drive both the edge and the level. The long tube favours a different angle on each size.
+
+Measure the direction as well as the amount. Use the same holds. Exclude another 140 ms at the start and 70 ms at the end. Divide each centre reading by the ratio of the tracked pitch to the intended pitch. A change of pitch alone then leaves the reading still. Compare the quick changes of level and of this corrected centre with Pearson's correlation. A positive value means brief swells tend to brighten the note. Take the median across notes. No matching of one player's timing to another is needed.
+
+| Instrument | Notes | Recording | Merged | Revision |
+|---|---:|---:|---:|---:|
+| Soprano | 8 | +0.68 | +0.17 | +0.38 |
+| Alto | 9 | +0.76 | +0.23 | +0.85 |
+| Tenor | 8 | +0.38 | +0.01 | +0.47 |
+| Baritone | 5 | +0.67 | −0.02 | +0.62 |
+
+On the extra notes the same readings are +0.60 / +0.17 / +0.53 on soprano, +0.77 / +0.23 / +0.85 on alto and +0.63 / −0.09 / +0.70 on tenor. Some individual notes go the other way. At the top of the tenor a strong E5 still changes more abruptly in the recording. Keep the two strengths of that note apart.
 
 ### Checks on the saxophones
 
-The three-rate check covered 198 notes per size and 204 on baritone. The largest errors were 3.75 cents and 0.71 dB between rates. Each instrument stayed within 4.25 dB over the loud notes. The 36 seeds gave 3,888 more notes. The largest readings were 3.76 cents, 0.408 peak and 85 ms from middle C up. The eight continuous controls on each size returned within 2.46 cents after the long sweeps.
+The three-rate check covered 198 notes per size and 204 on baritone. The largest errors were 3.81 cents and 0.77 dB between rates. Each instrument stayed within 4.16 dB over the loud notes. At 48 kHz, try all 133 fingerings at 13 strengths from 0.25 to 1. The level rose with every increase in strength. The largest step between neighbouring keys at any one strength was under 1.87 dB. The 36 seeds gave 3,888 more notes. The largest readings were 3.81 cents, 0.422 peak and 75 ms from middle C up. The eight continuous controls on each size returned within 2.77 cents after the long sweeps.
 
-Extend the hold to 5.5 seconds with the first eight seeds. Check at 1.6, 2.1, 2.6, 3.1, 3.7, 4.2, 4.7 and 5.2 seconds where the peak over 200 ms reaches 42% of the peak of the note. On middle C a soprano player went just over five cents flat. Apply the same pull towards the centre of the note as on brass with a little less room at the edge. Leave the player's bends and vibrato outside this pull. All 864 notes then stayed within 4.67 cents on these readings.
+Extend the hold to 5.5 seconds with the first eight seeds. Check at 1.6, 2.1, 2.6, 3.1, 3.7, 4.2, 4.7 and 5.2 seconds where the peak over 200 ms reaches 42% of the peak of the note. On middle C a soprano player went just over five cents flat. Apply the same pull towards the centre of the note as on brass with a little less room at the edge. Leave the player's bends and vibrato outside this pull. All 864 notes then stayed within 4.63 cents on these readings.
 
 ## Air jets
 

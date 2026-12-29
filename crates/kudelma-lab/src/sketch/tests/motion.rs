@@ -1,5 +1,5 @@
 //! What changes on a held key with the player's controls at rest.
-//! Listen beside the recordings. These checks only catch the loss
+//! Listen beside the recordings. These checks catch a loss or reversal
 //! of movement. See docs/research/2026-12-29-moving-wind-harmonics.md.
 
 use super::{Player, RATE, Scene, find};
@@ -12,34 +12,74 @@ struct Movement {
     span: f64,
     /// Quick movement of the middle harmonic relative to both others.
     local: f64,
+    /// Do brief swells also brighten the sound?
+    direction: f64,
     /// Mean share of power in the weakest of the three bands, in dB.
     weakest: f64,
 }
 
-/// Find each harmonic's share of the total power. A small pitch change moves its
+/// Readings from one window. The level and centre let us ask
+/// whether the same swell brightens or darkens a note.
+struct Frame<const N: usize> {
+    bands: [f64; N],
+    level: f64,
+    centre: f64,
+}
+
+/// Sum power around each harmonic. A small pitch change moves its
 /// peak from one bin to another. Following a single bin would count
-/// this as a change in strength, especially at high frequencies.
-fn fractions<const N: usize>(samples: &[f32], hz: f64, harmonics: [u32; N]) -> impl Iterator<Item = [f64; N]> + '_ {
+/// this as a change of strength, especially at high frequencies.
+fn frames<const N: usize>(samples: &[f32], hz: f64, harmonics: [u32; N]) -> impl Iterator<Item = Frame<N>> + '_ {
     let rate = f64::from(RATE);
     let mut spectrum = Spectrum::new((rate * (8.0 / hz).max(0.04)).ceil() as usize);
     let size = spectrum.samples();
     let mut levels = vec![0.0; spectrum.bins()];
+    let mut powers = vec![0.0; spectrum.bins()];
     let ranges = harmonics.map(|h| {
         let centre = f64::from(h);
         let bin = |part: f64| (part * hz * size as f64 / rate).ceil() as usize;
         bin(centre - 0.34)..bin(centre + 0.34)
     });
-    samples.windows(size).step_by(960).map(move |frame| {
-        spectrum.read(frame, &mut levels);
-        let power = |levels: &[f32]| {
-            levels
-                .iter()
-                .map(|&db| 10.0_f64.powf(f64::from(db) / 10.0))
-                .sum::<f64>()
-        };
-        let total = power(&levels);
-        ranges.each_ref().map(|bins| power(&levels[bins.clone()]) / total)
+    // Group the spectrum up to 16 kHz by nearest harmonic.
+    // Pitch movements within each group leave the centre alone.
+    let groups = (0..spectrum.bins())
+        .map(|bin| bin as f64 * rate / size as f64)
+        .take_while(|&f| f < 16_000.0)
+        .map(|f| (f / hz).round())
+        .collect::<Vec<_>>();
+    samples.windows(size).step_by(960).map(move |window| {
+        spectrum.read(window, &mut levels);
+        for (power, &db) in powers.iter_mut().zip(&levels) {
+            *power = 10.0_f64.powf(f64::from(db) / 10.0);
+        }
+        let total = powers.iter().sum::<f64>();
+        let weight = powers.iter().zip(&groups).map(|(p, h)| p * h).sum::<f64>();
+        Frame {
+            bands: ranges
+                .each_ref()
+                .map(|bins| powers[bins.clone()].iter().sum::<f64>() / total),
+            level: 10.0 * total.log10(),
+            centre: weight / powers[..groups.len()].iter().sum::<f64>(),
+        }
     })
+}
+
+/// Correlation between quick changes in level and brightness.
+/// Subtract the line through the points 100 ms before and after.
+/// A slow fade in both could otherwise make the result positive.
+fn direction(trace: &[[f64; 2]]) -> f64 {
+    let quick = trace
+        .windows(11)
+        .map(|w| [0, 1].map(|i| w[5][i] - 0.5 * (w[0][i] + w[10][i])))
+        .collect::<Vec<_>>();
+    let mean = [0, 1].map(|i| quick.iter().map(|v| v[i]).sum::<f64>() / quick.len() as f64);
+    let (mut level, mut colour, mut together) = (0.0, 0.0, 0.0);
+    for [g, b] in quick {
+        level += (g - mean[0]).powi(2);
+        colour += (b - mean[1]).powi(2);
+        together += (g - mean[0]) * (b - mean[1]);
+    }
+    together / (level * colour).sqrt().max(f64::EPSILON)
 }
 
 /// Follow the balance and the middle harmonic every 20 ms.
@@ -51,7 +91,9 @@ fn movement(samples: &[f32], hz: f64, harmonics: [u32; 3]) -> Movement {
     let mut balance = Vec::new();
     let mut detail = Vec::new();
     let mut shares = [0.0; 3];
-    for bands in fractions(samples, hz, harmonics) {
+    let mut trace = Vec::new();
+    for Frame { bands, level, centre } in frames(samples, hz, harmonics) {
+        trace.push([level, centre]);
         for (sum, p) in shares.iter_mut().zip(bands) {
             *sum += p;
         }
@@ -69,6 +111,7 @@ fn movement(samples: &[f32], hz: f64, harmonics: [u32; 3]) -> Movement {
     let span = balance[balance.len() * 95 / 100] - balance[balance.len() * 5 / 100];
     Movement {
         span,
+        direction: direction(&trace),
         local: (power / count as f64).sqrt(),
         weakest: 10.0 * weakest.log10(),
     }
@@ -109,9 +152,32 @@ fn the_reader_separates_a_moving_peak_from_a_moving_note() {
     assert!(movement(&pure, 220.0, [1, 2, 4]).weakest < -50.0);
 }
 
+/// Two sounds have the same amount of movement. In one the upper
+/// harmonic gains ground during a swell. In the other it loses it.
+#[test]
+fn the_reader_can_tell_which_way_a_note_moves() {
+    let read = |sign: f64| {
+        let signal = (0..96_000)
+            .map(|i| {
+                let t = std::f64::consts::TAU * f64::from(i) / f64::from(RATE);
+                let swell = (3.0 * t).sin();
+                let level = 0.3 + 0.05 * swell;
+                let weight = 0.5 + sign * 0.08 * swell;
+                (level * ((220.0 * t).sin() + weight * (440.0 * t).sin())) as f32
+            })
+            .collect::<Vec<_>>();
+        let trace = frames(&signal, 220.0, [])
+            .map(|f| [f.level, f.centre])
+            .collect::<Vec<_>>();
+        direction(&trace)
+    };
+    assert!(read(1.0) > 0.95);
+    assert!(read(-1.0) < -0.95);
+}
+
 /// Check the natural movement of the body and edge on a plain key
 /// press. No controller, performer vibrato or second voice helps it.
-fn check_player(id: &str, hz: f32, velocity: f32, harmonics: [u32; 3], span: f64, local: f64) {
+fn check_player(id: &str, hz: f32, velocity: f32, harmonics: [u32; 3], span: f64, local: f64) -> f64 {
     let mut scene = Scene::of_one_note(find(id).unwrap(), hz, 2.2, 2.2);
     scene.notes[0].velocity = velocity;
     let sound = Player::of_scene(scene, RATE).play(2.2);
@@ -119,8 +185,8 @@ fn check_player(id: &str, hz: f32, velocity: f32, harmonics: [u32; 3], span: f64
     // Print the readings with --nocapture, also on a pass. Keep the
     // same test notes when comparing two versions of an instrument.
     println!(
-        "{id} {hz} Hz, velocity {velocity}, harmonics {harmonics:?}, weakest {:.1} dB, balance span {:.2} dB, local movement {:.2} dB",
-        m.weakest, m.span, m.local
+        "{id} {hz} Hz, velocity {velocity}, harmonics {harmonics:?}, weakest {:.1} dB, balance span {:.2} dB, local movement {:.2} dB, correlation {:+.2}",
+        m.weakest, m.span, m.local, m.direction
     );
     assert!(m.weakest > -35.0, "{id} has a missing or faint harmonic");
     assert!(
@@ -131,13 +197,15 @@ fn check_player(id: &str, hz: f32, velocity: f32, harmonics: [u32; 3], span: f64
         m.local > local,
         "{id} lost the independent movement of the middle harmonic"
     );
+    m.direction
 }
 
 /// The bore colours the lip differently in each register. A common
 /// wobble in volume would leave the harmonic balance still.
 #[test]
 fn the_brass_move_between_harmonics_as_the_key_stays_down() {
-    check_player("trumpet", 261.63, 0.68, [3, 5, 9], 0.9, 0.10);
+    let trumpet = check_player("trumpet", 261.63, 0.68, [3, 5, 9], 0.9, 0.10);
+    assert!(trumpet > 0.45, "the middle C swell lost its edge");
     check_player("horn", 261.63, 0.68, [1, 2, 4], 1.3, 0.15);
     check_player("trombone", 196.0, 0.68, [2, 4, 8], 1.7, 0.20);
     check_player("tuba", 98.0, 0.68, [2, 4, 7], 2.7, 0.23);
@@ -156,10 +224,22 @@ fn the_reed_moves_inside_a_held_note() {
 /// The lower and upper harmonics still move against one another.
 #[test]
 fn the_saxophones_change_colour_on_a_straight_note() {
-    check_player("soprano-sax", 440.0, 0.68, [1, 2, 4], 1.4, 0.22);
-    check_player("alto-sax", 220.0, 0.68, [1, 2, 5], 2.8, 0.36);
-    check_player("tenor-sax", 196.0, 0.68, [1, 2, 4], 0.78, 0.18);
-    check_player("baritone-sax", 98.0, 0.68, [2, 4, 8], 2.8, 0.36);
+    assert!(
+        check_player("soprano-sax", 440.0, 0.68, [1, 2, 4], 1.4, 0.22) > 0.20,
+        "soprano-sax no longer brightens on a swell"
+    );
+    assert!(
+        check_player("alto-sax", 220.0, 0.68, [1, 2, 5], 2.8, 0.36) > 0.20,
+        "alto-sax no longer brightens on a swell"
+    );
+    assert!(
+        check_player("tenor-sax", 196.0, 0.68, [1, 2, 4], 0.78, 0.18) > 0.20,
+        "tenor-sax no longer brightens on a swell"
+    );
+    assert!(
+        check_player("baritone-sax", 98.0, 0.68, [2, 4, 8], 2.8, 0.36) > 0.20,
+        "baritone-sax no longer brightens on a swell"
+    );
 }
 
 /// With no deliberate vibrato the flute still changes colour. On a
@@ -175,7 +255,11 @@ fn the_flute_can_move_with_and_without_a_strong_edge() {
 /// three on A flat and on G near the top of the pipe.
 #[test]
 fn the_short_piccolo_still_changes_balance() {
-    check_player("piccolo", 1661.22, 0.85, [1, 2, 3], 3.4, 0.67);
+    let high = check_player("piccolo", 1661.22, 0.85, [1, 2, 3], 3.4, 0.67);
+    assert!(
+        high < -0.35,
+        "on A flat the fundamental gains ground as the note swells"
+    );
     check_player("piccolo", 3135.96, 0.85, [1, 2, 3], 1.6, 0.65);
 }
 
@@ -202,7 +286,7 @@ fn the_brass_do_not_start_with_the_whole_spectrum_at_once() {
         scene.notes[0].velocity = velocity;
         let sound = Player::of_scene(scene, RATE).play(0.7);
         let ring = |start: usize| {
-            let [body, edge] = fractions(&sound[start..], f64::from(hz), [2, upper]).next().unwrap();
+            let [body, edge] = frames(&sound[start..], f64::from(hz), [2, upper]).next().unwrap().bands;
             assert!(body > 0.001 && edge > 0.0001, "{id} missing body or edge");
             10.0 * (edge / body).log10()
         };
@@ -210,5 +294,37 @@ fn the_brass_do_not_start_with_the_whole_spectrum_at_once() {
         let change = ring(19_200) - ring(960);
         println!("{id} {hz} Hz, harmonic {upper} gains {change:.2} dB on the second");
         assert!(change > minimum, "{id} at {hz} Hz changed only {change:.2} dB");
+    }
+}
+
+/// Check the partials that changed most in the alto and baritone
+/// comparisons. Average power over the hold so a single flutter
+/// cannot stand in for the persistent register change.
+#[test]
+fn the_alto_leaves_a_hollow_and_the_low_baritone_carries_the_octave() {
+    let share = |id: &str, hz: f32, velocity, harmonic| {
+        let mut scene = Scene::of_one_note(find(id).unwrap(), hz, 1.6, 1.6);
+        scene.notes[0].velocity = velocity;
+        let sound = Player::of_scene(scene, RATE).play(1.6);
+        let mut count = 0;
+        let mut sum = 0.0;
+        for frame in frames(&sound[19_200..], f64::from(hz), [harmonic]) {
+            sum += frame.bands[0];
+            count += 1;
+        }
+        10.0 * (sum / f64::from(count)).log10()
+    };
+    let third = |hz| share("alto-sax", hz, 0.68, 3);
+    let above = third(349.23);
+    for hz in [220.0, 261.63, 293.66] {
+        let dip = third(hz);
+        assert!(
+            dip < -21.0 && above > dip + 6.0,
+            "alto third at {hz} Hz {dip:.2} dB, at F4 {above:.2} dB"
+        );
+    }
+    for hz in [65.41, 73.42] {
+        let octave = share("baritone-sax", hz, 0.85, 2);
+        assert!(octave > -12.0, "baritone octave at {hz} Hz {octave:.2} dB");
     }
 }

@@ -100,7 +100,7 @@ struct Colour {
     bell: f32,
     direct: f32,
     bend: f32,
-    air: f32,
+
     round: f32,
     leak: f32,
     dip: f32,
@@ -125,7 +125,7 @@ impl Colour {
                 body: 1.15,
                 bell: 0.19 + 0.11 * short,
                 direct: 0.24,
-                air: 0.149,
+
                 leak: 0.026,
                 ..Self::default()
             },
@@ -137,7 +137,7 @@ impl Colour {
                 body: 0.87,
                 bell: 0.23 + (0.23 * upper + 0.11 * long),
                 direct: 0.45,
-                air: 0.158,
+
                 leak: 0.043,
                 ..Self::default()
             },
@@ -155,7 +155,7 @@ impl Colour {
                     body: 1.13,
                     bell: 0.105 + 1.08 * short,
                     direct: 0.20,
-                    air: 0.102,
+
                     leak: 0.021,
                     dip,
                     ..Self::default()
@@ -171,7 +171,7 @@ impl Colour {
                     body: 1.10,
                     bell: 0.055 + 0.345 * low_middle + 0.077 * upper,
                     direct: 0.486 + 0.412 * low_middle,
-                    air: 0.14 + 0.36 * (key - 1.0).clamp(0.0, 0.44),
+
                     leak: 0.005,
                     ..Self::default()
                 }
@@ -248,6 +248,17 @@ impl LowRegister {
     }
 }
 
+/// One sample of the breath, with the current reed and tube settings.
+/// The filters continue ringing when the player releases the reed.
+struct Excitation {
+    drive: f32,
+    pressure: f32,
+    headroom: f32,
+    growl: f32,
+    drift: f32,
+    shape: [f32; 16],
+}
+
 /// A player can hum a second pitch into the mouthpiece. This changes
 /// the flow through the reed even when the keys stay still.
 struct Sax {
@@ -284,8 +295,8 @@ impl Sax {
         let (breath, settling) = match size {
             Size::Soprano => (Breath::with_release(rate, 0.080).with_motion(0.94, 0.43), 0.088),
             Size::Alto => (Breath::with_release(rate, 0.095).with_motion(1.15, 0.59), 0.151),
-            Size::Tenor => (Breath::with_release(rate, 0.072).with_motion(1.27, 0.63), 0.076),
-            Size::Baritone => (Breath::with_release(rate, 0.165).with_motion(3.25, 0.36), 0.3),
+            Size::Tenor => (Breath::with_release(rate, 0.072).with_motion(1.11, 0.63), 0.076),
+            Size::Baritone => (Breath::with_release(rate, 0.165).with_motion(2.96, 0.36), 0.19),
         };
         let salt = match size {
             Size::Soprano => 521_857,
@@ -337,10 +348,10 @@ impl Sax {
         }
     }
 
-    /// The baritone adds a slow response to pressure and rounds the
-    /// upper end of the pulse. Only its players carry those filters.
-    #[inline(always)]
-    fn play(&mut self, play: &Play<'_>, mut response: Option<&mut LowRegister>) -> f32 {
+    /// Read the player's controls, update the air supply and let
+    /// the moving embouchure shape the next pulse.
+    #[inline]
+    fn excite(&mut self, play: &Play<'_>, response: Option<&mut LowRegister>) -> Excitation {
         let [
             breath,
             opening,
@@ -368,33 +379,14 @@ impl Sax {
             self.flow * (1.0 + opening - 0.26 * sub),
             [technique, supply, phase],
         );
-        let hz = self.breath.hz;
         let drift = self.breath.aim(play);
         let closing = 1.0 + 0.23 * opening;
         let pressure = self.breath.pressure / closing;
         let headroom = 1.0 - self.breath.held_pressure / closing;
         let drive = (pressure - 0.30 + 0.05 * opening).min(headroom * 1.5).min(0.32);
         let loud = ((pressure - 0.41) * 7.0).clamp(0.0, 1.0);
-        let support = self.breath.support(self.settling);
         let age = self.breath.age();
-        let [
-            bend,
-            tip,
-            edge,
-            round,
-            leak,
-            body_gain,
-            bell_gain,
-            direct_gain,
-            base,
-            gain,
-            second,
-            turbulence,
-            warp,
-            tract_gain,
-            slope,
-            centre,
-        ] = self.mouth.tick(|focus, tension, jaw, grain| {
+        let shape = self.mouth.tick(|focus, tension, jaw, grain| {
             let note = Note {
                 size: self.size,
                 rate: self.rate,
@@ -415,9 +407,51 @@ impl Sax {
                     grain,
                 },
                 self.jaw.tick(vibrato, age),
-                response.as_deref_mut(),
+                response,
             )
         });
+        Excitation {
+            drive,
+            pressure,
+            headroom,
+            growl,
+            drift,
+            shape,
+        }
+    }
+
+    /// The baritone adds a slow response to pressure and rounds the
+    /// upper end of the pulse. Only its players carry those filters.
+    #[inline(always)]
+    fn play(&mut self, play: &Play<'_>, mut response: Option<&mut LowRegister>) -> f32 {
+        let Excitation {
+            drive,
+            pressure,
+            headroom,
+            growl,
+            drift,
+            shape,
+        } = self.excite(play, response.as_deref_mut());
+        let hz = self.breath.hz;
+        let support = self.breath.support(self.settling);
+        let [
+            bend,
+            tip,
+            edge,
+            round,
+            leak,
+            body_gain,
+            bell_gain,
+            direct_gain,
+            base,
+            gain,
+            second,
+            turbulence,
+            warp,
+            tract_gain,
+            slope,
+            centre,
+        ] = shape;
         let wave = self
             .cone
             .speak(hz * bend, drive, tip, edge, 0.0, [round, slope, second]);
@@ -455,9 +489,9 @@ impl Sax {
         // A little air can pass straight through the gap on an
         // open reed. The cushioned subtone favours the bore.
         let stream = match self.size {
-            Size::Soprano => 0.066,
-            Size::Alto => 0.023,
-            Size::Tenor => 0.132,
+            Size::Soprano => 0.141,
+            Size::Alto => 0.060,
+            Size::Tenor => 0.178,
             Size::Baritone => 0.0,
         };
         let mix = stream * wind + body_gain * body + bell_gain * bell + direct_gain * direct + tract_gain * colour;
