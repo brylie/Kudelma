@@ -219,6 +219,13 @@ A delayed response can be small in this test. Check the time curves
 too. Try a slow swell, a small ripple near both ends of the control
 and a second swell without a fresh key press.
 
+Try a pair just below and above a resonance as well. A change of
+brightness across the whole spectrum can have the right sign while
+that pair moves the other way. For the trumpet on middle C, follow
+the fourth and sixth harmonics around 1.32 kHz. Compare the quick
+change in their balance in dB with the quick change in level. Change
+the pair with the key to keep the same resonance in view.
+
 The [tests](../../crates/kudelma-lab/src/sketch/tests/motion/trumpet.rs)
 use the direction and size of the response on middle C. The
 [pressure study](../research/2026-12-29-trumpet-pressure.md)

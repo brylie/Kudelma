@@ -58,6 +58,28 @@ fn a_small_push_brightens_a_strong_note_even_above_normal_pressure() {
     }
 }
 
+/// On each key, choose two harmonics on either side of the
+/// 1.32 kHz peak. A short swell should bring the upper one forward
+/// even when the lower one sits on a strong return from the bell.
+#[test]
+fn the_peak_moves_past_the_middle_harmonics_on_a_swell() {
+    let trumpet = find("trumpet").unwrap();
+    for (hz, pair) in [(220.0, [5, 7]), (261.63, [4, 6]), (329.63, [3, 5])] {
+        let mut scene = Scene::of_one_note(trumpet, hz, 2.5, 2.5);
+        scene.notes[0].velocity = 0.68;
+        let samples = Player::of_scene(scene, RATE).play(2.5);
+        let trace = frames(&samples[RATE as usize / 2..], f64::from(hz), pair)
+            .map(|frame| {
+                let [below, above] = frame.shares();
+                assert!(below > 0.01 && above > 0.01, "weak harmonic at {hz} Hz");
+                [frame.level_db(), 10.0 * (above / below).log10()]
+            })
+            .collect::<Vec<_>>();
+        let link = super::direction(&trace);
+        assert!(link > 0.0, "{hz} Hz, swell against {pair:?} balance {link:.2}");
+    }
+}
+
 /// A lower note catches, eases, then gains its full edge. On a
 /// forceful high note the upper ring can arrive much sooner.
 #[test]

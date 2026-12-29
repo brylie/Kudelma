@@ -8,7 +8,7 @@ Hold a strong middle C. At 60% pressure a small push changed the tone. At 70% it
 
 Three limits coincided. With key velocity one, the control of pulse width reached its ceiling just above 60%. The vibrating lip reached its own limit at 67%. A level envelope was already at its maximum. The rounding of the first pulse followed the time since the key went down. A player easing off and then blowing again on the same key had already used up that part of the attack.
 
-Start with the [slow swell](../../crates/kudelma-lab/scenes/trumpet-swell.scene). Keep the key down as the pressure rises from 40% near 1.9 s to 86% near 3.1 s. The ninth harmonic gains about 19 dB against the second over this rise. It gained about 4 dB before.
+Start with the [slow swell](../../crates/kudelma-lab/scenes/trumpet-swell.scene). Keep the key down as the pressure rises from 40% near 1.9 s to 86% near 3.1 s. In 2,048-sample windows starting at those times, the ninth harmonic gains 19.8 dB against the second. It gained 4.2 dB before.
 
 Try the [pressure scene](../../crates/kudelma-lab/scenes/trumpet-pressure.scene). Two runs use the same seed, note and supply of air. In one run remove the `lfo` line. The other adds a sine of ±1.2 percentage points to the pressure at 4 Hz. The sine is a test signal. Leave it off for listening to the player's own movement.
 
@@ -52,10 +52,10 @@ Follow the peaks at multiples of the tracked pitch below 10 kHz. Use Hann window
 |---|---:|---:|---:|---:|
 | Lower mf, Iowa | −170 | −81 | −96 | −93 |
 | Lower mf, earlier | −106 | −135 | −120 | −39 |
-| Lower mf, revision | −198 | −75 | −125 | −56 |
+| Lower mf, revision | −199 | −76 | −126 | −57 |
 | Upper ff, Iowa | −309 | −101 | −10 | −69 |
 | Upper ff, earlier | −165 | −193 | −186 | −77 |
-| Upper ff, revision | −360 | −110 | −30 | −17 |
+| Upper ff, revision | −360 | −109 | −30 | −17 |
 
 The first low swell now gives way to a darker sound. The high notes brighten sooner. The later dip on a loud high note is still small. The amount of air is a different question. Use the [gaps between harmonics](2026-12-29-moving-wind-harmonics.md#listen-for-the-entrance) from 1.8 to 3.5 kHz. On the ten medium notes at 24 ms that estimate gives −24.0 dB for Iowa, −27.7 before and −25.2 now. During the hold the same figures are −42.0, −42.9 and −41.5 dB.
 
@@ -67,21 +67,39 @@ Compare each slope with its counterpart on the same recorded note. Keep the harm
 
 | Median absolute error | Earlier | Revision | Notes closer |
 |---|---:|---:|---:|
-| Response to quick swells | 0.77 | 0.56 | 51 of 75 |
-| Response to slower changes | 0.83 | 0.59 | 52 of 75 |
-| Strong harmonics, dB | 0.84 | 0.96 | 27 of 75 |
-| Weaker harmonics, dB | 2.32 | 1.90 | 51 of 75 |
+| Response to quick swells | 0.77 | 0.54 | 54 of 75 |
+| Response to slower changes | 0.83 | 0.61 | 53 of 75 |
+| Strong harmonics, dB | 0.84 | 0.97 | 27 of 75 |
+| Weaker harmonics, dB | 2.32 | 1.92 | 51 of 75 |
 | Share from 6 to 10 kHz, dB | 3.20 | 1.28 | 39 of 49 |
-| Centre of harmonic energy, Hz | 38.9 | 44.0 | 35 of 75 |
+| Centre of harmonic energy, Hz | 38.9 | 44.6 | 35 of 75 |
 
-Repeat with seeds 47, 149, 531 and 3011. Both median slope errors fell on every run. On the medium trial C4 alone the quick movement of level was 0.128 dB in the take, 0.076 before and 0.134 now. The ninth harmonic still moves less than in the recording, at 0.460, 0.227 and 0.282 dB respectively. On the strong C4 that harmonic gives 0.227, 0.173 and 0.226 dB.
+Repeat with seeds 47, 149, 531 and 3011. Both median slope errors fell on every run. On the medium trial C4 alone the quick movement of level was 0.128 dB in the take, 0.076 before and 0.140 now. The quick movement in the centre of harmonic energy was 10.38 Hz in the take, 7.21 before and 10.23 now. The ninth harmonic still moves less than in the recording, at 0.460, 0.227 and 0.357 dB respectively. On the strong C4 that harmonic gives 0.227, 0.173 and 0.256 dB.
 
 Listen particularly to the soft B5 and the medium B flat 3. Some quiet notes still change too much as a group. Apply the [principal component check](2026-12-29-moving-wind-harmonics.md#compare-the-hold) to quick changes in each harmonic's share in dB. Select the harmonics within 29 dB of the recording's total and use that set on both models. Keep notes with at least four. On the reserved quiet notes the first component accounts for a median 56% on Iowa, 73% before and 82% now. The average spectrum and the movement need separate judgements. These figures do not decide the listening comparison.
 
+### Either side of the main peak
+
+A high harmonic can grow with the note while two closer ones trade places in the wrong direction. On medium C4 the fourth harmonic sits near 1,047 Hz and the sixth near 1,570 Hz. The main peak lies between them. The [first revision](https://github.com/brylie/Kudelma/commit/d840f13b5cb42ed4418b2047d07b43e98c99e1b0) fixed the response to pressure. Even then the wave coming back near the fourth harmonic could outweigh the movement of that peak.
+
+Keep the slow adjustment of the lips. Take the quicker changes of the opening and the lip edge separately. On a low, well supported note they move the peak further up and give the outgoing wave more edge. Reduce how much they change the amount coming back from the bell. A high or very soft note keeps its own response. A travelling piston weakens the effect as it covers the passage. Check the second valve halfway down. The extra movement there had made the pitch reader lose the note in a control sweep.
+
+Use the same window and hop as the pressure test. Take two seconds starting 500 ms into a medium note. Use a window of the same duration on the recording. Read the level in dB and the difference in dB between the upper and lower harmonic. From each reading subtract the average 100 ms before and after it. Find the correlation between the two changes. A positive value means the upper harmonic gains ground during a short swell. Choose the harmonics again for each key. The player uses the lab pitches rounded to two decimals here.
+
+| Note and harmonics | Iowa | Earlier | First revision | Revision |
+|---|---:|---:|---:|---:|
+| A3, 5 and 7 | 0.47 | 0.51 | 0.85 | 0.90 |
+| C4, 4 and 6 | 0.89 | −0.56 | −0.70 | 0.36 |
+| E4, 3 and 5 | 0.75 | 0.44 | 0.82 | 0.91 |
+
+The sign now agrees on all three. The model still falls short on C4 and moves too tightly with the level on A3 and E4. These examples test the usual seed. The sign can still change with the seed.
+
+For a wider check, use every pair of harmonics above −29 dB in the recording. Compare the correlations between the quick changes in each harmonic's share. Take the median absolute difference over pairs on one note, then over the 75 reserved notes with five seeds each. It fell from 0.30 in the first revision to 0.22. The error in the slope for slower swells rose from 0.59 to 0.62 dB per dB over the same runs. The table above compares the usual seed with the earlier player. The 75 notes were checked again after the change. They all come from the same musician.
+
 ## Checks
 
-- Run `cargo test -p kudelma-lab --lib sketch::tests::motion::trumpet`. Each of the three tests failed on the earlier voice. The [lip tests](../../crates/kudelma-lab/src/sketch/lips/tests.rs) check the derivative on a ramp. The [player tests](../../crates/kudelma-lab/src/sketch/trumpet/tests.rs) start the lip late, pause, and swell again.
-- Repeat the [brass range checks](2026-12-29-moving-wind-harmonics.md#checks-on-the-brass) across 44.1, 48 and 96 kHz including both mutes. The 630 notes stayed within 3.31 cents, 50 ms from C4 up, 0.310 peak, 3.19 dB spread and 0.59 dB change in an octave. The continuous controls returned within 3.18 cents after a minute of cycling each one.
+- Run `cargo test -p kudelma-lab --lib sketch::tests::motion::trumpet`. The earlier voice failed all four tests. The first revision still failed the test around the main peak. The [lip tests](../../crates/kudelma-lab/src/sketch/lips/tests.rs) check the derivative on a ramp. The [player tests](../../crates/kudelma-lab/src/sketch/trumpet/tests.rs) start the lip late, pause, and swell again.
+- Repeat the [brass range checks](2026-12-29-moving-wind-harmonics.md#checks-on-the-brass) across 44.1, 48 and 96 kHz including both mutes. The 630 notes stayed within 3.31 cents, 50 ms from C4 up, 0.309 peak, 3.18 dB spread and 0.59 dB change in an octave. The continuous controls returned within 3.17 cents after a minute of cycling each one.
 - Repeat every soft key from C4 to D6 with 36 seeds and all three mute settings. Across 2,916 notes the latest onset was 50 ms. On the ten lab keys at three velocities, the same 36 seeds stayed within 4 cents through 5.5 seconds. Check 12 of these seeds for eight seconds. Leave out windows that cross an intake of breath. The largest deviation was 4.20 cents or less.
-- At 48 kHz vary pressure from 40% to 100% in steps of five points on the ten lab keys, at all three velocities and all three bell settings, with endless air. Separately vary velocity from 0.05 to 1 in steps of 0.05 on every semitone at normal pressure. Check both the level and the level of the first difference relative to it, a rough measure of brightness. Both rise through both sweeps. With 48 seeds on each key at full velocity and pressure, tongued and accented, the largest peak in the first 820 ms of 3,360 notes was 0.478.
-- The [lab report](../dev/commands.md#the-instrument-lab) at 48 kHz gave 4,808 bytes and 0.24% of real time for one open trumpet, 15.0% for 64. A separate stress test with 64 muted voices reached 16.24% on some runs. That leaves little room against the 16% target. Timing depends on the machine. The shared wave calculation left all 180 trombone probes identical sample for sample. The pressure, swell, trumpet, trombone, horn, tuba and two ensemble scenes differed by less than 0.000002 per sample between the native and WebAssembly players.
+- At 48 kHz vary pressure from 40% to 100% in steps of five points on the ten lab keys, at all three velocities and all three bell settings, with endless air. Separately vary velocity from 0.05 to 1 in steps of 0.05 on every semitone at normal pressure. Check both the level and the level of the first difference relative to it, a rough measure of brightness. Both rise through both sweeps. With 48 seeds on each key at full velocity and pressure, tongued and accented, the largest peak in the first 820 ms of 3,360 notes was 0.477.
+- The [lab report](../dev/commands.md#the-instrument-lab) at 48 kHz gave 4,808 bytes and 0.24% of real time for one open trumpet, 15.1% for 64. In a separate stress test with 64 muted trumpets, the straight mute took 15.91% to 16.01% and the cup mute 15.80% to 15.93%. The straight mute crossed the 16% target on one of the three runs. Timing depends on the machine. The shared wave calculation left all 180 trombone probes identical sample for sample. The pressure, swell, trumpet, trombone, horn, tuba and two ensemble scenes differed by less than 0.000002 per sample between the native and WebAssembly players.

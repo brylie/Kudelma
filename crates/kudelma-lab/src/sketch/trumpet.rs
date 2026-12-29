@@ -272,11 +272,20 @@ impl Trumpet {
 
             // The broad peak moves past the narrower throat. The
             // reflected wave has its own travel time and loss.
+            // A short puff moves the peak before the player can
+            // correct it. On a low, well supported note more of
+            // that movement reaches the outgoing wave. Less of it
+            // returns from the bell. A half valve obstructs both.
+            let free = (1.0 - height) * (1.0 - quiet) * (1.0 - covered);
+            let quick = body * free * (0.017 * opening + 0.010 * grain);
+            let back = (0.014 * opening + 0.029 * grain) * (1.0 - 0.55 * free);
+            let reflect = 0.092 + (back + 0.017 * focus - 0.030 * drift) * (travel + 0.44 * gentle);
             let projection = response.shift
                 + (0.0016 * tension + 0.010 * focus - 0.004 * drift) * travel
                 + 0.006 * (spent - 0.22)
                 + 0.057 * height * (1.0 - quiet)
                 + 0.010 * quiet
+                + 0.35 * quick
                 - (0.45 - 0.62 * quiet) * height * push
                 + gentle * (1.0 - height) * (0.033 + 1.1 * push + 0.009 * tension);
             let warp = prewarp((PEAK * (1.0 + projection)).min(0.44 * self.rate), self.rate);
@@ -284,7 +293,8 @@ impl Trumpet {
                 + 0.064 * loud * loud
                 + 0.008 * grain
                 + (0.010 - 0.007 * firm) * tension
-                + (2.1 - 0.7 * gentle) * push)
+                + (2.1 - 0.7 * gentle) * push
+                + 1.05 * medium * quick)
                 * (1.0 - 0.78 * response.start);
 
             // Only the pitch lock and the tongue's puff follow the key.
@@ -306,7 +316,7 @@ impl Trumpet {
                     * (1.0 + change * (1.0 - 0.95 * quiet * (1.0 - height)) - response.round)
                     * (1.0 - 0.48 * covered),
                 gain * response.level * flow * (1.0 - 0.141 * gentle),
-                0.092 + (0.014 * opening + 0.029 * grain + 0.017 * focus - 0.030 * drift) * (travel + 0.44 * gentle),
+                reflect,
                 (0.0095 + 0.010 * loud + 0.006 * quiet + 0.090 * covered + 0.036 * lock + puff + 0.092 * contact)
                     * pressure,
                 edge,

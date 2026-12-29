@@ -106,6 +106,8 @@ Try the [slow swell](../../crates/kudelma-lab/scenes/trumpet-swell.scene). Then 
 
 The lip takes a little time to build up a vibration. As the opening widens, the air can flow freely for more of each cycle. The short interruption as the lips meet becomes sharper. A sharper pulse can set higher harmonics ringing. The wave also changes as it travels towards the bell. The crest gains a little on the part ahead of it. Both changes can happen again in the middle of a note.
 
+On middle C, the fourth harmonic lies near 1,047 Hz and the sixth near 1,570 Hz. A strong resonance lies between them. When it moves up a little, the sixth comes closer to its peak and the fourth moves further away. That can change the colour of the note even as the pitch stays steady.
+
 Try a much smaller change in the [pressure scene](../../crates/kudelma-lab/scenes/trumpet-pressure.scene). On that strong note the sixteenth harmonic moves about four times as far in decibels as the second in step with the pressure. The [trumpet study](../research/2026-12-29-trumpet-pressure.md) shows how to measure it.
 
 ### Why put a slide on a trumpet?
