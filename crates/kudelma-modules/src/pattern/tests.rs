@@ -212,3 +212,40 @@ fn the_face_gets_the_point_and_its_orbit() {
         "the orbit is on its way"
     );
 }
+
+/// Huge values on both inputs hold the point at a corner of the view, where an
+/// orbit takes another number of steps. Once they go, the orbits are the clean
+/// ones: from the first that starts at the point again, every output is the
+/// clean render's from the start of one of its own.
+#[test]
+fn after_a_huge_input_the_orbits_are_the_same() {
+    // 1/16 of a step each frame, which is exact, so orbits line up to the bit.
+    for set in [1.0, 2.0] {
+        let params = [
+            (param!(ESCAPE_TIME, "set"), set),
+            (param!(ESCAPE_TIME, "rate"), 3_000.0),
+            (
+                param!(ESCAPE_TIME, "x"),
+                ESCAPE_TIME.params[EscapeTimeFractal::X].default,
+            ),
+            (
+                param!(ESCAPE_TIME, "y"),
+                ESCAPE_TIME.params[EscapeTimeFractal::Y].default,
+            ),
+        ];
+        let after = |huge: Option<f32>| {
+            let mut m = make(&params);
+            if let Some(huge) = huge {
+                let _ = render(m.as_mut(), huge, huge, 1_000);
+            }
+            let outs = render(m.as_mut(), 0.0, 0.0, 9_600);
+            // The second escape ends an orbit that began at the point.
+            let from = (0..9_600).filter(|&i| output_high(outs[1][i])).nth(1).unwrap();
+            outs.map(|out| out[from..from + 4_800].to_vec())
+        };
+        let clean = after(None);
+        for huge in [f32::MAX, f32::MIN] {
+            assert_eq!(after(Some(huge)), clean, "set {set}, {huge}");
+        }
+    }
+}

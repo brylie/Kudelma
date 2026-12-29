@@ -54,9 +54,17 @@ fn keys_add_connect_edit_and_save_with_the_pointer_outside() {
         node.params[param!(filter::SVF, "cutoff").index()]
     };
     let before = value(&ui);
-    // Enter lands on the face, whose handle Right moves as an arrow on the
-    // Cutoff knob does (module-faces.md, A face as a focus stop).
+    // Enter lands on the face, which has no handles, and Tab goes on to the
+    // Cutoff knob (module-faces.md, A face as a focus stop).
     ui.tap(Key::Enter, Modifiers::NONE);
+    let stops = filter::SVF.params.len() + 1;
+    for _ in 0..stops {
+        if ui.a11y_tree().focused().name() == Some("Cutoff") {
+            break;
+        }
+        ui.tap(Key::Tab, Modifiers::NONE);
+    }
+    assert_eq!(ui.a11y_tree().focused().name(), Some("Cutoff"));
     ui.tap(Key::Right, Modifiers::NONE);
     assert!(value(&ui) > before);
     let messages = ui.tap(Key::Space, Modifiers::NONE);

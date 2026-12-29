@@ -287,11 +287,10 @@ fn the_frequency_in_use_is_published() {
     assert!((values[0] - 880.0).abs() < 0.5, "{}", values[0]);
 }
 
-/// The one handle is Frequency, where the bank begins. Spacing is said and has
-/// none.
+/// The face shows Frequency, where the bank begins, and Spacing, and has no
+/// handles: the knobs under it set both.
 #[test]
-fn only_frequency_has_a_handle() {
-    let params: Vec<&str> = face::FACE.handle_params().collect();
-    assert_eq!(params, ["frequency"]);
-    assert_eq!(face::FACE.shows, ["spacing"]);
+fn the_face_shows_frequency_and_spacing() {
+    assert!(face::FACE.handles.is_empty());
+    assert_eq!(face::FACE.shows, ["frequency", "spacing"]);
 }
