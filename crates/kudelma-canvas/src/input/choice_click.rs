@@ -21,6 +21,9 @@ pub(super) enum ChoiceClick {
     /// A press on a button of a Letters widget, which acts on release
     /// (panel-widgets.md, Letters).
     Letter(u32, usize, crate::LetterPart),
+    /// A press on a tile's name in Pick mode, which picks on release, so a
+    /// drag still moves the tile (scene.md, Picking on the canvas).
+    PickTile(u32),
 }
 
 impl CanvasModel<'_> {
@@ -41,6 +44,7 @@ impl CanvasModel<'_> {
             }
             ChoiceClick::OpenLarger(module, widget) => self.emit(out, CanvasEvent::OpenLarger { module, widget }),
             ChoiceClick::AddStep(module, widget) => self.emit(out, CanvasEvent::AddStep { module, widget }),
+            ChoiceClick::PickTile(module) => self.emit(out, CanvasEvent::Pick { module, widget: None }),
             ChoiceClick::Letter(module, widget, part) => self.press_letter_part((module, widget), part, out),
         }
     }

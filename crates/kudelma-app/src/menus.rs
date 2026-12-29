@@ -358,6 +358,7 @@ impl App {
             if let Some(widget) = widget {
                 items.extend(self.scene_control_items(module, widget));
             }
+            items.extend(self.pick_all_item(module));
             // On a cell of a step grid or a crossing grid, the cell's own
             // items come first.
             if let Some((cell, widget)) = self.overlays.tile_menu_cell().zip(widget) {

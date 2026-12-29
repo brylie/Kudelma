@@ -1551,7 +1551,7 @@ impl CanvasModel<'_> {
             ));
         }
         if let HoverTarget::Control(module, index) = target
-            && self.learn.is_none()
+            && !self.touch_is_safe()
             && self
                 .scene
                 .module(module)

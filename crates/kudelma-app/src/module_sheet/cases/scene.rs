@@ -32,6 +32,8 @@ enum Done {
     Press(usize),
     /// A hand moved the bar to this place.
     Move(f32),
+    /// A press on Pick.
+    Pick,
     /// The case played on for so many seconds.
     Play(f32),
 }
@@ -47,7 +49,7 @@ const VERSE: Stored = Stored {
 
 /// The Scene's cases: the states that its tile was designed in.
 pub(super) const SCENE: &[Case] = &[
-    Case::of("No controls yet", &[]).zoomed(1.0),
+    Case::of("Empty", &[]).zoomed(1.0),
     Case::of("Two scenes, at rest", &[]).with_scenes(VERSE).zoomed(1.0),
     Case::of("B is pressed, and waits for the bar", &[])
         .with_scenes(Stored {
@@ -131,6 +133,12 @@ pub(super) const SCENE: &[Case] = &[
         .with_its_list(),
     Case::of("The cutoff is turned, so A has changed", &[])
         .with_scenes(Stored { turned: true, ..VERSE })
+        .zoomed(1.0),
+    Case::of("Pick is on", &[])
+        .with_scenes(Stored {
+            done: &[Done::Pick],
+            ..VERSE
+        })
         .zoomed(1.0),
     Case::of("Eight scenes, a long name", &[])
         .with_scenes(Stored {
@@ -256,6 +264,7 @@ impl Stored {
         for done in self.done {
             match *done {
                 Done::Press(scene) => app.press_scene(MODULE, scene),
+                Done::Pick => app.press_pick(MODULE),
                 Done::Move(place) => app.set_param(MODULE, param!(ui::SCENE, "position").index(), place),
                 Done::Play(seconds) => app.run_engine((seconds * crate::module_sheet::SAMPLE_RATE) as usize),
             }

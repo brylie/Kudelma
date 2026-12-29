@@ -3,12 +3,12 @@
 Stores the values of chosen controls, and goes from one set of values to another, at once or over some bars (MT-STATE-01).
 
 - **Kind:** living specification.
-- **Status:** Agreed, M3, for the version described here. Built, less [Picking on the canvas](#picking-on-the-canvas), and [On the front panel](#on-the-front-panel). What it leaves out is under [Out of scope](#out-of-scope).
+- **Status:** Agreed, M3, for the version described here. Built, less [On the front panel](#on-the-front-panel). What it leaves out is under [Out of scope](#out-of-scope).
 - **Decision behind it:** [ADR-0113](../adr/0113-a-module-may-set-the-controls-of-other-modules.md). Builds on [ADR-0014](../adr/0014-modulation-without-cables.md) and [ADR-0022](../adr/0022-copies-take-state-from-the-running-instance.md).
 - **Use case and requirements:** UC3 (perform live), FR-LIB-23 without patterns and active groups.
 - **Related specs:** [MIDI learn](midi-learn.md), [undo](undo.md), [clock](clock.md), [arrangement](arrangement.md), [Phrase Sequencer](phrase-sequencer.md).
 - **Issues:** [#1004](https://github.com/brylie/Kudelma/issues/1004).
-- **Code:** `scene.rs`, `engine/scenes.rs`, `compile/scenes.rs`, and `controller/scenes.rs` in `kudelma-core`, `scene.rs` in `kudelma-patch`, `ui/scene.rs` in `kudelma-modules`, and `scene_lists.rs` in `kudelma-app`. The bar is `scene/bar.rs` in `kudelma-core` and `scene_lists/bar.rs` in `kudelma-app`.
+- **Code:** `scene.rs`, `engine/scenes.rs`, `compile/scenes.rs`, and `controller/scenes.rs` in `kudelma-core`, `scene.rs` in `kudelma-patch`, `ui/scene.rs` in `kudelma-modules`, and `scene_lists.rs` in `kudelma-app`. Picking is `picking.rs` in `kudelma-app` and `input/pick_input.rs` in `kudelma-canvas`. The bar is `scene/bar.rs` in `kudelma-core` and `scene_lists/bar.rs` in `kudelma-app`.
 
 ## Goal
 
@@ -42,13 +42,13 @@ A Scene sets the same values that a hand on the knobs sets. So the knobs move, t
 - **The marks are those of From and To,** the two ends of [the bar](#the-bar-on-the-tile). With one scene, only its own mark shows. An end that is "Now" has a mark with no letter.
 - **The lines have no handles.** *Why:* the control itself is on its own tile. A press on a line shows and selects that tile.
 - **Five lines show.** More scroll. A list with no controls says how to add the first.
-- **Under the lines:** the letters, "+", the name of the scene, and Store. A filled letter is the scene that is there. A dashed ring is the one that comes. The words say when: "Loud chorus in 2 bars".
+- **Under the lines:** the letters, "+", Pick, and Store, and then the name of the scene. *Why this order:* it is the order of the work. The player [picks the controls](#picking-on-the-canvas), sets the sound, and stores it. A filled letter is the scene that is there. A dashed ring is the one that comes. The words say when: "Loud chorus in 2 bars".
 - **An orange dot on the letter, and the word "changed",** say that a control differs from what is stored.
 - **The bottom row:** Start at, Morph as a number box, its unit, and [Curve](#curves-on-the-tile). *Why this order:* it is the order in time, first when the morph begins, then how long it takes, and then how it goes. *Why a number:* the player must see how long the change will take before the press, and "4" beside "Bars" reads as "4 Bars". A whole number has no decimals, and any other has one ([control ranges](control-ranges.md#showing-the-value)). The arrow keys go by 1, and with Shift by 0.1.
 - **Names.** A scene is called "Scene A", by its letter, until the player names it, from the letter's menu. The menu also has Copy scene, Paste scene, and Remove scene.
 - **Spoken:** "Scene. Quiet verse, A of 2, 5 controls." A change that is asked for is spoken once: "Loud chorus in 4 bars, from the next bar". A cut is "Loud chorus: starts at the next bar". The arrival is silent, so speech does not cover the music.
 - **Keys:** Left and Right move between the letters and start nothing. Enter or Space starts the scene. *Why:* moving through the letters must not change the sound.
-- **In MIDI learn mode a press on a letter does nothing.** *Why:* in that mode nothing on screen changes a value ([MIDI learn](midi-learn.md)).
+- **In MIDI learn mode and in Pick mode a press on a letter does nothing.** *Why:* in those modes nothing on screen changes a value ([MIDI learn](midi-learn.md), [Picking on the canvas](#picking-on-the-canvas)).
 
 ### The bar on the tile
 
@@ -88,12 +88,15 @@ A Scene sets the same values that a hand on the knobs sets. So the knobs move, t
 
 ### Picking on the canvas
 
-Not built yet.
-
-6. **Pick starts a mode,** and the status line says so: "Picking for Scene: 5 controls. Escape ends." The button stands in the tile's bottom row.
-7. **In the mode, a press on a control picks it, or lets it go.** No press changes a value.
-8. **A press on a tile's name picks all the controls that it shows.** If all are picked, it lets them go.
-9. **With the keyboard:** Tab to a control, then Enter or Space. Escape, or Pick again, ends the mode. MIDI learn ends it too, and it ends MIDI learn.
+6. **Pick starts a mode.** The button stands beside Store, and it is lit in orange while the mode is on, as MIDI learn is. The status line says "Picking for Scene: 5 controls. Escape ends." for as long as the mode is on, with the name of this Scene when the level has several. A warning shows over it until the next pick. With no controls yet, the line gives no count. *Why:* a count of none is not worth a word.
+7. **In the mode, a press on a control picks it, or lets it go.** No press and no key changes a value. An XY pad or a range takes or lets go both of its values with one press.
+   - **A control that is picked** has a whole green ring, with a tick at its corner. *Why a tick:* the difference does not rest on colour. One that can be picked has the dashed blue ring of MIDI learn.
+   - **A control that cannot be picked** has no ring. A press on it changes nothing and says why ([Scene list](panel-widgets.md#scene-list), Pick mode).
+   - **The controls in the Panel pane** can be picked as those on the canvas. The inspector stays as it is, because it has a list of its own.
+8. **A press on a tile's name picks all the controls that it shows,** as one step. If all are picked, it lets them go. A drag from the name still moves the tile, and a double click does not open a sub-patch.
+9. **With the keyboard:** Tab to a control, then Enter or Space. For all the controls of a tile, its menu has "Pick all controls", or "Let go of all controls". Escape, or Pick again, ends the mode, from wherever the keys are. MIDI learn ends it too, and it ends MIDI learn, so the two are never on at once.
+10. **The mode also ends** when the player goes to another level, when the Scene is gone, and with New and Open. Pick on a second Scene moves the mode to that one. A module that goes with its picked controls does not end it: the count goes down.
+11. **Spoken:** the button is "Pick controls", and is pressed while the mode is on. Each control that can be picked says "In the Scene" or "Not in the Scene" after its value, and a click picks it. Each pick is spoken with the count, which the status line shows: "Added Filter Cutoff to Scene. 6 controls". So are the start of the mode, with the words of the status line, and its end, "Picking ended."
 
 ## Storing
 
@@ -253,6 +256,12 @@ Not built yet.
 - [x] A patch saved with the bar between two scenes, with an end at "Now", opens with the same values and the same way back (test).
 - [x] A drag of the bar is one step, and undo puts back the place and the values (test).
 - [x] The bar, From, and To work with the keyboard alone, and a screen reader hears the place and both names (test).
+- [x] In Pick mode a press on a control picks it and changes no value, and a second press lets it go. Each is one undo step (test).
+- [x] In Pick mode one press on an XY pad or a range takes both of its values, and one on a tile's name takes all the controls that the tile shows (test).
+- [x] Pick mode works with the keyboard alone and with a screen reader, and one Escape ends it from every place on the canvas (test).
+- [x] In Pick mode a press on a part that cannot be picked is never silent, for the eye and for a screen reader (test).
+- [x] In Pick mode the player can stop the song, and Store stores (test).
+- [x] Eight letters, Pick, and Store fit in the tile's row, and the tile keeps its size (test).
 
 ## Out of scope
 

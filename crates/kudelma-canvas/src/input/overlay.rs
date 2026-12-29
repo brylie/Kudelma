@@ -584,7 +584,6 @@ impl CanvasModel<'_> {
     pub(crate) fn overlay_in(&self, state: &CanvasInput, lines: &LinesCache, visible: Rect) -> Overlay {
         let mut overlay = self.overlay(state, lines);
         let p = &self.style;
-        let px = 1.0 / state.camera.zoom;
         // MIDI learn mode outlines every control on screen, and the armed
         // one more strongly, so the user sees what a click will do.
         if let Some(learn) = self.learn {
@@ -607,43 +606,55 @@ impl CanvasModel<'_> {
                     let Some(rect) = module.widget_bounds(index) else {
                         continue;
                     };
-                    // The armed control has a whole ring in the value
-                    // orange, and the others a dashed one, so the one solid
-                    // blue ring is the focus (visual-system.md, Marks on
-                    // controls). Every width is its token's on screen.
-                    let (ring, radius) = focus_ring(&view.kind, rect, self.style);
+                    let armed = learn.armed.contains(&(module.id, index));
+                    let on = armed.then_some(p.canvas.learn_armed);
                     let focused = focus == Some((module.id, index));
-                    if learn.armed.contains(&(module.id, index)) {
-                        let (width, colour) = (p.canvas.learn_armed_width * px, p.canvas.learn_armed);
-                        let mark = if focused {
-                            armed_in_focus(&view.kind, rect, self.style, px)
-                        } else {
-                            ArmedInFocus::Ring(ring, radius)
-                        };
-                        match mark {
-                            ArmedInFocus::Ring(ring, radius) => {
-                                overlay.shapes.push(marks::ring(ring, radius, width, colour));
-                            }
-                            ArmedInFocus::Ends(bars) => overlay
-                                .shapes
-                                .extend(bars.map(|bar| Shape::new(bar, 0.0, colour, Color::TRANSPARENT, 0.0))),
-                        }
-                    } else if !focused {
-                        let [on, off] = p.canvas.learn_ready_dash;
-                        overlay.shapes.extend(marks::dashed(
-                            ring,
-                            p.canvas.learn_ready_width * px,
-                            on * px,
-                            off * px,
-                            p.roles.focus,
-                        ));
-                    }
+                    self.mode_mark((&view.kind, rect), focused, on, state.camera.zoom, &mut overlay);
                 }
             }
         }
+        self.pick_marks(state, visible, &mut overlay);
         self.panel_edit_marks(state, visible, &mut overlay);
         self.landing_outline(state, visible, &mut overlay);
         overlay
+    }
+
+    /// The mark of MIDI learn or Pick mode on a control of this kind in `rect`:
+    /// a whole ring in the colour `on` for one that is armed or picked, and a
+    /// dashed one for one that can be, so the one solid blue ring is the focus
+    /// (visual-system.md, Marks on controls). Every width is its token's on
+    /// screen.
+    pub(super) fn mode_mark(
+        &self,
+        (kind, rect): (&WidgetViewKind, Rect),
+        focused: bool,
+        on: Option<Color>,
+        zoom: f32,
+        overlay: &mut Overlay,
+    ) {
+        let (canvas, px) = (&self.style.canvas, 1.0 / zoom);
+        let (ring, radius) = focus_ring(kind, rect, self.style);
+        if let Some(colour) = on {
+            let mark = if focused {
+                armed_in_focus(kind, rect, self.style, px)
+            } else {
+                ArmedInFocus::Ring(ring, radius)
+            };
+            match mark {
+                ArmedInFocus::Ring(ring, radius) => {
+                    let width = canvas.learn_armed_width * px;
+                    overlay.shapes.push(marks::ring(ring, radius, width, colour));
+                }
+                ArmedInFocus::Ends(bars) => overlay
+                    .shapes
+                    .extend(bars.map(|bar| Shape::new(bar, 0.0, colour, Color::TRANSPARENT, 0.0))),
+            }
+        } else if !focused {
+            let [dash, gap] = canvas.learn_ready_dash;
+            let width = canvas.learn_ready_width * px;
+            let dashes = marks::dashed(ring, width, dash * px, gap * px, self.style.roles.focus);
+            overlay.shapes.extend(dashes);
+        }
     }
 
     /// The widget that draws the focus ring, by its module and its place in
@@ -658,7 +669,7 @@ impl CanvasModel<'_> {
     /// bound to a slot whose part was just removed, gets no ring. A face draws
     /// its own (`face_marks`). A step grid is no control but takes the ring
     /// round it, as a control does.
-    fn ringed_control(&self, state: &CanvasInput) -> Option<(u32, usize)> {
+    pub(super) fn ringed_control(&self, state: &CanvasInput) -> Option<(u32, usize)> {
         let keys_beside = self.larger && self.focus_policy.text_field_keys;
         let (module, widget) = state.focus.tab_control().filter(|_| !keys_beside)?;
         let view = self.scene.module(module)?.panel.widgets.get(widget)?;

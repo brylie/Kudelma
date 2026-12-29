@@ -35,6 +35,7 @@ fn list(scenes: usize, lines: usize) -> SceneListValue {
             there: 0,
             coming: None,
             adds: true,
+            picking: false,
         }),
         live: vec![SceneLive::default(); lines],
         ..SceneListValue::default()

@@ -264,7 +264,7 @@ impl App {
                 let said = self.session.pane.said_with_focus.take();
                 let keeps = said.is_some_and(|(asked, line)| control == Some(asked) && self.alerts.status() == line);
                 if let Some((id, index)) = control.filter(|_| !keeps) {
-                    let editable = !self.session.learn.is_on()
+                    let editable = !self.touch_is_safe()
                         && self
                             .shown_tile(id)
                             .and_then(|m| m.panel.widgets.get(index))
@@ -563,6 +563,7 @@ impl App {
             }
             CanvasEvent::ResetControl { module, widget, part } => self.reset_control(module, widget, part),
             CanvasEvent::Learn { module, widget } => self.learn_press(module, widget),
+            CanvasEvent::Pick { module, widget } => self.pick_press(module, widget),
             CanvasEvent::ProbeMenu {
                 output,
                 world,

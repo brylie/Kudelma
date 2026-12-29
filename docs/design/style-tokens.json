@@ -3904,6 +3904,16 @@
           }
         }
       },
+      "pick_width": {
+        "$type": "dimension",
+        "$value": { "value": 52, "unit": "px" },
+        "$description": "The width of Pick.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
       "store_width": {
         "$type": "dimension",
         "$value": { "value": 60, "unit": "px" },
@@ -4026,6 +4036,87 @@
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
+          }
+        }
+      }
+    },
+    "pick": {
+      "$description": "The tick on a control that a Scene holds, in Pick mode.",
+      "disc": {
+        "$type": "dimension",
+        "$value": { "value": 16, "unit": "px" },
+        "$description": "How wide the disc behind the tick is.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "disc_edge": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The edge round the disc, in the tile's colour, so it parts from the ring.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "overlap": {
+        "$description": "How far the disc's middle stands in from the corner of the ring: left, and down.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 2, "unit": "px" },
+          "$description": "How far the disc's middle stands in from the corner of the ring: left, and down.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "spacing"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 2, "unit": "px" },
+          "$description": "How far the disc's middle stands in from the corner of the ring: left, and down.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "spacing"
+            }
+          }
+        }
+      },
+      "tick": {
+        "$description": "How far the short and the long arm of the tick go, each as far across as up.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 2.5, "unit": "px" },
+          "$description": "How far the short and the long arm of the tick go, each as far across as up.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 5, "unit": "px" },
+          "$description": "How far the short and the long arm of the tick go, each as far across as up.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "tick_width": {
+        "$type": "dimension",
+        "$value": { "value": 1.8, "unit": "px" },
+        "$description": "How thick the tick is.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
           }
         }
       }

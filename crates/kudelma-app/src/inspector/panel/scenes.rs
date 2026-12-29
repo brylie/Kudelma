@@ -9,7 +9,8 @@ use kudelma_ui::{Align, Element, Length, Select};
 use kudelma_ui_core::Key;
 
 /// What the list of a Scene with no controls says.
-const EMPTY: &str = "No controls yet. Select another module, and add one of its controls here, or from the menu of a control on the canvas.";
+const EMPTY: &str =
+    "Press Pick on the tile, then the controls that change. Or select another module, and add its controls here.";
 
 /// The parts for all the Scenes, under one heading. `None` with none.
 pub(super) fn view(rows: &[SceneRows], looks: Looks) -> Option<Element> {

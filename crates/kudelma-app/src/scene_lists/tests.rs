@@ -292,7 +292,7 @@ fn a_screen_reader_hears_the_scene() {
     let pieces = super::pieces(&shown(&ui, scene));
     let line = [Piece::Cell { lane: 1, step: 0 }, Piece::Cell { lane: 2, step: 0 }];
     assert_eq!(pieces[..2], line, "the line and then its curve");
-    assert_eq!(pieces.len(), 2 + 2 + 2);
+    assert_eq!(pieces.len(), 2 + 2 + 3);
 }
 
 /// A choice shows its value once at rest, and its two names while another scene
@@ -350,7 +350,7 @@ fn a_scene_swaps_the_icon_of_a_choice() {
 
 /// Goes to the control `widget` of `module` with the keys: Escape out of the
 /// tile that has them, Tab to the other tile, Enter into it, and Tab along it.
-pub(super) fn keys_to(ui: &mut Ui, module: u32, widget: usize) {
+pub(crate) fn keys_to(ui: &mut Ui, module: u32, widget: usize) {
     let none = Modifiers::NONE;
     while ui.canvas_focused_control().is_some() {
         ui.tap(Key::Escape, none);
