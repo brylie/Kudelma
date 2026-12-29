@@ -191,7 +191,7 @@ The sound passes through the lower resonance of the bore. Part of the reed sound
 
 - On the soprano the lowest notes have a dip around the third harmonic. A pulse nearly a third of a cycle wide puts it there. The note eases down over a breath.
 - On the upper alto the pulse narrows. The second harmonic can recede while the higher ones brighten. Raising the whole top end at once made these notes too bright.
-- In the tenor takes the pitch moves much less. Pressure changes which harmonics come forward through the break and brings the edge back up high. Leave a quiet high key rounder.
+- In the tenor takes the pitch moves much less. As the bore shortens the octave takes over from the third harmonic. Around the break pressure can reverse the way the brightness changes on a swell. On the shortest tube the first broad peak catches the fundamental. A light breath holds it there. With more pressure the lip can pull it away.
 - On the baritone the existing slow lip response still brings out the bell near 700 Hz. Varying the closing edge as well lets some harmonics fall while others rise. The low C and D have a strong octave. It was down 16 and 15 dB. It is now down 9 and 9 dB, against 6 and 8 dB in the recordings.
 
 ### Compare the hold on the four sizes
@@ -202,10 +202,10 @@ Each cell gives **recording / merged / revision**. The last column uses the shar
 |---|---:|---:|---:|---:|
 | Soprano | 762 / 730 / 785 | 4.39 / 0.72 / 4.34 | 0.38 / 0.05 / 0.26 | −31 / −40 / −32 |
 | Alto | 505 / 482 / 469 | 10.42 / 0.90 / 6.96 | 0.55 / 0.08 / 0.40 | −34 / −37 / −34 |
-| Tenor | 472 / 452 / 504 | 2.72 / 0.35 / 1.71 | 0.23 / 0.06 / 0.20 | −35 / −51 / −36 |
+| Tenor | 472 / 452 / 485 | 2.72 / 0.35 / 1.61 | 0.23 / 0.06 / 0.22 | −35 / −51 / −36 |
 | Baritone | 585 / 616 / 594 | 11.44 / 3.60 / 11.01 | 0.50 / 0.13 / 0.39 | −32 / −32 / −32 |
 
-Check 24 more notes on the soprano and 23 on the alto from the same Iowa scales. On the tenor use 26 more notes from the same two layers. These notes also informed the fits. The quick movement of a harmonic is 0.27 / 0.06 / 0.35 dB on soprano, 0.38 / 0.07 / 0.38 on alto and 0.29 / 0.06 / 0.26 on tenor. Some notes still have too little movement. On the original eight tenor notes, harmonics change by 1.53 / 0.07 / 0.49 dB across 1.2 s. On the extra 26 the same reading gives 0.77 / 0.07 / 0.80 dB. Here use harmonics within 30 dB of the whole in the recording and 36 dB in the model.
+Check 24 more notes on the soprano and 23 on the alto from the same Iowa scales. On the tenor use 26 more notes from the same two layers. These notes also informed the fits. The quick movement of a harmonic is 0.27 / 0.06 / 0.35 dB on soprano, 0.38 / 0.07 / 0.38 on alto and 0.29 / 0.06 / 0.31 on tenor. Some notes still have too little movement. On the original eight tenor notes, harmonics change by 1.53 / 0.07 / 0.62 dB across 1.2 s. On the extra 26 the same reading gives 0.77 / 0.07 / 0.87 dB. Here use harmonics within 30 dB of the whole in the recording and 36 dB in the model.
 
 The time between readings matters. On the extra soprano notes pitch movement over 30 ms is 0.27 / 0.76 / 0.29 cents. Across 1.2 s it is 3.46 / 1.48 / 2.30 cents. Turning up jaw vibrato would move the short reading further from the recording.
 
@@ -219,14 +219,16 @@ Measure the direction as well as the amount. Use the same holds. Exclude another
 |---|---:|---:|---:|---:|
 | Soprano | 8 | +0.68 | +0.17 | +0.38 |
 | Alto | 9 | +0.76 | +0.23 | +0.85 |
-| Tenor | 8 | +0.38 | +0.01 | +0.47 |
+| Tenor | 8 | +0.38 | +0.01 | +0.25 |
 | Baritone | 5 | +0.67 | −0.02 | +0.62 |
 
-On the extra notes the same readings are +0.60 / +0.17 / +0.53 on soprano, +0.77 / +0.23 / +0.85 on alto and +0.63 / −0.09 / +0.70 on tenor. Some individual notes go the other way. At the top of the tenor a strong E5 still changes more abruptly in the recording. Keep the two strengths of that note apart.
+On the extra notes the same readings are +0.60 / +0.17 / +0.53 on soprano, +0.77 / +0.23 / +0.85 on alto and +0.63 / −0.09 / +0.70 on tenor. Some individual notes go the other way.
+
+Compare two Es on the tenor. On E3 at medium strength the second harmonic leads. The correlation is +0.75 / +0.16 / +0.56. On a strong E5 the fundamental comes forward as the player swells. The correlation reverses to −0.84 / +0.19 / −0.83. Quick changes of the corrected centre measure 109.67 / 0.97 / 88.92 Hz. In the first revision the bell carried much of the first three harmonics together. Let the moving body peak reach the first harmonic so it can swell against the others. Keep the quiet E5 rounder. Repeat the loud E5 with 16 players, starting at seed 1 with a step of 1,579. The median correlation is −0.79. The middle 80% runs from −0.87 to −0.60.
 
 ### Checks on the saxophones
 
-The three-rate check covered 198 notes per size and 204 on baritone. The largest errors were 3.81 cents and 0.77 dB between rates. Each instrument stayed within 4.16 dB over the loud notes. At 48 kHz, try all 133 fingerings at 13 strengths from 0.25 to 1. The level rose with every increase in strength. The largest step between neighbouring keys at any one strength was under 1.87 dB. The 36 seeds gave 3,888 more notes. The largest readings were 3.81 cents, 0.422 peak and 75 ms from middle C up. The eight continuous controls on each size returned within 2.77 cents after the long sweeps.
+The three-rate check covered 198 notes per size and 204 on baritone. The largest errors were 3.81 cents and 0.77 dB between rates. Each instrument stayed within 4.16 dB over the loud notes. At 48 kHz, try all 133 fingerings at 13 strengths from 0.25 to 1. The level rose with every increase in strength. The largest step between neighbouring keys at any one strength was under 1.87 dB. The 36 seeds gave 3,888 more notes. The largest readings were 3.81 cents, 0.422 peak and 90 ms from middle C up. The eight continuous controls on each size returned within 2.77 cents after the long sweeps. On tenor try 52 more seeds at full pressure on each of the 33 keys. All 1,716 peaks stayed below 0.377.
 
 Extend the hold to 5.5 seconds with the first eight seeds. Check at 1.6, 2.1, 2.6, 3.1, 3.7, 4.2, 4.7 and 5.2 seconds where the peak over 200 ms reaches 42% of the peak of the note. On middle C a soprano player went just over five cents flat. Apply the same pull towards the centre of the note as on brass with a little less room at the edge. Leave the player's bends and vibrato outside this pull. All 864 notes then stayed within 4.63 cents on these readings.
 
@@ -273,12 +275,12 @@ A particular player might happen to hold one note very still. Repeat the 106 not
 
 | What moves | Brass, merged | Brass, revision | All fourteen, merged | All fourteen, revision |
 |---|---:|---:|---:|---:|
-| Level | 46 of 176 | 146 of 176 | 161 of 424 | 343 of 424 |
-| Centre of energy | 17 of 176 | 161 of 176 | 46 of 424 | 343 of 424 |
-| Harmonics relative to the whole | 37 of 176 | 144 of 176 | 102 of 424 | 360 of 424 |
-| Harmonics after removing slope | 116 of 176 | 153 of 176 | 194 of 388 | 329 of 388 |
+| Level | 46 of 176 | 146 of 176 | 161 of 424 | 352 of 424 |
+| Centre of energy | 17 of 176 | 161 of 176 | 46 of 424 | 342 of 424 |
+| Harmonics relative to the whole | 37 of 176 | 144 of 176 | 102 of 424 | 366 of 424 |
+| Harmonics after removing slope | 116 of 176 | 153 of 176 | 194 of 388 | 333 of 388 |
 
-These are repeated players on notes used during tuning. The counts tell us how well the revisions carry across seeds. Other notes and players may behave differently. Nine of the notes have too few strong harmonics to measure slope. The last row leaves them out. Among the brass, the median ratio of model to recording for movement of the centre went from 0.20 to 0.91. For the trumpet alone it went from 0.20 to 1.10. On the tuba, movement of the individual harmonics is still small beside the recording. The same is true of the tenor saxophone. Listen for both too much and too little change.
+These are repeated players on notes used during tuning. The counts tell us how well the revisions carry across seeds. Other notes and players may behave differently. Nine of the notes have too few strong harmonics to measure slope. The last row leaves them out. Among the brass, the median ratio of model to recording for movement of the centre went from 0.20 to 0.91. For the trumpet alone it went from 0.20 to 1.10. On the tuba, movement of the individual harmonics is still small beside the recording. On tenor saxophone this ratio for the movement of individual harmonics went from 0.16 to 0.86. Listen for both too much and too little change.
 
 ## Sources
 

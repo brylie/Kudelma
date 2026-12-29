@@ -363,24 +363,41 @@ fn the_brass_do_not_start_with_the_whole_spectrum_at_once() {
     }
 }
 
-/// Check the partials that changed most in the alto and baritone
-/// comparisons. Average power over the hold so a single flutter
-/// cannot stand in for the persistent register change.
+/// Average the power share in dB over the hold. A single
+/// flutter cannot stand in for a change of register.
+fn harmonic_share(id: &str, hz: f32, velocity: f32, harmonic: u32) -> f64 {
+    let mut scene = Scene::of_one_note(find(id).unwrap(), hz, 1.6, 1.6);
+    scene.notes[0].velocity = velocity;
+    let sound = Player::of_scene(scene, RATE).play(1.6);
+    let mut count = 0;
+    let mut sum = 0.0;
+    for frame in frames(&sound[19_200..], f64::from(hz), [harmonic]) {
+        sum += frame.bands[0];
+        count += 1;
+    }
+    10.0 * (sum / f64::from(count)).log10()
+}
+
+/// At low E the octave leads. Two octaves up, on a strong
+/// attack, the fundamental comes forward as the player swells.
+#[test]
+fn the_tenor_changes_which_harmonic_leads() {
+    let second = harmonic_share("tenor-sax", 164.81, 0.68, 2);
+    let third = harmonic_share("tenor-sax", 164.81, 0.68, 3);
+    assert!(
+        second > third + 3.0,
+        "tenor E3, second {second:.2} dB, third {third:.2} dB"
+    );
+    assert!(
+        check_player("tenor-sax", 659.26, 1.0, [1, 2, 4], 4.5, 0.50) < -0.3,
+        "tenor E5 lost the swell of the fundamental"
+    );
+}
+
+/// Check the partials that changed most in the alto and baritone comparisons.
 #[test]
 fn the_alto_leaves_a_hollow_and_the_low_baritone_carries_the_octave() {
-    let share = |id: &str, hz: f32, velocity, harmonic| {
-        let mut scene = Scene::of_one_note(find(id).unwrap(), hz, 1.6, 1.6);
-        scene.notes[0].velocity = velocity;
-        let sound = Player::of_scene(scene, RATE).play(1.6);
-        let mut count = 0;
-        let mut sum = 0.0;
-        for frame in frames(&sound[19_200..], f64::from(hz), [harmonic]) {
-            sum += frame.bands[0];
-            count += 1;
-        }
-        10.0 * (sum / f64::from(count)).log10()
-    };
-    let third = |hz| share("alto-sax", hz, 0.68, 3);
+    let third = |hz| harmonic_share("alto-sax", hz, 0.68, 3);
     let above = third(349.23);
     for hz in [220.0, 261.63, 293.66] {
         let dip = third(hz);
@@ -390,7 +407,7 @@ fn the_alto_leaves_a_hollow_and_the_low_baritone_carries_the_octave() {
         );
     }
     for hz in [65.41, 73.42] {
-        let octave = share("baritone-sax", hz, 0.85, 2);
+        let octave = harmonic_share("baritone-sax", hz, 0.85, 2);
         assert!(octave > -12.0, "baritone octave at {hz} Hz {octave:.2} dB");
     }
 }

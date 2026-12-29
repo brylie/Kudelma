@@ -34,6 +34,7 @@ struct Voicing {
     wander: f32,
     ease: f32,
     angle: f32,
+    swing: f32,
     second: f32,
     shade: f32,
     weight: f32,
@@ -72,7 +73,7 @@ impl Note<'_> {
     /// Transfer weight between the pulse, the first two modes and
     /// the radiating paths. The pitch ratio starts at one on the
     /// longest tube. All the changes overlap across adjacent keys.
-    fn voicing(&self, c: &mut Colour, fresh: f32, push: f32) -> Voicing {
+    fn voicing(&self, c: &mut Colour, fresh: f32, push: f32, g: Gesture) -> Voicing {
         let spent = 1.0 - self.breath.support(1.0);
         let key = self.size.ratio(c.hz);
         let low = (1.0 - (key - 1.0) * 0.43).clamp(0.0, 1.0);
@@ -95,7 +96,7 @@ impl Note<'_> {
         match self.size {
             Size::Soprano => self.soprano(c, r),
             Size::Alto => self.alto(c, r),
-            Size::Tenor => self.tenor(c, r, push),
+            Size::Tenor => self.tenor(c, r, push, g),
             Size::Baritone => self.baritone(c, r),
         }
     }
@@ -133,6 +134,7 @@ impl Note<'_> {
             wander: 0.32 + 0.80 * short,
             ease: spent - 0.41 - 1.15 * drift + (0.41 - spent) * ((key - 1.39) * 2.0).clamp(0.0, 1.55),
             angle: 0.40 - 0.12 * middle + 0.15 * short - 0.34 * foot,
+            swing: 1.0,
             second: 0.80 * ((key - 2.32) * 1.95).clamp(0.0, 1.0) * (1.0 - short) + 0.20 * short
                 - 0.41 * low
                 - 0.12 * foot,
@@ -182,6 +184,7 @@ impl Note<'_> {
             wander: 0.40 + 0.76 * short,
             ease: (spent - 0.41) * (1.0 + 1.24 * short) - 0.55 * drift,
             angle: 0.52 - 0.202 * wide - 0.443 * hollow,
+            swing: 1.0,
             second: 0.24 * middle + short * 0.985 + 0.27 * upper - 0.23 * hollow * low,
             shade: 1.21 - 0.48 * upper - 0.22 * hollow,
             weight: 0.038 * low + 0.084 * bridge + 0.022 * hollow,
@@ -195,7 +198,7 @@ impl Note<'_> {
 
     /// Extra pressure brings out the edge at the break
     /// and again up high. A quiet high note stays round.
-    fn tenor(&self, c: &mut Colour, r: Register, push: f32) -> Voicing {
+    fn tenor(&self, c: &mut Colour, r: Register, push: f32, g: Gesture) -> Voicing {
         let Register {
             key,
             low,
@@ -208,36 +211,70 @@ impl Note<'_> {
             ..
         } = r;
         let drift = self.drift;
+        // As the bore shortens, the strongest mode changes
+        // from the third to the second. Near the break the
+        // different fingerings change this balance again.
+        let long = ((1.73 - key) * 3.32).clamp(0.0, 1.0);
+        let octave = ((0.29 - (key - 1.68).abs()) * 4.9).clamp(0.0, 1.0);
         let crossing = ((0.79 - (key - 2.36).abs()) * 2.5).clamp(0.0, 1.0);
         let top = ((key - 3.8) * 1.4).clamp(0.0, 1.0);
         let throat = push * (crossing + top);
+        let held = push * (1.0 - short);
         let bridge = ((0.51 - (key - 2.03).abs()) * 3.1).clamp(0.0, 1.0);
-        let cushion = ((key - 5.71) * 1.85).clamp(0.0, 1.0) * (1.0 - push);
+
+        // On a short bore the first resonance can reach the
+        // played note again. A light breath holds it there.
+        // On a strong breath the lip can pull it away.
+        let high = ((key - 5.52) * 1.24).clamp(0.0, 1.0).powi(2);
+        let firm = high * push;
+        let easy = short * (1.0 - push);
+        let cushion = high * (1.0 - push);
+
         c.tip *= 0.98 - 0.057 * bridge - 0.11 * short * (1.0 - cushion);
         c.edge *= 0.40 - 0.078 * throat + 0.17 * short + 0.12 * middle * (1.0 - push) + 0.22 * cushion;
-        c.round += short * (1.50 - 0.40 * throat) + 0.72 * c.dip * push - 1.03 * throat * (1.0 - wide) + 1.85 * cushion
+        c.round += short * (1.50 - 0.40 * throat) + 0.72 * c.dip * push - 1.03 * throat * (1.0 - wide)
+            + 1.44 * cushion
+            + 0.47 * easy
             - 0.28 * bridge;
-        c.body *= 1.0 - 0.235 * throat;
+
+        let lip = 0.255 * g.tension + 0.34 * g.jaw + 0.23 * g.grain;
+        c.body *= (1.0 - 0.235 * throat + 0.46 * cushion + 0.09 * firm) * (1.0 + firm * lip.clamp(-0.74, 0.82));
         c.bell = (c.bell + c.dip * 0.16 * self.loud) * (1.0 + 0.53 * throat + 0.68 * bridge - 0.38 * cushion);
+        c.bell *= 1.0 + long * (1.63 * push + 0.30 * g.jaw - 0.10 * g.focus);
         c.direct *= 1.11 + 0.41 * push + 1.18 * throat + 0.59 * bridge - 0.23 * cushion;
+        c.direct *= 1.0 - 0.22 * firm + low * (0.070 * g.jaw - 0.068 * g.focus - 0.026 * g.tension);
+        c.leak *= 1.64;
+
+        // A firm reed settles on the longest notes. Around
+        // the break the louder player can give up some level
+        // as the bright harmonics come forward.
+        let support = 0.018 * g.tension + 0.032 * g.focus + 0.007 * g.grain;
+        let steady =
+            0.018 * g.focus - 0.016 * (1.0 - middle) * g.jaw - (0.012 - 0.009 * low) * g.tension - 0.005 * g.grain;
+        let trade = (0.011 - 0.038 * push) * g.jaw + (0.020 - 0.036 * push) * g.tension - 0.016 * push * g.grain;
+        c.gain *= 1.0 + octave * (1.0 - 0.64 * push) * support + held * steady + crossing * (1.0 - low) * trade;
         c.gain *= (1.0 + 0.21 * crossing
             - 0.080 * bridge
             - 0.22 * c.dip * (1.0 - push * 0.35)
             - 0.45 * short * (0.53 + 0.47 * push))
             / (1.0 + 0.105 * throat);
-        c.leak *= 1.64;
+        c.gain *= 1.0 - 0.20 * firm - 0.307 * cushion - 0.105 * easy;
+
+        let centre = 1.0 + (0.189 + 0.185 * push) * bridge - 0.235 * octave;
+        let motion = 0.54 + 0.35 * octave - 0.033 * low - 0.24 * held - 0.09 * short;
         Voicing {
-            lean: -0.0008 * fresh + 0.0002 * drift,
+            lean: -0.0008 * fresh + 0.0002 * drift + 0.00068 * firm * g.tension,
             wander: 0.08,
             ease: spent - 0.41 - 0.57 * drift,
             angle: 0.26 + 0.27 * throat - 0.17 * cushion,
+            swing: 0.64 - 0.39 * ((2.65 - key) * 0.62).clamp(0.0, 1.0),
             second: short * (0.76 - 0.16 * push) + 0.05 * throat + 0.28 * cushion,
-            shade: 0.78 + 0.30 * short,
-            weight: 0.019 * (1.0 - low) - 0.068 * short,
+            shade: 0.78 + 0.30 * short + 0.32 * easy - 0.21 * held,
+            weight: 0.019 * (1.0 - low) - 0.115 * short,
             mouth: 2180.0,
-            strength: (0.076 + 0.08 * push + 0.198 * throat + 0.091 * short) * reach,
-            centre: self.centre * (1.0 + (0.189 + 0.185 * push) * bridge),
-            motion: 0.54 - 0.09 * short,
+            strength: (0.076 + 0.08 * push + 0.198 * throat + 0.126 * short) * reach,
+            centre: self.centre * (centre + 0.406 * firm + 0.217 * cushion + 0.053 * easy),
+            motion: motion + 3.85 * firm - 0.27 * cushion + 0.36 * easy,
             attack: 0.796,
         }
     }
@@ -263,6 +300,7 @@ impl Note<'_> {
             wander: 0.75,
             ease: spent - 0.41 - 0.32 * drift,
             angle: 0.18,
+            swing: 1.0,
             second: -2.96 * foot,
             shade: 1.3,
             weight: -0.085 * foot,
@@ -299,8 +337,8 @@ impl Note<'_> {
                     + (0.105 * short - 0.055) * self.drift
             }
             Size::Tenor => {
-                let long = (0.024 + 0.025 * low) * jaw - 0.04 * focus + (0.013 - 0.009 * low) * tension;
-                let top = -0.151 * focus - 0.012 * tension + 0.021 * jaw + 0.013 * grain;
+                let long = (0.024 + 0.013 * low) * jaw - 0.04 * focus + (0.013 - 0.009 * low) * tension;
+                let top = -0.122 * focus - 0.012 * tension + 0.021 * jaw + 0.013 * grain;
                 (1.0 - short) * long + short * top + 0.02 * self.drift
             }
             Size::Baritone => {
@@ -350,7 +388,7 @@ impl Note<'_> {
         let fresh = settling(age, 0.015, 0.145);
         let push = ((self.velocity - 0.66) * 2.94).clamp(0.0, 1.0);
         let mut c = Colour::at(self.size, self.breath.hz);
-        let v = self.voicing(&mut c, fresh, push);
+        let v = self.voicing(&mut c, fresh, push, g);
         let drift = self.drift;
         let (pitch, flare, base) = if let Some(low) = response {
             low.tick(drift, self.breath.support(0.30), &mut c)
@@ -374,8 +412,7 @@ impl Note<'_> {
         let edge =
             c.edge * (1.0 - 0.58 * self.loud + 0.61 * sub - 0.25 * opening) * (1.0 + closing.max(-0.45) + 0.32 * fresh);
         let early = 0.43 * push * settling(age, 0.0, 0.16);
-        let swing = if matches!(self.size, Size::Tenor) { 0.64 } else { 1.0 };
-        let slope = (v.angle + swing * (0.154 * jaw + 0.131 * focus - 0.05 * tension) + early).clamp(-0.88, 0.88);
+        let slope = (v.angle + v.swing * (0.154 * jaw + 0.131 * focus - 0.05 * tension) + early).clamp(-0.88, 0.88);
         // Add to the first mode while taking from the second.
         // The cone forms the octave with the opposite sign.
         let pair = v.weight * (tension + 1.4 * focus - 0.92 * jaw);
