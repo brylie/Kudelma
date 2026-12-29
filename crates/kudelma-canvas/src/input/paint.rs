@@ -1097,6 +1097,11 @@ impl CanvasModel<'_> {
                         ));
                         return;
                     }
+                    TextKind::Caption(widget) if self.letters_of(module.id, widget).is_some() => {
+                        let letters = values.get(module.id, widget).and_then(|v| v.letters.as_ref());
+                        self.paint_letters((module.id, widget), letters, (state, bounds, clip), painter);
+                        return;
+                    }
                     // A button's label is on its face: light on the off
                     // face, dark on the orange face while on.
                     TextKind::Caption(widget)

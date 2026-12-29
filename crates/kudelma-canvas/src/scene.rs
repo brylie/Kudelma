@@ -187,6 +187,10 @@ pub enum WidgetViewKind {
     /// Eight squares, one for each case of a rule (panel-widgets.md, Rule
     /// squares). A control on one whole number from 0 to 255.
     Cases,
+    /// A button for each phrase that takes turns (panel-widgets.md, Letters).
+    /// What they show is in [`crate::WidgetValue::letters`]. Not a control, but
+    /// a focus stop, as the keys are.
+    Letters(crate::LettersView),
     /// A square with a point (panel-widgets.md, XY pad).
     XyPad {
         /// The text of `x`, then of `y`.
@@ -518,6 +522,7 @@ impl WidgetView {
             WidgetViewKind::Button => (6, 3),
             WidgetViewKind::Keys => (14, 5),
             WidgetViewKind::Cases => (16, 3),
+            WidgetViewKind::Letters(_) => (27, 2),
             WidgetViewKind::Select { .. } | WidgetViewKind::TwoWay { .. } => (6, 3),
             WidgetViewKind::Note { width } => (*width, 1),
             WidgetViewKind::Face(face) => (face.width, face.height),
@@ -586,6 +591,7 @@ impl WidgetView {
                     | WidgetViewKind::Grid(_)
                     | WidgetViewKind::Curve(_)
                     | WidgetViewKind::Keys
+                    | WidgetViewKind::Letters(_)
             )
     }
 
@@ -630,7 +636,7 @@ impl WidgetView {
             && (self.is_control()
                 || self.face().is_some_and(|face| face.archetype.takes_focus())
                 || matches!(self.kind, WidgetViewKind::Grid(_) | WidgetViewKind::Curve(_))
-                || (matches!(self.kind, WidgetViewKind::Keys) && !self.inert))
+                || (matches!(self.kind, WidgetViewKind::Keys | WidgetViewKind::Letters(_)) && !self.inert))
     }
 
     /// The whole-number steps of a one-number control (panel-widgets.md, One
@@ -1830,90 +1836,17 @@ impl Scene {
     }
 }
 
-/// Result of [`Scene::hit`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Hit {
-    /// A port.
-    Port(PortRef),
-    /// A module tile (not on a port or control).
-    Module(u32),
-    /// A handle on a face: within its target, ahead of the tile under it
-    /// (module-faces.md, A face as a focus stop).
-    Handle {
-        /// Module ID.
-        module: u32,
-        /// The face's index in the module's panel widgets.
-        widget: usize,
-        /// The handle's index in the face's handles.
-        handle: usize,
-    },
-    /// The mark that opens a phrase picture's notes, ahead of the caption row
-    /// it stands in (note-editor.md, Where it opens).
-    NotesMark {
-        /// Module ID.
-        module: u32,
-        /// The face's index in the module's panel widgets.
-        widget: usize,
-    },
-    /// A step grid, ahead of the tile under it: a press there never moves
-    /// the tile (panel-widgets.md, Step grid).
-    Grid {
-        /// Module ID.
-        module: u32,
-        /// The grid's index in the module's panel widgets.
-        widget: usize,
-        /// The drawn cell under the point, as (lane, step), or `None` on
-        /// the grid's other parts: its column of lane names, its marker
-        /// row, and the room past a lane's drawn steps.
-        cell: Option<(usize, usize)>,
-    },
-    /// A key of a Keys widget (panel-widgets.md, Keys). It is no control,
-    /// so it has a hit of its own, as a step grid's cell has.
-    Key {
-        /// Module ID.
-        module: u32,
-        /// The Keys widget's index in the module's panel widgets.
-        widget: usize,
-        /// The key, from C.
-        key: u8,
-    },
-    /// A curve, ahead of the tile under it (panel-widgets.md, Curve).
-    Curve {
-        /// Module ID.
-        module: u32,
-        /// The curve's index in the module's panel widgets.
-        widget: usize,
-        /// The part of the curve under the point.
-        part: crate::input::CurvePart,
-        /// The section that shows its bend handle: the one a drag
-        /// here would bend, or whose column holds the point. `None` over a
-        /// point or a flag, where a bend changes nothing, and where the
-        /// tile draws no handles (panel-widgets.md, Curve, The bend
-        /// handle).
-        section: Option<usize>,
-    },
-    /// A control on a module's panel.
-    Widget {
-        /// Module ID.
-        module: u32,
-        /// Index in the module's panel widgets.
-        widget: usize,
-    },
-    /// A cable, by index in [`Scene::cables`].
-    Cable(usize),
-    /// The assignment count badge of an output.
-    Badge(PortRef),
-    /// Empty canvas.
-    Nothing,
-}
-
 /// Rounds a world point to the snap grid.
 pub fn snap(point: Point) -> Point {
     Point::new((point.x / GRID).round() * GRID, (point.y / GRID).round() * GRID)
 }
 
+pub use hit::Hit;
+
 mod cable;
 mod driven;
+mod hidden;
+mod hit;
 mod meters;
 mod modulations;
 mod placement;

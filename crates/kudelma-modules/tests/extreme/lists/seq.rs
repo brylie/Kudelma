@@ -12,12 +12,23 @@ pub(super) const EXCEPTIONS: &[(kudelma_core::InputKey, &str)] = &[
     (input!(seq::NOTE_CYCLE, "phase"), PHRASE_MOVES),
     (input!(seq::NOTE_CYCLE, "play"), PHRASE_MOVES),
     (input!(seq::NOTE_CYCLE, "reset"), PHRASE_MOVES),
+    (input!(seq::PHRASE_SEQUENCER, "bar_phase"), PHRASE_MOVES),
+    (input!(seq::PHRASE_SEQUENCER, "play"), PHRASE_MOVES),
+    (input!(seq::PHRASE_SEQUENCER, "reset"), PHRASE_MOVES),
 ];
 
 /// The sequencer set's part of [`super::ALL_INPUT_EXCEPTIONS`].
-pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[AllInputException {
-    module: seq::NOTE_CYCLE.id,
-    inputs: Inputs::Any,
-    settings: &[],
-    reason: PHRASE_MOVES,
-}];
+pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
+    AllInputException {
+        module: seq::NOTE_CYCLE.id,
+        inputs: Inputs::Any,
+        settings: &[],
+        reason: PHRASE_MOVES,
+    },
+    AllInputException {
+        module: seq::PHRASE_SEQUENCER.id,
+        inputs: Inputs::Playing,
+        settings: &[],
+        reason: PHRASE_MOVES,
+    },
+];

@@ -56,6 +56,7 @@ fn widget_key(
     let curve = described.is_some_and(|w| matches!(w.kind, kudelma_core::WidgetKind::Curve { .. }));
     let keys = described.is_some_and(|w| matches!(w.kind, kudelma_core::WidgetKind::Keys { .. }));
     let cases = described.is_some_and(|w| w.kind == kudelma_core::WidgetKind::Cases);
+    let letters = described.is_some_and(|w| w.kind == kudelma_core::WidgetKind::Letters);
     let scenes = described.is_some_and(|w| w.kind == kudelma_core::WidgetKind::Scenes);
     let show = described.is_some_and(|w| w.shows_grid().is_some());
     let chord = described.and_then(|w| w.picks_chord());
@@ -75,6 +76,8 @@ fn widget_key(
         tree::WidgetKey::Keys
     } else if cases {
         tree::WidgetKey::Cases
+    } else if letters {
+        tree::WidgetKey::Letters
     } else if scenes {
         tree::WidgetKey::Scenes
     } else if show {
@@ -559,7 +562,7 @@ impl crate::App {
                 // grid's cells, whose caption heads a column: that box is
                 // named by its parameter, below (panels.md, Level with a
                 // grid's rows).
-                view.label.clone()
+                crate::scene::letters::full_name(node, index, view)
             } else if let Some(keys) = self
                 .session
                 .values
@@ -662,6 +665,7 @@ impl crate::App {
                     }),
                     about,
                     keys: value.and_then(|value| value.keys.clone()),
+                    letters: value.and_then(|value| value.letters.clone()),
                     crossings: value.and_then(|value| value.crossings.clone()).map(|cells| {
                         let level = of(kudelma_canvas::ControlPart::Level(0)).map(|(spec, _)| spec);
                         tree::CrossingsDetail { cells, level }

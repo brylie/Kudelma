@@ -196,7 +196,7 @@ fn every_input_gets_a_source_of_its_own() {
             let chaotic = descriptor.id == chaos::CHAOTIC_SOURCE.id;
             let oscillator = descriptor.id == osc::OSCILLATOR.id;
             let cymbal = descriptor.id == acoustic::CYMBAL.id;
-            let cycle = descriptor.id == seq::NOTE_CYCLE.id;
+            let cycle = descriptor.id == seq::NOTE_CYCLE.id || descriptor.id == seq::PHRASE_SEQUENCER.id;
             let left_out: &[&str] = match (transport, reader, bounce) {
                 (true, ..) => &["run"],
                 _ if hub => &[],

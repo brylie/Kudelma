@@ -101,6 +101,9 @@ pub(crate) enum WidgetKey {
     /// squares are its pieces. *Why not `param`:* the number for the same
     /// parameter has that key (panel-widgets.md, Rule squares).
     Cases,
+    /// The letters of phrases, keyed `letters` and their count: a toolbar whose
+    /// buttons are its pieces (panel-widgets.md, Letters).
+    Letters,
     /// A Scene list, keyed `scenes`: a group whose lines, letters, "+", and
     /// Store are its pieces (panel-widgets.md, Scene list).
     Scenes,
@@ -121,6 +124,7 @@ impl WidgetKey {
             Self::Chord(_) => "chord",
             Self::Keys => "keys",
             Self::Cases => "cases",
+            Self::Letters => "letters",
             Self::Scenes => "scenes",
         }
     }
@@ -227,6 +231,8 @@ pub(crate) struct Detail {
     /// A Keys widget's keys held and latched now. `None` for every other
     /// widget.
     pub keys: Option<kudelma_canvas::KeysValue>,
+    /// What the letters of phrases show now. `None` for every other widget.
+    pub letters: Option<kudelma_canvas::LettersValue>,
     /// A crossing grid's crossings now, and the mapping their levels
     /// share. `None` for every other widget.
     pub crossings: Option<CrossingsDetail>,
@@ -522,11 +528,12 @@ pub(crate) fn pieces(kind: &WidgetViewKind) -> Vec<Piece> {
         // A phrase picture's mark is a button after its handles.
         WidgetViewKind::Face(face) => (0..face_axes(kind).len())
             .map(Piece::Axis)
-            .chain((face.archetype == kudelma_canvas::Archetype::Phrase).then_some(Piece::Expand))
+            .chain(matches!(face.archetype, kudelma_canvas::Archetype::Phrase { .. }).then_some(Piece::Expand))
             .collect(),
         WidgetViewKind::Keys => (0..kudelma_canvas::KEYS).map(Piece::Key).collect(),
         // A rule square is found by its place, as a key by its pitch.
         WidgetViewKind::Cases => (0..kudelma_canvas::CASES).map(Piece::Key).collect(),
+        WidgetViewKind::Letters(view) => view.parts().map(|part| Piece::Key(view.number(part))).collect(),
         WidgetViewKind::Crossings(view) => (0..view.rows.len())
             .map(Piece::Lane)
             .chain((0..view.cells()).flat_map(|cell| [false, true].map(|mute| Piece::Crossing { cell, mute })))
@@ -569,6 +576,7 @@ impl WidgetIds {
                     | WidgetKey::Show
                     | WidgetKey::Keys
                     | WidgetKey::Cases
+                    | WidgetKey::Letters
                     | WidgetKey::Scenes => id,
                 }
                 .with(name);
@@ -859,10 +867,15 @@ pub(crate) fn canvas_focus(
         && let Some(key) = ids.focus_piano
         && let Some(id) = ids.get(module, widget)
         && let Some(detail) = ids.detail(module, widget)
-        && pieces(&detail.kind).contains(&Piece::Key(usize::from(key)))
+        && let piece = Piece::Key(match &detail.kind {
+            // Where a phrase or "+" is gone, the keys are on the last letter.
+            WidgetViewKind::Letters(view) => view.number(view.part(usize::from(key))),
+            _ => usize::from(key),
+        })
+        && pieces(&detail.kind).contains(&piece)
         && widget_of(module, widget).is_some()
     {
-        return Some(piece_id(id, &detail.kind, Piece::Key(usize::from(key))));
+        return Some(piece_id(id, &detail.kind, piece));
     }
     if let Some((module, widget)) = ids.focus
         && let Some(id) = ids.get(module, widget)

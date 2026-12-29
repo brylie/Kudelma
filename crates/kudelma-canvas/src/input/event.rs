@@ -383,6 +383,16 @@ pub enum CanvasEvent {
         /// The grid's index in the module's panel widgets.
         widget: usize,
     },
+    /// A press on a button of a Letters widget (panel-widgets.md, Letters).
+    /// Sent once per press, never on repeat, and not for "+" with no room.
+    LetterPressed {
+        /// Module ID.
+        module: u32,
+        /// The widget's index in the module's panel widgets.
+        widget: usize,
+        /// The button.
+        part: crate::LetterPart,
+    },
     /// S on a focused face: the app posts the face's whole line, with every
     /// live value as it is now, as a status message (module-faces.md,
     /// Reading a face's whole state). Sent once per press, never on repeat.
