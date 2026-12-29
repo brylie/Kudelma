@@ -67,6 +67,69 @@ impl Piccolo {
     }
 }
 
+/// The active mode can shorten the sounding pipe. Keep the
+/// fingered pitch for changes tied to the open holes.
+struct Register {
+    hz: f32,
+    over: f32,
+    high: f32,
+    middle: f32,
+    low: f32,
+    short: f32,
+}
+
+impl Register {
+    /// The higher mode catches once the pressure is high enough.
+    #[inline]
+    fn at(breath: &Breath, focus: f32) -> Self {
+        let hz = breath.hz;
+        let over = ((breath.held_pressure + 0.13 * focus - 0.75) * 5.5).clamp(0.0, 1.0);
+        let high = ((hz * (1.0 + over) - 1500.0) / 2200.0).clamp(0.0, 1.0);
+        let middle = (1.0 - (hz - 1770.0).abs() * 0.00090).max(0.0);
+        let low = ((1230.0 - hz) * 0.0019).clamp(0.0, 1.0);
+        let short = ((hz - 2200.0) / 850.0).clamp(0.0, 1.0);
+        Self {
+            hz,
+            over,
+            high,
+            middle,
+            low,
+            short,
+        }
+    }
+
+    /// The player corrects part of the bend without holding the
+    /// colour still. The shortest pipe shifts the least in pitch.
+    #[inline]
+    fn pitch(&self, start: f32, sway: f32, breathe: f32, tension: f32, jaw: f32, grain: f32) -> f32 {
+        let Self { high, low, short, .. } = *self;
+        let bend = (0.00165 * sway + 0.00153 * breathe + (0.0027 + 0.00069 * low) * jaw
+            - (0.00084 - 0.00062 * low) * tension
+            - (0.0017 - 0.0022 * low) * grain
+            - short * (0.00155 * sway + 0.0024 * jaw - 0.00108 * tension - 0.00107 * grain))
+            * (1.0 - 0.80 * high);
+        1.0 + 0.92 * centred(bend / 0.92) - 0.002 * start * low
+    }
+
+    /// Ease the bright middle register and leave headroom for
+    /// the peaks at the start of the note.
+    #[inline]
+    fn level(&self, start: f32) -> f32 {
+        let Self {
+            hz,
+            over,
+            middle,
+            high,
+            low,
+            ..
+        } = *self;
+        let top = ((hz - 700.0) / 2200.0).clamp(0.0, 1.0);
+        (0.37 - 0.12 * top) * 1.22 / (1.0 + 0.7 * over)
+            * (1.0 - 0.285 * middle - 0.070 * high)
+            * (1.0 - (0.47 + 0.41 * low) * start)
+    }
+}
+
 /// State of the air at the mouth hole. A turn of the jet, a
 /// change of pressure and a change of bore each affect its width.
 struct Jet<'a> {
@@ -88,13 +151,15 @@ impl Jet<'_> {
         } = self;
         let hz = breath.hz;
         let pressure = breath.pressure;
-        // The higher mode catches once the pressure is high
-        // enough. A small motion at the lip has less effect
-        // on its pitch in the shortest stretch of pipe.
-        let over = ((breath.held_pressure + 0.13 * focus - 0.75) * 5.5).clamp(0.0, 1.0);
-        let high = ((hz * (1.0 + over) - 1500.0) / 2200.0).clamp(0.0, 1.0);
-        let middle = (1.0 - (hz - 1770.0).abs() * 0.00090).max(0.0);
-        let low = ((1230.0 - hz) * 0.0019).clamp(0.0, 1.0);
+        let register = Register::at(breath, focus);
+        let Register {
+            over,
+            high,
+            middle,
+            low,
+            short,
+            ..
+        } = register;
         let age = breath.age();
         let start = settling(age, 0.008, 0.091);
         let spent = 1.0 - breath.support(1.0);
@@ -106,21 +171,12 @@ impl Jet<'_> {
         // At the top the edge catches more of a rising jet.
         // On the longer pipe the fundamental gains ground
         // instead. The effect on pitch also grows smaller.
-        let short = ((hz - 2200.0) / 850.0).clamp(0.0, 1.0);
         let drift = settled
             * (0.11 * breathe - 0.017 * grain - 0.25 * jaw + 0.086 * tension - 0.154 * sway
                 + 0.062 * (spent - 0.41)
                 + short * (0.361 * jaw - 0.054 * tension + 0.206 * sway - 0.045 * breathe + 0.143 * grain));
         let stream = middle + 0.265 * low + 0.327 * high;
         let flow = settled * (0.156 * jaw - 0.042 * tension + 0.081 * breathe + 0.054 * grain);
-        // The player corrects part of the bend without
-        // holding the colour still.
-        let bend = (0.00165 * sway + 0.00153 * breathe + (0.0027 + 0.00069 * low) * jaw
-            - (0.00084 - 0.00062 * low) * tension
-            - (0.0017 - 0.0022 * low) * grain
-            - short * (0.00155 * sway + 0.0024 * jaw - 0.00108 * tension - 0.00107 * grain))
-            * (1.0 - 0.80 * high);
-        let pitch = 1.0 + 0.92 * centred(bend / 0.92) - 0.002 * start * low;
         let drive = pressure * (1.0 + (0.52 + 0.25 * middle - 0.26 * high) * flow * 0.51);
         let bias = (0.138 + middle * 0.358 + 0.248 * high + (0.83 + 0.154 * middle - 0.23 * low) * stream * drift)
             * (1.0 - 0.76 * self.straight)
@@ -151,14 +207,8 @@ impl Jet<'_> {
         let fourth =
             0.068 * (1.0 - (hz - 585.0).abs() * 0.0032).max(0.0) * (1.0 + 0.09 * jaw + 0.08 * tension - 0.12 * breathe);
 
-        // Ease the bright middle register and leave headroom
-        // for the peaks at the start of the note.
-        let top = ((hz - 700.0) / 2200.0).clamp(0.0, 1.0);
-        let level = (0.37 - 0.12 * top) * 1.22 / (1.0 + 0.7 * over)
-            * (1.0 - 0.285 * middle - 0.070 * high)
-            * (1.0 - (0.47 + 0.41 * low) * start);
         [
-            pitch,
+            register.pitch(start, sway, breathe, tension, jaw, grain),
             drive,
             over,
             bias,
@@ -168,7 +218,7 @@ impl Jet<'_> {
             reach,
             third,
             fourth,
-            level,
+            register.level(start),
             0.35 + focus * 0.32,
         ]
     }

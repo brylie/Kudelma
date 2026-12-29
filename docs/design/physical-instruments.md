@@ -41,7 +41,7 @@ The numbers come from what the prototypes already reach, with room for what is m
 
 | Limit | Value | Today's sketches |
 |---|---|---|
-| Cost of one voice with its body | Under 0.3% of real time | 0.07% to 0.28% |
+| Cost of one voice with its body | Under 0.3% of real time | 0.07% to 0.29% |
 | Cost of 64 voices | Under 16% of real time | Single instruments 3% to 15.8%. 64 players in sections: 16.7% when 128 play, and about 18% when 512 play, which is over ([why](bowed-string.md#acceptance-criteria)). |
 | Memory of one voice | Under 64 KB | Up to 17 KB for a wind player, including the reflection from a brass bell. Other instruments 1 to 20 KB. |
 | Data one family adds to the program | Under 100 KB | None |

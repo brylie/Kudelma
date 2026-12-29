@@ -169,6 +169,39 @@ repeat for each window of that band. For a group of multiples, the final
 columns give the note in Hz and the first and last multiple. Keep both
 files with the private run.
 
+### Check what moves on a held key
+
+On a sustained wind note the mean spectrum can be close while the
+sound within the note stands still. Try the ordinary key first, with
+no moving controls. Compare the attack separately. During the hold,
+listen for the balance between strong harmonics as the note swells
+and eases off. A match in overall level can hide a difference here.
+
+Run the [wind checks](../../crates/kudelma-lab/src/sketch/tests/motion.rs)
+on the same keys before and after a change. They need no recordings.
+
+```sh
+cargo test -p kudelma-lab --lib sketch::tests::motion -- --nocapture
+```
+
+- **Balance span** tells how far the top harmonic moves against the
+  bottom one. Turning the whole note up and down leaves it still.
+- **Local movement** tells how much the middle harmonic moves on its
+  own. One brightness control can move the balance yet leave little
+  motion here.
+- **Correlation** tells whether a quick rise in level brightens or
+  darkens the sound. Check which way the recording goes in that
+  register. The sign can change even on one instrument.
+
+For a new voice, choose three strong harmonics from the recording.
+Use the same three in `check_player`. Avoid a weak harmonic that
+mostly measures the air around it. Compare several notes at soft,
+medium and full strength. Repeat with other seeds and listen blind.
+Keep a check for the specific change you heard. The high trombone,
+for example, can pass all three quick checks and still miss a slower
+swell. The [wind study](../research/2026-12-29-moving-wind-harmonics.md)
+shows how to follow both time scales.
+
 ### Compare with several real instruments
 
 Put the voice, the recording it aims at and up to four other real

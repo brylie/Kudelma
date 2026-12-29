@@ -94,7 +94,9 @@ struct Attack {
     round: f32,
     strength: f32,
     body: f32,
-    spread: f32,
+    width: f32,
+    lower: f32,
+    throat: f32,
     upper: f32,
     speed: f32,
 }
@@ -135,13 +137,32 @@ impl Bore {
         let lift = (0.20 + 0.106 * medium) * upper * (1.0 - 0.8 * edge) + edge * (0.10 * (1.0 - high) - 0.36 * centre);
         let body = body * (1.0 + lift * settling(age, 0.082, 0.18) * (1.0 - settling(age, 0.024, 0.061)));
 
+        // The bore sets the pulse width after the tongue lifts.
+        // On lower notes the change in the upper harmonics comes later.
+        let middle = self.middle;
+        let width = 456.0 + 0.32 * key + (424.0 + 277.0 * middle) * loud + (786.0 + 2080.0 * middle) * edge;
+        let lower = ((139.0 - key) / 42.0).clamp(0.0, 1.0);
+        let tip = ((key - 445.0) / 79.0).clamp(0.0, 1.0);
+        let throat = upper * ((391.0 - key) / 79.0).clamp(0.0, 1.0);
+        let clear = 1.0 - settling(age, 0.135, 0.348);
+        let width = width
+            * (1.0
+                + clear
+                    * (edge * (0.004 + 0.322 * lower + 0.143 * throat + 0.339 * tip)
+                        + upper * (1.0 - loud) * (0.12 + 0.23 * throat - 0.11 * tip)
+                        - 0.179 * medium * (0.98 * lower + upper - throat)))
+            * spread
+            * (1.0 + medium * (0.073 * upper - 0.115 * middle) - 0.038 * upper * edge);
+
         Attack {
             lock,
             tongue,
             round: 1.0 - (0.161 + 0.219 * velocity - 0.18 * soft - 0.085 * top) * start - 0.332 * edge * tongue,
             strength: attack,
             body,
-            spread,
+            width,
+            lower,
+            throat,
             upper,
             speed: 1.0 + 0.21 * high + 0.085 * soft + 0.17 * top,
         }
@@ -282,7 +303,6 @@ impl Trombone {
             let bore = self.bore.at(key);
             let middle = bore.middle;
             let edge = loud * loud * loud;
-            let width = 456.0 + 0.32 * key + (424.0 + 277.0 * middle) * loud + (786.0 + 2080.0 * middle) * edge;
             let gain = bore.level * (0.525 + 0.16 * edge + 0.24 * middle * edge) * (1.0 + bore.motion * drift);
             let gain = gain
                 * (1.0 - 0.91 * released)
@@ -293,18 +313,6 @@ impl Trombone {
                     + (0.41 + 0.45 * loud) * lean);
             let medium = 4.0 * loud * (1.0 - loud);
             let entrance = bore.attack(age, velocity, loud, edge, medium);
-            let lower = ((139.0 - key) / 42.0).clamp(0.0, 1.0);
-            let top = ((key - 445.0) / 79.0).clamp(0.0, 1.0);
-            let throat = entrance.upper * ((391.0 - key) / 79.0).clamp(0.0, 1.0);
-            let clear = 1.0 - settling(age, 0.135, 0.348);
-            let width = width
-                * (1.0
-                    + clear
-                        * (edge * (0.004 + 0.322 * lower + 0.143 * throat + 0.339 * top)
-                            + entrance.upper * (1.0 - loud) * (0.12 + 0.23 * throat - 0.11 * top)
-                            - 0.179 * medium * (0.98 * lower + entrance.upper - throat)))
-                * entrance.spread
-                * (1.0 + medium * (0.073 * entrance.upper - 0.115 * middle) - 0.038 * entrance.upper * edge);
             [
                 1.0 + centred(
                     0.00115 * drift + (0.00087 - 0.00036 * entrance.upper + 0.00015 * edge) * tension
@@ -313,16 +321,16 @@ impl Trombone {
                         - 0.00087 * focus
                         + 0.0024 * intensity * intensity * (spent - 0.28),
                 ) + 0.007 * entrance.lock * entrance.lock,
-                width
-                    * (1.0 + change * (0.90 + 0.49 * edge - 0.25 * (entrance.upper - throat)))
+                entrance.width
+                    * (1.0 + change * (0.90 + 0.49 * edge - 0.25 * (entrance.upper - entrance.throat)))
                     * entrance.round
                     * (1.0 - 0.36 * covered),
-                gain * entrance.strength * entrance.body * (room - 0.034 * lower),
+                gain * entrance.strength * entrance.body * (room - 0.034 * entrance.lower),
                 0.094
                     + 0.050 * opening
                     + (0.04 + 0.012 * entrance.upper) * grain
                     + 0.064 * focus
-                    + 0.10 * throat * drift,
+                    + 0.10 * entrance.throat * drift,
                 ((0.82 + 0.65 * edge) * bore.air
                     + (0.003 - 0.011 * middle) * loud
                     + 0.165 * entrance.lock * (1.0 - loud) * (1.0 - 0.86 * loud)
