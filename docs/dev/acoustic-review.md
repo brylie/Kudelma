@@ -202,6 +202,29 @@ for example, can pass all three quick checks and still miss a slower
 swell. The [wind study](../research/2026-12-29-moving-wind-harmonics.md)
 shows how to follow both time scales.
 
+### Check whether a gesture reaches the harmonics
+
+A moving spectrum can hide a control that has stopped working. Open
+the [trumpet pressure scene](../../crates/kudelma-lab/scenes/trumpet-pressure.scene).
+Play the same note with the same seed twice. Remove the `lfo` line
+for one run. Compare levels at the same instant, in dB. The air
+and the fingers still move in both runs. The difference isolates
+the response to a known change of pressure.
+
+Read each strong harmonic as well as the whole note. Average the
+difference against the applied sine over whole cycles. A positive
+answer means that harmonic gains as pressure rises. If every answer
+matches the whole note, only gain follows the gesture in step.
+A delayed response can be small in this test. Check the time curves
+too. Try a slow swell, a small ripple near both ends of the control
+and a second swell without a fresh key press.
+
+The [tests](../../crates/kudelma-lab/src/sketch/tests/motion/trumpet.rs)
+use the direction and size of the response on middle C. The
+[pressure study](../research/2026-12-29-trumpet-pressure.md)
+also compares notes at other pitches. Choose the gesture, bands
+and sign from each player's own behaviour.
+
 ### Compare with several real instruments
 
 Put the voice, the recording it aims at and up to four other real

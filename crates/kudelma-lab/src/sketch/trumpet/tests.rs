@@ -61,3 +61,73 @@ fn the_mute_falls_silent_when_it_leaves_the_bell() {
         assert_eq!(mute.response(0.0, straight, 0.7), 0.0);
     }
 }
+
+/// The quiet and strong ends must still move. An accent can take
+/// the pressure above one. The lip must stay below its own limit.
+#[test]
+fn the_pressure_curve_leaves_room_at_both_ends() {
+    for velocity in [0.0, 0.25, 0.68, 1.0] {
+        let mut drive = player::drive(0.0);
+        let mut colour = player::intensity(0.0, velocity);
+        for percent in 1..=125 {
+            let pressure = percent as f32 * 0.01;
+            let next = player::drive(pressure);
+            let brighter = player::intensity(pressure, velocity);
+            assert!(next > drive && next < Lips::THRESHOLD + 0.39);
+            assert!(brighter > colour && brighter < 1.0);
+            if pressure <= Lips::THRESHOLD {
+                assert_eq!(next, pressure);
+            }
+            drive = next;
+            colour = brighter;
+        }
+    }
+}
+
+/// A lip that has not started yet cannot finish the attack. Holding
+/// pressure constant isolates the effect of the vibration itself.
+#[test]
+fn the_lip_can_start_late_and_brighten_again() {
+    for rate in [44_100.0, 48_000.0, 96_000.0] {
+        let touch = Touch::new(261.63, 1.0);
+        let mut response = Response::new(rate);
+        let pressure = share(DEFAULT_PRESSURE);
+        let normal = player::drive(pressure) - Lips::THRESHOLD;
+        let mut hold = |energy, seconds| {
+            let steps = (seconds * crate::sketch::breath::gesture_rate(rate)) as usize;
+            (0..steps)
+                .map(|_| response.follow(&touch, pressure, energy, 1.0, 0.0))
+                .last()
+                .unwrap()
+        };
+        let still = hold(0.0, 0.6);
+        let first = hold(normal, 0.02);
+        let settled = hold(normal, 1.0);
+        assert!(still.round > first.round && first.round > settled.round);
+        assert!(first.shift > still.shift && settled.shift.abs() < 0.001);
+        let softer = hold(0.7 * normal, 0.4);
+        let second = hold(normal, 0.02);
+        assert!(second.shift > softer.shift && second.round < softer.round && second.level > softer.level);
+    }
+}
+
+/// Constriction reduces the flow smoothly. The correction must
+/// vanish at both ends and cannot reverse the direction of flow.
+#[test]
+fn the_slit_can_only_restrict_the_air_between_the_lips() {
+    for closing in [0.0, 0.25, 0.50, 0.75, 1.0] {
+        let mut previous = player::constrict(0.0, closing);
+        assert_eq!(previous, 0.0);
+        for step in 1..=128 {
+            let missing = step as f32 / 128.0;
+            let lost = player::constrict(missing, closing);
+            assert!(lost >= missing && lost > previous && lost <= 1.0);
+            if closing > 0.0 && missing < 1.0 {
+                assert!(lost > missing);
+            } else {
+                assert_eq!(lost, missing);
+            }
+            previous = lost;
+        }
+    }
+}

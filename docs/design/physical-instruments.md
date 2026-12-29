@@ -50,7 +50,7 @@ The numbers come from what the prototypes already reach, with room for what is m
 | Random controls for 20 s | No value that is not finite, and no sample at the lab's limit | Finite. The modal resonator reaches the limit. No wind instrument does. |
 | Sample rates | The same pitch and nearly the same sound at 44.1, 48, and 96 kHz | Struck, plucked, and shaken: within 4 cents, and 2.3 dB in each octave. Bowed: within 4.2 cents and 3.3 dB. Blown: within 4.2 cents and 1.4 dB. |
 
-The wind measurements cover the normal keys at soft and loud settings. See [clarinets](../research/2026-12-28-clarinets.md), [air jets](../research/2026-12-28-air-jets.md), [other reeds](../research/2026-12-28-cones-and-reeds.md) and [brass](../research/2026-12-28-lips-and-bells.md). The [held notes study](../research/2026-12-29-held-wind-notes.md) compares all 18 players. The [study of moving harmonics](../research/2026-12-29-moving-wind-harmonics.md) gives the current wind measurements.
+The wind measurements cover the normal keys at soft and loud settings. See [clarinets](../research/2026-12-28-clarinets.md), [air jets](../research/2026-12-28-air-jets.md), [other reeds](../research/2026-12-28-cones-and-reeds.md) and [brass](../research/2026-12-28-lips-and-bells.md). The [held notes study](../research/2026-12-29-held-wind-notes.md) compares all 18 players. The [study of moving harmonics](../research/2026-12-29-moving-wind-harmonics.md) and the [trumpet pressure study](../research/2026-12-29-trumpet-pressure.md#checks) give the current wind measurements.
 
 **A section counts its limits by the player.** Each player is one voice, for cost and for memory. *Why:* each one is a whole instrument, so eight players do the work of eight voices.
 

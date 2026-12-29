@@ -1,0 +1,8 @@
+# A small pulse of air on a strong, held middle C.
+# Remove the lfo line to play the same breath without the pulse.
+instrument = trumpet
+seconds = 3.2
+breath = 70
+supply = Endless
+lfo = breath 4 0.012
+note = 0 2.9 261.63 1

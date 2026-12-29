@@ -123,3 +123,25 @@ fn a_valve_contacts_both_stops_once() {
     assert!(stops.contact([10.0, 0.0]) < 1.0);
     assert_eq!(stops.contact([0.0, 0.0]), 1.0);
 }
+
+/// A linear pressure pulse p has (p²)' = 2 p p'. The five-point
+/// difference reads the middle of the window, two samples back.
+#[test]
+fn the_outgoing_wave_steepens_in_seconds() {
+    let delay = 42.5e-6;
+    let slope = 480.0;
+    for rate in [44_100.0, 48_000.0, 96_000.0] {
+        for pressure in [0.0, 0.6, 1.0] {
+            let mut wave = Wavefront::new(rate, delay);
+            for i in 0..32 {
+                let at = |step: i32| 0.2 + slope * step as f32 / rate;
+                let output = wave.tick(at(i), pressure);
+                if i >= 4 {
+                    let centre = at(i - 2);
+                    let expected = centre - delay * pressure * 2.0 * centre * slope;
+                    assert!((output - expected).abs() < 1e-6);
+                }
+            }
+        }
+    }
+}

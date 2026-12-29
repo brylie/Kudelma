@@ -1,6 +1,10 @@
 //! B flat trumpet. Valves add lengths of pipe, so their combined
 //! tuning needs the third slide. Mute colours follow the measurements
 //! of M. Bertsch (1995). The lip flow follows Fletcher (1999).
+//! The attack and changes of colour follow the measurements in
+//! docs/research/2026-12-29-trumpet-pressure.md.
+
+mod player;
 
 #[cfg(test)]
 mod tests;
@@ -13,7 +17,20 @@ use super::{
     per_sample, share,
 };
 use crate::instrument::{Control, Entry, Instrument, Play, Tuned};
-use kudelma_dsp::filter::flushed;
+use kudelma_dsp::filter::{
+    prewarp,
+    svf::{Coefficients, Svf},
+};
+use player::{Response, Touch};
+
+/// Reference pressure in percent for a player at a given velocity.
+const DEFAULT_PRESSURE: f32 = 60.0;
+
+/// Main peak of the bell and mouthpiece at rest, in Hz.
+const PEAK: f32 = 1320.0;
+
+/// Width of the main resonance in units of its centre frequency.
+const DAMPING: f32 = 1.0 / 1.85;
 
 /// A player can add any of the three valve loops to a sounding key.
 pub const ENTRY: Entry = Entry {
@@ -36,7 +53,7 @@ pub const ENTRY: Entry = Entry {
     ],
     tuned: Tuned::Repeats,
     controls: &[
-        Control::new("breath", "Pressure", "%", [0.0, 100.0], 60.0),
+        Control::new("breath", "Pressure", "%", [0.0, 100.0], DEFAULT_PRESSURE),
         Control::new("lip", "Lip slur", "%", [-100.0, 100.0], 0.0),
         Control::new("first", "First valve", "%", [0.0, 100.0], 0.0),
         Control::new("second", "Second valve", "%", [0.0, 100.0], 0.0),
@@ -144,100 +161,60 @@ impl Mute {
     }
 }
 
-/// As the lips seal, the first pulse and the rush of air settle
-/// at different speeds. A straight mute needs some of the edge
-/// sooner on a soft attack or it can miss the first resonance.
-struct Attack {
-    start: f32,
-    lock: f32,
-    round: f32,
-    level: f32,
-    puff: f32,
-}
-
-impl Attack {
-    /// Give the first rush of air more weight on a soft note.
-    /// The pitch settles before the bell has its full brightness.
-    fn new(age: f32, velocity: f32, height: f32, mute: f32, quiet: f32, medium: f32, gentle: f32) -> Self {
-        let start = settling(age, 0.048, 0.262);
-        let lock = (1.0 - age / 0.14).max(0.0);
-        let muted = quiet * mute;
-        let round = (0.025 + 0.354 * velocity + 0.026 * medium
-            - quiet * (0.157 + 0.021 * height)
-            - 0.041 * muted * (1.0 - height))
-            * start
-            + 0.038 * settling(age, 0.11, 0.62);
-        let attack = 1.0 - 0.254 * start + 0.141 * lock - 0.048 * settling(age, 0.10, 0.58);
-        let level = attack * (1.0 - (0.067 - 0.176 * quiet - 0.024 * muted) * settling(age, 0.075, 0.209));
-        let puff = (0.110 + 0.019 * gentle) * settling(age, 0.017, 0.053);
-        Self {
-            start,
-            lock,
-            round,
-            level,
-            puff,
-        }
-    }
-}
-
-/// Width in Hz. A higher value gives a narrower pulse in time.
-/// On a soft high note the short pulse can still excite the bell.
-fn pulse_width(key: f32, height: f32, loud: f32, gentle: f32) -> f32 {
-    let middle = (1.0 - ((key - 595.0) / 250.0).abs()).max(0.0);
-    let top = ((key - 802.0) * 0.0048).clamp(0.0, 1.0);
-    let width = 818.0 + 0.74 * key + (1012.0 + 0.82 * key) * loud * (1.75 - 0.75 * loud);
-    let width = width * (1.0 + 0.068 * loud * loud + 0.237 * height * loud);
-    width * (1.0 + gentle * (0.008 - 0.149 * middle + 0.229 * top))
-}
-
 /// A trumpet player with three pistons, a bell and two mutes.
 struct Trumpet {
+    response: Response,
     breath: Breath,
-    mouth: Embouchure<11>,
+    mouth: Embouchure<12>,
     reflections: lips::Return,
     stops: lips::Stops<3>,
     air: lips::Air,
     jet: Band,
     lips: Lips,
     valves: Valves,
-    bore: Band,
+    wave: lips::Wavefront,
+    rate: f32,
+    bore: Svf,
     flare: Band,
     throat: Band,
     straight: Mute,
     cup: Mute,
     ease: f32,
-    level: f32,
-    rise: f32,
 }
 
 impl Trumpet {
     /// The open bell has a broad peak with a narrower centre
-    /// near 1.3 kHz. Its higher edge lies near 2.6 kHz.
+    /// near 1.3 kHz. The upper resonance lies near 3.75 kHz.
     fn new(rate: f32) -> Self {
+        let warp = prewarp(PEAK.min(0.44 * rate), rate);
+        // Keep the open tube at its full length. Start with no
+        // pressure, even at rates where the filter gain is large.
+        let rest = [1.0, 300.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, warp, 0.0];
         Self {
             stops: lips::Stops::new(rate, 0.009),
             reflections: lips::Return::new(rate, 116.54, 1980.0),
             air: lips::Air::new(rate, 0.000023, 56_093),
-            jet: Band::new(rate, 2800.0, 1.09),
-            mouth: Embouchure::new(rate, 314_159, [1.0, 300.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0]),
+            jet: Band::new(rate, 2620.0, 1.33),
+            mouth: Embouchure::new(rate, 314_159, rest),
+            response: Response::new(rate),
             breath: Breath::with_release(rate, 0.012).with_motion(2.0, 0.8),
             valves: Valves::open(),
             lips: Lips::new(rate, 1620.0).with_fall(0.20),
-            bore: Band::new(rate, 1340.0, 1.85),
-            flare: Band::new(rate, 2560.0, 2.45),
+            wave: lips::Wavefront::new(rate, 29e-6),
+            rate,
+            bore: Svf::new(),
+            flare: Band::new(rate, 3750.0, 1.65),
             throat: Band::new(rate, 1305.0, 3.8),
             straight: Mute::new(rate, 2000.0),
             cup: Mute::new(rate, 2500.0),
             ease: 1.0 / (0.020 * rate),
-            level: 0.0,
-            rise: per_sample(0.025, rate),
         }
     }
 
     /// Set the pulse width, the pressure behind it and the amount
     /// that can escape as air between the lips.
     #[inline]
-    fn blow(&mut self, velocity: f32, positions: [f32; 3], drift: f32) -> [f32; 11] {
+    fn blow(&mut self, velocity: f32, positions: [f32; 3], drift: f32) -> [f32; 12] {
         let age = self.breath.age();
         let normal = self.breath.hz;
         let pressure = self.breath.pressure;
@@ -245,75 +222,104 @@ impl Trumpet {
         self.mouth.tick(|focus, tension, opening, grain| {
             let contact = self.stops.contact(positions);
             let spent = 1.0 - self.breath.support(1.0);
-            let quiet = ((0.60 - velocity) / 0.35).clamp(0.0, 1.0);
-            let medium = (1.0 - ((velocity - 0.64) / 0.36).abs()).max(0.0);
-            // The upper edge can grow well into a soft note, even
-            // as the pressure drops.
-            let lean = 0.051 * focus + 0.067 * (spent - 0.45) + (0.151 * quiet - 0.042 * medium) * (spent - 0.213);
-            let height = ((normal - 355.0) / 475.0).clamp(0.0, 1.0);
-            let length = ((355.0 - normal) * 0.011).clamp(0.0, 1.0);
-            let change =
-                lean + (0.85 - 0.43 * height + 0.47 * length) * (0.037 * opening + 0.018 * grain + 0.009 * tension);
-            let loud = ((pressure + 0.24 * velocity - 0.54) * 3.30).clamp(0.0, 1.0);
-            let key = normal.clamp(155.0, 1200.0);
+            let touch = Touch::new(normal, velocity);
+            let Touch {
+                quiet, medium, height, ..
+            } = touch;
+
+            let low = ((355.0 - normal) * 0.011).clamp(0.0, 1.0);
+            // On the higher notes the player keeps the end of the
+            // air column and the mouthpiece peak steadier.
+            let travel = 1.0 - 0.5 * height * (1.0 - 0.5 * quiet);
+
+            // A movement of the opening changes both the driving
+            // pressure above threshold and the shape of the pulse.
+            let body = (0.50 - 0.15 * height + 0.21 * (1.0 + medium) * low) * (1.0 + quiet);
+            let push = body * (0.017 * (focus + opening) + 0.010 * grain);
+            let pressure = pressure + 0.55 * push * (pressure - Lips::THRESHOLD).max(0.0);
+            let response = self.response.follow(
+                &touch,
+                pressure,
+                self.lips.energy(),
+                self.breath.support(0.08),
+                self.straight.depth,
+            );
+            let loud = player::intensity(pressure, velocity);
             let gentle = quiet * (1.0 - 0.84 * loud);
-            let change = change
-                + gentle * (0.023 * opening + 0.011 * focus + 0.008 * tension + 0.035 * drift + 0.043 * height * grain);
-            let attack = Attack::new(age, velocity, height, self.straight.depth, quiet, medium, gentle);
+            // A soft low note has a short slit as the lips meet.
+            // Vary the flow there, leaving more of the period alone.
+            let closing = 0.45 * gentle * (1.0 - height) * (1.0 + 0.10 * tension - 0.15 * grain);
+            let key = normal.clamp(155.0, 1200.0);
+            let width = touch.width(key, loud, gentle);
 
-            let width = pulse_width(key, height, loud, gentle);
-            let gain = (430.0 / key).sqrt() * (0.8 + 0.416 * loud + 0.228 * height) * (1.0 + 0.024 * drift);
+            let gain = touch.gain(key, loud, drift, pressure);
 
-            // As the middle resonance comes forward, ease back
-            // the driving pressure to keep the level steady.
-            let throat = 0.014 * focus - 0.020 * drift - 0.052 * (spent - 0.24);
-            let flow = 1.0
-                + 0.78 * lean
-                + (0.026 - 0.009 * height + quiet * (0.032 * height - 0.005)) * opening
-                + (0.022 - 0.009 * height + 0.008 * quiet) * grain
-                + (0.008 - 0.006 * quiet - 0.010 * height * loud) * tension
-                - 1.9 * throat;
-            let edge = (0.039
-                + 0.084 * loud * loud
-                + (0.020 + 0.009 * length - 0.004 * height) * grain
-                + 0.019 * focus
-                + 0.058 * drift)
-                * (1.0 - 0.78 * attack.start);
+            // A softer lip gives further under a small push. Ease
+            // the flow as the narrow throat resonance comes forward.
+            let change = (0.035 + 0.02 * quiet - 0.013 * medium) * (spent - 0.22)
+                + (0.75 + gentle) * push
+                + gentle * (0.008 * opening + 0.016 * grain)
+                + (0.023 - 0.014 * gentle) * focus;
+            let throat = (0.007 * (focus - drift) + 0.004 * tension + 0.003 * grain) * travel
+                - (0.020 - quiet * 0.017) * (spent - 0.24);
+            // In the upper register the player can tighten the lip
+            // and reduce the flow as the overtones come forward.
+            let firm = touch.firmness();
+            let flow =
+                1.0 - 0.006 * firm * tension + (0.006 * height - 0.015 * firm) * focus + 0.56 * change + 1.15 * push
+                    - (1.90 - 1.55 * quiet) * throat
+                    + (0.115 * medium - 0.02) * spent;
+
+            // The broad peak moves past the narrower throat. The
+            // reflected wave has its own travel time and loss.
+            let projection = response.shift
+                + (0.0016 * tension + 0.010 * focus - 0.004 * drift) * travel
+                + 0.006 * (spent - 0.22)
+                + 0.057 * height * (1.0 - quiet)
+                + 0.010 * quiet
+                - (0.45 - 0.62 * quiet) * height * push
+                + gentle * (1.0 - height) * (0.033 + 1.1 * push + 0.009 * tension);
+            let warp = prewarp((PEAK * (1.0 + projection)).min(0.44 * self.rate), self.rate);
+            let edge = (0.024
+                + 0.064 * loud * loud
+                + 0.008 * grain
+                + (0.010 - 0.007 * firm) * tension
+                + (2.1 - 0.7 * gentle) * push)
+                * (1.0 - 0.78 * response.start);
+
+            // Only the pitch lock and the tongue's puff follow the key.
+            let lock = (1.0 - age / 0.14).max(0.0);
+            let puff = (0.086 + 0.058 * medium + 0.12 * gentle) * settling(age, 0.021, 0.067);
             // A wider opening brightens a swell and usually eases
             // the pitch down a little. Tension can change separately.
             [
                 (1.0 + centred(
-                    -0.00132 * drift
-                        - (0.00068 + 0.00016 * quiet - 0.00025 * height) * tension
-                        - (0.00148 - (0.00102 + 0.00118 * loud) * height) * opening
+                    (0.00114 - 0.00038 * quiet) * drift
+                        - (0.00076 + 0.00012 * quiet - 0.00025 * height) * tension
+                        - (0.00117 - (0.00078 + 0.00113 * loud) * height) * opening
                         - (0.00026 - 0.00017 * height) * grain
-                        - 0.00082 * focus,
+                        - 0.0013 * focus,
                 ) + 0.021 * covered * drift
-                    - 0.022 * attack.lock * attack.lock)
+                    - 0.022 * lock * lock)
                     * self.valves.ratio,
-                width * (1.0 + change - attack.round) * (1.0 - 0.48 * covered),
-                gain * attack.level * flow * (1.0 - 0.141 * gentle),
-                0.092 + (0.035 * opening + 0.023 * grain + 0.045 * focus - 0.081 * drift) * (1.0 + 0.44 * gentle),
-                (0.011
-                    + 0.007 * loud
-                    + 0.004 * quiet
-                    + 0.090 * covered
-                    + 0.036 * attack.lock
-                    + attack.puff
-                    + 0.092 * contact)
+                width
+                    * (1.0 + change * (1.0 - 0.95 * quiet * (1.0 - height)) - response.round)
+                    * (1.0 - 0.48 * covered),
+                gain * response.level * flow * (1.0 - 0.141 * gentle),
+                0.092 + (0.014 * opening + 0.029 * grain + 0.017 * focus - 0.030 * drift) * (travel + 0.44 * gentle),
+                (0.0095 + 0.010 * loud + 0.006 * quiet + 0.090 * covered + 0.036 * lock + puff + 0.092 * contact)
                     * pressure,
                 edge,
                 loud,
-                (pressure * 2.3).min(1.0) * self.breath.support(0.08),
                 // A small change at the lips moves the effective
                 // end of the reflected wave against the locked note.
-                (1.0 + 0.0024 * focus - 0.0017 * opening
-                    + 0.00075 * tension
-                    + 0.0058 * drift
-                    + 0.0095 * (spent - 0.25))
+                (1.0 + (0.0024 * focus - 0.0017 * opening + 0.00085 * tension + 0.0032 * drift) * travel
+                    + 0.0031 * (spent - 0.25))
                     / self.valves.ratio,
                 gentle * 0.133 + throat,
-                -0.035 * gentle * ((468.0 - normal) * 0.0045).clamp(0.0, 1.0),
+                closing,
+                warp,
+                player::drive(pressure),
             ]
         })
     }
@@ -322,6 +328,7 @@ impl Trumpet {
 impl Instrument for Trumpet {
     #[inline]
     fn tick(&mut self, play: &Play<'_>) -> f32 {
+        let position = self.lips.position();
         let [
             breath,
             lip,
@@ -358,40 +365,63 @@ impl Instrument for Trumpet {
             hiss,
             rim,
             loud,
-            target,
             reach,
             throat,
-            foundation,
+            closing,
+            warp,
+            effort,
         ] = self.blow(play.velocity, [first, second, third], drift);
         let hz = normal * pitch * lip;
 
-        let pulse = self.lips.buzz(hz, pressure, width, foundation);
+        let (strength, missing) = self.lips.pulse(position, hz, effort, width);
+        // The extra constriction reinforces the first harmonic too.
+        // Leave a little more room for the rest of the pulse.
+        let pulse = strength * (player::constrict(missing, closing) - 0.055 * closing * position);
         let pulse = self.reflections.ring(pulse, reach, reflect);
-        // Most of the air passes through a resonance near 2.8 kHz.
-        // Leave a trace of the direct path for the steady hiss.
+        // Steepen only the outward wave, after the return.
+        let pulse = self.wave.tick(pulse, pressure * (0.80 + 3.35 * rim));
+        // Most air passes through a resonance near 2.6 kHz.
+        // Mix in a little direct air. During the puff it cancels
+        // some of the upper tail of the low pass.
         let breath = self.air.tick();
-        let rush = self.jet.below(breath) * hiss - 0.0017 * pressure * breath;
-        let open = self.bore.with_edge((1.0 - 0.72 * covered) * pulse + rush, rim) / 1.85;
+        let direct = 0.026 * hiss - (0.00215 + 0.0026 * loud * loud) * pressure;
+        let rush = self.jet.below(breath) * hiss + direct * breath;
+        let response = self.bore.tick(
+            (1.0 - 0.72 * covered) * pulse + rush,
+            Coefficients::from_gain(warp, DAMPING),
+        );
+        self.bore.flush();
+        let open = (response.band + rim * response.high) * DAMPING;
+        // Mutes take out more of a strong note. Following the pulse
+        // width here as well can undo a swell high in the register.
+        let attenuation = (play.velocity - 0.25).max(0.0) + 0.17 * pressure;
+        // Once the change ends, the open bell and the other mute
+        // are at rest. Only the inserted mute has work to do.
+        if mute == 1.0 && self.straight.depth == 1.0 && self.cup.depth == 0.0 {
+            return gain * self.straight.response(open, true, attenuation);
+        }
+        if mute == 2.0 && self.cup.depth == 1.0 && self.straight.depth == 0.0 {
+            return gain * self.cup.response(open, false, attenuation);
+        }
         let mut sound = open;
         if self.straight.change(mute == 1.0, self.ease) {
-            sound += self.straight.depth * (self.straight.response(open, true, loud) - open);
+            sound += self.straight.depth * (self.straight.response(open, true, attenuation) - open);
         }
         if self.cup.change(mute == 2.0, self.ease) {
-            sound += self.cup.depth * (self.cup.response(open, false, loud) - open);
+            sound += self.cup.depth * (self.cup.response(open, false, attenuation) - open);
         }
         // A mute replaces the open flare as it enters the bell.
         let free = 1.0 - self.straight.depth - self.cup.depth;
         if free > 0.0 {
-            // A soft pulse catches the narrow centre of the first
-            // resonance. The second keeps the edge of a forceful one.
+            // A softer lip favours the narrow peak at 1.305 kHz.
+            // The higher resonance colours the ring around 3.75 kHz.
             sound += free * throat * self.throat.tick(open);
-            sound += free * (0.009 + 0.060 * loud + 0.165 * rim) * self.flare.tick(open);
+            sound += free * (1.1 * rim - 0.05 * loud) * self.flare.tick(open);
         } else {
             self.flare.reset();
             self.throat.reset();
         }
-        self.level = flushed(self.level + self.rise * (target - self.level));
-        sound * gain * self.level
+        sound * gain
     }
 
     fn bytes(&self) -> usize {

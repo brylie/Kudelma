@@ -19,6 +19,12 @@ use kudelma_dsp::{
 pub(super) struct Mode(f32);
 
 impl Mode {
+    /// Energy in the vibrating mode, before shaping the radiated sound.
+    #[inline]
+    pub fn energy(&self) -> f32 {
+        self.0 * self.0
+    }
+
     /// Positive drive above the loss starts a mode. Let the loss grow
     /// with the energy in that mode, so the square of the amplitude
     /// settles near the excess drive. A little flow starts it from rest.
@@ -27,7 +33,7 @@ impl Mode {
         if self.0 == 0.0 && drive <= 0.0 {
             return 0.0;
         }
-        let change = (drive - self.0 * self.0) * self.0 + 0.0007 * drive.max(0.0);
+        let change = (drive - self.energy()) * self.0 + 0.0007 * drive.max(0.0);
         self.0 = flushed(self.0 + speed * change);
         self.0
     }

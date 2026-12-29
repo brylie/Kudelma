@@ -27,6 +27,15 @@ pub(super) struct Lips {
 }
 
 impl Lips {
+    /// The lip starts when pressure overcomes this loss.
+    pub const THRESHOLD: f32 = 0.28;
+
+    /// How strongly the lip is vibrating, independent of phase.
+    #[inline]
+    pub fn energy(&self) -> f32 {
+        self.amplitude.energy()
+    }
+
     /// An instrument at rest. The onset rate depends on the bore.
     pub fn new(rate: f32, speed: f32) -> Self {
         Self {
@@ -83,21 +92,38 @@ impl Lips {
         self.settled
     }
 
+    /// The lip position at the start of this frame. It is already
+    /// known while the player sets the speed for the next frame.
+    #[inline]
+    pub fn position(&self) -> f32 {
+        sine(self.phase.phase() as f32)
+    }
+
     /// A width proportional to the frequency keeps the lip open
     /// for the same share of the period on different notes.
     #[inline(always)]
     pub fn buzz(&mut self, hz: f32, pressure: f32, width: f32, first: f32) -> f32 {
-        let drive = (pressure - 0.28).min(0.39);
+        let position = self.position();
+        let (strength, missing) = self.pulse(position, hz, pressure, width);
+        strength * (missing + first * position)
+    }
+
+    /// The mode's amplitude and the fraction missing from a full
+    /// flow. Use the position at the start of this frame and advance
+    /// once. A player can shape the flow before scaling the pulse.
+    #[inline(always)]
+    pub fn pulse(&mut self, position: f32, hz: f32, pressure: f32, width: f32) -> (f32, f32) {
+        let drive = (pressure - Self::THRESHOLD).min(0.39);
         let speed = if drive < 0.0 {
             self.fall * self.speed
         } else {
             self.speed
         };
         let strength = self.amplitude.tick(speed, drive);
-        let base = sine(self.phase.tick(Phasor::step_for(hz, self.rate)));
+        self.phase.advance(Phasor::step_for(hz, self.rate));
         let ratio = (width / hz.max(12.0)).clamp(0.36, 45.0);
-        let opening = ratio * ratio * (1.0 - base);
-        strength * (deficit(opening) + first * base)
+        let opening = ratio * ratio * (1.0 - position);
+        (strength, deficit(opening))
     }
 }
 
@@ -109,6 +135,36 @@ impl Lips {
 fn deficit(x: f32) -> f32 {
     let twice = (x * x + 4.0).sqrt() + x;
     4.0 / (twice * twice)
+}
+
+/// The top of a compression wave catches the leading edge as it
+/// travels out through the bore (Hirschberg et al., 1996). Keep the
+/// first correction in the slope of the squared pulse. See
+/// docs/research/2026-12-29-moving-wind-harmonics.md.
+pub(super) struct Wavefront {
+    steep: f32,
+    history: [f32; 4],
+}
+
+impl Wavefront {
+    /// Scale the delay in seconds for the time between samples.
+    pub fn new(rate: f32, seconds: f32) -> Self {
+        Self {
+            steep: seconds * rate / 12.0,
+            history: [0.0; 4],
+        }
+    }
+
+    /// Our pulse is the loss of flow, so subtract the correction.
+    /// Take a centred difference over five samples. Using just the
+    /// nearest two neighbours dulled the edge at 44.1 kHz.
+    #[inline]
+    pub fn tick(&mut self, pulse: f32, pressure: f32) -> f32 {
+        let [a, b, centre, d] = self.history;
+        self.history = [b, centre, d, pulse];
+        let slope = 8.0 * (d * d - b * b) - (pulse * pulse - a * a);
+        centre - self.steep * pressure * slope
+    }
 }
 
 /// The wave returning from the flare loses high frequencies as it

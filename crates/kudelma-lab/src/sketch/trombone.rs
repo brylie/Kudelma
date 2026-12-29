@@ -233,8 +233,7 @@ struct Trombone {
     rise: f32,
     body: f32,
     cut: f32,
-    steep: f32,
-    history: [f32; 4],
+    wave: lips::Wavefront,
 }
 
 impl Trombone {
@@ -255,24 +254,8 @@ impl Trombone {
             rise: per_sample(0.093, rate),
             body: 0.0,
             cut: per_sample(0.000059, rate),
-            // The change is proportional to the time derivative of
-            // the squared pulse. Scale a 42.5 microsecond coefficient
-            // by the sample rate and divide by 12 for the difference.
-            steep: 42.5e-6 * rate / 12.0,
-            history: [0.0; 4],
+            wave: lips::Wavefront::new(rate, 42.5e-6),
         }
-    }
-
-    /// The top of a compression wave catches the leading edge.
-    /// Our pulse is the loss of flow, so subtract the correction.
-    /// Take a centred difference over five samples. Using just the
-    /// nearest two neighbours dulled the edge at 44.1 kHz.
-    #[inline]
-    fn steepen(&mut self, pulse: f32, pressure: f32) -> f32 {
-        let [a, b, centre, d] = self.history;
-        self.history = [b, centre, d, pulse];
-        let slope = 8.0 * (d * d - b * b) - (pulse * pulse - a * a);
-        centre - self.steep * pressure * slope
     }
 
     /// The last part of the breath takes the edge off the pulse.
@@ -377,7 +360,7 @@ impl Instrument for Trombone {
         let pulse = self.reflections.ring(pulse, extension, reflect);
         // Change just the outgoing wave. It does not feed back
         // into the return that keeps the lips on their note.
-        let steep = self.steepen(pulse, pressure);
+        let steep = self.wave.tick(pulse, pressure);
         let open = self.bell.tick((1.0 - 0.66 * covered) * steep + self.air.tick() * hiss) / 0.75;
         self.body = flushed(self.body + self.cut * (open - self.body));
         let open = open + bite * (open - self.body);

@@ -2,6 +2,8 @@
 //! Listen beside the recordings. These checks catch a loss or reversal
 //! of movement. See docs/research/2026-12-29-moving-wind-harmonics.md.
 
+mod trumpet;
+
 use super::{Player, RATE, Scene, catalogue, find};
 use crate::instrument::Scale;
 use kudelma_analysis::tone::{self, Spectrum};

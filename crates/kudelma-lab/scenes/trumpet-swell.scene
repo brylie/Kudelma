@@ -1,0 +1,8 @@
+# Two large changes of pressure on one key.
+# Compare the ninth harmonic with the second near 1.9 and 3.1 s.
+instrument = trumpet
+seconds = 6.2
+breath = 63
+supply = Endless
+lfo = breath 0.4 0.23
+note = 0.04 5.58 261.63 1
