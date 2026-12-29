@@ -112,8 +112,49 @@ Play every semitone at nine velocities from 0.25 to 1 with the noise down. On th
 
 The three-rate check covered 210 notes on the B flat and 204 on the bass. The largest errors were 3.34 and 2.64 cents. The largest band changes were 0.41 and 0.99 dB. The same 36 seeds as on the trumpet gave another 1,836 notes, all within 4.01 cents, 0.40 peak and 85 ms from C4 up.
 
+## Saxophones
+
+Return to the [thirty notes](2026-12-28-cones-and-reeds.md#thirty-single-notes). The soprano and alto are Michael Giles at Iowa, the tenor is from VCSL and the five baritone notes are from the Music Technology Group, Universitat Pompeu Fabra. Try the two strengths of middle C on the tenor before changing any controls.
+
+### A straight note
+
+The takes on the three smaller instruments have no deliberate vibrato. The lab now starts all four with Jaw vibrato at zero. Change it to hear the additional pulse at 5.2 Hz. This control still spans 35 cents. A slow change of pressure, the [player's mouth](../../crates/kudelma-lab/src/sketch/saxophone/player.rs) and a quicker change of opening move even on a straight note.
+
+The pressure pulse in the [cone](../../crates/kudelma-lab/src/sketch/cone.rs) can close at a different height from where it opens. Give the top a slope centred on its midpoint. Adding this odd part to a symmetric pulse keeps its area, yet fills the deep holes between groups of harmonics. At a fixed pulse width, the first two modes can also change separately. The second uses the double angle of the first.
+
+The sound passes through the lower resonance of the bore. Part of the reed sound also meets a moving peak near 2 kHz. Li and colleagues found that moving the tongue changed several harmonics in this region even at a steady pitch and level. The frequencies and weights come from experiments with the recordings. The sketch does not solve the acoustics of a vocal tract.
+
+- On the soprano the lowest notes have a dip around the third harmonic. A pulse nearly a third of a cycle wide puts it there. The note eases down over a breath.
+- On the upper alto the pulse narrows. The second harmonic can recede while the higher ones brighten. Raising the whole top end at once made these notes too bright.
+- In the tenor takes the pitch moves much less. Pressure changes which harmonics come forward through the break and brings the edge back up high. Leave a quiet high key rounder.
+- On the baritone the existing slow lip response still brings out the bell near 700 Hz. Varying the closing edge as well lets some harmonics fall while others rise.
+
+### Compare the hold on the four sizes
+
+Each cell gives **recording / merged / revision**. The last column uses the share of all power above 4 kHz in the measured spectrum.
+
+| Instrument | Centre, Hz | Quick change of centre, Hz | Quick change of a harmonic, dB | Above 4 kHz, dB |
+|---|---:|---:|---:|---:|
+| Soprano | 762 / 730 / 779 | 4.39 / 0.72 / 4.08 | 0.38 / 0.05 / 0.25 | −31 / −40 / −34 |
+| Alto | 505 / 482 / 497 | 10.42 / 0.90 / 6.99 | 0.55 / 0.08 / 0.32 | −34 / −37 / −35 |
+| Tenor | 472 / 452 / 505 | 2.72 / 0.35 / 1.67 | 0.23 / 0.06 / 0.22 | −35 / −51 / −36 |
+| Baritone | 585 / 616 / 595 | 11.44 / 3.60 / 10.59 | 0.50 / 0.13 / 0.40 | −32 / −32 / −31 |
+
+Check 24 more notes on the soprano and 23 on the alto from the same Iowa scales. On the tenor use 26 more notes from the same two layers. These notes also informed the fits. The quick movement of a harmonic is 0.27 / 0.06 / 0.35 dB on soprano, 0.38 / 0.07 / 0.40 on alto and 0.29 / 0.06 / 0.27 on tenor. Some notes still have too little movement. On the original eight tenor notes, harmonics change by 1.53 / 0.07 / 0.54 dB across 1.2 s. On the extra 26 the same reading gives 0.77 / 0.07 / 0.88 dB. Here use harmonics within 30 dB of the whole in the recording and 36 dB in the model.
+
+The time between readings matters. On the extra soprano notes pitch movement over 30 ms is 0.27 / 0.76 / 0.29 cents. Across 1.2 s it is 3.46 / 1.48 / 2.31 cents. Turning up jaw vibrato would move the short reading further from the recording.
+
+### Checks on the saxophones
+
+The three-rate check covered 198 notes per size and 204 on baritone. The largest errors were 3.75 cents and 0.71 dB between rates. Each instrument stayed within 4.25 dB over the loud notes. The 36 seeds gave 3,888 more notes. The largest readings were 3.76 cents, 0.408 peak and 85 ms from middle C up. The eight continuous controls on each size returned within 2.46 cents after the long sweeps.
+
+Extend the hold to 5.5 seconds with the first eight seeds. Check at 1.6, 2.1, 2.6, 3.1, 3.7, 4.2, 4.7 and 5.2 seconds where the peak over 200 ms reaches 42% of the peak of the note. On middle C a soprano player went just over five cents flat. Apply the same pull towards the centre of the note as on brass with a little less room at the edge. Leave the player's bends and vibrato outside this pull. All 864 notes then stayed within 4.67 cents on these readings.
+
 ## Sources
 
+- The [conical reed study](2026-12-28-cones-and-reeds.md#sources) gives the pressure pulse and bore. [The notes and their terms](2026-12-28-cones-and-reeds.md#thirty-single-notes) stay with that study.
+- W. Li, J.-M. Chen, J. Smith and J. Wolfe, [Vocal tract effects on the timbre of the saxophone](https://newt.phys.unsw.edu.au/jw/reprints/SMACtimbre.pdf), 2013, figure 2. The tongue and upper harmonics.
+- UNSW Music Acoustics, [Saxophone acoustics](https://newt.phys.unsw.edu.au/jw/saxacoustics.html). The changing relation between harmonic frequencies and the resonances of the bore.
 - The [clarinet study](2026-12-28-clarinets.md#sources) gives Fletcher's reed law, the travelling waves of McIntyre, Schumacher and Woodhouse, and Christine Bellomy's Iowa recordings.
 - The [first brass study](2026-12-28-lips-and-bells.md#sources) gives the lip law, lengths, mutes and hand measurements.
 - N. H. Fletcher and A. Tarnopolsky, [Blowing pressure, power, and spectrum in trumpet playing](https://newt.phys.unsw.edu.au/music/people/publications/Fletcheretal1999.pdf), 1999. Pressure, the growth of the high harmonics and the role of the mouthpiece and bell.

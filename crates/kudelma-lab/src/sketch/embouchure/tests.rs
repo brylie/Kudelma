@@ -42,3 +42,16 @@ fn the_same_player_moves_at_the_same_speed_at_two_rates() {
         assert!(gap(&c) > 0.2, "path {path}, different voices {}", gap(&c));
     }
 }
+
+/// Pressure and tension sometimes draw the lips in the same
+/// direction. Small changes pass through. The slot limits large ones.
+#[test]
+fn the_slot_holds_against_large_changes_on_either_side() {
+    assert_eq!(centred(0.001), 0.001);
+    for step in 1..100 {
+        let x = step as f32 * 0.0001;
+        assert_eq!(centred(-x), -centred(x));
+        assert!(centred(x) > centred(x - 0.0001));
+        assert!(centred(x) < 0.00305);
+    }
+}

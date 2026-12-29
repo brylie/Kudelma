@@ -7,7 +7,7 @@ mod tests;
 
 use super::air::Band;
 use super::breath::{Breath, PHASE, SUPPLY, TECHNIQUE};
-use super::embouchure::{Embouchure, settling};
+use super::embouchure::{Embouchure, centred, settling};
 use super::{
     lips::{self, Lips},
     per_sample, share,
@@ -239,8 +239,7 @@ impl Instrument for Trumpet {
                 let edge = (0.037 + 0.086 * loud * loud + 0.042 * grain + 0.023 * focus + 0.083 * drift)
                     * (1.0 - 0.78 * start);
                 [
-                    (1.0 + lips::centred(0.0025 * drift + 0.00071 * tension + 0.00085 * opening)
-                        + 0.021 * covered * drift
+                    (1.0 + centred(0.0025 * drift + 0.00071 * tension + 0.00085 * opening) + 0.021 * covered * drift
                         - 0.022 * lock * lock)
                         * self.valves.ratio,
                     width * (1.0 + change - round) * (1.0 - 0.48 * covered),

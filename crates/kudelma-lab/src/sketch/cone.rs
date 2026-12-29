@@ -42,18 +42,34 @@ impl Cone {
     /// multiplier when the pulse is zero, so this adds no step.
     #[inline]
     pub fn tick_alternating(&mut self, hz: f32, drive: f32, tip: f32, edge: f32, lower: f32) -> f32 {
-        self.speak(hz, drive, tip, edge, lower, 0.0)
+        self.speak(hz, drive, tip, edge, lower, [0.0, 0.0, 0.0])
     }
 
-    /// The round part at the pitch of the note reaches the listener
-    /// as well. Its crest falls at the centre of the pulse.
+    /// Tilt the pulse without changing its area. The added slope is
+    /// odd about the centre, and the original pulse is even there.
+    /// The first two modes are independent. Using twice the angle
+    /// gives cos(2x) = 2 cos²(x) - 1. Subtract the second mode to
+    /// weaken the octave. Both modes have zero mean.
     #[inline(always)]
-    pub fn speak(&mut self, hz: f32, drive: f32, tip: f32, edge: f32, lower: f32, round: f32) -> f32 {
+    pub fn speak(
+        &mut self,
+        hz: f32,
+        drive: f32,
+        tip: f32,
+        edge: f32,
+        lower: f32,
+        [round, slope, second]: [f32; 3],
+    ) -> f32 {
         let phase = self.phase.tick(Phasor::step_for(hz, self.rate));
         let width = (hz * tip).min(0.45);
         let turn = (hz * edge).min(width);
         let x = (0.5 + (0.5 * width - (phase - 0.5).abs()) / turn).clamp(0.0, 1.0);
-        let pulse = x * x * (3.0 - 2.0 * x) * (1.0 + lower * self.polarity) - width;
+        let rake = if slope == 0.0 {
+            0.0
+        } else {
+            slope * (1.0 - 2.0 * phase) / (width + turn)
+        };
+        let pulse = x * x * (3.0 - 2.0 * x) * (1.0 + lower * self.polarity + rake) - width;
         if self.phase.phase() < f64::from(phase) {
             self.polarity = -self.polarity;
         }
@@ -61,10 +77,11 @@ impl Cone {
         // Leave time for the last cycles to ring after the tongue stops
         // the air. Above threshold the reed can build the note quickly.
         let speed = if drive < 0.0 { 0.064 * self.speed } else { self.speed };
-        let base = if round == 0.0 {
+        let base = if round == 0.0 && second == 0.0 {
             0.0
         } else {
-            round * width * sine(phase + 0.75)
+            let fundamental = sine(phase + 0.75);
+            width * (round * fundamental + second * (1.0 - 2.0 * fundamental * fundamental))
         };
         self.amplitude.tick(speed, drive) * (pulse + base)
     }

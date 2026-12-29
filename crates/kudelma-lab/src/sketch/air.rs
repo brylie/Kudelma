@@ -140,14 +140,6 @@ impl Band {
         signal.band + amount * signal.high
     }
 
-    /// Blend the main resonance with the lower frequencies.
-    #[inline]
-    pub fn with_base(&mut self, input: f32, amount: f32) -> f32 {
-        let signal = self.filter.tick(input, self.coefficients);
-        self.filter.flush();
-        signal.band + amount * signal.low
-    }
-
     /// Keep a peak and the air below it. The low pass response
     /// steepens the fall beyond the peak.
     #[inline]

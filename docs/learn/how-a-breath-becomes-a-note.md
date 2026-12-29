@@ -84,6 +84,8 @@ The bassoon has a curved tube called the **bocal** between its two blades and th
 
 The Armenian duduk also has two blades. Its bore is a cylinder. On a soft low note, nearly all the energy goes into the first harmonic. Cover a hole slowly and you can hear pitches between two keys. In a pair of duduks one player often holds a continuous note, the *dam*, while the other moves around it. Try the [two players](../../crates/kudelma-lab/scenes/duduk.scene) from nine seconds in.
 
+Try a steady note on the [tenor saxophone](../../crates/kudelma-lab/scenes/tenor-sax.scene). Leave Jaw vibrato at zero. Listen for changes in the bright edge of the note as the lower sound carries on. A reed can open quickly and close more slowly. Changing the shape of one pulse changes the mix of harmonics, even if the next pulse arrives right on time. The air in the player's mouth also has resonances. The tongue moves them across the [higher harmonics](../research/2026-12-29-moving-wind-harmonics.md#saxophones).
+
 The [reed study](../research/2026-12-28-cones-and-reeds.md) compares their sounds with recordings and gives the sources.
 
 ## Lips and a bell

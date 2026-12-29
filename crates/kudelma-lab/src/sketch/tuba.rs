@@ -7,7 +7,7 @@ mod tests;
 
 use super::air::Band;
 use super::breath::{Breath, PHASE, SUPPLY, TECHNIQUE};
-use super::embouchure::{Embouchure, settling};
+use super::embouchure::{Embouchure, centred, settling};
 use super::{
     lips::{self, Lips},
     per_sample, share,
@@ -221,7 +221,7 @@ impl Instrument for Tuba {
                 let attack = (1.0 - (0.42 - 0.228 * loud - 0.32 * ((key - 160.0) / 100.0).clamp(0.0, 1.0)) * start)
                     * (1.0 + 0.063 * opening + 0.039 * grain + 0.014 * tension + (0.46 + 0.28 * loud) * lean);
                 [
-                    1.0 + lips::centred(0.0024 * drift + 0.00114 * tension + 0.00093 * opening) - 0.025 * lock * lock,
+                    1.0 + centred(0.0024 * drift + 0.00114 * tension + 0.00093 * opening) - 0.025 * lock * lock,
                     width * (1.0 + change - 0.07 * start) * (1.0 - 0.37 * shaded),
                     gain * attack,
                     0.126 - 0.046 * edge + 0.044 * opening + 0.03 * grain + 0.056 * focus + 0.029 * drift,

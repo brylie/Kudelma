@@ -37,3 +37,26 @@ fn the_air_rings_down_and_the_reed_can_restart() {
     assert!(sound(-0.3) < 0.0001);
     assert!(sound(0.2) > 0.25);
 }
+
+/// Tilting an even pulse adds an odd component. Its fourth harmonic
+/// can now sound, but its mean over complete periods stays at zero.
+/// A change of the second mode leaves the third where it was.
+#[test]
+fn the_sloping_pulse_fills_the_dip_and_keeps_its_area() {
+    let measure = |slope, second| {
+        let mut cone = Cone::new(48000.0);
+        let note: Vec<_> = (0..24_000)
+            .map(|_| cone.speak(250.0, 0.22, 0.001, 0.00015, 0.0, [0.7, slope, second]))
+            .collect();
+        let body = &note[12_480..];
+        let mean = body.iter().sum::<f32>() / body.len() as f32;
+        assert!(mean.abs() < 0.0001, "{mean}");
+        tone::harmonics(body, 48000.0, 250.0, 4)
+    };
+    let flat = measure(0.0, 0.0);
+    let tilted = measure(0.51, 0.0);
+    let open = measure(0.51, 0.9);
+    assert!(tilted[3] > flat[3] + 30.0);
+    assert!(open[1] < tilted[1] - 5.0);
+    assert!((open[2] - tilted[2]).abs() < 0.01);
+}

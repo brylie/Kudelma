@@ -145,3 +145,13 @@ fn the_reed_moves_inside_a_held_note() {
     check_player("bass-clarinet", 82.41, 0.9, [3, 8, 15], 1.65, 0.35);
     check_player("bass-clarinet", 261.63, 0.9, [1, 5, 9], 1.0, 0.32);
 }
+
+/// The four players can hold the key with no cyclic vibrato.
+/// The lower and upper harmonics still move against one another.
+#[test]
+fn the_saxophones_change_colour_on_a_straight_note() {
+    check_player("soprano-sax", 440.0, 0.68, [1, 2, 4], 1.4, 0.22);
+    check_player("alto-sax", 220.0, 0.68, [1, 2, 5], 2.8, 0.36);
+    check_player("tenor-sax", 196.0, 0.68, [1, 2, 4], 0.78, 0.18);
+    check_player("baritone-sax", 98.0, 0.68, [2, 4, 8], 2.8, 0.36);
+}

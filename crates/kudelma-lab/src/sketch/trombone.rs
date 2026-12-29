@@ -4,7 +4,7 @@
 
 use super::air::Band;
 use super::breath::{Breath, PHASE, SUPPLY, TECHNIQUE};
-use super::embouchure::{Embouchure, settling};
+use super::embouchure::{Embouchure, centred, settling};
 use super::{
     lips::{self, Lips},
     per_sample, share,
@@ -182,7 +182,7 @@ impl Instrument for Trombone {
                 let attack = attack * (1.0 - (0.42 + 0.37 * loud) * high * settling(age, 0.031, 0.081));
                 let tongue = settling(age, 0.032, 0.145);
                 [
-                    1.0 + lips::centred(0.00265 * drift + 0.00093 * tension + 0.00105 * opening) + 0.007 * lock * lock,
+                    1.0 + centred(0.00265 * drift + 0.00093 * tension + 0.00105 * opening) + 0.007 * lock * lock,
                     width
                         * (1.0 + change * (0.88 + 0.35 * edge))
                         * (1.0

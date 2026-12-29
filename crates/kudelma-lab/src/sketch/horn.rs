@@ -5,7 +5,7 @@
 
 use super::air::Band;
 use super::breath::{Breath, PHASE, SUPPLY, TECHNIQUE};
-use super::embouchure::{Embouchure, settling};
+use super::embouchure::{Embouchure, centred, settling};
 use super::{
     lips::{self, Lips},
     per_sample, share,
@@ -159,7 +159,7 @@ impl Instrument for Horn {
                 let flow = (1.0 - 0.12 * start)
                     * (1.0 + 0.044 * opening + 0.020 * grain + 0.012 * tension + (0.026 + 0.047 * loud) * focus);
                 [
-                    1.0 + lips::centred(0.00262 * drift + 0.00185 * tension + 0.00127 * opening) - 0.028 * lock * lock,
+                    1.0 + centred(0.00262 * drift + 0.00185 * tension + 0.00127 * opening) - 0.028 * lock * lock,
                     width * (1.0 + (1.0 - 0.1 * loud) * change - (0.025 + 0.355 * loud * loud) * start),
                     gain * flow
                         * (1.0 - 0.176 * high + 0.095 * low)

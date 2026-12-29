@@ -132,3 +132,13 @@ pub(super) fn settling(age: f32, start: f32, end: f32) -> f32 {
     let t = ((age - start) / (end - start)).clamp(0.0, 1.0);
     1.0 - t * t * (3.0 - 2.0 * t)
 }
+
+/// The resonance draws the pitch back as it approaches the edge
+/// of the slot. Leave small adjustments alone. Beyond that point
+/// the extra bend x falls to x / (1 + x / room). The limit applies
+/// only to the wandering pitch of a held note, never to a slur.
+#[inline]
+pub(super) fn centred(bend: f32) -> f32 {
+    let extra = (bend.abs() - 0.0017).max(0.0);
+    bend - (extra * extra / (0.00135 + extra)).copysign(bend)
+}

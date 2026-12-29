@@ -242,13 +242,3 @@ impl<const N: usize> Stops<N> {
         self.level
     }
 }
-
-/// The resonance draws the lips back as they approach the edge
-/// of the slot. Leave small adjustments alone. Beyond that point
-/// the extra bend x falls to x / (1 + x / room). The limit applies
-/// only to the wandering pitch of a held note, never to a slur.
-#[inline]
-pub(super) fn centred(bend: f32) -> f32 {
-    let extra = (bend.abs() - 0.0017).max(0.0);
-    bend - (extra * extra / (0.00135 + extra)).copysign(bend)
-}
