@@ -8,6 +8,7 @@ fn rest() -> Input {
         phase: 0.0,
         bars: 0.0,
         jumped: false,
+        playing: true,
         clock: 0.0,
         reset: 0.0,
         select: 0.0,
@@ -403,4 +404,87 @@ fn a_rate_moves_on_the_shared_count() {
         [(0, 0), (2, 1), (3, 2), (4, 3), (5, 4), (6, 5), (7, 6)]
     );
     assert_eq!(run(Rate::from_value(2.0)), [(0, 0), (5, 1)]);
+}
+
+/// Frames of `inputs` while the transport is stopped.
+fn stopped(inputs: Vec<Input>) -> impl Iterator<Item = Input> {
+    inputs.into_iter().map(|input| Input {
+        playing: false,
+        ..input
+    })
+}
+
+/// While the transport is stopped no step is entered, though the lane follows
+/// the place. From the start, the step under it stays silent and the next one
+/// plays, by the song and by a cable (clock.md, rule 12).
+#[test]
+fn a_stop_enters_no_step_and_the_next_one_plays() {
+    for inputs in [bars as fn(&[f64]) -> Vec<Input>, |places: &[f64]| {
+        cable(&places.iter().map(|&place| place as f32).collect::<Vec<_>>())
+    }] {
+        let mut lane = Lane::new(Enter::OnStep, 4, 4);
+        assert_eq!(lane.run(inputs(&[0.0, 0.1])), [(0, 0)]);
+        assert_eq!(lane.run(stopped(inputs(&[0.1, 0.3, 0.6]))), []);
+        assert_eq!(lane.lane.step(), Some(2), "it shows the place");
+        assert_eq!(lane.run(inputs(&[0.6, 0.7, 0.75])), [(2, 3)]);
+    }
+}
+
+/// A start exactly at the beginning of a step plays it, also when it is the
+/// step that the stop came in, or the first of a new module.
+#[test]
+fn a_start_on_a_line_plays_its_step() {
+    let mut lane = Lane::new(Enter::OnStep, 4, 4);
+    assert_eq!(lane.run(stopped(bars(&[0.0, 0.0]))), []);
+    assert_eq!(lane.run(bars(&[0.0, 0.1])), [(0, 0)]);
+    assert_eq!(lane.run(stopped(bars(&[0.1, 0.0]))), []);
+    assert_eq!(lane.run(bars(&[0.0, 0.1])), [(0, 0)]);
+}
+
+/// Clocks that come while stopped move nothing, so the next one goes on. A
+/// reset while stopped returns to the wait at once.
+#[test]
+fn clocks_while_stopped_move_no_step() {
+    let clocks = |values: &[f32]| -> Vec<Input> {
+        let input = |&clock| Input {
+            source: Source::Clock,
+            clock,
+            ..rest()
+        };
+        values.iter().map(input).collect()
+    };
+    let mut lane = Lane::new(Enter::OnStep, 4, 4);
+    assert_eq!(lane.run(clocks(&[1.0, 0.0, 1.0, 0.0])), [(0, 0), (2, 1)]);
+    assert_eq!(lane.run(stopped(clocks(&[1.0, 0.0, 1.0, 0.0]))), []);
+    assert_eq!(lane.run(clocks(&[1.0, 0.0])), [(0, 2)]);
+    let reset = Input {
+        source: Source::Clock,
+        reset: 1.0,
+        ..rest()
+    };
+    assert_eq!(lane.run(stopped(vec![reset])), []);
+    assert_eq!(lane.lane.step(), None);
+    assert_eq!(lane.run(clocks(&[1.0])), [(0, 0)]);
+}
+
+/// In Select mode the step holds through a stop, and one that `select` moved
+/// to meanwhile plays at the start. So does step 0 after a reset.
+#[test]
+fn select_plays_what_changed_while_stopped() {
+    let select = |select: f32, reset: f32| {
+        vec![Input {
+            source: Source::Select,
+            select,
+            reset,
+            ..rest()
+        }]
+    };
+    let mut lane = Lane::new(Enter::OnStep, 4, 4);
+    assert_eq!(lane.run(select(0.3, 0.0)), [(0, 1)]);
+    assert_eq!(lane.run(stopped(select(0.3, 0.0))), []);
+    assert_eq!(lane.run(select(0.3, 0.0)), []);
+    assert_eq!(lane.run(stopped(select(0.8, 0.0))), []);
+    assert_eq!(lane.run(select(0.8, 0.0)), [(0, 3)]);
+    assert_eq!(lane.run(stopped(select(0.8, 1.0))), []);
+    assert_eq!(lane.run(select(0.8, 0.0)), [(0, 0)]);
 }

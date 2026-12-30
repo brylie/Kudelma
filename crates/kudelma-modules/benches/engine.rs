@@ -47,7 +47,8 @@
 //! a layer of 8 does.
 //!
 //! The `unison` group plays eight notes of one Oscillator with 1, 3.4, and 8
-//! copies, on Sine and on Saw (oscillators.md, Unison).
+//! copies, on Sine and on Saw (oscillators.md, Unison), and with 7 copies on
+//! Saw into a mono output, an opened one, and one with Stereo at 1.
 //!
 //! The `voice-values` group measures voice values (telemetry.md, Voice
 //! values, #950): 300 modules, 40 of them Envelopes of 16 voices each,
@@ -78,7 +79,9 @@
 //! lists the cases ([`fixed_blocks`]).
 
 use criterion::{BenchmarkId, Criterion, Throughput, criterion_group};
-use kudelma_core::{EngineConfig, EngineParts, MidiEvent, ModuleId, OutputSafety, create_engine, input, output, param};
+use kudelma_core::{
+    EngineConfig, EngineParts, MidiControl, MidiEvent, ModuleId, OutputSafety, create_engine, input, output, param,
+};
 use kudelma_modules::{dynamics, env, filter, fx, gate, io, lfo, math, midi, mix, osc, phase, time, voice};
 use kudelma_patch::Patch;
 use std::hint::black_box;

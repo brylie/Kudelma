@@ -61,6 +61,7 @@ mod handle;
 mod hover_text;
 mod join;
 mod keys_input;
+pub(crate) mod letter_input;
 mod map;
 mod notes_mark;
 mod overlay;
@@ -69,6 +70,7 @@ mod panel_bars;
 mod panel_edit;
 mod panel_host;
 mod panel_input;
+mod pick_input;
 mod reveal;
 mod scene_input;
 mod select_popup;
@@ -104,6 +106,7 @@ pub use grid_keys::{
 pub use grid_scroll::{ARROW_WAIT, REDUCED_SCROLL_STEP, SCROLL_STEP, SCROLLS_TAIL};
 pub use join::{JOIN_ZOOM, JoinChoice, JoinEvent, JoinOffer, JoinPair};
 pub use panel_edit::{EditEvent, EditGrab, EditItem, EditKind, PanelEdit, outline_dashes, panel_grip, panel_room};
+pub use pick_input::PickView;
 pub use reveal::GrownTile;
 use reveal::{animated, reveal_clear_of};
 pub use scene_input::SceneAction;
@@ -225,6 +228,7 @@ pub struct CanvasModel<'a> {
     level_camera: Option<Camera>,
     animate: bool,
     pub(crate) learn: Option<&'a LearnView>,
+    pub(crate) pick: Option<&'a PickView>,
     /// The words a level with no modules shows, centred. See
     /// [`CanvasModel::empty_hint`].
     pub(crate) empty_hint: Option<&'a str>,
@@ -316,6 +320,7 @@ pub struct DrawKey {
     level: (u64, Option<Camera>),
     animate: bool,
     learn: Option<LearnView>,
+    pick: Option<PickView>,
     /// Whether the empty level's hint shows.
     empty_hint: bool,
     matrix_line: Option<crate::scene::ModulationView>,
@@ -501,6 +506,8 @@ pub struct TypedRequest {
 pub struct ListRequest {
     /// The list's control: the module and the widget's index in its panel.
     pub control: (u32, usize),
+    /// The line of a Scene list whose curve the list sets.
+    pub line: Option<usize>,
     /// True to open the list, false to close it with no choice.
     pub open: bool,
 }
@@ -510,6 +517,8 @@ pub struct ListRequest {
 pub struct CanvasList {
     /// The list's control: the module and the widget's index in its panel.
     pub control: (u32, usize),
+    /// The line of a Scene list whose curve the list sets.
+    pub line: Option<usize>,
     /// The option each row shows, from the top.
     pub rows: Vec<usize>,
     /// The highlighted row.
@@ -655,6 +664,7 @@ impl<'a> CanvasModel<'a> {
             level_camera: None,
             animate: false,
             learn: None,
+            pick: None,
             empty_hint: None,
             matrix_line: None,
             focus_policy: CanvasFocusPolicy::default(),
@@ -718,6 +728,7 @@ impl<'a> CanvasModel<'a> {
             level_camera,
             animate,
             learn,
+            pick,
             empty_hint,
             matrix_line,
             focus_policy,
@@ -761,6 +772,7 @@ impl<'a> CanvasModel<'a> {
             level: (*level_key, *level_camera),
             animate: *animate,
             learn: learn.cloned(),
+            pick: pick.cloned(),
             empty_hint: empty_hint.is_some(),
             matrix_line: matrix_line.clone(),
             focus_policy: *focus_policy,
@@ -1292,12 +1304,12 @@ impl<'a> CanvasModel<'a> {
     }
 
     /// True if dropping `from` on this control makes an assignment: an
-    /// output, a control that takes modulation, and not in MIDI learn mode,
-    /// where touching a control arms it instead.
+    /// output, a control that takes modulation, and not in MIDI learn or Pick
+    /// mode, where touching a control does something else.
     fn takes_assignment(&self, from: PortRef, module: u32, widget: usize) -> bool {
         self.scene.is_live_control(module, widget)
             && from.output
-            && self.learn.is_none()
+            && !self.touch_is_safe()
             && self
                 .scene
                 .module(module)
@@ -2090,6 +2102,7 @@ impl CanvasInput {
         self.grid_moved = None;
         let typed = model.report_typed.then(|| self.focus.typed().cloned()).flatten();
         model.grid_tick(self, moment.now, &mut out);
+        model.settle_letter(self);
         model.on_event(self, event, moment.pointer, moment.bounds, moment.now, &mut out);
         model.reveal_grid_cell(self, &mut out);
         match event {
@@ -2385,6 +2398,7 @@ impl CanvasInput {
         let list = model.select_popup_bounds(self, Rect::new(Point::ORIGIN, view.size()))?;
         Some(CanvasList {
             control,
+            line: popup.line,
             rows: model.list_rows(control.0, control.1, popup.kept),
             highlight: popup.highlight,
             scroll: popup.scroll,

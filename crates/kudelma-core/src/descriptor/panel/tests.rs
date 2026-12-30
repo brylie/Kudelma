@@ -1111,6 +1111,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             | WidgetKind::ChordField { .. }
             | WidgetKind::Button { .. }
             | WidgetKind::Cases
+            | WidgetKind::Letters
             | WidgetKind::Scenes
             | WidgetKind::Keys { .. } => false,
         }
@@ -1174,6 +1175,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             hold: "hold",
         },
         WidgetKind::Keys { octave: "octave" },
+        WidgetKind::Letters,
         WidgetKind::Grid { spec: &GRID },
         WidgetKind::Curve { spec: &CURVE },
     ] {

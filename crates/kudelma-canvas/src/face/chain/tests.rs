@@ -99,31 +99,21 @@ fn bright_arcs_are_on_top() {
     assert!(shapes[..first_bright].iter().all(|s| s.fill() == web));
 }
 
-/// The labels put the note now's name under its dot, the chip and the
-/// corner at the top, and an empty face's two lines in the middle.
+/// The labels put the chip and the corner at the top, and an empty
+/// face has no words. The note now has no name here: the lit key and
+/// the readout say it.
 #[test]
 fn the_labels_sit_where_the_boards_put_them() {
     let layout = layout();
     let mut picture = picture(3);
-    picture.now_name = Some("D4".to_string());
     picture.chip = Some("Learning".to_string());
     picture.corner = Some("Take 2".to_string());
     let placed = labels(&layout, &DARK, &picture);
     let find = |text: &str| placed.iter().find(|(t, _, _)| *t == text).expect(text);
-    let dot = dot_centre(&layout, &DARK, 0, 3);
-    let (_, name_at, name_side) = find("D4");
-    assert!(name_at.y > dot.y && (name_at.x - dot.x).abs() < 1e-3);
-    assert_eq!(*name_side, Side::Centre);
+    assert_eq!(placed.len(), 2);
     assert_eq!(find("Learning").2, Side::Start);
     assert_eq!(find("Take 2").2, Side::End);
-    let empty = ChainPicture {
-        empty: Some([
-            "Turn on Learn, then play".to_string(),
-            "into Pitch and Played".to_string(),
-        ]),
-        ..ChainPicture::default()
-    };
-    assert_eq!(labels(&layout, &DARK, &empty).len(), 2);
+    assert!(labels(&layout, &DARK, &ChainPicture::default()).is_empty());
 }
 
 /// An arc rises with its distance, a step clear of the line and the widest

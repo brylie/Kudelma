@@ -61,7 +61,7 @@ One voice is one bar: a strike at a new pitch ends the old ring. To let notes ri
 
 Nothing is recorded. A struck bar rings at a few frequencies at once, its modes, and the module calculates each of them as it dies away. **Hardness** decides how many of them wake: a soft mallet stays on the bar longer, and wakes only the low ones. A faster strike, by **Velocity**, is louder and brighter for the same reason.
 
-The face shows the instrument's bar from the side. The band around it is how far it swings, and it shrinks as the note dies. The mallet on it is **Hardness**: a large dim head is soft, and a small bright one is hard. The disc in the tube is **Resonator**: upright is open, and flat is shut. The arch under a bar tunes its second tone, so a deep arch sounds more like one clear note. The dot is **Position**, and it drags: near the end of a bar every mode wakes, and in the middle about half of them stand still.
+The face shows the instrument's bar from the side. The band around it is how far it swings, and it shrinks as the note dies. The mallet on it is **Hardness**: a large dim head is soft, and a small bright one is hard. The disc in the tube is **Resonator**: upright is open, and flat is shut. The arch under a bar tunes its second tone, so a deep arch sounds more like one clear note. The dot is **Position**: near the end of a bar every mode wakes, and in the middle about half of them stand still.
 
 ## Playing techniques
 

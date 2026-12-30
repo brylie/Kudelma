@@ -38,6 +38,7 @@ const DRAW: LampsDraw = LampsDraw {
     words: LampWords::Port("gets the input"),
     off: None,
     names: false,
+    arrow: None,
 };
 
 /// A lamp face with these reads and handles.
@@ -570,4 +571,14 @@ fn a_number_is_refused_in_a_row_it_cannot_have() {
     refused(check_rows(&B, &BOTH), "has an output");
     refused(check_rows(&B, &[]), "needs an output");
     refused(check_rows(&TWICE, &ONE), "one number");
+}
+
+/// A move's three parts come back as they were written, and anything that is
+/// not a move gives none.
+#[test]
+fn a_move_code_reads_back() {
+    assert_eq!(LampsArrow::moved(LampsArrow::move_code(2, 3, 6)), Some([2, 3, 6]));
+    for none in [0.0, 5.0, 230.0, -236.0, 1236.0, f32::NAN] {
+        assert_eq!(LampsArrow::moved(none), None, "{none}");
+    }
 }

@@ -52,6 +52,7 @@ const EXCEPTIONS_PARTS: &[&[(kudelma_core::InputKey, &str)]] = &[
     osc::EXCEPTIONS,
     phase::EXCEPTIONS,
     phys::EXCEPTIONS,
+    pitch::EXCEPTIONS,
     rand::EXCEPTIONS,
     seq::EXCEPTIONS,
     voice::EXCEPTIONS,

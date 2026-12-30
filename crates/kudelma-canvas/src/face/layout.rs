@@ -80,6 +80,7 @@ impl FaceLayout {
                 | Archetype::Function
                 | Archetype::Contour { named: true, .. }
                 | Archetype::TimeTrace { scaled: true, .. }
+                | Archetype::TimeTrace { alone: true, .. }
         ) {
             let column = time_trace::column(face.archetype).min(layout.plot.width);
             layout.plot.x += column;
@@ -100,10 +101,13 @@ impl FaceLayout {
         if matches!(face.archetype, Archetype::Copies) {
             layout.plot = copies::plot(rect);
         }
+        if matches!(face.archetype, Archetype::Slides) {
+            layout.plot = slides::plot(&layout);
+        }
         if matches!(face.archetype, Archetype::Lane) {
             layout.plot = lane::plot(&layout);
         }
-        if matches!(face.archetype, Archetype::Phrase) {
+        if matches!(face.archetype, Archetype::Phrase { .. }) {
             layout.plot = phrase::plot(&layout);
         }
         // A signed taps face keeps a column left of its plot for the direct
@@ -198,6 +202,7 @@ impl FaceLayout {
             | Archetype::ValueBars
             | Archetype::Fan
             | Archetype::Copies
+            | Archetype::Slides
             | Archetype::TimeTrace { .. }
             | Archetype::StateSpace { .. }
             | Archetype::Splits
@@ -214,7 +219,7 @@ impl FaceLayout {
             | Archetype::Slice
             | Archetype::Stems
             | Archetype::Lane
-            | Archetype::Phrase
+            | Archetype::Phrase { .. }
             | Archetype::Split
             | Archetype::Slopes
             | Archetype::Sweep

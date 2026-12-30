@@ -248,6 +248,8 @@ impl FocusState {
     pub(super) fn grid_cell(&self) -> Option<GridFocus> {
         match self.mode() {
             Some(FocusMode::Grid(cell)) => Some(*cell),
+            // The list of a line's curve keeps the keys on the line's icon.
+            Some(FocusMode::Popup(popup)) => popup.line.map(super::scene_input::curve_cell),
             _ => None,
         }
     }
@@ -347,12 +349,14 @@ impl FocusState {
     }
 
     /// Closes the open choice list, if one is open. The control keeps the
-    /// focus.
+    /// focus, and so does the icon of a line in a Scene list.
     pub(super) fn close_popup(&mut self) {
         if let Self::Control(c) = self
-            && matches!(c.mode, FocusMode::Popup(_))
+            && let FocusMode::Popup(popup) = &c.mode
         {
-            c.mode = FocusMode::Browse;
+            c.mode = popup.line.map_or(FocusMode::Browse, |line| {
+                FocusMode::Grid(super::scene_input::curve_cell(line))
+            });
         }
     }
 
@@ -460,7 +464,14 @@ impl CanvasModel<'_> {
             FocusMode::RangePart(_) => {
                 selected && widget.is_some_and(|widget| matches!(widget.kind, WidgetViewKind::Range { .. }))
             }
-            FocusMode::Popup(_) => widget.is_some_and(|widget| matches!(widget.kind, WidgetViewKind::Select { .. })),
+            FocusMode::Popup(popup) => match popup.line {
+                // An undo can take the line away.
+                Some(line) => {
+                    let cell = super::scene_input::curve_cell(line);
+                    widget.is_some() && self.has_scene_cell(focused.module, focused.widget, cell)
+                }
+                None => widget.is_some_and(|widget| matches!(widget.kind, WidgetViewKind::Select { .. })),
+            },
             FocusMode::Typing(field) if field.cell.is_some() => {
                 selected
                     && widget.is_some_and(|widget| {
@@ -471,7 +482,7 @@ impl CanvasModel<'_> {
                     })
             }
             FocusMode::Typing(_) => {
-                self.learn.is_none() && selected && widget.is_some_and(|widget| widget.number_steps().is_some())
+                !self.touch_is_safe() && selected && widget.is_some_and(|widget| widget.number_steps().is_some())
             }
             // A handle a mode hides hands its focus to the face
             // (module-faces.md, A face as a focus stop).
@@ -491,9 +502,12 @@ impl CanvasModel<'_> {
                     })
             }
             FocusMode::AddStep => selected && self.add_step_at(focused.module, focused.widget).is_some(),
-            FocusMode::Keys(_) => {
-                widget.is_some_and(|widget| matches!(widget.kind, WidgetViewKind::Keys | WidgetViewKind::Cases))
-            }
+            FocusMode::Keys(_) => widget.is_some_and(|widget| {
+                matches!(
+                    widget.kind,
+                    WidgetViewKind::Keys | WidgetViewKind::Cases | WidgetViewKind::Letters(_)
+                )
+            }),
             // A part stays selected while its curve shows on the selected
             // tile with data: one moved past the end moves below.
             FocusMode::Curve(_) => {

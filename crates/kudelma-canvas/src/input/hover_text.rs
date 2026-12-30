@@ -156,6 +156,10 @@ impl CanvasModel<'_> {
                 let place = usize::from(self.roving_key(state, module, widget));
                 return Some(HoverTarget::Cell(module, widget, 0, place));
             }
+            if self.letters_of(module, widget).is_some() {
+                let number = usize::from(self.roving_key(state, module, widget));
+                return Some(HoverTarget::Cell(module, widget, 0, number));
+            }
             let grid = matches!(self.widget_kind(module, widget), Some(WidgetViewKind::Grid(_)));
             (self.is_control(module, widget) || grid && self.has_hover_text(state, module, widget))
                 .then_some(HoverTarget::Control(module, widget))
@@ -192,6 +196,10 @@ impl CanvasModel<'_> {
             Some(Hit::Port(port)) => Some(HoverTarget::Port(port)),
             Some(Hit::Handle { module, widget, handle }) => Some(HoverTarget::Handle(module, widget, handle)),
             Some(Hit::NotesMark { module, widget }) => Some(HoverTarget::NotesMark(module, widget)),
+            // So does a letter.
+            Some(Hit::Key { module, widget, key }) if self.letters_of(module, widget).is_some() => {
+                Some(HoverTarget::Cell(module, widget, 0, usize::from(key)))
+            }
             // A crossing grid's cell has its crossing's text; between cells
             // there is none.
             Some(Hit::Widget { module, widget }) if self.crossings_of(module, widget).is_some() => {
@@ -667,6 +675,9 @@ impl CanvasModel<'_> {
                 self.scene_hover(id, widget, (lane, step))
             }
             HoverTarget::Cell(id, widget, _, place) if self.is_cases(id, widget) => self.case_hover(id, widget, place),
+            HoverTarget::Cell(id, widget, _, number) if self.letters_of(id, widget).is_some() => {
+                self.letter_hover((id, widget), number)
+            }
             HoverTarget::Cell(id, widget, lane, step) => self.cell_hover(id, widget, lane, step),
             HoverTarget::Grip(_) | HoverTarget::Thumb(..) | HoverTarget::NotesMark(..) | HoverTarget::AddStep(..) => {
                 let (text, place) = self.one_line_hover(target)?;

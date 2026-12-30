@@ -272,6 +272,7 @@ fn a_note_entered_past_its_gate_length_lasts_to_the_next_step() {
     // One cycle per 1,000 frames from 0.7, so the first step boundary is at
     // frame 300.
     let render = Harness::new(&ARPEGGIATOR)
+        .transport(kudelma_core::TransportSettings::default())
         .frames(1_200)
         .param(param!(ARPEGGIATOR, "division"), 1.0)
         .param(param!(ARPEGGIATOR, "mode"), RETRIGGER)
@@ -293,6 +294,7 @@ fn a_note_entered_past_its_gate_length_lasts_to_the_next_step() {
 fn a_note_entered_at_its_gate_length_ends_when_the_phase_moves() {
     // One cycle per 1,000 frames from 0.5, at the default gate length of 0.5.
     let render = Harness::new(&ARPEGGIATOR)
+        .transport(kudelma_core::TransportSettings::default())
         .frames(1_200)
         .param(param!(ARPEGGIATOR, "division"), 1.0)
         .param(param!(ARPEGGIATOR, "mode"), RETRIGGER)
@@ -466,6 +468,7 @@ fn a_transport_stop_holds_back_clock_steps() {
 #[test]
 fn a_backward_entry_counts_the_part_passed_the_way_the_phase_moves() {
     let render = Harness::new(&ARPEGGIATOR)
+        .transport(kudelma_core::TransportSettings::default())
         .frames(1_200)
         .param(param!(ARPEGGIATOR, "division"), 1.0)
         .param(param!(ARPEGGIATOR, "mode"), RETRIGGER)
@@ -590,6 +593,7 @@ fn a_step_waits_for_a_chord_that_changes_on_its_frame() {
 fn steps_on_every_frame_do_not_wait_for_ever() {
     let every = |first: usize| Signal::from_fn(move |f| if f % 2 == first { 1.0 } else { 0.0 });
     let render = Harness::new(&ARPEGGIATOR)
+        .transport(kudelma_core::TransportSettings::default())
         .frames(400)
         .param(param!(ARPEGGIATOR, "division"), 64.0)
         .param(param!(ARPEGGIATOR, "gate_length"), 1.0)

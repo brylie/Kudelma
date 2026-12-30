@@ -8,6 +8,7 @@ use kudelma_modules::{clock, filter, fx, gate, lfo, osc};
 use kudelma_ui_core::{Key, Modifiers};
 
 mod mapping_line;
+mod own_phase;
 mod set_to_now;
 
 /// The example patch with nothing selected, so the inspector shows patch

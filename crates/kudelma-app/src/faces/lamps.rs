@@ -3,9 +3,10 @@
 //! (module-faces.md, The lamp column).
 
 use super::FaceReadings;
-use kudelma_canvas::{FacePicture, FaceValue, KEY_NAMES, LampPicture, LampsLive, MAX_LAMPS};
+use kudelma_canvas::{FacePicture, FaceValue, KEY_NAMES, LampArrow, LampPicture, LampsLive, MAX_LAMPS};
 use kudelma_core::{
-    FaceDraw, FaceSpec, Graph, LampCells, LampLit, LampWords, LampsDraw, ModuleDescriptor, ModuleId, Node, SignalType,
+    FaceDraw, FaceSpec, Graph, LampCells, LampLit, LampWords, LampsArrow, LampsDraw, ModuleDescriptor, ModuleId, Node,
+    SignalType,
 };
 
 /// The first read index of a lamp column's gate lights: gate `k` (from 0)
@@ -116,13 +117,36 @@ pub(crate) fn port_use(graph: &Graph, id: ModuleId, output: bool, port: usize) -
             words: format!("In use while {} is {number}{or_more}", spec.label),
         });
     };
+    if number <= now {
+        let moves = matches!(draw.arrow, Some(LampsArrow::Moved(_)));
+        return moves.then(|| PortUse {
+            unused: false,
+            words: moves_words(&node.params, number),
+        });
+    }
     // A gate output past the count is low, so a cable from it plays nothing.
     let low = output && d.outputs[port].signal == SignalType::Gate;
     let sends = if low { ". Stays low" } else { "" };
-    (number > now).then(|| PortUse {
+    Some(PortUse {
         unused: true,
         words: format!("Not in use: {} is {now}{sends}", spec.label),
     })
+}
+
+/// Where each event takes a state machine from state `state`, as it is set:
+/// "From here, Event 1 goes to State 4", or "No event leaves this state".
+fn moves_words(params: &[f32], state: usize) -> String {
+    let moves = kudelma_modules::logic::state_moves(params, state);
+    let words: Vec<String> = (moves.iter().enumerate())
+        .filter_map(|(event, to)| {
+            let to = to.filter(|&to| to != state)?;
+            Some(format!("Event {} goes to State {to}", event + 1))
+        })
+        .collect();
+    if words.is_empty() {
+        return "No event leaves this state".to_string();
+    }
+    format!("From here, {}", words.join(", "))
 }
 
 /// The lamp column of module `id`, and the module.
@@ -153,10 +177,17 @@ pub(crate) fn value(
         keys,
         bare: bare(d, &draw, patched),
         voices: matches!(draw.cells, LampCells::Voices(_)),
+        levels: matches!(draw.lit, LampLit::Levels(_))
+            .then(|| closed_loop(d, &draw, &node.params).unwrap_or(MAX_LAMPS)),
+        arrow: closed_loop(d, &draw, &node.params).map(|stages| loop_arrow(stages, rows(d, &draw))),
+        clear: names_reach(d, &draw),
     };
     let mut parts = vec![format!("{}.", super::name(d, face, &node.params))];
     if !keys && !picture.voices {
         parts.push(format!("{} {}.", picture.cells, draw.noun));
+    }
+    if let Some(stages) = closed_loop(d, &draw, &node.params) {
+        parts.push(format!("Stage {stages} feeds stage 1."));
     }
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     parts.hash(&mut hasher);
@@ -168,6 +199,44 @@ pub(crate) fn value(
         picture: FacePicture::Lamps(picture),
         ..FaceValue::default()
     }
+}
+
+/// How many cells the column's loop has, or `None` for a column with no
+/// loop, or one whose loop is open.
+fn closed_loop(d: &ModuleDescriptor, draw: &LampsDraw, params: &[f32]) -> Option<usize> {
+    let Some(LampsArrow::Loop { length, source }) = draw.arrow else {
+        return None;
+    };
+    let value = |name| d.param_index(name).and_then(|i| params.get(i)).copied();
+    let first_choice = value(source)? < 0.5;
+    first_choice.then(|| value(length).map_or(1, |length| length.round().max(1.0) as usize))
+}
+
+/// The arrow that closes a loop of `stages` in a column of `cells`: from the
+/// loop's last cell to the first, or, past the column's last cell, from below
+/// it with the stage's number.
+fn loop_arrow(stages: usize, cells: usize) -> LampArrow {
+    /// The numbers of the stages with no cell, from 9.
+    const PAST: [&str; 8] = ["9", "10", "11", "12", "13", "14", "15", "16"];
+    let past = stages.checked_sub(cells + 1);
+    LampArrow {
+        from: past.is_none().then(|| stages - 1),
+        to: 0,
+        word: past.and_then(|i| PAST.get(i)).copied().unwrap_or(""),
+    }
+}
+
+/// How far the column's port names reach past its cells, in whole pixels: 0
+/// for a column that draws none.
+fn names_reach(d: &ModuleDescriptor, draw: &LampsDraw) -> u16 {
+    if draw.arrow.is_none() || !draw.names {
+        return 0;
+    }
+    let style = &kudelma_style::DARK;
+    let widest = (0..rows(d, draw))
+        .map(|i| kudelma_canvas::text_width(port_name(d, draw, i), style.canvas.text.label))
+        .fold(0.0_f32, f32::max);
+    (style.chrome.space.gap + widest).ceil() as u16
 }
 
 /// Display value `name`, as the face read it, if it read it.
@@ -214,6 +283,12 @@ pub(crate) fn live(id: ModuleId, widget: usize, face: &FaceSpec, node: &Node, re
             }
             return live;
         }
+        LampLit::Levels(names) => {
+            for (fill, name) in live.fills.iter_mut().zip(names).take(cells) {
+                *fill = read(id, widget, face, name, readings).unwrap_or(0.0).clamp(-1.0, 1.0);
+            }
+            return live;
+        }
         LampLit::Voices { first, count } => {
             let whole = |name| read(id, widget, face, name, readings).map(|value| value.round().max(0.0) as usize);
             if let (Some(first), Some(count)) = (whole(first), whole(count)) {
@@ -231,6 +306,7 @@ pub(crate) fn live(id: ModuleId, widget: usize, face: &FaceSpec, node: &Node, re
         (from != lit && mix < 1.0).then_some((from, mix))
     });
     live.now = Some(lit);
+    live.arrow = last_move(node.descriptor, (id, widget, face), &draw, readings).filter(|arrow| arrow.to == lit);
     match fade {
         Some((from, mix)) => {
             live.fills[lit] = mix;
@@ -239,6 +315,25 @@ pub(crate) fn live(id: ModuleId, widget: usize, face: &FaceSpec, node: &Node, re
         None => live.fills[lit] = 1.0,
     }
     live
+}
+
+/// The arrow of the last move the module made, with the event that made it,
+/// in a column that shows one.
+fn last_move(
+    d: &ModuleDescriptor,
+    (id, widget, face): (ModuleId, usize, &FaceSpec),
+    draw: &LampsDraw,
+    readings: &FaceReadings,
+) -> Option<LampArrow> {
+    let Some(LampsArrow::Moved(name)) = draw.arrow else {
+        return None;
+    };
+    let [event, from, to] = LampsArrow::moved(read(id, widget, face, name, readings)?)?;
+    Some(LampArrow {
+        from: Some(from - 1),
+        to: to - 1,
+        word: d.inputs.get(event - 1).map_or("", |port| port.label),
+    })
 }
 
 /// Lights each of the column's `cells` rows whose bit is set in `mask`, bit
@@ -287,6 +382,7 @@ pub(crate) fn live_words(d: &ModuleDescriptor, face: &FaceSpec, live: &LampsLive
         LampWords::Notes => return note_words(live),
         LampWords::Port(verb) if matches!(draw.lit, LampLit::Mask(_)) => return mask_words(d, &draw, live, verb),
         LampWords::Voices => return voice_words(live),
+        LampWords::Levels => return level_words(live, rows(d, &draw)),
         LampWords::Port(_) | LampWords::Numbered(_) => {}
     }
     let Some(now) = live.now else {
@@ -298,12 +394,29 @@ pub(crate) fn live_words(d: &ModuleDescriptor, face: &FaceSpec, live: &LampsLive
             port_name(d, &draw, from),
             port_name(d, &draw, now)
         ),
-        (None, LampWords::Numbered(word)) => format!("{word} {}.", now + 1),
+        (None, LampWords::Numbered(word)) => {
+            let from = live.arrow.and_then(|arrow| Some((arrow.word, arrow.from? + 1)));
+            let moved = from.map(|(event, from)| format!(" {event} moved it from {} {from}.", word.to_lowercase()));
+            format!("{word} {}.{}", now + 1, moved.unwrap_or_default())
+        }
         (None, LampWords::Port(verb)) => format!("{} {verb}.", port_name(d, &draw, now)),
         (None, LampWords::Code) => code_words(live),
         (None, LampWords::Notes) => note_words(live),
         (None, LampWords::Voices) => voice_words(live),
+        (None, LampWords::Levels) => level_words(live, rows(d, &draw)),
     }
+}
+
+/// A column of levels' words: each cell's value in order, as "Stages 1 to 3:
+/// 1, 0, 0.35."
+fn level_words(live: &LampsLive, cells: usize) -> String {
+    let values: Vec<String> = (live.fills.iter().take(cells))
+        .map(|&value| {
+            let decimals = if value.fract() == 0.0 { 0 } else { 2 };
+            super::number_line::said(value, decimals)
+        })
+        .collect();
+    format!("Stages 1 to {}: {}.", values.len(), values.join(", "))
 }
 
 /// The words for a column lit by a mask of ports: each port whose cell is

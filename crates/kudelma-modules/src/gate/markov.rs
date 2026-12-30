@@ -129,6 +129,7 @@ static MARKOV_FACE: FaceSpec = FaceSpec {
     draws: FaceDraw::Chain {
         words: words::LEN,
         chain: chain_state,
+        range: Some(["lowest", "span"]),
     },
 };
 
@@ -212,7 +213,7 @@ pub static MARKOV: ModuleDescriptor = ModuleDescriptor {
             name: "phase",
             label: "Phase",
             signal: SignalType::Phase,
-            description: "One cycle plays Steps steps. A cable here drives it in either mode. With no cable, Phase mode follows the bar and waits while the transport is stopped.",
+            description: "One cycle plays Steps steps. A cable here drives it in either mode. With no cable, Phase mode follows the bar. It waits while the transport is stopped.",
             default: PortDefault::BarPhase,
             range: kudelma_core::PortRange::Signal,
             channels: Channels::Downmix,
@@ -304,20 +305,20 @@ pub static MARKOV: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "lowest",
             label: "Lowest",
-            description: "The lowest note it plays, in semitones from middle C.",
+            description: "The lowest note it plays, in semitones from middle C. With no scale note from Lowest to the end of Span, it plays nothing.",
             min: -36.0,
             max: 36.0,
             default: 0.0,
             unit: "st",
             options: ParamOptions::DEFAULT,
         }
-.signed()
+.reads_as_note()
         .arc_from_minimum()
         .integer(),
         ParamSpec {
             name: "span",
             label: "Span",
-            description: "How far above Lowest it may go, in semitones. The scale's notes in this register are the notes it plays, at most 32.",
+            description: "How far above Lowest it may go, in semitones. The scale's notes in this register are the notes it plays, at most 32. With no scale note from Lowest to the end of Span, it plays nothing.",
             min: 1.0,
             max: 48.0,
             default: 24.0,
@@ -377,19 +378,19 @@ pub static MARKOV: ModuleDescriptor = ModuleDescriptor {
         ),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Markov::new())),
-    panel: Panel::new(15, 18, &[
-            Widget::face(0, 0, 15, 7, &MARKOV_FACE),
-            Widget::readout_text(0, 7, 15, "degree", degree_text).high(2),
-            Widget::select(0, 9, "style"),
-            Widget::number(6, 9, "seed"),
-            Widget::number(11, 9, "steps").wide(4),
-            Widget::toggle(0, 12, "learn"),
-            Widget::number(4, 12, "weight").wide(4),
-            Widget::momentary(9, 12, "clear"),
-            Widget::two_way(0, 15, "source"),
-            Widget::knob(6, 15, "lowest"),
-            Widget::knob(9, 15, "span"),
-            Widget::knob(12, 15, "length"),
+    panel: Panel::new(15, 21, &[
+            Widget::face(0, 0, 15, 10, &MARKOV_FACE),
+            Widget::readout_text(0, 10, 15, "degree", degree_text).high(2),
+            Widget::select(0, 12, "style"),
+            Widget::number(6, 12, "seed"),
+            Widget::number(11, 12, "steps").wide(4),
+            Widget::toggle(0, 15, "learn"),
+            Widget::number(4, 15, "weight").wide(4),
+            Widget::momentary(9, 15, "clear"),
+            Widget::two_way(0, 18, "source"),
+            Widget::knob(6, 18, "lowest"),
+            Widget::knob(9, 18, "span"),
+            Widget::knob(12, 18, "length"),
         ]),
     displays: &[
         DisplaySpec {

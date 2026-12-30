@@ -6,13 +6,14 @@ use crate::a11y::tree::Piece;
 use crate::crossings::input_tests::{pick, right_click};
 use crate::crossings::tests::steps;
 use crate::ui_test::Ui;
+use accesskit::Role;
 use kudelma_canvas::{CanvasEvent, SceneAction, SceneListValue, ScenePart, SceneTrack};
-use kudelma_core::{ModuleId, ParamKey, input, output, param};
+use kudelma_core::{ModuleId, ParamKey, SceneCurve, input, output, param};
 use kudelma_modules::{filter::SVF, math::CONSTANT, osc::OSCILLATOR, ui::SCENE};
 use kudelma_ui_core::{Key, Modifiers, Point};
 
 /// The list's widget on a Scene.
-const LIST: usize = 0;
+pub(super) const LIST: usize = 0;
 
 /// A window on `sine.ron` with a Constant at 0.2, and a Scene with its value in
 /// A, of 0.2, and in B, "Loud", of 0.8.
@@ -43,7 +44,7 @@ pub(crate) fn with_scene() -> (Ui, u32, u32) {
 }
 
 /// Sends what a gesture on the list asks for.
-fn act(ui: &mut Ui, scene: u32, action: SceneAction) {
+pub(super) fn act(ui: &mut Ui, scene: u32, action: SceneAction) {
     ui.send(Message::Canvas(CanvasEvent::Scenes {
         module: scene,
         widget: LIST,
@@ -52,12 +53,12 @@ fn act(ui: &mut Ui, scene: u32, action: SceneAction) {
 }
 
 /// A press on a part.
-fn press(ui: &mut Ui, scene: u32, part: ScenePart) {
+pub(super) fn press(ui: &mut Ui, scene: u32, part: ScenePart) {
     act(ui, scene, SceneAction::Press(part));
 }
 
 /// Turns the Constant's knob, as one step.
-fn turn(ui: &mut Ui, target: u32, value: f32) {
+pub(super) fn turn(ui: &mut Ui, target: u32, value: f32) {
     ui.app_mut()
         .turn_param(target, param!(CONSTANT, "value").index(), value);
     ui.app_mut().close_slider_gesture();
@@ -65,20 +66,20 @@ fn turn(ui: &mut Ui, target: u32, value: f32) {
 }
 
 /// Lets the engine play `blocks` blocks, and the app hear of it.
-fn play(ui: &mut Ui, blocks: usize) {
+pub(super) fn play(ui: &mut Ui, blocks: usize) {
     ui.app_mut().process(blocks * 128);
     ui.app_mut().sync_midi_values();
     ui.app_mut().refresh_values();
 }
 
 /// The stored value of a parameter.
-fn value(ui: &Ui, module: u32, key: ParamKey) -> f32 {
+pub(super) fn value(ui: &Ui, module: u32, key: ParamKey) -> f32 {
     let graph = ui.app().session.controller.graph();
     graph.node(ModuleId(module)).unwrap().params[key.index()]
 }
 
 /// The value of the Constant, and the letter that is there.
-fn state(ui: &Ui, scene: u32, target: u32) -> (f32, f32) {
+pub(super) fn state(ui: &Ui, scene: u32, target: u32) -> (f32, f32) {
     (
         value(ui, target, param!(CONSTANT, "value")),
         value(ui, scene, param!(SCENE, "scene")),
@@ -86,7 +87,7 @@ fn state(ui: &Ui, scene: u32, target: u32) -> (f32, f32) {
 }
 
 /// What the list shows.
-fn shown(ui: &Ui, scene: u32) -> SceneListValue {
+pub(super) fn shown(ui: &Ui, scene: u32) -> SceneListValue {
     let value = ui.app().session.values.get(scene, LIST).expect("the list's value");
     value.scenes.clone().expect("a Scene list")
 }
@@ -289,8 +290,9 @@ fn a_screen_reader_hears_the_scene() {
     assert!(tree.contains("Loud, B of 2, 1 control"), "{tree}");
     assert!(tree.contains("Add a scene") && tree.contains("Store"), "{tree}");
     let pieces = super::pieces(&shown(&ui, scene));
-    assert_eq!(pieces.first(), Some(&Piece::Cell { lane: 1, step: 0 }));
-    assert_eq!(pieces.len(), 1 + 2 + 2);
+    let line = [Piece::Cell { lane: 1, step: 0 }, Piece::Cell { lane: 2, step: 0 }];
+    assert_eq!(pieces[..2], line, "the line and then its curve");
+    assert_eq!(pieces.len(), 2 + 2 + 3);
 }
 
 /// A choice shows its value once at rest, and its two names while another scene
@@ -348,7 +350,7 @@ fn a_scene_swaps_the_icon_of_a_choice() {
 
 /// Goes to the control `widget` of `module` with the keys: Escape out of the
 /// tile that has them, Tab to the other tile, Enter into it, and Tab along it.
-fn keys_to(ui: &mut Ui, module: u32, widget: usize) {
+pub(crate) fn keys_to(ui: &mut Ui, module: u32, widget: usize) {
     let none = Modifiers::NONE;
     while ui.canvas_focused_control().is_some() {
         ui.tap(Key::Escape, none);
@@ -525,4 +527,162 @@ fn a_screen_reader_presses_the_parts() {
     let before = steps(&ui);
     click(&mut ui, ScenePart::Store);
     assert_eq!(steps(&ui), before, "Store waits for the scene");
+}
+
+/// The own curve of the one control.
+fn own(ui: &Ui, scene: u32) -> Option<SceneCurve> {
+    let graph = ui.app().session.controller.graph();
+    graph.scenes(ModuleId(scene)).expect("the list").controls[0].curve
+}
+
+/// By pointer and by keys alone, a choice in the list on a line's icon is one
+/// undo step. The same choice again is none, and a double click follows the
+/// Scene again.
+#[test]
+fn a_curve_of_its_own_is_one_step() {
+    let (mut ui, scene, _) = with_scene();
+    let none = Modifiers::NONE;
+    let before = steps(&ui);
+    let icon = at(&mut ui, scene, ScenePart::Curve(0));
+    let _ = ui.move_to(icon);
+    let _ = ui.press();
+    let _ = ui.release();
+    assert!(ui.app().a11y.list.is_some(), "the list is open");
+    ui.tap(Key::Down, none);
+    ui.tap(Key::Down, none);
+    ui.tap(Key::Enter, none);
+    assert_eq!((own(&ui, scene), steps(&ui)), (Some(SceneCurve::SlowStart), before + 1));
+    // The keys are still on the icon.
+    ui.tap(Key::Enter, none);
+    ui.tap(Key::Enter, none);
+    assert_eq!(steps(&ui), before + 1, "the same again");
+    ui.send(Message::Undo);
+    assert_eq!(own(&ui, scene), None);
+    ui.send(Message::Redo);
+    assert_eq!(own(&ui, scene), Some(SceneCurve::SlowStart));
+    ui.wait(std::time::Duration::from_secs(1));
+    let icon = at(&mut ui, scene, ScenePart::Curve(0));
+    let _ = ui.move_to(icon);
+    for _ in 0..2 {
+        let _ = ui.press();
+        let _ = ui.release();
+    }
+    assert_eq!((own(&ui, scene), steps(&ui)), (None, before + 2));
+}
+
+/// A line that follows the Scene shows the Scene's curve, and says so. One with
+/// its own keeps it.
+#[test]
+fn a_line_follows_the_curve_of_the_scene() {
+    let (mut ui, scene, _) = with_scene();
+    let words = |ui: &Ui| {
+        let still = shown(ui, scene).still;
+        (
+            still.curves.words(still.lines[0].curve.expect("a curve")),
+            still.curves.icons[0],
+        )
+    };
+    let even = words(&ui);
+    assert_eq!(even.0, "Even, as the Scene");
+    let key = param!(SCENE, "curve");
+    ui.app_mut().turn_param(scene, key.index(), 3.0);
+    let _ = ui.redraw();
+    let both = words(&ui);
+    assert_eq!(both.0, "Slow both ends, as the Scene");
+    assert_ne!(even.1, both.1);
+    act(&mut ui, scene, SceneAction::Curve { line: 0, choice: 1 });
+    assert_eq!(words(&ui).0, "Even");
+}
+
+/// A screen reader opens the list on a line and picks in it.
+#[test]
+fn a_screen_reader_chooses_a_curve() {
+    let (mut ui, scene, _) = with_scene();
+    ui.centre_on(scene);
+    let id = |ui: &Ui, piece: Piece| {
+        let ids = ui.app().a11y_widget_ids(&ui.app().ui_snapshot());
+        let widget = ids.get(scene, LIST).expect("the list's ID");
+        crate::a11y::tree::piece_id(widget, &ids.detail(scene, LIST).expect("the list").kind, piece)
+    };
+    let icon = id(&ui, Piece::Cell { lane: 2, step: 0 });
+    let tree = ui.a11y_tree();
+    let combo = tree.node_by_id(&icon);
+    assert_eq!((combo.role(), combo.expanded()), (Role::ComboBox, Some(false)));
+    assert!(combo.name().is_some_and(|name| name.ends_with(" curve")));
+    assert_eq!(combo.value(), Some("Even, as the Scene"));
+    ui.a11y_action(&icon, accesskit::Action::Expand);
+    let option = id(&ui, Piece::CurveOption { line: 0, choice: 3 });
+    let tree = ui.a11y_tree();
+    let combo = tree.node_by_id(&icon);
+    assert!(combo.expanded() == Some(true) && combo.is_focused());
+    let following = id(&ui, Piece::CurveOption { line: 0, choice: 0 });
+    assert_eq!(combo.active_descendant(), Some(&following));
+    assert_eq!(tree.node_by_id(&option).name(), Some("Slow end"));
+    ui.a11y_action(&option, accesskit::Action::Click);
+    assert_eq!(own(&ui, scene), Some(SceneCurve::SlowEnd));
+    let tree = ui.a11y_tree();
+    let combo = tree.node_by_id(&icon);
+    assert_eq!((combo.value(), combo.expanded()), (Some("Slow end"), Some(false)));
+    assert!(combo.is_focused(), "the pick keeps the keys on the icon");
+}
+
+/// The first of a choice's two names is the one that is there, also on the way
+/// back from To to From.
+#[test]
+fn the_way_back_names_what_is_there_first() {
+    let (mut ui, scene, _) = with_scene();
+    let c = &mut ui.app_mut().session.controller;
+    let voice = c.add_module(&OSCILLATOR).expect("a built-in module");
+    c.set(ModuleId(scene), param!(SCENE, "unit"), 2.0).unwrap();
+    c.set(ModuleId(scene), param!(SCENE, "morph"), 0.1).unwrap();
+    ui.app_mut().commit();
+    let _ = ui.redraw();
+    let shape = param!(OSCILLATOR, "shape").index();
+    ui.app_mut().set_scene_controls(scene, vec![(voice.0, shape)], true);
+    let other = (value(&ui, voice.0, param!(OSCILLATOR, "shape")) + 1.0) % 2.0;
+    ui.app_mut().turn_param(voice.0, shape, other);
+    ui.app_mut().close_slider_gesture();
+    play(&mut ui, 4);
+    press(&mut ui, scene, ScenePart::Store);
+    for letter in [0, 1] {
+        press(&mut ui, scene, ScenePart::Letter(letter));
+        play(&mut ui, 2);
+        let list = shown(&ui, scene);
+        let SceneTrack::Words { from, to } = &list.still.lines[1].track else {
+            panic!("{:?}", list.still.lines[1].track);
+        };
+        assert_ne!(from, to);
+        assert_eq!(*from, list.live[1].text, "to {letter}");
+        play(&mut ui, 200);
+    }
+}
+
+/// When the engine has room for only a part of an edit, it gets none of it, so
+/// the list and the bar stay a pair.
+#[test]
+fn an_edit_with_too_little_room_changes_nothing() {
+    let (mut ui, scene, _) = with_scene();
+    press(&mut ui, scene, ScenePart::Add);
+    play(&mut ui, 4);
+    let own = |ui: &Ui| {
+        let keys = [param!(SCENE, "scene"), param!(SCENE, "from"), param!(SCENE, "to")];
+        keys.map(|key| value(ui, scene, key))
+    };
+    let was = own(&ui);
+    let mut room = 0;
+    while ui.app_mut().session.controller.set_running(false).is_ok() {
+        room += 1;
+    }
+    play(&mut ui, 4);
+    for _ in 0..room - 2 {
+        ui.app_mut().session.controller.set_running(false).unwrap();
+    }
+    ui.send(Message::SceneMenu {
+        tile: scene,
+        scene: 0,
+        item: MenuPick::Remove,
+    });
+    let graph = ui.app().session.controller.graph();
+    assert_eq!(graph.scenes(ModuleId(scene)).unwrap().count(), 3);
+    assert_eq!(own(&ui), was);
 }

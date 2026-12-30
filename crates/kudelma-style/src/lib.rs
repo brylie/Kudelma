@@ -100,7 +100,8 @@ pub fn dark() -> &'static Style {
 /// one solid shape in the value colour, with no dim body (panel-widgets.md,
 /// Step grid, The bars layout), and a mallet ring shows whole at every
 /// hardness (module-faces.md, The bells form), and a decay face's glow has an
-/// edge (module-faces.md, The decay face). Every other token is the same, so nothing
+/// edge (module-faces.md, The decay face), and a copies strip has crisp marks
+/// (module-faces.md, The copies strip). Every other token is the same, so nothing
 /// moves.
 pub fn more_contrast() -> &'static Style {
     static SHARED: Style = Style {
@@ -123,6 +124,10 @@ pub fn more_contrast() -> &'static Style {
             decay: FaceDecay {
                 outline_alpha: 1.0,
                 ..DARK.faces.decay
+            },
+            copies: FaceCopies {
+                crisp: 1.0,
+                ..DARK.faces.copies
             },
             ..DARK.faces
         },

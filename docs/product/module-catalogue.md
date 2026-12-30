@@ -20,7 +20,7 @@ Each entry is a **module type**, not a module ID. A type says what a module does
 - **Traits** are shared options, listed by name. They are defined in [Traits](#traits).
 - **Phase** follows the use case the type unblocks: M1 for the subtractive tutorial (UC1), M2 for sub-patches and polyphony, M3 for panels and live play (UC2, UC3), self-arranging sets, sequencing chords and note clips (UC8, UC10), and the rest of the catalogue, M3.5 for studio processing (pitch, spectral, convolution, and dynamics), and M4 for sharing and OSC. A phase is not a design: before a module is built, its behaviour is agreed ([Ready to build](../design/README.md#ready-to-build)) and its tile is designed ([checklist](../design/visual-system.md#checklist-for-a-new-module)).
 - **Req.** links to the requirement that covers the type, or says **New** when no requirement covers it yet.
-- **Status** is **Built** (with its module IDs), **Built in part** (some of the described behaviour is built; the status names what is missing), **Specified** (in a design specification), **Planned**, or **Idea**. An idea is named and described but not yet designed, and nothing is promised, even though it has a phase. It becomes Planned when backlog refinement has settled its design.
+- **Status** is **Built** (with its module IDs), **Built in part** (some of the described behaviour is built; the status names what is missing), **Specified** (in a design specification), **Planned**, **Idea**, or **Not made** (a decision says why, and what takes its place). An idea is named and described but not yet designed, and nothing is promised, even though it has a phase. It becomes Planned when backlog refinement has settled its design.
 - **Proposed:** a sentence that starts with "Proposed:" is a suggested addition to an entry. It is not specified and not built, and it does not change the entry's status. Backlog refinement decides whether it stays.
 
 Why types and not modules: a plan written as module IDs would fix names and port lists before anyone designs them. A type fixes only the job, so the design stays open until its specification is written.
@@ -131,9 +131,9 @@ A user's own sub-patch can declare a role and then fill any matching slot (FR-EN
 | M1 | 35 | 0 |
 | M2 | 21 | 1 |
 | M3 | 158 | 110 |
-| M3.5 | 25 | 14 |
+| M3.5 | 26 | 15 |
 | M4 | 28 | 4 |
-| **Total** | **270** | **129** |
+| **Total** | **271** | **130** |
 
 63 of the types are ideas.
 Plus 11 traits and 7 initial roles. The 10 proposed traits are not counted.

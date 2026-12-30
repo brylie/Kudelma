@@ -22,6 +22,7 @@ mod grid;
 mod half;
 mod input_labels;
 mod kind_eq;
+mod letters;
 mod text;
 mod twins;
 pub use button_mode::ButtonMode;
@@ -353,7 +354,8 @@ impl Widget {
     /// parameters. A button's `mode` and `hold` do not count, because the
     /// button does not show them. A face binds nothing, the empty name
     /// included. Nor do rule squares: they flip the bits of a parameter whose
-    /// control is the number beside them. A step grid binds a data slot, not a parameter: ask
+    /// control is the number beside them, nor the letters of phrases, which
+    /// press buttons. A step grid binds a data slot, not a parameter: ask
     /// [`Widget::data_slot`] for it.
     pub fn binds(&self, name: &str) -> bool {
         if self.face_spec().is_some()
@@ -361,7 +363,7 @@ impl Widget {
             || self.serves_grid().is_some()
             || matches!(
                 self.kind,
-                WidgetKind::Keys { .. } | WidgetKind::Cases | WidgetKind::Scenes
+                WidgetKind::Keys { .. } | WidgetKind::Cases | WidgetKind::Scenes | WidgetKind::Letters
             )
         {
             return false;
@@ -1264,6 +1266,7 @@ impl Widget {
             self.kind,
             WidgetKind::Face { .. }
                 | WidgetKind::Keys { .. }
+                | WidgetKind::Letters
                 | WidgetKind::Grid { .. }
                 | WidgetKind::Curve { .. }
                 | WidgetKind::GridShow
@@ -1468,6 +1471,10 @@ pub enum WidgetKind {
     /// Eight squares for the eight cases of a rule, one for each bit of a
     /// whole number from 0 to 255 (panel-widgets.md, Rule squares).
     Cases,
+    /// A button for each phrase of a module whose phrases take turns, and what
+    /// is next to play (panel-widgets.md, Letters). The widget's `bind` is the
+    /// parameter that counts them. Not a control.
+    Letters,
     /// Lanes of steps on a pattern data slot (panel-widgets.md, Step grid).
     /// Not a control: the widget's `bind` is the slot, which
     /// [`Widget::data_slot`] gives, and [`Widget::binds`] is false for every
@@ -1516,12 +1523,12 @@ impl WidgetKind {
     /// True for a widget with no caption and no hover text of the whole,
     /// because its parts say what they are (panel-widgets.md). The name on the
     /// C key says where the keys are, a crossing grid has headings and cells
-    /// with names, each line of a Scene list has its control's name, and each
-    /// rule square says its own case.
+    /// with names, each line of a Scene list has its control's name, each rule
+    /// square says its own case, and each letter its own phrase.
     pub fn names_its_parts(self) -> bool {
         matches!(
             self,
-            Self::Keys { .. } | Self::Crossings { .. } | Self::Scenes | Self::Cases
+            Self::Keys { .. } | Self::Crossings { .. } | Self::Scenes | Self::Cases | Self::Letters
         )
     }
 
@@ -1604,7 +1611,7 @@ impl WidgetKind {
             Self::Face { width, height, .. } => (width, height),
             Self::Grid { spec } => spec.size(),
             Self::Crossings { spec } => spec.size(),
-            Self::Scenes => (20, 12),
+            Self::Scenes => (25, 12),
             Self::Curve { spec } => spec.size(),
             Self::Toggle | Self::Light => (3, 3),
             Self::Ring { .. } => (2, 2),
@@ -1612,6 +1619,7 @@ impl WidgetKind {
             Self::Button { .. } => (6, 3),
             Self::Keys { .. } => (14, 5),
             Self::Cases => (16, 3),
+            Self::Letters => (27, 2),
         }
     }
 
@@ -1764,19 +1772,10 @@ impl ModuleDescriptor {
     /// values that are missing count as the defaults.
     pub fn is_widget_shown(&self, widget: &Widget, values: &[f32]) -> bool {
         if widget.is_control() {
-            return self.param_index(widget.bind).is_none_or(|i| self.is_shown(i, values));
+            return self.is_first_length(widget)
+                && self.param_index(widget.bind).is_none_or(|i| self.is_shown(i, values));
         }
         self.holds(widget.shown_when, values)
-    }
-
-    /// True for a widget that takes its rows with it when it hides, and
-    /// leaves the panel's width: a control, a step grid, a curve, or a copies
-    /// strip. A hidden display of any other kind takes its columns.
-    pub fn keeps_width(&self, widget: &Widget) -> bool {
-        let strip = widget
-            .face_spec()
-            .is_some_and(|face| matches!(face.draws, FaceDraw::Copies));
-        widget.is_control() || widget.data_slot().is_some() || strip
     }
 
     /// The condition under which `widget` shows: its parameter's
@@ -1795,7 +1794,11 @@ impl ModuleDescriptor {
     /// on the panel (panels.md, A shared place): both show only under
     /// choices of one parameter, and no choice shows both. A widget with a
     /// second condition ([`ParamSpec::or_when`]) shares no place.
+    /// The lengths of phrases that take turns show one at a time too.
     pub fn never_shown_together(&self, a: &Widget, b: &Widget) -> bool {
+        if self.are_lengths_of_two_phrases(a, b) {
+            return true;
+        }
         match (self.widget_condition(a), self.widget_condition(b)) {
             (Some(a), Some(b)) => {
                 a.or.is_none()
@@ -2245,6 +2248,8 @@ impl ModuleDescriptor {
                 self.check_face(i, face).map_err(|problem| name(&problem))?;
             } else if let WidgetKind::Keys { octave } = widget.kind {
                 self.check_keys(widget.bind, octave).map_err(name)?;
+            } else if let WidgetKind::Letters = widget.kind {
+                self.check_letters(widget.bind).map_err(name)?;
             } else if let WidgetKind::Grid { spec } = widget.kind {
                 self.check_grid(i, spec).map_err(name)?;
             } else if let WidgetKind::Curve { spec } = widget.kind {
@@ -2484,7 +2489,7 @@ impl ModuleDescriptor {
         let widgets = self.panel.widgets;
         // The module's own face comes first, so `ModuleDescriptor::face`
         // finds it.
-        let strip = |face: &FaceSpec| matches!(face.draws, FaceDraw::Copies);
+        let strip = |face: &FaceSpec| matches!(face.draws, FaceDraw::Copies(_));
         let mut before = widgets[..index].iter().filter_map(Widget::face_spec);
         if before.any(|earlier| !strip(face) || strip(earlier)) {
             return Err("a panel holds at most one face, and one copies strip after it".to_string());

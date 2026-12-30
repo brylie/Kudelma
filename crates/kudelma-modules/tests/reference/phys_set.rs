@@ -27,7 +27,7 @@ fn brownian() {
     Harness::new(&phys::BROWNIAN)
         .seconds(0.25)
         .param(param!(phys::BROWNIAN, "speed"), 10.0)
-        .param(param!(phys::BROWNIAN, "glide"), 0.05)
+        .param(param!(phys::BROWNIAN, "momentum"), 0.05)
         .param(param!(phys::BROWNIAN, "seed"), 3.0)
         .check(reference!("brownian"));
 }

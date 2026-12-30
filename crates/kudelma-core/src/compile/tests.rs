@@ -270,6 +270,9 @@ fn downmix_kinds_follow_the_spec_cases() {
     assert_eq!(DownmixKind::Mean.apply(0.5, -0.5), 0.0);
     assert_eq!(DownmixKind::Max.apply(1.0, 0.0), 1.0);
     assert_eq!(DownmixKind::Phase.apply(0.2, 0.4), 0.3);
+    for phase in [0.7, -0.3, 1.0e-9, 1.5] {
+        assert_eq!(DownmixKind::Phase.apply(phase, phase).to_bits(), f32::to_bits(phase));
+    }
     assert_eq!(DownmixKind::Phase.apply(0.25, 0.75), 0.0);
     assert_eq!(DownmixKind::Phase.apply(0.75, 0.25), 0.5);
     let across = DownmixKind::Phase.apply(0.9, 0.1);

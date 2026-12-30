@@ -3,8 +3,8 @@
 use super::{hex, hexa};
 use crate::{
     Badge, Bands, Cable, Canvas, CanvasText, ClockMark, Controls, Detail, Far, FocusGlow, FocusShape, Hover, Jack,
-    JoinButton, Knob, Map, ModulationLines, PanelEdit, Ring, RowHover, SceneListStyle, SelectPopup, Selection, Shadow,
-    Tile, TraceLines, TypedField,
+    JoinButton, Knob, Map, ModulationLines, PanelEdit, PickMark, Ring, RowHover, SceneListStyle, SelectPopup,
+    Selection, Shadow, Tile, TraceLines, TypedField,
 };
 use kudelma_ui_core::{Color, Weight};
 
@@ -108,10 +108,14 @@ pub(crate) const CANVAS: Canvas = Canvas {
         words_height: 36.0,
         line_height: 28.0,
         pad: 10.0,
-        name_width: 164.0,
+        name_width: 198.0,
         value_width: 72.0,
+        curve: 24.0,
+        curve_gaps: [20.0, 12.0],
+        curve_edge: 1.5,
         letter: [32.0, 28.0],
         letter_gap: 8.0,
+        pick_width: 52.0,
         store_width: 60.0,
         track: 2.0,
         mark: [2.0, 12.0],
@@ -123,6 +127,13 @@ pub(crate) const CANVAS: Canvas = Canvas {
         ring: 2.0,
         ring_gap: 3.0,
         changed_dot: 10.0,
+    },
+    pick: PickMark {
+        disc: 16.0,
+        disc_edge: 1.5,
+        overlap: [2.0, 2.0],
+        tick: [2.5, 5.0],
+        tick_width: 1.8,
     },
     detail: Detail {
         opening: 11.5,
@@ -254,6 +265,12 @@ pub(crate) const CANVAS: Canvas = Canvas {
         case_gap: 6.0,
         case_foot: 10.0,
         case_side: 10.0,
+        letter: 28.0,
+        letter_gap: 4.0,
+        letter_apart: 8.0,
+        letter_line: 2.0,
+        letter_line_gap: 2.0,
+        letter_wedge: [12.0, 9.0],
         key_black: [32.0, 60.0],
         key_radius: 4.0,
         key_bar_gap: 2.75,

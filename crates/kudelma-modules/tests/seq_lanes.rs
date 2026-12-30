@@ -2,7 +2,9 @@
 //! `docs/design/p2-modules.md`, Multi-lane sequencer. Every harness test
 //! runs at block sizes 1, 77, and 512.
 
-use kudelma_core::{Lane, MAX_DISPLAYS, ParamKey, Pattern, SlotData, Step, data, input, output, param};
+use kudelma_core::{
+    Lane, MAX_DISPLAYS, ParamKey, Pattern, SlotData, Step, TransportSettings, data, input, output, param,
+};
 use kudelma_modules::seq::LANES;
 use kudelma_test::{Harness, Render, Signal};
 use std::sync::Arc;
@@ -86,7 +88,9 @@ fn counts(frames: &[usize], per: f64) -> Vec<usize> {
 
 /// The Multi-lane Sequencer playing `lanes`.
 fn lanes(lanes: [Vec<Step>; 4]) -> Harness {
-    Harness::new(&LANES).data(data!(LANES, "pattern"), pattern(lanes))
+    Harness::new(&LANES)
+        .transport(TransportSettings::default())
+        .data(data!(LANES, "pattern"), pattern(lanes))
 }
 
 /// The shared steps where lanes 1 and 2 both rise.
@@ -252,9 +256,10 @@ fn a_phase_cable_wins_in_every_mode() {
 }
 
 /// The displays of a new module with these parameters after it plays
-/// `clock` in blocks of `block` frames, the clock input cabled.
+/// `clock` in blocks of `block` frames, the clock input cabled and the transport
+/// running.
 fn displays_after(params: &[(ParamKey, f32)], clock: &[f32], block: usize) -> [f32; MAX_DISPLAYS] {
-    use kudelma_core::testing::run;
+    use kudelma_core::{TransportInfo, testing::run_with_transport};
     let config = kudelma_core::ModuleConfig {
         sample_rate: 48_000.0,
         max_block: 512,
@@ -269,9 +274,10 @@ fn displays_after(params: &[(ParamKey, f32)], clock: &[f32], block: usize) -> [f
         let mut outputs = vec![vec![0.0f32; end - start]; LANES.outputs.len()];
         let mut outputs: Vec<&mut [f32]> = outputs.iter_mut().map(|o| &mut o[..]).collect();
         let zero = &zeros[start..end];
-        run(
+        run_with_transport(
             module.as_mut(),
             48_000.0,
+            TransportInfo::new(48_000.0, TransportSettings::default(), 0.0),
             &[zero, &clock[start..end], zero, zero],
             &[false, true, false, false],
             &mut outputs,

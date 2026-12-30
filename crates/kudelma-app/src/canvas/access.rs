@@ -20,6 +20,7 @@
 use self::select::{SelectList, add_list, select_access};
 use super::{View, canvas_id};
 use crate::a11y::tree::{Detail, GridCells, Piece, WidgetIds, piece_id, pieces, tile_id};
+use crate::picking::Pickable;
 use crate::snapshot::{Rect as WorldRect, UiSnapshot, Widget};
 use curve::curve_nodes;
 pub(crate) use curve::{SHAPED_SAID, curve_grab_said, curve_said, marker_here};
@@ -255,8 +256,19 @@ fn panel_nodes(
         // 15 and 32).
         let open = list.filter(|list| !ids.is_covered() && list.control == (tile.id, index));
         let access = match detail.map(|detail| &detail.kind) {
-            Some(kind @ WidgetViewKind::Select { .. }) => select_access(access, widget_id, kind, open),
+            Some(kind @ WidgetViewKind::Select { .. }) if widget.driven.is_none() => {
+                select_access(access, widget_id, kind, open)
+            }
             _ => access,
+        };
+        // In Pick mode a click picks it, and it says whether the Scene holds it
+        // (scene.md, Picking on the canvas).
+        let access = match widget.picked {
+            Some(Pickable::InScene) => access.note("In the Scene").action(Action::Click),
+            Some(Pickable::NotInScene) => access.note("Not in the Scene").action(Action::Click),
+            // The click says why.
+            Some(Pickable::Cannot) => access.action(Action::Click),
+            None => access,
         };
         let built = add(nodes, widget_id, access, bounds);
         if control {
@@ -286,6 +298,7 @@ fn panel_nodes(
             nodes,
             (widget_id, detail, widget.bounds),
             (control, menu, typed),
+            open.map(|open| (open, tile.id)),
             window,
         ) {
             continue;
@@ -630,7 +643,7 @@ pub(crate) fn control_role(kind: &WidgetViewKind) -> Role {
         | WidgetViewKind::Range { .. }
         | WidgetViewKind::Crossings(_)
         | WidgetViewKind::Scenes => Role::Group,
-        WidgetViewKind::Keys | WidgetViewKind::Cases => Role::Toolbar,
+        WidgetViewKind::Keys | WidgetViewKind::Cases | WidgetViewKind::Letters(_) => Role::Toolbar,
         _ => Role::Image,
     }
 }
@@ -659,6 +672,9 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
         return Access::label(text);
     };
     let mut description = (!widget.text.is_empty()).then(|| widget.text.clone());
+    if let Some(words) = &widget.words {
+        description = Some(words.clone());
+    }
     if let (Some(text), Some(beyond)) = (&mut description, widget.beyond) {
         text.push_str(", ");
         text.push_str(beyond);
@@ -706,6 +722,7 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
             return Access::new(Role::Group, detail.name.clone()).description(text);
         }
         WidgetViewKind::Cases => return cases::toolbar(widget, detail),
+        WidgetViewKind::Letters(_) => return letters::toolbar(detail),
         WidgetViewKind::Scenes => return scenes::group(detail),
         // A toolbar of toggle buttons, one per key, inside; it says how
         // many keys are held (panel-widgets.md, Keys).
@@ -778,6 +795,26 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
         // A light, and the other drawings: named, with what the screen
         // says of them in words.
         _ => Access::new(Role::Image, detail.name.clone()),
+    };
+    // A slider or a list that takes no edit now keeps its value, says why, and
+    // offers nothing to do (scene.md, The bar on the tile).
+    let access = match &widget.driven {
+        Some(why) if !matches!(detail.kind, WidgetViewKind::Toggle { .. }) => {
+            description = Some(match description.filter(|_| role == Role::Slider) {
+                Some(text) => format!("{text}. {why}"),
+                None => why.clone(),
+            });
+            let value = match role {
+                Role::Slider => slider_value(&detail.kind, detail.main.as_ref(), widget.position),
+                _ => Value::Text(widget.text.clone()),
+            };
+            Access::new(role, detail.name.clone()).value(value).states(States {
+                disabled: widget.veiled,
+                read_only: !widget.veiled,
+                ..States::default()
+            })
+        }
+        _ => access,
     };
     // The control's own ends are wider than where its value can go, so the
     // range is said too (panels.md, Values on the front panel).
@@ -1383,6 +1420,7 @@ fn piece_access(widget: &Widget, detail: &Detail, piece: Piece) -> Access {
         // `curve_nodes`, a select's options by `add_list`, and a crossing
         // grid's by `CrossingNodes`.
         Piece::Option(_)
+        | Piece::CurveOption { .. }
         | Piece::Crossing { .. }
         | Piece::Axis(_)
         | Piece::Lane(_)
@@ -1398,6 +1436,9 @@ fn piece_access(widget: &Widget, detail: &Detail, piece: Piece) -> Access {
         // it, as Enter does, because a click cannot hold
         // (panel-widgets.md, Keys).
         Piece::Key(key) => {
+            if let WidgetViewKind::Letters(view) = detail.kind {
+                return letters::button(view, detail, key);
+            }
             let keys = detail.keys.clone().unwrap_or_default();
             Access::new(Role::Button, keys.key_words(key))
                 .value(Value::On(keys.is_held(key)))
@@ -1425,6 +1466,7 @@ fn piece_bounds(widget: &Widget, detail: &Detail, piece: Piece, rect: WorldRect)
     let found = match piece {
         Piece::Whole
         | Piece::Option(_)
+        | Piece::CurveOption { .. }
         | Piece::Axis(_)
         | Piece::Lane(_)
         | Piece::Cell { .. }
@@ -1440,7 +1482,10 @@ fn piece_bounds(widget: &Widget, detail: &Detail, piece: Piece, rect: WorldRect)
         Piece::Key(place) if matches!(detail.kind, WidgetViewKind::Cases) => {
             Some(kudelma_canvas::case_square(core, place, crate::canvas::canvas_style()))
         }
-        Piece::Key(key) => Some(kudelma_canvas::key_rect(core, key, crate::canvas::canvas_style())),
+        Piece::Key(key) => Some(match detail.kind {
+            WidgetViewKind::Letters(view) => view.place(core, view.part(key), crate::canvas::canvas_style()),
+            _ => kudelma_canvas::key_rect(core, key, crate::canvas::canvas_style()),
+        }),
         Piece::Main => part_bounds(
             &detail.kind,
             core,
@@ -1472,6 +1517,7 @@ mod axis;
 mod cases;
 mod crossings;
 mod curve;
+mod letters;
 mod level;
 mod meter;
 mod readout;

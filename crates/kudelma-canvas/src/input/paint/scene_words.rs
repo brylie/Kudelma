@@ -4,7 +4,7 @@
 
 use super::{CanvasModel, one_line};
 use crate::controls::PanelValues;
-use crate::scene::{ModuleView, WidgetViewKind, fit_label, text_width};
+use crate::scene::{ModuleView, WidgetViewKind, fit_label};
 use crate::scene_list::{
     SceneListValue, ScenePart, SceneTrack, line_name, line_rooms, mark_letters, part_rect, scene_letter, well,
     word_room, words_rect,
@@ -13,10 +13,7 @@ use kudelma_ui::paint::{Align, TextPainter};
 use kudelma_ui_core::{Color, Point, Rect, Size};
 
 /// What the lines say while the list has no control.
-const EMPTY: [&str; 2] = [
-    "No controls yet. Right-click a control",
-    "on another tile, and choose Add to Scene.",
-];
+const EMPTY: [&str; 2] = ["Press Pick, then the", "controls that change."];
 
 /// What a line says when this build does not have its module.
 const MISSING: &str = "missing";
@@ -54,6 +51,7 @@ impl CanvasModel<'_> {
             };
             self.write_scene_lines(rect, value, &mut write);
             self.write_scene_row(rect, value, &mut write);
+            self.paint_curve_icons(rect, value, (zoom, clip), to_screen, painter);
         }
     }
 
@@ -81,7 +79,7 @@ impl CanvasModel<'_> {
             let Some(area) = part_rect(rect, value, ScenePart::Line(line), style) else {
                 continue;
             };
-            let [name, track, right] = line_rooms(area, style);
+            let [name, track, _, right] = line_rooms(area, style);
             let still = &value.still.lines[line];
             let missing = still.track == SceneTrack::Missing;
             write(
@@ -95,8 +93,12 @@ impl CanvasModel<'_> {
                 SceneTrack::Travel { from, to } => {
                     let dot = value.live.get(line).filter(|_| value.still.coming.is_none());
                     for (mark, room, left) in mark_letters(track, *from, *to, dot.map(|live| live.at), style) {
+                        // The mark of "Now" has no letter.
+                        let Some(scene) = mark.scene else {
+                            continue;
+                        };
                         let align = if left { Align::Right } else { Align::Left };
-                        write(&scene_letter(mark.scene).to_string(), small, room, align, dim);
+                        write(&scene_letter(scene).to_string(), small, room, align, dim);
                     }
                 }
                 // The value that is there is bright, and the one that comes
@@ -118,6 +120,36 @@ impl CanvasModel<'_> {
                     ink,
                 );
             }
+        }
+    }
+
+    /// The icon of each line's curve: dim while it follows the Scene, and in
+    /// the text colour, in the box that the shapes draw, when it is its own.
+    fn paint_curve_icons(
+        &self,
+        rect: Rect,
+        value: &SceneListValue,
+        (zoom, clip): (f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let (style, side) = (self.style, self.style.icons.row);
+        for line in value.shown() {
+            let Some(choice) = value.curve(line) else { continue };
+            let Some(area) = part_rect(rect, value, ScenePart::Curve(line), style) else {
+                continue;
+            };
+            let Some(&icon) = value.still.curves.icons.get(choice) else {
+                continue;
+            };
+            let corner = Point::new(area.center_x() - side / 2.0, area.center_y() - side / 2.0);
+            let place = Rect::new(to_screen(corner), Size::new(side, side) * zoom);
+            let ink = if choice == 0 {
+                style.surfaces.text_dim
+            } else {
+                style.surfaces.text
+            };
+            painter.icon(&self.choice_icon_run(icon, place, ink, clip));
         }
     }
 
@@ -143,16 +175,20 @@ impl CanvasModel<'_> {
                     };
                     write(&scene_letter(scene).to_string(), body, area, Align::Center, ink);
                 }
+                ScenePart::Pick => {
+                    let ink = if value.still.picking {
+                        style.buttons.lit.normal.text
+                    } else {
+                        ink
+                    };
+                    write("Pick", body, area, Align::Center, ink);
+                }
                 ScenePart::Store => write("Store", body, area, Align::Center, ink),
-                ScenePart::Line(_) | ScenePart::Add => {}
+                ScenePart::Line(_) | ScenePart::Curve(_) | ScenePart::Add => {}
             }
         }
-        // The name is cut and the time never is, so the time takes its room
-        // first (scene.md, The tile).
         let room = words_rect(rect, style);
-        let end = value.end();
-        let left = room.width - text_width(&end, body);
-        let words = format!("{}{end}", fit_label(&value.name, left, body));
+        let words = value.words(room.width, body);
         write(&words, body, room, Align::Left, style.surfaces.text);
     }
 }

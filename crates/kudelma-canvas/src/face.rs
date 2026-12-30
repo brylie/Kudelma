@@ -46,6 +46,7 @@ mod response;
 pub mod rows;
 pub(crate) mod sings;
 pub mod slice;
+pub mod slides;
 pub mod slopes;
 pub mod split;
 pub mod splits;
@@ -151,6 +152,9 @@ pub enum Archetype {
     /// The copies strip: a mark for each copy of a wave, at its pitch
     /// (module-faces.md, The copies strip).
     Copies,
+    /// A row for each voice on its way to a new note (module-faces.md, The
+    /// slide rows).
+    Slides,
     /// The beats of one bar as cells that fill as they play
     /// (module-faces.md, The bar form).
     Bar {
@@ -227,6 +231,9 @@ pub enum Archetype {
         /// True when its plot has a fixed scale, whose ends are named in a
         /// column at its left.
         scaled: bool,
+        /// True when every line is a gate, so there is no plot: the lanes
+        /// share the height, each with its name at the left.
+        alone: bool,
     },
     /// An example tone and the difference and the sum it splits into
     /// (module-faces.md, The split face).
@@ -277,7 +284,10 @@ pub enum Archetype {
     Lane,
     /// A stored phrase over its whole length (module-faces.md, The phrase
     /// picture).
-    Phrase,
+    Phrase {
+        /// True where its phrases take turns, so their letters stand under it.
+        turns: bool,
+    },
 }
 
 impl Archetype {
@@ -306,6 +316,7 @@ impl Archetype {
             Self::Voices | Self::ValueBars => DARK.faces.min.voices,
             Self::Fan => DARK.faces.min.fan,
             Self::Copies => DARK.faces.min.copies,
+            Self::Slides => DARK.faces.min.slides,
             Self::Lamps { keys: false, .. } => [DARK.faces.lamp.cell; 2],
             Self::Lamps { keys: true, .. } => [DARK.faces.keys.width, DARK.faces.lamp.cell],
             Self::Fork { .. } => [DARK.faces.lamp.cell; 2],
@@ -315,7 +326,7 @@ impl Archetype {
             Self::Circle => DARK.faces.min.circle,
             Self::Field => DARK.faces.min.field,
             Self::Decay => DARK.faces.min.decay,
-            Self::Notes | Self::Phrase => DARK.faces.min.notes,
+            Self::Notes | Self::Phrase { .. } => DARK.faces.min.notes,
             Self::TimeTrace { lanes: 0, .. } => DARK.faces.min.time_trace,
             Self::TimeTrace { .. } => DARK.faces.min.time_trace_lane,
             Self::StateSpace { .. } => [DARK.faces.min.state_space; 2],
@@ -348,13 +359,14 @@ impl Archetype {
             | Self::ValueBars
             | Self::Fan
             | Self::Copies
+            | Self::Slides
             | Self::Waveform
             | Self::Function
             | Self::TimeTrace { .. }
             | Self::Slice
             | Self::Stems
             | Self::Lane
-            | Self::Phrase
+            | Self::Phrase { .. }
             | Self::Split
             | Self::Slopes
             | Self::Sweep
@@ -560,8 +572,10 @@ pub enum FacePicture {
     Parts(parts::PartsPicture),
     /// A voice fan's axis, dots, and words.
     Fan(fan::FanPicture),
-    /// The copies strip's axis; its marks are live.
-    Copies,
+    /// The copies strip's axis and its cloud; its bands are live.
+    Copies(copies::CopiesPicture),
+    /// The slide rows, whose dots are live, or their example.
+    Slides(slides::SlidesPicture),
     /// A transfer face's modulated curve; its curve is the face's one
     /// curve.
     Transfer(transfer::TransferPicture),
@@ -981,7 +995,8 @@ fn build_moved(
             value_bars::build(layout, drawn, full, style, picture);
         }
         FacePicture::Parts(_) => parts::build(layout, style, shapes),
-        FacePicture::Copies => copies::build(layout, style, shapes),
+        FacePicture::Copies(drawn) => copies::build(layout, drawn, style, picture),
+        FacePicture::Slides(drawn) => slides::build(layout, drawn, style, picture),
         FacePicture::Fan(drawn) => {
             fan::build(layout, drawn, style, picture);
         }
@@ -1071,6 +1086,17 @@ pub(crate) fn face_image(
         .face_image(key.0, key.1)
         .filter(|_| picture.image && layout.fits)?;
     Some(image::drawn(layout, key, image, picture.signal, style))
+}
+
+/// The mesh of the face at `key`: a decay face's glow, or the cloud of a copies
+/// strip (ADR-0119).
+pub(crate) fn face_mesh(
+    layout: &FaceLayout,
+    key: (u32, usize),
+    value: Option<&FaceValue>,
+    style: &Style,
+) -> Option<mesh::DrawnMesh> {
+    decay::mesh(layout, key, value, style).or_else(|| copies::mesh(layout, key, value, style))
 }
 
 /// Where the well of a face lies. A split picture stands beside a scope, so
@@ -1225,8 +1251,8 @@ fn curve_points<'a>(
 }
 
 /// The words a chain face or a chord keyboard puts on its picture, each
-/// with its anchor, how it sits there, and whether it is dim: an empty
-/// chain's words and a keyboard's C names are. Other faces' words are drawn where they are made.
+/// with its anchor, how it sits there, and whether it is dim: a chord
+/// keyboard's C names are. Other faces' words are drawn where they are made.
 pub fn labels<'a>(
     layout: &FaceLayout,
     style: &Style,
@@ -1234,11 +1260,10 @@ pub fn labels<'a>(
 ) -> Vec<(&'a str, Point, chain::Side, bool)> {
     match picture {
         FacePicture::Chain(chain) => {
-            let dim = chain.empty.is_some();
             let words = chain::labels(layout, style, chain);
             words
                 .into_iter()
-                .map(|(text, at, side)| (text, at, side, dim))
+                .map(|(text, at, side)| (text, at, side, false))
                 .collect()
         }
         FacePicture::ChordKeys(keys) => {

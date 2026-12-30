@@ -37,8 +37,9 @@ A note filter with two ways out: passes notes inside a pitch and velocity range 
 
 ## Panel
 
-11 by 6 grid units.
+11 by 12 grid units.
 
+- Number line face
 - Range: **Lowest note** (`lowest_note`) to **Highest note** (`highest_note`)
 - Range: **Lowest velocity** (`lowest_velocity`) to **Highest velocity** (`highest_velocity`)
 
@@ -50,6 +51,7 @@ Put it after a note source to send some notes one way and the rest another: low 
 
 - **A note is tested when its gate rises,** on its pitch and its velocity, and keeps its output until the gate falls. A note that glides out of the range while it sounds stays where it went.
 - **Gate** is high for a note inside both ranges, and **Rest** for a note outside either. The pitch and velocity cables go to both sounds unchanged; only the gates differ.
+- **The picture** shows the range as a band over all the MIDI notes. The last note is a dot: filled when it went to Gate, and hollow when it went to Rest. The words say why, such as "E4 to Rest: too soft".
 - **Notes** is the pitch range, in semitones from middle C, and **Velocity** the velocity range. Their defaults pass every note. A turned range reaches the next note. The arrow keys move a range end by about 1.27 semitones, so for an exact note type a whole number in the inspector.
 - MIDI Note gives one bundle per MIDI channel, so to split by channel use one MIDI Note module for each.
 

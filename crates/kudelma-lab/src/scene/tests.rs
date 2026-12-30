@@ -7,6 +7,19 @@ fn problem(text: &str) -> String {
     Scene::parse(text).unwrap_err().to_string()
 }
 
+/// Values close enough to round to a whole seed still have a
+/// fractional part in the scene file.
+#[test]
+fn the_seed_must_be_whole_before_rounding() {
+    let seed = crate::instrument::SEED;
+    for text in ["65534.999", "65535.001", "0.999999999", "1.00000001"] {
+        assert!(value(&seed, text).is_err(), "{text}");
+    }
+    for text in ["65535", "65535.0"] {
+        assert_eq!(value(&seed, text).unwrap(), 65_535.0);
+    }
+}
+
 /// A whole scene: settings, an LFO, notes, comments, and a choice by name.
 #[test]
 fn a_scene_is_read() {

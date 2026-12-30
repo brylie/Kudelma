@@ -8,7 +8,7 @@
 
 use kudelma_core::signal::pitch;
 use kudelma_core::{EngineConfig, OutputSafety, create_engine, input, output, param};
-use kudelma_modules::{io, lfo::LFO, osc::OSCILLATOR, register_all};
+use kudelma_modules::{io, level::AMP, lfo::LFO, midi::NOTE_IN, osc::OSCILLATOR, register_all, voice::MERGE};
 use kudelma_test::{Harness, Signal};
 use std::f64::consts::TAU;
 use std::sync::Arc;
@@ -54,6 +54,7 @@ fn one_copy_is_the_plain_wave() {
         let plain = out(&oscillator(shape, 220.0, 1.0).seconds(0.2));
         let set = oscillator(shape, 220.0, 1.0)
             .param(param!(OSCILLATOR, "detune"), 80.0)
+            .param(param!(OSCILLATOR, "stereo"), 1.0)
             .param(param!(OSCILLATOR, "drift"), 1.0)
             .param(param!(OSCILLATOR, "drift_speed"), 50.0)
             .param(param!(OSCILLATOR, "seed"), 77.0)
@@ -456,4 +457,60 @@ fn a_sweep_opens_smoothly() {
 fn the_same_note_twice_is_the_same_bits() {
     let harness = oscillator(3.0, 330.0, 6.0).seconds(0.2);
     assert_eq!(bits(&out(&harness)), bits(&out(&harness)));
+}
+
+/// The left over the right of eight voices on one note with 7 copies at full
+/// Stereo, in decibels, over 20 seconds.
+fn lean_of_eight_voices(seed: f32) -> f64 {
+    let config = EngineConfig {
+        output_safety: OutputSafety::Off,
+        ..EngineConfig::with_sample_rate(RATE as f32)
+    };
+    let mut parts = create_engine(kudelma_modules::registry(), config);
+    let c = &mut parts.controller;
+    // No note comes in, so all eight voices rest at one pitch.
+    let note = c.add_module(&NOTE_IN).unwrap();
+    c.set(note, param!(NOTE_IN, "voices"), 8.0).unwrap();
+    let oscillator = c.add_module(&OSCILLATOR).unwrap();
+    for (knob, value) in [
+        (param!(OSCILLATOR, "unison"), 7.0),
+        (param!(OSCILLATOR, "stereo"), 1.0),
+        (param!(OSCILLATOR, "seed"), seed),
+    ] {
+        c.set(oscillator, knob, value).unwrap();
+    }
+    let sum = c.add_module(&MERGE).unwrap();
+    let quiet = c.add_module(&AMP).unwrap();
+    c.set(quiet, param!(AMP, "gain"), 0.05).unwrap();
+    let speakers = c.add_module(&io::AUDIO_OUT).unwrap();
+    for (from, output, to, input) in [
+        (note, output!(NOTE_IN, "pitch"), oscillator, input!(OSCILLATOR, "pitch")),
+        (oscillator, output!(OSCILLATOR, "out"), sum, input!(MERGE, "in")),
+        (sum, output!(MERGE, "out"), quiet, input!(AMP, "in")),
+        (quiet, output!(AMP, "out"), speakers, input!(io::AUDIO_OUT, "in")),
+    ] {
+        c.connect_ports(from, output, to, input).unwrap();
+    }
+    c.commit().unwrap();
+    let mut power = [0.0; 2];
+    for _ in 0..20 * RATE as usize / 512 {
+        let mut sides = [[0.0; 512]; 2];
+        let [left, right] = &mut sides;
+        parts.engine.process(left, right);
+        for (power, side) in power.iter_mut().zip(&sides) {
+            *power += side.iter().map(|&x| f64::from(x).powi(2)).sum::<f64>();
+        }
+    }
+    assert!(power[0] > 0.0);
+    10.0 * (power[0] / power[1]).log10()
+}
+
+/// Voices on one note share a copy that starts in step. As every second voice
+/// is mirrored, it does not pull the sound to one side.
+#[test]
+fn voices_on_one_note_stay_in_the_middle() {
+    for seed in [1.0, 2.0, 3.0] {
+        let lean = lean_of_eight_voices(seed);
+        assert!(lean.abs() < 1.5, "seed {seed}: {lean} dB");
+    }
 }

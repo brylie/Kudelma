@@ -155,3 +155,35 @@ fn an_unknown_parameter_changes_nothing() {
     assert_eq!(module.states, states);
     assert_eq!(module.moves, moves);
 }
+
+/// The last move stays shown until the next one, with the event that made
+/// it. A move that stays and one to the same state do not count, and a reset
+/// takes it away (module-faces.md, The arrow in a lamp column).
+#[test]
+fn it_shows_the_last_move() {
+    let mut m = machine(&[(move_of(2, 2), 4.0)]);
+    let shown = |m: &StateMachine| {
+        let mut values = [0.0; 3];
+        m.displays(&mut values);
+        kudelma_core::LampsArrow::moved(values[2])
+    };
+    assert_eq!(shown(&m), None, "nothing has moved it yet");
+    play(&mut m, 4, [&[1], &[], &[], &[]], &[]);
+    assert_eq!(shown(&m), Some([1, 1, 2]));
+    play(&mut m, 4, [&[], &[1], &[], &[]], &[]);
+    assert_eq!(shown(&m), Some([2, 2, 4]));
+    play(&mut m, 4, [&[], &[], &[1], &[]], &[]);
+    assert_eq!(shown(&m), Some([2, 2, 4]), "event 3 stays");
+    play(&mut m, 4, [&[], &[], &[], &[]], &[1]);
+    assert_eq!(shown(&m), None, "a reset is no move");
+}
+
+/// The moves out of a state, as they are set: Stay is none, and a target
+/// past States is State 1.
+#[test]
+fn the_moves_of_a_state_read_as_set() {
+    let mut params: Vec<f32> = STATE_MACHINE.params.iter().map(|p| p.default).collect();
+    assert_eq!(state_moves(&params, 4), [Some(1), None, None, None]);
+    params[move_of(1, 3)] = 3.0;
+    assert_eq!(state_moves(&params, 1), [Some(2), None, Some(3), None]);
+}

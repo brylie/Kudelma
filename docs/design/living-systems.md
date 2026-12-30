@@ -57,7 +57,7 @@ Rules:
 
 `core.phys.wandering-particle`, Physics. A particle in a box from -1 to 1 that wanders smoothly: random pushes change its velocity, and drag pulls the velocity back toward rest.
 
-**Theory.** The velocity is an Ornstein-Uhlenbeck process (G. E. Uhlenbeck and L. S. Ornstein, "On the Theory of the Brownian Motion", Physical Review 36(5), 1930). Each frame takes the exact update of D. T. Gillespie, "Exact numerical simulation of the Ornstein-Uhlenbeck process and its integral", Physical Review E 54(2), 1996, equations 3.3 to 3.5a: `v <- a v + s sqrt(1 - a^2) n`, with `a = exp(-dt / glide)`, `s` the settled spread of the velocity, and `n` a random number with mean 0 and variance 1. So the velocity settles to the same spread at any sample rate. The position adds `v dt`, and the walls reflect it (first principles).
+**Theory.** The velocity is an Ornstein-Uhlenbeck process (G. E. Uhlenbeck and L. S. Ornstein, "On the Theory of the Brownian Motion", Physical Review 36(5), 1930). Each frame takes the exact update of D. T. Gillespie, "Exact numerical simulation of the Ornstein-Uhlenbeck process and its integral", Physical Review E 54(2), 1996, equations 3.3 to 3.5a: `v <- a v + s sqrt(1 - a^2) n`, with `a = exp(-dt / momentum)`, `s` the settled spread of the velocity, and `n` a random number with mean 0 and variance 1. So the velocity settles to the same spread at any sample rate. The position adds `v dt`, and the walls reflect it (first principles).
 
 | Port | Kind | Unpatched | What it does |
 |---|---|---|---|
@@ -68,7 +68,7 @@ Rules:
 | Parameter | Range | Default | Notes |
 |---|---|---|---|
 | Speed (`speed`) | 0.01 to 10, logarithmic | 0.2 | The settled spread of the velocity, in units of position per second. The box is 2 units wide. |
-| Glide (`glide`) | 10 ms to 10 s, logarithmic | 500 ms | The drag's time: how long a direction lasts. |
+| Momentum (`momentum`) | 10 ms to 10 s, logarithmic | 500 ms | The drag's time: how long a direction lasts. |
 | Seed (`seed`) | 1 to 65,535 | 1 | Picks the pushes. In the inspector. |
 
 Rules:
@@ -323,7 +323,7 @@ The [Chaotic source](oscillators.md#chaotic-source) (MT-SRC-04) plays Logistic, 
 - [x] Chaos Steps settles on `1 − 1/r` at Chaos 0, cycles through 2, 4, and 8 values past each doubling point, covers the range at full Chaos, steps once per wrap of its own phase or a cable, and gives the same output for any block size (`systems::iterated_map` tests; `chaos` tests).
 - [x] Bounce's arcs shrink by `sqrt(Keep)`, its peaks by Keep, and it rests when the series says (`kudelma-dsp` `systems::bounce` tests; `phys` tests).
 - [x] Pendulum's slow small swing lasts one unit of system time, energy holds within a part in a thousand with no friction and only falls with it, a release from the top falls, two releases 2^-30 apart part only when lifted high, and its phases move smoothly through a tumble (`systems::pendulum` tests). Exact sine and cosine are within 4.5e-16 of the platform's and match golden bits (`exact` tests).
-- [x] Wandering Particle's settled velocity spread is Speed within 5% at 44.1 and 48 kHz, and at 1 kHz with a 2 ms Glide, where only the exact update holds it; a direction lasts about Glide, and the walls hold it (`systems::brownian` tests).
+- [x] Wandering Particle's settled velocity spread is Speed within 5% at 44.1 and 48 kHz, and at 1 kHz with a 2 ms Momentum, where only the exact update holds it; a direction lasts about Momentum, and the walls hold it (`systems::brownian` tests).
 - [x] Fractal Noise is 0 at lattice points, has no jump in slope or curvature there, stays in -1 to 1 at every layer count, and repeats from its seed with golden bits (`gradient_noise` tests).
 - [x] Coupled Phases with no pull runs each phase at its own rate exactly; with pull, identical phases fall into step from 20 random starts, and different rates lock; a group that fires together stays together (`systems::pulse_coupled` tests; `phase::coupled` tests). `together` counts a slip of a frame as in step, seldom counts phases that run free, at two sample rates, and is the same at any block size (`a_slip_of_a_frame_is_still_in_step`, `free_phases_seldom_count_as_in_step`, `how_many_are_in_step_is_the_same_at_any_block_size`).
 - [x] Drifting Cells: the cell is the nearest seed by brute force; the edge is the distance to the bisector; seed points stay on the plane, wander smoothly, and repeat from the seed and the clock; Cross fires on each change of cell; Reset repeats the wander (`systems::voronoi` tests; `field` tests).

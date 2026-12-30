@@ -46,6 +46,7 @@ mod ring;
 pub(crate) mod rows;
 mod scale;
 pub(crate) mod slice;
+pub(crate) mod slides;
 pub(crate) mod slopes;
 pub(crate) mod split;
 pub(crate) mod splits;
@@ -98,7 +99,7 @@ pub(crate) fn hover_how(d: &ModuleDescriptor, face: &FaceSpec) -> String {
         } => RESET_COUNTS_HOW.to_string(),
         FaceDraw::Slopes(draw) => slopes::hover_how(d, draw),
         FaceDraw::Waveform(draw) => draw.note.unwrap_or("").to_string(),
-        FaceDraw::Copies => copies::HOVER.to_string(),
+        FaceDraw::Copies(_) => copies::HOVER.to_string(),
         FaceDraw::Decay(_) => decay::HOVER.to_string(),
         FaceDraw::LevelCurve(_) => level_curve::HOVER.to_string(),
         _ => String::new(),
@@ -157,13 +158,16 @@ fn archetype(d: &ModuleDescriptor, face: &FaceSpec, width: u8, values: &[f32]) -
             },
             u8::from(matches!(
                 form,
-                kudelma_core::LineForm::Quotient { .. } | kudelma_core::LineForm::Follow { .. }
+                kudelma_core::LineForm::Quotient { .. }
+                    | kudelma_core::LineForm::NoteRange(_)
+                    | kudelma_core::LineForm::Follow { .. }
             )),
         ),
         FaceDraw::PhaseRing { form } => ring_view(&form),
         FaceDraw::Taps { signed, .. } => (kudelma_canvas::Archetype::Taps { signed }, readout_rows(d, face, width)),
-        // One row: the readout sentence (module-faces.md, The chain form).
-        FaceDraw::Chain { .. } => (kudelma_canvas::Archetype::Chain, 1),
+        // No row: the text under the face says the note now, and the face's
+        // own sentence is only spoken (module-faces.md, The chain form).
+        FaceDraw::Chain { .. } => (kudelma_canvas::Archetype::Chain, 0),
         // One row: what goes to the output (module-faces.md, The voice cells).
         FaceDraw::Voices(_) => (kudelma_canvas::Archetype::Voices, 1),
         FaceDraw::ValueBars(_) => (kudelma_canvas::Archetype::ValueBars, 1),
@@ -172,7 +176,10 @@ fn archetype(d: &ModuleDescriptor, face: &FaceSpec, width: u8, values: &[f32]) -
         // fan).
         FaceDraw::Fan(_) => (kudelma_canvas::Archetype::Fan, 1),
         // Its row of numbers is part of its picture.
-        FaceDraw::Copies => (kudelma_canvas::Archetype::Copies, 0),
+        FaceDraw::Copies(_) => (kudelma_canvas::Archetype::Copies, 0),
+        // One row: how long the last voice still needs (module-faces.md, The
+        // slide rows).
+        FaceDraw::Slides(_) => (kudelma_canvas::Archetype::Slides, 1),
         // No readout row: the keys draw their own rows for R and the C
         // names, and the chord's notes are the screen reader's line
         // (module-faces.md, The chord keyboard).
@@ -272,7 +279,10 @@ fn archetype(d: &ModuleDescriptor, face: &FaceSpec, width: u8, values: &[f32]) -
         FaceDraw::Stems(_) => (kudelma_canvas::Archetype::Stems, 1),
         // One row: the settings in words (module-faces.md, The lane form).
         FaceDraw::Lane(_) => (kudelma_canvas::Archetype::Lane, 1),
-        FaceDraw::Phrase(_) => (kudelma_canvas::Archetype::Phrase, 0),
+        FaceDraw::Phrase(_) => {
+            let turns = d.phrases().is_some();
+            (kudelma_canvas::Archetype::Phrase { turns }, 0)
+        }
     }
 }
 
@@ -704,10 +714,7 @@ pub(crate) fn value<'c>(
         // reads (`scene::fill_chain`); with no controller here it is the
         // empty chain.
         FaceDraw::Chain { .. } => {
-            return chain::value(
-                name(d, face, &node.params),
-                chain::words(&kudelma_core::ChainState::default(), 1),
-            );
+            return chain::node_value(face, node, &kudelma_core::ChainState::default(), 1);
         }
         // Its voices live in the read-out, as a chain's notes do.
         FaceDraw::Voices(_) => return voice_cells::value(name(d, face, &node.params), 0),
@@ -716,7 +723,13 @@ pub(crate) fn value<'c>(
         // how many voices there are.
         FaceDraw::Fan(_) => return fan::value(d, face, node, 1),
         FaceDraw::ValueBars(draw) => return value_bars::value(d, face, &draw, &node.params, 1),
-        FaceDraw::Copies => return copies::value(name(d, face, &node.params)),
+        FaceDraw::Copies(draw) => return copies::value(name(d, face, &node.params), &draw, node),
+        // With no controller here, one voice, which the panel's live fill
+        // replaces.
+        FaceDraw::Slides(draw) => {
+            let voices = patched(Port::In(draw.input)).then_some(1);
+            return slides::value(d, face, &draw, node, voices);
+        }
         // With no controller here, the set values' chord, which the
         // panel's live fill replaces (`scene::fill_chord_keys`).
         FaceDraw::ChordKeys { .. } => return chord_keys::set_value(face, node),
@@ -739,7 +752,7 @@ pub(crate) fn value<'c>(
         FaceDraw::Stems(_) => return stems::value(d, face, node),
         // Nothing is measured here; the live fill reads the module.
         FaceDraw::Lane(_) => return lane::value(d, face, node, &lane::Asked::at_rest(tempo)),
-        FaceDraw::Phrase(_) => return phrase::value(d, face, node, tempo),
+        FaceDraw::Phrase(_) => return phrase::value(d, face, node, tempo, &kudelma_core::PhraseState::default()),
         FaceDraw::Waveform(_) => return wave::value(d, face, node, ("", ""), None, None),
         FaceDraw::TimeTrace(draw) => {
             return match draw.step {

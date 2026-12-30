@@ -15,7 +15,7 @@ Plays one phrase of stored notes, round and round or once.
 
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
-| **Phase** (`phase`) | phase | own phase | One turn plays the whole phrase, forward or backward, also while the transport is stopped. |
+| **Phase** (`phase`) | phase | own phase | One turn plays the whole phrase, forward or backward. Nothing plays while the transport is stopped. |
 | **Play** (`play`) | gate | 1 | A trigger plays the phrase once. With Loop on, a gate plays it round and round while it is high. With Loop off, a gate plays it once, to its end, also when the gate falls. With a phase cable, the notes sound while it is high. |
 | **Reset** (`reset`) | gate | transport reset | A rising edge starts the phrase from its beginning while Play is high, and ends it otherwise. It also starts the chances again. With no cable, the transport's return to bar 1 resets it. With a phase cable, a cable here does nothing. |
 

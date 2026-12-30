@@ -25,7 +25,7 @@ A sine, triangle, saw, or pulse wave at the pitch, clean on high notes too. Unis
 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
-| **Out** (`out`) | audio | bipolar | The wave, about -1 to 1. A saw and a pulse ripple beside their jumps, up to about 1.2, or 1.4 for a narrow pulse, more under Sync or fast Phase mod. |
+| **Out** (`out`) | audio, stereo | bipolar | The wave, about -1 to 1. A saw and a pulse ripple beside their jumps, up to about 1.2, or 1.4 for a narrow pulse, more under Sync or fast Phase mod. |
 
 ## Parameters
 
@@ -37,13 +37,14 @@ A sine, triangle, saw, or pulse wave at the pitch, clean on high notes too. Unis
 | **Octave** (`octave`) | -10 to 10 oct, whole numbers | 0 oct | Shifts the pitch in octaves. Ignored while a phase cable is connected. |
 | **Unison** (`unison`) | 1 to 8 | 1 | How many copies of the wave play, each a little out of tune. 1 is the plain wave. Between two whole numbers, one copy is part way in, so a slow move opens the sound smoothly. |
 | **Detune** (`detune`) | 0 to 100 cents | 14 cents | How far the outer copies are from the pitch, above and below. The others stand evenly between. |
+| **Stereo** (`stereo`) | 0 to 1 (shown as 0% to 100%) | 0% | Spreads the copies between left and right, in the order of their pitches. Every second voice goes the other way round, so the sound stays in the middle. At 0 the sound is mono. Above 0 the modules after it play both sides, and take about twice the work. |
 | **Drift** (`drift`) | 0 to 1 (shown as 0% to 100%) | 30% | How far each copy's pitch wanders on its own, so the copies never settle into one beat. Drift speed sets how fast. |
 | **Drift speed** (`drift_speed`) | 0.5 to 50 cents/s, logarithmic | 6 cents/s | How fast each copy wanders. Slow is a calm sway, and fast is a flutter. A copy with far to go takes longer, not faster. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks where the copies start and how they drift. The same seed plays the same way. A new one takes effect on the drift at once, and on where the copies start the next time the patch does. |
 
 ## Panel
 
-11 by 15 grid units.
+11 by 18 grid units.
 
 - Waveform face
 - Select: **Shape** (`shape`)
@@ -53,6 +54,7 @@ A sine, triangle, saw, or pulse wave at the pitch, clean on high notes too. Unis
 - Number: **Octave** (`octave`)
 - Copies face
 - Knob: **Detune** (`detune`)
+- Knob: **Stereo** (`stereo`)
 - Knob: **Drift** (`drift`)
 - Knob: **Drift speed** (`drift_speed`)
 
@@ -69,7 +71,7 @@ Use Oscillator for a steady tone at a pitch: the sound a synthesizer voice start
 
 Shape can change while a note plays. The change fades over 5 ms, so it does not click. Modulation can move Shape too, up to about 200 changes a second. When it asks for more, some shapes are skipped. To mix two waves fast, use two Oscillators and a [Crossfade](core.mix.crossfade.md).
 
-**Unison** makes one note thick and wide. It plays up to eight copies of the wave, a little out of tune, at the loudness of one. Turn it up slowly and the copies come in one after the other, with no steps. **Detune** sets how far apart they are. **Drift** lets each one wander, so the sound keeps moving. Try 7 on a saw for a big chord, or 3 on a sine for a slow, soft swell. Patch a slow LFO into Unison, Detune, or Drift to open the sound over time. The strip under Tune shows each copy at its pitch now. [Copies inside one oscillator](../learn/unison.md#copies-inside-one-oscillator) says why it works.
+**Unison** makes one note thick and wide. It plays up to eight copies of the wave, a little out of tune, at the loudness of one. Turn it up slowly and the copies come in one after the other, with no steps. **Detune** sets how far apart they are. **Drift** lets each one wander, so the sound keeps moving. **Stereo** spreads the copies between left and right. The modules after the Oscillator then play both sides, which takes about twice the work. Try 7 on a saw for a big chord, or 3 on a sine for a slow, soft swell. Patch a slow LFO into Unison, Detune, Stereo, or Drift to open the sound over time. The strip under Tune shows each copy at its pitch now. Each band of light is one copy, and the soft glow behind them is where Drift can take them. [Copies inside one oscillator](../learn/unison.md#copies-inside-one-oscillator) says why it works.
 
 Patch a pitch into it and it plays, at middle C with nothing connected. Tune and Octave shift the pitch. A cable into Phase replaces its own phase, and then the wave follows the cable: share one phase between several oscillators to keep them in step, or bend the phase first for a new wave. It plays only the harmonics that fit below half the sample rate, so high notes do not gain harsh extra tones. That makes a small ripple beside the jumps of a saw and a pulse, up to about 1.2, or 1.4 for a narrow pulse: put Clamp after it if something needs a hard limit of 1. A pulse still works as a gate or a clock. To brighten the tone with a modulator, patch it into Phase mod: it moves where the wave is read, and a smooth modulator, such as a sine, keeps the pitch.
 

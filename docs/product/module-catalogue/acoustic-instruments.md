@@ -2,7 +2,7 @@
 
 Part of the [module catalogue](../module-catalogue.md), which says how to read an entry and how to change one.
 
-Instruments calculated as they are played, with no recordings. One type is one family, and the player picks the instrument. The [instrument catalogue](../instrument-catalogue.md) lists the instruments, the techniques, and the order to build them. The [specification](../../design/physical-instruments.md) gives the goal and the limits. How each family is split into modules may change as experiments show what works.
+Instruments calculated as they are played, with no recordings. Each row groups a family, to keep the list short. As a strong guideline, each instrument has a module of its own, even when several share code, and the controls work alike within a family where they can ([the guideline and its reasons](../../design/physical-instruments.md#recommended-architecture), point 2). A selector suits variations of the same instrument that use the same controls. The Status column says which modules exist. Some of them hold several instruments. The [instrument catalogue](../instrument-catalogue.md) lists the instruments, the techniques, and the order to build them. The [specification](../../design/physical-instruments.md) gives the goal and the limits.
 
 | ID | Type | What it does | Traits | Phase | Req. | Status |
 |---|---|---|---|---|---|---|
@@ -10,7 +10,7 @@ Instruments calculated as they are played, with no recordings. One type is one f
 | MT-ACOUS-02 | Plucked strings | A string plucked by a finger or a pick, with a body: guitars, harps, lutes, zithers. | | M4 | FR-LIB-32 | Built (`core.acoustic.plucked-string`, [Plucked String](../../design/plucked-string.md)) |
 | MT-ACOUS-03 | Bowed strings | A string driven by a bow whose speed, force, and place can each be moved: the violin family and its relatives. | Seed | M4 | FR-LIB-32 | Built (`core.acoustic.bowed-string` and `core.acoustic.string-section`, [Bowed String and String Section](../../design/bowed-string.md)) |
 | MT-ACOUS-04 | Reeds | A reed on a tube or a cone, driven by breath: clarinets, saxophones, oboes, bassoons. | Seed | M4 | FR-LIB-32 | Planned |
-| MT-ACOUS-05 | Flutes | A jet of air across an edge, driven by breath: flutes, whistles, pan pipes. | Seed | M4 | FR-LIB-32 | Planned |
+| MT-ACOUS-05 | Flutes | A jet of air across an edge drives a pipe in a flute or recorder, or a cavity in an ocarina. | Seed | M4 | FR-LIB-32 | Planned |
 | MT-ACOUS-06 | Brass | Lips on a tube, with breath, lip tension, and mutes: trumpets, horns, trombones, tubas. | Seed | M4 | FR-LIB-32 | Planned |
 | MT-ACOUS-07 | Drums | A skin over air, struck by a hand, a stick, a mallet, or a kick drum's beater, with a pitch that falls after a hard hit. | Seed | M4 | FR-LIB-32 | Built (`core.acoustic.drum`, [Drum](../../design/drum.md)) |
 | MT-ACOUS-08 | Shaken | Many small hits that die away: maracas, shakers, tambourines, sleigh bells, rattles. | Seed | M4 | FR-LIB-32 | Built (`core.acoustic.shaker`, [Shaker](../../design/shaker.md)) |

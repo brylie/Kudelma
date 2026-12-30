@@ -51,6 +51,10 @@ name = "polyphony"
 path = "tests/polyphony.rs"
 
 [[bench]]
+name = "arrangement"
+harness = false
+
+[[bench]]
 name = "engine"
 harness = false
 

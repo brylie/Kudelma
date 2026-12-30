@@ -5,8 +5,9 @@
 use crate::rand::{Streams, seed_from, seed_param};
 use kudelma_core::signal::{EdgeDetector, GateReader, trigger};
 use kudelma_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, output_index, param_index,
+    Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, LampCells, LampLit, LampWords,
+    LampsArrow, LampsDraw, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
+    PortSpec, ProcessContext, SignalType, Widget, output_index, param_index,
 };
 use kudelma_dsp::random::Rng;
 
@@ -42,19 +43,58 @@ const fn stage_output(name: &'static str, label: &'static str, description: &'st
     }
 }
 
-/// The first eight stages as one readout: the bits in Gates mode, stage 1
-/// first, and the stepped value in Values mode.
-fn stages_text(read: &kudelma_core::PanelRead<'_>) -> String {
-    let stepped = read.displays.first().copied().unwrap_or(0.0);
-    let values = read.params.get(ShiftRegister::MODE).is_some_and(|&mode| mode >= 0.5);
-    if values {
-        return format!("{stepped:.3}");
+/// One stage's display value.
+const fn stage_display(name: &'static str, label: &'static str) -> DisplaySpec {
+    DisplaySpec {
+        name,
+        label,
+        description: "What this stage sends now: 1 or 0 in Gates mode, and its value in Values mode.",
+        kind: DisplayKind::Level,
+        range: DisplayRange {
+            min: -1.0,
+            ..DisplayRange::UNIT
+        },
+        text: None,
     }
-    let bits = (stepped * 256.0).round().clamp(0.0, 255.0) as u32;
-    let bit = |k: u32| if bits & (0x80 >> k) != 0 { '1' } else { '0' };
-    let (high, low): (String, String) = ((0..4).map(bit).collect(), (4..8).map(bit).collect());
-    format!("{high} {low}")
 }
+
+/// The stages' display values, stage 1 first.
+const STAGE_NAMES: &[&str] = &[
+    "stage1",
+    "stage2",
+    "stage3",
+    "stage4",
+    "stage5",
+    "stage6",
+    "stage7",
+    "stage8",
+];
+
+/// Shift Register's face: a lamp beside each stage's jack, filled by what
+/// the stage sends, and an arrow where the loop closes (module-faces.md,
+/// Levels in the lamps).
+static SHIFT_REGISTER_FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::Lamps,
+    handles: &[],
+    shows: &[],
+    reads: STAGE_NAMES,
+    mode: None,
+    draws: FaceDraw::Lamps(LampsDraw {
+        outputs: true,
+        first: 0,
+        cells: LampCells::Ports(OUTPUTS as u8),
+        lit: LampLit::Levels(STAGE_NAMES),
+        fade: None,
+        noun: "stages shown",
+        words: LampWords::Levels,
+        off: None,
+        names: false,
+        arrow: Some(LampsArrow::Loop {
+            length: "length",
+            source: "source",
+        }),
+    }),
+};
 
 /// `core.logic.shift-register`: a chain of 16 stages, shifted on each trigger.
 pub static SHIFT_REGISTER: ModuleDescriptor = ModuleDescriptor {
@@ -149,24 +189,31 @@ pub static SHIFT_REGISTER: ModuleDescriptor = ModuleDescriptor {
         seed_param("Picks the starting stages and the changes. The same seed gives the same pattern."),
     ],
     role: ModuleRole::Dsp(|_| Box::new(ShiftRegister::new())),
-    panel: Panel::new(17, 7, &[
-            Widget::readout_text(0, 0, 14, "stages", stages_text).high(3),
-            // Beside the readout and not in Source's row, so Source stays
-            // under the pointer when a click on it hides Change
+    panel: Panel::new(
+        10,
+        7,
+        &[
+            Widget::face(0, 0, 0, 0, &SHIFT_REGISTER_FACE),
+            // Change stands beside Mode and not in Source's row, so Source
+            // stays under the pointer when a click on it hides Change
             // (logic-and-gate-tools.md, Shift Register).
-            Widget::knob(14, 0, "change"),
-            Widget::two_way(0, 4, "mode"),
-            Widget::two_way(7, 4, "source"),
-            Widget::number(14, 4, "length").wide(3),
-        ]).beside_ports(),
-    displays: &[DisplaySpec {
-        name: "stages",
-        label: "Stages",
-        description: "Stages 1 to 8: as bits, stage 1 first, in Gates mode, and as the stepped value in Values mode.",
-        kind: DisplayKind::Level,
-        range: DisplayRange::UNIT,
-        text: Some(stages_text),
-    }],
+            Widget::two_way(0, 0, "mode"),
+            Widget::knob(7, 0, "change"),
+            Widget::two_way(0, 4, "source"),
+            Widget::number(7, 4, "length").wide(3),
+        ],
+    )
+    .beside_ports(),
+    displays: &[
+        stage_display("stage1", "Stage 1"),
+        stage_display("stage2", "Stage 2"),
+        stage_display("stage3", "Stage 3"),
+        stage_display("stage4", "Stage 4"),
+        stage_display("stage5", "Stage 5"),
+        stage_display("stage6", "Stage 6"),
+        stage_display("stage7", "Stage 7"),
+        stage_display("stage8", "Stage 8"),
+    ],
     data: &[],
     roles: &[],
 };
@@ -368,9 +415,9 @@ impl Module for ShiftRegister {
     }
 
     fn displays(&self, values: &mut [f32]) {
-        values[0] = (0..OUTPUTS)
-            .map(|stage| self.output(stage, self.values) * 0.5_f32.powi(stage as i32 + 1))
-            .sum();
+        for (stage, value) in values.iter_mut().take(OUTPUTS).enumerate() {
+            *value = self.output(stage, self.values);
+        }
     }
 
     fn set_param(&mut self, index: usize, value: f32) {

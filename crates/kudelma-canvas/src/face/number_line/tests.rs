@@ -340,6 +340,23 @@ fn a_b_and_the_output_differ_by_form() {
     assert_eq!(shapes[2].fill(), well, "the output's ring");
 }
 
+/// A main dot that is hollow, as a note gone to Rest, draws the same at the
+/// Reduced step as at full detail (module-faces.md, The note range).
+#[test]
+fn a_hollow_main_dot_stays_at_the_reduced_step() {
+    let style = &kudelma_style::DARK;
+    let rest = LineMark {
+        second: true,
+        ..dot(0.5, true)
+    };
+    let shapes = |full| marks(&layout(), &picture(), &[rest], full, style);
+    let quads = |full| -> Vec<_> { shapes(full).iter().map(|s| (s.rect(), s.fill())).collect() };
+    assert_eq!(quads(false).len(), 1, "one ring and no dot in it");
+    assert_eq!(quads(false), quads(true));
+    let well = kudelma_ui::paint::packed(style.surfaces.face_well);
+    assert_eq!(shapes(false)[0].fill(), well, "hollow");
+}
+
 /// B's arrow walks one lane above A's, so a B that walks back is never
 /// hidden under A; a value past an end draws its marker below the axis,
 /// apart from a walk's head above it; an arrow shorter than its head
@@ -805,6 +822,72 @@ fn bands_keep_their_place_at_the_reduced_step_without_their_lines() {
     };
     assert_eq!(drawn(false).len(), 4, "two rulers and two bands");
     assert!(drawn(true).len() > 4 + 4, "and dashes at the Full step");
+}
+
+/// A note range's line, with an axis name at its two ends and its middle.
+fn note_range(band: [f32; 2], names: [&str; 2]) -> LinePicture {
+    LinePicture {
+        rulers: labelled(["C0", "C4", "C8"]).rulers,
+        bands: vec![band],
+        note_band: true,
+        band_names: Some(BandNames {
+            ends: names.map(str::to_string),
+            one: names.join(" to "),
+        }),
+        ..LinePicture::default()
+    }
+}
+
+/// A note range names its two ends and every C of the axis at all times. The
+/// last note's dot covers neither, since the names stand clear of it.
+#[test]
+fn a_note_range_names_its_ends_and_keeps_the_axis_names() {
+    let layout = layout();
+    let picture = note_range([0.25, 0.5], ["C2", "C4"]);
+    let shown = |marks: &[LineMark]| {
+        shown_tick_labels(&layout, &picture, None, marks)
+            .map(|(text, _)| text.to_string())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(shown(&[]), ["C0", "C4", "C8", "C2", "C4"]);
+    assert_eq!(shown(&[dot(0.5, true)]), ["C0", "C4", "C8", "C2", "C4"]);
+}
+
+/// The ends' names never touch each other, the dot, or the axis names, and
+/// stay between the axis's ends, for every range. A short range has one
+/// name for both.
+#[test]
+fn the_names_of_a_note_range_never_touch() {
+    let layout = layout();
+    let size = crate::tile_text::LABEL_SIZE;
+    let half = |text: &str| crate::scene::text_width(text, size) * 0.5;
+    let [left, right] = [0.0, 1.0].map(|at| layout.at(at, LEVEL_ONE));
+    for low in 0..=127 {
+        for high in 0..=127 {
+            // The names are as wide as names get.
+            let band = [low, high].map(|note| note as f32 / 127.0);
+            let picture = note_range(band, ["C\u{266f}\u{2212}1", "C\u{266f}\u{2212}1"]);
+            let names: Vec<_> = band_names::band_names(&layout, &picture).collect();
+            for (text, at) in &names {
+                assert!(at.x - half(text) >= left.x - 1e-3, "{low} to {high}");
+                assert!(at.x + half(text) <= right.x + 1e-3, "{low} to {high}");
+                assert!(at.y + size * 0.5 <= left.y - LINE.output_dot * 0.5, "clear of the dot");
+            }
+            match names[..] {
+                [(one, _)] => assert_eq!(one, "C\u{266f}\u{2212}1 to C\u{266f}\u{2212}1"),
+                [(a, first), (b, second)] => {
+                    let gap = second.x - half(b) - first.x - half(a);
+                    assert!(gap >= label_gap() - 1e-3, "{low} to {high}: {gap}");
+                }
+                _ => panic!("no name for {low} to {high}"),
+            }
+        }
+    }
+    let count = |band| band_names::band_names(&layout, &note_range(band, ["C3", "D3"])).count();
+    assert_eq!(count([0.0, 1.0]), 2);
+    assert_eq!(count([0.5, 0.5 + 2.0 / 127.0]), 1, "three notes have one name");
+    let picture = note_range([0.0, 1.0], ["C", "G"]);
+    assert!(label_row(&picture, left) - size * 0.5 >= left.y + LINE.output_dot * 0.5);
 }
 
 /// A followed value's track fills from its zero to the output, under a mark

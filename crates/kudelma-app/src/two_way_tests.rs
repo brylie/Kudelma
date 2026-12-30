@@ -208,9 +208,9 @@ fn a_second_click_at_the_same_point_flips_source_back() {
         let node = ui.app().session.controller.graph().node(module).unwrap();
         node.params[param!(SHIFT_REGISTER, "source").index()]
     };
-    // Where the row's three controls stand on the canvas.
+    // Where the row's two controls stand on the canvas.
     let row = |ui: &Ui| {
-        ["mode", "source", "length"].map(|name| {
+        ["source", "length"].map(|name| {
             let index = SHIFT_REGISTER.panel.widgets.iter().position(|w| w.binds(name));
             let tile = ui.app().session.scene.module(module.0).expect("the tile");
             tile.widget_bounds(index.expect("on the panel")).expect("shown")
@@ -218,7 +218,7 @@ fn a_second_click_at_the_same_point_flips_source_back() {
     };
     let still = row(&ui);
     for share in [0.05, 0.95] {
-        let rect = still[1];
+        let rect = still[0];
         let point = kudelma_ui_core::Point::new(rect.x + rect.width * share, rect.center().y);
         let at = ui.canvas().to_window(point);
         let _ = ui.move_to(at);

@@ -1,7 +1,7 @@
 //! Tests of Scenes in copy, paste, and duplicate (`docs/design/scene.md`).
 
 use crate::clipboard::Group;
-use kudelma_core::{Controller, EngineConfig, ModuleId, SceneControl, SceneList, create_engine, param};
+use kudelma_core::{Controller, EngineConfig, ModuleId, SceneControl, SceneCurve, SceneList, create_engine, param};
 use kudelma_modules::{math, ui};
 use kudelma_patch::{Hierarchy, ModulePath};
 use std::collections::{BTreeMap, BTreeSet};
@@ -15,6 +15,8 @@ fn rig() -> (Controller, ModuleId, [ModuleId; 2]) {
         target,
         param: param!(math::CONSTANT, "value").index(),
         values: vec![0.25.into(), 0.5.into()],
+        curve: Some(SceneCurve::SlowEnd),
+        now: None,
     });
     let list = SceneList {
         names: vec!["Verse".to_string(), String::new()],
@@ -62,6 +64,11 @@ fn copied(incoming: bool) -> (Vec<ModuleId>, ModuleId, [ModuleId; 2]) {
     assert_eq!(list.names, ["Verse", ""]);
     let first = list.controls[0].values.clone();
     assert_eq!(first, [0.25.into(), 0.5.into()]);
+    let curves: Vec<_> = list.controls.iter().map(|control| control.curve).collect();
+    assert!(
+        curves.iter().all(|&curve| curve == Some(SceneCurve::SlowEnd)),
+        "{curves:?}"
+    );
     let held = list.controls.iter().map(|control| control.target).collect();
     (held, find(math::CONSTANT.id), targets)
 }

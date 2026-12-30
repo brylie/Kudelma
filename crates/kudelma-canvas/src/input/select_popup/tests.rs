@@ -3,6 +3,8 @@ use crate::WidgetValue;
 use crate::input::tests::{module, widget};
 use crate::scene::PanelView;
 
+mod long_lists;
+
 /// A still image with `open` on a focused select list starts with its
 /// list open at the current choice, and on another control opens nothing
 /// (`kudelma-app --module-sheet`).

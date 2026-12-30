@@ -86,6 +86,8 @@ pub struct Player {
     targets: Vec<f32>,
     controls: Vec<f32>,
     glide: f32,
+    /// Number of frames until an unmodulated control is at rest.
+    gliding: u32,
     lfo: Option<Lfo>,
     random: Option<Lfo>,
     /// Samples since the LFO and the random source started.
@@ -117,6 +119,7 @@ impl Player {
             voices: Vec::new(),
             targets: defaults.clone(),
             controls: defaults,
+            gliding: 0,
             glide: 1.0 - (-1.0 / (GLIDE_SECONDS * rate)).exp(),
             lfo: None,
             random: None,
@@ -198,13 +201,25 @@ impl Player {
     /// Sets control `index` to `value`, in the control's own unit.
     pub fn set(&mut self, index: usize, value: f32) {
         if let Some(control) = self.entry.controls.get(index) {
-            self.targets[index] = control.hold(value);
+            let next = control.hold(value);
+            if self.targets[index] != next {
+                self.targets[index] = next;
+                self.start_glide();
+            }
         }
     }
 
     /// Sets the LFO, or turns it off. Its phase goes on.
     pub fn set_lfo(&mut self, lfo: Option<Lfo>) {
         self.lfo = lfo;
+        self.start_glide();
+    }
+
+    /// Rounding can stop a control just before its target. After
+    /// sixteen time constants, the remaining share of the initial
+    /// distance is below f32::EPSILON. Finish on the target itself.
+    fn start_glide(&mut self) {
+        self.gliding = (16.0 * GLIDE_SECONDS * self.rate).ceil() as u32;
     }
 
     /// Starts a note at `hz` on voice `voice`, as hard as it goes.
@@ -370,8 +385,8 @@ impl Player {
                 let step = (self.lfo_frame as f64 * f64::from(random.hz) / f64::from(self.rate)) as u32;
                 target = self.entry.controls[i].moved(target, random.depth * scattered(step));
             }
-            let choice = matches!(self.entry.controls[i].scale, Scale::Choice(_));
-            self.controls[i] = if struck || choice {
+            let stepped = matches!(self.entry.controls[i].scale, Scale::Choice(_) | Scale::Integer);
+            self.controls[i] = if struck || stepped {
                 target
             } else {
                 self.controls[i] + self.glide * (target - self.controls[i])
@@ -384,12 +399,20 @@ impl Player {
         self.follow_scene();
         let struck = self.entry.struck && self.voices.iter().any(|voice| voice.strike);
         // Controls at rest stay where they are.
-        if self.lfo.is_some() || self.random.is_some() || self.controls != self.targets {
+        if self.lfo.is_some() || self.random.is_some() {
             self.move_controls(struck);
+        } else if self.gliding > 0 {
+            self.gliding -= 1;
+            if self.gliding == 0 || struck {
+                self.controls.copy_from_slice(&self.targets);
+                self.gliding = 0;
+            } else {
+                self.move_controls(false);
+            }
         }
         self.lfo_frame += 1;
         let mut sum = 0.0;
-        for voice in &mut self.voices {
+        for (slot, voice) in self.voices.iter_mut().enumerate() {
             let loud = if self.entry.struck {
                 1.0
             } else {
@@ -397,6 +420,7 @@ impl Player {
             };
             voice.gain += self.glide * (loud - voice.gain);
             let sample = voice.instrument.tick(&Play {
+                voice: slot,
                 hz: voice.hz * self.bend,
                 gate: voice.gate,
                 strike: std::mem::take(&mut voice.strike),

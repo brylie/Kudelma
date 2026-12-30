@@ -73,6 +73,11 @@ pub(crate) fn below_id() -> UiId {
     dock_id().with("below")
 }
 
+/// Its button for phrase `at`, from 0, of a tile whose phrases take turns.
+pub(crate) fn letter_id(at: usize) -> UiId {
+    dock_id().with("letter").with(at as u64)
+}
+
 /// Its Close button.
 pub(crate) fn close_id() -> UiId {
     dock_id().with("close")
@@ -147,6 +152,10 @@ pub(crate) enum Message {
     Bars(bool),
     /// What the note editor asks.
     Notes(notes::Message),
+    /// What the menu of a phrase asks.
+    Phrase(crate::phrases::Message),
+    /// Edit this phrase of the tile that is shown, from 0.
+    EditPhrase(usize),
 }
 
 impl Message {
@@ -187,6 +196,10 @@ pub(crate) struct Dock {
     pub(crate) height: Option<f32>,
     /// What the note editor shows of that module.
     pub(crate) notes: notes::View,
+    /// The phrase of each module that is edited, from 0, where that is not its
+    /// first one (phrase-sequencer.md, The tile). Only a hand changes it, and it is
+    /// not saved.
+    pub(crate) edited: std::collections::BTreeMap<u32, usize>,
     /// The part of the title bar that Tab comes back to.
     title: Option<UiId>,
 }
@@ -214,6 +227,11 @@ struct Model {
     title: String,
     choices: Vec<String>,
     chosen: Option<usize>,
+    /// What the button of each phrase says, for a tile with more than one, and
+    /// which of them is edited, and which plays.
+    letters: Vec<String>,
+    edited: usize,
+    plays: usize,
     snap: usize,
     only_scale: bool,
     shows: Below,
@@ -285,6 +303,9 @@ impl App {
             title: notes::NoteEditor::default().title(self),
             chosen: tiles.iter().position(|(id, _)| Some(*id) == self.session.dock.shown),
             choices: tiles.into_iter().map(|(_, name)| name).collect(),
+            letters: self.letters_in_the_dock(),
+            plays: self.playing_letter(),
+            edited: self.session.dock.shown.map_or(0, |module| self.edited_phrase(module)),
             snap: self.session.dock.notes.snap.place(),
             only_scale: self.session.dock.notes.only_scale,
             shows: self.session.dock.notes.shows,
@@ -302,8 +323,7 @@ impl App {
     /// The stops of its title bar, in order.
     pub(crate) fn dock_title_stops(&self) -> Vec<UiId> {
         if self.dock_open() {
-            vec![
-                list_id(),
+            let rest = [
                 Field::Loop.id(),
                 snap_id(),
                 rows_id(),
@@ -311,7 +331,9 @@ impl App {
                 hear_id(),
                 follow_id(),
                 close_id(),
-            ]
+            ];
+            let letters = (0..self.letters_in_the_dock().len()).map(letter_id);
+            std::iter::once(list_id()).chain(letters).chain(rest).collect()
         } else {
             Vec::new()
         }
@@ -406,7 +428,8 @@ impl App {
         } else if *id == follow_id() {
             Message::Notes(notes::Message::Follow)
         } else {
-            return None;
+            let at = (0..self.letters_in_the_dock().len()).find(|at| *id == letter_id(*at))?;
+            Message::EditPhrase(at)
         };
         self.dock_open().then_some(AppMessage::Dock(message))
     }
@@ -495,6 +518,12 @@ impl App {
                 self.effect(Effects::focus(editor_id()));
             }
             Message::Notes(message) => self.notes_message(message),
+            Message::Phrase(message) => self.phrase_message(message),
+            Message::EditPhrase(at) => {
+                if let Some(module) = self.session.dock.shown {
+                    self.edit_phrase(module, at);
+                }
+            }
         }
     }
 
@@ -592,6 +621,58 @@ impl App {
     }
 }
 
+/// A button for each phrase, the one that plays lit green and a line under the one
+/// that is edited, as on the tile (panel-widgets.md, Letters). A press only edits.
+fn letters(model: &Model) -> Element {
+    let controls = &kudelma_style::DARK.canvas.controls;
+    let role = style::Role::Secondary;
+    let buttons = model.letters.iter().enumerate().map(|(at, says)| {
+        let letter = kudelma_canvas::phrase_letter(at).to_string();
+        let side = Length::Fixed(controls.letter);
+        let states = kudelma_ui::access::States {
+            selected: at == model.edited,
+            ..Default::default()
+        };
+        let looks = if at == model.plays {
+            style::playing_looks()
+        } else {
+            role.looks()
+        };
+        let button = Element::row([Element::text(letter, style::CONTROL_TEXT)])
+            .align_x(Align::Center)
+            .align_y(Align::Center)
+            .width(side)
+            .height(side)
+            .radius(role.tokens().radius)
+            .looks(looks)
+            .key(at as u64)
+            .focusable()
+            .takes_first([Key::Left, Key::Right])
+            .access(
+                Access::new(Role::Button, says.clone())
+                    .states(states)
+                    .action(Action::Click),
+            );
+        let line = Element::space(side, Length::Fixed(controls.letter_line));
+        let line = if at == model.edited {
+            line.background(style::TEXT)
+        } else {
+            line
+        };
+        (button, line)
+    });
+    let (buttons, lines): (Vec<_>, Vec<_>) = buttons.unzip();
+    // As much room above as the line takes below, so the letters stand on the
+    // centre line of the title bar.
+    let above = Element::space(Length::Shrink, Length::Fixed(controls.letter_line));
+    Element::column([
+        above,
+        Element::row(buttons).spacing(controls.letter_gap).key("letter"),
+        Element::row(lines).spacing(controls.letter_gap),
+    ])
+    .spacing(controls.letter_line_gap)
+}
+
 /// The dock: its edge, its title bar, and its editor.
 fn build(model: &Model) -> Element {
     let dock = style::DOCK;
@@ -630,6 +711,7 @@ fn build(model: &Model) -> Element {
     let snaps = notes::Snap::ALL.iter().map(|snap| snap.label().to_string()).collect();
     let title = Element::row([
         list("Shown", model.choices.clone(), model.chosen, "list", dock.list),
+        letters(model),
         Element::text("Length", style::CONTROL_TEXT).colour(style::TEXT_DIM),
         model.length.as_ref().map_or_else(
             || Element::space(Length::Shrink, Length::Shrink),

@@ -655,6 +655,32 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "END",
         "the cents at a copies strip's ends, the widest detune and drift together: what the axis means (module-faces.md, The copies strip)",
     ),
+    // The slide rows.
+    behaviour(
+        "crates/kudelma-canvas/src/face/slides.rs",
+        "BEND",
+        "the semitones at which the slide rows' axis bends from even to logarithmic: what the axis means (module-faces.md, The slide rows)",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/slides.rs",
+        "END",
+        "the semitones at the ends of the slide rows, an octave: what the axis means (module-faces.md, The slide rows)",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/slides.rs",
+        "STEPS",
+        "the steps a live value is compared by across its range: measuring (module-faces.md, The slide rows)",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/slides.rs",
+        "GAP_STEP",
+        "the least move of a voice that the slide rows take, in semitones: measuring (module-faces.md, The slide rows)",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/slides.rs",
+        "LEFT_STEP",
+        "the least change of the time left that the slide rows take, in seconds: measuring (module-faces.md, The slide rows)",
+    ),
     // The Reverb's glow.
     behaviour(
         "crates/kudelma-app/src/faces/decay.rs",

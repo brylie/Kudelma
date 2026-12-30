@@ -3,6 +3,7 @@
 //! control for MIDI learn (`docs/design/midi-learn.md`,
 //! `docs/design/modulation.md`).
 
+use crate::scene_lists::bar::OwnEdit;
 use crate::{App, Message, learn, modulation};
 use kudelma_core::{MidiMappingOptions, MidiMode, ModuleId, ModuleNames, OutputRef};
 use kudelma_ui_core::UiId;
@@ -22,6 +23,10 @@ impl App {
         match message {
             learn::Message::Toggle if self.session.learn.is_on() => self.stop_learning(),
             learn::Message::Toggle => {
+                // A touch does one thing at a time.
+                if self.session.picking.scene().is_some() {
+                    self.stop_picking();
+                }
                 self.session.learn.start();
                 self.alerts.say("MIDI learn: click a control to map it".to_string());
                 self.refresh_learn();
@@ -913,6 +918,13 @@ impl App {
         {
             return;
         }
+        // A Scene's bar takes a hand, and not a value (scene.md, The bar).
+        let own = self.own_edit(ModuleId(module), index, value);
+        let value = match own {
+            OwnEdit::Refused => return,
+            OwnEdit::End(value) => value,
+            OwnEdit::Other | OwnEdit::Move => value,
+        };
         // A parameter a sub-patch surface exposes with a narrower range
         // stays in it, whichever control, field, or row wrote it
         // (sub-patches.md, Exposing).
@@ -938,7 +950,13 @@ impl App {
                 return;
             }
         }
-        if let Err(e) = self.fan_out_param(module, index, value) {
+        let set = if own == OwnEdit::Move {
+            self.session.edits.move_scene(ModuleId(module));
+            self.session.controller.move_scene(ModuleId(module), value)
+        } else {
+            self.fan_out_param(module, index, value)
+        };
+        if let Err(e) = set {
             self.alerts.warn(e.to_string());
             return;
         }

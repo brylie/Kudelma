@@ -1,12 +1,13 @@
-//! The copies strip's picture and live marks, from its module's read-out
+//! The copies strip's cloud, from its settings, and its live bands, from its module's read-out
 //! (module-faces.md, The copies strip; telemetry.md, Module read-outs). The
 //! Oscillator draws one for its unison.
 
-use kudelma_canvas::{CopiesLive, CopyMark, FacePicture, FaceValue};
-use kudelma_core::{Controller, CopiesNow, FaceDraw, ModuleId};
+use kudelma_canvas::{CopiesLive, CopiesPicture, CopyMark, FacePicture, FaceValue};
+use kudelma_core::{Controller, CopiesDraw, CopiesNow, FaceDraw, ModuleId, Node};
 
 /// What the strip's hover text says of its axis.
-pub(crate) const HOVER: &str = "Each copy's pitch now, in cents from the pitch.";
+pub(crate) const HOVER: &str =
+    "Each copy's pitch now, in cents from the pitch. The glow is how far each copy drifts from its place.";
 
 /// The copies that module `id` plays now; none before it has run.
 fn read_now(controller: &Controller, id: ModuleId) -> CopiesNow {
@@ -15,19 +16,55 @@ fn read_now(controller: &Controller, id: ModuleId) -> CopiesNow {
     CopiesNow::read(&words)
 }
 
-/// The still picture, under the stable name `name`: it never changes.
-pub(crate) fn value(name: String) -> FaceValue {
+/// The key of the still picture: the settings its cloud follows, and no other,
+/// so the points are worked out for a turn of one of those alone (ADR-0119).
+fn key(draw: &CopiesDraw, node: &Node) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    for index in draw.follows.iter().filter_map(|name| node.descriptor.param_index(name)) {
+        node.params[index].to_bits().hash(&mut hasher);
+    }
+    hasher.finish()
+}
+
+/// The still picture, under the stable name `name`. It works the whole cloud
+/// out, so it is called when [`key`] changes and at no other time.
+pub(crate) fn value(name: String, draw: &CopiesDraw, node: &Node) -> FaceValue {
+    let cloud = (draw.cloud)(&node.params);
     FaceValue {
         line: name.clone(),
+        key: key(draw, node),
         parts: vec![name],
-        picture: FacePicture::Copies,
+        picture: FacePicture::Copies(CopiesPicture::new(
+            cloud.columns,
+            &cloud.points,
+            cloud.light,
+            cloud.reach,
+        )),
         ..FaceValue::default()
     }
 }
 
-/// The marks of `now`.
-fn live(now: &CopiesNow) -> CopiesLive {
-    let mut live = CopiesLive::default();
+/// How much of the ripples shows, at the values that play: with what is
+/// assigned to them, since quick copies are quick either way.
+fn ripples(controller: &Controller, (id, node): (ModuleId, &Node), draw: &CopiesDraw) -> f32 {
+    let playing = draw.ripples_follow.map(|name| {
+        let index = node.descriptor.param_index(name)?;
+        let moved = crate::faces::band::modulated_hz(controller, id, node, index);
+        Some(moved.unwrap_or(node.params[index]))
+    });
+    let [Some(first), Some(second)] = playing else {
+        return 0.0;
+    };
+    (draw.ripples)([first, second])
+}
+
+/// The marks of `now`, with `ripples` of the ripples beside them.
+fn live(now: &CopiesNow, ripples: f32) -> CopiesLive {
+    let mut live = CopiesLive {
+        ripples,
+        ..CopiesLive::default()
+    };
     for (mark, copy) in live.marks.iter_mut().zip(now.copies) {
         *mark = CopyMark {
             cents: copy.cents,
@@ -44,17 +81,22 @@ pub(crate) fn fill(
     values: &mut kudelma_canvas::PanelValues,
     controller: &Controller,
     hierarchy: &kudelma_patch::Hierarchy,
-    (id, index): (ModuleId, usize),
-    (name, readings): (String, &super::FaceReadings),
+    (id, node, index): (ModuleId, &Node, usize),
+    (name, draw, readings): (String, &CopiesDraw, &super::FaceReadings),
 ) {
     let now = readings
         .copies
         .get(&id.0)
         .copied()
         .unwrap_or_else(|| read_now(controller, id));
-    let live = live(&now);
+    let live = live(&now, ripples(controller, (id, node), draw));
+    let kept = values.get(id.0, index).and_then(|value| value.face.as_ref());
+    let face = match kept {
+        Some(kept) if kept.key == key(draw, node) => kept.clone(),
+        _ => value(name, draw, node),
+    };
     let value = kudelma_canvas::WidgetValue {
-        face: Some(value(name)),
+        face: Some(face),
         ..Default::default()
     };
     let slot = hierarchy.slot_of_part(id);
@@ -77,7 +119,7 @@ impl crate::App {
             let id = ModuleId(module);
             let has_strip = controller.graph().node(id).is_some_and(|node| {
                 let mut faces = node.descriptor.panel.widgets.iter().filter_map(|w| w.face_spec());
-                faces.any(|face| matches!(face.draws, FaceDraw::Copies))
+                faces.any(|face| matches!(face.draws, FaceDraw::Copies(_)))
             });
             if has_strip {
                 shown.insert(module, read_now(controller, id));

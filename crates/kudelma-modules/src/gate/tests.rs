@@ -1,6 +1,5 @@
 use super::*;
 use kudelma_core::ModuleConfig;
-use kudelma_core::testing::run;
 
 /// What the module sent over a render.
 struct Outputs {
@@ -32,28 +31,10 @@ fn module(params: &[(usize, f32)]) -> Box<dyn Module> {
     m
 }
 
-/// `module` over the inputs, in one block, with no cable in `phase`, for
-/// Clock mode, which ignores it. In Phase mode an unplugged `phase` follows
-/// the transport, which this call has stopped: use [`process_cabled`], or
-/// [`process_running`] for the transport rule.
+/// `module` over the inputs, in one block, with no cable in `phase`, which
+/// stands for the bar phase that the engine fills in.
 fn process_unpatched(m: &mut dyn Module, phase: &[f32], clock: &[f32], reset: &[f32]) -> Outputs {
     process_with(m, false, phase, clock, reset)
-}
-
-/// `module` over the inputs, in one block, with no cable in `phase` and the
-/// transport running: `phase` stands for the bar phase the engine fills in.
-fn process_running(m: &mut dyn Module, phase: &[f32], clock: &[f32], reset: &[f32]) -> Outputs {
-    let (mut trigger, mut gate, mut accent) = (vec![0.0; phase.len()], vec![0.0; phase.len()], vec![0.0; phase.len()]);
-    let transport = kudelma_core::TransportInfo::new(48_000.0, kudelma_core::TransportSettings::default(), 0.0);
-    let ctx = ProcessContext::new(48_000.0, phase.len(), &[]).with_transport(transport);
-    kudelma_core::testing::run_with_context(
-        m,
-        &ctx,
-        &[phase, clock, reset],
-        &[false, true, true],
-        &mut [&mut trigger, &mut gate, &mut accent],
-    );
-    Outputs { trigger, gate, accent }
 }
 
 /// `module` over the inputs, in one block, with a cable in `phase`.
@@ -62,16 +43,17 @@ fn process_cabled(m: &mut dyn Module, phase: &[f32], clock: &[f32], reset: &[f32
 }
 
 /// `module` over the inputs, in one block, with or without a cable in
-/// `phase`; `clock` and `reset` have cables.
+/// `phase`; `clock` and `reset` have cables. The transport runs.
 fn process_with(m: &mut dyn Module, cabled: bool, phase: &[f32], clock: &[f32], reset: &[f32]) -> Outputs {
     let (mut trigger, mut gate, mut accent) = (vec![0.0; phase.len()], vec![0.0; phase.len()], vec![0.0; phase.len()]);
-    run(
+    let transport = kudelma_core::TransportInfo::new(48_000.0, kudelma_core::TransportSettings::default(), 0.0);
+    let ctx = ProcessContext::new(48_000.0, phase.len(), &[]).with_transport(transport);
+    kudelma_core::testing::run_with_context(
         m,
-        48_000.0,
+        &ctx,
         &[phase, clock, reset],
         &[cabled, true, true],
         &mut [&mut trigger, &mut gate, &mut accent],
-        &[],
     );
     Outputs { trigger, gate, accent }
 }
@@ -325,7 +307,7 @@ fn each_source_ignores_the_other() {
     // With the transport running from the start of the bar.
     let mut by_phase = module(&[(Euclid::STEPS, 4.0), (Euclid::HITS, 4.0)]);
     let still = vec![0.0; frames];
-    let out = process_running(by_phase.as_mut(), &still, &clock, &clock);
+    let out = process_unpatched(by_phase.as_mut(), &still, &clock, &clock);
     assert_eq!(Outputs::high(&out.trigger), [0]);
 }
 
@@ -339,7 +321,7 @@ fn a_change_of_source_follows_the_spec() {
     let silent = [0.0; 3];
     process_unpatched(m.as_mut(), &silent, &[1.0, 0.0, 0.0], &silent);
     m.set_param(Euclid::SOURCE, 0.0);
-    let out = process_running(m.as_mut(), &[0.3, 0.3, 0.6], &silent, &silent);
+    let out = process_unpatched(m.as_mut(), &[0.3, 0.3, 0.6], &silent, &silent);
     assert_eq!(Outputs::high(&out.trigger), [2], "silent in step 1, then step 2 fires");
     assert!(Outputs::high(&out.gate) == [2], "the gate waits for step 2 too");
     m.set_param(Euclid::SOURCE, 1.0);
@@ -414,7 +396,7 @@ fn pulling_the_cable_in_phase_mode_waits_for_the_next_boundary() {
     let silent = [0.0; 3];
     let out = process_cabled(m.as_mut(), &[0.1, 0.1, 0.1], &silent, &silent);
     assert_eq!(Outputs::high(&out.trigger), [0]);
-    let out = process_running(m.as_mut(), &[0.6, 0.6, 0.8], &silent, &silent);
+    let out = process_unpatched(m.as_mut(), &[0.6, 0.6, 0.8], &silent, &silent);
     assert_eq!(Outputs::high(&out.trigger), [2], "silent in step 2, then step 3 fires");
 }
 

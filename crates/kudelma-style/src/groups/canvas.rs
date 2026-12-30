@@ -105,6 +105,8 @@ crate::group! {
         clock_mark: (ClockMark),
         /// The parts of a Scene list.
         scene_list: (SceneListStyle),
+        /// The tick on a control that a Scene holds, in Pick mode.
+        pick: (PickMark),
         /// The zoom edges of what a tile draws, as sizes on screen.
         detail: (Detail),
         /// How a tile is drawn far out.
@@ -601,6 +603,21 @@ crate::group! {
         /// The room at each side of the rule squares, which lines their
         /// cases up with the rows under them.
         case_side: Spacing,
+        /// The side of a button of the Letters widget (panel-widgets.md,
+        /// Letters).
+        letter: Size,
+        /// Between two of its buttons.
+        letter_gap: Spacing,
+        /// Between previous and next and the letters, and round the words.
+        letter_apart: Spacing,
+        /// The line under the letter that is edited, the dashed ring of the one
+        /// that comes next, and the strokes of "+".
+        letter_line: Stroke,
+        /// Between a letter and the line under it.
+        letter_line_gap: Spacing,
+        /// The base and the depth of the triangle on previous and next. "+" is as
+        /// wide as the base.
+        letter_wedge: [Size; 2],
         /// A black key's width and height: a 24 px target.
         key_black: [Size; 2],
         /// The corner radius of a key.
@@ -813,6 +830,26 @@ crate::group! {
 }
 
 crate::group! {
+    /// The tick at the corner of a picked control's ring (scene.md, Picking on
+    /// the canvas).
+    pub struct PickMark {
+        /// How wide the disc behind the tick is.
+        disc: Size,
+        /// The edge round the disc, in the tile's colour, so it parts from
+        /// the ring.
+        disc_edge: Stroke,
+        /// How far the disc's middle stands in from the corner of the ring:
+        /// left, and down.
+        overlap: [Spacing; 2],
+        /// How far the short and the long arm of the tick go, each as far
+        /// across as up.
+        tick: [Size; 2],
+        /// How thick the tick is.
+        tick_width: Stroke,
+    }
+}
+
+crate::group! {
     /// A Scene list (panel-widgets.md, Scene list): the lines of the controls,
     /// the letters of the scenes under them, and the words under those.
     pub struct SceneListStyle {
@@ -822,17 +859,26 @@ crate::group! {
         words_height: Size,
         /// How high the line of one control is.
         line_height: Size,
-        /// How far a line's name and value stand in from the well's sides, and
-        /// its value from its track.
+        /// How far a line's name and value stand in from the well's sides.
         pad: Spacing,
         /// The room of a control's name.
         name_width: Size,
         /// The room of a control's value.
         value_width: Size,
+        /// The side of the square that the icon of a line's curve is pressed
+        /// in.
+        curve: Size,
+        /// The room left of that square, to the track, and right of it, to the
+        /// value.
+        curve_gaps: [Spacing; 2],
+        /// The width of the edge of the box round a curve of a line's own.
+        curve_edge: Stroke,
         /// A letter's width and height.
         letter: [Size; 2],
         /// The room between two letters.
         letter_gap: Spacing,
+        /// The width of Pick.
+        pick_width: Size,
         /// The width of Store.
         store_width: Size,
         /// How thick a control's track is.

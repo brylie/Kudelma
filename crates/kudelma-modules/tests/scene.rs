@@ -3,7 +3,7 @@
 use kudelma_core::{
     Channels, EngineConfig, EngineParts, MidiControl, MidiEvent, MidiMappingOptions, MidiMode, Module, ModuleConfig,
     ModuleDescriptor, ModuleId, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProbeKind,
-    ProcessContext, SceneControl, SceneList, SignalType, create_engine, input, output, param,
+    ProcessContext, SceneControl, SceneCurve, SceneList, SignalType, create_engine, input, output, param,
 };
 use kudelma_modules::{clock, math, register_all, transport, ui};
 use std::sync::Arc;
@@ -57,7 +57,7 @@ const fn control(name: &'static str) -> ParamSpec {
     }
 }
 
-static PROBE: ModuleDescriptor = ModuleDescriptor {
+pub(super) static PROBE: ModuleDescriptor = ModuleDescriptor {
     id: "test.scene_probe",
     version: 1,
     name: "test.scene_probe",
@@ -74,23 +74,23 @@ static PROBE: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-const LEVEL: usize = 0;
-const CHOICE: usize = 1;
+pub(super) const LEVEL: usize = 0;
+pub(super) const CHOICE: usize = 1;
 /// Frames in a bar at 120 BPM in 4/4, at 48 kHz.
-const BAR: usize = 96_000;
+pub(super) const BAR: usize = 96_000;
 
 /// An engine with a Scene and a probe, whose outputs are recorded.
-struct Rig {
-    parts: EngineParts,
-    scene: ModuleId,
-    probe: ModuleId,
+pub(super) struct Rig {
+    pub(super) parts: EngineParts,
+    pub(super) scene: ModuleId,
+    pub(super) probe: ModuleId,
     /// The last value of a fourth probe, if a test adds one.
-    last_extra: f32,
+    pub(super) last_extra: f32,
 }
 
 impl Rig {
     /// Two scenes: level 0.2 and Off, then level 0.8 and On. The transport runs.
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let mut registry = kudelma_core::Registry::new();
         register_all(&mut registry).expect("built-ins");
         registry.register(&PROBE).expect("probe");
@@ -112,11 +112,15 @@ impl Rig {
                         target: probe,
                         param: LEVEL,
                         values: vec![0.2.into(), 0.8.into()],
+                        curve: None,
+                        now: None,
                     },
                     SceneControl {
                         target: probe,
                         param: CHOICE,
                         values: vec!["Off".into(), "On".into()],
+                        curve: None,
+                        now: None,
                     },
                 ],
             },
@@ -134,7 +138,7 @@ impl Rig {
 
     /// Plays `frames` in calls of `block`, and returns each frame of the
     /// level, of the choice, and of the block length.
-    fn play(&mut self, frames: usize, block: usize) -> [Vec<f32>; 3] {
+    pub(super) fn play(&mut self, frames: usize, block: usize) -> [Vec<f32>; 3] {
         let mut out = [Vec::new(), Vec::new(), Vec::new()];
         let mut left = vec![0.0; block];
         let mut right = vec![0.0; block];
@@ -155,24 +159,24 @@ impl Rig {
     }
 
     /// Sets a parameter of the Scene, by key.
-    fn set(&mut self, key: kudelma_core::ParamKey, value: f32) {
+    pub(super) fn set(&mut self, key: kudelma_core::ParamKey, value: f32) {
         self.parts.controller.set(self.scene, key, value).unwrap();
     }
 
     /// Presses the letter of `scene`.
-    fn press(&mut self, scene: usize) {
+    pub(super) fn press(&mut self, scene: usize) {
         self.parts.controller.ask_scene(self.scene, scene).unwrap();
     }
 
     /// The value in the graph after what the engine set is copied to it.
-    fn shown(&mut self, module: ModuleId, param: usize) -> f32 {
+    pub(super) fn shown(&mut self, module: ModuleId, param: usize) -> f32 {
         self.parts.controller.sync_midi();
         self.parts.controller.graph().node(module).unwrap().params[param]
     }
 
     /// Cables a Constant that sends `sent` into an input of the Scene, and
     /// returns it.
-    fn cable(&mut self, input: kudelma_core::InputKey, sent: f32) -> ModuleId {
+    pub(super) fn cable(&mut self, input: kudelma_core::InputKey, sent: f32) -> ModuleId {
         let c = &mut self.parts.controller;
         let value = c.add_module(&math::CONSTANT).unwrap();
         c.set(value, param!(math::CONSTANT, "value"), sent).unwrap();
@@ -202,6 +206,65 @@ fn a_morph_of_four_bars_is_half_way_after_two() {
     assert_eq!(rig.shown(probe, LEVEL), 0.8);
     assert_eq!(rig.shown(probe, CHOICE), 1.0);
     assert_eq!(rig.shown(scene, param!(ui::SCENE, "scene").index()), 1.0);
+}
+
+/// The level at each quarter of a morph of 4 bars that starts at the first bar
+/// line, and its last value. `own` is the control's curve. `during` runs half
+/// way.
+fn curved(curve: SceneCurve, own: Option<SceneCurve>, during: impl FnOnce(&mut Rig)) -> [f32; 4] {
+    let mut rig = Rig::new();
+    rig.set(param!(ui::SCENE, "curve"), curve as usize as f32);
+    let c = &mut rig.parts.controller;
+    let mut list = c.graph().scenes(rig.scene).unwrap().clone();
+    list.controls[0].curve = own;
+    c.set_scenes(rig.scene, list).unwrap();
+    c.commit().unwrap();
+    rig.play(1000, 128);
+    rig.press(1);
+    let mut level = rig.play(BAR * 3 - 1000 + 256, 128)[0].clone();
+    during(&mut rig);
+    level.extend(rig.play(BAR * 2, 128)[0].iter());
+    [2, 3, 4, 5].map(|bar| level[BAR * bar - 1000])
+}
+
+/// The Scene's curve bends the way of a control, and a curve of its own comes
+/// first. Every curve ends on the stored value to the bit.
+#[test]
+fn a_curve_bends_the_way() {
+    let part = |part: f32| 0.2 + 0.6 * part;
+    let near = |found: [f32; 4], parts: [f32; 3]| {
+        for (found, part) in found.into_iter().zip(parts.map(part)) {
+            assert!((found - part).abs() < 0.001, "{found} is not {part}");
+        }
+        assert_eq!(found[3], 0.8);
+    };
+    let still = |_: &mut Rig| {};
+    use SceneCurve::{Even, SlowBoth, SlowEnd, SlowStart};
+    near(curved(Even, None, still), [0.25, 0.5, 0.75]);
+    near(curved(SlowStart, None, still), [0.0625, 0.25, 0.5625]);
+    near(curved(SlowEnd, None, still), [0.4375, 0.75, 0.9375]);
+    near(curved(SlowBoth, None, still), [0.15625, 0.5, 0.84375]);
+    near(curved(SlowStart, Some(SlowEnd), still), [0.4375, 0.75, 0.9375]);
+    near(curved(SlowStart, Some(Even), still), [0.25, 0.5, 0.75]);
+}
+
+/// A new curve during a morph, of the Scene or of the control, counts from the
+/// next change. The morph goes on to the bit, so nothing jumps.
+#[test]
+fn a_new_curve_waits_for_the_next_change() {
+    let before = curved(SceneCurve::SlowStart, None, |_| {});
+    let of_the_scene = curved(SceneCurve::SlowStart, None, |rig| {
+        rig.set(param!(ui::SCENE, "curve"), 2.0);
+    });
+    assert_eq!(of_the_scene, before);
+    let of_the_control = curved(SceneCurve::SlowStart, None, |rig| {
+        let c = &mut rig.parts.controller;
+        let mut list = c.graph().scenes(rig.scene).unwrap().clone();
+        list.controls[0].curve = Some(SceneCurve::SlowEnd);
+        c.set_scenes(rig.scene, list).unwrap();
+        c.commit().unwrap();
+    });
+    assert_eq!(of_the_control, before);
 }
 
 /// The output is the same to the bit at any block size, with a request from a
@@ -624,4 +687,27 @@ fn a_copy_shows_how_far_the_change_is() {
     assert!((travel(&rig, other) - 0.5).abs() < 0.01, "{}", travel(&rig, other));
     rig.play(BAR * 3, 128);
     assert_eq!(travel(&rig, other), travel(&rig, scene));
+}
+
+/// Next and Previous on one sample count one after the other, so with a scene
+/// asked for and taken back nothing changes.
+#[test]
+fn next_and_previous_together_change_nothing() {
+    let mut rig = Rig::new();
+    rig.set(param!(ui::SCENE, "morph"), 0.0);
+    rig.set(param!(ui::SCENE, "start_at"), 0.0);
+    let gate = rig.cable(input!(ui::SCENE, "next"), 0.0);
+    let c = &mut rig.parts.controller;
+    let previous = input!(ui::SCENE, "previous");
+    c.connect_ports(gate, output!(math::CONSTANT, "out"), rig.scene, previous)
+        .unwrap();
+    c.commit().unwrap();
+    rig.play(1000, 100);
+    rig.parts
+        .controller
+        .set(gate, param!(math::CONSTANT, "value"), 1.0)
+        .unwrap();
+    rig.play(1000, 100);
+    let scene = rig.scene;
+    assert_eq!(rig.shown(scene, param!(ui::SCENE, "scene").index()), 0.0);
 }

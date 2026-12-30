@@ -1,0 +1,31 @@
+# Duduk in A. Compare two levels at the bottom, then use the upper A.
+instrument = duduk
+seconds = 23
+note = 0.1 1.5 220 0.25
+note = 1.9 1.5 220 1
+note = 3.7 1.5 440 0.25
+note = 5.5 1.5 440 1
+
+# Raise the top A by lip pressure alone. It weakens.
+instrument = duduk
+lip = 200
+note = 7.3 1.5 440 1
+
+# The second player holds a dam, a continuous drone.
+instrument = duduk
+level = -9
+seed = 73
+supply = Endless
+vibrato = 0
+note = 9 13.6 220 0.75
+
+# Compare the open and half-covered hole on a held D.
+instrument = duduk
+level = -6
+technique = Soft
+hole = 25
+vibrato = 9
+lfo = hole 0.31 0.25
+random = lip 1.2 0.027
+note = 10.1 6.4 293.66 0.83
+note = 18 4.1 293.66 0.63

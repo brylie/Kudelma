@@ -55,7 +55,7 @@ Trigger fires at the start of each span, End where it is over, and Bar number sa
 
 Each box is a bar of the span. The ones that have played are filled, and the one that plays is white, or has a white line that moves through it. Above 16 bars the boxes close up into one, with a mark at every fourth bar.
 
-Drag the end of the first box to set **Bars**, up to 16.
+The first box is as long as **Bars**, up to 16.
 
 ## One run from a trigger
 

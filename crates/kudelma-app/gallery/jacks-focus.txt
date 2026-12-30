@@ -96,53 +96,59 @@ Panels text "14.00 cents" style=TextStyle { size: 14.0, line_height: 1.3, weight
 Panels Quad(Quad { rect: Rect { x: 1400.0, y: 547.0, width: 24.0, height: 24.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
 Panels Icon(IconRun { icon: VectorIcon { stroke: "M5.5 1.75H10.5M6.5 1.75V6.5L4 9H12L9.5 6.5V1.75M8 9V14.25", fill: "" }, grid: 16.0, rect: Rect { x: 1404.0, y: 551.0, width: 16.0, height: 16.0 }, stroke: 1.5, colour: #a8b0bfff, clip: Rect { x: 1160.0, y: 77.0, width: 280.0, height: 795.0 } })
 Panels text "Not used while Unison is 1" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=true
-Panels text "Drift" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Panels text "Stereo" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels Quad(Quad { rect: Rect { x: 1306.0, y: 600.0, width: 84.0, height: 32.0 }, fill: #1e2025ff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0, relief: Relief { shade: 0.0, light: 0.0, sink: 3.0 } })
-Panels text "30%" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Panels text "0%" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels Quad(Quad { rect: Rect { x: 1400.0, y: 604.0, width: 24.0, height: 24.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
 Panels Icon(IconRun { icon: VectorIcon { stroke: "M5.5 1.75H10.5M6.5 1.75V6.5L4 9H12L9.5 6.5V1.75M8 9V14.25", fill: "" }, grid: 16.0, rect: Rect { x: 1404.0, y: 608.0, width: 16.0, height: 16.0 }, stroke: 1.5, colour: #a8b0bfff, clip: Rect { x: 1160.0, y: 77.0, width: 280.0, height: 795.0 } })
 Panels text "Not used while Unison is 1" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=true
-Panels text "Drift speed" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Panels text "Drift" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels Quad(Quad { rect: Rect { x: 1306.0, y: 658.0, width: 84.0, height: 32.0 }, fill: #1e2025ff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0, relief: Relief { shade: 0.0, light: 0.0, sink: 3.0 } })
-Panels text "6.00 cents/s" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Panels text "30%" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels Quad(Quad { rect: Rect { x: 1400.0, y: 662.0, width: 24.0, height: 24.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
 Panels Icon(IconRun { icon: VectorIcon { stroke: "M5.5 1.75H10.5M6.5 1.75V6.5L4 9H12L9.5 6.5V1.75M8 9V14.25", fill: "" }, grid: 16.0, rect: Rect { x: 1404.0, y: 666.0, width: 16.0, height: 16.0 }, stroke: 1.5, colour: #a8b0bfff, clip: Rect { x: 1160.0, y: 77.0, width: 280.0, height: 795.0 } })
 Panels text "Not used while Unison is 1" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=true
-Panels text "Seed" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Panels text "Drift speed" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels Quad(Quad { rect: Rect { x: 1306.0, y: 716.0, width: 84.0, height: 32.0 }, fill: #1e2025ff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0, relief: Relief { shade: 0.0, light: 0.0, sink: 3.0 } })
-Panels text "1" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Panels text "6.00 cents/s" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels Quad(Quad { rect: Rect { x: 1400.0, y: 720.0, width: 24.0, height: 24.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
 Panels Icon(IconRun { icon: VectorIcon { stroke: "M5.5 1.75H10.5M6.5 1.75V6.5L4 9H12L9.5 6.5V1.75M8 9V14.25", fill: "" }, grid: 16.0, rect: Rect { x: 1404.0, y: 724.0, width: 16.0, height: 16.0 }, stroke: 1.5, colour: #a8b0bfff, clip: Rect { x: 1160.0, y: 77.0, width: 280.0, height: 795.0 } })
 Panels text "Not used while Unison is 1" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=true
-Panels Shadow(Shadow { rect: Rect { x: 1180.0, y: 775.0, width: 129.0, height: 30.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
-Panels Quad(Quad { rect: Rect { x: 1180.0, y: 773.0, width: 129.0, height: 30.0 }, fill: #565c69ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.16, light: 0.22, sink: 0.0 } })
+Panels text "Seed" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Panels Quad(Quad { rect: Rect { x: 1306.0, y: 773.0, width: 84.0, height: 32.0 }, fill: #1e2025ff, border: #00000000, border_width: 0.0, radius: 2.0, angle: 0.0, relief: Relief { shade: 0.0, light: 0.0, sink: 3.0 } })
+Panels text "1" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
+Panels Quad(Quad { rect: Rect { x: 1400.0, y: 777.0, width: 24.0, height: 24.0 }, fill: #00000000, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0 })
+Panels Icon(IconRun { icon: VectorIcon { stroke: "M5.5 1.75H10.5M6.5 1.75V6.5L4 9H12L9.5 6.5V1.75M8 9V14.25", fill: "" }, grid: 16.0, rect: Rect { x: 1404.0, y: 781.0, width: 16.0, height: 16.0 }, stroke: 1.5, colour: #a8b0bfff, clip: Rect { x: 1160.0, y: 77.0, width: 280.0, height: 795.0 } })
+Panels text "Not used while Unison is 1" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=true
+Panels Shadow(Shadow { rect: Rect { x: 1180.0, y: 833.0, width: 129.0, height: 30.0 }, radius: 6.0, colour: #00000080, blur: 5.0 })
+Panels Quad(Quad { rect: Rect { x: 1180.0, y: 831.0, width: 129.0, height: 30.0 }, fill: #565c69ff, border: #00000000, border_width: 0.0, radius: 6.0, angle: 0.0, relief: Relief { shade: 0.16, light: 0.22, sink: 0.0 } })
 Panels text "Add modulation…" style=TextStyle { size: 14.0, line_height: 1.3, weight: Regular } colour=#eceef2ff align=Left vertical=Top wrap=false
 Panels text "Inputs" style=TextStyle { size: 16.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=false
-Panels Quad(Quad { rect: Rect { x: 1185.0, y: 857.5, width: 10.0, height: 17.0 }, fill: #00000000, border: #ec854dff, border_width: 2.5, radius: 5.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1185.0, y: 915.5, width: 10.0, height: 17.0 }, fill: #00000000, border: #ec854dff, border_width: 2.5, radius: 5.0, angle: 0.0 })
 Panels text "Pitch" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels text "pitch, −0.5 to 0.5" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels text "Not connected, reads 0." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=true
-Panels Quad(Quad { rect: Rect { x: 1182.5, y: 898.5, width: 15.0, height: 15.0 }, fill: #9154f2ff, border: #9154f2ff, border_width: 2.5, radius: 7.5, angle: 0.0 })
-Panels Quad(Quad { rect: Rect { x: 1188.75, y: 901.0, width: 2.5, height: 6.25 }, fill: #2b2e35ff, border: #00000000, border_width: 0.0, radius: 1.25, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1182.5, y: 955.5, width: 15.0, height: 15.0 }, fill: #9154f2ff, border: #9154f2ff, border_width: 2.5, radius: 7.5, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1188.75, y: 958.0, width: 2.5, height: 6.25 }, fill: #2b2e35ff, border: #00000000, border_width: 0.0, radius: 1.25, angle: 0.0 })
 Panels text "Phase" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels text "phase, 0 to 1" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels text "From Phase Generator Phase." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=true
-Panels Quad(Quad { rect: Rect { x: 1184.0503, y: 939.05023, width: 11.899494, height: 11.899494 }, fill: #00000000, border: #8399ffff, border_width: 2.5, radius: 1.0, angle: 0.7853982 })
+Panels Quad(Quad { rect: Rect { x: 1184.0503, y: 997.05023, width: 11.899494, height: 11.899494 }, fill: #00000000, border: #8399ffff, border_width: 2.5, radius: 1.0, angle: 0.7853982 })
 Panels text "Phase mod" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels text "modulation, −1 to 1" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels text "Not connected, reads 0." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=true
-Panels Quad(Quad { rect: Rect { x: 1182.5, y: 977.5, width: 15.0, height: 15.0 }, fill: #00000000, border: #9154f2ff, border_width: 2.5, radius: 7.5, angle: 0.0 })
-Panels Quad(Quad { rect: Rect { x: 1188.75, y: 980.0, width: 2.5, height: 6.25 }, fill: #9154f2ff, border: #00000000, border_width: 0.0, radius: 1.25, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1182.5, y: 1035.5, width: 15.0, height: 15.0 }, fill: #00000000, border: #9154f2ff, border_width: 2.5, radius: 7.5, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1188.75, y: 1038.0, width: 2.5, height: 6.25 }, fill: #9154f2ff, border: #00000000, border_width: 0.0, radius: 1.25, angle: 0.0 })
 Panels text "Sync" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels text "phase, 0 to 1" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels text "Not connected, reads 0." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=true
 Panels text "Outputs" style=TextStyle { size: 16.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=false
-Panels Quad(Quad { rect: Rect { x: 1182.5, y: 1065.5, width: 15.0, height: 15.0 }, fill: #35e6f5ff, border: #35e6f5ff, border_width: 2.5, radius: 7.5, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1182.5, y: 1123.5, width: 15.0, height: 15.0 }, fill: #35e6f5ff, border: #35e6f5ff, border_width: 2.5, radius: 7.5, angle: 0.0 })
 Panels text "Out" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#e6e8eeff align=Left vertical=Top wrap=false
 Panels text "audio, −1 to 1" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=false
 Panels text "To Multimode Filter In." style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=true
 Panels End
-Panels Quad(Quad { rect: Rect { x: 1432.0, y: 79.0, width: 6.0, height: 603.49805 }, fill: #a8b0bfff, border: #00000000, border_width: 0.0, radius: 3.0, angle: 0.0 })
+Panels Quad(Quad { rect: Rect { x: 1432.0, y: 79.0, width: 6.0, height: 571.6773 }, fill: #a8b0bfff, border: #00000000, border_width: 0.0, radius: 3.0, angle: 0.0 })
 Panels End
 Panels Begin(Rect { x: 0.0, y: 872.0, width: 1440.0, height: 28.0 })
 Panels text "7 modules, 5 cables" style=TextStyle { size: 12.0, line_height: 1.3, weight: Regular } colour=#a8b0bfff align=Left vertical=Top wrap=false

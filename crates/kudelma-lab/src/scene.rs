@@ -101,6 +101,10 @@ fn value(control: &Control, text: &str) -> Result<f32, String> {
             .ok_or_else(|| format!("\"{}\" is one of {}, not \"{text}\"", control.id, choices.join(", ")));
     }
     let [number] = numbers::<1>(text, &format!("\"{}\" is a number", control.id))?;
+    // Narrowing to f32 can round a fractional seed to a whole one.
+    if control.scale == Scale::Integer && number.fract() != 0.0 {
+        return Err(format!("\"{}\" needs a whole number, got {number}", control.id));
+    }
     let number = number as f32;
     if number < control.min || number > control.max {
         return Err(format!(

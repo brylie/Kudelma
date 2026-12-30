@@ -2,15 +2,17 @@
 // transport is stopped, turn on Run.
 //
 // The same tune and the same drums play all the time. Only the Scene module
-// changes: it holds six controls, and a value of each for the quiet verse and
+// changes: it holds five controls, and a value of each for the quiet verse and
 // for the loud chorus. In the verse the filter is nearly shut, the notes are
 // short, the drums are away, and the reverb is deep. In the chorus it is the
 // other way round.
 //
-// Clock Divide asks for the next scene at the start of every fourth bar. The
-// morph takes one bar, so the controls arrive on the first beat of the bar
-// after. The wave of the oscillator is a choice, which has no way between two
-// values, so it changes on that beat.
+// Clock Divide asks for the next scene every eighth bar, the first time at the
+// start of bar 5. The morph takes four bars, so the controls arrive on the first
+// beat of bar 9, and stay there for four bars. The curve is Slow start: the
+// change creeps in, and most of it comes in the last two bars. On the way back
+// the curve runs backwards, so the verse closes in early. The oscillator plays a
+// saw all the time, so the filter has much to open.
 //
 // Try this: press the letters on the Scene yourself, or turn Cutoff in the
 // middle of a morph and hold it.
@@ -18,36 +20,37 @@ Patch(
     version: 1,
     metadata: Metadata(
         name: "Verse and chorus",
-        description: "A quiet verse opens into a loud chorus and back, every four bars, with one Scene module.",
+        description: "One Scene opens a quiet verse into a loud chorus over four bars, and takes it back. The tune stays the same. Listen for the saw getting brighter, the notes getting longer, and the drums coming in.",
         authors: ["Kudelma contributors"],
         tags: ["scene", "demo", "sequencer", "drums"],
         license: "CC0-1.0",
         self_playing: true,
+        featured: true,
     ),
     modules: [
         PatchModule(id: 1, kind: "core.clock.transport@1", params: {"tempo": 104.0}, position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "core.pitch.scale@1", data: {
             "scales": Pattern(lanes: [Steps(on: [0, 2, 3, 5, 7, 8, 10])]),
         }, position: Some((0.0, 460.0))),
-        PatchModule(id: 3, kind: "core.clock.divide@1", label: Some("Every fourth bar"), params: {"division": 4.0, "offset": 3.0}, position: Some((460.0, 0.0))),
-        PatchModule(id: 4, kind: "core.control.scene@1", params: {"morph": 1.0, "unit": "Bars", "start_at": "Next bar"}, position: Some((900.0, 0.0))),
+        PatchModule(id: 3, kind: "core.clock.divide@1", label: Some("Every eighth bar"), params: {"division": 8.0, "offset": 4.0}, position: Some((460.0, 0.0))),
+        PatchModule(id: 4, kind: "core.control.scene@1", params: {"morph": 4.0, "unit": "Bars", "start_at": "Next bar", "curve": "Slow start"}, position: Some((900.0, 0.0))),
         PatchModule(id: 5, kind: "core.seq.lanes@1", label: Some("Tune"), params: {"type1": "Pitch", "type2": "Value", "division": 8.0, "steps1": 16.0, "steps2": 8.0, "length": 0.6}, data: {
             "pattern": Pattern(lanes: [
                 Steps(on: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], values: [0.0, 0.125, 0.2917, 0.4167, 0.5, 0.4167, 0.2917, 0.125, 0.3333, 0.5, 0.625, 0.5, 0.2917, 0.4167, 0.5833, 0.4167]),
                 Steps(on: [0, 1, 2, 3, 4, 5, 6, 7], values: [1.0, 0.5, 0.7, 0.5, 0.9, 0.5, 0.7, 0.6]),
             ]),
-        }, position: Some((460.0, 560.0))),
-        PatchModule(id: 6, kind: "core.osc.oscillator@1", params: {"shape": "Triangle", "octave": -1.0}, position: Some((1460.0, 0.0))),
-        PatchModule(id: 7, kind: "core.mod.envelope@1", params: {"attack": 0.004, "decay": 0.16, "sustain": 0.0, "release": 0.2, "mode": "AD"}, position: Some((1460.0, 560.0))),
-        PatchModule(id: 8, kind: "core.filter.multimode@2", params: {"cutoff": 420.0, "resonance": 0.25}, position: Some((2060.0, 0.0))),
-        PatchModule(id: 9, kind: "core.level.amplifier@1", params: {"gain": 0.6}, position: Some((2500.0, 0.0))),
-        PatchModule(id: 10, kind: "core.gate.euclidean@1", label: Some("Four on the floor"), params: {"steps": 16.0, "hits": 4.0}, position: Some((460.0, 1200.0))),
-        PatchModule(id: 11, kind: "core.acoustic.drum@1", label: Some("Kick"), params: {"instrument": "Kick drum"}, position: Some((1060.0, 1200.0))),
-        PatchModule(id: 12, kind: "core.gate.euclidean@1", label: Some("Two and four"), params: {"steps": 4.0, "hits": 2.0, "rotation": 1.0}, position: Some((460.0, 1900.0))),
-        PatchModule(id: 13, kind: "core.acoustic.drum@1", label: Some("Snare"), params: {"instrument": "Snare drum"}, position: Some((1060.0, 1900.0))),
-        PatchModule(id: 14, kind: "core.mix.mixer@1", params: {"level1": 0.8, "level2": 0.0, "level3": 0.0}, position: Some((2920.0, 0.0))),
-        PatchModule(id: 15, kind: "core.fx.reverb@2", params: {"mode": "Hall", "decay": 2.4, "mix": 0.45}, position: Some((3400.0, 0.0))),
-        PatchModule(id: 16, kind: "core.io.audio-out@1", position: Some((3900.0, 0.0))),
+        }, position: Some((460.0, 680.0))),
+        PatchModule(id: 6, kind: "core.osc.oscillator@1", params: {"shape": "Saw", "octave": -1.0}, position: Some((1560.0, 0.0))),
+        PatchModule(id: 7, kind: "core.mod.envelope@1", params: {"attack": 0.004, "decay": 0.16, "sustain": 0.0, "release": 0.2, "mode": "AD"}, position: Some((1560.0, 680.0))),
+        PatchModule(id: 8, kind: "core.filter.multimode@2", params: {"cutoff": 240.0, "resonance": 0.25}, position: Some((2160.0, 0.0))),
+        PatchModule(id: 9, kind: "core.level.amplifier@1", params: {"gain": 0.6}, position: Some((2600.0, 0.0))),
+        PatchModule(id: 10, kind: "core.gate.euclidean@1", label: Some("Four on the floor"), params: {"steps": 16.0, "hits": 4.0}, position: Some((460.0, 1320.0))),
+        PatchModule(id: 11, kind: "core.acoustic.drum@1", label: Some("Kick"), params: {"instrument": "Kick drum"}, position: Some((1060.0, 1320.0))),
+        PatchModule(id: 12, kind: "core.gate.euclidean@1", label: Some("Two and four"), params: {"steps": 4.0, "hits": 2.0, "rotation": 1.0}, position: Some((460.0, 2020.0))),
+        PatchModule(id: 13, kind: "core.acoustic.drum@1", label: Some("Snare"), params: {"instrument": "Snare drum"}, position: Some((1060.0, 2020.0))),
+        PatchModule(id: 14, kind: "core.mix.mixer@1", params: {"level1": 0.8, "level2": 0.0, "level3": 0.0}, position: Some((3020.0, 0.0))),
+        PatchModule(id: 15, kind: "core.fx.reverb@2", params: {"mode": "Hall", "decay": 2.4, "mix": 0.45}, position: Some((3500.0, 0.0))),
+        PatchModule(id: 16, kind: "core.io.audio-out@1", position: Some((4000.0, 0.0))),
     ],
     cables: [
         PatchCable(from: (1, "on_bar"), to: (3, "clock")),
@@ -67,9 +70,8 @@ Patch(
     ],
     scenes: [
         PatchScene(module: 4, names: ["Quiet verse", "Loud chorus"], controls: [
-            PatchSceneControl(target: (8, "cutoff"), values: [420.0, 3800.0]),
+            PatchSceneControl(target: (8, "cutoff"), values: [240.0, 4200.0]),
             PatchSceneControl(target: (7, "decay"), values: [0.16, 0.5]),
-            PatchSceneControl(target: (6, "shape"), values: ["Triangle", "Saw"]),
             PatchSceneControl(target: (14, "level2"), values: [0.0, 0.9]),
             PatchSceneControl(target: (14, "level3"), values: [0.0, 0.6]),
             PatchSceneControl(target: (15, "mix"), values: [0.45, 0.15]),

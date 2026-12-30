@@ -5,7 +5,7 @@
 
 use crate::Style;
 use crate::floors::MARK_CONTRAST;
-use crate::measure::contrast_ratio;
+use crate::measure::{contrast_ratio, relative_luminance};
 use kudelma_ui_core::Color;
 
 /// A signal type's role: what a port's jack and a cable's strip carry
@@ -362,6 +362,40 @@ impl Style {
         let at = place.clamp(0.0, 1.0) * last as f32;
         let from = (at as usize).min(last - 1);
         mix(stops[from], stops[from + 1], at - from as f32)
+    }
+
+    /// A copy's band of light at `place` on the scale of hues: the hue there,
+    /// made lighter (module-faces.md, The copies strip).
+    pub fn copy_band(&self, place: f32) -> Color {
+        mix(self.scale(place), Color::WHITE, self.faces.copies.lighter)
+    }
+
+    /// A ripple beside a band, at `place` on the scale of hues.
+    pub fn copy_ripple(&self, place: f32) -> Color {
+        mix(self.scale(place), Color::WHITE, self.faces.copies.ripple_lighter)
+    }
+
+    /// How much of the hue at `place` the cloud of a copies strip takes at its
+    /// brightest: as much as gives the light that every hue may have, so none
+    /// looks brighter than another.
+    pub fn copies_cloud_most(&self, place: f32) -> f32 {
+        let look = &self.faces.copies;
+        let (well, hue) = (self.surfaces.face_well, self.scale(place));
+        let too_light = |share: f32| relative_luminance(mix(well, hue, share)) > look.cloud_light;
+        let (mut low, mut high) = (0.0, look.cloud_most);
+        if !too_light(high) {
+            return high;
+        }
+        // Halved until it is finer than a step of an 8-bit colour.
+        for _ in 0..12 {
+            let middle = (low + high) * 0.5;
+            if too_light(middle) {
+                high = middle;
+            } else {
+                low = middle;
+            }
+        }
+        low
     }
 
     /// A step of an orbit over an image, from grey (0) to the first

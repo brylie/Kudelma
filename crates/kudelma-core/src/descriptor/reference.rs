@@ -7,7 +7,7 @@
 //! fenced block whose info string is `ron example` (help-pages.md, rule 8).
 
 use super::format::list_text;
-use super::{Channels, ModuleDescriptor, Polarity, PortSpec};
+use super::{ModuleDescriptor, Polarity, PortSpec};
 
 /// What help shows of a module's ports and parameters.
 #[derive(Debug, Clone, PartialEq)]
@@ -93,7 +93,7 @@ impl PortRef {
             label: p.label.to_string(),
             description: p.description,
             signal: p.signal.name(),
-            stereo: p.channels == Channels::Stereo,
+            stereo: p.channels.is_stereo(),
             unconnected: p.default.text(),
             polarity: p.polarity(),
             polarity_by,

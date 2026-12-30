@@ -57,6 +57,9 @@ pub(crate) fn inputs_now(
         return LineInputs::default();
     };
     let d = node.descriptor;
+    if let LineForm::NoteRange(draw) = form {
+        return note_range::inputs_now((id, d), draw, readings);
+    }
     let output = |name: &str| {
         let port = d.outputs.iter().position(|p| p.name == name)?;
         let from = kudelma_core::OutputRef { module: id, port };
@@ -229,6 +232,7 @@ pub(crate) fn rulers(form: &LineForm, node: &Node) -> Vec<Ruler> {
             range: [-0.1, 0.1],
             unit: RulerUnit::Pitch,
         }],
+        LineForm::NoteRange(_) => vec![note_range::RULER],
     }
 }
 
@@ -385,8 +389,10 @@ pub(crate) fn picture(d: &ModuleDescriptor, form: &LineForm, node: &Node) -> Lin
                     },
                     // Scale's two rulers share one scale (G26), as Remap's do,
                     // so only the output ruler, the lower one, labels its ticks.
-                    label: if labelled && !(index == 0 && one_scale) {
+                    label: if labelled && !(index == 0 && one_scale) && !matches!(form, LineForm::NoteRange(_)) {
                         tick_label(ruler.unit, value)
+                    } else if matches!(form, LineForm::NoteRange(_)) {
+                        note_range::tick_label(value)
                     } else {
                         String::new()
                     },
@@ -445,7 +451,13 @@ pub(crate) fn picture(d: &ModuleDescriptor, form: &LineForm, node: &Node) -> Lin
             LineForm::Remap { .. } => (REMAP_ENDS.chunks(2).zip(&rulers))
                 .map(|(ends, ruler)| [0, 1].map(|end| place(ruler, param_value(node, ends[end])).0))
                 .collect(),
+            LineForm::NoteRange(draw) => vec![note_range::band(*draw, node)],
             _ => Vec::new(),
+        },
+        note_band: matches!(form, LineForm::NoteRange(_)),
+        band_names: match form {
+            LineForm::NoteRange(draw) => Some(note_range::names(draw, node)),
+            _ => None,
         },
         names: match form {
             LineForm::Remap { .. } => vec!["In", "Out"],
@@ -544,6 +556,7 @@ pub(crate) fn marks(d: &ModuleDescriptor, form: &LineForm, node: &Node, now: &Li
             marks.push(mark(0, MarkKind::Tick, out, out_role, false, true));
             return marks;
         }
+        LineForm::NoteRange(_) => marks.extend(note_range::mark(now)),
     }
     if let Some(out) = now.output.filter(|v| v.is_finite()) {
         let on = if rulers.len() > 1 { 1 } else { 0 };
@@ -662,6 +675,7 @@ pub(crate) fn settings(d: &ModuleDescriptor, form: &LineForm, node: &Node) -> Ve
     let list = match form {
         LineForm::Scale { .. } => words(&SCALE_SETTINGS),
         LineForm::Remap { .. } => words(&REMAP_ENDS),
+        LineForm::NoteRange(draw) => return vec![note_range::settings(draw, node)],
         _ => Vec::new(),
     };
     if list.is_empty() {
@@ -723,6 +737,7 @@ pub(crate) fn live_words(d: &ModuleDescriptor, form: &LineForm, node: &Node, now
             _ => None,
         }),
         LineForm::Pitch(_) => {}
+        LineForm::NoteRange(_) => words.extend(note_range::said(now)),
         LineForm::Constant { .. } => {
             let Some(i) = d.params.first().map(|_| 0) else {
                 return words;
@@ -763,6 +778,7 @@ pub(crate) fn notes(form: &LineForm, now: &LineInputs) -> Vec<String> {
                 count_text(clips, clips_cap)
             )]
         }
+        (LineForm::NoteRange(_), _) => Vec::from_iter(note_range::words(now)),
         (LineForm::Follow { .. }, _) => {
             let shown = |value: f32| kudelma_core::minus_signs(&format!("{value:.2}"));
             let words = match (now.inputs.first().copied().flatten(), now.output) {
@@ -790,6 +806,8 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, form: &LineForm, node
         ..FaceValue::default()
     }
 }
+
+mod note_range;
 
 #[cfg(test)]
 mod tests;

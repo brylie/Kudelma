@@ -49,6 +49,8 @@ mod input;
 mod keys;
 mod scene_list;
 pub use keys::{KEYS, key_rect};
+mod letters;
+pub use letters::{LetterPart, LettersValue, LettersView, phrase_letter};
 mod reaction;
 mod record;
 mod scene;
@@ -88,20 +90,22 @@ pub use face::bar::{self, BarLive, BarPicture};
 pub use face::bells::{BellTone, BellsPicture};
 pub use face::blend::BlendPicture;
 pub use face::body::{BodyLive, BodyPicture, BodyShape, StruckBar, UnderBar};
-pub use face::chain::{ChainArc, ChainDot, ChainPicture};
+pub use face::chain::{ChainArc, ChainDot, ChainPicture, ChainStrip, STRIP_KEYS};
 pub use face::chord_keys::{
     ChordKeysPicture, RootMark as ChordRootMark, c_names as chord_keys_c_names, key_count as chord_keys_count,
 };
 pub use face::circle::CircleLive;
 pub use face::contour::{CONTOUR_DOTS, ContourLive, ContourPicture};
-pub use face::copies::{CopiesLive, CopyMark, MAX_COPY_MARKS};
+pub use face::copies::{CopiesLive, CopiesPicture, CopyMark, MAX_COPY_MARKS, place as copy_place};
 pub use face::decay::{DecayLive, DecayPicture};
 pub use face::fan::FanPicture;
 pub use face::field::{FieldLive, FieldPicture};
 pub use face::fork::{FORK_AT, ForkPicture};
 pub use face::function::{FunctionLive, FunctionPicture};
 pub use face::image::FaceImage;
-pub use face::lamps::{KEY_NAMES, LampPicture, LampsLive, MAX_LAMPS, cell_width as lamp_cell_width, is_sharp};
+pub use face::lamps::{
+    KEY_NAMES, LampArrow, LampPicture, LampsLive, MAX_LAMPS, cell_width as lamp_cell_width, is_sharp,
+};
 pub use face::lane::{LaneLayout, LaneLive, LaneLook, LaneMark, LanePicture};
 pub use face::level_curve::{LevelCurvePicture, LevelsLive, MAX_LEVELS};
 pub use face::mesh::FaceMesh;
@@ -113,6 +117,7 @@ pub use face::phase_ring::{RingLive, RingPicture, RingRoom};
 pub use face::phrase::{PhraseLive, PhraseNote, PhrasePicture};
 pub use face::rows::RowsPicture;
 pub use face::slice::{SliceLive, SliceStage, place as slice_place};
+pub use face::slides::{MAX_SLIDE_ROWS, SlidesLive, SlidesPicture};
 pub use face::slopes::SlopesPicture;
 pub use face::split::SplitPicture;
 pub use face::splits::SplitsPicture;
@@ -138,6 +143,7 @@ pub use grid_attribute::{GridAttribute, MOST_REPEAT, REPEAT_STOP, repeat_of, rep
 pub use hover::{ADD_STEP, EDIT_NOTES, HOVER_DELAY, HoverTarget, in_patch_file};
 pub use input::SceneAction;
 pub use input::case_input::CASE_HINT;
+pub use input::letter_input::{ADD_PHRASE, NEXT_PHRASE, PREVIOUS_PHRASE};
 pub use input::{
     ARROW_WAIT, BARS_GRAB_HINT, BARS_HINT, BOTH_SCROLL_HINT, CHORD_SCROLL_HINT, GATE_SCROLL_HINT, REDUCED_SCROLL_STEP,
     SCROLL_STEP, SCROLLS_TAIL, VALUE_SCROLL_HINT, bar_step,
@@ -148,7 +154,7 @@ pub use input::{
     CurveEdit, CurveNow, CurvePart, DEFAULT_ZOOM, Detail, DrawKey, EditEvent, EditGrab, EditGroupView, EditItem,
     EditKind, FocusedCell, FocusedCurve, FocusedHandle, FrameCache, GATE_HINT, GATE_KEYS_HINT, GRAB_HINT, GridEdit,
     GrownTile, HINT_DELAY, KEYS_LEARN_HINT, LearnView, ListRequest, MapGraph, MapLine, MapLineKind, MapPlaces, MapView,
-    Moment, Opening, POINT_GRAB_HINT, POINT_KEYS_HINT, POINT_PINNED_HINT, PanelEdit, PlayedNow, PlaysCurve,
+    Moment, Opening, POINT_GRAB_HINT, POINT_KEYS_HINT, POINT_PINNED_HINT, PanelEdit, PickView, PlayedNow, PlaysCurve,
     PointerDrag, READABLE_ZOOM, REPEAT_GRAB_HINT, REPEAT_NOT_A_NUMBER, SEGMENT_FLAT_HINT, SEGMENT_GRAB_HINT,
     SEGMENT_KEYS_HINT, SEGMENT_SMOOTH_HINT, Steps, Still, StillDrag, TypedEdit, TypedRequest, VALUE_HINT,
     VALUE_KEYS_HINT, ZOOM_STEP, cell_field_text, cell_field_value, cell_value, cell_value_text, detail, grab_hint,
@@ -167,8 +173,8 @@ pub use scene::{
     WidgetViewKind, at_least_target, beside_columns, fit_label, grip_target, snap, text_width, tile_size, tile_size_of,
 };
 pub use scene_list::{
-    MOST_SCENES, SCENE_LINES, SCENE_LIST_SIZE, SceneLine, SceneListStill, SceneListValue, SceneLive, SceneMark,
-    ScenePart, SceneTrack, part_rect as scene_part_rect, scene_letter, unnamed_scene,
+    MOST_SCENES, SCENE_LINES, SCENE_LIST_SIZE, SceneBetween, SceneCurves, SceneLine, SceneListStill, SceneListValue,
+    SceneLive, SceneMark, ScenePart, SceneTrack, part_rect as scene_part_rect, scene_letter, unnamed_scene,
 };
 pub use slot::CanvasDrawing;
 pub mod shortcuts;

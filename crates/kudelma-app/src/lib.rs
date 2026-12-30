@@ -111,6 +111,8 @@ mod patch_file;
 mod patch_info;
 mod patch_map;
 mod patches;
+mod phrases;
+mod picking;
 mod places;
 mod pointer;
 #[cfg(test)]
@@ -1581,6 +1583,7 @@ impl App {
         self.release_lost_holds();
         self.refresh_values();
         self.refresh_learn();
+        self.refresh_picking();
         self.session.matrix.reconcile(self.session.controller.graph());
     }
 
@@ -1604,6 +1607,7 @@ impl App {
             // The other end of a cable names the port as its tile does.
             self.refresh_patch_map();
             self.refresh_pane();
+            self.refresh_picking();
         }
         let mut shown: scene::ShownValues = self
             .session
@@ -1708,6 +1712,8 @@ impl App {
         self.fill_slot_meters();
         self.fill_crossing_meters();
         self.fill_keys();
+        self.fill_letters();
+        self.show_edited_lengths();
         self.fill_scene_lists();
         self.session.data_widgets.refresh(
             &self.session.controller,
@@ -2298,7 +2304,7 @@ impl App {
         self.a11y.canvas = crate::canvas::live_view(crate::canvas::View::Canvas, cx);
         self.a11y.larger = crate::canvas::live_view(crate::canvas::View::Larger, cx);
         self.a11y.typed = crate::canvas::live_typed(self, cx);
-        self.a11y.list = crate::canvas::live_list(self, cx).map(|list| list.control);
+        self.a11y.list = crate::canvas::live_list(self, cx).map(|list| (list.control, list.line));
         // What reads the runtime's layout (where a part is for `locate`, the
         // nodes for the tree) waits for the draw that lays out a view a
         // live value just rebuilt, so it never reads a layout half made.
@@ -3248,7 +3254,7 @@ impl App {
             Message::Key(kudelma_ui_core::KeyEvent::Pressed {
                 key: kudelma_ui_core::Key::Escape,
                 ..
-            }) if self.session.learn.is_on() => self.stop_learning(),
+            }) if self.touch_is_safe() => self.end_safe_touch(),
             // Escape with nothing else using it goes up one level
             // (sub-patches.md, Make, open, and dissolve): the canvas took it
             // first for a drag, pinned lines, control focus, or a selection.
@@ -3322,7 +3328,7 @@ impl App {
     /// (clock.md, Controls live on the Transport module). While a cable
     /// drives `run`, the input decides, so Space changes nothing. Without a
     /// Transport, it starts or stops the engine's transport directly.
-    fn toggle_run(&mut self) {
+    pub(crate) fn toggle_run(&mut self) {
         if self.rig.midi.following_clock.is_some() {
             return;
         }
@@ -3398,7 +3404,8 @@ Cmd/Ctrl+C copies, X cuts, V pastes at the pointer, and D duplicates the selecti
 Cmd/Ctrl+Z undoes, and Cmd/Ctrl+Shift+Z redoes.\n\
 Cmd/Ctrl+G makes a sub-patch of the selection; Cmd/Ctrl+Shift+G dissolves the selected one.\n\
 Double-click a sub-patch's header, or press Cmd/Ctrl+Enter with it selected, to open it. Escape with nothing selected goes back up; so does a name in the breadcrumb bar.\n\
-MIDI learn: click a control, then move a knob on your controller. Escape ends it.";
+MIDI learn: click a control, then move a knob on your controller. Escape ends it.\n\
+Pick, on a Scene: click each control that the Scene should change, or press Enter on it. Escape ends it.";
 
 #[cfg(test)]
 mod tests;

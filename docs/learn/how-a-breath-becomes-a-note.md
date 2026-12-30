@@ -1,0 +1,97 @@
+# How a breath becomes a note
+
+Blow a steady stream of air through a clarinet. The pressure in your mouth changes slowly. The pressure just inside the mouthpiece rises and falls hundreds of times a second. What makes it pulse?
+
+## Two jobs for the same pressure
+
+The tip of a thin strip of cane, the reed, leaves a gap at the mouthpiece. The difference in pressure across the gap pushes air through it. It also bends the reed towards the mouthpiece. Blow harder and the air moves faster through a smaller hole.
+
+Imagine turning up the pressure very slowly. Call the pressure that would just shut the gap 100%.
+
+- At first the extra speed matters more. More pressure gives more flow.
+- Near a third of the closing pressure the flow reaches a peak.
+- Beyond that, closing the gap matters more. More pressure gives *less* flow.
+
+The simple model gets that peak by multiplying the gap left, `1 − p`, by the speed, which goes as `√p`. The product peaks at `p = 1/3`. A real tube loses some of the sound on the way round, so the player needs a little more pressure to start a note.
+
+## The tube keeps time
+
+Send a small rise of pressure down the tube. At an open end some sound escapes. A fall of pressure travels back. At the reed this changes the pressure difference across the gap, which changes the flow again. On the falling side of the flow curve the player can put energy back into the wave each time it returns.
+
+The returning wave has the opposite sign. It takes two round trips to get back to the start. If one round trip takes 2 milliseconds, a whole cycle takes 4 milliseconds. That is 250 cycles per second, or 250 Hz.
+
+Three times that frequency also fits. In one trip the wave goes through one and a half cycles, so it still changes sign. Twice the frequency goes through one whole cycle and comes back the wrong way. This helps explain why low clarinet notes have such strong odd harmonics. The shape of the bore matters. A reed on a widening bore can give a very different balance.
+
+## Three different times
+
+The tube sets the pitch. The tongue shapes the start of each note. The lungs set the length of the phrase. You can play several notes on one breath. You can also keep one key down long enough to need a second breath.
+
+In the [instrument lab](../dev/commands.md#the-instrument-lab), choose Clarinet and hold a key. Try Pressure at 25%, 50% and 110%, then go back to 50%. The reed can start and stop even though the key stays down. Now try the [tongue scene](../../crates/kudelma-lab/scenes/clarinet-tongue.scene). Compare the short dips between the first four notes with the longer gap in the last note.
+
+Try the [four players](../../crates/kudelma-lab/scenes/clarinet-players.scene). Two start together on one pitch. Each has a slightly different stream of air. Let the same scene play twice. You get the same two players back. Change the seed to hear a different pair. Near the end of the scene four players hold a chord. The louder one runs out of air first.
+
+Hold a low note on the tuba. Listen for two changes in its level. The player eases off after the first push. Within that slow fall, the air still quivers. Try the same key with Air supply set to Endless. The slow fall goes away. The [held notes study](../research/2026-12-29-held-wind-notes.md) shows how to measure the two changes separately.
+
+The [clarinet study](../research/2026-12-28-clarinets.md) gives the sources and compares the model with recordings.
+
+## What the air can do
+
+Try one key in the [instrument lab](../dev/commands.md#the-instrument-lab). Hold a C and raise the breath. The shape of the air that rings explains three different answers.
+
+### An open pipe
+
+The lips send a thin jet of air across a hole. When the jet moves, a little more air goes inside the flute or outside it. A wave returns up the pipe and moves the jet again. The jet takes time to cross the hole. Send it across faster and it can keep up with a wave that repeats twice as fast. C jumps to the next C. This is called **overblowing**.
+
+Listen to the two low Cs from 14 seconds in the [flute scene](../../crates/kudelma-lab/scenes/flute.scene). On the second C the player pulses the air about five times a second. The pitch moves a little. Each pulse brings out more of the higher harmonics too. This change of colour is part of flute **vibrato**. Try the two high As that follow. How much does their colour change?
+
+At 25 seconds the player holds low C and changes the aim of the jet. When the edge cuts the jet down the middle, each half of a cycle is much like the other with the flow reversed. This leaves little of the even harmonics. Aim to one side and the two halves differ. Listen for the sound one octave above the low C as it comes forward and fades again.
+
+On a recorder the windway aims the jet for you. The thumb can leave a small leak in the pipe. This makes the lower note harder to keep going. Try it without changing the breath.
+
+### A closed foot
+
+Each pipe of a pan flute has a closed foot. Air moves freely at the rim, but it must stop at the foot. The lowest wave that fits is a quarter of a wave long. The next one that fits takes three quarters. The pipe can jump to three times the frequency. From C that gives the G above the next C. Tip the rim away and the note bends down.
+
+The player can keep the rim still and pulse the breath. As more of the air enters the pipe, the note grows louder and the pitch moves a little. Try the last two Gs in the [pan flute scene](../../crates/kudelma-lab/scenes/pan-flute.scene). The first has a little unsteady air. On the second the player adds a regular pulse. This is breath vibrato.
+
+### An air pocket
+
+Imagine air in the holes moving like a light piston. Air inside the ocarina gives a little and pushes back like a spring. The two together have one strong rate of vibration. This is a **Helmholtz resonance**. It also makes an empty bottle sing when you blow across its mouth.
+
+More open area lets that air move faster. Partly closing a hole lowers the pitch. Moving a finger in and out gives a gentle dip on each turn. Pushing more air through the windway can raise the pitch, without the jump the flute makes.
+
+Listen through the middle of a note too. A steady finger can leave a little movement in the volume as the stream of air catches more or less of the edge. That is different from the hiss of air escaping at the mouth. The [air jet study](../research/2026-12-28-air-jets.md) measures both.
+
+Try the [last two Cs on the ocarina](../../crates/kudelma-lab/scenes/ocarina.scene), at 22 and 26 seconds. Both have the same key strength and almost the same average level. On the first, the stream wanders and more air escapes. On the second the player holds it steady. Try lowering Wind noise on the first C. Can you still hear the changes in volume?
+
+## A cone and a pair of reeds
+
+Imagine a cone so long and narrow that you can play it like a pipe. Its first standing wave fits half a wavelength between the point and the wide end. Cut off the point to put in the reed. The piece you cut away matters. The smaller its share of the whole length, the shorter the pressure pulse can be. A short pulse carries many high harmonics. The widest end and the open finger holes decide how much of each reaches the room.
+
+On an oboe, two blades of cane move towards one another. On a saxophone, one blade moves towards the mouthpiece. Both instruments open out like a cone. Yet rolling an oboe reed between the lips changes how the blades meet. On a saxophone the lower lip can cushion the blade, giving the softer, airier note called **subtone**. Try the same low E twice in the [alto saxophone scene](../../crates/kudelma-lab/scenes/alto-sax.scene).
+
+The bassoon has a curved tube called the **bocal** between its two blades and the main bore. Pull it out a little. You add the same length to every note. An extra centimetre is a bigger share of a short tube than of a long one. The high notes drop more in pitch. The [bassoon scene](../../crates/kudelma-lab/scenes/bassoon.scene) also shows how a short puff through a vent can help a note start in its upper register.
+
+The Armenian duduk also has two blades. Its bore is a cylinder. On a soft low note, nearly all the energy goes into the first harmonic. Cover a hole slowly and you can hear pitches between two keys. In a pair of duduks one player often holds a continuous note, the *dam*, while the other moves around it. Try the [two players](../../crates/kudelma-lab/scenes/duduk.scene) from nine seconds in.
+
+The [reed study](../research/2026-12-28-cones-and-reeds.md) compares their sounds with recordings and gives the sources.
+
+## Lips and a bell
+
+Try buzzing your lips. The air pushes them apart. They come back together and cut off the flow. Put a long tube in front of them. A wave travels to the bell and a part of it comes back. With the right timing it helps the next puff. That is why a bugle can pick out several notes on one length of tube. Move between two of them without tonguing again. This is a **lip slur**.
+
+A low C on the [tuba](../../crates/kudelma-lab/scenes/tuba.scene) repeats about 65 times a second. Slur down to **pedal C** and the puffs come half as often. Very little of the sound at 33 Hz makes it out of the bell. The other harmonics still repeat together about 33 times a second. Listen for that low note at the start of the scene and again in the slur after 15 seconds.
+
+### Why put a slide on a trumpet?
+
+A valve sends air through an extra loop. The first valve on a [trumpet](../../crates/kudelma-lab/scenes/trumpet.scene) adds enough pipe to lower a note by a whole tone. Try it when the third valve is already down. The extra pipe is now a smaller share of the total. The note comes out sharp. The player pulls out a slide on the third valve to make up the difference. Compare the notes at 16.7 and 18.6 seconds.
+
+A tuba player has another way to do it. From C, the fourth valve gives G below. Add the first valve to get close to F. Take the first valve out and press a longer fifth valve in its place to bring the F into tune. Listen from ten seconds into the tuba scene.
+
+On the [trombone](../../crates/kudelma-lab/scenes/trombone.scene) the player can reach every pitch along the slide. Pull out a centimetre and both sides of the U get a centimetre longer. Press the trigger for a longer tube. Each centimetre now changes the pitch by less.
+
+### A hand in the bell
+
+The bell lets some of the wave out and sends the rest back towards the lips. Put a hand in the [horn](../../crates/kudelma-lab/scenes/horn.scene) and the wave comes back differently. Cupping the hand lowers the pitch of a given resonance. Near the end of the movement a narrow gap lets through a bright buzz. Listen from 13 seconds in. Try the hand and the lip slur separately, then together.
+
+The [brass study](../research/2026-12-28-lips-and-bells.md) compares the four instruments with recordings and gives the sources.

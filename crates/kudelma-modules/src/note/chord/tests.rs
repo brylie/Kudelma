@@ -28,12 +28,13 @@ fn whole_numbers_are_rounded_into_their_range() {
     reason = "edge: reads every module's voice count and mode by their shared names (ADR-0080)"
 )]
 fn every_source_starts_at_its_rule_12_voice_count() {
-    const EIGHT: [&str; 5] = [
+    const EIGHT: [&str; 6] = [
         note::CHORD_SEQUENCER.id,
         note::STRUM.id,
         note::HOLD.id,
         note::REPEAT.id,
         crate::seq::NOTE_CYCLE.id,
+        crate::seq::PHRASE_SEQUENCER.id,
     ];
     for descriptor in crate::ALL {
         let Some(voices) = descriptor.param_index(kudelma_core::shared_names::VOICES) else {

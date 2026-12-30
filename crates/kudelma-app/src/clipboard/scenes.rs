@@ -3,7 +3,7 @@
 //! as an assignment does. Duplicate keeps the controls outside the group too.
 
 use super::{Group, Source};
-use kudelma_core::{Controller, Graph, ModuleId, SavedValue, SceneControl, SceneList};
+use kudelma_core::{Controller, Graph, ModuleId, SavedValue, SceneControl, SceneCurve, SceneList};
 use kudelma_patch::{End, Hierarchy, ModulePath, PatchScene, PatchSceneControl};
 use std::collections::BTreeMap;
 
@@ -14,8 +14,21 @@ pub(super) struct Copied {
     module: u32,
     /// The name of each scene.
     names: Vec<String>,
-    /// Each control, inside the group or outside it, with its values.
-    controls: Vec<(Source, Vec<SavedValue>)>,
+    /// Its controls.
+    controls: Vec<CopiedControl>,
+}
+
+/// One control of a copied Scene.
+#[derive(Clone, Debug)]
+struct CopiedControl {
+    /// Where it is, inside the group or outside it.
+    place: Source,
+    /// Its value in each scene.
+    values: Vec<SavedValue>,
+    /// Its own curve.
+    curve: Option<SceneCurve>,
+    /// Its value at an end that is "Now".
+    now: Option<SavedValue>,
 }
 
 /// The Scenes of a level that the group takes. `place` says where a control is, or `None` for one that the
@@ -34,7 +47,14 @@ pub(super) fn from_level(scenes: &[PatchScene], place: &dyn Fn(&End) -> Option<S
                 controls: scene
                     .controls
                     .iter()
-                    .filter_map(|control| Some((place(&control.target)?, control.values.clone())))
+                    .filter_map(|control| {
+                        Some(CopiedControl {
+                            place: place(&control.target)?,
+                            values: control.values.clone(),
+                            curve: control.own_curve().ok()?,
+                            now: control.now.clone(),
+                        })
+                    })
                     .collect(),
             })
         })
@@ -57,7 +77,13 @@ pub(super) fn from_patch(scenes: &[PatchScene], group: &Group) -> Result<Vec<Cop
                 if !group.has_param(*id, name) {
                     return Err(format!("{} has no parameter `{name}`", group.name_of(*id)?));
                 }
-                controls.push((Source::Inside(*id, name.clone()), control.values.clone()));
+                let curve = control.own_curve().map_err(|error| error.to_string())?;
+                controls.push(CopiedControl {
+                    place: Source::Inside(*id, name.clone()),
+                    values: control.values.clone(),
+                    curve,
+                    now: control.now.clone(),
+                });
             }
             Ok(Copied {
                 module: scene.module,
@@ -70,10 +96,12 @@ pub(super) fn from_patch(scenes: &[PatchScene], group: &Group) -> Result<Vec<Cop
 
 /// The Scenes as patch text holds them, without the controls outside.
 pub(super) fn to_patch(scenes: &[Copied]) -> Vec<PatchScene> {
-    let inside = |(place, values): &(Source, Vec<SavedValue>)| match place {
+    let inside = |control: &CopiedControl| match &control.place {
         Source::Inside(id, name) => Some(PatchSceneControl {
             target: (*id, name.clone()),
-            values: values.clone(),
+            values: control.values.clone(),
+            curve: control.curve.map(|curve| curve.name().to_string()),
+            now: control.now.clone(),
         }),
         Source::Outside(_) => None,
     };
@@ -117,9 +145,9 @@ pub(super) fn add(
 ) -> Result<(), String> {
     for scene in scenes {
         let mut controls: Vec<SceneControl> = Vec::with_capacity(scene.controls.len());
-        for (place, values) in &scene.controls {
-            let (Source::Inside(_, name) | Source::Outside((_, name))) = place;
-            let tile = match place {
+        for control in &scene.controls {
+            let (Source::Inside(_, name) | Source::Outside((_, name))) = &control.place;
+            let tile = match &control.place {
                 Source::Inside(id, _) => ids.get(id).copied(),
                 Source::Outside(end) => hierarchy.id_at(level, end.0),
             };
@@ -131,7 +159,9 @@ pub(super) fn add(
             controls.push(SceneControl {
                 target,
                 param,
-                values: values.clone(),
+                values: control.values.clone(),
+                curve: control.curve,
+                now: control.now.clone(),
             });
         }
         let list = SceneList {

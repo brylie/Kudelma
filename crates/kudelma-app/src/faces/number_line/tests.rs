@@ -912,6 +912,102 @@ fn a_macros_axis_follows_its_range() {
     assert_eq!(node.params[0], -0.5, "the value reaches below 0");
 }
 
+/// A Note Split with its two ends set.
+fn split(low: f32, high: f32) -> (Controller, ModuleId) {
+    use kudelma_modules::note::FILTER;
+    let mut c = controller();
+    let ends = [
+        (param!(FILTER, "lowest_note"), low),
+        (param!(FILTER, "highest_note"), high),
+    ];
+    let id = add(&mut c, &FILTER, &ends);
+    (c, id)
+}
+
+/// What the face of a [`split`] has after a note at `pitch` took `route`: its
+/// marks, and its live words as one line.
+fn split_note(c: &Controller, id: ModuleId, pitch: f32, route: kudelma_core::NoteRoute) -> (Vec<LineMark>, String) {
+    let node = c.graph().node(id).unwrap();
+    let (d, form) = (node.descriptor, form_of(c, id));
+    let now = LineInputs {
+        inputs: vec![Some(pitch), Some(route.display())],
+        ..LineInputs::default()
+    };
+    (marks(d, &form, node, &now), live_words(d, &form, node, &now).join(" "))
+}
+
+/// The still face of a [`split`].
+fn split_face(c: &Controller, id: ModuleId) -> FaceValue {
+    let node = c.graph().node(id).unwrap();
+    value(
+        node.descriptor,
+        node.descriptor.face().unwrap().1,
+        &form_of(c, id),
+        node,
+        0,
+    )
+}
+
+/// The band of a note range goes from its lowest to its highest note.
+/// Crossed ends say the same range.
+#[test]
+fn a_note_range_spans_its_ends() {
+    let (c, id) = split(-12.0, 12.0);
+    let value = split_face(&c, id);
+    let kudelma_canvas::FacePicture::NumberLine(picture) = &value.picture else {
+        panic!("no number line");
+    };
+    // C3 is MIDI note 48 and C5 is 72, of 0 to 127.
+    let [low, high] = picture.bands[0];
+    assert!((low - 48.0 / 127.0).abs() < 1e-5 && (high - 72.0 / 127.0).abs() < 1e-5);
+    assert!(value.handles.is_empty(), "the range under the picture sets the ends");
+    assert!(value.line.contains("Notes C3 to C5."), "{}", value.line);
+    let (c, id) = split(12.0, -12.0);
+    let crossed = split_face(&c, id);
+    assert!(crossed.line.contains("Notes C3 to C5."), "{}", crossed.line);
+}
+
+/// The last note's dot is filled when it went to Gate and hollow when it went
+/// to Rest, and the words say which, and why. Before a note there is no dot.
+#[test]
+fn a_note_range_says_where_the_note_went() {
+    use kudelma_core::NoteRoute;
+    let (c, id) = split(-12.0, 12.0);
+    let (dots, words) = split_note(&c, id, 0.0, NoteRoute::None);
+    assert!(dots.is_empty());
+    assert_eq!(words, "", "nothing is said of a note that has not come");
+    for (route, filled, expected) in [
+        (NoteRoute::Gate, true, "E4 to Gate."),
+        (NoteRoute::TooLow, false, "E4 to Rest, too low."),
+        (NoteRoute::TooHigh, false, "E4 to Rest, too high."),
+        (NoteRoute::TooSoft, false, "E4 to Rest, too soft."),
+        (NoteRoute::TooLoud, false, "E4 to Rest, too loud."),
+    ] {
+        let (dots, words) = split_note(&c, id, 4.0 / 120.0, route);
+        let dots: Vec<_> = dots.iter().map(|mark| (mark.main, mark.second)).collect();
+        assert_eq!(dots, [(true, !filled)], "the main mark on both routes: {expected}");
+        assert_eq!(words, expected);
+    }
+}
+
+/// The band's ends are named from the lower note, whichever way round they
+/// are set, and in one name too, which says one note once.
+#[test]
+fn a_note_ranges_names_start_at_the_lower_note() {
+    let names = |lowest: f32, highest: f32| {
+        let (c, id) = split(lowest, highest);
+        let LineForm::NoteRange(draw) = form_of(&c, id) else {
+            panic!("Note Split draws a note range");
+        };
+        note_range::names(&draw, c.graph().node(id).unwrap())
+    };
+    for range in [names(-12.0, 12.0), names(12.0, -12.0)] {
+        assert_eq!(range.ends, ["C3", "C5"]);
+        assert_eq!(range.one, "C3 to C5");
+    }
+    assert_eq!(names(-12.0, -12.0).one, "C3");
+}
+
 /// MIDI Controller's marks and words for a reading, at Pitch bend or not.
 fn followed(bend: bool, arriving: Option<f32>, out: f32) -> (LinePicture, Vec<LineMark>, String, Vec<String>) {
     let mut c = controller();

@@ -67,7 +67,7 @@ With no cable in **Pitch**, each drum plays its own usual note. A cable tunes it
 
 Nothing is recorded. A round skin swings in a few shapes at once, each with its own pitch, and the place that is struck chooses how much of each sounds. A hard stroke stretches the skin, so the note starts sharp and falls to its pitch.
 
-The face shows the skin from above. The dot is the place where it is struck, and it drags from the rim to the middle. The stick lies there, and its head is **Hardness**: large and dim is soft, small and bright is hard. The rings that spread from it reach as far as the skin swings. The two lines across a snare drum are its wires, which grow thick when they rattle.
+The face shows the skin from above. The dot is the place where it is struck, which **Position** moves from the rim to the middle. The stick lies there, and its head is **Hardness**: large and dim is soft, small and bright is hard. The rings that spread from it reach as far as the skin swings. The two lines across a snare drum are its wires, which grow thick when they rattle.
 
 ## Playing techniques
 

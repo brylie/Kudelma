@@ -101,6 +101,9 @@ pub(crate) enum WidgetKey {
     /// squares are its pieces. *Why not `param`:* the number for the same
     /// parameter has that key (panel-widgets.md, Rule squares).
     Cases,
+    /// The letters of phrases, keyed `letters` and their count: a toolbar whose
+    /// buttons are its pieces (panel-widgets.md, Letters).
+    Letters,
     /// A Scene list, keyed `scenes`: a group whose lines, letters, "+", and
     /// Store are its pieces (panel-widgets.md, Scene list).
     Scenes,
@@ -121,6 +124,7 @@ impl WidgetKey {
             Self::Chord(_) => "chord",
             Self::Keys => "keys",
             Self::Cases => "cases",
+            Self::Letters => "letters",
             Self::Scenes => "scenes",
         }
     }
@@ -227,6 +231,8 @@ pub(crate) struct Detail {
     /// A Keys widget's keys held and latched now. `None` for every other
     /// widget.
     pub keys: Option<kudelma_canvas::KeysValue>,
+    /// What the letters of phrases show now. `None` for every other widget.
+    pub letters: Option<kudelma_canvas::LettersValue>,
     /// A crossing grid's crossings now, and the mapping their levels
     /// share. `None` for every other widget.
     pub crossings: Option<CrossingsDetail>,
@@ -346,6 +352,14 @@ pub(crate) enum Piece {
         /// True for its mute, false for its level.
         mute: bool,
     },
+    /// A choice in the open list of a line's curve, in a Scene list. The
+    /// icon that opens it is a [`Piece::Cell`].
+    CurveOption {
+        /// The line, from 0.
+        line: usize,
+        /// The choice, from 0.
+        choice: usize,
+    },
 }
 
 /// The keys a piece adds to its widget's ID. They are names, so they never
@@ -361,6 +375,7 @@ fn piece_keys(kind: &WidgetViewKind, piece: Piece) -> Option<(&'static str, Opti
         Piece::Axis(_) => None,
         // Keyed by the lane and the step, which `piece_id` adds.
         Piece::Lane(_)
+        | Piece::CurveOption { .. }
         | Piece::Cell { .. }
         | Piece::CurvePoint { .. }
         | Piece::CurveSegment(_)
@@ -397,6 +412,22 @@ pub(crate) fn face_axes(kind: &WidgetViewKind) -> Vec<&kudelma_canvas::AxisView>
 pub(crate) fn list_id(widget: &UiId) -> UiId {
     widget.clone().with("list")
 }
+
+/// The ID of the open list of the curve of `line`, in a Scene list.
+pub(crate) fn curve_list_id(widget: &UiId, kind: &WidgetViewKind, line: usize) -> UiId {
+    list_id(&piece_id(widget, kind, curve_piece(line)))
+}
+
+/// The piece that is the icon of the curve of `line`, in a Scene list.
+pub(crate) fn curve_piece(line: usize) -> Piece {
+    Piece::Cell {
+        lane: CURVES,
+        step: line,
+    }
+}
+
+/// The lane of the icons in a Scene list's cells.
+const CURVES: usize = 2;
 
 /// The UI ID of the canvas's open value field: `field` under the control
 /// it is over, or under the step grid's cell it sets, since a cell's field
@@ -435,6 +466,9 @@ pub(crate) fn piece_id(widget: &UiId, kind: &WidgetViewKind, piece: Piece) -> Ui
             None => list_id(widget),
         };
         return list.with(index as u64);
+    }
+    if let Piece::CurveOption { line, choice } = piece {
+        return curve_list_id(widget, kind, line).with(choice as u64);
     }
     // A crossing grid's row is `<widget>/row/<row>`, and a crossing's level
     // and mute `<widget>/row/<row>/<column>/level` (or `mute`).
@@ -486,11 +520,12 @@ pub(crate) fn pieces(kind: &WidgetViewKind) -> Vec<Piece> {
         // A phrase picture's mark is a button after its handles.
         WidgetViewKind::Face(face) => (0..face_axes(kind).len())
             .map(Piece::Axis)
-            .chain((face.archetype == kudelma_canvas::Archetype::Phrase).then_some(Piece::Expand))
+            .chain(matches!(face.archetype, kudelma_canvas::Archetype::Phrase { .. }).then_some(Piece::Expand))
             .collect(),
         WidgetViewKind::Keys => (0..kudelma_canvas::KEYS).map(Piece::Key).collect(),
         // A rule square is found by its place, as a key by its pitch.
         WidgetViewKind::Cases => (0..kudelma_canvas::CASES).map(Piece::Key).collect(),
+        WidgetViewKind::Letters(view) => view.parts().map(|part| Piece::Key(view.number(part))).collect(),
         WidgetViewKind::Crossings(view) => (0..view.rows.len())
             .map(Piece::Lane)
             .chain((0..view.cells()).flat_map(|cell| [false, true].map(|mute| Piece::Crossing { cell, mute })))
@@ -533,6 +568,7 @@ impl WidgetIds {
                     | WidgetKey::Show
                     | WidgetKey::Keys
                     | WidgetKey::Cases
+                    | WidgetKey::Letters
                     | WidgetKey::Scenes => id,
                 }
                 .with(name);
@@ -707,7 +743,9 @@ impl WidgetIds {
         }
         self.details.iter().find_map(|(&(module, widget), detail)| {
             let own = self.get(module, widget)?;
-            let scenes = detail.scenes.iter().flat_map(crate::scene_lists::pieces);
+            let scenes = detail.scenes.iter().flat_map(|list| {
+                (crate::scene_lists::pieces(list).into_iter()).chain(crate::scene_lists::curve_options(list))
+            });
             let piece = pieces(&detail.kind)
                 .into_iter()
                 .chain(scenes)
@@ -828,10 +866,15 @@ pub(crate) fn canvas_focus(
         && let Some(key) = ids.focus_piano
         && let Some(id) = ids.get(module, widget)
         && let Some(detail) = ids.detail(module, widget)
-        && pieces(&detail.kind).contains(&Piece::Key(usize::from(key)))
+        && let piece = Piece::Key(match &detail.kind {
+            // Where a phrase or "+" is gone, the keys are on the last letter.
+            WidgetViewKind::Letters(view) => view.number(view.part(usize::from(key))),
+            _ => usize::from(key),
+        })
+        && pieces(&detail.kind).contains(&piece)
         && widget_of(module, widget).is_some()
     {
-        return Some(piece_id(id, &detail.kind, Piece::Key(usize::from(key))));
+        return Some(piece_id(id, &detail.kind, piece));
     }
     if let Some((module, widget)) = ids.focus
         && let Some(id) = ids.get(module, widget)

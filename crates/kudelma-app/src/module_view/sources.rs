@@ -11,13 +11,13 @@ use kudelma_modules::{
     clock::{CLOCK, START_RESET},
     display, env, gate,
     lfo::LFO,
-    math, midi, mix,
+    logic, math, midi, mix,
     note::CHORD_SEQUENCER,
     osc, phys,
     pitch::SCALE,
     rand::RANDOM,
     sample,
-    seq::{LANES, NOTE_CYCLE},
+    seq::{LANES, NOTE_CYCLE, PHRASE_SEQUENCER},
     transport::TRANSPORT,
     ui,
 };
@@ -33,6 +33,11 @@ pub(crate) const FIRST: u32 = 3;
 /// The Clock rates the gate inputs take in turn: each rises many times in a
 /// short run, and no two have the same rises.
 const GATE_RATES: [&str; 3] = ["1/8", "1/8 triplet", "1/16"];
+/// The rates of Memory's two gates, in Hz. Both start low and rise after a
+/// sheet's trace begins, 0.1 s into its run, so the picture shows why Out is
+/// high. In that second Out goes on and off in each mode: Toggle hears two
+/// presses with no reset between them, and Data a clock while it is low.
+const MEMORY_RATES: [f32; 2] = [4.0, 2.7];
 /// The Clock rate that triggers a pitch source.
 const PITCH_RATE: &str = "1/8";
 /// The Clock rate that strikes the drum: slow enough that each hit dies away.
@@ -273,8 +278,8 @@ fn values(descriptor: &ModuleDescriptor) -> &'static [(&'static str, f32)] {
 /// The Oscillator keeps its own phase, so the pitch source plays it and its
 /// face names the note: a phase cable would leave it no pitch of its own
 /// (module-faces.md, The Waveform face).
-/// The Note Cycle keeps the normal of Play, which is always on: a clock there
-/// would leave it silent half the time, so its picture would show a line over
+/// The Note Cycle and the Phrase Sequencer keep the normal of Play, which is
+/// always on: a clock there would leave it silent half the time, so its picture would show a line over
 /// notes that do not sound.
 /// The Cymbal's Pedal keeps its normal, the knob: a cable there replaces the
 /// knob, so each case's foot would be the cable's, and the cases would show
@@ -298,7 +303,7 @@ fn driven(descriptor: &ModuleDescriptor, input: &PortSpec) -> bool {
         input.name != "trigger"
     } else if descriptor.id == START_RESET.id {
         true
-    } else if descriptor.id == NOTE_CYCLE.id {
+    } else if descriptor.id == NOTE_CYCLE.id || descriptor.id == PHRASE_SEQUENCER.id {
         !matches!(input.name, "play" | "reset")
     } else {
         input.name != "reset"
@@ -351,6 +356,8 @@ impl Bench<'_> {
             SignalType::Audio => (self.add(&osc::NOISE, Side::Left, &[("seed", number)]), "out"),
             // A Clock follows the Transport, so it cannot time its reset.
             SignalType::Gate if descriptor.id == TRANSPORT.id => (self.slow(number), "out"),
+            // Two Clocks rise together on the first frame, where reset wins.
+            SignalType::Gate if descriptor.id == logic::MEMORY.id => (self.square(MEMORY_RATES[k - 1]), "out"),
             SignalType::Modulation => (self.slow(number), "out"),
             SignalType::Phase => (self.slow(number), "phase"),
             SignalType::Gate => (self.clock(GATE_RATES[(k - 1) % GATE_RATES.len()]), "gate"),
@@ -370,6 +377,21 @@ impl Bench<'_> {
     /// Adds an LFO: free, a sine, as it comes.
     fn slow(&mut self, number: f32) -> u32 {
         self.add(&LFO, Side::Left, &[("rate", number + RATE_OFFSET)])
+    }
+
+    /// Adds an LFO as a gate: a square from 0 to 1 that starts with its low
+    /// half.
+    fn square(&mut self, rate: f32) -> u32 {
+        let shapes = LFO.params[param_index!(LFO, "shape")].options.choices;
+        let shape = shapes.iter().position(|name| *name == "Square").expect("a square LFO");
+        let values = [
+            ("rate", rate),
+            ("start", 0.5),
+            ("shape", shape as f32),
+            ("amount", 0.5),
+            ("offset", 0.5),
+        ];
+        self.add(&LFO, Side::Left, &values)
     }
 
     /// Adds a Clock at a rate, high for half of each cycle, as it comes.

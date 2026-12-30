@@ -112,6 +112,8 @@ crate::group! {
         fan: (FaceFan),
         /// The copies strip (module-faces.md, The copies strip).
         copies: (FaceCopies),
+        /// The slide rows (module-faces.md, The slide rows).
+        slides: (FaceSlides),
         /// A key column's keys (module-faces.md, The lamp column, Keys).
         keys: (FaceKeys),
         /// A time trace's lines, lane, and dashed marks (module-faces.md,
@@ -508,6 +510,10 @@ crate::group! {
         tick: Size,
         /// A repeat's loop above its dot: its height.
         repeat: Size,
+        /// The keyboard under the chain: the height of the row its range
+        /// band stands in, and of its keys. Layout.
+        strip_band: Size,
+        strip_keys: Size,
     }
 }
 
@@ -656,6 +662,11 @@ crate::group! {
     pub struct FaceLamp {
         /// A cell's side: a square beside its jack.
         cell: Size,
+        /// How far an arrow from cell to cell stands out from the column.
+        arrow: Size,
+        /// How strongly a stage past the end of its loop is lit: less than
+        /// one in the loop, as it only copies the loop.
+        past: Ratio,
     }
 }
 
@@ -863,8 +874,8 @@ crate::group! {
 }
 
 crate::group! {
-    /// The copies strip (module-faces.md, The copies strip): a mark for each
-    /// copy of a wave, on an axis of cents.
+    /// The copies strip (module-faces.md, The copies strip): a band of light
+    /// for each copy of a wave, on an axis of cents, over a soft cloud.
     pub struct FaceCopies {
         /// The room between the strip's edge and each end of the axis.
         pad: Spacing,
@@ -872,13 +883,78 @@ crate::group! {
         top: Spacing,
         /// The height of the line at the pitch.
         pitch: Size,
-        /// The height of a full copy's mark, and of the least one.
-        mark: Size,
-        least: Size,
-        /// A mark's width.
-        line: Size,
         /// The height of a tick on the axis.
         tick: Size,
+        /// The height of the cloud.
+        cloud: Size,
+        /// The most light of the cloud: its relative luminance on the well,
+        /// the same for every hue.
+        cloud_light: Ratio,
+        /// The most of a hue the cloud takes to come to that light.
+        cloud_most: Ratio,
+        /// The bars of a band, from the widest and highest to the thinnest:
+        /// their widths, their heights, and the light of each.
+        band_width: [Size; 6],
+        band_height: [Size; 6],
+        band_light: [Ratio; 6],
+        /// How much lighter than the hue of its place a band is.
+        lighter: Ratio,
+        /// The height of a band that is hardly in, as a share of a full one.
+        shortest: Ratio,
+        /// How far the ripples are from their band.
+        ripple_at: [Size; 2],
+        /// The light of each ripple, as a share of a bar's.
+        ripple_light: [Ratio; 2],
+        /// The two bars of a ripple: their widths, their heights, and the
+        /// light of each.
+        ripple_width: [Size; 2],
+        ripple_height: [Size; 2],
+        ripple_bar: Ratio,
+        /// How much lighter than the hue of its place a ripple is.
+        ripple_lighter: Ratio,
+        /// How much of a ripple the cloud carries for its own brightness, up
+        /// to all of it.
+        ripple_carried: Ratio,
+        /// The share under which a ripple is too faint to draw.
+        ripple_least: Ratio,
+        /// 1 when each copy is a crisp mark and the cloud has an outline, as
+        /// when the system asks for more contrast ([`crate::more_contrast`]),
+        /// and else 0.
+        crisp: Ratio,
+        /// A crisp mark's width, the height of a full copy's, and of the least.
+        line: Size,
+        mark: Size,
+        least: Size,
+        /// The width of the cloud's outline.
+        outline: Stroke,
+        /// The outline's height, and the radius of its corners.
+        outline_height: Size,
+        outline_radius: Radius,
+    }
+}
+
+crate::group! {
+    /// The slide rows (module-faces.md, The slide rows). A voice's dot is
+    /// `faces.now`, its way `roles.pitch`, and its note `surfaces.text_dim`.
+    pub struct FaceSlides {
+        /// The room at the well's edges.
+        pad: Spacing,
+        /// The most height of a row.
+        row: Size,
+        /// The least height of a row that has its voice's number.
+        named: Size,
+        /// The width of the column of the numbers.
+        names: Size,
+        /// The width of a dot.
+        dot: Size,
+        /// The width of the well's edge round a dot.
+        edge: Stroke,
+        /// The height of the bar from a dot to its note.
+        bar: Size,
+        /// The width of the line of the new notes.
+        goal: Stroke,
+        /// The width of the dot where a line of the example arrives.
+        arrival: Size,
     }
 }
 
@@ -1023,7 +1099,8 @@ crate::group! {
         above: Size,
         /// The room between that row and the plot.
         above_gap: Spacing,
-        /// The column left of a plot whose rows are named.
+        /// The column left of a plot whose rows are named, and left of the
+        /// lanes of a face whose lines are all gates.
         names: Size,
         /// How much of its signal's colour a filled sound keeps over the
         /// well: pale, so the level over it is the brightest thing there.
@@ -1289,6 +1366,8 @@ crate::group! {
         fan: [Size; 2],
         /// The copies strip: width and height.
         copies: [Size; 2],
+        /// The slide rows: width and height.
+        slides: [Size; 2],
         /// A time trace: width and height. The age row must fit, so it is a
         /// little larger than a response curve.
         time_trace: [Size; 2],

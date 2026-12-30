@@ -103,6 +103,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Phase Split](core.phase.split.md) | `core.phase.split` | Divides each cycle of a phase into equal parts, and gives each part a phase of its own that runs from 0 to 1 across it. With no cable it splits the bar. |
 | [Phase Warp](core.phase.warp.md) | `core.phase.warp` | Speeds a phase up and slows it down inside its cycle, along a curve you draw. The cycles still line up. |
 | [Phase Wrap and Fold](core.phase.wrap.md) | `core.phase.wrap` | Brings any signal into the phase range, 0 to 1. Wrap goes round the edge; fold turns back at the edges. |
+| [Phrase Sequencer](core.seq.phrases.md) | `core.seq.phrases` | Plays up to eight phrases of stored notes that take turns. |
 | [Repeater](core.gate.repeater.md) | `core.gate.repeater` | Repeats a gate while it is high, or splits one gate into a quick run, a ratchet. The first repeat fires on the gate itself. |
 | [Start and Reset Hub](core.clock.start-reset.md) | `core.clock.start-reset` | Turns a run gate and a reset into start, stop, and reset triggers for many modules, and resets them all once, a set time after the patch opens. With no cables it follows the transport. |
 | [Step Select](core.gate.step-select.md) | `core.gate.step-select` | Divides a phase into equal steps, with one gate for each. Exactly one gate is high at a time, or none while it is not enabled. |
@@ -114,6 +115,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 |---|---|---|
 | [Arpeggiator](core.note.arpeggiator.md) | `core.note.arpeggiator` | Plays the held notes one at a time, in a pattern, at a rate. |
 | [Chord](core.pitch.chord.md) | `core.pitch.chord` | Makes one chord from a pitch: a root from a keyboard, a sequencer, or the Note setting, with a shape and a voicing, as four voices of pitch and gate. |
+| [Glide](core.pitch.glide.md) | `core.pitch.glide` | Slides a pitch to its new note, each slide in the same time or at the same speed. |
 | [Note Hold](core.note.hold.md) | `core.note.hold` | Sets or scales how long notes last, or keeps them sounding after the keys are released. |
 | [Note Repeat](core.note.repeat.md) | `core.note.repeat` | Repeats notes as fading echoes, at a steady rate while held, or faster or slower each time like a bouncing ball. |
 | [Note Split](core.note.split.md) | `core.note.split` | A note filter with two ways out: passes notes inside a pitch and velocity range on one gate, and the rest on another. |

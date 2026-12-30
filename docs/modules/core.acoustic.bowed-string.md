@@ -75,7 +75,7 @@ Or play it with no gate at all. Cable a slow [LFO](core.mod.lfo.md) into **Arm**
 
 Nothing is recorded. The hair of the bow sticks to the string, pulls it aside, and lets it slip, once in every swing. The module calculates the waves that this sends along the string, and then the body that they shake.
 
-The face shows the string next to its bridge, with the bow across it. The bow slides as it is drawn, so you see the turn coming. The band is how far the string swings. The dot is **Position**, and it drags.
+The face shows the string next to its bridge, with the bow across it. The bow slides as it is drawn, so you see the turn coming. The band is how far the string swings. The dot is **Position**.
 
 ## Weight, speed, and place
 

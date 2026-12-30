@@ -3,6 +3,10 @@
 use super::*;
 use std::collections::BTreeSet;
 
+/// The values a group of edits sets, by module and parameter, and whether each
+/// shapes the graph.
+type Targets = BTreeMap<(ModuleId, usize), (f32, bool)>;
+
 /// # Parameters
 ///
 /// Ordinary parameter values take effect at the next buffer without a
@@ -33,10 +37,9 @@ impl Controller {
             })?;
             clamped.push((index, spec.clamp(value)));
         }
-        if clamped
-            .iter()
-            .any(|&(index, _)| node.spec(index).is_some_and(|spec| spec.options.shapes_graph))
-        {
+        if clamped.iter().any(|&(index, value)| {
+            node.spec(index).is_some_and(|spec| spec.options.shapes_graph) || self.opens(module, index, value)
+        }) {
             return self.set_params_across(
                 &clamped
                     .iter()
@@ -57,7 +60,7 @@ impl Controller {
                 return Err(KudelmaError::QueueFull);
             }
             for &(index, value) in &clamped {
-                let pushed = self.send_edit(module, slot, index, value);
+                let pushed = self.send_edit(module, slot, index, value, false);
                 debug_assert!(pushed, "capacity was checked above");
             }
         }
@@ -72,13 +75,20 @@ impl Controller {
         Ok(())
     }
 
+    /// True when setting this value makes an output stereo that is mono in the
+    /// running schedule, so the edit prepares a new one (ADR-0114). False
+    /// while the graph waits for a commit: that commit reads the value.
+    fn opens(&self, module: ModuleId, index: usize, value: f32) -> bool {
+        !self.dirty && width::would_open(&self.graph, module, index, value)
+    }
+
     /// Sets a parameter by index. Takes effect at the next buffer.
     /// The value is clamped to the parameter's range.
     pub fn set_param(&mut self, module: ModuleId, index: usize, value: f32) -> Result<f32, KudelmaError> {
         if self
             .node(module)?
             .spec(index)
-            .is_some_and(|spec| spec.options.shapes_graph)
+            .is_some_and(|spec| spec.options.shapes_graph || self.opens(module, index, spec.clamp(value)))
         {
             self.set_params(module, &[(index, value)])?;
             return Ok(self.node(module)?.params[index]);
@@ -102,7 +112,7 @@ impl Controller {
             return Ok(value);
         }
         if let Some(slot) = node.slot
-            && !self.send_edit(module, slot, index, value)
+            && !self.send_edit(module, slot, index, value, false)
         {
             return Err(KudelmaError::QueueFull);
         }
@@ -121,7 +131,10 @@ impl Controller {
     /// a token, so `sync_midi` can tell whether their change came before or
     /// after it in the engine (MIDI learn, rule 2, and scene.md, In the
     /// engine, rule 3).
-    fn send_edit(&mut self, module: ModuleId, slot: usize, index: usize, value: f32) -> bool {
+    ///
+    /// `by_hand` is true for a hand on the bar of a Scene, which moves the
+    /// controls. Any other edit of the bar only puts it there.
+    pub(super) fn send_edit(&mut self, module: ModuleId, slot: usize, index: usize, value: f32, by_hand: bool) -> bool {
         let mapping = self
             .graph
             .midi_mapping_of(module, index)
@@ -132,6 +145,7 @@ impl Controller {
             value,
             edit: mapping.map(|(_, control)| (control, self.midi.next_token())),
             scene: self.scenes.next_token(module, index),
+            by_hand,
         };
         if self.commands.push(command).is_err() {
             return false;
@@ -241,28 +255,10 @@ impl Controller {
         Ok(())
     }
 
-    /// Sends ordinary edits together and plans a structural edit once.
-    fn apply_param_changes(&mut self, changes: &[(ModuleId, usize, f32)], stage: bool) -> Result<(), KudelmaError> {
-        let mut targets = BTreeMap::new();
-        for &(module, index, value) in changes {
-            // At the choices this group sets (ADR-0095), as in `set_params`.
-            let node = self.node(module)?;
-            let held = held_after(
-                &node.params,
-                changes
-                    .iter()
-                    .filter(|c| c.0 == module)
-                    .map(|&(_, index, value)| (index, value)),
-            );
-            let spec = node.spec_held(index, &held).ok_or_else(|| KudelmaError::NoSuchParam {
-                module,
-                param: index.to_string(),
-            })?;
-            targets.insert((module, index), (spec.clamp(value), spec.options.shapes_graph));
-        }
-        // A value whose bounds follow a changed choice is clamped into the
-        // new bounds, and a value inside them stays (ADR-0095, as
-        // control-ranges.md rule 6 does for a range).
+    /// Adds to `targets` each value whose bounds follow a choice that changes
+    /// there, clamped into the new bounds. A value inside them stays (ADR-0095,
+    /// as control-ranges.md rule 6 does for a range).
+    fn clamp_followers(&self, targets: &mut Targets) -> Result<(), KudelmaError> {
         let choices: Vec<(ModuleId, usize, f32)> = targets
             .iter()
             .filter(|(_, (_, structural))| *structural)
@@ -294,6 +290,29 @@ impl Controller {
                 }
             }
         }
+        Ok(())
+    }
+
+    /// Sends ordinary edits together and plans a structural edit once.
+    fn apply_param_changes(&mut self, changes: &[(ModuleId, usize, f32)], stage: bool) -> Result<(), KudelmaError> {
+        let mut targets = Targets::new();
+        for &(module, index, value) in changes {
+            // At the choices this group sets (ADR-0095), as in `set_params`.
+            let node = self.node(module)?;
+            let held = held_after(
+                &node.params,
+                changes
+                    .iter()
+                    .filter(|c| c.0 == module)
+                    .map(|&(_, index, value)| (index, value)),
+            );
+            let spec = node.spec_held(index, &held).ok_or_else(|| KudelmaError::NoSuchParam {
+                module,
+                param: index.to_string(),
+            })?;
+            targets.insert((module, index), (spec.clamp(value), spec.options.shapes_graph));
+        }
+        self.clamp_followers(&mut targets)?;
         // Reconcile older MIDI feedback before staging any screen values.
         // The immediate commit below must not import feedback a second time.
         self.collect_garbage();
@@ -307,9 +326,15 @@ impl Controller {
                     .map(|_| module)
             })
             .collect();
-        let structural_changed = targets.iter().any(|(&(module, index), &(value, structural))| {
-            structural && self.graph.nodes[&module].params[index] != value
-        });
+        // An ordinary value that makes an output stereo needs a new schedule,
+        // as a graph-shaping one does, and then its command too (ADR-0114).
+        let opens = targets
+            .iter()
+            .any(|(&(module, index), &(value, _))| self.opens(module, index, value));
+        let structural_changed = opens
+            || targets.iter().any(|(&(module, index), &(value, structural))| {
+                structural && self.graph.nodes[&module].params[index] != value
+            });
         let mut ordinary: BTreeMap<ModuleId, Vec<(usize, f32)>> = BTreeMap::new();
         for (&(module, index), &(value, structural)) in &targets {
             if !structural {
@@ -326,9 +351,10 @@ impl Controller {
                 }
             })
             .sum();
-        let live_structural = targets.iter().any(|(&(module, _), &(_, structural))| {
-            structural && self.graph.nodes[&module].slot.is_some() && !fresh.contains(&module)
-        });
+        let live_structural = opens
+            || targets.iter().any(|(&(module, _), &(_, structural))| {
+                structural && self.graph.nodes[&module].slot.is_some() && !fresh.contains(&module)
+            });
         let defer = structural_changed && (stage || self.dirty || !live_structural);
         if !structural_changed || defer {
             if self.commands.slots() < ordinary_commands {

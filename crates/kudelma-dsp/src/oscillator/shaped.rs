@@ -33,7 +33,7 @@ use crate::blend::Blend;
 use crate::hard_sync::{Shape, Wave};
 use crate::phase::{shortest_step, wrap};
 use crate::saw_table::SawTable;
-use crate::unison::Copies;
+use crate::unison::{Copies, CopyAt};
 
 /// The four basic shapes, in the order a list shows them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -188,6 +188,34 @@ impl Shaped {
         if copies.is_plain() {
             return self.tick(table, wave, phase);
         }
+        self.read_copies(table, wave, phase, copies)
+            .map(|(copy, value)| copy.gain * value)
+            .sum()
+    }
+
+    /// The sum of the copies on the left and on the right, each copy read
+    /// once. The left is [`tick_copies`](Self::tick_copies), bit for bit.
+    #[inline]
+    pub fn tick_copies_wide(&mut self, table: &SawTable, wave: &Blended, phase: f32, copies: &Copies) -> [f32; 2] {
+        if copies.is_plain() {
+            return [self.tick(table, wave, phase); 2];
+        }
+        // An empty `sum` of floats is -0, so both start as `tick_copies` does.
+        self.read_copies(table, wave, phase, copies)
+            .fold([-0.0; 2], |[left, right], (copy, value)| {
+                [left + copy.gain * value, right + copy.right * value]
+            })
+    }
+
+    /// The value of each copy of `wave` around `phase`, and the step on.
+    #[inline]
+    fn read_copies<'a>(
+        &mut self,
+        table: &'a SawTable,
+        wave: &'a Blended,
+        phase: f32,
+        copies: &'a Copies,
+    ) -> impl Iterator<Item = (&'a CopyAt, f32)> + 'a {
         let t = wrap(phase);
         let last = core::mem::replace(
             self,
@@ -196,16 +224,13 @@ impl Shaped {
                 width: wave.width,
             },
         );
-        copies
-            .iter()
-            .map(|copy| {
-                let mut reader = Self {
-                    previous: wrap(last.previous + copy.before as f32),
-                    width: last.width,
-                };
-                copy.gain * reader.tick(table, wave, t + copy.now as f32)
-            })
-            .sum()
+        copies.iter().map(move |copy| {
+            let mut reader = Self {
+                previous: wrap(last.previous + copy.before as f32),
+                width: last.width,
+            };
+            (copy, reader.tick(table, wave, t + copy.now as f32))
+        })
     }
 
     /// One shape at `t`, from 0 to 1, with the step from the phase and the

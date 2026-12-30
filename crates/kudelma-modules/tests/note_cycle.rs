@@ -62,7 +62,7 @@ fn short_bars(c: &mut Controller) {
 
 /// The number of 1-Sample Delays on the shortest way from the End of `cycle` to
 /// its Play, in the patch as it was compiled.
-fn delays_to_play(c: &Controller, cycle: ModuleId) -> usize {
+pub(crate) fn delays_to_play(c: &Controller, cycle: ModuleId) -> usize {
     let graph = c.graph();
     let is_delay = |module| {
         graph
@@ -267,18 +267,13 @@ fn a_phase_span_is_the_same_as_no_cable() {
     }
 }
 
-/// One slow ramp plays the whole phrase once, also while the transport is
-/// stopped, and a falling one plays it backward: each note starts at its end.
+/// One slow ramp plays the whole phrase once, and a falling one plays it backward: each note starts at its end.
 #[test]
 fn a_ramp_plays_the_phrase_either_way() {
     const FRAMES: usize = 4_000;
-    let stopped = TransportSettings {
-        running: false,
-        ..running()
-    };
     let play = |falls: bool| {
         bench(TWO, FRAMES)
-            .transport(stopped)
+            .transport(running())
             .input(
                 input!(NOTE_CYCLE, "phase"),
                 Signal::from_fn(move |frame| {

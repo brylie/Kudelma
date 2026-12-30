@@ -226,7 +226,7 @@ impl CanvasModel<'_> {
         let Some((module, widget)) = state.focus.control() else {
             return false;
         };
-        if self.face_parts(module, widget).is_none() || self.learn.is_some() {
+        if self.face_parts(module, widget).is_none() || self.touch_is_safe() {
             return false;
         }
         if modifiers.shortcut() || modifiers.alt {

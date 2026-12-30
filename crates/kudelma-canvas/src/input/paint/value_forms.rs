@@ -3,11 +3,11 @@
 //! focused value stands on (panels.md, Values on the tile).
 
 use super::super::Interaction;
-use super::{CanvasInput, CanvasModel};
+use super::{CanvasInput, CanvasModel, one_line};
 use crate::controls::PanelValues;
 use crate::scene::ModuleView;
 use crate::tile_text::{self, TextKind};
-use kudelma_ui::paint::Align;
+use kudelma_ui::paint::{Align, Quad, TextPainter};
 use kudelma_ui_core::{Color, Point, Rect};
 use std::collections::HashMap;
 
@@ -25,6 +25,25 @@ pub(super) struct Plated {
     pub size: f32,
     /// Its colour: the value colour while a lit handle moves it.
     pub colour: Color,
+}
+
+/// The controls of `module` whose values show instead of their labels, with
+/// each value: those `shown` lists, and the `lit` ones, which are the knobs
+/// that a lit reticle moves.
+pub(super) fn shown_values<'a>(
+    (module, values): (&ModuleView, &'a PanelValues),
+    shown: Option<&(u32, Vec<usize>)>,
+    lit: &[usize],
+) -> Vec<(usize, &'a str)> {
+    let own = shown.into_iter().filter(|(id, _)| *id == module.id);
+    let own: Vec<usize> = own.flat_map(|(_, widgets)| widgets.iter().copied()).collect();
+    let also = lit
+        .iter()
+        .filter(|index| module.panel.widgets[**index].value_replaces_caption() && !own.contains(index));
+    own.iter()
+        .chain(also)
+        .filter_map(|&index| values.get(module.id, index).map(|value| (index, value.text.as_str())))
+        .collect()
 }
 
 impl CanvasInput {
@@ -107,5 +126,36 @@ impl CanvasModel<'_> {
             None => item.bounds(),
         };
         plates.iter().any(|(_, plate)| drawn.intersects(*plate))
+    }
+
+    /// Paints the values that stand on plates over the captions beside them.
+    pub(super) fn paint_plates(
+        &self,
+        plated: Vec<Plated>,
+        zoom: f32,
+        clip: Rect,
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        // Every plate, then every text, so no plate covers the text of
+        // the value beside it.
+        for Plated { plate, .. } in &plated {
+            painter.quad(Quad::filled(
+                Rect::new(to_screen(plate.position()), plate.size() * zoom),
+                self.style.surfaces.tile,
+                0.0,
+            ));
+        }
+        for value in plated {
+            painter.text(&one_line(
+                &value.text,
+                value.size,
+                value.plate.width * zoom,
+                value.align,
+                to_screen(value.anchor),
+                value.colour,
+                clip,
+            ));
+        }
     }
 }

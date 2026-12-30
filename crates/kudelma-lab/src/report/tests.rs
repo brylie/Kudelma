@@ -4,8 +4,8 @@ use super::*;
 use crate::instrument::find;
 
 /// Every instrument with a pitch plays within 15 cents of each of its tuning
-/// notes, with its default settings, and stays under the limit. The sketches
-/// do no better yet: brass is 12 cents flat at 880 Hz.
+/// notes, with its default settings, and stays under the limit. The individual
+/// studies also check each semitone across the normal playing range.
 #[test]
 fn every_instrument_is_near_its_notes() {
     for (i, entry) in catalogue().iter().enumerate() {

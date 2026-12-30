@@ -1,0 +1,18 @@
+# A soprano key and its octave. Compare the seconds above each.
+instrument = soprano-sax
+seconds = 14
+note = 0.1 1.4 440 0.56
+note = 1.8 1.4 440 1
+note = 3.5 1.5 880 0.83
+
+# Ease the jaw on the higher note. Let the vibrato vary between dips.
+instrument = soprano-sax
+lip = 28
+vibrato = 12
+lfo = lip 0.38 0.28
+random = vibrato 2.3 0.21
+note = 5.3 5.3 880 0.84
+
+instrument = soprano-sax
+technique = Flutter
+note = 11 2.5 523.25 0.92

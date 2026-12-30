@@ -1,0 +1,15 @@
+# The same C4 first soft, then loud. Cross into the upper register on A4.
+instrument = reed
+seconds = 14
+note = 0.1 1.2 261.63 0.25
+note = 1.6 1.2 261.63 1
+note = 3.1 0.5 349.23 0.8
+note = 3.6 0.5 392 0.9
+note = 4.1 1.1 440 1
+
+# One key stays down. A slow phase leaves room for two breaths.
+instrument = reed
+supply = Follow
+lfo = phase 0.3 0.5
+random = opening 1.6 0.13
+note = 5.7 7.9 293.66 0.9

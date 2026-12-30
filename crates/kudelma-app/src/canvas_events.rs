@@ -5,6 +5,7 @@ use crate::alerts::CanvasHint;
 use crate::canvas::View;
 use crate::edits::ArrowEvent;
 use crate::overlays::{ContextMenu, Overlay};
+use crate::scene_lists::bar::OwnEdit;
 use crate::{App, browser, gestures, probe_menu, scene, undo};
 use kudelma_canvas::{CanvasEvent, ControlPart};
 use kudelma_core::{InputRef, ModuleId, OutputRef};
@@ -24,6 +25,11 @@ impl App {
         };
         for part in parts {
             if let Some(target) = self.control_target(module, crate::surface::WidgetIndex(widget), part) {
+                // A cut to another scene is no reset (scene.md, The bar on the
+                // tile).
+                if self.own_edit(target.module, target.index, target.spec.default) != OwnEdit::Other {
+                    continue;
+                }
                 self.set_param(target.module.0, target.index, target.spec.default);
             }
         }
@@ -258,7 +264,7 @@ impl App {
                 let said = self.session.pane.said_with_focus.take();
                 let keeps = said.is_some_and(|(asked, line)| control == Some(asked) && self.alerts.status() == line);
                 if let Some((id, index)) = control.filter(|_| !keeps) {
-                    let editable = !self.session.learn.is_on()
+                    let editable = !self.touch_is_safe()
                         && self
                             .shown_tile(id)
                             .and_then(|m| m.panel.widgets.get(index))
@@ -534,6 +540,7 @@ impl App {
             CanvasEvent::KeyUp { module, widget, key } => self.release_key(view, module, widget, key),
             CanvasEvent::KeyLatch { module, widget, key } => self.latch_key(view, module, widget, key),
             CanvasEvent::KeysUnlatch { module, widget } => self.unlatch_keys(module, widget),
+            CanvasEvent::LetterPressed { module, part, .. } => self.press_letter(module, part),
             CanvasEvent::KeysOctave { module, widget, up } => {
                 if let Some((module, _, octave)) = self.keys_target(module, widget) {
                     let node = self.session.controller.graph().node(module);
@@ -548,6 +555,7 @@ impl App {
             }
             CanvasEvent::ResetControl { module, widget, part } => self.reset_control(module, widget, part),
             CanvasEvent::Learn { module, widget } => self.learn_press(module, widget),
+            CanvasEvent::Pick { module, widget } => self.pick_press(module, widget),
             CanvasEvent::ProbeMenu {
                 output,
                 world,

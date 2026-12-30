@@ -1,13 +1,14 @@
 //! What a screen reader meets on a Scene list (panel-widgets.md, Scene list): a
 //! group that says which scene is there, and in it a button for each line,
-//! each letter, "+", and Store.
+//! with a combo box for its curve, and one for each letter, "+", and Store.
 
+use super::select::list_access;
 use super::{add as add_node, inside, typed_access};
-use crate::a11y::tree::{Detail, Piece, piece_id};
+use crate::a11y::tree::{Detail, Piece, curve_list_id, piece_id, tile_id};
 use crate::snapshot::Rect as WorldRect;
-use kudelma_canvas::{CanvasTyped, SceneListValue, ScenePart, scene_letter, unnamed_scene};
+use kudelma_canvas::{CanvasList, CanvasTyped, SceneListValue, ScenePart, scene_letter, unnamed_scene};
 use kudelma_ui::CustomNodes;
-use kudelma_ui::access::{Access, Action, Role, States};
+use kudelma_ui::access::{Access, Action, Role, States, Value};
 use kudelma_ui_core::{Point, Rect, Size, UiId};
 
 /// The whole list: "Scene", described as "Quiet verse, A of 2, 5 controls".
@@ -38,7 +39,43 @@ fn words(list: &SceneListValue) -> String {
     format!("{name}{letter} of {count}{changed}, {controls}")
 }
 
-/// The button of one part.
+/// The name of the combo box of a line's curve: "Filter Cutoff curve".
+fn curve_name(list: &SceneListValue, line: usize) -> String {
+    let name = list.still.lines.get(line).map_or("", |line| line.name.as_str());
+    format!("{name} curve")
+}
+
+/// Adds the open list of the curve of `line`: a list box in the tile, and its
+/// choices.
+fn add_curve_list(
+    nodes: &mut CustomNodes,
+    (id, detail, list): (&UiId, &Detail, &SceneListValue),
+    (line, open, tile): (usize, &CanvasList, u32),
+) {
+    let curves = &list.still.curves;
+    let access = Access::new(Role::ListBox, curve_name(list, line)).size_of_set(open.rows.len());
+    add_node(nodes, &curve_list_id(id, &detail.kind, line), access, open.bounds).held_in(inside(&tile_id(tile)));
+    for (at, &choice) in open.rows.iter().enumerate() {
+        let Some(name) = curves.names.get(choice) else {
+            continue;
+        };
+        let access = Access::new(Role::ListBoxOption, name.clone())
+            .states(States {
+                selected: at == open.highlight,
+                ..States::default()
+            })
+            .position_in_set(at)
+            .action(Action::Click);
+        let access = match curves.notes.get(choice) {
+            Some(&note) => access.description(note),
+            None => access,
+        };
+        let id = piece_id(id, &detail.kind, Piece::CurveOption { line, choice });
+        add_node(nodes, &id, access, open.row_bounds(at));
+    }
+}
+
+/// The node of one part.
 fn button(list: &SceneListValue, part: ScenePart) -> Access {
     let access = match part {
         ScenePart::Letter(scene) => {
@@ -59,12 +96,17 @@ fn button(list: &SceneListValue, part: ScenePart) -> Access {
             }
         }
         ScenePart::Add => Access::new(Role::Button, "Add a scene".to_string()),
+        ScenePart::Pick => Access::new(Role::Button, "Pick controls".to_string()).value(Value::On(list.still.picking)),
         ScenePart::Store => Access::new(Role::Button, "Store".to_string()),
         ScenePart::Line(line) => {
             let name = list.still.lines.get(line).map_or("", |line| line.name.as_str());
             let now = list.live.get(line).map_or("", |live| live.text.as_str());
             let now = if now.is_empty() { "missing" } else { now };
             Access::new(Role::Button, format!("{name}, {now}"))
+        }
+        ScenePart::Curve(line) => {
+            let words = list.still.curves.words(list.curve(line).unwrap_or_default());
+            return Access::new(Role::ComboBox, curve_name(list, line)).value(Value::Text(words));
         }
     };
     if list.enabled(part) {
@@ -79,11 +121,13 @@ fn button(list: &SceneListValue, part: ScenePart) -> Access {
 
 /// Adds the nodes of a Scene list, when `detail` is one, and returns true. A
 /// line that is scrolled out of view has its node too, in the place of the
-/// whole list, so a reader finds every control.
+/// whole list, so a reader finds every control. `open` is the open list of a
+/// line's curve, and the tile.
 pub(super) fn add(
     nodes: &mut CustomNodes,
     (id, detail, rect): (&UiId, &Detail, Option<WorldRect>),
     (control, menu, typed): (bool, bool, Option<&CanvasTyped>),
+    open: Option<(&CanvasList, u32)>,
     window: &dyn Fn(WorldRect) -> Rect,
 ) -> bool {
     let Some(list) = &detail.scenes else {
@@ -120,9 +164,27 @@ pub(super) fn add(
         } else {
             access
         };
+        let own = match part {
+            ScenePart::Curve(line) => Some((line, open.filter(|(open, _)| open.line == Some(line)))),
+            _ => None,
+        };
+        let access = match own {
+            Some((line, open)) => {
+                let ids = open.map(|(open, _)| {
+                    let choice = open.option();
+                    let option = piece_id(id, &detail.kind, Piece::CurveOption { line, choice });
+                    (curve_list_id(id, &detail.kind, line), option)
+                });
+                list_access(access, ids)
+            }
+            None => access,
+        };
         let built = add_node(nodes, &node, access, place);
         if control {
             built.focusable();
+        }
+        if let Some((line, Some((open, tile)))) = own {
+            add_curve_list(nodes, (id, detail, list), (line, open, tile));
         }
     }
     true

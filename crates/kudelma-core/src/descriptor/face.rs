@@ -19,6 +19,7 @@ mod function;
 mod lamps;
 mod lane;
 mod level_curve;
+mod note_range;
 mod notes;
 mod parts;
 mod phrase;
@@ -26,6 +27,7 @@ mod pitch_line;
 mod response;
 mod rows;
 mod slice;
+mod slides;
 mod slopes;
 mod split;
 mod splits;
@@ -43,18 +45,19 @@ pub use body::{BodyShape, BodyTone, BodyTones, BodyWords};
 pub use chain::{CHAIN_NOTES, ChainState};
 pub use circle::CircleDraw;
 pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
-pub use copies::{CopiesNow, CopyNow, MOST_COPIES_SHOWN};
+pub use copies::{CopiesCloud, CopiesDraw, CopiesNow, CopyNow, MOST_COPIES_SHOWN};
 pub use decay::{DecayDraw, DecayPicture};
 pub use fan::{FanDraw, VoiceFan};
 pub use field::FieldDraw;
 pub use fork::ForkDraw;
 pub use function::{FunctionDraw, FunctionShape};
-pub use lamps::{LampCells, LampLit, LampWords, LampsDraw};
+pub use lamps::{LampCells, LampLit, LampWords, LampsArrow, LampsDraw};
 pub use lane::{LaneAsk, LaneBox, LaneDraw, LaneGate, LaneLine, LaneRows, LaneScene, LaneState, lane_window};
 pub use level_curve::LevelCurveDraw;
+pub use note_range::{NoteRangeDraw, NoteRoute};
 pub use notes::{NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput};
 pub use parts::{MAX_PARTS, PartCells, PartsDraw};
-pub use phrase::{PhraseDraw, PhraseState};
+pub use phrase::{PhraseDraw, PhraseNext, PhraseOrder, PhrasePress, PhraseSlot, PhraseState, PhraseWait};
 pub use pitch_line::{PitchJoin, PitchLine, PitchLineDraw, PitchLineInput};
 pub use response::{
     Magnitude, ResponseAxis, ResponseContext, ResponseLevels, ResponsePeaks, ResponseRing, ResponseShape, ResponseTurns,
@@ -64,6 +67,7 @@ pub use rows::{FACE_ROWS, ROW_STEPS, RowsDraw, RowsState};
 pub use slice::{
     SLICE_AFTER, SLICE_BEFORE, SLICE_COLUMNS, SLICE_SCALES, SliceDraw, SliceMode, SliceState, slice_scale,
 };
+pub use slides::{EXAMPLE_SLIDES, SlideExample, SlidesDraw};
 pub use slopes::{Slope, SlopesDraw};
 pub use split::SplitDraw;
 pub use splits::{SplitDots, SplitsDraw};
@@ -148,6 +152,9 @@ pub enum FaceKind {
     /// The Voice lanes archetype in its strip form: a mark for each copy of a
     /// wave, at its pitch (module-faces.md, The copies strip).
     Copies,
+    /// The Voice lanes archetype for voices that move to a new note: a row for
+    /// each, with how far it still is (module-faces.md, The slide rows).
+    Slides,
     /// The Transfer curve archetype in its level form: the input level
     /// across, the output level up, and a dot where the input lands
     /// (module-faces.md, The level form).
@@ -226,6 +233,7 @@ impl FaceKind {
             Self::Parts => "part cells",
             Self::Fan => "voice fan",
             Self::Copies => "copies",
+            Self::Slides => "slides",
             Self::Transfer => "transfer curve",
             Self::Function => "curve",
             Self::Waveform => "waveform",
@@ -449,6 +457,9 @@ pub enum LineForm {
     /// the scale the module follows (Pitch Quantiser, Pitch Math;
     /// module-faces.md, The pitch line).
     Pitch(PitchLineDraw),
+    /// A band of notes on the whole MIDI range, and the last note (Note
+    /// Split; module-faces.md, The note range).
+    NoteRange(NoteRangeDraw),
 }
 
 impl LineForm {
@@ -461,6 +472,7 @@ impl LineForm {
             | Self::Convert { input, .. }
             | Self::Wrap { input, .. } => vec![input],
             Self::Pitch(draw) => vec![draw.input],
+            Self::NoteRange(draw) => vec![draw.input],
             Self::Constant { .. } | Self::Follow { .. } => Vec::new(),
         }
     }
@@ -477,6 +489,7 @@ impl LineForm {
             | Self::Follow { output, .. }
             | Self::Wrap { output, .. } => output,
             Self::Pitch(draw) => draw.output,
+            Self::NoteRange(draw) => draw.output,
         }
     }
 }
@@ -730,6 +743,10 @@ pub enum FaceDraw {
         /// Turns the read-out's words into the chain the face draws. The
         /// module owns the layout of its words; the face reads only this.
         chain: fn(&[u32]) -> ChainState,
+        /// The range the notes come from, drawn on a keyboard under the
+        /// chain: the parameter of its lowest note,
+        /// in semitones from middle C, and the one of its width above that.
+        range: Option<[&'static str; 2]>,
     },
     /// Rows of steps stacked as they grow, read from the module's read-out
     /// (module-faces.md, The rows form; telemetry.md, Module read-outs).
@@ -822,7 +839,10 @@ pub enum FaceDraw {
     /// A mark for each copy of the wave the module plays, at its pitch now,
     /// from a read-out of a [`CopiesNow`] (module-faces.md, The copies strip).
     /// The one drawing that may stand beside another face on a panel.
-    Copies,
+    Copies(CopiesDraw),
+    /// A row for each voice on its way to a new note (module-faces.md, The
+    /// slide rows).
+    Slides(SlidesDraw),
     /// The input level across and the output level up, with a dot where
     /// the input lands (module-faces.md, The level form).
     Transfer(TransferDraw),
@@ -1134,7 +1154,7 @@ impl FaceDraw {
     /// that the knobs under them do not (module-faces.md, A face as a focus
     /// stop).
     pub const fn takes_focus(&self) -> bool {
-        !matches!(self, Self::LevelCurve(_) | Self::Copies)
+        !matches!(self, Self::LevelCurve(_) | Self::Copies(_))
     }
 
     /// True for a face that stands on its ports' rows, so it has no width
@@ -1171,7 +1191,8 @@ impl FaceDraw {
             | Self::Parts(_)
             | Self::Fan(_)
             | Self::Function(_)
-            | Self::Copies
+            | Self::Copies(_)
+            | Self::Slides(_)
             | Self::Waveform(_)
             | Self::TimeTrace(_)
             | Self::Slice(_)
@@ -1214,7 +1235,8 @@ impl FaceSpec {
             | FaceDraw::ValueBars(_)
             | FaceDraw::Parts(_)
             | FaceDraw::Fan(_)
-            | FaceDraw::Copies
+            | FaceDraw::Copies(_)
+            | FaceDraw::Slides(_)
             | FaceDraw::Transfer(_)
             | FaceDraw::Function(_)
             | FaceDraw::Waveform(_)
@@ -1281,7 +1303,8 @@ impl FaceSpec {
             | FaceDraw::ValueBars(_)
             | FaceDraw::Parts(_)
             | FaceDraw::Fan(_)
-            | FaceDraw::Copies
+            | FaceDraw::Copies(_)
+            | FaceDraw::Slides(_)
             | FaceDraw::Transfer(_)
             | FaceDraw::Function(_)
             | FaceDraw::Waveform(_)

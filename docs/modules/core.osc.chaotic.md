@@ -63,7 +63,7 @@ Use Chaotic Source for a tone that can break up. Patch a pitch into it and it pl
 - **Lorenz:** a smooth tone that wobbles around the note. It is chaotic at every setting.
 - **Stochastic:** a wave whose corners wander. It goes from a slow drift to a rough buzz, and **Seed** picks the wave.
 
-With Logistic or Hénon, the picture on the right shows where the tone splits. Two lines are the note, four are the octave below, and a cloud of dots is noise. The upright line is Chaos: drag its handle.
+With Logistic or Hénon, the picture on the right shows where the tone splits. Two lines are the note, four are the octave below, and a cloud of dots is noise. The upright line is where **Chaos** stands.
 
 **Try this:** with System at Logistic, hold a low note and turn Chaos up slowly from 20%. The octave below comes in at about 39%, the next one at about 49%, and noise from about 52%.
 

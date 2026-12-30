@@ -86,7 +86,7 @@ Every colour, text size, spacing, radius, stroke width, and tile metric that the
 | `swatches` | The 8 user colours of FR-CANVAS-07 and the mix that makes their tints | #942 |
 | `type_scale` | The interface's font family (ADR-0098), `small`, `body`, `control`, `heading`, `title`, `switch`, and the line height | #942 |
 | `faces` | Each face kind's size, stroke, and marks | #946, #947 |
-| `icons` | The nine [family icons](#family-icons), the warning and error triangles (`icons.warning`, `icons.error`, [The icons' path data](#family-icons)), the arrow on a drop's outline (`icons.drop_arrow`, [Selection and focus](#selection-and-focus)), the question mark of a module this build does not know (`icons.unknown`, [Module icons](#module-icons)), the inspector's pins (`icons.pin`, `icons.pinned`, [The inspector](#the-inspector)), the Outline's marks (`icons.submenu`, `icons.expanded`, [The sidebar](#the-sidebar)), their colour, stroke, and sizes | #944, #76 |
+| `icons` | The nine [family icons](#family-icons), the warning and error triangles (`icons.warning`, `icons.error`, [The icons' path data](#family-icons)), the four curves of a Scene (`icons.curve_even` and the three after it, [Family icons](#family-icons)), the arrow on a drop's outline (`icons.drop_arrow`, [Selection and focus](#selection-and-focus)), the question mark of a module this build does not know (`icons.unknown`, [Module icons](#module-icons)), the inspector's pins (`icons.pin`, `icons.pinned`, [The inspector](#the-inspector)), the Outline's marks (`icons.submenu`, `icons.expanded`, [The sidebar](#the-sidebar)), their colour, stroke, and sizes | #944, #76 |
 | `picture` | The sizes of the [picture of a patch](patch-library.md#the-picture): its squares, icons, gaps, and lines | ADR-0088 |
 
 **Layout, not look** (navigator, 2026-12-02, #945 build reviews). Every geometry token is read one of two ways, and each way keeps what is drawn and what takes a press together:
@@ -613,6 +613,7 @@ The values are tokens of their own ([How the definition is built](#how-the-defin
 | Mark | Tokens | Drawn as |
 |---|---|---|
 | MIDI learn armed | `canvas.learn_armed` (`#F5A623`), `canvas.learn_armed_width` (2, Stroke) | A box with no fill and a 2 px border round the control's focus-ring shape, from the overlay buffer |
+| Picked for a Scene | `roles.light_on`, `canvas.learn_armed_width` (2, Stroke), and `canvas.pick`: the disc (16, edge 1.5), its overlap (2, 2), and the tick (arms 2.5 and 5, 1.8 thick) | MIDI learn's armed ring in green, with a green disc and a dark tick at its top right corner, so the mark does not rest on colour ([Picking on the canvas](scene.md#picking-on-the-canvas)). A control that can be picked has MIDI learn's dashed ring |
 | Drop target | `canvas.drop_target` (`#F5A623`), its width (2, Stroke), its gap (2), and its dash (`canvas.drop_target_dash`, 4 on, 3 off) | A dashed ring 2 px outside the control, where the focus ring would sit (navigator, 2026-11-29) |
 | Picked part of a range | `canvas.part_focus` (`#6CB4F0`), `canvas.part_focus_ring` (`#ECEEF2`, the value of `surfaces.text`), `canvas.part_focus_ring_width` (1.5, Stroke) | The part's handle or band filled in `part_focus`, 4.81:1 on `control_body`, with a box with no fill and a 1.5 px border in `part_focus_ring` round it, 9.22:1 on `control_body` (F9). While the part is grabbed, its ring is twice `canvas.part_focus_ring_width` wide (3 px), so a grab differs from a pick by more than its value moving |
 | Resize grip | `canvas.grip` (`#888E9A`), its width (1.5, Stroke) | Two short diagonal strokes in the tile's corner, as turned boxes. **Its hover** (#949, for #495 Part 2): with the pointer where a press would take the grip, the overlay draws the hover outline other operable parts take, `surfaces.control_edge` at `canvas.row_hover.width` (1.5 px on screen at every zoom) with `canvas.row_hover.radius`, round the strokes' box, and hover text says "Drag to resize." A control that reaches into the grip's corner keeps its own press, outline, and hover text, since the grip takes only what its tile would take (`a_hover_on_the_grip_shows_its_mark_and_text_but_not_on_a_control_there`) |
@@ -640,7 +641,7 @@ A picture may give its lines hues from one scale, to say one of two things: thei
 - **An even blend is the one exception to that rule.** Where a soft shape has no lines at all, hue may follow a place that the picture also shows by position, as pitch in [the decay face](module-faces.md#the-decay-face), where high sounds are both plum and at the top. Nothing in a blend has to be told apart by its hue. *Why:* a soft shape has no line to show its order, and one colour would make it flat.
 - **At most four hues that a player must tell apart.** More lines may take steps between them, as a table's waves do. Then only the direction is read.
 - **Hue is never the only cue.** Each sibling also has its own [small shape](module-faces.md#what-a-response-curve-shows) beside its output's name, and an order also shows in the place of the lines. *Why:* neighbours on the scale are only 1.37:1 to 1.43:1 apart in greyscale, under the 1.5:1 of [Marks on controls](#marks-on-controls).
-- **White is now** (`faces.now`). A line that shows where a module is now is white and drawn over the others. A live value that a cable or an assignment moves is a dashed line in the modulation colour, as everywhere.
+- **White is now** (`faces.now`). A line that shows where a module is now is white and drawn over the others. On a cloud with many marks, a mark of now is a band of light in the hue of its place ([the copies strip](module-faces.md#the-copies-strip)). A live value that a cable or an assignment moves is a dashed line in the modulation colour, as everywhere.
 - **What nothing hears is thin and grey** (`faces.curve.unheard`), in no hue.
 - **An output keeps its hue when it is patched alone.** *Why:* a hue that changed with the cables would have to be learned again after each one.
 - **Only inside a face.** The one exception is the small shape beside an output's name. A jack, a cable, a lamp, a control, and text never take a hue from the scale, because colour there says what a signal is or what a player can do. A face that draws a modulation or a phase signal does not use it, since its hues are too close to those signals' colours.
@@ -810,6 +811,18 @@ The other icon tokens: `icons.colour` (`#C5CBD3`), `icons.stroke` (1.5, kind Str
 | `icons.warning`, an outline triangle and its mark | `M8 1.75L14.5 13.5H1.5ZM8 6v3.5M8 11.5v.25` | |
 | `icons.error`, the same triangle filled, its mark cut out | `M8 1.75L14.5 13.5H1.5Z` | `M8 1.75L14.5 13.5H1.5ZM7.25 6A.75.75 0 0 1 8.75 6V9.5A.75.75 0 0 1 7.25 9.5ZM7.25 11.5A.75.75 0 0 1 8.75 11.5V11.75A.75.75 0 0 1 7.25 11.75Z` |
 | `icons.drop_arrow`, the filled corner on the outline of a drop's place, pointing in | | `M16 0V16H0Z` |
+
+
+**The curves of a Scene** ([Curves on the tile](scene.md#curves-on-the-tile)). Four more tokens of kind Icon, on the same grid and by the same rules. Time goes right, and the way that is done goes up. Each path is exactly the curve that the controls follow, because a steeper drawing looks like a jump where the sound glides; a test compares the two. They stand before the names in the Scene's Curve list, and alone on the lines of its [Scene list](panel-widgets.md#scene-list). They are not the module's icon: the Scene does the same with each curve, so its header does not change.
+
+| Token | Stroke |
+|---|---|
+| `icons.curve_even` | `M1.5 14.5L14.5 1.5` |
+| `icons.curve_slow_start` | `M1.5 14.5C5.833 14.5 10.167 10.167 14.5 1.5` |
+| `icons.curve_slow_end` | `M1.5 14.5C5.833 5.833 10.167 1.5 14.5 1.5` |
+| `icons.curve_slow_both` | `M1.5 14.5C5.833 14.5 10.167 1.5 14.5 1.5` |
+
+On the warning, the error, and the drop arrow:
 
 - **The error's mark is cut out of its fill,** not drawn over it in another colour. An icon is one coverage image tinted one colour (below), and the triangles sit on the status bar and the inspector, whose fills are the panels', not the tile's, so a mark in a second colour could not be built and would match no background. The fill path holds the triangle and, inside it, the mark's two closed shapes, the same bar and dot that the warning's stroke draws, each 1.5 grid units wide with round ends. **A fill path is filled by the even-odd rule,** so a closed shape inside another is a hole: the mark shows the background through the filled triangle. The stroke path outlines the triangle as the warning's does, so both icons have the same outer edge and round corners. The rule changes nothing for the family icons: the one fill among them, the note's head, is a single shape.
 - **Where they are drawn:** before the word `Warning:` or `Error:` in the status bar, and before a warning's or an error's word in the inspector, at `icons.row` (12 px), the size of a browser row's icon, beside 12 px text.
