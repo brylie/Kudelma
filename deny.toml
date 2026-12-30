@@ -6,10 +6,10 @@ all-features = false
 [advisories]
 version = 2
 yanked = "deny"
-# Two kinds of entry, for crates deep inside the UI stack, which we cannot
-# replace ourselves. Review when wgpu, winit, or accesskit_winit is upgraded.
+# Entries for crates deep inside the UI stack, which we cannot replace
+# ourselves. Review when wgpu, winit, or accesskit_winit is upgraded.
 ignore = [
-    # 1. "Unmaintained" notices. None of these is a security vulnerability.
+    # "Unmaintained" notices. None of these is a security vulnerability.
     # Remove an entry once upstream drops the crate.
     #
     # paste: proc macro used by metal (wgpu's macOS backend).
@@ -26,22 +26,6 @@ ignore = [
     { id = "RUSTSEC-2026-0370", reason = "via accesskit_winit/accesskit_unix/zbus 5 on Linux; unmaintained, not vulnerable" },
     { id = "RUSTSEC-2026-0371", reason = "via accesskit_winit/accesskit_unix/zbus 5 on Linux; unmaintained, not vulnerable" },
     { id = "RUSTSEC-2026-0372", reason = "via accesskit_winit/accesskit_unix/zbus 5 on Linux; unmaintained, not vulnerable" },
-
-    # 2. Security vulnerabilities that we cannot upgrade away from yet.
-    #
-    # zbus 5.19, on Linux only: one D-Bus message with an unknown header field
-    # or flag ends the connection it arrives on. It takes another program on
-    # the same bus, and a bus that passes such a message on. It gives that
-    # program no data and no control of Kudelma.
-    # What a player can lose: a screen reader loses Kudelma, possibly until
-    # Kudelma starts again; and a read of the system's motion or contrast
-    # setting fails, so at start full motion shows even if the system asks for
-    # less. Each runs on a thread of its own, away from the window and the
-    # sound, so neither stops.
-    # Fixed in zbus 6.9.0 only. Remove this entry when accesskit_unix moves to
-    # zbus 6, or when a zbus 5 release has the fix (docs/design/ui-layer.md,
-    # decisions).
-    { id = "RUSTSEC-2026-0724", reason = "VULNERABLE, via accesskit_winit/accesskit_unix/zbus 5 and kudelma-ui on Linux; a local program on the same bus can cut off the screen reader and the motion and contrast reads, not the app or the sound; waits for accesskit_unix on zbus 6, or a fixed zbus 5" },
 ]
 
 [licenses]

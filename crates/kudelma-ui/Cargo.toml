@@ -61,7 +61,7 @@ rustix = { version = "1", features = ["event", "time"], optional = true }
 # (arboard and accesskit bring them), so no new crate version comes in.
 # On Linux: the desktop portal over D-Bus, with the blocking API, on a
 # thread of its own.
-zbus = { version = "5.19", default-features = false, features = ["async-io", "blocking-api"], optional = true }
+zbus = { version = "5.19.2", default-features = false, features = ["async-io", "blocking-api"], optional = true }
 
 # On macOS: NSWorkspace's accessibilityDisplayShouldReduceMotion.
 [target.'cfg(target_os = "macos")'.dependencies]
