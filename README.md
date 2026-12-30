@@ -1,5 +1,7 @@
 # Kudelma
 
+**Woven soundscapes.**
+
 **A free, open-source modular synthesizer and sound lab. Patch it, play it live, share it.**
 
 *Kudelma* is Finnish for something woven, like the cables between the modules in a patch. Say KOO-del-ma, with the stress on the first syllable.
