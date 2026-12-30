@@ -166,6 +166,29 @@ test("every module example makes sound without devices", () => {
   }
 });
 
+/// The melody alone passes the sound check even if the second player never starts.
+test("the Duduk example holds the dam under the melody and through its rests", () => {
+  const patch = inspect(readFileSync("dist/examples/core.acoustic.duduk.ron"), true);
+  // Measure A3 in each fifth of a second. Each window holds 44 full cycles.
+  const rate = 48000;
+  const frames = rate / 5;
+  const block = 128;
+  for (let offset = 0; offset < 5 * rate; offset += frames) {
+    let sine = 0;
+    let cosine = 0;
+    for (let start = 0; start < frames; start += block) {
+      const left = patch.run().subarray(0, block);
+      for (let i = 0; i < left.length; i++) {
+        const phase = 2 * Math.PI * 220 * (start + i) / rate;
+        sine += left[i] * Math.sin(phase);
+        cosine += left[i] * Math.cos(phase);
+      }
+    }
+    const level = 2 * Math.hypot(sine, cosine) / frames;
+    assert.ok(level > 0.02, `missing A3 at ${offset / rate} s`);
+  }
+});
+
 /** Listening cues refer only to controls the visitor can see in this example. */
 test("every module has a listening guide above its player with matching slider labels", () => {
   for (const file of readdirSync("dist/examples")) {
