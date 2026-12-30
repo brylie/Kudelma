@@ -1,10 +1,30 @@
-//! Toggles that a cable decides over: what they show, and which tiles hold one
-//! (panel-widgets.md, A toggle a cable drives).
+//! How a cable changes the appearance of toggles and choices
+//! (panel-widgets.md, A toggle a cable drives and A choice under a cable).
 
-use kudelma_canvas::ModuleView;
-use kudelma_core::{Controller, Graph, InputRef, ModuleId, Widget, display};
+use kudelma_canvas::{ModuleView, WidgetValue};
+use kudelma_core::{Controller, Graph, InputRef, ModuleDescriptor, ModuleId, ParamSpec, Widget, WidgetKind, display};
 use kudelma_modules::transport;
 use kudelma_patch::Hierarchy;
+
+/// Name the cable leading a choice. Leave its setting editable so the
+/// player can choose what happens when the cable comes out.
+pub(super) fn show_leader(
+    graph: &Graph,
+    id: ModuleId,
+    d: &ModuleDescriptor,
+    kind: WidgetKind,
+    spec: &ParamSpec,
+    shown: &mut WidgetValue,
+) {
+    if matches!(kind, WidgetKind::TwoWay)
+        && let Some(source) = spec.options.unplugged
+        && let Some(label) = source.cabled_label
+        && crate::faces::is_fed(graph, id, d, source.input)
+    {
+        shown.text = label.to_owned();
+        shown.dimmed = true;
+    }
+}
 
 /// For a toggle that an input decides over, while a cable is in that input:
 /// the state now, 1 or 0, from the display value the widget names, and why

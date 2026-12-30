@@ -16,11 +16,13 @@ Each instrument has its own entry in the browser. The tables give the last part 
 | Lungs | In | Breath phase from 0 to 1. Several players can follow one source. | The player sets the length |
 | Out | Out | One audio channel per voice | |
 | Breath | Out | The share of the breath used, from 0 to 1 | |
-| Turn | Out | One trigger at the start of an automatic or led inhale | |
+| Turn | Out | One trigger at the start of an automatic or led inhale while Gate is high | |
 
 **Breath length** starts on Turns. At unit opening and pressure the supply lasts six seconds. Flow depends on opening times the square root of pressure. A gentle key narrows the opening and spends less air. Several strokes can use one breath. A rest of 180 ms refills it. Running out wraps the phase and leaves a 180 ms pause before a held note resumes. A fresh stroke can cut the pause short. The brass and bass clarinet can ease off as they spend air.
 
-**Endless** keeps Breath at zero and sends no Turn. A cable on Lungs takes over from either choice. Breath length dims and reads “Led by Lungs”. The player keeps the air already used until the cable comes out. The last tenth of the incoming phase is for breathing in. Holding that value gives one Turn, even with a slow or stepped source. A held key speaks again when the phase falls below 90%. The gate still has to be high. Endless and Lungs leave the long change of level to the player. Small changes of breath remain.
+**Endless** keeps Breath at zero and sends no Turn. A cable on Lungs takes over from either choice. Breath length dims and reads “Led by Lungs”. The picture shows the phase and the playing state. A phase alone cannot give a time in seconds. The player keeps the air already used until the cable comes out. The last tenth of the incoming phase is for breathing in. Holding that value gives one Turn, even with a slow or stepped source. A held key speaks again when the phase falls below 90%. The gate still has to be high. Endless and Lungs leave the long change of level to the player. Small changes of breath remain.
+
+With Gate low, Breath still follows Lungs but Turn stays low. A key pressed during an inhale waits for the next exhale. It sends no late trigger. This keeps a free-running LFO from firing another part after a [stop](clock.md#rules).
 
 **Technique** applies from the next stroke. Tongued is the starting choice. Soft builds pressure gradually. Accent adds pressure that falls away in 100 ms. Flutter pulses at 22 Hz. Staccato stops the air after 150 ms. On release a closed reed stays closed and an overblown pipe keeps its register through the fade.
 
@@ -76,9 +78,9 @@ Zero slide travel means “Key pitch”. The slide and trigger show movements ad
 
 ## Faces
 
-Show air remaining beside the part the player moves. The picture reports the playing state. The controls set it. A clarinet shows its reed opening and sounding length. A lower note fills more of the tube. A louder one makes it brighter. The short label gives the first applicable state, Reed shut, Too soft to sound, Breathing in, Endless, or the estimated breath in seconds. With reduced motion the picture updates every 250 ms.
+Show air remaining beside the part the player moves. The picture reports the playing state. The controls set it. A clarinet shows its reed opening and sounding length. A lower note fills more of the tube. A louder one makes it brighter. With the key up the picture reads “Ready”, even with Breath length set to Endless. During a note the short label gives the first applicable state, Reed shut, Too soft to sound, Breathing in, Endless, or the estimated breath in seconds. With reduced motion the picture updates every 250 ms.
 
-Show the jet or opening on each pipe. Show the oboe blades meeting, the bassoon vent at the attack and the duduk finger with the bend in cents. Pair Hand with Cuivré on the horn and give the trombone slide room to move. The model leaves out individual key noises and a full fingering system.
+Show the jet or opening on each pipe. Show the oboe blades meeting, the bassoon vent at the attack and the duduk finger with the bend in cents. Pair Hand with Cuivré on the horn. Slide travel on Trombone uses a horizontal fader. Moving it to the right extends the slide in the picture above it. The model leaves out individual key noises and a full fingering system.
 
 ## Acceptance
 

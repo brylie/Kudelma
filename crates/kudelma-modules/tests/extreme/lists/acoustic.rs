@@ -55,6 +55,13 @@ const BOW_MOVES_ON: &str = "A huge gate or arm really draws the bow, a huge velo
 const BOWED_RINGS: &str = "A huge gate is a real rising edge, so it really starts a note. A short stroke is played to \
                            its end, a plucked string rings on, and the bow stays where it was drawn to.";
 
+/// A real stroke can still be heard in a different part of the wave.
+/// Check the exact sound against the same change at the input limits
+/// in `an_extreme_gesture_sounds_exactly_like_the_limit`.
+const WIND_MOVES_ON: &str = "A huge gate starts or releases a note. Pitch slides to one end of the bore, velocity \
+                             changes the pressure and Lungs can start an inhale. They leave the wave and the \
+                             player's air in a different state while the note rings out.";
+
 /// The acoustic set's part of [`super::EXCEPTIONS`].
 pub(super) const EXCEPTIONS: &[(kudelma_core::InputKey, &str)] = &[
     (input!(acoustic::BARS, "gate"), STRIKE_RINGS),
@@ -80,7 +87,50 @@ pub(super) const EXCEPTIONS: &[(kudelma_core::InputKey, &str)] = &[
     (input!(acoustic::STRING_SECTION, "gate"), BOW_MOVES_ON),
     (input!(acoustic::STRING_SECTION, "arm"), BOW_MOVES_ON),
     (input!(acoustic::STRING_SECTION, "velocity"), BOW_MOVES_ON),
+    (input!(acoustic::BASSOON, "pitch"), WIND_MOVES_ON),
+    (input!(acoustic::BASSOON, "gate"), WIND_MOVES_ON),
+    (input!(acoustic::BASSOON, "lungs"), WIND_MOVES_ON),
+    (input!(acoustic::BASS_CLARINET, "pitch"), WIND_MOVES_ON),
+    (input!(acoustic::BASS_CLARINET, "gate"), WIND_MOVES_ON),
+    (input!(acoustic::BASS_CLARINET, "velocity"), WIND_MOVES_ON),
+    (input!(acoustic::CLARINET, "pitch"), WIND_MOVES_ON),
+    (input!(acoustic::CLARINET, "gate"), WIND_MOVES_ON),
+    (input!(acoustic::CLARINET, "velocity"), WIND_MOVES_ON),
+    (input!(acoustic::CLARINET, "lungs"), WIND_MOVES_ON),
+    (input!(acoustic::DUDUK, "pitch"), WIND_MOVES_ON),
+    (input!(acoustic::DUDUK, "gate"), WIND_MOVES_ON),
+    (input!(acoustic::DUDUK, "lungs"), WIND_MOVES_ON),
+    (input!(acoustic::FLUTE, "pitch"), WIND_MOVES_ON),
+    (input!(acoustic::FLUTE, "gate"), WIND_MOVES_ON),
+    (input!(acoustic::FLUTE, "lungs"), WIND_MOVES_ON),
+    (input!(acoustic::HORN, "pitch"), WIND_MOVES_ON),
+    (input!(acoustic::HORN, "gate"), WIND_MOVES_ON),
+    (input!(acoustic::HORN, "lungs"), WIND_MOVES_ON),
+    (input!(acoustic::OBOE, "pitch"), WIND_MOVES_ON),
+    (input!(acoustic::OBOE, "gate"), WIND_MOVES_ON),
+    (input!(acoustic::OBOE, "lungs"), WIND_MOVES_ON),
+    (input!(acoustic::OCARINA, "pitch"), WIND_MOVES_ON),
+    (input!(acoustic::OCARINA, "lungs"), WIND_MOVES_ON),
+    (input!(acoustic::PICCOLO, "pitch"), WIND_MOVES_ON),
+    (input!(acoustic::PICCOLO, "gate"), WIND_MOVES_ON),
+    (input!(acoustic::TROMBONE, "pitch"), WIND_MOVES_ON),
+    (input!(acoustic::TROMBONE, "gate"), WIND_MOVES_ON),
+    (input!(acoustic::TROMBONE, "velocity"), WIND_MOVES_ON),
+    (input!(acoustic::TROMBONE, "lungs"), WIND_MOVES_ON),
 ];
+
+/// Only these strokes on the busy signal still sound different after
+/// the settling time. Shorter strokes can have died away by then.
+macro_rules! wind_stroke {
+    ($instrument:ident, $technique:literal) => {
+        AllInputException {
+            module: acoustic::$instrument.id,
+            inputs: Inputs::Busy,
+            settings: &[(param!(acoustic::$instrument, "technique"), $technique)],
+            reason: WIND_MOVES_ON,
+        }
+    };
+}
 
 /// The acoustic set's part of [`super::ALL_INPUT_EXCEPTIONS`].
 pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
@@ -240,4 +290,44 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         settings: &[(param!(acoustic::STRING_SECTION, "technique"), 8.0)],
         reason: BOWED_RINGS,
     },
+    wind_stroke!(BASSOON, 0.0),
+    wind_stroke!(BASSOON, 1.0),
+    wind_stroke!(BASSOON, 2.0),
+    wind_stroke!(BASSOON, 3.0),
+    wind_stroke!(BASS_CLARINET, 0.0),
+    wind_stroke!(BASS_CLARINET, 1.0),
+    wind_stroke!(BASS_CLARINET, 2.0),
+    wind_stroke!(CLARINET, 0.0),
+    wind_stroke!(CLARINET, 1.0),
+    wind_stroke!(CLARINET, 2.0),
+    AllInputException {
+        module: acoustic::DUDUK.id,
+        inputs: Inputs::Busy,
+        settings: &[],
+        reason: WIND_MOVES_ON,
+    },
+    wind_stroke!(FLUTE, 0.0),
+    wind_stroke!(FLUTE, 1.0),
+    wind_stroke!(FLUTE, 2.0),
+    wind_stroke!(FLUTE, 3.0),
+    wind_stroke!(HORN, 0.0),
+    wind_stroke!(HORN, 1.0),
+    wind_stroke!(HORN, 2.0),
+    wind_stroke!(HORN, 3.0),
+    wind_stroke!(OBOE, 0.0),
+    wind_stroke!(OBOE, 1.0),
+    wind_stroke!(OBOE, 2.0),
+    wind_stroke!(OBOE, 3.0),
+    wind_stroke!(OCARINA, 0.0),
+    wind_stroke!(OCARINA, 1.0),
+    wind_stroke!(OCARINA, 2.0),
+    wind_stroke!(OCARINA, 3.0),
+    wind_stroke!(PICCOLO, 0.0),
+    wind_stroke!(PICCOLO, 1.0),
+    wind_stroke!(PICCOLO, 2.0),
+    wind_stroke!(PICCOLO, 3.0),
+    wind_stroke!(TROMBONE, 0.0),
+    wind_stroke!(TROMBONE, 1.0),
+    wind_stroke!(TROMBONE, 2.0),
+    wind_stroke!(TROMBONE, 3.0),
 ];

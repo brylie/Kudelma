@@ -99,10 +99,40 @@ const LADDER: [u16; 6] = [20, 40, 60, 80, 100, 127];
 /// ms]`, or a control change as `[ms, controller, value]`.
 pub type Event = Vec<u16>;
 
+/// The wind players each have their own module. Pick keys that leave
+/// room for the phrase's fifth. Each name comes from the same descriptor
+/// the browser shows.
+const WINDS: &[(&kudelma_core::ModuleDescriptor, u16)] = &[
+    (&kudelma_modules::acoustic::CLARINET, 62),
+    (&kudelma_modules::acoustic::BASS_CLARINET, 40),
+    (&kudelma_modules::acoustic::FLUTE, 69),
+    (&kudelma_modules::acoustic::PICCOLO, 80),
+    (&kudelma_modules::acoustic::SOPRANO_RECORDER, 74),
+    (&kudelma_modules::acoustic::PAN_FLUTE, 69),
+    (&kudelma_modules::acoustic::OCARINA, 76),
+    (&kudelma_modules::acoustic::OBOE, 70),
+    (&kudelma_modules::acoustic::BASSOON, 57),
+    (&kudelma_modules::acoustic::DUDUK, 57),
+    (&kudelma_modules::acoustic::HORN, 53),
+    (&kudelma_modules::acoustic::TROMBONE, 58),
+];
+
+/// Whether this module has a breath clock and a single player.
+fn wind(family: &str) -> bool {
+    WINDS
+        .iter()
+        .any(|(d, _)| d.id.strip_prefix("core.acoustic.") == Some(family))
+}
+
+/// Sustained notes get enough time for their harmonic balance to change.
+fn sustained(family: &str) -> bool {
+    matches!(family, BOW | SECTION) || wind(family)
+}
+
 /// Every module of the tour with its instruments and their home keys.
 pub fn families() -> Vec<(&'static str, Vec<(&'static str, u16)>)> {
     let at_60 = |names: &[&'static str]| names.iter().map(|&n| (n, 60)).collect::<Vec<_>>();
-    vec![
+    let mut list = vec![
         (BARS, BAR_VOICES.to_vec()),
         (BELLS, BELL_VOICES.to_vec()),
         (
@@ -123,18 +153,24 @@ pub fn families() -> Vec<(&'static str, Vec<(&'static str, u16)>)> {
         ("shaker", at_60(&["Maracas", "Shaker", "Tambourine", "Sleigh bells"])),
         (BOW, STRINGS.to_vec()),
         (SECTION, STRINGS.to_vec()),
-    ]
+    ];
+    list.extend(
+        WINDS
+            .iter()
+            .map(|(d, key)| (d.id.trim_start_matches("core.acoustic."), vec![(d.name, *key)])),
+    );
+    list
 }
 
 /// The phrase every instrument plays: soft, loud, loud again, a fifth up,
-/// then home. A bowed instrument holds the last note.
-pub fn phrase(key: u16, bowed: bool) -> Vec<Event> {
+/// then home. The strings and winds hold the last note.
+pub fn phrase(key: u16, hold: bool) -> Vec<Event> {
     vec![
         vec![100, key, 45, 190],
         vec![700, key, 115, 190],
         vec![1300, key, 115, 190],
         vec![1900, key + 7, 85, 320],
-        vec![2500, key, 110, if bowed { 4000 } else { 420 }],
+        vec![2500, key, 110, if hold { 4000 } else { 420 }],
     ]
 }
 
@@ -185,7 +221,9 @@ fn patch(family: &str, name: &str, play: &Play) -> String {
         .map(|p| format!("PatchCable(from: (1,\"{p}\"), to: (2,\"{p}\"))"))
         .collect();
     let mut controls = Map::new();
-    controls.insert("instrument".into(), json!(name));
+    if !wind(family) {
+        controls.insert("instrument".into(), json!(name));
+    }
     if let Value::Object(params) = &play.params {
         controls.extend(params.clone());
     }
@@ -409,8 +447,8 @@ impl<'a> Tour<'a> {
         for (family, voices) in families() {
             let bowed = family == BOW || family == SECTION;
             for (name, key) in voices {
-                let events = phrase(key, bowed);
-                let ms = if bowed { 7500 } else { 4800 };
+                let events = phrase(key, sustained(family));
+                let ms = if sustained(family) { 7500 } else { 4800 };
                 let (x, mut meta) = self.play(family, name, &events, ms, &Play::default())?;
                 let title = format!("{name}{}", if family == SECTION { " section" } else { "" });
                 let key_name = format!("{family}-{}", slug(name));
@@ -660,7 +698,7 @@ impl<'a> Tour<'a> {
     /// shows velocity alone. The level of each note inside the take is kept
     /// too: where it differs, the voice carries something between notes.
     fn ladder(&mut self, family: &str, name: &str, key: u16) -> Result<(Vec<f64>, Value, Vec<Step>)> {
-        let held = if family == BOW || family == SECTION { 600 } else { 190 };
+        let held = if sustained(family) { 600 } else { 190 };
         let events: Vec<Event> = LADDER
             .iter()
             .zip(0..)

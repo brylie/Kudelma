@@ -167,3 +167,57 @@ fn the_bassoon_vents_only_the_selected_attacks() {
     bassoon.tick(&settings, &note);
     assert_eq!(bassoon.vent(), 0.0);
 }
+
+/// Changing fingering must not set the jet in motion before a note.
+/// The rest position changes, including while the bias interpolates.
+#[test]
+fn the_two_jets_stay_quiet_before_a_stroke() {
+    let mut piccolo = piccolo::Piccolo::new(RATE);
+    let mut recorder = recorder::Recorder::new(RATE);
+    for hz in [1600.0, 262.0, 880.0, 1770.0] {
+        let play = Play { hz, ..Play::default() };
+        for _ in 0..2048 {
+            assert_eq!(piccolo.tick(&piccolo::Settings::default(), &play), 0.0);
+            assert_eq!(recorder.tick(&recorder::Settings::default(), &play), 0.0);
+        }
+    }
+}
+
+/// The jet changes direction 240 times a second. At 48 kHz it must
+/// not add a click every 200 samples. Compare the curvature around
+/// each change with equal windows halfway between changes.
+#[test]
+fn the_ocarina_does_not_sound_the_clock_that_moves_the_air() {
+    let mut pipe = ocarina::Ocarina::new(RATE);
+    let controls = ocarina::Settings {
+        pressure: 0.63,
+        breath_movement: 1.0,
+        wind_noise: 0.0,
+        ..ocarina::Settings::default()
+    };
+    let mut note = Play {
+        hz: 659.25,
+        gate: true,
+        strike: true,
+        ..Play::default()
+    };
+    let mut history = [0.0; 2];
+    let (mut edge, mut middle) = (0.0, 0.0);
+    for i in 0..96_000 {
+        let sample = pipe.tick(&controls, &note);
+        note.strike = false;
+        let change = (sample - 2.0 * history[0] + history[1]).powi(2);
+        history = [sample, history[0]];
+        if i >= 9600 {
+            match i % 200 {
+                199 | 0..=2 => edge += change,
+                99..=102 => middle += change,
+                _ => (),
+            }
+        }
+    }
+    assert!(
+        middle > 0.0 && edge < 1.5 * middle,
+        "at the edge {edge}, between steps {middle}"
+    );
+}

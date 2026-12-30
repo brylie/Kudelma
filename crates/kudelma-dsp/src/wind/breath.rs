@@ -102,7 +102,7 @@ pub struct Breath {
     /// stay closed as the last air leaves. An overblown pipe can
     /// fade in its own register without starting the lower one.
     pub held_pressure: f32,
-    /// True for the frame that the player starts a new breath.
+    /// True for one frame when the player starts to inhale on a held key.
     pub turn: bool,
 }
 
@@ -172,7 +172,8 @@ impl Breath {
     }
 
     /// Seconds left in a finite breath at this flow. A stopped player
-    /// spends no air, so the estimate has no upper bound then.
+    /// spends no air. An endless breath has no end and a phase cable
+    /// gives no information about how soon the next inhale will come.
     #[inline]
     pub fn remaining(&self) -> Option<f32> {
         let flow = self.pressure.sqrt() * self.opening;
@@ -244,7 +245,9 @@ impl Breath {
         if let Supply::Follow(phase) = supply {
             // A cable carries f32. Its 0.9 is just below 0.9 in f64.
             let inhale = f64::from(0.9_f32);
-            self.turn = phase >= inhale && (self.following.is_none() || !self.inhaling);
+            // The phase keeps moving between notes. Only a held key can
+            // send a trigger, and a key struck mid-inhale gets no late one.
+            self.turn = held && phase >= inhale && (self.following.is_none() || !self.inhaling);
             self.inhaling = phase >= inhale;
             self.following = Some((phase as f32).min(crate::phase::LAST));
             return held && !self.inhaling;
@@ -329,8 +332,9 @@ impl Breath {
         }
         // The player narrows the effective opening for a gentle note.
         // Air speed alone makes very little difference to the length.
-        self.opening = opening * (0.62 + 0.38 * play.velocity);
-        let blowing = self.supply(play.gate, self.opening, play.supply);
+        let opening = opening * (0.62 + 0.38 * play.velocity);
+        let blowing = self.supply(play.gate, opening, play.supply);
+        self.opening = if play.supply == Supply::Turns { opening } else { 0.0 };
         let hz = play.hz.max(LOWEST_HZ);
         if self.hz == 0.0 || (play.strike && self.pressure < 0.0001) {
             self.hz = hz;

@@ -3,6 +3,30 @@
 use super::*;
 use kudelma_core::{input, param};
 
+/// The acoustic modules with reference renders below.
+pub(super) static TESTED: &[&kudelma_core::ModuleDescriptor] = &[
+    &acoustic::BARS,
+    &acoustic::BELLS,
+    &acoustic::CYMBAL,
+    &acoustic::DRUM,
+    &acoustic::PLUCKED_STRING,
+    &acoustic::SHAKER,
+    &acoustic::BOWED_STRING,
+    &acoustic::STRING_SECTION,
+    &acoustic::BASSOON,
+    &acoustic::BASS_CLARINET,
+    &acoustic::CLARINET,
+    &acoustic::DUDUK,
+    &acoustic::FLUTE,
+    &acoustic::HORN,
+    &acoustic::OBOE,
+    &acoustic::OCARINA,
+    &acoustic::PAN_FLUTE,
+    &acoustic::PICCOLO,
+    &acoustic::SOPRANO_RECORDER,
+    &acoustic::TROMBONE,
+];
+
 /// Reference render for `core.acoustic.bars`: a vibraphone struck
 /// twice, the second time higher and softer, with Let ring off.
 #[test]
@@ -358,4 +382,167 @@ fn string_section_legato() {
         .param(param!(acoustic::STRING_SECTION, "technique"), 1.0)
         .param(param!(acoustic::STRING_SECTION, "players"), 2.0)
         .check(reference!("string_section_legato"));
+}
+
+/// A sustained note in this player's usual register, a slur up two
+/// semitones, then release. Keep the attack and the start of the decay.
+fn wind_note(
+    d: &'static kudelma_core::ModuleDescriptor,
+    gate: kudelma_core::InputKey,
+    pitch: kudelma_core::InputKey,
+    key: f32,
+) -> Harness {
+    Harness::new(d)
+        .seconds(0.5)
+        .input(gate, Signal::from_fn(|frame| trigger(frame < 18_000)))
+        .input(
+            pitch,
+            Signal::from_fn(move |frame| {
+                kudelma_core::signal::pitch::from_midi_note(if frame < 12_000 { key } else { key + 2.0 })
+            }),
+        )
+}
+
+/// Bassoon from MIDI key 57.
+#[test]
+fn wind_bassoon() {
+    wind_note(
+        &acoustic::BASSOON,
+        input!(acoustic::BASSOON, "gate"),
+        input!(acoustic::BASSOON, "pitch"),
+        57.0,
+    )
+    .check(reference!("wind_bassoon"));
+}
+
+/// Bass Clarinet from MIDI key 40.
+#[test]
+fn wind_bass_clarinet() {
+    wind_note(
+        &acoustic::BASS_CLARINET,
+        input!(acoustic::BASS_CLARINET, "gate"),
+        input!(acoustic::BASS_CLARINET, "pitch"),
+        40.0,
+    )
+    .check(reference!("wind_bass_clarinet"));
+}
+
+/// Clarinet from MIDI key 62.
+#[test]
+fn wind_clarinet() {
+    wind_note(
+        &acoustic::CLARINET,
+        input!(acoustic::CLARINET, "gate"),
+        input!(acoustic::CLARINET, "pitch"),
+        62.0,
+    )
+    .check(reference!("wind_clarinet"));
+}
+
+/// Duduk from MIDI key 57.
+#[test]
+fn wind_duduk() {
+    wind_note(
+        &acoustic::DUDUK,
+        input!(acoustic::DUDUK, "gate"),
+        input!(acoustic::DUDUK, "pitch"),
+        57.0,
+    )
+    .check(reference!("wind_duduk"));
+}
+
+/// Flute from MIDI key 69.
+#[test]
+fn wind_flute() {
+    wind_note(
+        &acoustic::FLUTE,
+        input!(acoustic::FLUTE, "gate"),
+        input!(acoustic::FLUTE, "pitch"),
+        69.0,
+    )
+    .check(reference!("wind_flute"));
+}
+
+/// Horn from MIDI key 53.
+#[test]
+fn wind_horn() {
+    wind_note(
+        &acoustic::HORN,
+        input!(acoustic::HORN, "gate"),
+        input!(acoustic::HORN, "pitch"),
+        53.0,
+    )
+    .check(reference!("wind_horn"));
+}
+
+/// Oboe from MIDI key 70.
+#[test]
+fn wind_oboe() {
+    wind_note(
+        &acoustic::OBOE,
+        input!(acoustic::OBOE, "gate"),
+        input!(acoustic::OBOE, "pitch"),
+        70.0,
+    )
+    .check(reference!("wind_oboe"));
+}
+
+/// Ocarina from MIDI key 76.
+#[test]
+fn wind_ocarina() {
+    wind_note(
+        &acoustic::OCARINA,
+        input!(acoustic::OCARINA, "gate"),
+        input!(acoustic::OCARINA, "pitch"),
+        76.0,
+    )
+    .check(reference!("wind_ocarina"));
+}
+
+/// Pan Flute from MIDI key 69.
+#[test]
+fn wind_pan_flute() {
+    wind_note(
+        &acoustic::PAN_FLUTE,
+        input!(acoustic::PAN_FLUTE, "gate"),
+        input!(acoustic::PAN_FLUTE, "pitch"),
+        69.0,
+    )
+    .check(reference!("wind_pan_flute"));
+}
+
+/// Piccolo from MIDI key 80.
+#[test]
+fn wind_piccolo() {
+    wind_note(
+        &acoustic::PICCOLO,
+        input!(acoustic::PICCOLO, "gate"),
+        input!(acoustic::PICCOLO, "pitch"),
+        80.0,
+    )
+    .check(reference!("wind_piccolo"));
+}
+
+/// Soprano Recorder from MIDI key 72.
+#[test]
+fn wind_recorder() {
+    wind_note(
+        &acoustic::SOPRANO_RECORDER,
+        input!(acoustic::SOPRANO_RECORDER, "gate"),
+        input!(acoustic::SOPRANO_RECORDER, "pitch"),
+        72.0,
+    )
+    .check(reference!("wind_recorder"));
+}
+
+/// Trombone from MIDI key 46.
+#[test]
+fn wind_trombone() {
+    wind_note(
+        &acoustic::TROMBONE,
+        input!(acoustic::TROMBONE, "gate"),
+        input!(acoustic::TROMBONE, "pitch"),
+        46.0,
+    )
+    .check(reference!("wind_trombone"));
 }

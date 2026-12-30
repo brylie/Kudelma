@@ -280,7 +280,7 @@ pub(super) fn fill_body(
     readings: &crate::faces::FaceReadings,
     (reaches, source): (&Reaches, &mut LiveSource<'_>),
 ) {
-    let now = crate::faces::body::now(id, index, node.descriptor, face, readings);
+    let now = crate::faces::body::now(id, index, node, face, readings);
     let fed = |input: &str| crate::faces::is_fed(controller.graph(), id, node.descriptor, input);
     let face_value = crate::faces::body::value_fed(node.descriptor, face, node, &fed);
     let plucked = matches!(&face_value.picture, kudelma_canvas::FacePicture::Body(body)
@@ -305,6 +305,7 @@ pub(super) fn fill_body(
     };
     let live = kudelma_canvas::BodyLive {
         swing,
+        wind: now.wind,
         rattle: now.rattle,
         moves: now.moves,
         corner,

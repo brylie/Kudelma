@@ -5,7 +5,7 @@ use super::Play;
 use super::air::Registers;
 use super::breath::Breath;
 use super::embouchure::{Embouchure, centred, settling};
-use super::jet::{Radiation, split};
+use super::jet::{Radiation, flow};
 use super::per_sample;
 use crate::noise::next_white;
 /// Controls of the soprano recorder. Fractions use 1 for 100%.
@@ -48,7 +48,7 @@ impl Settings {
 #[derive(Debug, Clone, Copy)]
 pub struct Recorder {
     breath: Breath,
-    lips: Embouchure<11>,
+    lips: Embouchure<10>,
     bore: Registers,
     mouth: Radiation,
     seed: u32,
@@ -62,7 +62,7 @@ impl Recorder {
     pub fn new(rate: f32) -> Self {
         Self {
             breath: Breath::new(rate),
-            lips: Embouchure::new(rate, 208_057, [1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
+            lips: Embouchure::new(rate, 208_057, [1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
             bore: Registers::new(rate),
             mouth: Radiation::new(rate, 0.000091, 0.000058),
             seed: 138_259,
@@ -94,7 +94,7 @@ struct Windway<'a> {
 impl Windway<'_> {
     /// Set the jet and the return together at the rate of the lips.
     #[inline]
-    fn shape(self, focus: f32, tension: f32, jaw: f32, grain: f32) -> [f32; 11] {
+    fn shape(self, focus: f32, tension: f32, jaw: f32, grain: f32) -> [f32; 10] {
         let Self {
             breath,
             thumb,
@@ -145,19 +145,7 @@ impl Windway<'_> {
             * settled;
         let level = (1.0 - leak) * (0.31 + 0.14 * low + 0.22 * colour) / (1.0 + 0.6 * over)
             * (1.0 - (0.22 * low + 0.68 * high) * settling(breath.age(), 0.015, 0.11));
-        [
-            bent,
-            over,
-            bias,
-            slope,
-            split(bias),
-            reach,
-            third,
-            fourth,
-            fifth,
-            wind,
-            level,
-        ]
+        [bent, over, bias, slope, reach, third, fourth, fifth, wind, level]
     }
 }
 
@@ -185,31 +173,20 @@ impl Recorder {
         self.breath.tick(play, breath, height);
         let hz = self.breath.hz;
         let aim = self.breath.aim(play);
-        let [
-            pitch,
-            over,
-            bias,
-            slope,
-            centre,
-            reach,
-            third,
-            fourth,
-            fifth,
-            air,
-            level,
-        ] = self.lips.tick(|focus, tension, jaw, grain| {
-            let edge = Windway {
-                breath: &self.breath,
-                thumb,
-                height,
-                aim,
-            };
-            edge.shape(focus, tension, jaw, grain)
-        });
+        let [pitch, over, bias, slope, reach, third, fourth, fifth, air, level] =
+            self.lips.tick(|focus, tension, jaw, grain| {
+                let edge = Windway {
+                    breath: &self.breath,
+                    thumb,
+                    height,
+                    aim,
+                };
+                edge.shape(focus, tension, jaw, grain)
+            });
         let motion = self.bore.tick(hz * pitch, self.breath.pressure, over);
         let wave = motion.wave * reach;
         let wind = self.turbulence(wave, air, chiff);
-        let jet = (split(bias + slope * wave) - centre) / slope;
+        let jet = flow(bias, slope, wave, 0.0);
         let sound = jet + third * motion.third() - fourth * motion.fourth() - fifth * motion.fifth() + wind;
         self.mouth.tick(sound, 0.61) * level
     }

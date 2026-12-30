@@ -2,6 +2,41 @@
 
 use super::*;
 
+/// A cable can lead a two-way box. Paint its label, and keep the
+/// stored choice for the moment the cable comes out.
+#[test]
+fn a_two_way_box_paints_its_leader() {
+    let mut choice = widget(
+        WidgetViewKind::TwoWay {
+            icons: Vec::new(),
+            name: crate::NameSide::Above,
+            options: vec!["Turns".into(), "Endless".into()],
+        },
+        "Breath length",
+    );
+    choice.given_size = Some((8, 3));
+    let scene = scene(vec![choice]);
+    let selected = BTreeSet::from([1]);
+    let mut values = PanelValues::new();
+    for (dimmed, expected, absent) in [(true, "Led by Lungs", "Endless"), (false, "Endless", "Led by Lungs")] {
+        values.refresh(
+            1,
+            0,
+            WidgetValue {
+                position: 1.0,
+                text: expected.to_string(),
+                dimmed,
+                ..WidgetValue::default()
+            },
+        );
+        let model = CanvasModel::new(&scene, &selected).values(&values);
+        let input = still(&model, Still::default());
+        let result = painted(&model, &input);
+        let words = result.texts();
+        assert!(words.contains(&expected) && !words.contains(&absent), "{words:?}");
+    }
+}
+
 /// An open choice list is one layer after all tile text: its box, the
 /// highlight under the highlighted row, then each row's text, with a check
 /// mark on the chosen one. The rows need full shaping for the mark.

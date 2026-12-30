@@ -59,10 +59,12 @@ struct Stream {
     clock: Phasor,
     step: f64,
     seed: u32,
+    flow_target: f32,
+    flutter_target: f32,
     flow: f32,
     flutter: f32,
-    current: f32,
-    lag: f32,
+    flow_speed: f32,
+    flutter_speed: f32,
     hiss: f32,
     colour: f32,
     gain: f32,
@@ -75,10 +77,12 @@ impl Stream {
             clock: Phasor::new(),
             step: Phasor::step_for(240.0, rate),
             seed: 853_942,
+            flow_target: 0.0,
+            flutter_target: 0.0,
             flow: 0.0,
             flutter: 0.0,
-            current: 0.0,
-            lag: per_sample(0.004, rate),
+            flow_speed: per_sample(0.001, rate),
+            flutter_speed: per_sample(0.004, rate),
             hiss: 0.0,
             colour: per_sample(0.0011, rate),
             gain: (rate / 48_000.0).sqrt(),
@@ -92,11 +96,14 @@ impl Stream {
         let old = self.clock.phase();
         self.clock.advance(self.step);
         if self.clock.phase() < old {
-            self.flow += 0.12 * (next_white(&mut self.seed) - self.flow);
-            self.flutter += 0.23 * (next_white(&mut self.seed) - self.flutter);
+            self.flow_target += 0.12 * (next_white(&mut self.seed) - self.flow_target);
+            self.flutter_target += 0.23 * (next_white(&mut self.seed) - self.flutter_target);
         }
-        self.current += self.lag * (self.flutter - self.current);
-        (amount * self.flow, amount * self.current)
+        // Flow controls the gain directly when the jet overshoots
+        // the edge. A step there would cut into a single wave.
+        self.flow += self.flow_speed * (self.flow_target - self.flow);
+        self.flutter += self.flutter_speed * (self.flutter_target - self.flutter);
+        (amount * self.flow, amount * self.flutter)
     }
 
     /// Add a band of wind near the resonance over the smaller direct hiss.

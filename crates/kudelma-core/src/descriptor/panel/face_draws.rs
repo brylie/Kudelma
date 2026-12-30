@@ -320,6 +320,7 @@ impl ModuleDescriptor {
     /// and it has no handles (module-faces.md, The body form).
     fn check_body_draw(&self, face: &FaceSpec) -> Result<(), String> {
         let FaceDraw::Body {
+            shape,
             glow,
             swing,
             rings,
@@ -330,7 +331,15 @@ impl ModuleDescriptor {
         else {
             return Ok(());
         };
-        for name in [Some(swing), Some(rings), rattle, moves].into_iter().flatten() {
+        let wind = match shape(&self.default_params()) {
+            crate::BodyShape::Wind(draw) => [Some(draw.movement), Some(draw.length), Some(draw.state), draw.bend],
+            _ => [None; 4],
+        };
+        for name in [Some(swing), Some(rings), rattle, moves]
+            .into_iter()
+            .chain(wind)
+            .flatten()
+        {
             if !face.reads.contains(&name) {
                 return Err(format!("a body face draws `{name}`, so it must read it"));
             }

@@ -40,15 +40,25 @@ fn own_phase_modules() -> Vec<(&'static ModuleDescriptor, usize)> {
         .collect()
 }
 
-/// The first output of `descriptor` over [`FRAMES`] frames, with `phase_in`
+/// The breath phase of a wind player or the first output of `descriptor` over [`FRAMES`] frames, with `phase_in`
 /// on a cable of zeros when `cabled`.
 fn render(descriptor: &'static ModuleDescriptor, phase_in: usize, cabled: bool) -> Vec<f32> {
     let zeros = vec![0.0; FRAMES];
-    let cables: &[(usize, &[f32])] = if cabled { &[(phase_in, &zeros)] } else { &[] };
-    render_with(descriptor, cables)
+    let mut cables = Vec::new();
+    if cabled {
+        cables.push((phase_in, zeros.as_slice()));
+    }
+    let gate;
+    if descriptor.inputs[phase_in].name == "lungs" {
+        // A wind player's own phase advances only while playing a note.
+        gate = vec![1.0; FRAMES];
+        let index = descriptor.inputs.iter().position(|p| p.name == "gate").unwrap();
+        cables.push((index, gate.as_slice()));
+    }
+    render_with(descriptor, &cables)
 }
 
-/// The first output of `descriptor` over [`FRAMES`] frames, with each
+/// The breath phase of a wind player or the first output of `descriptor` over [`FRAMES`] frames, with each
 /// `(input, signal)` of `cables` on a cable. Every other input has none: an
 /// audio input reads a 440 Hz sine, so an effect swept by its own phase,
 /// such as the Phaser, has a sound to move; another `Value` input reads its
@@ -93,7 +103,14 @@ fn render_with(descriptor: &'static ModuleDescriptor, cables: &[(usize, &[f32])]
         .with_data(&data)
         .with_transport(TransportInfo::new(RATE, settings, 0.0));
     run_with_context(module.as_mut(), &ctx, &inputs, &connected, &mut outputs);
-    outputs[0].to_vec()
+    // A wind player sends its phase directly. A zero phase may sound
+    // the same as the start of a breath for the first second.
+    let index = if descriptor.inputs.iter().any(|p| p.name == "lungs") {
+        descriptor.outputs.iter().position(|p| p.name == "breath").unwrap()
+    } else {
+        0
+    };
+    outputs[index].to_vec()
 }
 
 /// With no cable, a module with an own phase moves; with a cable of zeros,

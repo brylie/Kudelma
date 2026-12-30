@@ -5,7 +5,7 @@ use super::Play;
 use super::air::Registers;
 use super::breath::Breath;
 use super::embouchure::{Embouchure, centred, settling};
-use super::jet::{Radiation, split};
+use super::jet::{Radiation, flow};
 use super::{Steady, per_sample};
 use crate::noise::next_white;
 /// Controls of the piccolo. Fractions use 1 for 100%.
@@ -47,7 +47,7 @@ impl Settings {
 #[derive(Debug, Clone, Copy)]
 pub struct Piccolo {
     breath: Breath,
-    lips: Embouchure<12>,
+    lips: Embouchure<11>,
     bore: Registers,
     mouth: Radiation,
     straight: f32,
@@ -64,11 +64,7 @@ impl Piccolo {
     pub fn new(rate: f32) -> Self {
         Self {
             breath: Breath::with_release(rate, 0.082).with_motion(5.0, 0.6),
-            lips: Embouchure::new(
-                rate,
-                562_133,
-                [1.0, 0.0, 0.0, 0.0, 2.6, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.53],
-            ),
+            lips: Embouchure::new(rate, 562_133, [1.0, 0.0, 0.0, 0.0, 2.6, 0.0, 1.0, 0.0, 0.0, 0.0, 0.53]),
             bore: Registers::new(rate),
             mouth: Radiation::new(rate, 0.000065, 0.000032),
             straight: 0.0,
@@ -160,7 +156,7 @@ impl Jet<'_> {
     /// Follow the two registers and the moving lip at gesture rate.
     /// The bore and the turbulent air run at audio rate.
     #[inline]
-    fn shape(self, breathe: f32, tension: f32, jaw: f32, grain: f32) -> [f32; 12] {
+    fn shape(self, breathe: f32, tension: f32, jaw: f32, grain: f32) -> [f32; 11] {
         let Self {
             breath, sway, focus, ..
         } = self;
@@ -228,7 +224,6 @@ impl Jet<'_> {
             over,
             bias,
             width,
-            split(bias),
             air,
             reach,
             third,
@@ -263,34 +258,22 @@ impl Piccolo {
         let hz = self.breath.hz;
         let sway = self.breath.aim(play);
         self.straight += self.approach * (f32::from(straight) - self.straight);
-        let [
-            pitch,
-            drive,
-            over,
-            bias,
-            width,
-            rest,
-            air,
-            reach,
-            third,
-            fourth,
-            level,
-            lift,
-        ] = self.lips.tick(|breathe, tension, jaw, grain| {
-            let jet = Jet {
-                breath: &self.breath,
-                sway,
-                focus,
-                straight: self.straight,
-                noise,
-                wind: self.wind,
-            };
-            jet.shape(breathe, tension, jaw, grain)
-        });
+        let [pitch, drive, over, bias, width, air, reach, third, fourth, level, lift] =
+            self.lips.tick(|breathe, tension, jaw, grain| {
+                let jet = Jet {
+                    breath: &self.breath,
+                    sway,
+                    focus,
+                    straight: self.straight,
+                    noise,
+                    wind: self.wind,
+                };
+                jet.shape(breathe, tension, jaw, grain)
+            });
         let motion = self.bore.tick(hz * pitch, drive, over);
         let wind = self.leak.tick(next_white(&mut self.seed));
         let hiss = (wind - self.roll.tick(wind)) * air;
-        let jet = (split(bias + width * motion.wave + hiss) - rest) / width;
+        let jet = flow(bias, width, motion.wave, hiss);
         let sound = (jet + motion.third() * third + motion.fourth() * fourth) * reach + 0.16 * hiss;
         self.mouth.tick(sound, lift) * level
     }

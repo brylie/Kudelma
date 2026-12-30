@@ -50,6 +50,8 @@ pub enum BodyWords {
 /// What rings on a body face: its outline, and how it swings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BodyShape {
+    /// A wind player with a finite breath or a leader.
+    Wind(WindDraw),
     /// A bar free at both ends, over two cords.
     Bar,
     /// A struck bar seen from the side, as its instrument makes it.
@@ -104,4 +106,49 @@ pub enum BodyShape {
         /// The gap between them, in percent of the widest: 0 is closed.
         gap: u8,
     },
+}
+
+/// Which wind instrument to draw. Each has its own moving part.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WindKind {
+    /// Bassoon.
+    Bassoon,
+    /// Bass Clarinet.
+    BassClarinet,
+    /// Clarinet.
+    Clarinet,
+    /// Duduk.
+    Duduk,
+    /// Flute.
+    Flute,
+    /// Horn.
+    Horn,
+    /// Oboe.
+    Oboe,
+    /// Ocarina.
+    Ocarina,
+    /// Pan Flute.
+    PanFlute,
+    /// Piccolo.
+    Piccolo,
+    /// Soprano Recorder.
+    Recorder,
+    /// Trombone.
+    Trombone,
+}
+
+/// The extra readings on a wind body. The common readings show pressure,
+/// time left and the phase of a breath (wind-instruments.md, Faces).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WindDraw {
+    /// Outline and movement of this instrument.
+    pub kind: WindKind,
+    /// Position of the reed, finger, lips or slide.
+    pub movement: &'static str,
+    /// How much of the tube sounds at this pitch.
+    pub length: &'static str,
+    /// Words for the current state of the breath, as a choice.
+    pub state: &'static str,
+    /// A bend in cents, on a duduk.
+    pub bend: Option<&'static str>,
 }

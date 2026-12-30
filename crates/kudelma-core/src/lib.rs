@@ -232,6 +232,8 @@ pub use descriptor::Undocumented;
 pub use descriptor::WAVETABLE_FRAME;
 pub use descriptor::Widget;
 pub use descriptor::WidgetKind;
+pub use descriptor::WindDraw;
+pub use descriptor::WindKind;
 pub use descriptor::XY_LONGEST_TRAIL;
 pub use descriptor::XY_SHORTEST_TRAIL;
 pub use descriptor::XyTrail;

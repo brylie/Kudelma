@@ -41,7 +41,7 @@ mod transfer;
 mod value_bars;
 mod voices;
 pub use blend::BlendDraw;
-pub use body::{BodyShape, BodyTone, BodyTones, BodyWords};
+pub use body::{BodyShape, BodyTone, BodyTones, BodyWords, WindDraw, WindKind};
 pub use chain::{CHAIN_NOTES, ChainState};
 pub use circle::CircleDraw;
 pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};

@@ -111,7 +111,7 @@ pub(crate) fn cable(patch: &mut Patch, descriptor: &'static ModuleDescriptor) {
     for input in descriptor.inputs.iter().filter(|input| driven(descriptor, input)) {
         seen.push(input.signal);
         let k = seen.iter().filter(|signal| **signal == input.signal).count();
-        let from = bench.source(descriptor, input.signal, k);
+        let from = bench.source(descriptor, input, k);
         bench.join(from, (MODULE, input.name));
     }
     for output in descriptor.outputs {
@@ -333,9 +333,9 @@ struct Bench<'a> {
 
 impl Bench<'_> {
     /// Adds the source for input `k` of its type, and gives its output.
-    fn source(&mut self, descriptor: &ModuleDescriptor, signal: SignalType, k: usize) -> (u32, &'static str) {
+    fn source(&mut self, descriptor: &ModuleDescriptor, input: &PortSpec, k: usize) -> (u32, &'static str) {
         let number = k as f32;
-        match signal {
+        match input.signal {
             // A driven view never plays a sound nobody asked for: noise at
             // full scale here would go straight to the speakers.
             _ if matches!(descriptor.role, ModuleRole::AudioOutput(_)) => {
@@ -359,6 +359,12 @@ impl Bench<'_> {
             // Two Clocks rise together on the first frame, where reset wins.
             SignalType::Gate if descriptor.id == logic::MEMORY.id => (self.square(MEMORY_RATES[k - 1]), "out"),
             SignalType::Modulation => (self.slow(number), "out"),
+            // From zero both inhales come between notes. From half a breath
+            // they fall at 0.31 and 1.08 s, while Gate is high and Turn can fire.
+            SignalType::Phase if input.name == "lungs" => {
+                let values = [("rate", number + RATE_OFFSET), ("start", 0.5)];
+                (self.add(&LFO, Side::Left, &values), "phase")
+            }
             SignalType::Phase => (self.slow(number), "phase"),
             SignalType::Gate => (self.clock(GATE_RATES[(k - 1) % GATE_RATES.len()]), "gate"),
             SignalType::Pitch => {

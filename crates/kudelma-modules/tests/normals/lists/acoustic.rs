@@ -3,6 +3,9 @@
 use kudelma_core::{InputKey, input};
 use kudelma_modules::acoustic;
 
+/// Breath length picks the source while the player has no leader.
+const LUNGS: &str = "with no cable the player spends air on Turns or holds a drone on Endless (wind-instruments.md)";
+
 /// The acoustic set's part of [`super::SWITCHED`].
 pub(super) const SWITCHED: &[(InputKey, &str)] = &[
     (
@@ -13,4 +16,16 @@ pub(super) const SWITCHED: &[(InputKey, &str)] = &[
         input!(acoustic::DRUM, "pitch"),
         "each drum has a size of its own, so with no cable it plays its usual note (drum.md, Ports)",
     ),
+    (input!(acoustic::BASSOON, "lungs"), LUNGS),
+    (input!(acoustic::BASS_CLARINET, "lungs"), LUNGS),
+    (input!(acoustic::CLARINET, "lungs"), LUNGS),
+    (input!(acoustic::DUDUK, "lungs"), LUNGS),
+    (input!(acoustic::FLUTE, "lungs"), LUNGS),
+    (input!(acoustic::HORN, "lungs"), LUNGS),
+    (input!(acoustic::OBOE, "lungs"), LUNGS),
+    (input!(acoustic::OCARINA, "lungs"), LUNGS),
+    (input!(acoustic::PAN_FLUTE, "lungs"), LUNGS),
+    (input!(acoustic::PICCOLO, "lungs"), LUNGS),
+    (input!(acoustic::SOPRANO_RECORDER, "lungs"), LUNGS),
+    (input!(acoustic::TROMBONE, "lungs"), LUNGS),
 ];

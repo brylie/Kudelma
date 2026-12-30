@@ -1759,6 +1759,7 @@ pub fn update_panel_values_dragging(
                             origin: arc_origin(spec),
                             ..WidgetValue::default()
                         };
+                        driven::show_leader(controller.graph(), id, d, w.kind, spec, &mut shown);
                         crate::scene_lists::bar::dress(controller.graph(), id, p, &mut shown);
                         if reduced.is_some() && crate::scene_lists::bar::moves_by_itself(controller, id, p) {
                             crate::scene_lists::bar::keep(values.get(id.0, index), &mut shown);

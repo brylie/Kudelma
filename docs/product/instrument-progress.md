@@ -105,9 +105,13 @@ The [drum specification](../design/drum.md#strikes-against-recordings) names the
 
 Brylie has not heard the shaken instruments since #1273.
 
-## Blown instruments in the lab
+## Blown instruments
 
-The sketches for [#1474](https://github.com/brylie/Kudelma/issues/1474) started in [#1482](https://github.com/brylie/Kudelma/pull/1482). They have no modules yet. The review tour plays modules, so the linked lab studies give the measurements. On 2026-12-28 Brylie heard the first ocarina beside a recording. "So ours is just very flat in the other one, it wavers and quivers a little bit. There's a little bit of breath hiss". On 2026-12-29 he heard the brass as "thin and wispy" and the trumpet as "a little bit dark and flat". The [next comparison](../research/2026-12-29-moving-wind-harmonics.md) follows the harmonics separately. The revision leaves the oboe, bassoon, duduk and ocarina unchanged. The other fourteen await his listening decision. On the trumpet he also heard the start brighten as the air sped up and wanted the later changes of breath to reach the harmonics too. The [pressure study](../research/2026-12-29-trumpet-pressure.md) checks both on a single key.
+The sketches for [#1474](https://github.com/brylie/Kudelma/issues/1474) started in [#1482](https://github.com/brylie/Kudelma/pull/1482).
+
+The [twelve wind modules](../design/wind-instruments.md) use the same players as the lab. The library has Clarinet, Bass Clarinet, Flute, Piccolo, Soprano Recorder, Pan Flute, Ocarina, Oboe, Bassoon, Duduk, Horn and Trombone. Each has a keyboard patch in its help. The [module measurements](../research/2026-12-30-wind-library.md) compare held notes, moving controls and the sound before and after the move. In the lab, `reed` plays the B flat clarinet and `recorder` plays the soprano recorder. The four saxophones, trumpet and tuba are still sketches.
+
+On 2026-12-28 Brylie heard the first ocarina beside a recording. "So ours is just very flat in the other one, it wavers and quivers a little bit. There's a little bit of breath hiss". On 2026-12-29 he heard the brass as "thin and wispy" and the trumpet as "a little bit dark and flat". The [next comparison](../research/2026-12-29-moving-wind-harmonics.md) follows the harmonics separately. The revision leaves the oboe, bassoon, duduk and ocarina unchanged. The other fourteen await his listening decision. On the trumpet he also heard the start brighten as the air sped up and wanted the later changes of breath to reach the harmonics too. The [pressure study](../research/2026-12-29-trumpet-pressure.md) checks both on a single key.
 
 The [next test](../research/2026-12-29-breath-and-harmonics.md) gives the horn, trombone, tuba, both clarinets and all four saxophones the same changes of breath. Start with the [nine swells](../../crates/kudelma-lab/scenes/wind-swells.scene). Each player takes five seconds. The [brass quintet](../../crates/kudelma-lab/scenes/brass-quintet.scene) puts the lower three back with the trumpets.
 

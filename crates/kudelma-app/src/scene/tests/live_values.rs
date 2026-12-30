@@ -483,3 +483,36 @@ fn modulation_of_a_missing_module_shows_no_dot() {
             .is_some_and(|value| value.live.is_some())
     );
 }
+
+/// A phase cable names the leader on the tile and in the inspector.
+/// Pulling it brings the stored choice back, including a change made
+/// under the cable.
+#[test]
+fn the_breath_length_choice_names_the_leader() {
+    use kudelma_modules::acoustic::{CLARINET, FLUTE};
+    let mut parts = kudelma_core::create_engine(kudelma_modules::registry(), kudelma_core::EngineConfig::default());
+    let c = &mut parts.controller;
+    let lead = c.add_module(&FLUTE).unwrap();
+    let reed = c.add_module(&CLARINET).unwrap();
+    let key = param!(CLARINET, "breath_length");
+    let index = CLARINET.panel.widgets.iter().position(|w| w.binds(key.name())).unwrap();
+    let mut values = PanelValues::new();
+    let mut shown = |controller: &Controller| {
+        update_panel_values(&mut values, controller, &Hierarchy::flat(), &BTreeMap::new());
+        let shown = values.get(reed.0, index).unwrap();
+        (shown.text.clone(), shown.dimmed)
+    };
+    assert_eq!(shown(c), ("Turns".to_string(), false));
+    c.connect_ports(lead, output!(FLUTE, "breath"), reed, input!(CLARINET, "lungs"))
+        .unwrap();
+    c.commit().unwrap();
+    assert_eq!(shown(c), ("Led by Lungs".to_string(), true));
+    let reason = crate::inspector::unused_text(c.graph(), reed, kudelma_core::param_index!(CLARINET, "breath_length"));
+    assert_eq!(reason.as_deref(), Some("Led by Lungs"));
+    c.set(reed, key, 1.0).unwrap();
+    assert_eq!(shown(c), ("Led by Lungs".to_string(), true));
+    let input = c.input(reed, input!(CLARINET, "lungs")).unwrap();
+    c.disconnect(input).unwrap();
+    c.commit().unwrap();
+    assert_eq!(shown(c), ("Endless".to_string(), false));
+}

@@ -51,16 +51,18 @@ fn no_light_sits_above_a_knob() {
 /// Built-in tiles use a knob for a continuous value that is played, and a
 /// number for one that is set to an exact amount. A read-only shape or a
 /// named choice does not change that input grammar. Only the controls with
-/// a task for another widget differ: tempo, mixer levels and pans, a crossfade, the
-/// bar of a Scene, the point of an XY pad, and two ends of a range (panel-widgets.md, Which modules use which widget).
+/// a task for another widget differ. They set tempo, mixer levels and pans,
+/// a crossfade, a trombone slide, the bar of a Scene, the point of an XY pad
+/// and two ends of a range (panel-widgets.md, Which modules use which widget).
 #[test]
 #[expect(
     clippy::disallowed_methods,
     reason = "edge: reads names from each descriptor's own panel and face data (ADR-0080)"
 )]
 fn continuous_panel_controls_are_knobs_or_numbers() {
-    use kudelma_modules::{mix, note, rand, transport, ui};
+    use kudelma_modules::{acoustic, mix, note, rand, transport, ui};
     let tasks = [
+        param!(acoustic::TROMBONE, "slide_travel"),
         param!(transport::TRANSPORT, "tempo"),
         param!(mix::MIXER, "level1"),
         param!(mix::MIXER, "level2"),

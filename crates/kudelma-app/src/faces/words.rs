@@ -20,9 +20,9 @@ pub(super) fn sentence_case(text: &str) -> String {
 }
 
 /// A parameter's value in a face's one fixed format for its unit (rule 8;
-/// navigator, 2026-12-02): a frequency as [`hz_words`], a level in dB as
-/// its knob shows it, a time in the one format for seconds, and any other
-/// number with two decimals and its unit.
+/// navigator, 2026-12-02): a frequency as [`hz_words`], a level in dB,
+/// time, distance in mm or pitch in cents as its control shows it,
+/// and any other number with two decimals and its unit.
 /// So every face says a value of one unit the same way, whatever the knob's
 /// range. A negative number shows the minus sign, as the knob does
 /// ([`crate::param::with_minus_signs`]), and a signed value shows its
@@ -55,7 +55,8 @@ fn words_of(spec: &kudelma_core::ParamSpec, value: f32) -> String {
     match spec.unit {
         "" if spec.options.integer || spec.options.part_way => crate::param::format(spec, value),
         "Hz" => hz_words(value),
-        "dB" | "s" => crate::param::format(spec, value),
+        // The slide reads "Key pitch" at rest and "6.2 mm" one step out.
+        "dB" | "s" | "mm" | "cents" => crate::param::format(spec, value),
         "" => format!("{value:.2}"),
         unit => format!("{value:.2} {unit}"),
     }

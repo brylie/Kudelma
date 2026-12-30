@@ -412,17 +412,9 @@ fn struct_select() {
         .check(reference!("struct_select"));
 }
 
-/// Every module with a reference render above. Add a test above, and its
-/// module here, when you add a module to `ALL`.
+/// Modules with reference renders. The acoustic set lists its modules
+/// beside their renders in `acoustic_set`.
 static TESTED: &[&kudelma_core::ModuleDescriptor] = &[
-    &acoustic::BARS,
-    &acoustic::BELLS,
-    &acoustic::CYMBAL,
-    &acoustic::DRUM,
-    &acoustic::PLUCKED_STRING,
-    &acoustic::SHAKER,
-    &acoustic::BOWED_STRING,
-    &acoustic::STRING_SECTION,
     &phase::PHASE,
     &osc::OSCILLATOR,
     &osc::NOISE,
@@ -585,7 +577,11 @@ static TESTED: &[&kudelma_core::ModuleDescriptor] = &[
 /// so its tests check its displays instead.
 #[test]
 fn every_dsp_module_has_a_reference_test() {
-    let tested = TESTED.iter().map(|descriptor| descriptor.id).collect::<Vec<_>>();
+    let tested = TESTED
+        .iter()
+        .chain(acoustic_set::TESTED)
+        .map(|descriptor| descriptor.id)
+        .collect::<Vec<_>>();
     for descriptor in ALL {
         // A module with no outputs has nothing to render: Note Monitor
         // only shows what arrives, and `players.rs` checks what it shows.

@@ -547,8 +547,9 @@ impl crate::App {
                 return Some(line.join(" "));
             }
             FaceDraw::Body { .. } => {
-                let now = body::now(id, widget, d, face, &self.face_readings());
+                let now = body::now(id, widget, node, face, &self.face_readings());
                 line.extend(body::live_words(&body::corner(face, node, now), voices(controller, id)));
+                line.extend(body::wind::at_press(face, node, now));
                 return Some(line.join(" "));
             }
             FaceDraw::Contour(_) => {

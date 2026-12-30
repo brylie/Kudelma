@@ -97,6 +97,14 @@ fn a_control_changes_one_note_and_a_held_one() {
         .unwrap();
     let moved = tour.moved(BOW, "Violin", 76, weight, true).unwrap();
     assert_eq!(moved.len(), 5);
+    let hand = continuous("horn", "Horn")
+        .unwrap()
+        .into_iter()
+        .find(|p| p.name == "hand")
+        .unwrap();
+    let wind = tour.moved("horn", "Horn", 53, hand, true).unwrap();
+    assert_eq!(wind.len(), 5);
+    assert_eq!(wind.last().unwrap(), "");
     assert!(moved[0].as_f64().unwrap() > SAME && moved[4] == "");
     // The violin's moved controls are kept on the page, flagged or not.
     assert_eq!(tour.report.cases[0]["group"], "Controls · moved");

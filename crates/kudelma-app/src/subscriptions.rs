@@ -272,8 +272,8 @@ fn face_lights(
 /// module's own panel, a contour's place and its voices step (module-faces.md,
 /// One voice), and so do a lamp column's lit port, a fork's last choice, a rows
 /// face's step, a step grid's playing step, a ring, a toggle an input decides, and a
-/// crossing grid's turn
-/// (panel-widgets.md, Crossing grid).
+/// crossing grid's turn (panel-widgets.md, Crossing grid). All the
+/// marks on a wind body step together, including its time and position.
 fn steps(
     graph: &kudelma_core::Graph,
     hierarchy: &kudelma_patch::Hierarchy,
@@ -287,13 +287,16 @@ fn steps(
             .item(light.1)
             .is_some_and(|item| hierarchy.grid_at(graph, surface, item).is_some());
     }
-    let Some(w) = graph
-        .node(module)
-        .and_then(|node| node.descriptor.panel.widgets.get(light.1))
-    else {
+    let Some(node) = graph.node(module) else {
         return false;
     };
-    let contour = w.face_spec().is_some_and(|face| {
+    let Some(w) = node.descriptor.panel.widgets.get(light.1) else {
+        return false;
+    };
+    let stepped_face = w.face_spec().is_some_and(|face| {
+        if let kudelma_core::FaceDraw::Body { shape, .. } = face.draws {
+            return matches!(shape(&node.params), kudelma_core::BodyShape::Wind(_));
+        }
         matches!(
             face.draws,
             kudelma_core::FaceDraw::Contour(_)
@@ -305,7 +308,7 @@ fn steps(
                 | kudelma_core::FaceDraw::Slides(_)
         )
     });
-    contour
+    stepped_face
         || w.driven.is_some()
         || matches!(
             w.kind,

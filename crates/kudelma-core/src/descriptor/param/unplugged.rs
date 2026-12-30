@@ -28,6 +28,8 @@ pub struct Unplugged {
     /// ([`ParamSpec::unplugged`], ADR-0066), or the parameter's own words,
     /// such as "replaces the own sine" (ADR-0078).
     pub cabled: &'static str,
+    /// Short reason shown in place of a choice while a cable leads it.
+    pub cabled_label: Option<&'static str>,
     /// The other inputs and parameters, by name, that a cable in `input`
     /// leaves unused, such as an LFO's rate. The mode parameter itself is
     /// always one.
@@ -53,6 +55,7 @@ impl ParamSpec {
             input,
             plays,
             cabled: MODE_CABLED,
+            cabled_label: None,
             unused,
         });
         self
@@ -64,6 +67,16 @@ impl ParamSpec {
     pub const fn cable_does(mut self, words: &'static str) -> Self {
         if let Some(mut unplugged) = self.options.unplugged {
             unplugged.cabled = words;
+            self.options.unplugged = Some(unplugged);
+        }
+        self
+    }
+
+    /// Use short words in place of the usual cable explanation when
+    /// something else leads this choice, for example "Led by Lungs".
+    pub const fn cabled_label(mut self, words: &'static str) -> Self {
+        if let Some(mut unplugged) = self.options.unplugged {
+            unplugged.cabled_label = Some(words);
             self.options.unplugged = Some(unplugged);
         }
         self
@@ -90,6 +103,7 @@ impl ParamSpec {
             input,
             plays,
             cabled,
+            cabled_label: None,
             unused,
         });
         self

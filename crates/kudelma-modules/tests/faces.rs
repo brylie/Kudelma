@@ -290,25 +290,33 @@ fn a_faces_magnitude_survives_nan_and_zero() {
     }
 }
 
-/// The built modules for each face match the archetype each descriptor
-/// names, as the spec's table of built modules lists them: the response
-/// curve on Multimode Filter, Gentle Filter, Ladder, Slope Filter, Comb Filter, All-Pass Stage, EQ, Crossover,
-/// Formant, and Spectrum, and the
-/// number line on Add, Subtract, Divide, Depth and Offset, Remap, the three constants,
-/// Convert, Macro, and Phase Wrap and Fold (G22); and the phase ring on
-/// Phase Generator, Phase Mirror, Reset, Reverse, Ratio, Shift, and Trigger, Clock,
-/// Clock to Phase, Phase Split, Phase Span, Transport, and Euclidean Rhythm; and the taps face on the
-/// Simple Delay, the Diffuser, the Delay, and the Modulated Delay (The taps
-/// face); the decay face on the Reverb (The decay face); the
-/// level form on Dynamics (The level form); the body form on Bars and
-/// Bells, Drum, Plucked String, and Shaker; and the time trace
-/// on Compare, Slew, Random, and Sample and Hold; and the note picture on
-/// Note Hold, Note Repeat, Strum, and Note Variation; and the shape form on
-/// Attractor, Chaos Steps, Pendulum, Drifting Cells, Escape-Time
-/// Fractal, Bounce, Wandering Particle, and Fractal Noise; the slice form on Stutter; and the stems form on the Resonant
-/// Body. Spectrum's face draws its
-/// spectrum, so its panel has no Spectrum widget beside it
-/// (module-faces.md, A face on a tile).
+/// Every acoustic source has a body picture. List the expected modules
+/// here so a missing registration also fails the test.
+const BODIES: &[&ModuleDescriptor] = &[
+    &acoustic::BARS,
+    &acoustic::BELLS,
+    &acoustic::DRUM,
+    &acoustic::CYMBAL,
+    &acoustic::SHAKER,
+    &acoustic::BOWED_STRING,
+    &acoustic::STRING_SECTION,
+    &acoustic::BASSOON,
+    &acoustic::BASS_CLARINET,
+    &acoustic::CLARINET,
+    &acoustic::DUDUK,
+    &acoustic::FLUTE,
+    &acoustic::HORN,
+    &acoustic::OBOE,
+    &acoustic::OCARINA,
+    &acoustic::PAN_FLUTE,
+    &acoustic::PICCOLO,
+    &acoustic::SOPRANO_RECORDER,
+    &acoustic::TROMBONE,
+    &acoustic::PLUCKED_STRING,
+];
+
+/// Each module uses its specified face (module-faces.md, A face on a
+/// tile). Spectrum's face takes the place of a separate Spectrum widget.
 #[test]
 fn the_built_faces_match_their_archetype() {
     use kudelma_core::FaceKind::{
@@ -333,14 +341,6 @@ fn the_built_faces_match_their_archetype() {
         (note::ARPEGGIATOR.id, Notes),
         (kudelma_modules::seq::NOTE_CYCLE.id, Notes),
         (kudelma_modules::seq::PHRASE_SEQUENCER.id, Notes),
-        (acoustic::BARS.id, Body),
-        (acoustic::BELLS.id, Body),
-        (acoustic::DRUM.id, Body),
-        (acoustic::CYMBAL.id, Body),
-        (acoustic::SHAKER.id, Body),
-        (acoustic::BOWED_STRING.id, Body),
-        (acoustic::STRING_SECTION.id, Body),
-        (acoustic::PLUCKED_STRING.id, Body),
         (filter::SVF.id, ResponseCurve),
         (filter::ONEPOLE.id, ResponseCurve),
         (filter::LADDER.id, ResponseCurve),
@@ -448,6 +448,7 @@ fn the_built_faces_match_their_archetype() {
     }
     found.sort_unstable_by_key(|(id, _)| *id);
     let mut expected = built.to_vec();
+    expected.extend(BODIES.iter().map(|d| (d.id, Body)));
     expected.sort_unstable_by_key(|(id, _)| *id);
     assert_eq!(found, expected);
     let spectrum = &display::SPECTRUM;

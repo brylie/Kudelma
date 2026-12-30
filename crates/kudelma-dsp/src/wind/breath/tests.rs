@@ -340,10 +340,14 @@ fn the_external_phase_does_not_spend_the_players_supply() {
         assert_eq!(air.turn, turn);
         assert_eq!(air.inhaling(), phase >= 0.9);
         assert_eq!(air.used(), phase.min(crate::phase::LAST));
+        assert_eq!(air.remaining(), None);
     }
     play.supply = Supply::Turns;
     air.tick(&play, 0.5, 1.0);
     assert!(!air.inhaling());
     assert!((0.94..0.94001).contains(&air.used()));
     assert!(air.remaining().unwrap().is_finite());
+    play.supply = Supply::Endless;
+    air.tick(&play, 0.5, 1.0);
+    assert_eq!(air.remaining(), None);
 }

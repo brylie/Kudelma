@@ -18,6 +18,14 @@ pub(super) fn split(x: f32) -> f32 {
     (x * (27.0 + square) / (27.0 + 9.0 * square)) as f32
 }
 
+/// Flow past the edge, relative to a jet at rest. Apply the same
+/// instantaneous bias to both terms. Interpolating the split separately
+/// would make a change of fingering audible with no breath at all.
+#[inline]
+pub(super) fn flow(bias: f32, width: f32, wave: f32, hiss: f32) -> f32 {
+    (split(bias + width * wave + hiss) - split(bias)) / width
+}
+
 /// Remove the steady pressure. Lift the high part before rolling off
 /// above the mouth's pass band. The two times are in seconds.
 #[derive(Debug, Clone, Copy)]

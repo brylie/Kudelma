@@ -484,6 +484,14 @@ pub struct WidgetView {
 pub(crate) const SHAPE_ROWS: u8 = 6;
 
 impl WidgetView {
+    /// A two-way box under a cable shows the leader's name. Its pips
+    /// and controls still follow the choice stored in the patch. Empty
+    /// slots also dim their controls, but have no leader.
+    pub fn cabled_label<'a>(&self, value: &'a crate::WidgetValue) -> Option<&'a str> {
+        (matches!(self.kind, WidgetViewKind::TwoWay { .. }) && !self.inert && value.dimmed && !value.text.is_empty())
+            .then_some(value.text.as_str())
+    }
+
     /// The first line of its hover text: its title where it has one, the
     /// full name of a control whose caption is short ("Level 1" over "1"),
     /// else its label.

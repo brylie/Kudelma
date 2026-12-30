@@ -9,11 +9,11 @@ fn report(out: &Path) -> Report {
     Report::new(out.to_path_buf(), "tour", json!({ "commit": "test" }))
 }
 
-/// The tour plays 36 instruments, and the second note of the phrase is the
+/// The tour plays 48 instruments, and the second note of the phrase is the
 /// loud repeat of the home key.
 #[test]
 fn the_tour_plays_every_instrument_one_phrase() {
-    assert_eq!(families().iter().map(|(_, voices)| voices.len()).sum::<usize>(), 36);
+    assert_eq!(families().iter().map(|(_, voices)| voices.len()).sum::<usize>(), 48);
     assert_eq!(phrase(60, true)[1], vec![700, 60, 115, 190]);
     assert_eq!(phrase(60, true)[4][3], 4000);
     assert_eq!(phrase(60, false)[4][3], 420);
@@ -172,4 +172,25 @@ fn an_earlier_tour_is_checked_by_hash() {
     );
     assert_eq!(second.cases[0]["note"], " Inputs changed between runs.");
     assert_eq!(second.cases[1]["tracks"].as_array().unwrap().len(), 1);
+}
+
+/// Every wind name has one patch. Its note sustains like a bow, but
+/// the patch has no instrument selector.
+#[test]
+fn the_winds_hold_their_own_keys() {
+    for &(d, key) in WINDS {
+        let family = d.id.strip_prefix("core.acoustic.").unwrap();
+        assert!(sustained(family));
+        let example = patch(family, d.name, &Play::default());
+        assert!(example.contains(d.id) && !example.contains("instrument"), "{}", d.id);
+        let events = phrase(key, true);
+        assert_eq!(events.last().unwrap().last(), Some(&4000));
+        assert!(
+            motion::continuous(family, d.name)
+                .unwrap()
+                .iter()
+                .any(|p| p.name == "pressure")
+        );
+        assert!(motion::continuous(family, "Violin").is_err());
+    }
 }
